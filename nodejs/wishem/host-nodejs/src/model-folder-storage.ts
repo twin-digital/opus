@@ -1,4 +1,4 @@
-import { existsSync, readdirSync, readFileSync, unlinkSync, watch } from 'node:fs'
+import { existsSync, mkdirSync, readdirSync, readFileSync, unlinkSync, watch, writeFileSync } from 'node:fs'
 import type { FSWatcher } from 'node:fs'
 import { mkdir, readdir, readFile, rename, rm, writeFile } from 'node:fs/promises'
 import { randomBytes } from 'node:crypto'
@@ -262,12 +262,12 @@ export const attachModelFolderStorage = (options: ModelFolderStorageOptions): Mo
 
   /**
    * The text of each model file (`state.json` and `definitions/*.json`) as the storage subsystem last read or wrote it.
-   * `hand`: the text came from a read, not from a write.
+   * `hand`: the text came from a read (also the read at the start), not from a write.
    */
   const texts = new Map<string, { text: string; hand: boolean }>()
   const readFirstText = (file: string) => {
     try {
-      texts.set(file, { text: readFileSync(path.join(folder, file), 'utf8'), hand: false })
+      texts.set(file, { text: readFileSync(path.join(folder, file), 'utf8'), hand: true })
     } catch {
       // The file has no known text.
     }
@@ -373,6 +373,50 @@ export const attachModelFolderStorage = (options: ModelFolderStorageOptions): Mo
     }
   }
 
+  /** Whether a write stopped for a file that a person edited, and whether the line for it is printed. */
+  let editStopped = false
+  let waitLogged = false
+
+  /** Keeps the parts of the store that a read replaces before they are saved, in a new replaced folder. */
+  const keepPending = (store: Model, incoming: Model) => {
+    const state =
+      !sameEntities(incoming.entities, synced.entities) &&
+      !sameEntities(store.entities, synced.entities) &&
+      !sameEntities(store.entities, incoming.entities)
+    const stateAssets =
+      !sameAssets(incoming.assets, synced.assets) &&
+      !sameAssets(store.assets, synced.assets) &&
+      !sameAssets(store.assets, incoming.assets)
+    const pendingDefinitions =
+      sameDefinitions(incoming, synced) ?
+        []
+      : store.definitions.filter((definition) => {
+          const saved = synced.definitions.find((candidate) => candidate.id === definition.id)
+          const found = incoming.definitions.find((candidate) => candidate.id === definition.id)
+          return (
+            (saved === undefined || !sameDefinition(saved, definition)) &&
+            (found === undefined || !sameDefinition(found, definition))
+          )
+        })
+    if (!state && !stateAssets && pendingDefinitions.length === 0) {
+      return
+    }
+    try {
+      const place = path.join(makeReplacedFolder(folder), 'model')
+      mkdirSync(path.join(place, DEFINITIONS_FOLDER), { recursive: true })
+      if (state || stateAssets) {
+        const { entities, assets } = store
+        writeFileSync(path.join(place, STATE_FILE), toJson(assets.length === 0 ? { entities } : { entities, assets }))
+      }
+      for (const { id, label, fields } of pendingDefinitions) {
+        writeFileSync(path.join(place, DEFINITIONS_FOLDER, `${id}.json`), toJson({ id, label, fields }))
+      }
+      log(`wishem: the model changes that were not saved are in ${place}`)
+    } catch (error) {
+      log(`wishem: cannot keep the model changes that were not saved: ${describeError(error)}`)
+    }
+  }
+
   /** Reads the folder. `quiet` skips the warnings when the model did not change. */
   const read = async (quiet: boolean) => {
     if (closed) {
@@ -397,10 +441,18 @@ export const attachModelFolderStorage = (options: ModelFolderStorageOptions): Mo
         const problems = validation === undefined ? result.problems : withSource(validation.problems, result)
         logProblems(problems)
         log('wishem: the last correct model stays')
+        if (editStopped && !waitLogged) {
+          waitLogged = true
+          log(
+            `wishem: saves wait until ${problems.find((problem) => problem.source !== undefined)?.source ?? stateName} is fixed`,
+          )
+        }
         correct = false
         return
       }
 
+      editStopped = false
+      waitLogged = false
       const read = validation.model
       disk = read.definitions
       definitionFiles = new Map(
@@ -414,6 +466,7 @@ export const attachModelFolderStorage = (options: ModelFolderStorageOptions): Mo
       }
       let changed = false
       if (!isEqual(next, store)) {
+        keepPending(store, read)
         await addEntries(next)
         const outcome = await files.submit(inputs.replaceModel(next))
         if (!outcome.ok) {
@@ -774,6 +827,7 @@ export const attachModelFolderStorage = (options: ModelFolderStorageOptions): Mo
         const performed = await perform(step, store)
         if (performed === 'edit') {
           edited = true
+          editStopped = true
           log('wishem: a file of the model folder was edited by hand at the same time, so the edit stays')
           if (!closed) {
             scheduleRead(false)

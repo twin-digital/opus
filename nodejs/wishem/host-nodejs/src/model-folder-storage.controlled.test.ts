@@ -108,10 +108,15 @@ describe('the storage subsystem with a controlled watcher, reader, and writer', 
 
   const store = () => hub.read().store as Model
   const title = () => store().entities[0]?.components.find((component) => component.type === CT)?.fields[FLD]
-  const fileTitle = async () =>
-    (
-      JSON.parse(await readFile(path.join(folder, 'state.json'), 'utf8')) as ReturnType<typeof state>
-    ).entities[0]?.components.find((component) => component.type === CT)?.fields[FLD]
+  const fileTitle = async () => {
+    // The file is absent for a moment while a commit moves it aside.
+    const text = await readFile(path.join(folder, 'state.json'), 'utf8').catch(() => undefined)
+    return text === undefined ? undefined : (
+        (JSON.parse(text) as ReturnType<typeof state>).entities[0]?.components.find(
+          (component) => component.type === CT,
+        )?.fields[FLD]
+      )
+  }
   const setTitle = (value: string) => client.submit(inputs.setField({ component: cid(E, CT), field: FLD, value }))
   const reads = () => vi.mocked(readModelFolder).mock.calls.length
   /** Waits until the storage has started its first read. */

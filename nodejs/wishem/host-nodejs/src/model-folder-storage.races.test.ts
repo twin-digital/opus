@@ -154,4 +154,46 @@ describe('the writes of the model folder storage with real files', () => {
       `wishem: the rewind replaced hand edits of state.json. They are in ${path.dirname(path.dirname(kept))}. A rewind to ${String(before)} restores them.`,
     ])
   })
+
+  const keptTexts = () =>
+    fs.existsSync(replaced()) ?
+      fs
+        .readdirSync(replaced(), { recursive: true, encoding: 'utf8' })
+        .filter((name) => name.endsWith('.json'))
+        .map((name) => fs.readFileSync(path.join(replaced(), name), 'utf8'))
+    : []
+
+  it('keeps the pending model when a read replaces it after an invalid state.json is fixed', async () => {
+    await start({}, true)
+    fs.writeFileSync(stateFile(), '{')
+    await eventually(() => lines.some((line) => line.includes('the last correct model stays')))
+    await setTitle('Agent')
+    await eventually(() => lines.includes('wishem: saves wait until state.json is fixed'))
+    fs.writeFileSync(stateFile(), textOf('Person'))
+    await eventually(() => titleOf(store()) === 'Person')
+    await eventually(() => keptTexts().some((text) => text.includes('Agent')))
+    expect(lines.filter((line) => line.startsWith('wishem: saves wait'))).toHaveLength(1)
+    expect(lines.some((line) => line.includes('the model changes that were not saved are in '))).toBe(true)
+  })
+
+  it('keeps the pending model when a read replaces it after an invalid definition file is fixed', async () => {
+    await start({}, true)
+    fs.writeFileSync(definitionFile(), '{')
+    await eventually(() => lines.some((line) => line.includes('the last correct model stays')))
+    const added = { id: 'fld_00000000-0000-4000-8000-0000000000aa', label: 'extra', type: 'string' as const }
+    await client.submit(inputs.addField({ componentType: CT, field: added }))
+    await eventually(() => lines.includes(`wishem: saves wait until definitions/${CT}.json is fixed`))
+    fs.writeFileSync(definitionFile(), JSON.stringify({ ...definition, label: 'Person' }))
+    await eventually(() => (store().definitions[0]?.label ?? '') === 'Person')
+    await eventually(() => keptTexts().some((text) => text.includes('extra')))
+    expect(lines.filter((line) => line.startsWith('wishem: saves wait'))).toHaveLength(1)
+  })
+
+  it('keeps a copy of a file that the storage read at the start when the first write replaces it', async () => {
+    await start()
+    await setTitle('Tool')
+    await storage.close()
+    expect(keptTexts()).toContain(textOf('Wishem'))
+    expect(lines.some((line) => line.startsWith('wishem: wrote state.json (the file before it: '))).toBe(true)
+  })
 })

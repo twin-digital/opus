@@ -40,8 +40,30 @@ export const repairCodeFolders = (options: {
   log: (line: string) => void
 }): Promise<void> => {
   const { folders, modelFolder, log } = options
+  const repairFolder = createRepair(modelFolder, log)
+  for (const role of ROLES) {
+    const directory = folders[role]
+    if (directory !== undefined && folders.readOnly?.includes(role) !== true) {
+      repairFolder(role, directory, (name) => isCodeFileName(role, name))
+    }
+  }
+  return Promise.resolve()
+}
 
-  const keepInReplaced = (moved: string, target: string, role: CodeRole) => {
+/**
+ * Handles the files that a write of the model folder storage left in the model folder when its process stopped. It
+ * covers `state.json` and the files of `definitions`, with the rules of `repairCodeFolders`.
+ */
+export const repairModelFolder = (options: { modelFolder: string; log: (line: string) => void }): Promise<void> => {
+  const { modelFolder, log } = options
+  const repairFolder = createRepair(modelFolder, log)
+  repairFolder('model', modelFolder, (name) => name === 'state.json')
+  repairFolder('definitions', path.join(modelFolder, 'definitions'), (name) => name.endsWith('.json'))
+  return Promise.resolve()
+}
+
+const createRepair = (modelFolder: string, log: (line: string) => void) => {
+  const keepInReplaced = (moved: string, target: string, role: string) => {
     const folder = makeReplacedFolder(modelFolder)
     const move = { moved, target, folder, role, modelFolder }
     let kept: KeptFile = keepMoved(move)
@@ -58,7 +80,7 @@ export const repairCodeFolders = (options: {
     }
   }
 
-  const removeEmpty = (folder: string, role: CodeRole) => {
+  const removeEmpty = (folder: string, role: string) => {
     for (const empty of [path.join(folder, role), folder]) {
       try {
         fs.rmdirSync(empty)
@@ -68,7 +90,7 @@ export const repairCodeFolders = (options: {
     }
   }
 
-  const repairMoved = (moved: Moved, directory: string, role: CodeRole) => {
+  const repairMoved = (moved: Moved, directory: string, role: string) => {
     const target = path.join(directory, moved.name)
     try {
       if (sameFile(moved.file, target)) {
@@ -95,7 +117,7 @@ export const repairCodeFolders = (options: {
     }
   }
 
-  const repairFolder = (role: CodeRole, directory: string) => {
+  const repairFolder = (role: string, directory: string, matches: (name: string) => boolean) => {
     let names: string[]
     try {
       names = fs.readdirSync(directory)
@@ -105,7 +127,7 @@ export const repairCodeFolders = (options: {
     const moved: Moved[] = []
     for (const entry of names) {
       const name = MOVED.exec(entry)?.[1]
-      if (name === undefined || !isCodeFileName(role, name)) {
+      if (name === undefined || !matches(name)) {
         continue
       }
       const file = path.join(directory, entry)
@@ -129,7 +151,7 @@ export const repairCodeFolders = (options: {
     }
     for (const entry of names) {
       const name = TEMPORARY.exec(entry)?.[1]
-      if (name === undefined || !isCodeFileName(role, name)) {
+      if (name === undefined || !matches(name)) {
         continue
       }
       const file = path.join(directory, entry)
@@ -143,11 +165,5 @@ export const repairCodeFolders = (options: {
     }
   }
 
-  for (const role of ROLES) {
-    const directory = folders[role]
-    if (directory !== undefined && folders.readOnly?.includes(role) !== true) {
-      repairFolder(role, directory)
-    }
-  }
-  return Promise.resolve()
+  return repairFolder
 }
