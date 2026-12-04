@@ -170,6 +170,23 @@ describe('createCodeChecker with a real process', () => {
   )
 
   it(
+    'gives the same result for a folder and an import root that end with a slash',
+    async () => {
+      await writeFile(join(folder, 'colors.ts'), "export const color = '#fff'\n")
+      const code = `${HEAD}import { color } from './colors.ts'\nexport default { 'time/advance': () => ({ color }) } satisfies Handlers\n`
+      const probe = start()
+      const check = (files: { folder: string; importRoot?: string }) =>
+        probe.checker.checkCode('script', 'A', code, SIDECAR, [definition], files)
+      expect((await check({ folder })).problems).toEqual([])
+      expect((await check({ folder: `${folder}/` })).problems).toEqual([])
+      expect((await check({ folder: `${folder}/`, importRoot: `${folder}/` })).problems).toEqual([])
+      expect((await check({ folder, importRoot: `${base}/` })).problems).toEqual([])
+      expect((await check({ folder: `${folder}/`, importRoot: base })).problems).toEqual([])
+    },
+    TEST_TIMEOUT,
+  )
+
+  it(
     'gives the problem of a second script that only files.texts holds',
     async () => {
       const probe = start()
