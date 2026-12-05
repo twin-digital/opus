@@ -333,10 +333,10 @@ These files are code files:
 Some limits apply:
 
 - An undo restores no file of a sub-folder. It removes no file that was not state at that position. The terminal shows `wishem: <path> is not removed: it was not state at that position`.
-- For a very short time (about 0.06 ms, at most 5 ms), the path of a file that Wishem writes has no file. A program that opens the file then gets an error, and the program must tell you. Save the file again after an error.
+- A program that opens a file that Wishem writes gets the old file or the new file, never no file. When Wishem removes a file, the path has no file for a very short time (about 0.06 ms, at most 5 ms). A program that opens the file then gets an error, and the program must tell you. Save the file again after an error.
 - A program that keeps a file open and writes later writes to the replaced file, not to the path. When the model folder is on a different file system, Wishem copies the file. A text that a program writes through an open handle after the copy is lost.
 - When the file system of a folder has no hard links, the terminal shows `wishem: the folder <path> has no hard links, so a save at the moment of a write can be lost`. The line comes before the first write. Wishem keeps the text that it replaces.
-- When the workbench stops during a write, a file can be missing. At the next start, Wishem puts it back and prints `wishem: <path> was put back: a write of it did not end`. After a crash, start the workbench one time before you run `wishem build`.
+- When the workbench stops during the removal of a file, the file can be missing. At the next start, Wishem puts it back and prints `wishem: <path> was put back: a write of it did not end`. After a crash, start the workbench one time before you run `wishem build`.
 - When the start of a product construct failed with edited code, a rewind restores the files. Press `Run` (`Stop`, then `Run`) after the rewind to run the restored code.
 - In an installed workbench (`wishem workbench`), Wishem writes nothing in the install. A save of a workbench view in the install is in the state, and an undo does not restore it. The terminal shows `wishem: the folder <path> is only read, so the state follows its files`.
 
