@@ -139,11 +139,29 @@ The command SHALL check the model, the product scripts, and the views before it 
 - **THEN** the command prints the problem, removes `<out>.building` and `<out>.building.tar.gz`, and ends with exit code 1
 - **AND** the files of the earlier build and `<out>.tar.gz` stay as they were, byte for byte
 
-#### Scenario: A stop of the command keeps the earlier build
+#### Scenario: A stop of the command loses no earlier build
 
-- **WHEN** the designer adds `--replace`, and the process of the command ends in the build (a signal or a crash)
+- **WHEN** the designer adds `--replace`, and the process of the command ends in the build before the swap (a signal or a crash)
 - **THEN** the files of the earlier build and `<out>.tar.gz` stay as they were, byte for byte
-- **AND** the next build removes `<out>.building`, `<out>.building.tar.gz`, `<out>.earlier`, and `<out>.earlier.tar.gz`, and the files that the stop left do not stop it
+- **AND** the next build removes `<out>.building` and `<out>.building.tar.gz`, and the files that the stop left do not stop it
+
+#### Scenario: A stop between the renames of the swap
+
+- **WHEN** the process of the command ends in the swap, after it moved the earlier build to `<out>.earlier` and `<out>.earlier.tar.gz`, so that `<out>` or `<out>.tar.gz` does not exist
+- **THEN** the next build moves `<out>.earlier` back to `<out>`, and `<out>.earlier.tar.gz` back to `<out>.tar.gz`, before it checks the output, with `--replace` and without it
+- **AND** a build without `--replace` then stops with the reason `exists`, and the earlier build stays at `<out>`
+- **AND** the build removes `<out>.earlier` and `<out>.earlier.tar.gz` only when `<out>` and `<out>.tar.gz` exist
+
+#### Scenario: A path of the user at a staging name
+
+- **WHEN** `<out>.building`, `<out>.building.tar.gz`, `<out>.earlier`, or `<out>.earlier.tar.gz` exists, and the build did not make it
+- **THEN** the command prints `wishem: <path> exists, so the build cannot use it. Select another --out.`, changes no file, and ends with exit code 1
+- **AND** the build makes `<out>.building` with a marker file `.wishem-staging`, and removes `<out>.building` of an earlier run only when it holds the marker or is empty, and `<out>.earlier` only when it is empty or is a Wishem build
+
+#### Scenario: An input folder is a staging folder
+
+- **WHEN** an input folder (the model, the scripts, or the views) is `<out>.building` or `<out>.earlier`, or is in one of them
+- **THEN** the command prints `wishem: <input> is in <path>, so a build cannot remove it. Select another --out.`, changes no file, and ends with exit code 1
 
 #### Scenario: A rename fails when the build replaces the earlier build
 

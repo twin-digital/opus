@@ -157,13 +157,13 @@ describe('buildProduct with replace when the build fails', () => {
 
   it('is not blocked by files that a crash left, and removes them', { timeout: BUILD_MS }, async () => {
     const kept = await earlier('crash')
-    for (const left of ['crash.building', 'crash.earlier']) {
-      await mkdir(join(root, left))
-      await writeFile(join(root, left, 'half.txt'), 'half')
-    }
+    await mkdir(join(root, 'crash.building'))
+    await writeFile(join(root, 'crash.building', '.wishem-staging'), '')
+    await writeFile(join(root, 'crash.building', 'half.txt'), 'half')
     await symlink(MODEL, join(root, 'crash.building', 'link'))
     await writeFile(join(root, 'crash.building.tar.gz'), 'half')
-    await writeFile(join(root, 'crash.earlier.tar.gz'), 'half')
+    await cp(kept.built.folder, join(root, 'crash.earlier'), { recursive: true })
+    await cp(kept.built.archive, join(root, 'crash.earlier.tar.gz'))
 
     const built = await buildProduct(options('crash'))
 

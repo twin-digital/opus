@@ -11,6 +11,7 @@ import { createModelBytesReader, readVerified } from '@thrashplay/wishem-host-no
 import { readModelBytes } from '@thrashplay/wishem-host-nodejs/model-bytes'
 import { createDockerCli, DOCKER_REQUIRED_MESSAGE, exportGodotPack } from '@thrashplay/wishem-renderer-godot'
 import type { ExportGodotPackOptions } from '@thrashplay/wishem-renderer-godot'
+import { list } from 'tar'
 import { build } from 'vite'
 import type { Rolldown } from 'vite'
 import { writeArchive } from './archive.js'
@@ -44,6 +45,7 @@ export interface BuildProductOptions {
   /**
    * Replaces an earlier build: `<out>.tar.gz`, and the files of `out` when `out` is a Wishem build.
    * The build runs in `<out>.building`. The earlier build stays until the new build passes every step.
+   * A build removes `<out>.building` and `<out>.earlier` of an earlier run only when they are its own files.
    */
   replace?: boolean | undefined
   log?: ((line: string) => void) | undefined
@@ -147,14 +149,29 @@ const realpathBelow = (path: string): string => {
   }
 }
 
-/** Refuses an output folder that is an input folder or is in it. */
+/**
+ * Refuses an output folder that is an input folder or is in it, and an input folder that is the staging folder or the
+ * earlier folder of the output, or is in one of them.
+ */
 const checkOutsideInputs = (folder: string, inputs: readonly (string | undefined)[]): void => {
   const out = realpathBelow(folder)
+  const kept = [stagingOf(folder).folder, asideOf(folder).folder].map((path) => ({ path, real: realpathBelow(path) }))
   for (const input of inputs) {
-    if (input !== undefined && isWithin(realpathBelow(input), out)) {
+    if (input === undefined) {
+      continue
+    }
+    const real = realpathBelow(input)
+    if (isWithin(real, out)) {
       throw new BuildError(
         'output',
         `wishem: ${folder} is in ${input}, so a build cannot write it. Select another --out.`,
+      )
+    }
+    const held = kept.find((one) => isWithin(one.real, real))
+    if (held !== undefined) {
+      throw new BuildError(
+        'output',
+        `wishem: ${input} is in ${held.path}, so a build cannot remove it. Select another --out.`,
       )
     }
   }
@@ -176,6 +193,9 @@ const checkInputsOutside = async (folder: string, inputs: readonly (string | und
   }
 }
 
+/** The marker file in `<out>.building`. The build removes it from the build, and writes it in no archive. */
+const STAGING_MARKER = '.wishem-staging'
+
 /** The paths of a build in progress, next to the final paths. */
 const stagingOf = (folder: string) => ({ folder: `${folder}.building`, archive: `${folder}.building.tar.gz` })
 const asideOf = (folder: string) => ({ folder: `${folder}.earlier`, archive: `${folder}.earlier.tar.gz` })
@@ -184,6 +204,93 @@ const asideOf = (folder: string) => ({ folder: `${folder}.earlier`, archive: `${
 const removeAll = async (...paths: string[]): Promise<void> => {
   for (const path of paths) {
     await rm(path, { recursive: true, force: true })
+  }
+}
+
+/** Tells if a folder has no entry. */
+const isEmptyFolder = async (path: string): Promise<boolean> => (await readdir(path)).length === 0
+
+/** Tells if an archive holds only the folder `name`. */
+const isOwnArchive = async (path: string, name: string): Promise<boolean> => {
+  const state = { count: 0, own: true }
+  try {
+    await list({
+      file: path,
+      onReadEntry: (entry) => {
+        state.count += 1
+        state.own &&= entry.path === name || entry.path.startsWith(`${name}/`)
+      },
+    })
+  } catch {
+    return false
+  }
+  return state.own && state.count > 0
+}
+
+/**
+ * Gives the first path of a pair that the build cannot remove, or undefined. The build can remove a staging folder
+ * with the marker, an earlier build whose primary folder holds files, an empty folder, an empty file, and an archive
+ * that holds only the build or has a folder that the build can remove.
+ */
+const foreignPath = async (
+  pair: { folder: string; archive: string },
+  kind: 'staging' | 'aside',
+  primary: string,
+): Promise<string | undefined> => {
+  const folderInfo = await missingInfo(pair.folder)
+  let held = false
+  if (folderInfo !== undefined) {
+    if (!folderInfo.isDirectory()) {
+      return pair.folder
+    }
+    held =
+      kind === 'staging' ?
+        await isFile(join(pair.folder, STAGING_MARKER))
+      : (await isBuild(pair.folder)) && (await missingInfo(primary)) !== undefined
+    if (!held && !(await isEmptyFolder(pair.folder))) {
+      return pair.folder
+    }
+  }
+  const archiveInfo = await missingInfo(pair.archive)
+  if (archiveInfo === undefined) {
+    return undefined
+  }
+  const own =
+    archiveInfo.isFile() && (archiveInfo.size === 0 || held || (await isOwnArchive(pair.archive, basename(primary))))
+  return own ? undefined : pair.archive
+}
+
+/** Refuses a path of the build that the build did not make. */
+const checkLeft = async (folder: string): Promise<void> => {
+  const checks = [
+    [stagingOf(folder), 'staging', folder],
+    [asideOf(folder), 'aside', folder],
+  ] as const
+  for (const [pair, kind, primary] of checks) {
+    const path = await foreignPath(pair, kind, primary)
+    if (path !== undefined) {
+      throw new BuildError('exists', `wishem: ${path} exists, so the build cannot use it. Select another --out.`)
+    }
+  }
+}
+
+/**
+ * Moves an earlier build back from `<out>.earlier` when a stop left it there and `out` is missing. The next build
+ * does this before each other step, so a stop in the swap loses no build.
+ */
+const recoverEarlier = async (folder: string, archive: string): Promise<void> => {
+  const aside = asideOf(folder)
+  if ((await missingInfo(folder)) === undefined) {
+    const info = await missingInfo(aside.folder)
+    if (info?.isDirectory() === true && (await isBuild(aside.folder))) {
+      await rename(aside.folder, folder)
+    }
+  }
+  if ((await missingInfo(archive)) === undefined) {
+    const info = await missingInfo(aside.archive)
+    if (info?.isFile() === true && (await isOwnArchive(aside.archive, basename(folder)))) {
+      await rename(aside.archive, archive)
+    }
   }
 }
 
@@ -207,7 +314,13 @@ const swapIn = async (
   }
   let hadEarlier = false
   try {
-    await removeAll(aside.folder, aside.archive)
+    await checkLeft(folder)
+  } catch (error) {
+    await removeAll(staging.archive, staging.folder)
+    throw error
+  }
+  try {
+    await removeAll(aside.archive, aside.folder)
     hadEarlier = (await missingInfo(folder)) !== undefined || (await missingInfo(archive)) !== undefined
     if ((await missingInfo(folder)) !== undefined) {
       await step(folder, aside.folder)
@@ -215,14 +328,14 @@ const swapIn = async (
     if ((await missingInfo(archive)) !== undefined) {
       await step(archive, aside.archive)
     }
-    await step(staging.folder, folder)
     await step(staging.archive, archive)
+    await step(staging.folder, folder)
   } catch (error) {
     const stuck: string[] = []
     for (const [from, to] of done.reverse()) {
       await move(to, from).catch(() => stuck.push(to))
     }
-    await removeAll(staging.folder, staging.archive).catch(() => undefined)
+    await removeAll(staging.archive, staging.folder).catch(() => undefined)
     throw new BuildError(
       'replace',
       `wishem: the build did not replace ${folder}: ${errorText(error)}`,
@@ -231,7 +344,10 @@ const swapIn = async (
       : []),
     )
   }
-  await removeAll(aside.folder, aside.archive).catch((error: unknown) => {
+  await rm(join(folder, STAGING_MARKER), { force: true }).catch((error: unknown) => {
+    log(`wishem: cannot remove the marker of ${folder}: ${errorText(error)}`)
+  })
+  await removeAll(aside.archive, aside.folder).catch((error: unknown) => {
     log(`wishem: cannot remove ${aside.folder}: ${errorText(error)}`)
   })
 }
@@ -424,6 +540,8 @@ export const buildProduct = async (options: BuildProductOptions): Promise<Produc
 
   const inputs = [options.product, options.productScripts, options.productViews, options.godotViews]
   checkOutsideInputs(folder, inputs)
+  await recoverEarlier(folder, archive)
+  await checkLeft(folder)
   const earlier = await checkOutput(folder, archive, options.replace === true)
   const model = await checkModel(options.product, log)
   const bytes = await checkBytes(options.product, model, log)
@@ -443,14 +561,15 @@ export const buildProduct = async (options: BuildProductOptions): Promise<Produc
     await checkInputsOutside(folder, inputs)
   }
   const staging = stagingOf(folder)
-  await removeAll(staging.folder, staging.archive)
+  await removeAll(staging.archive, staging.folder)
   await mkdir(dirname(folder), { recursive: true })
   await mkdir(staging.folder)
+  await writeFile(join(staging.folder, STAGING_MARKER), '')
   let built: ProductBuild
   try {
     built = await writeBuild(options, staging.folder, staging.archive, folder, bytes, model, log)
   } catch (error) {
-    await removeAll(staging.folder, staging.archive)
+    await removeAll(staging.archive, staging.folder)
     throw error
   }
   await swapIn(options, folder, archive, log)
@@ -580,7 +699,7 @@ const writeBuild = async (
   )
   await writeFile(join(folder, 'README.txt'), await readFile(README_FILE, 'utf8'))
   await writeNotices(folder, [...pageModules, ...runModules, ...constructModules])
-  await writeArchive(folder, archive, basename(final))
+  await writeArchive(folder, archive, basename(final), [STAGING_MARKER])
 
   return { folder, archive, modules: { page: pageModules, run: runModules, construct: constructModules } }
 }
