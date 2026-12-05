@@ -1,7 +1,7 @@
 // Helpers of the guide tests: real processes in their own process groups, and temporary folders.
 import { spawn } from 'node:child_process'
 import type { ChildProcess } from 'node:child_process'
-import { mkdtempSync, rmSync } from 'node:fs'
+import { mkdtempSync, readFileSync, rmSync } from 'node:fs'
 import { mkdtemp, rm } from 'node:fs/promises'
 import { createServer } from 'node:net'
 import type { Server } from 'node:net'
@@ -179,6 +179,18 @@ export const holdPoint = async (): Promise<{ env: Record<string, string>; held: 
 }
 
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))
+
+/** The text of a file, or `undefined` while the path has no file. Each write of the workbench leaves no file there for a moment. */
+export const textWhenThere = (file: string): string | undefined => {
+  try {
+    return readFileSync(file, 'utf8')
+  } catch (error) {
+    if (error instanceof Error && 'code' in error && error.code === 'ENOENT') {
+      return undefined
+    }
+    throw error
+  }
+}
 
 /** Polls until `find` gives a value. Each wait has its own limit. */
 export const waitFor = async <T>(what: string, find: () => T | undefined, ms: number): Promise<T> => {
