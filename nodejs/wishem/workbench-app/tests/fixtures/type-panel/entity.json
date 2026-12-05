@@ -1,0 +1,12 @@
+{
+  "id": "e_5c1d7a3e-2b84-4f69-9a0e-d3f6b8c41725",
+  "enabled": true,
+  "components": [
+    {
+      "id": "c_a4e9f2d6-7b31-4c85-8e0a-1d5f3b9c6e27",
+      "type": "ct_c3a7dd89-41cb-4497-bd4f-d1ccb03bdc93",
+      "enabled": true,
+      "fields": {}
+    }
+  ]
+}
