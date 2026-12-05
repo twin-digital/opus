@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { copyNotes } from './undo-notes.js'
 
 const COPY = 'A copy of each code file stays in .wishem/replaced/.'
+const PKG_COPY = 'A copy of each package file stays in .wishem/replaced/.'
 const NO_COPY = 'The model changes get no copy.'
 
 describe('copyNotes', () => {
@@ -32,5 +33,23 @@ describe('copyNotes', () => {
 
   it('gives no note for no item', () => {
     expect(copyNotes([])).toEqual([])
+  })
+
+  it('gives the package note for a package file item', () => {
+    expect(copyNotes(['product/package.json'])).toEqual([PKG_COPY])
+    expect(copyNotes(['pnpm-lock.yaml'])).toEqual([PKG_COPY])
+  })
+
+  it('gives the package note after the code note, and no model note for a package file', () => {
+    expect(copyNotes(['workbench/package.json', 'product: scripts/Count.ts'])).toEqual([COPY, PKG_COPY])
+  })
+
+  it('gives the model note last when a model item comes with a package file', () => {
+    expect(copyNotes(['product/package.json', 'the model of the product'])).toEqual([PKG_COPY, NO_COPY])
+  })
+
+  it('gives no note for the packages of a side', () => {
+    expect(copyNotes(['the packages of the product'])).toEqual([])
+    expect(copyNotes(['the packages of the workbench', 'the product constructs'])).toEqual([])
   })
 })

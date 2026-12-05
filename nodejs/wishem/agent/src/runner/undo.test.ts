@@ -20,7 +20,7 @@ import {
 import type { AgentFixture, AgentFixtureOptions } from '../test-support.js'
 import { agentInputs } from '../wishes/wish-list.js'
 import { copyNotes } from '../wishes/undo-notes.js'
-import { LOST_START, planUndo, refusalText } from './undo.js'
+import { LOST_START, laterChanges, planUndo, refusalText } from './undo.js'
 import type { UndoEntry } from '../wishes/wish-list.js'
 
 const TEST_TIMEOUT = 120_000
@@ -509,6 +509,57 @@ describe('refusalText', () => {
     const notes = copyNotes(items)
     const text = refusalText(2, items)
     expect(text.endsWith('to remove them.' + notes.map((note) => ` ${note}`).join(''))).toBe(true)
+  })
+})
+
+describe('laterChanges of the package inputs', () => {
+  const at = (seq: number, type: string, payload: unknown = null, source = 'person'): RecordedInput => ({
+    seq,
+    source,
+    type,
+    payload,
+  })
+
+  it('names the packages of the side for add and remove, once', () => {
+    const live = [
+      at(5, 'packages/add', { name: 'noise', range: '^1', side: 'product' }),
+      at(6, 'packages/remove', { name: 'x', side: 'product' }),
+      at(7, 'packages/add', { name: 'y', range: '^1', side: 'workbench' }),
+    ]
+    expect(laterChanges(live, 'w1', 1)).toEqual({
+      items: ['the packages of the product', 'the packages of the workbench'],
+      seqs: [5, 6, 7],
+    })
+  })
+
+  it('names each file of set-files, and shows a package file each time', () => {
+    const live = [
+      at(5, 'packages/set-files', { files: { 'workbench/package.json': '{}', 'pnpm-lock.yaml': 'a' } }),
+      at(6, 'packages/set-files', { files: { 'workbench/package.json': '{}' } }),
+    ]
+    expect(laterChanges(live, 'w1', 1).items).toEqual([
+      'workbench/package.json',
+      'pnpm-lock.yaml',
+      'workbench/package.json',
+    ])
+  })
+
+  it('does not count lock, report, install, or an input of the wish', () => {
+    const live = [
+      at(5, 'packages/lock', { lockfile: 'a', basis: {} }),
+      at(6, 'packages/report', { install: {}, installed: {} }),
+      at(7, 'packages/install', {}),
+      at(8, 'packages/add', { name: 'n', range: '^1', side: 'product' }, 'w1'),
+    ]
+    expect(laterChanges(live, 'w1', 1)).toEqual({ items: [], seqs: [] })
+  })
+
+  it('gives the notes in order for a package file with a model change', () => {
+    const text = refusalText(2, ['product/package.json', 'the model of the product'])
+    expect(
+      text.endsWith(' A copy of each package file stays in .wishem/replaced/. The model changes get no copy.'),
+    ).toBe(true)
+    expect(refusalText(1, ['the packages of the product']).endsWith('to remove it.')).toBe(true)
   })
 })
 

@@ -10,3 +10,6 @@ T3-M2 | M | no test for a link found at start that must not stop the workbench |
 T3-M3 | M | architecture README says Packages tool exists before Task 5 | deferred | follow-up: Tasks 5 and 6 add the code
 T3-M4 | M | fatal not-resolved test uses one setImmediate tick | deferred | follow-up (lead files the issue)
 T3-M5 | M | no test of the run-phase limit message through projectPackages | deferred | follow-up (lead files the issue)
+T4-M1 | M | package-file scenarios tested only at unit level, no hub test | deferred | follow-up (lead files the issue)
+T4-M2 | M | doc comment of laterChanges omits package changes | fixed | text-only fix, lead reads the diff
+T4-M3 | M | no agent tool sends packages/add so a wish cannot make it | escalated | plan gap outside Task 4 for the lead
