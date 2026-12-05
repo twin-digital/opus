@@ -50,12 +50,12 @@ export type {
   RemoveComponentTypePayload,
   RemoveEntityPayload,
   RemoveFieldPayload,
+  ReplaceDefinitionsPayload,
   ReplaceModelPayload,
   SetAssetEnabledPayload,
   SetComponentEnabledPayload,
   SetEntityEnabledPayload,
   SetFieldPayload,
-  ReplaceDefinitionsPayload,
   StoreInputs,
   StoreOptions,
 } from './store.js'

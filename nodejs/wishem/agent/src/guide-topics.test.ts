@@ -7,6 +7,7 @@ import { GUIDE_FOLDER, listGuideTopics } from './guide.js'
 import { TOOL_NAMES } from './mcp.js'
 import { addAssetSchema, addEntitySchema, putImageSchema, replySchema } from './tools/schemas.js'
 import { blocksOf } from '../tests/markdown-blocks.js'
+import { readSystemPrompt } from './system-prompt.js'
 
 const TOPICS = ['assets', 'model-contract', 'renderers', 'script-api', 'sidecars', 'view-api', 'workbench-and-product']
 
@@ -100,13 +101,34 @@ describe('script-api', () => {
   })
 })
 
+const LIVE_VALUES =
+  '**Live values.** `addComponentType`, `addField`, `addComponent`, and `removeComponent` keep the live values of a running product, also of a paused one. A removed field or component loses its value. A new field or component gets its authored value, or no value. A field with a new `type`, `accept`, or `requires` gets its authored value, or no value. No tool gives a new order of entities or components, or a new type for a component that keeps its ID. Such a change sets each live value back to its authored value.'
+
+const REMOVED_SENTENCES = [
+  'These tools make the product construct replace its model with the authored model: `addComponentType`, `addField`, `addComponent`, and `removeComponent`.',
+  'Each live value in the running product then goes back to its authored value.',
+  'For example, a count that a script raised to 5 goes back to the authored 0.',
+  'Real runs showed this for each of the four tools.',
+  'Before you call one of the four tools on a running product, tell the designer that the live values will go back to their authored values.',
+  'See "Live values" below.',
+  '`addEntity`, `setField`, `clearField`, and `setEnabled` keep the live values of the other components.',
+  '`addComponentType`, `addField`, `addComponent`, and `removeComponent` set the live values of a running product back to their authored values. Tell the designer before you call one of them.',
+]
+
 describe('script-api: live values', () => {
-  it('says that the four change tools keep the live values', () => {
-    const body = text('script-api')
-    expect(body).toContain(
-      '**Live values.** `addComponentType`, `addField`, `addComponent`, and `removeComponent` keep the live values of a running product, also of a paused one.',
-    )
-    expect(body).not.toContain('replace its model with the authored model')
+  it('holds the paragraph "Live values"', () => {
+    expect(text('script-api')).toContain(LIVE_VALUES)
+  })
+
+  it.each(REMOVED_SENTENCES)('does not hold the sentence %s', (sentence) => {
+    expect(text('script-api')).not.toContain(sentence)
+  })
+
+  it('does not hold the sentence in the system prompt', async () => {
+    const prompt = await readSystemPrompt()
+    for (const sentence of REMOVED_SENTENCES) {
+      expect(prompt).not.toContain(sentence)
+    }
   })
 
   it('does not point the item of addComponentType and addField to "Live values"', () => {
@@ -115,39 +137,6 @@ describe('script-api: live values', () => {
       .find((line) => line.startsWith('- `addComponentType` and `addField`'))
     expect(item).toBeDefined()
     expect(item).not.toContain('See "Live values" below.')
-  })
-})
-
-const TELL_VERB =
-  /\b(warn|tell|ask|confirm|notify|inform|alert|remind|mention|say|flag|announce|advise|heads-up|check with|let\b.*\bknow|give\b.*\bnotice|prompt|request|consult|show|report)/i
-const CHANGE_TOOLS = /\b(addComponentType|addField|addComponent|removeComponent)\b/
-// Existing sentences about errors and checks; none is about live values.
-const TELL_ALLOWED = [
-  'Tell the designer that code is correct only when the check has no problem.',
-  'Tell the designer to select a different component, or to repair the target, and then to press Resume.',
-  'Say a fault to the designer in plain words.',
-]
-
-describe('script-api: live values rules', () => {
-  const paragraph = (): string =>
-    text('script-api')
-      .split('\n')
-      .find((line) => line.startsWith('**Live values.**')) ?? ''
-
-  it('has no sentence that tells or asks the designer, or names a tool with the designer', () => {
-    const sentences = text('script-api')
-      .split(/(?<=[.!?:])\s+|\n/)
-      .filter((sentence) => /\b(designer|user|person)s?\b/i.test(sentence))
-      .filter((sentence) => TELL_VERB.test(sentence) || (/designer/i.test(sentence) && CHANGE_TOOLS.test(sentence)))
-      .filter((sentence) => !TELL_ALLOWED.includes(sentence))
-    expect(sentences).toEqual([])
-  })
-
-  it('gives the value of a removed, a new, and a retyped field or component', () => {
-    const body = paragraph()
-    expect(body).toContain('A removed field or component loses its value.')
-    expect(body).toContain('A new field or component gets its authored value, or no value.')
-    expect(body).toContain('A field with a new type gets its authored value, or no value.')
   })
 })
 

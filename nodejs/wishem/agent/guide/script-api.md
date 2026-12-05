@@ -180,7 +180,7 @@ A change of the target `product` goes to the running product construct. The cons
 - A component of an asset gets no event. An asset is not live.
 - `addAsset`, `removeAsset`, and a change of a component of an asset: no event, because an asset is not live.
 
-**Live values.** `addComponentType`, `addField`, `addComponent`, and `removeComponent` keep the live values of a running product, also of a paused one. A removed field or component loses its value. A new field or component gets its authored value, or no value. A field with a new type gets its authored value, or no value. A new order of entities or components, or a new type for a component that keeps its ID, no tool makes. It sets each live value back to its authored value.
+**Live values.** `addComponentType`, `addField`, `addComponent`, and `removeComponent` keep the live values of a running product, also of a paused one. A removed field or component loses its value. A new field or component gets its authored value, or no value. A field with a new `type`, `accept`, or `requires` gets its authored value, or no value. No tool gives a new order of entities or components, or a new type for a component that keeps its ID. Such a change sets each live value back to its authored value.
 
 A component that keeps its ID and gets a different type is a removal and an addition. The script of the new type gets `start`, and the script of the old type gets no more events. No change tool does this.
 

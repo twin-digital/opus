@@ -4,7 +4,7 @@
 
 ### Requirement: The guide and the system prompt say that a change keeps the live values
 
-The topic `script-api` SHALL say that each change tool keeps the live values of a running product, also a paused one: a removed field or component loses its value, a new field or component gets its authored value, or no value, and a field with a changed type gets its authored value, or no value. Neither the topic nor the system prompt SHALL tell the agent to warn the designer that a change tool sets the live values back.
+The topic `script-api` SHALL say that each change tool keeps the live values of a running product, also a paused one: a removed field or component loses its value, a new field or component gets its authored value, or no value, and a field with a changed `type`, `accept`, or `requires` gets its authored value, or no value. Neither the topic nor the system prompt SHALL tell the agent to warn the designer that a change tool sets the live values back.
 
 #### Scenario: The agent reads script-api
 

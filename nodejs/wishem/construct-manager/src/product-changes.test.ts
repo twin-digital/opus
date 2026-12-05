@@ -994,6 +994,23 @@ describe('productChanges', () => {
       ])
     })
 
+    it('gives one replace-definitions and then the add-component for a new type and its component', async () => {
+      const before = base()
+      const added = extra(CT_L, { [F_REF]: 'x' }, CT_L)
+      const after = withComponents(
+        {
+          ...before,
+          definitions: [
+            ...before.definitions,
+            { id: CT_L, label: 'L', fields: [{ id: F_REF, label: 'l', type: 'string' }] },
+          ],
+        },
+        0,
+        [...before.entities[0].components, added],
+      )
+      await expectChange(before, after, [replaceDefinitions(after.definitions), addComponent(E_1, added)])
+    })
+
     it('gives a set-field for a changed field also when the value stays equal', async () => {
       const CT_BYTES = 'ct_bbbb0000-bbbb-4bbb-8bbb-bbbbbbbb0000'
       const F_HASH = 'fld_bbbb0000-bbbb-4bbb-8bbb-bbbbbbbb0000'

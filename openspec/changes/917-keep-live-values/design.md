@@ -47,20 +47,20 @@ The definitions are not in the condition.
 
 `productChanges` gives the inputs in this order. Steps 1, 4, 8, and 10 are new or changed. The others are the steps of `main`, with the changes that the list gives. The store accepts each input, and the model is correct after each input.
 
-1. When the definitions differ: `replace-definitions` with `first`. `first` is `after.definitions`, and then each type of `before.definitions` that `after` does not hold (all of them, in the order of `before`). Step 1 removes the value of each field that `first` does not hold or holds with a different `type`, `accept`, or `requires`. "A changed field" below means such a field.
+1. When the definitions differ: `replace-definitions` with `first`. When a component of `before` (of an entity or an asset, also of a removed owner) has a type that `after` drops, `first` is `after.definitions`, and then each type of `before.definitions` that `after` does not hold (all of them, in the order of `before`). Else `first` is `after.definitions`. Step 1 removes the value of each field that `first` does not hold or holds with a different `type`, `accept`, or `requires`. "A changed field" below means such a field.
 2. `add-asset` for each added asset (as on `main`).
 3. `add-entity` for each added entity (as on `main`).
 4. `add-component` for each component that a kept owner gets, in the order of `after`, owner by owner (entities, then assets). The payload has `entity` or `asset`, the component with its authored values and flag, and `index`. The index is the position after the previous component of `after` in the current list of the owner (the list of `before` with the components that step 4 added, and with the removed components still in it), or 0. Omit `index` when the position is the end.
 5. `set-field` and `clear-field` for the changed values of the kept components, matched by component ID, not by index. Also `set-field` for each authored value in `after` of a changed field, also when the value equals the value in `before`. No `clear-field` of a value that step 1 removed (the store refuses a `clear-field` of a field that the type does not hold).
 6. `set-field` for the values that waited in steps 2 to 4.
 7. The flags of the kept owners and of the kept components, matched by component ID.
-8. `clear-field` of each value that blocks a removal in step 9: a value of a removed owner, or of a component that step 9 removes, that names a different removed owner, or that names a kept asset which loses a component of the type that the field `requires`. Skip a value that step 1 removed. A removed type stays in `first`, so its values get this clear.
+8. `clear-field` of each value that blocks a removal in step 9: a value of a removed owner, or of a component that step 9 removes, that names a different removed owner, or that names a kept asset which loses a component of the type that the field `requires`. Skip a value that step 1 removed. A removed type with a component stays in `first`, so its values get this clear.
 9. `remove-component` for each component that a kept owner loses (entities, then assets), then `remove-entity`, then `remove-asset` (as on `main`).
-10. When `first` differs from `after.definitions`: `replace-definitions` with `after.definitions`.
+10. Only when step 1 kept a type that `after` drops (a component of `before` has the type): `replace-definitions` with `after.definitions`. Else the change has one `replace-definitions`, the one of step 1.
 
 A value waits for the `set-field` of step 6 (it is not in the add input of steps 2 to 4) when it names an entity or an asset that is not yet in the store, or when it names a kept asset that holds no component of the type that the `asset` field `requires`. That asset gets the component in step 4.
 
-Step 1 makes each new type and field exist before an addition uses it, and keeps each removed type until step 10. A removed component that a `component` field names is not a problem: the store does not check that reference (spec `wishem/core/store`, "A removal does not depend on a component reference").
+Step 1 makes each new type and field exist before an addition uses it, and keeps each dropped type that a component of `before` has until step 10. A removed component that a `component` field names is not a problem: the store does not check that reference (spec `wishem/core/store`, "A removal does not depend on a component reference").
 
 ### D4. What a value gets
 
@@ -80,7 +80,7 @@ The update subsystem compares the state before and after each input, so a remove
 
 `agent/guide/script-api.md`, section "The events that a change tool causes": the item of `addComponentType` and `addField` ends after "A kept component gets `changed` only for a mapped prop whose value changed." The paragraph "Live values" becomes:
 
-> **Live values.** `addComponentType`, `addField`, `addComponent`, and `removeComponent` keep the live values of a running product, also of a paused one. A removed field or component loses its value. A new field or component gets its authored value, or no value. A field with a new type gets its authored value, or no value. A new order of entities or components, or a new type for a component that keeps its ID, no tool makes. It sets each live value back to its authored value.
+> **Live values.** `addComponentType`, `addField`, `addComponent`, and `removeComponent` keep the live values of a running product, also of a paused one. A removed field or component loses its value. A new field or component gets its authored value, or no value. A field with a new `type`, `accept`, or `requires` gets its authored value, or no value. No tool gives a new order of entities or components, or a new type for a component that keeps its ID. Such a change sets each live value back to its authored value.
 
 `agent/prompt/system.md`: remove the line that starts with "`addComponentType`, `addField`, `addComponent`, and `removeComponent` set the live values". Add no rule in its place.
 

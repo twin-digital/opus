@@ -264,11 +264,11 @@ When a change of the product model needs no `store/replace-model`, the construct
 
 ### Requirement: The inputs of a change of the definitions are accepted in order
 
-The construct manager SHALL send a change in an order in which a store that holds the earlier model accepts each input, and the model is correct after each input. The first `store/replace-definitions` SHALL come before each addition, and SHALL keep each type that the new list does not hold. The removals of the components SHALL come before a last `store/replace-definitions` that removes those types.
+The construct manager SHALL send a change in an order in which a store that holds the earlier model accepts each input, and the model is correct after each input. The first `store/replace-definitions` SHALL come before each addition. When a component of the earlier model has a type that the new list does not hold, the first `store/replace-definitions` SHALL keep each type that the new list does not hold, the removals of the components SHALL come before the last one, and a last `store/replace-definitions` SHALL remove those types. Else the change SHALL have one `store/replace-definitions`.
 
 #### Scenario: A removed type and its components in one change
 
-- **WHEN** an input adds the type `Speed` and a later input adds a `Speed` component to the sample entity, and `hub/rewind` of the workbench returns the part `product` to the state before both
+- **WHEN** one change of the product model removes the type `Speed` and a `Speed` component of the sample entity
 - **THEN** the construct gets `store/replace-definitions` that still holds `Speed`, then `store/remove-component` of the `Speed` component, then `store/replace-definitions` with no `Speed`, and the store accepts each one
 
 #### Scenario: A new type and its component in one change
