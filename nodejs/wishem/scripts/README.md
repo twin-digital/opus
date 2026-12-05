@@ -42,7 +42,7 @@ The root entry has no Node.js API and gives these exports:
 - `StoredWish` and `WishAuthor` (`designer` or `agent`): the types of the key `wish`.
 - `STORED_WISH_LIMIT`: 20000, the most characters of the text of a stored wish.
 - `parseStoredWish(file, sidecar)`: returns `{ wish }`, `{}` for a sidecar with no key `wish`, or `{ problem }` (`The stored wish of <file> is not correct.`).
-- `codeMark(text)`: `fnv1a64-` and 16 lowercase hexadecimal numerals of the 64-bit FNV-1a hash of the UTF-8 bytes of the text. The mark is for identity, not for security.
+- `codeMark(text)`: `fnv1a64-` and 16 lowercase hexadecimal digits of the 64-bit FNV-1a hash of the UTF-8 bytes of the text. The mark is for identity, not for security.
 - `wishCodeMark(wish, code)`: the `codeMark` of the wish text (empty with no wish), U+0000, and the code text. The key `wishCode` holds this mark.
 
 ## The handlers
