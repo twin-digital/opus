@@ -17,7 +17,7 @@ Text that no implementer needs: the reconciliation, the alternatives, the probe 
 ## Decisions that a user sees
 
 - The request is in the turn of the wish in the wish dock.
-- The limit of a request is 10 minutes in total. One call of `addPackage` waits at most 4 minutes, then gives `pending`, and the next call with the same input joins the request. The wish limit of 15 minutes does not count the wait.
+- The limit of a request is 10 minutes in total. One call of `addPackage` ends about 4 minutes after its start, in any stage (view, wait for the person, install), then gives `pending` with the stage, and the next call with the same input joins the request or the running install. The expiry of 10 minutes applies to the wait for the person only. The wish limit of 15 minutes does not count the wait.
 - The request shows the range that goes into `package.json`, and `None in the package` when the package has no install script (the scripts of its dependencies are not checked).
 - An undo removes the request lines of the undone wish.
 - One request at a time; a second request while one waits is refused.
@@ -51,7 +51,7 @@ On this branch (`048598d6`), pnpm 11.25.0, the local registry of `workbench-arch
 
 - Review probes (pnpm 11.25.0, local registry): `pnpm view` runs the `.pnpmfile.mjs` of the cwd; `--ignore-pnpmfile` is refused by `view`, and `--config.ignore-pnpmfile=true` stops the file. `view` ignores the minimum release age (a fresh 1.1.0 shows for `^1.0.0`, also with `--config.minimum-release-age=1440`). With a closed registry, the default `view` ends after 70.5 s with `ERR_PNPM_META_FETCH_FAIL`, and `--config.fetch-retries=0` gives that error in 0.6 s (`--fetch-retries` is refused by `view`). `view` requests the full document (`Accept: application/json`), and the install requests the abbreviated one, so `time`, `scripts`, and `dist.unpackedSize` of the npm registry reach the view.
 
-Not checked: the effect of `MCP_TOOL_TIMEOUT` and the idle limit of the HTTP client of the Claude command (the plan does not depend on them: one call waits at most 4 minutes for the answer, test guide step 13 is manual); a call whose install after **Allow** lasts more than 5 minutes; `pnpm view` with a private registry and a token; the output of `pnpm view` for a range with a prerelease; an install with the minimum release age on a range that has a fresh version (only the view was probed).
+Not checked: the real Claude command with the bound of 4 minutes for each call (test guide step 13, manual); `pnpm view` with a private registry and a token; the output of `pnpm view` for a range with a prerelease; an install with the minimum release age on a range that has a fresh version (only the view was probed).
 
 ## Container diagram
 

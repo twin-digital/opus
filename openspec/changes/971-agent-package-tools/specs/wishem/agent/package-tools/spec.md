@@ -65,19 +65,29 @@ When the side already has the package in `dependencies` with the same range, `ad
 - **WHEN** the agent calls `addPackage` for `noise` `^1.0.0` on the product, and the designer selects **Allow**
 - **THEN** the record holds `packages/add` with the source of the wish after `agent/approve`, and `product/package.json` names `noise`
 
-### Requirement: One call waits at most 4 minutes, and a second call joins the request
+### Requirement: One call ends in about 4 minutes, and a second call joins the request
 
-One call of `addPackage` SHALL wait at most 4 minutes for the answer. When the request still waits, the result SHALL be `pending`, with no error and the text `The person has not answered yet. Call addPackage again with the same input to keep waiting.` A call with the same name, range, and side as the open request of the wish SHALL join it: no second `agent/ask`, no metadata read, no refusal. The request SHALL still expire 10 minutes after `agent/ask`.
+One call of `addPackage` SHALL end about 4 minutes after its start. When the request still waits, or the install still runs, the result SHALL be `pending` with its `stage` (`waiting` or `installing`), and no error. A call with the same name, range, and side as the open request SHALL join the wait or the install: no second `agent/ask`, no second `packages/add`, no refusal. The request SHALL expire 10 minutes after `agent/ask`; an install SHALL run to its own limit.
 
-#### Scenario: The result pending
+#### Scenario: The result pending while the designer has not answered
 
 - **WHEN** the limit of a call is 300 ms, and the agent calls `addPackage` for `noise` `^1.0.0` with no answer
-- **THEN** the result is not an error, its `structuredContent` is `{ ok: false, pending: true, seq, name, side }`, and the request still waits
+- **THEN** the result is not an error, its `structuredContent` is `{ ok: false, pending: true, stage: "waiting", seq, name, side }`, its text is `The person has not answered yet. Call addPackage again with the same input to keep waiting.`, and the request still waits
 
 #### Scenario: Pending and join
 
 - **WHEN** the limit of a call is 300 ms, the agent calls `addPackage` for `noise` `^1.0.0`, no answer comes, the first result is `pending`, the agent calls `addPackage` with the same input, and the designer then selects **Allow**
 - **THEN** the record holds one `agent/ask` and one `packages/add`, and the second call gives the installed version
+
+#### Scenario: The result pending while the install runs
+
+- **WHEN** the limit of a call is 300 ms, the designer allows `noise`, and the install does not end in 300 ms
+- **THEN** the result is not an error, its `stage` is `installing`, its text is `The install has not ended yet. Call addPackage again with the same input to keep waiting.`, and the install goes on
+
+#### Scenario: A join of a running install
+
+- **WHEN** a call gave `pending` with the stage `installing`, the agent calls `addPackage` with the same input, and the install then ends
+- **THEN** the second call gives the installed version, and the record holds one `packages/add`
 
 #### Scenario: The answer comes between two calls
 

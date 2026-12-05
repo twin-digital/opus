@@ -52,18 +52,18 @@ type ViewResult =
 
 ### D3: The tool addPackage
 
-`agent/src/tools/packages.ts`. The session (`sessions.ts`) keeps one `openRequest: { seq, name, range, side }` of the wish. The steps:
+`agent/src/tools/packages.ts`. The session (`sessions.ts`) keeps one `openRequest: { seq, name, range, side, stage: 'waiting' | 'installing', addSeq?, installDeadline? }` of the wish. Each call has one deadline, `callLimitMs` (default 240000) after its start, for the whole call. The steps:
 
 1. Check the session (`SESSION_CLOSED`), the part `packages` (the error of the spec), and the arguments.
-2. **Join.** When `openRequest` has the same `name`, `range`, and `side`, go to step 6 with its `seq`: no `view` and no `agent/ask`. When `openRequest` differs, and its request does not wait, forget it.
+2. **Join.** When `openRequest` has the same `name`, `range`, and `side`: go to step 6 with its `seq` for the stage `waiting`, and to step 7 (the wait for the install of `addSeq`) for the stage `installing`. No `view`, no `agent/ask`, no second `packages/add`. When `openRequest` differs, and its request does not wait and its install does not run, forget it.
 3. When `dependencies[name]` of the side equals `range`, go to step 8 with `unchanged: true`.
-4. `view` (D2). An error or `young` ends the tool (texts of the spec).
+4. `view` (D2; its own limit of 30 s is under the deadline of the call). An error or `young` ends the tool (texts of the spec).
 5. `holdBeforeSubmit('addPackage')`, then `agent/ask` through the port. A refused ask gives `The workbench refused the request. <problems>`. Keep `openRequest`.
-6. Wait for the request `seq` to leave `waiting`, at most `pendingLimitMs` (D5, default 240000). When it still waits at the end, return the result `pending` and keep `openRequest`. For `denied`, `expired`, `stopped`: forget `openRequest`, and give the error of the spec with `value: { ok: false, answer }`.
-7. Forget `openRequest`. Read the side again: when `dependencies[name]` equals `range` (a person added it by hand during the wait), go to step 8 with `unchanged: true`. Else send `packages/add` through the port (`submit` of `change.ts` with its refusal texts), and wait for the install (D5).
+6. Wait for the request `seq` to leave `waiting`, until the deadline of the call (D5). When it still waits at the deadline, return the result `pending` (stage `waiting`) and keep `openRequest`. For `denied`, `expired`, `stopped`: forget `openRequest`, and give the error of the spec with `value: { ok: false, answer }`.
+7. Read the side again: when `dependencies[name]` equals `range` (a person added it by hand during the wait), forget `openRequest` and go to step 8 with `unchanged: true`. Else send `packages/add` through the port (`submit` of `change.ts` with its refusal texts), and set `stage: 'installing'`, `addSeq`, and `installDeadline` (now + 360 s) in `openRequest`. Wait for the install (D5) until the deadline of the call or `installDeadline`. At the deadline of the call, return `pending` (stage `installing`) and keep `openRequest`. At the end of the install, or at `installDeadline`, forget `openRequest`.
 8. The result (D4).
 
-The result `pending` is not an error: `structuredContent: { ok: false, pending: true, seq, name, side }` and the text `The person has not answered yet. Call addPackage again with the same input to keep waiting.` The request still expires after 10 minutes in total (D6), so a call that joins an expired request gives the error of `expired`.
+The result `pending` is not an error: `structuredContent: { ok: false, pending: true, stage, seq, name, side }`. For the stage `waiting`, the text is `The person has not answered yet. Call addPackage again with the same input to keep waiting.` For the stage `installing`, the text is `The install has not ended yet. Call addPackage again with the same input to keep waiting.` The expiry of 10 minutes after `agent/ask` (D6) applies to the wait for the person only, so a call that joins an expired request gives the error of `expired`. The install runs to its own limit of 360 s, and a call that joins it gives the result of the install.
 
 The value of a success:
 
@@ -94,15 +94,15 @@ With an install script, `warnings` holds the line of the spec. With `types: "non
 
 ### D5: The waits of a tool
 
-- `waitForAnswer(port, wish, seq, closed)`: subscribe to the port, read the part `agent` after each `applied` event and at the start, and end when the request is not `waiting`, when the session closes (`closed` is a new promise of the session, `ToolContext.whenClosed`), or after `pendingLimitMs` (default `PENDING_LIMIT_MS` = 240000; `ToolServerOptions.pendingLimitMs` for tests). The end after `pendingLimitMs` gives the result `pending` (D3). The agent subsystem owns the limit of 10 minutes in total (D6).
-- `waitForInstall(port, after, closed, limitMs = 360000)`: end at the first state of the part `packages` from an input with `seq > after` whose `install.status` is `installed` or `failed`, or `needed` (a hand edit of the files after the add: the add itself has `seq` equal to `after`, so its own `needed` does not count). #969 D4 reports only when the files of the part still equal the basis, so a report holds the add. A `needed` end gives the error `A person changed the package files during the install, so the install of <name> did not end for this add. Check the Packages panel.` The limit gives `The install did not end in 360 seconds. The package stays in <side>/package.json.`
+- `waitForAnswer(port, wish, seq, closed)`: subscribe to the port, read the part `agent` after each `applied` event and at the start, and end when the request is not `waiting`, when the session closes (`closed` is a new promise of the session, `ToolContext.whenClosed`), or at the deadline of the call (`callLimitMs`, default `CALL_LIMIT_MS` = 240000; `ToolServerOptions.callLimitMs` for tests). The end at the deadline gives the result `pending` (D3). The agent subsystem owns the limit of 10 minutes in total (D6).
+- `waitForInstall(port, after, closed, deadline)`: `deadline` is the earlier of the deadline of the call and `installDeadline` (the default limit of the install is 360000 ms from the add). End at the first state of the part `packages` from an input with `seq > after` whose `install.status` is `installed` or `failed`, or `needed` (a hand edit of the files after the add: the add itself has `seq` equal to `after`, so its own `needed` does not count). #969 D4 reports only when the files of the part still equal the basis, so a report holds the add. A `needed` end gives the error `A person changed the package files during the install, so the install of <name> did not end for this add. Check the Packages panel.` The end at `installDeadline` gives `The install did not end in 360 seconds. The package stays in <side>/package.json.` The end at the deadline of the call gives `pending` (D3).
 - Each wait unsubscribes at the end, also on a close.
 
 ### D6: The agent subsystem
 
 - The reader subscription also takes `agent/ask` and `agent/approve` (applied), and handles both at once, as `agent/stop`, not through the `chain` of `attach.ts` (a wish that runs holds `chain`, so a handling through it would run only after the wish). At an `agent/ask` of the running wish, the subsystem clears the wish timer and keeps the time that is left, and starts the request timer (`approvalLimitMs`, default 600000, `AgentOptions.approvalLimitMs` for tests). At the request timer, it sends `agent/approve { wish, seq, answer: 'expired' }`. At an answer, a stop, a rewind, or the end, it clears the request timer and starts the wish timer again with the time that is left.
 - `changesOf` and `sessions.answer()` skip inputs whose type starts with `agent/`. `changedTargets` of `reply.ts` adds `packages/add` and `packages/remove` by `payload.side`.
-- One call of `addPackage` ends in at most 4 minutes of waiting for the answer (D5), so no call waits 10 minutes with no byte on the connection. The longest call is 30 s view + 240 s wait + 360 s install (630 s). The Claude adapter spawns with `env: { ...process.env, MCP_TOOL_TIMEOUT: '900000' }` (15 minutes, more than 630 s). The fake records `MCP_TOOL_TIMEOUT` in its record (`mcpToolTimeout`).
+- One call of `addPackage` ends about 240 s after its start (D3), whichever stage it is in, so no call has no byte on the connection for more than about 4 minutes. The Claude adapter spawns with `env: { ...process.env, MCP_TOOL_TIMEOUT: '900000' }` (15 minutes, a large margin over the 240 s of a call). The fake records `MCP_TOOL_TIMEOUT` in its record (`mcpToolTimeout`).
 
 ### D7: removePackage
 
@@ -110,8 +110,9 @@ With an install script, `warnings` holds the line of the spec. With `types: "non
 
 ### D8: The cases of #971
 
-- **Timeout:** 10 minutes in total with no answer gives `expired` (D6). A call that waits gets `pending` after 4 minutes (D3) and joins again with the same input; the call that sees `expired` gives the tool result of the spec. The wish goes on.
-- **Pending and join:** a call with the same name, range, and side as the open request joins it: no second request, no refusal. The designer can answer between two calls; the next call reads the answer at once.
+- **Timeout:** 10 minutes in total with no answer gives `expired` (D6). A call gets `pending` at its deadline of 4 minutes (D3) and joins again with the same input; the call that sees `expired` gives the tool result of the spec. The wish goes on.
+- **Pending and join:** a call with the same name, range, and side as the open request joins it: no second request, no second `packages/add`, no refusal. It joins the wait for the person or the running install. The designer can answer between two calls; the next call reads the answer at once, and an install that ended between two calls gives its result at once.
+- **A long install:** a call that is in the install at its deadline gives `pending` with the stage `installing`. The install goes on, and a repeat call gives the final result, or the error at 360 s from the add.
 - **Stop during a wait:** `agent/stop` sets the request `stopped`; the runner closes the session; the wait ends at `whenClosed`; no `packages/add`.
 - **Stop after Allow:** `packages/add` of the wish is a change that stays. The stop ends the tool call and the wish, and the storage goes on with the install. The Packages panel shows the end.
 - **Restart of the workbench:** the part `agent` is not kept over a restart (`createWishList` at each start), so no request waits after a restart and no `packages/add` is sent. A `packages/add` that the record holds stays in the part `packages`.
@@ -164,8 +165,9 @@ export interface PackageView {
 }
 // ViewResult: D2. ToolContext gets `packages?: PackageView`, `packagesPart: string` (default 'packages'),
 // and `whenClosed: Promise<void>`. ToolServerOptions gets `packages?: PackageView` and, for tests,
-// `installLimitMs?: number` and `pendingLimitMs?: number` (default PENDING_LIMIT_MS = 240000).
-// The session keeps `openRequest?: { seq: number; name: string; range: string; side: 'workbench' | 'product' }`.
+// `installLimitMs?: number` and `callLimitMs?: number` (default CALL_LIMIT_MS = 240000).
+// The session keeps `openRequest?: { seq: number; name: string; range: string; side: 'workbench' | 'product';
+//   stage: 'waiting' | 'installing'; addSeq?: number; installDeadline?: number }`.
 
 // @thrashplay/wishem-agent: src/check/checker.ts
 export interface CodeChecker {
@@ -245,7 +247,7 @@ sequenceDiagram
   T->>H: agent/ask (source: wish)
   H-->>R: applied: stop the wish timer, start 10 min
   H-->>P: request waits
-  Note over T,A: after 4 minutes of waiting, the tool gives pending; the agent calls again and joins the request
+  Note over T,A: at 4 minutes after its start (waiting or installing), the call gives pending; the agent calls again and joins
   P->>H: agent/approve allow
   H-->>R: applied: clear, restart the wish timer
   H-->>T: allowed
@@ -265,7 +267,8 @@ sequenceDiagram
 | Registry has no package, or no network  | `view` fails in under 10 s (`ERR_PNPM_META_FETCH_FAIL`); error of the spec; no request | The agent tells the designer      |
 | `view` hangs                            | killed after 30 s; same error with `pnpm view did not end in 30 seconds.`              | Same                              |
 | No version of the range is 24 hours old | error of the spec; no request                                                          | An older range                    |
-| No answer in 4 min of one call          | the result `pending`; the request waits on                                             | The agent calls again, same input |
+| One call lasts 4 min (waiting)          | the result `pending`; the request waits on                                             | The agent calls again, same input |
+| One call lasts 4 min (installing)       | the result `pending`; the install goes on                                              | The agent calls again, same input |
 | No answer in 10 min in total            | `expired`; error; the wish goes on                                                     | The designer sends the wish again |
 | Stop or rewind during the wait          | `stopped`; no `packages/add`                                                           | None needed                       |
 | Install fails after Allow               | error with message and lines; the add stays                                            | `removePackage`, or undo          |
@@ -349,7 +352,7 @@ All results are the results after the change; no step exists on `main`. The auto
 9. Rewind with a link client to the position after the `agent/ask` of step 3 and before its `agent/approve`. Result: the turn shows no **Allow**, and the request is `Not answered: typed 1.0.0 (product).`; the record after the rewind holds no new `packages/add`. Rewind to the end position of step 3. Result: `Allowed: typed 1.0.0 (product).` again.
 10. Send a wish whose fake calls `addPackage` for `noise` and, at once, a second `addPackage` for `png` (the fake sends both calls without a wait). Result: the second gives the refusal of a second request; one request shows.
 11. Send a wish whose fake calls `removePackage` for `typed` after `Count.ts` imports it again. Result: the warning names `scripts/Count.ts`; no request shows; `Installed`.
-12. Start a workbench with `WISHEM_TEST_PENDING_LIMIT_MS=1000`. Send a wish whose fake calls `addPackage` for `noise` `^1.0.0` on the product, and when the first result is `pending`, calls it again with the same input. Wait for the record of the first result (`pending`, the text `The person has not answered yet. Call addPackage again with the same input to keep waiting.`), then select **Allow**. Result: the second call joins (the record holds one `agent/ask`, and no second request shows); after the answer it gives `version` `1.0.0` and `install` `installed`; the record holds one `packages/add`.
+12. Start a workbench with `WISHEM_TEST_CALL_LIMIT_MS=1000`, and hold the install with `holdInstall` of #969 (the test sets it). Send a wish whose fake calls `addPackage` for `noise` `^1.0.0` on the product, and calls it again with the same input after each `pending` result, at most 4 times. Wait for the record of the first result (`pending`, `stage` `waiting`, the text `The person has not answered yet. Call addPackage again with the same input to keep waiting.`), then select **Allow**. Result: the next call joins (the record holds one `agent/ask`, and no second request shows); after 1 s it gives `pending` with `stage` `installing` and the text `The install has not ended yet. Call addPackage again with the same input to keep waiting.`; the record holds one `packages/add`. Release the hold. Result: the next call joins the install (still one `packages/add`) and gives `version` `1.0.0` and `install` `installed`.
 13. Manual step with the real model (not automated): `wishem workbench` with the real `claude` command; send "make the color fill change with smooth noise". Result: the agent reads the topic `packages`, asks for `simplex-noise`, the request shows the real size, and after **Allow** the agent writes a product script that imports it. Wait 9 minutes before **Allow** once. Result: each call of `addPackage` ends with `pending` after 4 minutes, the agent calls it again, and the call after **Allow** gives the version.
 
 ## Open work in the same files
