@@ -107,6 +107,8 @@ describe('newProject', () => {
         `  cd ${target}`,
         '  wishem build --product product/model --product-scripts product/scripts --product-views product/views/react --name my-game --out build/my-game',
         '',
+        'To build again to the same folder, add --replace to the build command.',
+        '',
       ].join('\n'),
     )
   })
