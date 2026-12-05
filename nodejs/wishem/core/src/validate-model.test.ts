@@ -16,6 +16,7 @@ const FLD5 = 'fld_44444444-5555-4666-8777-888888888888'
 const FLD6 = 'fld_55555555-6666-4777-8888-000000000006'
 const FLD7 = 'fld_55555555-6666-4777-8888-000000000007'
 const FLD8 = 'fld_55555555-6666-4777-8888-000000000008'
+const FLD9 = 'fld_55555555-6666-4777-8888-000000000009'
 const ENT3 = 'e_bbbbbbbb-cccc-4ddd-8eee-ffffffffffff'
 const MISSING = 'e_00000000-0000-4000-8000-000000000000'
 const CT3 = 'ct_55555555-6666-4777-8888-999999999999'
@@ -117,7 +118,7 @@ describe('validateModel', () => {
       expect(problems[0]?.message).toContain('title')
       expect(problems[0]?.message).toContain('has the type "date"')
       expect(problems[0]?.message).toBe(
-        'Field "title" of Component type "AppBar" has the type "date", but the types are "string", "number", "boolean", "reference", "reference-list", "bytes", "asset", "component"',
+        'Field "title" of Component type "AppBar" has the type "date", but the types are "string", "number", "boolean", "reference", "reference-list", "bytes", "asset", "asset-list", "component"',
       )
     })
 
@@ -130,10 +131,11 @@ describe('validateModel', () => {
         { id: FLD5, label: 'e', type: 'reference-list' },
         { id: FLD6, label: 'f', type: 'bytes', accept: ['image/*'] },
         { id: FLD7, label: 'g', type: 'asset' },
-        { id: FLD8, label: 'h', type: 'component' },
+        { id: FLD8, label: 'h', type: 'asset-list' },
+        { id: FLD9, label: 'i', type: 'component' },
       ]
       const result = validateModel(model([appBar({ fields })], []))
-      expect(FIELD_TYPES).toHaveLength(8)
+      expect(FIELD_TYPES).toHaveLength(9)
       expect(result.ok && result.model.definitions[0]?.fields.map((field) => field.type)).toEqual(
         FIELD_TYPES as unknown as string[],
       )
@@ -1452,7 +1454,7 @@ describe('validateModel: bytes and asset fields', () => {
       expect(problems).toHaveLength(1)
       expect(problems[0]?.path).toEqual(['definitions', 0, 'fields', 0, 'requires'])
       expect(problems[0]?.message).toBe(
-        'Field "owner" of Component type "AppBar" has `requires`, but only a field of the type "asset" or "component" has it',
+        'Field "owner" of Component type "AppBar" has `requires`, but only a field of the type "asset", "asset-list", or "component" has it',
       )
     })
 
@@ -1511,7 +1513,7 @@ describe('validateModel: component fields', () => {
       const bad = { id: CT, label: 'AppBar', fields: [{ id: FLD, label: 'title', type: 'string', requires: [] }] }
       const problems = errors({ definitions: [bad], entities: [] })
       expect(problems[0]?.message).toBe(
-        'Field "title" of Component type "AppBar" has `requires`, but only a field of the type "asset" or "component" has it',
+        'Field "title" of Component type "AppBar" has `requires`, but only a field of the type "asset", "asset-list", or "component" has it',
       )
     })
 
@@ -1589,7 +1591,7 @@ describe('validateModel: component fields', () => {
       const problems = errors(defs([{ name: 'a', type: 'date' }]))
       expect(problems[0]?.path).toEqual([...base, 0, 'type'])
       expect(problems[0]?.message).toBe(
-        `${thing} has the type "date" at the index 0 of \`requires\`, but the types are "string", "number", "boolean", "reference", "reference-list", "bytes", "asset", "component"`,
+        `${thing} has the type "date" at the index 0 of \`requires\`, but the types are "string", "number", "boolean", "reference", "reference-list", "bytes", "asset", "asset-list", "component"`,
       )
       expect(validateModel(defs([{ name: 'a', type: 'component' }])).ok).toBe(true)
     })
@@ -1827,6 +1829,293 @@ describe('validateModel: component fields', () => {
         assets: [spriteAsset()],
       }
       expect(warnings(data, [productModel()])).toHaveLength(1)
+    })
+  })
+})
+
+describe('validateModel: asset-list fields', () => {
+  const FIRST = 'a_5f0e1d2c-3b4a-4c5d-9e8f-7a6b5c4d3e2f'
+  const SECOND = 'a_6a1f2e3d-4c5b-4d6e-8f9a-0b1c2d3e4f5a'
+  const THIRD = 'a_7b2a3f4e-5d6c-4e7f-9a0b-1c2d3e4f5a6b'
+  const NONE = 'a_00000000-0000-4000-8000-000000000000'
+  const IMAGE = 'ct_0b6c1f4e-2d3a-4e5f-8a9b-1c2d3e4f5a6b'
+  const GEN = 'ct_2c3d4e5f-6a7b-4c8d-9e0f-1a2b3c4d5e6f'
+  const BYTES = 'fld_1a2b3c4d-5e6f-4a7b-8c9d-0e1f2a3b4c5d'
+  const OUTPUTS = 'fld_3d4e5f6a-7b8c-4d9e-8f0a-1b2c3d4e5f6a'
+  const HASH = 'sha256-e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855'
+  const CG = 'c_9d8c7b6a-5f4e-4d3c-8b2a-1f0e9d8c7b6a'
+
+  const imageType = {
+    id: IMAGE,
+    label: 'Image',
+    fields: [{ id: BYTES, label: 'bytes', type: 'bytes', accept: ['image/*'] }],
+  }
+  const genType = (extra: Record<string, unknown> = {}) => ({
+    id: GEN,
+    label: 'Generator',
+    fields: [{ id: OUTPUTS, label: 'outputs', type: 'asset-list', ...extra }],
+  })
+  const image = () => ({ id: componentId(), type: IMAGE, fields: { [BYTES]: HASH } })
+  const asset = (id: string, withImage = true) => ({ id, components: withImage ? [image()] : [] })
+  const generator = (value: unknown, id = ENT) => ({
+    id,
+    components: [{ id: CG, type: GEN, fields: value === undefined ? {} : { [OUTPUTS]: value } }],
+  })
+  const data = (
+    value: unknown,
+    extra: Record<string, unknown> = {},
+    assets: unknown[] = [asset(FIRST), asset(SECOND)],
+  ) => ({
+    definitions: [imageType, genType(extra)],
+    entities: [generator(value)],
+    assets,
+  })
+  const THING = `Entity ${ENT} has the field "outputs" of "Generator", which`
+  const PATH = ['entities', 0, 'components', 0, 'fields', OUTPUTS]
+
+  describe('a value is a list of asset IDs', () => {
+    it('accepts two assets and keeps the order', () => {
+      const result = validateModel(data([SECOND, FIRST]))
+      expect(result.ok && result.model.entities[0]?.components[0]?.fields).toEqual({ [OUTPUTS]: [SECOND, FIRST] })
+    })
+
+    it('accepts an empty list as a value that differs from no value', () => {
+      const empty = validateModel(data([]))
+      expect(empty.ok && empty.model.entities[0]?.components[0]?.fields).toEqual({ [OUTPUTS]: [] })
+      const none = validateModel(data(undefined))
+      expect(none.ok && none.model.entities[0]?.components[0]?.fields).toEqual({})
+    })
+
+    it('shares no array with the input', () => {
+      const list = [FIRST]
+      const result = validateModel(data(list))
+      expect(result.ok && result.model.entities[0]?.components[0]?.fields[OUTPUTS]).not.toBe(list)
+    })
+
+    it('names the entity, the field, and the type for a value that is not a list', () => {
+      const problems = errors(data(FIRST))
+      expect(problems).toHaveLength(1)
+      expect(problems[0]?.path).toEqual(PATH)
+      expect(problems[0]?.message).toBe(
+        `Entity ${ENT} has the value "${FIRST}" for the field "outputs" of "Generator", but the type of the field is "asset-list"`,
+      )
+    })
+
+    it('names the prefix a_ for the ID of an entity at the index 0', () => {
+      const problems = errors(data([ENT]))
+      expect(problems).toHaveLength(1)
+      expect(problems[0]?.path).toEqual([...PATH, 0])
+      expect(problems[0]?.message).toBe(
+        `${THING} has an item at the index 0 that has the ID "${ENT}" with the prefix "e_", but the prefix "a_" is necessary`,
+      )
+    })
+
+    it('names the ID and the index for an item that no asset has', () => {
+      const problems = errors(data([FIRST, NONE]))
+      expect(problems).toHaveLength(1)
+      expect(problems[0]?.path).toEqual([...PATH, 1])
+      expect(problems[0]?.message).toBe(
+        `${THING} has an item at the index 1 that refers to the asset "${NONE}", and no asset has that ID`,
+      )
+    })
+
+    it('names the index of an ID that the list holds two times', () => {
+      const problems = errors(data([FIRST, SECOND, FIRST]))
+      expect(problems).toHaveLength(1)
+      expect(problems[0]?.path).toEqual([...PATH, 2])
+      expect(problems[0]?.message).toBe(
+        `${THING} has an item at the index 2 that repeats the ID "${FIRST}" of an earlier item`,
+      )
+    })
+
+    it('accepts a list in an asset that names itself', () => {
+      const sheet = { id: FIRST, components: [{ id: CG, type: GEN, fields: { [OUTPUTS]: [FIRST] } }] }
+      const result = validateModel({ definitions: [genType()], entities: [], assets: [sheet] })
+      expect(result.ok).toBe(true)
+    })
+  })
+
+  describe('requires', () => {
+    it('accepts assets with the required component and keeps requires', () => {
+      const result = validateModel(data([FIRST, SECOND], { requires: IMAGE }))
+      expect(result.ok && result.model.definitions[1]?.fields[0]).toEqual({
+        id: OUTPUTS,
+        label: 'outputs',
+        type: 'asset-list',
+        requires: IMAGE,
+      })
+    })
+
+    it('names the index, the asset, and the label for an item with no such component', () => {
+      const problems = errors(data([FIRST, THIRD], { requires: IMAGE }, [asset(FIRST), asset(THIRD, false)]))
+      expect(problems).toHaveLength(1)
+      expect(problems[0]?.path).toEqual([...PATH, 1])
+      expect(problems[0]?.message).toBe(
+        `${THING} has an item at the index 1 that refers to the asset "${THIRD}", which has no component of the type "Image"`,
+      )
+    })
+
+    it('names the field and requires for a component type that is not defined', () => {
+      const missing = 'ct_00000000-0000-4000-8000-000000000000'
+      const problems = errors(data([], { requires: missing }))
+      expect(problems).toHaveLength(1)
+      expect(problems[0]?.path).toEqual(['definitions', 1, 'fields', 0, 'requires'])
+      expect(problems[0]?.message).toBe(
+        `Field "outputs" of Component type "Generator" requires the component type "${missing}", which is not defined`,
+      )
+    })
+
+    it('names the field and requires for a list', () => {
+      const problems = errors(data([], { requires: [{ name: 'image', type: 'bytes' }] }))
+      expect(problems).toHaveLength(1)
+      expect(problems[0]?.path).toEqual(['definitions', 1, 'fields', 0, 'requires'])
+    })
+  })
+})
+
+describe('validateModel: the time grows with the size of the model', () => {
+  const SIZE = 2000
+  const SEARCHES = ['find', 'findIndex', 'some', 'every', 'filter', 'includes', 'indexOf', 'lastIndexOf'] as const
+  const hex = (prefix: string, index: number, group = '0000-4000-8000-000000000000') =>
+    `${prefix}_${index.toString(16).padStart(8, '0')}-${group}`
+  const assetId = (index: number) => hex('a', index)
+  const IMAGE = 'ct_0b6c1f4e-2d3a-4e5f-8a9b-1c2d3e4f5a6b'
+  const TYPE = 'ct_2c3d4e5f-6a7b-4c8d-9e0f-1a2b3c4d5e6f'
+  const BYTES = 'fld_1a2b3c4d-5e6f-4a7b-8c9d-0e1f2a3b4c5d'
+  const USE = 'fld_3d4e5f6a-7b8c-4d9e-8f0a-1b2c3d4e5f6a'
+  const HASH = 'sha256-e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855'
+
+  /** Counts the items of each search of an array with 100 items or more, while `run` runs. */
+  const countSearched = (run: () => unknown): number => {
+    let count = 0
+    const originals = SEARCHES.map((name) => {
+      const original = Array.prototype[name] as (...args: unknown[]) => unknown
+      Array.prototype[name] = function (this: unknown[], ...args: unknown[]) {
+        if (this.length >= 100) {
+          count += this.length
+        }
+        return original.apply(this, args)
+      } as never
+      return [name, original] as const
+    })
+    try {
+      run()
+    } finally {
+      for (const [name, original] of originals) {
+        Array.prototype[name] = original as never
+      }
+    }
+    return count
+  }
+
+  it('counts less than 5 times the size for 2000 fields and 2000 number values', () => {
+    const fields = Array.from({ length: SIZE }, (_, index) => ({
+      id: hex('fld', index, '0000-4000-8000-000000000001'),
+      label: `field ${index}`,
+      type: 'number',
+    }))
+    const values = Object.fromEntries(fields.map((field, index) => [field.id, index]))
+    const data = {
+      definitions: [{ id: TYPE, label: 'Wide', fields }],
+      entities: [{ id: ENT, components: [{ id: C1, type: TYPE, fields: values }] }],
+    }
+    let result: ReturnType<typeof validateModel> | undefined
+    const count = countSearched(() => {
+      result = validateModel(data)
+    })
+    expect(result?.ok).toBe(true)
+    expect(count).toBeLessThan(SIZE * 5)
+  })
+
+  it('counts less than 5 times the size for 2000 assets and 2000 asset values', () => {
+    const assets = Array.from({ length: SIZE }, (_, index) => ({ id: assetId(index), components: [] }))
+    const entities = Array.from({ length: SIZE }, (_, index) => ({
+      id: hex('e', index),
+      components: [{ id: hex('c', index), type: TYPE, fields: { [USE]: assetId(index) } }],
+    }))
+    const data = {
+      definitions: [{ id: TYPE, label: 'Use', fields: [{ id: USE, label: 'use', type: 'asset' }] }],
+      entities,
+      assets,
+    }
+    let result: ReturnType<typeof validateModel> | undefined
+    const count = countSearched(() => {
+      result = validateModel(data)
+    })
+    expect(result?.ok).toBe(true)
+    expect(count).toBeLessThan(SIZE * 5)
+  })
+
+  it('counts less than 5 times the size for 2000 assets and 2000 asset-list items', () => {
+    const assets = Array.from({ length: SIZE }, (_, index) => ({ id: assetId(index), components: [] }))
+    const data = {
+      definitions: [{ id: TYPE, label: 'Use', fields: [{ id: USE, label: 'uses', type: 'asset-list' }] }],
+      entities: [
+        {
+          id: ENT,
+          components: [{ id: C1, type: TYPE, fields: { [USE]: assets.map((asset) => asset.id) } }],
+        },
+      ],
+      assets,
+    }
+    let result: ReturnType<typeof validateModel> | undefined
+    const count = countSearched(() => {
+      result = validateModel(data)
+    })
+    expect(result?.ok).toBe(true)
+    expect(count).toBeLessThan(SIZE * 5)
+  })
+
+  describe('a repeated ID keeps the first one', () => {
+    const image = (id: string) => ({ id, type: IMAGE, fields: { [BYTES]: HASH } })
+    const types = [
+      { id: IMAGE, label: 'Image', fields: [{ id: BYTES, label: 'bytes', type: 'bytes', accept: ['image/*'] }] },
+      { id: TYPE, label: 'Use', fields: [{ id: USE, label: 'use', type: 'asset', requires: IMAGE }] },
+    ]
+    const A = assetId(1)
+    const user = { id: ENT, components: [{ id: C1, type: TYPE, fields: { [USE]: A } }] }
+
+    it('keeps the message of an asset ID that two assets have', () => {
+      const problems = errors({
+        definitions: types,
+        entities: [user],
+        assets: [
+          { id: A, components: [image('c_00000000-0000-4000-8000-0000000000a1')] },
+          { id: A, components: [] },
+        ],
+      })
+      expect(problems.map((problem) => problem.message)).toEqual([`Asset ${A} has an ID that another asset has`])
+    })
+
+    it('uses the first asset for a use', () => {
+      const withImage = { id: A, components: [image('c_00000000-0000-4000-8000-0000000000a1')] }
+      const bare = { id: A, components: [] }
+      expect(validateModel({ definitions: types, entities: [user], assets: [withImage, bare] }).ok).toBe(false)
+      const problems = errors({ definitions: types, entities: [user], assets: [bare, withImage] })
+      expect(problems.map((problem) => problem.message)).toEqual([
+        `Asset ${A} has an ID that another asset has`,
+        `Entity ${ENT} has the field "use" of "Use", which refers to the asset "${A}", which has no component of the type "Image"`,
+      ])
+    })
+
+    it('uses the first field for a value', () => {
+      const data = {
+        definitions: [
+          {
+            id: TYPE,
+            label: 'Twice',
+            fields: [
+              { id: USE, label: 'first', type: 'number' },
+              { id: USE, label: 'second', type: 'string' },
+            ],
+          },
+        ],
+        entities: [{ id: ENT, components: [{ id: C1, type: TYPE, fields: { [USE]: 'text' } }] }],
+      }
+      const messages = errors(data).map((problem) => problem.message)
+      expect(messages).toContain(
+        `Entity ${ENT} has the value "text" for the field "first" of "Twice", but the type of the field is "number"`,
+      )
     })
   })
 })

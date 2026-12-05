@@ -80,7 +80,7 @@ Terms in each group are in alphabetical order.
 
 **Event** (**Proposed**): Something that happens in a construct at one point in its time. A behavior can respond to an event. A script gets the events `start`, `enable`, `disable`, `time/advance`, `changed`, and `reload` for a component. It also gets a custom event (see **Custom event**). A construct can make a bookmark at an event. An event is not a hub event.
 
-**Field**: One declared value in a component. A field has one of eight types: `string`, `number`, `boolean`, `reference`, `reference-list`, `bytes`, `asset`, or `component`. The value of a `bytes` field is a content hash. A `bytes` field has `accept`, a list of the media types that it accepts. The value of an `asset` field is the ID of an asset. An `asset` field can have `requires`, the ID of a component type that the asset must have. The value of a `component` field is the ID of a component. A `component` field can have `requires`, a list of requirements.
+**Field**: One declared value in a component. A field has one of nine types: `string`, `number`, `boolean`, `reference`, `reference-list`, `bytes`, `asset`, `asset-list`, or `component`. The value of a `bytes` field is a content hash. A `bytes` field has `accept`, a list of the media types that it accepts. The value of an `asset` field is the ID of an asset. An `asset` field can have `requires`, the ID of a component type that the asset must have. The value of an `asset-list` field is a list of IDs of assets, with no ID two times, and its `requires` applies to each item. The value of a `component` field is the ID of a component. A `component` field can have `requires`, a list of requirements.
 
 **ID** (**Agreed** for a component type, a field, an entity, and an asset): The name of a registered thing that code and links use. It does not change. It has a prefix for the kind of thing, an underscore, and a UUID in lowercase. Prefixes: `ct_` for a component type, `fld_` for a field, `e_` for an entity, `a_` for an asset, `c_` for a component.
 
@@ -100,13 +100,13 @@ Terms in each group are in alphabetical order.
 
 **Registry**: The part that reports the definitions. The agent queries it. The registry does not hold the things themselves. The things are in the authored state and the live state. The registry is not a job of the hub. The store holds it (**Proposed**).
 
-**Relation**: A declared field of the type `reference` or `reference-list`. The value of a `reference` is the ID of one entity of the same model. The value of a `reference-list` is a list of such IDs, with no ID two times. Examples: a room contains an entity, and a held item is attached to the hero.
+**Relation**: A declared field of the type `reference` or `reference-list`. The value of a `reference` is the ID of one entity of the same model. The value of a `reference-list` is a list of such IDs, with no ID two times. A field of the type `asset-list` is also a relation, but it names assets and not entities. Examples: a room contains an entity, and a held item is attached to the hero.
 
 **Reload**: A load of the changed code of the scripts into a construct that runs. It is an input in the record (`update/reload`). It keeps the live state and sends `reload`, not `start`.
 
 **State**: The authored state and the live state together.
 
-**Use**: A component of an entity or of an asset with an `asset` field that names an asset. The assets section shows the number of uses of each asset. A setting of one use only, such as a flip, is a field of the use. A use reads only the enabled components of an enabled asset.
+**Use**: A component of an entity or of an asset with an `asset` field that names an asset, or with an `asset-list` field that names the asset in one of its items. Each item of the list is one use. The assets section shows the number of uses of each asset. A setting of one use only, such as a flip, is a field of the use. A use reads only the enabled components of an enabled asset.
 
 ## Time
 
