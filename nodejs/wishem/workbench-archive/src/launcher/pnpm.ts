@@ -20,6 +20,7 @@ export const INSTALL_ARGS: readonly string[] = [
   '--fetch-retry-mintimeout=1000',
   '--fetch-retry-maxtimeout=1000',
   '--reporter=append-only',
+  '--config.minimum-release-age-strict=true',
   '--config.node-linker=isolated',
   '--config.enable-global-virtual-store=false',
   '--config.virtual-store-dir=node_modules/.pnpm',
@@ -33,7 +34,10 @@ export const INSTALL_ARGS: readonly string[] = [
 const DEFAULT_LIMIT_MS = 300_000
 const KILL_AFTER_MS = 5000
 const KEPT_LINES = 20
-const WORKBENCH_STARTS = 'The workbench starts with the packages that node_modules holds.'
+const SENTENCES = {
+  start: 'The workbench starts with the packages that node_modules holds.',
+  run: 'The workbench keeps the packages that node_modules holds.',
+}
 
 /** The file `bin/pnpm.mjs` of the pinned package `pnpm`, and its version. Throws when the package is missing. */
 export const pnpmBin = (): { file: string; version: string } => {
@@ -59,13 +63,32 @@ export interface InstallOptions {
   signal?: AbortSignal
   /** The time in milliseconds after which the install stops. The default is 300000. */
   limitMs?: number
+  /** Adds `--force` after `install`. */
+  force?: boolean
+  /** `start` (the default) or `run` (while the workbench runs): the phase gives the last sentence of each warning. */
+  phase?: 'start' | 'run'
 }
 
+/** The result of an install. Each result that is not ok holds `lines`: the last 20 lines of pnpm that are not empty. */
 export type InstallResult =
   | { ok: true }
-  | { ok: false; reason: 'exit'; code: number | null }
-  | { ok: false; reason: 'limit' | 'signal' }
-  | { ok: false; reason: 'spawn'; message: string }
+  | { ok: false; reason: 'exit'; code: number | null; lines: string[] }
+  | { ok: false; reason: 'limit' | 'signal'; lines: string[] }
+  | { ok: false; reason: 'spawn'; message: string; lines: string[] }
+
+/** The message of a result that is not ok. `limitMs` is the limit of the install (default 300000). */
+export const installMessage = (result: Extract<InstallResult, { ok: false }>, limitMs = DEFAULT_LIMIT_MS): string => {
+  switch (result.reason) {
+    case 'exit':
+      return `pnpm ended with the exit code ${String(result.code)}.`
+    case 'limit':
+      return `The install did not end in ${String(limitMs / 1000)} seconds.`
+    case 'spawn':
+      return `pnpm did not start: ${result.message}.`
+    case 'signal':
+      return 'The install was stopped.'
+  }
+}
 
 const lines = (stream: Readable, onLine: (line: string) => void) => {
   let rest = ''
@@ -86,10 +109,11 @@ const lines = (stream: Readable, onLine: (line: string) => void) => {
  * Never rejects: the result says how the install ended.
  */
 export const installPackages = (options: InstallOptions): Promise<InstallResult> => {
-  const { root, log, signal, limitMs = DEFAULT_LIMIT_MS } = options
+  const { root, log, signal, limitMs = DEFAULT_LIMIT_MS, force = false, phase = 'start' } = options
+  const sentence = SENTENCES[phase]
   const failedToStart = (message: string): InstallResult => {
-    log(`wishem: warning: pnpm did not start: ${message}. ${WORKBENCH_STARTS}`)
-    return { ok: false, reason: 'spawn', message }
+    log(`wishem: warning: pnpm did not start: ${message}. ${sentence}`)
+    return { ok: false, reason: 'spawn', message, lines: [] }
   }
   let bin: { file: string; version: string }
   try {
@@ -98,7 +122,7 @@ export const installPackages = (options: InstallOptions): Promise<InstallResult>
     return Promise.resolve(failedToStart(error instanceof Error ? error.message : String(error)))
   }
   if (signal?.aborted === true) {
-    return Promise.resolve({ ok: false, reason: 'signal' })
+    return Promise.resolve({ ok: false, reason: 'signal', lines: [] })
   }
   log(`wishem: install the packages with pnpm ${bin.version}`)
   return new Promise<InstallResult>((resolve) => {
@@ -109,11 +133,15 @@ export const installPackages = (options: InstallOptions): Promise<InstallResult>
         tail.splice(0, tail.length - KEPT_LINES)
       }
     }
-    const child = spawn(process.execPath, [process.env.WISHEM_TEST_PNPM ?? bin.file, 'install', ...INSTALL_ARGS], {
-      cwd: root,
-      env: process.env,
-      stdio: ['ignore', 'pipe', 'pipe'],
-    })
+    const child = spawn(
+      process.execPath,
+      [process.env.WISHEM_TEST_PNPM ?? bin.file, 'install', ...(force ? ['--force'] : []), ...INSTALL_ARGS],
+      {
+        cwd: root,
+        env: process.env,
+        stdio: ['ignore', 'pipe', 'pipe'],
+      },
+    )
     lines(child.stdout, keep)
     lines(child.stderr, keep)
 
@@ -152,11 +180,11 @@ export const installPackages = (options: InstallOptions): Promise<InstallResult>
     child.on('close', (code) => {
       if (stopped === 'limit') {
         log(
-          `wishem: warning: the install of the packages did not end in ${String(limitMs / 1000)} seconds. ${WORKBENCH_STARTS}`,
+          `wishem: warning: the install of the packages did not end in ${String(limitMs / 1000)} seconds. ${sentence}`,
         )
-        settle({ ok: false, reason: 'limit' })
+        settle({ ok: false, reason: 'limit', lines: [...tail] })
       } else if (stopped === 'signal') {
-        settle({ ok: false, reason: 'signal' })
+        settle({ ok: false, reason: 'signal', lines: [...tail] })
       } else if (code === 0) {
         log('wishem: the packages are installed')
         settle({ ok: true })
@@ -164,8 +192,8 @@ export const installPackages = (options: InstallOptions): Promise<InstallResult>
         tail.forEach((line) => {
           log(`wishem: pnpm: ${line}`)
         })
-        log(`wishem: warning: the install of the packages failed (exit code ${String(code)}). ${WORKBENCH_STARTS}`)
-        settle({ ok: false, reason: 'exit', code })
+        log(`wishem: warning: the install of the packages failed (exit code ${String(code)}). ${sentence}`)
+        settle({ ok: false, reason: 'exit', code, lines: [...tail] })
       }
     })
   })

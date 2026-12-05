@@ -6,6 +6,7 @@ import type { PanelModel } from './components/ProductPanel.js'
 import { ZeroState } from './components/ZeroState.js'
 import type { PagePort } from './tools/page-port.js'
 import { ComponentTypeTool } from './tools/ComponentTypeTool.js'
+import { PackagesTool } from './tools/PackagesTool.js'
 import { ProductTool } from './tools/ProductTool.js'
 import type { ProductViews } from './tools/product-views.js'
 import { ScriptFault } from './tools/ScriptFault.js'
@@ -72,7 +73,7 @@ interface ContentProps extends Omit<BelowProps, 'stage'> {
   productViews: ProductViews | undefined
 }
 
-/** The product panel, with the run area beside it when the port reads a part `constructs`. */
+/** The product panel and the Packages panel, with the run area beside them when the port reads a part `constructs`. */
 const Content = ({ port, input, productViews, selection, onSelection, open, onOpen }: ContentProps) => {
   const constructs = usePart(port, 'constructs') as ConstructList | undefined
   const hasRun = constructs !== undefined
@@ -90,6 +91,7 @@ const Content = ({ port, input, productViews, selection, onSelection, open, onOp
           open={open}
           onOpen={onOpen}
         />
+        <PackagesTool port={port} input={input} />
       </main>
     )
   }
@@ -104,6 +106,7 @@ const Content = ({ port, input, productViews, selection, onSelection, open, onOp
         open={open}
         onOpen={onOpen}
       />
+      <PackagesTool port={port} input={input} />
     </div>
   )
   const run = (

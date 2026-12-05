@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { createWishList } from '@thrashplay/wishem-agent/wishes'
-import { createStore, storeInputs } from '@thrashplay/wishem-core'
+import { createPackages, createStore, storeInputs } from '@thrashplay/wishem-core'
 import { constructInputs, createConstructList, CONSTRUCT_MANAGER_ID } from '@thrashplay/wishem-construct-manager'
 import { createHub, type Hub, type Port } from '@thrashplay/wishem-hub'
 import type { PortReader, ViewProps, ViewTable, ViewTools } from '@thrashplay/wishem-renderer-react'
@@ -445,6 +445,83 @@ describe('Page', () => {
         kind: 'component-type',
         target: 'product',
       })
+    })
+  })
+
+  describe('with the part packages', () => {
+    const packagesHub = (withPackages: boolean, withRun = false): Hub => {
+      const hub = createHub({
+        subsystems: [
+          createStore({ model: { definitions: [definition], entities: state.entities } }),
+          createStore({
+            id: 'product',
+            model: {
+              definitions: [
+                { id: COUNTER_TYPE, label: 'Counter', fields: [{ id: COUNT_FIELD, label: 'count', type: 'number' }] },
+              ],
+              entities: [
+                {
+                  id: SAMPLE_ENTITY,
+                  enabled: true,
+                  components: [comp(SAMPLE_ENTITY, COUNTER_TYPE, { [COUNT_FIELD]: 0 })],
+                },
+              ],
+            },
+          }),
+          ...(withRun ? [createConstructList()] : []),
+          ...(withPackages ?
+            [
+              createPackages({
+                files: {
+                  'workbench/package.json': null,
+                  'product/package.json': JSON.stringify({ dependencies: { noise: '^1.0.0' } }),
+                  'pnpm-lock.yaml': null,
+                },
+                install: { status: 'installed' },
+                installed: { workbench: {}, product: { noise: '1.0.0' } },
+              }),
+            ]
+          : []),
+        ],
+      })
+      hub.start()
+      return hub
+    }
+
+    it('shows no panel Packages with no part packages', () => {
+      draw({ port: packagesHub(false).attach({ id: 'screen', kind: 'output' }), input: undefined, views })
+      expect(container.textContent).not.toContain('Packages')
+    })
+
+    it('shows the panel Packages after the product panel in the main element', () => {
+      draw({ port: packagesHub(true).attach({ id: 'screen', kind: 'output' }), input: undefined, views })
+      const main = container.querySelector('main')
+      const panel = Array.from(main?.querySelectorAll('h2') ?? []).find((h) => h.textContent === 'Packages')
+      expect(panel).toBeDefined()
+      expect(main?.querySelector('nav[aria-label="Entities"]')?.compareDocumentPosition(panel as Node)).toBe(
+        Node.DOCUMENT_POSITION_FOLLOWING,
+      )
+      expect(main?.textContent).toContain('noise')
+    })
+
+    it('shows the panel in the column of the product panel when the page has a run area', () => {
+      draw({ port: packagesHub(true, true).attach({ id: 'screen', kind: 'output' }), input: undefined, views })
+      const aside = container.querySelector('aside[aria-label="Run"]')
+      const panel = Array.from(container.querySelectorAll('main h2')).find((h) => h.textContent === 'Packages')
+      expect(panel).toBeDefined()
+      expect(aside?.contains(panel ?? null)).toBe(false)
+    })
+
+    it('sends packages/install through the input port', async () => {
+      const hub = packagesHub(true)
+      const input = hub.attach({ id: 'screen-input', kind: 'input' })
+      draw({ port: hub.attach({ id: 'screen', kind: 'output' }), input, views })
+      const reinstall = Array.from(container.querySelectorAll('button')).find((b) => b.textContent === 'Reinstall all')
+      await act(async () => {
+        reinstall?.click()
+        await new Promise((done) => setTimeout(done, 0))
+      })
+      expect(hub.record().map((entry) => entry.type)).toContain('packages/install')
     })
   })
 

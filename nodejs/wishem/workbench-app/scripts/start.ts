@@ -29,8 +29,23 @@ import {
   type ScriptHost,
 } from '@thrashplay/wishem-construct-manager/node'
 import { createConstructList } from '@thrashplay/wishem-construct-manager'
-import { ModelError, type CodePart, type Model } from '@thrashplay/wishem-core'
-import { codeDigests, outsideLinks, scriptPackages, type PackageLink } from '@thrashplay/wishem-scripts/node'
+import {
+  ModelError,
+  type CodePart,
+  type InstalledVersions,
+  type InstallState,
+  type Model,
+  type PackageRef,
+} from '@thrashplay/wishem-core'
+import {
+  codeDigests,
+  ensurePackageFolders,
+  installedVersions,
+  linkWarning,
+  outsideLinks,
+  scriptPackages,
+  type PackageLink,
+} from '@thrashplay/wishem-scripts/node'
 import {
   CODE_ID,
   PRODUCT_BYTES_ID,
@@ -41,6 +56,8 @@ import {
   type AssetWrite,
   type CodeFolders,
   type CodeSync,
+  type ConstructPackages,
+  type PnpmRun,
 } from '@thrashplay/wishem-host-nodejs'
 import { createWritesStore } from '@thrashplay/wishem-update'
 import { describeCounts, formatProblem } from '@thrashplay/wishem-host-nodejs/format'
@@ -52,6 +69,34 @@ import { importPlugin } from './import-bytes.ts'
 import { decodeConstructId, productBytesPlugin } from './product-bytes.ts'
 import { viewTypesLines } from './view-types-report.ts'
 import { logRefusedViewFiles, productViewPairs, viewFilesPlugin } from './view-files.ts'
+
+/** The packages of a project: the start install, and the install that the package storage runs. */
+export interface ProjectPackages {
+  root: string
+  /** The text of `pnpm-workspace.yaml` that the workbench writes. */
+  workspaceText: string
+  /** The result of the start install. */
+  first: PnpmRun
+  /** Runs one install. */
+  install: (options: { force: boolean; signal: AbortSignal }) => Promise<PnpmRun>
+}
+
+const LINK_STOP =
+  'wishem: a package links out of the project after the install. The workbench stops. Remove the package, then start the workbench again.'
+
+/** The first install state of the part `packages`. */
+const firstInstall = (first: PnpmRun): InstallState =>
+  first.ok ? { status: 'installed' }
+  : 'stopped' in first ? { status: 'failed', message: 'The install was stopped.', lines: [] }
+  : { status: 'failed', message: first.message, lines: first.lines }
+
+/** The packages whose version is in both maps and differs. */
+const changedVersions = (before: InstalledVersions, after: InstalledVersions): PackageRef[] =>
+  (['workbench', 'product'] as const).flatMap((side) =>
+    Object.entries(after[side])
+      .filter(([name, version]) => Object.hasOwn(before[side], name) && before[side][name] !== version)
+      .map(([name]) => ({ side, name })),
+  )
 
 export interface WorkbenchOptions {
   /** Default: the model folder of the base workbench. */
@@ -75,6 +120,8 @@ export interface WorkbenchOptions {
   holdScriptsStart?: Promise<void>
   /** The result of `outsideLinks` for the project of the scripts folders. Default: the start walks the folders once for each project. */
   links?: readonly PackageLink[]
+  /** The packages of the project. The workbench keeps the part `packages` with them. Default: no part `packages`. */
+  packages?: ProjectPackages
   /** The folder of the React views and sidecars of the product. Needs `product`. Default: no views. */
   productViews?: string
   /** Default 5173. Use 0 to let the system select a port. */
@@ -125,6 +172,8 @@ export interface Workbench {
   linkUrl: string
   /** The tool server of the agent. */
   tools: ToolServer
+  /** Resolves with the stop line when an install made a link out of the project. Never resolves otherwise. */
+  fatal: Promise<string>
   close(): Promise<void>
 }
 
@@ -573,10 +622,46 @@ export const startWorkbench = async (options: WorkbenchOptions = {}): Promise<Wo
     await scriptHost?.close()
   }
 
+  let resolveFatal: (line: string) => void = () => undefined
+  const fatal = new Promise<string>((resolve) => {
+    resolveFatal = resolve
+  })
+  const projectPackages = options.packages
+  const startLinks = projectPackages === undefined ? [] : (options.links ?? outsideLinks(projectPackages.root))
+  const constructPackages: ConstructPackages | undefined =
+    projectPackages === undefined ? undefined : (
+      {
+        root: projectPackages.root,
+        workspaceText: projectPackages.workspaceText,
+        first: { install: firstInstall(projectPackages.first), installed: installedVersions(projectPackages.root) },
+        install: async ({ force, signal }) => {
+          const { root } = projectPackages
+          const before = installedVersions(root)
+          const run = await projectPackages.install({ force, signal })
+          if (!run.ok && 'stopped' in run) {
+            return { run, installed: before, restart: [] }
+          }
+          ensurePackageFolders(root)
+          const known = new Set(startLinks.map((link) => link.path))
+          const added = outsideLinks(root).filter((link) => !known.has(link.path))
+          if (added.length > 0) {
+            added.forEach((link) => {
+              log(linkWarning(link))
+            })
+            log(LINK_STOP)
+            resolveFatal(LINK_STOP)
+          }
+          const installed = installedVersions(root)
+          return { run, installed, restart: changedVersions(before, installed) }
+        },
+      }
+    )
+
   let construct
   try {
     construct = await startConstruct({
       folder: model,
+      ...(constructPackages === undefined ? {} : { packages: constructPackages }),
       product,
       port: hubPort,
       log,
@@ -761,6 +846,7 @@ export const startWorkbench = async (options: WorkbenchOptions = {}): Promise<Wo
     pageUrl,
     linkUrl: construct.linkUrl,
     tools,
+    fatal,
     close: async () => {
       try {
         try {
@@ -833,9 +919,9 @@ export const runWorkbench = async (
     process.on('SIGINT', stop)
     process.on('SIGTERM', stop)
     const workbench = await startWorkbench(options)
-    const stopWorkbench = () => {
+    const stopWorkbench = (code = 0) => {
       workbench.close().then(
-        () => process.exit(0),
+        () => process.exit(code),
         (error: unknown) => {
           console.error(`wishem: cannot stop: ${String(error)}`)
           process.exit(1)
@@ -848,7 +934,12 @@ export const runWorkbench = async (
         process.removeListener('SIGTERM', other)
       }
     }
-    stopState.run = stopWorkbench
+    stopState.run = () => {
+      stopWorkbench()
+    }
+    void workbench.fatal.then(() => {
+      stopWorkbench(1)
+    })
     if (stopState.requested) {
       stopWorkbench()
     } else if (afterStart !== undefined) {

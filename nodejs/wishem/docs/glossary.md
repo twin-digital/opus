@@ -38,7 +38,7 @@ Terms in each group are in alphabetical order.
 
 **Project**: What a designer makes with Wishem. A project has two parts: the product, and the workbench. The workbench holds one authored model, and that model contains the model of the product. The product knows nothing about the workbench.
 
-**Project packages**: The npm packages that a project installs: the files `pnpm-workspace.yaml`, `workbench/package.json`, `product/package.json`, and `pnpm-lock.yaml`, and the folders `workbench/node_modules/`, `product/node_modules/`, and `node_modules/.pnpm/`. The project is a pnpm workspace with one package for each side. The start of the workbench installs them. No install script runs.
+**Project packages**: The npm packages that a project installs: the files `pnpm-workspace.yaml`, `workbench/package.json`, `product/package.json`, and `pnpm-lock.yaml`, and the folders `workbench/node_modules/`, `product/node_modules/`, and `node_modules/.pnpm/`. The project is a pnpm workspace with one package for each side. The start of the workbench installs them. No install script runs. The part `packages` (`createPackages` of `core`) holds the three files and the **Install state**.
 
 **Side**: The workbench or the product of a project, as a package of the pnpm workspace. A script imports only the packages of its own side (**Agreed**). Not the same as **Model side** and **Presentation side**, which are parts of a model.
 
@@ -228,6 +228,8 @@ Terms in each group are in alphabetical order.
 
 **Input subsystem**: A subsystem that sends inputs to the hub. Only an input subsystem can send an input (**Proposed**). Examples: gamepad, keyboard, the clock.
 
+**Install state**: The field `install` of the part `packages`. Its status is `pending`, `running`, `installed`, `needed`, or `failed`. A change of a package or a request for an install sets `pending`. A hand edit of a package file sets `needed`. The package storage reports `running`, `installed`, and `failed`.
+
 **Joined state** (**Proposed**): The state of a construct that the hub gives to a reader. It has one part for each model subsystem, under the key of that model subsystem. Each part is immutable.
 
 **Link** (**Proposed**): The connection between the process of a hub and a process that does not hold that hub. One link carries the subsystems of one process. A link is a versioned protocol of JSON messages on a WebSocket.
@@ -239,6 +241,8 @@ Terms in each group are in alphabetical order.
 **Model subsystem**: A subsystem that gives the state and the rules of one part of the joined state. The part changes only when the hub applies an input, and the same inputs give the same state. A model subsystem is a pure function: it gets its part and an input, and it returns the new part. A model library that holds its own state is a second form (**Proposed**). Examples: the store, the `time` subsystem, physics.
 
 **Output subsystem**: A subsystem that only reads. It shows or plays a construct. Examples: renderer, sound.
+
+**Package storage**: The input subsystem `packages-files` that keeps the part `packages` and the package files of a project in agreement. It sends each hand edit of a package file, the lockfile of an install, and the install state and installed versions as inputs. Only it can send `packages/set-files`, `packages/lock`, and `packages/report`.
 
 **PixiJS view** (**Proposed**): The kind of view that the PixiJS renderer runs: a file with a default export of `create` and `update`, and a sidecar of the kind `pixi`. A PixiJS view makes one display object for each component of its component type.
 
