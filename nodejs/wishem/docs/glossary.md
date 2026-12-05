@@ -50,9 +50,9 @@ Terms in each group are in alphabetical order.
 
 ## The model
 
-**Asset**: A thing in a model that is not live: it gets no event, it has no place in the model order, and no renderer draws it. An asset is the ordered list of its components, and it has the flag **enabled**. A field of the type `asset` names it, and a renderer draws that use. An asset comes from an import of a file, or from a tool of the page that sends `product/add-asset`. The agent has no tool that adds an asset. Examples: an image, a sprite sheet, a palette. A room layout is not an asset: it is content of the world, entities that an asset prompt makes.
+**Asset**: A thing in a model that is not live: it gets no event, it has no place in the model order, and no renderer draws it. An asset is the ordered list of its components, and it has the flag **enabled**. A field of the type `asset` names it, and a renderer draws that use. An asset comes from an import of a file, or from a tool of the page that sends `product/add-asset`. Each model has its own assets: the workbench model and the product model. The agent adds an asset with `putImage` and `addAsset`, with the target `workbench` or `product`. Examples: an image, a sprite sheet, a palette. A room layout is not an asset: it is content of the world, entities that an asset prompt makes.
 
-**Asset file**: The file in `assets/` of a model folder that holds the current bytes of the `bytes` values of assets with one hash, with a name that a person can read. A person can edit it, also while no construct runs, and the storage subsystem sends the new hash. An import of bytes that no asset file holds writes a new asset file with the stem of the file name. An import of equal bytes writes no new asset file.
+**Asset file**: The file in `assets/` of a model folder, of the workbench or of the product, that holds the current bytes of the `bytes` values of assets with one hash, with a name that a person can read. A person can edit it, also while no construct runs, and the storage subsystem sends the new hash. An import of bytes that no asset file holds writes a new asset file with the stem of the file name. An import of equal bytes writes no new asset file.
 
 **Asset file map**: The file `asset-files.json` at the root of a model folder, next to `state.json`. It ties each asset file to the asset, the component, and the field of each value that it holds. It holds no hash. Git holds it.
 
@@ -216,7 +216,7 @@ Terms in each group are in alphabetical order.
 
 **Godot view** (**Proposed**): The kind of view that the Godot renderer runs, with a sidecar of the kind `godot`. A Godot view makes one node for each component of its component type. Rule R17 gives each renderer its own kind of view, as for the PixiJS view.
 
-**Hidden store**: The folder `.wishem/blobs/` of a model folder, in the cache of the workbench: the bytes of each hash in `blobs/<hash>`. Only the storage subsystem reads and writes it. An import puts the bytes of a file in it. It is a local cache: a start needs only `state.json`, `definitions/`, and `assets/`.
+**Hidden store**: The folder `.wishem/blobs/` of a model folder, of the workbench or of the product, in the cache of the workbench: the bytes of each hash in `blobs/<hash>`. Only the storage subsystem reads and writes it. An import puts the bytes of a file in it. It is a local cache: a start needs only `state.json`, `definitions/`, and `assets/`.
 
 **Hub**: The part of a construct that connects the subsystems. Each subsystem communicates only with the hub. The hub joins the model data that the model subsystems hold, and gives that data to each subsystem that asks. The hub carries hub events, and it keeps the ordered record of inputs that rewind and replay use. A job belongs in the hub only if a subsystem cannot do it.
 

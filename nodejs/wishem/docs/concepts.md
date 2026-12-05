@@ -112,6 +112,8 @@ A renderer gets the bytes in two steps. The hash comes through the link, as the 
 
 The file `asset-files.json` ties each asset file to the asset, the component, and the field of its values. At a start, `state.json` is the truth: the start reads the file of each entry, and a file with a hash that differs from `state.json` is a new version that the first scan sends. A person can save an asset file while no construct runs. A start needs only `state.json`, `definitions/`, `assets/`, and `asset-files.json`. The hidden store is not necessary for a start, but it is the source of a missing asset file.
 
+Each model has its own assets. The workbench model keeps its assets, the asset files, `asset-files.json`, and the hidden store in its model folder, with a product and with no product. A field of the type `asset` or `asset-list` names only an asset of its own model, and its select lists only the assets of that model. A person can edit an asset file in each model folder by hand.
+
 An asset is not content of the world. A room layout is entities, and an asset prompt makes it. (**Agreed**)
 
 The agent makes an image with the tool `putImage`. The tool takes a grid of pixels (`pixels`), which gives a PNG, or SVG text (`svg`). It keeps the bytes and gives the hash. The agent then adds the asset with `addAsset`, and an entity or an asset uses it. A sprite uses `pixels`, because PixiJS and Godot draw no SVG image. The topic `assets` of the guide tells the agent this rule. (**Proposed**)
