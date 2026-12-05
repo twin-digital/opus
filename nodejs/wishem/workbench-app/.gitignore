@@ -57,6 +57,11 @@
 .e2e-asset-list-model-*/
 .e2e-asset-list-product-*/
 .e2e-asset-list-wb-views/
+.e2e-stage-fit-model-*/
+.e2e-stage-fit-product-*/
+.e2e-stage-fit-scripts-*/
+.e2e-stage-fit-views-*/
+.e2e-stage-fit-wb-views/
 .e2e-packages-model-*/
 .e2e-packages-product-*/
 .e2e-packages-scripts-*/

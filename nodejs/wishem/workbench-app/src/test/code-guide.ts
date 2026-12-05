@@ -260,7 +260,7 @@ export const startGuide = async (folders: GuideFolders, extra: Partial<Workbench
 export interface Driven {
   workbench: Client
   play: Client
-  /** Sends one `time/advance` to `play`. Gives the change of the count. */
+  /** Sends one `time/advance` to `play`. Waits for the report of the send. Gives the change of the count. */
   advance: () => Promise<number>
   /** Changes the title. Gives the change of `renames`. */
   rename: (value: string) => Promise<number>
@@ -295,6 +295,17 @@ export const drive = async (guide: Guide): Promise<Driven> => {
         throw new Error(`send failed: ${JSON.stringify(sent)}`)
       }
       await guide.until(() => countOf(play) !== before, 'the change of the count')
+      // The construct manager records a `constructs/report` with `lastSend` after the send.
+      const seq = (sent as { seq: number }).seq
+      await guide.until(
+        () =>
+          workbench.applied.some(
+            (input) =>
+              input.type === 'constructs/report' &&
+              (input.payload as { lastSend?: { seq: number } }).lastSend?.seq === seq,
+          ),
+        'the report of the send',
+      )
       return countOf(play) - before
     },
     rename: async (value) => {

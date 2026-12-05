@@ -2,6 +2,7 @@ import { Button } from '../../../components/Button.js'
 import { RunBar } from '../../../components/RunBar.js'
 import type { RunControl, RunState } from '../../../components/run-bar-types.js'
 import { StageFrame } from '../../../components/StageFrame.js'
+import { StageRefusal } from '../../../components/StageRefusal.js'
 import { Specimen } from '../../Specimen.js'
 
 const controls = (...names: RunControl[]): ReadonlySet<RunControl> => new Set(names)
@@ -41,7 +42,8 @@ const FAILED_RELOAD_LINE =
   "The scripts cannot be loaded again: Count.ts: the code file cannot be loaded: SyntaxError: Unexpected token '}'. The construct runs the earlier code."
 
 /**
- * The button of the run bar, the run bar, and the stage frame.
+ * The button of the run bar, the run bar, and the stage frame. A picture that is larger than the stage scrolls in the
+ * stage frame.
  */
 export const RunControls = () => (
   <>
@@ -150,6 +152,22 @@ export const RunControls = () => (
         <StageFrame>
           <div className='h-[180px] w-[320px] bg-accent' />
           <p className='text-fg'>Count 7</p>
+        </StageFrame>
+      </div>
+    </Specimen>
+    <Specimen label='Stage, refused input'>
+      <div className='w-[672px] p-4'>
+        <StageFrame>
+          <div className='h-[180px] w-[320px] bg-accent' />
+          <p className='text-fg'>Count 7</p>
+        </StageFrame>
+        <StageRefusal shown />
+      </div>
+    </Specimen>
+    <Specimen label='Stage, a picture larger than the stage'>
+      <div className='flex h-[300px] w-[672px] flex-col p-4'>
+        <StageFrame>
+          <div className='h-[480px] w-[900px] bg-accent' />
         </StageFrame>
       </div>
     </Specimen>

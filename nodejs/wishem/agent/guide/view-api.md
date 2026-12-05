@@ -77,6 +77,8 @@ Each call gives a promise that never rejects. The promise has an outcome:
 - `reason: 'unknown'`: the link ended before the result. The renderer does not send the input again.
 - `reason: 'failed'`: the hub failed to apply the input.
 
+A view of the workbench can use `setField` like this. A view of the product uses `wishem.send` for a player input (see "A player input").
+
 This view changes its title when the person presses the button:
 
 ```tsx
@@ -153,7 +155,57 @@ const Picture = ({ image, wishem }: Props) => {
 export default Picture
 ```
 
-A renderer with no input port gives `not-permitted` for each call that sends. The stage of the workbench gives the views of the product no input port, so a view of the product sends no change there.
+A renderer with no input port gives `not-permitted` for each call that sends. The stage of the workbench takes only the custom event of `wishem.send`. See "A player input".
+
+## A player input
+
+A player input is a click, a key, or a pointer event in a view of the product. A view sends each player input with `wishem.send(name)`. The script of the component type has a handler with the same name, and the handler changes the values. Then the game works on the stage and in a build.
+
+- Never use `wishem.setField` or `wishem.submit` for a player input. The stage takes only `update/send`. It refuses each other input with `not-permitted`, and the game does nothing.
+- Write the view and the script in the same wish. A custom name has lowercase letters, digits, and hyphens.
+- Tell the designer which custom event each input uses.
+
+This view of a cell sends the custom event `place-mark` when the player clicks it:
+
+```tsx
+import type { ViewTools } from '@thrashplay/wishem-renderer-react'
+
+interface Values {
+  mark: string
+}
+
+interface Props {
+  mark: string | undefined
+  wishem: ViewTools<Values>
+}
+
+const Cell = ({ mark, wishem }: Props) => (
+  <button
+    type='button'
+    onClick={() => {
+      void wishem.send('place-mark')
+    }}
+  >
+    {mark}
+  </button>
+)
+
+export default Cell
+```
+
+The handler `place-mark` of the script puts an X in an empty cell:
+
+```ts
+import type { Script } from '@thrashplay/wishem-scripts'
+
+interface Props {
+  readonly mark: string | undefined
+}
+
+export default {
+  'place-mark': ({ mark }) => (mark === undefined || mark === '' ? { mark: 'X' } : undefined),
+} satisfies Script<Props, 'place-mark'>
+```
 
 ## A nested entity
 

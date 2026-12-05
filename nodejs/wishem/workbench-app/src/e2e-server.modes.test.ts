@@ -37,6 +37,15 @@ describe('e2e-server workbench views folders', () => {
     expect(source).toContain("'/__wish-box-syncs'")
   })
 
+  it('has a mode for the stage fit with its own port and its own folders', () => {
+    expect(modes.find((mode) => mode.flag === 'withStageFit')?.name).toBe('stage-fit')
+    expect(source).toMatch(/withStageFit \? 4201/)
+    for (const name of ['model', 'product', 'scripts', 'views']) {
+      expect(source).toContain(`mkdtemp(resolve(root, '.e2e-stage-fit-${name}-'))`)
+      expect(ignored).toContain(`.e2e-stage-fit-${name}-*/`)
+    }
+  })
+
   it('has a mode for the component type panel with its port, its folders, and the routes of the wish box', () => {
     expect(modes.find((mode) => mode.flag === 'withTypePanel')?.name).toBe('type-panel')
     expect(source).toMatch(/withTypePanel \? 4200/)

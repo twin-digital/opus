@@ -86,3 +86,55 @@ test('step 11: a product view on the stage sends reset and the count goes back t
     workbench.close()
   }
 })
+
+test('step 11: a product view on the stage that sets a field gets a visible message and no change', async ({
+  page,
+}) => {
+  const workbench = await openLink(await webSocketChannel(new WebSocket(LINK)), [{ id: 'guide', kind: 'input' }])
+  const manager: Port = workbench.ports.guide
+  const entry = () => (manager.read().constructs as ConstructList).constructs.play as ConstructEntry | undefined
+  let probe: Awaited<ReturnType<typeof openLink>> | undefined
+  try {
+    await page.goto('/')
+    const area = page.getByRole('complementary', { name: 'Run' })
+    const stage = area.getByRole('region', { name: 'Stage' })
+    const message = area.getByRole('status', { name: 'Stage message' })
+    const control = (name: string) =>
+      area.getByRole('toolbar', { name: 'Product controls' }).getByRole('button', { name, exact: true })
+    await control('Run').click()
+    await until(manager, 'play runs with a link', () => entry()?.status === 'running' && entry()?.link !== undefined)
+    probe = await openLink(await webSocketChannel(new WebSocket(entry()?.link ?? '')), [
+      { id: 'probe', kind: 'output' },
+    ])
+    const play = probe.ports.probe
+    await until(play, 'a count of 1 or more', () => countOf(play) >= 1)
+    await control('Pause').click()
+    await until(play, 'play paused', () => (play.read().time as { running: boolean } | undefined)?.running === false)
+    await expect(message).toBeEmpty()
+    const paused = countOf(play)
+
+    const setCount = stage.getByRole('button', { name: 'Set count', exact: true })
+    await setCount.click()
+    await expect(message).toHaveText(
+      'The stage takes only custom events. Ask the agent to use a custom event for this input.',
+      { timeout: WAIT_MS },
+    )
+    await setCount.click()
+    // The game keeps the focus.
+    await expect(setCount).toBeFocused()
+    // The next applied tick of play shows that the two refusals did not change the count.
+    await control('Step').click()
+    await until(play, 'a tick after the second press', () => countOf(play) === paused + 1)
+    await expect(stage.locator('p', { hasText: /^Count \d+$/ })).toHaveText(`Count ${paused + 1}`, {
+      timeout: WAIT_MS,
+    })
+    await expect(message.locator('> *')).toHaveCount(1)
+  } finally {
+    probe?.close()
+    if (entry() !== undefined && entry()?.status !== 'stopped') {
+      await manager.submit(constructInputs.stop('play'))
+      await until(manager, 'play stopped', () => entry()?.status === 'stopped').catch(() => undefined)
+    }
+    workbench.close()
+  }
+})
