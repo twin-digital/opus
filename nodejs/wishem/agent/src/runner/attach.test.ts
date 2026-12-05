@@ -174,7 +174,7 @@ describe('a wish with changes', () => {
     async () => {
       const { f, requests } = await start({ calls: [], reply: 'ok' })
       const wish = await f.wish('make the count faster', {
-        place: { kind: 'component-type', target: 'product', componentType: 'ct_6af38bd9' },
+        place: { kind: 'component-type', target: 'product', componentType: 'ct_6af38bd9-a91d-49d9-9370-fa4e6c04769d' },
         selection: ['e_1'],
         turns: [{ wish: 'before', reply: 'after' }],
       })
@@ -183,7 +183,7 @@ describe('a wish with changes', () => {
       expect(requests[0]).toMatchObject({
         wish,
         text: 'make the count faster',
-        place: { kind: 'component-type', target: 'product', componentType: 'ct_6af38bd9' },
+        place: { kind: 'component-type', target: 'product', componentType: 'ct_6af38bd9-a91d-49d9-9370-fa4e6c04769d' },
         selection: ['e_1'],
         turns: [{ wish: 'before', reply: 'after' }],
         tools: { url: f.server.url },
@@ -650,6 +650,169 @@ describe('who reports', () => {
         problems: [{ message: 'Only the agent subsystem can report a wish.' }],
       })
       expect(f.entry(wish)?.status).toBe('done')
+    },
+    TEST_TIMEOUT,
+  )
+})
+
+describe('a wish from the panel of a component type', () => {
+  const COLOR = 'ct_d85ac719-7dd0-45d8-bf98-0da9e6ab0512'
+  const SPRITE = 'ct_c3a7dd89-41cb-4497-bd4f-d1ccb03bdc93'
+  const SIDECAR = 'scripts/Color.script.json'
+  const NEW_TEXT = 'Flicker between cold colors, one time a second.'
+  const place = (componentType: string) => ({ kind: 'component-type', target: 'product', componentType }) as const
+  const colorCode = () => readFile(wishemPath('sample-product/scripts/Color.ts'), 'utf8')
+  const sidecarOf = (f: AgentFixture) => JSON.parse(codeFile(f, SIDECAR) ?? '{}') as Record<string, unknown>
+  const writeColor = async (suffix = '') => ({
+    tool: 'writeScript',
+    arguments: { target: 'product', name: 'Color', code: `${await colorCode()}${suffix}` },
+  })
+  const tagged = {
+    tool: 'reply',
+    arguments: { text: 'Done.', changes: [{ target: 'product', text: 'Colors.' }], assumptions: [] },
+  }
+  const untagged = { tool: 'reply', arguments: { text: 'Done.', changes: [], assumptions: [] } }
+
+  /**
+   * Starts the fixture with an adapter that records the inputs of the record at its start, and then runs the script.
+   */
+  const startRecording = async (script: AgentScript) => {
+    const inner = createScriptedAdapter(script)
+    const starts: { type: string; payload: unknown }[][] = []
+    const bound: { hub?: AgentFixture['hub'] } = {}
+    const adapter: AgentAdapter = {
+      name: 'recording',
+      run: (request, options) => {
+        starts.push((bound.hub?.record() ?? []).map(({ type, payload }) => ({ type, payload })))
+        return inner.run(request, options)
+      },
+    }
+    const rig = await startWith(adapter)
+    bound.hub = rig.f.hub
+    return { ...rig, starts }
+  }
+
+  const codeInputsOf = (inputs: { type: string; payload: unknown }[]) =>
+    inputs.filter((input) => input.type === 'product-code/set-files')
+
+  it(
+    'fails for a type that the product does not have, with the text, and the adapter gets no request',
+    async () => {
+      const id = 'ct_00000000-0000-4000-8000-000000000000'
+      const { f, requests } = await start({ calls: [], reply: 'ok' })
+      const wish = await f.wish('Hold still.', { place: place(id) })
+      const entry = await f.ended(wish)
+      expect(entry).toMatchObject({
+        status: 'failed',
+        problem: { code: 'failed', message: `The component type ${id} is not in the product.` },
+      })
+      expect(requests).toHaveLength(0)
+      expect(wishInputs(f, wish)).toEqual([])
+    },
+    TEST_TIMEOUT,
+  )
+
+  it(
+    'writes only the sidecar with the new stored wish before the first tool call',
+    async () => {
+      const { f, starts } = await startRecording({ calls: [], reply: 'ok' })
+      const before = codeFile(f, 'scripts/Color.ts')
+      const wish = await f.wish(NEW_TEXT, { place: place(COLOR) })
+      await f.ended(wish)
+      const atStart = codeInputsOf(starts[0])
+      expect(atStart).toHaveLength(1)
+      expect(Object.keys((atStart[0].payload as { files: object }).files)).toEqual([SIDECAR])
+      expect(wishInputs(f, wish).map((input) => input.type)).toEqual(['product-code/set-files'])
+      expect(sidecarOf(f).wish).toEqual({ text: NEW_TEXT, by: 'designer' })
+      expect(codeFile(f, 'scripts/Color.ts')).toBe(before)
+    },
+    TEST_TIMEOUT,
+  )
+
+  it(
+    'sends no input for the same stored wish of the designer',
+    async () => {
+      const { f, starts } = await startRecording({ calls: [], reply: 'ok' })
+      const same = (sidecarOf(f).wish as { text: string }).text
+      const wish = await f.wish(same, { place: place(COLOR) })
+      await f.ended(wish)
+      expect(codeInputsOf(starts[0])).toEqual([])
+      expect(wishInputs(f, wish)).toEqual([])
+    },
+    TEST_TIMEOUT,
+  )
+
+  it(
+    'sends no input for a type with no script, and the adapter gets the request',
+    async () => {
+      const { f, starts, requests } = await startRecording({ calls: [], reply: 'ok' })
+      const wish = await f.wish('Hold still.', { place: place(SPRITE) })
+      await f.ended(wish)
+      expect(requests).toHaveLength(1)
+      expect(codeInputsOf(starts[0])).toEqual([])
+      expect(wishInputs(f, wish)).toEqual([])
+    },
+    TEST_TIMEOUT,
+  )
+
+  it(
+    'restores the earlier sidecar and code with one undo',
+    async () => {
+      const { f } = await startRecording({ calls: [await writeColor('// warm\n')], reply: 'ok' })
+      const code = codeFile(f, 'scripts/Color.ts')
+      const sidecar = codeFile(f, SIDECAR)
+      const wish = await f.wish(NEW_TEXT, { place: place(COLOR) })
+      await f.ended(wish)
+      expect(codeFile(f, 'scripts/Color.ts')).not.toBe(code)
+      expect(codeFile(f, SIDECAR)).not.toBe(sidecar)
+      expect((await f.page.submit(agentInputs.undo({ wish }))).ok).toBe(true)
+      await waitFor(f.page, () => (f.part().undo?.status === 'done' ? true : undefined))
+      expect(codeFile(f, SIDECAR)).toBe(sidecar)
+      expect(codeFile(f, 'scripts/Color.ts')).toBe(code)
+    },
+    TEST_TIMEOUT,
+  )
+
+  it(
+    'keeps the earlier wishCode after a stop that follows the start',
+    async () => {
+      const { f } = await startRecording({ calls: [QUERY], reply: 'never', waitAfter: 1 })
+      const earlier = sidecarOf(f).wishCode
+      const wish = await f.wish(NEW_TEXT, { place: place(COLOR) })
+      await waitFor(f.page, () => (f.entry(wish)?.tools.length === 1 ? true : undefined))
+      await f.page.submit(agentInputs.stop(wish))
+      await f.ended(wish)
+      expect(sidecarOf(f)).toMatchObject({ wish: { text: NEW_TEXT, by: 'designer' }, wishCode: earlier })
+    },
+    TEST_TIMEOUT,
+  )
+
+  it(
+    'accepts a reply with the tag after a writeScript with the same code',
+    async () => {
+      const { f } = await startRecording({ calls: [await writeColor(), tagged], reply: 'ok' })
+      const wish = await f.wish(NEW_TEXT, { place: place(COLOR) })
+      expect((await f.ended(wish)).answer).toBeDefined()
+    },
+    TEST_TIMEOUT,
+  )
+
+  it(
+    'accepts a reply with the tag after no writeScript',
+    async () => {
+      const { f } = await startRecording({ calls: [tagged], reply: 'ok' })
+      const wish = await f.wish(NEW_TEXT, { place: place(COLOR) })
+      expect((await f.ended(wish)).answer).toBeDefined()
+    },
+    TEST_TIMEOUT,
+  )
+
+  it(
+    'refuses a reply with no tag after a changed stored wish',
+    async () => {
+      const { f } = await startRecording({ calls: [await writeColor(), untagged], reply: 'ok' })
+      const wish = await f.wish(NEW_TEXT, { place: place(COLOR) })
+      expect((await f.ended(wish)).answer).toBeUndefined()
     },
     TEST_TIMEOUT,
   )

@@ -4,6 +4,9 @@ import { answerProblem } from './tools/reply.js'
 import type { AnswerContext } from './tools/reply.js'
 import { isWishId } from './wish-id.js'
 import { liveInputs } from './runner/undo.js'
+import { storeDesignerWish } from './tools/stored-wish.js'
+import type { StoreWishContext, StoreWishResult } from './tools/stored-wish.js'
+import type { WishPlace } from './wishes/wish-list.js'
 import type { WishAnswer } from './wishes/answer.js'
 
 export class WishSessionError extends Error {
@@ -25,6 +28,11 @@ export interface WishSession {
    * or when the live inputs of the wish no longer pass the check of the reply.
    */
   answer(): WishAnswer | undefined
+  /**
+   * Writes the text of a wish from the panel of a component type as the stored wish of the designer in the script
+   * sidecar of the type. Sends one input at most. Fails when the type is not in the model, or the write is refused.
+   */
+  storeWish(place: Extract<WishPlace, { kind: 'component-type' }>, text: string): Promise<StoreWishResult>
   /** Gives the same promise on each call. */
   close(): Promise<void>
 }
@@ -54,7 +62,7 @@ export interface SessionRegistry {
 export const createSessionRegistry = (
   hub: Hub,
   url: () => string,
-  targets: Pick<AnswerContext, 'stores' | 'codeParts'>,
+  targets: Pick<AnswerContext, 'stores' | 'codeParts'> & Pick<StoreWishContext, 'folders'>,
 ): SessionRegistry => {
   interface Entry {
     session: OpenSession
@@ -96,6 +104,19 @@ export const createSessionRegistry = (
       wish,
       token,
       url: url(),
+      storeWish: (place, text) =>
+        storeDesignerWish(
+          {
+            port,
+            wish,
+            stores: targets.stores,
+            folders: targets.folders,
+            codeParts: targets.codeParts,
+            isOpen: () => isOpen,
+          },
+          place,
+          text,
+        ),
       answer: () => {
         if (kept === undefined) {
           return undefined
