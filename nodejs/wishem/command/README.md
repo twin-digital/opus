@@ -82,6 +82,9 @@ wishem: archive at /tmp/w/sample-product.tar.gz
 | A subcommand that is not known               | The usage lines                                                                              | 2         |
 | `--out` or `<out>.tar.gz` exists             | `wishem: <path> exists. Add --replace to replace an earlier build, or select another --out.` | 1         |
 | `--replace` and `--out` is not a build       | `wishem: <out> is not a Wishem build, so --replace does not remove it`                       | 1         |
+| `--out` is a link                            | `wishem: <out> is a link. Select a folder for --out.`                                        | 1         |
+| `--replace` and `<out>.tar.gz` is a folder   | `wishem: <out>.tar.gz is not an archive, so --replace does not remove it`                    | 1         |
+| `--replace` and an input is in `--out`       | `wishem: <input> is in <out>, so --replace does not remove it`                               | 1         |
 | A model, product scripts, or views that fail | The lines of the problems, and no file                                                       | 1         |
 | A module of the workbench in a bundle        | `wishem: the build holds <module>, which is not part of a product`                           | 1         |
 

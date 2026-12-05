@@ -1,6 +1,6 @@
 import { realpathSync } from 'node:fs'
 import { cp, lstat, mkdir, readdir, readFile, rm, stat, writeFile } from 'node:fs/promises'
-import { basename, dirname, join, resolve } from 'node:path'
+import { basename, dirname, isAbsolute, join, relative, resolve, sep } from 'node:path'
 import { checkProductScripts } from '@thrashplay/wishem-construct-manager/node'
 import { validateModel } from '@thrashplay/wishem-core'
 import type { ByteIndexPart, Model } from '@thrashplay/wishem-core'
@@ -83,19 +83,15 @@ const missingInfo = (path: string) =>
 /** Tells if a path is a regular file, and not a link. */
 const isFile = async (path: string): Promise<boolean> => (await missingInfo(path))?.isFile() === true
 
-/** Tells if a folder is a Wishem product build or is empty. A link is neither. */
-const isReplaceable = async (folder: string): Promise<boolean> => {
-  const info = await lstat(folder)
-  if (!info.isDirectory()) {
-    return false
-  }
-  if ((await readdir(folder)).length === 0) {
-    return true
-  }
-  return (await isFile(join(folder, 'product.json'))) && (await isFile(join(folder, 'run.mjs')))
-}
+/** Tells if a folder is a Wishem product build. `checkOutput` has refused a link before this call. */
+const isBuild = async (folder: string): Promise<boolean> =>
+  (await isFile(join(folder, 'product.json'))) && (await isFile(join(folder, 'run.mjs')))
 
 const checkOutput = async (folder: string, archive: string, replace: boolean): Promise<boolean> => {
+  const folderInfo = await missingInfo(folder)
+  if (folderInfo?.isSymbolicLink() === true) {
+    throw new BuildError('not-build', `wishem: ${folder} is a link. Select a folder for --out.`)
+  }
   let found = false
   for (const path of [archive, folder]) {
     const info = await missingInfo(path)
@@ -112,12 +108,33 @@ const checkOutput = async (folder: string, archive: string, replace: boolean): P
         `wishem: ${path} exists. Add --replace to replace an earlier build, or select another --out.`,
       )
     }
-    if (path === folder && !(await isReplaceable(folder))) {
+    if (path === folder && !(info.isDirectory() && (await isBuild(folder)))) {
       throw new BuildError('not-build', `wishem: ${folder} is not a Wishem build, so --replace does not remove it`)
+    }
+    if (path === archive && !info.isFile() && !info.isSymbolicLink()) {
+      throw new BuildError('not-build', `wishem: ${archive} is not an archive, so --replace does not remove it`)
     }
     found = true
   }
   return found
+}
+
+/** Refuses an input folder that is the output folder or is in it. */
+const checkInputsOutside = async (folder: string, inputs: readonly (string | undefined)[]): Promise<void> => {
+  if ((await missingInfo(folder)) === undefined) {
+    return
+  }
+  const out = realpathSync(folder)
+  for (const input of inputs) {
+    if (input === undefined) {
+      continue
+    }
+    const path = realpathSync(input)
+    const way = relative(out, path)
+    if (way === '' || (way !== '..' && !way.startsWith(`..${sep}`) && !isAbsolute(way))) {
+      throw new BuildError('not-build', `wishem: ${input} is in ${folder}, so --replace does not remove it`)
+    }
+  }
 }
 
 /** Removes the archive and the files of the earlier build. `rm` does not follow a link. */
@@ -332,6 +349,12 @@ export const buildProduct = async (options: BuildProductOptions): Promise<Produc
   log(`wishem: ${describeCounts(model)}`)
 
   if (earlier) {
+    await checkInputsOutside(folder, [
+      options.product,
+      options.productScripts,
+      options.productViews,
+      options.godotViews,
+    ])
     await removeEarlierBuild(folder, archive)
   }
   // The folder is missing or empty here.

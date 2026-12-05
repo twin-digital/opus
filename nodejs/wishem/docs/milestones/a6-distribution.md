@@ -80,7 +80,7 @@ Result: `$WORK` is an empty folder outside the repository, with the folders `out
 2. Build again with the same `--out`. Result: the three lines about the inputs, then this line, and exit code 1. The files of step 1 do not change:
 
    ```text
-   wishem: /.../out/sample-product.tar.gz exists
+   wishem: /.../out/sample-product.tar.gz exists. Add --replace to replace an earlier build, or select another --out.
    ```
 
    When you run this command with `pnpm exec`, pnpm adds its own lines after the error: `undefined`, the folder `nodejs/wishem/workbench:`, and `[ERR_PNPM_RECURSIVE_EXEC_FIRST_FAIL] ...`. These lines come from pnpm, not from `wishem`.
@@ -353,7 +353,7 @@ Run in the project `my-game` of section 7, which now has the sample product.
 
    `ls build/my-game` shows `NOTICE.txt`, `README.txt`, `THIRD-PARTY-NOTICES.txt`, `construct.mjs`, `model`, `page`, `product.json`, and `run.mjs`.
 
-3. Run the command again. Result: the three lines about the inputs, `wishem: /.../build/my-game.tar.gz exists`, and exit code 1.
+3. Run the command again. Result: the three lines about the inputs, `wishem: /.../build/my-game.tar.gz exists. Add --replace to replace an earlier build, or select another --out.`, and exit code 1.
 
 4. Extract and run, as a player does (Node.js 24 and no other tool):
 
@@ -450,7 +450,9 @@ node check.mjs
 Result:
 
 ```text
-true exists [ 'wishem: /.../out/sample-product.tar.gz exists' ]
+true exists [
+  'wishem: /.../out/sample-product.tar.gz exists. Add --replace to replace an earlier build, or select another --out.'
+]
 ```
 
 Delete `check.mjs` after the run. The function `writeWorkbenchArchive` of `workbench-archive` is the function behind section 4. Its errors have the reasons `version`, `not-built`, `exists`, and `version-conflict`.

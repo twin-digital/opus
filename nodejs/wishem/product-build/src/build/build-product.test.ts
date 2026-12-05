@@ -2,7 +2,7 @@
 import { spawn } from 'node:child_process'
 import type { ChildProcess } from 'node:child_process'
 import type { Readable } from 'node:stream'
-import { access, cp, mkdir, mkdtemp, readdir, readFile, rm, symlink, writeFile } from 'node:fs/promises'
+import { access, cp, lstat, mkdir, mkdtemp, readdir, readFile, rm, symlink, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join, relative, resolve } from 'node:path'
 import { createInterface } from 'node:readline'
@@ -501,6 +501,117 @@ describe('buildProduct', () => {
 
     expect(await exists(join(second.folder, 'link'))).toBe(false)
     expect(await readFile(join(outside, 'keep.txt'), 'utf8')).toBe('keep')
+  })
+
+  it.each(['product', 'productScripts', 'productViews', 'godotViews'] as const)(
+    'refuses replace when the input %s is in the output folder, and changes no file',
+    async (option) => {
+      const name = `input-${option}`
+      const options = base(name, { productViews: VIEWS })
+      const first = await buildProduct(options)
+      const sources = { product: MODEL, productScripts: SCRIPTS, productViews: VIEWS, godotViews: VIEWS }
+      const input = join(first.folder, 'inner-input')
+      await cp(sources[option], input, { recursive: true })
+      const before = await names(first.folder)
+
+      const error = await refused({
+        ...options,
+        replace: true,
+        isDockerAvailable: () => true,
+        [option]: input,
+      })
+
+      expect(error.reason).toBe('not-build')
+      expect(error.lines).toEqual([`wishem: ${input} is in ${first.folder}, so --replace does not remove it`])
+      expect(await names(first.folder)).toEqual(before)
+      expect(await exists(first.archive)).toBe(true)
+    },
+    BUILD_MS,
+  )
+
+  it('refuses replace when an input is a link to a folder in the output folder', async () => {
+    const options = base('input-link', { productViews: VIEWS })
+    const first = await buildProduct(options)
+    const outside = join(root, 'input-link-outside')
+    await symlink(join(first.folder, 'model'), outside)
+    const before = await names(first.folder)
+
+    const error = await refused({ ...options, replace: true, product: outside })
+
+    expect(error.reason).toBe('not-build')
+    expect(error.lines).toEqual([`wishem: ${outside} is in ${first.folder}, so --replace does not remove it`])
+    expect(await names(first.folder)).toEqual(before)
+  })
+
+  it('refuses replace when --out is a link to a build, and keeps the target', async () => {
+    const target = await buildProduct(base('link-target', { productViews: VIEWS }))
+    const out = join(root, 'link-to-build')
+    await symlink(target.folder, out)
+    const before = await names(target.folder)
+
+    const error = await refused({ ...base('link-to-build', { productViews: VIEWS }), replace: true })
+
+    expect(error.reason).toBe('not-build')
+    expect(error.lines).toEqual([`wishem: ${out} is a link. Select a folder for --out.`])
+    expect(await names(target.folder)).toEqual(before)
+  })
+
+  it.each([false, true])('refuses --out as a link to an empty folder, replace %s', async (replace) => {
+    const name = `link-empty-${String(replace)}`
+    const target = join(root, `${name}-target`)
+    await mkdir(target)
+    const out = join(root, name)
+    await symlink(target, out)
+
+    const error = await refused({ ...base(name, { productViews: VIEWS }), replace })
+
+    expect(error.reason).toBe('not-build')
+    expect(error.lines).toEqual([`wishem: ${out} is a link. Select a folder for --out.`])
+    expect(await readdir(target)).toEqual([])
+  })
+
+  it.each(['product.json', 'run.mjs'])('refuses replace for a folder with only %s', async (file) => {
+    const name = `only-${file}`
+    const out = join(root, name)
+    await mkdir(out)
+    await writeFile(join(out, file), 'keep')
+
+    const error = await refused({ ...base(name, { productViews: VIEWS }), replace: true })
+
+    expect(error.reason).toBe('not-build')
+    expect(error.lines).toEqual([`wishem: ${out} is not a Wishem build, so --replace does not remove it`])
+    expect(await readdir(out)).toEqual([file])
+  })
+
+  it('removes the link of <out>.tar.gz and keeps the file that it points to', async () => {
+    const options = base('archive-link', { productViews: VIEWS })
+    const first = await buildProduct(options)
+    const user = join(root, 'archive-link-user.txt')
+    await writeFile(user, 'keep')
+    await rm(first.archive)
+    await symlink(user, first.archive)
+
+    const second = await buildProduct({ ...options, replace: true })
+
+    expect(await readFile(user, 'utf8')).toBe('keep')
+    expect(await readFile(second.archive)).not.toEqual(Buffer.from('keep'))
+    expect((await lstat(second.archive)).isFile()).toBe(true)
+  })
+
+  it('refuses replace when <out>.tar.gz is a folder, and keeps its files', async () => {
+    const options = base('archive-dir', { productViews: VIEWS })
+    const first = await buildProduct(options)
+    await rm(first.archive)
+    await mkdir(first.archive)
+    await writeFile(join(first.archive, 'keep.txt'), 'keep')
+    const before = await names(first.folder)
+
+    const error = await refused({ ...options, replace: true })
+
+    expect(error.reason).toBe('not-build')
+    expect(error.lines).toEqual([`wishem: ${first.archive} is not an archive, so --replace does not remove it`])
+    expect(await readdir(first.archive)).toEqual(['keep.txt'])
+    expect(await names(first.folder)).toEqual(before)
   })
 
   it('refuses an archive that exists, and writes no folder', async () => {

@@ -495,7 +495,7 @@ wishem build --product product/model --product-scripts ./product/scripts \
 
 The command removes the archive and the files of the folder after the checks of the model and the product pass. A build that fails in a check keeps the earlier build. A build that fails later, for example in the bundle, leaves no earlier build.
 
-`--replace` removes a folder only when it is empty or holds `product.json` and `run.mjs`. For a different folder, the command changes no file, prints `wishem: <path> is not a Wishem build, so --replace does not remove it`, and ends with exit code 1. The command follows no link in the folder when it removes files.
+`--replace` removes a folder only when it is empty or holds `product.json` and `run.mjs`. For a different folder, the command changes no file, prints `wishem: <path> is not a Wishem build, so --replace does not remove it`, and ends with exit code 1. The command follows no link in the folder when it removes files. `--replace` also removes each file that you added to the folder. The command refuses `--replace` when an input folder (the model, the scripts, or the views) is in the `--out` folder, and when `--out` is a link.
 
 ## Run a build
 
