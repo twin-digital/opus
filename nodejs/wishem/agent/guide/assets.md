@@ -6,10 +6,13 @@ An asset is a thing that an entity uses, such as an image. This topic gives the 
 
 The collection `assets` of a model holds the assets. An asset has the form of an entity: an ID that starts with `a_`, the flag `enabled`, and a list of components. An asset is not live. It gets no event.
 
-Two field types connect the layers.
+Three field types connect the layers.
 
 - A `bytes` value is a content hash: `sha256-` and 64 lowercase hexadecimal digits. The field has `accept`, a list of media types.
 - An `asset` value is the ID of an asset. The field can have `requires`, the ID of a component type that the asset must have.
+- An `asset-list` value is a list of the IDs of assets, in order, with no ID two times. The field can have `requires`, which applies to each asset in the list.
+
+The model of the workbench and the model of the product each have `assets`. `putImage` and `addAsset` with the target `workbench` keep an asset of the workbench with its bytes. A value names only an asset of its own model.
 
 ## The three layers
 

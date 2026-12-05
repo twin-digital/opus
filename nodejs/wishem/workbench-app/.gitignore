@@ -54,6 +54,9 @@
 .e2e-type-panel-scripts-*/
 .e2e-type-panel-views-*/
 .e2e-type-panel-wb-views/
+.e2e-asset-list-model-*/
+.e2e-asset-list-product-*/
+.e2e-asset-list-wb-views/
 .e2e-stage-fit-model-*/
 .e2e-stage-fit-product-*/
 .e2e-stage-fit-scripts-*/

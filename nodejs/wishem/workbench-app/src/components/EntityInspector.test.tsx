@@ -455,6 +455,78 @@ describe('EntityInspector', () => {
     })
   })
 
+  describe('an asset-list field', () => {
+    const HASH = `sha256-${'4'.repeat(64)}`
+    const generator: ComponentTypeDefinition = {
+      id: 'ct_generator',
+      label: 'Generator',
+      fields: [{ id: 'fld_outputs', label: 'outputs', type: 'asset-list' }],
+    }
+    const drawGenerator = (onChange: EntityInspectorProps['onChange'], bytesUrl?: EntityInspectorProps['bytesUrl']) => {
+      draw({
+        entity: {
+          id: 'e_1',
+          name: 'Generator',
+          enabled: true,
+          components: [
+            {
+              id: 'c_gen',
+              definition: generator,
+              enabled: true,
+              values: { fld_outputs: ['a_one'] },
+              targetFields: {
+                fld_outputs: {
+                  assets: [
+                    { id: 'a_one', text: 'Image · a_one', hash: HASH },
+                    { id: 'a_two', text: 'Image · a_two', hash: HASH },
+                  ],
+                },
+              },
+            },
+          ],
+        },
+        onChange,
+        bytesUrl,
+      })
+    }
+    const press = async (selector: string) => {
+      act(() => {
+        container.querySelector<HTMLButtonElement>(selector)?.click()
+      })
+      await act(async () => {
+        await Promise.resolve()
+      })
+    }
+
+    it('gives the row the assets of its field as the options and the items', () => {
+      drawGenerator(undefined, (hash) => `/probe/${hash}`)
+      expect(Array.from(container.querySelectorAll('select option')).map((option) => option.textContent)).toEqual([
+        'Image · a_two',
+      ])
+      expect(container.querySelector('[data-item] img')?.getAttribute('src')).toBe(`/probe/${HASH}`)
+    })
+
+    it('passes add-reference with the component, the field, and the asset', async () => {
+      const onChange = vi.fn(() => Promise.resolve({ saved: true as const }))
+      drawGenerator(onChange, (hash) => hash)
+      await press('[role="group"] button:not([aria-label])')
+      expect(onChange).toHaveBeenCalledExactlyOnceWith('c_gen', 'fld_outputs', {
+        operation: 'add-reference',
+        reference: 'a_two',
+      })
+    })
+
+    it('passes remove-reference with the component, the field, and the asset', async () => {
+      const onChange = vi.fn(() => Promise.resolve({ saved: true as const }))
+      drawGenerator(onChange, (hash) => hash)
+      await press('button[aria-label="Remove Image · a_one"]')
+      expect(onChange).toHaveBeenCalledExactlyOnceWith('c_gen', 'fld_outputs', {
+        operation: 'remove-reference',
+        reference: 'a_one',
+      })
+    })
+  })
+
   it('shows the zero state with no entity', () => {
     draw({ entity: undefined })
     expect(container.textContent).toContain('Inspector')

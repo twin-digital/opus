@@ -592,6 +592,106 @@ describe('ProductPanel', () => {
     })
   })
 
+  describe('an asset-list field', () => {
+    const GEN_TYPE = 'ct_generator'
+    const IMG_TYPE = 'ct_img'
+    const HASH = `sha256-${'5'.repeat(64)}`
+    const ONE = 'a_5f0e1d2c-0001'
+    const TWO = 'a_77aa12bc-0002'
+    const SOUND_ONLY = 'a_99bb34de-0003'
+    const image = (id: string, hash: string) => ({
+      id,
+      enabled: true,
+      components: [{ id: `c_${id}`, type: IMG_TYPE, enabled: true, fields: { fld_b: hash } }],
+    })
+    const withList: Model = {
+      definitions: [
+        {
+          id: IMG_TYPE,
+          label: 'Image',
+          fields: [{ id: 'fld_b', label: 'bytes', type: 'bytes', accept: ['image/png'] }],
+        },
+        { id: 'ct_sound', label: 'Sound', fields: [] },
+        {
+          id: GEN_TYPE,
+          label: 'Generator',
+          fields: [{ id: 'fld_outputs', label: 'outputs', type: 'asset-list', requires: IMG_TYPE }],
+        },
+      ],
+      assets: [
+        image(ONE, HASH),
+        image(TWO, HASH),
+        { id: SOUND_ONLY, enabled: true, components: [comp(SOUND_ONLY, 'ct_sound')] },
+      ],
+      entities: [
+        { id: SWITCH_ENTITY, enabled: true, components: [comp(SWITCH_ENTITY, GEN_TYPE, { fld_outputs: [ONE] })] },
+      ],
+    }
+    const drawList = (props: Partial<ProductPanelProps> = {}) => {
+      draw({ model: withList, scope: [{ store: 'product', model: withList }], selected: SWITCH_ENTITY, ...props })
+    }
+
+    it('shows the item with its thumbnail and an option for each asset that meets requires', () => {
+      drawList({ bytesUrl: (value) => `/probe/${value}` })
+      const row = container.querySelector('[role="group"]')
+      expect(row?.querySelector('[data-item] img')?.getAttribute('src')).toBe(`/probe/${HASH}`)
+      expect(Array.from(row?.querySelectorAll('select option') ?? []).map((option) => option.textContent)).toEqual([
+        'Image · a_77aa12bc',
+      ])
+    })
+
+    it('reads the assets of the model of the panel, not of the last model of the scope', () => {
+      const OTHER = 'a_c0ffee00-0004'
+      const elsewhere: Model = { ...withList, assets: [image(OTHER, HASH)], entities: [] }
+      drawList({
+        scope: [
+          { store: 'store', model: withList },
+          { store: 'product', model: elsewhere },
+        ],
+        source: 'workbench',
+      })
+      const row = container.querySelector('[role="group"]')
+      expect(Array.from(row?.querySelectorAll('select option') ?? []).map((option) => option.textContent)).toEqual([
+        'Image · a_77aa12bc',
+      ])
+      expect(row?.querySelector('[data-item]')?.textContent).toContain('a_5f0e1d2c')
+    })
+
+    it('counts the list item as a use in the assets section', () => {
+      drawList()
+      const section = container.querySelector('section[aria-label="Assets"]')
+      expect(section?.textContent).toContain('1 use')
+    })
+
+    it('calls onChange with add-reference and remove-reference and the three keys', async () => {
+      const onChange = vi.fn(() => Promise.resolve({ saved: true as const }))
+      drawList({ onChange })
+      const comp0 = withList.entities[0]?.components[0]?.id
+      act(() => {
+        Array.from(container.querySelectorAll<HTMLButtonElement>('[role="group"] button'))
+          .find((button) => button.textContent === 'Add')
+          ?.click()
+      })
+      await act(async () => {
+        await Promise.resolve()
+      })
+      expect(onChange).toHaveBeenLastCalledWith({
+        operation: 'add-reference',
+        payload: { component: comp0, field: 'fld_outputs', reference: TWO },
+      })
+      act(() => {
+        container.querySelector<HTMLButtonElement>('[data-item] button')?.click()
+      })
+      await act(async () => {
+        await Promise.resolve()
+      })
+      expect(onChange).toHaveBeenLastCalledWith({
+        operation: 'remove-reference',
+        payload: { component: comp0, field: 'fld_outputs', reference: ONE },
+      })
+    })
+  })
+
   describe('the assets section', () => {
     it('is a section named Assets below the entity list, with the zero state for no asset', () => {
       draw()

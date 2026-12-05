@@ -1,0 +1,22 @@
+{
+  "files": [
+    {
+      "path": "assets/first.png",
+      "asset": "a_1fffffff-0000-4000-8000-000000000001",
+      "component": "c_1fffffff-0000-4000-8000-000000000001",
+      "field": "fld_b2c3d4e5-f6a7-4b8c-9d0e-1f2a3b4c5d6e"
+    },
+    {
+      "path": "assets/second.png",
+      "asset": "a_2fffffff-0000-4000-8000-000000000002",
+      "component": "c_2fffffff-0000-4000-8000-000000000002",
+      "field": "fld_b2c3d4e5-f6a7-4b8c-9d0e-1f2a3b4c5d6e"
+    },
+    {
+      "path": "assets/third.png",
+      "asset": "a_3fffffff-0000-4000-8000-000000000003",
+      "component": "c_3fffffff-0000-4000-8000-000000000003",
+      "field": "fld_b2c3d4e5-f6a7-4b8c-9d0e-1f2a3b4c5d6e"
+    }
+  ]
+}
