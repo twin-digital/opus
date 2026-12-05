@@ -1,6 +1,6 @@
 import { REWIND_INPUT_TYPE } from '@thrashplay/wishem-hub'
 import type { RecordedInput } from '@thrashplay/wishem-hub'
-import { copyNotes } from '../wishes/undo-notes.js'
+import { copyNotes, isPathItem } from '../wishes/undo-notes.js'
 
 /**
  * The live inputs of a record, in the order of the record. A live input is an input that the current position holds.
@@ -25,8 +25,13 @@ export const liveInputs = (record: readonly RecordedInput[]): RecordedInput[] =>
 
 const PREFIXES = ['store/', 'product/', 'code/', 'product-code/', 'bytes/'] as const
 
+const PACKAGE_LATER_TYPES = ['packages/add', 'packages/remove', 'packages/set-files']
+
 const isLaterType = (type: string): boolean =>
-  type === 'constructs/start' || PREFIXES.some((prefix) => type.startsWith(prefix))
+  type === 'constructs/start' ||
+  (type.startsWith('packages/') ?
+    PACKAGE_LATER_TYPES.includes(type)
+  : PREFIXES.some((prefix) => type.startsWith(prefix)))
 
 const pathsOf = (input: RecordedInput): string[] => {
   const files = (input.payload as { files?: unknown } | null)?.files
@@ -52,6 +57,13 @@ const itemsOf = (input: RecordedInput): string[] => {
   if (type.startsWith('product/')) {
     return ['the model of the product']
   }
+  if (type === 'packages/set-files') {
+    return pathsOf(input)
+  }
+  if (type === 'packages/add' || type === 'packages/remove') {
+    const side = (input.payload as { side?: unknown } | null)?.side
+    return [`the packages of the ${side === 'workbench' ? 'workbench' : 'product'}`]
+  }
   if (type.startsWith('bytes/')) {
     return ['the asset bytes']
   }
@@ -71,7 +83,8 @@ export interface LaterChanges {
 
 /**
  * The later changes: the live inputs after `first` with another source than `wish` that change the model, the code,
- * the asset bytes, or the product constructs.
+ * the asset bytes, the package files, or the product constructs. The inputs `packages/lock`, `packages/report`, and
+ * `packages/install` are not later changes.
  */
 export const laterChanges = (live: readonly RecordedInput[], wish: string, first: number): LaterChanges => {
   const items: string[] = []
@@ -82,8 +95,7 @@ export const laterChanges = (live: readonly RecordedInput[], wish: string, first
     }
     seqs.push(input.seq)
     for (const item of itemsOf(input)) {
-      const isPath = item.startsWith('workbench: ') || item.startsWith('product: ')
-      if (isPath || !items.includes(item)) {
+      if (isPathItem(item) || !items.includes(item)) {
         items.push(item)
       }
     }

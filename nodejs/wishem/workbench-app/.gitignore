@@ -57,3 +57,9 @@
 .e2e-asset-list-model-*/
 .e2e-asset-list-product-*/
 .e2e-asset-list-wb-views/
+.e2e-packages-model-*/
+.e2e-packages-product-*/
+.e2e-packages-scripts-*/
+.e2e-packages-views-*/
+.e2e-packages-project-*/
+.e2e-packages-wb-views/

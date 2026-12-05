@@ -61,7 +61,7 @@ A report with an `answer` that is not a `WishAnswer` gives the problem `The repo
 
 `lastTurns(part)` gives the turns for a new wish: the last 6 entries with the status `done`, `stopped`, or `failed`, oldest first. The wish of a turn is the text of the entry. The reply of a turn (`turnReply(entry)`) is the text of the answer, one line `[game] <text>` or `[workbench] <text>` for each change, and the line `Assumptions: <a>; <b>`. With no answer it is the reply, else `The wish failed: <problem>` or `The wish stopped: <problem>`. A stopped entry with no problem adds `The designer stopped this wish.`, and an undone entry adds `The designer undid this wish.` Each text is cut to 2000 characters: the first 1999 characters and `…`, with no split of a surrogate pair.
 
-`copyNotes(items)` gives the notes of an undo: `A copy of each code file stays in .wishem/replaced/.` for a path item, and `The model changes get no copy.` for an item that is not a path and is not `the product constructs`.
+`copyNotes(items)` gives the notes of an undo, in this order: `A copy of each code file stays in .wishem/replaced/.` for a code path item, `A copy of each package file stays in .wishem/replaced/.` for a package file item, and `The model changes get no copy.` for an item that is not a path, not `the product constructs`, and not `the packages of the <side>`.
 
 ```json
 {
@@ -113,7 +113,7 @@ A live input is an input that the current position of the hub holds. An accepted
 
 For a pending undo, the subsystem finds the first live input of the wish (`F`). It refuses the undo with `The record no longer holds the start of the wish, so the wish cannot be undone.` when the `agent/wish` input is not after the start of the record, or when the wish has no live input.
 
-The later changes are the live inputs after `F` of another source whose type starts with `store/`, `product/`, `code/`, `product-code/`, or `bytes/`, or is `constructs/start`. Each item names its target: `workbench: <path>`, `product: <path>`, `the model of the workbench`, `the model of the product`, `the asset bytes`, or `the product constructs`.
+The later changes are the live inputs after `F` of another source whose type starts with `store/`, `product/`, `code/`, `product-code/`, or `bytes/`, or is `constructs/start`, `packages/add`, `packages/remove`, or `packages/set-files`. Each item names its target: `workbench: <path>`, `product: <path>`, `the model of the workbench`, `the model of the product`, `the asset bytes`, or `the product constructs`. A `packages/add` or `packages/remove` gives `the packages of the <side>`. A `packages/set-files` gives one item for each file that it sets (`workbench/package.json`, `product/package.json`, or `pnpm-lock.yaml`). A package file item is a path item, so it shows each time. `packages/lock`, `packages/report`, and `packages/install` are not later changes.
 
 - With later changes and an empty `includeLater`, the undo is `refused` with the items and the `seq` of each later change (`later`, `laterSeqs`). The text ends with the notes of `copyNotes`.
 - With an `includeLater` that is not equal to the `seq` numbers of the later changes, the undo is `refused` again with the new list.

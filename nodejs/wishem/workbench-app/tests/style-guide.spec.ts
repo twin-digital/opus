@@ -3,7 +3,7 @@ import { expect, test, type Locator, type Page } from '@playwright/test'
 
 const sections = ['principles', 'tokens', 'typography'] as const
 /** The groups of specimens of the components section. Each has the test id `components-<group>-<theme>`. */
-const groups = ['forms', 'panels', 'product', 'assets', 'run', 'tabs', 'type-panel', 'wish-box'] as const
+const groups = ['forms', 'panels', 'product', 'assets', 'run', 'tabs', 'type-panel', 'packages', 'wish-box'] as const
 const themes = ['light', 'dark'] as const
 
 const GROUND = { light: 'rgb(247, 247, 250)', dark: 'rgb(18, 18, 34)' }

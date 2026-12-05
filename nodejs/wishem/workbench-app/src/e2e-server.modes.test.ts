@@ -63,6 +63,18 @@ describe('e2e-server workbench views folders', () => {
     expect(source).toContain("'fixtures', 'asset-list', 'model'")
   })
 
+  it('has a mode for the packages with its port, its folders, and its routes', () => {
+    expect(modes.find((mode) => mode.flag === 'withPackages')?.name).toBe('packages')
+    expect(source).toMatch(/withPackages \? 4199/)
+    for (const name of ['model', 'product', 'scripts', 'views', 'project']) {
+      expect(source).toContain(`mkdtemp(resolve(root, '.e2e-packages-${name}-'))`)
+      expect(ignored).toContain(`.e2e-packages-${name}-*/`)
+    }
+    for (const route of ['/__packages-hold', '/__packages-release', '/__packages-info']) {
+      expect(source.match(new RegExp(`'${route}'`, 'g'))).toHaveLength(1)
+    }
+  })
+
   it('ignores the folder of each mode in git', () => {
     for (const mode of modes) {
       expect(ignored).toContain(`.e2e-${mode.name}-wb-views/`)

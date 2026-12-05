@@ -7,8 +7,25 @@ import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { nodeVersionProblem } from './node-version.js'
 import { USAGE } from './usage.js'
-import { parseWorkbenchArgs, prepareProject, runWorkbenchCommand, workbenchOptions } from './workbench.js'
+import {
+  parseWorkbenchArgs,
+  prepareProject,
+  projectPackages,
+  runWorkbenchCommand,
+  workbenchOptions,
+  type ProjectPackages,
+  type ProjectWorkbenchOptions,
+} from './workbench.js'
 import { WORKSPACE_FILES } from './workspace.js'
+
+const started = vi.hoisted((): { options: unknown[] } => ({ options: [] }))
+
+vi.mock('@thrashplay/wishem-workbench-app/scripts/start.js', () => ({
+  runWorkbench: (options: unknown) => {
+    started.options.push(options)
+    return Promise.resolve()
+  },
+}))
 
 const root = '/install/root'
 
@@ -123,6 +140,7 @@ describe('runWorkbenchCommand', () => {
 
 const PACKAGES = join(import.meta.dirname, '..', '..', 'tests', 'fixtures', 'packages')
 const TEST_PNPM = join(import.meta.dirname, '..', '..', 'tests', 'fixtures', 'test-pnpm.mjs')
+const HOLD_FORCE_PNPM = join(import.meta.dirname, '..', '..', 'tests', 'fixtures', 'hold-force-pnpm.mjs')
 const BIN = join(import.meta.dirname, '..', '..', 'bin', 'wishem.js')
 const INSTALLED = 'wishem: the packages are installed'
 const STARTS = 'The workbench starts with the packages that node_modules holds.'
@@ -209,6 +227,7 @@ describe('the start of the workbench with pnpm', () => {
   const prepare = async (root: string, signal?: AbortSignal) => {
     const lines: string[] = []
     let links: unknown
+    let first: unknown
     const outcome = await prepareProject(
       root,
       (line) => {
@@ -218,8 +237,11 @@ describe('the start of the workbench with pnpm', () => {
       (found) => {
         links = found
       },
+      (result) => {
+        first = result
+      },
     )
-    return { outcome, lines, links }
+    return { outcome, lines, links, first }
   }
 
   /** Listens on a Unix socket. The test pnpm tells there that it holds. */
@@ -260,6 +282,23 @@ describe('the start of the workbench with pnpm', () => {
     ])
 
   describe('prepareProject', () => {
+    it(
+      'gives the result of the start install: ok, and the message and the lines of a failure',
+      async () => {
+        const root = await earlierProject()
+        expect((await prepare(root)).first).toEqual({ ok: true })
+        await writeFile(
+          join(root, 'product', 'package.json'),
+          JSON.stringify({ name: 'product', dependencies: { 'is-odd': '1.0.0' } }),
+        )
+        const failed = await prepare(root)
+        expect(failed.first).toMatchObject({ ok: false, message: 'pnpm ended with the exit code 1.' })
+        const lines = (failed.first as { lines: string[] }).lines
+        expect(lines.some((line) => line.includes('ERR_PNPM_META_FETCH_FAIL'))).toBe(true)
+      },
+      TEST_MS,
+    )
+
     it(
       'makes an earlier project a workspace, prints one line, and installs',
       async () => {
@@ -479,6 +518,70 @@ describe('the start of the workbench with pnpm', () => {
           'wishem: the project is a pnpm workspace now: wrote pnpm-workspace.yaml, workbench/package.json, product/package.json, .gitignore',
           'wishem: install the packages with pnpm 11.25.0',
         ])
+      },
+      TEST_MS,
+    )
+  })
+  describe('the packages of the project', () => {
+    const lastOptions = () => started.options.at(-1) as ProjectWorkbenchOptions
+
+    it(
+      'passes packages from runWorkbenchCommand: the root, the workspace text, and the result of the start install',
+      async () => {
+        const root = await earlierProject()
+        started.options.length = 0
+        await runWorkbenchCommand([root])
+        const packages = lastOptions().packages
+        expect(packages).toMatchObject({
+          root,
+          workspaceText: WORKSPACE_FILES['pnpm-workspace.yaml'],
+          first: { ok: true },
+        })
+      },
+      TEST_MS,
+    )
+
+    it(
+      'runs the install of packages with --force and the run phase, and stops it at the signal',
+      async () => {
+        const { held } = await holds()
+        vi.stubEnv('WISHEM_TEST_PNPM', HOLD_FORCE_PNPM)
+        const root = await earlierProject()
+        started.options.length = 0
+        await runWorkbenchCommand([root])
+        const packages = lastOptions().packages as ProjectPackages
+        const controller = new AbortController()
+        const done = packages.install({ force: true, signal: controller.signal })
+        const pid = await within('the hold point of the forced install', held, WAIT_MS)
+        controller.abort()
+        expect(await within('the end of the install', done, WAIT_MS)).toEqual({ ok: false, stopped: true })
+        expect(isAlive(pid)).toBe(false)
+      },
+      TEST_MS,
+    )
+
+    it(
+      'gives the message and the lines of a failed install, and prints the warning of the run phase',
+      async () => {
+        const root = await earlierProject()
+        await writeFile(
+          join(root, 'product', 'package.json'),
+          JSON.stringify({ name: 'product', dependencies: { 'is-odd': '1.0.0' } }),
+        )
+        await prepare(root)
+        const lines: string[] = []
+        const packages = projectPackages(root, { ok: true }, (line) => {
+          lines.push(line)
+        })
+        const run = await within(
+          'the install',
+          packages.install({ force: false, signal: new AbortController().signal }),
+          WAIT_MS,
+        )
+        expect(run).toMatchObject({ ok: false, message: 'pnpm ended with the exit code 1.' })
+        expect(lines.at(-1)).toBe(
+          'wishem: warning: the install of the packages failed (exit code 1). The workbench keeps the packages that node_modules holds.',
+        )
       },
       TEST_MS,
     )

@@ -4,6 +4,7 @@ import {
   mkdirSync,
   mkdtempSync,
   readdirSync,
+  readFileSync,
   realpathSync,
   rmSync,
   symlinkSync,
@@ -11,11 +12,12 @@ import {
   writeFileSync,
 } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { dirname, join, relative } from 'node:path'
+import { dirname, join, relative, sep } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import {
   ensurePackageFolders,
+  installedVersions,
   isStorePackageFolder,
   linkWarning,
   outsideLinks,
@@ -31,7 +33,7 @@ import { link, makeTestLayout, slotFolder } from './packages.test-support.js'
 
 vi.mock('node:fs', async (importOriginal) => {
   const actual = await importOriginal<typeof import('node:fs')>()
-  return { ...actual, readdirSync: vi.fn(actual.readdirSync) }
+  return { ...actual, readdirSync: vi.fn(actual.readdirSync), readFileSync: vi.fn(actual.readFileSync) }
 })
 
 const CHECKOUT_SCRIPTS = fileURLToPath(new URL('../../workbench/scripts', import.meta.url))
@@ -146,6 +148,58 @@ describe('the packages of a project', () => {
       project()
       file('product/package.json', '{}')
       expect(packagesOf('product')).toMatchObject({ dependencies: [], devDependencies: [] })
+    })
+  })
+
+  describe('installedVersions', () => {
+    it('gives the version of each package of each side, also of an @scope package', () => {
+      makeTestLayout(root, [
+        { name: 'noise', side: 'product', version: '2.1.0' },
+        { name: '@acme/tool', side: 'product', version: '0.3.1' },
+        { name: 'png', side: 'workbench', version: '1.0.0' },
+      ])
+      expect(installedVersions(root)).toEqual({
+        product: { noise: '2.1.0', '@acme/tool': '0.3.1' },
+        workbench: { png: '1.0.0' },
+      })
+    })
+
+    it('gives no package for a side with no node_modules folder', () => {
+      expect(installedVersions(root)).toEqual({ product: {}, workbench: {} })
+    })
+
+    it('gives no version for a link out of the project', () => {
+      makeTestLayout(root, [{ name: 'noise', side: 'product' }])
+      writeFileSync(join(outside, 'package.json'), JSON.stringify({ name: 'bad', version: '9.9.9' }))
+      link('product/node_modules', 'bad', outside)
+      expect(installedVersions(root).product).toEqual({ noise: '1.0.0' })
+    })
+
+    it('gives no version for a name that packageNameProblem refuses, and reads no file outside node_modules', () => {
+      makeTestLayout(root, [{ name: 'noise', side: 'product' }])
+      const modules = join(root, 'product', 'node_modules')
+      const slot = slotFolder(root, { name: 'noise' })
+      link('product/node_modules', '..%2f', slot)
+      link('product/node_modules', 'Bad Name', slot)
+      writeFileSync(join(root, 'product', 'package.json'), JSON.stringify({ name: 'p', version: '7.7.7' }))
+      vi.mocked(readFileSync).mockClear()
+      expect(installedVersions(root).product).toEqual({ noise: '1.0.0' })
+      const reads = vi.mocked(readFileSync).mock.calls.map(([path]) => String(path))
+      expect(reads.length).toBeGreaterThan(0)
+      expect(reads.every((path) => path.startsWith(modules + sep))).toBe(true)
+    })
+
+    it('uses the name of the folder and not the name of the package.json', () => {
+      makeTestLayout(root, [{ name: 'noise', side: 'product' }])
+      const folder = slotFolder(root, { name: 'noise' })
+      writeFileSync(join(folder, 'package.json'), JSON.stringify({ name: '../../x', version: '4.0.0' }))
+      expect(installedVersions(root).product).toEqual({ noise: '4.0.0' })
+    })
+
+    it('gives no version for a package.json with no version text', () => {
+      makeTestLayout(root, [{ name: 'noise', side: 'product' }])
+      writeFileSync(join(slotFolder(root, { name: 'noise' }), 'package.json'), JSON.stringify({ version: 3 }))
+      expect(installedVersions(root).product).toEqual({})
     })
   })
 

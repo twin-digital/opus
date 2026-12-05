@@ -1,5 +1,5 @@
 // Starts the workbench for the browser tests, on a copy of the model folder in `.e2e-model/`.
-// Usage: node e2e-server.ts [--product | --run | --list | --refs | --refs-write | --scripts | --stage-send | --bytes | --import | --agent-ring | --write-tools | --wish-box | --type-panel | --asset-list] [--port <number>] [--model-copy <folder>]
+// Usage: node e2e-server.ts [--product | --run | --list | --refs | --refs-write | --scripts | --stage-send | --bytes | --import | --agent-ring | --write-tools | --wish-box | --type-panel | --asset-list | --packages] [--port <number>] [--model-copy <folder>]
 // With `--product`, the workbench mounts a copy of the sample product from `.e2e-product/`, and its model is in
 // `.e2e-product-model/`.
 // With `--list`, the workbench mounts a copy of the fixture product `tests/fixtures/list-product` (a deck of cards) from
@@ -44,25 +44,34 @@
 // `Image` and `Generator`, a `Generator` entity whose `outputs` holds `first` and `second`, and three image assets with
 // their asset files) in a new folder `.e2e-asset-list-model-<id>/`. The product is a copy of the sample product in a new
 // folder `.e2e-asset-list-product-<id>/`. The server removes both folders when it stops. Port 4202.
+// With `--packages`, the workbench is the base model in a new folder `.e2e-packages-model-<id>/`, and the product is a copy of
+// the sample product in `.e2e-packages-product-<id>/`. The scripts and the views of the sample product (no test file) are
+// copied to `.e2e-packages-scripts-<id>/` and `.e2e-packages-views-<id>/`. The project of the packages (the two
+// `package.json` files, the lockfile, and `node_modules`) is in `.e2e-packages-project-<id>/`. The install is a fake: it
+// reads the two `package.json` files, links each package that they list in `node_modules` with the version of the range
+// (`latest` gives 1.0.0), writes `pnpm-lock.yaml`, and fails for the name `missing`. The path `/__packages-hold` makes each
+// next install wait, and `/__packages-release` ends the wait. The path `/__packages-info` answers `{ folders, installs }`:
+// the folders and the `force` flag of each install. When the server stops, it removes these five folders. Port 4199.
 // With `--run`, the workbench mounts a copy of the sample product from `.e2e-run-product/`, with the scripts of the
 // sample product copied to `.e2e-run-scripts/` and its view files (no test file) copied to `.e2e-run-views/`, which
 // ESLint ignores, and its model is in `.e2e-run-model/`.
 // With `--scripts`, the workbench runs the scripts of the base workbench from a copy in `.e2e-scripts/`, and its model is
 // in `.e2e-scripts-model/`.
 // Each server has its own copy of `src/views/` (no test file) in `.e2e-<mode>-wb-views/`, with the mode `base`,
-// `product`, `list`, `refs`, `refs-write`, `scripts`, `stage`, `bytes`, `import`, `agent-ring`, `write-tools`, `wish-box`, `type-panel`, `asset-list`, or `run`.
+// `product`, `list`, `refs`, `refs-write`, `scripts`, `stage`, `bytes`, `import`, `agent-ring`, `write-tools`, `wish-box`, `type-panel`, `asset-list`, `packages`, or `run`.
 // With `--stage-send`, the workbench mounts a copy of the sample product from `.e2e-stage-product/`, with the scripts
 // and the views of the sample product copied to `.e2e-stage-scripts/` and `.e2e-stage-views/`, and the fixture files of
 // `tests/fixtures/stage-send/` (a handler `reset` and a view with a button) copied over `Count.ts` and `Count.tsx`. Its
 // model is in `.e2e-stage-model/`.
 import type { Plugin } from 'vite'
 import { readFileSync } from 'node:fs'
-import { cp, mkdtemp, rm, writeFile } from 'node:fs/promises'
+import { cp, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { resolve } from 'node:path'
 import { parseArgs } from 'node:util'
 import { modelFolder, scriptsFolder } from '@thrashplay/wishem-workbench'
 import type { CodeSync } from '@thrashplay/wishem-host-nodejs'
 import { createWishBoxAdapter, type KeptRequest, type WishBoxScripts } from '../tests/wish-box-agent.ts'
+import { addPackage, makeLayout } from '@thrashplay/wishem-construct-manager/script-packages-support'
 import { callThroughClient, parseCalls } from './call-tools.ts'
 
 const { values } = parseArgs({
@@ -81,6 +90,7 @@ const { values } = parseArgs({
     'wish-box': { type: 'boolean' },
     'type-panel': { type: 'boolean' },
     'asset-list': { type: 'boolean' },
+    packages: { type: 'boolean' },
     port: { type: 'string' },
     'model-copy': { type: 'string' },
   },
@@ -94,10 +104,12 @@ const withWriteTools = values['write-tools'] === true
 const withWishBox = values['wish-box'] === true
 const withTypePanel = values['type-panel'] === true
 const withAssetList = values['asset-list'] === true
+const withPackages = values.packages === true
 /** The modes that run the adapter of the wish box with its routes. */
 const withWishAdapter = withWishBox || withTypePanel
 const withRun = values.run === true || withStageSend || withRefsWrite
-const withProductCode = withRun || withBytes || withImport || withAgentRing || withWriteTools || withWishAdapter
+const withProductCode =
+  withRun || withBytes || withImport || withAgentRing || withWriteTools || withWishAdapter || withPackages
 const withList = values.list === true
 const withRefs = values.refs === true
 const withScripts = values.scripts === true
@@ -111,13 +123,15 @@ const withProduct =
   withAgentRing ||
   withWriteTools ||
   withWishAdapter ||
-  withAssetList
+  withAssetList ||
+  withPackages
 
 /** The port of the page. `playwright.config.ts` uses the same numbers. */
 const PAGE_PORT =
   values.port !== undefined ? Number(values.port)
   : withAssetList ? 4202
   : withTypePanel ? 4200
+  : withPackages ? 4199
   : withWishBox ? 4198
   : withWriteTools ? 4197
   : withAgentRing ? 4196
@@ -150,11 +164,20 @@ const assetListFolders = {
   model: withAssetList ? await mkdtemp(resolve(root, '.e2e-asset-list-model-')) : '',
   product: withAssetList ? await mkdtemp(resolve(root, '.e2e-asset-list-product-')) : '',
 }
+// The folders of `--packages` are new for each start. The server removes them when it stops.
+const packagesFolders = {
+  model: withPackages ? await mkdtemp(resolve(root, '.e2e-packages-model-')) : '',
+  product: withPackages ? await mkdtemp(resolve(root, '.e2e-packages-product-')) : '',
+  scripts: withPackages ? await mkdtemp(resolve(root, '.e2e-packages-scripts-')) : '',
+  views: withPackages ? await mkdtemp(resolve(root, '.e2e-packages-views-')) : '',
+  project: withPackages ? await mkdtemp(resolve(root, '.e2e-packages-project-')) : '',
+}
 /** The folders of the mode of the adapter. */
 const adapterFolders = withTypePanel ? typePanelFolders : wishBoxFolders
 const copy = resolve(
   root,
   values['model-copy'] !== undefined ? resolve(values['model-copy'])
+  : withPackages ? packagesFolders.model
   : withWishAdapter ? adapterFolders.model
   : withAssetList ? assetListFolders.model
   : withWriteTools ? '.e2e-write-tools-model'
@@ -172,7 +195,8 @@ const copy = resolve(
 )
 // A new folder for each start: the rewinds of the test leave asset files.
 const productCopy =
-  withWishAdapter ? adapterFolders.product
+  withPackages ? packagesFolders.product
+  : withWishAdapter ? adapterFolders.product
   : withAssetList ? assetListFolders.product
   : withAgentRing ? await mkdtemp(resolve(root, '.e2e-agent-ring-product-'))
   : withWriteTools ? await mkdtemp(resolve(root, '.e2e-write-tools-product-'))
@@ -192,7 +216,8 @@ const writeToolsViews = withWriteTools ? await mkdtemp(resolve(root, '.e2e-write
 const writeToolsScripts = withWriteTools ? await mkdtemp(resolve(root, '.e2e-write-tools-scripts-')) : ''
 const viewsCopy = resolve(
   root,
-  withWishAdapter ? adapterFolders.views
+  withPackages ? packagesFolders.views
+  : withWishAdapter ? adapterFolders.views
   : withStageSend ? '.e2e-stage-views'
   : withWriteTools ? writeToolsViews
   : withAgentRing ? '.e2e-agent-ring-views'
@@ -203,7 +228,8 @@ const viewsCopy = resolve(
 )
 const scriptsCopy = resolve(
   root,
-  withWishAdapter ? adapterFolders.scripts
+  withPackages ? packagesFolders.scripts
+  : withWishAdapter ? adapterFolders.scripts
   : withStageSend ? '.e2e-stage-scripts'
   : withWriteTools ? writeToolsScripts
   : withAgentRing ? '.e2e-agent-ring-scripts'
@@ -215,6 +241,7 @@ const scriptsCopy = resolve(
 // The views of the workbench: a copy for each mode, so that no rewind writes a file of `src/views/`.
 const modeName =
   withAssetList ? 'asset-list'
+  : withPackages ? 'packages'
   : withTypePanel ? 'type-panel'
   : withWishBox ? 'wish-box'
   : withWriteTools ? 'write-tools'
@@ -453,6 +480,70 @@ const wishBoxScripts =
     ) as WishBoxScripts)
   : {}
 
+// The fake install of `--packages`: the packages that the manifests list, linked as pnpm links them.
+const packagesState = { held: false, installs: [] as { force: boolean }[], waiters: [] as (() => void)[] }
+const packagesHold: Plugin = {
+  name: 'e2e-packages-hold',
+  configureServer: (server) => {
+    server.middlewares.use((request, response, next) => {
+      const path = (request.url ?? '').split('?')[0] ?? ''
+      if (path === '/__packages-hold') {
+        packagesState.held = true
+      } else if (path === '/__packages-release') {
+        packagesState.held = false
+        for (const waiter of packagesState.waiters.splice(0)) {
+          waiter()
+        }
+      } else if (path !== '/__packages-info') {
+        next()
+        return
+      }
+      response.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' })
+      response.end(JSON.stringify({ folders: packagesFolders, installs: packagesState.installs }))
+    })
+  },
+}
+const PACKAGE_SIDES = ['workbench', 'product'] as const
+const versionOfRange = (range: string): string => {
+  const digits = /\d+(?:\.\d+){0,2}/.exec(range)?.[0]
+  return digits === undefined ? '1.0.0' : [...digits.split('.'), '0', '0'].slice(0, 3).join('.')
+}
+const fakeInstall = async (force: boolean) => {
+  packagesState.installs.push({ force })
+  if (packagesState.held) {
+    await new Promise<void>((done) => packagesState.waiters.push(done))
+  }
+  const listed: { name: string; side: (typeof PACKAGE_SIDES)[number]; version: string }[] = []
+  for (const side of PACKAGE_SIDES) {
+    const manifest = JSON.parse(await readFile(resolve(packagesFolders.project, side, 'package.json'), 'utf8')) as {
+      dependencies?: Record<string, string>
+    }
+    for (const [name, range] of Object.entries(manifest.dependencies ?? {})) {
+      listed.push({ name, side, version: versionOfRange(range) })
+    }
+  }
+  const missing = listed.find((entry) => entry.name === 'missing')
+  if (missing !== undefined) {
+    return {
+      ok: false as const,
+      message: 'pnpm ended with the exit code 1.',
+      lines: [`ERR_PNPM_NO_MATCHING_VERSION No matching version found for ${missing.name}`],
+    }
+  }
+  for (const side of PACKAGE_SIDES) {
+    await rm(resolve(packagesFolders.project, side, 'node_modules'), { recursive: true, force: true })
+  }
+  for (const entry of listed) {
+    await addPackage(packagesFolders.project, { ...entry, code: 'export default 1\n' })
+  }
+  const lock = listed.map((entry) => `  ${entry.name}@${entry.version}: {}`).join('\n')
+  await writeFile(resolve(packagesFolders.project, 'pnpm-lock.yaml'), `lockfileVersion: '9.0'\npackages:\n${lock}\n`)
+  return { ok: true as const }
+}
+if (withPackages) {
+  await makeLayout(packagesFolders.project, [])
+}
+
 // The generator stays off so that the tests change no file of the repository.
 const workbench = await startWorkbench({
   model: copy,
@@ -468,6 +559,17 @@ const workbench = await startWorkbench({
   ...(withBytes ? { plugins: [countBytes] } : {}),
   ...(withAgentRing ? { plugins: [agentRingRoute] } : {}),
   ...(withWriteTools ? { plugins: [writeToolsRoute] } : {}),
+  ...(withPackages ?
+    {
+      plugins: [packagesHold],
+      packages: {
+        root: packagesFolders.project,
+        workspaceText: 'packages:\n  - workbench\n  - product\n',
+        first: { ok: true as const },
+        install: ({ force }: { force: boolean }) => fakeInstall(force),
+      },
+    }
+  : {}),
   ...(withWishAdapter ?
     {
       plugins: [wishBoxRoutes],
@@ -477,13 +579,16 @@ const workbench = await startWorkbench({
   : {}),
 })
 
-/** Removes the folders that this server made for `--wish-box`, `--type-panel`, or `--asset-list`. */
+/** Removes the folders that this server made for `--wish-box`, `--type-panel`, `--asset-list`, or `--packages`. */
 const removeWishBoxFolders = async () => {
   const folders =
-    withWishAdapter ? Object.values(adapterFolders)
-    : withAssetList ? Object.values(assetListFolders)
-    : []
-  await Promise.all(folders.map((folder) => rm(folder, { recursive: true, force: true })))
+    withPackages ? packagesFolders
+    : withAssetList ? assetListFolders
+    : withWishAdapter ? adapterFolders
+    : undefined
+  if (folders !== undefined) {
+    await Promise.all(Object.values(folders).map((folder) => rm(folder, { recursive: true, force: true })))
+  }
 }
 state.run = () => {
   workbench

@@ -63,3 +63,26 @@ export { fieldName, isPropName, mappedProps, newPropMap, propNames } from './pro
 export type { MapProblem, NameProblem, PropMap, PropNames } from './prop-names.js'
 export { CODE_LIMITS, codeInputs, createCode, isCodeFileName, isCodePath, setFilesType } from './code.js'
 export type { CodeInputs, CodePart, CodeRole, SetFilesPayload } from './code.js'
+export {
+  PACKAGES_FILES_ID,
+  PACKAGES_ID,
+  PACKAGE_LIMITS,
+  createPackages,
+  manifestEntries,
+  manifestProblems,
+  packageNameProblem,
+  packagesInputs,
+  rangeProblem,
+  sideProblem,
+} from './packages.js'
+export type {
+  InstallState,
+  InstalledVersions,
+  ManifestEntry,
+  PackageFile,
+  PackageFiles,
+  PackageRef,
+  PackageSide,
+  PackagesInputs,
+  PackagesPart,
+} from './packages.js'
