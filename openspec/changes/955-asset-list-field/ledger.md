@@ -8,7 +8,7 @@ Resume point of the task loop. Base head of the apply: dd349b15. Branch: 955-ass
 | 2    | done                        | (fix)    | 0 C, 2 I fixed, 1 M                                   | fix round per A2, A3; re-review 0 findings; Node 26 only                         |
 | 3    | done                        | (ship)   | 0 C, 2 I fixed, 2 M fixed                             | agent 1146 tests, Node 24 and 26                                                 |
 | 4    | done                        | (ship)   | 0 C, 3 I fixed, 3 M fixed, 3 M deferred               | workbench-app 1753 tests Node 24+26, e2e asset-list Node 24+26, port 4202        |
-| 5    | fix done, re-review pending | (ship)   | 0 C, 1 I and 3 M fixed, re-review not run (resources) | start.workbench-assets.guide.test.ts 6 tests pass, Node 26; no source fault (R8) |
+| 5    | done                        | (ship)   | 0 C, 1 I and 5 M fixed; re-review 0 I               | start.workbench-assets.guide.test.ts 6 tests pass, Node 26; no source fault (R8) |
 
 ## Rulings
 

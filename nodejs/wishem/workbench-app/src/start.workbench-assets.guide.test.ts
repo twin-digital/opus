@@ -330,7 +330,7 @@ describe('the test guide of the assets of the workbench model', () => {
     expect(two.listInState()).toEqual([one.first, two.second])
   })
 
-  // Sum: step 2 (85), 3 calls 15, 3 submits 15, 1 wait 5, 1 call 5, 1 submit 5, 1 wait 5. Timeout: 135 s plus 20 %.
+  // Parts: step 2 (85), 3 calls 15, 3 submits 15, 1 call 5, 1 submit 5, 1 wait 5 = 130 s. Timeout: 162 s.
   it('steps 3 and 4: the refused references and the refused removal', { timeout: 162_000 }, async () => {
     const copy = makeCopy(true)
     const started = await startAll(copy)
@@ -417,7 +417,7 @@ describe('the test guide of the assets of the workbench model', () => {
     expect(existsSync(join(copy.model, 'assets', 'first.png'))).toBe(true)
   })
 
-  // Sum: step 2 (85), 1 submit 5, 1 wait 5, 2 rewinds 10, 3 waits 15. Timeout: 120 s plus 20 %.
+  // Parts: step 2 (85), 1 submit 5, 1 wait 5, 2 rewinds 10, 4 waits 20 = 125 s. Timeout: 144 s.
   it('step 5: a rewind restores the list and a rewind before the asset removes it', { timeout: 144_000 }, async () => {
     const copy = makeCopy(true)
     const started = await startAll(copy)

@@ -11,13 +11,15 @@ T3-M2 | M | requires description in schemas.ts has no pinning test | fixed | tes
 T4-I1 | I | focus after Remove tested for the first item only | fixed | tests for middle and last item; re-review 0 findings
 T4-I2 | I | no ProductPanel test tells the model of the panel from the other model | fixed | two-model test; re-review 0 findings
 T4-M1 | M | list with a repeated ID has a duplicate React key | fixed | key holds the index; test added
-T4-M2 | M | e2e test guesses the model folder by the newest creation time | deferred | follow-up (lead makes the issue)
+T4-M2 | M | e2e test guesses the model folder by the newest creation time | deferred | follow-up #1246
 T4-M3 | M | step 11 check of the third item can pass early | fixed | check moved after the hold point
 T4-I3 | I | test timeout 468 s far from the sum of the wait limits | fixed | WAIT 4 s, timeout 216 s; re-review 2 passes
 T4-M4 | M | several waits of the e2e spec had no own limit | fixed | within helper and timeout options
-T4-M5 | M | a timed-out connect leaves its WebSocket open | deferred | follow-up (lead makes the issue)
-T4-M6 | M | evaluate calls in expect.poll have no own timeout, the poll bounds them | deferred | follow-up (lead makes the issue)
-T5-I1 | I | step 3 used a made-up asset ID, not a real product asset | fixed | real product asset in the test; re-review pending
+T4-M5 | M | a timed-out connect leaves its WebSocket open | deferred | follow-up #1246
+T4-M6 | M | evaluate calls in expect.poll have no own timeout, the poll bounds them | deferred | follow-up #1246
+T5-I1 | I | step 3 used a made-up asset ID, not a real product asset | fixed | real product asset in the test; re-review found it closed
 T5-M1 | M | the state.json check of step 3 compared at once | fixed | compared after the accepted removal of step 4
 T5-M2 | M | the limit comment of step 7 summed 80 s, real sum 85 s | fixed | comments and timeout corrected
 T5-M3 | M | a check of the log length that always holds | fixed | check removed
+T5-M4 | M | step 5 limit comment summed 120 s, real sum 125 s | fixed | comment corrected
+T5-M5 | M | step 3 and 4 limit comment listed a wait that does not exist | fixed | comment corrected
