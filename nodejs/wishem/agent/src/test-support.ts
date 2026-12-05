@@ -192,7 +192,13 @@ export const WRITE_COUNT = { tool: 'writeScript', arguments: { target: 'product'
  */
 export const WRITE_HOLD = {
   tool: 'writeScript',
-  arguments: { target: 'product', name: 'Hold', code: HOLD, sidecar: { componentType: SPRITE_TYPE } },
+  arguments: {
+    target: 'product',
+    name: 'Hold',
+    code: HOLD,
+    sidecar: { componentType: SPRITE_TYPE },
+    wish: 'The sprite holds still.',
+  },
 }
 
 /**

@@ -71,7 +71,9 @@ export const writeScriptSchema = checkScriptSchema.extend({
     .min(1)
     .max(STORED_WISH_LIMIT)
     .optional()
-    .describe('The stored wish of a component type that this wish added. Only in a wish from the wish box.'),
+    .describe(
+      'The stored wish of the component type of the script: what the script does after this write. Needed for a new script. Only in a wish from the wish box.',
+    ),
 })
 
 export type WriteScriptArgs = z.infer<typeof writeScriptSchema>

@@ -320,8 +320,8 @@ The sidecar of a write always has a prop map:
 
 A script sidecar also holds the keys `wish` and `wishCode`, after its other keys:
 
-- `wishCode` is `wishCodeMark` of the text of the stored wish that the written sidecar holds (empty with none) and the written code. Each script write sets it. A script write with the same code and the same mark is `unchanged`. The same code with a different mark, or with no mark in the state, writes only the sidecar.
-- `wish` is `{ text, by }`. `writeScript` takes the optional argument `wish` (1 to 20000 characters). The tool writes it as `{ text, by: "agent" }` only in a wish from the wish box, for a component type that a live input of the same wish added, and when the sidecar of the state has no stored wish with `by: "designer"`. Else the tool sends no input and gives an error result. `writeView` has no argument `wish`.
+- `wishCode` is `wishCodeMark` of the text of the stored wish that the written sidecar holds and the written code. A script write sets it only for a script that has a stored wish. A write of new code with no new stored wish in the write keeps the earlier `wishCode`. A script with no stored wish gets no `wishCode`, so its status is `Hand-written`. A script write with the same code and the same mark is `unchanged`. The same code with a different mark, or with no mark in the state, writes only the sidecar.
+- `wish` is `{ text, by }`. `writeScript` takes the optional argument `wish` (1 to 20000 characters). The tool writes it as `{ text, by: "agent" }` only in a wish from the wish box, and when the sidecar of the state has no stored wish with `by: "designer"`. The new text replaces a stored wish of the agent. In a wish from the wish box, a write that changes the code of a new script (the state has no sidecar for it), of a script of a type that a live input of the same wish added, or of a script of a type with a stored wish of the agent, needs the argument. Else the tool sends no input and gives an error result. `writeView` has no argument `wish`.
 - In a wish from the panel of a component type, a write of the script of that component type (same target, same component type) stores `{ text: <the text of the wish>, by: "designer" }`. The argument `wish` gives an error result in such a wish. A write of a script of another component type keeps its stored wish.
 
 The result of a write is `{ ok, seq, files, props, warnings }`, with `types` for a view of the workbench. When the state already has the code and the sidecar, the result is `{ ok, unchanged: true, props, warnings }` and the tool sends no input.
@@ -334,7 +334,7 @@ A write sends no input, and gives an error result, in these cases:
 - The disk has an entry (a file, a link, also a broken link, or a folder) at the path of the write that the state does not have.
 - The state has the code file of the name and no sidecar of that name (a helper file).
 - The session closes before the input.
-- The argument `wish` is given, and the wish is from a component type panel, the type was not added by the wish, or the sidecar of the state has a stored wish of the designer. The refusal comes before the check.
+- The argument `wish` is given, and the wish is from a component type panel or the sidecar of the state has a stored wish of the designer. The argument is missing, the code changes, and the script is new, or its type was added by the wish, or it has a stored wish of the agent. The refusal comes before the check.
 - A hand edit changes the code file or the sidecar during the check: `The script <name> changed while the check ran, so it was not written. Read it again, and keep each hand edit.`
 
 Each write tool has `destructiveHint: false` and `idempotentHint: true`. A second call with the same arguments sends no input.
