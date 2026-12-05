@@ -204,14 +204,37 @@ describe('productChanges', () => {
     expect(productChanges(base(), after)).toEqual([{ type: 'store/add-entity', payload: { entity: added } }])
   })
 
-  const replaced: [string, (model: Model) => void][] = [
-    ['a changed label', (model) => (model.definitions[0].label = 'Renamed')],
+  const replaceDefinitions = (definitions: Model['definitions']): Input => ({
+    type: 'store/replace-definitions',
+    payload: { definitions },
+  })
+
+  const removeComponent = (entityId: string, componentType: string): Input => ({
+    type: 'store/remove-component',
+    payload: { component: cid(entityId, componentType) },
+  })
+
+  it.each([
+    ['a changed label', (model: Model) => (model.definitions[0].label = 'Renamed')],
     [
       'a new definition',
-      (model) => {
+      (model: Model) => {
         model.definitions.push({ id: 'ct_cccccccc-cccc-4ccc-8ccc-cccccccccccc', label: 'C', fields: [] })
       },
     ],
+  ])('gives one replace-definitions for %s', (_name, change) => {
+    const after = clone(base())
+    change(after)
+    expect(productChanges(base(), after)).toEqual([replaceDefinitions(after.definitions)])
+  })
+
+  it('gives one remove-component for a removed component', () => {
+    const after = clone(base())
+    after.entities[0].components = [part(after, 0, CT_A)]
+    expect(productChanges(base(), after)).toEqual([removeComponent(E_1, CT_B)])
+  })
+
+  const replaced: [string, (model: Model) => void][] = [
     [
       'a new order of the entities',
       (model) => {
@@ -224,12 +247,6 @@ describe('productChanges', () => {
         model.entities[0].components[0].type = CT_B
       },
     ],
-    [
-      'a removed component',
-      (model) => {
-        model.entities[0].components = [part(model, 0, CT_A)]
-      },
-    ],
   ]
 
   it('gives one replace-model for a new order of entities that have no components', () => {
@@ -239,20 +256,22 @@ describe('productChanges', () => {
     expect(productChanges(before, after)).toEqual([{ type: 'store/replace-model', payload: { model: after } }])
   })
 
-  it('gives one replace-model for a new component ID and a new order of the components', () => {
-    const cases: ((model: Model) => void)[] = [
-      (model) => {
-        model.entities[0].components[0].id = 'c_99999999-9999-4999-8999-999999999999'
+  it('gives an add-component and a remove-component for a new component ID', () => {
+    const after = clone(base())
+    after.entities[0].components[0].id = 'c_99999999-9999-4999-8999-999999999999'
+    expect(productChanges(base(), after)).toEqual([
+      {
+        type: 'store/add-component',
+        payload: { entity: E_1, component: after.entities[0].components[0], index: 0 },
       },
-      (model) => {
-        model.entities[0].components.reverse()
-      },
-    ]
-    for (const change of cases) {
-      const after = clone(base())
-      change(after)
-      expect(productChanges(base(), after)).toEqual([{ type: 'store/replace-model', payload: { model: after } }])
-    }
+      removeComponent(E_1, CT_A),
+    ])
+  })
+
+  it('gives one replace-model for a new order of the components', () => {
+    const after = clone(base())
+    after.entities[0].components.reverse()
+    expect(productChanges(base(), after)).toEqual([{ type: 'store/replace-model', payload: { model: after } }])
   })
 
   it.each(replaced)('gives one replace-model for %s', (_name, change) => {
@@ -311,24 +330,29 @@ describe('productChanges', () => {
     ])
   })
 
-  it('gives one replace-model for a removed component', () => {
+  it('gives one remove-component for a removed component of one type', () => {
     const after = clone(base())
     after.entities[0].components = after.entities[0].components.filter((candidate) => candidate.type !== CT_B)
-    expect(productChanges(base(), after)).toEqual([{ type: 'store/replace-model', payload: { model: after } }])
+    expect(productChanges(base(), after)).toEqual([removeComponent(E_1, CT_B)])
   })
 
-  it('gives one replace-model for a component type that an entity did not have', () => {
+  it('gives one add-component for a component type that an entity did not have', () => {
     const before = base()
     before.entities[1].components = before.entities[1].components.filter((candidate) => candidate.type !== CT_B)
-    expect(productChanges(before, base())).toEqual([{ type: 'store/replace-model', payload: { model: base() } }])
+    expect(productChanges(before, base())).toEqual([
+      { type: 'store/add-component', payload: { entity: E_2, component: part(base(), 1, CT_B) } },
+    ])
   })
 
-  it('gives one replace-model for a component type that replaces a type with no field', () => {
+  it('gives an add-component and a remove-component for a component type that replaces a type with no field', () => {
     const before = base()
     before.entities[0].components = [component(E_1, CT_B, {})]
     const after = base()
     after.entities[0].components = [component(E_1, CT_A, { [F_A]: 'x' })]
-    expect(productChanges(before, after)).toEqual([{ type: 'store/replace-model', payload: { model: after } }])
+    expect(productChanges(before, after)).toEqual([
+      { type: 'store/add-component', payload: { entity: E_1, component: after.entities[0].components[0], index: 0 } },
+      removeComponent(E_1, CT_B),
+    ])
   })
 
   it('uses the ID of the store', () => {
@@ -341,7 +365,7 @@ describe('productChanges', () => {
       'product/clear-field',
     ])
     after.definitions[0].label = 'Renamed'
-    expect(productChanges(base(), after, 'product')[0]?.type).toBe('product/replace-model')
+    expect(productChanges(base(), after, 'product')[0]?.type).toBe('product/replace-definitions')
     const added = clone(base())
     added.entities.push(entity(E_3, 'n'))
     expect(productChanges(base(), added, 'product').map((input) => input.type)).toEqual(['product/add-entity'])
@@ -540,18 +564,28 @@ describe('productChanges', () => {
       expect(productChanges(modelOf(e1), modelOf(e1, odd([E_1, 5], F_LIST)))).toEqual([add(odd([E_1, 5], F_LIST))])
     })
 
-    const replaced: [string, Model, Model][] = [
-      ['a new order of the entities of the two models, with an addition', modelOf(e1, e2), modelOf(e2, e1, e3)],
+    const withNewType: Model = {
+      ...modelOf(e1, e2, e3),
+      definitions: [...modelOf().definitions, { id: CT_B, label: 'B', fields: [] }],
+    }
+
+    cases.push(
       [
         'a new definition with an addition',
         modelOf(e1, e2),
-        { ...modelOf(e1, e2, e3), definitions: [...modelOf().definitions, { id: CT_B, label: 'B', fields: [] }] },
+        withNewType,
+        [replaceDefinitions(withNewType.definitions), add(e3)],
       ],
       [
         'a removed component of an entity of the two models, with an addition',
         modelOf(e1, e2),
         modelOf({ ...e1, components: [e1.components[0]] }, e2, e3),
+        [add(e3), { type: 'store/remove-component', payload: { component: cid(E_1, CT_L) } }],
       ],
+    )
+
+    const replaced: [string, Model, Model][] = [
+      ['a new order of the entities of the two models, with an addition', modelOf(e1, e2), modelOf(e2, e1, e3)],
       ['an entity whose ID changes and whose component IDs stay', modelOf(e1, e2), modelOf(e1, { ...e2, id: E_4 })],
     ]
 
@@ -773,17 +807,30 @@ describe('productChanges', () => {
       return next
     }
 
-    const replaced: [string, Model, Model][] = [
-      ['a new order of the assets', modelOf([], [ring, gem]), modelOf([], [gem, ring])],
-      ['a new order of the assets, with an addition', modelOf([], [ring, gem]), modelOf([], [gem, ring, owner(A_MAP)])],
+    const withExtra = modelOf(
+      [],
+      [{ ...ring, components: [...ring.components, { ...component(A_RING, 'extra', {}), type: CT_USE }] }],
+    )
+    const withGem = renamed(modelOf([], [ring, gem]))
+
+    cases.push(
       [
         'a new component of an asset',
         modelOf([], [ring]),
-        modelOf(
-          [],
-          [{ ...ring, components: [...ring.components, { ...component(A_RING, 'extra', {}), type: CT_USE }] }],
-        ),
+        withExtra,
+        [{ type: 'store/add-component', payload: { asset: A_RING, component: withExtra.assets[0].components[2] } }],
       ],
+      [
+        'a changed definition with an added asset',
+        modelOf([], [ring]),
+        withGem,
+        [replaceDefinitions(withGem.definitions), addAsset(gem)],
+      ],
+    )
+
+    const replaced: [string, Model, Model][] = [
+      ['a new order of the assets', modelOf([], [ring, gem]), modelOf([], [gem, ring])],
+      ['a new order of the assets, with an addition', modelOf([], [ring, gem]), modelOf([], [gem, ring, owner(A_MAP)])],
       [
         'a new order of the components of an asset',
         modelOf([], [ring]),
@@ -804,7 +851,6 @@ describe('productChanges', () => {
         modelOf([], [ring]),
         modelOf([{ ...hero, components: ring.components }], []),
       ],
-      ['a changed definition with an added asset', modelOf([], [ring]), renamed(modelOf([], [ring, gem]))],
     ]
 
     const applied = async (before: Model, inputs: Input[]): Promise<Model> => {
@@ -877,6 +923,365 @@ describe('productChanges', () => {
         expect((await port.submit(input)).ok).toBe(true)
       }
       expect(isEqual(hub.read().store as Model, after)).toBe(true)
+    })
+  })
+
+  describe('keeps the live values', () => {
+    const applyChange = async (before: Model, inputs: Input[]): Promise<Model> => {
+      const hub = createHub({ subsystems: [createStore({ model: before })] })
+      const port = hub.attach({ id: 'tester', kind: 'input' })
+      hub.start()
+      for (const input of inputs) {
+        expect(await port.submit(input), JSON.stringify(input)).toMatchObject({ ok: true })
+      }
+      return hub.read().store as Model
+    }
+
+    /** Checks the exact inputs, and that the store accepts each input and ends equal to the model after. */
+    const expectChange = async (before: Model, after: Model, expected: Input[]): Promise<void> => {
+      const inputs = productChanges(before, after)
+      expect(inputs).toEqual(expected)
+      expect(isEqual(await applyChange(before, inputs), after)).toBe(true)
+    }
+
+    const setValue = (component: string, field: string, value: unknown): Input => ({
+      type: 'store/set-field',
+      payload: { component, field, value },
+    })
+
+    const clearValue = (component: string, field: string): Input => ({
+      type: 'store/clear-field',
+      payload: { component, field },
+    })
+
+    const removeEntity = (entity: string): Input => ({ type: 'store/remove-entity', payload: { entity } })
+
+    const addComponent = (entityId: string, added: Component, index?: number): Input => ({
+      type: 'store/add-component',
+      payload:
+        index === undefined ? { entity: entityId, component: added } : { entity: entityId, component: added, index },
+    })
+
+    /** A new component of the first entity, with its own ID for the key. */
+    const extra = (key: string, fields: Component['fields'], type = CT_A): Component => ({
+      ...component(E_1, key, fields),
+      type,
+    })
+
+    const withComponents = (model: Model, entityIndex: number, components: Component[]): Model => {
+      const next = clone(model)
+      next.entities[entityIndex].components = components
+      return next
+    }
+
+    it('gives the first and the last replace-definitions around the inputs of a change', async () => {
+      const before = base()
+      const after: Model = {
+        definitions: [{ id: CT_A, label: 'A', fields: [{ id: F_A, label: 'a', type: 'number' }] }],
+        entities: [
+          { id: E_1, enabled: true, components: [component(E_1, CT_A, { [F_A]: 5 })] },
+          { id: E_2, enabled: true, components: [component(E_2, CT_A, { [F_A]: 6 })] },
+        ],
+        assets: [],
+      }
+      await expectChange(before, after, [
+        replaceDefinitions([...after.definitions, before.definitions[1]]),
+        setValue(cid(E_1, CT_A), F_A, 5),
+        setValue(cid(E_2, CT_A), F_A, 6),
+        removeComponent(E_1, CT_B),
+        removeComponent(E_2, CT_B),
+        replaceDefinitions(after.definitions),
+      ])
+    })
+
+    it('gives a set-field for a changed field also when the value stays equal', async () => {
+      const CT_BYTES = 'ct_bbbb0000-bbbb-4bbb-8bbb-bbbbbbbb0000'
+      const F_HASH = 'fld_bbbb0000-bbbb-4bbb-8bbb-bbbbbbbb0000'
+      const hash = `sha256-${'e3b0c442'.padEnd(64, '0')}`
+      const modelOf = (accept: string): Model => ({
+        definitions: [
+          { id: CT_BYTES, label: 'Bytes', fields: [{ id: F_HASH, label: 'hash', type: 'bytes', accept: [accept] }] },
+        ],
+        entities: [{ id: E_1, enabled: true, components: [component(E_1, CT_BYTES, { [F_HASH]: hash })] }],
+        assets: [],
+      })
+      const after = modelOf('image/png')
+      await expectChange(modelOf('image/*'), after, [
+        replaceDefinitions(after.definitions),
+        setValue(cid(E_1, CT_BYTES), F_HASH, hash),
+      ])
+    })
+
+    it('gives a set-field for a field that changes in type while the value stays equal', async () => {
+      const CT_N = 'ct_cccc1111-cccc-4ccc-8ccc-cccccccc1111'
+      const F_N = 'fld_cccc1111-cccc-4ccc-8ccc-cccccccc1111'
+      const modelOf = (type: 'reference' | 'string'): Model => ({
+        definitions: [{ id: CT_N, label: 'N', fields: [{ id: F_N, label: 'n', type }] }],
+        entities: [
+          { id: E_1, enabled: true, components: [component(E_1, CT_N, { [F_N]: E_2 })] },
+          { id: E_2, enabled: true, components: [component(E_2, CT_N, {})] },
+        ],
+        assets: [],
+      })
+      const after = modelOf('string')
+      await expectChange(modelOf('reference'), after, [
+        replaceDefinitions(after.definitions),
+        setValue(cid(E_1, CT_N), F_N, E_2),
+      ])
+    })
+
+    it('gives a set-field for the value of a field that the definitions add', async () => {
+      const F_C = 'fld_cccccccc-cccc-4ccc-8ccc-cccccccccccc'
+      const after = clone(base())
+      after.definitions[0].fields.push({ id: F_C, label: 'c', type: 'string' })
+      part(after, 0, CT_A).fields[F_C] = 'k'
+      await expectChange(base(), after, [replaceDefinitions(after.definitions), setValue(cid(E_1, CT_A), F_C, 'k')])
+    })
+
+    it('gives no clear-field for a removed field or a changed field', async () => {
+      const F_C = 'fld_cccccccc-cccc-4ccc-8ccc-cccccccccccc'
+      const before = base()
+      before.definitions[0].fields.push({ id: F_C, label: 'c', type: 'string' })
+      part(before, 0, CT_A).fields[F_C] = 'k'
+      const after = clone(base())
+      after.definitions[0].fields = [{ id: F_A, label: 'a', type: 'number' }]
+      part(after, 0, CT_A).fields = {}
+      part(after, 1, CT_A).fields = {}
+      await expectChange(before, after, [replaceDefinitions(after.definitions)])
+    })
+
+    it('gives no clear-field for the value of a removed owner that a changed field loses', async () => {
+      const CT_N = 'ct_cccc1111-cccc-4ccc-8ccc-cccccccc1111'
+      const F_N = 'fld_cccc1111-cccc-4ccc-8ccc-cccccccc1111'
+      const linked = (id: string, other: string): Entity => ({
+        id,
+        enabled: true,
+        components: [component(id, CT_N, { [F_N]: other })],
+      })
+      const typed = (type: 'reference' | 'string'): Model['definitions'] => [
+        { id: CT_N, label: 'N', fields: [{ id: F_N, label: 'n', type }] },
+      ]
+      const keep: Entity = { id: E_1, enabled: true, components: [component(E_1, CT_N, {})] }
+      const before: Model = {
+        definitions: typed('reference'),
+        entities: [keep, linked(E_2, E_3), linked(E_3, E_2)],
+        assets: [],
+      }
+      const after: Model = { definitions: typed('string'), entities: [keep], assets: [] }
+      await expectChange(before, after, [replaceDefinitions(after.definitions), removeEntity(E_2), removeEntity(E_3)])
+    })
+
+    it('gives the component without an index at the end and with an index at another position', async () => {
+      const first = withComponents(base(), 0, [part(base(), 0, CT_A)])
+      await expectChange(first, base(), [addComponent(E_1, part(base(), 0, CT_B))])
+      const last = withComponents(base(), 0, [part(base(), 0, CT_B)])
+      await expectChange(last, base(), [addComponent(E_1, part(base(), 0, CT_A), 0)])
+    })
+
+    it('gives two additions to one owner in the order of the components', async () => {
+      const second = extra('second', { [F_A]: 'q' })
+      const before = withComponents(base(), 0, [part(base(), 0, CT_A)])
+      const after = withComponents(base(), 0, [part(base(), 0, CT_A), part(base(), 0, CT_B), second])
+      await expectChange(before, after, [addComponent(E_1, part(base(), 0, CT_B)), addComponent(E_1, second)])
+    })
+
+    it('gives the index after the previous component of the model after', async () => {
+      const n1 = extra('n1', { [F_A]: 'p' })
+      const n2 = extra('n2', { [F_B]: 'r' }, CT_B)
+      const [a, b] = base().entities[0].components
+      await expectChange(base(), withComponents(base(), 0, [n1, a, n2, b]), [
+        addComponent(E_1, n1, 0),
+        addComponent(E_1, n2, 2),
+      ])
+    })
+
+    it('gives an addition before a removed component with the index that counts the removed component', async () => {
+      const added = extra('added', { [F_A]: 'p' })
+      const [a] = base().entities[0].components
+      await expectChange(base(), withComponents(base(), 0, [a, added]), [
+        addComponent(E_1, added, 1),
+        removeComponent(E_1, CT_B),
+      ])
+    })
+
+    it('gives the removals of the components of a kept owner in the order of the entities', async () => {
+      const after = clone(base())
+      after.entities[0].components = [part(after, 0, CT_A)]
+      after.entities[1].components = [part(after, 1, CT_B)]
+      await expectChange(base(), after, [removeComponent(E_1, CT_B), removeComponent(E_2, CT_A)])
+    })
+
+    it('matches the components of a kept owner by ID, not by index', async () => {
+      const added = extra('added', { [F_A]: 'p' })
+      const [a, b] = clone(base()).entities[0].components
+      a.fields[F_A] = 'z'
+      b.fields[F_B] = 'w'
+      await expectChange(base(), withComponents(base(), 0, [added, a, b]), [
+        addComponent(E_1, added, 0),
+        setField(E_1, CT_A, F_A, 'z'),
+        setField(E_1, CT_B, F_B, 'w'),
+      ])
+    })
+
+    it('gives the flag of a kept component by ID after an addition', async () => {
+      const added = extra('added', { [F_A]: 'p' })
+      const [a, b] = clone(base()).entities[0].components
+      b.enabled = false
+      await expectChange(base(), withComponents(base(), 0, [added, a, b]), [
+        addComponent(E_1, added, 0),
+        { type: 'store/set-component-enabled', payload: { component: cid(E_1, CT_B), enabled: false } },
+      ])
+    })
+
+    it('gives one replace-model for a component that moves to another kept owner', () => {
+      const [a, b] = base().entities[0].components
+      const after = withComponents(withComponents(base(), 0, [a]), 1, [...base().entities[1].components, b])
+      expect(productChanges(base(), after)).toEqual([{ type: 'store/replace-model', payload: { model: after } }])
+    })
+
+    describe('with assets', () => {
+      const CT_BYTES = 'ct_bbbb0000-bbbb-4bbb-8bbb-bbbbbbbb0000'
+      const CT_USE = 'ct_aaaa0000-aaaa-4aaa-8aaa-aaaaaaaa0000'
+      const F_HASH = 'fld_bbbb0000-bbbb-4bbb-8bbb-bbbbbbbb0000'
+      const F_ASSET = 'fld_aaaa0000-aaaa-4aaa-8aaa-aaaaaaaa0000'
+      const hash = `sha256-${'e3b0c442'.padEnd(64, '0')}`
+      const A_RING = 'a_11111111-1111-4111-8111-111111111111'
+
+      const definitions: Model['definitions'] = [
+        { id: CT_BYTES, label: 'Bytes', fields: [{ id: F_HASH, label: 'hash', type: 'bytes', accept: ['image/*'] }] },
+        { id: CT_USE, label: 'Use', fields: [{ id: F_ASSET, label: 'asset', type: 'asset', requires: CT_BYTES }] },
+      ]
+      const bytes = (id: string): Component => component(id, CT_BYTES, { [F_HASH]: hash })
+      const use = (id: string, asset?: string): Component =>
+        component(id, CT_USE, asset === undefined ? {} : { [F_ASSET]: asset })
+      const owner = (id: string, components: Component[]): Entity => ({ id, enabled: true, components })
+
+      it('gives a set-field for a field that changes in requires while the value stays equal', async () => {
+        const CT_OTHER = 'ct_cccc0000-cccc-4ccc-8ccc-cccccccc0000'
+        const F_OTHER = 'fld_cccc0000-cccc-4ccc-8ccc-cccccccc0000'
+        const modelOf = (requires: string): Model => ({
+          definitions: [
+            definitions[0],
+            { id: CT_OTHER, label: 'Other', fields: [{ id: F_OTHER, label: 'other', type: 'string' }] },
+            { id: CT_USE, label: 'Use', fields: [{ id: F_ASSET, label: 'asset', type: 'asset', requires }] },
+          ],
+          entities: [owner(E_1, [use(E_1, A_RING)])],
+          assets: [owner(A_RING, [bytes(A_RING), component(A_RING, CT_OTHER, { [F_OTHER]: 'o' })])],
+        })
+        const after = modelOf(CT_OTHER)
+        await expectChange(modelOf(CT_BYTES), after, [
+          replaceDefinitions(after.definitions),
+          setValue(cid(E_1, CT_USE), F_ASSET, A_RING),
+        ])
+      })
+
+      it('gives no input for the unchanged fields next to a changed field', async () => {
+        const CT_NUM = 'ct_cccc2222-cccc-4ccc-8ccc-cccccccc2222'
+        const F_NUM = 'fld_cccc2222-cccc-4ccc-8ccc-cccccccc2222'
+        const modelOf = (type: 'number' | 'string'): Model => ({
+          definitions: [...definitions, { id: CT_NUM, label: 'Num', fields: [{ id: F_NUM, label: 'num', type }] }],
+          entities: [owner(E_1, [use(E_1, A_RING), component(E_1, CT_NUM, { [F_NUM]: type === 'number' ? 1 : 'x' })])],
+          assets: [owner(A_RING, [bytes(A_RING)])],
+        })
+        const after = modelOf('string')
+        await expectChange(modelOf('number'), after, [
+          replaceDefinitions(after.definitions),
+          setValue(cid(E_1, CT_NUM), F_NUM, 'x'),
+        ])
+      })
+
+      it('gives the required component of a kept asset before the value of an added entity that uses it', async () => {
+        const before: Model = { definitions, entities: [], assets: [owner(A_RING, [use(A_RING)])] }
+        const after: Model = {
+          definitions,
+          entities: [owner(E_3, [use(E_3, A_RING)])],
+          assets: [owner(A_RING, [bytes(A_RING), use(A_RING)])],
+        }
+        await expectChange(before, after, [
+          { type: 'store/add-entity', payload: { entity: owner(E_3, [use(E_3)]) } },
+          { type: 'store/add-component', payload: { asset: A_RING, component: bytes(A_RING), index: 0 } },
+          setValue(cid(E_3, CT_USE), F_ASSET, A_RING),
+        ])
+      })
+
+      it('clears the values that use a kept asset before it loses its required component', async () => {
+        const extra = use('c_99999999-9999-4999-8999-999999999999', A_RING)
+        const before: Model = {
+          definitions,
+          entities: [owner(E_1, [use(E_1, A_RING)]), owner(E_2, [use(E_2), extra])],
+          assets: [owner(A_RING, [bytes(A_RING), use(A_RING)])],
+        }
+        const after: Model = {
+          definitions,
+          entities: [owner(E_2, [use(E_2)])],
+          assets: [owner(A_RING, [use(A_RING)])],
+        }
+        await expectChange(before, after, [
+          clearValue(cid(E_1, CT_USE), F_ASSET),
+          clearValue(extra.id, F_ASSET),
+          { type: 'store/remove-component', payload: { component: extra.id } },
+          { type: 'store/remove-component', payload: { component: cid(A_RING, CT_BYTES) } },
+          removeEntity(E_1),
+        ])
+      })
+    })
+
+    it('gives the clears of two removed entities that name each other through a removed type', async () => {
+      const CT_N = 'ct_cccc1111-cccc-4ccc-8ccc-cccccccc1111'
+      const F_N = 'fld_cccc1111-cccc-4ccc-8ccc-cccccccc1111'
+      const linked = (id: string, other: string): Entity => ({
+        id,
+        enabled: true,
+        components: [component(id, CT_N, { [F_N]: other })],
+      })
+      const removed: Model['definitions'][number] = {
+        id: CT_N,
+        label: 'N',
+        fields: [{ id: F_N, label: 'n', type: 'reference' }],
+      }
+      const before: Model = {
+        definitions: [...base().definitions, removed],
+        entities: [...base().entities, linked(E_3, E_4), linked(E_4, E_3)],
+        assets: [],
+      }
+      const after = base()
+      await expectChange(before, after, [
+        replaceDefinitions([...after.definitions, removed]),
+        clearValue(cid(E_3, CT_N), F_N),
+        clearValue(cid(E_4, CT_N), F_N),
+        removeEntity(E_3),
+        removeEntity(E_4),
+        replaceDefinitions(after.definitions),
+      ])
+    })
+
+    describe('with a removed type that requires another removed type', () => {
+      const CT_NEED = 'ct_dddd1111-dddd-4ddd-8ddd-dddddddd1111'
+      const CT_ASKS = 'ct_dddd2222-dddd-4ddd-8ddd-dddddddd2222'
+      const asks: Model['definitions'][number] = {
+        id: CT_ASKS,
+        label: 'Asks',
+        fields: [{ id: 'fld_dddd2222-dddd-4ddd-8ddd-dddddddd2222', label: 'asks', type: 'asset', requires: CT_NEED }],
+      }
+      const need: Model['definitions'][number] = { id: CT_NEED, label: 'Need', fields: [] }
+      const modelWith = (...extra: Component[]): Model => ({
+        ...withComponents(base(), 0, [...base().entities[0].components, ...extra]),
+        definitions: [...base().definitions, asks, need],
+      })
+
+      it('keeps both types until the component of the first type is removed', async () => {
+        const skin = { ...component(E_1, 'skin', {}), type: CT_ASKS }
+        const before = modelWith(skin)
+        await expectChange(before, base(), [
+          replaceDefinitions([...base().definitions, asks, need]),
+          { type: 'store/remove-component', payload: { component: skin.id } },
+          replaceDefinitions(base().definitions),
+        ])
+      })
+
+      it('gives one replace-definitions when no component has a removed type', async () => {
+        await expectChange(modelWith(), base(), [replaceDefinitions(base().definitions)])
+      })
     })
   })
 })

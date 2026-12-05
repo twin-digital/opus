@@ -386,6 +386,35 @@ describe('attachConstructManager with product construct processes', () => {
       expect(rest.slice(0, 3)).toEqual(['hub/rewind', 'time/set-running', 'store/add-entity'])
     })
 
+    it('adds a field before a step back across the processes', { timeout: 30000 }, async () => {
+      const STEP_FIELD = 'fld_00000000-0000-4000-8000-000000000917'
+      setup()
+      await start('play', false)
+      for (let i = 0; i < 11; i++) {
+        await send(advance)
+      }
+      const afterEleven = countOf(stateOf('play'))
+      await send(advance)
+      expect(afterEleven).not.toBe(0)
+      expect(countOf(stateOf('play'))).not.toBe(afterEleven)
+      const applied = appliedOf('play')
+      await tester.submit({
+        type: 'product/add-field',
+        payload: { componentType: COUNTER_TYPE, field: { id: STEP_FIELD, label: 'step', type: 'number' } },
+      })
+      const hasStep = () =>
+        (stateOf('play').store as Model).definitions
+          .find((definition) => definition.id === COUNTER_TYPE)
+          ?.fields.some((field) => field.id === STEP_FIELD) === true
+      await eventually(hasStep)
+      const last = await stepBack(1)
+      expect(last?.result).toMatchObject({ ok: true })
+      expect(timeOf(stateOf('play')).ticks).toBe(11)
+      expect(hasStep()).toBe(true)
+      expect(countOf(stateOf('play'))).toBe(afterEleven)
+      expect(applied.some((input) => input.type === 'store/replace-model')).toBe(false)
+    })
+
     it('steps back n - 1 ticks to 1 tick after a run of 1 second', { timeout: 30000 }, async () => {
       setup()
       await start('play')
