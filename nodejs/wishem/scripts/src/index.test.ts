@@ -17,6 +17,8 @@ describe('the root entry', () => {
         'createRandom',
         'errorText',
         'isCustomEventName',
+        'packageImports',
+        'packageNameOf',
         'parseScriptSidecar',
         'parseStoredWish',
         'wishCodeMark',

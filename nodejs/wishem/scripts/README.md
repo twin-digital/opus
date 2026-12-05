@@ -170,7 +170,9 @@ The entry `node` also gives the lookups for the packages of a project (`src/pack
 - `ensurePackageFolders(root)` makes the three folders of the read paths when they do not exist. It makes no folder through a link, and no `.pnpm` below a link at `node_modules`.
 - `installedVersions(root)` gives the version of each package in `<side>/node_modules` of each side (`InstalledVersions`). It lists the entries and the `@scope` folders, skips each name that `packageNameProblem` refuses and each entry that is not a package folder of the virtual store, and reads only `<side>/node_modules/<name>/package.json`. No name comes from a `package.json`.
 - `packagesStamp(packages)` gives a text that changes with each install, or `undefined`.
-- `packageNameOf(specifier)` gives the package name of a bare specifier (two segments for `@scope/name`).
+- `packageNameOf(specifier)` gives the package name of a bare specifier (two segments for `@scope/name`). The root entry and `node` give it.
+
+The root entry gives `packageImports(code)`: the sorted package names that a script text imports (static imports, type-only imports, re-exports, `import '<x>'`, and `import('<literal>')`). It reads the text as code: a comment or a string that holds `from 'x'` is not an import, and a relative path, a `node:` specifier, a specifier with `:`, and a `#` import give no name.
 
 ### Digests and loads
 

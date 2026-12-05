@@ -16,3 +16,7 @@ T4-M3 | M | no agent tool sends packages/add so a wish cannot make it | escalate
 T5-M1 | M | one name in two fields of a side gives two rows and two checks | fixed | one row for each side and name; sublead read the diff, no re-review
 T5-M2 | M | Cancel and Remove of an open check stay enabled when the panel is disabled | fixed | disabled prop and a walk test; sublead read the diff
 T5-M3 | M | Side select is taller than the other fields in the problems specimen | deferred | follow-up (lead files the issue)
+T6-I1 | I | test "closes the check when its row goes away" cannot fail | fixed | focus test at PackagesTool level fails with the logic broken (BODY not H3); fix diff read by sublead
+T6-M1 | M | packageImports returns names that fail packageNameProblem | deferred | follow-up (lead files the issue)
+T6-M2 | M | name checked untrimmed so the trim is dead code | fixed | trim before the check; 3 tests
+T6-M3 | M | packages.guide.spec is serial so one test run with -g fails | deferred | follow-up (lead files the issue)

@@ -13,6 +13,8 @@ import { basename, dirname, join, relative, resolve, sep } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { packageNameProblem, type InstalledVersions } from '@thrashplay/wishem-core'
 
+export { packageNameOf } from './package-name.js'
+
 /** The side of a project that a scripts folder belongs to. */
 export type ScriptSide = 'product' | 'workbench'
 
@@ -97,12 +99,6 @@ export const scriptPackages = (scriptsFolder: string): ScriptPackages | undefine
     otherSide,
     other: [...new Set([...(other?.dependencies ?? []), ...(other?.devDependencies ?? [])])],
   }
-}
-
-/** The package name of a bare specifier: the first segment, or two for `@scope/name`. */
-export const packageNameOf = (specifier: string): string => {
-  const segments = specifier.split('/')
-  return specifier.startsWith('@') ? segments.slice(0, 2).join('/') : (segments[0] ?? specifier)
 }
 
 const realPathOrUndefined = (path: string): string | undefined => {

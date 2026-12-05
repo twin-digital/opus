@@ -16,6 +16,10 @@ export interface PackagesPanelProps {
   onFormChange: (form: AddPackageFormValues) => void
   sending?: boolean
   /**
+   * The problem of a field. The field shows it under its label.
+   */
+  problems?: { name?: string; range?: string }
+  /**
    * The outcome line: `Not added. <problem>`, `Not removed. <problem>`, or `Not sent.`
    */
   notice?: string
@@ -58,6 +62,7 @@ export const PackagesPanel = ({
   form,
   onFormChange,
   sending,
+  problems,
   notice,
   check,
   removing,
@@ -110,6 +115,7 @@ export const PackagesPanel = ({
       <AddPackageForm
         values={form}
         sending={sending}
+        problems={problems}
         disabled={disabled}
         notice={notice}
         onChange={onFormChange}

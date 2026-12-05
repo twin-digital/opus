@@ -55,6 +55,11 @@ describe('PackagesPanel', () => {
     expect(header?.textContent).toContain('Reinstall all')
   })
 
+  it('shows the problem of a field under the field', () => {
+    draw({ problems: { name: 'The name is bad.' } })
+    expect(view.container.querySelector('form')?.textContent).toContain('The name is bad.')
+  })
+
   it('shows a list for the workbench and a list for the product, in that order', () => {
     draw()
     expect(Array.from(view.container.querySelectorAll('h3')).map((h) => h.textContent)).toEqual([
