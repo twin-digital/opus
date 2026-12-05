@@ -310,9 +310,13 @@ describe('workbench-and-product', () => {
     expect(body).toMatch(/"game" for the target `product` and "workbench" for the target `workbench`/)
   })
 
-  it('says that the argument wish is only for a type that the wish box adds', () => {
+  it('says that the argument wish replaces the stored wish of the agent in a wish from the wish box', () => {
     const body = text('workbench-and-product')
-    expect(body).toMatch(/give the argument `wish` of `writeScript` only for a component type that the same wish added/)
+    expect(body).toMatch(
+      /give the argument `wish` of `writeScript` for each script that you write for a component type/,
+    )
+    expect(body).toMatch(/it replaces the earlier stored wish of the agent/)
+    expect(body).toMatch(/the status of the script is `Hand-written`/)
     expect(body).toMatch(/stays in agreement with that wish in a wish from the wish box/)
     expect(body).toMatch(/say in the reply that the stored wish of that type no longer agrees/)
   })

@@ -83,9 +83,13 @@ Before you start, the workbench writes the text into the script sidecar of the t
 
 The workbench writes the stored wish as a change of the wish. So the reply of a wish from the panel tags that change, also when `writeScript` changes no code. The tag is "game" for the target `product` and "workbench" for the target `workbench`. A reply with no tag fails.
 
-## The stored wish of a new type
+## The stored wish of a type
 
-In a wish from the wish box, give the argument `wish` of `writeScript` only for a component type that the same wish added. The argument is the wish that the script makes true for that type, in the words of the designer. The write stores it with `by: "agent"`. A call for another type fails. A call for a script whose stored wish has `by: "designer"` fails.
+In a wish from the wish box, give the argument `wish` of `writeScript` for each script that you write for a component type that has no stored wish of the designer. The argument is the whole description of what the script does after the write, in the words of the designer. The write stores it with `by: "agent"`, and it replaces the earlier stored wish of the agent.
+
+The call fails when the code changes and the argument is missing, for a type that the same wish added or for a type with a stored wish of the agent. A call with the argument for a script whose stored wish has `by: "designer"` fails.
+
+When a write changes the code of a script with a stored wish of the designer, the status of the script is `Hand-written` until a wish from the panel of that type writes it again.
 
 A script that has a stored wish of the designer stays in agreement with that wish in a wish from the wish box. When a change makes it not agree, say in the reply that the stored wish of that type no longer agrees.
 

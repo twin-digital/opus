@@ -147,12 +147,12 @@ The status of the script is one of these:
 
 - `No script`: the type has no script.
 - `From wish`: a wish wrote the code last, for the stored wish that the sidecar holds now.
-- `Hand-written`: a person changed the code after the last wish, the stored wish changed and no wish wrote the code for it, or no wish wrote the code.
+- `Hand-written`: a person changed the code after the last wish, a wish from the wish box changed a script that has a stored wish of the designer, the stored wish changed and no wish wrote the code for it, or no wish wrote the code.
 - `Error`: a handler of the script threw an error. The panel shows the callout `Script error` with the text of the error.
 
 The panel has two tabs. Use the arrow keys to move between them.
 
-- `Wish` shows the stored wish in a prompt box. Change the text and press Enter or `Make a wish`. The agent then writes the script from that text. A type with no script gets a new script. The agent can also write the stored wish of a component type that it adds. The panel then shows the line `The agent wrote this wish.`
+- `Wish` shows the stored wish in a prompt box. Change the text and press Enter or `Make a wish`. The agent then writes the script from that text. A type with no script gets a new script. The agent writes the stored wish of a component type when a wish from the wish box adds or changes its script. The panel then shows the line `The agent wrote this wish.`
 - `Code` shows the file of the script and its code. You cannot change the code in the panel.
 
 A change of the text sends nothing. While a wish of the panel runs, the box shows `Stop`. While a different wish runs, the box is disabled with `A wish runs.`. Press `Undo last wish` in the dock to restore the earlier stored wish and the earlier code.

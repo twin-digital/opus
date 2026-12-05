@@ -60,6 +60,7 @@ const writtenSidecar = (
   check: CodeCheck,
   code: string,
   wish: StoredWish | undefined,
+  codeChanged: boolean,
 ): { text: string | undefined; props: Record<string, string> } => {
   const state = parseSidecarObject(partSidecar)
   const object = argument === undefined ? { ...state } : argumentSidecar(kind.kind, partSidecar, argument)
@@ -72,7 +73,11 @@ const writtenSidecar = (
     if (wish !== undefined) {
       object.wish = wish
     }
-    object.wishCode = wishCodeMark(parseStoredWish(`${name}${kind.sidecarSuffix}`, object).wish?.text, code)
+    const text = parseStoredWish(`${name}${kind.sidecarSuffix}`, object).wish?.text
+    // New code with a stored wish that this write does not set keeps the earlier code mark.
+    if (wish !== undefined || !codeChanged || text === undefined) {
+      object.wishCode = wishCodeMark(text, code)
+    }
   }
   const keep =
     (!script && argument === undefined && state.props !== undefined) ||
@@ -100,6 +105,7 @@ const storedWishChoice = (
   partSidecar: string | undefined,
   checkText: string,
   argument: string | undefined,
+  codeChanged: boolean,
 ): StoredWishChoice => {
   if (kind.kind !== 'script') {
     return { ok: true }
@@ -114,6 +120,7 @@ const storedWishChoice = (
     },
     target,
     argument,
+    codeChanged,
   )
 }
 
@@ -183,7 +190,16 @@ const write = async (context: ToolContext, tool: string, args: Args, kind: Kind)
       `The ${kind.kind} ${name} has no sidecar. Give the argument sidecar with the ID of its component type.`,
     )
   }
-  const choice = storedWishChoice(context, kind, name, target, first[sidecarPath], checkText, args.wish)
+  const choice = storedWishChoice(
+    context,
+    kind,
+    name,
+    target,
+    first[sidecarPath],
+    checkText,
+    args.wish,
+    first[codePath] !== code,
+  )
   if (!choice.ok) {
     return refusal(choice.text)
   }
@@ -213,7 +229,16 @@ const write = async (context: ToolContext, tool: string, args: Args, kind: Kind)
     return problemsResult(kind.kind, name, check)
   }
 
-  const sidecar = writtenSidecar(kind, name, first[sidecarPath], args.sidecar, check, code, choice.wish)
+  const sidecar = writtenSidecar(
+    kind,
+    name,
+    first[sidecarPath],
+    args.sidecar,
+    check,
+    code,
+    choice.wish,
+    first[codePath] !== code,
+  )
   const files: Record<string, string> = {}
   if (first[codePath] !== code) {
     files[codePath] = code

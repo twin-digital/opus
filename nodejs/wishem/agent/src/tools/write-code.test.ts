@@ -908,19 +908,72 @@ describe('writeScript: the stored wish', () => {
   )
 
   it(
-    'refuses the argument wish for a type that the wish did not add, and sends no input',
+    'replaces the stored wish of the agent of a type that the wish did not add',
+    async () => {
+      const state = JSON.stringify({
+        componentType: COUNTER,
+        props: { count: COUNT_FIELD },
+        wish: { text: 'Old.', by: 'agent' },
+      })
+      const r = await rig({ place: { kind: 'wish-box' }, productFiles: { 'scripts/Count.script.json': state } })
+      const result = await writeScript(r.context, { target: 'product', name: 'Count', code: COUNT_TEN, wish: 'New.' })
+      expect(result).toMatchObject({ ok: true })
+      expect(sidecarOf(r, 'Count').wish).toEqual({ text: 'New.', by: 'agent' })
+      expect(sidecarOf(r, 'Count').wishCode).toBe(wishCodeMark('New.', COUNT_TEN))
+    },
+    TEST_TIMEOUT,
+  )
+
+  it(
+    'refuses new code with no argument wish for a type with a stored wish of the agent, and sends no input',
+    async () => {
+      const state = JSON.stringify({
+        componentType: COUNTER,
+        props: { count: COUNT_FIELD },
+        wish: { text: 'Old.', by: 'agent' },
+      })
+      const r = await rig({ place: { kind: 'wish-box' }, productFiles: { 'scripts/Count.script.json': state } })
+      const result = await writeScript(r.context, { target: 'product', name: 'Count', code: COUNT_TEN })
+      expect(errorText(result)).toMatch(/^The code of the script Count changes, so the stored wish/)
+      expect(NO_SET_FILES(r)).toEqual([])
+    },
+    TEST_TIMEOUT,
+  )
+
+  it(
+    'refuses new code with no argument wish for a type that the wish added, and sends no input',
     async () => {
       const r = await rig({ place: { kind: 'wish-box' } })
+      await addFlame(r)
       const result = await writeScript(r.context, {
         target: 'product',
-        name: 'Color',
-        code: COLOR_WRONG,
-        wish: 'Stay blue.',
+        name: 'Flame',
+        code: FLAME_CODE,
+        sidecar: { componentType: FLAME },
       })
-      expect(errorText(result)).toBe(
-        'The stored wish of a component type can be written only for a type that this wish added, so the script Color was not written.',
-      )
+      expect(errorText(result)).toMatch(/^The code of the script Flame changes, so the stored wish/)
       expect(NO_SET_FILES(r)).toEqual([])
+    },
+    TEST_TIMEOUT,
+  )
+
+  it(
+    'keeps the stored wish and the earlier wishCode of a stored wish of the designer for new code',
+    async () => {
+      const state = JSON.stringify({
+        componentType: COUNTER,
+        props: { count: COUNT_FIELD },
+        wish: { text: 'Mine.', by: 'designer' },
+        wishCode: wishCodeMark('Mine.', 'old code\n'),
+      })
+      const r = await rig({ place: { kind: 'wish-box' }, productFiles: { 'scripts/Count.script.json': state } })
+      expect(await writeScript(r.context, { target: 'product', name: 'Count', code: COUNT_TEN })).toMatchObject({
+        ok: true,
+      })
+      expect(sidecarOf(r, 'Count')).toMatchObject({
+        wish: { text: 'Mine.', by: 'designer' },
+        wishCode: wishCodeMark('Mine.', 'old code\n'),
+      })
     },
     TEST_TIMEOUT,
   )
@@ -1002,7 +1055,7 @@ describe('writeScript: the stored wish', () => {
       })
       await writeScript(r.context, { target: 'product', name: 'Count', code: COUNT_TEN })
       expect(sidecarOf(r, 'Count').wish).toEqual({ text: 'Old.', by: 'agent' })
-      expect(sidecarOf(r, 'Count').wishCode).toBe(wishCodeMark('Old.', COUNT_TEN))
+      expect(sidecarOf(r, 'Count').wishCode).toBeUndefined()
     },
     TEST_TIMEOUT,
   )

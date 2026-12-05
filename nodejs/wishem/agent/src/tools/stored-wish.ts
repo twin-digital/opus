@@ -33,16 +33,21 @@ const addedByWish = (context: ToolContext, target: Target, componentType: string
       (input.payload as { componentType?: { id?: unknown } } | null)?.componentType?.id === componentType,
   )
 
+const isAgent = (value: unknown): boolean =>
+  typeof value === 'object' && value !== null && (value as { by?: unknown }).by === 'agent'
+
 /**
  * The stored wish that a `writeScript` call writes. No `wish` in the result: the sidecar of the state keeps its value.
- * A wish from a component type panel stores the text of the designer. A wish from the wish box stores `argument`
- * only for a type that the wish added.
+ * A wish from a component type panel stores the text of the designer. A wish from the wish box stores `argument` as
+ * the wish of the agent. It needs `argument` when the code changes for a type that the wish added or that has a stored
+ * wish of the agent.
  */
 export const storedWishOf = (
   context: ToolContext,
   sidecar: StoredWishSidecar,
   target: Target,
   argument: string | undefined,
+  codeChanged: boolean,
 ): StoredWishChoice => {
   const { name, componentType, stateWish } = sidecar
   const entry = (context.port.read()[AGENT_ID] as AgentPart | undefined)?.wishes.find(
@@ -60,20 +65,21 @@ export const storedWishOf = (
         { ok: true, wish: { text: entry?.text ?? '', by: 'designer' } }
       : { ok: true }
   }
-  if (argument === undefined) {
-    return { ok: true }
-  }
-  if (!addedByWish(context, target, componentType)) {
-    return {
-      ok: false,
-      text: `The stored wish of a component type can be written only for a type that this wish added, so the script ${name} was not written.`,
-    }
-  }
   if (isDesigner(stateWish)) {
-    return {
-      ok: false,
-      text: `The stored wish of the script ${name} was written by the designer, so the script ${name} was not written. Leave out the argument wish.`,
-    }
+    return argument === undefined ?
+        { ok: true }
+      : {
+          ok: false,
+          text: `The stored wish of the script ${name} was written by the designer, so the script ${name} was not written. Leave out the argument wish.`,
+        }
+  }
+  if (argument === undefined) {
+    return codeChanged && (isAgent(stateWish) || addedByWish(context, target, componentType)) ?
+        {
+          ok: false,
+          text: `The code of the script ${name} changes, so the stored wish of its component type must describe the new code. Give the argument wish, and the script ${name} was not written.`,
+        }
+      : { ok: true }
   }
   return { ok: true, wish: { text: argument, by: 'agent' } }
 }
