@@ -1,6 +1,26 @@
 # Spec Delta
 
+## MODIFIED Requirements
+
+### Requirement: The inspector
+
+The inspector SHALL show the name of the entity as a heading, the full ID as a mono label in `fg-muted`, and one group for each component, with the label of the component type and the short ID of the component as the legend of the group and one field row for each field. With no entity, it SHALL show the zero state with the label `Inspector` and the text `Select an entity to change it.`. The legend label can be a quiet button that opens the component type.
+
+#### Scenario: The groups of the sample entity
+
+- **WHEN** the inspector gets the sample entity
+- **THEN** it shows the heading `Counter, Color`, the checkbox `Enabled` of the entity, the groups `Counter` and `Color` in this order, each with the short ID of its component and its checkbox `Enabled`, and one field row in each group
+
 ## ADDED Requirements
+
+### Requirement: The type button of the inspector
+
+When the caller gives a function to open a component type, the label in the legend SHALL be a quiet button with the label as its name and the description `Opens the component type panel`, and the name of the group SHALL stay the label and the short ID.
+
+#### Scenario: The type button
+
+- **WHEN** a person opens the components section
+- **THEN** it shows, in light mode and in dark mode, the specimens "Inspector, type button", "Inspector, type button, hover", and "Inspector, type button, focus", each with the button in the legend of the group `Color`, and the group has the name `Color <short ID>`
 
 ### Requirement: The tabs
 
@@ -14,7 +34,7 @@ The tabs component SHALL show a tab list with a name that the caller gives, one 
 #### Scenario: The roles of the tabs
 
 - **WHEN** a screen reader reads the specimen "Tabs"
-- **THEN** it finds a `tablist` with its name, each `tab` with `aria-selected`, and a `tabpanel` named by its tab
+- **THEN** it finds a `tablist` with its name, each `tab` with `aria-selected`, the selected `tab` with `aria-controls` that names the `tabpanel` that shows, and a `tabpanel` named by its tab
 
 ### Requirement: The tabs with a keyboard
 

@@ -34,3 +34,17 @@ Before it starts the adapter for a wish with the place `component-type`, the age
 
 - **WHEN** the designer sends `Hold still.` from the panel of `Sprite`, which has no script
 - **THEN** the record holds no `set-files` input before the first tool call, and the adapter gets the request
+
+### Requirement: The stored wish of the start keeps the code mark and counts as a change
+
+The input of the start SHALL keep `wishCode`. For the check of the reply, the input SHALL be a change of the target of the place.
+
+#### Scenario: The reply tags the stored wish
+
+- **WHEN** the start wrote the new stored wish of `Color`, the agent calls `writeScript` for `Color` with the same code (the sidecar changes only in `wishCode`) or not at all, and then calls `reply`
+- **THEN** a `reply` with the change `game` is accepted, and a `reply` with no change is refused with the text `The wish changed the target product, but the reply tags no change "game".`
+
+#### Scenario: A stop after the start
+
+- **WHEN** the start wrote the new stored wish of `Color`, and the designer stops the wish before any `writeScript`
+- **THEN** `Color.script.json` holds the new stored wish and the earlier `wishCode`, and `Color.ts` does not change

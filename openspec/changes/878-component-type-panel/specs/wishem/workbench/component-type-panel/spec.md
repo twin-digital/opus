@@ -22,12 +22,12 @@ The component type panel SHALL show in the place of the product panel, in a regi
 
 ### Requirement: The panel shows the parts of the component type
 
-The panel SHALL show the label as a heading with the badge `Component type`, and the rows `Fields` (each field as `<label> · <type>`, read-only, or `No fields`), `Script` (the file path and the status badge, or the status badge only), `Views` (each view sidecar of the code part of the target for the type as `<name> · <kind>`, or `No views`), and `Used by` (`No entity`, `1 entity`, or `<n> entities` of the model of the target).
+The panel SHALL show the label as a heading with the badge `Component type`, and the rows `Fields` (each field as `<label> · <type>`, read-only, or `No fields`), `Script` (the file path and the status badge, or the status badge only), `Views` (each view sidecar of the code part of the target for the type, that is the React views that the workbench holds, as `<name> · <kind>`, or `No views`), and `Used by` (`No entity`, `1 entity`, or `<n> entities` of the model of the target).
 
 #### Scenario: Color of the sample product
 
 - **WHEN** the panel of `Color` of the sample product shows
-- **THEN** it shows the heading `Color`, `color · string`, `scripts/Color.ts` with the badge `Hand-written`, `ClearColor · react`, and `1 entity`
+- **THEN** it shows the heading `Color`, `color · string`, `scripts/Color.ts` with the badge `From wish`, `ClearColor · react`, and `1 entity`, and the tab `Wish` shows the stored wish of the sample
 
 #### Scenario: Sprite with no script
 
@@ -36,7 +36,7 @@ The panel SHALL show the label as a heading with the badge `Component type`, and
 
 ### Requirement: The status of the script
 
-The status SHALL be `No script` when no script sidecar of the code part of the target has the component type; else `Error` when the fault of the update part of the target names the script; else `From wish` when the `wishCode` of the sidecar is the code mark of the code text of the part; else `Hand-written`. The status SHALL follow the parts with no reload of the page.
+The status SHALL be `No script` when no script sidecar of the code part of the target has the component type; else `Error` when the fault of the update part of the target names the script; else `From wish` when the `wishCode` of the sidecar is the code mark of its stored wish (empty with none) and the code text of the part; else `Hand-written`. The status SHALL follow the parts with no reload of the page.
 
 #### Scenario: A hand edit after a wish
 
@@ -47,6 +47,11 @@ The status SHALL be `No script` when no script sidecar of the code part of the t
 
 - **WHEN** the status is `Hand-written`, the designer presses `Make a wish`, and the agent writes the script
 - **THEN** the status is `From wish`
+
+#### Scenario: A stored wish with no write after it
+
+- **WHEN** the status is `From wish`, the designer sends a changed stored wish, and the wish stops, fails, or ends with no `writeScript`
+- **THEN** the panel shows `Hand-written` for the script, and shows `No script` for a type with no script
 
 #### Scenario: A restart keeps the status
 

@@ -4,12 +4,12 @@
 
 ### Requirement: writeScript and writeView write checked code as one input of the wish
 
-`writeScript` and `writeView` SHALL take `target`, `name`, `code`, and the optional `sidecar`. A write SHALL be one `set-files` input of the code part of the target (`code` or `product-code`), with the source of the wish session, that holds `scripts/<name>.ts` and `scripts/<name>.script.json`, or `views/<name>.tsx` and `views/<name>.view.json`. The input SHALL hold only the files whose text changes. A script sidecar that a write writes SHALL hold `wishCode`, the code mark of the written code.
+`writeScript` and `writeView` SHALL take `target`, `name`, `code`, and the optional `sidecar`. A write SHALL be one `set-files` input of the code part of the target (`code` or `product-code`), with the source of the wish session, that holds `scripts/<name>.ts` and `scripts/<name>.script.json`, or `views/<name>.tsx` and `views/<name>.view.json`. The input SHALL hold only the files whose text changes. A script sidecar that a write writes SHALL hold `wishCode`.
 
 #### Scenario: A script of the product
 
 - **WHEN** a client of the session `wish-3b9f1d2e-6a4c-4e7b-8d05-2f1a9c6e4b73` calls `writeScript` for the target `product` with the name `Count` and code that adds 10 at each tick
-- **THEN** the result holds `ok: true`, the `seq` of the input, and `files: ["scripts/Count.ts", "scripts/Count.script.json"]`, the record holds one `product-code/set-files` input with the source of the wish, the part `product-code` holds the new code, and `Count.script.json` holds `wishCode` with the code mark of the new code
+- **THEN** the result holds `ok: true`, the `seq` of the input, and `files: ["scripts/Count.ts", "scripts/Count.script.json"]`, the record holds one `product-code/set-files` input with the source of the wish, the part `product-code` holds the new code, and `Count.script.json` holds `wishCode` with the code mark of its stored wish (empty here) and the new code
 
 #### Scenario: A new view with its sidecar
 
@@ -18,13 +18,18 @@
 
 #### Scenario: Code that is equal to the state
 
-- **WHEN** a client calls `writeScript` with the code and the sidecar that the state has, and the sidecar of the state holds `wishCode` with the code mark of that code
+- **WHEN** a client calls `writeScript` with the code and the sidecar that the state has, and the sidecar of the state holds `wishCode` with the code mark of its stored wish and that code
 - **THEN** the result holds `ok: true` and `unchanged: true`, and the record holds no new input
 
 #### Scenario: Code that is equal to the state, with no code mark
 
 - **WHEN** a client calls `writeScript` for `Count` with the code of `Count.ts` of the state, and `Count.script.json` of the state has no `wishCode`
-- **THEN** the input holds only `scripts/Count.script.json`, which now holds `wishCode` with the code mark of that code
+- **THEN** the input holds only `scripts/Count.script.json`, which now holds `wishCode` with the code mark of its stored wish and that code
+
+#### Scenario: The same code after a new stored wish
+
+- **WHEN** the start of a wish of the panel of `Color` wrote a new stored wish into `Color.script.json` and kept its `wishCode`, and the agent calls `writeScript` for `Color` with the code of `Color.ts` of the state
+- **THEN** the input holds only `scripts/Color.script.json`, whose `wishCode` is the code mark of the new stored wish and that code
 
 #### Scenario: A view that is equal to the state
 
@@ -61,7 +66,7 @@ With the argument `sidecar`, the check SHALL get the sidecar of the state with i
 
 #### Scenario: A sidecar argument that is equal to the state
 
-- **WHEN** a client calls `writeScript` for `Count` with the code of the state and a `sidecar` with the `componentType` and the `props` of `Count.script.json` of the state, and that sidecar holds `wishCode` with the code mark of that code
+- **WHEN** a client calls `writeScript` for `Count` with the code of the state and a `sidecar` with the `componentType` and the `props` of `Count.script.json` of the state, and that sidecar holds `wishCode` with the code mark of its stored wish and that code
 - **THEN** the input is not sent, the result holds `unchanged: true`, and `Count.script.json` keeps its text
 
 #### Scenario: New code with a sidecar argument that is equal to the state
@@ -103,3 +108,12 @@ In a wish with the place `component-type`, when a write of `writeScript` writes 
 
 - **WHEN** the designer sends `Hold still.` from the panel of the component type `Sprite` of the product, and the agent calls `writeScript` for the target `product` with the name `Sprite` and a `sidecar` with the ID of `Sprite`
 - **THEN** `Sprite.script.json` holds `"wish": { "text": "Hold still.", "by": "designer" }` and the `wishCode` of the code, in the same input as `Sprite.ts`
+
+### Requirement: The code mark of a script write covers the stored wish and the code
+
+`wishCode` SHALL be the code mark of the stored wish text that the written sidecar holds (empty with none) and the written code. For a script, the text of the sidecar of the state SHALL stay only when the sidecar to write, with `wishCode`, is equal in value to the sidecar of the state, also with no argument `sidecar`.
+
+#### Scenario: A new stored wish with the same code
+
+- **WHEN** a client calls `writeScript` for `Count` with the code of the state, and the sidecar of the state holds a `wish` that its `wishCode` does not cover
+- **THEN** the input holds only `scripts/Count.script.json`, whose `wishCode` is the code mark of that stored wish and that code

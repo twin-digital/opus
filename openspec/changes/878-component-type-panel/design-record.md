@@ -14,6 +14,10 @@ The planner did the brainstorm alone, with no question to the owner (the brief o
 
 The order of the rows: the sketch of #870 puts `Script`, `Views`, and `Used by` below the tabs. This change puts all rows above the tabs, so the content of a tab is at the end and can grow. A small change if the owner wants the sketch order.
 
+## The views row
+
+The `Views` row shows the React views that the workbench holds (R4). The PixiJS views of other renderers are not in the code part. The lead agent records this on #878 and opens a follow-up issue for the views of other renderers.
+
 ## The send label
 
 `Make a wish` (D1). `Make it` would need a prop of the label in `PromptBox` (a change of a W1 component and its spec "The prompt box SHALL NOT know what a wish does") for a label that only the **Proposed** sketch names.
@@ -23,7 +27,9 @@ The order of the rows: the sketch of #870 puts `Script`, `Views`, and `Used by` 
 - **From the record (`lastCodeChange` of `code-state.ts`).** The record starts empty at each start, so each script would be "start" after a restart, and the page does not read the record. Rejected: the status must last.
 - **A SHA-256 digest.** `crypto.subtle.digest` is asynchronous in the page, and `node:crypto` is not in the root entry of `scripts`. The status is not a security check. Rejected for FNV-1a of 64 bits.
 - **The mark only for a wish of a component type.** A wish from the wish box that changes a script would then give `Hand-written`, which is false. Rejected: `From wish` means that a wish wrote the code last.
-- **The system sets the mark at the end of each done wish of a component type**, also when the agent did not write. It needs a write after the close of the session. Rejected: the guide tells the agent to call `writeScript` (D5), and the failure mode is visible and safe.
+- **The system sets the mark at the end of each done wish of a component type**, also when the agent did not write. It needs a write after the close of the session. Rejected: the guide tells the agent to call `writeScript` (D5).
+- **The mark covers only the code, and the start write keeps it.** A stored wish with no write after it (stop, failure, a model that skips `writeScript`) would show `From wish` for code that does not follow the new text. Rejected (R2): the mark covers the stored wish and the code, so that state shows `Hand-written` (or `None`).
+- **The start write removes `wishCode`.** Same result for the status, but an undo of the start write would need the mark again. Rejected for the mark that covers both.
 
 ## Where the wish of the designer is written
 
@@ -44,6 +50,7 @@ The order of the rows: the sketch of #870 puts `Script`, `Views`, and `Used by` 
 
 ## Open bugs that touch the same files or behavior
 
+- **#1205** (`check-code.test.ts` fails under load). The agent test runs of Tasks 2 and 3 include it. A failure of that test only is not a failure of the task.
 - **#1215** (the write tools guide test, a position one too high under load). This change changes `writeScript` (the sidecar now changes on each write). The implementer of Task 2 runs `start.write-tools.guide.test.ts` and updates each expected file list; it does not fix the flake. If the change of the files list changes the positions, the report says so.
 - **#1213** (asset files lose a save). Not touched: the stored wish is in a code file, and the code storage already uses `prepareChange`.
 - **#1063, #1039** (the e2e servers stay after a timeout). The new mode `--type-panel` is one more server of the same kind. Not fixed here; the mode removes its folders at a normal stop, as `--wish-box` does.
