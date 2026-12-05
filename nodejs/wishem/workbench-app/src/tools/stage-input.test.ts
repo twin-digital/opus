@@ -97,6 +97,28 @@ describe('createStageInput', () => {
     },
   )
 
+  it('calls onRefused once for each refused input, and for no accepted input', async () => {
+    const onRefused = vi.fn()
+    const submit = vi.fn<InputPort['submit']>(() => Promise.resolve({ ok: true, seq: 7 }))
+    const port = fakeStagePort(listWith())
+    const stage = createStageInput({ input: { submit }, port, onRefused })
+    await stage.submit({ type: 'store/set-field' })
+    await stage.submit({ type: 'time/advance' })
+    expect(onRefused).toHaveBeenCalledTimes(2)
+    const sending = stage.submit(SEND)
+    await Promise.resolve()
+    port.set(listWith({ seq: 7, result: { ok: true, seq: 3 } }))
+    await sending
+    expect(onRefused).toHaveBeenCalledTimes(2)
+  })
+
+  it('calls onRefused when there is no page input port', async () => {
+    const onRefused = vi.fn()
+    const stage = createStageInput({ input: undefined, port: fakeStagePort(listWith()), onRefused })
+    await stage.submit({ type: 'store/set-field' })
+    expect(onRefused).toHaveBeenCalledOnce()
+  })
+
   it('rejects with not-permitted when there is no page input port', async () => {
     const stage = createStageInput({ input: undefined, port: fakeStagePort(listWith()) })
     await expect(stage.submit(SEND)).resolves.toMatchObject({ ok: false, reason: 'not-permitted' })

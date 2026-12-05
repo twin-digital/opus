@@ -68,7 +68,7 @@ export const parts = (page: Page) => {
     /** The run bar. Its attribute `data-scripts-version` has the version of the scripts that the construct runs. */
     bar: area.locator('[data-scripts-version]'),
     stage: area.getByRole('region', { name: 'Stage' }),
-    status: area.getByRole('status'),
+    status: area.getByRole('status', { name: 'Run state' }),
     line: area.getByRole('alert'),
     picture: area.getByRole('region', { name: 'Stage' }).getByRole('img', { name: /^Color #/ }),
     control: (name: string) =>

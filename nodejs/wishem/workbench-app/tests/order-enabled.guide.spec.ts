@@ -123,7 +123,7 @@ const parts = (page: Page) => {
   const stage = area.getByRole('region', { name: 'Stage' })
   return {
     stage,
-    status: area.getByRole('status'),
+    status: area.getByRole('status', { name: 'Run state' }),
     marked: stage.locator('[data-wishem-component]'),
     pictures: stage.getByRole('img', { name: /^Color #/ }),
     control: (name: string) =>

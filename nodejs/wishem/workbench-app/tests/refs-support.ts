@@ -177,7 +177,7 @@ export const runArea = (page: Page) => {
   return {
     area,
     stage: area.getByRole('region', { name: 'Stage' }),
-    status: area.getByRole('status'),
+    status: area.getByRole('status', { name: 'Run state' }),
     line: area.getByRole('alert'),
     control: (name: string) =>
       area.getByRole('toolbar', { name: 'Product controls' }).getByRole('button', { name, exact: true }),

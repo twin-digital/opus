@@ -234,13 +234,19 @@ const count = async (page: Page) =>
 const runAndPause = async (page: Page) => {
   await page.goto('/', { timeout: WAIT_MS })
   await control(page, 'Run').click({ timeout: WAIT_MS })
-  await expect(page.getByRole('complementary', { name: 'Run' }).getByRole('status')).toHaveText('Running', {
-    timeout: WAIT_MS,
-  })
+  await expect(page.getByRole('complementary', { name: 'Run' }).getByRole('status', { name: 'Run state' })).toHaveText(
+    'Running',
+    {
+      timeout: WAIT_MS,
+    },
+  )
   await control(page, 'Pause').click({ timeout: WAIT_MS })
-  await expect(page.getByRole('complementary', { name: 'Run' }).getByRole('status')).toHaveText('Paused', {
-    timeout: WAIT_MS,
-  })
+  await expect(page.getByRole('complementary', { name: 'Run' }).getByRole('status', { name: 'Run state' })).toHaveText(
+    'Paused',
+    {
+      timeout: WAIT_MS,
+    },
+  )
   await expect(page.locator(STAGE).getByRole('img', { name: /^Color #/ })).toBeVisible({ timeout: WAIT_MS })
   await expectImage(page, H1)
   await bounded(

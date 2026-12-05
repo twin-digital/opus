@@ -2,10 +2,11 @@ import type { TimePart } from '@thrashplay/wishem-clock'
 import { constructInputs, type ConstructList } from '@thrashplay/wishem-construct-manager'
 import type { Input } from '@thrashplay/wishem-hub'
 import { Renderer, sendInput, type InputPort, type PortReader } from '@thrashplay/wishem-renderer-react'
-import { useMemo, useState, type ReactNode } from 'react'
+import { useCallback, useMemo, useState, type ReactNode } from 'react'
 import { RunBar } from '../components/RunBar.js'
 import type { RunControl } from '../components/run-bar-types.js'
 import { StageFrame } from '../components/StageFrame.js'
+import { StageRefusal } from '../components/StageRefusal.js'
 import { outcomeText } from '../outcome-text.js'
 import type { ProductViews } from './product-views.js'
 import { runState } from './run-state.js'
@@ -44,7 +45,12 @@ export const RunTool = ({ port, input, productViews, stage }: RunToolProps): Rea
   const update = useUpdatePart(stage)
   const fault = update?.fault ?? undefined
   const time = usePart(stagePort ?? NO_PORT, 'time') as TimePart | undefined
-  const stageInput = useMemo(() => createStageInput({ input, port }), [input, port])
+  const [refusedRun, setRefusedRun] = useState<number>()
+  const startSeq = entry?.startSeq
+  const onRefused = useCallback(() => {
+    setRefusedRun(startSeq)
+  }, [startSeq])
+  const stageInput = useMemo(() => createStageInput({ input, port, onRefused }), [input, port, onRefused])
   const [busy, setBusy] = useState<RunControl>()
   const [line, setLine] = useState<string>()
 
@@ -146,10 +152,15 @@ export const RunTool = ({ port, input, productViews, stage }: RunToolProps): Rea
     return [reloadLine, other].filter((text): text is string => text !== undefined)
   })()
 
+  const refusalShown = entry?.status === 'running' && startSeq !== undefined && refusedRun === startSeq
+
   return (
     <div className='flex min-h-0 flex-1 flex-col gap-4'>
       <RunBar state={shown} busy={busy} alert={alert} scriptsVersion={update?.version} onControl={onControl} />
-      {frame}
+      <div className='flex min-h-0 flex-1 flex-col'>
+        {frame}
+        <StageRefusal shown={refusalShown} />
+      </div>
     </div>
   )
 }
