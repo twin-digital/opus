@@ -91,6 +91,30 @@ The stage SHALL give the React renderer an input port that accepts only `update/
 - **WHEN** `play` does not run, and no stage is drawn
 - **THEN** no view can call `wishem.send`
 
+### Requirement: The page shows why the stage refuses an input
+
+When the stage refuses an input with `not-permitted`, the page SHALL show below the stage one message in a polite live region: `The stage takes only custom events. Ask the agent to use a custom event for this input.` The message SHALL NOT take the focus and SHALL NOT block the stage. A new refusal SHALL replace the message. The message SHALL go away when `play` stops or starts again.
+
+#### Scenario: A refused field input
+
+- **WHEN** a product view on the stage calls `wishem.setField('count', 5)`
+- **THEN** the message shows below the stage, the focus stays where it was, and the view can still call `wishem.send`
+
+#### Scenario: A second refusal
+
+- **WHEN** the stage refuses a second input while the message shows
+- **THEN** the page shows one message and not two
+
+#### Scenario: An accepted send
+
+- **WHEN** a product view on the stage calls `wishem.send('generate')` and no input was refused
+- **THEN** the page shows no message
+
+#### Scenario: A stop
+
+- **WHEN** the message shows and the designer presses `Stop`
+- **THEN** the message goes away
+
 ### Requirement: The page reaches the bytes through the workbench process
 
 The workbench process SHALL serve at the address of the page the bytes of the workbench at `/bytes/<hash>`, and the bytes of a running product construct `<id>` at `/constructs/<id>/bytes/<hash>`, with the status, the headers, and the body of the bytes handler. A construct that does not run SHALL get status 404 with `Cache-Control: no-store`.

@@ -2,6 +2,7 @@ import { Button } from '../../../components/Button.js'
 import { RunBar } from '../../../components/RunBar.js'
 import type { RunControl, RunState } from '../../../components/run-bar-types.js'
 import { StageFrame } from '../../../components/StageFrame.js'
+import { StageRefusal } from '../../../components/StageRefusal.js'
 import { Specimen } from '../../Specimen.js'
 
 const controls = (...names: RunControl[]): ReadonlySet<RunControl> => new Set(names)
@@ -151,6 +152,15 @@ export const RunControls = () => (
           <div className='h-[180px] w-[320px] bg-accent' />
           <p className='text-fg'>Count 7</p>
         </StageFrame>
+      </div>
+    </Specimen>
+    <Specimen label='Stage, refused input'>
+      <div className='grid w-[672px] gap-4 p-4'>
+        <StageFrame>
+          <div className='h-[180px] w-[320px] bg-accent' />
+          <p className='text-fg'>Count 7</p>
+        </StageFrame>
+        <StageRefusal refused={1} />
       </div>
     </Specimen>
   </>

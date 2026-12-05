@@ -86,3 +86,41 @@ test('step 11: a product view on the stage sends reset and the count goes back t
     workbench.close()
   }
 })
+
+test('step 11: a product view on the stage that sets a field gets a visible message and no change', async ({
+  page,
+}) => {
+  const workbench = await openLink(await webSocketChannel(new WebSocket(LINK)), [{ id: 'guide', kind: 'input' }])
+  const manager: Port = workbench.ports.guide
+  const entry = () => (manager.read().constructs as ConstructList).constructs.play as ConstructEntry | undefined
+  try {
+    await page.goto('/')
+    const area = page.getByRole('complementary', { name: 'Run' })
+    const stage = area.getByRole('region', { name: 'Stage' })
+    const message = area.getByRole('status', { name: 'Stage message' })
+    await area
+      .getByRole('toolbar', { name: 'Product controls' })
+      .getByRole('button', { name: 'Run', exact: true })
+      .click()
+    await until(manager, 'play runs with a link', () => entry()?.status === 'running' && entry()?.link !== undefined)
+    await expect(message).toBeEmpty()
+
+    const setCount = stage.getByRole('button', { name: 'Set count', exact: true })
+    await setCount.click()
+    await expect(message).toHaveText(
+      'The stage takes only custom events. Ask the agent to use a custom event for this input.',
+      { timeout: WAIT_MS },
+    )
+    await setCount.click()
+    await expect(message.locator('> *')).toHaveCount(1)
+    // The game keeps the focus and the stage stays usable.
+    await expect(setCount).toBeFocused()
+    await expect(stage.locator('p', { hasText: /^Count \d+$/ })).not.toHaveText('Count 99')
+  } finally {
+    if (entry() !== undefined && entry()?.status !== 'stopped') {
+      await manager.submit(constructInputs.stop('play'))
+      await until(manager, 'play stopped', () => entry()?.status === 'stopped').catch(() => undefined)
+    }
+    workbench.close()
+  }
+})

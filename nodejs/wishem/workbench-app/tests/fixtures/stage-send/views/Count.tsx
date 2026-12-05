@@ -17,6 +17,14 @@ const Count = ({ count, wishem }: Props) =>
       >
         Reset count
       </button>
+      <button
+        type='button'
+        onClick={() => {
+          void wishem.setField('count', 99)
+        }}
+      >
+        Set count
+      </button>
     </div>
   )
 
