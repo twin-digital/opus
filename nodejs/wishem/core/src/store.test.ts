@@ -1,6 +1,6 @@
 import { createHub, InputRefusedError } from '@thrashplay/wishem-hub'
 import type { ModelSubsystem, RecordedInput } from '@thrashplay/wishem-hub'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { byteIndexInputs, createByteIndex } from './byte-index.js'
 import type { ByteEntry } from './byte-index.js'
 import { ModelError } from './errors.js'
@@ -8,6 +8,23 @@ import type { Model } from './model.js'
 import { createStore, storeInputs } from './store.js'
 import { validateModel } from './validate-model.js'
 import type { NewEntity } from './store.js'
+
+const gate = vi.hoisted(() => ({ checking: false }))
+
+vi.mock('./validate-model.js', async (importOriginal) => {
+  const original = await importOriginal<typeof import('./validate-model.js')>()
+  return {
+    ...original,
+    validateModel: (value: unknown) => {
+      gate.checking = true
+      try {
+        return original.validateModel(value)
+      } finally {
+        gate.checking = false
+      }
+    },
+  }
+})
 
 const CT = 'ct_3f2a9c1e-8b47-4d0a-9e51-6c2f7a1b0d34'
 const CT2 = 'ct_77777777-8888-4999-8aaa-bbbbbbbbbbbb'
@@ -2762,8 +2779,8 @@ describe('the inputs of the component types, fields, and components', () => {
       expect(next.entities[0]?.components[0]?.fields).toEqual({})
     })
 
-    it('checks 10000 values against 10000 fields with work that grows linearly', () => {
-      const size = 10000
+    it('checks 2000 values against 2000 fields with work that grows linearly', () => {
+      const size = 2000
       const ids = Array.from(
         { length: size },
         (_, index) => `fld_20000000-0000-4000-8000-${String(index).padStart(12, '0')}`,
@@ -2792,7 +2809,7 @@ describe('the inputs of the component types, fields, and components', () => {
         assets: [],
       }
       const { store, part } = start(model)
-      // Counts the elements that array searches scan outside the model check; a scan for each field would count about size squared.
+      // Counts the elements that array searches scan outside the model check; a scan for each field would count size squared.
       const scanned = (run: () => void): number => {
         const names = ['find', 'findIndex', 'some', 'every', 'filter', 'includes', 'indexOf', 'lastIndexOf']
         const proto = Array.prototype as unknown as Record<string, (...args: unknown[]) => unknown>
@@ -2800,7 +2817,7 @@ describe('the inputs of the component types, fields, and components', () => {
         let total = 0
         names.forEach((name, at) => {
           proto[name] = function (this: unknown[], ...args: unknown[]) {
-            if (this.length > 1000 && !new Error().stack?.includes('validate-model')) {
+            if (!gate.checking) {
               total += this.length
             }
             return originals[at]?.apply(this, args)

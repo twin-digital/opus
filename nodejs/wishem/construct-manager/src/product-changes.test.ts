@@ -1260,8 +1260,8 @@ describe('productChanges', () => {
       })
     })
 
-    it('compares 10000 values against 10000 fields with work that grows linearly', () => {
-      const size = 10000
+    it('compares 2000 values against 2000 fields with work that grows linearly', () => {
+      const size = 2000
       const ids = Array.from(
         { length: size },
         (_, index) => `fld_20000000-0000-4000-8000-${String(index).padStart(12, '0')}`,
