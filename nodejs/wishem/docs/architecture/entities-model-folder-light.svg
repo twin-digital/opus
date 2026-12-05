@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 792" width="960" height="792" role="img" aria-labelledby="title desc">
 <title id="title">Entity diagram: the model folder</title>
-<desc id="desc">The model folder has eight entities. A component type has zero or more fields. An entity or an asset has zero or more components in a list, and each component has one component type. A component has zero or more field values, and each field value has one field. A field value of the type reference or reference-list refers to zero or more entities. A field value of the type asset uses zero or one asset. A field value of the type component names zero or one component. An asset file holds the bytes of one or more field values, and each field value has zero or one asset file. A replaced file has the primary key path, which is the path under .wishem/replaced/, and has no relationship. No program reads or removes it.</desc>
+<desc id="desc">The model folder has eight entities. A component type has zero or more fields. An entity or an asset has zero or more components in a list, and each component has one component type. A component has zero or more field values, and each field value has one field. A field value of the type reference or reference-list refers to zero or more entities. A field value of the type asset or asset-list uses zero or more assets. A field value of the type component names zero or one component. An asset file holds the bytes of one or more field values, and each field value has zero or one asset file. A replaced file has the primary key path, which is the path under .wishem/replaced/, and has no relationship. No program reads or removes it.</desc>
 <defs><filter id="shadow" x="-10%" y="-10%" width="120%" height="130%"><feDropShadow dx="0" dy="1" stdDeviation="2" flood-color="#17172a" flood-opacity="0.12"/></filter></defs>
 <rect width="960" height="792" fill="#f7f7fa"/>
 <text x="24" y="36" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif" font-weight="600" font-size="18" fill="#1c1c2e" text-anchor="start">Entity diagram: the model folder</text>
@@ -99,8 +99,8 @@
 <path d="M790 336 L790 612" fill="none" stroke="#85859a" stroke-width="2"/>
 <path d="M790 350 L797 336 M790 350 L790 336 M790 350 L783 336" fill="none" stroke="#85859a" stroke-width="2" stroke-linecap="round"/>
 <circle cx="790" cy="358" r="4.5" fill="#f7f7fa" stroke="#85859a" stroke-width="2" stroke-linecap="round"/>
-<path d="M783 602 L797 602" fill="none" stroke="#85859a" stroke-width="2" stroke-linecap="round"/>
-<circle cx="790" cy="592" r="4.5" fill="#f7f7fa" stroke="#85859a" stroke-width="2" stroke-linecap="round"/>
+<path d="M790 598 L783 612 M790 598 L790 612 M790 598 L797 612" fill="none" stroke="#85859a" stroke-width="2" stroke-linecap="round"/>
+<circle cx="790" cy="590" r="4.5" fill="#f7f7fa" stroke="#85859a" stroke-width="2" stroke-linecap="round"/>
 <rect x="764.6" y="458" width="50.8" height="24" rx="12" fill="#ffffff" stroke="#85859a"/>
 <text x="790" y="474.5" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif" font-weight="500" font-size="12" fill="#5b5b70" text-anchor="middle">Uses</text>
 <path d="M690 336 L690 472" fill="none" stroke="#85859a" stroke-width="2"/>

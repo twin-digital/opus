@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import type { ComponentTypeDefinition, FieldValue, Id } from '@thrashplay/wishem-core'
 import { Button } from './Button.js'
+import type { AssetOption } from './asset-list-field.js'
 import { Callout } from './Callout.js'
 import { Checkbox } from './Checkbox.js'
 import { shortId } from './entity-name.js'
@@ -21,9 +22,15 @@ export interface InspectedComponent {
   enabled: boolean
   values: Readonly<Record<Id, FieldValue>>
   /**
-   * The options and the state of each `component` field and `asset` field, by field ID.
+   * The options and the state of each `component` field, `asset` field, and `asset-list` field, by field ID.
+   * An `asset-list` entry has `assets` and no `groups`.
    */
-  targetFields?: Readonly<Record<Id, { groups: readonly ComponentOptionGroup[]; reference?: ReferenceState }>>
+  targetFields?: Readonly<
+    Record<
+      Id,
+      { groups?: readonly ComponentOptionGroup[]; reference?: ReferenceState; assets?: readonly AssetOption[] }
+    >
+  >
 }
 
 /** A change of a field: a new value, or a change of a list. */
@@ -45,6 +52,8 @@ export interface EntityInspectorProps {
   fault?: { component: Id; text: string }
   /** With a value, the label of each component type is a button that calls it. */
   onOpenType?: (component: Id, type: Id) => void
+  /** The address of the bytes of a hash, for the thumbnails of an `asset-list` field. */
+  bytesUrl?: (hash: string) => string
 }
 
 /** The first state of the check box of the entity, for the style guide. */
@@ -153,6 +162,7 @@ export const EntityInspector = ({
   initialFlag,
   fault,
   onOpenType,
+  bytesUrl,
 }: EntityInspectorProps) => {
   if (!entity) {
     return (
@@ -212,6 +222,8 @@ export const EntityInspector = ({
               options={options}
               groups={targetFields?.[field.id]?.groups}
               reference={targetFields?.[field.id]?.reference}
+              assets={targetFields?.[field.id]?.assets}
+              bytesUrl={bytesUrl}
               onChange={onChange && ((value) => onChange(id, field.id, { operation: 'set-field', value }))}
               onListChange={onChange && ((change) => onChange(id, field.id, change))}
               onClear={onClear && (() => onClear(id, field.id))}

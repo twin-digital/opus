@@ -8,6 +8,7 @@ interface Values {
   readonly done: boolean
   readonly points: number
   readonly steps: readonly string[]
+  readonly frames: readonly string[]
   readonly bytes: string
   readonly image: string
   readonly target: string
@@ -28,6 +29,8 @@ export const typeChecks = (props: Props) => {
 
   void props.wishem.setField('steps', ['e_00000000-0000-4000-8000-000000000000'])
 
+  void props.wishem.setField('frames', ['a_00000000-0000-4000-8000-000000000000'])
+
   void props.wishem.setField('bytes', 'sha256-e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855')
   void props.wishem.setField('image', 'a_5f0e1d2c-3b4a-4c5d-9e8f-7a6b5c4d3e2f')
 
@@ -47,6 +50,9 @@ export const typeChecks = (props: Props) => {
 
   // @ts-expect-error The field `steps` takes a list of IDs.
   void props.wishem.setField('steps', 'e_00000000-0000-4000-8000-000000000000')
+
+  // @ts-expect-error The field `frames` takes a list of IDs.
+  void props.wishem.setField('frames', 'a_00000000-0000-4000-8000-000000000000')
 
   // @ts-expect-error The field `done` takes a boolean.
   void props.wishem.setField('done', 'yes')

@@ -10,6 +10,7 @@ import {
   IMAGE_TYPE,
   SAMPLE_ENTITY,
 } from '@thrashplay/wishem-sample-product'
+import type { AssetOption } from '../../../components/asset-list-field.js'
 import { EntityInspector, type InspectedComponent } from '../../../components/EntityInspector.js'
 import { EntityList, type EntityListItem } from '../../../components/EntityList.js'
 import {
@@ -205,6 +206,22 @@ const assetGroups = [
     ],
   },
 ]
+const THIRD_ASSET = 'a_99bb34de-3b4a-4c5d-9e8f-7a6b5c4d3e2f'
+const BARE_ASSET = 'a_aa11cc22-3b4a-4c5d-9e8f-7a6b5c4d3e2f'
+const NOT_SHOWN_ASSET = 'a_bb22dd33-3b4a-4c5d-9e8f-7a6b5c4d3e2f'
+const HELD_ASSET = 'a_cc33ee44-3b4a-4c5d-9e8f-7a6b5c4d3e2f'
+const assetListField: FieldDefinition = { id: 'f_outputs', label: 'outputs', type: 'asset-list' }
+const listAssets: AssetOption[] = [
+  { id: RING_ASSET, text: 'Image, Generation · a_5f0e1d2c', hash: RING_HASH },
+  { id: SECOND_ASSET, text: 'Image, Generation · a_77aa12bc', hash: WIDE_HASH },
+  { id: THIRD_ASSET, text: 'Image, Generation · a_99bb34de', hash: RING_HASH },
+]
+const thumbnailAssets: AssetOption[] = [
+  { id: BARE_ASSET, text: 'Sound · a_aa11cc22' },
+  { id: NOT_SHOWN_ASSET, text: 'Image · a_bb22dd33', hash: RING_HASH, initial: 'not-shown' },
+  { id: HELD_ASSET, text: 'Image · a_cc33ee44', hash: RING_HASH, initial: 'held' },
+]
+const assetListProps = { field: assetListField, assets: listAssets, bytesUrl: specimenBytesUrl }
 const reject = 'The workbench does not run. Start it, and try again.'
 const select = (): void => undefined
 
@@ -431,6 +448,45 @@ export const ProductPanelSpecimens = () => (
         onChange={keep}
         onClear={keep}
         initial={{ state: 'not-saved', draft: SECOND_ASSET, reason: reject }}
+      />
+    </Specimen>
+    <Specimen label='Field row, asset list'>
+      <FieldRow {...assetListProps} value={[RING_ASSET, SECOND_ASSET]} onListChange={keep} onClear={keep} />
+    </Specimen>
+    <Specimen label='Field row, asset list, saving'>
+      <FieldRow
+        {...assetListProps}
+        value={[RING_ASSET, SECOND_ASSET]}
+        onListChange={keep}
+        onClear={keep}
+        initial={{ state: 'saving' }}
+      />
+    </Specimen>
+    <Specimen label='Field row, asset list, not saved'>
+      <FieldRow
+        {...assetListProps}
+        value={[RING_ASSET, SECOND_ASSET]}
+        onListChange={keep}
+        onClear={keep}
+        initial={{ state: 'not-saved', reason: reject }}
+      />
+    </Specimen>
+    <Specimen label='Field row, asset list, disabled'>
+      <FieldRow {...assetListProps} value={[RING_ASSET, SECOND_ASSET]} />
+    </Specimen>
+    <Specimen label='Field row, asset list, empty'>
+      <FieldRow {...assetListProps} value={[]} onListChange={keep} onClear={keep} />
+    </Specimen>
+    <Specimen label='Field row, asset list, no value'>
+      <FieldRow {...assetListProps} value={undefined} onListChange={keep} onClear={keep} />
+    </Specimen>
+    <Specimen label='Field row, asset list, thumbnail states'>
+      <FieldRow
+        {...assetListProps}
+        assets={thumbnailAssets}
+        value={[BARE_ASSET, NOT_SHOWN_ASSET, HELD_ASSET]}
+        onListChange={keep}
+        onClear={keep}
       />
     </Specimen>
     <Specimen label='Inspector, nothing selected'>

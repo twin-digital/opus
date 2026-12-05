@@ -86,7 +86,7 @@ const idSchema = (what: string) => z.string().describe(`The ID of ${what}.`)
 
 const valueSchema = z
   .union([z.string(), z.number(), z.boolean(), z.array(z.string())])
-  .describe('A field value: text, a number, true or false, or a list of entity IDs.')
+  .describe('A field value: text, a number, true or false, or a list of entity IDs or asset IDs.')
 
 const fieldValuesSchema = z
   .record(z.string(), valueSchema)
@@ -114,7 +114,7 @@ const newFieldShape = {
     .union([z.string(), z.array(requirementSchema)])
     .optional()
     .describe(
-      'For the type "asset": the ID of a component type that the asset must have. For the type "component": a list of the fields that the target component must have, for example [{ "name": "image", "type": "bytes", "accept": "image/*" }].',
+      'For the type "asset" and the type "asset-list": the ID of a component type that each asset must have. For the type "component": a list of the fields that the target component must have, for example [{ "name": "image", "type": "bytes", "accept": "image/*" }].',
     ),
 }
 
