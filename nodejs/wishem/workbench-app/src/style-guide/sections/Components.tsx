@@ -10,6 +10,7 @@ import { ProductPanelSpecimens } from './components/ProductPanelSpecimens.js'
 import { PromptBoxes } from './components/PromptBoxes.js'
 import { RunControls } from './components/RunControls.js'
 import { SelectSpecimens } from './components/SelectSpecimens.js'
+import { TabsSpecimens } from './components/TabsSpecimens.js'
 import { WishBoxSpecimens } from './components/WishBoxSpecimens.js'
 import { WorkbenchScriptFault } from './components/WorkbenchScriptFault.js'
 
@@ -30,6 +31,7 @@ export const Components = () => (
     <ProductPanelSpecimens />
     <AssetSpecimens />
     <RunControls />
+    <TabsSpecimens />
     <WishBoxSpecimens />
   </Section>
 )

@@ -1397,3 +1397,94 @@ test.describe('wish dock specimens', () => {
     }
   }
 })
+
+test.describe('tabs specimens', () => {
+  const FG = { light: 'rgb(28, 28, 46)', dark: 'rgb(236, 236, 243)' }
+  const ACCENT_TEXT = { light: 'rgb(63, 86, 130)', dark: 'rgb(194, 208, 234)' }
+  const names = [
+    'Tabs',
+    'Tabs, second selected',
+    'Tabs, hover',
+    'Tabs, focus',
+    'Tabs, disabled tab',
+    'Tabs, narrow',
+  ] as const
+
+  for (const theme of themes) {
+    const scope = (page: Page) => page.getByTestId(`components-${theme}`)
+    const specimen = (page: Page, name: string) => scope(page).getByRole('region', { name, exact: true })
+
+    test(`${theme}: the six specimens show`, async ({ page }) => {
+      for (const name of names) {
+        await expect(specimen(page, name)).toHaveCount(1)
+      }
+    })
+
+    test(`${theme}: the roles of the specimen Tabs`, async ({ page }) => {
+      const box = specimen(page, 'Tabs')
+      const tabs = box.getByRole('tablist', { name: 'Details' }).getByRole('tab')
+      await expect(tabs).toHaveCount(2)
+      await expect(tabs.nth(0)).toHaveAttribute('aria-selected', 'true')
+      await expect(tabs.nth(1)).toHaveAttribute('aria-selected', 'false')
+      await expect(tabs.nth(1)).not.toHaveAttribute('aria-controls', /.*/)
+      const panel = box.getByRole('tabpanel', { name: 'Wish' })
+      await expect(panel).toHaveCount(1)
+      await expect(tabs.nth(0)).toHaveAttribute('aria-controls', (await panel.getAttribute('id')) ?? '')
+    })
+
+    test(`${theme}: the selected tab has fg text and a 2 pixel line in accent-text, and the others are muted`, async ({
+      page,
+    }) => {
+      const tabs = specimen(page, 'Tabs').getByRole('tab')
+      const selected = await tabs.nth(0).evaluate((e) => {
+        const { color, borderBottomColor, borderBottomWidth } = getComputedStyle(e)
+        return { color, line: borderBottomColor, width: borderBottomWidth }
+      })
+      expect(selected).toEqual({ color: FG[theme], line: ACCENT_TEXT[theme], width: '2px' })
+      expect(await tabs.nth(1).evaluate((e) => getComputedStyle(e).color)).not.toBe(FG[theme])
+    })
+
+    test(`${theme}: the real hover has the style of the forced hover`, async ({ page }) => {
+      const forced = await lookOf(specimen(page, 'Tabs, hover').getByRole('tab').nth(1))
+      const real = specimen(page, 'Tabs').getByRole('tab').nth(1)
+      await real.hover()
+      expect(await lookOf(real)).toEqual(forced)
+    })
+
+    test(`${theme}: the real focus has the style of the forced focus`, async ({ page }) => {
+      const forced = await lookOf(specimen(page, 'Tabs, focus').getByRole('tab').nth(0))
+      const real = specimen(page, 'Tabs').getByRole('tab').nth(0)
+      await specimen(page, 'Tabs').getByRole('tabpanel').click()
+      await page.keyboard.press('Shift+Tab')
+      await expect(real).toBeFocused()
+      expect(await lookOf(real)).toEqual(forced)
+    })
+
+    test(`${theme}: Right skips a disabled tab and selects the next one, and the keys wrap`, async ({ page }) => {
+      const box = specimen(page, 'Tabs, disabled tab')
+      const tabs = box.getByRole('tab')
+      await expect(tabs.nth(1)).toBeDisabled()
+      await tabs.nth(0).focus()
+      await page.keyboard.press('ArrowRight')
+      await expect(tabs.nth(2)).toBeFocused()
+      await expect(tabs.nth(2)).toHaveAttribute('aria-selected', 'true')
+      await expect(box.getByRole('tabpanel', { name: 'Notes' })).toBeVisible()
+      await page.keyboard.press('ArrowRight')
+      await expect(tabs.nth(0)).toBeFocused()
+      await page.keyboard.press('End')
+      await expect(tabs.nth(2)).toBeFocused()
+      await page.keyboard.press('Home')
+      await expect(tabs.nth(0)).toBeFocused()
+      await expect(tabs.nth(0)).toHaveAttribute('aria-selected', 'true')
+    })
+
+    test(`${theme}: only the selected tab is in the focus order, and the narrow specimen has 320 pixels`, async ({
+      page,
+    }) => {
+      const tabs = specimen(page, 'Tabs, second selected').getByRole('tab')
+      await expect(tabs.nth(0)).toHaveAttribute('tabindex', '-1')
+      await expect(tabs.nth(1)).toHaveAttribute('tabindex', '0')
+      expect((await scope(page).getByTestId('tabs-narrow').boundingBox())?.width).toBe(320)
+    })
+  }
+})
