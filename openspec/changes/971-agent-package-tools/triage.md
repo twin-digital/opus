@@ -27,3 +27,6 @@ T5-I1 | I | no test of the undo of a wish with an allowed package | fixed | test
 T5-M1 | M | keyboard scenario has no real key press test | deferred | follow-up (lead to file an issue)
 T5-M2 | M | focus moves to the prompt box after a refused answer too | deferred | follow-up (lead to file an issue; spec names answers from a button)
 T5-M3 | M | Callout uses break-words, design says break-all | rejected | break-words also wraps an unbroken long name; Callout is outside Task 5 files
+T6-M1 | M | designer guide lacks the call limit of 4 minutes | fixed | sentence added (text only)
+T6-M2 | M | no #967 blueprint item exists in the docs to set | deferred | follow-up (lead: #967 text is in the issue only)
+T6-M3 | M | glossary status Proposed and agent/ask names | deferred | follow-up (lead: confirm status; spec gives none)
