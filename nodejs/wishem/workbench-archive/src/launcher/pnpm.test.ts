@@ -829,7 +829,7 @@ describe('viewPackage', { timeout: 60_000 }, () => {
   }
 
   /** Rejects when the promise does not settle in `ms`. Each wait is shorter than the test timeout. */
-  const within = <T,>(what: string, promise: Promise<T>, ms: number) =>
+  const within = <T>(what: string, promise: Promise<T>, ms: number) =>
     Promise.race([
       promise,
       new Promise<never>((_resolve, reject) => {
