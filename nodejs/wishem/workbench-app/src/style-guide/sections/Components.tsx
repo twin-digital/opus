@@ -1,4 +1,5 @@
 import { Section } from '../Section.js'
+import { SpecimenGroup } from '../SpecimenGroup.js'
 import { AppBarAndZeroState } from './components/AppBarAndZeroState.js'
 import { AssetSpecimens } from './components/AssetSpecimens.js'
 import { Buttons } from './components/Buttons.js'
@@ -10,26 +11,47 @@ import { ProductPanelSpecimens } from './components/ProductPanelSpecimens.js'
 import { PromptBoxes } from './components/PromptBoxes.js'
 import { RunControls } from './components/RunControls.js'
 import { SelectSpecimens } from './components/SelectSpecimens.js'
+import { ComponentTypePanelSpecimens } from './components/ComponentTypePanelSpecimens.js'
+import { TabsSpecimens } from './components/TabsSpecimens.js'
 import { WishBoxSpecimens } from './components/WishBoxSpecimens.js'
 import { WorkbenchScriptFault } from './components/WorkbenchScriptFault.js'
 
 /**
- * The components of the workbench, each in each state. One file of `components/` holds each group.
+ * The components of the workbench, each in each state. One file of `components/` holds each group of specimens.
+ * Each `SpecimenGroup` has its own test id for its screenshot and its axe check.
  */
 export const Components = () => (
   <Section id='components' title='Components' stacked>
-    <AppBarAndZeroState />
-    <WorkbenchScriptFault />
-    <Buttons />
-    <Controls />
-    <SelectSpecimens />
-    <PromptBoxes />
-    <Panels />
-    <Content />
-    <Narrow />
-    <ProductPanelSpecimens />
-    <AssetSpecimens />
-    <RunControls />
-    <WishBoxSpecimens />
+    <SpecimenGroup group='forms'>
+      <AppBarAndZeroState />
+      <WorkbenchScriptFault />
+      <Buttons />
+      <Controls />
+      <SelectSpecimens />
+    </SpecimenGroup>
+    <SpecimenGroup group='panels'>
+      <PromptBoxes />
+      <Panels />
+      <Content />
+      <Narrow />
+    </SpecimenGroup>
+    <SpecimenGroup group='product'>
+      <ProductPanelSpecimens />
+    </SpecimenGroup>
+    <SpecimenGroup group='assets'>
+      <AssetSpecimens />
+    </SpecimenGroup>
+    <SpecimenGroup group='run'>
+      <RunControls />
+    </SpecimenGroup>
+    <SpecimenGroup group='tabs'>
+      <TabsSpecimens />
+    </SpecimenGroup>
+    <SpecimenGroup group='type-panel'>
+      <ComponentTypePanelSpecimens />
+    </SpecimenGroup>
+    <SpecimenGroup group='wish-box'>
+      <WishBoxSpecimens />
+    </SpecimenGroup>
   </Section>
 )

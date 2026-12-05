@@ -1,5 +1,6 @@
 import type { CodePart } from '@thrashplay/wishem-core'
-import { lastCodeChange } from './code-state.js'
+import { parseStoredWish, wishCodeMark } from '@thrashplay/wishem-scripts'
+import { lastCodeChange, parseSidecarObject } from './code-state.js'
 import { isCodeName } from './folders.js'
 import type { ReadScriptArgs, ReadViewArgs } from './schemas.js'
 import { NO_PRODUCT, resolveTarget } from './target.js'
@@ -43,13 +44,32 @@ const read = (context: ToolContext, target: Target, name: string, kind: Kind): T
       text: `The ${kind.label} ${name} does not exist: the ${kind.folder} folder has no file ${file}.`,
     }
   }
-  const { changedBy, seq } = lastCodeChange(context.record(), partId, [codePath, sidecarPath])
+  const record = context.record()
+  const { changedBy, seq } = lastCodeChange(
+    record,
+    partId,
+    kind.label === 'script' ? [codePath] : [codePath, sidecarPath],
+  )
   const warnings =
     changedBy === 'person' ?
       [
         `The ${kind.label} ${name} has a hand edit (input ${String(seq)}). Keep each hand edit that the wish does not change.`,
       ]
     : []
+  if (
+    kind.label === 'script' &&
+    changedBy === 'start' &&
+    lastCodeChange(record, partId, [sidecarPath]).changedBy !== 'wish'
+  ) {
+    const object = parseSidecarObject(sidecar)
+    const { wishCode } = object
+    if (
+      typeof wishCode === 'string' &&
+      wishCode !== wishCodeMark(parseStoredWish(sidecarPath, object).wish?.text, code)
+    ) {
+      warnings.push(`The script ${name} has a hand edit. Keep each hand edit that the wish does not change.`)
+    }
+  }
   return { ok: true, value: { name, code, sidecar, changedBy, warnings } }
 }
 

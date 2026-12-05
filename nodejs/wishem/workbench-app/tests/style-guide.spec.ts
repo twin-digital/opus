@@ -1,7 +1,9 @@
 import AxeBuilder from '@axe-core/playwright'
 import { expect, test, type Locator, type Page } from '@playwright/test'
 
-const sections = ['principles', 'tokens', 'typography', 'components'] as const
+const sections = ['principles', 'tokens', 'typography'] as const
+/** The groups of specimens of the components section. Each has the test id `components-<group>-<theme>`. */
+const groups = ['forms', 'panels', 'product', 'assets', 'run', 'tabs', 'type-panel', 'wish-box'] as const
 const themes = ['light', 'dark'] as const
 
 const GROUND = { light: 'rgb(247, 247, 250)', dark: 'rgb(18, 18, 34)' }
@@ -64,26 +66,34 @@ test.beforeEach(async ({ page }) => {
   await page.evaluate(async () => document.fonts.ready)
 })
 
+const checkScreenshotAndAccessibility = (id: string) => {
+  test(`${id}: screenshot`, async ({ page }) => {
+    await imagesLoaded(page, id)
+    await isolate(page, id)
+    await fitViewport(page, id)
+    await expect(page.getByTestId(id)).toHaveScreenshot(`${id}.png`)
+  })
+
+  test(`${id}: accessibility`, async ({ page }) => {
+    const results = await new AxeBuilder({ page })
+      .include(`[data-testid="${id}"]`)
+      // Base UI draws these focus guards in an open menu. They are hidden and focusable by design.
+      .exclude('[data-base-ui-focus-guard]')
+      .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])
+      .analyze()
+    expect(results.violations).toEqual([])
+  })
+}
+
 for (const section of sections) {
   for (const theme of themes) {
-    const id = `${section}-${theme}`
+    checkScreenshotAndAccessibility(`${section}-${theme}`)
+  }
+}
 
-    test(`${id}: screenshot`, async ({ page }) => {
-      await imagesLoaded(page, id)
-      await isolate(page, id)
-      await fitViewport(page, id)
-      await expect(page.getByTestId(id)).toHaveScreenshot(`${id}.png`)
-    })
-
-    test(`${id}: accessibility`, async ({ page }) => {
-      const results = await new AxeBuilder({ page })
-        .include(`[data-testid="${id}"]`)
-        // Base UI draws these focus guards in an open menu. They are hidden and focusable by design.
-        .exclude('[data-base-ui-focus-guard]')
-        .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])
-        .analyze()
-      expect(results.violations).toEqual([])
-    })
+for (const group of groups) {
+  for (const theme of themes) {
+    checkScreenshotAndAccessibility(`components-${group}-${theme}`)
   }
 }
 
@@ -1395,5 +1405,281 @@ test.describe('wish dock specimens', () => {
         }
       })
     }
+  }
+})
+
+test.describe('tabs specimens', () => {
+  const FG = { light: 'rgb(28, 28, 46)', dark: 'rgb(236, 236, 243)' }
+  const ACCENT_TEXT = { light: 'rgb(63, 86, 130)', dark: 'rgb(194, 208, 234)' }
+  const names = [
+    'Tabs',
+    'Tabs, second selected',
+    'Tabs, hover',
+    'Tabs, focus',
+    'Tabs, disabled tab',
+    'Tabs, narrow',
+  ] as const
+
+  for (const theme of themes) {
+    const scope = (page: Page) => page.getByTestId(`components-${theme}`)
+    const specimen = (page: Page, name: string) => scope(page).getByRole('region', { name, exact: true })
+
+    test(`${theme}: the six specimens show`, async ({ page }) => {
+      for (const name of names) {
+        await expect(specimen(page, name)).toHaveCount(1)
+      }
+    })
+
+    test(`${theme}: the roles of the specimen Tabs`, async ({ page }) => {
+      const box = specimen(page, 'Tabs')
+      const tabs = box.getByRole('tablist', { name: 'Details' }).getByRole('tab')
+      await expect(tabs).toHaveCount(2)
+      await expect(tabs.nth(0)).toHaveAttribute('aria-selected', 'true')
+      await expect(tabs.nth(1)).toHaveAttribute('aria-selected', 'false')
+      await expect(tabs.nth(1)).not.toHaveAttribute('aria-controls', /.*/)
+      const panel = box.getByRole('tabpanel', { name: 'Wish' })
+      await expect(panel).toHaveCount(1)
+      await expect(tabs.nth(0)).toHaveAttribute('aria-controls', (await panel.getAttribute('id')) ?? '')
+    })
+
+    test(`${theme}: the selected tab has fg text and a 2 pixel line in accent-text, and the others are muted`, async ({
+      page,
+    }) => {
+      const tabs = specimen(page, 'Tabs').getByRole('tab')
+      const selected = await tabs.nth(0).evaluate((e) => {
+        const { color, borderBottomColor, borderBottomWidth } = getComputedStyle(e)
+        return { color, line: borderBottomColor, width: borderBottomWidth }
+      })
+      expect(selected).toEqual({ color: FG[theme], line: ACCENT_TEXT[theme], width: '2px' })
+      expect(await tabs.nth(1).evaluate((e) => getComputedStyle(e).color)).not.toBe(FG[theme])
+    })
+
+    test(`${theme}: the real hover has the style of the forced hover`, async ({ page }) => {
+      const forced = await lookOf(specimen(page, 'Tabs, hover').getByRole('tab').nth(1))
+      const real = specimen(page, 'Tabs').getByRole('tab').nth(1)
+      await real.hover()
+      expect(await lookOf(real)).toEqual(forced)
+    })
+
+    test(`${theme}: the real focus has the style of the forced focus`, async ({ page }) => {
+      const forced = await lookOf(specimen(page, 'Tabs, focus').getByRole('tab').nth(0))
+      const real = specimen(page, 'Tabs').getByRole('tab').nth(0)
+      await specimen(page, 'Tabs').getByRole('tabpanel').click()
+      await page.keyboard.press('Shift+Tab')
+      await expect(real).toBeFocused()
+      expect(await lookOf(real)).toEqual(forced)
+    })
+
+    test(`${theme}: Right skips a disabled tab and selects the next one, and the keys wrap`, async ({ page }) => {
+      const box = specimen(page, 'Tabs, disabled tab')
+      const tabs = box.getByRole('tab')
+      await expect(tabs.nth(1)).toBeDisabled()
+      await tabs.nth(0).focus()
+      await page.keyboard.press('ArrowRight')
+      await expect(tabs.nth(2)).toBeFocused()
+      await expect(tabs.nth(2)).toHaveAttribute('aria-selected', 'true')
+      await expect(box.getByRole('tabpanel', { name: 'Notes' })).toBeVisible()
+      await page.keyboard.press('ArrowRight')
+      await expect(tabs.nth(0)).toBeFocused()
+      await page.keyboard.press('End')
+      await expect(tabs.nth(2)).toBeFocused()
+      await page.keyboard.press('Home')
+      await expect(tabs.nth(0)).toBeFocused()
+      await expect(tabs.nth(0)).toHaveAttribute('aria-selected', 'true')
+    })
+
+    test(`${theme}: only the selected tab is in the focus order, and the narrow specimen has 320 pixels`, async ({
+      page,
+    }) => {
+      const tabs = specimen(page, 'Tabs, second selected').getByRole('tab')
+      await expect(tabs.nth(0)).toHaveAttribute('tabindex', '-1')
+      await expect(tabs.nth(1)).toHaveAttribute('tabindex', '0')
+      expect((await scope(page).getByTestId('tabs-narrow').boundingBox())?.width).toBe(320)
+    })
+  }
+})
+
+test.describe('component type panel specimens', () => {
+  const names = [
+    'Script status',
+    'Component type panel, wish',
+    'Component type panel, wish of the agent',
+    'Component type panel, code',
+    'Component type panel, no script',
+    'Component type panel, error',
+    'Component type panel, working',
+    'Component type panel, another wish runs',
+    'Component type panel, not sent',
+    'Component type panel, disabled',
+    'Component type panel, gone',
+    'Component type panel, narrow',
+  ] as const
+
+  for (const theme of themes) {
+    const scope = (page: Page) => page.getByTestId(`components-${theme}`)
+    const specimen = (page: Page, name: string) => scope(page).getByRole('region', { name, exact: true })
+    const panel = (page: Page, name: string) => specimen(page, name).getByRole('region', { name: /^Component type / })
+
+    test(`${theme}: the twelve specimens show`, async ({ page }) => {
+      for (const name of names) {
+        await expect(specimen(page, name)).toHaveCount(1)
+      }
+    })
+
+    test(`${theme}: the badges of the statuses use four roles`, async ({ page }) => {
+      const badges = scope(page).getByTestId('script-status').locator('span')
+      await expect(badges).toHaveText(['No script', 'From wish', 'Hand-written', 'Error'])
+      const colors = await badges.evaluateAll((all) => all.map((e) => getComputedStyle(e).color))
+      expect(new Set(colors).size).toBe(4)
+    })
+
+    test(`${theme}: the panel of Color shows the rows and the stored wish`, async ({ page }) => {
+      const box = panel(page, 'Component type panel, wish')
+      await expect(box.getByRole('heading', { name: 'Color' })).toBeVisible()
+      await expect(box.getByText('color · string')).toBeVisible()
+      await expect(box.getByText('scripts/Color.ts')).toBeVisible()
+      await expect(box.getByText('From wish')).toBeVisible()
+      await expect(box.getByText('ClearColor · react')).toBeVisible()
+      await expect(box.getByText('1 entity')).toBeVisible()
+      await expect(box.getByRole('textbox', { name: 'Stored wish' })).toHaveValue(
+        'Change the color at each tick: blue, red, green, then yellow.',
+      )
+      await expect(box.getByRole('button', { name: 'Back to the product panel' })).toBeVisible()
+    })
+
+    test(`${theme}: the line of the agent, the error, and Not sent. show`, async ({ page }) => {
+      await expect(
+        panel(page, 'Component type panel, wish of the agent').getByText('The agent wrote this wish.'),
+      ).toBeVisible()
+      const error = panel(page, 'Component type panel, error')
+      await expect(error.getByText('Script error')).toBeVisible()
+      await expect(error.getByText('The script Color failed at the event time/advance: Error: boom')).toBeVisible()
+      await expect(
+        panel(page, 'Component type panel, not sent').getByText('Not sent. The connection ended before an answer.'),
+      ).toBeVisible()
+    })
+
+    test(`${theme}: the tab Code has a code region that a keyboard reaches`, async ({ page }) => {
+      const box = panel(page, 'Component type panel, code')
+      await expect(box.getByRole('tab', { name: 'Code' })).toHaveAttribute('aria-selected', 'true')
+      const code = box.getByLabel('Code of scripts/Color.ts')
+      await expect(code).toHaveAttribute('tabindex', '0')
+      await expect(code).toContainText("const COLORS = ['#1d4ed8'")
+      expect(await code.evaluate((e) => getComputedStyle(e).fontFamily)).toMatch(/JetBrains Mono/)
+      await box.getByRole('tab', { name: 'Code' }).focus()
+      await page.keyboard.press('Tab')
+      await expect(code).toBeFocused()
+    })
+
+    test(`${theme}: the arrow keys switch the tabs`, async ({ page }) => {
+      const box = panel(page, 'Component type panel, wish')
+      await box.getByRole('tab', { name: 'Wish' }).focus()
+      await page.keyboard.press('ArrowRight')
+      await expect(box.getByRole('tab', { name: 'Code' })).toBeFocused()
+      await expect(box.getByLabel('Code of scripts/Color.ts')).toBeVisible()
+      await page.keyboard.press('ArrowLeft')
+      await expect(box.getByRole('textbox', { name: 'Stored wish' })).toBeVisible()
+    })
+
+    test(`${theme}: no script, working, other wish, disabled, and gone`, async ({ page }) => {
+      const none = panel(page, 'Component type panel, no script')
+      await expect(none.getByText('No fields')).toBeVisible()
+      await expect(none.getByText('No entity')).toBeVisible()
+      await none.getByRole('tab', { name: 'Code' }).click()
+      await expect(none.getByText('This type has no script. Make a wish in the tab Wish to make one.')).toBeVisible()
+      const working = panel(page, 'Component type panel, working')
+      await expect(working.getByRole('button', { name: 'Stop' })).toBeVisible()
+      const other = panel(page, 'Component type panel, another wish runs')
+      await expect(other.getByRole('textbox', { name: 'Stored wish' })).toBeDisabled()
+      await expect(other.getByText('A wish runs.')).toBeVisible()
+      const disabled = panel(page, 'Component type panel, disabled')
+      await expect(disabled.getByRole('textbox', { name: 'Stored wish' })).toBeDisabled()
+      await expect(disabled.getByText('Not connected')).toBeVisible()
+      const gone = specimen(page, 'Component type panel, gone')
+      await expect(gone.getByText('This component type is not in the product.')).toBeVisible()
+      await expect(gone.getByRole('tablist')).toHaveCount(0)
+    })
+
+    test(`${theme}: the narrow panel has 320 pixels, stacked rows, and no horizontal scroll`, async ({ page }) => {
+      const narrow = scope(page).getByTestId('ctp-narrow')
+      const outer = (await narrow.boundingBox())!
+      expect(outer.width).toBe(320)
+      const box = panel(page, 'Component type panel, narrow')
+      for (const target of [
+        box.getByRole('tablist'),
+        box.getByRole('group', { name: 'Stored wish' }),
+        box.getByRole('button', { name: 'Make a wish' }),
+      ]) {
+        const rect = (await target.boundingBox())!
+        expect(rect.x + rect.width).toBeLessThanOrEqual(outer.x + 320)
+      }
+      const stacked = await box.locator('dt').evaluateAll((all) =>
+        all.map((e) => {
+          const value = e.nextElementSibling!.getBoundingClientRect()
+          return value.top >= e.getBoundingClientRect().bottom - 1
+        }),
+      )
+      expect(stacked).toEqual([true, true, true, true])
+      expect(await narrow.evaluate((e) => e.scrollWidth > e.clientWidth)).toBe(false)
+      expect(
+        await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth),
+      ).toBeLessThanOrEqual(0)
+    })
+
+    test(`${theme}: the code region scrolls inside a maximum height`, async ({ page }) => {
+      const code = panel(page, 'Component type panel, code').getByLabel('Code of scripts/Color.ts')
+      const style = await code.evaluate((e) => {
+        const { overflowX, overflowY, maxHeight } = getComputedStyle(e)
+        return { overflowX, overflowY, maxHeight }
+      })
+      expect(style).toEqual({ overflowX: 'auto', overflowY: 'auto', maxHeight: '320px' })
+    })
+  }
+})
+
+test.describe('type button specimens', () => {
+  const names = ['Inspector, type button', 'Inspector, type button, hover', 'Inspector, type button, focus'] as const
+
+  for (const theme of themes) {
+    const scope = (page: Page) => page.getByTestId(`components-${theme}`)
+    const specimen = (page: Page, name: string) => scope(page).getByRole('region', { name, exact: true })
+    const colorButton = (page: Page, name: string) =>
+      specimen(page, name)
+        .getByRole('group', { name: /^Color / })
+        .getByRole('button', { name: 'Color', exact: true })
+
+    test(`${theme}: the three specimens show`, async ({ page }) => {
+      for (const name of names) {
+        await expect(specimen(page, name)).toHaveCount(1)
+      }
+    })
+
+    test(`${theme}: the button is in the legend, with a description, and the group keeps its name`, async ({
+      page,
+    }) => {
+      const group = specimen(page, 'Inspector, type button').getByRole('group', { name: /^Color / })
+      await expect(group).toHaveAccessibleName(/^Color c_[0-9a-f]{8}$/)
+      const button = colorButton(page, 'Inspector, type button')
+      await expect(button).toHaveCount(1)
+      await expect(button).toHaveAccessibleDescription('Opens the component type panel')
+      await expect(group.locator('legend').getByRole('button')).toHaveCount(1)
+    })
+
+    test(`${theme}: the real hover has the style of the forced hover`, async ({ page }) => {
+      const forced = await lookOf(colorButton(page, 'Inspector, type button, hover'))
+      const real = colorButton(page, 'Inspector, type button')
+      await real.hover()
+      expect(await lookOf(real)).toEqual(forced)
+    })
+
+    test(`${theme}: the real focus has the style of the forced focus`, async ({ page }) => {
+      const forced = await lookOf(colorButton(page, 'Inspector, type button, focus'))
+      const real = colorButton(page, 'Inspector, type button')
+      await real.focus()
+      await page.keyboard.press('Shift+Tab')
+      await page.keyboard.press('Tab')
+      await expect(real).toBeFocused()
+      expect(await lookOf(real)).toEqual(forced)
+    })
   }
 })

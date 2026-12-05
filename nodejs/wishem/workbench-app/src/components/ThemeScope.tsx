@@ -15,6 +15,12 @@ export interface ThemeScopeProps {
 }
 
 const ThemeScopeElement = createContext<HTMLElement | null>(null)
+const ThemeScopeTheme = createContext<Theme | null>(null)
+
+/**
+ * The theme of the nearest ThemeScope, or `null` when there is none.
+ */
+export const useThemeScopeTheme = () => useContext(ThemeScopeTheme)
 
 /**
  * The element of the nearest ThemeScope, or `null` when there is none.
@@ -29,7 +35,9 @@ export const ThemeScope = ({ theme, children, testId }: ThemeScopeProps) => {
   const [element, setElement] = useState<HTMLElement | null>(null)
   return (
     <div ref={setElement} data-theme={theme} data-testid={testId} className='relative bg-ground text-fg'>
-      <ThemeScopeElement value={element}>{children}</ThemeScopeElement>
+      <ThemeScopeTheme value={theme}>
+        <ThemeScopeElement value={element}>{children}</ThemeScopeElement>
+      </ThemeScopeTheme>
     </div>
   )
 }

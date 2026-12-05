@@ -2,5 +2,10 @@
   "componentType": "ct_d85ac719-7dd0-45d8-bf98-0da9e6ab0512",
   "props": {
     "color": "fld_694d6cb2-97e8-444e-961e-aa76744837fb"
-  }
+  },
+  "wish": {
+    "text": "Change the color at each tick: blue, red, green, then yellow.",
+    "by": "designer"
+  },
+  "wishCode": "fnv1a64-72196dd74696f764"
 }

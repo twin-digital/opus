@@ -70,6 +70,25 @@ After your last change, call `reply`. Call it with the text of the reply, each c
 
 Use the words of the product with the designer. Say "the game", not "the product", when the product is a game.
 
+## The panel of a component type
+
+The place line `The place of the wish: the panel of the component type <ID> of the <target>.` means that the designer made the wish in the panel of that component type. The text of the wish is the stored wish of that type.
+
+Before you start, the workbench writes the text into the script sidecar of the type, as `wish` with `by: "designer"`. It writes only the sidecar. It writes nothing for a type with no script. Do this:
+
+1. Call `readScript` for the script of the type. Keep each hand edit that the wish does not change.
+2. Call `writeScript` for that script, also when the code does not change. The write sets the `wishCode` of the sidecar, and the stored wish of the designer stays in the sidecar.
+3. For a type with no script, call `writeScript` with a new script and the argument `sidecar`. The write stores the text of the designer.
+4. Give no argument `wish` in this place. A call with the argument `wish` fails.
+
+The workbench writes the stored wish as a change of the wish. So the reply of a wish from the panel tags that change, also when `writeScript` changes no code. The tag is "game" for the target `product` and "workbench" for the target `workbench`. A reply with no tag fails.
+
+## The stored wish of a new type
+
+In a wish from the wish box, give the argument `wish` of `writeScript` only for a component type that the same wish added. The argument is the wish that the script makes true for that type, in the words of the designer. The write stores it with `by: "agent"`. A call for another type fails. A call for a script whose stored wish has `by: "designer"` fails.
+
+A script that has a stored wish of the designer stays in agreement with that wish in a wish from the wish box. When a change makes it not agree, say in the reply that the stored wish of that type no longer agrees.
+
 ## The context of a wish
 
 The text of a wish can start with the context of the wish. The context has up to three lines:

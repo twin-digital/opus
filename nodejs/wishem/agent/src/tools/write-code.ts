@@ -1,14 +1,18 @@
 import { isDeepStrictEqual } from 'node:util'
 import { codeInputs } from '@thrashplay/wishem-core'
 import type { CodePart, CodeRole } from '@thrashplay/wishem-core'
+import { parseStoredWish, wishCodeMark } from '@thrashplay/wishem-scripts'
+import type { StoredWish } from '@thrashplay/wishem-scripts'
 import { checkSizes, CodeCheckError } from '../check/checker.js'
 import type { CodeCheck, CodeKind, CodeProblem } from '../check/checker.js'
 import { SESSION_CLOSED, submit } from './change.js'
 import { argumentSidecar, checkSidecar, codeTexts, parseSidecarObject } from './code-state.js'
 import { codeEntryExists, FolderError, isCodeName } from './folders.js'
 import type { WriteScriptArgs, WriteViewArgs } from './schemas.js'
+import { storedWishOf } from './stored-wish.js'
+import type { StoredWishChoice } from './stored-wish.js'
 import { NO_PRODUCT, resolveTarget } from './target.js'
-import type { Tool, ToolContext, ToolResult } from './types.js'
+import type { Target, Tool, ToolContext, ToolResult } from './types.js'
 
 interface Kind {
   readonly kind: CodeKind
@@ -50,9 +54,12 @@ const nameOf = (file: string): string => {
 /** The sidecar text to write. No value when the text of the state stays. */
 const writtenSidecar = (
   kind: Kind,
+  name: string,
   partSidecar: string | undefined,
   argument: Args['sidecar'],
   check: CodeCheck,
+  code: string,
+  wish: StoredWish | undefined,
 ): { text: string | undefined; props: Record<string, string> } => {
   const state = parseSidecarObject(partSidecar)
   const object = argument === undefined ? { ...state } : argumentSidecar(kind.kind, partSidecar, argument)
@@ -60,20 +67,54 @@ const writtenSidecar = (
   if (props !== undefined) {
     object.props = props
   }
+  const script = kind.kind === 'script'
+  if (script) {
+    if (wish !== undefined) {
+      object.wish = wish
+    }
+    object.wishCode = wishCodeMark(parseStoredWish(`${name}${kind.sidecarSuffix}`, object).wish?.text, code)
+  }
   const keep =
-    (argument === undefined && state.props !== undefined) ||
+    (!script && argument === undefined && state.props !== undefined) ||
     (partSidecar !== undefined && isDeepStrictEqual(state, object))
   if (keep) {
     return { text: undefined, props: props ?? {} }
   }
-  const { kind: objectKind, componentType, props: objectProps, ...others } = object
+  const { kind: objectKind, componentType, props: objectProps, wish: objectWish, wishCode, ...others } = object
   const ordered = {
     ...(objectKind === undefined ? {} : { kind: objectKind }),
     ...(componentType === undefined ? {} : { componentType }),
     ...(objectProps === undefined ? {} : { props: objectProps }),
     ...others,
+    ...(objectWish === undefined ? {} : { wish: objectWish }),
+    ...(wishCode === undefined ? {} : { wishCode }),
   }
   return { text: `${JSON.stringify(ordered, null, 2)}\n`, props: props ?? {} }
+}
+
+const storedWishChoice = (
+  context: ToolContext,
+  kind: Kind,
+  name: string,
+  target: Target,
+  partSidecar: string | undefined,
+  checkText: string,
+  argument: string | undefined,
+): StoredWishChoice => {
+  if (kind.kind !== 'script') {
+    return { ok: true }
+  }
+  const { componentType } = parseSidecarObject(checkText)
+  return storedWishOf(
+    context,
+    {
+      name,
+      componentType: typeof componentType === 'string' ? componentType : undefined,
+      stateWish: parseSidecarObject(partSidecar).wish,
+    },
+    target,
+    argument,
+  )
 }
 
 const write = async (context: ToolContext, tool: string, args: Args, kind: Kind): Promise<ToolResult> => {
@@ -142,6 +183,10 @@ const write = async (context: ToolContext, tool: string, args: Args, kind: Kind)
       `The ${kind.kind} ${name} has no sidecar. Give the argument sidecar with the ID of its component type.`,
     )
   }
+  const choice = storedWishChoice(context, kind, name, target, first[sidecarPath], checkText, args.wish)
+  if (!choice.ok) {
+    return refusal(choice.text)
+  }
   let check: CodeCheck
   try {
     checkSizes(code, checkText)
@@ -168,7 +213,7 @@ const write = async (context: ToolContext, tool: string, args: Args, kind: Kind)
     return problemsResult(kind.kind, name, check)
   }
 
-  const sidecar = writtenSidecar(kind, first[sidecarPath], args.sidecar, check)
+  const sidecar = writtenSidecar(kind, name, first[sidecarPath], args.sidecar, check, code, choice.wish)
   const files: Record<string, string> = {}
   if (first[codePath] !== code) {
     files[codePath] = code

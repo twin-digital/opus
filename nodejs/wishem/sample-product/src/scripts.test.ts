@@ -4,6 +4,7 @@ import { resolve } from 'node:path'
 import { createStore, storeInputs, type Model } from '@thrashplay/wishem-core'
 import { createTime, timeInputs } from '@thrashplay/wishem-clock'
 import { createHub, hubInputs, type Hub, type HubRecord, type ModelSubsystem } from '@thrashplay/wishem-hub'
+import { parseStoredWish, wishCodeMark } from '@thrashplay/wishem-scripts'
 import { loadScripts } from '@thrashplay/wishem-scripts/node'
 import { generateScriptTypes } from '@thrashplay/wishem-scripts/script-types'
 import { createUpdate } from '@thrashplay/wishem-update'
@@ -71,11 +72,22 @@ describe('The sample product has scripts', () => {
     expect(await read('Color.script.json')).toEqual({
       componentType: 'ct_d85ac719-7dd0-45d8-bf98-0da9e6ab0512',
       props: { color: 'fld_694d6cb2-97e8-444e-961e-aa76744837fb' },
+      wish: { text: 'Change the color at each tick: blue, red, green, then yellow.', by: 'designer' },
+      wishCode: 'fnv1a64-72196dd74696f764',
     })
     expect(await read('Count.script.json')).toEqual({
       componentType: 'ct_6af38bd9-a91d-49d9-9370-fa4e6c04769d',
       props: { count: 'fld_ef085a2e-22ef-4409-bac4-9cd5648d0705' },
     })
+  })
+
+  it('The wish code of Color is the mark of its stored wish and its code', async () => {
+    const sidecar = JSON.parse(await readFile(resolve(folder, 'Color.script.json'), 'utf8')) as unknown
+    const { wish, problem } = parseStoredWish('Color.script.json', sidecar)
+    expect(problem).toBeUndefined()
+    expect(wish?.by).toBe('designer')
+    const code = await readFile(resolve(folder, 'Color.ts'), 'utf8')
+    expect(wishCodeMark(wish?.text, code)).toBe((sidecar as { wishCode: string }).wishCode)
   })
 
   it('The loader gives Color and Count with a handler of time/advance', () => {

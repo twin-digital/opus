@@ -248,6 +248,16 @@ export const attachAgent = (options: AgentOptions): AgentRunner => {
     const timer = setTimeout(() => {
       abort('time')
     }, timeoutMs)
+    if (entry.place.kind === 'component-type') {
+      const stored = await session.storeWish(entry.place, entry.text)
+      if (!stored.ok && current.reason === undefined) {
+        clearTimeout(timer)
+        await session.close()
+        run = undefined
+        await fail(entry, { code: 'failed', message: stored.text })
+        return
+      }
+    }
     const used: string[] = []
     let ending = false
     let reports: Promise<void> = Promise.resolve()
