@@ -34,22 +34,56 @@ const sidecar = (stateWish?: unknown, componentType: string | undefined = TYPE) 
 
 describe('storedWishOf', () => {
   it('keeps the state with no argument in a wish from the wish box', () => {
-    expect(storedWishOf(context({ kind: 'wish-box' }), sidecar(), 'product', undefined)).toEqual({ ok: true })
+    expect(storedWishOf(context({ kind: 'wish-box' }), sidecar(), 'product', undefined, false)).toEqual({ ok: true })
   })
 
   it('gives the agent wish for a type that a live input of the wish added', () => {
     const inputs = [added(WISH, TYPE)]
-    expect(storedWishOf(context(undefined, inputs), sidecar(), 'product', 'Burn.')).toEqual({
+    expect(storedWishOf(context(undefined, inputs), sidecar(), 'product', 'Burn.', true)).toEqual({
       ok: true,
       wish: { text: 'Burn.', by: 'agent' },
     })
   })
 
-  it('refuses a type that another wish added, and a store of another target', () => {
+  it('gives the agent wish for a type with no stored wish or with a stored wish of the agent', () => {
+    const wish = { ok: true, wish: { text: 'Burn.', by: 'agent' } }
+    expect(storedWishOf(context(undefined), sidecar(), 'product', 'Burn.', true)).toEqual(wish)
+    expect(storedWishOf(context(undefined), sidecar({ text: 'Old.', by: 'agent' }), 'product', 'Burn.', true)).toEqual(
+      wish,
+    )
+  })
+
+  it('needs the argument when the code changes for a type that the wish added', () => {
+    const inputs = [added(WISH, TYPE)]
+    expect(storedWishOf(context(undefined, inputs), sidecar(), 'product', undefined, true)).toMatchObject({ ok: false })
+    expect(storedWishOf(context(undefined, inputs), sidecar(), 'product', undefined, false)).toEqual({ ok: true })
     const other = [added('wish-other', TYPE)]
-    expect(storedWishOf(context(undefined, other), sidecar(), 'product', 'Burn.').ok).toBe(false)
-    const own = [added(WISH, TYPE)]
-    expect(storedWishOf(context(undefined, own), sidecar(), 'workbench', 'Burn.').ok).toBe(false)
+    expect(storedWishOf(context(undefined, other), sidecar(), 'product', undefined, true)).toEqual({ ok: true })
+  })
+
+  it('needs the argument when the code changes for a type with a stored wish of the agent', () => {
+    const old = { text: 'Old.', by: 'agent' }
+    expect(storedWishOf(context(undefined), sidecar(old), 'product', undefined, true)).toEqual({
+      ok: false,
+      text: 'The code of the script Flame changes, so the stored wish of its component type must describe the new code. Give the argument wish, and the script Flame was not written.',
+    })
+    expect(storedWishOf(context(undefined), sidecar(old), 'product', undefined, false)).toEqual({ ok: true })
+  })
+
+  it('keeps the state when the code changes for a type with no stored wish or with one of the designer', () => {
+    expect(storedWishOf(context(undefined), sidecar(), 'product', undefined, true)).toEqual({ ok: true })
+    expect(
+      storedWishOf(context(undefined), sidecar({ text: 'Mine.', by: 'designer' }), 'product', undefined, true),
+    ).toEqual({ ok: true })
+  })
+
+  it('needs the argument for the first script of a type', () => {
+    const first = { ...sidecar(), isNewScript: true }
+    expect(storedWishOf(context(undefined), first, 'product', undefined, true)).toMatchObject({ ok: false })
+    expect(storedWishOf(context(undefined), first, 'product', 'Burn.', true)).toEqual({
+      ok: true,
+      wish: { text: 'Burn.', by: 'agent' },
+    })
   })
 
   it('refuses a stored wish of the designer', () => {
@@ -58,6 +92,7 @@ describe('storedWishOf', () => {
       sidecar({ text: 'Mine.', by: 'designer' }),
       'product',
       'Burn.',
+      true,
     )
     expect(result).toEqual({
       ok: false,
@@ -67,17 +102,17 @@ describe('storedWishOf', () => {
 
   it('gives the designer text for the type of the place and keeps the state for another type', () => {
     const place: WishPlace = { kind: 'component-type', target: 'product', componentType: TYPE }
-    expect(storedWishOf(context(place), sidecar(), 'product', undefined)).toEqual({
+    expect(storedWishOf(context(place), sidecar(), 'product', undefined, false)).toEqual({
       ok: true,
       wish: { text: 'Hold still.', by: 'designer' },
     })
-    expect(storedWishOf(context(place), sidecar(undefined, 'ct_2'), 'product', undefined)).toEqual({ ok: true })
-    expect(storedWishOf(context(place), sidecar(), 'workbench', undefined)).toEqual({ ok: true })
+    expect(storedWishOf(context(place), sidecar(undefined, 'ct_2'), 'product', undefined, false)).toEqual({ ok: true })
+    expect(storedWishOf(context(place), sidecar(), 'workbench', undefined, false)).toEqual({ ok: true })
   })
 
   it('refuses the argument in a wish of a component type', () => {
     const place: WishPlace = { kind: 'component-type', target: 'product', componentType: TYPE }
-    expect(storedWishOf(context(place), sidecar(), 'product', 'x')).toMatchObject({ ok: false })
+    expect(storedWishOf(context(place), sidecar(), 'product', 'x', false)).toMatchObject({ ok: false })
   })
 })
 
