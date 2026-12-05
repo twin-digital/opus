@@ -76,7 +76,6 @@ The model subsystem `agent` SHALL hold the wishes in the order of their `agent/w
 - **WHEN** the part holds 100 wishes, and a new wish is accepted
 - **THEN** the part holds 100 wishes, and the first wish of the part is the second wish of the run
 
-
 ### Requirement: A report sets the full state
 
 A report of the kind `wish` SHALL set the full state of the entry of its wish, except its requests. A report with no answer SHALL remove the answer of the entry. A report of the kind `undo` SHALL set `undo`, also when no undo is pending, and SHALL set the entry of its wish when it carries one. A report of the kind `undo` with `kept` SHALL add each entry of `kept` that the part lacks after the entries of the part, and the ID of each such entry to the IDs that the part applied.

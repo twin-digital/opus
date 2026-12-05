@@ -260,22 +260,22 @@ sequenceDiagram
 
 ## Failure Modes
 
-| Failure                                | Behavior                                                                  | Recovery                          |
-| -------------------------------------- | ------------------------------------------------------------------------- | --------------------------------- |
-| Registry has no package, or no network | `view` fails in under 10 s (`ERR_PNPM_META_FETCH_FAIL`); error of the spec; no request | The agent tells the designer      |
-| `view` hangs                           | killed after 30 s; same error with `pnpm view did not end in 30 seconds.` | Same                              |
-| No version of the range is 24 hours old | error of the spec; no request                                            | An older range                    |
-| No answer in 4 min of one call         | the result `pending`; the request waits on                                | The agent calls again, same input |
-| No answer in 10 min in total           | `expired`; error; the wish goes on                                        | The designer sends the wish again |
-| Stop or rewind during the wait         | `stopped`; no `packages/add`                                              | None needed                       |
-| Install fails after Allow              | error with message and lines; the add stays                               | `removePackage`, or undo          |
-| Install does not end in 360 s          | error of D5; the add stays; the storage goes on                           | The Packages panel shows the end  |
-| Hand edit adds the same package        | the result of an unchanged add; no `packages/add`                         | None needed                       |
-| Hand edit during the install           | the wait ends with the error of D5                                        | The Packages panel shows the end  |
-| Restart of the workbench               | no request waits (the part is new); no `packages/add`                     | The designer sends the wish again |
-| Stop after Allow                       | the add stays; the storage installs                                       | `removePackage`, or undo          |
-| Two pages answer                       | the first wins; the second is refused                                     | None needed                       |
-| The workbench closes during the wait   | the session closes; the tool ends with `SESSION_CLOSED`                   | None needed                       |
+| Failure                                 | Behavior                                                                               | Recovery                          |
+| --------------------------------------- | -------------------------------------------------------------------------------------- | --------------------------------- |
+| Registry has no package, or no network  | `view` fails in under 10 s (`ERR_PNPM_META_FETCH_FAIL`); error of the spec; no request | The agent tells the designer      |
+| `view` hangs                            | killed after 30 s; same error with `pnpm view did not end in 30 seconds.`              | Same                              |
+| No version of the range is 24 hours old | error of the spec; no request                                                          | An older range                    |
+| No answer in 4 min of one call          | the result `pending`; the request waits on                                             | The agent calls again, same input |
+| No answer in 10 min in total            | `expired`; error; the wish goes on                                                     | The designer sends the wish again |
+| Stop or rewind during the wait          | `stopped`; no `packages/add`                                                           | None needed                       |
+| Install fails after Allow               | error with message and lines; the add stays                                            | `removePackage`, or undo          |
+| Install does not end in 360 s           | error of D5; the add stays; the storage goes on                                        | The Packages panel shows the end  |
+| Hand edit adds the same package         | the result of an unchanged add; no `packages/add`                                      | None needed                       |
+| Hand edit during the install            | the wait ends with the error of D5                                                     | The Packages panel shows the end  |
+| Restart of the workbench                | no request waits (the part is new); no `packages/add`                                  | The designer sends the wish again |
+| Stop after Allow                        | the add stays; the storage installs                                                    | `removePackage`, or undo          |
+| Two pages answer                        | the first wins; the second is refused                                                  | None needed                       |
+| The workbench closes during the wait    | the session closes; the tool ends with `SESSION_CLOSED`                                | None needed                       |
 
 `agent/ask` and `agent/approve` are not idempotent; the part refuses a second ask while one waits and a second answer. `packages/add` with the same range changes nothing (#969).
 
