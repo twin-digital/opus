@@ -153,12 +153,17 @@ After the check, and before it sends the input, the tool SHALL read the code par
 
 `writeScript` SHALL take the optional argument `wish`, a text of 1 to 20000 characters. The tool SHALL write it as `wish: { text, by: "agent" }`, in place of an earlier stored wish of the agent, only when the place of the wish is the wish box and the sidecar of the state has no stored wish with `by: "designer"`. Else the tool SHALL send no input and SHALL give an error result.
 
-In a wish from the wish box, a write that changes the code file of a script SHALL need the argument `wish` when the component type of the sidecar was added by a live input of the same wish, or when the sidecar of the state has a stored wish with `by: "agent"`. With no argument, the tool SHALL send no input and SHALL give the error result `The code of the script <name> changes, so the stored wish of its component type must describe the new code. Give the argument wish, and the script <name> was not written.`
+In a wish from the wish box, a write that changes the code file of a script SHALL need the argument `wish` when the state has no sidecar for the script, when the component type of the sidecar was added by a live input of the same wish, or when the sidecar of the state has a stored wish with `by: "agent"`. With no argument, the tool SHALL send no input and SHALL give the error result `The code of the script <name> changes, so the stored wish of its component type must describe the new code. Give the argument wish, and the script <name> was not written.`
 
 #### Scenario: A new type with its script
 
 - **WHEN** a wish from the wish box adds the component type `Flame` with `addComponentType`, and then calls `writeScript` with the name `Flame`, a `sidecar` with the ID of `Flame`, and `wish: "Flicker between orange and red."`
 - **THEN** `Flame.script.json` holds `"wish": { "text": "Flicker between orange and red.", "by": "agent" }` and the `wishCode` of the code
+
+#### Scenario: A first script of a type that an earlier wish added
+
+- **WHEN** an earlier wish added the component type `Flame`, and a later wish from the wish box calls `writeScript` for the new script `Flame` with no argument `wish`
+- **THEN** the result is an error result with the text `The code of the script Flame changes, so the stored wish of its component type must describe the new code. Give the argument wish, and the script Flame was not written.`, and the record holds no new input
 
 #### Scenario: A later wish that changes the script
 
@@ -174,6 +179,11 @@ In a wish from the wish box, a write that changes the code file of a script SHAL
 
 - **WHEN** the stored wish of `Color` has `by: "designer"`, and a wish from the wish box calls `writeScript` for `Color` with new code and no argument `wish`
 - **THEN** the input holds the new code and a sidecar with the stored wish and the `wishCode` of the state, and the status of `Color` is `Hand-written`
+
+#### Scenario: New code for a script with no stored wish
+
+- **WHEN** the sidecar of `Count` has no stored wish, and a wish from the wish box calls `writeScript` for `Count` with new code and no argument `wish`
+- **THEN** the input holds the new code, the sidecar holds no stored wish and keeps its `wishCode` or has none, and the status of `Count` is `Hand-written`
 
 #### Scenario: A wish of a component type
 
@@ -196,7 +206,7 @@ In a wish with the place `component-type`, when a write of `writeScript` writes 
 
 ### Requirement: The code mark of a script write covers the stored wish and the code
 
-`wishCode` SHALL be the code mark of the stored wish text that the written sidecar holds (empty with none) and the written code, except that a write of new code for a script that has a stored wish, with no new stored wish in the write, SHALL keep the `wishCode` of the state. For a script, the text of the sidecar of the state SHALL stay only when the sidecar to write, with `wishCode`, is equal in value to the sidecar of the state, also with no argument `sidecar`.
+`wishCode` SHALL be the code mark of the stored wish text that the written sidecar holds and the written code. A write SHALL set no `wishCode` for a script with no stored wish, and SHALL keep the `wishCode` of the state. A write of new code with no new stored wish in the write SHALL keep the `wishCode` of the state. For a script, the text of the sidecar of the state SHALL stay only when the sidecar to write, with `wishCode`, is equal in value to the sidecar of the state, also with no argument `sidecar`.
 
 #### Scenario: A new stored wish with the same code
 

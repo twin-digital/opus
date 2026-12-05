@@ -147,7 +147,7 @@ The status of the script is one of these:
 
 - `No script`: the type has no script.
 - `From wish`: a wish wrote the code last, for the stored wish that the sidecar holds now.
-- `Hand-written`: a person changed the code after the last wish, a wish from the wish box changed a script that has a stored wish of the designer, the stored wish changed and no wish wrote the code for it, or no wish wrote the code.
+- `Hand-written`: a person changed the code after the last wish, a wish from the wish box changed a script that has a stored wish of the designer or no stored wish, the stored wish changed and no wish wrote the code for it, or no wish wrote the code.
 - `Error`: a handler of the script threw an error. The panel shows the callout `Script error` with the text of the error.
 
 The panel has two tabs. Use the arrow keys to move between them.

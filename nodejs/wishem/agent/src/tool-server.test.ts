@@ -159,7 +159,7 @@ describe('writeScript through a session', () => {
       expect(result.isError).not.toBe(true)
       expect(result.structuredContent).toMatchObject({
         ok: true,
-        files: ['scripts/Count.ts', 'scripts/Count.script.json'],
+        files: ['scripts/Count.ts'],
       })
       expect(fixture.hub.record().map((input) => [input.type, input.source])).toEqual([
         ['product-code/set-files', wish],

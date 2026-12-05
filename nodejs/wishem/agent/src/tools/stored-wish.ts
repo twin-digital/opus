@@ -17,6 +17,8 @@ export interface StoredWishSidecar {
   readonly componentType: string | undefined
   /** The value of the key `wish` in the sidecar of the state. */
   readonly stateWish: unknown
+  /** True when the state has no sidecar for the script. */
+  readonly isNewScript?: boolean
 }
 
 export type StoredWishChoice = { ok: true; wish?: StoredWish } | { ok: false; text: string }
@@ -39,8 +41,8 @@ const isAgent = (value: unknown): boolean =>
 /**
  * The stored wish that a `writeScript` call writes. No `wish` in the result: the sidecar of the state keeps its value.
  * A wish from a component type panel stores the text of the designer. A wish from the wish box stores `argument` as
- * the wish of the agent. It needs `argument` when the code changes for a type that the wish added or that has a stored
- * wish of the agent.
+ * the wish of the agent. It needs `argument` when the code changes for a new script, for a type that the wish added, or
+ * for a type that has a stored wish of the agent.
  */
 export const storedWishOf = (
   context: ToolContext,
@@ -49,7 +51,7 @@ export const storedWishOf = (
   argument: string | undefined,
   codeChanged: boolean,
 ): StoredWishChoice => {
-  const { name, componentType, stateWish } = sidecar
+  const { name, componentType, stateWish, isNewScript = false } = sidecar
   const entry = (context.port.read()[AGENT_ID] as AgentPart | undefined)?.wishes.find(
     (item) => item.wish === context.wish,
   )
@@ -74,7 +76,7 @@ export const storedWishOf = (
         }
   }
   if (argument === undefined) {
-    return codeChanged && (isAgent(stateWish) || addedByWish(context, target, componentType)) ?
+    return codeChanged && (isNewScript || isAgent(stateWish) || addedByWish(context, target, componentType)) ?
         {
           ok: false,
           text: `The code of the script ${name} changes, so the stored wish of its component type must describe the new code. Give the argument wish, and the script ${name} was not written.`,

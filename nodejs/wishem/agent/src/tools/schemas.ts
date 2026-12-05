@@ -72,7 +72,7 @@ export const writeScriptSchema = checkScriptSchema.extend({
     .max(STORED_WISH_LIMIT)
     .optional()
     .describe(
-      'The stored wish of the component type of the script: what the script does after this write. Only in a wish from the wish box.',
+      'The stored wish of the component type of the script: what the script does after this write. Needed for a new script. Only in a wish from the wish box.',
     ),
 })
 

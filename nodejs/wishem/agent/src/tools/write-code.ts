@@ -74,8 +74,8 @@ const writtenSidecar = (
       object.wish = wish
     }
     const text = parseStoredWish(`${name}${kind.sidecarSuffix}`, object).wish?.text
-    // New code with a stored wish that this write does not set keeps the earlier code mark.
-    if (wish !== undefined || !codeChanged || text === undefined) {
+    // A script with no stored wish, and new code with no new stored wish, keep the earlier code mark.
+    if (text !== undefined && (wish !== undefined || !codeChanged)) {
       object.wishCode = wishCodeMark(text, code)
     }
   }
@@ -117,6 +117,7 @@ const storedWishChoice = (
       name,
       componentType: typeof componentType === 'string' ? componentType : undefined,
       stateWish: parseSidecarObject(partSidecar).wish,
+      isNewScript: partSidecar === undefined,
     },
     target,
     argument,

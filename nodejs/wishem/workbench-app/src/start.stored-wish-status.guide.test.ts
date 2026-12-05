@@ -1,6 +1,6 @@
 // @vitest-environment node
 // The stored wish and the status of a script after a wish from the wish box (issue 1234): the workbench with a product,
-// real files, real processes, and the fake Claude command. The tests run with Node.js 26.
+// real files, real processes, and the fake Claude command. The tests run with Node.js 24 and 26.
 // Local times: start 0.5 s, a wish 0.3 s. The limits are 25 s (start) and 15 s (a wish or a file). The timeout of a test
 // is above the sum of its limits.
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
@@ -127,13 +127,32 @@ describe('the stored wish and the status of a script after a wish from the wish 
     )
   }
 
-  it('writes a script of a type with no stored wish when the call has no wish', { timeout: TEST_MS }, async () => {
+  it('refuses the first script of a type when the call has no wish', { timeout: TEST_MS }, async () => {
     const record = fakeScript('cell', [writeSprite(SPRITE_CODE), reply('Done.', 'The script Sprite holds still.')])
     const { guide, driven } = await start()
     await wishBox(guide, driven, 'Make the sprite hold still.')
-    expect(callsOf(record).map((call) => call.isError)).toEqual([false, false])
-    expect(infoOf(driven.workbench, SPRITE_TYPE).stored).toBeUndefined()
+    expect(callsOf(record)[0]?.isError).toBe(true)
+    expect(infoOf(driven.workbench, SPRITE_TYPE).status).toBe('none')
   })
+
+  it(
+    'shows Hand-written after a write with no wish for a script with no stored wish',
+    { timeout: TEST_MS },
+    async () => {
+      save(join(folders.scripts, 'Sprite.ts'), SPRITE_CODE)
+      save(
+        join(folders.scripts, 'Sprite.script.json'),
+        `${JSON.stringify({ componentType: SPRITE_TYPE, props: { image: IMAGE_FIELD } }, null, 2)}\n`,
+      )
+      const record = fakeScript('cell-hand', [writeSprite(SPRITE_CODE_TWO), reply('Done.', 'The script changed.')])
+      const { guide, driven } = await start()
+      await wishBox(guide, driven, 'Change the sprite.')
+      expect(callsOf(record).map((call) => call.isError)).toEqual([false, false])
+      await guide.until(() => infoOf(driven.workbench, SPRITE_TYPE).code === SPRITE_CODE_TWO, 'the new code', WAIT_MS)
+      expect(infoOf(driven.workbench, SPRITE_TYPE).status).toBe('hand-written')
+      expect(infoOf(driven.workbench, SPRITE_TYPE).stored).toBeUndefined()
+    },
+  )
 
   it('stores the wish of the agent for a type with no script', { timeout: TEST_MS }, async () => {
     const record = fakeScript('cell-wish', [

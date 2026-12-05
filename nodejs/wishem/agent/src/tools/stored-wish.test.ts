@@ -77,6 +77,15 @@ describe('storedWishOf', () => {
     ).toEqual({ ok: true })
   })
 
+  it('needs the argument for the first script of a type', () => {
+    const first = { ...sidecar(), isNewScript: true }
+    expect(storedWishOf(context(undefined), first, 'product', undefined, true)).toMatchObject({ ok: false })
+    expect(storedWishOf(context(undefined), first, 'product', 'Burn.', true)).toEqual({
+      ok: true,
+      wish: { text: 'Burn.', by: 'agent' },
+    })
+  })
+
   it('refuses a stored wish of the designer', () => {
     const result = storedWishOf(
       context(undefined, [added(WISH, TYPE)]),
