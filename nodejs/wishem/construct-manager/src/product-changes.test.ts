@@ -1290,6 +1290,21 @@ describe('productChanges', () => {
           ])
         })
 
+        it('gives the set-field after the add-asset of a later added asset that the list of an added asset names', async () => {
+          const A_THIRD = 'a_33333333-3333-4333-8333-333333333333'
+          const before: Model = { definitions: listDefinitions, entities: [], assets: [] }
+          const after: Model = {
+            definitions: listDefinitions,
+            entities: [],
+            assets: [owner(A_SECOND, [bytes(A_SECOND), frames(A_SECOND, [A_THIRD])]), owner(A_THIRD, [bytes(A_THIRD)])],
+          }
+          await expectChange(before, after, [
+            { type: 'store/add-asset', payload: { asset: owner(A_SECOND, [bytes(A_SECOND), frames(A_SECOND)]) } },
+            { type: 'store/add-asset', payload: { asset: owner(A_THIRD, [bytes(A_THIRD)]) } },
+            setValue(cid(A_SECOND, CT_USE), F_FRAMES, [A_THIRD]),
+          ])
+        })
+
         it('gives the remove-entity before the remove-asset when a removed entity holds the list', async () => {
           const before: Model = {
             definitions: listDefinitions,

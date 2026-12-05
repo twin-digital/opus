@@ -12,7 +12,7 @@ An `asset-list` value SHALL wait for its `store/set-field` until each asset that
 #### Scenario: A removed asset and a removed owner of the list
 
 - **WHEN** one change removes the asset `first` and removes the entity whose `frames` list holds the ID of `first`
-- **THEN** the construct gets `store/clear-field` of `frames` before `store/remove-asset` of `first`, and the store accepts each input
+- **THEN** the construct gets `store/remove-entity` of the owner before `store/remove-asset` of `first`, with no `store/clear-field` of `frames`, and the store accepts each input
 
 #### Scenario: A list item that loses its required component
 
