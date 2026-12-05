@@ -87,7 +87,7 @@ export interface ClearFieldPayload {
 export interface ReferencePayload {
   /** The ID of the component that holds the list. */
   component: Id
-/**
+  /**
    * The ID of a `reference-list` field or of an `asset-list` field.
    */
   field: Id

@@ -58,7 +58,7 @@ export interface FieldRowProps {
   bytesUrl?: (hash: string) => string
   /** With no value, the control is disabled. */
   onChange?: (value: FieldValue) => Promise<ChangeOutcome>
-/**
+  /**
    * The changes of a `reference-list` field and of an `asset-list` field. With no value, the list control is disabled.
    */
   onListChange?: (change: ListChange) => Promise<ChangeOutcome>
