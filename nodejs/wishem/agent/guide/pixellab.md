@@ -1,0 +1,93 @@
+# PixelLab
+
+PixelLab is the outside service that makes pixel-art images from a text description. This topic gives the endpoint, the request, the response, the errors, the price, and the decisions about size and background.
+
+## Where the call runs
+
+A handler of a script has no network and no secret. No script can call PixelLab until Wishem has tasks and secrets (#948). The call needs a task that runs outside the handler, and a secret that holds the API token. This topic gives no `ts` example of a call.
+
+## The request
+
+Send `POST https://api.pixellab.ai/v2/create-image-pixen` with the header `Authorization: Bearer <key>` and a JSON body. The key is the API token from the account settings at `https://pixellab.ai/account`.
+
+The agent uses these keys:
+
+- `description`: a string. It is required.
+- `image_size`: an object with `width` and `height`. It is required. Each side is an integer from 16 to 768 and a multiple of 4. The area is at most 512 by 512. A side below 32 needs `width` equal to `height`.
+- `no_background`: a boolean. The default is `false`. `true` gives a transparent background.
+- `seed`: an integer or `null`.
+
+PixelLab accepts more keys (`outline`, `detail`, `view`, `direction`, and `enhance_prompt`). The agent does not send them. PixelLab refuses a key that it does not know.
+
+A call takes from a few seconds to some minutes. Set a time limit of some minutes for the call.
+
+```json
+{
+  "description": "a small red fox, side view",
+  "image_size": { "width": 64, "height": 64 },
+  "no_background": true
+}
+```
+
+## The response
+
+The status is 200. The body has `image`, and it can have `usage`. The `image.base64` text is a `data:` URL. Take the PNG bytes from the text after `base64,`. Decode them as base64.
+
+```json
+{
+  "usage": { "type": "usd", "usd": 0.00718 },
+  "image": { "type": "base64", "base64": "data:image/png;base64,iVBORw0KGgo=" }
+}
+```
+
+When the body has `usage`, its `type` is `usd` or `generations`. The response has no seed.
+
+## Errors
+
+| Status | Meaning                    |
+| ------ | -------------------------- |
+| 401    | The API token is not valid |
+| 402    | Not enough credits         |
+| 422    | The request is not valid   |
+| 429    | Too many requests          |
+| 529    | The rate limit is exceeded |
+
+The 422 body of `create-image-pixen` is not verified. Other v2 endpoints give `detail` as a list of objects with `loc`, `msg`, and `type` (`HTTPValidationError`). Show `detail` as JSON text when it is not a string.
+
+## Price
+
+One image of 64 by 64 pixels costs $0.00718. One image of 128 by 128 pixels costs $0.00793. These prices are estimates. The price with a transparent background is not verified.
+
+## Decisions
+
+- Size: a request asks for `64` by `64` pixels by default. Each side is from `32` to `400` pixels and a multiple of 4. The range is inside the limits of PixelLab.
+- Size of a result: the size of a result comes from its PNG. No field holds the size. A renderer draws the PNG at that size times the `scale` of a use.
+- Sprite: a request for a sprite sets `no_background` to `true`. PixelLab then gives a transparent background. No filter is needed. That a result has a transparent pixel is not verified.
+- Area: a transparent image has an area of at most `65,536` pixels (256 by 256). PixelLab refuses a larger one.
+- Background image: a request for a floor or a sky leaves `no_background` out. Each side can be up to 400.
+
+## Facts
+
+| Fact                                                                                                                                                                        | Source                                  | Checked      |
+| --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------- | ------------ |
+| The base URL is `https://api.pixellab.ai/v2`. `POST /create-image-pixen` gives the image (status 200), not a job                                                            | https://api.pixellab.ai/v2/openapi.json | 2026-12-05   |
+| The authentication is HTTP bearer: `Authorization: Bearer <API token>`. The token is in the account settings                                                                | https://api.pixellab.ai/v2/openapi.json | 2026-12-05   |
+| The required keys are `description` and `image_size`. No other key is accepted (`additionalProperties: false`)                                                              | https://api.pixellab.ai/v2/openapi.json | 2026-12-05   |
+| `image_size`: integers from 16 to 768, multiples of 4, area at most 512 by 512, `width` equal to `height` below 32                                                          | https://api.pixellab.ai/v2/openapi.json | 2026-12-05   |
+| `no_background` (default `false`) gives a transparent background up to 65,536 pixels of area. A larger canvas is refused                                                    | https://api.pixellab.ai/v2/openapi.json | 2026-12-05   |
+| The other keys are `outline`, `detail`, `view`, `direction`, `seed`, and `enhance_prompt`. There is no `text_guidance_scale`                                                | https://api.pixellab.ai/v2/openapi.json | 2026-12-05   |
+| The response has `image` (`type` `base64`, a `data:image/png;base64,` URL), `usage`, `enhanced_prompt`, and `enhance_usage`                                                 | https://api.pixellab.ai/v2/openapi.json | 2026-12-05   |
+| The statuses are 401, 402, 422, 429, and 529                                                                                                                                | https://api.pixellab.ai/v2/openapi.json | 2026-12-05   |
+| A generation takes from a few seconds to a few minutes                                                                                                                      | https://api.pixellab.ai/v2/openapi.json | 2026-12-05   |
+| The 422 body of other v2 endpoints is `HTTPValidationError`: `detail` is a list of objects with `loc`, `msg`, and `type`                                                    | https://api.pixellab.ai/v2/openapi.json | 2026-12-05   |
+| The 422 body of `create-image-pixen`                                                                                                                                        | https://api.pixellab.ai/v2/openapi.json | not verified |
+| The price of one image: 64 by 64 pixels $0.00718, 128 by 128 pixels $0.00793 (estimates)                                                                                    | https://www.pixellab.ai/pixellab-api    | 2026-12-05   |
+| The price with a transparent background (the page lists no row)                                                                                                             | https://www.pixellab.ai/pixellab-api    | not verified |
+| The first endpoint of each section of the docs is the default. The section Images lists `generate-image-v2`, `create-image-pixen`, and `create-image-pixflux` in that order | https://www.pixellab.ai/llms.txt        | 2026-12-05   |
+| `generate-image-v2` gives a job, not the image                                                                                                                              | https://api.pixellab.ai/v2/openapi.json | not verified |
+| The lowest price row of `generate-image-v2` is up to 256 by 256 pixels, $0.08                                                                                               | https://www.pixellab.ai/pixellab-api    | 2026-12-05   |
+| The JSON form of the 401 body                                                                                                                                               | https://api.pixellab.ai/v2/openapi.json | not verified |
+| The PNG of a result has exactly the size of `image_size`                                                                                                                    | https://api.pixellab.ai/v2/openapi.json | not verified |
+| A transparent request of `create-image-pixen` can come back with no transparent pixel                                                                                       | https://api.pixellab.ai/v2/openapi.json | not verified |
+| The limits of 429 and 529 (requests in each minute, jobs at the same time)                                                                                                  | https://api.pixellab.ai/v2/openapi.json | not verified |
+| The plan of PixelLab for the API, and the price of the plans                                                                                                                | https://www.pixellab.ai/pixellab-api    | not verified |

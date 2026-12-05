@@ -3254,6 +3254,9 @@ importers:
       '@modelcontextprotocol/client':
         specifier: 'catalog:'
         version: 2.4.0
+      '@thrashplay/wishem-fake-image-service':
+        specifier: workspace:*
+        version: link:../fake-image-service
       '@twin-digital/eslint-config':
         specifier: workspace:*
         version: link:../../devtools/eslint-config
