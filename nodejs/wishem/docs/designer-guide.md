@@ -32,26 +32,30 @@ This is the path of a first game. Each step has its own section.
 
 1. Make a project: `wishem new my-game` (see "Make a project").
 2. Start the workbench: `cd my-game && wishem workbench`. Open the address after `workbench at` in a web browser (see "Start the workbench").
-3. Make a wish: type it in the prompt box of the region `Wishes` and press Enter (see "Make a wish").
-4. Press `Run` in the region `Run`. The stage shows the game.
-5. Play in the stage. Use a click to pop a block, for example. Change the game with more wishes.
-6. Build the game: run `wishem build` with `--out build/my-game` (see "Build your product").
-7. Run the build: go into the folder `build/my-game` and run `node run.mjs` (see "Run a build"). To give the game to a player, give the archive `build/my-game.tar.gz`.
-8. Open the address after `page at` in a web browser.
+3. Make a wish: type it in the prompt box of the region `Wishes` and press Enter (see "Make a wish"). A wish needs the Claude command (see "What the agent needs"). Ask for a game that has a view.
+4. Press `Run` in the region `Run`. The stage shows the game. When the game has no React view, the stage shows `The product has no React views.`
+5. Play in the stage. If an input does nothing, see "A click in the stage does nothing". Change the game with more wishes.
+6. Build the game: run `wishem build` with `--out build/my-game` (see "Build your product"). When the game has no React view, the build stops with `wishem: the folder <path> holds no React view`.
+7. Run the build (see "Run a build"). To give the game to a player, give the archive `build/my-game.tar.gz`.
 
-The commands, in order:
+The commands, in order. The command `wishem workbench` keeps running:
 
 ```bash
 wishem new my-game
 cd my-game
 wishem workbench
+```
+
+In a second terminal, in the project folder:
+
+```bash
 wishem build --product product/model --product-scripts ./product/scripts \
   --product-views product/views/react --name my-game --out build/my-game
 cd build/my-game
 node run.mjs
 ```
 
-The command `wishem workbench` keeps running. Run the commands after it in a second terminal, in the project folder. The start of a built game is in "Run a build".
+The section "Run a build" tells how a built game starts.
 
 Three limits can stop you on this path.
 
