@@ -243,7 +243,7 @@ The topic `workbench-and-product` SHALL give the lines of the context of a wish:
 
 ### Requirement: The guide gives the two places of a wish and the stored wish
 
-The topic `workbench-and-product` and the system prompt SHALL tell the agent: a wish from the panel of a component type is its stored wish; read the script first and keep each hand edit that the wish does not change; call `writeScript` for that script also when the code does not change; write a new script for a type with no script; give the argument `wish` only for a type that a wish from the wish box adds. The topic `sidecars` SHALL give `wish` and `wishCode`.
+The topic `workbench-and-product` and the system prompt SHALL tell the agent: a wish from the panel of a component type is its stored wish; read the script first and keep each hand edit that the wish does not change; call `writeScript` for that script also when the code does not change; write a new script for a type with no script; in a wish from the wish box, give the argument `wish` for each script that you write for a type that has no stored wish of the designer, as the whole description of the script after the write. The topic `sidecars` SHALL give `wish` and `wishCode`.
 
 #### Scenario: The agent reads the place
 
