@@ -27,6 +27,9 @@ const compilerOptions = (): ts.CompilerOptions => {
   }
 }
 
+// A block that starts with this line imports a fixture package. `guide-check.test.ts` checks it.
+const FIXTURE_PACKAGE = '// fixture package\n'
+
 /** Checks each `ts`, `tsx`, and `json` block. Returns one line for each failure. */
 const checkMarkdown = (files: readonly MarkdownFile[]): string[] => {
   const failures: string[] = []
@@ -40,6 +43,9 @@ const checkMarkdown = (files: readonly MarkdownFile[]): string[] => {
           failures.push(`${file.name}:${block.line}: the JSON block is not valid: ${(error as Error).message}`)
         }
       } else if (block.language === 'ts' || block.language === 'tsx') {
+        if (block.text.startsWith(FIXTURE_PACKAGE)) {
+          continue
+        }
         const topic = file.name.replace(/\.md$/, '')
         sources.set(join(PACKAGE_FOLDER, 'guide', `${topic}.${block.line}.${block.language}`), {
           file: file.name,
@@ -95,6 +101,17 @@ describe('the check of the code examples', () => {
     expect(failures).toHaveLength(1)
     expect(failures[0]).toContain(`bad-example.md:${line}: error TS2322`)
     expect(failures[0]).toContain("Type 'number' is not assignable to type 'string'")
+  }, 60_000)
+
+  it('skips a ts block whose first line is `// fixture package`', () => {
+    const text =
+      "# Package\n\n```ts\n// fixture package\nimport { step } from 'noise'\nexport const value = step()\n```\n"
+    expect(checkMarkdown([{ name: 'packages.md', text }])).toEqual([])
+  }, 60_000)
+
+  it('fails for a ts block that imports a package and has no marker line', () => {
+    const text = "# Package\n\n```ts\nimport { step } from 'noise'\nexport const value = step()\n```\n"
+    expect(checkMarkdown([{ name: 'packages.md', text }])).toHaveLength(1)
   }, 60_000)
 
   it('fails for a json block that is not valid JSON', () => {

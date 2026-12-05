@@ -4,6 +4,7 @@ import { join } from 'node:path'
 import type { ComponentTypeDefinition } from '@thrashplay/wishem-core'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { blocksOf } from '../tests/markdown-blocks.js'
+import { installPackage, makeProject } from './check/packages-test-support.js'
 import { createCodeChecker } from './check/checker.js'
 import type { CodeChecker } from './check/checker.js'
 import { readSystemPrompt } from './system-prompt.js'
@@ -117,6 +118,53 @@ describe.each(GUIDES)('the $language examples of guide/$file', ({ file, kind, la
           problems: [],
         })
       }
+    },
+    TIMEOUT,
+  )
+})
+
+describe('the ts examples of guide/packages.md', () => {
+  let root: string
+
+  beforeAll(() => {
+    root = makeProject({ product: { dependencies: ['noise'] } }, base)
+    installPackage(root, 'product', 'noise', 'typed', 'export declare function step(): number\n')
+  })
+
+  const checkOf = (code: string) => {
+    const { sidecar, definition } = fixtureOf('1', [['count', 'number']])
+    return checker.checkCode('script', 'Example', code, JSON.stringify(sidecar), [definition], {
+      folder: join(root, 'product', 'scripts'),
+    })
+  }
+
+  it(
+    'give no problem against the fixture package noise',
+    async () => {
+      const examples = blocksOf(await guideText('packages.md')).filter((block) => block.language === 'ts')
+      expect(examples.length).toBeGreaterThan(0)
+      for (const example of examples) {
+        expect({ line: example.line, problems: (await checkOf(example.text)).problems }).toEqual({
+          line: example.line,
+          problems: [],
+        })
+      }
+    },
+    TIMEOUT,
+  )
+
+  it(
+    'fail for a call of step with a string',
+    async () => {
+      const code = [
+        "import type { Script } from '@thrashplay/wishem-scripts'",
+        "import { step } from 'noise'",
+        '',
+        "const script: Script<{ readonly count: number | undefined }> = { 'time/advance': () => ({ count: step('a') }) }",
+        '',
+        'export default script',
+      ].join('\n')
+      expect((await checkOf(code)).problems.length).toBeGreaterThan(0)
     },
     TIMEOUT,
   )

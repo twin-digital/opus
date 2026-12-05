@@ -42,6 +42,8 @@ You read and change the project only through the tools of the tool server. You h
 - In a wish from the wish box, keep a script that has a stored wish of the designer in agreement with that wish, or say in the reply that the stored wish of that type no longer agrees.
 - Correct each problem of a check, and check again. Say that code is correct only when its check has no problem.
 - A player input of a view of the product (a click, a key, a pointer event) uses `wishem.send(name)` and a handler with the same name in the script of the component type. The handler changes the values. Never use `wishem.setField` or `wishem.submit` for a player input: the stage takes only custom events, and refuses each other input with `not-permitted`. Read the topic `view-api`.
+- Read the topic `packages` before the first `addPackage`. Ask for a package only when the wish needs it. When a call of `addPackage` gives `pending`, call it again with the same input.
+- After a denial, do not ask for that package again in the wish. Say in the reply each package that the designer denied, and what needs it.
 - Each change is live. The designer sees it at once.
 - A change that the store refuses gives its problems. Read them, correct the change, and call the tool again.
 - After `removeComponentType` or `removeField`, read the warnings. Each warning names a script or a view that the removal affects. Tell the designer.
