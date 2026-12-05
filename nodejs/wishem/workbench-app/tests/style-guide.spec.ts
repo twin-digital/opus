@@ -1488,3 +1488,141 @@ test.describe('tabs specimens', () => {
     })
   }
 })
+
+test.describe('component type panel specimens', () => {
+  const names = [
+    'Script status',
+    'Component type panel, wish',
+    'Component type panel, wish of the agent',
+    'Component type panel, code',
+    'Component type panel, no script',
+    'Component type panel, error',
+    'Component type panel, working',
+    'Component type panel, another wish runs',
+    'Component type panel, not sent',
+    'Component type panel, disabled',
+    'Component type panel, gone',
+    'Component type panel, narrow',
+  ] as const
+
+  for (const theme of themes) {
+    const scope = (page: Page) => page.getByTestId(`components-${theme}`)
+    const specimen = (page: Page, name: string) => scope(page).getByRole('region', { name, exact: true })
+    const panel = (page: Page, name: string) => specimen(page, name).getByRole('region', { name: /^Component type / })
+
+    test(`${theme}: the twelve specimens show`, async ({ page }) => {
+      for (const name of names) {
+        await expect(specimen(page, name)).toHaveCount(1)
+      }
+    })
+
+    test(`${theme}: the badges of the statuses use four roles`, async ({ page }) => {
+      const badges = scope(page).getByTestId('script-status').locator('span')
+      await expect(badges).toHaveText(['No script', 'From wish', 'Hand-written', 'Error'])
+      const colors = await badges.evaluateAll((all) => all.map((e) => getComputedStyle(e).color))
+      expect(new Set(colors).size).toBe(4)
+    })
+
+    test(`${theme}: the panel of Color shows the rows and the stored wish`, async ({ page }) => {
+      const box = panel(page, 'Component type panel, wish')
+      await expect(box.getByRole('heading', { name: 'Color' })).toBeVisible()
+      await expect(box.getByText('color · string')).toBeVisible()
+      await expect(box.getByText('scripts/Color.ts')).toBeVisible()
+      await expect(box.getByText('From wish')).toBeVisible()
+      await expect(box.getByText('ClearColor · react')).toBeVisible()
+      await expect(box.getByText('1 entity')).toBeVisible()
+      await expect(box.getByRole('textbox', { name: 'Stored wish' })).toHaveValue(
+        'Change the color at each tick: blue, red, green, then yellow.',
+      )
+      await expect(box.getByRole('button', { name: 'Back to the product panel' })).toBeVisible()
+    })
+
+    test(`${theme}: the line of the agent, the error, and Not sent. show`, async ({ page }) => {
+      await expect(
+        panel(page, 'Component type panel, wish of the agent').getByText('The agent wrote this wish.'),
+      ).toBeVisible()
+      const error = panel(page, 'Component type panel, error')
+      await expect(error.getByText('Script error')).toBeVisible()
+      await expect(error.getByText('The script Color failed at the event time/advance: Error: boom')).toBeVisible()
+      await expect(
+        panel(page, 'Component type panel, not sent').getByText('Not sent. The connection ended before an answer.'),
+      ).toBeVisible()
+    })
+
+    test(`${theme}: the tab Code has a code region that a keyboard reaches`, async ({ page }) => {
+      const box = panel(page, 'Component type panel, code')
+      await expect(box.getByRole('tab', { name: 'Code' })).toHaveAttribute('aria-selected', 'true')
+      const code = box.getByLabel('Code of scripts/Color.ts')
+      await expect(code).toHaveAttribute('tabindex', '0')
+      await expect(code).toContainText("const COLORS = ['#1d4ed8'")
+      expect(await code.evaluate((e) => getComputedStyle(e).fontFamily)).toMatch(/JetBrains Mono/)
+      await box.getByRole('tab', { name: 'Code' }).focus()
+      await page.keyboard.press('Tab')
+      await expect(code).toBeFocused()
+    })
+
+    test(`${theme}: the arrow keys switch the tabs`, async ({ page }) => {
+      const box = panel(page, 'Component type panel, wish')
+      await box.getByRole('tab', { name: 'Wish' }).focus()
+      await page.keyboard.press('ArrowRight')
+      await expect(box.getByRole('tab', { name: 'Code' })).toBeFocused()
+      await expect(box.getByLabel('Code of scripts/Color.ts')).toBeVisible()
+      await page.keyboard.press('ArrowLeft')
+      await expect(box.getByRole('textbox', { name: 'Stored wish' })).toBeVisible()
+    })
+
+    test(`${theme}: no script, working, other wish, disabled, and gone`, async ({ page }) => {
+      const none = panel(page, 'Component type panel, no script')
+      await expect(none.getByText('No fields')).toBeVisible()
+      await expect(none.getByText('No entity')).toBeVisible()
+      await none.getByRole('tab', { name: 'Code' }).click()
+      await expect(none.getByText('This type has no script. Make a wish in the tab Wish to make one.')).toBeVisible()
+      const working = panel(page, 'Component type panel, working')
+      await expect(working.getByRole('button', { name: 'Stop' })).toBeVisible()
+      const other = panel(page, 'Component type panel, another wish runs')
+      await expect(other.getByRole('textbox', { name: 'Stored wish' })).toBeDisabled()
+      await expect(other.getByText('A wish runs.')).toBeVisible()
+      const disabled = panel(page, 'Component type panel, disabled')
+      await expect(disabled.getByRole('textbox', { name: 'Stored wish' })).toBeDisabled()
+      await expect(disabled.getByText('Not connected')).toBeVisible()
+      const gone = specimen(page, 'Component type panel, gone')
+      await expect(gone.getByText('This component type is not in the product.')).toBeVisible()
+      await expect(gone.getByRole('tablist')).toHaveCount(0)
+    })
+
+    test(`${theme}: the narrow panel has 320 pixels, stacked rows, and no horizontal scroll`, async ({ page }) => {
+      const narrow = scope(page).getByTestId('ctp-narrow')
+      const outer = (await narrow.boundingBox())!
+      expect(outer.width).toBe(320)
+      const box = panel(page, 'Component type panel, narrow')
+      for (const target of [
+        box.getByRole('tablist'),
+        box.getByRole('group', { name: 'Stored wish' }),
+        box.getByRole('button', { name: 'Make a wish' }),
+      ]) {
+        const rect = (await target.boundingBox())!
+        expect(rect.x + rect.width).toBeLessThanOrEqual(outer.x + 320)
+      }
+      const stacked = await box.locator('dt').evaluateAll((all) =>
+        all.map((e) => {
+          const value = e.nextElementSibling!.getBoundingClientRect()
+          return value.top >= e.getBoundingClientRect().bottom - 1
+        }),
+      )
+      expect(stacked).toEqual([true, true, true, true])
+      expect(await narrow.evaluate((e) => e.scrollWidth > e.clientWidth)).toBe(false)
+      expect(
+        await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth),
+      ).toBeLessThanOrEqual(0)
+    })
+
+    test(`${theme}: the code region scrolls inside a maximum height`, async ({ page }) => {
+      const code = panel(page, 'Component type panel, code').getByLabel('Code of scripts/Color.ts')
+      const style = await code.evaluate((e) => {
+        const { overflowX, overflowY, maxHeight } = getComputedStyle(e)
+        return { overflowX, overflowY, maxHeight }
+      })
+      expect(style).toEqual({ overflowX: 'auto', overflowY: 'auto', maxHeight: '320px' })
+    })
+  }
+})

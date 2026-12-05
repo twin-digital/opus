@@ -1,0 +1,313 @@
+import { existsSync, readFileSync } from 'node:fs'
+import { join } from 'node:path'
+import { describe, expect, it, vi } from 'vitest'
+import { useRender } from '../test/render.js'
+import { pressElement } from '../test/press.js'
+import { ComponentTypePanel, type ComponentTypePanelProps } from './ComponentTypePanel.js'
+import { ScriptStatusBadge } from './ScriptStatusBadge.js'
+import type { ScriptInfo } from './script-status.js'
+
+const noop = () => undefined
+
+const color: ScriptInfo = {
+  status: 'from-wish',
+  codePath: 'scripts/Color.ts',
+  code: "export default { 'time/advance': () => ({}) }\n",
+  views: [{ name: 'ClearColor', kind: 'react' }],
+  stored: { text: 'Flicker between warm colors.', by: 'designer' },
+}
+
+const base: ComponentTypePanelProps = {
+  label: 'Color',
+  target: 'product',
+  fields: [{ label: 'color', type: 'string' }],
+  info: color,
+  entityCount: 1,
+  tab: 'wish',
+  onTab: noop,
+  box: { key: 0, draft: 'Flicker between warm colors.' },
+  working: false,
+  gone: false,
+  onSend: noop,
+  onStop: noop,
+  onBack: noop,
+}
+
+describe('ScriptStatusBadge', () => {
+  const view = useRender()
+  const cases = [
+    ['none', 'No script', 'text-fg-muted'],
+    ['from-wish', 'From wish', 'text-spirit-text'],
+    ['hand-written', 'Hand-written', 'text-maker-text'],
+    ['error', 'Error', 'text-danger-text'],
+  ] as const
+
+  it.each(cases)('shows %s as %s in its role', (status, text, role) => {
+    view.draw(<ScriptStatusBadge status={status} />)
+    const badge = view.container.firstElementChild
+    expect(badge?.textContent).toBe(text)
+    expect(badge?.classList.contains(role)).toBe(true)
+  })
+})
+
+describe('ComponentTypePanel', () => {
+  const view = useRender()
+  const draw = (props: Partial<ComponentTypePanelProps> = {}) => {
+    view.draw(<ComponentTypePanel {...base} {...props} />)
+  }
+  const rows = () =>
+    Object.fromEntries(
+      Array.from(view.container.querySelectorAll('dt')).map((dt) => [
+        dt.textContent,
+        dt.nextElementSibling?.textContent,
+      ]),
+    )
+  const text = () => view.container.textContent
+
+  it('shows the heading, the badge, and the rows of Color', () => {
+    draw()
+    const section = view.container.querySelector('section')
+    expect(section?.getAttribute('aria-label')).toBe('Component type Color')
+    expect(view.container.querySelector('h2')?.textContent).toBe('Color')
+    expect(text()).toContain('Component type')
+    expect(rows()).toEqual({
+      Fields: 'color · string',
+      Script: 'scripts/Color.tsFrom wish',
+      Views: 'ClearColor · react',
+      'Used by': '1 entity',
+    })
+  })
+
+  it('shows the empty texts and the badge of Sprite', () => {
+    draw({
+      label: 'Sprite',
+      fields: [],
+      info: { status: 'none', views: [] },
+      entityCount: 0,
+    })
+    expect(rows()).toEqual({ Fields: 'No fields', Script: 'No script', Views: 'No views', 'Used by': 'No entity' })
+  })
+
+  it('counts the entities', () => {
+    draw({ entityCount: 3 })
+    expect(rows()['Used by']).toBe('3 entities')
+  })
+
+  it('shows each field and each view on its own line', () => {
+    draw({
+      fields: [
+        { label: 'a', type: 'string' },
+        { label: 'b', type: 'number' },
+      ],
+      info: {
+        ...color,
+        views: [
+          { name: 'One', kind: 'react' },
+          { name: 'Two', kind: 'text' },
+        ],
+      },
+    })
+    expect(Array.from(view.container.querySelectorAll('li')).map((li) => li.textContent)).toEqual([
+      'a · string',
+      'b · number',
+      'One · react',
+      'Two · text',
+    ])
+  })
+
+  it('shows no callout unless the status is Error', () => {
+    draw({ faultText: 'The script Color failed at the event time/advance: Error: boom' })
+    expect(text()).not.toContain('Script error')
+  })
+
+  it('shows the callout with the text of the fault for Error', () => {
+    draw({
+      info: { ...color, status: 'error' },
+      faultText: 'The script Color failed at the event time/advance: Error: boom',
+    })
+    expect(text()).toContain('Script error')
+    expect(text()).toContain('The script Color failed at the event time/advance: Error: boom')
+    expect(rows().Script).toBe('scripts/Color.tsError')
+  })
+
+  it('has the tabs Wish and Code, with Wish selected', () => {
+    draw()
+    const list = view.container.querySelector('[role="tablist"]')
+    expect(list?.getAttribute('aria-label')).toBe('Component type views')
+    const tabs = Array.from(view.container.querySelectorAll('[role="tab"]'))
+    expect(tabs.map((tab) => [tab.textContent, tab.getAttribute('aria-selected')])).toEqual([
+      ['Wish', 'true'],
+      ['Code', 'false'],
+    ])
+  })
+
+  it('sends the selected tab', () => {
+    const onTab = vi.fn()
+    draw({ onTab })
+    pressElement(view.container.querySelectorAll('[role="tab"]')[1])
+    expect(onTab).toHaveBeenCalledWith('code')
+  })
+
+  it('shows the stored wish in a named box with the placeholder', () => {
+    draw()
+    const area = view.container.querySelector('textarea')
+    expect(area?.getAttribute('aria-label')).toBe('Stored wish')
+    expect(area?.value).toBe('Flicker between warm colors.')
+    expect(area?.getAttribute('placeholder')).toBe('Describe what this component type does.')
+    expect(view.container.querySelector('[role="tabpanel"] pre')).toBeNull()
+  })
+
+  it('shows the line of the agent only for a wish of the agent', () => {
+    draw()
+    expect(text()).not.toContain('The agent wrote this wish.')
+    draw({ info: { ...color, stored: { text: 'x', by: 'agent' } } })
+    expect(text()).toContain('The agent wrote this wish.')
+  })
+
+  it('shows the problem text of a stored wish that is not correct', () => {
+    draw({
+      info: {
+        ...color,
+        stored: undefined,
+        storedProblem: 'The stored wish of scripts/Color.script.json is not correct.',
+      },
+    })
+    expect(text()).toContain('The stored wish of scripts/Color.script.json is not correct.')
+  })
+
+  it('shows Not sent. and the reason', () => {
+    draw({ sendLine: 'Not sent. The hub is not connected.' })
+    const line = Array.from(view.container.querySelectorAll('p')).find((p) => p.textContent.startsWith('Not sent.'))
+    expect(line?.textContent).toBe('Not sent. The hub is not connected.')
+    expect(line?.classList.contains('text-danger-text')).toBe(true)
+  })
+
+  it('sends the text of the box and calls the callbacks', () => {
+    const onSend = vi.fn()
+    const onBack = vi.fn()
+    draw({ onSend, onBack })
+    pressElement(Array.from(view.container.querySelectorAll('button')).find((b) => b.textContent === 'Make a wish')!)
+    expect(onSend).toHaveBeenCalledWith('Flicker between warm colors.')
+    const back = Array.from(view.container.querySelectorAll('button')).find((b) =>
+      b.textContent.includes('Back to the product panel'),
+    )
+    pressElement(back!)
+    expect(onBack).toHaveBeenCalledTimes(1)
+  })
+
+  it('shows the working box with Stop', () => {
+    const onStop = vi.fn()
+    draw({ working: true, onStop })
+    expect(text()).toContain('Wishem is working')
+    pressElement(Array.from(view.container.querySelectorAll('button')).find((b) => b.textContent === 'Stop')!)
+    expect(onStop).toHaveBeenCalledTimes(1)
+  })
+
+  it('shows a disabled box with the reason', () => {
+    draw({ disabledReason: 'A wish runs.' })
+    expect(view.container.querySelector('textarea')?.disabled).toBe(true)
+    expect(text()).toContain('A wish runs.')
+  })
+
+  it('shows the code region of the tab Code, read-only', () => {
+    draw({ tab: 'code' })
+    const region = view.container.querySelector('pre')
+    expect(region?.tabIndex).toBe(0)
+    expect(region?.getAttribute('aria-label')).toBe('Code of scripts/Color.ts')
+    expect(region?.textContent).toBe(color.code)
+    expect(region?.classList.contains('font-mono')).toBe(true)
+    expect(view.container.querySelector('[role="tabpanel"]')?.textContent).toContain('scripts/Color.ts')
+    expect(view.container.querySelector('textarea')).toBeNull()
+    expect(view.container.querySelector('[role="tabpanel"] input')).toBeNull()
+  })
+
+  it('shows the text for a type with no script in the tab Code', () => {
+    draw({ tab: 'code', info: { status: 'none', views: [] } })
+    expect(text()).toContain('This type has no script. Make a wish in the tab Wish to make one.')
+    expect(view.container.querySelector('pre')).toBeNull()
+  })
+
+  it('shows the zero state and the button of a gone type', () => {
+    const onBack = vi.fn()
+    draw({ gone: true, onBack })
+    expect(text()).toContain('This component type is not in the product.')
+    expect(view.container.querySelector('[role="tablist"]')).toBeNull()
+    pressElement(
+      Array.from(view.container.querySelectorAll('button')).find((b) =>
+        b.textContent.includes('Back to the product panel'),
+      )!,
+    )
+    expect(onBack).toHaveBeenCalledTimes(1)
+  })
+
+  it('names the target in the zero state', () => {
+    draw({ gone: true, target: 'workbench' })
+    expect(text()).toContain('This component type is not in the workbench.')
+  })
+
+  describe('plain text', () => {
+    const html =
+      '<img src=x onerror="window.injected=1"><script>window.injected=2</script> **bold** <a href="https://example.com">link</a>'
+    const hostile: Partial<ComponentTypePanelProps> = {
+      label: html,
+      fields: [{ label: html, type: 'string' }],
+      info: {
+        status: 'error',
+        codePath: html,
+        code: html,
+        views: [{ name: html, kind: 'react' }],
+        stored: { text: html, by: 'agent' },
+      },
+      faultText: html,
+      box: { key: 0, draft: html },
+      sendLine: html,
+    }
+    const noMarkup = () => {
+      expect(view.container.querySelectorAll('img, script, a, strong, em')).toHaveLength(0)
+      expect((window as { injected?: number }).injected).toBeUndefined()
+    }
+
+    it('draws the tab Wish as text', () => {
+      draw(hostile)
+      noMarkup()
+      expect(view.container.querySelector('textarea')?.value).toBe(html)
+      expect(view.container.querySelector('h2')?.textContent).toBe(html)
+      expect(rows().Fields).toBe(`${html} · string`)
+      expect(text()).toContain(html)
+    })
+
+    it('draws the tab Code as text', () => {
+      draw({ ...hostile, tab: 'code' })
+      noMarkup()
+      expect(view.container.querySelector('pre')?.textContent).toBe(html)
+    })
+  })
+})
+
+describe('the source of the component type panel', () => {
+  const src = join(import.meta.dirname, '..')
+  const files = [
+    'components/script-status.ts',
+    'components/ScriptStatusBadge.tsx',
+    'components/ComponentTypePanel.tsx',
+    'style-guide/sections/components/ComponentTypePanelSpecimens.tsx',
+    'tools/ComponentTypeTool.tsx',
+  ].filter((file) => file !== 'tools/ComponentTypeTool.tsx' || existsSync(join(src, file)))
+  const forbidden = [
+    'dangerouslySetInnerHTML',
+    'innerHTML',
+    'outerHTML',
+    'insertAdjacentHTML',
+    'createContextualFragment',
+    'DOMParser',
+  ]
+
+  it('reads at least the four files of the panel', () => {
+    expect(files.length).toBeGreaterThanOrEqual(4)
+  })
+
+  it.each(files)('%s makes no HTML from a text', (file) => {
+    const source = readFileSync(join(src, file), 'utf8')
+    expect(forbidden.filter((word) => source.includes(word))).toEqual([])
+  })
+})
