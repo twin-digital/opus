@@ -354,3 +354,57 @@ describe('sidecars', () => {
     expect(body).toMatch(/A stored wish with `by: "designer"` is never changed by the agent/)
   })
 })
+
+describe('asset-list in the guide', () => {
+  it('the topic assets names asset-list and says that each model has assets', () => {
+    const body = text('assets')
+    expect(body).toContain('`asset-list`')
+    expect(body).toMatch(/model of the workbench and the model of the product each have `assets`/)
+    expect(body).toMatch(/value names only an asset of its own model/)
+  })
+
+  it('the table of the type of a prop in view-api has a row for each field type', () => {
+    const body = text('view-api')
+    for (const type of FIELD_TYPES) {
+      expect(body, type).toMatch(new RegExp(`^\\| \`${type}\` +\\|`, 'm'))
+    }
+    expect(body).toMatch(/^\| `asset-list` +\| `readonly string\[\] \\\| undefined`/m)
+  })
+
+  it('model-contract gives requires of asset-list and the empty list', () => {
+    const body = text('model-contract')
+    expect(body).toMatch(/`asset-list`[^.]*`requires`|`requires`[^.]*`asset-list`/)
+    expect(body).toMatch(/`asset-list` value of `\[\]`/)
+  })
+
+  it('model-contract names the count of the field types', () => {
+    const words = [
+      'zero',
+      'one',
+      'two',
+      'three',
+      'four',
+      'five',
+      'six',
+      'seven',
+      'eight',
+      'nine',
+      'ten',
+      'eleven',
+      'twelve',
+    ]
+    expect(text('model-contract')).toContain(`A field has one of ${words[FIELD_TYPES.length]} types.`)
+  })
+
+  it('model-contract says that asset-list has requires', () => {
+    expect(text('model-contract')).toMatch(/An `asset` field and an `asset-list` field can have `requires`\./)
+    expect(text('model-contract')).toMatch(
+      /Only an `asset` field, an `asset-list` field, and a `component` field have `requires`\./,
+    )
+  })
+
+  it('script-api and renderers say what an asset-list prop gives', () => {
+    expect(text('script-api')).toMatch(/An `asset` field gives the ID, and an `asset-list` field gives a list of IDs/)
+    expect(text('renderers')).toMatch(/The prop of an `asset-list` field is the list of IDs/)
+  })
+})

@@ -234,6 +234,28 @@ describe('renderViewTypes', () => {
       })
     })
 
+    describe('an asset-list field', () => {
+      const FRAMES = 'fld_8b9c0d1e-2f3a-4b4c-9d5e-7f8091a2b3c4'
+      const frames = (): ComponentTypeDefinition => ({
+        id: APP_BAR,
+        label: 'Frames',
+        fields: [
+          { id: FIELD_A, label: 'Title', type: 'string' },
+          { id: FRAMES, label: 'Frames', type: 'asset-list' },
+        ],
+      })
+
+      it('gives a list of strings in Props and in Values, and no import of ReactNode', () => {
+        const text = renderViewTypes('Frames.view.json', APP_BAR, COMMAND, frames())
+        const [values, props] = text.split('export interface Props')
+        expect(values).toContain(`/** The field "Frames" (${FRAMES}). */\n  readonly frames: readonly string[]\n`)
+        expect(props).toContain(
+          `/** The field "Frames" (${FRAMES}). */\n  readonly frames: readonly string[] | undefined\n`,
+        )
+        expect(text).not.toContain('ReactNode')
+      })
+    })
+
     it('names the field in the added props', async () => {
       const dir = mkdtempSync(join(tmpdir(), 'wishem-ref-'))
       try {

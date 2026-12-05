@@ -55,7 +55,7 @@ const GENERATED_SUFFIX = '.view.gen.ts'
 /** The TypeScript type of the value of a field. */
 const valueType = (type: FieldType): string =>
   type === 'reference' || type === 'bytes' || type === 'asset' || type === 'component' ? 'string'
-  : type === 'reference-list' ? 'readonly string[]'
+  : type === 'reference-list' || type === 'asset-list' ? 'readonly string[]'
   : type
 
 /** The TypeScript type of a prop. A reference gives the picture of its entity, and a reference list gives the pictures in order. */

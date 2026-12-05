@@ -39,7 +39,7 @@ const describeValue = (value: unknown): string =>
 const agrees = (type: FieldType, value: unknown): boolean =>
   type === 'number' ? typeof value === 'number' && Number.isFinite(value)
   : type === 'boolean' ? typeof value === 'boolean'
-  : type === 'reference-list' ? Array.isArray(value)
+  : type === 'reference-list' || type === 'asset-list' ? Array.isArray(value)
   : typeof value === 'string'
 
 export interface ValidateOptions {
@@ -249,7 +249,7 @@ export const validateModel = (data: unknown, options: ValidateOptions = {}): Val
           } else if (rawField.accept !== undefined) {
             error([...fieldPath, 'accept'], `${fieldThing} has \`accept\`, but only a field of the type "bytes" has it`)
           }
-          if (rawField.type === 'asset') {
+          if (rawField.type === 'asset' || rawField.type === 'asset-list') {
             if (rawField.requires !== undefined) {
               requiresChecks.push({ value: rawField.requires, path: [...fieldPath, 'requires'], thing: fieldThing })
               if (typeof rawField.requires === 'string') {
@@ -266,7 +266,7 @@ export const validateModel = (data: unknown, options: ValidateOptions = {}): Val
           } else if (rawField.requires !== undefined) {
             error(
               [...fieldPath, 'requires'],
-              `${fieldThing} has \`requires\`, but only a field of the type "asset" or "component" has it`,
+              `${fieldThing} has \`requires\`, but only a field of the type "asset", "asset-list", or "component" has it`,
             )
           }
         }
@@ -291,6 +291,17 @@ export const validateModel = (data: unknown, options: ValidateOptions = {}): Val
     if (typeof value !== 'string' || !typesById.has(value)) {
       error(path, `${thing} requires the component type ${describeValue(value)}, which is not defined`)
     }
+  }
+
+  const fieldsById = new Map<Id, Map<Id, FieldDefinition>>()
+  for (const type of typesById.values()) {
+    const byId = new Map<Id, FieldDefinition>()
+    for (const field of type.fields) {
+      if (!byId.has(field.id)) {
+        byId.set(field.id, field)
+      }
+    }
+    fieldsById.set(type.id, byId)
   }
 
   const references: { id: string; path: Path; thing: string }[] = []
@@ -369,7 +380,7 @@ export const validateModel = (data: unknown, options: ValidateOptions = {}): Val
         const fields: Record<Id, FieldValue> = {}
         for (const [fieldId, value] of Object.entries(rawComponent.fields)) {
           const fieldPath: Path = [...componentPath, 'fields', fieldId]
-          const field = type.fields.find((f) => f.id === fieldId)
+          const field = fieldsById.get(type.id)?.get(fieldId)
           if (field === undefined) {
             error(
               fieldPath,
@@ -395,6 +406,27 @@ export const validateModel = (data: unknown, options: ValidateOptions = {}): Val
               } else {
                 seen.add(item)
                 references.push({ id: item, path: itemPath, thing: itemThing })
+              }
+            })
+            if (problems.length === before) {
+              fields[fieldId] = [...(value as Id[])]
+            }
+          } else if (field.type === 'asset-list') {
+            const valueThing = `${thing} has the field "${field.label}" of "${type.label}", which`
+            const seen = new Set<string>()
+            const before = problems.length
+            const requires = typeof field.requires === 'string' ? field.requires : undefined
+            ;(value as unknown[]).forEach((item, itemIndex) => {
+              const itemPath = [...fieldPath, itemIndex]
+              const itemThing = `${valueThing} has an item at the index ${itemIndex} that`
+              if (!checkId(item, 'a', itemThing, itemPath)) {
+                return
+              }
+              if (seen.has(item)) {
+                error(itemPath, `${itemThing} repeats the ID "${item}" of an earlier item`)
+              } else {
+                seen.add(item)
+                assetUses.push({ id: item, path: itemPath, thing: itemThing, requires })
               }
             })
             if (problems.length === before) {
@@ -454,8 +486,15 @@ export const validateModel = (data: unknown, options: ValidateOptions = {}): Val
     }
   }
 
+  const assetsById = new Map<Id, Asset>()
+  for (const asset of assets) {
+    if (!assetsById.has(asset.id)) {
+      assetsById.set(asset.id, asset)
+    }
+  }
+
   for (const { id, path, thing, requires } of assetUses) {
-    const asset = assets.find((candidate) => candidate.id === id)
+    const asset = assetsById.get(id)
     if (asset === undefined) {
       if (!assetIds.has(id)) {
         error(path, `${thing} refers to the asset "${id}", and no asset has that ID`)

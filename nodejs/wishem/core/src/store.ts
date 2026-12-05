@@ -87,12 +87,12 @@ export interface ClearFieldPayload {
 export interface ReferencePayload {
   /** The ID of the component that holds the list. */
   component: Id
-  /**
-   * The ID of a `reference-list` field.
+/**
+   * The ID of a `reference-list` field or of an `asset-list` field.
    */
   field: Id
   /**
-   * The ID of the entity to add or to remove.
+   * The ID of the entity, or of the asset for an `asset-list` field, to add or to remove.
    */
   reference: Id
 }
@@ -425,8 +425,16 @@ const clearField = (part: Model, payload: unknown): Model => {
   return withFields(part, target, rest)
 }
 
+const isIdList = (value: unknown): value is readonly Id[] =>
+  Array.isArray(value) && value.every((item) => typeof item === 'string')
+
 /**
- * Locates the list of a `reference-list` field, and gives its items, or `undefined` when it has no value.
+ * The kind of the things that a list field names, for each list type.
+ */
+const LIST_KINDS = { 'reference-list': 'entity', 'asset-list': 'asset' } as const
+
+/**
+ * Locates the list of a `reference-list` or `asset-list` field, and gives its items, or `undefined` when it has no value.
  */
 const locateList = (part: Model, payload: unknown) => {
   const target = locate(part, payload, [])
@@ -434,21 +442,22 @@ const locateList = (part: Model, payload: unknown) => {
   const type = part.definitions
     .find((definition) => definition.id === target.component.type)
     ?.fields.find((definition) => definition.id === target.field)
-  if (type?.type !== 'reference-list') {
-    return refuse(`The field "${type?.label ?? target.field}" does not have the type "reference-list"`, [
-      'payload',
-      'field',
-    ])
+  if (type?.type !== 'reference-list' && type?.type !== 'asset-list') {
+    return refuse(
+      `The field "${type?.label ?? target.field}" does not have the type "reference-list" or "asset-list"`,
+      ['payload', 'field'],
+    )
   }
   const { fields } = target.component
-  const items = Object.hasOwn(fields, target.field) ? fields[target.field] : undefined
-  return { target, reference, fields, items: items as readonly Id[] | undefined }
+  const value = Object.hasOwn(fields, target.field) ? fields[target.field] : undefined
+  return { target, reference, fields, kind: LIST_KINDS[type.type], items: isIdList(value) ? value : undefined }
 }
 
 const addReference = (part: Model, payload: unknown): Model => {
-  const { target, reference, fields, items } = locateList(part, payload)
-  if (!part.entities.some((entity) => entity.id === reference)) {
-    return refuse(`No entity has the ID "${reference}"`, ['payload', 'reference'])
+  const { target, reference, fields, kind, items } = locateList(part, payload)
+  const owners = kind === 'entity' ? part.entities : part.assets
+  if (!owners.some((owner) => owner.id === reference)) {
+    return refuse(`No ${kind} has the ID "${reference}"`, ['payload', 'reference'])
   }
   if (items?.includes(reference) === true) {
     return part

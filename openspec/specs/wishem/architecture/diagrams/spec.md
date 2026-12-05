@@ -129,8 +129,8 @@ The architecture document SHALL hold an entity diagram of the model folder, in `
 
 #### Scenario: A field value refers to an asset
 
-- **WHEN** a field of the type `asset` holds the ID of an asset
-- **THEN** the entity diagram shows a relationship from `FieldValue` to `Asset` with the label "Uses", with the mark "zero or one" at `Asset`, and the mark "zero or more" at `FieldValue`, and the text of the document says that a `bytes` value is a content hash, that a `bytes` value of an asset has an asset file, and that the bytes of each hash are in the hidden byte store
+- **WHEN** a field of the type `asset` holds the ID of an asset, or a field of the type `asset-list` holds a list of asset IDs
+- **THEN** the entity diagram shows a relationship from `FieldValue` to `Asset` with the label "Uses", with the mark "zero or more" at `Asset`, and the mark "zero or more" at `FieldValue`, and the text of the document says that a `bytes` value is a content hash, that a `bytes` value of an asset has an asset file, that the bytes of each hash are in the hidden byte store, and that the model folder of the workbench and the product folder each hold their own assets
 
 #### Scenario: An asset file holds the current bytes of a value
 

@@ -48,7 +48,7 @@ describe('the package exports', () => {
     expect(api.CODE_LIMITS).toBe(code.CODE_LIMITS)
   })
 
-  it('gives FIELD_TYPES with the eight field types', () => {
+  it('gives FIELD_TYPES with the nine field types', () => {
     expect(api.FIELD_TYPES).toBe(FIELD_TYPES)
     expect(api.FIELD_TYPES).toEqual([
       'string',
@@ -58,6 +58,7 @@ describe('the package exports', () => {
       'reference-list',
       'bytes',
       'asset',
+      'asset-list',
       'component',
     ])
   })

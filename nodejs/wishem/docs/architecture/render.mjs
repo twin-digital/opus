@@ -2901,7 +2901,7 @@ const entitiesModelFolder = {
   name: 'entities-model-folder',
   title: 'Entity diagram: the model folder',
   description:
-    'The model folder has eight entities. A component type has zero or more fields. An entity or an asset has zero or more components in a list, and each component has one component type. A component has zero or more field values, and each field value has one field. A field value of the type reference or reference-list refers to zero or more entities. A field value of the type asset uses zero or one asset. A field value of the type component names zero or one component. An asset file holds the bytes of one or more field values, and each field value has zero or one asset file. A replaced file has the primary key path, which is the path under .wishem/replaced/, and has no relationship. No program reads or removes it.',
+    'The model folder has eight entities. A component type has zero or more fields. An entity or an asset has zero or more components in a list, and each component has one component type. A component has zero or more field values, and each field value has one field. A field value of the type reference or reference-list refers to zero or more entities. A field value of the type asset or asset-list uses zero or more assets. A field value of the type component names zero or one component. An asset file holds the bytes of one or more field values, and each field value has zero or one asset file. A replaced file has the primary key path, which is the path under .wishem/replaced/, and has no relationship. No program reads or removes it.',
   width: ENTITY_WIDTH,
   height: 792,
   items: [
@@ -2924,7 +2924,7 @@ const entitiesModelFolder = {
     }),
     link(bottom(eField), 'one', top(eValue), 'many'),
     link(bottom(eValue, 590), 'many', right(eEntity, 504), 'many', { line: 'Refers to', at: [527, 378] }),
-    link(bottom(eValue, 790), 'many', top(eAsset, 790), 'zero-or-one', { line: 'Uses', at: [790, 470] }),
+    link(bottom(eValue, 790), 'many', top(eAsset, 790), 'many', { line: 'Uses', at: [790, 470] }),
     link(bottom(eValue, 690), 'one-or-many', top(eAssetFile, 690), 'zero-or-one', {
       line: 'Holds the bytes of',
       at: [690, 404],

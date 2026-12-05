@@ -86,7 +86,7 @@ Entities relate to each other. A room contains the entities in it. An entity can
 
 A relation is a field of the type `reference` or `reference-list`. The value of a `reference` is the ID of one entity of the same model. The value of a `reference-list` is a list of such IDs, with no ID two times. The order of the list is part of the value. The store refuses the removal of an entity that a reference or a list of a different entity names. It is part of a snapshot, and the registry reports it, in the same way as any other field.
 
-A field of the type `asset` is also a relation, but it names an asset and not an entity. See "Assets". A field of the type `component` is a relation that names a component. See "Component references".
+A field of the type `asset` is also a relation, but it names an asset and not an entity. A field of the type `asset-list` names a list of assets. See "Assets". A field of the type `component` is a relation that names a component. See "Component references".
 
 Which relations exist in every product, and which a product adds, is an open question.
 
@@ -96,20 +96,23 @@ An asset has three layers. Each layer has its own name. (**Agreed**)
 
 - The **bytes** are the content of a file, such as a PNG. They are not in the model. A **content hash** names them.
 - The **asset** is an item of `assets`. It holds components. A component of the asset has a `bytes` field with the content hash. The ID of the asset does not change when it gets new bytes.
-- The **use** is a component of an entity or of an asset with an `asset` field. The value is the ID of the asset.
+- The **use** is a component of an entity or of an asset with an `asset` field or an `asset-list` field. The value of an `asset` field is the ID of the asset, and each item of an `asset-list` value is the ID of an asset.
 
-The two field types: (**Agreed**)
+The three field types: (**Agreed**)
 
 - A `bytes` field holds a content hash. The model never holds the bytes. The definition of the field has `accept`, a list of the media types that it accepts, such as `image/*`. The helper `acceptsMediaType` applies the list.
 - An `asset` field holds the ID of an asset. The definition can have `requires`, the ID of a component type that the asset must have.
+- An `asset-list` field holds a list of IDs of assets, in an order that is part of the value. No ID is in the list two times, and `[]` is a value that differs from no value. The definition can have `requires`, and it applies to each item. The store refuses `remove-asset` while an item names the asset: first `remove-reference`, then `remove-asset`.
 
-The store refuses a value that names no asset, and an asset that has no component of that type. A use reads only the enabled components of an enabled asset. `assetComponent(model, asset, componentType)` gives the first such component of that type. When it gives no component, a renderer draws nothing for the use. The sample product has the types `Image` and `Sprite`, and each of the two renderers has a view `Sprite` that draws the image of the asset that a `Sprite` component names. A change of a flag does not make the model incorrect.
+The store refuses a value, or an item of a list, that names no asset, and an asset that has no component of that type. A use reads only the enabled components of an enabled asset. `assetComponent(model, asset, componentType)` gives the first such component of that type. When it gives no component, a renderer draws nothing for the use. The sample product has the types `Image` and `Sprite`, and each of the two renderers has a view `Sprite` that draws the image of the asset that a `Sprite` component names. A change of a flag does not make the model incorrect.
 
 The bytes are in two places. The **asset file** is a file in `assets/` of the model folder, with a name that a person can read. It holds the current bytes of the `bytes` values of assets with one hash. The **hidden store** is a local cache in `.wishem/blobs/<hash>`: it holds each earlier version, and the bytes of a `bytes` value of an entity. The **byte index** is a model subsystem. It holds the media type, the size, and, for an image, the width and the height of each hash. Each store has one (`bytes`, `product-bytes`). The store refuses a `bytes` value whose hash the byte index does not have, and a value whose media type the field does not accept.
 
 A renderer gets the bytes in two steps. The hash comes through the link, as the value of a `bytes` field. The bytes come over HTTP: the construct serves `/bytes/<hash>` on the port of its link, and the remote port of the renderer gives the URL with `bytesUrl(hash)`. The React renderer draws an image with `<img src>`. The PixiJS renderer loads the bytes as a texture, keeps one texture for each hash in use, and releases it when no view asks for it. The PixiJS renderer draws no SVG image, and the React renderer draws it. The response never changes for a hash, so a browser keeps it with no limit. The route takes only `GET` and `HEAD`, refuses an origin that the link refuses, and sends a policy that stops a script in an SVG. A hash that the byte index of the construct does not hold gets status 404. A product construct gets the bytes from its parent process, and a product build serves them from its own files. The workbench serves the bytes of each product construct at `/constructs/<id>/bytes/<hash>` of its page address. (**Proposed**)
 
 The file `asset-files.json` ties each asset file to the asset, the component, and the field of its values. At a start, `state.json` is the truth: the start reads the file of each entry, and a file with a hash that differs from `state.json` is a new version that the first scan sends. A person can save an asset file while no construct runs. A start needs only `state.json`, `definitions/`, `assets/`, and `asset-files.json`. The hidden store is not necessary for a start, but it is the source of a missing asset file.
+
+Each model has its own assets. The workbench model keeps its assets, the asset files, `asset-files.json`, and the hidden store in its model folder, with a product and with no product. A field of the type `asset` or `asset-list` names only an asset of its own model, and its select lists only the assets of that model. A person can edit an asset file in each model folder by hand.
 
 An asset is not content of the world. A room layout is entities, and an asset prompt makes it. (**Agreed**)
 

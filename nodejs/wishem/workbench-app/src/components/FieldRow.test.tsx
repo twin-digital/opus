@@ -984,6 +984,38 @@ describe('FieldRow', () => {
       expect(document.activeElement).toBe(select())
     })
 
+    it('moves the focus to the button Remove that takes the place of a removed middle item', async () => {
+      draw(listProps(['e_a', 'e_b', 'e_c'], accept))
+      act(() => {
+        removes()[1]?.focus()
+      })
+      click(removes()[1])
+      await flush()
+      draw(listProps(['e_a', 'e_c'], accept))
+      expect(document.activeElement).toBe(removes()[1])
+      expect(document.activeElement?.getAttribute('aria-label')).toBe('Remove Card · e_c')
+    })
+
+    it('moves the focus to the last button Remove when the last of three items is removed', async () => {
+      draw(listProps(['e_a', 'e_b', 'e_c'], accept))
+      act(() => {
+        removes()[2]?.focus()
+      })
+      click(removes()[2])
+      await flush()
+      draw(listProps(['e_a', 'e_b'], accept))
+      expect(document.activeElement).toBe(removes()[1])
+    })
+
+    it.each([0, 1, 2])('sends remove-reference with the item at position %i', async (position) => {
+      const onListChange = vi.fn((_change: ListChange) => accept())
+      const ids = ['e_a', 'e_b', 'e_c']
+      draw(listProps(ids, onListChange))
+      click(removes()[position])
+      await flush()
+      expect(onListChange).toHaveBeenCalledExactlyOnceWith({ operation: 'remove-reference', reference: ids[position] })
+    })
+
     it('moves the focus when the part arrives before the outcome', async () => {
       const waiting = defer()
       draw(listProps(['e_a', 'e_b'], () => waiting.promise))
@@ -1040,6 +1072,288 @@ describe('FieldRow', () => {
       const onClear = vi.fn(accept)
       draw({ ...listProps(['e_a'], accept), onClear })
       click(container.querySelector<HTMLElement>('button[aria-label="Clear Cards"]') ?? undefined)
+      await flush()
+      expect(onClear).toHaveBeenCalledTimes(1)
+    })
+  })
+
+  describe('the list control of an asset-list field', () => {
+    const outputs: FieldDefinition = { id: 'f_outputs', label: 'outputs', type: 'asset-list' }
+    const H1 = `sha256-${'1'.repeat(64)}`
+    const H2 = `sha256-${'2'.repeat(64)}`
+    const assets = [
+      { id: 'a_first', text: 'Image, Generation · a_5f0e1d2c', hash: H1 },
+      { id: 'a_second', text: 'Image · a_77aa12bc', hash: H2 },
+      { id: 'a_third', text: 'Image · a_99bb34de', hash: H2 },
+      { id: 'a_bare', text: 'Sound · a_aa11cc22' },
+    ]
+    const bytesUrl = (hash: string) => `/bytes/${hash}`
+    const group = () => container.querySelector<HTMLElement>('[role="group"]')
+    const removes = () =>
+      Array.from(container.querySelectorAll<HTMLButtonElement>('button')).filter((button) =>
+        button.getAttribute('aria-label')?.startsWith('Remove '),
+      )
+    const add = () => Array.from(container.querySelectorAll('button')).find((button) => button.textContent === 'Add')
+    const click = (button: HTMLElement | undefined) => {
+      act(() => {
+        button?.click()
+      })
+    }
+    const optionIds = () => Array.from(select()?.options ?? []).map((option) => option.value)
+    const listProps = (value: FieldRowProps['value'], onListChange?: FieldRowProps['onListChange']): FieldRowProps => ({
+      field: outputs,
+      value,
+      assets,
+      bytesUrl,
+      onListChange,
+    })
+
+    it('shows the type label and an item with a thumbnail, the text, and Remove', () => {
+      draw(listProps(['a_first', 'a_second'], accept))
+      expect(container.querySelector('.font-mono')?.textContent).toBe('asset-list')
+      const items = Array.from(container.querySelectorAll('[data-item]'))
+      expect(items.map((item) => item.textContent)).toEqual([
+        'Image, Generationa_5f0e1d2cRemove',
+        'Imagea_77aa12bcRemove',
+      ])
+      expect(items.map((item) => item.querySelector('img')?.getAttribute('src'))).toEqual([
+        `/bytes/${H1}`,
+        `/bytes/${H2}`,
+      ])
+    })
+
+    it('shows the text of an item as plain text', () => {
+      const markup = '<img src=x onerror=alert(1)>'
+      draw({ ...listProps(['a_first'], accept), assets: [{ id: 'a_first', text: `${markup} · a_5f0e1d2c`, hash: H1 }] })
+      const item = container.querySelector('[data-item]')
+      expect(item?.textContent).toBe(`${markup}a_5f0e1d2cRemove`)
+      expect(item?.querySelectorAll('img')).toHaveLength(1)
+      expect(item?.querySelector('img')?.getAttribute('src')).toBe(`/bytes/${H1}`)
+    })
+
+    it('has a decorative thumbnail that is not in the tab order', () => {
+      draw(listProps(['a_first'], accept))
+      const img = container.querySelector('[data-item] img')
+      expect(img?.getAttribute('alt')).toBe('')
+      expect(container.querySelector('[data-item] [tabindex]')).toBeNull()
+    })
+
+    it('names each button and the select', () => {
+      draw(listProps(['a_first', 'a_second'], accept))
+      expect(removes().map((button) => button.getAttribute('aria-label'))).toEqual([
+        'Remove Image, Generation · a_5f0e1d2c',
+        'Remove Image · a_77aa12bc',
+      ])
+      expect(select()?.getAttribute('aria-label')).toBe('Add to outputs')
+    })
+
+    it('lists the assets that the list does not hold, and selects the first', () => {
+      draw(listProps(['a_first', 'a_second'], accept))
+      expect(optionIds()).toEqual(['a_third', 'a_bare'])
+      expect(select()?.value).toBe('a_third')
+      expect(Array.from(select()?.options ?? []).map((option) => option.textContent)).toEqual([
+        'Image · a_99bb34de',
+        'Sound · a_aa11cc22',
+      ])
+    })
+
+    it('has the tab order Remove of each item, then the select, then Add', () => {
+      draw(listProps(['a_first', 'a_second'], accept))
+      const order = Array.from(group()?.querySelectorAll('button, select') ?? []).map(
+        (element) => element.getAttribute('aria-label') ?? element.textContent,
+      )
+      expect(order).toEqual([
+        'Remove Image, Generation · a_5f0e1d2c',
+        'Remove Image · a_77aa12bc',
+        'Add to outputs',
+        'Add',
+      ])
+    })
+
+    it('shows empty list for an empty list', () => {
+      draw(listProps([], accept))
+      expect(container.textContent).toContain('empty list')
+      expect(container.textContent).not.toContain('no value')
+      expect(removes()).toHaveLength(0)
+      expect(optionIds()).toEqual(['a_first', 'a_second', 'a_third', 'a_bare'])
+    })
+
+    it('shows no value for no value, and enables the select and Add', () => {
+      draw(listProps(undefined, accept))
+      expect(container.textContent).toContain('no value')
+      expect(container.textContent).not.toContain('empty list')
+      expect(select()?.disabled).toBe(false)
+      expect(add()?.getAttribute('aria-disabled')).toBeNull()
+    })
+
+    it('disables the select and Add when the list holds each option', () => {
+      draw(listProps(['a_first', 'a_second', 'a_third', 'a_bare'], accept))
+      expect(optionIds()).toEqual([])
+      expect(select()?.disabled).toBe(true)
+      expect(add()?.getAttribute('aria-disabled')).toBe('true')
+    })
+
+    it('sends add-reference with the selected asset, and never calls onChange', async () => {
+      const onListChange = vi.fn((_change: ListChange) => accept())
+      const onChange = vi.fn(accept)
+      draw({ ...listProps(['a_first'], onListChange), onChange })
+      choose('a_bare')
+      click(add())
+      await flush()
+      expect(onListChange).toHaveBeenCalledExactlyOnceWith({ operation: 'add-reference', reference: 'a_bare' })
+      expect(onChange).not.toHaveBeenCalled()
+    })
+
+    it('sends remove-reference with the item of the button', async () => {
+      const onListChange = vi.fn((_change: ListChange) => accept())
+      draw(listProps(['a_first', 'a_second'], onListChange))
+      click(removes()[1])
+      await flush()
+      expect(onListChange).toHaveBeenCalledExactlyOnceWith({ operation: 'remove-reference', reference: 'a_second' })
+    })
+
+    it('is saving: each control is disabled, the group is busy, and Saving shows', async () => {
+      const waiting = defer()
+      draw(listProps(['a_first', 'a_second'], () => waiting.promise))
+      click(add())
+      expect(group()?.getAttribute('aria-busy')).toBe('true')
+      expect(select()?.disabled).toBe(true)
+      expect(add()?.getAttribute('aria-disabled')).toBe('true')
+      expect(removes().every((button) => button.getAttribute('aria-disabled') === 'true')).toBe(true)
+      expect(container.textContent).toContain('Saving')
+      waiting.resolve(saved)
+      await flush()
+      expect(group()?.getAttribute('aria-busy')).toBeNull()
+    })
+
+    it('is not saved after a rejection: the alert and the items stay', async () => {
+      draw(listProps(['a_first', 'a_second'], () => Promise.resolve(rejected('The workbench does not run.'))))
+      click(add())
+      await flush()
+      expect(alert()?.textContent).toBe('The value is not saved. The workbench does not run.')
+      expect(removes()).toHaveLength(2)
+    })
+
+    it('disables each control with no onListChange, and shows the items', () => {
+      draw(listProps(['a_first', 'a_second']))
+      expect(container.querySelectorAll('[data-item]')).toHaveLength(2)
+      expect(removes().every((button) => button.getAttribute('aria-disabled') === 'true')).toBe(true)
+      expect(select()?.disabled).toBe(true)
+      expect(add()?.getAttribute('aria-disabled')).toBe('true')
+    })
+
+    it('shows an item that is not an option by its short ID and no image', () => {
+      draw(listProps(['a_gone-0000-1111'], accept))
+      const item = container.querySelector('[data-item]')
+      expect(item?.textContent).toContain('a_gone-000')
+      expect(item?.textContent).toContain('no image')
+      expect(removes()[0]?.getAttribute('aria-label')).toBe('Remove a_gone-000')
+    })
+
+    it('shows no image for an item whose option has no hash', () => {
+      draw(listProps(['a_bare'], accept))
+      expect(container.querySelector('[data-item] img')).toBeNull()
+      expect(container.querySelector('[data-item]')?.textContent).toContain('no image')
+    })
+
+    it('shows the first state of the thumbnail of an option', () => {
+      draw({
+        ...listProps(['a_first'], accept),
+        assets: [{ id: 'a_first', text: 'Image · a_5f0e1d2c', hash: H1, initial: 'not-shown' }],
+      })
+      expect(container.querySelector('[data-item] img')).toBeNull()
+      expect(container.querySelector('[data-item]')?.textContent).toContain('not shown')
+    })
+
+    it('moves the focus to the Remove of the next item after an accepted removal', async () => {
+      draw(listProps(['a_first', 'a_second', 'a_third'], accept))
+      act(() => {
+        removes()[0]?.focus()
+      })
+      click(removes()[0])
+      await flush()
+      draw(listProps(['a_second', 'a_third'], accept))
+      expect(document.activeElement).toBe(removes()[0])
+      expect(document.activeElement?.getAttribute('aria-label')).toBe('Remove Image · a_77aa12bc')
+    })
+
+    it('moves the focus to the select when the removal empties the list', async () => {
+      draw(listProps(['a_first'], accept))
+      act(() => {
+        removes()[0]?.focus()
+      })
+      click(removes()[0])
+      await flush()
+      draw(listProps([], accept))
+      expect(document.activeElement).toBe(select())
+    })
+
+    it('moves the focus to the Remove that takes the place of a removed middle item', async () => {
+      draw(listProps(['a_first', 'a_second', 'a_third'], accept))
+      act(() => {
+        removes()[1]?.focus()
+      })
+      click(removes()[1])
+      await flush()
+      draw(listProps(['a_first', 'a_third'], accept))
+      expect(document.activeElement).toBe(removes()[1])
+      expect(document.activeElement?.getAttribute('aria-label')).toBe('Remove Image · a_99bb34de')
+    })
+
+    it('moves the focus to the previous Remove when the last item is removed', async () => {
+      draw(listProps(['a_first', 'a_second', 'a_third'], accept))
+      act(() => {
+        removes()[2]?.focus()
+      })
+      click(removes()[2])
+      await flush()
+      draw(listProps(['a_first', 'a_second'], accept))
+      expect(document.activeElement).toBe(removes()[1])
+      expect(document.activeElement?.getAttribute('aria-label')).toBe('Remove Image · a_77aa12bc')
+    })
+
+    it.each([0, 1, 2])('sends remove-reference with the item at position %i', async (position) => {
+      const onListChange = vi.fn((_change: ListChange) => accept())
+      const ids = ['a_first', 'a_second', 'a_third']
+      draw(listProps(ids, onListChange))
+      click(removes()[position])
+      await flush()
+      expect(onListChange).toHaveBeenCalledExactlyOnceWith({ operation: 'remove-reference', reference: ids[position] })
+    })
+
+    it('keeps the focus on Add after an accepted addition that leaves options', async () => {
+      draw(listProps(['a_first'], accept))
+      act(() => {
+        add()?.focus()
+      })
+      click(add())
+      await flush()
+      draw(listProps(['a_first', 'a_second'], accept))
+      expect(document.activeElement).toBe(add())
+    })
+
+    it('shows a repeated ID with no console error', () => {
+      draw(listProps(['a_first', 'a_first', 'a_second'], accept))
+      expect(container.querySelectorAll('[data-item]')).toHaveLength(3)
+      expect(errors).not.toHaveBeenCalled()
+    })
+
+    it('moves the focus to the last Remove when the addition empties the select', async () => {
+      draw(listProps(['a_first', 'a_second', 'a_third'], accept))
+      choose('a_bare')
+      act(() => {
+        add()?.focus()
+      })
+      click(add())
+      await flush()
+      draw(listProps(['a_first', 'a_second', 'a_third', 'a_bare'], accept))
+      expect(document.activeElement).toBe(removes()[3])
+    })
+
+    it('keeps the button Clear and calls onClear', async () => {
+      const onClear = vi.fn(accept)
+      draw({ ...listProps(['a_first'], accept), onClear })
+      click(container.querySelector<HTMLElement>('button[aria-label="Clear outputs"]') ?? undefined)
       await flush()
       expect(onClear).toHaveBeenCalledTimes(1)
     })
