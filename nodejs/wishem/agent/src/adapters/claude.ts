@@ -34,6 +34,11 @@ const isAborted = (signal: AbortSignal): boolean => signal.aborted
 const GROUP_WAIT_MS = 2000
 const STDERR_TAIL = 4096
 
+/**
+ * The time that the Claude command waits for a call of a tool: 15 minutes.
+ */
+const MCP_TOOL_TIMEOUT_MS = '900000'
+
 const argsOf = (request: WishRequest, mcpConfig: string): string[] => [
   '-p',
   'Do the wish that the input gives.',
@@ -103,7 +108,7 @@ const runCommand = (
     const child = spawn(program, [...first, ...args], {
       cwd,
       detached: true,
-      env: process.env,
+      env: { ...process.env, MCP_TOOL_TIMEOUT: MCP_TOOL_TIMEOUT_MS },
       stdio: ['pipe', 'pipe', 'pipe'],
     })
     let stderr = ''

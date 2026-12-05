@@ -87,9 +87,13 @@ export interface ClearFieldPayload {
 export interface ReferencePayload {
   /** The ID of the component that holds the list. */
   component: Id
-  /** The ID of a `reference-list` field. */
+  /**
+   * The ID of a `reference-list` field.
+   */
   field: Id
-  /** The ID of the entity to add or to remove. */
+  /**
+   * The ID of the entity to add or to remove.
+   */
   reference: Id
 }
 
@@ -421,7 +425,9 @@ const clearField = (part: Model, payload: unknown): Model => {
   return withFields(part, target, rest)
 }
 
-/** Locates the list of a `reference-list` field, and gives its items, or `undefined` when it has no value. */
+/**
+ * Locates the list of a `reference-list` field, and gives its items, or `undefined` when it has no value.
+ */
 const locateList = (part: Model, payload: unknown) => {
   const target = locate(part, payload, [])
   const reference = requireString(target.fields, 'reference')

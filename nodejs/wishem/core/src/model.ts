@@ -38,7 +38,9 @@ export interface FieldDefinition {
   type: FieldType
   /** Only on a `bytes` field: one media type or more, such as `image/*`. */
   accept?: string[]
-  /** On an `asset` field: the ID of a component type. On a `component` field: the fields that the target must have. */
+  /**
+   * On an `asset` field: the ID of a component type. On a `component` field: the fields that the target must have.
+   */
   requires?: Id | FieldRequirement[]
 }
 

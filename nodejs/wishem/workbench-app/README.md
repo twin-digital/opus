@@ -102,7 +102,7 @@ The script prints these lines:
 
 The standard output and the standard error of the child process go to the terminal as raw text. The stop closes the script host after the construct: a `close` message to the child process, then `SIGKILL` after 5 seconds. When the workbench process ends with `SIGKILL`, the child process ends, and a reaper kills it also when a handler blocks it.
 
-Only tests set these environment variables of the `start` script: `WISHEM_TEST_HOLD_SCRIPT_HOST=1` holds the start of the child process until `SIGINT` or `SIGTERM` arrives (the script prints `wishem: the script host start is held`), and `WISHEM_TEST_SCRIPT_HOST_START_LIMIT_MS` sets the limit of the start.
+Only tests set these environment variables of the `start` script: `WISHEM_TEST_HOLD_SCRIPT_HOST=1` holds the start of the child process until `SIGINT` or `SIGTERM` arrives (the script prints `wishem: the script host start is held`), and `WISHEM_TEST_SCRIPT_HOST_START_LIMIT_MS` sets the limit of the start. `WISHEM_TEST_CALL_LIMIT_MS` sets the limit of a call of a package tool (`callLimitMs`), and `WISHEM_TEST_APPROVAL_LIMIT_MS` sets the limit of a package request (`approvalLimitMs`).
 
 ### Product constructs
 

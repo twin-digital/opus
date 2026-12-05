@@ -477,6 +477,22 @@ const scriptHostCallLimit = (): number | undefined => {
   return Number.isInteger(value) && value > 0 ? value : undefined
 }
 
+/**
+ * The limit of a package call of the agent, from `WISHEM_TEST_CALL_LIMIT_MS`. Only the tests set it.
+ */
+const agentCallLimit = (): number | undefined => {
+  const value = Number(process.env.WISHEM_TEST_CALL_LIMIT_MS)
+  return Number.isInteger(value) && value > 0 ? value : undefined
+}
+
+/**
+ * The limit of a package request, from `WISHEM_TEST_APPROVAL_LIMIT_MS`. Only the tests set it.
+ */
+const agentApprovalLimit = (): number | undefined => {
+  const value = Number(process.env.WISHEM_TEST_APPROVAL_LIMIT_MS)
+  return Number.isInteger(value) && value > 0 ? value : undefined
+}
+
 /** Runs the callback and removes the SIGTERM listeners that it adds, so that a signal does not end the process at once. */
 const withoutAddedExitHandlers = async <T>(create: () => Promise<T>): Promise<T> => {
   const before = new Set(process.listeners('SIGTERM'))
@@ -732,6 +748,8 @@ export const startWorkbench = async (options: WorkbenchOptions = {}): Promise<Wo
     throw error
   }
 
+  const callLimitMs = agentCallLimit()
+  const approvalLimitMs = agentApprovalLimit()
   let tools: ToolServer
   try {
     tools = await startToolServer({
@@ -741,6 +759,7 @@ export const startWorkbench = async (options: WorkbenchOptions = {}): Promise<Wo
         ...(product === undefined ? {} : { product: construct.bytes.product }),
       },
       port: toolPort,
+      ...(callLimitMs === undefined ? {} : { callLimitMs }),
       ...(projectPackages === undefined ?
         {}
       : { packages: { root: projectPackages.root, view: projectPackages.view } }),
@@ -780,6 +799,7 @@ export const startWorkbench = async (options: WorkbenchOptions = {}): Promise<Wo
       adapter:
         options.agent ??
         createClaudeAdapter(options.claudeCommand === undefined ? {} : { command: options.claudeCommand }),
+      ...(approvalLimitMs === undefined ? {} : { approvalLimitMs }),
       log,
     })
   } catch (error) {

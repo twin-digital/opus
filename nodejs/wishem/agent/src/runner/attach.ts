@@ -27,6 +27,11 @@ export const AGENT_RUNNER_READER_ID = 'agent-runner-reader'
  */
 export const WISH_TIME_LIMIT_MS = 15 * 60 * 1000
 
+/**
+ * The time that a package request waits for the designer: 10 minutes.
+ */
+export const APPROVAL_LIMIT_MS = 10 * 60 * 1000
+
 export const TIME_PROBLEM =
   'The wish took more than 15 minutes, so the workbench stopped it. The changes that it made stay.'
 
@@ -40,6 +45,10 @@ export interface AgentOptions {
    * The time limit of a wish. Default: 15 minutes.
    */
   timeoutMs?: number
+  /**
+   * The time that a package request waits for the designer. Default: 10 minutes.
+   */
+  approvalLimitMs?: number
   /**
    * Gets each line for the terminal. Default: `console.log`.
    */
@@ -60,6 +69,23 @@ interface Run {
   controller: AbortController
   session: WishSession
   reason?: Reason
+  /**
+   * The timer of the time limit of the wish. It is off while a request waits.
+   */
+  wishTimer?: NodeJS.Timeout
+  /**
+   * The start of the running wish timer.
+   */
+  wishTimerStart: number
+  /**
+   * The time that the wish may still run.
+   */
+  left: number
+  /**
+   * The `seq` of the waiting request and its timer.
+   */
+  requestSeq?: number
+  requestTimer?: NodeJS.Timeout
 }
 
 const messageOf = (error: unknown): string => (error instanceof Error ? error.message : String(error))
@@ -131,6 +157,7 @@ export const attachAgent = (options: AgentOptions): AgentRunner => {
       console.log(line)
     })
   const timeoutMs = options.timeoutMs ?? WISH_TIME_LIMIT_MS
+  const approvalLimitMs = options.approvalLimitMs ?? APPROVAL_LIMIT_MS
   const input = hub.attach({ id: AGENT_RUNNER_ID, kind: 'input' })
   let reader: Port
   try {
@@ -202,6 +229,48 @@ export const attachAgent = (options: AgentOptions): AgentRunner => {
       (recorded) => recorded.source === entry.wish && recorded.seq > entry.seq && !recorded.type.startsWith('agent/'),
     ).length
 
+  const startWishTimer = (current: Run): void => {
+    current.wishTimerStart = Date.now()
+    current.wishTimer = setTimeout(
+      () => {
+        abort('time')
+      },
+      Math.max(current.left, 0),
+    )
+  }
+
+  /**
+   * Clears the timer of the request of a run and starts the timer of the wish again with the time that is left.
+   */
+  const clearRequest = (current: Run): void => {
+    if (current.requestSeq === undefined) {
+      return
+    }
+    clearTimeout(current.requestTimer)
+    current.requestSeq = undefined
+    current.requestTimer = undefined
+    if (current.reason === undefined) {
+      startWishTimer(current)
+    }
+  }
+
+  /**
+   * Pauses the time limit of the wish and starts the limit of the request.
+   */
+  const startRequest = (current: Run, seq: number): void => {
+    if (current.requestSeq !== undefined || current.reason !== undefined) {
+      return
+    }
+    clearTimeout(current.wishTimer)
+    current.left -= Date.now() - current.wishTimerStart
+    current.requestSeq = seq
+    current.requestTimer = setTimeout(() => {
+      void input.submit(agentInputs.approve({ wish: current.wish, seq, answer: 'expired' })).catch((error: unknown) => {
+        log(`wishem: agent: ${messageOf(error)}`)
+      })
+    }, approvalLimitMs)
+  }
+
   /**
    * Stops the running wish: closes its session first, then aborts the adapter.
    */
@@ -211,6 +280,7 @@ export const attachAgent = (options: AgentOptions): AgentRunner => {
       return
     }
     current.reason = reason
+    clearRequest(current)
     void current.session.close()
     current.controller.abort()
   }
@@ -245,15 +315,13 @@ export const attachAgent = (options: AgentOptions): AgentRunner => {
     }
 
     const controller = new AbortController()
-    const current: Run = { wish, controller, session }
+    const current: Run = { wish, controller, session, wishTimerStart: Date.now(), left: timeoutMs }
     run = current
-    const timer = setTimeout(() => {
-      abort('time')
-    }, timeoutMs)
+    startWishTimer(current)
     if (entry.place.kind === 'component-type') {
       const stored = await session.storeWish(entry.place, entry.text)
       if (!stored.ok && current.reason === undefined) {
-        clearTimeout(timer)
+        clearTimeout(current.wishTimer)
         await session.close()
         run = undefined
         await fail(entry, { code: 'failed', message: stored.text })
@@ -297,7 +365,9 @@ export const attachAgent = (options: AgentOptions): AgentRunner => {
       result = { ok: false, problem: { code: 'failed', message: messageOf(error) } }
     }
     ending = true
-    clearTimeout(timer)
+    clearTimeout(current.wishTimer)
+    clearTimeout(current.requestTimer)
+    current.requestSeq = undefined
     const answer = session.answer()
     await session.close()
     await reports
@@ -473,6 +543,20 @@ export const attachAgent = (options: AgentOptions): AgentRunner => {
       const wish = (recorded.payload as { wish?: unknown } | null)?.wish
       if (run?.wish === wish) {
         abort('stop')
+      }
+      return
+    }
+    if (recorded.type === 'agent/ask' || recorded.type === 'agent/approve') {
+      const fields = (recorded.payload ?? {}) as { wish?: unknown; seq?: unknown }
+      if (run === undefined || fields.wish !== run.wish) {
+        return
+      }
+      if (recorded.type === 'agent/ask') {
+        if (recorded.source === run.wish) {
+          startRequest(run, recorded.seq)
+        }
+      } else if (fields.seq === run.requestSeq) {
+        clearRequest(run)
       }
       return
     }

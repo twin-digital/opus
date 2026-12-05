@@ -46,6 +46,7 @@ interface FakeRecord {
   pid: number
   childPid?: number
   envNames: string[]
+  mcpToolTimeout?: string
   cwd: string
   cwdEntries: string[]
   mcpPath: string
@@ -264,6 +265,19 @@ describe('createClaudeAdapter: the command', () => {
       ])
       expect(folder.startsWith(join(work, 'wishem-claude-'))).toBe(true)
       expect(record.mcpPath).toBe(join(folder, 'mcp.json'))
+    },
+    TEST_TIMEOUT,
+  )
+
+  it(
+    'gives the child process MCP_TOOL_TIMEOUT 900000 and no other new variable',
+    async () => {
+      const run = await startRun(await baseScript('call-and-reply'))
+      await within(run.done, WAIT)
+      const record = run.record()
+      expect(record.mcpToolTimeout).toBe('900000')
+      const expected = new Set([...Object.keys(process.env), 'MCP_TOOL_TIMEOUT'])
+      expect(new Set(record.envNames)).toEqual(expected)
     },
     TEST_TIMEOUT,
   )

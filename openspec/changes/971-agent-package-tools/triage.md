@@ -15,3 +15,11 @@ T3-M2 | M | isStillOpen branch is dead logic | deferred | follow-up (lead to fil
 T3-M3 | M | comment points to design step numbers | fixed | comment reworded
 T3-M4 | M | two parallel joins may both send packages/add | deferred | follow-up (lead to file an issue)
 T3-M5 | M | types file read in full before the cut | deferred | follow-up (lead to file an issue)
+T4-I1 | I | stop and rewind timer-clear tests could not fail | fixed | tests record attempted approves; fail without the clear
+T4-I2 | I | wish timer test could not tell time left from full limit | fixed | 1200 of 1800 ms run before the ask
+T4-I3 | I | end of wish did not clear the request timer in any test | fixed | new test; fails without the clear
+T4-I4 | I | one single-line doc comment left | fixed | made multi-line
+T4-M1 | M | no test of the request delay or the default | fixed | setTimeout spy and constant test
+T4-M2 | M | ask or approve while the wish ends can leave a timer | deferred | follow-up (lead to file an issue)
+T4-M3 | M | single-line doc comments | fixed | 14 made multi-line
+T4-M4 | M | rewind-into-wait test passed before the code | rejected | guards the behavior of Task 1; no code of Task 4 to write

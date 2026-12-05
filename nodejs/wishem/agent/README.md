@@ -95,7 +95,7 @@ The result is `{ "ok": true, "seq": 41 }`. A second wish while the first runs gi
 
 ## The agent subsystem
 
-`attachAgent({ hub, tools, adapter })` attaches the input `agent-runner` and the output `agent-runner-reader` to the hub. It gives each accepted `agent/wish` to the adapter and reports the result with `agent/report`. Only this subsystem reports. The options `timeoutMs` (default 15 minutes) and `log` (default `console.log`) are optional. `close()` stops the running wish, waits for the adapter, and sends no input.
+`attachAgent({ hub, tools, adapter })` attaches the input `agent-runner` and the output `agent-runner-reader` to the hub. It gives each accepted `agent/wish` to the adapter and reports the result with `agent/report`. Only this subsystem reports. The options `timeoutMs` (default 15 minutes), `approvalLimitMs` (default `APPROVAL_LIMIT_MS`, 10 minutes), and `log` (default `console.log`) are optional. `close()` stops the running wish, waits for the adapter, and sends no input.
 
 The subsystem handles one event at a time. For an `agent/wish` it does these steps:
 
@@ -105,6 +105,10 @@ The subsystem handles one event at a time. For an `agent/wish` it does these ste
 4. It reads the answer of the session, closes the session, and then reports the end: `done` with the reply, `failed` with the problem of the adapter, or `stopped`. Each end report carries the answer when the session has one. `changes` is the number of live inputs of the wish.
 
 The terminal lines are `wishem: agent: wish <id> started`, `wishem: agent: wish <id> done, <n> changes`, `wishem: agent: wish <id> stopped, <n> changes`, and `wishem: agent: wish <id> failed: <text>`.
+
+### Limits of a package request
+
+A call of `addPackage` ends after about 4 minutes (`callLimitMs`). A package request waits for the designer for at most 10 minutes (`approvalLimitMs`). The limit of the request starts at the `agent/ask` of the running wish. At the limit, the subsystem sends `agent/approve` with `expired`. An answer, a stop, a rewind, or the end of the wish clears the limit of the request. The subsystem handles `agent/ask`, `agent/approve`, and `agent/stop` at once, also while the wish runs. The time that a request waits does not count for the time limit of the wish. The Claude adapter gives the Claude command `MCP_TOOL_TIMEOUT=900000` (15 minutes), so that the command waits for a call of 4 minutes.
 
 A stop (`agent/stop`), the time limit, and a rewind close the session first and then abort the adapter. No input of the wish comes after the close. A change that the hub accepted before the close stays. An adapter that resolves with a result before it sees the abort keeps that result.
 

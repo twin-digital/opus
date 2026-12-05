@@ -49,6 +49,7 @@ const record = {
   argv,
   pid: process.pid,
   envNames: Object.keys(process.env),
+  mcpToolTimeout: process.env.MCP_TOOL_TIMEOUT,
   cwd: process.cwd(),
   cwdEntries: readdirSync(process.cwd()),
   mcpPath,

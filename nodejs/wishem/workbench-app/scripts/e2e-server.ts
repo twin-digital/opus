@@ -576,7 +576,9 @@ const workbench = await startWorkbench({
   : {}),
 })
 
-/** Removes the folders that this server made for the modes `--wish-box`, `--type-panel`, `--stage-fit`, or `--packages`. */
+/**
+ * Removes the folders that this server made for the modes `--wish-box`, `--type-panel`, `--stage-fit`, or `--packages`.
+ */
 const removeWishBoxFolders = async () => {
   const folders =
     withPackages ? packagesFolders

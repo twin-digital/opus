@@ -13,12 +13,13 @@ import { startWorkbench, type ProjectPackages, type Workbench } from '../scripts
 
 const vite = vi.hoisted(() => ({ createServer: vi.fn() }))
 const hostModule = vi.hoisted(() => ({ startConstruct: vi.fn() }))
-const agentModule = vi.hoisted(() => ({ startToolServer: vi.fn() }))
+const agentModule = vi.hoisted(() => ({ startToolServer: vi.fn(), attachAgent: vi.fn() }))
 
 vi.mock('@thrashplay/wishem-agent', async (importActual) => {
   const actual = await importActual<typeof import('@thrashplay/wishem-agent')>()
   agentModule.startToolServer.mockImplementation(actual.startToolServer)
-  return { ...actual, startToolServer: agentModule.startToolServer }
+  agentModule.attachAgent.mockImplementation(actual.attachAgent)
+  return { ...actual, startToolServer: agentModule.startToolServer, attachAgent: agentModule.attachAgent }
 })
 
 vi.mock('vite', async (importActual) => {
@@ -140,6 +141,7 @@ describe('the part packages of the workbench', { timeout: TEST_MS }, () => {
     })
     hostModule.startConstruct.mockClear()
     agentModule.startToolServer.mockClear()
+    agentModule.attachAgent.mockClear()
     folder = mkdtempSync(join(tmpdir(), 'workbench-packages-'))
     project = join(folder, 'project')
     model = join(folder, 'model')
@@ -151,6 +153,7 @@ describe('the part packages of the workbench', { timeout: TEST_MS }, () => {
   })
 
   afterEach(async () => {
+    vi.unstubAllEnvs()
     try {
       await workbench?.close()
     } finally {
@@ -171,6 +174,24 @@ describe('the part packages of the workbench', { timeout: TEST_MS }, () => {
     const options = agentModule.startToolServer.mock.calls[0]?.[0] as { packages?: unknown }
     expect(options.packages).toEqual({ root: project, view: packages.view })
     expect((options.packages as { view: unknown }).view).toBe(packages.view)
+  })
+
+  it('gives the test limits of a call and of a request to the tool server and the agent subsystem', async () => {
+    vi.stubEnv('WISHEM_TEST_CALL_LIMIT_MS', '3000')
+    vi.stubEnv('WISHEM_TEST_APPROVAL_LIMIT_MS', '7000')
+    await run()
+    const server = agentModule.startToolServer.mock.calls[0]?.[0] as { callLimitMs?: number }
+    const runner = agentModule.attachAgent.mock.calls[0]?.[0] as { approvalLimitMs?: number }
+    expect(server.callLimitMs).toBe(3000)
+    expect(runner.approvalLimitMs).toBe(7000)
+  })
+
+  it('gives no limit to the tool server and the agent subsystem when the test variables are not set', async () => {
+    vi.stubEnv('WISHEM_TEST_CALL_LIMIT_MS', '')
+    vi.stubEnv('WISHEM_TEST_APPROVAL_LIMIT_MS', 'x')
+    await run()
+    expect(agentModule.startToolServer.mock.calls[0]?.[0]).not.toHaveProperty('callLimitMs')
+    expect(agentModule.attachAgent.mock.calls[0]?.[0]).not.toHaveProperty('approvalLimitMs')
   })
 
   it('gives no packages to the tool server for a workbench with no packages', async () => {
