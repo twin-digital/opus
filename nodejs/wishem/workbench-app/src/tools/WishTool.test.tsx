@@ -666,4 +666,202 @@ describe('WishTool', () => {
       expect(s.hub.record()).toHaveLength(before + 1)
     })
   })
+
+  describe('the package request', () => {
+    const ASK = {
+      name: 'noise',
+      range: '^1.0.0',
+      side: 'product',
+      version: '1.0.0',
+      size: 120,
+      dependencies: 0,
+      installScript: false,
+    } as const
+    const LINE_ALLOWED = 'Allowed: noise 1.0.0 (product).'
+    const LINE_DENIED = 'Denied: noise 1.0.0 (product).'
+
+    /** A running wish of a different page that asks for a package. Gives the seq of the request. */
+    const asking = async (s: Setup, n = 1) => {
+      await submit(s.other, agentInputs.wish({ wish: id(n), text: 'add noise' }))
+      const asker = s.hub.attach({ id: id(n), kind: 'input' })
+      await submit(asker, agentInputs.ask({ wish: id(n), ...ASK }))
+      return part(s).wishes.find((entry) => entry.wish === id(n))?.requests?.[0]?.seq ?? 0
+    }
+    const requestRegion = () => view.container.querySelector('[data-package-request]')
+    const disabled = (name: string) => button(name)?.getAttribute('aria-disabled') === 'true'
+    const refusing = (message: string): InputPort => ({
+      submit: () => Promise.resolve({ ok: false, reason: 'invalid', problems: [{ message, path: [] }] } as never),
+    })
+
+    it('shows the request, the badge, and the buttons for a waiting request, and moves no focus', async () => {
+      const s = setup()
+      draw(s)
+      await asking(s)
+      expect(text()).toContain('Waiting for you')
+      expect(requestRegion()?.textContent).toContain('Add noise to the product?')
+      expect(disabled('Allow')).toBe(false)
+      expect(document.activeElement).toBe(document.body)
+    })
+
+    it('sends agent/approve with allow, and the request leaves the turn when the part has the status allowed', async () => {
+      const s = setup()
+      draw(s)
+      const seq = await asking(s)
+      await press('Allow')
+      const approves = sent(s, 'agent/approve')
+      expect(approves).toHaveLength(1)
+      expect(approves[0]?.payload).toEqual({ wish: id(1), seq, answer: 'allow' })
+      expect(part(s).wishes[0]?.requests?.[0]?.status).toBe('allowed')
+      expect(requestRegion()).toBeNull()
+      expect(text()).not.toContain('Waiting for you')
+      expect(text()).toContain(LINE_ALLOWED)
+    })
+
+    it('sends agent/approve with deny for Deny', async () => {
+      const s = setup()
+      draw(s)
+      const seq = await asking(s)
+      await press('Deny')
+      expect(sent(s, 'agent/approve')[0]?.payload).toEqual({ wish: id(1), seq, answer: 'deny' })
+      expect(text()).toContain(LINE_DENIED)
+      expect(button('Allow')).toBeUndefined()
+    })
+
+    it('disables both buttons while the answer is in flight, and sends one answer for two presses', async () => {
+      const s = setup()
+      const { input, open } = gated(s)
+      draw(s, { input })
+      await asking(s)
+      await press('Allow')
+      expect(disabled('Allow')).toBe(true)
+      expect(disabled('Deny')).toBe(true)
+      await press('Deny')
+      open()
+      await flush()
+      expect(sent(s, 'agent/approve')).toHaveLength(1)
+      expect(text()).toContain(LINE_ALLOWED)
+    })
+
+    it('shows `Not answered. <problem>` for a refused answer, and enables the buttons again', async () => {
+      const s = setup()
+      draw(s, { input: refusing('The workbench refused the answer.') })
+      await asking(s)
+      await press('Allow')
+      expect(text()).toContain('Not answered. The workbench refused the answer.')
+      expect(disabled('Allow')).toBe(false)
+      expect(disabled('Deny')).toBe(false)
+    })
+
+    it('shows the problem of an answer that gets no result', async () => {
+      const s = setup()
+      const input: InputPort = { submit: () => Promise.reject(new LinkClosedError()) }
+      draw(s, { input })
+      await asking(s)
+      await press('Deny')
+      expect(text()).toContain('Not answered. The connection ended before an answer.')
+    })
+
+    it('clears the problem at the next answer', async () => {
+      const s = setup()
+      let refuse = true
+      const input: InputPort = {
+        submit: (message) => (refuse ? refusing('Refused.').submit(message) : s.page.submit(message)),
+      }
+      draw(s, { input })
+      await asking(s)
+      await press('Allow')
+      expect(text()).toContain('Not answered. Refused.')
+      refuse = false
+      await press('Allow')
+      expect(text()).not.toContain('Not answered.')
+    })
+
+    it('shows the line of the part when a second page answered first', async () => {
+      const s = setup()
+      const { input, open } = gated(s)
+      draw(s, { input })
+      const seq = await asking(s)
+      await press('Allow')
+      await submit(s.other, agentInputs.approve({ wish: id(1), seq, answer: 'deny' }))
+      open()
+      await flush()
+      expect(requestRegion()).toBeNull()
+      expect(text()).toContain(LINE_DENIED)
+      expect(text()).not.toContain('Not answered.')
+      expect(text()).not.toContain(LINE_ALLOWED)
+    })
+
+    it('disables both buttons with `Not connected` with no link', async () => {
+      const s = setup()
+      draw(s, { connected: false })
+      await asking(s)
+      expect(disabled('Allow')).toBe(true)
+      expect(disabled('Deny')).toBe(true)
+      expect(requestRegion()?.textContent).toContain('Not connected')
+      await press('Allow')
+      expect(sent(s, 'agent/approve')).toHaveLength(0)
+    })
+
+    it('moves the focus to the prompt box after an answer from a button', async () => {
+      const s = setup()
+      draw(s)
+      await asking(s)
+      button('Allow')?.focus()
+      expect(document.activeElement).toBe(button('Allow'))
+      await press('Allow')
+      expect(document.activeElement).toBe(area())
+    })
+
+    it('keeps the focus on the button while the answer is in flight, then moves it to the prompt box', async () => {
+      const s = setup()
+      const { input, open } = gated(s)
+      draw(s, { input })
+      await asking(s)
+      button('Deny')?.focus()
+      await press('Deny')
+      expect(document.activeElement).toBe(button('Deny'))
+      open()
+      await flush()
+      expect(document.activeElement).toBe(area())
+    })
+
+    it('does not move the focus after an answer when the focus was not on the request', async () => {
+      const s = setup()
+      draw(s)
+      await asking(s)
+      const outside = document.createElement('button')
+      document.body.append(outside)
+      outside.focus()
+      await press('Allow')
+      expect(document.activeElement).toBe(outside)
+      outside.remove()
+    })
+
+    it('puts Allow before Deny in the tab order', async () => {
+      const s = setup()
+      draw(s)
+      await asking(s)
+      const names = Array.from(requestRegion()?.querySelectorAll('button') ?? []).map((item) => item.textContent)
+      expect(names).toEqual(['Allow', 'Deny'])
+    })
+
+    it('shows the line of a request after the wish ends', async () => {
+      const s = setup()
+      draw(s)
+      await asking(s)
+      await press('Deny')
+      await report(s, id(1), 'done', { reply: 'No package.' })
+      expect(text()).toContain(LINE_DENIED)
+      expect(text()).toContain('No package.')
+    })
+
+    it('shows `Not answered:` for a request that a stop ended', async () => {
+      const s = setup()
+      draw(s)
+      await asking(s)
+      await report(s, id(1), 'stopped')
+      expect(requestRegion()).toBeNull()
+      expect(text()).toContain('Not answered: noise 1.0.0 (product).')
+    })
+  })
 })
