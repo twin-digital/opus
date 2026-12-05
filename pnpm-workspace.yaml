@@ -19,7 +19,7 @@ catalog:
   '@base-ui/react': ^1.9.0
   '@eslint/js': ^10.0.0
   'aws-sdk-client-mock': ^4.1.0
-  'aws-sdk-client-mock-vitest': ^7.0.1
+  'aws-sdk-client-mock-vitest': ^8.0.0
   '@middy/core': ^7.0.0
   '@minecraft/common': ^1.2.0
   '@minecraft/server': 2.8.0
