@@ -7,6 +7,20 @@ import { readSystemPrompt, SYSTEM_PROMPT_FILE } from './system-prompt.js'
 
 let folder: string
 
+const TELL_VERB =
+  /\b(warn|tell|ask|confirm|notify|inform|alert|remind|mention|say|flag|announce|advise|heads-up|check with|let\b.*\bknow|give\b.*\bnotice|prompt|request|consult|show|report)/i
+const CHANGE_TOOLS = /\b(addComponentType|addField|addComponent|removeComponent)\b/
+// Existing sentences about talking to the designer; none is about live values.
+const TELL_ALLOWED = ['Tell the designer.', 'When a choice changes what the designer gets, say it.']
+
+/** Gives each sentence that tells or asks the designer, or names a change tool with the designer. */
+const tellSentences = (text: string): string[] =>
+  text
+    .split(/(?<=[.!?:])\s+|\n/)
+    .filter((sentence) => /\b(designer|user|person)s?\b/i.test(sentence))
+    .filter((sentence) => TELL_VERB.test(sentence) || (/designer/i.test(sentence) && CHANGE_TOOLS.test(sentence)))
+    .filter((sentence) => !TELL_ALLOWED.includes(sentence))
+
 beforeEach(async () => {
   folder = await mkdtemp(join(tmpdir(), 'wishem-prompt-'))
 })
@@ -51,6 +65,12 @@ describe('the system prompt', () => {
       (match) => match[1],
     )
     expect(named.filter((name) => !TOOL_NAMES.includes(name))).toEqual([])
+  })
+
+  it('has no sentence that tells or asks the designer, or names a change tool with the designer', async () => {
+    const prompt = await readSystemPrompt()
+    expect(tellSentences(prompt)).toEqual([])
+    expect(prompt).not.toMatch(/live values/i)
   })
 
   it('gives the rules of the agent', async () => {

@@ -100,6 +100,57 @@ describe('script-api', () => {
   })
 })
 
+describe('script-api: live values', () => {
+  it('says that the four change tools keep the live values', () => {
+    const body = text('script-api')
+    expect(body).toContain(
+      '**Live values.** `addComponentType`, `addField`, `addComponent`, and `removeComponent` keep the live values of a running product, also of a paused one.',
+    )
+    expect(body).not.toContain('replace its model with the authored model')
+  })
+
+  it('does not point the item of addComponentType and addField to "Live values"', () => {
+    const item = text('script-api')
+      .split('\n')
+      .find((line) => line.startsWith('- `addComponentType` and `addField`'))
+    expect(item).toBeDefined()
+    expect(item).not.toContain('See "Live values" below.')
+  })
+})
+
+const TELL_VERB =
+  /\b(warn|tell|ask|confirm|notify|inform|alert|remind|mention|say|flag|announce|advise|heads-up|check with|let\b.*\bknow|give\b.*\bnotice|prompt|request|consult|show|report)/i
+const CHANGE_TOOLS = /\b(addComponentType|addField|addComponent|removeComponent)\b/
+// Existing sentences about errors and checks; none is about live values.
+const TELL_ALLOWED = [
+  'Tell the designer that code is correct only when the check has no problem.',
+  'Tell the designer to select a different component, or to repair the target, and then to press Resume.',
+  'Say a fault to the designer in plain words.',
+]
+
+describe('script-api: live values rules', () => {
+  const paragraph = (): string =>
+    text('script-api')
+      .split('\n')
+      .find((line) => line.startsWith('**Live values.**')) ?? ''
+
+  it('has no sentence that tells or asks the designer, or names a tool with the designer', () => {
+    const sentences = text('script-api')
+      .split(/(?<=[.!?:])\s+|\n/)
+      .filter((sentence) => /\b(designer|user|person)s?\b/i.test(sentence))
+      .filter((sentence) => TELL_VERB.test(sentence) || (/designer/i.test(sentence) && CHANGE_TOOLS.test(sentence)))
+      .filter((sentence) => !TELL_ALLOWED.includes(sentence))
+    expect(sentences).toEqual([])
+  })
+
+  it('gives the value of a removed, a new, and a retyped field or component', () => {
+    const body = paragraph()
+    expect(body).toContain('A removed field or component loses its value.')
+    expect(body).toContain('A new field or component gets its authored value, or no value.')
+    expect(body).toContain('A field with a new type gets its authored value, or no value.')
+  })
+})
+
 describe('script-api: a write through a reference', () => {
   it('gives ref, through, the reserved name, the order, and the errors', () => {
     const body = text('script-api')
