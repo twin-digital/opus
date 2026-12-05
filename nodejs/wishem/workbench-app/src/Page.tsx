@@ -110,7 +110,7 @@ const Content = ({ port, input, productViews, selection, onSelection, open, onOp
     <aside
       key='run'
       aria-label='Run'
-      className='shrink-0 border-b border-line p-4 min-[1200px]:w-[672px] min-[1200px]:overflow-y-auto min-[1200px]:border-b-0 min-[1200px]:border-l'
+      className='flex shrink-0 flex-col border-b border-line p-4 min-[1200px]:w-[672px] min-[1200px]:overflow-y-auto min-[1200px]:border-b-0 min-[1200px]:border-l'
     >
       <RunTool port={port} input={input} productViews={productViews} stage={stage} />
     </aside>

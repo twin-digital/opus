@@ -147,7 +147,7 @@ export const RunTool = ({ port, input, productViews, stage }: RunToolProps): Rea
   })()
 
   return (
-    <div className='grid gap-4'>
+    <div className='flex min-h-0 flex-1 flex-col gap-4'>
       <RunBar state={shown} busy={busy} alert={alert} scriptsVersion={update?.version} onControl={onControl} />
       {frame}
     </div>

@@ -17,6 +17,13 @@ describe('StageFrame', () => {
     }
   })
 
+  it('scrolls in both directions and fills the room that the run area leaves', () => {
+    const section = render({ message: 'x' }).querySelector('section')
+    for (const name of ['overflow-auto', 'flex-1', 'min-h-[212px]']) {
+      expect(section?.classList.contains(name), name).toBe(true)
+    }
+  })
+
   it('with a message, shows the zero state with the label Stage and the message', () => {
     const texts = Array.from(
       render({ message: 'Not running. Press Run to start the product.' }).querySelectorAll('p'),

@@ -230,6 +230,15 @@ export default defineConfig({
       },
     },
     {
+      name: 'stage-fit',
+      testMatch: 'stage-fit.guide.spec.ts',
+      use: {
+        ...devices['Desktop Chrome'],
+        baseURL: WISH_BOX_URL,
+        connectOptions: { wsEndpoint, exposeNetwork: '<loopback>' },
+      },
+    },
+    {
       name: 'type-panel',
       testMatch: 'type-panel.guide.spec.ts',
       use: {
