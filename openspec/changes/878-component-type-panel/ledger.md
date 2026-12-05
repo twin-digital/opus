@@ -9,3 +9,4 @@ Branch 878-component-type-panel. First sublead (tasks 1 to 4). Resume point: the
 - Task 4: complete (commits 2e7cabd..32a5531; review M1 only, deferred). Next: Task 5. Fresh worktree: build construct-manager dist before product-build tests. test:ui run by project, not whole (over 150 s).
 - apply2 start: head a07d37f7 + D3 text fix 02082b8a (T2-M1 done), pnpm install, devtools and wishem builds done.
 - Task 5: complete (commit db5e1a0a; review M1, M2 only, deferred). Concern: container query for the row layout. Node 26 only (no real processes).
+- Task 6: complete (commit 4ac6a6bd; review M1-M4 only, deferred). product-{light,dark}.png baselines updated (legend button), reviewer agrees. Node 26 only.
