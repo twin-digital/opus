@@ -243,3 +243,91 @@ describe('the undo of an asset change', () => {
     expect(read()?.components[0]?.fields[BYTES]).not.toBe(H2)
   })
 })
+
+describe('an asset-list field of the workbench', () => {
+  const WB_IMAGE = 'ct_eeeeeeee-1111-4111-8111-eeeeeeeeeeee'
+  const WB_BYTES = 'fld_eeeeeeee-2222-4222-8222-eeeeeeeeeeee'
+  const WB_HOLDER = 'ct_ffffffff-1111-4111-8111-ffffffffffff'
+  const OUTPUTS = 'fld_ffffffff-2222-4222-8222-ffffffffffff'
+  const FIRST = 'a_eeeeeeee-3333-4333-8333-eeeeeeeeeeee'
+  const SECOND = 'a_eeeeeeee-4444-4444-8444-eeeeeeeeeeee'
+  const HOLDER_ID = 'e_ffffffff-3333-4333-8333-ffffffffffff'
+  const HOLDER_COMP = 'c_ffffffff-4444-4444-8444-ffffffffffff'
+
+  const asset = (id: string, component: string): Model['assets'][number] => ({
+    id,
+    enabled: true,
+    components: [{ id: component, type: WB_IMAGE, enabled: true, fields: { [WB_BYTES]: H1 } }],
+  })
+
+  const workbench = (): Model => ({
+    assets: [
+      asset(FIRST, 'c_eeeeeeee-5555-4555-8555-eeeeeeeeeeee'),
+      asset(SECOND, 'c_eeeeeeee-6666-4666-8666-eeeeeeeeeeee'),
+    ],
+    definitions: [
+      { id: WB_IMAGE, label: 'Image', fields: [{ id: WB_BYTES, label: 'bytes', type: 'bytes', accept: ['image/*'] }] },
+      {
+        id: WB_HOLDER,
+        label: 'Holder',
+        fields: [{ id: OUTPUTS, label: 'outputs', type: 'asset-list', requires: WB_IMAGE }],
+      },
+    ],
+    entities: [
+      {
+        id: HOLDER_ID,
+        enabled: true,
+        components: [{ id: HOLDER_COMP, type: WB_HOLDER, enabled: true, fields: {} }],
+      },
+    ],
+  })
+
+  const startWorkbench = async () => {
+    fixture = await startFixture({ model: workbench(), product: model() })
+    return fixture
+  }
+
+  const workbenchOf = (f: Fixture) => f.hub.read().store as Model
+
+  it('setField gives the field the list of two asset IDs in order', async () => {
+    const f = await startWorkbench()
+    values(
+      await setField(wishContext(f), {
+        target: 'workbench',
+        component: HOLDER_COMP,
+        field: OUTPUTS,
+        value: [SECOND, FIRST],
+      }),
+    )
+    expect(workbenchOf(f).entities[0]?.components[0]?.fields[OUTPUTS]).toEqual([SECOND, FIRST])
+    expect(f.hub.record().map((input) => input.type)).toEqual(['store/set-field'])
+  })
+
+  it('setField refuses an asset of the product with the problem of the store and sends no input', async () => {
+    const f = await startWorkbench()
+    const result = await setField(wishContext(f), {
+      target: 'workbench',
+      component: HOLDER_COMP,
+      field: OUTPUTS,
+      value: [USED],
+    })
+    expect(result.ok).toBe(false)
+    if (!result.ok) {
+      expect(result.text).toContain(USED)
+    }
+    expect(f.hub.record()).toEqual([])
+  })
+
+  it('removeAsset refuses an asset in a list and names the entity and the field', async () => {
+    const f = await startWorkbench()
+    const context = wishContext(f)
+    values(await setField(context, { target: 'workbench', component: HOLDER_COMP, field: OUTPUTS, value: [FIRST] }))
+    const result = await removeAsset(context, { target: 'workbench', asset: FIRST })
+    expect(result.ok).toBe(false)
+    if (!result.ok) {
+      expect(result.text).toContain(HOLDER_ID)
+      expect(result.text).toContain(OUTPUTS)
+    }
+    expect(f.hub.record().map((input) => input.type)).toEqual(['store/set-field'])
+  })
+})

@@ -60,6 +60,18 @@ describe('e2e-server workbench views folders', () => {
     expect(source.match(/'\/__wish-box-syncs'/g)).toHaveLength(1)
   })
 
+  it('has a mode for a list of assets with its port, its folders, and no code of the product', () => {
+    expect(modes.find((mode) => mode.flag === 'withAssetList')?.name).toBe('asset-list')
+    expect(source).toMatch(/withAssetList \? 4202/)
+    for (const name of ['model', 'product']) {
+      expect(source).toContain(`mkdtemp(resolve(root, '.e2e-asset-list-${name}-'))`)
+      expect(ignored).toContain(`.e2e-asset-list-${name}-*/`)
+    }
+    expect(source).toMatch(/const withProduct =[^]*withAssetList/)
+    expect(source).not.toMatch(/const withProductCode =[^\n]*withAssetList/)
+    expect(source).toContain("'fixtures', 'asset-list', 'model'")
+  })
+
   it('has a mode for the packages with its port, its folders, and its routes', () => {
     expect(modes.find((mode) => mode.flag === 'withPackages')?.name).toBe('packages')
     expect(source).toMatch(/withPackages \? 4199/)

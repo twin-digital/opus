@@ -979,3 +979,62 @@ describe('replace-definitions in a hub', () => {
     expect(partOf(replay).entities[0]?.components[1]?.fields).toEqual({})
   })
 })
+
+describe('a list of assets in a hub', () => {
+  const IMG = 'ct_44444444-5555-4666-8777-888888888888'
+  const GEN = 'ct_99999999-aaaa-4bbb-8ccc-dddddddddddd'
+  const BYTES = 'fld_66666666-7777-4888-8999-aaaaaaaaaaaa'
+  const OUTPUTS = 'fld_bbbbbbbb-cccc-4ddd-8eee-ffffffffffff'
+  const H1 = 'sha256-e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855'
+  const FIRST = 'a_5f0e1d2c-3b4a-4c5d-9e8f-7a6b5c4d3e2f'
+  const SECOND = 'a_6a1f2e3d-4c5b-4d6e-8f9a-0b1c2d3e4f5a'
+  const CG = 'c_2a1f0e9d-8c7b-4a6f-9e5d-4c3b2a1f0e9d'
+  const CI1 = 'c_9d8c7b6a-5f4e-4d3c-8b2a-1f0e9d8c7b6a'
+  const CI2 = 'c_0e9d8c7b-6a5f-4e4d-9c3b-2a1f0e9d8c7b'
+
+  const imageAsset = (id: string, component: string) => ({
+    id,
+    enabled: true,
+    components: [{ id: component, type: IMG, enabled: true, fields: { [BYTES]: H1 } }],
+  })
+  const listModel: Model = {
+    definitions: [
+      { id: IMG, label: 'Image', fields: [{ id: BYTES, label: 'bytes', type: 'bytes', accept: ['image/*'] }] },
+      { id: GEN, label: 'Generator', fields: [{ id: OUTPUTS, label: 'outputs', type: 'asset-list' }] },
+    ],
+    entities: [
+      { id: ENT, enabled: true, components: [{ id: CG, type: GEN, enabled: true, fields: { [OUTPUTS]: [FIRST] } }] },
+    ],
+    assets: [imageAsset(FIRST, CI1), imageAsset(SECOND, CI2)],
+  }
+  const startList = () => {
+    const hub = createHub({ subsystems: [createStore({ model: listModel })], checkpointInterval: 50, recordLimit: 100 })
+    const form = hub.attach({ id: 'form', kind: 'input' })
+    hub.start()
+    return { hub, form }
+  }
+  const outputsOf = (part: unknown) => (part as Model).entities[0]?.components[0]?.fields[OUTPUTS]
+  const body = (reference: string) => ({ component: CG, field: OUTPUTS, reference })
+
+  it('restores the list with a rewind to the sequence number before the removal', async () => {
+    const { hub, form } = startList()
+    expect(await form.submit(storeInputs().addReference(body(SECOND)))).toEqual({ ok: true, seq: 1 })
+    expect(await form.submit(storeInputs().removeReference(body(FIRST)))).toEqual({ ok: true, seq: 2 })
+    expect(outputsOf(hub.read().store)).toEqual([SECOND])
+    expect(await form.submit(hubInputs.rewind(1))).toMatchObject({ ok: true })
+    expect(outputsOf(hub.read().store)).toEqual([FIRST, SECOND])
+  })
+
+  it('gives an equal part with a replay of the record', async () => {
+    const { hub, form } = startList()
+    await form.submit(storeInputs().addReference(body(SECOND)))
+    await form.submit(storeInputs().removeReference(body(FIRST)))
+    expect(hub.record().map((input) => input.type)).toEqual(['store/add-reference', 'store/remove-reference'])
+    const replay = createHub({
+      subsystems: [createStore({ model: listModel })],
+      record: { start: { seq: 0, state: { store: listModel } }, inputs: hub.record() },
+    })
+    expect(replay.read().store).toEqual(hub.read().store)
+    expect(outputsOf(replay.read().store)).toEqual([SECOND])
+  })
+})

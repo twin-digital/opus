@@ -384,6 +384,47 @@ describe('the assets', () => {
     ])
   })
 
+  it('counts each list item and each asset value as one use', async () => {
+    const LIST_TYPE = 'ct_0a1b2c3d-1111-4222-8333-444455556700'
+    const LIST_FIELD = 'fld_0a1b2c3d-1111-4222-8333-444455556701'
+    const PICKED = 'fld_0a1b2c3d-1111-4222-8333-444455556702'
+    const holder = {
+      id: ENTITY,
+      enabled: true,
+      components: [
+        {
+          id: 'c_0a1b2c3d-1111-4222-8333-444455556703',
+          type: LIST_TYPE,
+          enabled: true,
+          fields: { [LIST_FIELD]: [RING, COIN], [PICKED]: RING },
+        },
+      ],
+    }
+    const product = model({
+      assets: [
+        { id: RING, enabled: true, components: [imageComponent('20', HASH)] },
+        { id: COIN, enabled: true, components: [imageComponent('28', OTHER_HASH)] },
+      ],
+      definitions: [
+        ...definitions,
+        {
+          id: LIST_TYPE,
+          label: 'Generator',
+          fields: [
+            { id: LIST_FIELD, label: 'outputs', type: 'asset-list', requires: IMAGE },
+            { id: PICKED, label: 'picked', type: 'asset', requires: IMAGE },
+          ],
+        },
+      ],
+      entities: [holder],
+    })
+    const result = await value(contextOf(product), { target: 'product' })
+    expect(result.assets.map(({ id, uses }) => ({ id, uses }))).toEqual([
+      { id: RING, uses: 2 },
+      { id: COIN, uses: 1 },
+    ])
+  })
+
   it('gives uses 0 for an asset that no field names', async () => {
     const result = await value(contextOf(model()), { target: 'product' })
     expect(result.assets[0].uses).toBe(0)
