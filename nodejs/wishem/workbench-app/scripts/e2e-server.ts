@@ -255,7 +255,7 @@ const scriptsCopy = resolve(
 // The views of the workbench: a copy for each mode, so that no rewind writes a file of `src/views/`.
 const modeName =
   withAssetList ? 'asset-list'
-  withStageFit ? 'stage-fit'
+  : withStageFit ? 'stage-fit'
   : withPackages ? 'packages'
   : withTypePanel ? 'type-panel'
   : withWishBox ? 'wish-box'

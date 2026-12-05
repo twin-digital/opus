@@ -74,6 +74,11 @@ A value of an `asset-list` field SHALL be a JSON list. Each item SHALL be the ID
 - **WHEN** an `asset-list` field holds the ID of an entity at the index `0`
 - **THEN** the model is not correct, and the problem names the entity, the field, the index `0`, and the prefix `a_`
 
+#### Scenario: An item that is not a string
+
+- **WHEN** an `asset-list` field holds the number `7` at the index `1`
+- **THEN** the model is not correct, and the problem names the entity, the field, and the index `1`
+
 #### Scenario: An item that names no asset
 
 - **WHEN** an `asset-list` field holds `a_00000000-0000-4000-8000-000000000000` at the index `1`, and no asset of the model has that ID

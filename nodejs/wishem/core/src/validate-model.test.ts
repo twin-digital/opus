@@ -1928,6 +1928,17 @@ describe('validateModel: asset-list fields', () => {
       )
     })
 
+    it('names the index of an item that is not a string', () => {
+      const number = errors(data([FIRST, 7]))
+      expect(number).toHaveLength(1)
+      expect(number[0]?.path).toEqual([...PATH, 1])
+      expect(number[0]?.message).toBe(`${THING} has an item at the index 1 that has an ID that is not a string`)
+      const none = errors(data([null]))
+      expect(none).toHaveLength(1)
+      expect(none[0]?.path).toEqual([...PATH, 0])
+      expect(none[0]?.message).toBe(`${THING} has an item at the index 0 that has an ID that is not a string`)
+    })
+
     it('accepts a list in an asset that names itself', () => {
       const sheet = { id: FIRST, components: [{ id: CG, type: GEN, fields: { [OUTPUTS]: [FIRST] } }] }
       const result = validateModel({ definitions: [genType()], entities: [], assets: [sheet] })

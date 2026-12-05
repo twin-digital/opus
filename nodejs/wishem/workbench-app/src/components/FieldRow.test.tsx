@@ -1122,6 +1122,15 @@ describe('FieldRow', () => {
       ])
     })
 
+    it('shows the text of an item as plain text', () => {
+      const markup = '<img src=x onerror=alert(1)>'
+      draw({ ...listProps(['a_first'], accept), assets: [{ id: 'a_first', text: `${markup} · a_5f0e1d2c`, hash: H1 }] })
+      const item = container.querySelector('[data-item]')
+      expect(item?.textContent).toBe(`${markup}a_5f0e1d2cRemove`)
+      expect(item?.querySelectorAll('img')).toHaveLength(1)
+      expect(item?.querySelector('img')?.getAttribute('src')).toBe(`/bytes/${H1}`)
+    })
+
     it('has a decorative thumbnail that is not in the tab order', () => {
       draw(listProps(['a_first'], accept))
       const img = container.querySelector('[data-item] img')
