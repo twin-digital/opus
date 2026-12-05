@@ -17,7 +17,9 @@ export interface ProjectPackages {
   first: PnpmRun
   /** Runs one install with the pinned pnpm. */
   install: (options: { force: boolean; signal: AbortSignal }) => Promise<PnpmRun>
-  /** Reads the metadata of a package with the pinned pnpm. */
+  /**
+   * Reads the metadata of a package with the pinned pnpm.
+   */
   view: (request: { name: string; range: string; signal: AbortSignal }) => Promise<ViewResult>
 }
 

@@ -646,7 +646,9 @@ describe('installPackages with the test pnpm', () => {
 })
 
 describe('viewPackage', { timeout: 60_000 }, () => {
-  /** A request of the view takes about 1 second. Each wait is at least 3 times longer, and shorter than the test. */
+  /**
+   * A request of the view takes about 1 second. Each wait is at least 3 times longer, and shorter than the test.
+   */
   const VIEW_MS = 30_000
   const registries: Registry[] = []
 
@@ -686,7 +688,9 @@ describe('viewPackage', { timeout: 60_000 }, () => {
     vi.stubEnv('WISHEM_TEST_PNPM', script)
   }
 
-  /** A process that is a zombie is gone. */
+  /**
+   * A process that is a zombie is gone.
+   */
   const isAlive = async (pid: number) => {
     try {
       const stat = await readFile(`/proc/${String(pid)}/stat`, 'utf8')
@@ -793,7 +797,9 @@ describe('viewPackage', { timeout: 60_000 }, () => {
     })
   })
 
-  /** Listens on a Unix socket. The fake pnpm sends the pid of its child there when it holds. */
+  /**
+   * Listens on a Unix socket. The fake pnpm sends the pid of its child there when it holds.
+   */
   const viewHolds = async () => {
     const path = join(await temp(), 'view-events.sock')
     let resolveHold: (pid: number) => void = () => undefined
@@ -828,7 +834,9 @@ describe('viewPackage', { timeout: 60_000 }, () => {
     return { held }
   }
 
-  /** Rejects when the promise does not settle in `ms`. Each wait is shorter than the test timeout. */
+  /**
+   * Rejects when the promise does not settle in `ms`. Each wait is shorter than the test timeout.
+   */
   const within = <T>(what: string, promise: Promise<T>, ms: number) =>
     Promise.race([
       promise,

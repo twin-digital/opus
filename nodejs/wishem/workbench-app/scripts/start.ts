@@ -80,7 +80,9 @@ export interface ProjectPackages {
   first: PnpmRun
   /** Runs one install. */
   install: (options: { force: boolean; signal: AbortSignal }) => Promise<PnpmRun>
-  /** Reads the metadata of a package. */
+  /**
+   * Reads the metadata of a package.
+   */
   view: PackageView['view']
 }
 

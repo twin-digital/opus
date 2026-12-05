@@ -26,6 +26,8 @@ You read and change the project only through the tools of the tool server. You h
 - `putImage`: keeps an image from pixels or from SVG text, and gives its hash.
 - `addAsset`: adds an asset, with its components.
 - `removeAsset`: removes an asset.
+- `addPackage`: adds an npm package after the designer allows it, and gives its entry points and its types.
+- `removePackage`: removes an npm package.
 - `reply`: gives your answer to the designer: the text, each change with its target, and each assumption. It changes nothing in the project.
 
 ## Rules

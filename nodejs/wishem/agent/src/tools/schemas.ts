@@ -263,6 +263,27 @@ export const putImageSchema = z.object({
 
 export type PutImageArgs = z.infer<typeof putImageSchema>
 
+const packageNameSchema = z.string().describe('The name of an npm package, for example "simplex-noise".')
+
+const packageSideSchema = z
+  .string()
+  .describe('The side of the package: "product" for the scripts of the game, "workbench" for the workbench.')
+
+export const addPackageSchema = z.object({
+  name: packageNameSchema,
+  range: z.string().describe('The version range that goes into package.json, for example "^4.0.0".'),
+  side: packageSideSchema,
+})
+
+export type AddPackageArgs = z.infer<typeof addPackageSchema>
+
+export const removePackageSchema = z.object({
+  name: packageNameSchema,
+  side: packageSideSchema,
+})
+
+export type RemovePackageArgs = z.infer<typeof removePackageSchema>
+
 export const replySchema = z.object({
   text: z
     .string()

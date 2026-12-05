@@ -412,6 +412,24 @@ Error results:
 
 `putImage` has `destructiveHint: false` and `idempotentHint: true`: equal bytes give one hash.
 
+## The package tools
+
+`addPackage` and `removePackage` change the packages of the project. They need the option `packages` of `startToolServer` (a `PackageView`: the root of the project, and `view`, which reads the metadata of a package) and the model subsystem `packages` in the hub. Without them, each call gives the error `This workbench has no packages. Start it with wishem workbench in a project.`
+
+`addPackage` has the arguments `name`, `range`, and `side` (`product` or `workbench`). `@thrashplay/wishem-core` checks the three values (`packageNameProblem`, `rangeProblem`, and `sideProblem`) before any process starts and before any input. The tool then follows these steps:
+
+1. When the side has the package in `dependencies` with the same range, the result has `unchanged: true`. No input is sent.
+2. `view` reads the metadata. A failure gives `The workbench could not read <name>@<range> from the registry. <reason>`. A range with no version that is 24 hours old gives `No version of <name> in <range> is older than 24 hours, so the install refuses it. Ask for an older range.`
+3. The tool sends `agent/ask` and waits for the answer of the designer. `denied`, `expired`, and `stopped` give an error with `answer`, and no `packages/add`.
+4. After `allow`, the tool sends `packages/add` and waits for the report `installed` or `failed` of the install. A `failed` report gives an error with `message` and `lines`. A change of the package files by a person (the state `needed`) ends the wait with an error. An install that runs more than 360 seconds ends with an error, and the add stays.
+5. The result has `version`, `install`, `entryPoints` (each with its `specifier` and its types file or `null`), `types` (`package`, `types-package`, or `none`), and `typesText` (the first types file, at most 16384 characters). A package with an install script adds the warning `The install script of <name> did not run. The package can fail.`
+
+The checker gives the types files: `CodeChecker.resolvePackage(files, specifiers)` resolves each specifier from the scripts folder of the side with the rules of `checkScript`. The tool reads files only under the real path of the project root.
+
+One call ends after about 240 seconds (`callLimitMs`). When the designer has not answered, or the install still runs, the result is `pending` with `stage` `waiting` or `installing`. It is not an error. A call with the same `name`, `range`, and `side` joins the open request: it sends no second `agent/ask` and no second `packages/add`. The wish session keeps the open request (`ToolContext.session`). `installLimitMs` and `callLimitMs` of `ToolServerOptions` are for tests.
+
+`removePackage` has the arguments `name` and `side`. It sends `packages/remove` with no request, waits for the install, and gives `warnings`: one line for each script of the side that imports the package. When neither `dependencies` nor `devDependencies` of the side names the package, the error is `The <side> has no package <name>.` `removePackage` has `destructiveHint: true`.
+
 ## The tool reply
 
 `reply` keeps the answer of the agent in the wish session. It is the last tool of `TOOL_NAMES`, it has `readOnly: true`, and it sends no input. It takes `text` (1 to 4000 characters), `changes` (at most 50 items `{ target, text }`, with `target` `product` or `workbench` and `text` of 1 to 500 characters), and `assumptions` (at most 20 texts of 1 to 500 characters). `ANSWER_LIMITS` holds the limits. The result is `{ "answer": { text, changes, assumptions } }`.

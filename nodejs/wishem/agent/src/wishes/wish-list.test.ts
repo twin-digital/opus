@@ -780,7 +780,9 @@ const ASK = {
 const ONLY_RUNNING = 'Only the running wish can ask for a package.'
 const WAITS = 'A package request waits for the designer. Wait for its answer.'
 
-/** Starts a wish and gives the port of its source. */
+/**
+ * Starts a wish and gives the port of its source.
+ */
 const running = async (s: Setup, n = 1): Promise<Port> => {
   await s.page.submit(agentInputs.wish({ wish: id(n), text: `wish ${n}` }))
   return s.hub.attach({ id: id(n), kind: 'input' })

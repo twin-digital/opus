@@ -201,12 +201,16 @@ export const installPackages = (options: InstallOptions): Promise<InstallResult>
   })
 }
 
-/** The age that a version needs before the install takes it: 24 hours, the default of the minimum release age of pnpm. */
+/**
+ * The age that a version needs before the install takes it: 24 hours, the default of the minimum release age of pnpm.
+ */
 export const MINIMUM_RELEASE_AGE_MS = 24 * 60 * 60 * 1000
 
 const VIEW_LIMIT_MS = 30_000
 
-/** The options of each view. No pnpmfile runs, and a failed fetch ends the view at once. */
+/**
+ * The options of each view. No pnpmfile runs, and a failed fetch ends the view at once.
+ */
 const viewArgs = (spec: string): string[] => [
   'view',
   spec,
@@ -216,15 +220,25 @@ const viewArgs = (spec: string): string[] => [
 ]
 
 export interface ViewOptions {
-  /** The root of the project. */
+  /**
+   * The root of the project.
+   */
   root: string
-  /** The name of the package. It passed the checks of `core`. */
+  /**
+   * The name of the package. It passed the checks of `core`.
+   */
   name: string
-  /** The range or the tag. It passed the checks of `core`. */
+  /**
+   * The range or the tag. It passed the checks of `core`.
+   */
   range: string
-  /** Stops the view. */
+  /**
+   * Stops the view.
+   */
   signal?: AbortSignal
-  /** The time in milliseconds after which the view stops. It covers each run of pnpm. The default is 30000. */
+  /**
+   * The time in milliseconds after which the view stops. It covers each run of pnpm. The default is 30000.
+   */
   limitMs?: number
 }
 
@@ -247,7 +261,9 @@ const isRecord = (value: unknown): value is Record<string, unknown> =>
 
 const property = (value: unknown, key: string): unknown => (isRecord(value) ? value[key] : undefined)
 
-/** The reason of a failed run: the message of the JSON error of pnpm (with its code), or the last line of stderr. */
+/**
+ * The reason of a failed run: the message of the JSON error of pnpm (with its code), or the last line of stderr.
+ */
 const failureReason = (stdout: string, stderr: string, code: number | null): string => {
   try {
     const error = property(JSON.parse(stdout), 'error')
@@ -272,7 +288,9 @@ const hasInstallScript = (manifest: Manifest): boolean =>
   manifest.gypfile === true ||
   manifest.hasInstallScript === true
 
-/** The version that the install takes for the range, or undefined when no version is old enough. */
+/**
+ * The version that the install takes for the range, or undefined when no version is old enough.
+ */
 const pickVersion = (manifest: Manifest, range: string): string | undefined => {
   const oldEnough = (version: string) => {
     const published = property(manifest.time, version)
