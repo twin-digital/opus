@@ -11,3 +11,5 @@ T3-I4 | I | four plain warn-the-designer wordings still pass | fixed | ruling C1
 T3-M3 | M | removed sentence on addEntity and others missing from the test list | fixed | sentence added to the list
 T3-M4 | M | each removed sentence checked only in its own file | fixed | each sentence checked in script-api.md and in the system prompt
 T4-M1 | M | count checks run before the last input of the batch is awaited | deferred | follow-up (lead files the issue)
+T5-I1 | I | test reads the model of the workbench, not the store of play | fixed | reads of play added; re-review clean, 7 mutations killed
+T5-I2 | I | count read of play before play applied the inputs | fixed | wait on an event of play before each read; re-review clean

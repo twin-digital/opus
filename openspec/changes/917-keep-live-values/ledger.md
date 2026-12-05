@@ -11,3 +11,4 @@ T3: implemented, 2 fix rounds; STOP: T3-I4 (Important) open after two fix rounds
 T4, T5: not started. Resume at T3 decision, then T4.
 Sublead 2: rulings C1-C3 done (fixer + re-review T3, 2 Minor fixed, one unit test added for a new type and its component). Next: T4.
 T4: implementer+review done (1 Minor deferred, node 24 and 26 pass). Shipping. Next: T5.
+T5: implementer+review+fixer+re-review clean; shipping. T1-T5 done.
