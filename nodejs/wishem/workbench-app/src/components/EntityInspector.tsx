@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import type { ComponentTypeDefinition, FieldValue, Id } from '@thrashplay/wishem-core'
+import { Button } from './Button.js'
 import { Callout } from './Callout.js'
 import { Checkbox } from './Checkbox.js'
 import { shortId } from './entity-name.js'
@@ -42,6 +43,8 @@ export interface EntityInspectorProps {
   onClear?: (component: Id, field: Id) => Promise<ChangeOutcome>
   /** The fault of a script: the component of the fault and the text of the callout in its group. */
   fault?: { component: Id; text: string }
+  /** With a value, the label of each component type is a button that calls it. */
+  onOpenType?: (component: Id, type: Id) => void
 }
 
 /** The first state of the check box of the entity, for the style guide. */
@@ -149,6 +152,7 @@ export const EntityInspector = ({
   onSetComponentEnabled,
   initialFlag,
   fault,
+  onOpenType,
 }: EntityInspectorProps) => {
   if (!entity) {
     return (
@@ -166,10 +170,28 @@ export const EntityInspector = ({
       <EnabledBox name='Entity enabled' checked={entity.enabled} onSet={onSetEntityEnabled} initial={initialFlag} />
       {entity.components.map(({ id, definition, enabled, values, targetFields }) => (
         <fieldset key={id} className='min-w-0 pb-2'>
-          <legend className='px-4 py-2 text-ui font-semibold text-fg'>
-            {definition.label}{' '}
+          <legend className={`px-4 text-ui font-semibold text-fg ${onOpenType ? 'py-0.5' : 'py-2'}`}>
+            {onOpenType ?
+              <span className='-mx-3 inline-block'>
+                <Button
+                  variant='quiet'
+                  data-type-button={id}
+                  aria-describedby={`open-type-${id}`}
+                  onClick={() => {
+                    onOpenType(id, definition.id)
+                  }}
+                >
+                  {definition.label}
+                </Button>
+              </span>
+            : definition.label}{' '}
             <span className='font-mono text-label font-medium text-fg-muted uppercase'>{shortId(id)}</span>
           </legend>
+          {onOpenType && (
+            <span id={`open-type-${id}`} className='sr-only'>
+              Opens the component type panel
+            </span>
+          )}
           <EnabledBox
             name={`${definition.label} ${shortId(id)} enabled`}
             checked={enabled}

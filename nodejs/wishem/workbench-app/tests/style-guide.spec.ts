@@ -1626,3 +1626,50 @@ test.describe('component type panel specimens', () => {
     })
   }
 })
+
+test.describe('type button specimens', () => {
+  const names = ['Inspector, type button', 'Inspector, type button, hover', 'Inspector, type button, focus'] as const
+
+  for (const theme of themes) {
+    const scope = (page: Page) => page.getByTestId(`components-${theme}`)
+    const specimen = (page: Page, name: string) => scope(page).getByRole('region', { name, exact: true })
+    const colorButton = (page: Page, name: string) =>
+      specimen(page, name)
+        .getByRole('group', { name: /^Color / })
+        .getByRole('button', { name: 'Color', exact: true })
+
+    test(`${theme}: the three specimens show`, async ({ page }) => {
+      for (const name of names) {
+        await expect(specimen(page, name)).toHaveCount(1)
+      }
+    })
+
+    test(`${theme}: the button is in the legend, with a description, and the group keeps its name`, async ({
+      page,
+    }) => {
+      const group = specimen(page, 'Inspector, type button').getByRole('group', { name: /^Color / })
+      await expect(group).toHaveAccessibleName(/^Color c_[0-9a-f]{8}$/)
+      const button = colorButton(page, 'Inspector, type button')
+      await expect(button).toHaveCount(1)
+      await expect(button).toHaveAccessibleDescription('Opens the component type panel')
+      await expect(group.locator('legend').getByRole('button')).toHaveCount(1)
+    })
+
+    test(`${theme}: the real hover has the style of the forced hover`, async ({ page }) => {
+      const forced = await lookOf(colorButton(page, 'Inspector, type button, hover'))
+      const real = colorButton(page, 'Inspector, type button')
+      await real.hover()
+      expect(await lookOf(real)).toEqual(forced)
+    })
+
+    test(`${theme}: the real focus has the style of the forced focus`, async ({ page }) => {
+      const forced = await lookOf(colorButton(page, 'Inspector, type button, focus'))
+      const real = colorButton(page, 'Inspector, type button')
+      await real.focus()
+      await page.keyboard.press('Shift+Tab')
+      await page.keyboard.press('Tab')
+      await expect(real).toBeFocused()
+      expect(await lookOf(real)).toEqual(forced)
+    })
+  }
+})

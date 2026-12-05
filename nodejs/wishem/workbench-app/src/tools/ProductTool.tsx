@@ -32,13 +32,17 @@ export interface ProductToolProps {
    * Gets `[]` or `["<source>:<id>"]` on each change of the selected entity, and `[]` when the tool unmounts.
    */
   onSelection?: (selection: readonly string[]) => void
+  /**
+   * Gets the model, the component type, and the component when the designer presses the label of a type.
+   */
+  onOpenType?: (open: { target: PanelModel; type: Id; component: Id }) => void
 }
 
 const toChange = (outcome: Awaited<ReturnType<typeof sendInput>>, subject = 'the value'): ChangeOutcome =>
   outcome.ok ? { saved: true } : { saved: false, reason: outcomeText(outcome, subject) }
 
 /** Draws nothing when the port reads no part `product`. */
-export const ProductTool = ({ port, input, stage, onSelection }: ProductToolProps): ReactNode => {
+export const ProductTool = ({ port, input, stage, onSelection, onOpenType }: ProductToolProps): ReactNode => {
   const product = usePart(port, 'product') as Model | undefined
   const workbench = usePart(port, 'store') as Model | undefined
   const rawFault = useScriptFault(stage)
@@ -128,6 +132,12 @@ export const ProductTool = ({ port, input, stage, onSelection }: ProductToolProp
         selected={exists ? selected : undefined}
         fault={fault && { entity: fault.entity, component: fault.component, text: faultText(fault) }}
         onSelect={setSelected}
+        onOpenType={
+          onOpenType &&
+          ((component, type) => {
+            onOpenType({ target: source, type, component })
+          })
+        }
         onChange={
           input &&
           (async (change) => {

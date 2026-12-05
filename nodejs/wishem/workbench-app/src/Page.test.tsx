@@ -317,6 +317,137 @@ describe('Page', () => {
     })
   })
 
+  describe('with the component type panel', () => {
+    const workbenchLabel = (definition as { label: string }).label
+    const typeHub = (): Hub => {
+      const hub = createHub({
+        subsystems: [
+          createStore({ model: { definitions: [definition], entities: state.entities } }),
+          createStore({
+            id: 'product',
+            model: {
+              definitions: [
+                { id: COUNTER_TYPE, label: 'Counter', fields: [{ id: COUNT_FIELD, label: 'count', type: 'number' }] },
+              ],
+              entities: [
+                {
+                  id: SAMPLE_ENTITY,
+                  enabled: true,
+                  components: [comp(SAMPLE_ENTITY, COUNTER_TYPE, { [COUNT_FIELD]: 0 })],
+                },
+              ],
+            },
+          }),
+          createWishList(),
+        ],
+      })
+      hub.start()
+      return hub
+    }
+    const setup = () => {
+      const hub = typeHub()
+      const output = hub.attach({ id: 'screen', kind: 'output' })
+      const input = hub.attach({ id: 'screen-input', kind: 'input' })
+      draw({ port: output, input, views })
+      return { hub, input }
+    }
+    const selectFirst = () => {
+      act(() => {
+        container.querySelector<HTMLButtonElement>('nav button')?.click()
+      })
+    }
+    const typeButton = (name: string) =>
+      Array.from(container.querySelectorAll<HTMLButtonElement>('legend button')).find((b) => b.textContent === name)
+    const press = (button: Element | undefined) => {
+      act(() => {
+        ;(button as HTMLElement).click()
+      })
+    }
+    const panel = (label: string) => container.querySelector(`section[aria-label="Component type ${label}"]`)
+    const productWrapper = () => container.querySelector('nav')?.closest('[hidden], main > div, main')
+
+    it('opens the panel in place of the product panel and moves the focus to its heading', () => {
+      setup()
+      selectFirst()
+      press(typeButton('Counter'))
+      expect(panel('Counter')).not.toBeNull()
+      expect(document.activeElement).toBe(panel('Counter')?.querySelector('h2'))
+      expect(container.querySelector('nav')?.closest('[hidden]')).not.toBeNull()
+    })
+
+    it('closes the panel with the selection kept and the focus on the button of the type', () => {
+      setup()
+      selectFirst()
+      press(typeButton('Counter'))
+      press(Array.from(container.querySelectorAll('button')).find((b) => b.textContent.includes('Back')))
+      expect(panel('Counter')).toBeNull()
+      expect(container.querySelector('nav')?.closest('[hidden]')).toBeNull()
+      expect(container.querySelector('nav button')?.getAttribute('aria-current')).toBe('true')
+      expect(document.activeElement).toBe(typeButton('Counter'))
+      expect(productWrapper()).not.toBeNull()
+    })
+
+    it('puts the focus on the list when the button of the type is gone', async () => {
+      const { hub } = setup()
+      selectFirst()
+      press(typeButton('Counter'))
+      await act(async () => {
+        await hub.attach({ id: 'other', kind: 'input' }).submit(storeInputs('product').removeEntity(SAMPLE_ENTITY))
+      })
+      expect(typeButton('Counter')).toBeUndefined()
+      press(Array.from(container.querySelectorAll('button')).find((b) => b.textContent.includes('Back')))
+      expect(document.activeElement).toBe(container.querySelector('nav'))
+    })
+
+    it('opens a type of the workbench for the select Model at Workbench', () => {
+      setup()
+      const trigger = (
+        Array.from(container.querySelectorAll('label')).find((item) => item.textContent === 'Model') as HTMLLabelElement
+      ).control as HTMLElement
+      act(() => {
+        for (const type of ['pointerdown', 'mousedown', 'pointerup', 'mouseup', 'click']) {
+          trigger.dispatchEvent(new MouseEvent(type, { bubbles: true, cancelable: true, button: 0 }))
+        }
+      })
+      act(() => {
+        const option = Array.from(document.querySelectorAll('[role="option"]')).find(
+          (item) => item.textContent === 'Workbench',
+        ) as HTMLElement
+        for (const type of ['pointerdown', 'mousedown', 'pointerup', 'mouseup', 'click']) {
+          option.dispatchEvent(new MouseEvent(type, { bubbles: true, cancelable: true, button: 0 }))
+        }
+      })
+      selectFirst()
+      press(typeButton(workbenchLabel))
+      expect(panel(workbenchLabel)).not.toBeNull()
+    })
+
+    it('sends the selection of the product panel with a wish of the panel', async () => {
+      const { hub } = setup()
+      selectFirst()
+      press(typeButton('Counter'))
+      const area = panel('Counter')?.querySelector('textarea') as HTMLTextAreaElement
+      act(() => {
+        Object.getOwnPropertyDescriptor(window.HTMLTextAreaElement.prototype, 'value')?.set?.call(area, 'Count up.')
+        area.dispatchEvent(new Event('input', { bubbles: true }))
+      })
+      await act(async () => {
+        Array.from(container.querySelectorAll('button'))
+          .find((b) => b.textContent.includes('Make a wish'))
+          ?.click()
+        await new Promise((done) => setTimeout(done, 0))
+      })
+      const sent = hub.record().find((entry) => entry.type === 'agent/wish')
+      expect((sent?.payload as { selection: string[]; place: { kind: string } }).selection).toEqual([
+        `product:${SAMPLE_ENTITY}`,
+      ])
+      expect((sent?.payload as { place: { kind: string; target: string } }).place).toMatchObject({
+        kind: 'component-type',
+        target: 'product',
+      })
+    })
+  })
+
   describe('with the part constructs', () => {
     const constructsHub = (): Hub => {
       const hub = createHub({

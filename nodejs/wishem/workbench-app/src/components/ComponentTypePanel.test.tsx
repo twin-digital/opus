@@ -1,4 +1,4 @@
-import { existsSync, readFileSync } from 'node:fs'
+import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, it, vi } from 'vitest'
 import { useRender } from '../test/render.js'
@@ -292,7 +292,7 @@ describe('the source of the component type panel', () => {
     'components/ComponentTypePanel.tsx',
     'style-guide/sections/components/ComponentTypePanelSpecimens.tsx',
     'tools/ComponentTypeTool.tsx',
-  ].filter((file) => file !== 'tools/ComponentTypeTool.tsx' || existsSync(join(src, file)))
+  ]
   const forbidden = [
     'dangerouslySetInnerHTML',
     'innerHTML',
