@@ -264,7 +264,7 @@ When a change of the product model needs no `store/replace-model`, the construct
 
 ### Requirement: The inputs of a change of the definitions are accepted in order
 
-The construct manager SHALL send a change in an order in which a store that holds the earlier model accepts each input, and the model is correct after each input. The first `store/replace-definitions` SHALL come before each addition. When a component of the earlier model has a type that the new list does not hold, the first `store/replace-definitions` SHALL keep each type that the new list does not hold, the removals of the components SHALL come before the last one, and a last `store/replace-definitions` SHALL remove those types. Else the change SHALL have one `store/replace-definitions`.
+The construct manager SHALL send a change in an order in which a store that holds the earlier model accepts each input. The first `store/replace-definitions` SHALL come before each addition. When a component of the earlier model has a type that the new list does not hold, the change SHALL keep each such type in the first `store/replace-definitions`, remove the components, and remove the types in a last `store/replace-definitions`. Else the change SHALL have one `store/replace-definitions`.
 
 #### Scenario: A removed type and its components in one change
 
