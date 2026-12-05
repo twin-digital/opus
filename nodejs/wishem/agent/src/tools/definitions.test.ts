@@ -295,3 +295,33 @@ describe('removeField', () => {
     expect(result).toEqual({ ok: true, seq: 1 })
   })
 })
+
+describe('an asset-list field', () => {
+  const WB_IMAGE = 'ct_eeeeeeee-1111-4111-8111-eeeeeeeeeeee'
+  const WB_HOLDER = 'ct_ffffffff-1111-4111-8111-ffffffffffff'
+  const BYTES = 'fld_eeeeeeee-2222-4222-8222-eeeeeeeeeeee'
+
+  const workbench = (): Model => ({
+    assets: [],
+    definitions: [
+      { id: WB_IMAGE, label: 'Image', fields: [{ id: BYTES, label: 'bytes', type: 'bytes', accept: ['image/*'] }] },
+      { id: WB_HOLDER, label: 'Holder', fields: [] },
+    ],
+    entities: [],
+  })
+
+  it('addField adds the field to the workbench with the type and requires', async () => {
+    fixture = await startFixture({ model: workbench() })
+    const added = values(
+      await addField(toolContext(fixture.hub), {
+        target: 'workbench',
+        componentType: WB_HOLDER,
+        label: 'outputs',
+        type: 'asset-list',
+        requires: WB_IMAGE,
+      }),
+    )
+    const holder = (fixture.hub.read().store as Model).definitions.find((definition) => definition.id === WB_HOLDER)
+    expect(holder?.fields).toEqual([{ id: added.field, label: 'outputs', type: 'asset-list', requires: WB_IMAGE }])
+  })
+})

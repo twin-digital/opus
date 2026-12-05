@@ -6,7 +6,7 @@ Resume point of the task loop. Base head of the apply: dd349b15. Branch: 955-ass
 | ---- | ----- | -------- | ------------------------ | ---------------------------------------------------------- |
 | 1    | done  | 677e3608 | 0 C, 0 I, 3 M (deferred) | core 959 tests, docs-check 42, Node 26 only (no processes) |
 | 2    | done  | (fix)    | 0 C, 2 I fixed, 1 M      | fix round per A2, A3; re-review 0 findings; Node 26 only   |
-| 3    | todo  |          |                          |                                                            |
+| 3    | done  | (ship)   | 0 C, 2 I fixed, 2 M fixed | agent 1146 tests, Node 24 and 26                           |
 | 4    | todo  |          |                          |                                                            |
 | 5    | todo  |          |                          |                                                            |
 
