@@ -9,3 +9,4 @@ Resume point of the sublead loop. One line for each step.
 | ---- | ------ | -------- | ---------------------------------------------------------------------------------------------------------- |
 | 1    | done   | 9f479cb0 | reviewed, 1 Minor deferred (T1-M1); core build, typecheck, lint, test pass                                 |
 | 2    | done   | pending  | 6 findings (5 fixed, M2 escalated as spec gap); gaps of the implementer in .superpowers/T2-implementer.txt |
+| 3    | done   | pending  | 5 Minor, 4 deferred, M1 escalated as spec gap                                                              |

@@ -1,10 +1,22 @@
 import { join, resolve } from 'node:path'
 import { parseArgs } from 'node:util'
 import { ensurePackageFolders, linkWarning, outsideLinks, type PackageLink } from '@thrashplay/wishem-scripts/node'
+import type { PnpmRun } from '@thrashplay/wishem-host-nodejs'
 import { ProjectError, projectPaths, type ProjectPaths } from './project-paths.js'
-import { installPackages } from './pnpm.js'
+import { installMessage, installPackages, type InstallResult } from './pnpm.js'
 import { USAGE } from './usage.js'
-import { foreignLockfiles, upgradeProject } from './workspace.js'
+import { foreignLockfiles, upgradeProject, WORKSPACE_FILES } from './workspace.js'
+
+/** The packages of a project: the start install, and the install that the package storage runs. */
+export interface ProjectPackages {
+  root: string
+  /** The text of `pnpm-workspace.yaml` that the workbench writes. */
+  workspaceText: string
+  /** The result of the start install. */
+  first: PnpmRun
+  /** Runs one install with the pinned pnpm. */
+  install: (options: { force: boolean; signal: AbortSignal }) => Promise<PnpmRun>
+}
 
 /** The options of `runWorkbench` that the launcher sets. */
 export interface ProjectWorkbenchOptions {
@@ -23,6 +35,8 @@ export interface ProjectWorkbenchOptions {
   serveFolders: readonly string[]
   /** The links that give no package, from the walk of `prepareProject`. The processes of the start reuse them. */
   links?: readonly PackageLink[]
+  /** The packages of the project. The workbench keeps the part `packages` with them. */
+  packages?: ProjectPackages
 }
 
 export interface WorkbenchArgs {
@@ -112,17 +126,55 @@ const testInstallLimit = (): number | undefined => {
   return Number.isFinite(value) && value > 0 ? value : undefined
 }
 
+/** The run of pnpm that an install result gives. */
+export const pnpmRun = (result: InstallResult, limitMs?: number): PnpmRun => {
+  if (result.ok) {
+    return { ok: true }
+  }
+  if (result.reason === 'signal') {
+    return { ok: false, stopped: true }
+  }
+  return { ok: false, message: installMessage(result, limitMs), lines: result.lines }
+}
+
+/** The packages of a project for the workbench: the install runs with `--force` when asked, and prints its own warning. */
+export const projectPackages = (
+  root: string,
+  first: PnpmRun,
+  log: (line: string) => void = (line) => {
+    console.log(line)
+  },
+): ProjectPackages => ({
+  root,
+  workspaceText: WORKSPACE_FILES['pnpm-workspace.yaml'],
+  first,
+  install: async ({ force, signal }) => {
+    const limitMs = testInstallLimit()
+    const result = await installPackages({
+      root,
+      log,
+      signal,
+      force,
+      phase: 'run',
+      ...(limitMs === undefined ? {} : { limitMs }),
+    })
+    return pnpmRun(result, limitMs)
+  },
+})
+
 /**
  * Makes the project a workspace, warns about the lockfiles of a different package manager, and installs the packages.
  * After the install, makes the folders of the package read paths and warns about each link that leaves the project.
  * Gives `signal` when the signal stopped the install, and `ready` in each other case, also for a failed install.
  * Gives the links of the one walk to `onLinks`, so that the processes of the start need no second walk.
+ * Gives the result of the start install to `onResult`.
  */
 export const prepareProject = async (
   root: string,
   log: (line: string) => void,
   signal?: AbortSignal,
   onLinks?: (links: PackageLink[]) => void,
+  onResult?: (result: PnpmRun) => void,
 ): Promise<'ready' | 'signal'> => {
   const written = await upgradeProject(root)
   if (written.length > 0) {
@@ -141,6 +193,7 @@ export const prepareProject = async (
   if (!result.ok && result.reason === 'signal') {
     return 'signal'
   }
+  onResult?.(pnpmRun(result, limitMs))
   ensurePackageFolders(root)
   const links = outsideLinks(root)
   for (const link of links) {
@@ -173,6 +226,7 @@ export const runWorkbenchCommand = async (args: readonly string[]): Promise<void
   process.on('SIGTERM', stop)
   let outcome: 'ready' | 'signal'
   let links: PackageLink[] | undefined
+  let first: PnpmRun = { ok: true }
   try {
     outcome = await prepareProject(
       project.root,
@@ -182,6 +236,9 @@ export const runWorkbenchCommand = async (args: readonly string[]): Promise<void
       controller.signal,
       (found) => {
         links = found
+      },
+      (result) => {
+        first = result
       },
     )
   } finally {
@@ -195,5 +252,6 @@ export const runWorkbenchCommand = async (args: readonly string[]): Promise<void
   await runWorkbench({
     ...workbenchOptions(project, ports, INSTALL_ROOT),
     ...(links === undefined ? {} : { links }),
+    packages: projectPackages(project.root, first),
   })
 }
