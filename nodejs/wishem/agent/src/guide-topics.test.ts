@@ -7,6 +7,7 @@ import { GUIDE_FOLDER, listGuideTopics } from './guide.js'
 import { TOOL_NAMES } from './mcp.js'
 import { addAssetSchema, addEntitySchema, putImageSchema, replySchema } from './tools/schemas.js'
 import { blocksOf } from '../tests/markdown-blocks.js'
+import { readSystemPrompt } from './system-prompt.js'
 
 const TOPICS = ['assets', 'model-contract', 'renderers', 'script-api', 'sidecars', 'view-api', 'workbench-and-product']
 
@@ -97,6 +98,45 @@ describe('script-api', () => {
     expect(body).toMatch(/fault/i)
     expect(body).toMatch(/pause/i)
     expect(body).toMatch(/asset/)
+  })
+})
+
+const LIVE_VALUES =
+  '**Live values.** `addComponentType`, `addField`, `addComponent`, and `removeComponent` keep the live values of a running product, also of a paused one. A removed field or component loses its value. A new field or component gets its authored value, or no value. A field with a new `type`, `accept`, or `requires` gets its authored value, or no value. No tool gives a new order of entities or components, or a new type for a component that keeps its ID. Such a change sets each live value back to its authored value.'
+
+const REMOVED_SENTENCES = [
+  'These tools make the product construct replace its model with the authored model: `addComponentType`, `addField`, `addComponent`, and `removeComponent`.',
+  'Each live value in the running product then goes back to its authored value.',
+  'For example, a count that a script raised to 5 goes back to the authored 0.',
+  'Real runs showed this for each of the four tools.',
+  'Before you call one of the four tools on a running product, tell the designer that the live values will go back to their authored values.',
+  'See "Live values" below.',
+  '`addEntity`, `setField`, `clearField`, and `setEnabled` keep the live values of the other components.',
+  '`addComponentType`, `addField`, `addComponent`, and `removeComponent` set the live values of a running product back to their authored values. Tell the designer before you call one of them.',
+]
+
+describe('script-api: live values', () => {
+  it('holds the paragraph "Live values"', () => {
+    expect(text('script-api')).toContain(LIVE_VALUES)
+  })
+
+  it.each(REMOVED_SENTENCES)('does not hold the sentence %s', (sentence) => {
+    expect(text('script-api')).not.toContain(sentence)
+  })
+
+  it('does not hold the sentence in the system prompt', async () => {
+    const prompt = await readSystemPrompt()
+    for (const sentence of REMOVED_SENTENCES) {
+      expect(prompt).not.toContain(sentence)
+    }
+  })
+
+  it('does not point the item of addComponentType and addField to "Live values"', () => {
+    const item = text('script-api')
+      .split('\n')
+      .find((line) => line.startsWith('- `addComponentType` and `addField`'))
+    expect(item).toBeDefined()
+    expect(item).not.toContain('See "Live values" below.')
   })
 })
 

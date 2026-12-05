@@ -1,0 +1,28 @@
+{
+  "calls": [
+    { "tool": "addComponentType", "arguments": { "target": "product", "label": "Speed" } },
+    {
+      "tool": "addField",
+      "arguments": {
+        "target": "product",
+        "componentType": "ct_d85ac719-7dd0-45d8-bf98-0da9e6ab0512",
+        "label": "alpha",
+        "type": "number"
+      }
+    },
+    {
+      "tool": "addComponent",
+      "arguments": {
+        "target": "product",
+        "entity": "e_99969ed3-f499-4dbb-bf6d-958db4542884",
+        "type": "ct_d85ac719-7dd0-45d8-bf98-0da9e6ab0512",
+        "fields": { "fld_694d6cb2-97e8-444e-961e-aa76744837fb": "#b91c1c" }
+      }
+    },
+    {
+      "tool": "removeComponent",
+      "arguments": { "target": "product", "component": "c_8e2a5c71-4f0d-4b96-a3e8-7c1d0b5f2a94" }
+    }
+  ],
+  "reply": "The color has a field alpha, the entity has a second color, and the first color is gone."
+}

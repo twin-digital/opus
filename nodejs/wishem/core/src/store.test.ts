@@ -1,6 +1,6 @@
 import { createHub, InputRefusedError } from '@thrashplay/wishem-hub'
 import type { ModelSubsystem, RecordedInput } from '@thrashplay/wishem-hub'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { byteIndexInputs, createByteIndex } from './byte-index.js'
 import type { ByteEntry } from './byte-index.js'
 import { ModelError } from './errors.js'
@@ -8,6 +8,23 @@ import type { Model } from './model.js'
 import { createStore, storeInputs } from './store.js'
 import { validateModel } from './validate-model.js'
 import type { NewEntity } from './store.js'
+
+const gate = vi.hoisted(() => ({ checking: false }))
+
+vi.mock('./validate-model.js', async (importOriginal) => {
+  const original = await importOriginal<typeof import('./validate-model.js')>()
+  return {
+    ...original,
+    validateModel: (value: unknown) => {
+      gate.checking = true
+      try {
+        return original.validateModel(value)
+      } finally {
+        gate.checking = false
+      }
+    },
+  }
+})
 
 const CT = 'ct_3f2a9c1e-8b47-4d0a-9e51-6c2f7a1b0d34'
 const CT2 = 'ct_77777777-8888-4999-8aaa-bbbbbbbbbbbb'
@@ -117,7 +134,7 @@ const sameType = (): Model => ({
 const validateModelOk = (model: Model): boolean => validateModel(model).ok
 
 describe('createStore', () => {
-  it('is a model subsystem with the ID store and eighteen input types', () => {
+  it('is a model subsystem with the ID store and nineteen input types', () => {
     const store = createStore()
     expect(store.id).toBe('store')
     expect(store.inputs).toEqual([
@@ -139,6 +156,7 @@ describe('createStore', () => {
       'store/remove-field',
       'store/add-component',
       'store/remove-component',
+      'store/replace-definitions',
     ])
   })
 
@@ -2679,7 +2697,184 @@ describe('the inputs of the component types, fields, and components', () => {
     })
   })
 
+  describe('replace-definitions', () => {
+    const SPEED = 'ct_10000000-0000-4000-8000-0000000000aa'
+    const F_STEP = 'fld_10000000-0000-4000-8000-0000000000bb'
+    const replace = (store: ReturnType<typeof createStore>, part: Model, definitions: unknown) =>
+      send(store, part, 'store/replace-definitions', { definitions })
+
+    it('keeps each value and each owner with a new label', () => {
+      const { store, part } = start(sample())
+      const next = replace(store, part, [{ ...counterType(), label: 'Ticks' }, colorType()])
+      expect(next.definitions.map((definition) => definition.label)).toEqual(['Ticks', 'Color'])
+      expect(next.entities).toBe(part.entities)
+      expect(next.assets).toBe(part.assets)
+      expect(next.entities[0]?.components[1]?.fields[F_COUNT]).toBe(3)
+      expect(frozenDeep(next)).toBe(true)
+    })
+
+    it('adds a field and a type and keeps the entities', () => {
+      const { store, part } = start(sample())
+      const counter = {
+        ...counterType(),
+        fields: [...counterType().fields, { id: F_STEP, label: 'step', type: 'number' as const }],
+      }
+      const next = replace(store, part, [colorType(), counter, { id: SPEED, label: 'Speed', fields: [] }])
+      expect(next.definitions[1]?.fields.map((field) => field.label)).toEqual(['count', 'step'])
+      expect(next.definitions[2]?.label).toBe('Speed')
+      expect(next.entities).toBe(part.entities)
+      expect(next.entities[0]?.components[1]?.fields).toEqual({ [F_COUNT]: 3 })
+    })
+
+    it('returns the same part for equal definitions', () => {
+      const { store, part } = start(sample())
+      expect(replace(store, part, sample().definitions)).toBe(part)
+    })
+
+    it('removes the value of a removed field and keeps the other component', () => {
+      const { store, part } = start(sample())
+      const next = replace(store, part, [{ ...colorType(), fields: [] }, counterType()])
+      expect(next.entities[0]?.components[0]?.fields).toEqual({})
+      expect(next.entities[0]?.components[1]).toBe(part.entities[0]?.components[1])
+      expect(next.entities[1]).toBe(part.entities[1])
+    })
+
+    it('removes the value of a field with a new type', () => {
+      const { store, part } = start(sample())
+      const counter = { ...counterType(), fields: [{ id: F_COUNT, label: 'count', type: 'string' as const }] }
+      const next = replace(store, part, [colorType(), counter])
+      expect(next.entities[0]?.components[1]?.fields).toEqual({})
+      expect(next.entities[1]?.components[0]?.fields).toEqual({})
+      expect(next.entities[0]?.components[0]).toBe(part.entities[0]?.components[0])
+    })
+
+    it('removes the value of a field with a new accept list in an asset', () => {
+      const model: Model = {
+        definitions: [imageType()],
+        entities: sample().entities.slice(0, 0),
+        assets: [imageAsset()],
+      }
+      const { store, part } = start(model)
+      const image = { ...imageType(), fields: [{ ...imageType().fields[0], accept: ['audio/*'] }] }
+      const next = replace(store, part, [image])
+      expect(next.assets[0]?.components[0]?.fields).toEqual({})
+      expect(next.entities).toBe(part.entities)
+    })
+
+    it('removes the value of a field with a new requires', () => {
+      const model: Model = {
+        definitions: [imageType(), pictureType()],
+        entities: [
+          {
+            id: E1,
+            enabled: true,
+            components: [{ id: K_COLOR, type: PICTURE, enabled: true, fields: { [F_USE]: A1 } }],
+          },
+        ],
+        assets: [imageAsset()],
+      }
+      const { store, part } = start(model)
+      const other = { ...pictureType(), fields: [{ ...pictureType().fields[0], requires: PICTURE }] }
+      const next = replace(store, part, [imageType(), other])
+      expect(next.entities[0]?.components[0]?.fields).toEqual({})
+    })
+
+    it('checks 2000 values against 2000 fields with work that grows linearly', () => {
+      const size = 2000
+      const ids = Array.from(
+        { length: size },
+        (_, index) => `fld_20000000-0000-4000-8000-${String(index).padStart(12, '0')}`,
+      )
+      const wide = {
+        id: COUNTER,
+        label: 'Wide',
+        fields: ids.map((id) => ({ id, label: 'f', type: 'number' as const })),
+      }
+      const model: Model = {
+        definitions: [wide],
+        entities: [
+          {
+            id: E1,
+            enabled: true,
+            components: [
+              {
+                id: K_COUNT,
+                type: COUNTER,
+                enabled: true,
+                fields: Object.fromEntries(ids.map((id, index) => [id, index])),
+              },
+            ],
+          },
+        ],
+        assets: [],
+      }
+      const { store, part } = start(model)
+      // Counts the elements that array searches scan outside the model check; a scan for each field would count size squared.
+      const scanned = (run: () => void): number => {
+        const names = ['find', 'findIndex', 'some', 'every', 'filter', 'includes', 'indexOf', 'lastIndexOf']
+        const proto = Array.prototype as unknown as Record<string, (...args: unknown[]) => unknown>
+        const originals = names.map((name) => proto[name])
+        let total = 0
+        names.forEach((name, at) => {
+          proto[name] = function (this: unknown[], ...args: unknown[]) {
+            if (!gate.checking) {
+              total += this.length
+            }
+            return originals[at]?.apply(this, args)
+          }
+        })
+        try {
+          run()
+        } finally {
+          names.forEach((name, at) => {
+            proto[name] = originals[at]
+          })
+        }
+        return total
+      }
+      let next: Model | undefined
+      const total = scanned(() => {
+        next = replace(store, part, [{ ...wide, label: 'Wider' }])
+      })
+      expect(total).toBeLessThan(size * 10)
+      expect(Object.keys(next?.entities[0]?.components[0]?.fields ?? {})).toHaveLength(size)
+    })
+
+    it('refuses a payload that is not an object', () => {
+      const { store, part } = start(sample())
+      expect(problemsOf(() => send(store, part, 'store/replace-definitions', 5))).toEqual([
+        { message: 'The payload is not an object', path: ['payload'] },
+      ])
+    })
+
+    it('refuses a payload with no list', () => {
+      const { store, part } = start(sample())
+      for (const payload of [{}, { definitions: 'x' }]) {
+        expect(problemsOf(() => send(store, part, 'store/replace-definitions', payload))).toEqual([
+          { message: 'The payload has no "definitions" list', path: ['payload', 'definitions'] },
+        ])
+      }
+    })
+
+    it('refuses a list with no type that a component has', () => {
+      const { store, part } = start(sample())
+      expect(problemsOf(() => replace(store, part, [counterType()]))).toEqual([
+        {
+          message: `Component ${K_COLOR} of Entity ${E1} has the type "${COLOR}", which is not defined`,
+          path: ['entities', 0, 'components', 0, 'type'],
+        },
+      ])
+    })
+  })
+
   describe('storeInputs', () => {
+    it('makes the input replace-definitions', () => {
+      expect(storeInputs('product').replaceDefinitions({ definitions: [colorType()] })).toEqual({
+        type: 'product/replace-definitions',
+        payload: { definitions: [colorType()] },
+      })
+    })
+
     it('makes the six inputs', () => {
       const inputs = storeInputs('product')
       expect(inputs.removeComponentType({ componentType: COLOR })).toEqual({

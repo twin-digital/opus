@@ -53,6 +53,13 @@ describe('the system prompt', () => {
     expect(named.filter((name) => !TOOL_NAMES.includes(name))).toEqual([])
   })
 
+  it('does not hold the sentence that sets the live values back', async () => {
+    const prompt = await readSystemPrompt()
+    expect(prompt).not.toContain(
+      '`addComponentType`, `addField`, `addComponent`, and `removeComponent` set the live values of a running product back to their authored values. Tell the designer before you call one of them.',
+    )
+  })
+
   it('gives the rules of the agent', async () => {
     const prompt = await readSystemPrompt()
     expect(prompt).toMatch(/only through the tools/)

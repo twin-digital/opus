@@ -913,3 +913,69 @@ describe('a store with a byte index in a hub', () => {
     expect(two.hub.read().bytes).toEqual(one.hub.read().bytes)
   })
 })
+
+describe('replace-definitions in a hub', () => {
+  const SPEED = 'ct_10000000-0000-4000-8000-0000000000aa'
+  const F_COLOR = 'fld_10000000-0000-4000-8000-0000000000cc'
+  const COLOR_TYPE = 'ct_10000000-0000-4000-8000-0000000000dd'
+  const counter = { id: CT, label: 'AppBar', fields: [{ id: FLD, label: 'title', type: 'string' as const }] }
+  const colorDefinition = {
+    id: COLOR_TYPE,
+    label: 'Color',
+    fields: [{ id: F_COLOR, label: 'color', type: 'string' as const }],
+  }
+  const colorModel: Model = {
+    assets: [],
+    definitions: [counter, colorDefinition],
+    entities: [
+      {
+        id: ENT,
+        enabled: true,
+        components: [
+          { id: C1, type: CT, enabled: true, fields: { [FLD]: 'Wishem' } },
+          { id: C2, type: COLOR_TYPE, enabled: true, fields: { [F_COLOR]: '#1d4ed8' } },
+        ],
+      },
+    ],
+  }
+  const startColor = () => {
+    const hub = createHub({
+      subsystems: [createStore({ model: colorModel })],
+      checkpointInterval: 50,
+      recordLimit: 100,
+    })
+    const form = hub.attach({ id: 'form', kind: 'input' })
+    hub.start()
+    return { hub, form }
+  }
+  const partOf = (hub: { read: () => Record<string, unknown> }) => hub.read().store as Model
+
+  it('restores the definitions with a rewind', async () => {
+    const { hub, form } = startColor()
+    await form.submit(storeInputs().setField({ component: C1, field: FLD, value: 'Live' }))
+    const result = await form.submit(
+      storeInputs().replaceDefinitions({
+        definitions: [counter, colorDefinition, { id: SPEED, label: 'Speed', fields: [] }],
+      }),
+    )
+    expect(result).toEqual({ ok: true, seq: 2 })
+    expect(partOf(hub).definitions.map((definition) => definition.id)).toEqual([CT, COLOR_TYPE, SPEED])
+    expect(await form.submit(hubInputs.rewind(1))).toMatchObject({ ok: true })
+    expect(partOf(hub).definitions.map((definition) => definition.id)).toEqual([CT, COLOR_TYPE])
+    expect(partOf(hub).entities[0]?.components[0]?.fields[FLD]).toBe('Live')
+  })
+
+  it('records the input and a replay gives the same part', async () => {
+    const { hub, form } = startColor()
+    await form.submit(storeInputs().setField({ component: C1, field: FLD, value: 'Live' }))
+    await form.submit(storeInputs().replaceDefinitions({ definitions: [counter, { ...colorDefinition, fields: [] }] }))
+    expect(hub.record().map((input) => input.type)).toEqual(['store/set-field', 'store/replace-definitions'])
+    const replay = createHub({
+      subsystems: [createStore({ model: colorModel })],
+      record: { start: { seq: 0, state: { store: colorModel } }, inputs: hub.record() },
+    })
+    expect(partOf(replay)).toEqual(partOf(hub))
+    expect(partOf(replay).entities[0]?.components[0]?.fields[FLD]).toBe('Live')
+    expect(partOf(replay).entities[0]?.components[1]?.fields).toEqual({})
+  })
+})
