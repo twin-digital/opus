@@ -1,4 +1,11 @@
-import { isBytesHash, type Asset, type ComponentTypeDefinition, type Id, type Model } from '@thrashplay/wishem-core'
+import {
+  isBytesHash,
+  type Asset,
+  type ComponentTypeDefinition,
+  type FieldDefinition,
+  type Id,
+  type Model,
+} from '@thrashplay/wishem-core'
 import { shortId } from './entity-name.js'
 
 export interface AssetItem {
@@ -25,7 +32,19 @@ export const assetLabel = (asset: Asset, definitions: readonly ComponentTypeDefi
 }
 
 /**
- * The number of `asset` values that name each ID, in the components of the entities and of the assets.
+ * The label of the asset and its short ID, for example `Image, Sound · a_5f0e1d2c`.
+ */
+export const assetText = (asset: Asset, definitions: readonly ComponentTypeDefinition[]): string =>
+  `${assetLabel(asset, definitions)} · ${shortId(asset.id)}`
+
+/**
+ * True when the field has no `requires`, or the asset has a component of the required type.
+ */
+export const meetsRequirement = (asset: Asset, field: FieldDefinition): boolean =>
+  typeof field.requires !== 'string' || asset.components.some((component) => component.type === field.requires)
+
+/**
+ * The number of `asset` values and `asset-list` items that name each ID, in the components of the entities and of the assets.
  *
  * A disabled component counts. A value under a field that the definition does not have does not count.
  */
@@ -36,8 +55,12 @@ export const assetUses = (model: Model): Map<Id, number> => {
       const definition = model.definitions.find(({ id }) => id === component.type)
       for (const field of definition?.fields ?? []) {
         const value = component.fields[field.id]
-        if (field.type === 'asset' && typeof value === 'string') {
-          uses.set(value, (uses.get(value) ?? 0) + 1)
+        const named =
+          field.type === 'asset' && typeof value === 'string' ? [value]
+          : field.type === 'asset-list' && Array.isArray(value) ? (value as readonly Id[])
+          : []
+        for (const id of named) {
+          uses.set(id, (uses.get(id) ?? 0) + 1)
         }
       }
     }

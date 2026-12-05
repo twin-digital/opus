@@ -25,7 +25,8 @@
         "code": "import type { Handlers } from './Hold.script.gen.js'\n\nexport default {\n  'time/advance': () => undefined,\n} satisfies Handlers\n",
         "sidecar": {
           "componentType": "ct_c3a7dd89-41cb-4497-bd4f-d1ccb03bdc93"
-        }
+        },
+        "wish": "The sprite holds still."
       }
     }
   ],

@@ -1,6 +1,6 @@
 # Wishem workbench: guide for the designer
 
-This guide shows how to install the Wishem workbench, how to make a project and start the workbench, how to build your product, how to run a build, how to get a new version, and how to remove it.
+This guide shows how to install the Wishem workbench, the path from a first wish to a played game, how to make a project and start the workbench, how to build your product, how to run a build, how to get a new version, and how to remove it.
 
 ## What you need
 
@@ -25,6 +25,43 @@ If npm stops with `EACCES`, the global folder of npm is not writable. Use one of
 
 - Install Node.js with a version manager, or with the installer of Node.js for Windows or macOS. The global folder is then writable and the command needs no `sudo`.
 - Add `--prefix <folder>` to the command. Add `<folder>/bin` to your path.
+
+## From a wish to a played game
+
+This is the path of a first game. Each step has its own section.
+
+1. Make a project: `wishem new my-game` (see "Make a project").
+2. Start the workbench: `cd my-game && wishem workbench`. Open the address after `workbench at` in a web browser (see "Start the workbench").
+3. Make a wish: type it in the prompt box of the region `Wishes` and press Enter (see "Make a wish"). A wish needs the Claude command (see "What the agent needs"). Ask for a game that has a view.
+4. Press `Run` in the region `Run`. The stage shows the game. When the game has no React view, the stage shows `The product has no React views.`
+5. Play in the stage. If an input does nothing, see "A click in the stage does nothing". Change the game with more wishes.
+6. Build the game: run `wishem build` with `--out build/my-game` (see "Build your product"). When the game has no React view, the build stops with `wishem: the folder <path> holds no React view`.
+7. Run the build (see "Run a build"). To give the game to a player, give the archive `build/my-game.tar.gz`.
+
+The commands, in order. The command `wishem workbench` keeps running:
+
+```bash
+wishem new my-game
+cd my-game
+wishem workbench
+```
+
+In a second terminal, in the project folder:
+
+```bash
+wishem build --product product/model --product-scripts ./product/scripts \
+  --product-views product/views/react --name my-game --out build/my-game
+cd build/my-game
+node run.mjs
+```
+
+The section "Run a build" tells how a built game starts.
+
+Three limits can stop you on this path.
+
+- A wish that ends as `Stopped` with the line `No change was made.` changed nothing, so there is nothing to undo. Send the wish again, or send a changed wish.
+- A second build to the same `--out` stops. Add `--replace`, or select another `--out` (see "Build again").
+- The stage takes only input that a view sends with `wishem.send`. The message `The stage takes only custom events. Ask the agent to use a custom event for this input.` shows below the stage for each other input (see "A click in the stage does nothing").
 
 ## Make a project
 
@@ -118,7 +155,7 @@ The region `Wishes` is the dock at the bottom of the page. It has the header wit
 
 Type a wish in the prompt box. Press Enter to send it. Press Shift+Enter to make a new line. A wish can ask for a change to your game or to the workbench.
 
-While the agent works, the prompt box is locked and shows `Stop`. The turn shows the name of each tool that the agent calls. Press `Stop` to end the wish. The changes that the wish made stay. The turn shows `Stopped` and the line `<n> change stays. Undo removes it.` One undo removes them.
+While the agent works, the prompt box is locked and shows `Stop`. The turn shows the name of each tool that the agent calls. Press `Stop` to end the wish. The changes that the wish made stay. The turn shows `Stopped` and the line `<n> change stays. Undo removes it.` One undo removes them. When the agent made no change before the stop, the line is `No change was made.` There is then nothing to undo: send the wish again, or send a changed wish.
 
 When the wish ends, the turn shows the reply of the agent. The reply has these parts:
 
@@ -147,12 +184,12 @@ The status of the script is one of these:
 
 - `No script`: the type has no script.
 - `From wish`: a wish wrote the code last, for the stored wish that the sidecar holds now.
-- `Hand-written`: a person changed the code after the last wish, the stored wish changed and no wish wrote the code for it, or no wish wrote the code.
+- `Hand-written`: a person changed the code after the last wish, a wish from the wish box changed a script that has a stored wish of the designer or no stored wish, the stored wish changed and no wish wrote the code for it, or no wish wrote the code.
 - `Error`: a handler of the script threw an error. The panel shows the callout `Script error` with the text of the error.
 
 The panel has two tabs. Use the arrow keys to move between them.
 
-- `Wish` shows the stored wish in a prompt box. Change the text and press Enter or `Make a wish`. The agent then writes the script from that text. A type with no script gets a new script. The agent can also write the stored wish of a component type that it adds. The panel then shows the line `The agent wrote this wish.`
+- `Wish` shows the stored wish in a prompt box. Change the text and press Enter or `Make a wish`. The agent then writes the script from that text. A type with no script gets a new script. The agent writes the stored wish of a component type when a wish from the wish box adds or changes its script. The panel then shows the line `The agent wrote this wish.`
 - `Code` shows the file of the script and its code. You cannot change the code in the panel.
 
 A change of the text sends nothing. While a wish of the panel runs, the box shows `Stop`. While a different wish runs, the box is disabled with `A wish runs.`. Press `Undo last wish` in the dock to restore the earlier stored wish and the earlier code.
@@ -164,11 +201,13 @@ You add PNG files to your product with an import. Use one of these two ways:
 - Drag the files from your file manager and drop them on the page of the workbench.
 - Press `Import PNG` in the assets section and select the files.
 
-The assets section is below the list of entities in the product panel. It shows one item for each asset of your product: a thumbnail, the labels of the components, a short ID, and the number of uses. A use is a value of a field of the type `asset` that names the asset.
+The assets section is below the list of entities in the product panel. It shows one item for each asset of your product: a thumbnail, the labels of the components, a short ID, and the number of uses. A use is a value of a field of the type `asset` that names the asset, or an item of a field of the type `asset-list` that names it. Each item is one use.
 
 Each file gets one result in the assets section, above the list. A result says `Imported` or says why Wishem did not import the file. You can import up to 20 files at one time. Press `Clear results` to remove the results.
 
 Each import adds a new asset. The asset has no use. To use the asset, select it in the select of an `asset` field in the inspector. The asset file is `assets/<name>.png` in your product model folder. The name comes from the name of the file. If an asset file already holds the same bytes, the import writes no new file, and the new asset uses that file.
+
+A field of the type `asset-list` shows its assets as a list, each with a thumbnail. Select an asset below the list and press `Add` to add it at the end. Press `Remove` to remove an item. The list shows only the assets of the same model that have the component that the field requires.
 
 To undo an import, rewind (see "Undo"). The asset goes away. To change the image of an asset, save a new PNG over its file in `assets/`. The thumbnail changes with no reload.
 

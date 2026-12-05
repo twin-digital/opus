@@ -3168,3 +3168,154 @@ describe('createStore with a byte index', () => {
     expect(problems[0]?.message).toBe('The byte index "bytes" of the store "store" is not a part of the joined state')
   })
 })
+
+describe('the list inputs on an asset-list field', () => {
+  const IMG = 'ct_44444444-5555-4666-8777-888888888888'
+  const GEN = 'ct_99999999-aaaa-4bbb-8ccc-dddddddddddd'
+  const BYTES = 'fld_66666666-7777-4888-8999-aaaaaaaaaaaa'
+  const OUTPUTS = 'fld_bbbbbbbb-cccc-4ddd-8eee-ffffffffffff'
+  const H1 = 'sha256-e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855'
+  const FIRST = 'a_5f0e1d2c-3b4a-4c5d-9e8f-7a6b5c4d3e2f'
+  const SECOND = 'a_6a1f2e3d-4c5b-4d6e-8f9a-0b1c2d3e4f5a'
+  const THIRD = 'a_7b2a3f4e-5d6c-4e7f-8a0b-1c2d3e4f5a6b'
+  const BARE = 'a_8c3b4a5f-6e7d-4f80-9b1c-2d3e4f5a6b7c'
+  const NONE = 'a_00000000-0000-4000-8000-000000000000'
+  const CG = 'c_2a1f0e9d-8c7b-4a6f-9e5d-4c3b2a1f0e9d'
+  const CI1 = 'c_9d8c7b6a-5f4e-4d3c-8b2a-1f0e9d8c7b6a'
+  const CI2 = 'c_0e9d8c7b-6a5f-4e4d-9c3b-2a1f0e9d8c7b'
+  const CI3 = 'c_1f0e9d8c-7b6a-4f5e-8d4c-3b2a1f0e9d8c'
+
+  const imageAsset = (id: string, component: string) => ({
+    id,
+    enabled: true,
+    components: [{ id: component, type: IMG, enabled: true, fields: { [BYTES]: H1 } }],
+  })
+  const listModel = (outputs?: string[], requires?: string): Model => ({
+    definitions: [
+      { id: IMG, label: 'Image', fields: [{ id: BYTES, label: 'bytes', type: 'bytes', accept: ['image/*'] }] },
+      {
+        id: GEN,
+        label: 'Generator',
+        fields: [
+          { id: OUTPUTS, label: 'outputs', type: 'asset-list', ...(requires === undefined ? {} : { requires }) },
+        ],
+      },
+    ],
+    entities: [
+      {
+        id: ENT,
+        enabled: true,
+        components: [{ id: CG, type: GEN, enabled: true, fields: outputs === undefined ? {} : { [OUTPUTS]: outputs } }],
+      },
+    ],
+    assets: [
+      imageAsset(FIRST, CI1),
+      imageAsset(SECOND, CI2),
+      imageAsset(THIRD, CI3),
+      { id: BARE, enabled: true, components: [] },
+    ],
+  })
+  const body = (reference: string) => ({ component: CG, field: OUTPUTS, reference })
+  const outputsOf = (part: Model) => part.entities[0]?.components[0]?.fields[OUTPUTS]
+  const problemsOf = (run: () => unknown) => refusal(run).problems
+
+  it('adds an asset at the end and keeps each asset as the same object', () => {
+    const store = createStore({ model: listModel([FIRST]) })
+    const next = send(store, store.initial, 'store/add-reference', body(SECOND))
+    expect(outputsOf(next)).toEqual([FIRST, SECOND])
+    expect(next.assets).toBe(store.initial.assets)
+    expect(frozenDeep(next)).toBe(true)
+  })
+
+  it('sets a list with the one ID when the field has no value', () => {
+    const store = createStore({ model: listModel() })
+    expect(outputsOf(send(store, store.initial, 'store/add-reference', body(FIRST)))).toEqual([FIRST])
+  })
+
+  it('accepts an ID that the list holds and gives the same part', () => {
+    const store = createStore({ model: listModel([FIRST, SECOND]) })
+    expect(send(store, store.initial, 'store/add-reference', body(FIRST))).toBe(store.initial)
+  })
+
+  it('refuses an asset with no required component and keeps the part', () => {
+    const store = createStore({ model: listModel([FIRST], IMG) })
+    const problems = problemsOf(() => send(store, store.initial, 'store/add-reference', body(BARE)))
+    expect(problems).toHaveLength(1)
+    expect(problems[0]?.message).toBe(
+      `Entity ${ENT} has the field "outputs" of "Generator", which has an item at the index 1 that refers to the asset "${BARE}", which has no component of the type "Image"`,
+    )
+    expect(outputsOf(store.initial)).toEqual([FIRST])
+  })
+
+  it('refuses an ID that no asset has and names the ID', () => {
+    const store = createStore({ model: listModel([FIRST]) })
+    expect(problemsOf(() => send(store, store.initial, 'store/add-reference', body(NONE)))).toEqual([
+      { message: `No asset has the ID "${NONE}"`, path: ['payload', 'reference'] },
+    ])
+  })
+
+  it('refuses the ID of an entity with a problem at payload.reference', () => {
+    const store = createStore({ model: listModel([FIRST]) })
+    expect(problemsOf(() => send(store, store.initial, 'store/add-reference', body(ENT)))).toEqual([
+      { message: `No asset has the ID "${ENT}"`, path: ['payload', 'reference'] },
+    ])
+  })
+
+  it('removes an asset, keeps the order, and keeps the asset in the model', () => {
+    const store = createStore({ model: listModel([FIRST, SECOND, THIRD]) })
+    const next = send(store, store.initial, 'store/remove-reference', body(SECOND))
+    expect(outputsOf(next)).toEqual([FIRST, THIRD])
+    expect(next.assets).toBe(store.initial.assets)
+  })
+
+  it('keeps [] after the last removal', () => {
+    const store = createStore({ model: listModel([FIRST]) })
+    expect(outputsOf(send(store, store.initial, 'store/remove-reference', body(FIRST)))).toEqual([])
+  })
+
+  it('accepts a removal of an ID that the list does not hold and gives the same part', () => {
+    const store = createStore({ model: listModel([FIRST]) })
+    expect(send(store, store.initial, 'store/remove-reference', body(SECOND))).toBe(store.initial)
+  })
+
+  it('names both list types for a field of a different type', () => {
+    const store = createStore({ model: workbench() })
+    const problems = problemsOf(() =>
+      send(store, store.initial, 'store/add-reference', { component: C1, field: FLD, reference: ENT }),
+    )
+    expect(problems).toEqual([
+      {
+        message: 'The field "title" does not have the type "reference-list" or "asset-list"',
+        path: ['payload', 'field'],
+      },
+    ])
+  })
+
+  it('refuses remove-asset of an asset in a list, and accepts it after the removal from the list', () => {
+    const store = createStore({ model: listModel([FIRST]) })
+    const problems = problemsOf(() => send(store, store.initial, 'store/remove-asset', { asset: FIRST }))
+    expect(problems).toEqual([
+      {
+        message: `Entity ${ENT} has the field "outputs" of "Generator", which has an item at the index 0 that refers to the asset "${FIRST}", and no asset has that ID`,
+        path: ['entities', 0, 'components', 0, 'fields', OUTPUTS, 0],
+      },
+    ])
+    const emptied = send(store, store.initial, 'store/remove-reference', body(FIRST))
+    expect(send(store, emptied, 'store/remove-asset', { asset: FIRST }).assets.map((asset) => asset.id)).toEqual([
+      SECOND,
+      THIRD,
+      BARE,
+    ])
+  })
+
+  it('refuses remove-component of the only required component of a listed asset', () => {
+    const store = createStore({ model: listModel([FIRST], IMG) })
+    const problems = problemsOf(() => send(store, store.initial, 'store/remove-component', { component: CI1 }))
+    expect(problems).toEqual([
+      {
+        message: `Entity ${ENT} has the field "outputs" of "Generator", which has an item at the index 0 that refers to the asset "${FIRST}", which has no component of the type "Image"`,
+        path: ['entities', 0, 'components', 0, 'fields', OUTPUTS, 0],
+      },
+    ])
+  })
+})

@@ -34,24 +34,25 @@ The ID of a component is unique in the whole model.
 
 ## The field types
 
-A field has one of eight types. The type of the field decides which values the field can hold.
+A field has one of nine types. The type of the field decides which values the field can hold.
 
-| Type             | Value                                                             |
-| ---------------- | ----------------------------------------------------------------- |
-| `string`         | Text.                                                             |
-| `number`         | A number.                                                         |
-| `boolean`        | `true` or `false`.                                                |
-| `reference`      | The ID of an entity of the model.                                 |
-| `reference-list` | A list of entity IDs, with no ID two times. The order is a value. |
-| `bytes`          | A content hash: `sha256-` and 64 hexadecimal digits in lowercase. |
-| `asset`          | The ID of an asset of the model.                                  |
-| `component`      | The ID of a component of an entity or of an asset.                |
+| Type             | Value                                                                         |
+| ---------------- | ----------------------------------------------------------------------------- |
+| `string`         | Text.                                                                         |
+| `number`         | A number.                                                                     |
+| `boolean`        | `true` or `false`.                                                            |
+| `reference`      | The ID of an entity of the model.                                             |
+| `reference-list` | A list of entity IDs, with no ID two times. The order is a value.             |
+| `bytes`          | A content hash: `sha256-` and 64 hexadecimal digits in lowercase.             |
+| `asset`          | The ID of an asset of the model.                                              |
+| `asset-list`     | A list of asset IDs of the model, with no ID two times. The order is a value. |
+| `component`      | The ID of a component of an entity or of an asset.                            |
 
-A `reference-list` value of `[]` is a correct value. It is different from a field with no value.
+A `reference-list` value of `[]` is a correct value. It is different from a field with no value. The same is true for an `asset-list` value of `[]`.
 
 A `bytes` field must have `accept`. The value of `accept` is a list of one media type or more, for example `["image/*"]`. Each item is `<type>/<subtype>`, `<type>/*`, or `*/*`, in lowercase. The model holds the hash, never the bytes. Only a `bytes` field has `accept`. The store refuses a `bytes` value whose hash has no entry in the byte index, and a value whose media type `accept` does not accept.
 
-An `asset` field can have `requires`. The value of `requires` is the ID of a component type. The asset that the field names must then have a component of that type. Only an `asset` field has `requires`.
+An `asset` field and an `asset-list` field can have `requires`. The value of `requires` is the ID of a component type. The asset that the field names, or each asset in the list, must then have a component of that type. Only an `asset` field, an `asset-list` field, and a `component` field have `requires`.
 
 ## The component field
 
