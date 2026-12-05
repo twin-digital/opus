@@ -143,7 +143,7 @@ The inputs `add-reference` and `remove-reference` on an `asset-list` field SHALL
 
 #### Scenario: A rewind after an add and a remove
 
-- **WHEN** a hub with a store applies `add-reference` of `second` to a list that holds `first`, then `remove-reference` of `first`, and then `hub/rewind` to the sequence number of the `remove-reference`
+- **WHEN** a hub with a store applies `add-reference` of `second` to a list that holds `first`, then `remove-reference` of `first`, and then `hub/rewind` to the sequence number before the `remove-reference`
 - **THEN** the list holds the IDs of `first` and `second` in that order, which differs from the list `[second]` before the rewind
 
 #### Scenario: A replay

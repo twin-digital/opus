@@ -110,14 +110,14 @@ The definition of an `asset-list` field MAY have `requires`, the ID of a compone
 
 ### Requirement: The time of the validation grows with the size of the model
 
-The validation SHALL find the field definition of each value and the asset of each use in a time that does not grow with the number of fields of the type or with the number of assets.
+The validation SHALL find the field definition of each value and the asset of each use in a time that does not grow with the number of fields of the type or with the number of assets. When two fields of a component type have one ID, or two assets have one ID, the validation SHALL use the first one, and the messages SHALL be the same as before.
 
 #### Scenario: Many fields and many values
 
-- **WHEN** a test validates a model whose component type has 2000 fields and whose components hold 2000 values, with a spy that counts the items that each array search (`find`, `some`, `filter`, and the others) scans
-- **THEN** the count is less than 10 times 2000
+- **WHEN** a test calls `validateModel` for a model whose component type has 2000 fields and whose components hold 2000 values, with a spy that counts the items of each search (`find`, `some`, `filter`, `includes`, and the others) of an array with 100 items or more
+- **THEN** the count is less than 5 times 2000, and a search of the 2000 fields for each value counts 2000 times 2000
 
 #### Scenario: Many assets and many uses
 
-- **WHEN** a test validates a model with 2000 assets and 2000 `asset-list` items that name them, with the same spy
-- **THEN** the count is less than 10 times 2000
+- **WHEN** a test calls `validateModel` for a model with 2000 assets and 2000 uses that name them (one test with `asset` values, and one with `asset-list` items), with the same spy
+- **THEN** the count is less than 5 times 2000, and a search of the 2000 assets for each use counts 2000 times 2000

@@ -9,6 +9,11 @@ The storage subsystem of the store `store` SHALL keep the assets of the model of
 - **WHEN** the workbench runs with a product, a client puts an image with the target `workbench`, and adds an asset of the workbench whose `Image` component holds the hash
 - **THEN** `state.json` of the model folder of the workbench holds the asset, `assets/` of that folder holds one file with the bytes, `asset-files.json` names the file, `.wishem/blobs/<hash>` holds the bytes, and the product folder does not change
 
+#### Scenario: A workbench with no product
+
+- **WHEN** the workbench runs with no product folder, a client puts an image with the target `workbench`, and adds an asset of the workbench whose `Image` component holds the hash
+- **THEN** `state.json` of the model folder of the workbench holds the asset, `assets/` of that folder holds one file with the bytes, `asset-files.json` names the file, `.wishem/blobs/<hash>` holds the bytes, and the workbench makes no product folder
+
 #### Scenario: A restart
 
 - **WHEN** the workbench stops and starts again with the same folders

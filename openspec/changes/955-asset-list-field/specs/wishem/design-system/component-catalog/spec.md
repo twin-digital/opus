@@ -16,9 +16,24 @@ The list control of an `asset-list` field SHALL use the list control of a list o
 
 ### Requirement: The style guide shows the field row of a list of assets
 
-The components section SHALL show, in light mode and in dark mode, the specimens "Field row, asset list" (two items with images, one option), "Field row, asset list, empty", "Field row, asset list, no value", "Field row, asset list, saving", and "Field row, asset list, not saved". The specimens SHALL use images of `data:` URLs.
+The components section SHALL show the field row of a list of assets in each state of its list control, in light mode and in dark mode. The specimens SHALL use images of `data:` URLs.
+
+#### Scenario: The states with a value
+
+- **WHEN** a person opens the components section
+- **THEN** it shows the specimens "Field row, asset list" (two items with images, one option), "Field row, asset list, saving", "Field row, asset list, not saved", and "Field row, asset list, disabled" (no change function, each control disabled)
+
+#### Scenario: The states with no item
+
+- **WHEN** a person opens the components section
+- **THEN** it shows the specimens "Field row, asset list, empty" and "Field row, asset list, no value"
+
+#### Scenario: The states of the thumbnails
+
+- **WHEN** a person opens the components section
+- **THEN** it shows the specimen "Field row, asset list, thumbnail states" with an item with no image, an item whose thumbnail is not shown, and an item whose thumbnail is loading
 
 #### Scenario: The specimens of a list of assets
 
 - **WHEN** a person opens the components section
-- **THEN** it shows each specimen, axe finds no violation in light mode and in dark mode, and the page requests nothing from a different host
+- **THEN** the screenshot of the group `product` holds the seven specimens, axe finds no violation in light mode and in dark mode, and the page requests nothing from a different host
