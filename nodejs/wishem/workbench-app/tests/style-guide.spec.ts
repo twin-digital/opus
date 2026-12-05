@@ -1,7 +1,9 @@
 import AxeBuilder from '@axe-core/playwright'
 import { expect, test, type Locator, type Page } from '@playwright/test'
 
-const sections = ['principles', 'tokens', 'typography', 'components'] as const
+const sections = ['principles', 'tokens', 'typography'] as const
+/** The groups of specimens of the components section. Each has the test id `components-<group>-<theme>`. */
+const groups = ['forms', 'panels', 'product', 'assets', 'run', 'tabs', 'type-panel', 'wish-box'] as const
 const themes = ['light', 'dark'] as const
 
 const GROUND = { light: 'rgb(247, 247, 250)', dark: 'rgb(18, 18, 34)' }
@@ -64,26 +66,34 @@ test.beforeEach(async ({ page }) => {
   await page.evaluate(async () => document.fonts.ready)
 })
 
+const checkScreenshotAndAccessibility = (id: string) => {
+  test(`${id}: screenshot`, async ({ page }) => {
+    await imagesLoaded(page, id)
+    await isolate(page, id)
+    await fitViewport(page, id)
+    await expect(page.getByTestId(id)).toHaveScreenshot(`${id}.png`)
+  })
+
+  test(`${id}: accessibility`, async ({ page }) => {
+    const results = await new AxeBuilder({ page })
+      .include(`[data-testid="${id}"]`)
+      // Base UI draws these focus guards in an open menu. They are hidden and focusable by design.
+      .exclude('[data-base-ui-focus-guard]')
+      .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])
+      .analyze()
+    expect(results.violations).toEqual([])
+  })
+}
+
 for (const section of sections) {
   for (const theme of themes) {
-    const id = `${section}-${theme}`
+    checkScreenshotAndAccessibility(`${section}-${theme}`)
+  }
+}
 
-    test(`${id}: screenshot`, async ({ page }) => {
-      await imagesLoaded(page, id)
-      await isolate(page, id)
-      await fitViewport(page, id)
-      await expect(page.getByTestId(id)).toHaveScreenshot(`${id}.png`)
-    })
-
-    test(`${id}: accessibility`, async ({ page }) => {
-      const results = await new AxeBuilder({ page })
-        .include(`[data-testid="${id}"]`)
-        // Base UI draws these focus guards in an open menu. They are hidden and focusable by design.
-        .exclude('[data-base-ui-focus-guard]')
-        .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])
-        .analyze()
-      expect(results.violations).toEqual([])
-    })
+for (const group of groups) {
+  for (const theme of themes) {
+    checkScreenshotAndAccessibility(`components-${group}-${theme}`)
   }
 }
 

@@ -559,6 +559,8 @@ A new component goes in the Components section of the style guide, in each of it
 
 A state that a person uses has a row in `src/components/state-contrast.test.ts`. The row gives the foreground and the background of the text. The test calculates the contrast ratio from `tokens.css` in each theme. It fails when the ratio is less than 4.5, and it names the state and the theme. The `Section` of the style guide has the prop `stacked`, which draws the two scopes one above the other. The components section uses it.
 
+The components section holds `SpecimenGroup` elements. Each group has the test id `components-<group>-<theme>`, its own screenshot test, and its own accessibility test. The groups are `forms`, `panels`, `product`, `assets`, `run`, `tabs`, `type-panel`, and `wish-box`. A new specimen goes in a group, or in a new group when the group is about 10000 pixels high.
+
 ### Add a token
 
 1. Add the custom property to `src/styles/tokens.css`. Write the value one time.

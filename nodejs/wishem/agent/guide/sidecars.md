@@ -11,7 +11,7 @@ The file is `<Name>.script.json`, next to `<Name>.ts` in the folder of the scrip
   "componentType": "ct_6af38bd9-a91d-49d9-9370-fa4e6c04769d",
   "props": { "count": "fld_ef085a2e-22ef-4409-bac4-9cd5648d0705" },
   "wish": { "text": "Count up at each tick.", "by": "designer" },
-  "wishCode": "fnv1a64-72196dd74696f764"
+  "wishCode": "fnv1a64-510c4d99034e8332"
 }
 ```
 

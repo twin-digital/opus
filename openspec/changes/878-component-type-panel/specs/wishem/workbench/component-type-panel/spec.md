@@ -160,7 +160,7 @@ The focus order SHALL be: `Back to the product panel`, the selected tab, then th
 
 ### Requirement: The layout of the panel
 
-At 1280 by 720 pixels, the panel SHALL take the width of the product panel beside the run area, and the code region SHALL scroll inside a maximum height. At 320 pixels, the rows SHALL show the name above the value, and no part SHALL need a horizontal scroll of the page; a long code line SHALL scroll inside the code region.
+At 1280 by 720 pixels, the panel SHALL take the width of the product panel beside the run area, and the code region SHALL scroll inside a maximum height. When the panel is less than 30rem wide, the rows SHALL show the name above the value, and no part SHALL need a horizontal scroll of the page; a long code line SHALL scroll inside the code region.
 
 #### Scenario: A narrow viewport
 

@@ -32,7 +32,7 @@ A sidecar can hold two more keys. The load of a script ignores both.
 
 ```json
 {
-  "wish": { "text": "Flicker between warm colors, two times a second.", "by": "designer" },
+  "wish": { "text": "Change the color at each tick: blue, red, green, then yellow.", "by": "designer" },
   "wishCode": "fnv1a64-72196dd74696f764"
 }
 ```

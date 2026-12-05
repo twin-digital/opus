@@ -81,7 +81,9 @@ const List = ({ items }: { items: readonly string[] }) => (
 const BackButton = ({ onBack }: { onBack: () => void }) => (
   <div>
     <Button variant='quiet' onClick={onBack}>
-      <span aria-hidden='true'>‹ </span>
+      <span aria-hidden='true' className='mr-1'>
+        ‹
+      </span>
       Back to the product panel
     </Button>
   </div>

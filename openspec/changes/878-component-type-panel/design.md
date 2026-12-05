@@ -31,7 +31,7 @@ Sidecar keys (`scripts`, root entry):
 {
   "componentType": "ct_d85ac719-7dd0-45d8-bf98-0da9e6ab0512",
   "props": { "color": "fld_694d6cb2-97e8-444e-961e-aa76744837fb" },
-  "wish": { "text": "Flicker between warm colors, two times a second.", "by": "designer" },
+  "wish": { "text": "Change the color at each tick: blue, red, green, then yellow.", "by": "designer" },
   "wishCode": "fnv1a64-72196dd74696f764"
 }
 ```
@@ -298,7 +298,7 @@ Tab Code:
 │ │ import type { Handlers } from './Color.script.gen.js'     │   │
 ```
 
-At 320 pixels (one column; the run area is above the column): the header wraps; each row puts its name above the value (`grid-cols-1`, from 480 pixels `grid-cols-[6rem_minmax(0,1fr)]`); the tab list fits (two short tabs); the prompt box uses `minLines` 2; the code region scrolls in both axes inside its box; the page has no horizontal scroll.
+At 320 pixels (one column; the run area is above the column): the header wraps; each row puts its name above the value (`grid-cols-1`); when the list of rows is at least 30rem wide (container query `@min-[30rem]`), a row uses `grid-cols-[6rem_minmax(0,1fr)]`; the tab list fits (two short tabs); the prompt box uses `minLines` 2; the code region scrolls in both axes inside its box; the page has no horizontal scroll.
 
 Components (each new one in the style guide in each state of the catalog spec):
 
@@ -371,7 +371,7 @@ None. The keys are optional; a sidecar with no key gives `No script`/`Hand-writt
 | `@thrashplay/wishem-workbench-app`  | private   | minor | `Tabs`, the component type panel, e2e mode.                          |
 | `@thrashplay/wishem`                | private   | patch | Dependent.                                                           |
 
-Changesets: `878-01-stored-wish.md` (scripts minor, agent minor, sample-product patch, wishem patch), `878-02-type-panel.md` (workbench-app minor, wishem patch).
+Changesets: `878-01-stored-wish.md` (scripts minor, agent minor, sample-product patch, the ten dependents patch, wishem patch), `878-02-type-panel.md` (workbench-app minor, wishem patch).
 
 ## The test guide
 
@@ -388,7 +388,7 @@ The results are the results after the change; the plan ran no step (the behavior
 9. Send `wait` in the wish box, and look at the panel. Result: the box is disabled with `A wish runs.`. Press `Stop` in the dock.
 10. Make `Color.script.json` hold the stored wish of the spec scenario "A stored wish with HTML". Result: the box shows each character, the page has no new element, and the console has no error.
 11. Make the handler of `Color.ts` throw `Error: boom`, press Run. Result: the panel shows `ERROR` and the callout `The script Color failed at the event time/advance: Error: boom`.
-12. Stop the server and start it again with the same folders (`--model-copy`). Result: the status of `Sprite` is `FROM WISH`.
+12. Start the workbench with the start script and fixed folders, as `src/start.type-panel.guide.test.ts` does. Make the folders with `D=$(mktemp -d)`, then copy `sample-product/model` to `$D/model`, `sample-product/scripts` to `$D/scripts`, and `sample-product/views/react` to `$D/views`. Add the entity of `tests/fixtures/type-panel/entity.json` (a `Sprite` component) to `entities` in `$D/model/state.json`. Write the script of the fake claude command to `$D/fake.json`: the `calls` of the fixture `Hold still.` in `tests/fixtures/type-panel/scripts.json`, with `fixture` `success` and `record` `$D/record.json`. Run `cd nodejs/wishem/workbench-app && WISHEM_FAKE_CLAUDE=$D/fake.json node tests/start-fake.ts --product $D/model --product-scripts $D/scripts --product-views $D/views --port 0 --hub-port 0`, and open the address of the line `wishem: workbench at`. Select the entity with `Sprite`, press `Sprite`, type `Hold still.`, and press Enter. Result: `FROM WISH`. Press Ctrl+C in the terminal, run the same command again with the same `$D`, and open the new address. Select the same entity and press `Sprite`. Result: the status of `Sprite` is `FROM WISH`, and the box shows `Hold still.`
 13. The owner only, with approval (a real call of Anthropic, manual step): `wishem workbench` in a project of the sample product. Steps 3 to 5 of the Result of #870 with the real model: the code agrees with the new wish, the hand edit gives `Hand-written`, and the next `Make a wish` starts from the hand-written code and gives `From wish`.
 
 Automated forms: steps 1 to 11 in `workbench-app/tests/type-panel.guide.spec.ts` (Task 7), and a check of the scenario "A narrow viewport" at 320 by 720 pixels (the document `scrollWidth` is at most its `clientWidth`; the tabs, the box, and `Make a wish` are in view); step 12 in `src/start.type-panel.guide.test.ts` (Task 7, real processes, a restart). The start of a component-type wish with the Claude adapter and the fake command, and the restore of the stored wish by one undo: `src/start.type-panel.guide.test.ts` (Task 7). Hold points: the `applied` events, the entry of the wish in the part `agent`, the `onCodeSync` count of D10, the line `fake: waiting`. Each wait has its own limit of at least 3 times the expected time (15 s for a wish, 10 s for a sync), each under the test timeout. The Playwright file runs in serial mode with four tests, and each sets `test.setTimeout` above the sum of the limits of its waits: steps 1 to 6 (about 85 s of limits) 300 s; steps 7 to 9 (about 60 s) 240 s; steps 10 and 11 (about 20 s) 120 s; the narrow check 60 s. The real-process file has 400 s; each test kills each process it started, also on a failure (`untilNoProcess`). The tests with real processes run with Node.js 26 (the version of the repository). No test starts the real `claude`.

@@ -195,6 +195,16 @@ describe('ComponentTypePanel', () => {
     expect(onBack).toHaveBeenCalledTimes(1)
   })
 
+  it('keeps a space between the arrow and the text of the back button', () => {
+    draw({})
+    const back = Array.from(view.container.querySelectorAll('button')).find((b) =>
+      b.textContent.includes('Back to the product panel'),
+    )
+    const arrow = back?.querySelector('span[aria-hidden="true"]')
+    expect(arrow?.textContent).toBe('‹')
+    expect(arrow?.classList.contains('mr-1')).toBe(true)
+  })
+
   it('shows the working box with Stop', () => {
     const onStop = vi.fn()
     draw({ working: true, onStop })
