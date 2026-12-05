@@ -93,6 +93,11 @@ The architecture document SHALL hold a C4 component diagram of the page of the w
 - **WHEN** the product panel gets thumbnails with `bytesUrl`, posts files to `/import`, and sends `product/add-asset` through the input port
 - **THEN** the component diagram shows a relationship from the product panel to the workbench process with the label "Gets thumbnails, sends imported files [HTTP]", the relationship from the product panel to the client of the hub names `add-asset`, and the row of the product panel names the assets section
 
+#### Scenario: The Packages panel reads the part packages
+
+- **WHEN** the Packages tool reads the parts `packages`, `code`, and `product-code` through the output port, and sends `packages/add`, `packages/remove`, and `packages/install` through the input port
+- **THEN** the component diagram shows the Packages panel as a component with its relationship to the client of the hub, which names the three inputs, and its relationship to the catalog, and the text of the page says that the page has eleven components
+
 ### Requirement: The entity diagram of the model folder
 
 The architecture document SHALL hold an entity diagram of the model folder, in `nodejs/wishem/docs/architecture/entities-model-folder-light.svg` and `entities-model-folder-dark.svg`. The diagram SHALL show each entity of the model folder, its keys, and each relationship with its cardinality. The diagram SHALL apply to each model folder: the model folder of the workbench and the product folder have the same entities.
@@ -297,8 +302,13 @@ The architecture document SHALL hold a C4 container diagram of Wishem, in `nodej
 
 #### Scenario: The pnpm process installs the packages of a project
 
-- **WHEN** `wishem workbench` runs the pinned pnpm at the start
-- **THEN** the container diagram shows the container "pnpm process" (Container: Node.js, package `pnpm`), the store "Project packages" (Container: files), a relationship from the workbench process to the pnpm process with the label "Starts at the start [child process]", a relationship from the pnpm process to the project packages with the label "Installs [file system]", and a relationship from the pnpm process to "npm registry" with the label "Gets the packages [HTTPS]"
+- **WHEN** `wishem workbench` runs the pinned pnpm at the start, and the package storage runs it again after a change of the packages
+- **THEN** the container diagram shows the container "pnpm process" (Container: Node.js, package `pnpm`), the store "Project packages" (Container: files), a relationship from the workbench process to the pnpm process with the label "Starts at the start and after a change of the packages [child process]", a relationship from the pnpm process to the project packages with the label "Installs [file system]", and a relationship from the pnpm process to "npm registry" with the label "Gets the packages [HTTPS]"
+
+#### Scenario: The workbench process keeps the package files
+
+- **WHEN** the package storage of the workbench process reads, watches, and writes `pnpm-lock.yaml`, `workbench/package.json`, and `product/package.json`
+- **THEN** the container diagram shows a relationship from the workbench process to the project packages with the label "Reads, watches, and writes the package files [file system]", and a relationship from the designer to the project packages with the label "Edits package.json [text editor]"
 
 #### Scenario: A script process imports the packages of its side
 
@@ -624,3 +634,17 @@ The context diagram SHALL show the Claude command as an external system. The con
 
 - **WHEN** a wish runs
 - **THEN** the component diagram shows the agent subsystem inside the process boundary, with relationships to the workbench construct ("Reads the wishes, sends reports and rewinds"), to the tool server ("Opens and closes wish sessions"), and to the agent process ("Starts and stops [child process]")
+
+### Requirement: The diagrams show the package storage
+
+The component diagram of the workbench process SHALL show the package storage. The table of the components SHALL say that the storage sends a hand edit as an input, writes each change of the part `packages`, copies a replaced hand edit to `.wishem/replaced/`, and runs one install at a time.
+
+#### Scenario: The component diagram
+
+- **WHEN** the workbench runs for a project
+- **THEN** the component diagram of the workbench process shows the package storage, a relationship from it to the workbench construct with the label "Sends hand edits and install reports, reads the packages", and a relationship from it to the pnpm process with the label "Runs one install at a time [child process]"
+
+#### Scenario: The text of the document
+
+- **WHEN** a person reads the architecture document
+- **THEN** it says that the part `packages` holds the two `package.json` files and the lockfile, that a rewind writes them and installs again, that an install is not an input, and that the link refuses the inputs of the package storage
