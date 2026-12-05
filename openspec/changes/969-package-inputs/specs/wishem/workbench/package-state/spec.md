@@ -104,7 +104,7 @@ When the storage writes a package file over a text that came from a hand edit, o
 
 ### Requirement: A failed install shows the error
 
-When pnpm ends with an exit code that is not 0, does not end in 300 seconds, or does not start, the storage SHALL report `failed` with the message `pnpm ended with the exit code <n>.`, `The install did not end in 300 seconds.`, or `pnpm did not start: <message>.`, and the last 20 lines of pnpm that are not empty. The part SHALL keep its files, and the workbench SHALL keep running. The next change or `packages/install` SHALL install again. When the workbench gets a start install that a signal stopped, the first part SHALL have the status `failed` with the message `The install was stopped.` and no line. An install while the workbench runs that a signal stops SHALL send no report.
+When pnpm ends with an exit code that is not 0, does not end in 300 seconds, or does not start, the storage SHALL report `failed` with the message `pnpm ended with the exit code <n>.`, `The install did not end in 300 seconds.`, or `pnpm did not start: <message>.`, and the last 20 lines of pnpm that are not empty. The part SHALL keep its files, and the workbench SHALL keep running. The next change or `packages/install` SHALL install again. When a direct call of `startWorkbench` or `runWorkbench` gives the option `packages` with a start install that a signal stopped (`first` is `{ ok: false, stopped: true }`), the first part SHALL have the status `failed` with the message `The install was stopped.` and no line. `wishem workbench` starts no workbench after a stopped start install. An install while the workbench runs that a signal stops SHALL send no report.
 
 #### Scenario: A package that the registry does not have
 
@@ -118,12 +118,12 @@ When pnpm ends with an exit code that is not 0, does not end in 300 seconds, or 
 
 #### Scenario: A stopped install
 
-- **WHEN** the workbench gets a start install that a signal stopped
+- **WHEN** a script calls `startWorkbench` with `packages.first` `{ ok: false, stopped: true }`
 - **THEN** the first part has the status `failed` with the message `The install was stopped.` and no line
 
 ### Requirement: The storage checks each name, range, and workspace file before pnpm runs
 
-Before each install while the workbench runs, the storage SHALL check each dependency entry of both `package.json` files (`manifestProblems`), that `pnpm-workspace.yaml` holds no line that the workbench did not write, and that the root holds no `package.json`. With a problem, it SHALL start no pnpm and SHALL report `failed` with a message that names the file. The arguments of pnpm SHALL be `install`, the options of an install, and `--force` for a forced install, and no name or range.
+Before each install while the workbench runs, the storage SHALL check each dependency entry of both `package.json` files (`manifestProblems`), that `pnpm-workspace.yaml` holds no line that the workbench did not write, and that the root holds no `package.json`, no `package.json5`, and no `package.yaml`. With a problem, it SHALL start no pnpm and SHALL report `failed` with a message that names the file. The arguments of pnpm SHALL be `install`, the options of an install, and `--force` for a forced install, and no name or range.
 
 #### Scenario: A link range by hand
 
@@ -139,6 +139,11 @@ Before each install while the workbench runs, the storage SHALL check each depen
 
 - **WHEN** a person writes `package.json` in the root of the project, and a client sends `packages/install`
 - **THEN** no pnpm process starts, and the status is `failed` with a message that names `package.json` of the root
+
+#### Scenario: A package.yaml or package.json5 in the root
+
+- **WHEN** a person writes `package.yaml` or `package.json5` in the root of the project, and a client sends `packages/install`
+- **THEN** no pnpm process starts, and the status is `failed` with a message that names that file of the root
 
 #### Scenario: The arguments
 

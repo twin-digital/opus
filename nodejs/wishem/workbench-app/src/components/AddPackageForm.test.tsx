@@ -96,6 +96,7 @@ describe('AddPackageForm', () => {
     draw({ notice: 'Not added. The name is not valid.' })
     const notice = Array.from(view.container.querySelectorAll('p')).find((p) => p.textContent.includes('Not added.'))
     expect(notice?.className).toContain('text-danger-text')
+    expect(notice?.getAttribute('role')).toBe('alert')
   })
 
   it('disables each control and shows `Not connected` when disabled', () => {

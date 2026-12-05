@@ -21,7 +21,7 @@ When the page reads a part `packages`, the main area SHALL show the panel `Packa
 
 ### Requirement: Add package sends packages/add
 
-The panel SHALL have the fields `Name`, `Range` (first value `latest`), and `Side` (first value `Product`), and the button `Add package`. A problem of the name or the range (`wishem/core/packages`) SHALL show under its field, with no send. A correct form SHALL send `packages/add`, with the button loading until the outcome. An ok outcome SHALL empty the name and set the range to `latest`. A refused outcome SHALL show `Not added. <problem>` and keep the values. The panel SHALL ask for no approval.
+The panel SHALL have the fields `Name`, `Range` (first value `latest`), and `Side` (first value `Product`), and the button `Add package`. A problem of the name or the range (`wishem/core/packages`) SHALL show under its field, with no send. A correct form SHALL send `packages/add`, with the button loading until the outcome. An ok outcome SHALL empty the name and set the range to `latest`. A refused outcome SHALL show `Not added. <problem>` with `role='alert'` and keep the values. The panel SHALL ask for no approval.
 
 #### Scenario: A refused add
 
@@ -40,7 +40,7 @@ The panel SHALL have the fields `Name`, `Range` (first value `latest`), and `Sid
 
 ### Requirement: Remove first shows the scripts that import the package
 
-`Remove` on a row SHALL open a check below the row. The check SHALL list each script of the side (the paths `scripts/<file>` of the part `code` for the workbench and of the part `product-code` for the product) whose code imports the package, or `No script imports <name>.` Only `Remove` of the check SHALL send `packages/remove`. `Cancel` SHALL close the check and send nothing.
+The lists SHALL show the rows of `dependencies` and `devDependencies`, and no row of `optionalDependencies` or `peerDependencies`. `Remove` on a row SHALL open a check below the row. The check SHALL list each script of the side (the paths `scripts/<file>` of the part `code` for the workbench and of the part `product-code` for the product) whose code imports the package, or `No script imports <name>.` Only `Remove` of the check SHALL send `packages/remove`. `Cancel` SHALL close the check and send nothing.
 
 #### Scenario: A script imports the package
 
@@ -54,7 +54,7 @@ The panel SHALL have the fields `Name`, `Range` (first value `latest`), and `Sid
 
 ### Requirement: The panel shows the install state
 
-The header SHALL show the badge `Installed`, `Installing` (`pending` and `running`), `Needs install`, or `Install failed`. With `needed`, the panel SHALL show `A package file changed on the disk.` and `Install`, which sends `packages/install`. With `failed`, it SHALL show the callout `The install failed` with the message and the lines in mono. With `restart`, it SHALL show the info callout of the design ("UI") until the next install report.
+The header SHALL show the badge in an element with `role='status'`: `Installed`, `Installing` (`pending` and `running`), `Needs install`, or `Install failed`. With `needed`, the panel SHALL show `A package file changed on the disk.` and `Install`, which sends `packages/install`. With `failed`, it SHALL show the callout `The install failed` with the message and the lines in mono. With `restart`, it SHALL show the info callout of the design ("UI") until the next install report.
 
 #### Scenario: A changed version
 
@@ -96,7 +96,7 @@ The panel SHALL be in the scrolling column of the main area, after the product p
 
 ### Requirement: The panel with a keyboard
 
-Each control SHALL be reachable with Tab in this order: `Reinstall all`, `Install`, the `<pre>` of a failed install, each row of the two lists (`Remove`, and for an open check `Cancel` and `Remove`), `Name`, `Range`, `Side`, `Add package`. Enter in `Name` or `Range` SHALL send the form. When a check opens, the focus SHALL move to its `Cancel`. When it closes, the focus SHALL go back to the `Remove` of its row, or, when the row is gone, to the heading of its list.
+Each control SHALL be reachable with Tab in this order: `Reinstall all`, `Install`, the `<pre>` of a failed install, each row of the two lists (`Remove`, and for an open check `Cancel` and `Remove`), `Name`, `Range`, `Side`, `Add package`. Enter in `Name` or `Range` SHALL send the form. When a check opens, the focus SHALL move to its `Cancel`. When it closes, the focus SHALL go back to the `Remove` of its row, or, when the row is gone, to the heading of its list. When a person presses `Install` and the button leaves because the state is no longer `needed`, the focus SHALL move to the element of the badge.
 
 #### Scenario: Remove with a keyboard
 

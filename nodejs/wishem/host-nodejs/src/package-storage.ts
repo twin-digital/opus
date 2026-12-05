@@ -28,6 +28,7 @@ import { makeReplacedFolder } from './replace-file.js'
 
 const FILES: readonly PackageFile[] = ['workbench/package.json', 'product/package.json', 'pnpm-lock.yaml']
 const MANIFESTS = ['workbench/package.json', 'product/package.json'] as const
+const ROOT_MANIFESTS = ['package.json', 'package.json5', 'package.yaml'] as const
 const SIDES: readonly PackageSide[] = ['workbench', 'product']
 const DEFAULT_QUIET_MS = 50
 const INSTALL_TYPE = `${PACKAGES_ID}/install`
@@ -301,8 +302,10 @@ export const attachPackageStorage = (options: PackageStorageOptions): PackageSto
         return found
       }
     }
-    if (fs.existsSync(path.join(root, 'package.json'))) {
-      return 'package.json at the root of the project is not part of a workbench project. Remove the file, or restart the workbench to install it.'
+    for (const name of ROOT_MANIFESTS) {
+      if (fs.existsSync(path.join(root, name))) {
+        return `${name} at the root of the project is not part of a workbench project. Remove the file, or restart the workbench to install it.`
+      }
     }
     const workspace = readText(path.join(root, 'pnpm-workspace.yaml'))
     for (const line of workspace?.split('\n').map((text) => text.trimEnd()) ?? []) {

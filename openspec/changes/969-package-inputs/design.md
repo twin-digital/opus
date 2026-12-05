@@ -60,9 +60,9 @@ The character set has no `:`, `/`, `\`, `@`, `#`, quote, or control character, s
 The storage runs one job at a time. A job starts after an applied input when (a) the part files differ from `synced`, or (b) `install.status` is `pending`. A request (`packages/install` with its `force`, or a change) during a job goes into `queued`; one more job follows the job, with `force` when any request of `queued` had it. A job:
 
 1. Writes the part files (D3). Sets `basis` to the two `package.json` texts.
-2. Checks, in this order: (a) both texts with `manifestProblems`; (b) `<root>/package.json`; (c) `pnpm-workspace.yaml`. A problem reports `failed` (the part goes from `pending` to `failed`, with no `running`) and ends the job. No pnpm runs. The messages:
+2. Checks, in this order: (a) both texts with `manifestProblems`; (b) `<root>/package.json`, `<root>/package.json5`, and `<root>/package.yaml`; (c) `pnpm-workspace.yaml`. A problem reports `failed` (the part goes from `pending` to `failed`, with no `running`) and ends the job. No pnpm runs. The messages:
    - (a) `<side>/package.json has "<name>": "<range>". While the workbench runs, it installs only packages of the registry. Correct the file, or restart the workbench to install it.` (the first problem; a text that is not a JSON object gives the text of D1).
-   - (b) `package.json at the root of the project is not part of a workbench project. Remove the file, or restart the workbench to install it.` An existing file fails the check.
+   - (b) `<name> at the root of the project is not part of a workbench project. Remove the file, or restart the workbench to install it.` where `<name>` is `package.json`, `package.json5`, or `package.yaml`. The first existing file fails the check.
    - (c) `pnpm-workspace.yaml has the line "<line>", which the workbench did not write. Restore the file, or restart the workbench to install it.` The first non-empty line that is no comment and no line of `ConstructPackages.workspaceText` fails the check.
 3. Reports `running` (`force` when any request of the job had it), and calls `install({ force, signal })` (D6).
 4. Reads the three files. When the two `package.json` texts of the part still equal `basis`: sends `packages/lock` when the lockfile differs from the part, sets `synced` (D3), and reports `installed` (with `restart`) or `failed`, and `installed` versions. Otherwise it sends nothing of this install, sets `synced.lockfile` to the text that pnpm wrote, and goes back to step 1. A `package.json` text on the disk that differs from `basis` is a hand edit during the install: it goes as `packages/set-files` after the report.
@@ -94,7 +94,7 @@ After the report, the job starts again when `queued` holds a request. After a re
 
 ## Security
 
-- **Before any command:** the hub refuses a name, range, or side that D2 refuses, so the text never reaches the files or pnpm. The storage checks each entry of both files again before each install (D4 step 2), so a hand edit with a `link:`, `file:`, git, URL, or path range starts no pnpm while the workbench runs. The same check refuses a root `package.json` and a line of `pnpm-workspace.yaml` that the workbench did not write (`overrides`, `packageExtensions`, `patchedDependencies`).
+- **Before any command:** the hub refuses a name, range, or side that D2 refuses, so the text never reaches the files or pnpm. The storage checks each entry of both files again before each install (D4 step 2), so a hand edit with a `link:`, `file:`, git, URL, or path range starts no pnpm while the workbench runs. The same check refuses a root `package.json`, `package.json5`, or `package.yaml`, and a line of `pnpm-workspace.yaml` that the workbench did not write (`overrides`, `packageExtensions`, `patchedDependencies`).
 - **No option injection:** the arguments are a fixed list (D5).
 - **The rules of #968:** the pinned pnpm, `--ignore-scripts`, `--ignore-pnpmfile`, the layout options, `hoist=false`, no change of `pnpm-workspace.yaml` (the strict option, D5), the side rule, and `ensurePackageFolders` after each install.
 - **A link out of the project** after an install stops the workbench (D6). **The link** refuses the three inputs of the storage from a client, and the model refuses them from any other source.
@@ -287,7 +287,7 @@ stateDiagram-v2
   installed --> needed: set-files
   failed --> needed: set-files
   pending --> running: report (storage)
-  pending --> failed: bad range, root package.json, or workspace line (no pnpm)
+  pending --> failed: bad range, root manifest, or workspace line (no pnpm)
   running --> installed: report ok
   running --> failed: report failed
   running --> pending: add, remove, install during the install

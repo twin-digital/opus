@@ -112,6 +112,51 @@ describe('PackagesPanel', () => {
     expect(text().match(/No packages\./g)).toHaveLength(2)
   })
 
+  it('shows a Remove button only for dependencies and devDependencies rows', () => {
+    draw({
+      part: part({
+        files: {
+          'workbench/package.json': null,
+          'product/package.json': JSON.stringify({
+            dependencies: { noise: '^1.0.0' },
+            devDependencies: { png: '~2.1.0' },
+            optionalDependencies: { opt: '^1.0.0' },
+            peerDependencies: { peer: '^1.0.0' },
+          }),
+          'pnpm-lock.yaml': null,
+        },
+      }),
+    })
+    expect(button('Remove noise')).toBeDefined()
+    expect(button('Remove png')).toBeDefined()
+    expect(text()).not.toContain('opt')
+    expect(text()).not.toContain('peer')
+  })
+
+  it('announces the install state with role status', () => {
+    draw()
+    const status = view.container.querySelector('[data-slot="header"] [role="status"]')
+    expect(status?.textContent).toContain('Installed')
+  })
+
+  it('moves the focus to the install badge when Install leaves after a press', () => {
+    const { props } = draw({ part: part({ install: { status: 'needed' } }) })
+    const install = button('Install')
+    install?.focus()
+    expect(document.activeElement).toBe(install)
+    pressElement(install ?? view.container)
+    view.draw(<PackagesPanel {...props} part={part({ install: { status: 'pending' } })} />)
+    const status = view.container.querySelector('[data-slot="header"] [role="status"]')
+    expect(status?.textContent).toContain('Installing')
+    expect(document.activeElement).toBe(status)
+  })
+
+  it('moves no focus when the state leaves needed with no press of Install', () => {
+    const { props } = draw({ part: part({ install: { status: 'needed' } }) })
+    view.draw(<PackagesPanel {...props} part={part({ install: { status: 'installed' } })} />)
+    expect(document.activeElement).toBe(document.body)
+  })
+
   describe('the install state', () => {
     it('shows `Needs install` with the line and `Install`, which calls onInstall', () => {
       const { onInstall } = draw({ part: part({ install: { status: 'needed' } }) })

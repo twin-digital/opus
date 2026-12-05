@@ -357,6 +357,19 @@ describe('attachPackageStorage', { timeout: 60_000 }, () => {
       expect(part().install).toEqual({ status: 'installed' })
     })
 
+    it.each(['package.yaml', 'package.json5'])('starts no install for a %s in the root', async (name) => {
+      start()
+      write(root, name, 'x: link:../outside\n')
+      await person.submit(packagesInputs.install())
+      await until(() => part().install.status === 'failed', 'the root failure')
+      expect(part().install).toEqual({
+        status: 'failed',
+        message: `${name} at the root of the project is not part of a workbench project. Remove the file, or restart the workbench to install it.`,
+        lines: [],
+      })
+      expect(jobs).toHaveLength(1)
+    })
+
     it('starts no install for a package.json in the root, and for a changed workspace line', async () => {
       start()
       write(root, 'package.json', '{}\n')

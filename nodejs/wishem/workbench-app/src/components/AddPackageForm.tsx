@@ -111,7 +111,9 @@ export const AddPackageForm = ({
           Add package
         </Button>
         {notice !== undefined && notice !== '' ?
-          <p className='text-small break-words text-danger-text'>{notice}</p>
+          <p role='alert' className='text-small break-words text-danger-text'>
+            {notice}
+          </p>
         : disabled && <p className='text-small text-fg-muted'>Not connected</p>}
       </div>
     </form>

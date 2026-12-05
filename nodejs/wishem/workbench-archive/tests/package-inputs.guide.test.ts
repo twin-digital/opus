@@ -239,7 +239,7 @@ await test('the package inputs of a project, with bin/wishem.js and a local regi
   }
 
   const mark = async (): Promise<number> => {
-    const store = bar.read().store as { entities: { components: { fields: Record<string, unknown> }[] }[] }
+    const store = bar.read().store as { entities: { components: { fields: Record<string, string> }[] }[] }
     const title = store.entities[0].components[0].fields[TITLE_FIELD]
     const result = await bar.submit(
       storeInputs().setField({ component: APP_BAR_COMPONENT, field: TITLE_FIELD, value: title }),
@@ -418,7 +418,7 @@ await test('the package inputs of a project, with bin/wishem.js and a local regi
         'the check of Cross',
         checker.checkCode('script', 'Cross', code, sidecar, definitions as never[], { folder: scripts }),
         CHECK_MS,
-      )) as { problems: Problem[] }
+      )) as { problems: readonly Problem[] }
       const problem = checked.problems.find((entry) => (entry.message ?? '').includes('belongs to the workbench'))
       assert.ok(problem !== undefined, JSON.stringify(checked.problems))
       assert.equal(problem.line, 2)
@@ -494,7 +494,8 @@ await test('the package inputs of a project, with bin/wishem.js and a local regi
       const line = workbench.lines
         .slice(lines)
         .find((entry) => entry.startsWith('wishem: the rewind replaced hand edits of '))
-      assert.ok(line?.includes('product/package.json'), workbench.lines.slice(lines).join('\n'))
+      assert.ok(line !== undefined, workbench.lines.slice(lines).join('\n'))
+      assert.ok(line.includes('product/package.json'), line)
       assert.ok(line.includes(replaced), line)
 
       await install(() => bar.submit(hubInputs.rewind(after)))

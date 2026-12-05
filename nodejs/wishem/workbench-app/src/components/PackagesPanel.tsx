@@ -1,3 +1,4 @@
+import { useLayoutEffect, useRef } from 'react'
 import { manifestEntries, type PackageRef, type PackageSide, type PackagesPart } from '@thrashplay/wishem-core'
 import { AddPackageForm, type AddPackageFormValues } from './AddPackageForm.js'
 import { Button } from './Button.js'
@@ -43,7 +44,8 @@ const rowsOf = (part: PackagesPart, side: PackageSide): PackageRow[] | 'not-vali
   if (entries === undefined) {
     return part.files[`${side}/package.json`] === null ? [] : 'not-valid'
   }
-  const first = entries.filter((entry, index) => entries.findIndex((other) => other.name === entry.name) === index)
+  const removable = entries.filter((entry) => entry.field === 'dependencies' || entry.field === 'devDependencies')
+  const first = removable.filter((entry, index) => removable.findIndex((other) => other.name === entry.name) === index)
   return first.map((entry) => ({
     name: entry.name,
     range: entry.range,
@@ -53,8 +55,9 @@ const rowsOf = (part: PackagesPart, side: PackageSide): PackageRow[] | 'not-vali
 }
 
 /**
- * The Packages panel: the install state, the list of each side, and the form. It holds no state and reads no hub.
- * A page gives it the part and the page state.
+ * The Packages panel: the install state, the list of each side, and the form. It holds no hub state. A page gives it
+ * the part and the page state. The list shows `dependencies` and `devDependencies`. When a person presses `Install`
+ * and the button leaves, the focus moves to the install badge.
  */
 export const PackagesPanel = ({
   part,
@@ -74,19 +77,50 @@ export const PackagesPanel = ({
   onReinstall,
 }: PackagesPanelProps) => {
   const installing = part.install.status === 'pending' || part.install.status === 'running'
+  const badgeRef = useRef<HTMLDivElement>(null)
+  const installPressed = useRef(false)
+  const previousStatus = useRef(part.install.status)
+
+  useLayoutEffect(() => {
+    const before = previousStatus.current
+    previousStatus.current = part.install.status
+    if (before !== 'needed' || part.install.status === 'needed' || !installPressed.current) {
+      return
+    }
+    installPressed.current = false
+    const active = document.activeElement
+    if (active === null || active === document.body) {
+      badgeRef.current?.focus()
+    }
+  })
+
   return (
     <Panel
       title='Packages'
       headerEnd={
         <div className='flex flex-wrap items-center justify-end gap-2'>
-          <InstallBadge install={part.install} />
+          <div
+            ref={badgeRef}
+            role='status'
+            tabIndex={-1}
+            className='inline-flex rounded-sm st-focus-visible:outline-2 st-focus-visible:outline-offset-2 st-focus-visible:outline-maker-text'
+          >
+            <InstallBadge install={part.install} />
+          </div>
           <Button disabled={disabled || installing} onClick={onReinstall}>
             Reinstall all
           </Button>
         </div>
       }
     >
-      <InstallStatus install={part.install} disabled={disabled} onInstall={onInstall} />
+      <InstallStatus
+        install={part.install}
+        disabled={disabled}
+        onInstall={() => {
+          installPressed.current = true
+          onInstall()
+        }}
+      />
       {SIDES.map((side) => (
         <PackageList
           key={side}
