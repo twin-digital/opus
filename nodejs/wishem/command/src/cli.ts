@@ -18,7 +18,7 @@ import { describeCounts, formatProblem } from '@thrashplay/wishem-host-nodejs/fo
 
 const USAGE = [
   'usage: wishem start <folder> [--product <folder>] [--product-scripts <folder>] [--port <number>]',
-  '       wishem build --product <folder> --out <folder> [--product-scripts <folder>] [--product-views <folder>] [--godot-views <folder>] [--name <name>] [--step-ms <number>]',
+  '       wishem build --product <folder> --out <folder> [--product-scripts <folder>] [--product-views <folder>] [--godot-views <folder>] [--name <name>] [--step-ms <number>] [--replace]',
 ].join('\n')
 
 const errorText = (error: unknown) => (error instanceof Error ? error.message : String(error))
@@ -44,6 +44,7 @@ const OPTIONS = {
   name: { type: 'string' },
   'step-ms': { type: 'string' },
   out: { type: 'string' },
+  replace: { type: 'boolean' },
 } as const
 
 const START_OPTIONS: readonly string[] = ['port', 'product', 'product-scripts']
@@ -55,6 +56,7 @@ const BUILD_OPTIONS: readonly string[] = [
   'name',
   'step-ms',
   'out',
+  'replace',
 ]
 
 /** Exits with a usage error for the first option that the subcommand does not accept. */
@@ -117,6 +119,7 @@ const build = async (values: Values, positionals: string[]): Promise<void> => {
       name: values.name ?? path.basename(path.resolve(out)),
       stepMs,
       out: path.resolve(out),
+      replace: values.replace === true,
       log: say,
     })
     say(`wishem: build at ${result.folder}`)

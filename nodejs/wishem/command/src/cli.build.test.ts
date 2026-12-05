@@ -13,7 +13,7 @@ const VIEWS = path.join(sample, 'views', 'react')
 const SCRIPTS = path.join(sample, 'scripts')
 const START = 'usage: wishem start <folder> [--product <folder>] [--product-scripts <folder>] [--port <number>]'
 const BUILD =
-  '       wishem build --product <folder> --out <folder> [--product-scripts <folder>] [--product-views <folder>] [--godot-views <folder>] [--name <name>] [--step-ms <number>]'
+  '       wishem build --product <folder> --out <folder> [--product-scripts <folder>] [--product-views <folder>] [--godot-views <folder>] [--name <name>] [--step-ms <number>] [--replace]'
 const RUN_MS = 90_000
 // A refusal ends in less than 1 s.
 const QUICK_MS = 15_000
@@ -194,7 +194,28 @@ describe('wishem build (the real command)', () => {
       const result = await run(['build', '--product', MODEL, '--product-views', VIEWS, '--out', out], QUICK_MS)
 
       expect(result.code).toBe(1)
-      expect(result.stderr).toEqual([`wishem: ${out} exists`])
+      expect(result.stderr).toEqual([
+        `wishem: ${out} exists. Add --replace to replace an earlier build, or select another --out.`,
+      ])
+      expect(await readFile(path.join(out, 'keep.txt'), 'utf8')).toBe('keep')
+    },
+    QUICK_MS + 5_000,
+  )
+
+  it(
+    'exits with 1 and changes no file for --replace on a folder that is not a build',
+    async () => {
+      const out = path.join(root, 'not-a-build')
+      await mkdir(out)
+      await writeFile(path.join(out, 'keep.txt'), 'keep')
+
+      const result = await run(
+        ['build', '--product', MODEL, '--product-views', VIEWS, '--out', out, '--replace'],
+        QUICK_MS,
+      )
+
+      expect(result.code).toBe(1)
+      expect(result.stderr).toEqual([`wishem: ${out} is not a Wishem build, so --replace does not remove it`])
       expect(await readFile(path.join(out, 'keep.txt'), 'utf8')).toBe('keep')
     },
     QUICK_MS + 5_000,
