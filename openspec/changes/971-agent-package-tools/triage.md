@@ -23,3 +23,7 @@ T4-M1 | M | no test of the request delay or the default | fixed | setTimeout spy
 T4-M2 | M | ask or approve while the wish ends can leave a timer | deferred | follow-up (lead to file an issue)
 T4-M3 | M | single-line doc comments | fixed | 14 made multi-line
 T4-M4 | M | rewind-into-wait test passed before the code | rejected | guards the behavior of Task 1; no code of Task 4 to write
+T5-I1 | I | no test of the undo of a wish with an allowed package | fixed | test added; fails without the rewind (diff read by sublead, test only)
+T5-M1 | M | keyboard scenario has no real key press test | deferred | follow-up (lead to file an issue)
+T5-M2 | M | focus moves to the prompt box after a refused answer too | deferred | follow-up (lead to file an issue; spec names answers from a button)
+T5-M3 | M | Callout uses break-words, design says break-all | rejected | break-words also wraps an unbroken long name; Callout is outside Task 5 files

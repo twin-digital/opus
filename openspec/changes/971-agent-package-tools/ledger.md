@@ -8,3 +8,4 @@ Base: 5ea76121 merged with origin/main 27650ebd (merge clean, no requirement cha
 | 2    | done, reviewed, fix round 1 re-reviewed | pnpm/workbench tests pass on Node.js 24 and 26; mixed fixture is two folders mixed/old and mixed/young; view required on both ProjectPackages types (stub in e2e-server.ts) |
 | 3    | done, reviewed, fix round 1 re-reviewed | agent tests pass on Node.js 26, check-process tests on 24; removePackage has no pending or join (T3-M1)                                                                     |
 | 4    | done, reviewed, fix round 1 re-reviewed | agent tests pass on Node.js 26; real-process tests on 24; main.test.tsx of workbench-app is a load flake                                                                    |
+| 5    | done, reviewed, fix round 1 (test only, diff read) | workbench-app test, typecheck, lint pass on Node.js 26; style-guide screenshots updated and seen |

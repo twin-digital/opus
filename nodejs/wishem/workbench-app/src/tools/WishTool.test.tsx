@@ -855,6 +855,35 @@ describe('WishTool', () => {
       expect(text()).toContain('No package.')
     })
 
+    it('shows no request line of a wish after an undo that rewinds to before the request', async () => {
+      const s = setup()
+      draw(s)
+      await submit(s.other, agentInputs.wish({ wish: id(1), text: 'add noise' }))
+      const before = s.hub.seq
+      const asker = s.hub.attach({ id: id(1), kind: 'input' })
+      await submit(asker, agentInputs.ask({ wish: id(1), ...ASK }))
+      await press('Allow')
+      await report(s, id(1), 'done', { changes: 1, reply: 'Added.' })
+      expect(text()).toContain(LINE_ALLOWED)
+      await press('Undo last wish')
+      const undo = sent(s, 'agent/undo').at(-1)
+      await submit(s.runner, hubInputs.rewind(before))
+      await submit(
+        s.runner,
+        agentInputs.report({
+          kind: 'undo',
+          seq: undo?.seq ?? 0,
+          wish: id(1),
+          includeLater: [],
+          status: 'done',
+          entry: { kind: 'wish', wish: id(1), status: 'done', tools: [], changes: 1, undone: undo?.seq ?? 0 },
+        }),
+      )
+      expect(text()).toContain('Undone')
+      expect(text()).not.toContain('Allowed:')
+      expect(part(s).wishes[0]?.requests).toBeUndefined()
+    })
+
     it('shows `Not answered:` for a request that a stop ended', async () => {
       const s = setup()
       draw(s)
