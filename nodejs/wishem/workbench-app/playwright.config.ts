@@ -39,6 +39,9 @@ const WRITE_TOOLS_URL = 'http://127.0.0.1:4197'
 // The workbench with the sample product and the wish box adapter (`--wish-box`).
 const WISH_BOX_URL = 'http://127.0.0.1:4198'
 
+// The workbench with the sample product and the fake install of the packages (`--packages`).
+const PACKAGES_URL = 'http://127.0.0.1:4199'
+
 // The workbench with the sample product, the entity with a Sprite component, and the wish box adapter (`--type-panel`).
 const TYPE_PANEL_URL = 'http://127.0.0.1:4200'
 
@@ -84,6 +87,7 @@ export default defineConfig({
     server('node scripts/e2e-server.ts --write-tools', WRITE_TOOLS_URL),
     server('node scripts/e2e-server.ts --wish-box', WISH_BOX_URL),
     server('node scripts/e2e-server.ts --type-panel', TYPE_PANEL_URL),
+    server('node scripts/e2e-server.ts --packages', PACKAGES_URL),
   ].filter((entry) => wanted.length === 0 || wanted.includes(entry.name)),
   expect: {
     // The default of Playwright, stated because the design requires it.
@@ -235,6 +239,15 @@ export default defineConfig({
       use: {
         ...devices['Desktop Chrome'],
         baseURL: TYPE_PANEL_URL,
+        connectOptions: { wsEndpoint, exposeNetwork: '<loopback>' },
+      },
+    },
+    {
+      name: 'packages',
+      testMatch: 'packages.guide.spec.ts',
+      use: {
+        ...devices['Desktop Chrome'],
+        baseURL: PACKAGES_URL,
         connectOptions: { wsEndpoint, exposeNetwork: '<loopback>' },
       },
     },

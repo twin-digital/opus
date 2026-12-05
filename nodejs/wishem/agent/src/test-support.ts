@@ -8,7 +8,7 @@ import { Client, StreamableHTTPClientTransport } from '@modelcontextprotocol/cli
 import { createByteIndex, createCode, createStore, isCodeFileName } from '@thrashplay/wishem-core'
 import type { CodePart, CodeRole, Model } from '@thrashplay/wishem-core'
 import { createHub } from '@thrashplay/wishem-hub'
-import type { Hub, Port } from '@thrashplay/wishem-hub'
+import type { Hub, ModelSubsystem, Port } from '@thrashplay/wishem-hub'
 import type { AgentAdapter } from './adapters/types.js'
 import { createCodeChecker } from './check/checker.js'
 import type { CodeChecker } from './check/checker.js'
@@ -332,6 +332,10 @@ export interface AgentFixtureOptions {
   checkpointInterval?: number
   recordLimit?: number
   rewindSources?: readonly string[]
+  /**
+   * Model subsystems that the hub holds besides the standard ones.
+   */
+  subsystems?: readonly ModelSubsystem[]
 }
 
 /**
@@ -352,6 +356,7 @@ export const startAgentFixture = async (options: AgentFixtureOptions): Promise<A
       ...codeSubsystems(folders),
       { id: 'constructs', inputs: ['constructs/start'], initial: {}, apply: (part: unknown) => part },
       createWishList(),
+      ...(options.subsystems ?? []),
     ],
     ...(options.checkpointInterval === undefined ? {} : { checkpointInterval: options.checkpointInterval }),
     ...(options.recordLimit === undefined ? {} : { recordLimit: options.recordLimit }),

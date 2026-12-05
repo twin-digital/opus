@@ -9,6 +9,7 @@ export type { ReadScriptSourcesOptions } from './read-sources.js'
 export type { ScriptDigests } from './digests.js'
 export {
   ensurePackageFolders,
+  installedVersions,
   isStorePackageFolder,
   linkWarning,
   outsideLinks,

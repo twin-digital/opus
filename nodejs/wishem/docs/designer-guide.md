@@ -329,7 +329,21 @@ Each side has its own packages:
 
 An import of a package of the other side fails with `Cannot find package '<name>'`. (**Agreed**) A package in `dependencies` is a package that the script can import. A package in `devDependencies` gives only types. The agent checks this before it says that a script is correct, and it names a package of the other side in its problem text.
 
-To add a package, put it in `dependencies` of the `package.json` of its side, and start the workbench again:
+### The panel Packages
+
+The page shows the panel `Packages` after the product panel. It shows a list for `Workbench` and a list for `Product`. A row shows the name, the range, the installed version (or `Not installed`), and `dev` for a package of `devDependencies`. A `package.json` that is not a JSON object shows `<side>/package.json is not a JSON object. Correct the file.` in place of its list.
+
+To add a package, type the name and the range in the form, select the side, and press `Add package`. The first range is `latest`, and the first side is `Product`. The page shows a problem of the name or the range under its field and sends nothing. The workbench changes the `package.json` of the side and installs the packages. The panel needs no approval. The badge in the header shows `Installing`, and then `Installed`. An add that the workbench refuses shows `Not added.` and the reason, and the form keeps its values.
+
+To remove a package, press `Remove` on its row. The row shows a check with the scripts of the side that import the package, or `No script imports <name>.`. Press `Cancel` to close the check and keep the package. Press `Remove` in the check to remove the package. A script that imports a removed package fails to load after `Stop` and `Run`, or after a restart of the workbench.
+
+You can also change `workbench/package.json` or `product/package.json` with a text editor. The badge then shows `Needs install` and the panel shows `A package file changed on the disk.` Press `Install` to install the packages.
+
+When an install fails, the badge shows `Install failed`, and the callout `The install failed` shows the message and the lines of pnpm. When the install changes the version of a package, the callout `New versions` names it. Press `Stop` and `Run` to load a new version in the product. Restart the workbench to load a new version in the workbench scripts.
+
+`Reinstall all` in the header installs each package again. It is disabled while an install runs.
+
+A `package.json` of a side looks like this:
 
 ```json
 {

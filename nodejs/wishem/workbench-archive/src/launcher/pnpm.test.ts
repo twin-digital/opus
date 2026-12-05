@@ -5,7 +5,14 @@ import { createServer, type Server } from 'node:net'
 import { tmpdir } from 'node:os'
 import { join, sep } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { INSTALL_ARGS, installPackages, pnpmBin, type InstallResult } from './pnpm.js'
+import {
+  INSTALL_ARGS,
+  installMessage,
+  installPackages,
+  pnpmBin,
+  type InstallOptions,
+  type InstallResult,
+} from './pnpm.js'
 import { WORKSPACE_FILES, writeWorkspace } from './workspace.js'
 
 const spawned = vi.hoisted((): { children: ChildProcess[]; failSpawn: boolean } => ({ children: [], failSpawn: false }))
@@ -28,6 +35,7 @@ vi.mock('node:child_process', async (importOriginal) => {
 
 const PACKAGES = join(import.meta.dirname, '..', '..', 'tests', 'fixtures', 'packages')
 const TEST_PNPM = join(import.meta.dirname, '..', '..', 'tests', 'fixtures', 'test-pnpm.mjs')
+const RECORD_PNPM = join(import.meta.dirname, '..', '..', 'tests', 'fixtures', 'record-pnpm.mjs')
 const PNPM_VERSION = '11.25.0'
 
 /** The time that a real install needs is about 2 seconds. Each wait is far longer, and shorter than the test timeout. */
@@ -97,11 +105,12 @@ const project = async (dependencies: Record<string, string> = {}, extra: Record<
   return root
 }
 
-const install = async (root: string, limitMs = INSTALL_LIMIT_MS) => {
+const install = async (root: string, limitMs = INSTALL_LIMIT_MS, extra: Partial<InstallOptions> = {}) => {
   const lines: string[] = []
   const result = await installPackages({
     root,
     limitMs,
+    ...extra,
     log: (line) => {
       lines.push(line)
     },
@@ -141,6 +150,7 @@ describe('INSTALL_ARGS', () => {
       '--fetch-retry-mintimeout=1000',
       '--fetch-retry-maxtimeout=1000',
       '--reporter=append-only',
+      '--config.minimum-release-age-strict=true',
       '--config.node-linker=isolated',
       '--config.enable-global-virtual-store=false',
       '--config.virtual-store-dir=node_modules/.pnpm',
@@ -364,7 +374,7 @@ describe('installPackages with the pinned pnpm', () => {
       const root = await project({ 'is-odd': '1.0.0' })
       const started = Date.now()
       const { result, lines } = await install(root, INSTALL_LIMIT_MS)
-      expect(result).toEqual({ ok: false, reason: 'exit', code: 1 })
+      expect(result).toMatchObject({ ok: false, reason: 'exit', code: 1 })
       expect(Date.now() - started).toBeLessThan(15_000)
       expect(lines[0]).toBe(`wishem: install the packages with pnpm ${PNPM_VERSION}`)
       expect(lines.some((line) => line.startsWith('wishem: pnpm: ') && line.includes('ERR_PNPM_META_FETCH_FAIL'))).toBe(
@@ -373,6 +383,97 @@ describe('installPackages with the pinned pnpm', () => {
       expect(lines.at(-1)).toBe(
         `wishem: warning: the install of the packages failed (exit code 1). ${WORKBENCH_STARTS}`,
       )
+    },
+    TEST_MS,
+  )
+})
+
+describe('the arguments of pnpm', () => {
+  const recorded = async (options: Partial<InstallOptions>) => {
+    const file = join(await temp(), 'args.jsonl')
+    vi.stubEnv('WISHEM_TEST_PNPM', RECORD_PNPM)
+    vi.stubEnv('WISHEM_TEST_PNPM_ARGS', file)
+    const root = await project({ noise: fixture('noise') })
+    const { result } = await install(root, INSTALL_LIMIT_MS, options)
+    expect(result).toEqual({ ok: true })
+    return (await readFile(file, 'utf8'))
+      .trim()
+      .split('\n')
+      .map((line) => JSON.parse(line) as string[])
+  }
+
+  it(
+    'are install and the options, with the strict release age, and no name or range',
+    async () => {
+      expect(await recorded({})).toEqual([['install', ...INSTALL_ARGS]])
+    },
+    TEST_MS,
+  )
+
+  it(
+    'have --force after install for a forced install, and also the strict release age',
+    async () => {
+      const [args] = await recorded({ force: true, phase: 'run' })
+      expect(args).toEqual(['install', '--force', ...INSTALL_ARGS])
+      expect(args).toContain('--config.minimum-release-age-strict=true')
+    },
+    TEST_MS,
+  )
+})
+
+describe('installMessage', () => {
+  it('names the exit code', () => {
+    expect(installMessage({ ok: false, reason: 'exit', code: 1, lines: [] })).toBe('pnpm ended with the exit code 1.')
+  })
+
+  it('names the limit in seconds', () => {
+    expect(installMessage({ ok: false, reason: 'limit', lines: [] })).toBe('The install did not end in 300 seconds.')
+    expect(installMessage({ ok: false, reason: 'limit', lines: [] }, 2000)).toBe(
+      'The install did not end in 2 seconds.',
+    )
+  })
+
+  it('names the message of a pnpm that does not start', () => {
+    expect(installMessage({ ok: false, reason: 'spawn', message: 'spawn x ENOENT', lines: [] })).toBe(
+      'pnpm did not start: spawn x ENOENT.',
+    )
+  })
+
+  it('says that a signal stopped the install', () => {
+    expect(installMessage({ ok: false, reason: 'signal', lines: [] })).toBe('The install was stopped.')
+  })
+})
+
+describe('installPackages while the workbench runs', () => {
+  it(
+    'prints the sentence of the run phase for each result that is not ok, and the last 20 lines in the result',
+    async () => {
+      const script = join(await temp(), 'fail.mjs')
+      await writeFile(script, "console.error('ERR_PNPM_FETCH_404 missing')\nprocess.exit(1)\n")
+      vi.stubEnv('WISHEM_TEST_PNPM', script)
+      const root = await project()
+      const { result, lines } = await install(root, INSTALL_LIMIT_MS, { phase: 'run' })
+      expect(result).toEqual({ ok: false, reason: 'exit', code: 1, lines: ['ERR_PNPM_FETCH_404 missing'] })
+      expect(lines.at(-2)).toBe('wishem: pnpm: ERR_PNPM_FETCH_404 missing')
+      expect(lines.at(-1)).toBe(
+        'wishem: warning: the install of the packages failed (exit code 1). The workbench keeps the packages that node_modules holds.',
+      )
+    },
+    TEST_MS,
+  )
+
+  it(
+    'prints the run sentence for the limit and for a pnpm that does not start',
+    async () => {
+      vi.stubEnv('WISHEM_TEST_PNPM', TEST_PNPM)
+      const root = await project()
+      const limit = await install(root, 1500, { phase: 'run' })
+      expect(limit.lines.at(-1)).toBe(
+        'wishem: warning: the install of the packages did not end in 1.5 seconds. The workbench keeps the packages that node_modules holds.',
+      )
+      spawned.failSpawn = true
+      const spawnFail = await install(root, INSTALL_LIMIT_MS, { phase: 'run' })
+      expect(spawnFail.lines.at(-1)).toMatch(/ The workbench keeps the packages that node_modules holds\.$/)
     },
     TEST_MS,
   )
@@ -445,7 +546,7 @@ describe('installPackages with the test pnpm', () => {
         15_000,
       )
       const pid = await within('the hold point', held, 5000)
-      expect(result).toEqual({ ok: false, reason: 'limit' })
+      expect(result).toEqual({ ok: false, reason: 'limit', lines: ['test pnpm holds'] })
       expect(Date.now() - started).toBeGreaterThanOrEqual(1900)
       expect(lines).toEqual([
         `wishem: install the packages with pnpm ${PNPM_VERSION}`,
@@ -472,7 +573,11 @@ describe('installPackages with the test pnpm', () => {
       })
       const pid = await within('the hold point', held, 15_000)
       controller.abort()
-      expect(await within('the end of the install', done, 15_000)).toEqual({ ok: false, reason: 'signal' })
+      expect(await within('the end of the install', done, 15_000)).toEqual({
+        ok: false,
+        reason: 'signal',
+        lines: expect.any(Array) as string[],
+      })
       expect(lines).toEqual([`wishem: install the packages with pnpm ${PNPM_VERSION}`])
       expect(isAlive(pid)).toBe(false)
     },
@@ -486,7 +591,7 @@ describe('installPackages with the test pnpm', () => {
       const root = await project()
       const before = spawned.children.length
       const result = await installPackages({ root, signal: AbortSignal.abort(), log: () => undefined })
-      expect(result).toEqual({ ok: false, reason: 'signal' })
+      expect(result).toEqual({ ok: false, reason: 'signal', lines: [] })
       expect(spawned.children.length).toBe(before)
     },
     TEST_MS,
@@ -508,8 +613,9 @@ describe('installPackages with the test pnpm', () => {
       vi.stubEnv('WISHEM_TEST_PNPM', script)
       const root = await project()
       const { result, lines } = await install(root)
-      expect(result).toEqual({ ok: false, reason: 'exit', code: 3 })
+      expect(result).toMatchObject({ ok: false, reason: 'exit', code: 3 })
       const printed = lines.filter((line) => line.startsWith('wishem: pnpm: '))
+      expect(result.ok ? [] : result.lines).toEqual(printed.map((line) => line.slice('wishem: pnpm: '.length)))
       expect(printed).toHaveLength(20)
       expect(printed.at(-1)).toBe('wishem: pnpm: err 30')
       expect(printed.every((line) => line.length > 'wishem: pnpm: '.length)).toBe(true)

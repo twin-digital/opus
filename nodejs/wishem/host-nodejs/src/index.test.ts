@@ -13,8 +13,10 @@ describe('the entry of the package', () => {
       'PRODUCT_FILES_ID',
       'PRODUCT_FILES_WRITER_ID',
       'PRODUCT_ID',
+      'attachPackageStorage',
       'createBytesHandler',
       'readModelFolder',
+      'readPackageFiles',
       'repairCodeFolders',
       'serveHub',
       'startConstruct',
@@ -26,8 +28,10 @@ describe('the entry of the package', () => {
 
   it('exports a function for each function name', () => {
     for (const name of [
+      'attachPackageStorage',
       'createBytesHandler',
       'readModelFolder',
+      'readPackageFiles',
       'repairCodeFolders',
       'serveHub',
       'startConstruct',
