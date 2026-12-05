@@ -496,6 +496,43 @@ describe('attachPackageStorage', { timeout: 60_000 }, () => {
       expect(reports().map((report) => report.status)).toEqual(['running'])
       expect(types()).not.toContain('packages/lock')
     })
+
+    describe('A write over a hand edit outside a rewind', () => {
+      const replacedCopies = () => {
+        const base = path.join(root, 'model', '.wishem', 'replaced')
+        return fs.existsSync(base) ? fs.readdirSync(base).map((name) => path.join(base, name)) : []
+      }
+
+      it('copies a hand edit that the storage sent, and prints no line', async () => {
+        start()
+        write(root, PR, HAND_TEXT)
+        await until(() => part().files[PR] === HAND_TEXT, 'the hand edit in the part')
+        await add('noise')
+        ;(await callAt(0)).finish({ installed: VERSIONS }, LOCK_1)
+        await until(() => part().install.status === 'installed' && jobs.length > 0, 'the end of the job')
+        const [folder] = replacedCopies()
+        expect(replacedCopies()).toHaveLength(1)
+        expect(fs.readFileSync(path.join(folder, 'packages', 'product', 'package.json'), 'utf8')).toBe(HAND_TEXT)
+        expect(manifest('product')).toEqual({ name: 'product', version: '1.2.3', dependencies: { noise: '^1.0.0' } })
+        expect(lines).toEqual([])
+      })
+
+      it('copies a hand edit that the storage did not send yet, and prints no line', async () => {
+        start({ hold: true })
+        await add('png')
+        await until(() => held === 1, 'the hold')
+        await add('noise')
+        write(root, PR, HAND_TEXT)
+        release()
+        ;(await callAt(0)).finish({}, LOCK_1)
+        ;(await callAt(1)).finish({ installed: VERSIONS }, LOCK_2)
+        await until(() => part().install.status === 'installed' && jobs.length === 2, 'the end of both jobs')
+        const [folder] = replacedCopies()
+        expect(replacedCopies()).toHaveLength(1)
+        expect(fs.readFileSync(path.join(folder, 'packages', 'product', 'package.json'), 'utf8')).toBe(HAND_TEXT)
+        expect(lines).toEqual([])
+      })
+    })
   })
 
   describe('The rewind', () => {

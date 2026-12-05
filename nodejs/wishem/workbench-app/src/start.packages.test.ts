@@ -179,6 +179,11 @@ describe('the part packages of the workbench', { timeout: TEST_MS }, () => {
     })
   })
 
+  it('gives the first part after a start install that a signal stopped: failed, with the stopped message', async () => {
+    const construct = await run(fakePackages({ ok: false, stopped: true }))
+    expect(partOf(construct)?.install).toEqual({ status: 'failed', message: 'The install was stopped.', lines: [] })
+  })
+
   it('installs for an add of a link client and makes the folders of the read paths after the install', async () => {
     const construct = await run(
       fakePackages({ ok: true }, async () => {

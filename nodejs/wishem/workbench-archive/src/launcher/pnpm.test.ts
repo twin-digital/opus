@@ -438,6 +438,10 @@ describe('installMessage', () => {
       'pnpm did not start: spawn x ENOENT.',
     )
   })
+
+  it('says that a signal stopped the install', () => {
+    expect(installMessage({ ok: false, reason: 'signal', lines: [] })).toBe('The install was stopped.')
+  })
 })
 
 describe('installPackages while the workbench runs', () => {

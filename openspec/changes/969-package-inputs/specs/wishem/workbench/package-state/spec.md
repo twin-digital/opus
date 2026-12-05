@@ -88,9 +88,23 @@ When a rewind replaces a package file whose text on the disk came from a hand ed
 - **WHEN** a person edits `product/package.json`, and a client rewinds to the position before the edit
 - **THEN** the file has its earlier text, the replaced folder has the edited text, and the terminal shows the line with `product/package.json`
 
+### Requirement: A write over a hand edit outside a rewind keeps a copy
+
+When the storage writes a package file over a text that came from a hand edit, outside a rewind, it SHALL copy that text to `.wishem/replaced/<time>/packages/<file>` of the workbench model folder before the write. The text came from a hand edit when the storage sent it as `packages/set-files`, or when it is on the disk and the storage did not send it yet. The storage SHALL print no line for this copy.
+
+#### Scenario: An add after a hand edit
+
+- **WHEN** a person edits `product/package.json`, the part has the edited text, and a client then adds `noise` to the product
+- **THEN** `.wishem/replaced/<time>/packages/product/package.json` has the edited text, `product/package.json` has the edited text and `noise`, and the terminal shows no line
+
+#### Scenario: A hand edit during an install
+
+- **WHEN** an install holds at its hold point, a client adds `png` and then `noise` to the product, and a person edits `product/package.json` before the hold ends
+- **THEN** after the hold ends, `.wishem/replaced/<time>/packages/product/package.json` has the edited text, and the terminal shows no line
+
 ### Requirement: A failed install shows the error
 
-When pnpm ends with an exit code that is not 0, does not end in 300 seconds, or does not start, the storage SHALL report `failed` with the message `pnpm ended with the exit code <n>.`, `The install did not end in 300 seconds.`, or `pnpm did not start: <message>.`, and the last 20 lines of pnpm that are not empty. The part SHALL keep its files, and the workbench SHALL keep running. The next change or `packages/install` SHALL install again.
+When pnpm ends with an exit code that is not 0, does not end in 300 seconds, or does not start, the storage SHALL report `failed` with the message `pnpm ended with the exit code <n>.`, `The install did not end in 300 seconds.`, or `pnpm did not start: <message>.`, and the last 20 lines of pnpm that are not empty. The part SHALL keep its files, and the workbench SHALL keep running. The next change or `packages/install` SHALL install again. When the workbench gets a start install that a signal stopped, the first part SHALL have the status `failed` with the message `The install was stopped.` and no line. An install while the workbench runs that a signal stops SHALL send no report.
 
 #### Scenario: A package that the registry does not have
 
@@ -101,6 +115,11 @@ When pnpm ends with an exit code that is not 0, does not end in 300 seconds, or 
 
 - **WHEN** a client then removes `missing` from the product
 - **THEN** the status is `installed`
+
+#### Scenario: A stopped install
+
+- **WHEN** the workbench gets a start install that a signal stopped
+- **THEN** the first part has the status `failed` with the message `The install was stopped.` and no line
 
 ### Requirement: The storage checks each name, range, and workspace file before pnpm runs
 

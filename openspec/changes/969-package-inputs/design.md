@@ -290,7 +290,7 @@ stateDiagram-v2
   pending --> failed: bad range, root package.json, or workspace line (no pnpm)
   running --> installed: report ok
   running --> failed: report failed
-  running --> running: change during the install
+  running --> pending: add, remove, install during the install
   note right of installed: a rewind restores any state, and the storage reports again
 ```
 

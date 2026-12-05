@@ -1,11 +1,11 @@
-T1-M1 | M | design.md state diagram says running to running, spec says pending | deferred | follow-up: lead fixes the diagram text at the plan fix
+T1-M1 | M | design.md state diagram says running to running, spec says pending | fixed | ruling A4: lead ordered the diagram fix, done by sublead 2
 T2-M1 | M | no test fails without name, side, or manifest-shape check | fixed | 14 tests added, each check removed and seen to fail
-T2-M2 | M | storage copies a hand edit to replaced outside a rewind, not in spec | escalated | spec gap 4 for the lead to decide
+T2-M2 | M | storage copies a hand edit to replaced outside a rewind, not in spec | fixed | ruling A2: spec requirement and 2 tests added
 T2-M3 | M | single-line doc comments in package-storage.ts | fixed | converted to multi-line
 T2-M4 | M | PACKAGE_STORAGE_WAIT_MS can exceed the test timeout | fixed | clamp to 30 s
 T2-M5 | M | empty lines inside converted doc comments | fixed | lines removed
 T2-I1 | I | the clamp accepts a negative value | fixed | positive finite only; lead read the diff, no re-review
-T3-M1 | M | no spec text for a stopped install message | escalated | spec gap for the lead to decide
+T3-M1 | M | no spec text for a stopped install message | fixed | ruling A3: spec sentence, scenario and exact-text tests added
 T3-M2 | M | no test for a link found at start that must not stop the workbench | deferred | follow-up (lead files the issue)
 T3-M3 | M | architecture README says Packages tool exists before Task 5 | deferred | follow-up: Tasks 5 and 6 add the code
 T3-M4 | M | fatal not-resolved test uses one setImmediate tick | deferred | follow-up (lead files the issue)
