@@ -3,8 +3,10 @@ import path from 'node:path'
 import {
   createByteIndex,
   createCode,
+  createPackages,
   createStore,
   ModelError,
+  packagesInputs,
   setFilesType,
   validateModel,
 } from '@thrashplay/wishem-core'
@@ -23,6 +25,8 @@ import { contentHash } from './content-hash.js'
 import { formatProblem } from './format.js'
 import { LINK_PATH } from './link-server.js'
 import { readModelBytes } from './model-bytes.js'
+import { attachPackageStorage, readPackageFiles } from './package-storage.js'
+import type { ConstructPackages, PackageStorage } from './package-storage.js'
 import type { ModelBytes } from './model-bytes.js'
 import { attachModelFolderStorage } from './model-folder-storage.js'
 import type { AssetScan, AssetWrite, ModelFolderStorage } from './model-folder-storage.js'
@@ -84,6 +88,11 @@ export interface ConstructOptions {
    * start only after it ends. A rejection stops the start.
    */
   onStart?: (hub: Hub) => void | Promise<void>
+  /**
+   * Mounts the part `packages` and attaches the package storage. The storage reads and writes the package files of
+   * the project root and runs the install of each change.
+   */
+  packages?: ConstructPackages
 }
 
 export interface Construct {
@@ -253,6 +262,7 @@ export const startConstruct = async (options: ConstructOptions): Promise<Constru
     }
   }
 
+  const packagesOptions = options.packages
   const store = createStore({ model: first, byteIndex: BYTES_ID })
   const productStore =
     productFirst === undefined || productInitial?.bytes === undefined ?
@@ -272,6 +282,15 @@ export const startConstruct = async (options: ConstructOptions): Promise<Constru
         []
       : [createByteIndex({ id: PRODUCT_BYTES_ID, entries: productInitial.bytes.entries }), mountedProduct]),
       ...codeTargets.map((target) => createCode({ id: target.id, files: codeReads.get(target.id)?.files })),
+      ...(packagesOptions === undefined ?
+        []
+      : [
+          createPackages({
+            files: readPackageFiles(packagesOptions.root),
+            install: packagesOptions.first.install,
+            installed: packagesOptions.first.installed,
+          }),
+        ]),
       ...(options.subsystems ?? []),
     ],
     onError: (error) => {
@@ -294,7 +313,9 @@ export const startConstruct = async (options: ConstructOptions): Promise<Constru
     }),
   ]
   const codeStorages: CodeStorage[] = []
-  const closeStorages = () => Promise.all([...storages, ...codeStorages].map((storage) => storage.close()))
+  const packageStorages: PackageStorage[] = []
+  const closeStorages = () =>
+    Promise.all([...storages, ...codeStorages, ...packageStorages].map((storage) => storage.close()))
   if (options.product !== undefined && productFirst !== undefined && productInitial?.bytes !== undefined) {
     try {
       storages.push(
@@ -344,7 +365,36 @@ export const startConstruct = async (options: ConstructOptions): Promise<Constru
     await closeStorages()
     throw error
   }
-  const refusedInputs = codeTargets.map((target) => setFilesType(target.id))
+  if (packagesOptions !== undefined) {
+    try {
+      packageStorages.push(
+        attachPackageStorage({
+          hub,
+          root: packagesOptions.root,
+          modelFolder: folder,
+          workspaceText: packagesOptions.workspaceText,
+          install: packagesOptions.install,
+          holdInstall: packagesOptions.holdInstall,
+          onJob: packagesOptions.onJob,
+          onSync: packagesOptions.onSync,
+          log,
+        }),
+      )
+    } catch (error) {
+      await closeStorages()
+      throw error
+    }
+  }
+  const refusedInputs = [
+    ...codeTargets.map((target) => setFilesType(target.id)),
+    ...(packagesOptions === undefined ?
+      []
+    : [
+        packagesInputs.setFiles({}).type,
+        packagesInputs.lock({ lockfile: null, basis: { workbench: null, product: null } }).type,
+        packagesInputs.report({ install: { status: 'needed' }, installed: { workbench: {}, product: {} } }).type,
+      ]),
+  ]
 
   const stopHub = () => {
     if (hub.status === 'running') {
@@ -379,7 +429,7 @@ export const startConstruct = async (options: ConstructOptions): Promise<Constru
   }
 
   try {
-    ;[...storages, ...codeStorages].forEach((storage) => {
+    ;[...storages, ...codeStorages, ...packageStorages].forEach((storage) => {
       storage.watch()
     })
   } catch (error) {
