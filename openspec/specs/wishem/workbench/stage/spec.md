@@ -125,6 +125,30 @@ When the stage refuses an input, which is each input that is not `update/send`, 
 - **WHEN** the message shows, `play` stops, and `play` starts again
 - **THEN** the message does not show
 
+### Requirement: The stage keeps the full game reachable
+
+The stage SHALL scroll in both directions when the picture is larger than the stage. The stage SHALL take the height of the picture up to the free room of the run area, and SHALL NOT grow past it. The stage SHALL keep a minimum height of 212 px, and SHALL end above the wish dock. When the picture is larger than the stage and holds no focusable element, the stage SHALL be a stop of the keyboard (`tabindex` 0) with the name `Stage`, so that the arrow keys scroll it. The wish dock SHALL keep its maximum height `--dock-max-height`, and its conversation SHALL scroll inside the dock. The stage SHALL NOT scale the picture. The stage SHALL NOT take a key from the picture: a key that a view of the product handles reaches that view and does not scroll the stage.
+
+#### Scenario: A game that is taller than the stage after long replies
+
+- **WHEN** the window is 1500 by 950 px, the wish dock holds three long replies, and a product view on the stage is 900 px wide and 480 px high
+- **THEN** the region `Wishes` is at most 416 px high, the stage is at least 212 px high and ends above the dock, and the stage scrolls in both directions until the bottom and the right edge of the view are in the stage
+
+#### Scenario: A short game
+
+- **WHEN** the window is 1500 by 950 px, and a product view on the stage is 150 px high
+- **THEN** the stage is as high as the view and its padding and border, and the free room below the stage stays free
+
+#### Scenario: A game with no focusable element
+
+- **WHEN** a product view on the stage is larger than the stage and holds no focusable element
+- **THEN** the stage has `tabindex` 0, and the arrow keys scroll the stage when it has the focus
+
+#### Scenario: A key of the game
+
+- **WHEN** a view on the stage has the focus and handles the key `ArrowDown`, and the stage is scrolled
+- **THEN** the view gets the key and the scroll position of the stage does not change
+
 ### Requirement: The page reaches the bytes through the workbench process
 
 The workbench process SHALL serve at the address of the page the bytes of the workbench at `/bytes/<hash>`, and the bytes of a running product construct `<id>` at `/constructs/<id>/bytes/<hash>`, with the status, the headers, and the body of the bytes handler. A construct that does not run SHALL get status 404 with `Cache-Control: no-store`.

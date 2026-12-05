@@ -14,6 +14,7 @@ import {
   run,
   start,
   tempFolder,
+  textWhenThere,
   waitFor,
   waitForAsync,
   within,
@@ -490,12 +491,15 @@ await test('the project of the installed workbench', async (t) => {
       )
       assert.ok(setTitle.ok)
       const stateFile = join(project, 'workbench', 'model', 'state.json')
-      await waitFor(
+      const written = await waitFor(
         'the title in state.json',
-        () => (readFileSync(stateFile, 'utf8').includes('My game') ? true : undefined),
+        () => {
+          const text = textWhenThere(stateFile)
+          return text?.includes('My game') === true ? text : undefined
+        },
         POLL_MS,
       )
-      assert.equal(readFileSync(stateFile, 'utf8').split('My game').length - 1, 1)
+      assert.equal(written.split('My game').length - 1, 1)
       link.close()
       await stop(first)
 
@@ -755,7 +759,7 @@ await test('the project of the installed workbench', async (t) => {
         )
         await waitFor(
           'the first bytes of Count.tsx',
-          () => (readFileSync(countFile, 'utf8') === firstCountView ? true : undefined),
+          () => (textWhenThere(countFile) === firstCountView ? true : undefined),
           VIEW_MS,
         )
         assert.deepEqual(listing(), edited)

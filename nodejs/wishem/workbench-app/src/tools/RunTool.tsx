@@ -155,9 +155,9 @@ export const RunTool = ({ port, input, productViews, stage }: RunToolProps): Rea
   const refusalShown = entry?.status === 'running' && startSeq !== undefined && refusedRun === startSeq
 
   return (
-    <div className='grid gap-4'>
+    <div className='flex min-h-0 flex-1 flex-col gap-4'>
       <RunBar state={shown} busy={busy} alert={alert} scriptsVersion={update?.version} onControl={onControl} />
-      <div>
+      <div className='flex min-h-0 flex-1 flex-col'>
         {frame}
         <StageRefusal shown={refusalShown} />
       </div>
