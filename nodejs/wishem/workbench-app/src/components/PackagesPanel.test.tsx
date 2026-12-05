@@ -129,8 +129,27 @@ describe('PackagesPanel', () => {
     })
     expect(button('Remove noise')).toBeDefined()
     expect(button('Remove png')).toBeDefined()
-    expect(text()).not.toContain('opt')
-    expect(text()).not.toContain('peer')
+    expect(button('Remove opt')).toBeUndefined()
+    expect(button('Remove peer')).toBeUndefined()
+  })
+
+  it('lists the rows of a side that has only optional and peer dependencies', () => {
+    draw({
+      part: part({
+        files: {
+          'workbench/package.json': JSON.stringify({ optionalDependencies: { opt: '^1.0.0' } }),
+          'product/package.json': JSON.stringify({ peerDependencies: { peer: '^2.0.0' } }),
+          'pnpm-lock.yaml': null,
+        },
+      }),
+    })
+    const [workbench, product] = lists()
+    expect(workbench?.textContent).toContain('opt')
+    expect(workbench?.textContent).toContain('optional')
+    expect(product?.textContent).toContain('peer')
+    expect(product?.textContent).toContain('^2.0.0')
+    expect(text()).not.toContain('No packages.')
+    expect(view.container.querySelectorAll('li button')).toHaveLength(0)
   })
 
   it('announces the install state with role status', () => {

@@ -21,12 +21,7 @@ When the page reads a part `packages`, the main area SHALL show the panel `Packa
 
 ### Requirement: Add package sends packages/add
 
-The panel SHALL have the fields `Name`, `Range` (first value `latest`), and `Side` (first value `Product`), and the button `Add package`. A problem of the name or the range (`wishem/core/packages`) SHALL show under its field, with no send. A correct form SHALL send `packages/add`, with the button loading until the outcome. An ok outcome SHALL empty the name and set the range to `latest`. A refused outcome SHALL show `Not added. <problem>` with `role='alert'` and keep the values. The panel SHALL ask for no approval.
-
-#### Scenario: A refused add
-
-- **WHEN** the product has `noise` `^1.0.0`, and a person adds `noise` `^1.0.0` to `Product`
-- **THEN** the panel shows `Not added. The product already has noise ^1.0.0.`, and the fields keep their values
+The panel SHALL have the fields `Name`, `Range` (first value `latest`), and `Side` (first value `Product`), and the button `Add package`. A problem of the name or the range (`wishem/core/packages`) SHALL show under its field, with no send. A correct form SHALL send `packages/add`, with the button loading until the outcome. The panel SHALL ask for no approval.
 
 #### Scenario: An add
 
@@ -38,9 +33,32 @@ The panel SHALL have the fields `Name`, `Range` (first value `latest`), and `Sid
 - **WHEN** a person types `../x` and presses `Add package`
 - **THEN** the field `Name` shows `The name "../x" is not the name of an npm package.`, and the page sends no input
 
+### Requirement: The outcome of an add shows in the form
+
+An ok outcome SHALL empty the name and set the range to `latest`. A refused outcome SHALL show `Not added. <problem>` with `role='alert'` and keep the values.
+
+#### Scenario: An ok outcome
+
+- **WHEN** the outcome of `packages/add` is ok
+- **THEN** the panel empties the name and sets the range to `latest`
+
+#### Scenario: A refused add
+
+- **WHEN** the product has `noise` `^1.0.0`, and a person adds `noise` `^1.0.0` to `Product`
+- **THEN** the panel shows `Not added. The product already has noise ^1.0.0.`, and the fields keep their values
+
+### Requirement: The lists show optional and peer packages without Remove
+
+The lists SHALL show the rows of `optionalDependencies` and `peerDependencies` with the badge `optional` or `peer` and no `Remove` button. A side that has only such rows SHALL NOT show `No packages.` A name in two fields SHALL have one row, with `dependencies` or `devDependencies` first.
+
+#### Scenario: A side with only optional and peer packages
+
+- **WHEN** the workbench has only `opt` in `optionalDependencies`, and the product has only `peer` in `peerDependencies`
+- **THEN** each list shows its row with the badge `optional` or `peer`, no list shows `No packages.`, and no row has a `Remove` button
+
 ### Requirement: Remove first shows the scripts that import the package
 
-The lists SHALL show the rows of `dependencies` and `devDependencies`, and no row of `optionalDependencies` or `peerDependencies`. `Remove` on a row SHALL open a check below the row. The check SHALL list each script of the side (the paths `scripts/<file>` of the part `code` for the workbench and of the part `product-code` for the product) whose code imports the package, or `No script imports <name>.` Only `Remove` of the check SHALL send `packages/remove`. `Cancel` SHALL close the check and send nothing.
+`Remove` on a row SHALL open a check below the row. The check SHALL list each script of the side (the paths `scripts/<file>` of the part `code` for the workbench and of the part `product-code` for the product) whose code imports the package, or `No script imports <name>.` Only `Remove` of the check SHALL send `packages/remove`. `Cancel` SHALL close the check and send nothing.
 
 #### Scenario: A script imports the package
 
@@ -96,7 +114,12 @@ The panel SHALL be in the scrolling column of the main area, after the product p
 
 ### Requirement: The panel with a keyboard
 
-Each control SHALL be reachable with Tab in this order: `Reinstall all`, `Install`, the `<pre>` of a failed install, each row of the two lists (`Remove`, and for an open check `Cancel` and `Remove`), `Name`, `Range`, `Side`, `Add package`. Enter in `Name` or `Range` SHALL send the form. When a check opens, the focus SHALL move to its `Cancel`. When it closes, the focus SHALL go back to the `Remove` of its row, or, when the row is gone, to the heading of its list. When a person presses `Install` and the button leaves because the state is no longer `needed`, the focus SHALL move to the element of the badge.
+Each control SHALL be reachable with Tab in this order: `Reinstall all`, `Install`, the `<pre>` of a failed install, each row of the two lists (`Remove`, and for an open check `Cancel` and `Remove`), `Name`, `Range`, `Side`, `Add package`. Enter in `Name` or `Range` SHALL send the form. When a check opens, the focus SHALL move to its `Cancel`. When it closes, the focus SHALL go back to the `Remove` of its row, or, when the row is gone, to the heading of its list.
+
+#### Scenario: Install with a keyboard
+
+- **WHEN** a person presses `Install`, and the button leaves because the state is no longer `needed`
+- **THEN** the focus moves to the element of the badge
 
 #### Scenario: Remove with a keyboard
 

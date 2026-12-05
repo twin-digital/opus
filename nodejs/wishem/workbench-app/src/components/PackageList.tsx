@@ -15,6 +15,10 @@ export interface PackageRow {
    * The package is in `devDependencies`.
    */
   dev: boolean
+  /**
+   * The package is in `optionalDependencies` or `peerDependencies`. The row has no `Remove` button.
+   */
+  kind?: 'optional' | 'peer'
 }
 
 export interface PackageListProps {
@@ -79,7 +83,7 @@ export const PackageList = ({ side, rows, disabled = false, onRemove, check, che
         <p className='text-small text-fg-muted'>No packages.</p>
       : <ul className='grid gap-1'>
           {rows.map((row) => (
-            <li key={`${row.name}:${String(row.dev)}`} data-package={row.name} className='grid gap-1.5'>
+            <li key={`${row.name}:${row.kind ?? String(row.dev)}`} data-package={row.name} className='grid gap-1.5'>
               <div className='flex flex-wrap items-center gap-x-2 gap-y-1'>
                 <span className='font-mono text-ui break-all text-fg'>{row.name}</span>
                 <span className='font-mono text-small break-all text-fg-muted'>{row.range}</span>
@@ -87,18 +91,21 @@ export const PackageList = ({ side, rows, disabled = false, onRemove, check, che
                   <Badge variant='warning'>Not installed</Badge>
                 : <Badge>{row.version}</Badge>}
                 {row.dev && <Badge>dev</Badge>}
-                <span className='ml-auto'>
-                  <Button
-                    variant='quiet'
-                    accessibleName={`Remove ${row.name}`}
-                    disabled={disabled}
-                    onClick={() => {
-                      onRemove(row.name)
-                    }}
-                  >
-                    Remove
-                  </Button>
-                </span>
+                {row.kind !== undefined && <Badge>{row.kind}</Badge>}
+                {row.kind === undefined && (
+                  <span className='ml-auto'>
+                    <Button
+                      variant='quiet'
+                      accessibleName={`Remove ${row.name}`}
+                      disabled={disabled}
+                      onClick={() => {
+                        onRemove(row.name)
+                      }}
+                    >
+                      Remove
+                    </Button>
+                  </span>
+                )}
               </div>
               {checkFor === row.name && check}
             </li>

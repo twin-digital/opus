@@ -138,7 +138,7 @@ When a direct call of `startWorkbench` or `runWorkbench` gives the option `packa
 
 ### Requirement: The storage checks each name, range, and workspace file before pnpm runs
 
-Before each install while the workbench runs, the storage SHALL check each dependency entry of both `package.json` files (`manifestProblems`), the lines of `pnpm-workspace.yaml`, and the root files `package.json`, `package.json5`, and `package.yaml`. With a problem, it SHALL start no pnpm and SHALL report `failed` with a message that names the file. The arguments of pnpm SHALL hold no name and no range.
+Before each install while the workbench runs, the storage SHALL check each dependency entry of both `package.json` files (`manifestProblems`), that `pnpm-workspace.yaml` holds no line that the workbench did not write, and that the root holds none of the files `package.json`, `package.json5`, and `package.yaml`. With a problem, it SHALL start no pnpm and SHALL report `failed` with a message that names the file.
 
 #### Scenario: A link range by hand
 
@@ -159,6 +159,10 @@ Before each install while the workbench runs, the storage SHALL check each depen
 
 - **WHEN** a person writes `package.yaml` or `package.json5` in the root of the project, and a client sends `packages/install`
 - **THEN** no pnpm process starts, and the status is `failed` with a message that names that file of the root
+
+### Requirement: The arguments of pnpm hold no name and no range
+
+The arguments of pnpm SHALL be `install`, the options of an install, and `--force` for a forced install, and no name or range.
 
 #### Scenario: The arguments
 

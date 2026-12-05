@@ -43,6 +43,20 @@ describe('PackageList', () => {
     expect(row?.textContent).toContain('dev')
   })
 
+  it('shows the kind and no Remove button for an optional or peer row', () => {
+    draw({
+      rows: [
+        { name: 'opt', range: '^1.0.0', dev: false, kind: 'optional' },
+        { name: 'peer', range: '^2.0.0', dev: false, kind: 'peer' },
+      ],
+    })
+    const rows = Array.from(view.container.querySelectorAll('li'))
+    expect(rows[0]?.textContent).toContain('optional')
+    expect(rows[1]?.textContent).toContain('peer')
+    expect(view.container.querySelector('button')).toBeNull()
+    expect(text()).not.toContain('No packages.')
+  })
+
   it('shows `No packages.` for an empty side', () => {
     draw({ rows: [] })
     expect(text()).toContain('No packages.')

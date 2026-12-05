@@ -44,20 +44,30 @@ const rowsOf = (part: PackagesPart, side: PackageSide): PackageRow[] | 'not-vali
   if (entries === undefined) {
     return part.files[`${side}/package.json`] === null ? [] : 'not-valid'
   }
-  const removable = entries.filter((entry) => entry.field === 'dependencies' || entry.field === 'devDependencies')
-  const first = removable.filter((entry, index) => removable.findIndex((other) => other.name === entry.name) === index)
-  return first.map((entry) => ({
+  const rowOf = (entry: (typeof entries)[number]): PackageRow => ({
     name: entry.name,
     range: entry.range,
     version: part.installed[side][entry.name],
     dev: entry.field === 'devDependencies',
-  }))
+    ...(entry.field === 'optionalDependencies' ? { kind: 'optional' as const }
+    : entry.field === 'peerDependencies' ? { kind: 'peer' as const }
+    : {}),
+  })
+  const removable = entries.filter((entry) => entry.field === 'dependencies' || entry.field === 'devDependencies')
+  const others = entries.filter((entry) => !removable.includes(entry))
+  const rows: PackageRow[] = []
+  for (const entry of [...removable, ...others]) {
+    if (!rows.some((row) => row.name === entry.name)) {
+      rows.push(rowOf(entry))
+    }
+  }
+  return rows
 }
 
 /**
  * The Packages panel: the install state, the list of each side, and the form. It holds no hub state. A page gives it
- * the part and the page state. The list shows `dependencies` and `devDependencies`. When a person presses `Install`
- * and the button leaves, the focus moves to the install badge.
+ * the part and the page state. A row of `optionalDependencies` or `peerDependencies` has no `Remove` button. When a
+ * person presses `Install` and the button leaves, the focus moves to the install badge.
  */
 export const PackagesPanel = ({
   part,
