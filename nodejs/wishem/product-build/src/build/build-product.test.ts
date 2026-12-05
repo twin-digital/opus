@@ -2,7 +2,7 @@
 import { spawn } from 'node:child_process'
 import type { ChildProcess } from 'node:child_process'
 import type { Readable } from 'node:stream'
-import { access, cp, mkdir, mkdtemp, readdir, readFile, rm, symlink, writeFile } from 'node:fs/promises'
+import { access, cp, lstat, mkdir, mkdtemp, readdir, readFile, rm, symlink, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join, relative, resolve } from 'node:path'
 import { createInterface } from 'node:readline'
@@ -30,6 +30,7 @@ const README_SOURCE = join(import.meta.dirname, 'readme.txt')
 // Limits: beforeAll 10 s, 8 tests of 10 s, 5 tests of 8 s or 16 s, and 23 tests with the default of 5 s.
 const BUILD_MS = 10_000
 const RUN_MS = 8_000
+const FIX = 'Add --replace to replace an earlier build, or select another --out.'
 const COUNT_FIELD = 'fld_ef085a2e-22ef-4409-bac4-9cd5648d0705'
 
 const exists = (path: string) =>
@@ -436,8 +437,185 @@ describe('buildProduct', () => {
     const error = await refused(base('full', { productViews: VIEWS }))
 
     expect(error.reason).toBe('exists')
-    expect(error.lines).toEqual([`wishem: ${out} exists`])
+    expect(error.lines).toEqual([`wishem: ${out} exists. ${FIX}`])
     expect(await readdir(out)).toEqual(['keep.txt'])
+  })
+
+  it('replaces an earlier build, and removes a file that the new build does not write', async () => {
+    const options = base('again', { productViews: VIEWS })
+    const first = await buildProduct(options)
+    await writeFile(join(first.folder, 'old-only.txt'), 'old')
+    await mkdir(join(first.folder, 'old-dir'))
+    await writeFile(join(first.folder, 'old-dir', 'a.txt'), 'old')
+    await writeFile(join(first.folder, 'run.mjs'), 'stale')
+
+    const second = await buildProduct({ ...options, replace: true })
+
+    expect(await exists(join(second.folder, 'old-only.txt'))).toBe(false)
+    expect(await exists(join(second.folder, 'old-dir'))).toBe(false)
+    expect(await readFile(join(second.folder, 'run.mjs'), 'utf8')).not.toBe('stale')
+    expect(await exists(second.archive)).toBe(true)
+  })
+
+  it('replaces an empty folder and an archive with replace', async () => {
+    await mkdir(join(root, 'empty-replace'))
+    await writeFile(join(root, 'empty-replace.tar.gz'), 'old')
+
+    const built = await buildProduct({ ...base('empty-replace', { productViews: VIEWS }), replace: true })
+
+    expect(await exists(join(built.folder, 'product.json'))).toBe(true)
+    expect(await readFile(built.archive, 'utf8')).not.toBe('old')
+  })
+
+  it('keeps the earlier build when the model is not correct and replace is set', async () => {
+    const options = base('keep-old', { productViews: VIEWS })
+    const first = await buildProduct(options)
+    const before = await readFile(join(first.folder, 'run.mjs'), 'utf8')
+
+    const error = await refused({ ...options, replace: true, product: join(root, 'no-model') })
+
+    expect(error.reason).toBe('model')
+    expect(await readFile(join(first.folder, 'run.mjs'), 'utf8')).toBe(before)
+    expect(await exists(first.archive)).toBe(true)
+  })
+
+  it('refuses replace for a folder that is not a build, and changes no file', async () => {
+    const out = join(root, 'not-build')
+    await mkdir(out)
+    await writeFile(join(out, 'keep.txt'), 'keep')
+    await writeFile(`${out}.tar.gz`, 'keep')
+
+    const error = await refused({ ...base('not-build', { productViews: VIEWS }), replace: true })
+
+    expect(error.reason).toBe('not-build')
+    expect(error.lines).toEqual([`wishem: ${out} is not a Wishem build, so --replace does not remove it`])
+    expect(await readdir(out)).toEqual(['keep.txt'])
+    expect(await readFile(`${out}.tar.gz`, 'utf8')).toBe('keep')
+  })
+
+  it('does not follow a link inside the folder when replace removes a build', async () => {
+    const options = base('link-out', { productViews: VIEWS })
+    const first = await buildProduct(options)
+    const outside = join(root, 'outside-target')
+    await mkdir(outside)
+    await writeFile(join(outside, 'keep.txt'), 'keep')
+    await symlink(outside, join(first.folder, 'link'))
+
+    const second = await buildProduct({ ...options, replace: true })
+
+    expect(await exists(join(second.folder, 'link'))).toBe(false)
+    expect(await readFile(join(outside, 'keep.txt'), 'utf8')).toBe('keep')
+  })
+
+  it.each(['product', 'productScripts', 'productViews', 'godotViews'] as const)(
+    'refuses replace when the input %s is in the output folder, and changes no file',
+    async (option) => {
+      const name = `input-${option}`
+      const options = base(name, { productViews: VIEWS })
+      const first = await buildProduct(options)
+      const sources = { product: MODEL, productScripts: SCRIPTS, productViews: VIEWS, godotViews: VIEWS }
+      const input = join(first.folder, 'inner-input')
+      await cp(sources[option], input, { recursive: true })
+      const before = await names(first.folder)
+
+      const error = await refused({
+        ...options,
+        replace: true,
+        isDockerAvailable: () => true,
+        [option]: input,
+      })
+
+      expect(error.reason).toBe('not-build')
+      expect(error.lines).toEqual([`wishem: ${input} is in ${first.folder}, so --replace does not remove it`])
+      expect(await names(first.folder)).toEqual(before)
+      expect(await exists(first.archive)).toBe(true)
+    },
+    BUILD_MS,
+  )
+
+  it('refuses replace when an input is a link to a folder in the output folder', async () => {
+    const options = base('input-link', { productViews: VIEWS })
+    const first = await buildProduct(options)
+    const outside = join(root, 'input-link-outside')
+    await symlink(join(first.folder, 'model'), outside)
+    const before = await names(first.folder)
+
+    const error = await refused({ ...options, replace: true, product: outside })
+
+    expect(error.reason).toBe('not-build')
+    expect(error.lines).toEqual([`wishem: ${outside} is in ${first.folder}, so --replace does not remove it`])
+    expect(await names(first.folder)).toEqual(before)
+  })
+
+  it('refuses replace when --out is a link to a build, and keeps the target', async () => {
+    const target = await buildProduct(base('link-target', { productViews: VIEWS }))
+    const out = join(root, 'link-to-build')
+    await symlink(target.folder, out)
+    const before = await names(target.folder)
+
+    const error = await refused({ ...base('link-to-build', { productViews: VIEWS }), replace: true })
+
+    expect(error.reason).toBe('not-build')
+    expect(error.lines).toEqual([`wishem: ${out} is a link. Select a folder for --out.`])
+    expect(await names(target.folder)).toEqual(before)
+  })
+
+  it.each([false, true])('refuses --out as a link to an empty folder, replace %s', async (replace) => {
+    const name = `link-empty-${String(replace)}`
+    const target = join(root, `${name}-target`)
+    await mkdir(target)
+    const out = join(root, name)
+    await symlink(target, out)
+
+    const error = await refused({ ...base(name, { productViews: VIEWS }), replace })
+
+    expect(error.reason).toBe('not-build')
+    expect(error.lines).toEqual([`wishem: ${out} is a link. Select a folder for --out.`])
+    expect(await readdir(target)).toEqual([])
+  })
+
+  it.each(['product.json', 'run.mjs'])('refuses replace for a folder with only %s', async (file) => {
+    const name = `only-${file}`
+    const out = join(root, name)
+    await mkdir(out)
+    await writeFile(join(out, file), 'keep')
+
+    const error = await refused({ ...base(name, { productViews: VIEWS }), replace: true })
+
+    expect(error.reason).toBe('not-build')
+    expect(error.lines).toEqual([`wishem: ${out} is not a Wishem build, so --replace does not remove it`])
+    expect(await readdir(out)).toEqual([file])
+  })
+
+  it('removes the link of <out>.tar.gz and keeps the file that it points to', async () => {
+    const options = base('archive-link', { productViews: VIEWS })
+    const first = await buildProduct(options)
+    const user = join(root, 'archive-link-user.txt')
+    await writeFile(user, 'keep')
+    await rm(first.archive)
+    await symlink(user, first.archive)
+
+    const second = await buildProduct({ ...options, replace: true })
+
+    expect(await readFile(user, 'utf8')).toBe('keep')
+    expect(await readFile(second.archive)).not.toEqual(Buffer.from('keep'))
+    expect((await lstat(second.archive)).isFile()).toBe(true)
+  })
+
+  it('refuses replace when <out>.tar.gz is a folder, and keeps its files', async () => {
+    const options = base('archive-dir', { productViews: VIEWS })
+    const first = await buildProduct(options)
+    await rm(first.archive)
+    await mkdir(first.archive)
+    await writeFile(join(first.archive, 'keep.txt'), 'keep')
+    const before = await names(first.folder)
+
+    const error = await refused({ ...options, replace: true })
+
+    expect(error.reason).toBe('not-build')
+    expect(error.lines).toEqual([`wishem: ${first.archive} is not an archive, so --replace does not remove it`])
+    expect(await readdir(first.archive)).toEqual(['keep.txt'])
+    expect(await names(first.folder)).toEqual(before)
   })
 
   it('refuses an archive that exists, and writes no folder', async () => {
@@ -447,7 +625,7 @@ describe('buildProduct', () => {
     const error = await refused(options)
 
     expect(error.reason).toBe('exists')
-    expect(error.lines).toEqual([`wishem: ${options.out}.tar.gz exists`])
+    expect(error.lines).toEqual([`wishem: ${options.out}.tar.gz exists. ${FIX}`])
     expect(await exists(options.out)).toBe(false)
   })
 
@@ -798,7 +976,7 @@ describe('buildProduct', () => {
       const error = await refused(options)
 
       expect(error.reason).toBe('exists')
-      expect(error.lines).toEqual([`wishem: ${options.out}.tar.gz exists`])
+      expect(error.lines).toEqual([`wishem: ${options.out}.tar.gz exists. ${FIX}`])
     })
 
     it('refuses an output path that is a file, and keeps the file', async () => {
@@ -808,7 +986,7 @@ describe('buildProduct', () => {
       const error = await refused(options)
 
       expect(error.reason).toBe('exists')
-      expect(error.lines).toEqual([`wishem: ${options.out} exists`])
+      expect(error.lines).toEqual([`wishem: ${options.out} exists. ${FIX}`])
       expect(await readFile(options.out, 'utf8')).toBe('keep')
     })
 

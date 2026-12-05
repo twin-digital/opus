@@ -496,6 +496,21 @@ The build holds `run.mjs`, `construct.mjs`, the model, the page, `NOTICE.txt`, a
 
 If the folder of the views holds no React view, the command prints `wishem: the folder <path> holds no React view`, writes no file, and ends with exit code 1. A new project has no view, so add a view first.
 
+### Build again
+
+A second build to the same `--out` stops when `build/my-game` is not empty or `build/my-game.tar.gz` exists. The command changes no file, prints `wishem: <path> exists. Add --replace to replace an earlier build, or select another --out.`, and ends with exit code 1.
+
+Add `--replace` to replace the earlier build:
+
+```bash
+wishem build --product product/model --product-scripts ./product/scripts \
+  --product-views product/views/react --name my-game --out build/my-game --replace
+```
+
+The command removes the archive and the files of the folder after the checks of the model and the product pass. A build that fails in a check keeps the earlier build. A build that fails later, for example in the bundle, leaves no earlier build.
+
+`--replace` removes a folder only when it is empty or holds `product.json` and `run.mjs`. For a different folder, the command changes no file, prints `wishem: <path> is not a Wishem build, so --replace does not remove it`, and ends with exit code 1. The command follows no link in the folder when it removes files. `--replace` also removes each file that you added to the folder. The command refuses `--replace` when an input folder (the model, the scripts, or the views) is in the `--out` folder, and when `--out` is a link.
+
 ## Run a build
 
 A player needs Node.js 24 and no other tool. Extract the archive and run the build:

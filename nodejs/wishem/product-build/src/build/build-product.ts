@@ -1,6 +1,6 @@
 import { realpathSync } from 'node:fs'
-import { cp, mkdir, readdir, readFile, rm, stat, writeFile } from 'node:fs/promises'
-import { basename, dirname, join, resolve } from 'node:path'
+import { cp, lstat, mkdir, readdir, readFile, rm, stat, writeFile } from 'node:fs/promises'
+import { basename, dirname, isAbsolute, join, relative, resolve, sep } from 'node:path'
 import { checkProductScripts } from '@thrashplay/wishem-construct-manager/node'
 import { validateModel } from '@thrashplay/wishem-core'
 import type { ByteIndexPart, Model } from '@thrashplay/wishem-core'
@@ -39,8 +39,13 @@ export interface BuildProductOptions {
   godotViews?: string | undefined
   name: string
   stepMs: number
-  /** The folder to write. It must not exist or must be empty. `<out>.tar.gz` must not exist. */
+  /** The folder to write. It must not exist or must be empty. `<out>.tar.gz` must not exist, unless `replace` is set. */
   out: string
+  /**
+   * Replaces an earlier build. It removes `<out>.tar.gz`, and the files of `out` when `out` is a Wishem build.
+   * It removes them after the checks of the model and the product pass.
+   */
+  replace?: boolean | undefined
   log?: ((line: string) => void) | undefined
   /** The export of the Godot pack. Default: `exportGodotPack`. */
   exportPack?: ((options: ExportGodotPackOptions) => Promise<void>) | undefined
@@ -67,18 +72,79 @@ const errorText = (error: unknown) => (error instanceof Error ? error.message : 
 
 const isMissing = (error: unknown) => (error as NodeJS.ErrnoException).code === 'ENOENT'
 
-const checkOutput = async (folder: string, archive: string): Promise<void> => {
+const missingInfo = (path: string) =>
+  lstat(path).catch((error: unknown) => {
+    if (isMissing(error)) {
+      return undefined
+    }
+    throw error
+  })
+
+/** Tells if a path is a regular file, and not a link. */
+const isFile = async (path: string): Promise<boolean> => (await missingInfo(path))?.isFile() === true
+
+/** Tells if a folder is a Wishem product build. `checkOutput` has refused a link before this call. */
+const isBuild = async (folder: string): Promise<boolean> =>
+  (await isFile(join(folder, 'product.json'))) && (await isFile(join(folder, 'run.mjs')))
+
+const checkOutput = async (folder: string, archive: string, replace: boolean): Promise<boolean> => {
+  const folderInfo = await missingInfo(folder)
+  if (folderInfo?.isSymbolicLink() === true) {
+    throw new BuildError('not-build', `wishem: ${folder} is a link. Select a folder for --out.`)
+  }
+  let found = false
   for (const path of [archive, folder]) {
-    const info = await stat(path).catch((error: unknown) => {
-      if (isMissing(error)) {
-        return undefined
-      }
-      throw error
-    })
-    if (info === undefined || (path === folder && info.isDirectory() && (await readdir(path)).length === 0)) {
+    const info = await missingInfo(path)
+    if (info === undefined) {
       continue
     }
-    throw new BuildError('exists', `wishem: ${path} exists`)
+    if (path === folder && info.isDirectory() && (await readdir(path)).length === 0) {
+      found = true
+      continue
+    }
+    if (!replace) {
+      throw new BuildError(
+        'exists',
+        `wishem: ${path} exists. Add --replace to replace an earlier build, or select another --out.`,
+      )
+    }
+    if (path === folder && !(info.isDirectory() && (await isBuild(folder)))) {
+      throw new BuildError('not-build', `wishem: ${folder} is not a Wishem build, so --replace does not remove it`)
+    }
+    if (path === archive && !info.isFile() && !info.isSymbolicLink()) {
+      throw new BuildError('not-build', `wishem: ${archive} is not an archive, so --replace does not remove it`)
+    }
+    found = true
+  }
+  return found
+}
+
+/** Refuses an input folder that is the output folder or is in it. */
+const checkInputsOutside = async (folder: string, inputs: readonly (string | undefined)[]): Promise<void> => {
+  if ((await missingInfo(folder)) === undefined) {
+    return
+  }
+  const out = realpathSync(folder)
+  for (const input of inputs) {
+    if (input === undefined) {
+      continue
+    }
+    const path = realpathSync(input)
+    const way = relative(out, path)
+    if (way === '' || (way !== '..' && !way.startsWith(`..${sep}`) && !isAbsolute(way))) {
+      throw new BuildError('not-build', `wishem: ${input} is in ${folder}, so --replace does not remove it`)
+    }
+  }
+}
+
+/** Removes the archive and the files of the earlier build. `rm` does not follow a link. */
+const removeEarlierBuild = async (folder: string, archive: string): Promise<void> => {
+  await rm(archive, { force: true })
+  if ((await missingInfo(folder)) === undefined) {
+    return
+  }
+  for (const name of await readdir(folder)) {
+    await rm(join(folder, name), { recursive: true, force: true })
   }
 }
 
@@ -267,7 +333,7 @@ export const buildProduct = async (options: BuildProductOptions): Promise<Produc
   const folder = resolve(options.out)
   const archive = `${folder}.tar.gz`
 
-  await checkOutput(folder, archive)
+  const earlier = await checkOutput(folder, archive, options.replace === true)
   const model = await checkModel(options.product, log)
   const bytes = await checkBytes(options.product, model, log)
   if (options.productScripts !== undefined) {
@@ -282,7 +348,16 @@ export const buildProduct = async (options: BuildProductOptions): Promise<Produc
   }
   log(`wishem: ${describeCounts(model)}`)
 
-  // `checkOutput` made sure that the folder is missing or empty.
+  if (earlier) {
+    await checkInputsOutside(folder, [
+      options.product,
+      options.productScripts,
+      options.productViews,
+      options.godotViews,
+    ])
+    await removeEarlierBuild(folder, archive)
+  }
+  // The folder is missing or empty here.
   const hadFolder = await stat(folder).then(
     () => true,
     () => false,
