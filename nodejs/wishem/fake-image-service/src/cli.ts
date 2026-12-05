@@ -1,0 +1,65 @@
+import { appendFileSync } from 'node:fs'
+import { parseArgs } from 'node:util'
+import { startFakeImageService } from './service.js'
+import type { FakeImageService } from './service.js'
+
+const errorText = (error: unknown) => (error instanceof Error ? error.message : String(error))
+
+const fail = (message: string, code: number): never => {
+  console.error(`fake-image-service: ${message}`)
+  process.exit(code)
+}
+
+const parsePort = (value: string | undefined): number => {
+  if (value === undefined) {
+    return 0
+  }
+  const port = /^\d+$/.test(value) ? Number(value) : NaN
+  return port <= 65535 ? port : fail(`the port is not correct: ${value}.`, 2)
+}
+
+const main = async () => {
+  let values: { port?: string; log?: string }
+  try {
+    values = parseArgs({ options: { port: { type: 'string' }, log: { type: 'string' } } }).values
+  } catch (error) {
+    return fail(errorText(error), 2)
+  }
+  const key = process.env.WISHEM_FAKE_IMAGE_KEY ?? ''
+  if (key === '') {
+    return fail('set WISHEM_FAKE_IMAGE_KEY to the key.', 2)
+  }
+  const port = parsePort(values.port)
+  const { log } = values
+
+  let service: FakeImageService | undefined
+  let failed = false
+  try {
+    service = await startFakeImageService({
+      key,
+      port,
+      onLog: (entry) => {
+        if (log === undefined || failed) {
+          return
+        }
+        try {
+          appendFileSync(log, `${JSON.stringify(entry)}\n`)
+        } catch (error) {
+          failed = true
+          void (service?.close() ?? Promise.resolve()).finally(() => fail(errorText(error), 1))
+        }
+      },
+    })
+  } catch (error) {
+    return fail(errorText(error), 1)
+  }
+
+  const stop = () => {
+    void service.close().then(() => process.exit(0))
+  }
+  process.on('SIGTERM', stop)
+  process.on('SIGINT', stop)
+  console.log(`fake-image-service: listening at ${service.url}`)
+}
+
+await main()

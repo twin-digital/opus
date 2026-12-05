@@ -593,7 +593,7 @@ const legend = (c, item) => {
 // ---------------------------------------------------------------------------
 
 const BAND = { x: 24, w: 1420, top: 64, pad: 14, spacing: 14 }
-const GRID = { columns: 6, left: 124, cardW: 176, gutter: 48 }
+const GRID = { columns: 6, left: 124, cardW: 190, gutter: 48 }
 const ROUTE = {
   portGap: 11,
   stagger: 5,
@@ -2938,7 +2938,7 @@ const packageLayers = [
   },
   { name: 'Commands', packages: ['command', 'product-build'] },
   { name: 'Applications', packages: ['workbench', 'workbench-app', 'pixi-page', 'three-renderers'] },
-  { name: 'Checks and releases', packages: ['browser-server', 'docs-check'] },
+  { name: 'Checks and releases', packages: ['browser-server', 'docs-check', 'fake-image-service'] },
 ]
 
 const PACKAGE_PREFIX = '@thrashplay/wishem-'

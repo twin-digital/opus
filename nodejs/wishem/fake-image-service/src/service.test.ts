@@ -1,0 +1,490 @@
+import { createHash } from 'node:crypto'
+import { connect } from 'node:net'
+import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { FAKE_PNG, FAKE_PNG_HASH, FAKE_PNG_SIZE } from './fake-png.js'
+import { FAKE_IMAGE_PATH, startFakeImageService } from './service.js'
+import type { FakeImageService, FakeRequest } from './service.js'
+
+const KEY = 'fake-key-5f2c'
+const OTHER_KEY = 'other-key-91ab'
+const TEST_TIMEOUT = 40_000
+// Each wait has a limit of at least 3 times its expected time (0.2 s) and less than the test timeout.
+const WAIT_MS = 3000
+const MIB = 1024 * 1024
+
+const VALID = { description: 'a green slime', image_size: { width: 64, height: 64 }, no_background: true }
+
+const within = <T>(promise: Promise<T>, label: string): Promise<T> => {
+  let timer: NodeJS.Timeout | undefined
+  const limit = new Promise<never>((_, reject) => {
+    timer = setTimeout(() => {
+      reject(new Error(`timeout: ${label}`))
+    }, WAIT_MS)
+  })
+  return Promise.race([promise, limit]).finally(() => {
+    clearTimeout(timer)
+  })
+}
+
+describe('the fake image service', { timeout: TEST_TIMEOUT }, () => {
+  let service: FakeImageService | undefined
+  let logged: FakeRequest[]
+  let waiters: ((entry: FakeRequest) => void)[]
+
+  const start = async (key = KEY) => {
+    service = await startFakeImageService({
+      key,
+      onLog: (entry) => {
+        logged.push(entry)
+        waiters.splice(0).forEach((resolve) => {
+          resolve(entry)
+        })
+      },
+    })
+    return service
+  }
+
+  const nextLog = () =>
+    within(
+      new Promise<FakeRequest>((resolve) => {
+        waiters.push(resolve)
+      }),
+      'onLog',
+    )
+
+  const post = (
+    target: FakeImageService,
+    body: unknown = VALID,
+    headers: Record<string, string> = { authorization: `Bearer ${KEY}` },
+    init: RequestInit = {},
+  ) =>
+    fetch(`${target.url}${FAKE_IMAGE_PATH}`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', ...headers },
+      body: typeof body === 'string' ? body : JSON.stringify(body),
+      ...init,
+    })
+
+  beforeEach(() => {
+    logged = []
+    waiters = []
+  })
+
+  afterEach(async () => {
+    await service?.close()
+    service = undefined
+  })
+
+  describe('the start', () => {
+    it('listens on 127.0.0.1 at a port that is not 0, with the URL of that port', async () => {
+      const running = await start()
+      expect(running.port).toBeGreaterThan(0)
+      expect(running.url).toBe(`http://127.0.0.1:${running.port}`)
+      const response = await post(running)
+      expect(response.status).toBe(200)
+    })
+
+    it('fails with an empty key and opens no port', async () => {
+      await expect(startFakeImageService({ key: '' })).rejects.toThrow('The key of the fake image service is empty.')
+    })
+
+    it('rejects when the port is in use', async () => {
+      const first = await start()
+      await expect(startFakeImageService({ key: KEY, port: first.port })).rejects.toThrow()
+    })
+  })
+
+  describe('the key', () => {
+    it('gives 401 with no Authorization header and logs auth missing', async () => {
+      const running = await start()
+      const response = await post(running, VALID, {})
+      expect(response.status).toBe(401)
+      expect(response.headers.get('content-type')).toContain('application/json')
+      expect(await response.json()).toEqual({ detail: 'Invalid API token' })
+      expect(running.requests()[0]).toMatchObject({ auth: 'missing', status: 401 })
+    })
+
+    it('gives 401 with a wrong key and logs auth wrong', async () => {
+      const running = await start()
+      const response = await post(running, VALID, { authorization: `Bearer ${OTHER_KEY}` })
+      expect(response.status).toBe(401)
+      expect(await response.json()).toEqual({ detail: 'Invalid API token' })
+      expect(running.requests()[0]).toMatchObject({ auth: 'wrong', status: 401 })
+    })
+
+    it('gives 401 for a key that is not a Bearer key', async () => {
+      const running = await start()
+      const response = await post(running, VALID, { authorization: KEY })
+      expect(response.status).toBe(401)
+      expect(running.requests()[0]?.auth).toBe('wrong')
+    })
+
+    it('gives 401 before 422 for a body that is not valid', async () => {
+      const running = await start()
+      const response = await post(running, 'not json', {})
+      expect(response.status).toBe(401)
+    })
+
+    it('gives no image without the key', async () => {
+      const running = await start()
+      const response = await post(running, VALID, { authorization: `Bearer ${OTHER_KEY}` })
+      expect(JSON.stringify(await response.json())).not.toContain('base64')
+    })
+  })
+
+  describe('the known PNG', () => {
+    it('gives 200 and the bytes of FAKE_PNG, with the hash and the size of the exports', async () => {
+      const running = await start()
+      const response = await post(running)
+      expect(response.status).toBe(200)
+      expect(response.headers.get('content-type')).toContain('application/json')
+      const json = (await response.json()) as { usage: unknown; image: { type: string; base64: string } }
+      expect(json.usage).toEqual({ type: 'usd', usd: 0 })
+      expect(json.image.type).toBe('base64')
+      const prefix = 'data:image/png;base64,'
+      expect(json.image.base64.startsWith(prefix)).toBe(true)
+      const bytes = Buffer.from(json.image.base64.slice(prefix.length), 'base64')
+      expect(new Uint8Array(bytes)).toEqual(FAKE_PNG)
+      expect(`sha256-${createHash('sha256').update(bytes).digest('hex')}`).toBe(FAKE_PNG_HASH)
+      expect(bytes.readUInt32BE(16)).toBe(FAKE_PNG_SIZE.width)
+      expect(bytes.readUInt32BE(20)).toBe(FAKE_PNG_SIZE.height)
+    })
+
+    it('gives the same bytes for each size', async () => {
+      const running = await start()
+      const small = await (await post(running, { ...VALID, image_size: { width: 16, height: 16 } })).text()
+      const large = await (await post(running, { description: 'x', image_size: { width: 512, height: 512 } })).text()
+      expect(small).toBe(large)
+    })
+  })
+
+  describe('the body', () => {
+    it.each([
+      ['a width over the limit', { ...VALID, image_size: { width: 1000, height: 64 } }],
+      ['a width that is not a multiple of 4', { ...VALID, image_size: { width: 62, height: 64 } }],
+      ['no_background with an area over 65536', { ...VALID, image_size: { width: 300, height: 300 } }],
+      ['no description', { image_size: { width: 64, height: 64 } }],
+      ['the key style', { ...VALID, style: 'pixel' }],
+      ['text that is not JSON', 'not json'],
+    ])('gives 422 with a detail list for %s', async (_name, body) => {
+      const running = await start()
+      const response = await post(running, body)
+      expect(response.status).toBe(422)
+      const json = (await response.json()) as { detail: { loc: unknown; msg: unknown; type: unknown }[] }
+      expect(json.detail).toHaveLength(1)
+      expect(json.detail[0]).toEqual({
+        loc: expect.any(Array) as unknown,
+        msg: expect.any(String) as unknown,
+        type: expect.any(String) as unknown,
+      })
+      expect(JSON.stringify(json)).not.toContain('base64')
+    })
+
+    it('gives the exact body of FastAPI for a width over the limit', async () => {
+      const running = await start()
+      const response = await post(running, { ...VALID, image_size: { width: 1000, height: 64 } })
+      expect(response.status).toBe(422)
+      expect(response.headers.get('content-type')).toContain('application/json')
+      expect(await response.json()).toEqual({
+        detail: [{ loc: ['body', 'image_size', 'width'], msg: 'Not a valid value.', type: 'value_error' }],
+      })
+    })
+
+    it('reports the first problem only', async () => {
+      const running = await start()
+      const response = await post(running, { image_size: VALID.image_size, style: 'x', extra: 1 })
+      expect(response.status).toBe(422)
+      const json = (await response.json()) as { detail: { loc: string[]; type: string }[] }
+      expect(json.detail).toHaveLength(1)
+      expect(json.detail[0]).toMatchObject({ loc: ['body', 'description'], type: 'missing' })
+    })
+
+    it('logs the parsed body, and the text of a body that is not JSON', async () => {
+      const running = await start()
+      await post(running, VALID)
+      await post(running, 'not json')
+      expect(running.requests().map((entry) => entry.body)).toEqual([VALID, 'not json'])
+    })
+
+    it('logs an empty body as the empty text', async () => {
+      const running = await start()
+      await post(running, '')
+      expect(running.requests().map((entry) => entry.body)).toEqual([''])
+    })
+  })
+
+  describe('the paths and methods', () => {
+    it('gives 404 for another path and 405 for another method, and logs both', async () => {
+      const running = await start()
+      const other = await fetch(`${running.url}/v2/create-image-pixflux`, {
+        method: 'POST',
+        headers: { authorization: `Bearer ${KEY}`, 'content-type': 'application/json' },
+        body: JSON.stringify(VALID),
+      })
+      expect(other.status).toBe(404)
+      expect(await other.json()).toEqual({ detail: 'Not Found' })
+      const get = await fetch(`${running.url}${FAKE_IMAGE_PATH}`, { headers: { authorization: `Bearer ${KEY}` } })
+      expect(get.status).toBe(405)
+      expect(await get.json()).toEqual({ detail: 'Method Not Allowed' })
+      expect(running.requests()).toMatchObject([
+        { seq: 1, method: 'POST', path: '/v2/create-image-pixflux', status: 404 },
+        { seq: 2, method: 'GET', path: FAKE_IMAGE_PATH, status: 405 },
+      ])
+    })
+
+    it('gives 404 before 401 and 405 before 401', async () => {
+      const running = await start()
+      const other = await fetch(`${running.url}/other`, { method: 'POST' })
+      expect(other.status).toBe(404)
+      const get = await fetch(`${running.url}${FAKE_IMAGE_PATH}`)
+      expect(get.status).toBe(405)
+    })
+  })
+
+  describe('a body over 1 MiB', () => {
+    it('gives 413 with the body, no network error, and null in the log', async () => {
+      const running = await start()
+      const response = await post(running, 'a'.repeat(MIB + 1))
+      expect(response.status).toBe(413)
+      expect(response.headers.get('connection')).toBe('close')
+      expect(await response.json()).toEqual({ detail: 'Request too large' })
+      expect(running.requests()).toMatchObject([{ seq: 1, body: null, status: 413 }])
+    })
+
+    it('gives 413 before 401', async () => {
+      const running = await start()
+      const response = await post(running, 'a'.repeat(MIB + 1), {})
+      expect(response.status).toBe(413)
+    })
+
+    it('does not give 413 for a body of exactly 1 MiB', async () => {
+      const running = await start()
+      const response = await post(running, 'a'.repeat(MIB))
+      expect(response.status).toBe(422)
+    })
+
+    it('serves the next request after a 413', async () => {
+      const running = await start()
+      await post(running, 'a'.repeat(MIB + 1))
+      const response = await post(running)
+      expect(response.status).toBe(200)
+    })
+  })
+
+  describe('the log', () => {
+    it('logs three requests in the order of arrival', async () => {
+      const running = await start()
+      await post(running)
+      await post(running, VALID, { authorization: `Bearer ${OTHER_KEY}` })
+      await post(running, VALID, {})
+      expect(running.requests()).toEqual([
+        { seq: 1, method: 'POST', path: FAKE_IMAGE_PATH, auth: 'ok', body: VALID, status: 200 },
+        { seq: 2, method: 'POST', path: FAKE_IMAGE_PATH, auth: 'wrong', body: VALID, status: 401 },
+        { seq: 3, method: 'POST', path: FAKE_IMAGE_PATH, auth: 'missing', body: VALID, status: 401 },
+      ])
+    })
+
+    it('calls onLog once for each entry with its final status', async () => {
+      const running = await start()
+      await post(running)
+      await post(running, VALID, {})
+      expect(logged.map((entry) => [entry.seq, entry.status])).toEqual([
+        [1, 200],
+        [2, 401],
+      ])
+    })
+
+    it('gives copies from requests()', async () => {
+      const running = await start()
+      await post(running)
+      const entry = running.requests()[0] as { status: unknown }
+      entry.status = 999
+      expect(running.requests()[0]?.status).toBe(200)
+    })
+
+    it('holds neither key in the log, the entries, nor the onLog calls', async () => {
+      const running = await start()
+      await post(running)
+      await post(running, VALID, { authorization: `Bearer ${OTHER_KEY}` })
+      await post(running, VALID, {})
+      const text = JSON.stringify([running.requests(), logged])
+      expect(text).not.toContain(KEY)
+      expect(text).not.toContain(OTHER_KEY)
+      expect(text).toContain('"auth":"ok"')
+    })
+  })
+
+  describe('hold and release', () => {
+    it('holds a response after the request is logged, and sends it after release', async () => {
+      const running = await start()
+      const arrived = running.nextRequest()
+      running.hold()
+      let settled = false
+      const pending = post(running).then((response) => {
+        settled = true
+        return response
+      })
+      const entry = await within(arrived, 'nextRequest')
+      expect(entry).toMatchObject({ seq: 1, auth: 'ok', status: null })
+      expect(settled).toBe(false)
+      expect(running.requests()[0]?.status).toBeNull()
+      running.release()
+      const response = await within(pending, 'response')
+      expect(response.status).toBe(200)
+      expect(running.requests()[0]?.status).toBe(200)
+    })
+
+    it('resolves nextRequest with the first request that arrives after the call', async () => {
+      const running = await start()
+      await post(running)
+      const arrived = running.nextRequest()
+      await post(running, { ...VALID, description: 'second' })
+      expect((await within(arrived, 'nextRequest')).seq).toBe(2)
+    })
+
+    it('turns hold off at release, so later requests are not held', async () => {
+      const running = await start()
+      running.hold()
+      const arrived = running.nextRequest()
+      const pending = post(running)
+      await within(arrived, 'nextRequest')
+      running.release()
+      await within(pending, 'first response')
+      const second = await within(post(running), 'second response')
+      expect(second.status).toBe(200)
+    })
+
+    it('releases each held response', async () => {
+      const running = await start()
+      running.hold()
+      const firstArrived = running.nextRequest()
+      const first = post(running)
+      await within(firstArrived, 'first')
+      const secondArrived = running.nextRequest()
+      const second = post(running)
+      await within(secondArrived, 'second')
+      running.release()
+      expect((await within(first, 'first response')).status).toBe(200)
+      expect((await within(second, 'second response')).status).toBe(200)
+    })
+
+    it('does not hold a response before hold() is called', async () => {
+      const running = await start()
+      const response = await within(post(running), 'response')
+      expect(response.status).toBe(200)
+    })
+
+    it('sets the status aborted for a held request that the client stops, and sends nothing at release', async () => {
+      const running = await start()
+      running.hold()
+      const arrived = running.nextRequest()
+      const controller = new AbortController()
+      const pending = post(running, VALID, undefined, { signal: controller.signal }).then(
+        () => 'response',
+        () => 'aborted',
+      )
+      await within(arrived, 'nextRequest')
+      const aborted = nextLog()
+      controller.abort()
+      expect(await within(pending, 'abort')).toBe('aborted')
+      expect((await aborted).status).toBe('aborted')
+      expect(running.requests()[0]?.status).toBe('aborted')
+      running.release()
+      expect(running.requests()[0]?.status).toBe('aborted')
+      expect(logged).toHaveLength(1)
+    })
+  })
+
+  describe('failNext', () => {
+    it('gives the status and the body once, then the image again', async () => {
+      const running = await start()
+      running.failNext(529, { detail: 'Rate limit exceeded' })
+      const first = await post(running)
+      expect(first.status).toBe(529)
+      expect(await first.json()).toEqual({ detail: 'Rate limit exceeded' })
+      const second = await post(running)
+      expect(second.status).toBe(200)
+      expect(running.requests().map((entry) => entry.status)).toEqual([529, 200])
+    })
+
+    it('keeps a queue, in order', async () => {
+      const running = await start()
+      running.failNext(500, { detail: 'a' })
+      running.failNext(503, { detail: 'b' })
+      expect((await post(running)).status).toBe(500)
+      expect((await post(running)).status).toBe(503)
+      expect((await post(running)).status).toBe(200)
+    })
+
+    it('does not use an item for a request with no key, a body that is not valid, or another path', async () => {
+      const running = await start()
+      running.failNext(529, { detail: 'Rate limit exceeded' })
+      expect((await post(running, VALID, {})).status).toBe(401)
+      expect((await post(running, { description: 'x' })).status).toBe(422)
+      expect((await fetch(`${running.url}/other`, { method: 'POST' })).status).toBe(404)
+      expect((await post(running)).status).toBe(529)
+    })
+
+    it('works with hold', async () => {
+      const running = await start()
+      running.failNext(529, { detail: 'Rate limit exceeded' })
+      running.hold()
+      const arrived = running.nextRequest()
+      const pending = post(running)
+      await within(arrived, 'nextRequest')
+      running.release()
+      expect((await within(pending, 'response')).status).toBe(529)
+    })
+  })
+
+  describe('close', () => {
+    it('gives each held request the status aborted and one onLog call, fails the client, and refuses new connections', async () => {
+      const running = await start()
+      running.hold()
+      const arrived = running.nextRequest()
+      const outcome = post(running).then(
+        () => 'response',
+        () => 'network error',
+      )
+      await within(arrived, 'nextRequest')
+      expect(logged).toHaveLength(0)
+      await within(running.close(), 'close')
+      expect(await within(outcome, 'client')).toBe('network error')
+      expect(running.requests()[0]?.status).toBe('aborted')
+      expect(logged.map((entry) => [entry.seq, entry.status])).toEqual([[1, 'aborted']])
+      await expect(post(running)).rejects.toThrow()
+      await expect(
+        new Promise((resolve, reject) => {
+          const socket = connect(running.port, '127.0.0.1')
+          socket.on('connect', () => {
+            socket.destroy()
+            resolve('connected')
+          })
+          socket.on('error', reject)
+        }),
+      ).rejects.toThrow()
+    })
+
+    it('resolves a second call with no error', async () => {
+      const running = await start()
+      await running.close()
+      await expect(running.close()).resolves.toBeUndefined()
+    })
+
+    it('ends an open keep-alive connection', async () => {
+      const running = await start()
+      await post(running)
+      await within(running.close(), 'close')
+      await expect(post(running)).rejects.toThrow()
+    })
+  })
+
+  describe('two requests at the same time', () => {
+    it('gives each its own entry in the order of arrival', async () => {
+      const running = await start()
+      const responses = await Promise.all([post(running), post(running, VALID, {})])
+      expect(responses.map((response) => response.status).sort()).toEqual([200, 401])
+      expect(running.requests().map((entry) => entry.seq)).toEqual([1, 2])
+    })
+  })
+})
