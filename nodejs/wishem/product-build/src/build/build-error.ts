@@ -1,5 +1,5 @@
 export type BuildErrorReason =
-  'exists' | 'model' | 'product-scripts' | 'packages' | 'views' | 'workbench-module' | 'notice' | 'godot'
+  'exists' | 'not-build' | 'model' | 'product-scripts' | 'packages' | 'views' | 'workbench-module' | 'notice' | 'godot'
 
 /** A build that cannot go on. `lines` holds the lines for the terminal, each with its own `wishem:` prefix. */
 export class BuildError extends Error {

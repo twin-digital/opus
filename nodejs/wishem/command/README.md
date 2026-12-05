@@ -56,7 +56,7 @@ When an asset file does not exist and `.wishem/blobs/` holds its bytes, the comm
 ## The command `build`
 
 ```
-wishem build --product <folder> --out <folder> [--product-scripts <folder>] [--product-views <folder>] [--godot-views <folder>] [--name <name>] [--step-ms <number>]
+wishem build --product <folder> --out <folder> [--product-scripts <folder>] [--product-views <folder>] [--godot-views <folder>] [--name <name>] [--step-ms <number>] [--replace]
 ```
 
 The command makes a product build of the model folder `--product`: the folder `--out` and the archive `<out>.tar.gz`. The code is in [`@thrashplay/wishem-product-build`](../product-build/README.md). The command needs `--product-views` or `--godot-views`.
@@ -65,6 +65,7 @@ The command makes a product build of the model folder `--product`: the folder `-
 - `--product-views` is a folder of React views with sidecars. `--godot-views` is a folder of Godot views. The second option needs Docker.
 - `--name` is the name of the product. The default is the base name of `--out`.
 - `--step-ms` is the step of the clock in milliseconds. The default is 50.
+- `--replace` replaces an earlier build. After the checks pass, the command removes `<out>.tar.gz` and the files of `--out`, and then writes the new build. It removes the files of `--out` only when the folder is empty or holds `product.json` and `run.mjs`. It follows no link.
 
 ```
 wishem: product /path/to/model
@@ -75,13 +76,17 @@ wishem: build at /tmp/w/sample-product
 wishem: archive at /tmp/w/sample-product.tar.gz
 ```
 
-| Case                                         | Line                                                               | Exit code |
-| -------------------------------------------- | ------------------------------------------------------------------ | --------- |
-| No `--product-views` and no `--godot-views`  | `wishem: a build needs --product-views or --godot-views` and usage | 2         |
-| A subcommand that is not known               | The usage lines                                                    | 2         |
-| `--out` or `<out>.tar.gz` exists             | `wishem: <path> exists`                                            | 1         |
-| A model, product scripts, or views that fail | The lines of the problems, and no file                             | 1         |
-| A module of the workbench in a bundle        | `wishem: the build holds <module>, which is not part of a product` | 1         |
+| Case                                         | Line                                                                                         | Exit code |
+| -------------------------------------------- | -------------------------------------------------------------------------------------------- | --------- |
+| No `--product-views` and no `--godot-views`  | `wishem: a build needs --product-views or --godot-views` and usage                           | 2         |
+| A subcommand that is not known               | The usage lines                                                                              | 2         |
+| `--out` or `<out>.tar.gz` exists             | `wishem: <path> exists. Add --replace to replace an earlier build, or select another --out.` | 1         |
+| `--replace` and `--out` is not a build       | `wishem: <out> is not a Wishem build, so --replace does not remove it`                       | 1         |
+| `--out` is a link                            | `wishem: <out> is a link. Select a folder for --out.`                                        | 1         |
+| `--replace` and `<out>.tar.gz` is a folder   | `wishem: <out>.tar.gz is not an archive, so --replace does not remove it`                    | 1         |
+| `--replace` and an input is in `--out`       | `wishem: <input> is in <out>, so --replace does not remove it`                               | 1         |
+| A model, product scripts, or views that fail | The lines of the problems, and no file                                                       | 1         |
+| A module of the workbench in a bundle        | `wishem: the build holds <module>, which is not part of a product`                           | 1         |
 
 ## Product constructs
 

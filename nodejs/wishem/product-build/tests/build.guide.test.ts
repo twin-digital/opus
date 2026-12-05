@@ -72,7 +72,9 @@ await test('the build and the run of the sample product', { timeout: 240_000 }, 
     const before = await hashOf(join(out, 'run.mjs'))
     const again = await buildSample(out, 'page', BUILD_MS)
     assert.equal(again.code, 1)
-    assert.deepEqual(again.stderr, [`wishem: ${out}.tar.gz exists`])
+    assert.deepEqual(again.stderr, [
+      `wishem: ${out}.tar.gz exists. Add --replace to replace an earlier build, or select another --out.`,
+    ])
     assert.equal(await hashOf(join(out, 'run.mjs')), before, 'run.mjs does not change')
     assert.deepEqual((await readdir(out)).sort().length, 8)
 
