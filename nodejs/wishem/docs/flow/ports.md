@@ -19,6 +19,11 @@ Read this file before you add or move a port of a test server, and before you wr
 | 4191 | `workbench-app`                                  | end-to-end server with the stage send (`--stage-send`)             |
 | 4192 | `workbench-app`                                  | end-to-end server with component fields (`--refs`)                 |
 | 4193 | `workbench-app`                                  | end-to-end server with writes through a reference (`--refs-write`) |
+| 4194 | `workbench-app`                                  | end-to-end server with the bytes of a product (`--bytes`)          |
+| 4195 | `workbench-app`                                  | end-to-end server with the import of files (`--import`)            |
+| 4196 | `workbench-app`                                  | end-to-end server with the agent ring (`--agent-ring`)             |
+| 4197 | `workbench-app`                                  | end-to-end server with the write tools (`--write-tools`)           |
+| 4198 | `workbench-app`                                  | end-to-end server with the wish box (`--wish-box`)                 |
 | 4200 | `workbench-app`                                  | end-to-end server with the component type panel (`--type-panel`)   |
 | 4747 | `host-nodejs`                                    | default port of a construct                                        |
 | 4748 | `host-nodejs`                                    | example port of a hub in the documentation                         |

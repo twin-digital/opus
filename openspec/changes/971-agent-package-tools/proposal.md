@@ -43,6 +43,6 @@ The agent has no shell, so it cannot add a package to a project. #969 made the i
 
 - `agent`: `wishes/wish-list.ts`, `runner/attach.ts`, `sessions.ts`, `tools/reply.ts`, new `tools/packages.ts`, `tools/schemas.ts`, `mcp.ts`, `tool-server.ts` (options `packages` and `callLimitMs`), `check/checker.ts`, `check/host.ts`, and the check process (a resolve request), `adapters/claude.ts`, `guide/packages.md`, `prompt/system.md`, `guide-examples.test.ts`, `tests/fake-claude.mjs`.
 - `workbench-archive`: `src/launcher/pnpm.ts` (`viewPackage`), `src/launcher/workbench.ts` (the option `view`), `tests/local-registry.ts` (`dist.unpackedSize`), a new guide test; the dependencies `semver` and `@types/semver` (pnpm catalog).
-- `workbench-app`: `scripts/start.ts`, `components/PackageApproval.tsx`, `components/WishTurn.tsx`, `tools/WishTool.tsx`, the style guide, `scripts/e2e-server.ts` (mode `--agent-packages`, port 4203), a new Playwright test.
+- `workbench-app`: `scripts/start.ts`, `components/PackageApproval.tsx`, `components/WishTurn.tsx`, `tools/WishTool.tsx`, the style guide, `scripts/e2e-server.ts` (mode `--agent-packages`, port 4204), a new Playwright test.
 - No new package, and no new dependency between packages. The architecture document gets three relationships and one store card.
 - Docs: `nodejs/wishem/CLAUDE.md`, `docs/designer-guide.md`, `docs/glossary.md`, `docs/flow/ports.md`, the READMEs of `agent`, `workbench-app`, and `workbench-archive`.
