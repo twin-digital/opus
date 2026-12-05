@@ -78,13 +78,17 @@ The tests set two variables that no end user sets. `WISHEM_TEST_CONSTRUCT_PRELOA
 
 The product page is a React application. The product process serves its files from `page/` of the build. The page opens one link at `/link` of its own address, with one output subsystem and one input subsystem. It draws the part `store` with the React renderer and the React views of the product. It gives the views the input port. A view can call `wishem.send(name)`. The page then submits `update/send` for the component of the view, and the handler of the custom name in the script runs. While the part `update` holds a fault, the hub refuses the input.
 
-| State      | Status text                      |
-| ---------- | -------------------------------- |
-| Connecting | `Connecting`                     |
-| Linked     | No text                          |
-| No link    | `No link. The page tries again.` |
+| State      | Status text                                                               |
+| ---------- | ------------------------------------------------------------------------- |
+| Connecting | `Connecting`                                                              |
+| Linked     | No text                                                                   |
+| Fault      | `The game stopped because a script failed. See the terminal of run.mjs.`  |
+| Refused    | `The game did not start: <message>`, with the first problem or the reason |
+| No link    | `No link. The page tries again.`                                          |
 
 After a loss of the link, the page keeps the last picture and opens the link again. The page holds no hub.
+
+The page shows the start control when the link is open, the part `time` has `running` `false`, and the part `update` holds no fault. The control is a cover over the views with one button. The button text is `Start` for 0 ticks and `Resume` for more ticks. The button gets the focus, and it is the first stop of the Tab key. A click, Enter, or Space submits `time/set-running` with `running` `true` through the input port, one time. The button is disabled until the result arrives. A refusal shows the refused text and enables the button. While the cover shows, `#root-views` has the attribute `inert`, and the button stops its `keydown` and `keyup` events, so no view gets them. When the cover goes, the focus moves to `#root-views`. A fault, a link that is down, and a state with no part `time` show no cover. The CSS is in `src/page/index.html` and uses system colours.
 
 `pageConfig(views, outDir)` (`src/build/page-config.ts`) gives the Vite settings that build the page. It gives the virtual module `virtual:wishem-product-views`. That module holds the views table of each sidecar of the kind `react` in the folder `views`, with its view file, and no test file. A folder with no React view stops the build with `wishem: the folder <folder> holds no React view`. The build writes no source map.
 
@@ -126,6 +130,7 @@ In a project, the bundles hold only the files of the product. `productSources(sc
 | `tests/build.guide.test.ts`    | `node --test` | 1, 2, 3, 5, 6, 7, 8, 9, 12: the real `wishem build` command and `node run.mjs` (the start line and 0 ticks with no input) |
 | `tests/page.ui.test.ts`        | Playwright    | 4, 6, 7: the page of the extracted build in the browser container (`scripts/browser-server.ts`)                           |
 | `tests/images.page.ui.test.ts` | Playwright    | The page of a build with an image asset: the image, a stop, and a new start                                               |
+| `tests/start.page.ui.test.ts`  | Playwright    | 2 to 8: the start control (focus, Enter, two pages, reload, close, `--paused`, fault, click on the cover, axe, 320 px)    |
 | `tests/godot.ui.test.ts`       | `node --test` | 10, 11: the build with the Godot pack, run in a container of the Godot image                                              |
 
 - Each test uses port 0, or the port of its own run. No fixed port is in use.

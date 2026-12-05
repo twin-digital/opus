@@ -6,3 +6,6 @@ T2-I3 | I | pause check at attach differs from D3 in one edge case | fixed | cre
 T2-M1 | M | close() test cannot fail | fixed | new test with holdScriptsStart and a page close during close()
 T2-M2 | M | no test for pause only when running | fixed | new test with a non-page pause before the page close
 T2-M3 | M | docs name Start and Resume, Task 3 must match | rejected | no fault; note carried to the Task 3 brief
+T3-M1 | M | no test for the focus outline | fixed | outline assertion added; mutant fails
+T3-M2 | M | no browser test for new-link-first reload | fixed | test added; game-over case stays in jsdom only
+T3-M3 | M | single-line doc comments | fixed | 32 comments made multi-line, comments only

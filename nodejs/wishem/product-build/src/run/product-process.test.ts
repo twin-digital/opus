@@ -68,7 +68,9 @@ const connect = async (product: ProductProcess) => {
   return link
 }
 
-/** Starts the time of a run that waits for the player. */
+/**
+ * Starts the time of a run that waits for the player.
+ */
 const play = async (link: RemoteLink) => {
   expect(await link.ports.input.submit(timeInputs.setRunning(true))).toMatchObject({ ok: true })
 }
@@ -79,7 +81,9 @@ const PAGE_B = '00000000000000b2'
 const pageView = (hex: string) => `${PAGE_PREFIX}-${hex}${PAGE_VIEW_SUFFIX}`
 const pageInput = (hex: string) => `${PAGE_PREFIX}-${hex}${PAGE_INPUT_SUFFIX}`
 
-/** Opens a link with the subsystems of a page, with the hex part `hex`. */
+/**
+ * Opens a link with the subsystems of a page, with the hex part `hex`.
+ */
 const connectPage = async (product: ProductProcess, hex: string) => {
   const link = await openLink(await webSocketChannel(new WebSocket(product.linkUrl)), [
     { id: pageView(hex), kind: 'output' },
@@ -91,7 +95,9 @@ const connectPage = async (product: ProductProcess, hex: string) => {
 
 const timeOf = (link: RemoteLink) => link.ports.viewer.read()[TIME_ID] as TimePart
 
-/** Resolves at the next `time/set-running` with `running` false that the hub applies. Gives its source. */
+/**
+ * Resolves at the next `time/set-running` with `running` false that the hub applies. Gives its source.
+ */
 const pausedBy = (link: RemoteLink, ms = 5000): Promise<string> =>
   new Promise((resolve, reject) => {
     const timer = setTimeout(() => {
@@ -110,7 +116,9 @@ const pausedBy = (link: RemoteLink, ms = 5000): Promise<string> =>
     })
   })
 
-/** Tells if the hub applied a `time/set-running` with `running` false after this call. */
+/**
+ * Tells if the hub applied a `time/set-running` with `running` false after this call.
+ */
 const watchPause = (link: RemoteLink): (() => boolean) => {
   let seen = false
   pausedBy(link).then(
@@ -122,7 +130,9 @@ const watchPause = (link: RemoteLink): (() => boolean) => {
   return () => seen
 }
 
-/** The window in which a pause must not come (a pause comes in under 100 ms). */
+/**
+ * The window in which a pause must not come (a pause comes in under 100 ms).
+ */
 const NO_PAUSE_MS = 300
 const quiet = () => new Promise((resolve) => setTimeout(resolve, NO_PAUSE_MS))
 

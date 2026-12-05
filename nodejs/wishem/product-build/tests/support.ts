@@ -141,6 +141,7 @@ export const buildSample = async (
   out: string,
   kind: 'page' | 'godot',
   ms: number,
+  scripts = SCRIPTS,
 ): Promise<{ code: number | null; lines: string[]; stderr: string[] }> => {
   const options =
     kind === 'page' ?
@@ -152,7 +153,7 @@ export const buildSample = async (
     '--product',
     join(SAMPLE, 'model'),
     '--product-scripts',
-    SCRIPTS,
+    scripts,
     ...options,
     '--step-ms',
     '500',
@@ -180,9 +181,27 @@ export interface Picture {
   ticks: number
 }
 
+/**
+ * An `applied` event that a link client saw.
+ */
+export interface Applied {
+  type: string
+  source: string
+  payload: unknown
+}
+
 export interface Client {
   picture(): Picture
   advance(ms: number): Promise<boolean>
+  setRunning(running: boolean): Promise<boolean>
+  /**
+   * The count of the `applied` events that the client saw. Pass it to `applied`.
+   */
+  mark(): number
+  /**
+   * Resolves with the first `applied` event after `mark` that `match` accepts. Rejects after `ms`.
+   */
+  applied(match: (event: Applied) => boolean, mark: number, ms: number): Promise<Applied>
   close(): void
 }
 
@@ -195,6 +214,16 @@ export const openClient = async (url: string): Promise<Client> => {
   ])
   const output = link.ports['guide-view']
   const input = link.ports['guide-input']
+  const seen: Applied[] = []
+  const waiting = new Set<() => void>()
+  output.subscribe((event) => {
+    if (event.type === 'applied') {
+      seen.push({ type: event.input.type, source: event.input.source, payload: event.input.payload })
+      waiting.forEach((wake) => {
+        wake()
+      })
+    }
+  })
   return {
     picture: () => {
       const state = output.read() as {
@@ -207,6 +236,24 @@ export const openClient = async (url: string): Promise<Client> => {
       return { color: color[0], count: count[0], ticks: state.time.ticks }
     },
     advance: async (ms) => (await input.submit(timeInputs.advance(ms))).ok,
+    setRunning: async (running) => (await input.submit(timeInputs.setRunning(running))).ok,
+    mark: () => seen.length,
+    applied: (match, mark, ms) =>
+      within(
+        'an applied event',
+        new Promise<Applied>((resolve) => {
+          const check = () => {
+            const found = seen.slice(mark).find(match)
+            if (found) {
+              waiting.delete(check)
+              resolve(found)
+            }
+          }
+          waiting.add(check)
+          check()
+        }),
+        ms,
+      ),
     close: () => {
       link.close()
     },

@@ -13,7 +13,9 @@ import { createStaticFiles } from './static-files.js'
 
 export const DEFAULT_PORT = 4770
 
-/** The line that tells that the game waits for the player to press Start on the page. */
+/**
+ * The line that tells that the game waits for the player to press Start on the page.
+ */
 export const PLAYER_LINE = 'wishem: the game waits for Start on the page'
 
 export interface ProductProcessOptions {
@@ -21,14 +23,20 @@ export interface ProductProcessOptions {
   root: string
   /** Default 4770. */
   port?: number
-  /** Start with the time stopped. Applies in each mode. */
+  /**
+   * Start with the time stopped. Applies in each mode.
+   */
   paused?: boolean
-  /** The Godot application draws this run. Default false. */
+  /**
+   * The Godot application draws this run. Default false.
+   */
   godot?: boolean
   /** The scripts of the product. Default: none. */
   scripts?: readonly LoadedScript[]
   log?: (line: string) => void
-  /** For tests: `startProductConstruct` waits for it before `update/start`. */
+  /**
+   * For tests: `startProductConstruct` waits for it before `update/start`.
+   */
   holdScriptsStart?: Promise<void>
 }
 
@@ -118,7 +126,9 @@ const readModel = async (root: string, log: (line: string) => void): Promise<Mod
   return checked.model
 }
 
-/** The number of pages in a list of link subsystem IDs: a view and an input with the same 16 hexadecimal digits. */
+/**
+ * The number of pages in a list of link subsystem IDs: a view and an input with the same 16 hexadecimal digits.
+ */
 const countPages = (ids: readonly string[]): number => {
   const set = new Set(ids)
   return ids.filter(

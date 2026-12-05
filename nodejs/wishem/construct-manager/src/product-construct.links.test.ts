@@ -23,7 +23,9 @@ beforeAll(async () => {
   scripts = await loadScripts(SCRIPTS_FOLDER)
 })
 
-/** A timer that never fires. */
+/**
+ * A timer that never fires.
+ */
 const idleTimer: ClockTimer = { start: () => () => undefined }
 
 const sorted = (call: readonly string[] | undefined) => [...(call ?? [])].sort()
@@ -74,7 +76,9 @@ describe('the option onLinkSubsystems', () => {
     return construct
   }
 
-  /** Resolves when the condition holds after a call of the callback. Rejects after its own limit. */
+  /**
+   * Resolves when the condition holds after a call of the callback. Rejects after its own limit.
+   */
   const untilCalls = async (condition: () => boolean) =>
     new Promise<void>((resolve, reject) => {
       if (condition()) {

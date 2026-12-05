@@ -580,7 +580,9 @@ Open the address after `page at` in a web browser. Press Ctrl+C to stop the buil
 
 ### How a built game starts
 
-A build with a page waits for the player. The time does not run, and the terminal shows the line `wishem: the game waits for Start on the page`. The page shows the first picture of the game and a button `Start`. Press `Start`. The cover goes away, and the game runs.
+A build with a page waits for the player. The time does not run, and the terminal shows the line `wishem: the game waits for Start on the page`. The page shows the first picture of the game and a button `Start`. Press `Start`, or press Enter or Space. The button has the focus when the page opens. The cover goes away, and the game runs. The game gets no key and no click until it runs.
+
+If a script fails while the game runs, the game pauses and the page shows no cover. The page shows the text `The game stopped because a script failed. See the terminal of run.mjs.` Read the failure in the terminal of `run.mjs`. If the start is refused, the page shows `The game did not start: <message>`, and you can press the button again.
 
 A build with no page, and a run with `--godot`, start at once. They print no start line.
 

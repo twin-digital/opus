@@ -151,7 +151,9 @@ export const startProductClock = (hub: Hub, options: ProductClockOptions = {}): 
   }
 }
 
-/** Gives a hub that forwards each member of `hub`, and reports the IDs that `attach` holds. */
+/**
+ * Gives a hub that forwards each member of `hub`, and reports the IDs that `attach` holds.
+ */
 const trackAttaches = (hub: Hub, onChange: (ids: readonly string[]) => void): Hub => {
   const ids = new Set<string>()
   const tracked = Object.create(hub) as Hub

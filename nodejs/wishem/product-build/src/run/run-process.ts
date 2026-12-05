@@ -35,11 +35,15 @@ export interface RunOptions {
   preload?: string
   /** Default: the limit of `exit`. */
   exitMs?: number
-  /** The Node.js binary that runs `run.mjs`. Default: `process.execPath`. */
+  /**
+   * The Node.js binary that runs `run.mjs`. Default: `process.execPath`.
+   */
   node?: string
 }
 
-/** The Node.js binaries of the tests of real processes: `WISHEM_TEST_NODES` (separated by `path.delimiter`), or `process.execPath`. */
+/**
+ * The Node.js binaries of the tests of real processes: `WISHEM_TEST_NODES` (separated by `path.delimiter`), or `process.execPath`.
+ */
 export const testNodes = (): string[] => {
   const nodes = (process.env.WISHEM_TEST_NODES ?? '').split(delimiter).filter((node) => node !== '')
   return nodes.length === 0 ? [process.execPath] : nodes

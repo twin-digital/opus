@@ -6,4 +6,4 @@ Branch `1231-player-start`. Apply 1 (sublead). Base: 37d77999. Node.js 26 `/home
 | ---- | ----- | ------- | --------------------------------------------------------------------------- |
 | 1    | done  | see log | triage T1 ok; review+fix+re-review 0 open                                   |
 | 2    | done  | see log | triage ok; deviation: page tracker (flag + count 0 at attach) vs D3 literal |
-| 3    | open  |         |                                                                             |
+| 3    | done  | see log | triage ok; step 9 manual and break-test left to lead                        |
