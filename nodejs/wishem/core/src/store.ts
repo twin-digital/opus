@@ -152,6 +152,10 @@ export interface RemoveComponentPayload {
   component: Id
 }
 
+export interface ReplaceDefinitionsPayload {
+  definitions: ComponentTypeDefinition[]
+}
+
 export interface StoreInputs {
   replaceModel(model: Model): Input
   addEntity(entity: NewEntity, index?: number): Input
@@ -171,6 +175,7 @@ export interface StoreInputs {
   removeField(payload: RemoveFieldPayload): Input
   addComponent(payload: AddComponentPayload): Input
   removeComponent(payload: RemoveComponentPayload): Input
+  replaceDefinitions(payload: ReplaceDefinitionsPayload): Input
 }
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
@@ -684,6 +689,62 @@ const removeComponent = (part: Model, payload: unknown): Model => {
   return deepFreeze(next)
 }
 
+/** Replaces the definitions and removes each value whose field the new list drops or changes in `type`, `accept`, or `requires`. */
+const replaceDefinitions = (part: Model, payload: unknown): Model => {
+  const fields = requirePayload(payload)
+  const { definitions } = fields
+  if (!Array.isArray(definitions)) {
+    return refuse('The payload has no "definitions" list', ['payload', 'definitions'])
+  }
+  const next = new Map<unknown, Map<unknown, unknown>>()
+  for (const definition of definitions as unknown[]) {
+    if (isRecord(definition) && Array.isArray(definition.fields)) {
+      next.set(
+        definition.id,
+        new Map((definition.fields as unknown[]).filter(isRecord).map((field) => [field.id, field])),
+      )
+    }
+  }
+  const old = new Map(
+    part.definitions.map((definition) => [definition.id, new Map(definition.fields.map((field) => [field.id, field]))]),
+  )
+  const kept = (type: Id, field: Id): boolean => {
+    const before = old.get(type)?.get(field)
+    const after = next.get(type)?.get(field)
+    return (
+      before !== undefined &&
+      isRecord(after) &&
+      before.type === after.type &&
+      isEqual(before.accept, after.accept) &&
+      isEqual(before.requires, after.requires)
+    )
+  }
+  const clean = (owners: ComponentOwner[]): ComponentOwner[] => {
+    const cleaned = owners.map((owner) => {
+      const components = owner.components.map((component) => {
+        const ids = Object.keys(component.fields)
+        const stale = ids.filter((id) => !kept(component.type, id))
+        if (stale.length === 0) {
+          return component
+        }
+        return {
+          ...component,
+          fields: Object.fromEntries(Object.entries(component.fields).filter(([id]) => !stale.includes(id))),
+        }
+      })
+      return components.every((component, index) => component === owner.components[index]) ? owner : (
+          { ...owner, components }
+        )
+    })
+    return cleaned.every((owner, index) => owner === owners[index]) ? owners : cleaned
+  }
+  const entities = clean(part.entities)
+  const assets = clean(part.assets)
+  const checked = check({ definitions, entities, assets })
+  const result = { definitions: checked.definitions, entities, assets }
+  return isEqual(result, part) ? part : deepFreeze(result)
+}
+
 const OPERATIONS = [
   'replace-model',
   'add-entity',
@@ -703,6 +764,7 @@ const OPERATIONS = [
   'remove-field',
   'add-component',
   'remove-component',
+  'replace-definitions',
 ] as const
 
 const handlers: Record<(typeof OPERATIONS)[number], (part: Model, payload: unknown) => Model> = {
@@ -724,6 +786,7 @@ const handlers: Record<(typeof OPERATIONS)[number], (part: Model, payload: unkno
   'remove-field': removeField,
   'add-component': addComponent,
   'remove-component': removeComponent,
+  'replace-definitions': replaceDefinitions,
 }
 
 /** Throws `InputRefusedError` when a `bytes` value has no entry in the byte index, or has a media type that its field does not accept. */
@@ -791,4 +854,5 @@ export const storeInputs = (id = 'store'): StoreInputs => ({
   removeField: (payload) => ({ type: `${id}/remove-field`, payload }),
   addComponent: (payload) => ({ type: `${id}/add-component`, payload }),
   removeComponent: (payload) => ({ type: `${id}/remove-component`, payload }),
+  replaceDefinitions: (payload) => ({ type: `${id}/replace-definitions`, payload }),
 })

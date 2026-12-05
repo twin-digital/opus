@@ -127,6 +127,7 @@ describe('createUpdate: the store', () => {
       'product/remove-field',
       'product/add-component',
       'product/remove-component',
+      'product/replace-definitions',
       'time/advance',
       'time/set-running',
       'update/start',

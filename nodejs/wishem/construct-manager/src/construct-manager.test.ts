@@ -803,22 +803,19 @@ describe('attachConstructManager', () => {
     expect((clears[1].payload as { field: string }).field).toBe(COLOR_FIELD)
   })
 
-  it('sends one replace-model for a change of a label', async () => {
+  it('sends one replace-definitions for a change of a label, and keeps the count', async () => {
     setup()
-    await start()
-    clock.fire(50)
+    await start('play', false)
+    await send(setCount('store', 25))
     const changed: Model = structuredClone(model)
     changed.definitions[0] = { ...changed.definitions[0], label: 'Renamed' }
     await tester.submit({ type: 'product/replace-model', payload: { model: changed } })
-    await eventually(() =>
-      construct('play')
-        .hub.record()
-        .some((input) => input.type === 'store/replace-model'),
-    )
+    await eventually(() => (construct('play').hub.read().store as Model).definitions[0]?.label === 'Renamed')
     const record = construct('play').hub.record()
-    expect(record.filter((input) => input.type === 'store/replace-model')).toHaveLength(1)
-    expect((construct('play').hub.read().store as Model).definitions[0]?.label).toBe('Renamed')
-    expect(countOf(construct('play').hub)).toBe(0)
+    expect(record.filter((input) => input.type === 'store/replace-definitions')).toHaveLength(1)
+    expect(record.filter((input) => input.type === 'store/replace-model')).toHaveLength(0)
+    expect((construct('play').hub.read().store as Model).definitions).toEqual(changed.definitions)
+    expect(countOf(construct('play').hub)).toBe(25)
   })
 
   it('sends the difference after a rewind of the workbench, and does not rewind the product construct', async () => {
@@ -1018,14 +1015,16 @@ describe('attachConstructManager', () => {
       expect(storeInputsOf('store/replace-model')).toHaveLength(1)
     })
 
-    it('sends one replace-model for an addition with a new label of a component type', async () => {
+    it('sends one replace-definitions and then one add-entity for an addition with a new label of a component type', async () => {
       await startWith25()
+      const from = recordLength()
       const changed = withEntities(model, sampleEntity(), counter(SECOND, 1000))
       changed.definitions[0] = { ...changed.definitions[0], label: 'Renamed' }
       await tester.submit(replaceModel(changed))
       await live([SAMPLE_ENTITY, SECOND])
-      expect(storeInputsOf('store/replace-model')).toHaveLength(1)
-      expect(storeInputsOf('store/add-entity')).toHaveLength(0)
+      expect(storeTypes(from)).toEqual(['store/replace-definitions', 'store/add-entity'])
+      expect(storeInputsOf('store/replace-model')).toHaveLength(0)
+      expect(countOf(construct('play').hub)).toBe(25)
     })
 
     it('adds and removes two entities that name each other in a reference and a list, with no refusal', async () => {
@@ -1163,6 +1162,237 @@ describe('attachConstructManager', () => {
       await eventually(() => hashOf(construct('play').hub) === H1)
       expect(sent('store/set-field').map((input) => (input.payload as { value: unknown }).value)).toEqual([H2, H1])
       expect(replaces()).toEqual([])
+    })
+  })
+
+  describe('the definitions and the components of the product model', () => {
+    const SPEED_TYPE = 'ct_00000000-0000-4000-8000-000000000917'
+    const STEP_FIELD = 'fld_00000000-0000-4000-8000-000000000917'
+    const SECOND_COLOR = 'c_00000000-0000-4000-8000-000000000917'
+
+    const storeOf = () => construct('play').hub.read().store as Model
+
+    const storeInputsOf = (type: string) =>
+      construct('play')
+        .hub.record()
+        .filter((recorded) => recorded.type === type)
+
+    const typeOf = (id: string) => storeOf().definitions.find((definition) => definition.id === id)
+
+    const componentIds = () =>
+      (storeOf().entities.find((e) => e.id === SAMPLE_ENTITY)?.components ?? []).map((c) => c.id)
+
+    const secondColor = (): Input => ({
+      type: 'product/add-component',
+      payload: {
+        entity: SAMPLE_ENTITY,
+        component: { id: SECOND_COLOR, type: COLOR_TYPE, enabled: true, fields: { [COLOR_FIELD]: '#b91c1c' } },
+      },
+    })
+
+    const addSpeed = (): Input => ({
+      type: 'product/add-component-type',
+      payload: { componentType: { id: SPEED_TYPE, label: 'Speed', fields: [] } },
+    })
+
+    const addStep = (): Input => ({
+      type: 'product/add-field',
+      payload: { componentType: COUNTER_TYPE, field: { id: STEP_FIELD, label: 'step', type: 'number' } },
+    })
+
+    /** Starts a paused construct with the count 25. */
+    const startWith25 = async (productModel?: Model) => {
+      setup({}, productModel)
+      await start('play', false)
+      await send(setCount('store', 25))
+    }
+
+    /** Checks that the construct got no replace-model and refused no input, and that the count is `count`. */
+    const expectKept = (count?: number) => {
+      expect(storeInputsOf('store/replace-model')).toHaveLength(0)
+      expect(lines.filter((line) => line.includes('was refused'))).toEqual([])
+      expect(entry('play')?.message).toBeUndefined()
+      if (count !== undefined) {
+        expect(countOf(construct('play').hub)).toBe(count)
+      }
+    }
+
+    const withSpeed = (): Model => ({
+      ...structuredClone(model),
+      definitions: [...structuredClone(model.definitions), { id: SPEED_TYPE, label: 'Speed', fields: [] }],
+    })
+
+    it('keeps the count of a paused construct for a new component type', async () => {
+      await startWith25()
+      await tester.submit(addSpeed())
+      await eventually(() => typeOf(SPEED_TYPE) !== undefined)
+      expect(storeInputsOf('store/replace-definitions')).toHaveLength(1)
+      expectKept(25)
+    })
+
+    it('keeps the count for a new field, which has no value', async () => {
+      await startWith25()
+      await tester.submit(addStep())
+      await eventually(() => typeOf(COUNTER_TYPE)?.fields.some((field) => field.id === STEP_FIELD) === true)
+      const counterComponent = storeOf().entities[0].components.find((component) => component.id === COUNTER_COMPONENT)
+      expect(counterComponent?.fields[STEP_FIELD]).toBeUndefined()
+      expect(storeInputsOf('store/replace-definitions')).toHaveLength(1)
+      expectKept(25)
+    })
+
+    it('keeps the count for a new component', async () => {
+      await startWith25()
+      await tester.submit(secondColor())
+      await eventually(() => componentIds().includes(SECOND_COLOR))
+      expect(storeInputsOf('store/add-component')).toHaveLength(1)
+      expect(componentIds().at(-1)).toBe(SECOND_COLOR)
+      expectKept(25)
+    })
+
+    it('keeps the count for a removed component', async () => {
+      await startWith25()
+      await tester.submit({ type: 'product/remove-component', payload: { component: COLOR_COMPONENT } })
+      await eventually(() => !componentIds().includes(COLOR_COMPONENT))
+      expect(storeInputsOf('store/remove-component')).toHaveLength(1)
+      expectKept(25)
+    })
+
+    it('keeps the count for a removed field, and removes its value', async () => {
+      await startWith25()
+      await tester.submit({
+        type: 'product/remove-field',
+        payload: { componentType: COLOR_TYPE, field: COLOR_FIELD },
+      })
+      await eventually(() => colorOf(construct('play').hub) === undefined && typeOf(COLOR_TYPE)?.fields.length === 0)
+      expect(storeInputsOf('store/replace-definitions')).toHaveLength(1)
+      expectKept(25)
+    })
+
+    it('keeps the count for a removed component type that no component has', async () => {
+      await startWith25(withSpeed())
+      await tester.submit({ type: 'product/remove-component-type', payload: { componentType: SPEED_TYPE } })
+      await eventually(() => typeOf(SPEED_TYPE) === undefined)
+      expect(storeInputsOf('store/replace-definitions')).toHaveLength(1)
+      expectKept(25)
+    })
+
+    it('gives the authored value to a field with a new type, and keeps the count', async () => {
+      await startWith25()
+      const changed = structuredClone(model)
+      const colorType = changed.definitions.find((definition) => definition.id === COLOR_TYPE)
+      if (colorType) {
+        colorType.fields[0] = { ...colorType.fields[0], type: 'number' }
+      }
+      componentOfType(changed.entities[0], COLOR_TYPE).fields = { [COLOR_FIELD]: 7 }
+      await tester.submit(replaceModel(changed))
+      await eventually(() => colorOf(construct('play').hub) === 7)
+      expectKept(25)
+    })
+
+    it('keeps the count of 30 after an undo of a new component type', async () => {
+      await startWith25()
+      const before = hub.seq
+      await tester.submit(addSpeed())
+      await eventually(() => typeOf(SPEED_TYPE) !== undefined)
+      await send(setCount('store', 30))
+      await tester.submit(hubInputs.rewind(before))
+      await eventually(() => typeOf(SPEED_TYPE) === undefined)
+      expect(storeInputsOf('store/replace-definitions')).toHaveLength(2)
+      expectKept(30)
+    })
+
+    it('keeps the count of 30 after an undo of a removed component', async () => {
+      await startWith25()
+      const before = hub.seq
+      await tester.submit({ type: 'product/remove-component', payload: { component: COLOR_COMPONENT } })
+      await eventually(() => !componentIds().includes(COLOR_COMPONENT))
+      await send(setCount('store', 30))
+      await tester.submit(hubInputs.rewind(before))
+      await eventually(() => componentIds().includes(COLOR_COMPONENT))
+      expect(colorOf(construct('play').hub)).toBe('#1d4ed8')
+      expectKept(30)
+    })
+
+    it('keeps the count of 30 after an undo of a new type with its component, in three inputs', async () => {
+      await startWith25()
+      const before = hub.seq
+      const changed = structuredClone(model)
+      changed.definitions.push({ id: SPEED_TYPE, label: 'Speed', fields: [] })
+      changed.entities[0].components.push({ id: SECOND_COLOR, type: SPEED_TYPE, enabled: true, fields: {} })
+      await tester.submit(replaceModel(changed))
+      await eventually(() => componentIds().includes(SECOND_COLOR))
+      await send(setCount('store', 30))
+      const recorded = construct('play').hub.record().length
+      await tester.submit(hubInputs.rewind(before))
+      await eventually(() => typeOf(SPEED_TYPE) === undefined)
+      const storeTypes = construct('play')
+        .hub.record()
+        .slice(recorded)
+        .map((input) => input.type)
+        .filter((type) => type.startsWith('store/') && type !== 'store/set-field')
+      expect(storeTypes).toEqual(['store/replace-definitions', 'store/remove-component', 'store/replace-definitions'])
+      expect(componentIds()).not.toContain(SECOND_COLOR)
+      expectKept(30)
+    })
+
+    it('keeps a count that ticks raised while one change of a definition and a component goes through', async () => {
+      setup({ stepMs: 1 })
+      await start()
+      const interval = setInterval(() => {
+        clock.fire(1)
+      }, 1)
+      try {
+        await eventually(() => (countOf(construct('play').hub) as number) >= 5)
+        const changed = structuredClone(model)
+        changed.definitions
+          .find((definition) => definition.id === COUNTER_TYPE)
+          ?.fields.push({
+            id: STEP_FIELD,
+            label: 'step',
+            type: 'number',
+          })
+        changed.entities[0].components.push({
+          id: SECOND_COLOR,
+          type: COLOR_TYPE,
+          enabled: true,
+          fields: { [COLOR_FIELD]: '#b91c1c' },
+        })
+        const reached = countOf(construct('play').hub) as number
+        await tester.submit(replaceModel(changed))
+        await eventually(() => componentIds().includes(SECOND_COLOR))
+        const count = countOf(construct('play').hub) as number
+        expect(count).toBeGreaterThanOrEqual(reached)
+        expect(count).not.toBe(0)
+        expect(storeInputsOf('store/replace-definitions')).toHaveLength(1)
+        expect(storeInputsOf('store/add-component')).toHaveLength(1)
+        expectKept()
+      } finally {
+        clearInterval(interval)
+      }
+    })
+
+    it('keeps a count that ticks raised while an undo of a new component goes through', async () => {
+      setup({ stepMs: 1 })
+      await start()
+      const interval = setInterval(() => {
+        clock.fire(1)
+      }, 1)
+      try {
+        await eventually(() => (countOf(construct('play').hub) as number) >= 5)
+        const before = hub.seq
+        await tester.submit(secondColor())
+        await eventually(() => componentIds().includes(SECOND_COLOR))
+        const reached = countOf(construct('play').hub) as number
+        await tester.submit(hubInputs.rewind(before))
+        await eventually(() => !componentIds().includes(SECOND_COLOR))
+        const count = countOf(construct('play').hub) as number
+        expect(count).toBeGreaterThanOrEqual(reached)
+        expect(count).not.toBe(0)
+        expect(storeInputsOf('store/remove-component')).toHaveLength(1)
+        expectKept()
+      } finally {
+        clearInterval(interval)
+      }
     })
   })
 

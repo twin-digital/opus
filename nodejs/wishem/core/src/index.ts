@@ -50,6 +50,7 @@ export type {
   RemoveComponentTypePayload,
   RemoveEntityPayload,
   RemoveFieldPayload,
+  ReplaceDefinitionsPayload,
   ReplaceModelPayload,
   SetAssetEnabledPayload,
   SetComponentEnabledPayload,
