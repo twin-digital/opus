@@ -1,5 +1,5 @@
 // @vitest-environment node
-import { mkdtemp, rm, stat, writeFile } from 'node:fs/promises'
+import { mkdir, mkdtemp, rm, stat, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
@@ -33,6 +33,8 @@ describe('buildProduct when the archive fails', () => {
 
   it('removes the archive and the folder that it made', async () => {
     const out = join(root, 'product')
+    const views = join(root, 'views')
+    await mkdir(views)
 
     await expect(
       buildProduct({
@@ -40,7 +42,7 @@ describe('buildProduct when the archive fails', () => {
         name: 'p',
         stepMs: 50,
         out,
-        godotViews: root,
+        godotViews: views,
         exportPack: (options) => writeFile(options.outFile, 'pack'),
       }),
     ).rejects.toThrow('the disk is full')

@@ -515,9 +515,13 @@ wishem build --product product/model --product-scripts ./product/scripts \
   --product-views product/views/react --name my-game --out build/my-game --replace
 ```
 
-The command removes the archive and the files of the folder after the checks of the model and the product pass. A build that fails in a check keeps the earlier build. A build that fails later, for example in the bundle, leaves no earlier build.
+The command builds in the new folder `build/my-game.building`. When all steps pass, it moves the earlier build aside, moves the new build to `build/my-game`, and removes the earlier build. A build that fails in a check, in a bundle, in the load check, or in the export of the Godot pack removes `build/my-game.building` and keeps the earlier build in place, unchanged. A stop of the command (for example Ctrl+C) can leave `build/my-game.building`. The next build removes it.
 
-`--replace` removes a folder only when it is empty or holds `product.json` and `run.mjs`. For a different folder, the command changes no file, prints `wishem: <path> is not a Wishem build, so --replace does not remove it`, and ends with exit code 1. The command follows no link in the folder when it removes files. `--replace` also removes each file that you added to the folder. The command refuses `--replace` when an input folder (the model, the scripts, or the views) is in the `--out` folder, and when `--out` is a link.
+When a rename fails, the command moves the earlier build back, removes the new build, prints `wishem: the build did not replace <path>: <reason>` and `wishem: the earlier build is in place`, and ends with exit code 1. When the command cannot move the earlier build back, it prints `wishem: the earlier build is at <path>`. Rename that path to the `--out` folder.
+
+`--replace` removes a folder only when it is empty or holds `product.json` and `run.mjs`. For a different folder, the command changes no file, prints `wishem: <path> is not a Wishem build, so --replace does not remove it`, and ends with exit code 1. The command follows no link in the folder when it removes files. `--replace` also removes each file that you added to the folder. The command refuses `--replace` when an input folder (the model, the scripts, or the views) is in the `--out` folder.
+
+With or without `--replace`, the command refuses a build when `--out` is a link, and when `--out` is in an input folder. For `--out` in an input folder, the command prints `wishem: <out> is in <input>, so a build cannot write it. Select another --out.`, changes no file, and ends with exit code 1.
 
 ## Run a build
 
