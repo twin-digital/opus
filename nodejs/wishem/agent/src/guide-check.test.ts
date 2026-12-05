@@ -74,9 +74,11 @@ const GUIDES: readonly GuideCase[] = [
       fixtureOf('1', [['title', 'string']]),
       fixtureOf('2', [['title', 'string']]),
       fixtureOf('3', [['image', 'asset']]),
+      fixtureOf('6', [['mark', 'string']]),
       fixtureOf('4', [['items', 'reference-list']]),
     ],
   },
+  { file: 'view-api.md', kind: 'script', language: 'ts', fixtures: [fixtureOf('6', [['mark', 'string']])] },
   { file: 'renderers.md', kind: 'view', language: 'tsx', fixtures: [fixtureOf('5', [['color', 'string']])] },
 ]
 
@@ -166,6 +168,19 @@ describe('the text of the guide', () => {
       expect(text, file).not.toContain('#1015')
       expect(text, file).not.toContain('#875')
     }
+  })
+
+  it('view-api and the system prompt tell the agent that a player input of a product view uses wishem.send and a handler', async () => {
+    const text = await guideText('view-api.md')
+    expect(text).toContain('## A player input')
+    expect(text).toContain('A view sends each player input with `wishem.send(name)`.')
+    expect(text).toContain('Never use `wishem.setField` or `wishem.submit` for a player input.')
+    expect(text).toContain('It refuses each other input with `not-permitted`')
+    expect(text).not.toContain('gives the views of the product no input port')
+    const prompt = await readSystemPrompt()
+    expect(prompt).toContain('A player input of a view of the product')
+    expect(prompt).toContain('uses `wishem.send(name)` and a handler with the same name')
+    expect(prompt).toContain('the stage takes only custom events')
   })
 
   it('sidecars says that a write always writes a prop map', async () => {

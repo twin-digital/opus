@@ -69,7 +69,7 @@ const parts = (page: Page) => {
   return {
     area,
     stage: area.getByRole('region', { name: 'Stage' }),
-    status: area.getByRole('status'),
+    status: area.getByRole('status', { name: 'Run state' }),
     picture: area.getByRole('region', { name: 'Stage' }).getByRole('img', { name: /^Color #/ }),
     control: (name: string) =>
       area.getByRole('toolbar', { name: 'Product controls' }).getByRole('button', { name, exact: true }),

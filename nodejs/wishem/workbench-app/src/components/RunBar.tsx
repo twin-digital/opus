@@ -87,7 +87,7 @@ export const RunBar = ({ state, busy, alert, scriptsVersion, onControl }: RunBar
         className='flex flex-wrap items-center gap-x-3 gap-y-2'
       >
         <span className={`${labelClass} text-fg`}>Product</span>
-        <span role='status' className={`${labelClass} ${statusClass[status]}`}>
+        <span role='status' aria-label='Run state' className={`${labelClass} ${statusClass[status]}`}>
           {status}
         </span>
         <div className='flex basis-full flex-wrap items-center gap-2'>

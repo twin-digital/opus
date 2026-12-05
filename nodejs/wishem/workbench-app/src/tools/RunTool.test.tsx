@@ -395,6 +395,7 @@ describe('RunTool', () => {
   describe('the stage input', () => {
     const captured: { tools?: ViewTools<{ color: string }> } = {}
     const Capture = (_props: ViewProps) => null
+    let viewRenders = 0
     const capturing: ViewTable = new Map([
       [
         TYPE,
@@ -403,6 +404,7 @@ describe('RunTool', () => {
           componentType: TYPE,
           props: { color: FIELD },
           view: ((props: ViewProps) => {
+            viewRenders += 1
             captured.tools = props.wishem
             return Capture(props)
           }) as never,
@@ -459,6 +461,82 @@ describe('RunTool', () => {
         reason: 'not-permitted',
       })
       expect(lastInputs()).toHaveLength(before)
+    })
+
+    const NOTICE = 'The stage takes only custom events. Ask the agent to use a custom event for this input.'
+    const notice = () => container.querySelector('[role="status"][aria-label="Stage message"]')
+
+    it('shows no message before a refusal, in a polite live region next to the stage', async () => {
+      await stageWith()
+      expect(notice()?.textContent).toBe('')
+      expect(notice()?.previousElementSibling).toBe(stage())
+    })
+
+    it('shows one message that names the rule and what to ask when the stage refuses an input', async () => {
+      await stageWith()
+      await captured.tools?.setField('color', '#fff')
+      await settle()
+      expect(notice()?.textContent).toBe(NOTICE)
+    })
+
+    it('shows no message for an accepted send, and keeps one message after two refusals', async () => {
+      await stageWith()
+      void captured.tools?.send('reset')
+      await settle()
+      expect(notice()?.textContent).toBe('')
+      await captured.tools?.setField('color', '#fff')
+      await captured.tools?.submit({ type: 'time/advance' })
+      await settle()
+      expect(container.querySelectorAll('[role="status"][aria-label="Stage message"] > *')).toHaveLength(1)
+      expect(notice()?.textContent).toBe(NOTICE)
+    })
+
+    it('keeps the message node and renders the stage no more often during a burst of refusals', async () => {
+      await stageWith()
+      await captured.tools?.setField('color', '#fff')
+      await settle()
+      const message = notice()?.firstElementChild
+      const renders = viewRenders
+      expect(message).toBeTruthy()
+      for (let index = 0; index < 50; index += 1) {
+        await captured.tools?.setField('color', '#fff')
+      }
+      await settle()
+      expect(notice()?.firstElementChild).toBe(message)
+      expect(notice()?.children).toHaveLength(1)
+      expect(viewRenders).toBe(renders)
+    })
+
+    it('removes the message when play starts again', async () => {
+      await stageWith()
+      await captured.tools?.setField('color', '#fff')
+      await settle()
+      expect(notice()?.textContent).toBe(NOTICE)
+      await act(async () => {
+        await input.submit(constructInputs.stop('play'))
+      })
+      await report({ status: 'stopped' })
+      await running('paused')
+      expect(notice()?.textContent).toBe('')
+    })
+
+    it('does not move the focus and does not disable the stage', async () => {
+      await stageWith()
+      const focused = document.activeElement
+      await captured.tools?.setField('color', '#fff')
+      await settle()
+      expect(document.activeElement).toBe(focused)
+      expect(notice()?.querySelector('button, a, [tabindex]')).toBeNull()
+      expect(stage()?.hasAttribute('inert')).toBe(false)
+    })
+
+    it('removes the message when play stops', async () => {
+      await stageWith()
+      await captured.tools?.setField('color', '#fff')
+      await settle()
+      await report({ status: 'stopped' })
+      await settle()
+      expect(notice()?.textContent).toBe('')
     })
   })
 
