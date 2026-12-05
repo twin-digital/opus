@@ -32,6 +32,32 @@ export interface ByteWriter {
   put(data: Uint8Array, options?: PutBytesOptions): Promise<PutBytesResult>
 }
 
+/**
+ * The metadata of the version of a package that the install takes, or the reason that the view failed.
+ * `young` is set when no version of the range is old enough for the install.
+ */
+export type ViewResult =
+  | {
+      ok: true
+      version: string
+      /** `dist.unpackedSize` of the version, or null. */
+      size: number | null
+      /** The number of the dependencies. */
+      dependencies: number
+      installScript: boolean
+      /** The publish time of the version, or null. */
+      published: string | null
+    }
+  | { ok: false; reason: string; young?: true }
+
+/** The packages of the project for the tools: the root, and the view of the metadata of a package. */
+export interface PackageView {
+  /** The root of the project. */
+  readonly root: string
+  /** Reads the metadata of the package. Never rejects. */
+  readonly view: (request: { name: string; range: string; signal: AbortSignal }) => Promise<ViewResult>
+}
+
 export type ToolResult =
   | { readonly ok: true; readonly value: Readonly<Record<string, unknown>>; readonly text?: string }
   | { readonly ok: false; readonly text: string; readonly value?: Readonly<Record<string, unknown>> }
@@ -51,6 +77,8 @@ export interface ToolContext {
   /** The code part of each target. */
   readonly codeParts: Readonly<Record<Target, string>>
   readonly guideFolder: string
+  /** The packages of the project. Not set when the workbench has no project packages. */
+  readonly packages?: PackageView
   readonly checker: CodeChecker
   readonly isOpen: () => boolean
   /** `hub.record()` of the tool server. */

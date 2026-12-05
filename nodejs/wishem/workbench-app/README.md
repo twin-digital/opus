@@ -73,6 +73,8 @@ With `--product`, a script of the workbench reads and writes the product model t
 
 When the reference is not valid (no target, or a target that lacks a field of the requirement), the hub refuses the input with the reason `invalid`, records nothing, and keeps each part. The terminal prints `wishem: <message> The input <type> is refused.` The page shows the problem in the row of the change. A hand edit of `state.json` logs the problem and `wishem: the last correct model stays`. A reload of a script that writes through a reference that is not valid prints `The input update/reload is refused.` The input `update/start` is the exception: it gives a fault of the script.
 
+`WorkbenchOptions.packages` (`ProjectPackages`) holds `root`, `workspaceText`, `first`, `install`, and `view`. `view({ name, range, signal })` reads the metadata of a package and gives a `ViewResult`. `startWorkbench` gives `{ root, view }` to the tool server as its option `packages`. A workbench with no `packages` gives the tool server no `packages`.
+
 `WorkbenchOptions.onStorageIdle(store)` is for tests: it runs when the writes of the `state.json` of `store` or `product` end.
 
 #### The callout of a fault

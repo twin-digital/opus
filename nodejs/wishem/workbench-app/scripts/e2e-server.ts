@@ -563,6 +563,7 @@ const workbench = await startWorkbench({
         workspaceText: 'packages:\n  - workbench\n  - product\n',
         first: { ok: true as const },
         install: ({ force }: { force: boolean }) => fakeInstall(force),
+        view: () => Promise.resolve({ ok: false as const, reason: 'The e2e server has no registry.' }),
       },
     }
   : {}),

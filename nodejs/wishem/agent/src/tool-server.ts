@@ -10,7 +10,7 @@ import { GUIDE_FOLDER } from './guide.js'
 import { createMcpServer } from './mcp.js'
 import { createSessionRegistry } from './sessions.js'
 import type { WishSession } from './sessions.js'
-import type { ByteWriter, Target, TargetFolders } from './tools/types.js'
+import type { ByteWriter, PackageView, Target, TargetFolders } from './tools/types.js'
 
 export { WishSessionError } from './sessions.js'
 export type { WishSession } from './sessions.js'
@@ -30,6 +30,8 @@ export interface ToolServerOptions {
   port?: number
   /** Default: `guide/` of the package. */
   guideFolder?: string
+  /** The packages of the project. Default: none. */
+  packages?: PackageView
   /** For tests only: the options of the code checker. */
   checker?: CodeCheckerOptions
   /** For tests only: a call waits for this promise before it sends its input. */
@@ -78,6 +80,7 @@ export const startToolServer = async (options: ToolServerOptions): Promise<ToolS
         byteIndexes,
         codeParts,
         guideFolder,
+        ...(options.packages === undefined ? {} : { packages: options.packages }),
         checker,
         isOpen: session.isOpen,
         record: () => options.hub.record(),

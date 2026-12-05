@@ -13,6 +13,13 @@ import { startWorkbench, type ProjectPackages, type Workbench } from '../scripts
 
 const vite = vi.hoisted(() => ({ createServer: vi.fn() }))
 const hostModule = vi.hoisted(() => ({ startConstruct: vi.fn() }))
+const agentModule = vi.hoisted(() => ({ startToolServer: vi.fn() }))
+
+vi.mock('@thrashplay/wishem-agent', async (importActual) => {
+  const actual = await importActual<typeof import('@thrashplay/wishem-agent')>()
+  agentModule.startToolServer.mockImplementation(actual.startToolServer)
+  return { ...actual, startToolServer: agentModule.startToolServer }
+})
 
 vi.mock('vite', async (importActual) => {
   const actual = await importActual<typeof import('vite')>()
@@ -80,6 +87,7 @@ describe('the part packages of the workbench', { timeout: TEST_MS }, () => {
     root: project,
     workspaceText: WORKSPACE_TEXT,
     first,
+    view: () => Promise.resolve({ ok: false, reason: 'fake view' }),
     install: ({ force }) =>
       new Promise((resolve) => {
         void (async () => {
@@ -131,6 +139,7 @@ describe('the part packages of the workbench', { timeout: TEST_MS }, () => {
       close: () => Promise.resolve(),
     })
     hostModule.startConstruct.mockClear()
+    agentModule.startToolServer.mockClear()
     folder = mkdtempSync(join(tmpdir(), 'workbench-packages-'))
     project = join(folder, 'project')
     model = join(folder, 'model')
@@ -153,6 +162,21 @@ describe('the part packages of the workbench', { timeout: TEST_MS }, () => {
   it('has no part packages for a workbench with no packages', async () => {
     const construct = await run()
     expect(partOf(construct)).toBeUndefined()
+  })
+
+  it('gives the root and the view of the packages to the tool server', async () => {
+    const packages = fakePackages({ ok: true })
+    await run(packages)
+    expect(agentModule.startToolServer).toHaveBeenCalledTimes(1)
+    const options = agentModule.startToolServer.mock.calls[0]?.[0] as { packages?: unknown }
+    expect(options.packages).toEqual({ root: project, view: packages.view })
+    expect((options.packages as { view: unknown }).view).toBe(packages.view)
+  })
+
+  it('gives no packages to the tool server for a workbench with no packages', async () => {
+    await run()
+    const options = agentModule.startToolServer.mock.calls[0]?.[0] as object
+    expect(options).not.toHaveProperty('packages')
   })
 
   it('gives the first part after a start install that worked: installed, with the installed versions', async () => {

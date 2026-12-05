@@ -15,6 +15,7 @@ import {
   type AgentAdapter,
   type AgentRunner,
   type CodeCheckerOptions,
+  type PackageView,
   type ToolServer,
 } from '@thrashplay/wishem-agent'
 import { createServer, searchForWorkspaceRoot, type Plugin, type ViteDevServer } from 'vite'
@@ -79,6 +80,8 @@ export interface ProjectPackages {
   first: PnpmRun
   /** Runs one install. */
   install: (options: { force: boolean; signal: AbortSignal }) => Promise<PnpmRun>
+  /** Reads the metadata of a package. */
+  view: PackageView['view']
 }
 
 const LINK_STOP =
@@ -736,6 +739,9 @@ export const startWorkbench = async (options: WorkbenchOptions = {}): Promise<Wo
         ...(product === undefined ? {} : { product: construct.bytes.product }),
       },
       port: toolPort,
+      ...(projectPackages === undefined ?
+        {}
+      : { packages: { root: projectPackages.root, view: projectPackages.view } }),
       ...(options.checker === undefined ? {} : { checker: options.checker }),
       folders: {
         workbench: {
