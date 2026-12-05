@@ -155,7 +155,7 @@ export const RunControls = () => (
       </div>
     </Specimen>
     <Specimen label='Stage, refused input'>
-      <div className='grid w-[672px] gap-4 p-4'>
+      <div className='w-[672px] p-4'>
         <StageFrame>
           <div className='h-[180px] w-[320px] bg-accent' />
           <p className='text-fg'>Count 7</p>

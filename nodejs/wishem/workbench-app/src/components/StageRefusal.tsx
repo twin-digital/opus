@@ -9,11 +9,12 @@ export interface StageRefusalProps {
 }
 
 /**
- * The message below the stage after the stage refuses an input. The polite live region takes no focus. The message
- * node stays the same while it shows, so a burst of refusals gives one announcement.
+ * The message below the stage after the stage refuses an input. The polite live region takes no focus. It adds no
+ * space while it is empty. The message node stays the same while it shows, so a burst of refusals gives one
+ * announcement.
  */
 export const StageRefusal = ({ shown }: StageRefusalProps) => (
-  <div role='status' aria-label='Stage message'>
+  <div role='status' aria-label='Stage message' className={shown ? 'mt-4' : undefined}>
     {shown && <Callout variant='warning'>{STAGE_REFUSAL_TEXT}</Callout>}
   </div>
 )

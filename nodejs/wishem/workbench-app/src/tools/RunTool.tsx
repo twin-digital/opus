@@ -152,11 +152,15 @@ export const RunTool = ({ port, input, productViews, stage }: RunToolProps): Rea
     return [reloadLine, other].filter((text): text is string => text !== undefined)
   })()
 
+  const refusalShown = entry?.status === 'running' && startSeq !== undefined && refusedRun === startSeq
+
   return (
     <div className='grid gap-4'>
       <RunBar state={shown} busy={busy} alert={alert} scriptsVersion={update?.version} onControl={onControl} />
-      {frame}
-      <StageRefusal shown={entry?.status === 'running' && startSeq !== undefined && refusedRun === startSeq} />
+      <div>
+        {frame}
+        <StageRefusal shown={refusalShown} />
+      </div>
     </div>
   )
 }
