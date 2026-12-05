@@ -84,7 +84,7 @@ describe('the system prompt', () => {
     expect(prompt).toMatch(/Call `writeScript` for that script also when the code does not change/)
     expect(prompt).toMatch(/For a type with no script, write a new script/)
     expect(prompt).toMatch(
-      /Give the argument `wish` of `writeScript` only for a type that a wish from the wish box adds/,
+      /give the argument `wish` of `writeScript` for each script that you write for a type that has no stored wish of the designer/,
     )
   })
 
