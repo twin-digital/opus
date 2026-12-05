@@ -1260,9 +1260,10 @@ describe('productChanges', () => {
       })
     })
 
-    it('compares 10000 values against 10000 fields in less than one second', () => {
+    it('compares 10000 values against 10000 fields with work that grows linearly', () => {
+      const size = 10000
       const ids = Array.from(
-        { length: 10000 },
+        { length: size },
         (_, index) => `fld_20000000-0000-4000-8000-${String(index).padStart(12, '0')}`,
       )
       const wide = (label: string): Model['definitions'][number] => ({
@@ -1281,10 +1282,35 @@ describe('productChanges', () => {
         ],
         assets: [],
       })
-      const started = performance.now()
-      const inputs = productChanges(model('Wide', 0), model('Wider', 1))
-      expect(performance.now() - started).toBeLessThan(1000)
-      expect(inputs).toHaveLength(10001)
+      const before = model('Wide', 0)
+      const after = model('Wider', 1)
+      // Counts the elements that array searches scan; a scan for each field would count about size squared.
+      const scanned = (run: () => void): number => {
+        const names = ['find', 'findIndex', 'some', 'every', 'filter', 'includes', 'indexOf', 'lastIndexOf']
+        const proto = Array.prototype as unknown as Record<string, (...args: unknown[]) => unknown>
+        const originals = names.map((name) => proto[name])
+        let total = 0
+        names.forEach((name, at) => {
+          proto[name] = function (this: unknown[], ...args: unknown[]) {
+            total += this.length
+            return originals[at]?.apply(this, args)
+          }
+        })
+        try {
+          run()
+        } finally {
+          names.forEach((name, at) => {
+            proto[name] = originals[at]
+          })
+        }
+        return total
+      }
+      let inputs: unknown[] = []
+      const total = scanned(() => {
+        inputs = productChanges(before, after)
+      })
+      expect(total).toBeLessThan(size * 10)
+      expect(inputs).toHaveLength(size + 1)
     })
 
     it('gives the clears of two removed entities that name each other through a removed type', async () => {

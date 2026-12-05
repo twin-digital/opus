@@ -2762,9 +2762,10 @@ describe('the inputs of the component types, fields, and components', () => {
       expect(next.entities[0]?.components[0]?.fields).toEqual({})
     })
 
-    it('checks 10000 values against 10000 fields in less than one second', () => {
+    it('checks 10000 values against 10000 fields with work that grows linearly', () => {
+      const size = 10000
       const ids = Array.from(
-        { length: 10000 },
+        { length: size },
         (_, index) => `fld_20000000-0000-4000-8000-${String(index).padStart(12, '0')}`,
       )
       const wide = {
@@ -2791,10 +2792,35 @@ describe('the inputs of the component types, fields, and components', () => {
         assets: [],
       }
       const { store, part } = start(model)
-      const started = performance.now()
-      const next = replace(store, part, [{ ...wide, label: 'Wider' }])
-      expect(performance.now() - started).toBeLessThan(1000)
-      expect(Object.keys(next.entities[0]?.components[0]?.fields ?? {})).toHaveLength(10000)
+      // Counts the elements that array searches scan outside the model check; a scan for each field would count about size squared.
+      const scanned = (run: () => void): number => {
+        const names = ['find', 'findIndex', 'some', 'every', 'filter', 'includes', 'indexOf', 'lastIndexOf']
+        const proto = Array.prototype as unknown as Record<string, (...args: unknown[]) => unknown>
+        const originals = names.map((name) => proto[name])
+        let total = 0
+        names.forEach((name, at) => {
+          proto[name] = function (this: unknown[], ...args: unknown[]) {
+            if (this.length > 1000 && !new Error().stack?.includes('validate-model')) {
+              total += this.length
+            }
+            return originals[at]?.apply(this, args)
+          }
+        })
+        try {
+          run()
+        } finally {
+          names.forEach((name, at) => {
+            proto[name] = originals[at]
+          })
+        }
+        return total
+      }
+      let next: Model | undefined
+      const total = scanned(() => {
+        next = replace(store, part, [{ ...wide, label: 'Wider' }])
+      })
+      expect(total).toBeLessThan(size * 10)
+      expect(Object.keys(next?.entities[0]?.components[0]?.fields ?? {})).toHaveLength(size)
     })
 
     it('refuses a payload that is not an object', () => {
