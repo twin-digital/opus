@@ -53,6 +53,26 @@ The status SHALL be `No script` when no script sidecar of the code part of the t
 - **WHEN** the status is `From wish`, the designer sends a changed stored wish, and the wish stops, fails, or ends with no `writeScript`
 - **THEN** the panel shows `Hand-written` for the script, and shows `No script` for a type with no script
 
+#### Scenario: A wish from the wish box changes a script with no stored wish
+
+- **WHEN** a script has no stored wish, and a wish from the wish box writes new code for it with no stored wish
+- **THEN** the panel shows `Hand-written`
+
+#### Scenario: A wish from the wish box changes a script that has a stored wish of the designer
+
+- **WHEN** the status is `From wish`, the stored wish has `by: "designer"`, and a wish from the wish box writes new code for the script with no new stored wish
+- **THEN** the panel shows `Hand-written`, and the stored wish does not change
+
+#### Scenario: A wish from the wish box changes a script that has a stored wish of the agent
+
+- **WHEN** a wish from the wish box writes new code for a script that has a stored wish of the agent, with a new stored wish
+- **THEN** the panel shows `From wish`, and the tab `Wish` shows the new stored wish
+
+#### Scenario: An undo or a rewind keeps the status
+
+- **WHEN** one undo or one rewind removes the write of such a wish
+- **THEN** the panel shows the status and the stored wish from before that wish
+
 #### Scenario: A restart keeps the status
 
 - **WHEN** the status is `From wish`, and the workbench stops and starts again
