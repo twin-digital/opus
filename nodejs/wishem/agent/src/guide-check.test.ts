@@ -78,6 +78,7 @@ const GUIDES: readonly GuideCase[] = [
       fixtureOf('4', [['items', 'reference-list']]),
     ],
   },
+  { file: 'view-api.md', kind: 'script', language: 'ts', fixtures: [fixtureOf('6', [['mark', 'string']])] },
   { file: 'renderers.md', kind: 'view', language: 'tsx', fixtures: [fixtureOf('5', [['color', 'string']])] },
 ]
 

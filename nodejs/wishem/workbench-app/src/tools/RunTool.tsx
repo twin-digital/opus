@@ -45,10 +45,10 @@ export const RunTool = ({ port, input, productViews, stage }: RunToolProps): Rea
   const update = useUpdatePart(stage)
   const fault = update?.fault ?? undefined
   const time = usePart(stagePort ?? NO_PORT, 'time') as TimePart | undefined
-  const [refusal, setRefusal] = useState<{ count: number; run: number | undefined }>({ count: 0, run: undefined })
+  const [refusedRun, setRefusedRun] = useState<number>()
   const startSeq = entry?.startSeq
   const onRefused = useCallback(() => {
-    setRefusal((previous) => ({ count: previous.count + 1, run: startSeq }))
+    setRefusedRun(startSeq)
   }, [startSeq])
   const stageInput = useMemo(() => createStageInput({ input, port, onRefused }), [input, port, onRefused])
   const [busy, setBusy] = useState<RunControl>()
@@ -156,7 +156,7 @@ export const RunTool = ({ port, input, productViews, stage }: RunToolProps): Rea
     <div className='grid gap-4'>
       <RunBar state={shown} busy={busy} alert={alert} scriptsVersion={update?.version} onControl={onControl} />
       {frame}
-      <StageRefusal refused={entry?.status === 'running' && refusal.run === startSeq ? refusal.count : 0} />
+      <StageRefusal shown={entry?.status === 'running' && startSeq !== undefined && refusedRun === startSeq} />
     </div>
   )
 }

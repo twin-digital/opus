@@ -160,7 +160,7 @@ export const RunControls = () => (
           <div className='h-[180px] w-[320px] bg-accent' />
           <p className='text-fg'>Count 7</p>
         </StageFrame>
-        <StageRefusal refused={1} />
+        <StageRefusal shown />
       </div>
     </Specimen>
   </>

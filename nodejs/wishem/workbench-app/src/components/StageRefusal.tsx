@@ -4,20 +4,16 @@ export const STAGE_REFUSAL_TEXT =
   'The stage takes only custom events. Ask the agent to use a custom event for this input.'
 
 export interface StageRefusalProps {
-  /** The number of inputs that the stage refused. With 0, the region is empty. */
-  refused: number
+  /** Whether to show the message. When false, the region is empty. */
+  shown: boolean
 }
 
 /**
- * The message below the stage after the stage refuses an input. The polite live region takes no focus. Each refusal
- * replaces the message, so the region holds at most one.
+ * The message below the stage after the stage refuses an input. The polite live region takes no focus. The message
+ * node stays the same while it shows, so a burst of refusals gives one announcement.
  */
-export const StageRefusal = ({ refused }: StageRefusalProps) => (
+export const StageRefusal = ({ shown }: StageRefusalProps) => (
   <div role='status' aria-label='Stage message'>
-    {refused > 0 && (
-      <Callout key={refused} variant='warning'>
-        {STAGE_REFUSAL_TEXT}
-      </Callout>
-    )}
+    {shown && <Callout variant='warning'>{STAGE_REFUSAL_TEXT}</Callout>}
   </div>
 )

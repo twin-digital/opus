@@ -10,17 +10,17 @@ const render = (props: Parameters<typeof StageRefusal>[0]) => {
 
 describe('StageRefusal', () => {
   it('is a polite live region named Stage message', () => {
-    const region = render({ refused: 0 }).firstElementChild
+    const region = render({ shown: false }).firstElementChild
     expect(region?.getAttribute('role')).toBe('status')
     expect(region?.getAttribute('aria-label')).toBe('Stage message')
   })
 
   it('is empty before a refusal', () => {
-    expect(render({ refused: 0 }).firstElementChild?.children).toHaveLength(0)
+    expect(render({ shown: false }).firstElementChild?.children).toHaveLength(0)
   })
 
   it('names the rule and what to ask the agent in a warning callout', () => {
-    const region = render({ refused: 1 }).firstElementChild
+    const region = render({ shown: true }).firstElementChild
     expect(region?.children).toHaveLength(1)
     expect(region?.textContent).toBe(STAGE_REFUSAL_TEXT)
     expect(STAGE_REFUSAL_TEXT).toBe(
@@ -30,6 +30,6 @@ describe('StageRefusal', () => {
   })
 
   it('takes no focus: it holds no control and no tab stop', () => {
-    expect(render({ refused: 3 }).querySelector('button, a, input, [tabindex]')).toBeNull()
+    expect(render({ shown: true }).querySelector('button, a, input, [tabindex]')).toBeNull()
   })
 })

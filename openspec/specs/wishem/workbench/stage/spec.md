@@ -93,7 +93,7 @@ The stage SHALL give the React renderer an input port that accepts only `update/
 
 ### Requirement: The page shows why the stage refuses an input
 
-When the stage refuses an input with `not-permitted`, the page SHALL show below the stage one message in a polite live region: `The stage takes only custom events. Ask the agent to use a custom event for this input.` The message SHALL NOT take the focus and SHALL NOT block the stage. A new refusal SHALL replace the message. The message SHALL go away when `play` stops or starts again.
+When the stage refuses an input, which is each input that is not `update/send`, the page SHALL show below the stage one message in a polite live region: `The stage takes only custom events. Ask the agent to use a custom event for this input.` The message SHALL NOT take the focus and SHALL NOT block the stage. A new refusal while the message shows SHALL keep the same message and SHALL NOT announce it again. The message SHALL go away when `play` stops or starts again.
 
 #### Scenario: A refused field input
 
@@ -103,7 +103,12 @@ When the stage refuses an input with `not-permitted`, the page SHALL show below 
 #### Scenario: A second refusal
 
 - **WHEN** the stage refuses a second input while the message shows
-- **THEN** the page shows one message and not two
+- **THEN** the page shows one message and not two, and the message element stays the same
+
+#### Scenario: A burst of refusals
+
+- **WHEN** a product view refuses 50 inputs in a row while the message shows
+- **THEN** the page keeps the same message element and makes no new render of the stage for them
 
 #### Scenario: An accepted send
 
@@ -114,6 +119,11 @@ When the stage refuses an input with `not-permitted`, the page SHALL show below 
 
 - **WHEN** the message shows and the designer presses `Stop`
 - **THEN** the message goes away
+
+#### Scenario: A new start
+
+- **WHEN** the message shows, `play` stops, and `play` starts again
+- **THEN** the message does not show
 
 ### Requirement: The page reaches the bytes through the workbench process
 
