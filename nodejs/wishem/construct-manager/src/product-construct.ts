@@ -37,6 +37,11 @@ export interface ProductConstructOptions {
   onFaultLine?: (line: string) => void
   /** The first `running` value of the part `time`. */
   running: boolean
+  /**
+   * Gets the IDs of the subsystems that the clients of the link hold, after each attach and each detach.
+   * The clock and the scripts do not count. Default: none.
+   */
+  onLinkSubsystems?: (ids: readonly string[]) => void
   /** The entries of the byte index. With it, the construct has the part `bytes`, and its store checks each hash. Default: no byte index. */
   bytes?: ByteIndexPart
   /** Reads the bytes of a hash. With it, `/bytes/<hash>` on the port of the link answers each hash of the part `bytes`. Default: no bytes. */
@@ -146,6 +151,26 @@ export const startProductClock = (hub: Hub, options: ProductClockOptions = {}): 
   }
 }
 
+/** Gives a hub that forwards each member of `hub`, and reports the IDs that `attach` holds. */
+const trackAttaches = (hub: Hub, onChange: (ids: readonly string[]) => void): Hub => {
+  const ids = new Set<string>()
+  const tracked = Object.create(hub) as Hub
+  tracked.attach = (subsystem) => {
+    const port = hub.attach(subsystem)
+    const close = port.close.bind(port)
+    ids.add(subsystem.id)
+    onChange([...ids])
+    port.close = () => {
+      close()
+      if (ids.delete(subsystem.id)) {
+        onChange([...ids])
+      }
+    }
+    return port
+  }
+  return tracked
+}
+
 const closeWatch = async (watch: Promise<{ close(): void }> | undefined): Promise<void> => {
   try {
     ;(await watch)?.close()
@@ -164,7 +189,8 @@ const closeWatch = async (watch: Promise<{ close(): void }> | undefined): Promis
 export const startProductConstruct = async (options: ProductConstructOptions): Promise<ProductConstruct> => {
   const hub = createProductHub(options)
   const { readBytes, handleRequest } = options
-  const server = await serveHub(hub, {
+  const { onLinkSubsystems } = options
+  const server = await serveHub(onLinkSubsystems === undefined ? hub : trackAttaches(hub, onLinkSubsystems), {
     port: options.port ?? 0,
     ...(readBytes === undefined ?
       handleRequest === undefined ?
