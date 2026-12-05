@@ -1258,6 +1258,83 @@ describe('productChanges', () => {
           removeEntity(E_1),
         ])
       })
+
+      describe('an asset-list field', () => {
+        const F_FRAMES = 'fld_ffff0000-ffff-4fff-8fff-ffffffff0000'
+        const A_SECOND = 'a_22222222-2222-4222-8222-222222222222'
+        const listDefinitions: Model['definitions'] = [
+          definitions[0],
+          {
+            id: CT_USE,
+            label: 'Use',
+            fields: [{ id: F_FRAMES, label: 'frames', type: 'asset-list', requires: CT_BYTES }],
+          },
+        ]
+        const frames = (id: string, list?: string[]): Component =>
+          component(id, CT_USE, list === undefined ? {} : { [F_FRAMES]: list })
+
+        it('gives the add-asset before the set-field of a list that names the new asset', async () => {
+          const before: Model = {
+            definitions: listDefinitions,
+            entities: [owner(E_1, [frames(E_1, [A_RING])])],
+            assets: [owner(A_RING, [bytes(A_RING)])],
+          }
+          const after: Model = {
+            definitions: listDefinitions,
+            entities: [owner(E_1, [frames(E_1, [A_RING, A_SECOND])])],
+            assets: [owner(A_RING, [bytes(A_RING)]), owner(A_SECOND, [bytes(A_SECOND)])],
+          }
+          await expectChange(before, after, [
+            { type: 'store/add-asset', payload: { asset: owner(A_SECOND, [bytes(A_SECOND)]) } },
+            setValue(cid(E_1, CT_USE), F_FRAMES, [A_RING, A_SECOND]),
+          ])
+        })
+
+        it('gives the remove-entity before the remove-asset when a removed entity holds the list', async () => {
+          const before: Model = {
+            definitions: listDefinitions,
+            entities: [owner(E_1, [frames(E_1, [A_RING])])],
+            assets: [owner(A_RING, [bytes(A_RING)])],
+          }
+          const after: Model = { definitions: listDefinitions, entities: [], assets: [] }
+          await expectChange(before, after, [
+            removeEntity(E_1),
+            { type: 'store/remove-asset', payload: { asset: A_RING } },
+          ])
+        })
+
+        it('gives the clear-field before the remove-asset of an asset that a removed list of an asset names', async () => {
+          const before: Model = {
+            definitions: listDefinitions,
+            entities: [],
+            assets: [owner(A_RING, [bytes(A_RING)]), owner(A_SECOND, [frames(A_SECOND, [A_RING])])],
+          }
+          const after: Model = { definitions: listDefinitions, entities: [], assets: [] }
+          await expectChange(before, after, [
+            clearValue(cid(A_SECOND, CT_USE), F_FRAMES),
+            { type: 'store/remove-asset', payload: { asset: A_RING } },
+            { type: 'store/remove-asset', payload: { asset: A_SECOND } },
+          ])
+        })
+
+        it('gives the clear-field before the remove-component of an item that loses its required component', async () => {
+          const before: Model = {
+            definitions: listDefinitions,
+            entities: [owner(E_1, [frames(E_1, [A_RING])])],
+            assets: [owner(A_RING, [bytes(A_RING), frames(A_RING)])],
+          }
+          const after: Model = {
+            definitions: listDefinitions,
+            entities: [],
+            assets: [owner(A_RING, [frames(A_RING)])],
+          }
+          await expectChange(before, after, [
+            clearValue(cid(E_1, CT_USE), F_FRAMES),
+            { type: 'store/remove-component', payload: { component: cid(A_RING, CT_BYTES) } },
+            removeEntity(E_1),
+          ])
+        })
+      })
     })
 
     it('compares 2000 values against 2000 fields with work that grows linearly', () => {

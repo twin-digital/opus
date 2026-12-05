@@ -49,7 +49,7 @@ const isObject = (value: unknown): value is Record<string, unknown> =>
 /** The TypeScript type of the value of a prop. */
 const propType = (type: FieldType): string =>
   type === 'reference' || type === 'bytes' || type === 'asset' || type === 'component' ? 'string | undefined'
-  : type === 'reference-list' ? 'readonly string[] | undefined'
+  : type === 'reference-list' || type === 'asset-list' ? 'readonly string[] | undefined'
   : `${type} | undefined`
 
 const newPropMap = (definition: ComponentTypeDefinition) => coreNewPropMap(definition, SCRIPT_RESERVED_PROP_NAMES)
