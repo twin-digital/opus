@@ -28,6 +28,20 @@ With `--paused`, the part `time` SHALL start with `running` false, and the proce
 - **WHEN** the end user runs `node run.mjs --paused --godot <path>` in a build with a Godot pack and no page, and no input arrives for 1500 milliseconds
 - **THEN** the terminal shows `wishem: the time of the product starts paused`, and the part `time` holds 0 ticks with `running` `false`
 
+### Requirement: A fault of a script pauses the construct process
+
+When a handler of a script of the build throws, the construct process SHALL record the fault in the part `update`, pause the time, print `wishem: the script <name> failed at the event <event>: <message>`, and continue to serve the link. The construct process SHALL write its lines to the terminal of `run.mjs`.
+
+#### Scenario: A handler throws
+
+- **WHEN** a build with no page has a script whose handler of `time/advance` throws `Error('boom')`, and the end user runs `node run.mjs`
+- **THEN** the terminal shows `wishem: the script <name> failed at the event time/advance: boom`, the part `time` has `running` `false`, and a client of the link gets `welcome`
+
+#### Scenario: A handler throws after the start of a page
+
+- **WHEN** a build with a page has a script whose handler of `time/advance` throws `Error('boom')`, and a page link sends `time/set-running` with `running` `true`
+- **THEN** the terminal shows `wishem: the script <name> failed at the event time/advance: boom`, and the part `time` has `running` `false`
+
 ## ADDED Requirements
 
 ### Requirement: The start of the time
@@ -72,6 +86,11 @@ A run that waits for the player SHALL count the links whose output subsystem has
 
 - **WHEN** a page link started the time, a client with the output subsystem `test-viewer` is open, and the page link closes
 - **THEN** the part `time` gets `running` `false`
+
+#### Scenario: A refused hello
+
+- **WHEN** a page link is not open, and the hub refuses a hello after it attached the view subsystem of that hello
+- **THEN** the construct process sends no `time/set-running` input, and a time that a client with another ID started stays `running` `true`
 
 #### Scenario: No pause with Godot
 
