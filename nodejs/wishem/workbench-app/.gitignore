@@ -54,3 +54,9 @@
 .e2e-type-panel-scripts-*/
 .e2e-type-panel-views-*/
 .e2e-type-panel-wb-views/
+.e2e-packages-model-*/
+.e2e-packages-product-*/
+.e2e-packages-scripts-*/
+.e2e-packages-views-*/
+.e2e-packages-project-*/
+.e2e-packages-wb-views/

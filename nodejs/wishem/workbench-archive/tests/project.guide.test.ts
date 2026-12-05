@@ -439,6 +439,7 @@ await test('the project of the installed workbench', async (t) => {
         'bytes',
         'code',
         'constructs',
+        'packages',
         'product',
         'product-bytes',
         'product-code',

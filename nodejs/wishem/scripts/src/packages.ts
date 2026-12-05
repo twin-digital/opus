@@ -11,6 +11,9 @@ import {
 } from 'node:fs'
 import { basename, dirname, join, relative, resolve, sep } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { packageNameProblem, type InstalledVersions } from '@thrashplay/wishem-core'
+
+export { packageNameOf } from './package-name.js'
 
 /** The side of a project that a scripts folder belongs to. */
 export type ScriptSide = 'product' | 'workbench'
@@ -96,12 +99,6 @@ export const scriptPackages = (scriptsFolder: string): ScriptPackages | undefine
     otherSide,
     other: [...new Set([...(other?.dependencies ?? []), ...(other?.devDependencies ?? [])])],
   }
-}
-
-/** The package name of a bare specifier: the first segment, or two for `@scope/name`. */
-export const packageNameOf = (specifier: string): string => {
-  const segments = specifier.split('/')
-  return specifier.startsWith('@') ? segments.slice(0, 2).join('/') : (segments[0] ?? specifier)
 }
 
 const realPathOrUndefined = (path: string): string | undefined => {
@@ -341,4 +338,53 @@ export const packagesStamp = (packages: ScriptPackages): string | undefined => {
   } catch {
     return undefined
   }
+}
+
+/** The names of the entries of a `node_modules` folder and of its `@scope` folders. */
+const moduleNames = (modules: string): string[] => {
+  const names: string[] = []
+  const list = (folder: string): Dirent[] => {
+    try {
+      return readdirSync(folder, { withFileTypes: true })
+    } catch {
+      return []
+    }
+  }
+  for (const entry of list(modules)) {
+    if (entry.name.startsWith('@')) {
+      names.push(...list(join(modules, entry.name)).map((inner) => `${entry.name}/${inner.name}`))
+    } else {
+      names.push(entry.name)
+    }
+  }
+  return names
+}
+
+/**
+ * The versions of the packages that `<side>/node_modules` of each side holds, by name.
+ * The names come from the folders: the walk skips each name that `packageNameProblem` refuses.
+ * An entry gives no version when it is not a package folder of the virtual store, or when its `package.json` has no version text.
+ * The walk reads only `<side>/node_modules/<name>/package.json`.
+ */
+export const installedVersions = (root: string): InstalledVersions => {
+  const read = (side: ScriptSide): Record<string, string> => {
+    const modules = join(root, side, 'node_modules')
+    const versions: Record<string, string> = {}
+    for (const name of moduleNames(modules)) {
+      const folder = join(modules, name)
+      if (packageNameProblem(name) !== undefined || !isStorePackageFolder(root, folder)) {
+        continue
+      }
+      try {
+        const { version } = JSON.parse(readFileSync(join(folder, 'package.json'), 'utf8')) as { version?: unknown }
+        if (typeof version === 'string') {
+          versions[name] = version
+        }
+      } catch {
+        // No version for an entry that cannot be read.
+      }
+    }
+    return versions
+  }
+  return { product: read('product'), workbench: read('workbench') }
 }

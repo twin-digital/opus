@@ -7,6 +7,7 @@ import { Content } from './components/Content.js'
 import { Controls } from './components/Controls.js'
 import { Narrow } from './components/Narrow.js'
 import { Panels } from './components/Panels.js'
+import { PackagesSpecimens } from './components/PackagesSpecimens.js'
 import { ProductPanelSpecimens } from './components/ProductPanelSpecimens.js'
 import { PromptBoxes } from './components/PromptBoxes.js'
 import { RunControls } from './components/RunControls.js'
@@ -49,6 +50,9 @@ export const Components = () => (
     </SpecimenGroup>
     <SpecimenGroup group='type-panel'>
       <ComponentTypePanelSpecimens />
+    </SpecimenGroup>
+    <SpecimenGroup group='packages'>
+      <PackagesSpecimens />
     </SpecimenGroup>
     <SpecimenGroup group='wish-box'>
       <WishBoxSpecimens />

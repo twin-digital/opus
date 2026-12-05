@@ -23,3 +23,12 @@ export type { AssetScan, AssetWrite } from './model-folder-storage.js'
 export { repairCodeFolders } from './repair-code-folders.js'
 export type { CodeFolders } from './code-folders.js'
 export type { CodeSync } from './code-storage.js'
+export { attachPackageStorage, readPackageFiles } from './package-storage.js'
+export type {
+  ConstructPackages,
+  InstallOutcome,
+  PackageInstall,
+  PackageStorage,
+  PackageStorageOptions,
+  PnpmRun,
+} from './package-storage.js'
