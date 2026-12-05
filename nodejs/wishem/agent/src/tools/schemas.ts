@@ -1,5 +1,6 @@
 import { FIELD_TYPES } from '@thrashplay/wishem-core'
 import type { FieldType } from '@thrashplay/wishem-core'
+import { STORED_WISH_LIMIT } from '@thrashplay/wishem-scripts'
 import { z } from 'zod'
 import { ANSWER_LIMITS } from '../wishes/answer.js'
 
@@ -64,7 +65,14 @@ export const checkViewSchema = z.object({
 
 export type CheckViewArgs = z.infer<typeof checkViewSchema>
 
-export const writeScriptSchema = checkScriptSchema
+export const writeScriptSchema = checkScriptSchema.extend({
+  wish: z
+    .string()
+    .min(1)
+    .max(STORED_WISH_LIMIT)
+    .optional()
+    .describe('The stored wish of a component type that this wish added. Only in a wish from the wish box.'),
+})
 
 export type WriteScriptArgs = z.infer<typeof writeScriptSchema>
 
