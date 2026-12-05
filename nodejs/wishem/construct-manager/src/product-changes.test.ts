@@ -1221,6 +1221,23 @@ describe('productChanges', () => {
         ])
       })
 
+      it('keeps a removed type until the last component of it, in a kept asset, is removed', async () => {
+        const CT_ONLY = 'ct_cccc3333-cccc-4ccc-8ccc-cccccccc3333'
+        const only: Model['definitions'][number] = { id: CT_ONLY, label: 'Only', fields: [] }
+        const held = component(A_RING, CT_ONLY, {})
+        const before: Model = {
+          definitions: [...definitions, only],
+          entities: [],
+          assets: [owner(A_RING, [bytes(A_RING), held])],
+        }
+        const after: Model = { definitions, entities: [], assets: [owner(A_RING, [bytes(A_RING)])] }
+        await expectChange(before, after, [
+          replaceDefinitions([...definitions, only]),
+          { type: 'store/remove-component', payload: { component: held.id } },
+          replaceDefinitions(definitions),
+        ])
+      })
+
       it('clears the values that use a kept asset before it loses its required component', async () => {
         const extra = use('c_99999999-9999-4999-8999-999999999999', A_RING)
         const before: Model = {
@@ -1241,6 +1258,33 @@ describe('productChanges', () => {
           removeEntity(E_1),
         ])
       })
+    })
+
+    it('compares 10000 values against 10000 fields in less than one second', () => {
+      const ids = Array.from(
+        { length: 10000 },
+        (_, index) => `fld_20000000-0000-4000-8000-${String(index).padStart(12, '0')}`,
+      )
+      const wide = (label: string): Model['definitions'][number] => ({
+        id: CT_A,
+        label,
+        fields: ids.map((id) => ({ id, label: 'f', type: 'number' as const })),
+      })
+      const model = (label: string, offset: number): Model => ({
+        definitions: [wide(label)],
+        entities: [
+          {
+            id: E_1,
+            enabled: true,
+            components: [component(E_1, CT_A, Object.fromEntries(ids.map((id, index) => [id, index + offset])))],
+          },
+        ],
+        assets: [],
+      })
+      const started = performance.now()
+      const inputs = productChanges(model('Wide', 0), model('Wider', 1))
+      expect(performance.now() - started).toBeLessThan(1000)
+      expect(inputs).toHaveLength(10001)
     })
 
     it('gives the clears of two removed entities that name each other through a removed type', async () => {

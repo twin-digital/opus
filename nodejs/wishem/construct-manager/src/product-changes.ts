@@ -1,5 +1,5 @@
 import { isEqual, storeInputs } from '@thrashplay/wishem-core'
-import type { Component, ComponentOwner, Model } from '@thrashplay/wishem-core'
+import type { Component, ComponentOwner, FieldDefinition, Model } from '@thrashplay/wishem-core'
 import type { Input } from '@thrashplay/wishem-hub'
 
 /** The owners of `list` that `other` also holds, as pairs of the owner in `other` and the owner in `list`. */
@@ -79,11 +79,15 @@ interface Named {
   requires?: string
 }
 
+type FieldMap = Map<string, Map<string, FieldDefinition>>
+
+/** The field definitions of each type of the list, by type ID and field ID. */
+const fieldMapOf = (definitions: Model['definitions']): FieldMap =>
+  new Map(definitions.map((type) => [type.id, new Map(type.fields.map((field) => [field.id, field]))]))
+
 /** The entities and assets that a value names, by the type of its field. */
-const namedBy = (model: Model, componentType: string, field: string, value: unknown): Named[] => {
-  const definition = model.definitions
-    .find((candidate) => candidate.id === componentType)
-    ?.fields.find((candidate) => candidate.id === field)
+const namedBy = (fields: FieldMap, componentType: string, field: string, value: unknown): Named[] => {
+  const definition = fields.get(componentType)?.get(field)
   if (definition?.type === 'reference' && typeof value === 'string') {
     return [{ kind: 'entity', id: value }]
   }
@@ -150,9 +154,12 @@ export const productChanges = (before: Model, after: Model, storeId = 'store'): 
   const definitionsChanged = !isEqual(before.definitions, after.definitions)
 
   /** True when step 1 keeps the value of the field of a component of the type. */
+  const beforeFields = fieldMapOf(before.definitions)
+  const afterFields = fieldMapOf(after.definitions)
+  const firstFields = keepsDropped ? fieldMapOf(first) : afterFields
   const fieldKept = (type: string, field: string): boolean => {
-    const old = before.definitions.find((d) => d.id === type)?.fields.find((f) => f.id === field)
-    const next = first.find((d) => d.id === type)?.fields.find((f) => f.id === field)
+    const old = beforeFields.get(type)?.get(field)
+    const next = firstFields.get(type)?.get(field)
     return (
       old !== undefined &&
       old.type === next?.type &&
@@ -178,7 +185,7 @@ export const productChanges = (before: Model, after: Model, storeId = 'store'): 
   const withReadyValues = (component: Component): Component => {
     const ready: Component['fields'] = {}
     for (const [field, value] of Object.entries(component.fields)) {
-      if (namedBy(after, component.type, field, value).some(waits)) {
+      if (namedBy(afterFields, component.type, field, value).some(waits)) {
         later.push(inputs.setField({ component: component.id, field, value }))
       } else {
         ready[field] = value
@@ -292,7 +299,7 @@ export const productChanges = (before: Model, after: Model, storeId = 'store'): 
         .filter(
           ([field, value]) =>
             fieldKept(component.type, field) &&
-            namedBy(before, component.type, field, value).some(
+            namedBy(beforeFields, component.type, field, value).some(
               (named) =>
                 (names.includes(named.kind) &&
                   removedIds[named.kind].has(named.id) &&

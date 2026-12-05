@@ -696,15 +696,21 @@ const replaceDefinitions = (part: Model, payload: unknown): Model => {
   if (!Array.isArray(definitions)) {
     return refuse('The payload has no "definitions" list', ['payload', 'definitions'])
   }
-  const next = new Map<unknown, unknown[]>()
+  const next = new Map<unknown, Map<unknown, unknown>>()
   for (const definition of definitions as unknown[]) {
     if (isRecord(definition) && Array.isArray(definition.fields)) {
-      next.set(definition.id, definition.fields as unknown[])
+      next.set(
+        definition.id,
+        new Map((definition.fields as unknown[]).filter(isRecord).map((field) => [field.id, field])),
+      )
     }
   }
+  const old = new Map(
+    part.definitions.map((definition) => [definition.id, new Map(definition.fields.map((field) => [field.id, field]))]),
+  )
   const kept = (type: Id, field: Id): boolean => {
-    const before = part.definitions.find((definition) => definition.id === type)?.fields.find((f) => f.id === field)
-    const after = next.get(type)?.find((f) => isRecord(f) && f.id === field)
+    const before = old.get(type)?.get(field)
+    const after = next.get(type)?.get(field)
     return (
       before !== undefined &&
       isRecord(after) &&

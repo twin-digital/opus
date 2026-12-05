@@ -241,9 +241,9 @@ No breaking change. No package, process, relationship, or import changes, so the
 
 The expected results are the results after the change. On `main`, each count in steps 3 to 7 and 11 is `0` or a count from the authored value (see Context). Each step is also an automated test (named after the step). Each wait is on an event (a part value, a file state, or a line of output), never on a fixed time. Each wait has its own limit of at least 3 times the expected time, and the sum stays under the test timeout. Each test ends each process that it starts, on a pass and on a failure. No step sends an event during a start, so no hold point is needed. Each restore (steps 6 and 8) restores a value that differs from the current one.
 
-Setup: build the command (`node nodejs/wishem/docs/flow-scripts/heavy.mjs pnpm exec turbo run build --filter @thrashplay/wishem-command...`). Copy `nodejs/wishem/workbench/model` to `$T/model` and `nodejs/wishem/sample-product/model` to `$T/product`.
+Setup: build the command (`node nodejs/wishem/docs/flow-scripts/heavy.mjs pnpm exec turbo run build --filter @thrashplay/wishem-command...`). Copy `nodejs/wishem/workbench/model` to `$T/model`, `nodejs/wishem/sample-product/model` to `$T/product`, and `nodejs/wishem/sample-product/scripts` to `$T/scripts`.
 
-1. `node nodejs/wishem/command/dist/cli.js start $T/model --product $T/product --port 0`. Result: a line `wishem: link at ws://127.0.0.1:<port>/link`.
+1. `node nodejs/wishem/command/dist/cli.js start $T/model --product $T/product --product-scripts $T/scripts --port 0`. Result: a line `wishem: link at ws://127.0.0.1:<port>/link`.
 2. A client of the link sends `constructs/start` for `play` with `running: false`, then `constructs/send` for `play` with `store/set-field` of the count `25`. Result: `play` holds the count `25`.
 3. A person edits `$T/product/definitions/ct_6af38bd9-a91d-49d9-9370-fa4e6c04769d.json` and adds the field `{ "id": "fld_00000000-0000-4000-8000-000000000917", "label": "step", "type": "number" }`, and changes the label to `Ticks`. Result: `play` gets one `store/replace-definitions`, its `Counter` type is `Ticks` with two fields, and its count is `25`.
 4. The client sends `product/add-component-type` with the type `Speed` (`ct_00000000-0000-4000-8000-000000000917`, no field). Result: the definitions of `play` hold `Speed`, and the count is `25`.

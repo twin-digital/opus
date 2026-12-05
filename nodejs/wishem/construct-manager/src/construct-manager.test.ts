@@ -1313,6 +1313,28 @@ describe('attachConstructManager', () => {
       expectKept(30)
     })
 
+    it('keeps the count of 30 after an undo of a new type with its component, in three inputs', async () => {
+      await startWith25()
+      const before = hub.seq
+      const changed = structuredClone(model)
+      changed.definitions.push({ id: SPEED_TYPE, label: 'Speed', fields: [] })
+      changed.entities[0].components.push({ id: SECOND_COLOR, type: SPEED_TYPE, enabled: true, fields: {} })
+      await tester.submit(replaceModel(changed))
+      await eventually(() => componentIds().includes(SECOND_COLOR))
+      await send(setCount('store', 30))
+      const recorded = construct('play').hub.record().length
+      await tester.submit(hubInputs.rewind(before))
+      await eventually(() => typeOf(SPEED_TYPE) === undefined)
+      const storeTypes = construct('play')
+        .hub.record()
+        .slice(recorded)
+        .map((input) => input.type)
+        .filter((type) => type.startsWith('store/') && type !== 'store/set-field')
+      expect(storeTypes).toEqual(['store/replace-definitions', 'store/remove-component', 'store/replace-definitions'])
+      expect(componentIds()).not.toContain(SECOND_COLOR)
+      expectKept(30)
+    })
+
     it('keeps a count that ticks raised while one change of a definition and a component goes through', async () => {
       setup({ stepMs: 1 })
       await start()

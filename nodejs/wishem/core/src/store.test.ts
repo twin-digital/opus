@@ -2762,6 +2762,41 @@ describe('the inputs of the component types, fields, and components', () => {
       expect(next.entities[0]?.components[0]?.fields).toEqual({})
     })
 
+    it('checks 10000 values against 10000 fields in less than one second', () => {
+      const ids = Array.from(
+        { length: 10000 },
+        (_, index) => `fld_20000000-0000-4000-8000-${String(index).padStart(12, '0')}`,
+      )
+      const wide = {
+        id: COUNTER,
+        label: 'Wide',
+        fields: ids.map((id) => ({ id, label: 'f', type: 'number' as const })),
+      }
+      const model: Model = {
+        definitions: [wide],
+        entities: [
+          {
+            id: E1,
+            enabled: true,
+            components: [
+              {
+                id: K_COUNT,
+                type: COUNTER,
+                enabled: true,
+                fields: Object.fromEntries(ids.map((id, index) => [id, index])),
+              },
+            ],
+          },
+        ],
+        assets: [],
+      }
+      const { store, part } = start(model)
+      const started = performance.now()
+      const next = replace(store, part, [{ ...wide, label: 'Wider' }])
+      expect(performance.now() - started).toBeLessThan(1000)
+      expect(Object.keys(next.entities[0]?.components[0]?.fields ?? {})).toHaveLength(10000)
+    })
+
     it('refuses a payload that is not an object', () => {
       const { store, part } = start(sample())
       expect(problemsOf(() => send(store, part, 'store/replace-definitions', 5))).toEqual([
