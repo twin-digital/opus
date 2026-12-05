@@ -24,7 +24,7 @@ The keys of a script sidecar:
 - `wish`: the stored wish of the component type. It has `text` and `by`. `by` is `"designer"` or `"agent"`. The key is optional.
 - `wishCode`: the mark of the stored wish and the code that `writeScript` wrote. A write sets it. Never write it by hand.
 
-A stored wish with `by: "designer"` is never changed by the agent. The workbench writes it in a wish from the panel of the component type. A `writeScript` call keeps it.
+A stored wish with `by: "designer"` is never changed by the agent. The workbench writes it in a wish from the panel of the component type. A `writeScript` call keeps it. A write of new code with no new stored wish keeps the earlier `wishCode`, so the status of the script is `Hand-written`. A script with no stored wish shows `Hand-written`.
 
 ## The view sidecar
 
