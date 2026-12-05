@@ -1,6 +1,6 @@
 # Wishem workbench: guide for the designer
 
-This guide shows how to install the Wishem workbench, how to make a project and start the workbench, how to build your product, how to run a build, how to get a new version, and how to remove it.
+This guide shows how to install the Wishem workbench, the path from a first wish to a played game, how to make a project and start the workbench, how to build your product, how to run a build, how to get a new version, and how to remove it.
 
 ## What you need
 
@@ -25,6 +25,43 @@ If npm stops with `EACCES`, the global folder of npm is not writable. Use one of
 
 - Install Node.js with a version manager, or with the installer of Node.js for Windows or macOS. The global folder is then writable and the command needs no `sudo`.
 - Add `--prefix <folder>` to the command. Add `<folder>/bin` to your path.
+
+## From a wish to a played game
+
+This is the path of a first game. Each step has its own section.
+
+1. Make a project: `wishem new my-game` (see "Make a project").
+2. Start the workbench: `cd my-game && wishem workbench`. Open the address after `workbench at` in a web browser (see "Start the workbench").
+3. Make a wish: type it in the prompt box of the region `Wishes` and press Enter (see "Make a wish"). A wish needs the Claude command (see "What the agent needs"). Ask for a game that has a view.
+4. Press `Run` in the region `Run`. The stage shows the game. When the game has no React view, the stage shows `The product has no React views.`
+5. Play in the stage. If an input does nothing, see "A click in the stage does nothing". Change the game with more wishes.
+6. Build the game: run `wishem build` with `--out build/my-game` (see "Build your product"). When the game has no React view, the build stops with `wishem: the folder <path> holds no React view`.
+7. Run the build (see "Run a build"). To give the game to a player, give the archive `build/my-game.tar.gz`.
+
+The commands, in order. The command `wishem workbench` keeps running:
+
+```bash
+wishem new my-game
+cd my-game
+wishem workbench
+```
+
+In a second terminal, in the project folder:
+
+```bash
+wishem build --product product/model --product-scripts ./product/scripts \
+  --product-views product/views/react --name my-game --out build/my-game
+cd build/my-game
+node run.mjs
+```
+
+The section "Run a build" tells how a built game starts.
+
+Three limits can stop you on this path.
+
+- A wish that ends as `Stopped` with the line `No change was made.` changed nothing, so there is nothing to undo. Send the wish again, or send a changed wish.
+- A second build to the same `--out` stops. Add `--replace`, or select another `--out` (see "Build again").
+- The stage takes only input that a view sends with `wishem.send`. The message `The stage takes only custom events. Ask the agent to use a custom event for this input.` shows below the stage for each other input (see "A click in the stage does nothing").
 
 ## Make a project
 
@@ -118,7 +155,7 @@ The region `Wishes` is the dock at the bottom of the page. It has the header wit
 
 Type a wish in the prompt box. Press Enter to send it. Press Shift+Enter to make a new line. A wish can ask for a change to your game or to the workbench.
 
-While the agent works, the prompt box is locked and shows `Stop`. The turn shows the name of each tool that the agent calls. Press `Stop` to end the wish. The changes that the wish made stay. The turn shows `Stopped` and the line `<n> change stays. Undo removes it.` One undo removes them.
+While the agent works, the prompt box is locked and shows `Stop`. The turn shows the name of each tool that the agent calls. Press `Stop` to end the wish. The changes that the wish made stay. The turn shows `Stopped` and the line `<n> change stays. Undo removes it.` One undo removes them. When the agent made no change before the stop, the line is `No change was made.` There is then nothing to undo: send the wish again, or send a changed wish.
 
 When the wish ends, the turn shows the reply of the agent. The reply has these parts:
 
