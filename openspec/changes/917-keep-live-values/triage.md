@@ -10,3 +10,4 @@ T3-I3 | I | warn wordings outside the verb list still pass | fixed | wide verb r
 T3-I4 | I | four plain warn-the-designer wordings still pass | fixed | ruling C1: guard scoped to the removed sentences of main and the new text; lead closed it as Minor
 T3-M3 | M | removed sentence on addEntity and others missing from the test list | fixed | sentence added to the list
 T3-M4 | M | each removed sentence checked only in its own file | fixed | each sentence checked in script-api.md and in the system prompt
+T4-M1 | M | count checks run before the last input of the batch is awaited | deferred | follow-up (lead files the issue)
