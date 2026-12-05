@@ -57,6 +57,8 @@ export interface ProductPanelProps {
   onClear?: (change: ClearFieldPayload) => Promise<ChangeOutcome>
   /** The fault of a script: its entity and component, and the text for the callout. */
   fault?: { entity: Id; component: Id; text: string }
+  /** With a value, the label of a component type in the inspector opens that type. */
+  onOpenType?: (component: Id, type: Id) => void
 }
 
 /**
@@ -74,6 +76,7 @@ export const ProductPanel = ({
   onChange,
   onClear,
   fault,
+  onOpenType,
 }: ProductPanelProps) => {
   const items = model.entities.map((entity) => ({
     id: entity.id,
@@ -138,6 +141,7 @@ export const ProductPanel = ({
         entity={inspected}
         fault={fault && { component: fault.component, text: fault.text }}
         options={options}
+        onOpenType={onOpenType}
         onChange={
           onChange &&
           entity &&

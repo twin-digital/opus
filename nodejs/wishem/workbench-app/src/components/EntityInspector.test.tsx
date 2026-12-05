@@ -11,6 +11,7 @@ import {
   COUNTER_TYPE,
   SAMPLE_ENTITY,
 } from '@thrashplay/wishem-sample-product'
+import { pressElement } from '../test/press.js'
 import { EntityInspector, type EntityInspectorProps } from './EntityInspector.js'
 
 const color: ComponentTypeDefinition = {
@@ -105,6 +106,38 @@ describe('EntityInspector', () => {
     const id = container.querySelector('legend .font-mono')
     expect(id?.textContent).toBe(short(COLOR_COMPONENT))
     expect(id?.classList.contains('text-fg-muted')).toBe(true)
+  })
+
+  describe('the type button', () => {
+    const typeButtons = () => Array.from(container.querySelectorAll<HTMLButtonElement>('legend button'))
+
+    it('keeps the legend as text with no onOpenType', () => {
+      draw()
+      expect(typeButtons()).toHaveLength(0)
+    })
+
+    it('makes the label a quiet button with a name and a description, and keeps the name of the group', () => {
+      draw({ onOpenType: vi.fn() })
+      const buttons = typeButtons()
+      expect(buttons.map((b) => b.textContent)).toEqual(['Color', 'Counter'])
+      const first = buttons[0]
+      expect(first.classList.contains('text-fg-muted')).toBe(true)
+      expect(first.getAttribute('data-type-button')).toBe(COLOR_COMPONENT)
+      const description = document.getElementById(first.getAttribute('aria-describedby') ?? '')
+      expect(description?.textContent).toBe('Opens the component type panel')
+      const sets = Array.from(container.querySelectorAll('fieldset'))
+      expect(sets.map((set) => set.querySelector('legend')?.textContent)).toEqual([
+        `Color ${short(COLOR_COMPONENT)}`,
+        `Counter ${short(COUNTER_COMPONENT)}`,
+      ])
+    })
+
+    it('calls onOpenType with the component and its type', () => {
+      const onOpenType = vi.fn()
+      draw({ onOpenType })
+      pressElement(typeButtons()[1])
+      expect(onOpenType).toHaveBeenCalledExactlyOnceWith(COUNTER_COMPONENT, COUNTER_TYPE)
+    })
   })
 
   describe('the check boxes Enabled', () => {

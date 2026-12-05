@@ -49,3 +49,8 @@
 .e2e-wish-box-scripts-*/
 .e2e-wish-box-views-*/
 .e2e-wish-box-wb-views/
+.e2e-type-panel-model-*/
+.e2e-type-panel-product-*/
+.e2e-type-panel-scripts-*/
+.e2e-type-panel-views-*/
+.e2e-type-panel-wb-views/

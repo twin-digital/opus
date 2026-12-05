@@ -132,6 +132,31 @@ Each wish carries the last 6 wishes of the conversation with their replies. It a
 
 Press `Undo last wish` to remove the changes of the last wish that has changes and is not undone. The turn then shows `Undone`. When a later change that the wish did not make would also go, for example a hand edit of a script, the dock shows the undo check. The undo check lists each later change. Press `Cancel` to keep all changes. Press `Undo all` to remove the later changes with the wish. Wishem keeps a copy of each code file that the undo replaces (see "Undo").
 
+## The component type panel
+
+The component type panel shows one component type of your product. To open it, select an entity in the product panel. Then press the name of a component type in the inspector. The panel shows in the place of the product panel. Press `Back to the product panel` to close it. The product panel keeps its selection.
+
+The panel has these rows:
+
+- `Fields`: each field as `<label> · <type>`.
+- `Script`: the file of the script and its status.
+- `Views`: each view of the type.
+- `Used by`: the number of entities that have the type.
+
+The status of the script is one of these:
+
+- `No script`: the type has no script.
+- `From wish`: a wish wrote the code last, for the stored wish that the sidecar holds now.
+- `Hand-written`: a person changed the code after the last wish, the stored wish changed and no wish wrote the code for it, or no wish wrote the code.
+- `Error`: a handler of the script threw an error. The panel shows the callout `Script error` with the text of the error.
+
+The panel has two tabs. Use the arrow keys to move between them.
+
+- `Wish` shows the stored wish in a prompt box. Change the text and press Enter or `Make a wish`. The agent then writes the script from that text. A type with no script gets a new script. The agent can also write the stored wish of a component type that it adds. The panel then shows the line `The agent wrote this wish.`
+- `Code` shows the file of the script and its code. You cannot change the code in the panel.
+
+A change of the text sends nothing. While a wish of the panel runs, the box shows `Stop`. While a different wish runs, the box is disabled with `A wish runs.`. Press `Undo last wish` in the dock to restore the earlier stored wish and the earlier code.
+
 ## Add images to your product
 
 You add PNG files to your product with an import. Use one of these two ways:

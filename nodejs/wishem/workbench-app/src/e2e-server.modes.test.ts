@@ -37,6 +37,20 @@ describe('e2e-server workbench views folders', () => {
     expect(source).toContain("'/__wish-box-syncs'")
   })
 
+  it('has a mode for the component type panel with its port, its folders, and the routes of the wish box', () => {
+    expect(modes.find((mode) => mode.flag === 'withTypePanel')?.name).toBe('type-panel')
+    expect(source).toMatch(/withTypePanel \? 4200/)
+    for (const name of ['model', 'product', 'scripts', 'views']) {
+      expect(source).toContain(`mkdtemp(resolve(root, '.e2e-type-panel-${name}-'))`)
+      expect(ignored).toContain(`.e2e-type-panel-${name}-*/`)
+    }
+    expect(source).toContain("'type-panel'")
+    expect(source).toContain("withTypePanel ? 'type-panel' : 'wish-box', 'scripts.json'")
+    expect(source).toContain("'fixtures', 'type-panel', 'entity.json'")
+    expect(source.match(/'\/__wish-requests'/g)).toHaveLength(1)
+    expect(source.match(/'\/__wish-box-syncs'/g)).toHaveLength(1)
+  })
+
   it('ignores the folder of each mode in git', () => {
     for (const mode of modes) {
       expect(ignored).toContain(`.e2e-${mode.name}-wb-views/`)

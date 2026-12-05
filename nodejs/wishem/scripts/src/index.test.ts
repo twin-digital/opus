@@ -8,14 +8,18 @@ describe('the root entry', () => {
         'SCRIPT_EVENTS',
         'SCRIPT_RESERVED_PROP_NAMES',
         'SEND_INPUT',
+        'STORED_WISH_LIMIT',
         'ScriptError',
         'changedScripts',
         'checkScripts',
         'createLookups',
+        'codeMark',
         'createRandom',
         'errorText',
         'isCustomEventName',
         'parseScriptSidecar',
+        'parseStoredWish',
+        'wishCodeMark',
       ].sort(),
     )
   })

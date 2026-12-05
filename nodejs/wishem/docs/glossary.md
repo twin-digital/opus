@@ -278,7 +278,11 @@ Terms in each group are in alphabetical order.
 
 **Answer (of a wish)** (**Proposed**): The structured reply that the agent gives with the tool `reply`: a text, the changes (each with the target `product` or `workbench` and a text), and the assumptions. The entry of the wish holds it. The last turns of a new wish use it.
 
+**Component type panel**: The panel of one component type in the workbench page. It shows in the place of the product panel. It shows the fields, the script and its status, the views, and the number of entities of the type. Its tab `Wish` holds the stored wish. Its tab `Code` shows the code of the script. Press the name of the component type in the inspector to open it.
+
 **Guide topic** (**Proposed**): One Markdown file in the folder `guide/` of the package `agent`. The tool `guide` lists the topics and gives the text of one topic. The name of a topic is the name of its file with no `.md`.
+
+**Stored wish**: The text of the wish that made the script of a component type. It is in the key `wish` of the script sidecar, with the key `by` (`designer` or `agent`). The key `wishCode` of the sidecar holds the code mark: the hash of the stored wish and the code. The status of the script is `From wish` when the code mark agrees with the stored wish and the code, and `Hand-written` when it does not.
 
 **Tool**: A part of the designer's view of the product: a screen view, an inspector, a table, an overlay. A tool of the page reads the joined state and sends inputs through the ports of the page. (**Proposed**) This is not a tool of the agent, and it is not a view.
 

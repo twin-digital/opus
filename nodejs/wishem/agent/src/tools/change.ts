@@ -20,7 +20,7 @@ export interface SubmitOptions {
  * `extra` holds the IDs that the result gives. `warnings` runs after the hub accepts the input.
  */
 export const submit = async (
-  context: ToolContext,
+  context: Pick<ToolContext, 'port' | 'stores' | 'folders' | 'isOpen' | 'holdBeforeSubmit'>,
   tool: string,
   target: Target,
   build: (inputs: StoreInputs) => Input,

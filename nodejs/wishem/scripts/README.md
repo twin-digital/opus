@@ -26,6 +26,25 @@ A code file name follows the rule `isCodeFileName('scripts', name)` of `@thrashp
 
 The prop map maps the name of each prop to the ID of a field. Each name matches `^[A-Za-z][A-Za-z0-9]*$`. The name `through` is reserved: a prop map that holds it is an error (`<file>: the prop map has the reserved name "through"`). `parseScriptSidecar(file, value)` returns the sidecar, or throws a `ScriptError` that starts with the name of the file.
 
+### The stored wish and the code mark
+
+A sidecar can hold two more keys. The load of a script ignores both.
+
+```json
+{
+  "wish": { "text": "Change the color at each tick: blue, red, green, then yellow.", "by": "designer" },
+  "wishCode": "fnv1a64-72196dd74696f764"
+}
+```
+
+The root entry has no Node.js API and gives these exports:
+
+- `StoredWish` and `WishAuthor` (`designer` or `agent`): the types of the key `wish`.
+- `STORED_WISH_LIMIT`: 20000, the most characters of the text of a stored wish.
+- `parseStoredWish(file, sidecar)`: returns `{ wish }`, `{}` for a sidecar with no key `wish`, or `{ problem }` (`The stored wish of <file> is not correct.`).
+- `codeMark(text)`: `fnv1a64-` and 16 lowercase hexadecimal digits of the 64-bit FNV-1a hash of the UTF-8 bytes of the text. The mark is for identity, not for security.
+- `wishCodeMark(wish, code)`: the `codeMark` of the wish text (empty with no wish), U+0000, and the code text. The key `wishCode` holds this mark.
+
 ## The handlers
 
 The default export has one handler for each event that the script uses:

@@ -78,6 +78,30 @@ describe('the system prompt', () => {
     expect(prompt).toMatch(/change after the call of `reply` needs a new call/)
   })
 
+  it('gives the rules of a wish from the panel of a component type', async () => {
+    const prompt = await readSystemPrompt()
+    expect(prompt).toMatch(/A wish from the panel of a component type is the stored wish of that type/)
+    expect(prompt).toMatch(/Call `writeScript` for that script also when the code does not change/)
+    expect(prompt).toMatch(/For a type with no script, write a new script/)
+    expect(prompt).toMatch(
+      /Give the argument `wish` of `writeScript` only for a type that a wish from the wish box adds/,
+    )
+  })
+
+  it('says that the reply of a wish from the panel tags the stored wish also when no code changes', async () => {
+    const prompt = await readSystemPrompt()
+    expect(prompt).toMatch(
+      /writes the stored wish as a change of the wish\. Tag it in the reply \("game" for the product, "workbench" for the workbench\) also when `writeScript` changes no code/,
+    )
+  })
+
+  it('tells the agent to keep a script with a stored wish of the designer in agreement with it', async () => {
+    const prompt = await readSystemPrompt()
+    expect(prompt).toMatch(
+      /In a wish from the wish box, keep a script that has a stored wish of the designer in agreement with that wish, or say in the reply that the stored wish of that type no longer agrees/,
+    )
+  })
+
   it('tells the agent to read the topic assets before it makes an asset', async () => {
     expect(await readSystemPrompt()).toContain('Read the topic `assets` before you make an asset.')
   })
