@@ -26,7 +26,7 @@ The service SHALL accept a request only with the header `Authorization: Bearer <
 
 #### Scenario: No key
 
-- **WHEN** a client sends `POST /v2/create-image-pixflux` with a valid body and no `Authorization` header
+- **WHEN** a client sends `POST /v2/create-image-pixen` with a valid body and no `Authorization` header
 - **THEN** the status is 401, the body is `{"detail":"Invalid API token"}`, and the log entry of the request has `auth` `missing`
 
 #### Scenario: A wrong key
@@ -36,7 +36,7 @@ The service SHALL accept a request only with the header `Authorization: Bearer <
 
 ### Requirement: A valid request gives the known PNG
 
-For `POST /v2/create-image-pixflux` with the key and a valid body, the service SHALL give the status 200 and the JSON body `{"usage":{"type":"usd","usd":0},"image":{"type":"base64","base64":"data:image/png;base64,<data>"}}`. The data SHALL be the base64 of the known PNG, the same bytes for each request and each size.
+For `POST /v2/create-image-pixen` with the key and a valid body, the service SHALL give the status 200 and the JSON body `{"usage":{"type":"usd","usd":0},"image":{"type":"base64","base64":"data:image/png;base64,<data>"}}`. The data SHALL be the base64 of the known PNG, the same bytes for each request and each size.
 
 #### Scenario: The known PNG
 
@@ -45,21 +45,35 @@ For `POST /v2/create-image-pixflux` with the key and a valid body, the service S
 
 ### Requirement: The fake image service checks the body like PixelLab
 
-A valid body SHALL be a JSON object with `description` (a string that is not empty) and `image_size` (`width` and `height`: integers from 16 to 400, and an area from 32 by 32 to 400 by 400). The service SHALL also accept the optional keys `no_background` (boolean), `seed` (integer or null), and `text_guidance_scale` (number from 1 to 20), and no other key. A different body SHALL give 422.
+A valid body SHALL be a JSON object with `description` (a string that is not empty) and `image_size` (`width` and `height`: integers from 16 to 768 and multiples of 4, an area of at most 512 by 512, and `width` equal to `height` when a side is below 32). The service SHALL also accept the optional keys `no_background` (boolean; `true` needs an area of at most 65,536 pixels) and `seed` (integer or null), and no other key. A different body SHALL give 422.
 
 #### Scenario: A body that is not valid
 
-- **WHEN** a client sends with the key a body with `image_size` `{"width":500,"height":64}`, or with no `description`, or with the key `style`, or text that is not JSON
-- **THEN** the status is 422, the body is a JSON object whose `detail` is a string that names the key or the problem, and no image is given
+- **WHEN** a client sends with the key a body with `image_size` `{"width":1000,"height":64}`, or `{"width":62,"height":64}`, or with `no_background` `true` and `image_size` `{"width":300,"height":300}`, or with no `description`, or with the key `style`, or text that is not JSON
+- **THEN** the status is 422, the body is a JSON object whose `detail` is a list with one object that has `loc`, `msg`, and `type` and names the key or the problem, and no image is given
+
+### Requirement: A 422 body has the form of FastAPI
+
+The body of a 422 SHALL be `{"detail":[{"loc":[...],"msg":"<text>","type":"<type>"}]}` with the first problem only.
+
+#### Scenario: A first problem only
+
+- **WHEN** a client sends with the key a body with no `description` and the key `style`
+- **THEN** the `detail` list has one object, with `loc` `["body","description"]` and `type` `missing`
 
 ### Requirement: The fake image service refuses other paths and methods
 
-The service SHALL give 404 for each path other than `/v2/create-image-pixflux`, and 405 for a method other than `POST` on that path. A body larger than 1 MiB SHALL give 413. Each of these SHALL be logged.
+The service SHALL give 404 for each path other than `/v2/create-image-pixen`, and 405 for a method other than `POST` on that path. A body larger than 1 MiB SHALL give 413 with `{"detail":"Request too large"}`. For that body the service SHALL read and discard the rest of the body and SHALL send `connection: close`, so that the client gets the status. Each of these SHALL be logged.
 
 #### Scenario: Another path or method
 
-- **WHEN** a client sends `POST /v2/create-image-pixen` with the key, and then `GET /v2/create-image-pixflux` with the key
+- **WHEN** a client sends `POST /v2/create-image-pixflux` with the key, and then `GET /v2/create-image-pixen` with the key
 - **THEN** the first status is 404, the second status is 405, and the log holds two entries
+
+#### Scenario: A body larger than 1 MiB
+
+- **WHEN** a client sends with the key a body of 1 MiB and one byte
+- **THEN** the client gets the status 413 and the body `{"detail":"Request too large"}` with no network error, and the log entry has `body` `null` and the status 413
 
 ### Requirement: The fake image service logs each request
 
@@ -100,16 +114,16 @@ The service SHALL give a test the control `failNext(status, body)`. The next req
 
 ### Requirement: The close of the fake image service leaves nothing open
 
-`close()` SHALL end each waiting request and each open connection, free the port, and resolve. A second call of `close()` SHALL resolve with no error.
+`close()` SHALL give each held request the status `aborted` and one log call, end each open connection, free the port, and resolve. A second call of `close()` SHALL resolve with no error.
 
 #### Scenario: A close with a held request
 
 - **WHEN** a test holds the responses, a client sends a request, and the test calls `close()`
-- **THEN** `close()` resolves, the request of the client fails with a network error, and a new connection to the port is refused
+- **THEN** `close()` resolves, the log entry of the held request has the status `aborted` and `onLog` was called once for it, the request of the client fails with a network error, and a new connection to the port is refused
 
 ### Requirement: The bin starts the fake image service in a process
 
-The bin `wishem-fake-image-service` SHALL read the key from the variable `WISHEM_FAKE_IMAGE_KEY`, take `--port <n>` (default 0) and `--log <file>`, print `fake-image-service: listening at <URL>` when it listens, write one JSON line for each request to the log file, and stop with code 0 on `SIGTERM` or `SIGINT`.
+The bin `wishem-fake-image-service` SHALL read the key from the variable `WISHEM_FAKE_IMAGE_KEY`, take `--port <n>` (default 0) and `--log <file>`, print `fake-image-service: listening at <URL>` when it listens, write one JSON line for each request to the log file (each line is on disk before the process exits), and stop with code 0 on `SIGTERM` or `SIGINT`.
 
 #### Scenario: A run of the bin
 

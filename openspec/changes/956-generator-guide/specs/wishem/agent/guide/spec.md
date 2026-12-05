@@ -34,7 +34,7 @@ The tool `guide` with `topic` SHALL give the full text of the file of that topic
 
 ### Requirement: The topic pixellab gives the API of PixelLab
 
-The guide SHALL hold the topic `pixellab`. It SHALL give the endpoint `POST https://api.pixellab.ai/v2/create-image-pixflux`, the header `Authorization: Bearer <key>`, the request keys with their limits, the form of the response with the PNG as a `data:` URL in `image.base64`, the statuses 401, 402, 422, 429, and 529, and the price of one image.
+The guide SHALL hold the topic `pixellab`. It SHALL give the endpoint `POST https://api.pixellab.ai/v2/create-image-pixen`, the header `Authorization: Bearer <key>`, the request keys with their limits, the form of the response with the PNG as a `data:` URL in `image.base64`, the statuses 401, 402, 422, 429, and 529 (a 422 gives `detail` as a list), the time of a call (from some seconds to some minutes, so a time limit of some minutes), and the price of one image.
 
 #### Scenario: The parts of the API
 
@@ -48,7 +48,7 @@ The guide SHALL hold the topic `pixellab`. It SHALL give the endpoint `POST http
 
 ### Requirement: Each fact of the topic pixellab has its source and its date
 
-Each fact of the API and of the price in the topic `pixellab` SHALL name the URL of its source and the date of its check, `2026-12-05`. A fact that the planner could not verify SHALL have the mark `not verified`.
+Each fact of the API and of the price in the topic `pixellab` SHALL name the URL of its source and the date of its check, `2026-12-05`. A fact that its source page does not show SHALL have the mark `not verified`.
 
 #### Scenario: The table of facts
 
@@ -57,12 +57,12 @@ Each fact of the API and of the price in the topic `pixellab` SHALL name the URL
 
 ### Requirement: The topic pixellab gives the decisions of the size and the background
 
-The topic `pixellab` SHALL give the default size of a request (64 by 64 pixels), the sizes to use (each side from 32 to 400 pixels), that the size of a result comes from its PNG and not from a field, that a sprite request sets `no_background` to `true` for a transparent background, and that no filter is needed for it.
+The topic `pixellab` SHALL give the default size of a request (64 by 64 pixels), the sizes to use (each side from 32 to 400 pixels and a multiple of 4), that the size of a result comes from its PNG and not from a field, that a sprite request sets `no_background` to `true` for a transparent background, that a transparent image has an area of at most 65,536 pixels (256 by 256) and PixelLab refuses a larger one, and that no filter is needed for a sprite.
 
 #### Scenario: The decisions
 
 - **WHEN** an agent reads the topic `pixellab`
-- **THEN** the section "Decisions" gives the default size `64` by `64`, the range `32` to `400`, the size from the PNG, and `no_background` `true` for a sprite
+- **THEN** the section "Decisions" gives the default size `64` by `64`, the range `32` to `400`, the size from the PNG, `no_background` `true` for a sprite, and the area limit `65,536` of a transparent image
 
 ### Requirement: The request example of the topic pixellab passes the fake image service
 
