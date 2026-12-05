@@ -91,6 +91,40 @@ The stage SHALL give the React renderer an input port that accepts only `update/
 - **WHEN** `play` does not run, and no stage is drawn
 - **THEN** no view can call `wishem.send`
 
+### Requirement: The page shows why the stage refuses an input
+
+When the stage refuses an input, which is each input that is not `update/send`, the page SHALL show below the stage one message in a polite live region: `The stage takes only custom events. Ask the agent to use a custom event for this input.` The message SHALL NOT take the focus and SHALL NOT block the stage. A new refusal while the message shows SHALL keep the same message and SHALL NOT announce it again. The message SHALL go away when `play` stops or starts again.
+
+#### Scenario: A refused field input
+
+- **WHEN** a product view on the stage calls `wishem.setField('count', 5)`
+- **THEN** the message shows below the stage, the focus stays where it was, and the view can still call `wishem.send`
+
+#### Scenario: A second refusal
+
+- **WHEN** the stage refuses a second input while the message shows
+- **THEN** the page shows one message and not two, and the message element stays the same
+
+#### Scenario: A burst of refusals
+
+- **WHEN** a product view refuses 50 inputs in a row while the message shows
+- **THEN** the page keeps the same message element and makes no new render of the stage for them
+
+#### Scenario: An accepted send
+
+- **WHEN** a product view on the stage calls `wishem.send('generate')` and no input was refused
+- **THEN** the page shows no message
+
+#### Scenario: A stop
+
+- **WHEN** the message shows and the designer presses `Stop`
+- **THEN** the message goes away
+
+#### Scenario: A new start
+
+- **WHEN** the message shows, `play` stops, and `play` starts again
+- **THEN** the message does not show
+
 ### Requirement: The stage keeps the full game reachable
 
 The stage SHALL scroll in both directions when the picture is larger than the stage. The stage SHALL take the height of the picture up to the free room of the run area, and SHALL NOT grow past it. The stage SHALL keep a minimum height of 212 px, and SHALL end above the wish dock. When the picture is larger than the stage and holds no focusable element, the stage SHALL be a stop of the keyboard (`tabindex` 0) with the name `Stage`, so that the arrow keys scroll it. The wish dock SHALL keep its maximum height `--dock-max-height`, and its conversation SHALL scroll inside the dock. The stage SHALL NOT scale the picture. The stage SHALL NOT take a key from the picture: a key that a view of the product handles reaches that view and does not scroll the stage.

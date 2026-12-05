@@ -109,7 +109,7 @@ test('a game that is taller than the stage stays reachable after long replies', 
   await withView(async () => {
     const game = await openWith(page, { height: GAME_HEIGHT, width: GAME_WIDTH, focusable: true })
     await control(page, 'Pause').click()
-    await expect(run(page).getByRole('status')).toHaveText('Paused')
+    await expect(run(page).getByRole('status', { name: 'Run state' })).toHaveText('Paused')
 
     const earlier = await turns(page).count()
     for (let index = 1; index <= 3; index += 1) {

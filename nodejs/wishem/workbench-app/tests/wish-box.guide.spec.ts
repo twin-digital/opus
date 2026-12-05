@@ -84,7 +84,8 @@ const control = (page: Page, name: string) =>
     .getByRole('toolbar', { name: 'Product controls' })
     .getByRole('button', { name, exact: true })
 
-const status = (page: Page) => page.getByRole('complementary', { name: 'Run' }).getByRole('status')
+const status = (page: Page) =>
+  page.getByRole('complementary', { name: 'Run' }).getByRole('status', { name: 'Run state' })
 
 /** Presses Run, and then Pause: the stage draws the views of the state. */
 const runAndPause = async (page: Page) => {
