@@ -2,12 +2,21 @@
 
 ### Requirement: The turn shows a waiting package request
 
-While a request of a wish waits, its turn SHALL show the package request below the tool calls and the badge `Waiting for you` (warning) in its header. **Allow** SHALL send `agent/approve` with `allow`, and **Deny** with `deny`. While the answer is in flight, both buttons SHALL be disabled. With no link, they SHALL be disabled with the reason `Not connected`.
+While a request of a wish waits, its turn SHALL show the package request below the tool calls and the badge `Waiting for you` (warning) in its header. The request SHALL show the range that goes into `package.json`. **Allow** SHALL send `agent/approve` with `allow`, and **Deny** with `deny`. While the answer is in flight, both buttons SHALL be disabled. With no link, they SHALL be disabled with the reason `Not connected`.
 
 #### Scenario: Allow
 
 - **WHEN** the agent asks for `noise` `^1.0.0` on the product, and the designer selects **Allow**
 - **THEN** the page sends `agent/approve` with the wish ID, the `seq` of the request, and `allow`, and the request leaves the turn when the part has the status `allowed`
+
+### Requirement: An undo removes the request lines of the wish
+
+After an undo of a wish, the turn of that wish SHALL show no request line, because the undo removes `agent/ask` and `agent/approve` of the wish.
+
+#### Scenario: Undo of a wish with an allowed package
+
+- **WHEN** the designer allowed `typed` for a wish, and then selects **Undo last wish**
+- **THEN** the turn of the wish shows no `Allowed: typed 1.0.0 (product).` line
 
 ### Requirement: The turn shows each answered request
 

@@ -62,6 +62,21 @@ The part SHALL refuse `agent/approve` with `The package request <seq> does not w
 
 ## MODIFIED Requirements
 
+### Requirement: The part agent holds the wishes of the run
+
+The model subsystem `agent` SHALL hold the wishes in the order of their `agent/wish` inputs, at most 100 (the oldest goes first). Each entry SHALL hold the wish ID, the text, the place, the `seq` of its input, the status, the tool names in call order, the number of changes, the package requests (`requests`), and the reply, the answer, the problem, or the undo `seq`. The part SHALL also hold the IDs of each applied wish, also of an entry that left. The first part SHALL have no wish.
+
+#### Scenario: A new wish
+
+- **WHEN** a client sends `agent/wish` with the wish ID `wish-3b9f1d2e-6a4c-4e7b-8d05-2f1a9c6e4b73` and the text `make the color fill flicker`
+- **THEN** the input is accepted, and the last entry of the part has that ID and text, the place `{ "kind": "wish-box" }`, the status `running`, no tool, no request, and 0 changes
+
+#### Scenario: The 101st wish
+
+- **WHEN** the part holds 100 wishes, and a new wish is accepted
+- **THEN** the part holds 100 wishes, and the first wish of the part is the second wish of the run
+
+
 ### Requirement: A report sets the full state
 
 A report of the kind `wish` SHALL set the full state of the entry of its wish, except its requests. A report with no answer SHALL remove the answer of the entry. A report of the kind `undo` SHALL set `undo`, also when no undo is pending, and SHALL set the entry of its wish when it carries one. A report of the kind `undo` with `kept` SHALL add each entry of `kept` that the part lacks after the entries of the part, and the ID of each such entry to the IDs that the part applied.

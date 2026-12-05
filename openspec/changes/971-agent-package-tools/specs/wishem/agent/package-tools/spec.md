@@ -11,16 +11,21 @@
 
 ### Requirement: addPackage reads the metadata of the package first
 
-After the checks, `addPackage` SHALL get the metadata of the package from the pinned pnpm (`pnpm view <name>@<range> --json` in the root of the project): the version, `dist.unpackedSize`, the number of `dependencies`, and the publish time. A package has an install script when the version has a `preinstall`, `install`, or `postinstall` script, `gypfile: true`, or `hasInstallScript: true`.
+After the checks, `addPackage` SHALL get the metadata of the package from the pinned pnpm (`pnpm view <name>@<range> --json` in the root of the project): the version, `dist.unpackedSize`, the number of `dependencies`, and the install script. The version SHALL be the highest version of the range that is at least 24 hours old. A package has an install script when the version has a `preinstall`, `install`, or `postinstall` script, `gypfile: true`, or `hasInstallScript: true`.
 
 #### Scenario: The metadata of noise
 
-- **WHEN** the local registry serves `noise` 1.0.0 with an unpacked size of 120 bytes, and the agent calls `addPackage` for `noise` `^1.0.0` on the product
-- **THEN** the request of the wish has the version `1.0.0`, the size 120, 0 dependencies, and no install script
+- **WHEN** the local registry serves the fixture `noise` 1.0.0, and the agent calls `addPackage` for `noise` `^1.0.0` on the product
+- **THEN** the request of the wish has the version `1.0.0`, the size that equals the sum of the file sizes of the fixture, 0 dependencies, and no install script
+
+#### Scenario: A version that is too young for the install
+
+- **WHEN** the local registry serves `mixed` 1.0.0 (old) and 1.1.0 (published now), and the agent calls `addPackage` for `mixed` `^1.0.0`
+- **THEN** the request of the wish has the version `1.0.0`, and not 1.1.0
 
 ### Requirement: A metadata failure ends the tool with no request
 
-When `pnpm view` fails, ends after 30 seconds, or gives no version, `addPackage` SHALL give the error `The workbench could not read <name>@<range> from the registry. <reason>` and SHALL send no input. When the publish time of the version is less than 24 hours ago, the error SHALL be `The version <version> of <name> is younger than 24 hours, so the install refuses it. Ask for an older range.`
+When `pnpm view` fails, ends after 30 seconds, or gives no version, `addPackage` SHALL give the error `The workbench could not read <name>@<range> from the registry. <reason>` and SHALL send no input. When no version of the range is at least 24 hours old, the error SHALL be `No version of <name> in <range> is older than 24 hours, so the install refuses it. Ask for an older range.` The view SHALL run with no pnpmfile and no fetch retry.
 
 #### Scenario: A package that the registry does not have
 
@@ -29,17 +34,27 @@ When `pnpm view` fails, ends after 30 seconds, or gives no version, `addPackage`
 
 #### Scenario: A version of today
 
-- **WHEN** the agent calls `addPackage` for `fresh` `^1.0.0`, whose version 1.0.0 was published now
-- **THEN** the result is the error of the young version, and no request waits
+- **WHEN** the agent calls `addPackage` for `fresh` `^1.0.0`, whose only version 1.0.0 was published now
+- **THEN** the result is the error that no version is old enough, and no request waits
+
+#### Scenario: No network
+
+- **WHEN** the local registry is paused, and the agent calls `addPackage` for `noise` `^1.0.0`
+- **THEN** the result is an error whose reason holds `ERR_PNPM_META_FETCH_FAIL`, it comes in less than 10 seconds, and no request waits
 
 ### Requirement: An add of a package with the same range needs no approval
 
-When the side already has the package in `dependencies` with the same range, `addPackage` SHALL send no input and ask for no approval, and SHALL give `unchanged: true` with the version, the entry points, and the types of the installed package.
+When the side already has the package in `dependencies` with the same range, `addPackage` SHALL send no input and ask for no approval, and SHALL give `unchanged: true` with the version, the entry points, and the types of the installed package. When the side has the package with the same range after the designer allowed the request (a person added it by hand during the wait), `addPackage` SHALL send no `packages/add` and SHALL give the same result.
 
 #### Scenario: The types of a package that the designer added
 
 - **WHEN** the designer added `noise` `^1.0.0` to the product in the Packages panel, and the agent calls `addPackage` with the same arguments
 - **THEN** the result has `unchanged: true`, the version `1.0.0`, and the entry points, and no request shows
+
+#### Scenario: A hand edit during the wait
+
+- **WHEN** a request waits, a person adds the same package with the same range in the Packages panel, and the designer then selects **Allow**
+- **THEN** the result has `unchanged: true`, and the record holds no `packages/add` of the wish
 
 ### Requirement: addPackage asks the designer and waits for the answer
 
@@ -49,6 +64,30 @@ When the side already has the package in `dependencies` with the same range, `ad
 
 - **WHEN** the agent calls `addPackage` for `noise` `^1.0.0` on the product, and the designer selects **Allow**
 - **THEN** the record holds `packages/add` with the source of the wish after `agent/approve`, and `product/package.json` names `noise`
+
+### Requirement: One call waits at most 4 minutes, and a second call joins the request
+
+One call of `addPackage` SHALL wait at most 4 minutes for the answer. When the request still waits, the result SHALL be `pending`, with no error and the text `The person has not answered yet. Call addPackage again with the same input to keep waiting.` A call with the same name, range, and side as the open request of the wish SHALL join it: no second `agent/ask`, no metadata read, no refusal. The request SHALL still expire 10 minutes after `agent/ask`.
+
+#### Scenario: The result pending
+
+- **WHEN** the limit of a call is 300 ms, and the agent calls `addPackage` for `noise` `^1.0.0` with no answer
+- **THEN** the result is not an error, its `structuredContent` is `{ ok: false, pending: true, seq, name, side }`, and the request still waits
+
+#### Scenario: Pending and join
+
+- **WHEN** the limit of a call is 300 ms, the agent calls `addPackage` for `noise` `^1.0.0`, no answer comes, the first result is `pending`, the agent calls `addPackage` with the same input, and the designer then selects **Allow**
+- **THEN** the record holds one `agent/ask` and one `packages/add`, and the second call gives the installed version
+
+#### Scenario: The answer comes between two calls
+
+- **WHEN** the first call gave `pending`, the designer selects **Deny**, and the agent then calls `addPackage` with the same input
+- **THEN** the second call gives the error of a denial, and the record holds one `agent/ask`
+
+#### Scenario: A different package while one waits
+
+- **WHEN** a request for `noise` waits, and the agent calls `addPackage` for `png`
+- **THEN** the result is the error `The workbench refused the request. - A package request waits for the designer. Wait for its answer.`
 
 ### Requirement: A denial goes back to the agent
 
@@ -61,7 +100,12 @@ The result of a request that is not allowed SHALL be an error with `answer` and 
 
 ### Requirement: addPackage waits for the install
 
-After `packages/add`, `addPackage` SHALL wait until the part `packages` holds `installed` or `failed` from a report after the add, at most 360 seconds. `failed` SHALL give an error with the message and the lines of the install, and the add stays. A package with an install script SHALL give the warning `The install script of <name> did not run. The package can fail.`
+After `packages/add`, `addPackage` SHALL wait until the part `packages` holds `installed` or `failed` from a report after the add, at most 360 seconds. `failed` SHALL give an error with the message and the lines of the install, and the add stays. The state `needed` from an input after the add (a hand edit) SHALL end the wait with an error. A package with an install script SHALL give the warning `The install script of <name> did not run. The package can fail.`
+
+#### Scenario: A hand edit during the install
+
+- **WHEN** the designer allows a package, and a person edits `package.json` of the side before the install ends
+- **THEN** the result is the error `A person changed the package files during the install, so the install of <name> did not end for this add. Check the Packages panel.`, and the add stays
 
 #### Scenario: A failed install
 
@@ -74,7 +118,7 @@ The result of an installed add SHALL hold `version` (the installed version), `en
 
 #### Scenario: A package with its own types
 
-- **WHEN** the designer allows `noise`, whose `package.json` has `types: "index.d.ts"`
+- **WHEN** the designer allows the agent fixture `noise` (`installPackage` with `types: "index.d.ts"` that declares `step`)
 - **THEN** the result has `entryPoints` `[{ "specifier": "noise", "types": "product/node_modules/noise/index.d.ts" }]` and `types: "package"`
 
 #### Scenario: A package with no types
@@ -111,9 +155,14 @@ The result of `removePackage` SHALL hold `warnings`: one line `<path> imports <n
 
 ### Requirement: The package tools send no name to a shell
 
-The tools SHALL start no process other than the pinned pnpm with the arguments `view`, `<name>@<range>`, and `--json`, with no shell. The name and the range SHALL pass the checks of `core` before the start.
+The tools SHALL start no process other than the pinned pnpm with the arguments `view`, `<name>@<range>`, `--json`, `--config.ignore-pnpmfile=true`, and `--config.fetch-retries=0` (a second `view` of `<name>@<version>` with the same options is permitted), with no shell. The name and the range SHALL pass the checks of `core` before the start.
 
 #### Scenario: The arguments of the view
 
 - **WHEN** a test records the arguments of pnpm during `addPackage` for `noise` `^1.0.0`
-- **THEN** the recorded arguments are `view`, `noise@^1.0.0`, and `--json`
+- **THEN** the recorded arguments are `view`, `noise@^1.0.0`, `--json`, `--config.ignore-pnpmfile=true`, and `--config.fetch-retries=0`
+
+#### Scenario: A pnpmfile of the project
+
+- **WHEN** the root of the project has a `.pnpmfile.mjs` that writes a marker file, and `addPackage` reads the metadata of a package
+- **THEN** the marker file does not exist after the call
