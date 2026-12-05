@@ -9,6 +9,7 @@ import type {
   SetFieldPayload,
 } from '@thrashplay/wishem-core'
 import { assetFieldView } from './asset-field.js'
+import { assetListView } from './asset-list-field.js'
 import { assetItems } from './assets.js'
 import { AssetList } from './AssetList.js'
 import { componentFieldView } from './component-field.js'
@@ -26,6 +27,8 @@ export type ProductChange =
   | { operation: 'add-reference' | 'remove-reference'; payload: ReferencePayload }
   | { operation: 'set-entity-enabled'; payload: SetEntityEnabledPayload }
   | { operation: 'set-component-enabled'; payload: SetComponentEnabledPayload }
+
+type TargetField = NonNullable<InspectedComponent['targetFields']>[Id]
 
 /** The model that the panel shows: the product, or the workbench. */
 export type PanelModel = 'product' | 'workbench'
@@ -104,10 +107,11 @@ export const ProductPanel = ({
                 enabled: component.enabled,
                 values: component.fields,
                 targetFields: Object.fromEntries(
-                  definition.fields.flatMap((field) =>
+                  definition.fields.flatMap((field): [Id, TargetField][] =>
                     field.type === 'component' ?
                       [[field.id, componentFieldView(scope, field, component.fields[field.id])]]
                     : field.type === 'asset' ? [[field.id, assetFieldView(model, field, component.fields[field.id])]]
+                    : field.type === 'asset-list' ? [[field.id, assetListView(model, field)]]
                     : [],
                   ),
                 ),
@@ -142,6 +146,7 @@ export const ProductPanel = ({
         fault={fault && { component: fault.component, text: fault.text }}
         options={options}
         onOpenType={onOpenType}
+        bytesUrl={bytesUrl}
         onChange={
           onChange &&
           entity &&

@@ -184,12 +184,12 @@ The status of the script is one of these:
 
 - `No script`: the type has no script.
 - `From wish`: a wish wrote the code last, for the stored wish that the sidecar holds now.
-- `Hand-written`: a person changed the code after the last wish, the stored wish changed and no wish wrote the code for it, or no wish wrote the code.
+- `Hand-written`: a person changed the code after the last wish, a wish from the wish box changed a script that has a stored wish of the designer or no stored wish, the stored wish changed and no wish wrote the code for it, or no wish wrote the code.
 - `Error`: a handler of the script threw an error. The panel shows the callout `Script error` with the text of the error.
 
 The panel has two tabs. Use the arrow keys to move between them.
 
-- `Wish` shows the stored wish in a prompt box. Change the text and press Enter or `Make a wish`. The agent then writes the script from that text. A type with no script gets a new script. The agent can also write the stored wish of a component type that it adds. The panel then shows the line `The agent wrote this wish.`
+- `Wish` shows the stored wish in a prompt box. Change the text and press Enter or `Make a wish`. The agent then writes the script from that text. A type with no script gets a new script. The agent writes the stored wish of a component type when a wish from the wish box adds or changes its script. The panel then shows the line `The agent wrote this wish.`
 - `Code` shows the file of the script and its code. You cannot change the code in the panel.
 
 A change of the text sends nothing. While a wish of the panel runs, the box shows `Stop`. While a different wish runs, the box is disabled with `A wish runs.`. Press `Undo last wish` in the dock to restore the earlier stored wish and the earlier code.
@@ -201,11 +201,13 @@ You add PNG files to your product with an import. Use one of these two ways:
 - Drag the files from your file manager and drop them on the page of the workbench.
 - Press `Import PNG` in the assets section and select the files.
 
-The assets section is below the list of entities in the product panel. It shows one item for each asset of your product: a thumbnail, the labels of the components, a short ID, and the number of uses. A use is a value of a field of the type `asset` that names the asset.
+The assets section is below the list of entities in the product panel. It shows one item for each asset of your product: a thumbnail, the labels of the components, a short ID, and the number of uses. A use is a value of a field of the type `asset` that names the asset, or an item of a field of the type `asset-list` that names it. Each item is one use.
 
 Each file gets one result in the assets section, above the list. A result says `Imported` or says why Wishem did not import the file. You can import up to 20 files at one time. Press `Clear results` to remove the results.
 
 Each import adds a new asset. The asset has no use. To use the asset, select it in the select of an `asset` field in the inspector. The asset file is `assets/<name>.png` in your product model folder. The name comes from the name of the file. If an asset file already holds the same bytes, the import writes no new file, and the new asset uses that file.
+
+A field of the type `asset-list` shows its assets as a list, each with a thumbnail. Select an asset below the list and press `Add` to add it at the end. Press `Remove` to remove an item. The list shows only the assets of the same model that have the component that the field requires.
 
 To undo an import, rewind (see "Undo"). The asset goes away. To change the image of an asset, save a new PNG over its file in `assets/`. The thumbnail changes with no reload.
 

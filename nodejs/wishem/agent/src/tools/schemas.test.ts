@@ -1,6 +1,6 @@
 import { STORED_WISH_LIMIT } from '@thrashplay/wishem-scripts'
 import { describe, expect, it } from 'vitest'
-import { writeScriptSchema } from './schemas.js'
+import { addFieldSchema, writeScriptSchema } from './schemas.js'
 
 const base = { target: 'product', name: 'Flame', code: 'export default {}' }
 
@@ -25,5 +25,12 @@ describe('writeScriptSchema wish', () => {
   it('refuses a wish that is not a string', () => {
     expect(writeScriptSchema.safeParse({ ...base, wish: 5 }).success).toBe(false)
     expect(writeScriptSchema.safeParse({ ...base, wish: { text: 'a' } }).success).toBe(false)
+  })
+})
+
+describe('addFieldSchema requires', () => {
+  it('names the types asset and asset-list in its description', () => {
+    const description = addFieldSchema.shape.requires.description ?? ''
+    expect(description).toContain('"asset" and the type "asset-list"')
   })
 })

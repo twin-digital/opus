@@ -60,6 +60,12 @@ const run = (context: ToolContext, args: QueryArgs): ToolResult => {
         const value = component.fields[field.id]
         if (field.type === 'asset' && typeof value === 'string') {
           uses.set(value, (uses.get(value) ?? 0) + 1)
+        } else if (field.type === 'asset-list' && Array.isArray(value)) {
+          for (const item of value) {
+            if (typeof item === 'string') {
+              uses.set(item, (uses.get(item) ?? 0) + 1)
+            }
+          }
         }
       }
     }

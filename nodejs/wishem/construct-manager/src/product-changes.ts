@@ -95,6 +95,12 @@ const namedBy = (fields: FieldMap, componentType: string, field: string, value: 
     const { requires } = definition
     return [{ kind: 'asset', id: value, ...(typeof requires === 'string' ? { requires } : {}) }]
   }
+  if (definition?.type === 'asset-list' && Array.isArray(value)) {
+    const { requires } = definition
+    return value
+      .filter((item): item is string => typeof item === 'string')
+      .map((id) => ({ kind: 'asset', id, ...(typeof requires === 'string' ? { requires } : {}) }))
+  }
   if (definition?.type === 'reference-list' && Array.isArray(value)) {
     return value.filter((item): item is string => typeof item === 'string').map((id) => ({ kind: 'entity', id }))
   }

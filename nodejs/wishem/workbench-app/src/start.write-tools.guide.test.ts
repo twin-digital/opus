@@ -163,7 +163,7 @@ describe('the test guide of the write tools', () => {
     expect(S).toBe(P + 1)
     expect(results[0]?.structured).toMatchObject({
       ok: true,
-      files: ['scripts/Count.ts', 'scripts/Count.script.json'],
+      files: ['scripts/Count.ts'],
     })
     expect(resultLines[1]).toContain(
       'wishem: call 2 writeScript: error: The check found problems, so the script Color was not written. - Color.ts:',
@@ -195,7 +195,8 @@ describe('the test guide of the write tools', () => {
     expect(JSON.parse(read(join(folders.scripts, 'Hold.script.json')))).toEqual({
       componentType: SPRITE,
       props: { image: IMAGE_FIELD },
-      wishCode: wishCodeMark(undefined, read(join(folders.scripts, 'Hold.ts'))),
+      wish: { text: 'The sprite holds still.', by: 'agent' },
+      wishCode: wishCodeMark('The sprite holds still.', read(join(folders.scripts, 'Hold.ts'))),
     })
     expect(read(join(folders.views, 'Pulse.view.json'))).toBe(
       `${JSON.stringify({ kind: 'react', componentType: IMAGE, props: { bytes: BYTES } }, null, 2)}\n`,

@@ -173,12 +173,12 @@ The topics `script-api`, `view-api`, and `sidecars` SHALL tell the agent to chec
 
 ### Requirement: The topic assets gives the assets and the tools that make them
 
-The guide SHALL hold the topic `assets`. It SHALL give the collection `assets`, the field types `bytes` and `asset`, the three layers (the bytes, the asset, a use) with what belongs in each layer, the two forms of `putImage` with their limits, the rule that a sprite uses the form `pixels`, and an example of the calls that make an image asset and a use of it.
+The guide SHALL hold the topic `assets`. It SHALL give the collection `assets` in the model of the product and in the model of the workbench, the field types `bytes`, `asset`, and `asset-list`, the three layers (the bytes, the asset, a use) with what belongs in each layer, the two forms of `putImage` with their limits, the rule that a sprite uses the form `pixels`, and an example of the calls that make an image asset and a use of it.
 
 #### Scenario: The layers and the field types
 
 - **WHEN** an agent reads the topic `assets`
-- **THEN** the topic says that the bytes hold only the data, that the asset holds the settings of each use, that a component of an entity holds the settings of one use, that a `bytes` value is a hash, and that an `asset` value is the ID of an asset
+- **THEN** the topic says that the bytes hold only the data, that the asset holds the settings of each use, that a component of an entity holds the settings of one use, that a `bytes` value is a hash, that an `asset` value is the ID of an asset, and that an `asset-list` value is a list of the IDs of assets in order, with no ID two times
 
 #### Scenario: The forms of an image
 
@@ -189,6 +189,11 @@ The guide SHALL hold the topic `assets`. It SHALL give the collection `assets`, 
 
 - **WHEN** a test reads the `json` block of the example in the topic `assets`
 - **THEN** the block is valid JSON, and it names the tools `putImage`, `addAsset`, and `addEntity` in that order, with each argument that the schema of each tool requires
+
+#### Scenario: The assets of each model
+
+- **WHEN** an agent reads the topic `assets`
+- **THEN** the topic says that each model has the collection `assets`, that an asset of the workbench keeps its bytes in the workbench, and that a value names only an asset of its own model
 
 ### Requirement: The system prompt and the topic model-contract name the asset tools
 
@@ -238,7 +243,7 @@ The topic `workbench-and-product` SHALL give the lines of the context of a wish:
 
 ### Requirement: The guide gives the two places of a wish and the stored wish
 
-The topic `workbench-and-product` and the system prompt SHALL tell the agent: a wish from the panel of a component type is its stored wish; read the script first and keep each hand edit that the wish does not change; call `writeScript` for that script also when the code does not change; write a new script for a type with no script; give the argument `wish` only for a type that a wish from the wish box adds. The topic `sidecars` SHALL give `wish` and `wishCode`.
+The topic `workbench-and-product` and the system prompt SHALL tell the agent: a wish from the panel of a component type is its stored wish; read the script first and keep each hand edit that the wish does not change; call `writeScript` for that script also when the code does not change; write a new script for a type with no script; in a wish from the wish box, give the argument `wish` for each script that you write for a type that has no stored wish of the designer, as the whole description of the script after the write. The topic `sidecars` SHALL give `wish` and `wishCode`.
 
 #### Scenario: The agent reads the place
 

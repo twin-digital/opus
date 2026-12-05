@@ -89,7 +89,7 @@ func update(node: Node, props: Dictionary, viewport: Vector2) -> void:
 	node.color = Color(props.get("color", "#ff00ff"))
 ```
 
-The prop of a `reference` field is the ID of the entity. A `reference-list` field gives an `Array` of IDs. The Godot renderer runs in its own process and connects through the link. It sends no input.
+The prop of a `reference` field is the ID of the entity. A `reference-list` field gives an `Array` of IDs. The prop of an `asset-list` field is the list of IDs of the assets, in the order of the value. The Godot renderer runs in its own process and connects through the link. It sends no input.
 
 ## What to say to the designer
 
