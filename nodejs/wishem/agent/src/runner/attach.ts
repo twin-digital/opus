@@ -198,7 +198,9 @@ export const attachAgent = (options: AgentOptions): AgentRunner => {
   }
 
   const changesOf = (entry: WishEntry): number =>
-    liveInputs(hub.record()).filter((recorded) => recorded.source === entry.wish && recorded.seq > entry.seq).length
+    liveInputs(hub.record()).filter(
+      (recorded) => recorded.source === entry.wish && recorded.seq > entry.seq && !recorded.type.startsWith('agent/'),
+    ).length
 
   /**
    * Stops the running wish: closes its session first, then aborts the adapter.

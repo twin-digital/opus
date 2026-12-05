@@ -767,6 +767,328 @@ describe('agent/report', () => {
   })
 })
 
+const ASK = {
+  name: 'noise',
+  range: '^1.0.0',
+  side: 'product',
+  version: '1.0.0',
+  size: 120,
+  dependencies: 0,
+  installScript: false,
+} as const
+
+const ONLY_RUNNING = 'Only the running wish can ask for a package.'
+const WAITS = 'A package request waits for the designer. Wait for its answer.'
+
+/** Starts a wish and gives the port of its source. */
+const running = async (s: Setup, n = 1): Promise<Port> => {
+  await s.page.submit(agentInputs.wish({ wish: id(n), text: `wish ${n}` }))
+  return s.hub.attach({ id: id(n), kind: 'input' })
+}
+
+const requestsOf = (s: Setup, n = 1) => s.part().wishes.find((entry) => entry.wish === id(n))?.requests ?? []
+
+describe('agent/ask', () => {
+  it('adds a waiting request with the seq of its input', async () => {
+    const s = setup()
+    const wish = await running(s)
+    const result = await wish.submit(agentInputs.ask({ wish: id(1), ...ASK }))
+    expect(result).toMatchObject({ ok: true })
+    expect(requestsOf(s)).toEqual([{ ...ASK, seq: s.hub.seq, status: 'waiting' }])
+  })
+
+  it('has no request before the first ask', async () => {
+    const s = setup()
+    await running(s)
+    expect(requestsOf(s)).toEqual([])
+  })
+
+  it('accepts a size of null and an install script', async () => {
+    const s = setup()
+    const wish = await running(s)
+    await wish.submit(agentInputs.ask({ wish: id(1), ...ASK, size: null, installScript: true }))
+    expect(requestsOf(s)[0]).toMatchObject({ size: null, installScript: true })
+  })
+
+  it('refuses a request from a person', async () => {
+    const s = setup()
+    await running(s)
+    const before = s.part()
+    const result = rejected(await s.page.submit(agentInputs.ask({ wish: id(1), ...ASK })))
+    expect(result.problems).toEqual([{ message: ONLY_RUNNING }])
+    expect(s.part()).toBe(before)
+  })
+
+  it('refuses a request of another wish', async () => {
+    const s = setup()
+    await running(s)
+    const other = s.hub.attach({ id: id(2), kind: 'input' })
+    expect(rejected(await other.submit(agentInputs.ask({ wish: id(2), ...ASK }))).problems).toEqual([
+      { message: ONLY_RUNNING },
+    ])
+  })
+
+  it('refuses a request while the wish stops', async () => {
+    const s = setup()
+    const wish = await running(s)
+    await s.page.submit(agentInputs.stop(id(1)))
+    const before = s.part()
+    expect(rejected(await wish.submit(agentInputs.ask({ wish: id(1), ...ASK }))).problems).toEqual([
+      { message: ONLY_RUNNING },
+    ])
+    expect(s.part()).toBe(before)
+  })
+
+  it('refuses a request after the wish ended', async () => {
+    const s = setup()
+    const wish = await running(s)
+    await s.runner.submit(report(id(1), 'done'))
+    expect(rejected(await wish.submit(agentInputs.ask({ wish: id(1), ...ASK }))).problems).toEqual([
+      { message: ONLY_RUNNING },
+    ])
+  })
+
+  it('refuses a second request while one waits, and changes nothing', async () => {
+    const s = setup()
+    const wish = await running(s)
+    await wish.submit(agentInputs.ask({ wish: id(1), ...ASK }))
+    const before = s.part()
+    const result = rejected(await wish.submit(agentInputs.ask({ wish: id(1), ...ASK, name: 'png' })))
+    expect(result.problems).toEqual([{ message: WAITS }])
+    expect(s.part()).toBe(before)
+  })
+
+  it('accepts a second request after an answer', async () => {
+    const s = setup()
+    const wish = await running(s)
+    await wish.submit(agentInputs.ask({ wish: id(1), ...ASK }))
+    await s.page.submit(agentInputs.approve({ wish: id(1), seq: requestsOf(s)[0].seq, answer: 'deny' }))
+    await wish.submit(agentInputs.ask({ wish: id(1), ...ASK, name: 'png' }))
+    expect(requestsOf(s).map((request) => [request.name, request.status])).toEqual([
+      ['noise', 'denied'],
+      ['png', 'waiting'],
+    ])
+  })
+
+  it('refuses the 21st request', async () => {
+    const s = setup()
+    const wish = await running(s)
+    for (let index = 0; index < 20; index += 1) {
+      await wish.submit(agentInputs.ask({ wish: id(1), ...ASK }))
+      await s.page.submit(agentInputs.approve({ wish: id(1), seq: requestsOf(s)[index].seq, answer: 'deny' }))
+    }
+    expect(requestsOf(s)).toHaveLength(20)
+    const before = s.part()
+    const result = rejected(await wish.submit(agentInputs.ask({ wish: id(1), ...ASK })))
+    expect(result.problems).toEqual([{ message: 'A wish can ask for at most 20 packages.' }])
+    expect(s.part()).toBe(before)
+  })
+
+  it('refuses a name, a range, and a side with the problem of core', async () => {
+    const s = setup()
+    const wish = await running(s)
+    const result = rejected(
+      await wish.submit({
+        type: 'agent/ask',
+        payload: { ...ASK, wish: id(1), name: 'Bad Name', range: 'x y', side: 'both' },
+      }),
+    )
+    expect(result.problems).toEqual([
+      { message: 'The name "Bad Name" is not the name of an npm package.', path: ['payload', 'name'] },
+      {
+        message:
+          'The range "x y" is not a version range of the registry. Use a version, a range such as ^4.0.0, or latest.',
+        path: ['payload', 'range'],
+      },
+      { message: 'The side "both" is not "workbench" or "product".', path: ['payload', 'side'] },
+    ])
+    expect(requestsOf(s)).toEqual([])
+  })
+
+  it.each([
+    ['version', '<script>', 'The version is not correct.'],
+    ['version', '', 'The version is not correct.'],
+    ['version', 'a'.repeat(65), 'The version is not correct.'],
+    ['version', 1, 'The version is not correct.'],
+    ['size', -1, 'The size is not correct.'],
+    ['size', 1.5, 'The size is not correct.'],
+    ['size', '5', 'The size is not correct.'],
+    ['dependencies', -1, 'The number of dependencies is not correct.'],
+    ['dependencies', null, 'The number of dependencies is not correct.'],
+    ['installScript', 'yes', 'The install script flag is not correct.'],
+  ])('refuses %s %j', async (key, value, message) => {
+    const s = setup()
+    const wish = await running(s)
+    const result = rejected(await wish.submit({ type: 'agent/ask', payload: { ...ASK, wish: id(1), [key]: value } }))
+    expect(result.problems).toEqual([{ message, path: ['payload', key] }])
+    expect(requestsOf(s)).toEqual([])
+  })
+
+  it('accepts the longest version', async () => {
+    const s = setup()
+    const wish = await running(s)
+    const version = '1.0.0-rc.1+build'.padEnd(64, '1')
+    await wish.submit(agentInputs.ask({ wish: id(1), ...ASK, version }))
+    expect(requestsOf(s)[0].version).toBe(version)
+  })
+})
+
+describe('agent/approve', () => {
+  const asked = async () => {
+    const s = setup()
+    const wish = await running(s)
+    await wish.submit(agentInputs.ask({ wish: id(1), ...ASK }))
+    return { s, wish, seq: requestsOf(s)[0].seq }
+  }
+  const DESIGNER = 'Only the designer can answer a package request.'
+
+  it('sets allowed for allow from the page', async () => {
+    const { s, seq } = await asked()
+    await s.page.submit(agentInputs.approve({ wish: id(1), seq, answer: 'allow' }))
+    expect(requestsOf(s)[0].status).toBe('allowed')
+  })
+
+  it('sets denied for deny from the page', async () => {
+    const { s, seq } = await asked()
+    await s.page.submit(agentInputs.approve({ wish: id(1), seq, answer: 'deny' }))
+    expect(requestsOf(s)[0].status).toBe('denied')
+  })
+
+  it('sets expired for expired from agent-runner', async () => {
+    const { s, seq } = await asked()
+    await s.runner.submit(agentInputs.approve({ wish: id(1), seq, answer: 'expired' }))
+    expect(requestsOf(s)[0].status).toBe('expired')
+  })
+
+  it('refuses allow and deny from the wish, and the request waits', async () => {
+    const { s, wish, seq } = await asked()
+    const before = s.part()
+    for (const answer of ['allow', 'deny'] as const) {
+      expect(rejected(await wish.submit(agentInputs.approve({ wish: id(1), seq, answer }))).problems).toEqual([
+        { message: DESIGNER },
+      ])
+    }
+    expect(s.part()).toBe(before)
+  })
+
+  it('refuses allow from agent-runner', async () => {
+    const { s, seq } = await asked()
+    const result = rejected(await s.runner.submit(agentInputs.approve({ wish: id(1), seq, answer: 'allow' })))
+    expect(result.problems).toEqual([{ message: DESIGNER }])
+    expect(requestsOf(s)[0].status).toBe('waiting')
+  })
+
+  it('refuses expired from a person and from the wish', async () => {
+    const { s, wish, seq } = await asked()
+    const message = 'Only the agent subsystem can expire a package request.'
+    const input = agentInputs.approve({ wish: id(1), seq, answer: 'expired' })
+    expect(rejected(await s.page.submit(input)).problems).toEqual([{ message }])
+    expect(rejected(await wish.submit(input)).problems).toEqual([{ message }])
+    expect(requestsOf(s)[0].status).toBe('waiting')
+  })
+
+  it('refuses a second answer, and the request stays', async () => {
+    const { s, seq } = await asked()
+    await s.page.submit(agentInputs.approve({ wish: id(1), seq, answer: 'allow' }))
+    const before = s.part()
+    const result = rejected(await s.page.submit(agentInputs.approve({ wish: id(1), seq, answer: 'deny' })))
+    expect(result.problems).toEqual([{ message: `The package request ${seq} does not wait.` }])
+    expect(s.part()).toBe(before)
+  })
+
+  it('refuses a seq that is not a request, and a wish that is not in the part', async () => {
+    const { s } = await asked()
+    const missing = rejected(await s.page.submit(agentInputs.approve({ wish: id(1), seq: 999, answer: 'allow' })))
+    expect(missing.problems).toEqual([{ message: 'The package request 999 does not wait.' }])
+    const other = rejected(await s.page.submit(agentInputs.approve({ wish: id(9), seq: 3, answer: 'allow' })))
+    expect(other.problems).toEqual([{ message: 'The package request 3 does not wait.' }])
+  })
+
+  it('refuses an answer that is not correct', async () => {
+    const { s, seq } = await asked()
+    const result = rejected(
+      await s.page.submit({ type: 'agent/approve', payload: { wish: id(1), seq, answer: 'maybe' } }),
+    )
+    expect(result.problems).toEqual([{ message: 'The answer is not correct.', path: ['payload', 'answer'] }])
+  })
+})
+
+describe('a waiting request at a stop or an end', () => {
+  it('is stopped by agent/stop, and the wish is stopping', async () => {
+    const s = setup()
+    const wish = await running(s)
+    await wish.submit(agentInputs.ask({ wish: id(1), ...ASK }))
+    await s.page.submit(agentInputs.stop(id(1)))
+    expect(s.part().wishes[0].status).toBe('stopping')
+    expect(requestsOf(s)[0].status).toBe('stopped')
+  })
+
+  it('still waits after a tool report', async () => {
+    const s = setup()
+    const wish = await running(s)
+    await wish.submit(agentInputs.ask({ wish: id(1), ...ASK }))
+    await s.runner.submit(report(id(1), 'running', { tools: ['writeScript'] }))
+    expect(requestsOf(s)[0].status).toBe('waiting')
+  })
+
+  it.each(['done', 'stopped', 'failed'] as const)('is stopped by the end status %s', async (status) => {
+    const s = setup()
+    const wish = await running(s)
+    await wish.submit(agentInputs.ask({ wish: id(1), ...ASK }))
+    await s.runner.submit(report(id(1), status))
+    expect(requestsOf(s)[0].status).toBe('stopped')
+  })
+
+  it('keeps an allowed request at the end report', async () => {
+    const s = setup()
+    const wish = await running(s)
+    await wish.submit(agentInputs.ask({ wish: id(1), ...ASK }))
+    await s.page.submit(agentInputs.approve({ wish: id(1), seq: requestsOf(s)[0].seq, answer: 'allow' }))
+    await s.runner.submit(report(id(1), 'done'))
+    expect(requestsOf(s)[0].status).toBe('allowed')
+  })
+})
+
+describe('the requests of a kept entry', () => {
+  const keptEntry = (requests: unknown) => ({
+    wish: id(2),
+    text: 'wish 2',
+    place: { kind: 'wish-box' },
+    seq: 9,
+    status: 'done',
+    tools: [],
+    changes: 0,
+    requests,
+  })
+  const undoReport = (kept: unknown) => ({
+    type: 'agent/report',
+    payload: { kind: 'undo', seq: 30, wish: id(1), includeLater: [], status: 'done', kept: [kept] },
+  })
+
+  it('keeps the requests of a kept entry', async () => {
+    const s = setup()
+    await finished(s, 1, 2)
+    const requests = [{ ...ASK, seq: 5, status: 'allowed' }]
+    expect(await s.runner.submit(undoReport(keptEntry(requests)))).toMatchObject({ ok: true })
+    expect(s.part().wishes[1].requests).toEqual(requests)
+  })
+
+  it.each([
+    ['a request with a bad status', [{ ...ASK, seq: 5, status: 'open' }]],
+    ['a request with a bad version', [{ ...ASK, seq: 5, status: 'allowed', version: '<script>' }]],
+    ['requests that are not a list', 'x'],
+    ['more than 20 requests', Array.from({ length: 21 }, (_, seq) => ({ ...ASK, seq, status: 'denied' }))],
+  ])('refuses %s', async (_name, requests) => {
+    const s = setup()
+    await finished(s, 1, 2)
+    const before = s.part()
+    expect(rejected(await s.runner.submit(undoReport(keptEntry(requests)))).problems).toEqual([
+      { message: 'The report is not correct.', path: ['payload'] },
+    ])
+    expect(s.part()).toBe(before)
+  })
+})
+
 describe('a replay', () => {
   it('gives an equal part with an answer in a second hub', async () => {
     const s = setup()

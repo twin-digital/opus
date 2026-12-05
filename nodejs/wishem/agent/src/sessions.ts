@@ -123,7 +123,7 @@ export const createSessionRegistry = (
         }
         const { answer, mark } = kept
         const live = liveInputs(hub.record())
-        if (live.some((input) => input.source === wish && input.seq > mark)) {
+        if (live.some((input) => input.source === wish && input.seq > mark && !input.type.startsWith('agent/'))) {
           return undefined
         }
         return answerProblem({ wish, record: () => hub.record(), ...targets }, answer) === undefined ? answer : (

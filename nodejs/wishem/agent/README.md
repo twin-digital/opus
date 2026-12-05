@@ -38,16 +38,37 @@ The session attaches one input port with the wish ID as its ID to the hub. Each 
 
 `createWishList()` makes the model subsystem `agent`. It has no Node.js API, so a browser page can import it from the subpath `@thrashplay/wishem-agent/wishes`. The root entry exports it too.
 
-The part holds `wishes` (at most 100 entries, the oldest first), `used` (each wish ID that the part applied, also of an entry that left), and `undo` (the pending or last undo). An entry has the wish ID, the text, the place, the `seq` of its input, the status, the tool names, the number of changes, and the reply, the answer, the problem, or `undone`. The answer is the `WishAnswer` of the tool `reply` (see "The tool reply").
+The part holds `wishes` (at most 100 entries, the oldest first), `used` (each wish ID that the part applied, also of an entry that left), and `undo` (the pending or last undo). An entry has the wish ID, the text, the place, the `seq` of its input, the status, the tool names, the number of changes, the package requests (`requests`), and the reply, the answer, the problem, or `undone`. The answer is the `WishAnswer` of the tool `reply` (see "The tool reply").
 
 The status of an entry is `running`, `stopping`, `done`, `stopped`, or `failed`. One wish runs at a time.
 
-| Input          | Payload                                                       | Effect                                                                                                                                                                            |
-| -------------- | ------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `agent/wish`   | `wish`, `text`, optional `place`, `selection`, `turns`        | Adds an entry with the status `running`. The text has at most 20000 characters.                                                                                                   |
-| `agent/stop`   | `wish`                                                        | Sets the status of the running wish to `stopping`.                                                                                                                                |
-| `agent/undo`   | optional `wish`, optional `includeLater` (at most 100 `seq`s) | Sets a pending undo for the last wish that has changes and is not undone. A `wish` that is not that wish gives the problem `The wish <id> is not the last wish that has changes.` |
-| `agent/report` | a `WishReport` or an `UndoReport`                             | Sets the full state of an entry, or `undo`. Only the source `agent-runner` can send it.                                                                                           |
+| Input           | Payload                                                                             | Effect                                                                                                                                                                            |
+| --------------- | ----------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `agent/wish`    | `wish`, `text`, optional `place`, `selection`, `turns`                              | Adds an entry with the status `running`. The text has at most 20000 characters.                                                                                                   |
+| `agent/stop`    | `wish`                                                                              | Sets the status of the running wish to `stopping`.                                                                                                                                |
+| `agent/undo`    | optional `wish`, optional `includeLater` (at most 100 `seq`s)                       | Sets a pending undo for the last wish that has changes and is not undone. A `wish` that is not that wish gives the problem `The wish <id> is not the last wish that has changes.` |
+| `agent/ask`     | `wish`, `name`, `range`, `side`, `version`, `size`, `dependencies`, `installScript` | Adds a package request with the status `waiting` and the `seq` of the input to `requests` of the running wish.                                                                    |
+| `agent/approve` | `wish`, `seq`, `answer` (`allow`, `deny`, or `expired`)                             | Sets the waiting request `seq` to `allowed`, `denied`, or `expired`.                                                                                                              |
+| `agent/report`  | a `WishReport` or an `UndoReport`                                                   | Sets the full state of an entry, or `undo`. Only the source `agent-runner` can send it.                                                                                           |
+
+### The package requests
+
+A package request (`PackageRequest`) has `seq`, `name`, `range`, `side`, `version` (at most 64 characters of `[0-9A-Za-z.+-]`), `size` (bytes or `null`), `dependencies`, `installScript`, and the status `waiting`, `allowed`, `denied`, `expired`, or `stopped`. An entry holds at most 20 requests (`MAX_REQUESTS`).
+
+Source rules of `agent/ask`:
+
+- Only the running wish can send it, with its own wish ID. Else the problem is `Only the running wish can ask for a package.` The same problem applies while the wish is `stopping`.
+- While a request of the wish waits, the problem is `A package request waits for the designer. Wait for its answer.`
+- The 21st request gives `A wish can ask for at most 20 packages.`
+- The name, the range, and the side use `packageNameProblem`, `rangeProblem`, and `sideProblem` of `@thrashplay/wishem-core`.
+
+Source rules of `agent/approve`:
+
+- A source that is not a wish ID and not `agent-runner` sends `allow` and `deny`. Else the problem is `Only the designer can answer a package request.`
+- Only `agent-runner` sends `expired`. Else the problem is `Only the agent subsystem can expire a package request.`
+- A request that does not wait gives `The package request <seq> does not wait.`
+
+`agent/stop` sets a waiting request to `stopped`. A report with the status `done`, `stopped`, or `failed` sets a waiting request to `stopped`, and a report keeps the requests of the entry. Requests are not changes: `changes` and the check of the tool `reply` skip each input of the type `agent/*`. An undo removes the requests of the wish, because the rewind removes `agent/ask` and `agent/approve`.
 
 `agentInputs` makes each input. A refused input changes nothing. The hub gives the reason `invalid` and the problems.
 
@@ -403,7 +424,7 @@ Error results:
 }
 ```
 
-The tool checks the targets against the live inputs of the wish (`liveInputs`, with the source of the wish). An input of the store or of the code part of a target is a change of that target. The tag of `product` is `game`, and the tag of `workbench` is `workbench`. The tool gives the first problem as an error result:
+The tool checks the targets against the live inputs of the wish (`liveInputs`, with the source of the wish). An input of the store or of the code part of a target is a change of that target. A `packages/add` or `packages/remove` is a change of the target of its `side`. The tool skips each input of the type `agent/*`. The tag of `product` is `game`, and the tag of `workbench` is `workbench`. The tool gives the first problem as an error result:
 
 - `The reply tags a change "<tag>", but the wish made no change of the target <target>.`
 - `The wish changed the target <target>, but the reply tags no change "<tag>".`
