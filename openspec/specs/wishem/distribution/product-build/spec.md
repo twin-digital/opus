@@ -8,7 +8,7 @@ Defines the command `wishem build`, which makes a product build that an end user
 
 ### Requirement: One command builds a product
 
-The command `wishem build --product <folder> --out <folder>` SHALL read and check the model folder of the product and write one folder, the product build, at `--out`. It SHALL also write the archive `<out>.tar.gz`, which holds the folder under its own name. The options `--product-scripts`, `--product-views`, `--godot-views`, `--name`, and `--step-ms` SHALL be optional. The command SHALL print the path of the build and of the archive, and end with exit code 0.
+The command `wishem build --product <folder> --out <folder>` SHALL read and check the model folder of the product and write one folder, the product build, at `--out`. It SHALL also write the archive `<out>.tar.gz`, which holds the folder under its own name. The options `--product-scripts`, `--product-views`, `--godot-views`, `--name`, `--step-ms`, and `--replace` SHALL be optional. The command SHALL print the path of the build and of the archive, and end with exit code 0.
 
 #### Scenario: The sample product
 
@@ -112,8 +112,48 @@ The command SHALL check the model, the product scripts, and the views before it 
 
 #### Scenario: The output folder exists
 
-- **WHEN** `--out` names a folder that is not empty, or `<out>.tar.gz` exists
-- **THEN** the command prints `wishem: <path> exists`, changes no file, and ends with exit code 1
+- **WHEN** `--out` names a folder that is not empty, or `<out>.tar.gz` exists, and the designer gives no `--replace`
+- **THEN** the command prints `wishem: <path> exists. Add --replace to replace an earlier build, or select another --out.`, changes no file, and ends with exit code 1
+
+#### Scenario: Replace an earlier build
+
+- **WHEN** the designer adds `--replace`, and the model and the other checks pass, and one of these conditions is true: `--out` names a folder with `product.json` and `run.mjs`, or `<out>.tar.gz` exists
+- **THEN** the command removes `<out>.tar.gz` and the files of `<out>`, writes the new build and its archive, and ends with exit code 0
+- **AND** a file of the earlier build that the new build does not write does not exist after the command
+- **AND** the command follows no link in `<out>` when it removes the files, so a file that a link points to stays
+
+#### Scenario: Replace keeps the earlier build when a check fails
+
+- **WHEN** the designer adds `--replace`, and the model or another check before the first write does not pass
+- **THEN** the command prints the problem, removes no file of the earlier build, and ends with exit code 1
+
+#### Scenario: Replace a folder that is not a build
+
+- **WHEN** the designer adds `--replace`, and `--out` names a folder that is not empty and holds no `product.json` or no `run.mjs`
+- **THEN** the command prints `wishem: <out> is not a Wishem build, so --replace does not remove it`, changes no file, and ends with exit code 1
+
+#### Scenario: Replace loses the earlier build when a later step fails
+
+- **WHEN** the designer adds `--replace`, and the checks pass, and a step after the removal fails, for example a bundle or the export of the Godot pack
+- **THEN** the command prints the problem, the earlier build does not exist, no archive exists, and the command ends with exit code 1
+
+#### Scenario: Replace refuses an input in the output folder
+
+- **WHEN** the designer adds `--replace`, and the real path of `--product`, `--product-scripts`, `--product-views`, or `--godot-views` is `<out>` or is in `<out>`
+- **THEN** the command prints `wishem: <input> is in <out>, so --replace does not remove it`, changes no file, and ends with exit code 1
+
+#### Scenario: The output is a link or the archive is not a file
+
+- **WHEN** `--out` is a link, with or without `--replace`
+- **THEN** the command prints `wishem: <out> is a link. Select a folder for --out.`, changes no file, and ends with exit code 1
+- **WHEN** the designer adds `--replace`, and `<out>.tar.gz` is a folder
+- **THEN** the command prints `wishem: <out>.tar.gz is not an archive, so --replace does not remove it`, changes no file, and ends with exit code 1
+- **AND** when `<out>.tar.gz` is a link, the command removes the link, and the file that the link points to stays
+
+#### Scenario: Replace an empty folder
+
+- **WHEN** the designer adds `--replace`, and `--out` names an empty folder, whether or not `<out>.tar.gz` exists
+- **THEN** the command removes `<out>.tar.gz`, writes the new build and its archive, and ends with exit code 0
 
 ### Requirement: A product build with a Godot renderer
 

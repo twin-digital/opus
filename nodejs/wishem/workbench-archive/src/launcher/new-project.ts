@@ -21,6 +21,8 @@ const readme = (root: string, name: string) =>
     `  cd ${quote(root)}`,
     `  wishem build --product product/model --product-scripts product/scripts --product-views product/views/react --name ${name} --out build/${name}`,
     '',
+    'To build again to the same folder, add --replace to the build command.',
+    '',
   ].join('\n')
 
 /** Writes the files of a project into `staging`. */
