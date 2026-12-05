@@ -19,6 +19,7 @@ import {
   type ReferenceOption,
 } from '../../../components/FieldRow.js'
 import { ProductPanel } from '../../../components/ProductPanel.js'
+import { Forced } from '../../Forced.js'
 import { Specimen } from '../../Specimen.js'
 import { idleImports, RING_HASH, specimenBytesUrl, WIDE_HASH } from './AssetSpecimens.js'
 import { GENERATOR_ENTITY, workbenchModel, workbenchScope } from './workbench-panel.js'
@@ -444,6 +445,31 @@ export const ProductPanelSpecimens = () => (
         onSetEntityEnabled={keep}
         onSetComponentEnabled={keep}
       />
+    </Specimen>
+    <Specimen label='Inspector, type button'>
+      <EntityInspector
+        entity={{ id: SAMPLE_ENTITY, name: 'Counter, Color', enabled: true, components: sampleComponents }}
+        options={options}
+        onOpenType={select}
+      />
+    </Specimen>
+    <Specimen label='Inspector, type button, hover'>
+      <Forced state='hover' testId='type-button-hover'>
+        <EntityInspector
+          entity={{ id: SAMPLE_ENTITY, name: 'Counter, Color', enabled: true, components: sampleComponents }}
+          options={options}
+          onOpenType={select}
+        />
+      </Forced>
+    </Specimen>
+    <Specimen label='Inspector, type button, focus'>
+      <Forced state='focus' testId='type-button-focus'>
+        <EntityInspector
+          entity={{ id: SAMPLE_ENTITY, name: 'Counter, Color', enabled: true, components: sampleComponents }}
+          options={options}
+          onOpenType={select}
+        />
+      </Forced>
     </Specimen>
     <Specimen label='Inspector, two components of one type'>
       <EntityInspector

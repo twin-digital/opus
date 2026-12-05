@@ -14,6 +14,7 @@ import {
   PRODUCT_SET_ENTITY_ENABLED,
   PRODUCT_SET_FIELD,
   ProductTool,
+  type ProductToolProps,
 } from './ProductTool.js'
 import { cid, comp } from '../test/components.js'
 import { pressElement } from '../test/press.js'
@@ -111,6 +112,44 @@ describe('ProductTool', () => {
       await new Promise((done) => setTimeout(done, 0))
     })
   }
+
+  describe('the type button', () => {
+    const typeButton = (name: string) =>
+      Array.from(container.querySelectorAll<HTMLButtonElement>('legend button')).find((b) => b.textContent === name)
+    const drawOpen = (output: Pick<Port, 'read' | 'subscribe'>, onOpenType?: ProductToolProps['onOpenType']) => {
+      act(() => {
+        root.render(
+          <ProductTool
+            port={{ read: output.read, subscribe: output.subscribe, bytesUrl: (hash) => `/bytes/${hash}` }}
+            input={undefined}
+            stage={STAGE_OFF}
+            onOpenType={onOpenType}
+          />,
+        )
+      })
+    }
+
+    it('gives no button with no onOpenType', () => {
+      const { output } = setup()
+      drawOpen(output)
+      select(0)
+      expect(container.querySelectorAll('legend button')).toHaveLength(0)
+    })
+
+    it('opens a type of the product with the target product, the type, and the component', () => {
+      const { output } = setup()
+      const onOpenType = vi.fn()
+      drawOpen(output, onOpenType)
+      select(0)
+      const button = typeButton('Color') as HTMLButtonElement
+      pressElement(button)
+      expect(onOpenType).toHaveBeenCalledExactlyOnceWith({
+        target: 'product',
+        type: COLOR_TYPE,
+        component: cid(SAMPLE_ENTITY, COLOR_TYPE),
+      })
+    })
+  })
 
   it('draws nothing when the port reads no part product', () => {
     const { output, input } = setup(false)
@@ -956,6 +995,32 @@ describe('ProductTool', () => {
     }
     const alertText = () => container.querySelector('[role="alert"]')?.textContent
     const types = (hub: Hub) => hub.record().map((entry) => entry.type)
+
+    it('opens a type of the workbench with the target workbench', () => {
+      const { output } = setupWorkbench()
+      const onOpenType = vi.fn()
+      act(() => {
+        root.render(
+          <ProductTool
+            port={{ read: output.read, subscribe: output.subscribe, bytesUrl: (hash) => `/bytes/${hash}` }}
+            input={undefined}
+            stage={STAGE_OFF}
+            onOpenType={onOpenType}
+          />,
+        )
+      })
+      chooseModel('Workbench')
+      select(0)
+      const button = Array.from(container.querySelectorAll<HTMLButtonElement>('legend button')).find(
+        (b) => b.textContent === 'Generator',
+      )
+      pressElement(button as HTMLButtonElement)
+      expect(onOpenType).toHaveBeenCalledExactlyOnceWith({
+        target: 'workbench',
+        type: GENERATOR_TYPE,
+        component: GENERATOR_COMPONENT,
+      })
+    })
 
     it('shows the select Model at Product and the entities of the part product', () => {
       const { output, input } = setupWorkbench()

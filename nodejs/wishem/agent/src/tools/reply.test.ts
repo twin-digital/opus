@@ -338,6 +338,7 @@ describe('a reply after a real session closed', () => {
     const registry = createSessionRegistry(f.hub, () => f.server.url, {
       stores: { workbench: 'store', product: 'product' },
       codeParts: { workbench: 'code', product: 'product-code' },
+      folders: {},
     })
     const session = registry.open(WISH)
     const open = registry.get(WISH)

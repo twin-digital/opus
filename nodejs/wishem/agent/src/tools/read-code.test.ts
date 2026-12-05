@@ -7,6 +7,7 @@ import type { Hub } from '@thrashplay/wishem-hub'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { codeSubsystems, MODEL, sampleProductModel, toolContext, wishemPath } from '../test-support.js'
 import { readScript, readView } from './read-code.js'
+import { storeDesignerWish } from './stored-wish.js'
 import type { ToolContext } from './types.js'
 
 const SCRIPTS = wishemPath('sample-product/scripts')
@@ -288,6 +289,70 @@ describe('readScript and readView from the state', () => {
         changedBy: 'person',
         warnings: ['The view Count has a hand edit (input 1). Keep each hand edit that the wish does not change.'],
       },
+    })
+  })
+
+  describe('with the stored wish of a script', () => {
+    const COLOR = 'ct_d85ac719-7dd0-45d8-bf98-0da9e6ab0512'
+    const place = { kind: 'component-type', target: 'product', componentType: COLOR } as const
+    const HAND_WARNING = (seq: number) =>
+      `The script Color has a hand edit (input ${String(seq)}). Keep each hand edit that the wish does not change.`
+    const colorFiles = async (code?: string) => ({
+      'scripts/Color.ts': code ?? (await readFile(join(SCRIPTS, 'Color.ts'), 'utf8')),
+      'scripts/Color.script.json': await readFile(join(SCRIPTS, 'Color.script.json'), 'utf8'),
+    })
+
+    it('warns of a hand edit after a panel wish with a new text', async () => {
+      const { context, person } = await rig(await colorFiles())
+      await person.submit(codeInputs('product-code').setFiles({ 'scripts/Color.ts': HAND }))
+      expect(await storeDesignerWish(context, place, 'Flicker between cold colors.')).toEqual({
+        ok: true,
+        written: true,
+      })
+      expect(await readScript(context, { target: 'product', name: 'Color' })).toMatchObject({
+        ok: true,
+        value: { code: HAND, changedBy: 'person', warnings: [HAND_WARNING(1)] },
+      })
+    })
+
+    it('gives no warning after a panel wish with a new text and no hand edit', async () => {
+      const { context } = await rig(await colorFiles())
+      await storeDesignerWish(context, place, 'Flicker between cold colors.')
+      expect(await readScript(context, { target: 'product', name: 'Color' })).toMatchObject({
+        ok: true,
+        value: { changedBy: 'start', warnings: [] },
+      })
+    })
+
+    it('warns after a restart when wishCode does not agree with the wish and the code', async () => {
+      const { context } = await rig(await colorFiles(HAND))
+      expect(await readScript(context, { target: 'product', name: 'Color' })).toMatchObject({
+        ok: true,
+        value: {
+          changedBy: 'start',
+          warnings: ['The script Color has a hand edit. Keep each hand edit that the wish does not change.'],
+        },
+      })
+    })
+
+    it('gives no restart warning for a sidecar with no wishCode', async () => {
+      const files = await colorFiles(HAND)
+      const sidecar = JSON.parse(files['scripts/Color.script.json']) as Record<string, unknown>
+      delete sidecar.wishCode
+      const { context } = await rig({ ...files, 'scripts/Color.script.json': JSON.stringify(sidecar) })
+      expect(await readScript(context, { target: 'product', name: 'Color' })).toMatchObject({
+        ok: true,
+        value: { changedBy: 'start', warnings: [] },
+      })
+    })
+
+    it('gives no restart warning when the last input of the sidecar is from a wish', async () => {
+      const { context } = await rig(await colorFiles(HAND))
+      await storeDesignerWish(context, place, 'Flicker between cold colors.')
+      expect(await readScript(context, { target: 'product', name: 'Color' })).toMatchObject({
+        ok: true,
+        value: { changedBy: 'start', warnings: [] },
+      })
     })
   })
 })

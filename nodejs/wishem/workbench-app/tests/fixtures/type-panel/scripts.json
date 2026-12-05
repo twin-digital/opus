@@ -1,0 +1,129 @@
+{
+  "Flicker between warm colors, two times a second.": {
+    "calls": [
+      {
+        "tool": "readScript",
+        "arguments": {
+          "target": "product",
+          "name": "Color"
+        }
+      },
+      {
+        "tool": "writeScript",
+        "arguments": {
+          "target": "product",
+          "name": "Color",
+          "code": "import type { Handlers } from './Color.script.gen.js'\n\nconst WARM = ['#ff7a00', '#ffb300']\n\nexport default {\n  'time/advance': (_props, { event }) => ({ color: WARM[event.ticks % WARM.length] }),\n} satisfies Handlers\n"
+        }
+      },
+      {
+        "tool": "reply",
+        "arguments": {
+          "text": "The color flickers between warm colors.",
+          "changes": [
+            {
+              "target": "product",
+              "text": "The script Color flickers between warm colors."
+            }
+          ],
+          "assumptions": []
+        }
+      }
+    ],
+    "reply": "The color flickers between warm colors."
+  },
+  "Hold still.": {
+    "calls": [
+      {
+        "tool": "writeScript",
+        "arguments": {
+          "target": "product",
+          "name": "Sprite",
+          "code": "import type { Handlers } from './Sprite.script.gen.js'\n\nexport default {\n  'time/advance': () => undefined,\n} satisfies Handlers\n",
+          "sidecar": {
+            "componentType": "ct_c3a7dd89-41cb-4497-bd4f-d1ccb03bdc93"
+          }
+        }
+      },
+      {
+        "tool": "reply",
+        "arguments": {
+          "text": "The sprite holds still.",
+          "changes": [
+            {
+              "target": "product",
+              "text": "The script Sprite does nothing at each tick."
+            }
+          ],
+          "assumptions": []
+        }
+      }
+    ],
+    "reply": "The sprite holds still."
+  },
+  "add a flame": {
+    "calls": [
+      {
+        "tool": "addComponentType",
+        "arguments": {
+          "target": "product",
+          "label": "Flame"
+        }
+      },
+      {
+        "tool": "addEntity",
+        "arguments": {
+          "target": "product"
+        }
+      },
+      {
+        "tool": "addComponent",
+        "arguments": {
+          "target": "product",
+          "entity": "$2.entity",
+          "type": "$1.componentType"
+        }
+      },
+      {
+        "tool": "writeScript",
+        "arguments": {
+          "target": "product",
+          "name": "Flame",
+          "code": "import type { Handlers } from './Flame.script.gen.js'\n\nexport default {\n  'time/advance': () => undefined,\n} satisfies Handlers\n",
+          "sidecar": {
+            "componentType": "$1.componentType"
+          },
+          "wish": "Flicker between orange and red."
+        }
+      },
+      {
+        "tool": "reply",
+        "arguments": {
+          "text": "A flame is in the product.",
+          "changes": [
+            {
+              "target": "product",
+              "text": "The component type Flame, an entity with a Flame, and the script Flame."
+            }
+          ],
+          "assumptions": []
+        }
+      }
+    ],
+    "reply": "A flame is in the product."
+  },
+  "wait": {
+    "calls": [
+      {
+        "tool": "writeScript",
+        "arguments": {
+          "target": "product",
+          "name": "Count",
+          "code": "import type { Handlers } from './Count.script.gen.js'\n\nexport default {\n  'time/advance': ({ count }) => (typeof count === 'number' ? { count: count + 10 } : undefined),\n} satisfies Handlers\n"
+        }
+      }
+    ],
+    "reply": "The script Count adds 10.",
+    "waitAfter": 1
+  }
+}

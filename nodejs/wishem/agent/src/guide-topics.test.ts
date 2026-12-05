@@ -254,6 +254,38 @@ describe('workbench-and-product', () => {
     expect(replySchema.safeParse(JSON.parse(replies[0]?.text ?? '')).success).toBe(true)
   })
 
+  it('says what the place of the panel of a component type means, and that writeScript stores the wish', () => {
+    const body = text('workbench-and-product')
+    expect(body).toContain('The place of the wish: the panel of the component type <ID> of the <target>.')
+    expect(body).toMatch(/The text of the wish is the stored wish of that type/)
+    expect(body).toMatch(/`wish` with `by: "designer"`/)
+    expect(body).toMatch(/Call `writeScript` for that script, also when the code does not change/)
+    expect(body).toMatch(/For a type with no script, call `writeScript` with a new script/)
+    expect(body).toMatch(/Give no argument `wish` in this place/)
+  })
+
+  it('says that the reply of a wish from the panel tags the stored wish also when no code changes', () => {
+    const body = text('workbench-and-product')
+    expect(body).toMatch(/the reply of a wish from the panel tags that change, also when `writeScript` changes no code/)
+    expect(body).toMatch(/"game" for the target `product` and "workbench" for the target `workbench`/)
+  })
+
+  it('says that the argument wish is only for a type that the wish box adds', () => {
+    const body = text('workbench-and-product')
+    expect(body).toMatch(/give the argument `wish` of `writeScript` only for a component type that the same wish added/)
+    expect(body).toMatch(/stays in agreement with that wish in a wish from the wish box/)
+    expect(body).toMatch(/say in the reply that the stored wish of that type no longer agrees/)
+  })
+
+  it('adds no code example to the panel sections', () => {
+    const body = text('workbench-and-product')
+    const section = body.slice(
+      body.indexOf('## The panel of a component type'),
+      body.indexOf('## The context of a wish'),
+    )
+    expect(section).not.toContain('```')
+  })
+
   it('gives the lines of the context of a wish and the form of the selection', () => {
     const body = text('workbench-and-product')
     expect(body).toContain('The place of the wish:')
@@ -261,5 +293,24 @@ describe('workbench-and-product', () => {
     expect(body).toContain('The last turns:')
     expect(body).toContain('`product:e_7b1c2d3e-4f50-4a61-8b72-9c83d4e5f607`')
     expect(body).toMatch(/Use the target of a selected item for a change of that entity/)
+  })
+})
+
+describe('sidecars', () => {
+  it('shows a script sidecar with wish and wishCode that parses', () => {
+    const blocks = blocksOf(text('sidecars')).filter((block) => block.language === 'json')
+    const script = blocks
+      .map((block) => JSON.parse(block.text) as Record<string, unknown>)
+      .find((item) => 'wish' in item)
+    expect(script).toMatchObject({
+      wish: { by: 'designer' },
+      wishCode: expect.stringMatching(/^fnv1a64-[0-9a-f]{16}$/),
+    })
+  })
+
+  it('says that a write sets wishCode, and that the agent never changes a wish of the designer', () => {
+    const body = text('sidecars')
+    expect(body).toMatch(/`wishCode`: .*A write sets it/)
+    expect(body).toMatch(/A stored wish with `by: "designer"` is never changed by the agent/)
   })
 })

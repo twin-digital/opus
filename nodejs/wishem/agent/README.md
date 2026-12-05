@@ -79,7 +79,7 @@ The result is `{ "ok": true, "seq": 41 }`. A second wish while the first runs gi
 The subsystem handles one event at a time. For an `agent/wish` it does these steps:
 
 1. It reports `failed` with `The wish ID "<id>" is in use.` when an input of the record has the wish ID as its source. It opens no session.
-2. It opens a wish session of the tool server and gives the adapter the wish, the place, the selection, the turns, the address and the token of the session, and the system prompt file.
+2. It opens a wish session of the tool server. For the place `component-type`, it calls `session.storeWish(place, text)` first (see "The start of a wish of a component type"). It gives the adapter the wish, the place, the selection, the turns, the address and the token of the session, and the system prompt file.
 3. It reports each tool event of the adapter. The entry shows the tool names while the wish runs.
 4. It reads the answer of the session, closes the session, and then reports the end: `done` with the reply, `failed` with the problem of the adapter, or `stopped`. Each end report carries the answer when the session has one. `changes` is the number of live inputs of the wish.
 
@@ -94,6 +94,18 @@ A stop (`agent/stop`), the time limit, and a rewind close the session first and 
 | Rewind     | `stopped` | `rewound`: `The wish stopped because the workbench went back to an earlier point.`                        |
 
 After each accepted `hub/rewind`, the subsystem reports, for each entry and for the undo whose state in the part differs from its last report, the last full state. It forgets a wish whose entry the part lacks.
+
+### The start of a wish of a component type
+
+`session.storeWish(place, text)` runs before the adapter starts. It does these steps:
+
+1. It gives `The component type <ID> is not in the <target>.` when the model of the target has no definition with the ID. The wish then fails with the code `failed`, and the adapter does not start.
+2. It finds the script sidecar of the type: the first file (sorted) of the scripts of the code part of the target that ends with `.script.json`, is a JSON object, and has the `componentType` of the ID. With no such file, it writes nothing.
+3. It gives `The scripts folder of the <target> is only read, so the stored wish was not written.` when the scripts folder is only read.
+4. It writes nothing when the sidecar already has `wish` equal to `{ "text": <text>, "by": "designer" }`.
+5. Else it sends one `set-files` input with only the sidecar. The keys `wish` and `wishCode` come last, and `wishCode` keeps its value. A refusal fails the wish with the problem lines.
+
+The input has the source of the wish. It is a change of the target, so the reply of the wish tags it. It is not a change of the code, so `readScript` ignores it. One undo of the wish restores the earlier sidecar.
 
 ### The undo
 
@@ -259,7 +271,9 @@ Each read tool has the argument `target`: `workbench` or `product`. The option `
 - `readScript` gives `name`, `code` (`<name>.ts`), `sidecar` (`<name>.script.json`), `changedBy`, and `warnings` of a script.
 - `readView` gives `name`, `code` (`<name>.tsx`), `sidecar` (`<name>.view.json`), `changedBy`, and `warnings` of a view.
 
-`changedBy` is `wish` when the last input that changed the code file or the sidecar at the position of the hub came from a wish session, `person` when it came from another source, and `start` when no input in the record changed them. With `person`, `warnings` has the line `The <script|view> <name> has a hand edit (input <seq>). Keep each hand edit that the wish does not change.`
+`changedBy` is `wish` when the last input that changed the checked files at the position of the hub came from a wish session, `person` when it came from another source, and `start` when no input in the record changed them. The checked files of a script are only its code file. The checked files of a view are its code file and its sidecar. With `person`, `warnings` has the line `The <script|view> <name> has a hand edit (input <seq>). Keep each hand edit that the wish does not change.`
+
+A script with `changedBy` equal to `start` gets the line `The script <name> has a hand edit. Keep each hand edit that the wish does not change.` when its sidecar has `wishCode`, the last input of the sidecar (if any) is not from a wish, and `wishCode` is not the code mark of the stored wish and the code.
 
 A name matches `^[A-Za-z][A-Za-z0-9]*$`. A read tool reads no file of the disk. A target whose code part is not in the state gives `The <target> keeps no code in the state.` A target with no scripts folder gives `The <target> has no scripts folder.` for `readScript` and for `checkScript`, for example `The workbench has no scripts folder.` Each read tool has `readOnlyHint: true`.
 
@@ -279,6 +293,12 @@ The sidecar of a write always has a prop map:
 - With no argument `sidecar`, the tool uses the sidecar of the state, and adds the prop map of the check when it has none.
 - A sidecar that is equal in value to the sidecar of the state keeps its text.
 
+A script sidecar also holds the keys `wish` and `wishCode`, after its other keys:
+
+- `wishCode` is `wishCodeMark` of the text of the stored wish that the written sidecar holds (empty with none) and the written code. Each script write sets it. A script write with the same code and the same mark is `unchanged`. The same code with a different mark, or with no mark in the state, writes only the sidecar.
+- `wish` is `{ text, by }`. `writeScript` takes the optional argument `wish` (1 to 20000 characters). The tool writes it as `{ text, by: "agent" }` only in a wish from the wish box, for a component type that a live input of the same wish added, and when the sidecar of the state has no stored wish with `by: "designer"`. Else the tool sends no input and gives an error result. `writeView` has no argument `wish`.
+- In a wish from the panel of a component type, a write of the script of that component type (same target, same component type) stores `{ text: <the text of the wish>, by: "designer" }`. The argument `wish` gives an error result in such a wish. A write of a script of another component type keeps its stored wish.
+
 The result of a write is `{ ok, seq, files, props, warnings }`, with `types` for a view of the workbench. When the state already has the code and the sidecar, the result is `{ ok, unchanged: true, props, warnings }` and the tool sends no input.
 
 A write sends no input, and gives an error result, in these cases:
@@ -289,6 +309,7 @@ A write sends no input, and gives an error result, in these cases:
 - The disk has an entry (a file, a link, also a broken link, or a folder) at the path of the write that the state does not have.
 - The state has the code file of the name and no sidecar of that name (a helper file).
 - The session closes before the input.
+- The argument `wish` is given, and the wish is from a component type panel, the type was not added by the wish, or the sidecar of the state has a stored wish of the designer. The refusal comes before the check.
 - A hand edit changes the code file or the sidecar during the check: `The script <name> changed while the check ran, so it was not written. Read it again, and keep each hand edit.`
 
 Each write tool has `destructiveHint: false` and `idempotentHint: true`. A second call with the same arguments sends no input.
@@ -310,7 +331,7 @@ Example of a write:
 {
   "ok": true,
   "seq": 9,
-  "files": ["scripts/Count.ts"],
+  "files": ["scripts/Count.ts", "scripts/Count.script.json"],
   "props": { "count": "fld_ef085a2e-22ef-4409-bac4-9cd5648d0705" },
   "warnings": []
 }

@@ -1,8 +1,11 @@
 import type { ConstructList } from '@thrashplay/wishem-construct-manager'
 import { Renderer, type InputPort, type ViewTable } from '@thrashplay/wishem-renderer-react'
-import { useState } from 'react'
+import { useLayoutEffect, useRef, useState } from 'react'
+import type { Id } from '@thrashplay/wishem-core'
+import type { PanelModel } from './components/ProductPanel.js'
 import { ZeroState } from './components/ZeroState.js'
 import type { PagePort } from './tools/page-port.js'
+import { ComponentTypeTool } from './tools/ComponentTypeTool.js'
 import { ProductTool } from './tools/ProductTool.js'
 import type { ProductViews } from './tools/product-views.js'
 import { ScriptFault } from './tools/ScriptFault.js'
@@ -22,25 +25,55 @@ export interface PageProps {
   productViews: ProductViews | undefined
 }
 
+/** The component type panel that is open. */
+interface OpenType {
+  target: PanelModel
+  type: Id
+  component: Id
+}
+
 interface BelowProps {
   port: PagePort
   input: InputPort | undefined
   stage: StageState
+  selection: readonly string[]
   onSelection: (selection: readonly string[]) => void
+  open: OpenType | undefined
+  onOpen: (open: OpenType | undefined) => void
 }
 
-/** The product panel when the port reads a part `product`, and the zero state when it does not. */
-const Below = ({ port, input, stage, onSelection }: BelowProps) =>
+/**
+ * The product panel when the port reads a part `product`, and the zero state when it does not. An open component
+ * type panel shows after the product panel, which stays mounted and hidden.
+ */
+const Below = ({ port, input, stage, selection, onSelection, open, onOpen }: BelowProps) =>
   usePart(port, 'product') === undefined ?
     <ZeroState label='Workbench' message='Nothing to show yet.' />
-  : <ProductTool port={port} input={input} stage={stage} onSelection={onSelection} />
+  : <>
+      <div hidden={open !== undefined}>
+        <ProductTool port={port} input={input} stage={stage} onSelection={onSelection} onOpenType={onOpen} />
+      </div>
+      {open && (
+        <ComponentTypeTool
+          port={port}
+          input={input}
+          stage={stage}
+          target={open.target}
+          type={open.type}
+          selection={selection}
+          onBack={() => {
+            onOpen(undefined)
+          }}
+        />
+      )}
+    </>
 
 interface ContentProps extends Omit<BelowProps, 'stage'> {
   productViews: ProductViews | undefined
 }
 
 /** The product panel, with the run area beside it when the port reads a part `constructs`. */
-const Content = ({ port, input, productViews, onSelection }: ContentProps) => {
+const Content = ({ port, input, productViews, selection, onSelection, open, onOpen }: ContentProps) => {
   const constructs = usePart(port, 'constructs') as ConstructList | undefined
   const hasRun = constructs !== undefined
   const stage = useStageLink('play', constructs?.constructs.play)
@@ -48,13 +81,29 @@ const Content = ({ port, input, productViews, onSelection }: ContentProps) => {
   if (!hasRun) {
     return (
       <main className='min-h-0 flex-1 overflow-y-auto'>
-        <Below port={port} input={input} stage={stage} onSelection={onSelection} />
+        <Below
+          port={port}
+          input={input}
+          stage={stage}
+          selection={selection}
+          onSelection={onSelection}
+          open={open}
+          onOpen={onOpen}
+        />
       </main>
     )
   }
   const panel = (
     <div key='panel' className='min-w-0 flex-1 min-[1200px]:overflow-y-auto'>
-      <Below port={port} input={input} stage={stage} onSelection={onSelection} />
+      <Below
+        port={port}
+        input={input}
+        stage={stage}
+        selection={selection}
+        onSelection={onSelection}
+        open={open}
+        onOpen={onOpen}
+      />
     </div>
   )
   const run = (
@@ -86,12 +135,42 @@ const Dock = ({ port, input, selection }: DockProps) =>
 /** One column: the pictures of the views, the main area, then the wish dock. */
 export const Page = ({ port, input, views, productViews }: PageProps) => {
   const [selection, setSelection] = useState<readonly string[]>([])
+  const [open, setOpen] = useState<OpenType>()
+  const root = useRef<HTMLDivElement>(null)
+  const closed = useRef<Id | undefined>(undefined)
+
+  // After a close, the focus goes to the button of the type, else to the entity list.
+  useLayoutEffect(() => {
+    if (open === undefined && closed.current !== undefined) {
+      const component = closed.current
+      closed.current = undefined
+      const button = Array.from(root.current?.querySelectorAll<HTMLElement>('[data-type-button]') ?? []).find(
+        (element) => element.dataset.typeButton === component,
+      )
+      ;(button ?? root.current?.querySelector<HTMLElement>('nav'))?.focus()
+    }
+  }, [open])
+
+  const onOpen = (next: OpenType | undefined) => {
+    if (next === undefined) {
+      closed.current = open?.component
+    }
+    setOpen(next)
+  }
   return (
-    <div className='flex h-screen flex-col'>
+    <div ref={root} className='flex h-screen flex-col'>
       {port && <Renderer port={port} input={input} views={views} />}
       {port && <ScriptFault port={port} input={input} />}
       {port ?
-        <Content port={port} input={input} productViews={productViews} onSelection={setSelection} />
+        <Content
+          port={port}
+          input={input}
+          productViews={productViews}
+          selection={selection}
+          onSelection={setSelection}
+          open={open}
+          onOpen={onOpen}
+        />
       : <main className='min-h-0 flex-1 overflow-y-auto'>
           <ZeroState label='Workbench' message='Nothing to show yet.' />
         </main>

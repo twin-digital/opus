@@ -9,11 +9,22 @@ The file is `<Name>.script.json`, next to `<Name>.ts` in the folder of the scrip
 ```json
 {
   "componentType": "ct_6af38bd9-a91d-49d9-9370-fa4e6c04769d",
-  "props": { "count": "fld_ef085a2e-22ef-4409-bac4-9cd5648d0705" }
+  "props": { "count": "fld_ef085a2e-22ef-4409-bac4-9cd5648d0705" },
+  "wish": { "text": "Count up at each tick.", "by": "designer" },
+  "wishCode": "fnv1a64-510c4d99034e8332"
 }
 ```
 
 A sidecar with no code file is an error. A component type has one script or none.
+
+The keys of a script sidecar:
+
+- `componentType`: the ID of the component type of the script.
+- `props`: the prop map.
+- `wish`: the stored wish of the component type. It has `text` and `by`. `by` is `"designer"` or `"agent"`. The key is optional.
+- `wishCode`: the mark of the stored wish and the code that `writeScript` wrote. A write sets it. Never write it by hand.
+
+A stored wish with `by: "designer"` is never changed by the agent. The workbench writes it in a wish from the panel of the component type. A `writeScript` call keeps it.
 
 ## The view sidecar
 

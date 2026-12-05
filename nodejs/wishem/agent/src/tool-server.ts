@@ -57,7 +57,7 @@ export const startToolServer = async (options: ToolServerOptions): Promise<ToolS
   const guideFolder = options.guideFolder ?? GUIDE_FOLDER
   let url = ''
   const checker = createCodeChecker(options.checker)
-  const sessions = createSessionRegistry(options.hub, () => url, { stores, codeParts })
+  const sessions = createSessionRegistry(options.hub, () => url, { stores, codeParts, folders: options.folders })
 
   const handler = createMcpHandler(
     (context) => {
