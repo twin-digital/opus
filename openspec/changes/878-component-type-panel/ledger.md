@@ -10,3 +10,4 @@ Branch 878-component-type-panel. First sublead (tasks 1 to 4). Resume point: the
 - apply2 start: head a07d37f7 + D3 text fix 02082b8a (T2-M1 done), pnpm install, devtools and wishem builds done.
 - Task 5: complete (commit db5e1a0a; review M1, M2 only, deferred). Concern: container query for the row layout. Node 26 only (no real processes).
 - Task 6: complete (commit 4ac6a6bd; review M1-M4 only, deferred). product-{light,dark}.png baselines updated (legend button), reviewer agrees. Node 26 only.
+- Task 7: complete (commit 247175bc; review M1-M5 only, deferred). Style-guide full run shows a browser-closed flake after components-dark (page 30267 px tall vs 23511 px on the base); passes alone; follow-up for the lead. Node 26 only (plan).

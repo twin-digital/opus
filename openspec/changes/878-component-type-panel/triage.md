@@ -9,3 +9,8 @@ T6-M1 | M | closing and reopening the panel loses Stop of an own running wish | 
 T6-M2 | M | three type-button specimens repeat one id, aria-describedby points to the first | deferred | follow-up: lead files the issue
 T6-M3 | M | the muted quiet button label has little affordance at rest | deferred | follow-up: D7 allows it; design note for the lead
 T6-M4 | M | no test with markup in the stored wish, label or fault text of the tool | deferred | follow-up: lead files the issue; file scan guards it
+T7-M1 | M | guide step 3 Stop and HAND-WRITTEN states not asserted, no hold point | deferred | follow-up: lead files the issue; plan text has no hold point
+T7-M2 | M | guide step 11 wording is ambiguous about the fault text | deferred | follow-up: plan wording; test matches the shown text
+T7-M3 | M | real-process test holds on the saved stdin record, not the fake: waiting line | deferred | follow-up: event-based and sound
+T7-M4 | M | no task 7 test covers the limit on agent-stored wishes | deferred | follow-up: task 2 unit test covers it
+T7-M5 | M | changesets omit the dependents of scripts and agent | deferred | follow-up: design Package Impact choice for the lead
