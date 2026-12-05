@@ -52,7 +52,7 @@ The `wish` value (new `tools/stored-wish.ts`, `storedWishOf(context, componentTy
 
 1. Read the entry of the wish: `(context.port.read()[AGENT_ID] as AgentPart).wishes.find((e) => e.wish === context.wish)`. No entry: as the wish box.
 2. Place `component-type`: an argument `wish` → refuse with the text of the spec. When `place.target === target` and `place.componentType` is the `componentType` of the written sidecar → `{ text: entry.text, by: 'designer' }`. Else keep the state value.
-3. Place `wish-box`, with an argument `wish`: refuse when the state sidecar has `wish.by === 'designer'`. Refuse when no live input of the wish (`liveInputs(context.record())`, `source === context.wish`) has the type `<stores[target]>/add-component-type` with `payload.componentType.id === componentType`. Else `{ text: argument, by: 'agent' }`.
+3. Place `wish-box`, with an argument `wish`: refuse when no live input of the wish (`liveInputs(context.record())`, `source === context.wish`) has the type `<stores[target]>/add-component-type` with `payload.componentType.id === componentType`. Then refuse when the state sidecar has `wish.by === 'designer'`. Else `{ text: argument, by: 'agent' }`.
 4. No argument: keep the state value (also a value that is not correct: the tool does not repair a hand edit).
 
 Schema: `writeScriptSchema = checkScriptSchema.extend({ wish: z.string().min(1).max(STORED_WISH_LIMIT).optional().describe('The stored wish of a component type that this wish added. Only in a wish from the wish box.') })`. `writeView` does not take `wish`. The refusal comes before the check, so no check runs.
