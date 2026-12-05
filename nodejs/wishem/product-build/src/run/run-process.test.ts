@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { spawn } from 'node:child_process'
-import { access, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
+import { access, chmod, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { createServer } from 'node:net'
 import { tmpdir } from 'node:os'
 import { basename, join } from 'node:path'
@@ -56,6 +56,19 @@ describe('the helpers of the tests of run.mjs', () => {
     await cleanupRuns()
 
     await expect(access(copy)).rejects.toThrow()
+  })
+
+  it('runs run.mjs with the binary of the option node', { timeout: TEST_MS }, async () => {
+    const folder = await folderWith("console.log('ran with ' + process.execPath)")
+    const wrapper = join(folder, 'node-wrapper')
+    await writeFile(wrapper, `#!/bin/sh\necho via-wrapper\nexec ${process.execPath} "$@"\n`)
+    await chmod(wrapper, 0o755)
+
+    const started = runProduct(folder, [], { node: wrapper })
+    await started.exit
+
+    expect(started.output()).toContain('via-wrapper')
+    expect(started.output()).toContain('ran with ' + process.execPath)
   })
 
   it('until throws with the state when the check stays false', { timeout: TEST_MS }, async () => {

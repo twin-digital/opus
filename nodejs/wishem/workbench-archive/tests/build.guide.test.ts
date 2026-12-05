@@ -21,6 +21,7 @@ const COUNT_FIELD = 'fld_ef085a2e-22ef-4409-bac4-9cd5648d0705'
 
 interface Port {
   read(): Record<string, unknown>
+  submit(input: { type: string; payload: unknown }): Promise<unknown>
 }
 interface Link {
   ports: Record<string, Port>
@@ -118,6 +119,8 @@ await test('a product build from the installed workbench', { timeout: 320_000 },
     const link = await hub.openLink(await hub.webSocketChannel(socket), [{ id: 'guide-run', kind: 'input' }])
     try {
       const port = Object.values(link.ports)[0]
+      // A build with a page waits for the player: the link client starts the time.
+      await port.submit({ type: 'time/set-running', payload: { running: true } })
       const countOf = () => Number(new RegExp(`"${COUNT_FIELD}":(\\d+)`).exec(JSON.stringify(port.read()))?.[1])
       const modelCount = Number(
         new RegExp(`"${COUNT_FIELD}":\\s*(\\d+)`).exec(

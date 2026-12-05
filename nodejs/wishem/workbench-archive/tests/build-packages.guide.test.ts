@@ -223,7 +223,10 @@ await test('a build of a product with packages, with the pinned pnpm and the com
 
         const viewer = await within(
           'the link',
-          openLink(await webSocketChannel(new WebSocket(link[1])), [{ id: 'viewer', kind: 'output' }]),
+          openLink(await webSocketChannel(new WebSocket(link[1])), [
+            { id: 'viewer', kind: 'output' },
+            { id: 'driver', kind: 'input' },
+          ]),
           TICK_MS,
         )
         links.push(viewer)
@@ -238,6 +241,8 @@ await test('a build of a product with packages, with the pinned pnpm and the com
         }
         viewer.ports.viewer.subscribe(note)
         note()
+        // A build with a page waits for the player: the link client starts the time.
+        await viewer.ports.driver.submit({ type: 'time/set-running', payload: { running: true } })
         await waitFor(`the ticks (${node})`, () => (counts.length >= 4 ? true : undefined), TICK_MS)
         const steps = counts.slice(1).map((value, index) => value - (counts[index] ?? 0))
         assert.ok(

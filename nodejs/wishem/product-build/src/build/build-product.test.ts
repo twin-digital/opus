@@ -285,10 +285,14 @@ describe('buildProduct', () => {
     RUN_MS,
   )
 
-  /** Runs `node run.mjs` of a build until it prints the link line, calls `use`, and ends the process group. */
+  /**
+   * Runs `node run.mjs` of a build until it prints the link line, calls `inspect`, and ends the process group.
+   * With `play`, the link client sends `time/set-running` with `running` true first (a build with a page waits for the player).
+   */
   const running = async (
     folder: string,
     inspect: (link: RemoteLink, lines: string[]) => Promise<void>,
+    play = false,
   ): Promise<void> => {
     const child: ChildProcess = spawn(process.execPath, ['run.mjs', '--port', '0'], {
       cwd: folder,
@@ -320,8 +324,14 @@ describe('buildProduct', () => {
           })
         }
       })
-      const link = await openLink(await webSocketChannel(new WebSocket(linkUrl)), [{ id: 'viewer', kind: 'output' }])
+      const link = await openLink(await webSocketChannel(new WebSocket(linkUrl)), [
+        { id: 'viewer', kind: 'output' },
+        { id: 'input', kind: 'input' },
+      ])
       try {
+        if (play) {
+          await link.ports.input.submit({ type: 'time/set-running', payload: { running: true } })
+        }
         await inspect(link, output)
       } finally {
         link.close()
@@ -359,11 +369,15 @@ describe('buildProduct', () => {
       expect(files.some((file) => file.startsWith('scripts/'))).toBe(false)
       expect(construct).toContain('time/advance')
 
-      await running(build.folder, async (link) => {
-        const count = () =>
-          Number(new RegExp(`"${COUNT_FIELD}":(\\d+)`).exec(JSON.stringify(link.ports.viewer.read().store))?.[1] ?? 0)
-        await eventually('the count grows', () => count() > 0)
-      })
+      await running(
+        build.folder,
+        async (link) => {
+          const count = () =>
+            Number(new RegExp(`"${COUNT_FIELD}":(\\d+)`).exec(JSON.stringify(link.ports.viewer.read().store))?.[1] ?? 0)
+          await eventually('the count grows', () => count() > 0)
+        },
+        true,
+      )
     },
   )
 

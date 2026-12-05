@@ -4,7 +4,7 @@ import type { ChildProcess } from 'node:child_process'
 import { cp, mkdtemp, rm } from 'node:fs/promises'
 import { createServer } from 'node:net'
 import { tmpdir } from 'node:os'
-import { basename, join } from 'node:path'
+import { basename, delimiter, join } from 'node:path'
 import { openLink, webSocketChannel } from '@thrashplay/wishem-hub'
 import type { RemoteLink } from '@thrashplay/wishem-hub'
 import { reapWhenParentDies } from './reap.js'
@@ -35,6 +35,14 @@ export interface RunOptions {
   preload?: string
   /** Default: the limit of `exit`. */
   exitMs?: number
+  /** The Node.js binary that runs `run.mjs`. Default: `process.execPath`. */
+  node?: string
+}
+
+/** The Node.js binaries of the tests of real processes: `WISHEM_TEST_NODES` (separated by `path.delimiter`), or `process.execPath`. */
+export const testNodes = (): string[] => {
+  const nodes = (process.env.WISHEM_TEST_NODES ?? '').split(delimiter).filter((node) => node !== '')
+  return nodes.length === 0 ? [process.execPath] : nodes
 }
 
 const running: RunningProduct[] = []
@@ -43,7 +51,7 @@ const links: RemoteLink[] = []
 
 /** Runs `node run.mjs <args>` in the build folder, in its own process group. `cleanupRuns` ends the group. */
 export const runProduct = (folder: string, args: string[], options: RunOptions = {}): RunningProduct => {
-  const child = spawn(process.execPath, ['run.mjs', ...args], {
+  const child = spawn(options.node ?? process.execPath, ['run.mjs', ...args], {
     cwd: folder,
     detached: true,
     stdio: ['ignore', 'pipe', 'pipe'],

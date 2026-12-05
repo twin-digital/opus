@@ -98,7 +98,12 @@ const checkLoad = async (): Promise<never> => {
 const main = async () => {
   const { values } = parseArgs({
     args: process.argv.slice(2),
-    options: { port: { type: 'string' }, paused: { type: 'boolean' }, check: { type: 'boolean' } },
+    options: {
+      port: { type: 'string' },
+      paused: { type: 'boolean' },
+      godot: { type: 'boolean' },
+      check: { type: 'boolean' },
+    },
   })
   const port = values.port === undefined ? undefined : Number(values.port)
 
@@ -129,6 +134,7 @@ const main = async () => {
       root: import.meta.dirname,
       ...(port === undefined ? {} : { port }),
       paused: values.paused === true,
+      godot: values.godot === true,
       scripts,
       log: say,
     })

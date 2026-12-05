@@ -2,7 +2,7 @@
 import { createServer } from 'node:net'
 import { mkdir, readdir, readFile, rename, rm, writeFile } from 'node:fs/promises'
 import { join, resolve } from 'node:path'
-import { TIME_ID } from '@thrashplay/wishem-clock'
+import { TIME_ID, timeInputs } from '@thrashplay/wishem-clock'
 import type { TimePart } from '@thrashplay/wishem-clock'
 import { ModelError } from '@thrashplay/wishem-core'
 import { openLink, webSocketChannel } from '@thrashplay/wishem-hub'
@@ -12,7 +12,8 @@ import type { HubEvent, RemoteLink } from '@thrashplay/wishem-hub'
 import { afterEach, describe, expect, it } from 'vitest'
 import { RING, RING2, RING2_HASH, RING_HASH } from './asset-product.js'
 import { makeFixtureBuild } from './fixture-build.js'
-import { startProductProcess } from './product-process.js'
+import { PAGE_INPUT_SUFFIX, PAGE_PREFIX, PAGE_VIEW_SUFFIX } from '../link-ids.js'
+import { PLAYER_LINE, createPageTracker, startProductProcess } from './product-process.js'
 import type { ProductProcess } from './product-process.js'
 
 const TEST_MS = 30_000
@@ -61,10 +62,69 @@ const until = async (check: () => boolean, describeState: () => string, ms = WAI
 const connect = async (product: ProductProcess) => {
   const link = await openLink(await webSocketChannel(new WebSocket(product.linkUrl)), [
     { id: 'viewer', kind: 'output' },
+    { id: 'input', kind: 'input' },
   ])
   links.push(link)
   return link
 }
+
+/** Starts the time of a run that waits for the player. */
+const play = async (link: RemoteLink) => {
+  expect(await link.ports.input.submit(timeInputs.setRunning(true))).toMatchObject({ ok: true })
+}
+
+const PAGE_A = '00000000000000a1'
+const PAGE_B = '00000000000000b2'
+
+const pageView = (hex: string) => `${PAGE_PREFIX}-${hex}${PAGE_VIEW_SUFFIX}`
+const pageInput = (hex: string) => `${PAGE_PREFIX}-${hex}${PAGE_INPUT_SUFFIX}`
+
+/** Opens a link with the subsystems of a page, with the hex part `hex`. */
+const connectPage = async (product: ProductProcess, hex: string) => {
+  const link = await openLink(await webSocketChannel(new WebSocket(product.linkUrl)), [
+    { id: pageView(hex), kind: 'output' },
+    { id: pageInput(hex), kind: 'input' },
+  ])
+  links.push(link)
+  return link
+}
+
+const timeOf = (link: RemoteLink) => link.ports.viewer.read()[TIME_ID] as TimePart
+
+/** Resolves at the next `time/set-running` with `running` false that the hub applies. Gives its source. */
+const pausedBy = (link: RemoteLink, ms = 5000): Promise<string> =>
+  new Promise((resolve, reject) => {
+    const timer = setTimeout(() => {
+      reject(new Error('no pause'))
+    }, ms)
+    const off = link.ports.viewer.subscribe((event) => {
+      if (
+        event.type === 'applied' &&
+        event.input.type === 'time/set-running' &&
+        !(event.input.payload as { running: boolean }).running
+      ) {
+        clearTimeout(timer)
+        off()
+        resolve(event.input.source)
+      }
+    })
+  })
+
+/** Tells if the hub applied a `time/set-running` with `running` false after this call. */
+const watchPause = (link: RemoteLink): (() => boolean) => {
+  let seen = false
+  pausedBy(link).then(
+    () => {
+      seen = true
+    },
+    () => undefined,
+  )
+  return () => seen
+}
+
+/** The window in which a pause must not come (a pause comes in under 100 ms). */
+const NO_PAUSE_MS = 300
+const quiet = () => new Promise((resolve) => setTimeout(resolve, NO_PAUSE_MS))
 
 const portOf = (url: string) => Number(new URL(url).port)
 
@@ -89,6 +149,7 @@ describe('startProductProcess', () => {
     expect(lines).toEqual([
       'wishem: product fixture',
       'wishem: 4 component types, 1 entity',
+      PLAYER_LINE,
       `wishem: page at http://127.0.0.1:${String(port)}/`,
       `wishem: link at ws://127.0.0.1:${String(port)}/link`,
     ])
@@ -114,6 +175,7 @@ describe('startProductProcess', () => {
       link.ports.viewer.subscribe((event) => events.push(event))
 
       expect(Object.keys(link.ports.viewer.read())).toEqual(expect.arrayContaining([TIME_ID, 'store']))
+      await play(link)
       await until(
         () => events.some((event) => event.type === 'applied'),
         () => JSON.stringify(events),
@@ -161,8 +223,8 @@ describe('startProductProcess', () => {
     expect(lines).toContain('wishem: the time of the product starts paused')
   })
 
-  it('runs the time from the start without paused', { timeout: TEST_MS }, async () => {
-    const { product } = await start(await build())
+  it('runs the time from the start with no page and without paused', { timeout: TEST_MS }, async () => {
+    const { product } = await start(await build({ page: false }))
     const link = await connect(product)
 
     await until(
@@ -242,6 +304,292 @@ describe('startProductProcess', () => {
       expect(await isFree(port)).toBe(true)
     },
   )
+})
+
+describe('the start mode of the product process', () => {
+  const NO_TICK_MS = 1500
+  const SAMPLE_SCRIPTS = join(import.meta.dirname, '..', '..', '..', 'sample-product', 'scripts')
+
+  const hold = (): { promise: Promise<void>; release: () => void } => {
+    let release: () => void = () => undefined
+    const promise = new Promise<void>((resolve) => {
+      release = resolve
+    })
+    return { promise, release }
+  }
+
+  const countingScript = async (onStart: () => void): Promise<LoadedScript> => {
+    const [count] = await loadScripts(SAMPLE_SCRIPTS)
+    return {
+      ...count,
+      handlers: {
+        start: () => {
+          onStart()
+          return undefined
+        },
+      },
+    }
+  }
+
+  it(
+    'holds 0 ticks with running false for 1500 milliseconds and prints PLAYER_LINE',
+    { timeout: TEST_MS },
+    async () => {
+      const { product, lines } = await start(await build())
+      const link = await connect(product)
+
+      await new Promise((resolve) => setTimeout(resolve, NO_TICK_MS))
+
+      expect(timeOf(link)).toMatchObject({ ticks: 0, running: false })
+      expect(lines.indexOf(PLAYER_LINE)).toBe(2)
+      expect(lines[3]).toMatch(/^wishem: page at /)
+    },
+  )
+
+  it('prints the paused line and PLAYER_LINE with paused, in that order', { timeout: TEST_MS }, async () => {
+    const { lines } = await start(await build(), { paused: true })
+
+    expect(lines.slice(0, 5)).toEqual([
+      'wishem: product fixture',
+      'wishem: 4 component types, 1 entity',
+      'wishem: the time of the product starts paused',
+      PLAYER_LINE,
+      expect.stringMatching(/^wishem: page at /) as string,
+    ])
+  })
+
+  it('runs at once with godot and prints no PLAYER_LINE', { timeout: TEST_MS }, async () => {
+    const { product, lines } = await start(await build({ godot: true }), { godot: true })
+    const link = await connect(product)
+
+    expect(lines).not.toContain(PLAYER_LINE)
+    await until(
+      () => timeOf(link).ticks > 0,
+      () => JSON.stringify(timeOf(link)),
+      2500,
+    )
+  })
+
+  it('runs at once with no page and prints no PLAYER_LINE', { timeout: TEST_MS }, async () => {
+    const { product, lines } = await start(await build({ page: false }))
+    const link = await connect(product)
+
+    expect(lines).not.toContain(PLAYER_LINE)
+    await until(
+      () => timeOf(link).ticks > 0,
+      () => JSON.stringify(timeOf(link)),
+      2500,
+    )
+  })
+
+  it('starts the ticks when a page link sends time/set-running true', { timeout: TEST_MS }, async () => {
+    const { product } = await start(await build())
+    const page = await connectPage(product, PAGE_A)
+
+    expect(await page.ports[pageInput(PAGE_A)].submit(timeInputs.setRunning(true))).toMatchObject({ ok: true })
+
+    await until(
+      () => (page.ports[pageView(PAGE_A)].read()[TIME_ID] as TimePart).ticks > 0,
+      () => JSON.stringify(page.ports[pageView(PAGE_A)].read()[TIME_ID]),
+      2500,
+    )
+  })
+
+  it('pauses with the source product-process when the only page link closes', { timeout: TEST_MS }, async () => {
+    const { product } = await start(await build())
+    const watcher = await connect(product)
+    const page = await connectPage(product, PAGE_A)
+    await page.ports[pageInput(PAGE_A)].submit(timeInputs.setRunning(true))
+    const paused = pausedBy(watcher)
+
+    page.close()
+
+    expect(await paused).toBe('product-process')
+    expect(timeOf(watcher).running).toBe(false)
+  })
+
+  it('keeps the time when two page links are open and one closes', { timeout: TEST_MS }, async () => {
+    const { product } = await start(await build())
+    const watcher = await connect(product)
+    const first = await connectPage(product, PAGE_A)
+    const second = await connectPage(product, PAGE_B)
+    await first.ports[pageInput(PAGE_A)].submit(timeInputs.setRunning(true))
+    const paused = pausedBy(watcher)
+    const pausedNow = watchPause(watcher)
+
+    first.close()
+    await first.closed
+    await quiet()
+    expect(pausedNow()).toBe(false)
+    second.close()
+
+    expect(await paused).toBe('product-process')
+  })
+
+  it('does not count a link with the output test-viewer', { timeout: TEST_MS }, async () => {
+    const { product } = await start(await build())
+    const watcher = await connect(product)
+    const viewer = await openLink(await webSocketChannel(new WebSocket(product.linkUrl)), [
+      { id: 'test-viewer', kind: 'output' },
+    ])
+    links.push(viewer)
+    const page = await connectPage(product, PAGE_A)
+    await page.ports[pageInput(PAGE_A)].submit(timeInputs.setRunning(true))
+    const paused = pausedBy(watcher)
+
+    page.close()
+
+    expect(await paused).toBe('product-process')
+  })
+
+  it('does not pause a time of a client with no page ID after a refused hello', { timeout: TEST_MS }, async () => {
+    const { product } = await start(await build())
+    const client = await connect(product)
+    await play(client)
+    const pausedNow = watchPause(client)
+
+    // The view attaches, then the hub refuses the input ID 'clock' as in use.
+    const refused: unknown = await openLink(await webSocketChannel(new WebSocket(product.linkUrl)), [
+      { id: pageView(PAGE_A), kind: 'output' },
+      { id: 'clock', kind: 'input' },
+    ]).catch((error: unknown) => error)
+    await quiet()
+    expect(refused).toBeInstanceOf(Error)
+    expect(pausedNow()).toBe(false)
+  })
+
+  it('does not pause with godot when the last page link closes', { timeout: TEST_MS }, async () => {
+    const { product } = await start(await build({ godot: true }), { godot: true })
+    const client = await connect(product)
+    const page = await connectPage(product, PAGE_A)
+    const pausedNow = watchPause(client)
+
+    page.close()
+    await page.closed
+    await quiet()
+
+    expect(pausedNow()).toBe(false)
+  })
+
+  it(
+    'counts only a view with 16 hexadecimal digits and the input of the same digits',
+    { timeout: TEST_MS },
+    async () => {
+      const { product } = await start(await build())
+      const watcher = await connect(product)
+      const decoy = async (ids: [string, string]) => {
+        const link = await openLink(await webSocketChannel(new WebSocket(product.linkUrl)), [
+          { id: ids[0], kind: 'output' },
+          { id: ids[1], kind: 'input' },
+        ])
+        links.push(link)
+      }
+      await decoy([
+        `${PAGE_PREFIX}-zzzzzzzzzzzzzzzz${PAGE_VIEW_SUFFIX}`,
+        `${PAGE_PREFIX}-zzzzzzzzzzzzzzzz${PAGE_INPUT_SUFFIX}`,
+      ])
+      await decoy([pageView('00000000000000c3'), 'test-input-1'])
+      await decoy([pageView('00000000000000d4'), pageInput('00000000000000e5')])
+      await decoy(['test-viewer', 'test-input-2'])
+      const page = await connectPage(product, PAGE_A)
+      await page.ports[pageInput(PAGE_A)].submit(timeInputs.setRunning(true))
+      const paused = pausedBy(watcher)
+
+      page.close()
+
+      expect(await paused).toBe('product-process')
+    },
+  )
+
+  it('sends no pause when a page closes while close() waits for update/start', { timeout: TEST_MS }, async () => {
+    const held = hold()
+    const { product } = await start(await build(), { holdScriptsStart: held.promise })
+    const page = await connectPage(product, PAGE_A)
+    const watcher = await connect(product)
+    await page.ports[pageInput(PAGE_A)].submit(timeInputs.setRunning(true))
+    const inputs: string[] = []
+    watcher.ports.viewer.subscribe((event) => {
+      if (event.type === 'applied') {
+        inputs.push(`${event.input.type}:${event.input.source}`)
+      }
+    })
+
+    const closing = product.close()
+    page.close()
+    await page.closed
+    await quiet()
+    held.release()
+    await closing
+
+    expect(inputs.filter((input) => input.endsWith(':product-process'))).toEqual([])
+  })
+
+  it('submits no pause when a page closes and a client already paused the time', { timeout: TEST_MS }, async () => {
+    const { product } = await start(await build())
+    const watcher = await connect(product)
+    const page = await connectPage(product, PAGE_A)
+    await page.ports[pageInput(PAGE_A)].submit(timeInputs.setRunning(true))
+    expect(await watcher.ports.input.submit(timeInputs.setRunning(false))).toMatchObject({ ok: true })
+    const sources: string[] = []
+    watcher.ports.viewer.subscribe((event) => {
+      if (event.type === 'applied' && event.input.type === 'time/set-running') {
+        sources.push(event.input.source)
+      }
+    })
+
+    page.close()
+    await page.closed
+    await quiet()
+
+    expect(sources).toEqual([])
+  })
+
+  it('applies a start of a page link before update/start and runs start one time', { timeout: TEST_MS }, async () => {
+    let starts = 0
+    const held = hold()
+    const { product } = await start(await build(), {
+      scripts: [await countingScript(() => starts++)],
+      holdScriptsStart: held.promise,
+    })
+    const page = await connectPage(product, PAGE_A)
+    expect(await page.ports[pageInput(PAGE_A)].submit(timeInputs.setRunning(true))).toMatchObject({ ok: true })
+    expect(starts).toBe(0)
+    expect((page.ports[pageView(PAGE_A)].read()[TIME_ID] as TimePart).ticks).toBe(0)
+
+    held.release()
+
+    await until(
+      () => (page.ports[pageView(PAGE_A)].read()[TIME_ID] as TimePart).ticks > 0,
+      () => JSON.stringify(page.ports[pageView(PAGE_A)].read()[TIME_ID]),
+      2500,
+    )
+    expect(starts).toBe(1)
+  })
+
+  it('pauses when a page link starts and closes before update/start', { timeout: TEST_MS }, async () => {
+    let starts = 0
+    const held = hold()
+    const { product } = await start(await build(), {
+      scripts: [await countingScript(() => starts++)],
+      holdScriptsStart: held.promise,
+    })
+    const watcher = await connect(product)
+    const page = await connectPage(product, PAGE_A)
+    await page.ports[pageInput(PAGE_A)].submit(timeInputs.setRunning(true))
+    const paused = pausedBy(watcher)
+
+    page.close()
+    expect(await paused).toBe('product-process')
+    expect(starts).toBe(0)
+    held.release()
+    await until(
+      () => starts === 1,
+      () => String(starts),
+    )
+
+    expect(timeOf(watcher).running).toBe(false)
+    expect(starts).toBe(1)
+  })
 })
 
 describe('the manifest and the model of the product process', () => {
@@ -337,6 +685,7 @@ describe('the clock and the scripts of the product process', () => {
     const { product } = await start(await build(), { scripts })
     const link = await connect(product)
 
+    await play(link)
     await until(
       () => Number(countOf(link)) > 0,
       () => JSON.stringify(countOf(link)),
@@ -364,6 +713,7 @@ describe('the clock and the scripts of the product process', () => {
     const { product, lines } = await start(await build(), { scripts: [failing] })
     const link = await connect(product)
 
+    await play(link)
     await until(
       () => lines.includes('wishem: the script Boom failed at the event time/advance: boom'),
       () => lines.join('\n'),
@@ -378,6 +728,7 @@ describe('the clock and the scripts of the product process', () => {
     const { product } = await start(await build())
     const link = await connect(product)
 
+    await play(link)
     await until(
       () => (link.ports.viewer.read()[TIME_ID] as TimePart).ticks > 2,
       () => JSON.stringify(link.ports.viewer.read()[TIME_ID]),
@@ -387,7 +738,7 @@ describe('the clock and the scripts of the product process', () => {
   })
 
   it('uses the step of product.json', { timeout: TEST_MS }, async () => {
-    const { product } = await start(await build({ stepMs: 100_000 }))
+    const { product } = await start(await build({ stepMs: 100_000, page: false }))
     const link = await connect(product)
 
     await new Promise((resolve) => setTimeout(resolve, 700))
@@ -556,5 +907,46 @@ describe('the bytes of the product process', () => {
 
     expect((await get(product, '/model/assets/ring.png')).status).toBe(404)
     expect((await get(product, '/bytes.json')).status).toBe(404)
+  })
+})
+
+describe('the page tracker of the product process', () => {
+  const ids = (...hexes: string[]) => hexes.flatMap((hex) => [pageView(hex), pageInput(hex)])
+
+  it('pauses when the last page closed and no page is open now', () => {
+    const tracker = createPageTracker()
+    tracker.change(ids(PAGE_A))
+    tracker.change([])
+
+    expect(tracker.takePause(true)).toBe(true)
+    expect(tracker.takePause(true)).toBe(false)
+  })
+
+  it('keeps the time when a page opened after the last page closed', () => {
+    const tracker = createPageTracker()
+    tracker.change(ids(PAGE_A))
+    tracker.change([])
+    tracker.change(ids(PAGE_B))
+
+    expect(tracker.takePause(true)).toBe(false)
+  })
+
+  it('pauses when the second page closes after the first page closed and the second opened', () => {
+    const tracker = createPageTracker()
+    tracker.change(ids(PAGE_A))
+    tracker.change([])
+    tracker.change(ids(PAGE_B))
+    tracker.takePause(true)
+    tracker.change([])
+
+    expect(tracker.takePause(true)).toBe(true)
+  })
+
+  it('does not pause when the time is not running', () => {
+    const tracker = createPageTracker()
+    tracker.change(ids(PAGE_A))
+    tracker.change([])
+
+    expect(tracker.takePause(false)).toBe(false)
   })
 })
