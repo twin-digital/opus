@@ -45,6 +45,9 @@ const PACKAGES_URL = 'http://127.0.0.1:4199'
 // The workbench with the sample product, the entity with a Sprite component, and the wish box adapter (`--type-panel`).
 const TYPE_PANEL_URL = 'http://127.0.0.1:4200'
 
+// The workbench with the sample product and the wish box adapter, for the test of the stage fit (`--stage-fit`).
+const STAGE_FIT_URL = 'http://127.0.0.1:4201'
+
 const server = (command: string, url: string, timeout?: number) => ({
   name: command.replace(/^node scripts\/e2e-server\.ts\s*(--)?/, '') || 'workbench',
   command,
@@ -87,6 +90,7 @@ export default defineConfig({
     server('node scripts/e2e-server.ts --write-tools', WRITE_TOOLS_URL),
     server('node scripts/e2e-server.ts --wish-box', WISH_BOX_URL),
     server('node scripts/e2e-server.ts --type-panel', TYPE_PANEL_URL),
+    server('node scripts/e2e-server.ts --stage-fit', STAGE_FIT_URL),
     server('node scripts/e2e-server.ts --packages', PACKAGES_URL),
   ].filter((entry) => wanted.length === 0 || wanted.includes(entry.name)),
   expect: {
@@ -230,6 +234,15 @@ export default defineConfig({
       use: {
         ...devices['Desktop Chrome'],
         baseURL: WISH_BOX_URL,
+        connectOptions: { wsEndpoint, exposeNetwork: '<loopback>' },
+      },
+    },
+    {
+      name: 'stage-fit',
+      testMatch: 'stage-fit.guide.spec.ts',
+      use: {
+        ...devices['Desktop Chrome'],
+        baseURL: STAGE_FIT_URL,
         connectOptions: { wsEndpoint, exposeNetwork: '<loopback>' },
       },
     },
