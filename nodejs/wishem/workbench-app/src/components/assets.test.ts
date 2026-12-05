@@ -95,6 +95,70 @@ describe('assetUses', () => {
   })
 })
 
+describe('assetUses of an asset-list field', () => {
+  const generator = (fields: Record<string, string | string[]>) => ({
+    id: 'c_generator',
+    type: 'ct_generator',
+    enabled: true,
+    fields,
+  })
+  const withList: ComponentTypeDefinition[] = [
+    ...definitions,
+    { id: 'ct_generator', label: 'Generator', fields: [{ id: 'fld_outputs', label: 'outputs', type: 'asset-list' }] },
+  ]
+
+  it('counts each item of a list', () => {
+    const uses = assetUses(
+      model({
+        definitions: withList,
+        entities: [entity('e_1', [generator({ fld_outputs: ['a_one', 'a_two'] })])],
+      }),
+    )
+    expect(uses.get('a_one')).toBe(1)
+    expect(uses.get('a_two')).toBe(1)
+  })
+
+  it('counts one list item and one asset value as two uses', () => {
+    const uses = assetUses(
+      model({
+        definitions: withList,
+        entities: [
+          entity('e_1', [generator({ fld_outputs: ['a_one'] })]),
+          entity('e_2', [sprite({ [FIRST]: 'a_one' })]),
+        ],
+      }),
+    )
+    expect(uses.get('a_one')).toBe(2)
+  })
+
+  it('counts the list of a component of an asset', () => {
+    const uses = assetUses(
+      model({ definitions: withList, assets: [asset('a_x', [generator({ fld_outputs: ['a_one'] })])] }),
+    )
+    expect(uses.get('a_one')).toBe(1)
+  })
+
+  it('counts nothing for an empty list, and nothing for a value that is not a list', () => {
+    const uses = assetUses(
+      model({
+        definitions: withList,
+        entities: [
+          entity('e_1', [generator({ fld_outputs: [] })]),
+          entity('e_2', [generator({ fld_outputs: 'a_one' })]),
+        ],
+      }),
+    )
+    expect(uses.size).toBe(0)
+  })
+
+  it('counts an item that is a key of Object.prototype', () => {
+    const uses = assetUses(
+      model({ definitions: withList, entities: [entity('e_1', [generator({ fld_outputs: ['constructor'] })])] }),
+    )
+    expect(uses.get('constructor')).toBe(1)
+  })
+})
+
 describe('assetLabel', () => {
   it('joins the labels of the components in their order', () => {
     const value = asset('a_1', [

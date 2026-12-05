@@ -42,6 +42,9 @@ const WISH_BOX_URL = 'http://127.0.0.1:4198'
 // The workbench with the sample product, the entity with a Sprite component, and the wish box adapter (`--type-panel`).
 const TYPE_PANEL_URL = 'http://127.0.0.1:4200'
 
+// The workbench with the fixture of a list of assets (`--asset-list`).
+const ASSET_LIST_URL = 'http://127.0.0.1:4202'
+
 const server = (command: string, url: string, timeout?: number) => ({
   name: command.replace(/^node scripts\/e2e-server\.ts\s*(--)?/, '') || 'workbench',
   command,
@@ -84,6 +87,7 @@ export default defineConfig({
     server('node scripts/e2e-server.ts --write-tools', WRITE_TOOLS_URL),
     server('node scripts/e2e-server.ts --wish-box', WISH_BOX_URL),
     server('node scripts/e2e-server.ts --type-panel', TYPE_PANEL_URL),
+    server('node scripts/e2e-server.ts --asset-list', ASSET_LIST_URL),
   ].filter((entry) => wanted.length === 0 || wanted.includes(entry.name)),
   expect: {
     // The default of Playwright, stated because the design requires it.
@@ -235,6 +239,15 @@ export default defineConfig({
       use: {
         ...devices['Desktop Chrome'],
         baseURL: TYPE_PANEL_URL,
+        connectOptions: { wsEndpoint, exposeNetwork: '<loopback>' },
+      },
+    },
+    {
+      name: 'asset-list',
+      testMatch: 'asset-list.guide.spec.ts',
+      use: {
+        ...devices['Desktop Chrome'],
+        baseURL: ASSET_LIST_URL,
         connectOptions: { wsEndpoint, exposeNetwork: '<loopback>' },
       },
     },

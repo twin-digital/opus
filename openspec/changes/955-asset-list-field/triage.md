@@ -8,3 +8,12 @@ T3-I1 | I | model-contract.md says eight field types, the table has nine | fixed
 T3-I2 | I | query test with a one-item list cannot tell one use per list from one per item | fixed | list of two assets in the test; re-review 0 findings
 T3-M1 | M | requires sentence of model-contract.md has no pinning test | fixed | test added
 T3-M2 | M | requires description in schemas.ts has no pinning test | fixed | test added
+T4-I1 | I | focus after Remove tested for the first item only | fixed | tests for middle and last item; re-review 0 findings
+T4-I2 | I | no ProductPanel test tells the model of the panel from the other model | fixed | two-model test; re-review 0 findings
+T4-M1 | M | list with a repeated ID has a duplicate React key | fixed | key holds the index; test added
+T4-M2 | M | e2e test guesses the model folder by the newest creation time | deferred | follow-up (lead makes the issue)
+T4-M3 | M | step 11 check of the third item can pass early | fixed | check moved after the hold point
+T4-I3 | I | test timeout 468 s far from the sum of the wait limits | fixed | WAIT 4 s, timeout 216 s; re-review 2 passes
+T4-M4 | M | several waits of the e2e spec had no own limit | fixed | within helper and timeout options
+T4-M5 | M | a timed-out connect leaves its WebSocket open | deferred | follow-up (lead makes the issue)
+T4-M6 | M | evaluate calls in expect.poll have no own timeout, the poll bounds them | deferred | follow-up (lead makes the issue)

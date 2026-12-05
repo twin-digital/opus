@@ -1,6 +1,8 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState, type KeyboardEvent } from 'react'
 import { Button } from './Button.js'
+import type { AssetOption } from './asset-list-field.js'
 import { shortId } from './entity-name.js'
+import { Thumbnail } from './Thumbnail.js'
 import type { FieldDefinition, FieldValue, Id } from '@thrashplay/wishem-core'
 
 export type ChangeOutcome = { saved: true } | { saved: false; reason: string }
@@ -50,9 +52,13 @@ export interface FieldRowProps {
    * The state of the value of a `component` field and of an `asset` field.
    */
   reference?: ReferenceState
+  /** The assets that an `asset-list` field can name, and the text and the image of each item. */
+  assets?: readonly AssetOption[]
+  /** The address of the bytes of a hash, for the thumbnails of an `asset-list` field. */
+  bytesUrl?: (hash: string) => string
   /** With no value, the control is disabled. */
   onChange?: (value: FieldValue) => Promise<ChangeOutcome>
-  /** The changes of a `reference-list` field. With no value, the list control is disabled. */
+  /** The changes of a `reference-list` field and of an `asset-list` field. With no value, the list control is disabled. */
   onListChange?: (change: ListChange) => Promise<ChangeOutcome>
   /** With no value, the button Clear is disabled. */
   onClear?: () => Promise<ChangeOutcome>
@@ -72,6 +78,11 @@ const NOT_A_NUMBER = 'Type a number.'
 const controlClass =
   'min-w-0 rounded-sm border border-control-border bg-surface px-2 py-1 text-control text-fg focus-visible:outline-2 focus-visible:outline-accent disabled:text-fg-muted'
 
+/** The address of a row with no `bytesUrl`: the thumbnail shows `not shown`. */
+const noBytes = (): string => {
+  throw new Error('No address for the bytes.')
+}
+
 /** The name and the short ID of an option text such as `Card · e_2a3b4c5d`. */
 const splitText = (text: string) => {
   const cut = text.lastIndexOf(' · ')
@@ -84,6 +95,8 @@ export const FieldRow = ({
   value,
   options = [],
   groups = [],
+  assets = [],
+  bytesUrl,
   reference,
   onChange,
   onListChange,
@@ -219,7 +232,10 @@ export const FieldRow = ({
   const busy = saving ? true : undefined
   const disabled = !onChange || saving
   const items = Array.isArray(value) ? (value as readonly Id[]) : []
-  const available = options.filter((option) => !items.includes(option.id))
+  const isAssets = field.type === 'asset-list'
+  const isList = isAssets || field.type === 'reference-list'
+  const choices: readonly ReferenceOption[] = isAssets ? assets : options
+  const available = choices.filter((option) => !items.includes(option.id))
   const picked = available.some((option) => option.id === pick) ? pick : (available[0]?.id ?? '')
 
   const changeList = (change: ListChange, next: FocusPlan) => {
@@ -309,7 +325,7 @@ export const FieldRow = ({
         className='size-4 accent-maker focus-visible:outline-2 focus-visible:outline-accent'
       />
     )
-  } else if (field.type === 'reference-list') {
+  } else if (isList) {
     const listDisabled = !onListChange || saving
     control = (
       <div
@@ -328,19 +344,26 @@ export const FieldRow = ({
         {items.length > 0 && (
           <ul className='grid gap-1'>
             {items.map((item, index) => {
-              const option = options.find((candidate) => candidate.id === item)
-              const { name, short } = splitText(option?.text ?? item)
+              const option = choices.find((candidate) => candidate.id === item)
+              const known = assets.find((candidate) => candidate.id === item)
+              const label = option?.text ?? (isAssets ? shortId(item) : item)
+              const { name, short } = splitText(label)
               return (
-                <li key={item} data-item className='flex items-center justify-between gap-3'>
-                  <span className='flex min-w-0 items-baseline gap-2'>
-                    <span className='min-w-0 text-ui break-words text-fg'>{name}</span>
-                    {short !== '' && (
-                      <span className='font-mono text-label font-medium text-fg-muted uppercase'>{short}</span>
+                <li key={`${index}:${item}`} data-item className='flex items-center justify-between gap-3'>
+                  <span className={`flex min-w-0 gap-2 ${isAssets ? 'items-center' : 'items-baseline'}`}>
+                    {isAssets && (
+                      <Thumbnail hash={known?.hash} bytesUrl={bytesUrl ?? noBytes} initial={known?.initial} />
                     )}
+                    <span className='flex min-w-0 flex-wrap items-baseline gap-x-2'>
+                      <span className='min-w-0 text-ui break-words text-fg'>{name}</span>
+                      {short !== '' && (
+                        <span className='font-mono text-label font-medium text-fg-muted uppercase'>{short}</span>
+                      )}
+                    </span>
                   </span>
                   <span className='shrink-0'>
                     <Button
-                      accessibleName={`Remove ${option?.text ?? item}`}
+                      accessibleName={`Remove ${label}`}
                       disabled={listDisabled}
                       focusableWhenDisabled
                       onClick={() => {
@@ -501,17 +524,11 @@ export const FieldRow = ({
   return (
     <div className='@container'>
       <div className='grid grid-cols-[auto_1fr] items-center gap-x-3 gap-y-1 px-4 py-2 @lg:grid-cols-[8rem_5rem_minmax(0,1fr)]'>
-        <label
-          id={`${id}-label`}
-          htmlFor={field.type === 'reference-list' ? undefined : id}
-          className='min-w-0 text-ui break-words text-fg'
-        >
+        <label id={`${id}-label`} htmlFor={isList ? undefined : id} className='min-w-0 text-ui break-words text-fg'>
           {field.label}
         </label>
         <span className='font-mono text-label font-medium text-fg-muted uppercase'>{field.type}</span>
-        <div
-          className={`col-span-2 flex min-w-0 gap-3 @lg:col-span-1 ${field.type === 'reference-list' ? 'items-start' : 'items-center'}`}
-        >
+        <div className={`col-span-2 flex min-w-0 gap-3 @lg:col-span-1 ${isList ? 'items-start' : 'items-center'}`}>
           {control}
           <span className='shrink-0'>
             <Button
@@ -524,7 +541,7 @@ export const FieldRow = ({
             </Button>
           </span>
           {saving && <span className='font-mono text-label font-medium text-fg-muted uppercase'>Saving</span>}
-          {value === undefined && !saving && field.type !== 'reference' && field.type !== 'reference-list' && (
+          {value === undefined && !saving && field.type !== 'reference' && !isList && (
             <span className='font-mono text-label font-medium whitespace-nowrap text-fg-muted uppercase'>no value</span>
           )}
         </div>
