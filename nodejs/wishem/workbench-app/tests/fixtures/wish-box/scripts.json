@@ -246,5 +246,24 @@
       }
     ],
     "reply": "The iron ring sprite is on the stage."
+  },
+  "make a long reply": {
+    "calls": [
+      {
+        "tool": "reply",
+        "arguments": {
+          "text": "The wish did not say how this part works, so the reply names a plain choice and keeps it short for the test of the dock. The wish did not say how this part works, so the reply names a plain choice and keeps it short for the test of the dock. The wish did not say how this part works, so the reply names a plain choice and keeps it short for the test of the dock. ",
+          "changes": [],
+          "assumptions": [
+            "The wish did not say how this part works, so the reply names a plain choice and keeps it short for the test of the dock. The wish did not say how this part works, so the reply names a plain choice and keeps it short for the test of the dock. ",
+            "The wish did not say how this part works, so the reply names a plain choice and keeps it short for the test of the dock. The wish did not say how this part works, so the reply names a plain choice and keeps it short for the test of the dock. ",
+            "The wish did not say how this part works, so the reply names a plain choice and keeps it short for the test of the dock. The wish did not say how this part works, so the reply names a plain choice and keeps it short for the test of the dock. ",
+            "The wish did not say how this part works, so the reply names a plain choice and keeps it short for the test of the dock. The wish did not say how this part works, so the reply names a plain choice and keeps it short for the test of the dock. ",
+            "The wish did not say how this part works, so the reply names a plain choice and keeps it short for the test of the dock. The wish did not say how this part works, so the reply names a plain choice and keeps it short for the test of the dock. ",
+            "The wish did not say how this part works, so the reply names a plain choice and keeps it short for the test of the dock. The wish did not say how this part works, so the reply names a plain choice and keeps it short for the test of the dock. "
+          ]
+        }
+      }
+    ]
   }
 }
