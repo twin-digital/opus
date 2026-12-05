@@ -8,6 +8,6 @@ Resume point of the sublead loop. One line for each step.
 | Task | Status | Head     | Notes                                                                                                      |
 | ---- | ------ | -------- | ---------------------------------------------------------------------------------------------------------- |
 | 1    | done   | 9f479cb0 | reviewed, 1 Minor deferred (T1-M1); core build, typecheck, lint, test pass                                 |
-| 2    | done   | pending  | 6 findings (5 fixed, M2 escalated as spec gap); gaps of the implementer in .superpowers/T2-implementer.txt |
-| 3    | done   | pending  | 5 Minor, 4 deferred, M1 escalated as spec gap                                                              |
-| 4    | done   | pending  | 3 Minor: M1 deferred, M2 fixed, M3 escalated as plan gap                                                   |
+| 2    | done   | 0b829c1c | 6 findings (5 fixed, M2 escalated as spec gap); gaps of the implementer in .superpowers/T2-implementer.txt |
+| 3    | done   | 4b68dcaf | 5 Minor, 4 deferred, M1 escalated as spec gap                                                              |
+| 4    | done   | a94a78be | 3 Minor: M1 deferred, M2 fixed, M3 escalated as plan gap                                                   |
