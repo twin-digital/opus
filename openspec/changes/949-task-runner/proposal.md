@@ -19,11 +19,10 @@ A script cannot do work outside the construct. A handler is synchronous and pure
 - A stop (`tasks/stop`), the time limit, and an error each end the task with the error and no writes.
 - Decision of question 1 of #948: the default time limit is 120 seconds. `task(handler, { timeLimit })` sets 1 to 3600 seconds.
 - Decision of question 3 of #948: each progress message that the runner sends is an input `tasks/progress` in the record. The runner sends at most one for each task in each second. The last message wins.
-- A rewind and a replay never run a task again. After a rewind and at the attach of the runner, a `working` task that no runner runs becomes `interrupted`.
+- A rewind and a replay never run a task again. After a rewind, and at a start from a record, a `working` task that no runner runs becomes `interrupted`. The runner attaches before `update/start`, so a task on `start` runs at each start.
 - `bytes.put` stores the bytes and adds the entry to the byte index before the task result can refer to the hash.
-- A task runs in the workbench construct (in the workbench script process), in a product construct process of the workbench, and in the construct process of a product build.
-- **BREAKING (private packages only)**: the workbench script process gets `--allow-net` on Node.js 25 or later, so a workbench task can use the network.
-- The architecture document shows the services on the network that a task calls.
+- A task runs in the workbench construct, in a product construct of the workbench, and in a product build. In each place, the task code runs in a **task process**: a child process with the permission model and `--allow-net` on Node.js 25 or later, with no link and no connection to the hub. The workbench script process keeps no network (#885).
+- The architecture document shows the task processes and the services on the network that a task calls.
 
 ## Capabilities
 
@@ -34,13 +33,16 @@ A script cannot do work outside the construct. A handler is synchronous and pure
 ### Modified Capabilities
 
 - `wishem/scripts/script-contract`: `task()`, the task handler, its context, the warning, and the value import of `task`.
-- `wishem/workbench/workbench-scripts`: the workbench script process runs tasks and has the network.
-- `wishem/workbench/construct-manager`: `scriptProcessOptions` adds `--allow-net` for the workbench script process, and a product construct process runs tasks.
-- `wishem/distribution/product-build`: the bundle resolves the import of `task`, and a product build runs tasks.
-- `wishem/architecture/diagrams`: the diagrams show the services on the network of a task.
+- `wishem/update/update-subsystem`: the input type `tasks/result`, the fields `marks` and `taskResult` of the part `update`, the mark of a task for `update/send`, and the refusal of a second `update/send`.
+- `wishem/workbench/workbench-scripts`: the script host runs workbench tasks in its task process.
+- `wishem/workbench/construct-manager`: the task process, `--allow-net` for a process with the option `net`, and the tasks of a product construct.
+- `wishem/distribution/product-build`: the bundle resolves the import of `task`.
+- `wishem/distribution/product-process`: a product build runs its tasks in `construct.mjs --tasks`, and serves the bytes of a task from memory.
+- `wishem/architecture/diagrams`: the diagrams show the task processes and the services on the network of a task.
 
 ## Impact
 
 - `scripts`, `update`, `construct-manager`, `product-build`, `workbench-app`, and `docs-check` (the architecture document). The secrets, the tools of a view, out of date, and the guide topic are not in this change.
 - The tests use the local HTTP service `@thrashplay/wishem-fake-image-service` of #956. #956 merges before Task 4 of this change starts.
+- #1264 adds `changed` from a task result, the path, and the cycle.
 - No new package and no new dependency between packages, except development dependencies on the fake image service.

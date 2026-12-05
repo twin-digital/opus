@@ -35,14 +35,3 @@ In a project, the bundle of `construct.mjs` SHALL resolve an import of a product
 
 - **WHEN** a product package, not a product script, imports `@thrashplay/wishem-scripts`
 - **THEN** the build stops, as for each other import that is not of the product
-
-## ADDED Requirements
-
-### Requirement: A product build runs its tasks
-
-The construct process of a product build SHALL run the tasks of the product scripts. `bytes.put` SHALL keep the bytes in the memory of the construct process for the life of the process, add the entry to the byte index, and write no file. The link and the page SHALL serve those bytes at `/bytes/<hash>`.
-
-#### Scenario: A build with a task
-
-- **WHEN** the end user runs `node run.mjs` of a build whose product script has a task that fetches a PNG from the local service, and a client sends its custom event through the link
-- **THEN** the service logs one request, the field holds the hash, `/bytes/<hash>` gives the PNG, and the build folder has no new file

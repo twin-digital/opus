@@ -1,56 +1,10 @@
 # Spec Delta
 
-## MODIFIED Requirements
-
-### Requirement: The workbench script process runs with the permission model
-
-The workbench script process SHALL run with the options of `scriptProcessOptions(folder, { link: false, net: true })`: the read paths of "Each process that loads product scripts runs with the permission model" (`wishem/workbench/construct-manager`) with the scripts folder, no write, no child process, no worker thread, and no variable of the workbench process. On Node.js 25 or later, the process SHALL get `--allow-net`, so a workbench task can use the network.
-
-#### Scenario: A script reads a file of the model folder
-
-- **WHEN** a workbench script reads the `state.json` of the model folder of the workbench
-- **THEN** the handler fails with a message that holds `ERR_ACCESS_DENIED`, and the part `update` holds the fault
-
-#### Scenario: A script reads a secret file
-
-- **WHEN** a workbench script reads a file in a temporary folder that the test made, outside the read paths
-- **THEN** the handler fails with a message that holds `ERR_ACCESS_DENIED`
-
-#### Scenario: A script writes a file
-
-- **WHEN** a workbench script writes a file in the scripts folder
-- **THEN** the handler fails with a message that holds `ERR_ACCESS_DENIED`, and the file does not exist
-
-#### Scenario: A script starts a process or a worker
-
-- **WHEN** a workbench script calls `spawnSync` or creates a `Worker`
-- **THEN** the handler fails with a message that holds `ERR_ACCESS_DENIED`
-
-#### Scenario: A script reads a variable of the workbench process
-
-- **WHEN** the workbench process has the variable `WISHEM_TEST_SECRET`, and a workbench script copies `process.env.WISHEM_TEST_SECRET` into a field
-- **THEN** the field has no value
-
-#### Scenario: A script opens a connection
-
-- **WHEN** a workbench script opens a TCP connection to a server of the test on loopback and listens to the event `error` of the socket
-- **THEN** the server gets the connection on Node.js 24 and on Node.js 25 or later, and the socket has no `ERR_ACCESS_DENIED`
-
-#### Scenario: A task opens a connection
-
-- **WHEN** a workbench task fetches a URL of a server of the test on loopback
-- **THEN** the server gets the request, and the task result holds the answer
-
-#### Scenario: The flags for each version of Node.js
-
-- **WHEN** `scriptProcessOptions` runs with `link` `false` and `net` `true` for the version `24.16.0` and for the version `26.1.0`
-- **THEN** only the flags for `26.1.0` have `--allow-net`
-
 ## ADDED Requirements
 
-### Requirement: A workbench task runs in the workbench script process
+### Requirement: A workbench task runs in the task process of the script host
 
-The task runner of the workbench construct SHALL run each workbench task in the workbench script process, with the code of the version of its mark, and SHALL NOT load the code in the workbench process. `bytes.put` SHALL store the bytes in the hidden store and the byte index of each store of the workbench construct (`store`, and with a product also `product`). `bytes.get` SHALL read the hidden stores. The terminal SHALL show one line when a task starts and one when it ends.
+The script host SHALL run each workbench task in its task process (see "A task runs only in a task process" in `wishem/workbench/construct-manager`), with the code of the digest of its mark. The workbench process SHALL NOT load the code. `attachScriptHost` SHALL attach the task runner before `update/start`. The terminal SHALL show one line when a task starts and one when it ends.
 
 #### Scenario: A workbench task with the network
 
@@ -59,14 +13,32 @@ The task runner of the workbench construct SHALL run each workbench task in the 
 
 #### Scenario: A handler call during a task
 
-- **WHEN** a task waits for the service, and the clock sends ticks
-- **THEN** each tick applies in its call limit, and the task result applies later
+- **WHEN** a task waits for the service at a hold point, and a client sends `store/set-field` for a mapped field of a component whose script has a handler of `changed`
+- **THEN** the input applies in its call limit, the handler of `changed` writes, and the task result applies after the release
 
-### Requirement: A task of a script process that stops fails
+### Requirement: The bytes of a workbench task go to each store of the workbench construct
 
-When the workbench script process goes down while a task works, the runner SHALL send a task result with the error of the failure of the process for each task that it runs.
+`bytes.put` of a workbench task SHALL store the bytes in the hidden store and the byte index of each store of the workbench construct (`store`, and with a product also `product`). A put SHALL wait until the workbench construct exists. `bytes.get` SHALL read the hidden stores.
 
-#### Scenario: The script process ends during a task
+#### Scenario: A task on start
 
-- **WHEN** a task works, and the workbench script process ends with a signal
-- **THEN** the entry of the task is `failed`, and its error names the end of the workbench script process
+- **WHEN** a workbench script has `start: task(...)` that puts bytes and returns `{ image: hash }`, and the workbench starts
+- **THEN** the task runs one time, the field holds the hash, and the entry is `idle`
+
+### Requirement: The workbench script process keeps no network
+
+The workbench script process SHALL run no task and SHALL get no `--allow-net`, also when the workbench runs tasks.
+
+#### Scenario: The workbench script process keeps no network
+
+- **WHEN** the workbench runs a task on Node.js 26
+- **THEN** the flags of the workbench script process hold no `--allow-net`, and a workbench script that opens a TCP connection still gets `ERR_ACCESS_DENIED`
+
+### Requirement: A task of a task process that stops fails
+
+When the task process of the script host goes down while a task works, the runner SHALL send a task result with the error of the failure of the process for each task that it runs. The workbench script process and the handlers SHALL NOT be affected.
+
+#### Scenario: The task process ends during a task
+
+- **WHEN** a task works, and the task process ends with a signal
+- **THEN** the entry of the task is `failed`, its error names the end of the task process, and `fault` of the part `update` is `null`

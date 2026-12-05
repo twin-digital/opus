@@ -124,12 +124,26 @@ A task result with `error` SHALL apply no write and SHALL make the entry `failed
 
 ### Requirement: The task runner runs each new task
 
-The task runner SHALL attach the input subsystem `task-runner` and the output subsystem `task-runner-reader`. For each applied input that is not a rewind, it SHALL start each entry whose status is `working` and whose `seq` is the sequence number of that input. It SHALL run the handler of the version of the mark with the props of the mark and the task context, and send the task result.
+The task runner SHALL attach the input subsystem `task-runner` and the output subsystem `task-runner-reader`. Each construct SHALL attach it before `update/start`. For each applied input that is not a rewind, it SHALL start each entry whose status is `working` and whose `seq` is the sequence number of that input. It SHALL run the handler of the version of the mark with the props of the mark and the task context, and send the task result.
 
 #### Scenario: A custom event starts a task
 
 - **WHEN** a view sends `update/send` with `generate` for `C`
 - **THEN** the runner runs the handler one time, and the next input of the runner is `tasks/result` for `C`
+
+#### Scenario: A task on start
+
+- **WHEN** the script of `C` has `start: task(...)`, and the runner attaches before `update/start`
+- **THEN** the runner runs the task of `start` one time, sends no `tasks/interrupt`, and the entry of `C` becomes `idle` after the result
+
+### Requirement: The task runner adds the bytes of a put
+
+`addBytes(payload)` of the runner SHALL submit `bytes/add` from the port `task-runner`, SHALL resolve after the hub applies it, and SHALL reject with the text of the problems when the hub refuses it.
+
+#### Scenario: The bytes of a product place
+
+- **WHEN** a parent calls `addBytes` with the entry of a hash `H`
+- **THEN** the record holds `bytes/add` with the source `task-runner`, and the byte index holds `H` when the promise resolves
 
 ### Requirement: The context of a task
 
@@ -151,12 +165,12 @@ The runner SHALL start a task only for an applied input that is not a rewind. A 
 
 #### Scenario: A rewind and a replay
 
-- **WHEN** a task called the service one time, a person rewinds the construct to before the mark, and a new hub replays the full record
-- **THEN** the service gets no new request, and the replayed part `tasks` equals the part before the rewind
+- **WHEN** a task called the service one time and its result changed `image` from `H1` to `H2`, a person rewinds the construct to an input after the mark and before the result, and a new hub replays the full record
+- **THEN** the service gets no new request, `image` is `H1` after the rewind, and the replayed part `tasks` equals the part `tasks` of the first hub after the rewind
 
 ### Requirement: A task that no runner runs becomes interrupted
 
-At its attach and after each rewind, the runner SHALL send `tasks/interrupt` with `{ component, seq }` for each `working` entry that it does not run, which makes the entry `interrupted` with the error `The task was interrupted.` After a rewind, the runner SHALL abort the signal of each task whose entry is no longer `working` with its `seq`.
+After each rewind, the runner SHALL send `tasks/interrupt` with `{ component, seq }` for each `working` entry that it does not run. Each `tasks/interrupt` SHALL make the entry `interrupted` with the error `The task was interrupted.` After a rewind, the runner SHALL abort the signal of each task whose entry is no longer `working` with its `seq`.
 
 #### Scenario: A rewind to a point between the mark and the result
 
@@ -167,3 +181,12 @@ At its attach and after each rewind, the runner SHALL send `tasks/interrupt` wit
 
 - **WHEN** a task works, and a person rewinds to before its mark
 - **THEN** the signal of the task is aborted, and the runner sends no result for it
+
+### Requirement: The attach of the runner interrupts the working entries of a record
+
+At its attach, the runner SHALL send `tasks/interrupt` for each `working` entry of the state at the attach. Such an entry comes only from a record, because the runner attaches before `update/start`.
+
+#### Scenario: A restart with a working entry
+
+- **WHEN** a new hub replays a record whose last part `tasks` has a `working` entry for `C`, and the runner attaches
+- **THEN** the runner sends `tasks/interrupt` for `C` before `update/start`, and runs no task for that entry
