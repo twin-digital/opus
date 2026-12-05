@@ -20,3 +20,10 @@ T6-I1 | I | test "closes the check when its row goes away" cannot fail | fixed |
 T6-M1 | M | packageImports returns names that fail packageNameProblem | deferred | follow-up (lead files the issue)
 T6-M2 | M | name checked untrimmed so the trim is dead code | fixed | trim before the check; 3 tests
 T6-M3 | M | packages.guide.spec is serial so one test run with -g fails | deferred | follow-up (lead files the issue)
+T7-M1 | M | design-record strict line lacks the final colon and second line | fixed | text corrected in design-record.md
+T7-M2 | M | design text of step 8 implies one replaced folder, rewind makes two | deferred | follow-up: text only, the test is right
+T7-M3 | M | guide has no step for hostile name, basis check, remove at rewind to null | deferred | follow-up: Tasks 1 and 2 tests cover them
+T7-M4 | M | steps 3 and 6 check a multiple of 2, not exactly 2 | deferred | follow-up (lead files the issue)
+T7-M5 | M | t.after throws on registry.close when startRegistry failed, cleanup skipped | fixed | try and finally around the close
+T7-M6 | M | step 12 does not check that product/package.json keeps fresh | deferred | follow-up (lead files the issue)
+T7-M7 | M | bin/wishem.js loads dist so a stale build gives a false result | deferred | follow-up: the README says to build first

@@ -13,3 +13,4 @@ Resume point of the sublead loop. One line for each step.
 | 4    | done   | a94a78be | 3 Minor: M1 deferred, M2 fixed, M3 escalated as plan gap                                                                                                                                |
 | 5    | done   | see log  | 3 Minor: M1, M2 fixed, M3 deferred; baselines components-packages-{light,dark}.png (one test id per group); props: no scripts or problems (the check carries scripts), new InstallBadge |
 | 6    | done   | see log  | 1 Important fixed (T6-I1), M2 fixed, M1 and M3 deferred; panel gets optional problems prop; port 4199                                                                                   |
+| 7    | done   | see log  | 7 Minor: M1, M5 fixed, 5 deferred; blueprint has no text to update; guide passes on Node.js 26, 17 pass 1 skipped (step 14)                                                             |

@@ -41,7 +41,7 @@ Each was decided here. None meets all three conditions of "When to ask the owner
 Probes of the plan review (pnpm 11.25.0, the pinned version; a local registry on `127.0.0.1`; the options of `INSTALL_ARGS`; no public registry call):
 
 - A version with `time` 2020-01-01 installs. A version with no `time` installs (pnpm asks again with `Accept: application/json`).
-- A version with `time` of now installs with the default options, exit 0, and pnpm writes `minimumReleaseAgeExclude: [fresh@1.0.0]` into `pnpm-workspace.yaml`. With `--config.minimum-release-age-strict=true` the exit code is 1, the line is `[ERR_PNPM_NO_MATURE_MATCHING_VERSION] 1 version does not meet the minimumReleaseAge constraint`, and the file does not change.
+- A version with `time` of now installs with the default options, exit 0, and pnpm writes `minimumReleaseAgeExclude: [fresh@1.0.0]` into `pnpm-workspace.yaml`. With `--config.minimum-release-age-strict=true` the exit code is 1, the line is `[ERR_PNPM_NO_MATURE_MATCHING_VERSION] 1 version does not meet the minimumReleaseAge constraint:`, followed by a line that names the version (`fresh@1.0.0 was published at ...`), and the file does not change.
 - `pnpm install --force` with a lockfile at `noise` 1.0.0 and a registry that has 1.0.1 keeps `noise@1.0.0` in the lockfile ("Lockfile is up to date, resolution step is skipped").
 - A missing package: exit 1, `[ERR_PNPM_FETCH_404] GET http://127.0.0.1:<port>/missing: Not Found - 404` and `missing is not in the npm registry, or you have no permission to fetch it.`
 - A package with a `postinstall` script writes no file, and `pnpm-workspace.yaml` does not change.
