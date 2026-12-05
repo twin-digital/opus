@@ -6,3 +6,4 @@ Branch 878-component-type-panel. First sublead (tasks 1 to 4). Resume point: the
 - Task 1: complete (commits 7eb2b45..55f7c0a + README fix, review T1-M1 only). Note: product-build tests need construct-manager dist (build it first in a fresh worktree); not a change fault.
 - Task 2: complete (commits d12d067..83a7fd9; review I1 fixed, re-review clean; M1 deferred, D3 text order, code follows spec). test:ui ran per project (write-tools, wish-box, code, reload, reload-faults, scripts, workbench-scripts), not whole.
 - Task 3: complete (commits d330a17..1241d37; review M1 only, deferred). Node 26 and 24 passed.
+- Task 4: complete (commits 2e7cabd..32a5531; review M1 only, deferred). Next: Task 5. Fresh worktree: build construct-manager dist before product-build tests. test:ui run by project, not whole (over 150 s).
