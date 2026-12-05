@@ -1,5 +1,6 @@
 import type { ComponentProps, ReactNode } from 'react'
 import ReactMarkdown, { type Components } from 'react-markdown'
+import remarkBreaks from 'remark-breaks'
 import { Quote } from './Quote.js'
 
 export type MarkdownTone = 'spirit' | 'plain'
@@ -68,11 +69,12 @@ const onlyWebLinks = (url: string) => (WEB_LINK.test(url) ? url : '')
 /**
  * Shows a Markdown text of the agent as formatted text. The text is not trusted: raw HTML shows as text, headings
  * show at the body scale, a link with a scheme other than `http` or `https` shows as its text, an `http` or
- * `https` link opens in a new tab, and an image shows as its alt text and loads nothing. Tables show as text.
+ * `https` link opens in a new tab, and an image shows as its alt text and loads nothing. Tables show as text. A single
+ * line break in a paragraph shows as a line break.
  */
 export const Markdown = ({ children, tone = 'spirit' }: MarkdownProps) => (
   <div className={`grid min-w-0 gap-2 text-ui break-words ${toneClass[tone]}`}>
-    <ReactMarkdown components={components} urlTransform={onlyWebLinks}>
+    <ReactMarkdown components={components} remarkPlugins={[remarkBreaks]} urlTransform={onlyWebLinks}>
       {children}
     </ReactMarkdown>
   </div>

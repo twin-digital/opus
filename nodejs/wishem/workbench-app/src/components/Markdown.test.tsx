@@ -79,9 +79,10 @@ describe('Markdown', () => {
       expect(one('hr')).not.toBeNull()
     })
 
-    it('shows a soft line break inside a paragraph as one paragraph', () => {
+    it('shows a single line break inside a paragraph as a br in one paragraph', () => {
       draw('line one\nline two')
       expect(all('p')).toHaveLength(1)
+      expect(all('p br')).toHaveLength(1)
     })
 
     it('shows the text of a table as text', () => {

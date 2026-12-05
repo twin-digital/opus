@@ -41,6 +41,7 @@
     "react": "^19.2.0",
     "react-dom": "^19.2.0",
     "react-markdown": "catalog:",
+    "remark-breaks": "catalog:",
     "tailwindcss": "^4.3.3",
     "vite": "catalog:"
   },
