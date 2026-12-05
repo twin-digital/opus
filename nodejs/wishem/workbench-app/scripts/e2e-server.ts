@@ -1,5 +1,5 @@
 // Starts the workbench for the browser tests, on a copy of the model folder in `.e2e-model/`.
-// Usage: node e2e-server.ts [--product | --run | --list | --refs | --refs-write | --scripts | --stage-send | --bytes | --import | --agent-ring | --write-tools | --wish-box | --type-panel] [--port <number>] [--model-copy <folder>]
+// Usage: node e2e-server.ts [--product | --run | --list | --refs | --refs-write | --scripts | --stage-send | --bytes | --import | --agent-ring | --write-tools | --wish-box | --type-panel | --stage-fit] [--port <number>] [--model-copy <folder>]
 // With `--product`, the workbench mounts a copy of the sample product from `.e2e-product/`, and its model is in
 // `.e2e-product-model/`.
 // With `--list`, the workbench mounts a copy of the fixture product `tests/fixtures/list-product` (a deck of cards) from
@@ -40,13 +40,15 @@
 // With `--type-panel`, the server is `--wish-box` with its own folders `.e2e-type-panel-{model,product,scripts,views}-<id>/`
 // and the scripts of `tests/fixtures/type-panel/scripts.json`. The model of the product gets the entity of
 // `tests/fixtures/type-panel/entity.json` (a Sprite component with no value). It has the same two routes. Port 4200.
+// With `--stage-fit`, the server is `--wish-box` with its own folders `.e2e-stage-fit-{model,product,scripts,views}-<id>/`
+// and the scripts of `tests/fixtures/wish-box/scripts.json`. It has the same two routes. Port 4201.
 // With `--run`, the workbench mounts a copy of the sample product from `.e2e-run-product/`, with the scripts of the
 // sample product copied to `.e2e-run-scripts/` and its view files (no test file) copied to `.e2e-run-views/`, which
 // ESLint ignores, and its model is in `.e2e-run-model/`.
 // With `--scripts`, the workbench runs the scripts of the base workbench from a copy in `.e2e-scripts/`, and its model is
 // in `.e2e-scripts-model/`.
 // Each server has its own copy of `src/views/` (no test file) in `.e2e-<mode>-wb-views/`, with the mode `base`,
-// `product`, `list`, `refs`, `refs-write`, `scripts`, `stage`, `bytes`, `import`, `agent-ring`, `write-tools`, `wish-box`, `type-panel`, or `run`.
+// `product`, `list`, `refs`, `refs-write`, `scripts`, `stage`, `bytes`, `import`, `agent-ring`, `write-tools`, `wish-box`, `type-panel`, `stage-fit`, or `run`.
 // With `--stage-send`, the workbench mounts a copy of the sample product from `.e2e-stage-product/`, with the scripts
 // and the views of the sample product copied to `.e2e-stage-scripts/` and `.e2e-stage-views/`, and the fixture files of
 // `tests/fixtures/stage-send/` (a handler `reset` and a view with a button) copied over `Count.ts` and `Count.tsx`. Its
@@ -76,6 +78,7 @@ const { values } = parseArgs({
     'write-tools': { type: 'boolean' },
     'wish-box': { type: 'boolean' },
     'type-panel': { type: 'boolean' },
+    'stage-fit': { type: 'boolean' },
     port: { type: 'string' },
     'model-copy': { type: 'string' },
   },
@@ -88,8 +91,9 @@ const withAgentRing = values['agent-ring'] === true
 const withWriteTools = values['write-tools'] === true
 const withWishBox = values['wish-box'] === true
 const withTypePanel = values['type-panel'] === true
+const withStageFit = values['stage-fit'] === true
 /** The modes that run the adapter of the wish box with its routes. */
-const withWishAdapter = withWishBox || withTypePanel
+const withWishAdapter = withWishBox || withTypePanel || withStageFit
 const withRun = values.run === true || withStageSend || withRefsWrite
 const withProductCode = withRun || withBytes || withImport || withAgentRing || withWriteTools || withWishAdapter
 const withList = values.list === true
@@ -109,6 +113,7 @@ const withProduct =
 /** The port of the page. `playwright.config.ts` uses the same numbers. */
 const PAGE_PORT =
   values.port !== undefined ? Number(values.port)
+  : withStageFit ? 4201
   : withTypePanel ? 4200
   : withWishBox ? 4198
   : withWriteTools ? 4197
@@ -124,7 +129,7 @@ const PAGE_PORT =
   : withProduct ? 4184
   : 4180
 const root = resolve(import.meta.dirname, '..')
-// The folders of `--wish-box` and `--type-panel` are new for each start. The server removes them when it stops.
+// The folders of `--wish-box`, `--type-panel`, and `--stage-fit` are new for each start. The server removes them when it stops.
 const wishBoxFolders = {
   model: withWishBox ? await mkdtemp(resolve(root, '.e2e-wish-box-model-')) : '',
   product: withWishBox ? await mkdtemp(resolve(root, '.e2e-wish-box-product-')) : '',
@@ -137,8 +142,17 @@ const typePanelFolders = {
   scripts: withTypePanel ? await mkdtemp(resolve(root, '.e2e-type-panel-scripts-')) : '',
   views: withTypePanel ? await mkdtemp(resolve(root, '.e2e-type-panel-views-')) : '',
 }
+const stageFitFolders = {
+  model: withStageFit ? await mkdtemp(resolve(root, '.e2e-stage-fit-model-')) : '',
+  product: withStageFit ? await mkdtemp(resolve(root, '.e2e-stage-fit-product-')) : '',
+  scripts: withStageFit ? await mkdtemp(resolve(root, '.e2e-stage-fit-scripts-')) : '',
+  views: withStageFit ? await mkdtemp(resolve(root, '.e2e-stage-fit-views-')) : '',
+}
 /** The folders of the mode of the adapter. */
-const adapterFolders = withTypePanel ? typePanelFolders : wishBoxFolders
+const adapterFolders =
+  withStageFit ? stageFitFolders
+  : withTypePanel ? typePanelFolders
+  : wishBoxFolders
 const copy = resolve(
   root,
   values['model-copy'] !== undefined ? resolve(values['model-copy'])
@@ -199,7 +213,8 @@ const scriptsCopy = resolve(
 )
 // The views of the workbench: a copy for each mode, so that no rewind writes a file of `src/views/`.
 const modeName =
-  withTypePanel ? 'type-panel'
+  withStageFit ? 'stage-fit'
+  : withTypePanel ? 'type-panel'
   : withWishBox ? 'wish-box'
   : withWriteTools ? 'write-tools'
   : withAgentRing ? 'agent-ring'
@@ -458,7 +473,7 @@ const workbench = await startWorkbench({
   : {}),
 })
 
-/** Removes the folders that this server made for `--wish-box` or `--type-panel`: the paths of `adapterFolders`. */
+/** Removes the folders that this server made for the modes of the adapter: the paths of `adapterFolders`. */
 const removeWishBoxFolders = async () => {
   if (withWishAdapter) {
     await Promise.all(Object.values(adapterFolders).map((folder) => rm(folder, { recursive: true, force: true })))

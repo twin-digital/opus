@@ -1,5 +1,8 @@
+import { act } from 'react'
+import type { ReactNode } from 'react'
+import { createRoot } from 'react-dom/client'
 import { renderToStaticMarkup } from 'react-dom/server'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { StageFrame, type StageFrameProps } from './StageFrame.js'
 
 const render = (props: StageFrameProps) => {
@@ -17,11 +20,53 @@ describe('StageFrame', () => {
     }
   })
 
-  it('scrolls in both directions and fills the room that the run area leaves', () => {
+  it('scrolls in both directions and takes the height of the picture up to the free room', () => {
     const section = render({ message: 'x' }).querySelector('section')
-    for (const name of ['overflow-auto', 'flex-1', 'min-h-[212px]']) {
+    for (const name of ['overflow-auto', 'flex-initial', 'min-h-[212px]']) {
       expect(section?.classList.contains(name), name).toBe(true)
     }
+  })
+
+  it('does not stretch to the free room of the run area', () => {
+    expect(render({ message: 'x' }).querySelector('section')?.classList.contains('flex-1')).toBe(false)
+  })
+
+  describe('keyboard stop', () => {
+    const draw = (overflow: boolean, children: ReactNode) => {
+      ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
+      const spies = [
+        vi.spyOn(HTMLElement.prototype, 'scrollHeight', 'get').mockReturnValue(overflow ? 500 : 100),
+        vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockReturnValue(200),
+      ]
+      const container = document.createElement('div')
+      document.body.append(container)
+      const root = createRoot(container)
+      act(() => {
+        root.render(<StageFrame>{children}</StageFrame>)
+      })
+      const section = container.querySelector('section')
+      const tabindex = section?.getAttribute('tabindex') ?? null
+      act(() => {
+        root.unmount()
+      })
+      container.remove()
+      spies.forEach((spy) => {
+        spy.mockRestore()
+      })
+      return tabindex
+    }
+
+    it('gets tabindex 0 when the picture overflows and has no focusable element', () => {
+      expect(draw(true, <p>Game</p>)).toBe('0')
+    })
+
+    it('has no tabindex when the picture has a focusable element', () => {
+      expect(draw(true, <div tabIndex={0}>Game</div>)).toBeNull()
+    })
+
+    it('has no tabindex when the picture does not overflow', () => {
+      expect(draw(false, <p>Game</p>)).toBeNull()
+    })
   })
 
   it('with a message, shows the zero state with the label Stage and the message', () => {
