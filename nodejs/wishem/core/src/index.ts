@@ -55,6 +55,7 @@ export type {
   SetComponentEnabledPayload,
   SetEntityEnabledPayload,
   SetFieldPayload,
+  ReplaceDefinitionsPayload,
   StoreInputs,
   StoreOptions,
 } from './store.js'

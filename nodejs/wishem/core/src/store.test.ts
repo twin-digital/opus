@@ -117,7 +117,7 @@ const sameType = (): Model => ({
 const validateModelOk = (model: Model): boolean => validateModel(model).ok
 
 describe('createStore', () => {
-  it('is a model subsystem with the ID store and eighteen input types', () => {
+  it('is a model subsystem with the ID store and nineteen input types', () => {
     const store = createStore()
     expect(store.id).toBe('store')
     expect(store.inputs).toEqual([
@@ -139,6 +139,7 @@ describe('createStore', () => {
       'store/remove-field',
       'store/add-component',
       'store/remove-component',
+      'store/replace-definitions',
     ])
   })
 
@@ -2679,7 +2680,123 @@ describe('the inputs of the component types, fields, and components', () => {
     })
   })
 
+  describe('replace-definitions', () => {
+    const SPEED = 'ct_10000000-0000-4000-8000-0000000000aa'
+    const F_STEP = 'fld_10000000-0000-4000-8000-0000000000bb'
+    const replace = (store: ReturnType<typeof createStore>, part: Model, definitions: unknown) =>
+      send(store, part, 'store/replace-definitions', { definitions })
+
+    it('keeps each value and each owner with a new label', () => {
+      const { store, part } = start(sample())
+      const next = replace(store, part, [{ ...counterType(), label: 'Ticks' }, colorType()])
+      expect(next.definitions.map((definition) => definition.label)).toEqual(['Ticks', 'Color'])
+      expect(next.entities).toBe(part.entities)
+      expect(next.assets).toBe(part.assets)
+      expect(next.entities[0]?.components[1]?.fields[F_COUNT]).toBe(3)
+      expect(frozenDeep(next)).toBe(true)
+    })
+
+    it('adds a field and a type and keeps the entities', () => {
+      const { store, part } = start(sample())
+      const counter = {
+        ...counterType(),
+        fields: [...counterType().fields, { id: F_STEP, label: 'step', type: 'number' as const }],
+      }
+      const next = replace(store, part, [colorType(), counter, { id: SPEED, label: 'Speed', fields: [] }])
+      expect(next.definitions[1]?.fields.map((field) => field.label)).toEqual(['count', 'step'])
+      expect(next.definitions[2]?.label).toBe('Speed')
+      expect(next.entities).toBe(part.entities)
+      expect(next.entities[0]?.components[1]?.fields).toEqual({ [F_COUNT]: 3 })
+    })
+
+    it('returns the same part for equal definitions', () => {
+      const { store, part } = start(sample())
+      expect(replace(store, part, sample().definitions)).toBe(part)
+    })
+
+    it('removes the value of a removed field and keeps the other component', () => {
+      const { store, part } = start(sample())
+      const next = replace(store, part, [{ ...colorType(), fields: [] }, counterType()])
+      expect(next.entities[0]?.components[0]?.fields).toEqual({})
+      expect(next.entities[0]?.components[1]).toBe(part.entities[0]?.components[1])
+      expect(next.entities[1]).toBe(part.entities[1])
+    })
+
+    it('removes the value of a field with a new type', () => {
+      const { store, part } = start(sample())
+      const counter = { ...counterType(), fields: [{ id: F_COUNT, label: 'count', type: 'string' as const }] }
+      const next = replace(store, part, [colorType(), counter])
+      expect(next.entities[0]?.components[1]?.fields).toEqual({})
+      expect(next.entities[1]?.components[0]?.fields).toEqual({})
+      expect(next.entities[0]?.components[0]).toBe(part.entities[0]?.components[0])
+    })
+
+    it('removes the value of a field with a new accept list in an asset', () => {
+      const model: Model = {
+        definitions: [imageType()],
+        entities: sample().entities.slice(0, 0),
+        assets: [imageAsset()],
+      }
+      const { store, part } = start(model)
+      const image = { ...imageType(), fields: [{ ...imageType().fields[0], accept: ['audio/*'] }] }
+      const next = replace(store, part, [image])
+      expect(next.assets[0]?.components[0]?.fields).toEqual({})
+      expect(next.entities).toBe(part.entities)
+    })
+
+    it('removes the value of a field with a new requires', () => {
+      const model: Model = {
+        definitions: [imageType(), pictureType()],
+        entities: [
+          {
+            id: E1,
+            enabled: true,
+            components: [{ id: K_COLOR, type: PICTURE, enabled: true, fields: { [F_USE]: A1 } }],
+          },
+        ],
+        assets: [imageAsset()],
+      }
+      const { store, part } = start(model)
+      const other = { ...pictureType(), fields: [{ ...pictureType().fields[0], requires: PICTURE }] }
+      const next = replace(store, part, [imageType(), other])
+      expect(next.entities[0]?.components[0]?.fields).toEqual({})
+    })
+
+    it('refuses a payload that is not an object', () => {
+      const { store, part } = start(sample())
+      expect(problemsOf(() => send(store, part, 'store/replace-definitions', 5))).toEqual([
+        { message: 'The payload is not an object', path: ['payload'] },
+      ])
+    })
+
+    it('refuses a payload with no list', () => {
+      const { store, part } = start(sample())
+      for (const payload of [{}, { definitions: 'x' }]) {
+        expect(problemsOf(() => send(store, part, 'store/replace-definitions', payload))).toEqual([
+          { message: 'The payload has no "definitions" list', path: ['payload', 'definitions'] },
+        ])
+      }
+    })
+
+    it('refuses a list with no type that a component has', () => {
+      const { store, part } = start(sample())
+      expect(problemsOf(() => replace(store, part, [counterType()]))).toEqual([
+        {
+          message: `Component ${K_COLOR} of Entity ${E1} has the type "${COLOR}", which is not defined`,
+          path: ['entities', 0, 'components', 0, 'type'],
+        },
+      ])
+    })
+  })
+
   describe('storeInputs', () => {
+    it('makes the input replace-definitions', () => {
+      expect(storeInputs('product').replaceDefinitions({ definitions: [colorType()] })).toEqual({
+        type: 'product/replace-definitions',
+        payload: { definitions: [colorType()] },
+      })
+    })
+
     it('makes the six inputs', () => {
       const inputs = storeInputs('product')
       expect(inputs.removeComponentType({ componentType: COLOR })).toEqual({
