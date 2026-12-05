@@ -61,8 +61,22 @@ const handEdit = async (folder: string, name: string, text: string) => {
 /** The text of a file of the folder. */
 const read = (folder: string, name: string) => readFileSync(join(folder, name), 'utf8')
 
-const sidecarOf = (folder: string, name: string) =>
-  JSON.parse(read(folder, name)) as { wish?: { text: string; by: string }; wishCode?: string }
+/** The text of a file, or `undefined` while the file is not there (the server writes a file after the page shows it). */
+const readIfThere = (folder: string, name: string): string | undefined =>
+  existsSync(join(folder, name)) ? read(folder, name) : undefined
+
+/** Waits until the file exists, then gives its text. */
+const readWhenThere = async (folder: string, name: string): Promise<string> => {
+  await expect.poll(() => readIfThere(folder, name), { message: `the file ${name} exists` }).toBeDefined()
+  return read(folder, name)
+}
+
+const sidecarOf = (folder: string, name: string) => {
+  const text = readIfThere(folder, name)
+  return text === undefined ? undefined : (
+      (JSON.parse(text) as { wish?: { text: string; by: string }; wishCode?: string })
+    )
+}
 
 const dock = (page: Page) => page.getByRole('complementary', { name: 'Wishes' })
 const dockBox = (page: Page) => dock(page).getByRole('textbox', { name: 'Wish' })
@@ -114,8 +128,8 @@ test('steps 1 to 6: the stored wish of Color, a hand edit, and the undo', async 
   test.setTimeout(300_000)
   const errors = watchErrors(page)
   const { folders } = await answerOf()
-  const colorFirst = read(folders.scripts, 'Color.ts')
-  const sidecarFirst = read(folders.scripts, 'Color.script.json')
+  const colorFirst = await readWhenThere(folders.scripts, 'Color.ts')
+  const sidecarFirst = await readWhenThere(folders.scripts, 'Color.script.json')
   await page.goto('/')
 
   // Step 1: the panel of Color.
@@ -147,9 +161,9 @@ test('steps 1 to 6: the stored wish of Color, a hand edit, and the undo', async 
   expect(read(folders.scripts, 'Color.script.json')).toBe(sidecarFirst)
   await makeWish(page, 'Color').click()
   await expect(scriptRow(page, 'Color')).toContainText('From wish')
-  await expect.poll(() => sidecarOf(folders.scripts, 'Color.script.json').wish).toEqual({ text: WARM, by: 'designer' })
+  await expect.poll(() => sidecarOf(folders.scripts, 'Color.script.json')?.wish).toEqual({ text: WARM, by: 'designer' })
   await expect
-    .poll(() => sidecarOf(folders.scripts, 'Color.script.json').wishCode)
+    .poll(() => sidecarOf(folders.scripts, 'Color.script.json')?.wishCode)
     .not.toBe((JSON.parse(sidecarFirst) as { wishCode?: string }).wishCode)
   await expect(turns(page).last().locator('li', { hasText: 'flickers between warm colors' })).toContainText('game')
   await tab(page, 'Color', 'Code').click()
@@ -164,6 +178,7 @@ test('steps 1 to 6: the stored wish of Color, a hand edit, and the undo', async 
   expect(sent).not.toHaveProperty('tools')
 
   // Step 4: a hand edit gives Hand-written, and the tab Code shows the comment.
+  await expect.poll(() => readIfThere(folders.scripts, 'Color.ts')).toContain('WARM')
   await handEdit(folders.scripts, 'Color.ts', `${read(folders.scripts, 'Color.ts')}// hand edit\n`)
   await expect(scriptRow(page, 'Color')).toContainText('Hand-written')
   await tab(page, 'Color', 'Code').click()
@@ -188,8 +203,8 @@ test('steps 1 to 6: the stored wish of Color, a hand edit, and the undo', async 
   await expect(check.getByText('product: scripts/Color.ts')).toHaveCount(1)
   await dock(page).getByRole('button', { name: 'Undo all' }).click()
   await expect(check).toHaveCount(0)
-  await expect.poll(() => read(folders.scripts, 'Color.ts')).toBe(colorFirst)
-  await expect.poll(() => read(folders.scripts, 'Color.script.json')).toBe(sidecarFirst)
+  await expect.poll(() => readIfThere(folders.scripts, 'Color.ts')).toBe(colorFirst)
+  await expect.poll(() => readIfThere(folders.scripts, 'Color.script.json')).toBe(sidecarFirst)
   await tab(page, 'Color', 'Wish').click()
   await expect(storedBox(page, 'Color')).toHaveValue(STORED_SAMPLE)
   await expect(scriptRow(page, 'Color')).toContainText('From wish')
@@ -217,7 +232,9 @@ test('steps 7 to 9: a type with no script, a stored wish of the agent, and one w
   await storedBox(page, 'Sprite').press('Enter')
   await expect(scriptRow(page, 'Sprite')).toHaveText('scripts/Sprite.tsFrom wish')
   await expect(storedBox(page, 'Sprite')).toHaveValue('Hold still.')
-  expect(sidecarOf(folders.scripts, 'Sprite.script.json').wish).toEqual({ text: 'Hold still.', by: 'designer' })
+  await expect
+    .poll(() => sidecarOf(folders.scripts, 'Sprite.script.json')?.wish)
+    .toEqual({ text: 'Hold still.', by: 'designer' })
   expect((await answerOf()).requests.at(-1)?.place).toMatchObject({
     kind: 'component-type',
     componentType: SPRITE_TYPE,
@@ -234,7 +251,7 @@ test('steps 7 to 9: a type with no script, a stored wish of the agent, and one w
   await openPanel(page, /^Flame/, 'Flame')
   await expect(panel(page, 'Flame')).toContainText('The agent wrote this wish.')
   await expect(storedBox(page, 'Flame')).toHaveValue('Flicker between orange and red.')
-  expect(existsSync(join(folders.scripts, 'Flame.ts'))).toBe(true)
+  await expect.poll(() => existsSync(join(folders.scripts, 'Flame.ts'))).toBe(true)
 
   // Step 9: a wish of the wish box locks the box of the panel.
   await dockBox(page).fill('wait')
@@ -256,7 +273,9 @@ test('steps 10 and 11: a stored wish with HTML, and an error of the handler', as
   await page.goto('/')
 
   // Step 10: each character of the stored wish shows as text.
-  const sidecar = JSON.parse(read(folders.scripts, 'Color.script.json')) as { wish: { text: string; by: string } }
+  const sidecar = JSON.parse(await readWhenThere(folders.scripts, 'Color.script.json')) as {
+    wish: { text: string; by: string }
+  }
   sidecar.wish = { text: HTML, by: 'designer' }
   const before = await syncs('scripts/Color.script.json')
   writeFileSync(join(folders.scripts, 'Color.script.json'), `${JSON.stringify(sidecar, null, 2)}\n`)
