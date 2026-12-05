@@ -11,3 +11,4 @@ Resume point of the sublead loop. One line for each step.
 | 2    | done   | 0b829c1c | 6 findings (5 fixed, M2 escalated as spec gap); gaps of the implementer in .superpowers/T2-implementer.txt |
 | 3    | done   | 4b68dcaf | 5 Minor, 4 deferred, M1 escalated as spec gap                                                              |
 | 4    | done   | a94a78be | 3 Minor: M1 deferred, M2 fixed, M3 escalated as plan gap                                                   |
+| 5    | done   | see log | 3 Minor: M1, M2 fixed, M3 deferred; baselines components-packages-{light,dark}.png (one test id per group); props: no scripts or problems (the check carries scripts), new InstallBadge |

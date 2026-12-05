@@ -13,3 +13,6 @@ T3-M5 | M | no test of the run-phase limit message through projectPackages | def
 T4-M1 | M | package-file scenarios tested only at unit level, no hub test | deferred | follow-up (lead files the issue)
 T4-M2 | M | doc comment of laterChanges omits package changes | fixed | text-only fix, lead reads the diff
 T4-M3 | M | no agent tool sends packages/add so a wish cannot make it | escalated | plan gap outside Task 4 for the lead
+T5-M1 | M | one name in two fields of a side gives two rows and two checks | fixed | one row for each side and name; sublead read the diff, no re-review
+T5-M2 | M | Cancel and Remove of an open check stay enabled when the panel is disabled | fixed | disabled prop and a walk test; sublead read the diff
+T5-M3 | M | Side select is taller than the other fields in the problems specimen | deferred | follow-up (lead files the issue)
