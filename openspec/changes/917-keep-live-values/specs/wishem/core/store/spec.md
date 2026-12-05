@@ -42,7 +42,12 @@ The store SHALL remove each value whose field the new list does not hold in the 
 
 ### Requirement: The store refuses a replacement of the definitions that it cannot apply
 
-The store SHALL refuse `replace-definitions` when the payload has no list `definitions`, and when the model after it is not correct. A component whose type the new list does not hold makes the model not correct. A refused input SHALL leave the part as it was.
+The store SHALL refuse `replace-definitions` when the payload is not an object, when it has no list `definitions`, and when the model after it is not correct. A component whose type the new list does not hold makes the model not correct. A refused input SHALL leave the part as it was.
+
+#### Scenario: A payload that is not an object
+
+- **WHEN** the store gets `replace-definitions` with the payload `5`
+- **THEN** the store refuses the input with the problem `The payload is not an object` at the path `payload`
 
 #### Scenario: No list
 

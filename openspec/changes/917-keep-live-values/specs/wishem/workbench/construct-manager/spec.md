@@ -4,7 +4,7 @@
 
 ### Requirement: The construct manager sends each change of the product model
 
-After each input that makes the part `product` a different object, the construct manager SHALL send the change to each running product construct, with the source `construct-manager`. For a changed, added, or removed value, it SHALL send one `store/set-field` or `store/clear-field`, and each other value SHALL keep its live value. Each other change SHALL go as "The construct manager sends an added or removed entity" and "A change that cannot keep the live values replaces the model" give.
+After each input that changes the part `product`, the construct manager SHALL send the change to each running product construct, with the source `construct-manager`. A changed, added, or removed value SHALL go as one `store/set-field` or `store/clear-field`, and each other value SHALL keep its live value. Each other change SHALL go as the requirements for a change of the definitions, an added or removed component, an added or removed entity, and a change that cannot keep the live values give.
 
 #### Scenario: A hand edit of a value
 
@@ -124,14 +124,9 @@ When a change of the product model needs no `store/replace-model` (see "A change
 - **WHEN** a person adds one entity, removes a different entity, and changes the color of the sample entity in one write of the `state.json` of the product folder
 - **THEN** the construct gets one `store/add-entity`, one `store/set-field`, and one `store/remove-entity`, no `store/replace-model`, and the count of the sample entity keeps its live value
 
-#### Scenario: An added entity and a change of a definition
-
-- **WHEN** a construct of the sample product is paused with a count of `25`, and one change of the product model adds an entity and changes the label of a component type
-- **THEN** the construct gets one `store/replace-definitions` and then one `store/add-entity`, no `store/replace-model`, and it still holds the count `25`
-
 ### Requirement: A change that cannot keep the live values replaces the model
 
-When a change of the product model changes the order of the entities or of the assets that the two models both hold, or the order of the components that such an entity or asset keeps, gives a kept component ID a different type, or adds a component whose ID the earlier model holds, the construct manager SHALL send one `store/replace-model` with the new model to each running product construct. This SHALL also be true when the same change makes other changes.
+The construct manager SHALL send one `store/replace-model` with the new model to each running product construct when a change of the product model changes the order of the entities, of the assets, or of the components of a kept owner, gives a kept component ID a different type, or adds a component whose ID the earlier model holds. Another change SHALL NOT send it.
 
 #### Scenario: A new order of the entities
 
@@ -143,6 +138,11 @@ When a change of the product model changes the order of the entities or of the a
 - **WHEN** a construct runs, and a person changes the order of the `Counter` component and the `Color` component of the sample entity in the `state.json` of the product folder
 - **THEN** the construct gets one `store/replace-model` with the product model
 
+#### Scenario: A component with a new type
+
+- **WHEN** a construct runs, and a person changes the type of the `Color` component of the sample entity to a different component type in the `state.json` of the product folder, and keeps its ID
+- **THEN** the construct gets one `store/replace-model` with the product model
+
 #### Scenario: A second component of one type
 
 - **WHEN** a construct runs, and a person adds a second `Color` component to the sample entity in the `state.json` of the product folder
@@ -150,18 +150,13 @@ When a change of the product model changes the order of the entities or of the a
 
 #### Scenario: An added entity and a change of a definition
 
-- **WHEN** a construct runs, and one change of the product model adds an entity and changes the label of a component type
-- **THEN** the construct gets one `store/replace-definitions` and one `store/add-entity`, and no `store/replace-model`
+- **WHEN** a construct of the sample product is paused with a count of `25`, and one change of the product model adds an entity and changes the label of a component type
+- **THEN** the construct gets one `store/replace-definitions` and then one `store/add-entity`, no `store/replace-model`, and it still holds the count `25`
 
 #### Scenario: A new component of an asset
 
 - **WHEN** a construct runs, and a person adds a component to an asset in the `state.json` of the product folder
 - **THEN** the construct gets one `store/add-component` and no `store/replace-model`
-
-#### Scenario: A component with a new type
-
-- **WHEN** a construct runs, and a person changes the type of the `Color` component of the sample entity to a different component type in the `state.json` of the product folder, and keeps its ID
-- **THEN** the construct gets one `store/replace-model` with the product model
 
 #### Scenario: A new order of the assets
 
@@ -230,13 +225,18 @@ When a change of the product model changes the definitions and needs no `store/r
 
 #### Scenario: A field with a new type
 
-- **WHEN** a construct of the sample product is paused with a count of `25` and the color `#1d4ed8`, and a person changes the type of the field `color` to `number` and the authored value to `7` in one write of the product folder
+- **WHEN** a construct of the sample product is paused with a count of `25` and the color `#1d4ed8`, and one `product/replace-model` changes the type of the field `color` to `number` and its authored value to `7`
 - **THEN** the `Color` component of the construct holds `7`, and the construct still holds the count `25`
 
 #### Scenario: An undo of a new component type
 
 - **WHEN** a construct is paused with a count of `25`, an input adds the type `Speed`, the count becomes `30`, and `hub/rewind` of the workbench returns the part `product` to the state before that input
 - **THEN** the construct gets one `store/replace-definitions`, its definitions hold no `Speed`, and it still holds the count `30`
+
+#### Scenario: A change of a definition while the construct runs
+
+- **WHEN** a construct of the sample product runs with a count that ticks raised above its authored value, and one `product/replace-model` adds the field `step` for `Counter` and a second `Color` component
+- **THEN** the construct gets one `store/replace-definitions` and one `store/add-component`, no `store/replace-model`, and no refusal of an input, and its count is not less than the count before the change and is not the authored value
 
 ### Requirement: The construct manager sends an added or removed component
 
@@ -255,11 +255,16 @@ When a change of the product model needs no `store/replace-model`, the construct
 #### Scenario: An undo of a removed component
 
 - **WHEN** a construct of the sample product is paused with a count of `25`, an input removes the `Color` component, and `hub/rewind` of the workbench returns the part `product` to the state before that input
-- **THEN** the construct gets one `store/add-component` with the `index` of the `Color` component and its authored color, and it still holds the count `25`
+- **THEN** the construct gets one `store/add-component` with no `index` (the end of the list, because the `Color` component is the last one) and its authored color, and it still holds the count `25`
+
+#### Scenario: An undo while the construct runs
+
+- **WHEN** a construct of the sample product runs with a count that ticks raised above its authored value, an input adds a second `Color` component, and `hub/rewind` of the workbench returns the part `product` to the state before that input
+- **THEN** the construct gets one `store/remove-component` and no `store/replace-model`, and its count is not less than the count before the rewind
 
 ### Requirement: The inputs of a change of the definitions are accepted in order
 
-The construct manager SHALL send a change of the definitions in an order in which a store that holds the earlier model accepts each input. The first `store/replace-definitions` SHALL come before each added entity, asset, or component, and SHALL keep each removed type that a component of the earlier model has. The removals of the components SHALL come before a last `store/replace-definitions` that removes those types.
+The construct manager SHALL send a change in an order in which a store that holds the earlier model accepts each input, and the model is correct after each input. The first `store/replace-definitions` SHALL come before each addition, and SHALL keep each type that the new list does not hold. The removals of the components SHALL come before a last `store/replace-definitions` that removes those types.
 
 #### Scenario: A removed type and its components in one change
 
@@ -275,3 +280,27 @@ The construct manager SHALL send a change of the definitions in an order in whic
 
 - **WHEN** one change removes the field `target` of a type and an entity whose component holds a value of `target` that names a different removed entity
 - **THEN** the construct gets no `store/clear-field` for `target`, and the store accepts each input of the change
+
+### Requirement: A value waits or is cleared when it would block an input
+
+A value that names a kept asset that does not yet hold a component of the type that its field requires SHALL wait until the asset holds it. A value that blocks a removal SHALL be cleared before the removal. The store SHALL accept each input.
+
+#### Scenario: A removed type with two removed entities that name each other
+
+- **WHEN** one change removes a type `Link` with a `reference` field, and two entities whose `Link` components name each other
+- **THEN** the construct gets `store/replace-definitions` that holds `Link`, a `store/clear-field` for each of the two values, the removals of the two components and the two entities, and a last `store/replace-definitions` with no `Link`, and the store accepts each input
+
+#### Scenario: A kept asset that gets its required component and a new owner that uses it
+
+- **WHEN** one change adds the component `Image` to a kept asset and adds an entity whose `Sprite` component has an `asset` field, which requires `Image`, that names the asset
+- **THEN** the construct gets `store/add-entity` with no value for that field, then `store/add-component` for the asset, then `store/set-field` with the asset, and the store accepts each input
+
+#### Scenario: A kept asset that loses its required component and an owner that used it
+
+- **WHEN** one change removes the component `Image` of a kept asset and removes an entity whose `Sprite` component names the asset in a field that requires `Image`
+- **THEN** the construct gets `store/clear-field` for that value before `store/remove-component` for the `Image` component, and then `store/remove-entity`, and the store accepts each input
+
+#### Scenario: A kept removed type that requires another removed type
+
+- **WHEN** one change removes a type `Skin` with an `asset` field that requires a type `Layer`, one `Skin` component with no value, and the type `Layer`, and no component has `Layer`
+- **THEN** the construct gets one `store/replace-definitions` that holds `Skin` and `Layer`, one `store/remove-component` of the `Skin` component, and a last `store/replace-definitions` with neither, and the store accepts each input
