@@ -546,7 +546,13 @@ describe('modelHashes', () => {
           ],
         },
       ],
-      entities: [{ id: E1, enabled: true, components: [{ id: C2, type: CT, enabled: true, fields: { [SECOND]: H2, [BYTES]: H1 } }] }],
+      entities: [
+        {
+          id: E1,
+          enabled: true,
+          components: [{ id: C2, type: CT, enabled: true, fields: { [SECOND]: H2, [BYTES]: H1 } }],
+        },
+      ],
       assets: [],
     }
     expect(modelHashes(two).map(({ fieldId, hash }) => [fieldId, hash])).toEqual([
