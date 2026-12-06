@@ -43,3 +43,14 @@ T7-M5 | M | no test of the node_modules root check of isScriptsRootEntry | fixed
 T7-M6 | M | doc comment of isScriptsRootEntry is one line | fixed | made multi-line
 
 Rulings E9 to E14 (apply 2): E9 scripts root entry accepted in an installed layout. E10 run.mjs loads no hub module. E11 the product-process delta modifies the byte index requirement. E12 T7-M2 rejected, T5-M6 fixed, T6-M1 rejected, T6-M3 reading accepted. E13 Task 8 adds the dev dependency and the guide fixture; page steps wait for #1275. E14 sublead 3 runs the fix round and Task 8.
+T8-I1 | I | step 9 absence check can pass before a second run sends its request | fixed | held service and probe task; break shown
+T8-I2 | I | no test finds a put that misses the product store | fixed | both blobs asserted, bytes.get task; break shown (design line 90: put goes to each store)
+T8-M1 | M | step 6 image check cannot fail | fixed | held different PNG, no other hash applied; break shown
+T8-M2 | M | step 7 does not assert the failed entry | fixed | entry asserted; break shown
+T8-M3 | M | concepts.md names the wrong parent of a task process | fixed | sentence corrected
+T8-M4 | M | architecture document shows no task process for the command process | escalated | design choice: document it or change the code; the lead decides
+T8-M5 | M | guide step 1 command fails with Command not found | escalated | plan text; the README uses the working command; the lead corrects design.md
+T8-M6 | M | guide step 6 expects a failed-stopped terminal line that is not printed | escalated | plan text; the part tasks holds the failed entry; the lead decides
+T8-M7 | M | guide step 9 says run the time again; rewind alone gives interrupt | escalated | plan text; the lead decides
+T8-M8 | M | guide step 6 uses the never-answering port; the test holds the fake service | escalated | plan text; the lead decides
+T8-M9 | M | stray comment after release in step 6 | fixed | comment removed

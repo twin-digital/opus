@@ -288,7 +288,6 @@ describe('the test guide: the tasks of the workbench and of a product construct'
       expect(tasksOf(hub)[C_GENERATOR]).toMatchObject({ status: 'failed', error: 'The task was stopped.' })
       expect(fieldOf(hub, C_GENERATOR, F_IMAGE)).toBe(H2)
       service.release()
-      // Step 7 checks that the held answer does not write.
 
       // Step 7: a status that is not 200 fails the task, and the hub holds no fault.
       expect((await setField(hub, C_GENERATOR, F_SERVICE, `${service.url}/missing`)).ok).toBe(true)
