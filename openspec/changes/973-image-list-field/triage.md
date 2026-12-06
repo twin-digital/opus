@@ -1,2 +1,7 @@
 T1-I1 | I | modelHashes owner index untested (ownerIndex 0 survives) | fixed | test with owner at index 1; re-review found no fault
 T1-M1 | M | held set filter for bytes hashes untested | fixed | test added; re-review found no fault
+T2-I1 | I | no test for waiting of set-field for candidates in namedBy | fixed | two tests added; re-review found no fault
+T2-M1 | M | scenarios pass with image-list branch of namedBy off | fixed | waits test added; kept-list scenario equals generic order
+T2-M2 | M | ledger row fails prettier | fixed | prettier run on the ledger
+T2-M3 | M | host-images test has no event hold point or own limits | fixed | event wait and own 5 s limits; Node 24 and 26 pass
+T2-M4 | M | hash type check runs on hand-copied Values type | deferred | follow-up: same pattern as the asset-list check

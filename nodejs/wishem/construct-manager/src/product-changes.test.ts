@@ -1467,6 +1467,34 @@ describe('productChanges', () => {
           ])
         })
 
+        it('waits with the set-field of a list until each candidate asset is added, for any item of the list', async () => {
+          const holder = (images: unknown[], withImages: boolean): Entity =>
+            owner(A_FIRST, [step(A_FIRST, withImages ? images : undefined)])
+          const images = [item(), item(A_SECOND)]
+          const before: Model = { definitions: stepDefinitions, entities: [], assets: [] }
+          const after: Model = {
+            definitions: stepDefinitions,
+            entities: [],
+            assets: [holder(images, true), asset(A_SECOND)],
+          }
+          await expectChange(before, after, [
+            { type: 'store/add-asset', payload: { asset: holder(images, false) } },
+            { type: 'store/add-asset', payload: { asset: asset(A_SECOND) } },
+            setValue(cid(A_FIRST, CT_STEP), F_IMAGES, images),
+          ])
+        })
+
+        it('adds an entity with a list of items with no candidate in one input', async () => {
+          const images = [item(), item(undefined, { a: 1 })]
+          const before: Model = { definitions: stepDefinitions, entities: [], assets: [] }
+          const after: Model = {
+            definitions: stepDefinitions,
+            entities: [owner(E_1, [step(E_1, images)])],
+            assets: [],
+          }
+          await expectChange(before, after, [{ type: 'store/add-entity', payload: { entity: after.entities[0] } }])
+        })
+
         it('gives no input for an equal list', () => {
           const model: Model = {
             definitions: stepDefinitions,

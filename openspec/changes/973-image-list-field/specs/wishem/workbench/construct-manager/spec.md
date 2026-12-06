@@ -19,7 +19,7 @@ An `image-list` value SHALL wait for its `store/set-field` until each asset that
 #### Scenario: A removed candidate and a removed component that holds the list
 
 - **WHEN** one change removes the asset `first` and removes the `Step` component of a kept entity, whose `images` names `first`
-- **THEN** the construct gets `store/clear-field` of `images` before `store/remove-asset` of `first`, and the store accepts each input
+- **THEN** the construct gets `store/remove-component` of `Step` before `store/remove-asset` of `first`, and the store accepts each input
 
 #### Scenario: A list with no candidate
 

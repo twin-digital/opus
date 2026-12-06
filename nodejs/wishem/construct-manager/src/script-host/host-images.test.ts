@@ -21,6 +21,23 @@ const ENTRY = { mediaType: 'image/png', size: 1 }
 
 const TEST_LIMIT_MS = 25_000
 const HOOK_LIMIT_MS = 6000
+const STEP_LIMIT_MS = 5000
+const EXPECTED_LINES = ['images: e3b0c4,ba7816', 'list: TypeError', 'item: TypeError', 'notes: TypeError']
+
+/** Rejects when the promise does not settle within its own limit. */
+const within = async <T>(promise: Promise<T>, limitMs: number, label: string): Promise<T> => {
+  let timer: NodeJS.Timeout | undefined
+  const limit = new Promise<never>((_resolve, reject) => {
+    timer = setTimeout(() => {
+      reject(new Error(`${label} took more than ${limitMs} ms`))
+    }, limitMs)
+  })
+  try {
+    return await Promise.race([promise, limit])
+  } finally {
+    clearTimeout(timer)
+  }
+}
 
 const model: Model = {
   assets: [],
@@ -71,11 +88,21 @@ describe('the workbench script process with an image-list prop', () => {
     'gives a handler the list in order, and each assignment to the list, an item, or its notes throws',
     async () => {
       const lines: string[] = []
-      host = await startScriptHost({
-        folder: IMAGES_SCRIPTS,
-        byteIndex: 'bytes',
-        onLine: (text) => lines.push(text),
+      let gotLines: () => void = () => undefined
+      const linesArrived = new Promise<void>((resolve) => {
+        gotLines = resolve
       })
+      const collect = (line: string): void => {
+        lines.push(line)
+        if (EXPECTED_LINES.every((expected) => lines.includes(expected))) {
+          gotLines()
+        }
+      }
+      host = await within(
+        startScriptHost({ folder: IMAGES_SCRIPTS, byteIndex: 'bytes', onLine: collect }),
+        STEP_LIMIT_MS,
+        'startScriptHost',
+      )
       const entries = { [H1]: ENTRY, [H2]: ENTRY }
       const hub = createHub({
         subsystems: [
@@ -87,12 +114,10 @@ describe('the workbench script process with an image-list prop', () => {
       })
       const client = hub.attach({ id: 'client', kind: 'input' })
       hub.start()
-      attached = await attachScriptHost(hub, host, { onLine: (line) => lines.push(line) })
+      attached = await within(attachScriptHost(hub, host, { onLine: collect }), STEP_LIMIT_MS, 'attachScriptHost')
+      await within(linesArrived, STEP_LIMIT_MS, 'the output lines')
       expect((hub.read().update as UpdatePart).fault).toBeNull()
-      expect(lines).toContain('images: e3b0c4,ba7816')
-      expect(lines).toContain('list: TypeError')
-      expect(lines).toContain('item: TypeError')
-      expect(lines).toContain('notes: TypeError')
+      expect(lines).toEqual(expect.arrayContaining(EXPECTED_LINES))
     },
     TEST_LIMIT_MS,
   )
