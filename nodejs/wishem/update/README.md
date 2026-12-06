@@ -179,6 +179,37 @@ The construct refuses (reason `invalid`) `tasks/result`, `tasks/progress`, and `
 
 `tasks/result` applies `result` with the rules of the result of a pure handler (see "The writes" and "Reads and writes through a reference"), with the prop map of the version that the part `update` holds. The writes apply as the writes of one input, and the entry becomes `idle`. A task result sends no event to a handler, and `invalidReference: 'refuse'` does not apply to it. When a write breaks a rule, the input applies no write, the part `update` holds no fault, and the entry becomes `failed` with the text of the problem. `taskResult` of the part `update` holds the outcome. A result with `error` applies no write, and the entry becomes `failed` with that error. While the part `update` holds a fault, a task result applies no write, and the entry becomes `failed` with `A fault of the script <name> holds the construct.`
 
+### The task runner
+
+`attachTaskRunner(hub, { execute, onLine?, progressMs?, setTimer? })` gives a `TaskRunner`. It attaches the input subsystem `task-runner` and the output subsystem `task-runner-reader`. Attach it before `attachScripts`, so that it sees the `applied` event of `update/start`. It has no Node.js API.
+
+```ts
+const runner = attachTaskRunner(hub, {
+  execute: async (request, signal, progress) => {
+    const outcome = await runTask(script, request, { bytes, signal, progress })
+    return outcome
+  },
+  onLine: console.log,
+})
+const port = attachScripts(hub)
+await runner.addBytes({ hash, mediaType: 'image/png', size: 75, width: 2, height: 2 })
+```
+
+`execute` gets the `TaskRequest` (`component`, `mark`, and the joined `state` after the input of the mark), an `AbortSignal`, and `progress`. It resolves `{ result }` or `{ error }`.
+
+- For each applied input that is not `hub/rewind`, the runner starts each `working` entry whose `seq` is the sequence number of that input. It sends `tasks/result` for the outcome.
+- The time limit of the mark starts a timer. At the end of the time, the runner aborts the signal and sends the result with `The task did not end in <n> seconds.` It drops the later outcome.
+- When an entry stops being `working` with its `seq` (a stop, an interrupt, or a rewind), the runner aborts the signal and sends nothing.
+- After `hub/rewind`, the runner sends `tasks/interrupt` for each `working` entry that it does not run. At the attach, it sends `tasks/interrupt` for each `working` entry of the state. Such an entry comes from a record.
+- A rewind and a replay start no task.
+- `progress(message)` sends `tasks/progress` with `String(message)` cut to 200 characters. The first message goes at once. Then at most one goes in each `progressMs` (default 1000), and the last message wins. A message equal to the last sent message is not sent. No waiting message goes after the end of the task.
+- `onLine` gets `the task <event> of <component> started`, `... ended`, and `... failed: <error>`.
+- `setTimer(ms, run)` starts a timer and gives the function that cancels it. The default is `setTimeout`. A test gives its own.
+- `addBytes(payload)` submits `bytes/add` from the port `task-runner`. It resolves after the hub applies it. When the hub refuses it, it rejects with the text of the problems.
+- `close()` aborts each running task and closes the ports.
+
+`runTask(script, request, services, options?)` runs one task handler. The context holds `event`, `self`, `entity`, `component`, `components`, `entitiesWith`, and `ref`, which read the joined state of the request, and `bytes`, `signal`, and `progress` of `services`. It has no `random`, no `bytes(hash)` lookup, and no handle on the hub. The handler and the checks run with `options.inScript`. `options.targets` lists the IDs of the parts that hold the target models of a reference. A thrown value gives `{ error }` with its text. A result that is not `undefined` or an object that a JSON copy gives back unchanged gives `{ error: 'The task gives a value that is not JSON data.' }`.
+
 ## The scripts port
 
 `attachScripts(hub, options?)` gives a `ScriptsPort`. The option `onFault` is a listener that exists before `update/start`, so it gets a fault of the event `start`. A listener that `onFault` of the port adds gets only the faults after it.

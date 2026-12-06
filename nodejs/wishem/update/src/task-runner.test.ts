@@ -1,0 +1,320 @@
+import { createTime } from '@thrashplay/wishem-clock'
+import { createByteIndex, createStore, type ByteEntry, type ByteIndexPart, type Model } from '@thrashplay/wishem-core'
+import { createHub, type Hub, type ModelSubsystem, type RecordedInput } from '@thrashplay/wishem-hub'
+import { task, type Handler, type LoadedScript, type PropValue } from '@thrashplay/wishem-scripts'
+import { describe, expect, it } from 'vitest'
+import { createScriptLibrary } from './library.js'
+import { TASKS_ID, TASKS_STOP } from './names.js'
+import { attachTaskRunner, type TaskExecutor, type TaskRequest } from './task-runner.js'
+import type { TaskOutcome } from './run-task.js'
+import { createTasks, type TasksPart } from './tasks.js'
+import { UPDATE_SEND, UPDATE_START, createUpdate } from './update.js'
+
+/** `LoadedScript.handlers` has no type for a task, so a test casts it. */
+const asTask = (...args: Parameters<typeof task>) => task(...args) as unknown as Handler<Record<string, PropValue>>
+
+const H1 = 'sha256-e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855'
+const H2 = 'sha256-ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad'
+const H3 = 'sha256-41ac191451363711c1db22216e91eed834d33e80357885581766ab2ffc2007d0'
+const PNG: ByteEntry = { mediaType: 'image/png', size: 75, width: 2, height: 2 }
+
+const GEN = 'ct_11111111-1111-4111-8111-111111111111'
+const IMAGE = 'fld_11111111-1111-4111-8111-111111111111'
+const PROMPT = 'fld_22222222-2222-4222-8222-222222222222'
+const C1 = 'c_11111111-1111-4111-8111-111111111111'
+
+const model: Model = {
+  assets: [],
+  definitions: [
+    {
+      id: GEN,
+      label: 'Generator',
+      fields: [
+        { id: IMAGE, label: 'image', type: 'bytes', accept: ['image/*'] },
+        { id: PROMPT, label: 'prompt', type: 'string' },
+      ],
+    },
+  ],
+  entities: [
+    {
+      id: 'e_11111111-1111-4111-8111-111111111111',
+      enabled: true,
+      components: [{ id: C1, type: GEN, enabled: true, fields: { [IMAGE]: H1, [PROMPT]: 'cat' } }],
+    },
+  ],
+}
+
+/** One call of the executor. `end` gives the outcome, and resolves after the runner handled it. */
+interface Call {
+  request: TaskRequest
+  signal: AbortSignal
+  progress: (message: string) => void
+  end: (outcome: TaskOutcome) => Promise<void>
+  fail: (error: unknown) => Promise<void>
+}
+
+interface Timer {
+  ms: number
+  run: () => void
+  live: boolean
+}
+
+interface Options {
+  timeLimit?: number
+  startTask?: boolean
+}
+
+const open = (options: Options = {}) => {
+  const calls: Call[] = []
+  const execute: TaskExecutor = (request, signal, progress) => {
+    let resolve!: (outcome: TaskOutcome) => void
+    let reject!: (error: unknown) => void
+    const promise = new Promise<TaskOutcome>((ok, fail) => {
+      resolve = ok
+      reject = fail
+    })
+    const settled = promise.then(
+      () => undefined,
+      () => undefined,
+    )
+    calls.push({
+      request,
+      signal,
+      progress,
+      end: async (outcome) => {
+        resolve(outcome)
+        await settled
+      },
+      fail: async (error) => {
+        reject(error)
+        await settled
+      },
+    })
+    return promise
+  }
+  const timers: Timer[] = []
+  const setTimer = (ms: number, run: () => void) => {
+    const timer: Timer = { ms, run, live: true }
+    timers.push(timer)
+    return () => {
+      timer.live = false
+    }
+  }
+  const fire = (ms: number) => {
+    for (const timer of timers.filter((candidate) => candidate.live && candidate.ms === ms)) {
+      timer.live = false
+      timer.run()
+    }
+  }
+  const lines: string[] = []
+  const scripts: LoadedScript[] = [
+    {
+      name: 'Generator',
+      componentType: GEN,
+      props: { image: IMAGE, prompt: PROMPT },
+      handlers: {
+        generate: asTask(
+          () => Promise.resolve(undefined),
+          options.timeLimit === undefined ? {} : { timeLimit: options.timeLimit },
+        ),
+        ...(options.startTask === true ? { start: asTask(() => Promise.resolve(undefined)) } : {}),
+      },
+    },
+  ]
+  const store = createStore({ model, byteIndex: 'bytes' })
+  const [update, wrapped] = createUpdate({
+    store,
+    library: createScriptLibrary({ scripts, digests: {}, digest: 'd1' }),
+    byteIndex: 'bytes',
+  })
+  const subsystems: ModelSubsystem[] = [
+    createTime(),
+    createByteIndex({ id: 'bytes', entries: { [H1]: PNG, [H2]: PNG } }),
+    update,
+    wrapped,
+    createTasks({ inputs: update.inputs }),
+  ]
+  const hub = createHub({ subsystems, checkpointInterval: 1000 })
+  const runner = attachTaskRunner(hub, {
+    execute,
+    onLine: (line) => lines.push(line),
+    progressMs: 50,
+    setTimer,
+  })
+  const input = hub.attach({ id: 'input', kind: 'input' })
+  hub.start()
+  const tasks = () => hub.read()[TASKS_ID] as TasksPart
+  const types = () => hub.record().map((recorded) => recorded.type)
+  const image = () => (hub.read().store as Model).entities[0]?.components[0]?.fields[IMAGE]
+  const send = async () => {
+    const sent = await input.submit({ type: UPDATE_SEND, payload: { component: C1, name: 'generate' } })
+    return sent.ok ? sent.seq : -1
+  }
+  return { hub, runner, input, calls, fire, lines, tasks, types, image, send }
+}
+
+let probes = 0
+
+/** Resolves at the next applied input of the type. Call it before the action. */
+const applied = (hub: Hub, type: string): Promise<RecordedInput> =>
+  new Promise((resolve) => {
+    const probe = hub.attach({ id: `probe-${String(probes++)}`, kind: 'output' })
+    const stop = probe.subscribe((event) => {
+      if (event.type === 'applied' && event.input.type === type) {
+        stop()
+        probe.close()
+        resolve(event.input)
+      }
+    })
+  })
+
+describe('the task runner', () => {
+  it('starts one run for a new mark and sends the result as one input', async () => {
+    const o = open()
+    await o.input.submit({ type: UPDATE_START })
+    const seq = await o.send()
+    expect(o.calls).toHaveLength(1)
+    expect(o.calls[0].request).toMatchObject({
+      component: C1,
+      mark: { status: 'working', seq, event: { type: 'generate' } },
+    })
+    expect((o.calls[0].request.state[TASKS_ID] as TasksPart)[C1].seq).toBe(seq)
+    const done = applied(o.hub, 'tasks/result')
+    await o.calls[0].end({ result: { image: H2 } })
+    const recorded = await done
+    expect(recorded).toMatchObject({ source: 'task-runner', payload: { component: C1, seq, result: { image: H2 } } })
+    expect(o.image()).toBe(H2)
+    expect(o.tasks()[C1].status).toBe('idle')
+    expect(o.calls).toHaveLength(1)
+  })
+
+  it('sends the error of an outcome and of a rejected executor', async () => {
+    const o = open()
+    await o.input.submit({ type: UPDATE_START })
+    await o.send()
+    await o.calls[0].end({ error: 'The service answered 500.' })
+    expect(o.tasks()[C1]).toMatchObject({ status: 'failed', error: 'The service answered 500.' })
+    expect(o.image()).toBe(H1)
+    await o.send()
+    await o.calls[1].fail(new Error('The executor broke.'))
+    expect(o.tasks()[C1]).toMatchObject({ status: 'failed', error: 'The executor broke.' })
+  })
+
+  it('runs a task on start one time, with the runner attached before update/start, and sends no interrupt', async () => {
+    const o = open({ startTask: true })
+    await o.input.submit({ type: UPDATE_START })
+    expect(o.calls).toHaveLength(1)
+    expect(o.calls[0].request.mark.event).toEqual({ type: 'start' })
+    await o.calls[0].end({ result: undefined })
+    expect(o.tasks()[C1].status).toBe('idle')
+    expect(o.types()).not.toContain('tasks/interrupt')
+    expect(o.calls).toHaveLength(1)
+  })
+
+  it('prints the start and the end lines, and the failed line', async () => {
+    const o = open()
+    await o.input.submit({ type: UPDATE_START })
+    await o.send()
+    expect(o.lines).toEqual([`the task generate of ${C1} started`])
+    await o.calls[0].end({ result: undefined })
+    expect(o.lines).toEqual([`the task generate of ${C1} started`, `the task generate of ${C1} ended`])
+    await o.send()
+    await o.calls[1].end({ error: 'The service answered 500.' })
+    expect(o.lines.slice(2)).toEqual([
+      `the task generate of ${C1} started`,
+      `the task generate of ${C1} failed: The service answered 500.`,
+    ])
+  })
+
+  it('aborts the signal and sends the time limit error, and drops the later outcome', async () => {
+    const o = open({ timeLimit: 1 })
+    await o.input.submit({ type: UPDATE_START })
+    await o.send()
+    expect(o.calls[0].request.mark.timeLimit).toBe(1)
+    expect(o.calls[0].signal.aborted).toBe(false)
+    const done = applied(o.hub, 'tasks/result')
+    o.fire(1000)
+    await done
+    expect(o.calls[0].signal.aborted).toBe(true)
+    expect(o.tasks()[C1]).toMatchObject({ status: 'failed', error: 'The task did not end in 1 seconds.' })
+    expect(o.lines.at(-1)).toBe(`the task generate of ${C1} failed: The task did not end in 1 seconds.`)
+    await o.calls[0].end({ result: { image: H2 } })
+    expect(o.types().filter((type) => type === 'tasks/result')).toHaveLength(1)
+    expect(o.image()).toBe(H1)
+  })
+
+  it('aborts the signal on a stop and sends nothing for a late outcome', async () => {
+    const o = open()
+    await o.input.submit({ type: UPDATE_START })
+    await o.send()
+    expect((await o.input.submit({ type: TASKS_STOP, payload: { component: C1 } })).ok).toBe(true)
+    expect(o.calls[0].signal.aborted).toBe(true)
+    expect(o.tasks()[C1]).toMatchObject({ status: 'failed', error: 'The task was stopped.' })
+    await o.calls[0].end({ result: { image: H2 } })
+    expect(o.types().filter((type) => type === 'tasks/result')).toHaveLength(0)
+    expect(o.image()).toBe(H1)
+    expect(o.lines).toEqual([`the task generate of ${C1} started`])
+  })
+
+  it('sends the first progress at once, and then the last message of each period, cut at 200', async () => {
+    const o = open()
+    await o.input.submit({ type: UPDATE_START })
+    await o.send()
+    const { progress } = o.calls[0]
+    const sent = () => o.types().filter((type) => type === 'tasks/progress').length
+    progress('1/10')
+    expect(sent()).toBe(1)
+    expect(o.tasks()[C1].progress).toBe('1/10')
+    for (let n = 2; n <= 10; n += 1) {
+      progress(`${String(n)}/10`)
+    }
+    expect(sent()).toBe(1)
+    o.fire(50)
+    expect(sent()).toBe(2)
+    expect(o.tasks()[C1].progress).toBe('10/10')
+    progress('a'.repeat(300))
+    expect(sent()).toBe(2)
+    o.fire(50)
+    expect(sent()).toBe(3)
+    expect(o.tasks()[C1].progress).toBe('a'.repeat(200))
+    progress('a'.repeat(250))
+    o.fire(50)
+    expect(sent()).toBe(3)
+  })
+
+  it('sends no waiting message after the end of the task', async () => {
+    const o = open()
+    await o.input.submit({ type: UPDATE_START })
+    await o.send()
+    const { progress } = o.calls[0]
+    progress('1/2')
+    progress('2/2')
+    await o.calls[0].end({ result: undefined })
+    o.fire(50)
+    expect(o.types().filter((type) => type === 'tasks/progress')).toHaveLength(1)
+    expect(o.tasks()[C1].status).toBe('idle')
+  })
+
+  it('submits bytes/add from the port task-runner and resolves after the apply', async () => {
+    const o = open()
+    const done = o.runner.addBytes({ hash: H3, mediaType: 'image/png', size: 75, width: 2, height: 2 })
+    await done
+    const recorded = o.hub.record().find((input) => input.type === 'bytes/add')
+    expect(recorded).toMatchObject({ source: 'task-runner', payload: { hash: H3 } })
+    expect((o.hub.read().bytes as ByteIndexPart)[H3]).toMatchObject({ mediaType: 'image/png', size: 75 })
+  })
+
+  it('rejects addBytes with the text of the problems when the hub refuses', async () => {
+    const o = open()
+    await expect(o.runner.addBytes({ hash: 'nope', mediaType: 'image/png', size: 75 })).rejects.toThrow(/hash/i)
+    expect(o.hub.record().some((input) => input.type === 'bytes/add')).toBe(false)
+  })
+
+  it('starts no task after close', async () => {
+    const o = open()
+    await o.input.submit({ type: UPDATE_START })
+    o.runner.close()
+    await o.send()
+    expect(o.calls).toHaveLength(0)
+  })
+})

@@ -1,0 +1,235 @@
+import type { Model } from '@thrashplay/wishem-core'
+import { task, type Handler, type LoadedScript, type PropValue } from '@thrashplay/wishem-scripts'
+import { describe, expect, it, vi } from 'vitest'
+import type { TaskEntry } from './part.js'
+import { runTask, type TaskRequest, type TaskServices } from './run-task.js'
+
+/** `LoadedScript.handlers` has no type for a task, so a test casts it. */
+const asTask = (...args: Parameters<typeof task>) => task(...args) as unknown as Handler<Record<string, PropValue>>
+
+const GEN = 'ct_11111111-1111-4111-8111-111111111111'
+const SPRITE = 'ct_33333333-3333-4333-8333-333333333333'
+const IMAGE = 'fld_11111111-1111-4111-8111-111111111111'
+const PROMPT = 'fld_22222222-2222-4222-8222-222222222222'
+const TARGET = 'fld_33333333-3333-4333-8333-333333333333'
+const SPRITE_IMAGE = 'fld_55555555-5555-4555-8555-555555555555'
+const E1 = 'e_11111111-1111-4111-8111-111111111111'
+const C1 = 'c_11111111-1111-4111-8111-111111111111'
+const C_SPRITE = 'c_33333333-3333-4333-8333-333333333333'
+const IMAGE_ITEM = { name: 'image', type: 'bytes', accept: 'image/*' } as const
+const H1 = 'sha256-e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855'
+
+const workbench: Model = {
+  assets: [],
+  definitions: [
+    {
+      id: GEN,
+      label: 'Generator',
+      fields: [
+        { id: IMAGE, label: 'image', type: 'bytes', accept: ['image/*'] },
+        { id: PROMPT, label: 'prompt', type: 'string' },
+        { id: TARGET, label: 'target', type: 'component', requires: [IMAGE_ITEM] },
+      ],
+    },
+  ],
+  entities: [
+    {
+      id: E1,
+      enabled: true,
+      components: [{ id: C1, type: GEN, enabled: true, fields: { [IMAGE]: H1, [PROMPT]: 'cat', [TARGET]: C_SPRITE } }],
+    },
+  ],
+}
+
+const product: Model = {
+  assets: [],
+  definitions: [
+    { id: SPRITE, label: 'Sprite', fields: [{ id: SPRITE_IMAGE, label: 'image', type: 'bytes', accept: ['image/*'] }] },
+  ],
+  entities: [
+    {
+      id: 'e_22222222-2222-4222-8222-222222222222',
+      enabled: true,
+      components: [{ id: C_SPRITE, type: SPRITE, enabled: true, fields: { [SPRITE_IMAGE]: H1 } }],
+    },
+  ],
+}
+
+const entry: TaskEntry = {
+  entity: E1,
+  script: 'Generator',
+  event: { type: 'generate' },
+  props: { image: H1, prompt: 'cat', target: C_SPRITE },
+  version: 1,
+  digest: 'd1',
+  timeLimit: 120,
+  seq: 41,
+  status: 'working',
+  error: null,
+  progress: null,
+}
+
+const request: TaskRequest = { component: C1, mark: entry, state: { store: workbench, product } }
+
+const scriptOf = (generate: LoadedScript['handlers'][string]): LoadedScript => ({
+  name: 'Generator',
+  componentType: GEN,
+  props: { image: IMAGE, prompt: PROMPT, target: TARGET },
+  handlers: { generate },
+})
+
+const servicesOf = (): TaskServices => ({
+  bytes: { put: () => Promise.resolve(H1), get: () => Promise.resolve(undefined) },
+  signal: new AbortController().signal,
+  progress: () => undefined,
+})
+
+const run = (generate: LoadedScript['handlers'][string], services = servicesOf(), options = {}) =>
+  runTask(scriptOf(generate), request, services, options)
+
+describe('runTask', () => {
+  it('gives the context keys of a task and no handle on the hub', async () => {
+    let keys: string[] = []
+    await run(
+      asTask((_props, context) => {
+        keys = Object.keys(context).sort()
+        return Promise.resolve(undefined)
+      }),
+    )
+    expect(keys).toEqual(
+      [
+        'bytes',
+        'component',
+        'components',
+        'entitiesWith',
+        'entity',
+        'event',
+        'progress',
+        'ref',
+        'self',
+        'signal',
+      ].sort(),
+    )
+    expect(keys).not.toContain('submit')
+    expect(keys).not.toContain('read')
+    expect(keys).not.toContain('random')
+  })
+
+  it('reads the props of the mark, the event, the self, and the state of the mark', async () => {
+    const seen: unknown[] = []
+    await run(
+      asTask((props, context) => {
+        seen.push(props, context.event, context.self, context.component(C1)?.props, context.entity(E1)?.id)
+        seen.push(context.entitiesWith(GEN).length, context.components(E1, GEN).length)
+        return Promise.resolve(undefined)
+      }),
+    )
+    expect(seen).toEqual([
+      entry.props,
+      { type: 'generate' },
+      { component: C1, entity: E1, componentType: GEN },
+      { image: H1, prompt: 'cat', target: C_SPRITE },
+      E1,
+      1,
+      1,
+    ])
+  })
+
+  it('reads a reference of the targets', async () => {
+    let target: unknown
+    const script = scriptOf(
+      asTask((_props, context) => {
+        target = (context as unknown as { ref: (name: string) => unknown }).ref('target')
+        return Promise.resolve(undefined)
+      }),
+    )
+    await runTask(script, request, servicesOf(), { targets: ['product'] })
+    expect(target).toEqual({ image: H1 })
+  })
+
+  it('gives the result of the handler, or no result', async () => {
+    expect(await run(asTask(() => Promise.resolve({ image: H1, prompt: 'dog' })))).toEqual({
+      result: { image: H1, prompt: 'dog' },
+    })
+    expect(await run(asTask(() => Promise.resolve(undefined)))).toEqual({ result: undefined })
+  })
+
+  it('gives the text of a thrown error', async () => {
+    expect(await run(asTask(() => Promise.reject(new Error('The service answered 500.'))))).toEqual({
+      error: 'The service answered 500.',
+    })
+    expect(
+      await run(
+        asTask(() => {
+          throw Object.assign(new Error('refused'), { code: 'ECONNREFUSED' })
+        }),
+      ),
+    ).toEqual({ error: 'ECONNREFUSED: refused' })
+    // eslint-disable-next-line @typescript-eslint/prefer-promise-reject-errors -- a task can reject with a string
+    expect(await run(asTask(() => Promise.reject('plain text')))).toEqual({ error: 'plain text' })
+  })
+
+  it('gives the error of D6 for a result that is not JSON data', async () => {
+    const error = 'The task gives a value that is not JSON data.'
+    const bad: unknown[] = [
+      { image: () => undefined },
+      { image: undefined },
+      { image: Number.NaN },
+      { image: new Date(0) },
+      { image: 1n },
+      'text',
+      42,
+    ]
+    for (const value of bad) {
+      expect(await run(asTask(() => Promise.resolve(value as never)))).toEqual({ error })
+    }
+    const cycle: Record<string, unknown> = {}
+    cycle.self = cycle
+    expect(await run(asTask(() => Promise.resolve(cycle as never)))).toEqual({ error })
+  })
+
+  it('takes bytes, signal, and progress from the services', async () => {
+    const put = vi.fn(() => Promise.resolve(H1))
+    const progress = vi.fn()
+    const services: TaskServices = {
+      bytes: { put, get: () => Promise.resolve(undefined) },
+      signal: new AbortController().signal,
+      progress,
+    }
+    let seen: unknown
+    const outcome = await run(
+      asTask(async (_props, context) => {
+        seen = context.signal
+        context.progress('1/2')
+        return { image: await context.bytes.put(new Uint8Array([1]), 'image/png') }
+      }),
+      services,
+    )
+    expect(outcome).toEqual({ result: { image: H1 } })
+    expect(seen).toBe(services.signal)
+    expect(progress).toHaveBeenCalledWith('1/2')
+    expect(put).toHaveBeenCalledWith(new Uint8Array([1]), 'image/png')
+  })
+
+  it('runs the handler and the checks with inScript', async () => {
+    const names: string[] = []
+    const inScript = <T>(script: LoadedScript, body: () => T): T => {
+      names.push(script.name)
+      return body()
+    }
+    await run(
+      asTask(() => Promise.resolve({ image: H1 })),
+      servicesOf(),
+      { inScript },
+    )
+    expect(names.length).toBeGreaterThanOrEqual(2)
+    expect(new Set(names)).toEqual(new Set(['Generator']))
+  })
+
+  it('gives an error for an event with no handler', async () => {
+    const script = { ...scriptOf(asTask(() => Promise.resolve(undefined))), handlers: {} }
+    expect(await runTask(script, request, servicesOf())).toEqual({
+      error: 'The script Generator has no handler for the event "generate".',
+    })
+  })
+})

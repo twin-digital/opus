@@ -944,12 +944,14 @@ describe('the exports of the package', () => {
       'UPDATE_SEND',
       'UPDATE_START',
       'attachScripts',
+      'attachTaskRunner',
       'createScriptLibrary',
       'createTasks',
       'createUpdate',
       'createUpdateSubsystem',
       'createVersionLibrary',
       'createWritesStore',
+      'runTask',
       'scriptWrites',
     ])
   })

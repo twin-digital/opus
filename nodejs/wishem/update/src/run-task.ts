@@ -1,0 +1,148 @@
+import type { Component, ComponentTypeDefinition, Id, Model, ReferenceScope } from '@thrashplay/wishem-core'
+import type { JoinedState } from '@thrashplay/wishem-hub'
+import {
+  createLookups,
+  errorText,
+  type CustomEvent,
+  type LoadedScript,
+  type ScriptEvent,
+  type ScriptSelf,
+  type TaskBytes,
+  type TaskContext,
+  type TaskSignal,
+} from '@thrashplay/wishem-scripts'
+import type { TaskEntry } from './part.js'
+import { createRef } from './through.js'
+
+/** What a task gives: the result (no value for a task with no writes), or the text of an error. */
+export type TaskOutcome = { result: Record<string, unknown> | undefined } | { error: string }
+
+/** One task to run: the component, its mark, and the joined state after the input of the mark. */
+export interface TaskRequest {
+  component: Id
+  mark: TaskEntry
+  state: JoinedState
+}
+
+/** The services that a task process gives to the context of a task. */
+export interface TaskServices {
+  bytes: TaskBytes
+  /** The `AbortSignal` of the runtime. */
+  signal: TaskSignal
+  progress: (message: string) => void
+}
+
+export interface RunTaskOptions {
+  /** The ID of the byte index part. Default: none. */
+  byteIndex?: string
+  /** The IDs of the parts that hold the target models of a reference, in the order of the scope. Default: none. */
+  targets?: readonly string[]
+  /** Runs the code of a script. Default: `(script, body) => body()`. */
+  inScript?: <T>(script: LoadedScript, body: () => T) => T
+}
+
+const NOT_JSON = 'The task gives a value that is not JSON data.'
+
+const EMPTY: Model = { assets: [], definitions: [], entities: [] }
+
+const isModel = (value: unknown): value is Model =>
+  typeof value === 'object' &&
+  value !== null &&
+  Array.isArray((value as Model).entities) &&
+  Array.isArray((value as Model).definitions)
+
+const isPlain = (value: object): boolean => {
+  const prototype = Object.getPrototypeOf(value) as unknown
+  return prototype === Object.prototype || prototype === null
+}
+
+/** True for a value that a JSON copy gives back unchanged. */
+const isJsonData = (value: unknown, path: readonly unknown[] = []): boolean => {
+  if (value === null || typeof value === 'string' || typeof value === 'boolean') {
+    return true
+  }
+  if (typeof value === 'number') {
+    return Number.isFinite(value)
+  }
+  if (typeof value !== 'object' || path.includes(value)) {
+    return false
+  }
+  const next = [...path, value]
+  if (Array.isArray(value)) {
+    return value.every((item) => isJsonData(item, next))
+  }
+  return isPlain(value) && Object.values(value).every((item) => isJsonData(item, next))
+}
+
+const checkResult = (value: unknown): TaskOutcome => {
+  if (value === undefined) {
+    return { result: undefined }
+  }
+  if (typeof value !== 'object' || value === null || Array.isArray(value) || !isJsonData(value)) {
+    return { error: NOT_JSON }
+  }
+  return { result: value as Record<string, unknown> }
+}
+
+/**
+ * Runs the handler of one task. The context reads the joined state of the request, and takes `bytes`, `signal`, and
+ * `progress` from the services. The context has no `random`, no handle on the hub, and no lookup `bytes(hash)`.
+ *
+ * A thrown value gives `{ error }` with its text. A result that is not `undefined` or an object that a JSON copy
+ * gives back unchanged gives `{ error }` with the text `The task gives a value that is not JSON data.`
+ */
+export const runTask = async (
+  script: LoadedScript,
+  request: TaskRequest,
+  services: TaskServices,
+  options: RunTaskOptions = {},
+): Promise<TaskOutcome> => {
+  const inScript = options.inScript ?? (<T>(_script: LoadedScript, body: () => T): T => body())
+  const { component, mark, state } = request
+  const handler = Object.hasOwn(script.handlers, mark.event.type) ? script.handlers[mark.event.type] : undefined
+  if (typeof handler !== 'function') {
+    return { error: `The script ${script.name} has no handler for the event "${mark.event.type}".` }
+  }
+
+  const targets = options.targets ?? []
+  const entries = Object.entries(state).filter((entry): entry is [string, Model] => isModel(entry[1]))
+  const owner = entries.find(
+    ([id, model]) =>
+      !targets.includes(id) && model.entities.some((entity) => entity.components.some((c) => c.id === component)),
+  )
+  const model = owner?.[1] ?? EMPTY
+  const scope: ReferenceScope = [
+    ...(owner === undefined ? [] : [{ store: owner[0], model }]),
+    ...targets.flatMap((id) => (isModel(state[id]) ? [{ store: id, model: state[id] }] : [])),
+  ]
+  const propMapOf = (componentType: Id) => (componentType === script.componentType ? script.props : undefined)
+  const lookups = createLookups(model, propMapOf)
+
+  const current: Component | undefined = model.entities
+    .flatMap((entity) => entity.components)
+    .find((candidate) => candidate.id === component)
+  const definition: ComponentTypeDefinition = model.definitions.find(
+    (candidate) => candidate.id === script.componentType,
+  ) ?? { id: script.componentType, label: script.componentType, fields: [] }
+  const self: ScriptSelf = Object.freeze({ component, entity: mark.entity, componentType: script.componentType })
+  const context: TaskContext<ScriptEvent | CustomEvent> = Object.freeze({
+    entity: (id: Id) => lookups.entity(id),
+    component: (id: Id) => lookups.component(id),
+    components: (entity: Id, componentType: Id) => lookups.components(entity, componentType),
+    entitiesWith: (componentType: Id) => lookups.entitiesWith(componentType),
+    event: mark.event,
+    self,
+    ref: current === undefined ? () => undefined : createRef(scope, script, definition, current),
+    bytes: services.bytes,
+    signal: services.signal,
+    progress: services.progress,
+  })
+
+  let value: unknown
+  try {
+    value = await inScript(script, () => handler(mark.props, context as never) as unknown)
+  } catch (error) {
+    return { error: inScript(script, () => errorText(error)) }
+  }
+  return inScript(script, () => checkResult(value))
+}
