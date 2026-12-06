@@ -131,6 +131,8 @@ export default {
 
 `checkScripts` keeps the task as the handler of its key. `LoadedScript` has no new field.
 
+A script file, or a helper file of the same load, that imports `@thrashplay/wishem-scripts` gets the root entry of the loader. A resolve hook does this when `readScriptSources` runs. The folder of the project needs no `node_modules` and no dependency on the package for this import.
+
 ## The context
 
 The context holds `event`, `self`, `random`, `ref`, and five lookups.
