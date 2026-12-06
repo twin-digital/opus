@@ -108,6 +108,16 @@ describe('tmp guard', () => {
     expect(existsSync(folder)).toBe(false)
   })
 
+  it('does not report the compile cache of Node.js in strict mode', () => {
+    process.env.VITEST_TMP_STRICT = '1'
+    const teardown = setupTmpGuard()
+    mkdirSync(path.join(process.env.TMPDIR ?? '', 'node-compile-cache'))
+
+    expect(() => {
+      teardown()
+    }).not.toThrow()
+  })
+
   it('passes in strict mode when the folder is empty', () => {
     process.env.VITEST_TMP_STRICT = '1'
     const teardown = setupTmpGuard()

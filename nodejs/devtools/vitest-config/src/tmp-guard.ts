@@ -7,6 +7,9 @@ export interface TmpGuardProject {
   config?: { provide?: Record<string, unknown> }
 }
 
+/** Entries that Node.js itself makes in the temporary folder; strict mode does not report them. */
+const RUNTIME_ENTRIES = new Set(['node-compile-cache'])
+
 /** Make `dir` and everything below it writable so `rmSync` can remove it. */
 const makeWritable = (dir: string): void => {
   chmodSync(dir, 0o700)
@@ -37,7 +40,9 @@ export default function setupTmpGuard(project?: TmpGuardProject): () => void {
 
   return () => {
     const strict = process.env.VITEST_TMP_STRICT === '1' || project?.config?.provide?.tmpStrict === true
-    const leftovers = readdirSync(folder).sort()
+    const leftovers = readdirSync(folder)
+      .filter((name) => !RUNTIME_ENTRIES.has(name))
+      .sort()
     makeWritable(folder)
     rmSync(folder, { force: true, recursive: true })
 
