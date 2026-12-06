@@ -32,6 +32,88 @@ export interface ByteWriter {
   put(data: Uint8Array, options?: PutBytesOptions): Promise<PutBytesResult>
 }
 
+/**
+ * The metadata of the version of a package that the install takes, or the reason that the view failed.
+ * `young` is set when no version of the range is old enough for the install.
+ */
+export type ViewResult =
+  | {
+      ok: true
+      version: string
+      /**
+       * `dist.unpackedSize` of the version, or null.
+       */
+      size: number | null
+      /**
+       * The number of the dependencies.
+       */
+      dependencies: number
+      installScript: boolean
+      /**
+       * The publish time of the version, or null.
+       */
+      published: string | null
+    }
+  | { ok: false; reason: string; young?: true }
+
+/**
+ * The packages of the project for the tools: the root, and the view of the metadata of a package.
+ */
+export interface PackageView {
+  /**
+   * The root of the project.
+   */
+  readonly root: string
+  /**
+   * Reads the metadata of the package. Never rejects.
+   */
+  readonly view: (request: { name: string; range: string; signal: AbortSignal }) => Promise<ViewResult>
+}
+
+/**
+ * The package request of a wish session that a call of `addPackage` has not ended.
+ */
+export interface OpenRequest {
+  /**
+   * The `seq` of the input `agent/ask`.
+   */
+  seq: number
+  name: string
+  range: string
+  side: 'workbench' | 'product'
+  stage: 'waiting' | 'installing'
+  /**
+   * The `seq` of the input `packages/add`. Set in the stage `installing`.
+   */
+  addSeq?: number
+  /**
+   * The time (ms since the epoch) at which the install limit passes. Set in the stage `installing`.
+   */
+  installDeadline?: number
+  /**
+   * The send of `packages/add`, in flight or done. Ends with `undefined`, or with the error result of the send.
+   */
+  adding?: Promise<ToolResult | undefined>
+}
+
+/**
+ * The call of `addPackage` that reads the view and sends `agent/ask`. A call with the same input waits for `ready`.
+ */
+export interface AskingRequest {
+  name: string
+  range: string
+  side: 'workbench' | 'product'
+  ready: Promise<OpenRequest | ToolResult>
+}
+
+/**
+ * The state that the package tools keep in a wish session between two calls.
+ */
+export interface SessionState {
+  openRequest?: OpenRequest
+  asking?: AskingRequest
+}
+
 export type ToolResult =
   | { readonly ok: true; readonly value: Readonly<Record<string, unknown>>; readonly text?: string }
   | { readonly ok: false; readonly text: string; readonly value?: Readonly<Record<string, unknown>> }
@@ -51,7 +133,31 @@ export interface ToolContext {
   /** The code part of each target. */
   readonly codeParts: Readonly<Record<Target, string>>
   readonly guideFolder: string
+  /**
+   * The packages of the project. Not set when the workbench has no project packages.
+   */
+  readonly packages?: PackageView
+  /**
+   * The ID of the part `packages`.
+   */
+  readonly packagesPart: string
   readonly checker: CodeChecker
+  /**
+   * Resolves when the wish session closes.
+   */
+  readonly whenClosed: Promise<void>
+  /**
+   * The state of the wish session that the package tools keep between calls.
+   */
+  readonly session: SessionState
+  /**
+   * The limit of one install, in ms from `packages/add`. Default 360000. For tests.
+   */
+  readonly installLimitMs?: number
+  /**
+   * The limit of one call of `addPackage`, in ms. Default `CALL_LIMIT_MS`. For tests.
+   */
+  readonly callLimitMs?: number
   readonly isOpen: () => boolean
   /** `hub.record()` of the tool server. */
   readonly record: () => readonly RecordedInput[]

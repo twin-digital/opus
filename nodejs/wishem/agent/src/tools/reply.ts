@@ -15,7 +15,14 @@ export type AnswerContext = Pick<ToolContext, 'wish' | 'record' | 'stores' | 'co
 const changedTargets = (context: AnswerContext): Set<AnswerTarget> => {
   const changed = new Set<AnswerTarget>()
   for (const input of liveInputs(context.record())) {
-    if (input.source !== context.wish) {
+    if (input.source !== context.wish || input.type.startsWith('agent/')) {
+      continue
+    }
+    if (input.type === 'packages/add' || input.type === 'packages/remove') {
+      const { side } = (input.payload ?? {}) as { side?: unknown }
+      if (side === 'product' || side === 'workbench') {
+        changed.add(side)
+      }
       continue
     }
     for (const target of TARGETS) {

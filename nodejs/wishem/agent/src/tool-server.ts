@@ -3,6 +3,7 @@ import type { AddressInfo } from 'node:net'
 import { createMcpHandler } from '@modelcontextprotocol/server'
 import { toNodeHandler } from '@modelcontextprotocol/node'
 import type { Hub } from '@thrashplay/wishem-hub'
+import { PACKAGES_ID } from '@thrashplay/wishem-core'
 import { checkAccess } from './access.js'
 import { createCodeChecker } from './check/checker.js'
 import type { CodeCheckerOptions } from './check/checker.js'
@@ -10,7 +11,7 @@ import { GUIDE_FOLDER } from './guide.js'
 import { createMcpServer } from './mcp.js'
 import { createSessionRegistry } from './sessions.js'
 import type { WishSession } from './sessions.js'
-import type { ByteWriter, Target, TargetFolders } from './tools/types.js'
+import type { ByteWriter, PackageView, Target, TargetFolders } from './tools/types.js'
 
 export { WishSessionError } from './sessions.js'
 export type { WishSession } from './sessions.js'
@@ -30,6 +31,18 @@ export interface ToolServerOptions {
   port?: number
   /** Default: `guide/` of the package. */
   guideFolder?: string
+  /**
+   * The packages of the project. Default: none.
+   */
+  packages?: PackageView
+  /**
+   * For tests only: the limit of one install, in ms from `packages/add`. Default 360000.
+   */
+  installLimitMs?: number
+  /**
+   * For tests only: the limit of one call of `addPackage`, in ms. Default 240000.
+   */
+  callLimitMs?: number
   /** For tests only: the options of the code checker. */
   checker?: CodeCheckerOptions
   /** For tests only: a call waits for this promise before it sends its input. */
@@ -78,7 +91,13 @@ export const startToolServer = async (options: ToolServerOptions): Promise<ToolS
         byteIndexes,
         codeParts,
         guideFolder,
+        ...(options.packages === undefined ? {} : { packages: options.packages }),
+        packagesPart: PACKAGES_ID,
         checker,
+        whenClosed: session.whenClosed,
+        session: session.state,
+        ...(options.installLimitMs === undefined ? {} : { installLimitMs: options.installLimitMs }),
+        ...(options.callLimitMs === undefined ? {} : { callLimitMs: options.callLimitMs }),
         isOpen: session.isOpen,
         record: () => options.hub.record(),
         ...(options.holdBeforeSubmit === undefined ? {} : { holdBeforeSubmit: options.holdBeforeSubmit }),

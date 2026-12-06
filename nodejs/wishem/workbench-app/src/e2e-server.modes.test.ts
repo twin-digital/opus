@@ -84,6 +84,17 @@ describe('e2e-server workbench views folders', () => {
     }
   })
 
+  it('has a mode for the agent packages with its port, its folders, and its scripts', () => {
+    expect(modes.find((mode) => mode.flag === 'withAgentPackages')?.name).toBe('agent-packages')
+    expect(source).toMatch(/withAgentPackages \? 4204/)
+    for (const name of ['model', 'product', 'views', 'project']) {
+      expect(source).toContain(`mkdtemp(resolve(root, '.e2e-agent-packages-${name}-'))`)
+      expect(ignored).toContain(`.e2e-agent-packages-${name}-*/`)
+    }
+    expect(source).toContain("'fixtures', 'agent-packages', 'scripts.json'")
+    expect(source).toContain('createWishBoxAdapter(')
+  })
+
   it('ignores the folder of each mode in git', () => {
     for (const mode of modes) {
       expect(ignored).toContain(`.e2e-${mode.name}-wb-views/`)

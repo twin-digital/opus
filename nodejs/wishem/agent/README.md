@@ -38,16 +38,37 @@ The session attaches one input port with the wish ID as its ID to the hub. Each 
 
 `createWishList()` makes the model subsystem `agent`. It has no Node.js API, so a browser page can import it from the subpath `@thrashplay/wishem-agent/wishes`. The root entry exports it too.
 
-The part holds `wishes` (at most 100 entries, the oldest first), `used` (each wish ID that the part applied, also of an entry that left), and `undo` (the pending or last undo). An entry has the wish ID, the text, the place, the `seq` of its input, the status, the tool names, the number of changes, and the reply, the answer, the problem, or `undone`. The answer is the `WishAnswer` of the tool `reply` (see "The tool reply").
+The part holds `wishes` (at most 100 entries, the oldest first), `used` (each wish ID that the part applied, also of an entry that left), and `undo` (the pending or last undo). An entry has the wish ID, the text, the place, the `seq` of its input, the status, the tool names, the number of changes, the package requests (`requests`), and the reply, the answer, the problem, or `undone`. The answer is the `WishAnswer` of the tool `reply` (see "The tool reply").
 
 The status of an entry is `running`, `stopping`, `done`, `stopped`, or `failed`. One wish runs at a time.
 
-| Input          | Payload                                                       | Effect                                                                                                                                                                            |
-| -------------- | ------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `agent/wish`   | `wish`, `text`, optional `place`, `selection`, `turns`        | Adds an entry with the status `running`. The text has at most 20000 characters.                                                                                                   |
-| `agent/stop`   | `wish`                                                        | Sets the status of the running wish to `stopping`.                                                                                                                                |
-| `agent/undo`   | optional `wish`, optional `includeLater` (at most 100 `seq`s) | Sets a pending undo for the last wish that has changes and is not undone. A `wish` that is not that wish gives the problem `The wish <id> is not the last wish that has changes.` |
-| `agent/report` | a `WishReport` or an `UndoReport`                             | Sets the full state of an entry, or `undo`. Only the source `agent-runner` can send it.                                                                                           |
+| Input           | Payload                                                                             | Effect                                                                                                                                                                            |
+| --------------- | ----------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `agent/wish`    | `wish`, `text`, optional `place`, `selection`, `turns`                              | Adds an entry with the status `running`. The text has at most 20000 characters.                                                                                                   |
+| `agent/stop`    | `wish`                                                                              | Sets the status of the running wish to `stopping`.                                                                                                                                |
+| `agent/undo`    | optional `wish`, optional `includeLater` (at most 100 `seq`s)                       | Sets a pending undo for the last wish that has changes and is not undone. A `wish` that is not that wish gives the problem `The wish <id> is not the last wish that has changes.` |
+| `agent/ask`     | `wish`, `name`, `range`, `side`, `version`, `size`, `dependencies`, `installScript` | Adds a package request with the status `waiting` and the `seq` of the input to `requests` of the running wish.                                                                    |
+| `agent/approve` | `wish`, `seq`, `answer` (`allow`, `deny`, or `expired`)                             | Sets the waiting request `seq` to `allowed`, `denied`, or `expired`.                                                                                                              |
+| `agent/report`  | a `WishReport` or an `UndoReport`                                                   | Sets the full state of an entry, or `undo`. Only the source `agent-runner` can send it.                                                                                           |
+
+### The package requests
+
+A package request (`PackageRequest`) has `seq`, `name`, `range`, `side`, `version` (at most 64 characters of `[0-9A-Za-z.+-]`), `size` (bytes or `null`), `dependencies`, `installScript`, and the status `waiting`, `allowed`, `denied`, `expired`, or `stopped`. An entry holds at most 20 requests (`MAX_REQUESTS`).
+
+Source rules of `agent/ask`:
+
+- Only the running wish can send it, with its own wish ID. Else the problem is `Only the running wish can ask for a package.` The same problem applies while the wish is `stopping`.
+- While a request of the wish waits, the problem is `A package request waits for the designer. Wait for its answer.`
+- The 21st request gives `A wish can ask for at most 20 packages.`
+- The name, the range, and the side use `packageNameProblem`, `rangeProblem`, and `sideProblem` of `@thrashplay/wishem-core`.
+
+Source rules of `agent/approve`:
+
+- A source that is not a wish ID and not `agent-runner` sends `allow` and `deny`. Else the problem is `Only the designer can answer a package request.`
+- Only `agent-runner` sends `expired`. Else the problem is `Only the agent subsystem can expire a package request.`
+- A request that does not wait gives `The package request <seq> does not wait.`
+
+`agent/stop` sets a waiting request to `stopped`. A report with the status `done`, `stopped`, or `failed` sets a waiting request to `stopped`, and a report keeps the requests of the entry. Requests are not changes: `changes` and the check of the tool `reply` skip each input of the type `agent/*`. An undo removes the requests of the wish, because the rewind removes `agent/ask` and `agent/approve`.
 
 `agentInputs` makes each input. A refused input changes nothing. The hub gives the reason `invalid` and the problems.
 
@@ -74,7 +95,7 @@ The result is `{ "ok": true, "seq": 41 }`. A second wish while the first runs gi
 
 ## The agent subsystem
 
-`attachAgent({ hub, tools, adapter })` attaches the input `agent-runner` and the output `agent-runner-reader` to the hub. It gives each accepted `agent/wish` to the adapter and reports the result with `agent/report`. Only this subsystem reports. The options `timeoutMs` (default 15 minutes) and `log` (default `console.log`) are optional. `close()` stops the running wish, waits for the adapter, and sends no input.
+`attachAgent({ hub, tools, adapter })` attaches the input `agent-runner` and the output `agent-runner-reader` to the hub. It gives each accepted `agent/wish` to the adapter and reports the result with `agent/report`. Only this subsystem reports. The options `timeoutMs` (default 15 minutes), `approvalLimitMs` (default `APPROVAL_LIMIT_MS`, 10 minutes), and `log` (default `console.log`) are optional. `close()` stops the running wish, waits for the adapter, and sends no input.
 
 The subsystem handles one event at a time. For an `agent/wish` it does these steps:
 
@@ -84,6 +105,10 @@ The subsystem handles one event at a time. For an `agent/wish` it does these ste
 4. It reads the answer of the session, closes the session, and then reports the end: `done` with the reply, `failed` with the problem of the adapter, or `stopped`. Each end report carries the answer when the session has one. `changes` is the number of live inputs of the wish.
 
 The terminal lines are `wishem: agent: wish <id> started`, `wishem: agent: wish <id> done, <n> changes`, `wishem: agent: wish <id> stopped, <n> changes`, and `wishem: agent: wish <id> failed: <text>`.
+
+### Limits of a package request
+
+A call of `addPackage` ends after about 4 minutes (`callLimitMs`). A package request waits for the designer for at most 10 minutes (`approvalLimitMs`). The limit of the request starts at the `agent/ask` of the running wish. At the limit, the subsystem sends `agent/approve` with `expired`. An answer, a stop, a rewind, or the end of the wish clears the limit of the request. The subsystem handles `agent/ask`, `agent/approve`, and `agent/stop` at once, also while the wish runs. The time that a request waits does not count for the time limit of the wish. The Claude adapter gives the Claude command `MCP_TOOL_TIMEOUT=900000` (15 minutes), so that the command waits for a call of 4 minutes.
 
 A stop (`agent/stop`), the time limit, and a rewind close the session first and then abort the adapter. No input of the wish comes after the close. A change that the hub accepted before the close stays. An adapter that resolves with a result before it sees the abort keeps that result.
 
@@ -234,6 +259,7 @@ The guide has eight topics:
 | ----------------------- | ------------------------------------------------------------------------- |
 | `assets`                | The assets, the three layers, the tool `putImage`, and an example.        |
 | `model-contract`        | The model, the assets, the IDs, the field types, and the component field. |
+| `packages`              | The package tools, the approval, the install script, and the types.       |
 | `pixellab`              | The PixelLab image API, its decisions, and its facts.                     |
 | `renderers`             | The React, PixiJS, and Godot renderers and their views.                   |
 | `script-api`            | A script, its handlers, its context, the events, and a fault.             |
@@ -392,6 +418,24 @@ Error results:
 
 `putImage` has `destructiveHint: false` and `idempotentHint: true`: equal bytes give one hash.
 
+## The package tools
+
+`addPackage` and `removePackage` change the packages of the project. They need the option `packages` of `startToolServer` (a `PackageView`: the root of the project, and `view`, which reads the metadata of a package) and the model subsystem `packages` in the hub. Without them, each call gives the error `This workbench has no packages. Start it with wishem workbench in a project.`
+
+`addPackage` has the arguments `name`, `range`, and `side` (`product` or `workbench`). `@thrashplay/wishem-core` checks the three values (`packageNameProblem`, `rangeProblem`, and `sideProblem`) before any process starts and before any input. The tool then follows these steps:
+
+1. When the side has the package in `dependencies` with the same range, the result has `unchanged: true`. No input is sent.
+2. `view` reads the metadata. A failure gives `The workbench could not read <name>@<range> from the registry. <reason>`. A range with no version that is 24 hours old gives `No version of <name> in <range> is older than 24 hours, so the install refuses it. Ask for an older range.`
+3. The tool sends `agent/ask` and waits for the answer of the designer. `denied`, `expired`, and `stopped` give an error with `answer`, and no `packages/add`.
+4. After `allow`, the tool sends `packages/add` and waits for the report `installed` or `failed` of the install. A `failed` report gives an error with `message` and `lines`. A change of the package files by a person (the state `needed`) ends the wait with an error. An install that runs more than 360 seconds ends with an error, and the add stays.
+5. The result has `version`, `install`, `entryPoints` (each with its `specifier` and its types file or `null`), `types` (`package`, `types-package`, or `none`), and `typesText` (the first types file, at most 16384 characters). A package with an install script adds the warning `The install script of <name> did not run. The package can fail.`
+
+The checker gives the types files: `CodeChecker.resolvePackage(files, specifiers)` resolves each specifier from the scripts folder of the side with the rules of `checkScript`. The tool reads files only under the real path of the project root.
+
+One call ends after about 240 seconds (`callLimitMs`). When the designer has not answered, or the install still runs, the result is `pending` with `stage` `waiting` or `installing`. It is not an error. A call with the same `name`, `range`, and `side` joins the open request: it sends no second `agent/ask` and no second `packages/add`. The wish session keeps the open request (`ToolContext.session`). `installLimitMs` and `callLimitMs` of `ToolServerOptions` are for tests.
+
+`removePackage` has the arguments `name` and `side`. It sends `packages/remove` with no request, waits for the install, and gives `warnings`: one line for each script of the side that imports the package. When neither `dependencies` nor `devDependencies` of the side names the package, the error is `The <side> has no package <name>.` `removePackage` has `destructiveHint: true`.
+
 ## The tool reply
 
 `reply` keeps the answer of the agent in the wish session. It is the last tool of `TOOL_NAMES`, it has `readOnly: true`, and it sends no input. It takes `text` (1 to 4000 characters), `changes` (at most 50 items `{ target, text }`, with `target` `product` or `workbench` and `text` of 1 to 500 characters), and `assumptions` (at most 20 texts of 1 to 500 characters). `ANSWER_LIMITS` holds the limits. The result is `{ "answer": { text, changes, assumptions } }`.
@@ -404,7 +448,7 @@ Error results:
 }
 ```
 
-The tool checks the targets against the live inputs of the wish (`liveInputs`, with the source of the wish). An input of the store or of the code part of a target is a change of that target. The tag of `product` is `game`, and the tag of `workbench` is `workbench`. The tool gives the first problem as an error result:
+The tool checks the targets against the live inputs of the wish (`liveInputs`, with the source of the wish). An input of the store or of the code part of a target is a change of that target. A `packages/add` or `packages/remove` is a change of the target of its `side`. The tool skips each input of the type `agent/*`. The tag of `product` is `game`, and the tag of `workbench` is `workbench`. The tool gives the first problem as an error result:
 
 - `The reply tags a change "<tag>", but the wish made no change of the target <target>.`
 - `The wish changed the target <target>, but the reply tags no change "<tag>".`

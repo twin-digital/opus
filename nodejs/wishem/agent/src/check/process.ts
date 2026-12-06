@@ -38,7 +38,7 @@ const startWorker = (): Worker => {
     if (message.id !== currentId) {
       return
     }
-    if (message.kind === 'result' || message.kind === 'failed') {
+    if (message.kind === 'result' || message.kind === 'resolved' || message.kind === 'failed') {
       finish()
     }
     send(message)
@@ -72,7 +72,7 @@ const startWorker = (): Worker => {
 }
 
 process.on('message', (message: ToProcess) => {
-  if (message.kind === 'check') {
+  if (message.kind === 'check' || message.kind === 'resolve') {
     clearTimeout(timer)
     currentId = message.id
     worker ??= startWorker()

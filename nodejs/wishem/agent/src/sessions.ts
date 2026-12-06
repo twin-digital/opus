@@ -8,6 +8,7 @@ import { storeDesignerWish } from './tools/stored-wish.js'
 import type { StoreWishContext, StoreWishResult } from './tools/stored-wish.js'
 import type { WishPlace } from './wishes/wish-list.js'
 import type { WishAnswer } from './wishes/answer.js'
+import type { SessionState } from './tools/types.js'
 
 export class WishSessionError extends Error {
   constructor(message: string) {
@@ -42,6 +43,14 @@ export interface OpenSession {
   readonly wish: string
   readonly port: Port
   readonly isOpen: () => boolean
+  /**
+   * Resolves when the session closes.
+   */
+  readonly whenClosed: Promise<void>
+  /**
+   * The state that the package tools keep between two calls.
+   */
+  readonly state: SessionState
   /**
    * Keeps the answer. `mark` is the last `seq` of the record at the reply.
    */
@@ -87,18 +96,28 @@ export const createSessionRegistry = (
     const port = hub.attach({ id: wish, kind: 'input' })
     const token = randomBytes(32).toString('base64url')
     let isOpen = true
+    let closeSession: () => void = () => undefined
+    const whenClosed = new Promise<void>((resolve) => {
+      closeSession = resolve
+    })
+    const state: SessionState = {}
     let kept: { answer: WishAnswer; mark: number } | undefined
     const shutdown = () => {
       if (isOpen) {
         isOpen = false
         entries.delete(wish)
         port.close()
+        closeSession()
       }
     }
     const setAnswer = (answer: WishAnswer, mark: number) => {
       kept = { answer, mark }
     }
-    entries.set(wish, { session: { wish, port, isOpen: () => isOpen, setAnswer }, digest: digest(token), shutdown })
+    entries.set(wish, {
+      session: { wish, port, isOpen: () => isOpen, whenClosed, state, setAnswer },
+      digest: digest(token),
+      shutdown,
+    })
     const closed = Promise.resolve()
     return {
       wish,
@@ -123,7 +142,7 @@ export const createSessionRegistry = (
         }
         const { answer, mark } = kept
         const live = liveInputs(hub.record())
-        if (live.some((input) => input.source === wish && input.seq > mark)) {
+        if (live.some((input) => input.source === wish && input.seq > mark && !input.type.startsWith('agent/'))) {
           return undefined
         }
         return answerProblem({ wish, record: () => hub.record(), ...targets }, answer) === undefined ? answer : (

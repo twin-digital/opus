@@ -105,4 +105,15 @@ describe('the system prompt', () => {
   it('tells the agent to read the topic assets before it makes an asset', async () => {
     expect(await readSystemPrompt()).toContain('Read the topic `assets` before you make an asset.')
   })
+
+  it('gives the rules of the package tools', async () => {
+    const prompt = await readSystemPrompt()
+    expect(prompt).toContain('`addPackage`')
+    expect(prompt).toContain('`removePackage`')
+    expect(prompt).toContain('Read the topic `packages` before the first `addPackage`.')
+    expect(prompt).toMatch(/Ask for a package only when the wish needs it/)
+    expect(prompt).toMatch(
+      /After a denial, do not ask for that package again in the wish\. Say in the reply each package that the designer denied/,
+    )
+  })
 })

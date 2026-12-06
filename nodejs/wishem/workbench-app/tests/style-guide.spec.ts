@@ -1770,3 +1770,97 @@ test.describe('type button specimens', () => {
     })
   }
 })
+
+test.describe('package request specimens', () => {
+  const names = [
+    'Package request',
+    'Package request, install script',
+    'Package request, answering',
+    'Package request, refused',
+    'Package request, not connected',
+    'Wish turn, waiting for you',
+    'Wish turn, waiting for you, narrow',
+    'Wish turn, answered requests',
+  ] as const
+
+  for (const theme of themes) {
+    const scope = (page: Page) => page.getByTestId(`components-${theme}`)
+    const specimen = (page: Page, name: string) => scope(page).getByRole('region', { name, exact: true })
+
+    test(`${theme}: the eight specimens show`, async ({ page }) => {
+      for (const name of names) {
+        await expect(specimen(page, name)).toHaveCount(1)
+      }
+    })
+
+    test(`${theme}: the request shows its terms, and Allow comes before Deny`, async ({ page }) => {
+      const box = specimen(page, 'Package request')
+      await expect(box.getByText('Add simplex-noise to the product?')).toBeVisible()
+      for (const term of ['Version', 'Range', 'Size', 'Dependencies', 'Install script']) {
+        await expect(box.locator('dt', { hasText: term })).toBeVisible()
+      }
+      await expect(box.getByText('None in the package')).toBeVisible()
+      await expect(box.getByRole('button')).toHaveText(['Allow', 'Deny'])
+    })
+
+    test(`${theme}: the install script specimen shows the badge, the text, and an unknown size`, async ({ page }) => {
+      const box = specimen(page, 'Package request, install script')
+      await expect(box.getByText('The workbench installs it with no install script, so it can fail.')).toBeVisible()
+      await expect(box.locator('dd', { hasText: 'Unknown' })).toBeVisible()
+      await expect(box.locator('dd').getByText('Install script', { exact: true })).toBeVisible()
+    })
+
+    test(`${theme}: the answering, refused, and not connected specimens`, async ({ page }) => {
+      for (const name of ['Package request, answering', 'Package request, not connected']) {
+        for (const button of await specimen(page, name).getByRole('button').all()) {
+          await expect(button).toHaveAttribute('aria-disabled', 'true')
+        }
+      }
+      await expect(
+        specimen(page, 'Package request, not connected').getByText('Not connected', { exact: true }),
+      ).toBeVisible()
+      for (const button of await specimen(page, 'Package request, refused').getByRole('button').all()) {
+        await expect(button).not.toHaveAttribute('aria-disabled', 'true')
+      }
+      await expect(
+        specimen(page, 'Package request, refused').getByText('Not answered. The connection ended before an answer.'),
+      ).toBeVisible()
+    })
+
+    test(`${theme}: the waiting turn shows the badge and the request`, async ({ page }) => {
+      const box = specimen(page, 'Wish turn, waiting for you')
+      await expect(box.getByText('Waiting for you', { exact: true })).toBeVisible()
+      await expect(box.getByText('Add simplex-noise to the product?')).toBeVisible()
+    })
+
+    test(`${theme}: at 320 px the long name wraps and nothing overflows`, async ({ page }) => {
+      const box = specimen(page, 'Wish turn, waiting for you, narrow')
+      const title = box.locator('[data-slot="title"]')
+      await title.scrollIntoViewIfNeeded()
+      const column = box.locator('.w-\\[320px\\]')
+      const frame = await column.boundingBox()
+      expect(frame?.width).toBe(320)
+      const lineHeight = await title.evaluate((e) => parseFloat(getComputedStyle(e).lineHeight))
+      expect((await title.boundingBox())?.height ?? 0).toBeGreaterThan(lineHeight * 1.5)
+      const overflow = await column.evaluate((e) => {
+        const right = e.getBoundingClientRect().right
+        return Array.from(e.querySelectorAll('*')).filter((child) => child.getBoundingClientRect().right > right + 0.5)
+          .length
+      })
+      expect(overflow).toBe(0)
+    })
+
+    test(`${theme}: the answered turn shows each line and no button`, async ({ page }) => {
+      const box = specimen(page, 'Wish turn, answered requests')
+      for (const line of [
+        'Allowed: typed 1.0.0 (product).',
+        'Denied: with-script 1.0.0 (product).',
+        'No answer in 10 minutes: slow-package 2.1.0 (workbench).',
+        'Not answered: last-package 3.0.0 (product).',
+      ]) {
+        await expect(box.getByText(line, { exact: true })).toBeVisible()
+      }
+      await expect(box.getByRole('button', { name: 'Allow' })).toHaveCount(0)
+    })
+  }
+})

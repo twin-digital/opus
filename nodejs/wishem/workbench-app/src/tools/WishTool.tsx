@@ -1,4 +1,10 @@
-import { agentInputs, lastTurns, type AgentPart, type WishEntry } from '@thrashplay/wishem-agent/wishes'
+import {
+  agentInputs,
+  lastTurns,
+  type AgentPart,
+  type ApproveAnswer,
+  type WishEntry,
+} from '@thrashplay/wishem-agent/wishes'
 import { sendInput, type InputPort } from '@thrashplay/wishem-renderer-react'
 import { useRef, useState } from 'react'
 import { WishDock } from '../components/WishDock.js'
@@ -42,8 +48,10 @@ export const WishTool = ({ port, input, selection }: WishToolProps) => {
   const [undoLine, setUndoLine] = useState<string>()
   const [ownUndo, setOwnUndo] = useState<number>()
   const [check, setCheck] = useState<Check>()
+  const [answering, setAnswering] = useState<{ seq: number; answer: 'allow' | 'deny' }>()
+  const [approveLine, setApproveLine] = useState<{ seq: number; text: string }>()
   const [box, setBox] = useState({ key: 0, draft: '' })
-  const busy = useRef({ send: false, undo: false })
+  const busy = useRef({ send: false, undo: false, approve: false })
 
   const running = part.wishes.find(isRunning)
   const sentInPart = sending !== undefined && part.wishes.some((entry) => entry.wish === sending)
@@ -130,6 +138,45 @@ export const WishTool = ({ port, input, selection }: WishToolProps) => {
     }
   }
 
+  const approve = async (wish: string, seq: number, answer: Exclude<ApproveAnswer, 'expired'>) => {
+    if (busy.current.approve) {
+      return
+    }
+    busy.current.approve = true
+    // The focus returns to the prompt box only when it was on a button of the request.
+    const dock =
+      document.activeElement?.closest('[data-package-request]') ? document.activeElement.closest('aside') : null
+    setAnswering({ seq, answer })
+    setApproveLine(undefined)
+    const outcome = await sendInput(input, agentInputs.approve({ wish, seq, answer }))
+    busy.current.approve = false
+    setAnswering(undefined)
+    if (!outcome.ok) {
+      setApproveLine({ seq, text: `Not answered. ${outcomeText(outcome, 'the wishes')}` })
+    }
+    dock?.querySelector('textarea')?.focus()
+  }
+
+  const approvalOf = (entry: WishEntry) => {
+    const waiting = entry.requests?.find((request) => request.status === 'waiting')
+    if (waiting === undefined) {
+      return {}
+    }
+    return {
+      approval: {
+        ...(answering?.seq === waiting.seq && { answering: answering.answer }),
+        ...(input === undefined && { disabledReason: 'Not connected' }),
+        ...(approveLine?.seq === waiting.seq && { problem: approveLine.text }),
+        onAllow: () => {
+          void approve(entry.wish, waiting.seq, 'allow')
+        },
+        onDeny: () => {
+          void approve(entry.wish, waiting.seq, 'deny')
+        },
+      },
+    }
+  }
+
   const disabledReason =
     input === undefined ? 'Not connected'
     : undoSending || undoPending ? 'An undo runs.'
@@ -147,6 +194,8 @@ export const WishTool = ({ port, input, selection }: WishToolProps) => {
         ...(entry.answer === undefined ? {} : { answer: entry.answer }),
         ...(entry.problem === undefined ? {} : { problem: entry.problem.message }),
         undone: entry.undone !== undefined,
+        ...(entry.requests === undefined ? {} : { requests: entry.requests }),
+        ...approvalOf(entry),
       }))}
       working={working}
       {...(disabledReason !== undefined && { disabledReason })}
