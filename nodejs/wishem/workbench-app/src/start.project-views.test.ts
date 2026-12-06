@@ -67,7 +67,7 @@ describe('the workbench views of a project on the page server', { timeout: TEST_
       workbench = undefined
     }
     rmSync(folder, { recursive: true, force: true })
-  })
+  }, CLOSE_MS * 2)
 
   const start = async (extra: WorkbenchOptions = {}) => {
     workbench = await within(
