@@ -461,6 +461,12 @@ These items are **Proposed**:
 - The live state is the joined state of a product construct. The store of that construct starts from the authored model that the workbench gives to the construct.
 - The live state is in memory. Its durable form is a checkpoint and the record.
 
+### Secrets
+
+The **secret store** is one file of the user, outside each project. It holds the values of the secrets that scripts need. A script declares the names of its secrets in its sidecar. The store is not part of the model: no input, record, joined state, or file of a project holds a value. The workbench process serves only the names to the page, and the page sets and removes a value through routes of the workbench process.
+
+A product build reads the secret store of the user who runs it. On the computer of an end user, a task that declares a secret fails with `The secret "<name>" is not in the secret store.`
+
 ## Processes and links
 
 A **process** is a running thing that holds subsystems. (**Agreed**)

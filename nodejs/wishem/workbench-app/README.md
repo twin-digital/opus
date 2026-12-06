@@ -424,6 +424,16 @@ The test guide of the panel is in `tests/packages.guide.spec.ts` (mode `--packag
 
 The test guide of the package tools of the agent is in `tests/agent-packages.guide.spec.ts` (mode `--agent-packages`, port 4204, with the folders `.e2e-agent-packages-{model,product,views,project}-<id>/`). The mode has the fake install and the routes of `--packages`. The product scripts are in `product/scripts/` of the project folder, so that the code check finds the installed packages. The agent is `createWishBoxAdapter` with the scripts of `tests/fixtures/agent-packages/scripts.json`. The project `view` is a fake registry: `typed` (20.0 kB), `with-script` (an install script), and `noise` give version 1.0.0, and each other name gives a failed view. The fake install writes `index.js` and `index.d.ts` for each package. The server removes its four folders when it stops.
 
+## The panel Settings and the row Secrets
+
+The panel `Settings` shows in the scrolling column of the main area, after the panel `Packages`. `SettingsTool` in `src/tools/` reads `useSecrets()` and draws `SettingsPanel` with `SecretList`, `SecretKeyForm`, and `RemoveSecretCheck`. `useSecrets()` is one store of the page: `{ status, file, names, error }` with the status `loading`, `ready`, or `error`. It reads `GET /@wishem/secrets` at the first use, on the `focus` event of the window, and after each `PUT` and `DELETE`. `save(name, value)` and `remove(name)` give `{ ok: true }` or `{ ok: false, error }`. It keeps no value after a request, and no element or attribute of the page holds a value after a save.
+
+`ComponentTypeTool` gives `ComponentTypePanel` the declared names (`scriptStatus` calls `parseSecretNames`), the stored names, and `onSaveKey`. The row `Secrets` shows the badge `Stored` or `Needs a key` for each declared name, and a form for each missing name. While the store loads or gives an error, it shows no badge and no form. The header shows `Needs a key` when a declared name is missing.
+
+Each password field has `type="password"`, `autocomplete="new-password"`, `spellcheck="false"`, and `autocapitalize="off"`. The page sends the text as typed, with no trim.
+
+The e2e mode `--secrets` (port 4206) has the fixture `tests/fixtures/secrets/workbench` and the sample product. Each e2e mode has its own secret store file in `.e2e-<mode>-secrets-<id>/`.
+
 ## Start the style guide
 
 ```

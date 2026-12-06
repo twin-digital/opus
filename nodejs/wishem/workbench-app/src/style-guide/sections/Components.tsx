@@ -11,6 +11,7 @@ import { PackagesSpecimens } from './components/PackagesSpecimens.js'
 import { ProductPanelSpecimens } from './components/ProductPanelSpecimens.js'
 import { PromptBoxes } from './components/PromptBoxes.js'
 import { RunControls } from './components/RunControls.js'
+import { SecretsSpecimens } from './components/SecretsSpecimens.js'
 import { SelectSpecimens } from './components/SelectSpecimens.js'
 import { ComponentTypePanelSpecimens } from './components/ComponentTypePanelSpecimens.js'
 import { TabsSpecimens } from './components/TabsSpecimens.js'
@@ -53,6 +54,9 @@ export const Components = () => (
     </SpecimenGroup>
     <SpecimenGroup group='packages'>
       <PackagesSpecimens />
+    </SpecimenGroup>
+    <SpecimenGroup group='secrets'>
+      <SecretsSpecimens />
     </SpecimenGroup>
     <SpecimenGroup group='wish-box'>
       <WishBoxSpecimens />

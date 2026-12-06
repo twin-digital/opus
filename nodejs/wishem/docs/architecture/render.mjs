@@ -2130,6 +2130,14 @@ const pPackages = el(
   '[Component: React]',
   'Lists the packages of each side, adds and removes a package, and starts an install.',
 )
+const pSettings = el(
+  'component',
+  RIGHT,
+  P_ROW(8),
+  'Settings panel',
+  '[Component: React]',
+  'Lists the names of the secrets, replaces and removes one, and never shows a value.',
+)
 const pProductViews = el(
   'component',
   RIGHT,
@@ -2147,13 +2155,16 @@ const P_PANEL_Y = 362
 const P_RUN_Y = 302
 const P_BELOW_RENDERER = P_ROW(2) + CARD_H
 const P_MID = (n) => P_ROW(n) + CARD_H / 2
-const P_LEGEND_Y = P_ROW(7) + CARD_H + 66
+// The lane of the Settings panel to the workbench process: right of the cards, left of the boundary.
+const P_SETTINGS_LANE_X = 852
+const P_SETTINGS_CATALOG_X = 562
+const P_LEGEND_Y = P_ROW(8) + CARD_H + 66
 
 const componentsPage = {
   name: 'components-page',
   title: 'Component diagram: the page of the workbench',
   description:
-    'The page has eleven components. The client of the hub connects to the workbench process through the link, with an output subsystem and an input subsystem. The renderer reads the part store from the output port and sends inputs through the input port. It finds the view in the table of views, and mounts it with props. A view sends an input through the prop wishem. The table collects the views and reads the sidecars. The product panel reads the part product or the part store, as its select Model gives, and sends the field inputs and the enabled inputs to the store of that part (product/<operation> or store/<operation>). It also shows the assets of that model, gets their thumbnails from the address of the page, posts dropped and selected PNG files to the workbench process at /import, and sends product/add-asset through the input port. The run controls read the part constructs and send the controls through the same ports, and read the part time of the stage. The stage connects to the product construct through the workbench process, with its own link, and mounts the views of the product. The views, the product panel, the run controls, and the stage draw with the catalog.',
+    'The page has twelve components. The client of the hub connects to the workbench process through the link, with an output subsystem and an input subsystem. The renderer reads the part store from the output port and sends inputs through the input port. It finds the view in the table of views, and mounts it with props. A view sends an input through the prop wishem. The table collects the views and reads the sidecars. The product panel reads the part product or the part store, as its select Model gives, and sends the field inputs and the enabled inputs to the store of that part (product/<operation> or store/<operation>). It also shows the assets of that model, gets their thumbnails from the address of the page, posts dropped and selected PNG files to the workbench process at /import, and sends product/add-asset through the input port. The run controls read the part constructs and send the controls through the same ports, and read the part time of the stage. The stage connects to the product construct through the workbench process, with its own link, and mounts the views of the product. The Settings panel gets the names of the secrets from the workbench process, and sets and removes a secret, through HTTP. It never shows a value. The views, the product panel, the run controls, the stage, the Packages panel, and the Settings panel draw with the catalog.',
   width: WIDTH_PX,
   height: P_LEGEND_Y + LEGEND_H + 24,
   items: [
@@ -2163,7 +2174,7 @@ const componentsPage = {
       x: 24,
       y: 244,
       w: 832,
-      h: P_ROW(7) + CARD_H + 30 - 244,
+      h: P_ROW(8) + CARD_H + 30 - 244,
       label: 'Page [Container: React, web browser]',
     },
     pSidecars,
@@ -2176,6 +2187,7 @@ const componentsPage = {
     pRun,
     pStage,
     pPackages,
+    pSettings,
     pProductViews,
 
     // The path of the model to a view
@@ -2245,14 +2257,39 @@ const componentsPage = {
         [P_PACKAGES_LANE_X, P_ROW(1) + 70],
         right(pClient, P_ROW(1) + 70),
       ],
-      'Reads parts packages, code,\nand product-code\nSends packages/add, packages/remove,\nand packages/install\n[ports]',
-      [609, P_ROW(7) + 56],
+      'Reads parts packages,\ncode, and product-code\nSends packages/add,\npackages/remove, and\npackages/install [ports]',
+      [700, P_ROW(7) + 56],
     ),
     rel(
       'quiet',
       [right(pPackages, P_ROW(7) + 24), [398, P_ROW(7) + 24], [398, P_ROW(5) + 14], left(pCatalog, P_ROW(5) + 14)],
       'Draws with',
       [490, P_ROW(5) + 14],
+    ),
+
+    // The Settings panel: the lane to the process runs right of the cards
+    rel(
+      'quiet',
+      [
+        top(pSettings, 640),
+        [640, P_ROW(8) - 48],
+        [P_SETTINGS_LANE_X, P_ROW(8) - 48],
+        [P_SETTINGS_LANE_X, 140],
+        right(pProcess, 140),
+      ],
+      'Gets the names,\nsets and removes\nsecrets [HTTP]',
+      [746, P_ROW(8) - 48],
+    ),
+    rel(
+      'quiet',
+      [
+        left(pSettings, P_ROW(8) + 56),
+        [P_SETTINGS_CATALOG_X, P_ROW(8) + 56],
+        [P_SETTINGS_CATALOG_X, P_ROW(5) + 40],
+        left(pCatalog, P_ROW(5) + 40),
+      ],
+      'Draws with',
+      [P_SETTINGS_CATALOG_X, P_ROW(8) - 20],
     ),
 
     // How the table of views gets its content

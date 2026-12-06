@@ -53,6 +53,9 @@ const STAGE_FIT_URL = 'http://127.0.0.1:4201'
 // The workbench with the sample product, the fake install, the fake registry, and the wish box adapter (`--agent-packages`).
 const AGENT_PACKAGES_URL = 'http://127.0.0.1:4204'
 
+// The workbench with the fixture of a script that declares a secret, and its own secret store (`--secrets`).
+const SECRETS_URL = 'http://127.0.0.1:4206'
+
 const server = (command: string, url: string, timeout?: number) => ({
   name: command.replace(/^node scripts\/e2e-server\.ts\s*(--)?/, '') || 'workbench',
   command,
@@ -99,6 +102,7 @@ export default defineConfig({
     server('node scripts/e2e-server.ts --stage-fit', STAGE_FIT_URL),
     server('node scripts/e2e-server.ts --packages', PACKAGES_URL),
     server('node scripts/e2e-server.ts --agent-packages', AGENT_PACKAGES_URL),
+    server('node scripts/e2e-server.ts --secrets', SECRETS_URL),
   ].filter((entry) => wanted.length === 0 || wanted.includes(entry.name)),
   expect: {
     // The default of Playwright, stated because the design requires it.
@@ -277,6 +281,15 @@ export default defineConfig({
       use: {
         ...devices['Desktop Chrome'],
         baseURL: PACKAGES_URL,
+        connectOptions: { wsEndpoint, exposeNetwork: '<loopback>' },
+      },
+    },
+    {
+      name: 'secrets',
+      testMatch: 'secrets.guide.spec.ts',
+      use: {
+        ...devices['Desktop Chrome'],
+        baseURL: SECRETS_URL,
         connectOptions: { wsEndpoint, exposeNetwork: '<loopback>' },
       },
     },

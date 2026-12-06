@@ -25,7 +25,7 @@ describe('scriptStatus', () => {
       componentType: OTHER,
       fault: undefined,
     })
-    expect(info).toEqual({ status: 'none', views: [{ name: 'Sprite', kind: 'react' }] })
+    expect(info).toEqual({ status: 'none', views: [{ name: 'Sprite', kind: 'react' }], secrets: [] })
   })
 
   it('gives from-wish when the code mark of the stored wish and the code matches', () => {
@@ -180,5 +180,36 @@ describe('scriptStatus', () => {
     expect(info.stored).toBeUndefined()
     expect(info.storedProblem).toBe('The stored wish of scripts/Color.script.json is not correct.')
     expect(info.status).toBe('hand-written')
+  })
+
+  describe('secrets', () => {
+    const info = (extra: Record<string, unknown>) =>
+      scriptStatus({
+        part: { 'scripts/Gen.script.json': sidecar(extra), 'scripts/Gen.ts': CODE },
+        componentType: TYPE,
+        fault: undefined,
+      })
+
+    it('gives the declared names in the order of the sidecar', () => {
+      const result = info({ secrets: ['retro-diffusion', 'fake-image'] })
+      expect(result.secrets).toEqual(['retro-diffusion', 'fake-image'])
+      expect(result.secretsProblem).toBeUndefined()
+    })
+
+    it('gives no name for a sidecar with no key', () => {
+      const result = info({})
+      expect(result.secrets).toEqual([])
+      expect(result.secretsProblem).toBeUndefined()
+    })
+
+    it('gives the problem text of a key that is not correct and no name', () => {
+      const result = info({ secrets: ['Fake Image'] })
+      expect(result.secrets).toEqual([])
+      expect(result.secretsProblem).toMatch(/^scripts\/Gen\.script\.json: /)
+    })
+
+    it('gives no name for a type with no script', () => {
+      expect(scriptStatus({ part: {}, componentType: OTHER, fault: undefined }).secrets).toEqual([])
+    })
   })
 })

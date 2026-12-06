@@ -160,7 +160,7 @@ test('a change of the label of the title field to heading keeps the title, and a
   await relabel('heading')
   // Waits for the construct to read the definition, so that a wrong change of the picture can show.
   await page.waitForTimeout(500)
-  await expect(page.getByRole('heading')).toHaveText('Wishem.')
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Wishem.')
   await writeState(stateOf({ id: ENTITY, title: 'Kept' }))
   await expect(heading(page, 'Kept')).toBeVisible()
   await relabel('title')
@@ -173,7 +173,7 @@ test('a change of the label of the title field to heading keeps the title, and a
 test('two entities with an AppBar component give two app bars', async ({ page }) => {
   await writeState(stateOf({ id: ENTITY, title: 'First' }, { id: SECOND_ENTITY, title: 'Second' }))
   await expect(page.getByRole('banner')).toHaveCount(2)
-  await expect(page.getByRole('heading')).toHaveText(['First.', 'Second.'])
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText(['First.', 'Second.'])
 })
 
 test('no request of the page goes to a different host', async ({ page, baseURL }) => {

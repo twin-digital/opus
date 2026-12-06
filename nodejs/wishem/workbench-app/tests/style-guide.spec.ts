@@ -3,7 +3,18 @@ import { expect, test, type Locator, type Page } from '@playwright/test'
 
 const sections = ['principles', 'tokens', 'typography'] as const
 /** The groups of specimens of the components section. Each has the test id `components-<group>-<theme>`. */
-const groups = ['forms', 'panels', 'product', 'assets', 'run', 'tabs', 'type-panel', 'packages', 'wish-box'] as const
+const groups = [
+  'forms',
+  'panels',
+  'product',
+  'assets',
+  'run',
+  'tabs',
+  'type-panel',
+  'packages',
+  'secrets',
+  'wish-box',
+] as const
 const themes = ['light', 'dark'] as const
 
 const GROUND = { light: 'rgb(247, 247, 250)', dark: 'rgb(18, 18, 34)' }
@@ -1861,6 +1872,68 @@ test.describe('package request specimens', () => {
         await expect(box.getByText(line, { exact: true })).toBeVisible()
       }
       await expect(box.getByRole('button', { name: 'Allow' })).toHaveCount(0)
+    })
+  }
+})
+
+test.describe('secrets specimens', () => {
+  const names = [
+    'Secret key form',
+    'Secret key form, refused',
+    'Secret key form, saving',
+    'Remove check of a secret',
+    'Remove check of a secret, removing',
+    'Settings panel',
+    'Settings panel, empty',
+    'Settings panel, loading',
+    'Settings panel, error',
+    'Settings panel, narrow',
+    'Component type panel, needs a key',
+    'Component type panel, key stored',
+    'Component type panel, reading the store',
+    'Component type panel, store error',
+  ] as const
+
+  for (const theme of themes) {
+    const scope = (page: Page) => page.getByTestId(`components-${theme}`)
+    const specimen = (page: Page, name: string) => scope(page).getByRole('region', { name, exact: true })
+
+    test(`${theme}: the fourteen specimens show`, async ({ page }) => {
+      for (const name of names) {
+        await expect(specimen(page, name)).toHaveCount(1)
+      }
+    })
+
+    test(`${theme}: Save key is a maker button and Remove of the check is a danger button`, async ({ page }) => {
+      await expect(
+        specimen(page, 'Secret key form').getByRole('button', { name: 'Save key of fake-image' }),
+      ).toHaveClass(/bg-maker/)
+      await expect(
+        specimen(page, 'Remove check of a secret').getByRole('button', { name: 'Remove the secret fake-image' }),
+      ).toHaveClass(/bg-danger/)
+    })
+
+    test(`${theme}: the badges Stored and Needs a key use the success and the warning role`, async ({ page }) => {
+      await expect(specimen(page, 'Component type panel, key stored').getByText('Stored', { exact: true })).toHaveClass(
+        /text-success-text/,
+      )
+      await expect(
+        specimen(page, 'Component type panel, needs a key').getByText('Needs a key', { exact: true }).first(),
+      ).toHaveClass(/text-warning-text/)
+    })
+
+    test(`${theme}: the type panel with a store that loads or fails shows no badge and no form`, async ({ page }) => {
+      for (const name of ['Component type panel, reading the store', 'Component type panel, store error']) {
+        await expect(specimen(page, name).getByText('Needs a key', { exact: true })).toHaveCount(0)
+        await expect(specimen(page, name).locator('input')).toHaveCount(0)
+      }
+      await expect(specimen(page, 'Component type panel, reading the store')).toContainText('Reading the secret store')
+    })
+
+    test(`${theme}: the narrow panel Settings needs no horizontal scroll`, async ({ page }) => {
+      const box = specimen(page, 'Settings panel, narrow').getByTestId('settings-narrow')
+      const overflow = await box.evaluate((element) => element.scrollWidth - element.clientWidth)
+      expect(overflow).toBeLessThanOrEqual(0)
     })
   }
 })
