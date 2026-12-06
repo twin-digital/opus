@@ -140,11 +140,14 @@ export const startFixture = async (
     server,
     guideFolder,
     stop: async () => {
-      await server.close()
-      if (hub.status === 'running') {
-        hub.stop()
+      try {
+        await server.close()
+        if (hub.status === 'running') {
+          hub.stop()
+        }
+      } finally {
+        await rm(guideFolder, { recursive: true, force: true })
       }
-      await rm(guideFolder, { recursive: true, force: true })
     },
   }
 }
