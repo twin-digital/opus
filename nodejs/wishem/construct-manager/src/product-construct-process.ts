@@ -9,13 +9,15 @@ import { serveLink } from '@thrashplay/wishem-hub'
 import type { Hub } from '@thrashplay/wishem-hub'
 import type { ByteIndexPart, Model } from '@thrashplay/wishem-core'
 import { loadScripts, loadScriptSet } from '@thrashplay/wishem-scripts/node'
+import { taskWarnings } from '@thrashplay/wishem-scripts'
 import { handleScriptErrors } from '@thrashplay/wishem-scripts/script-errors'
 import type { ScriptsWatch } from '@thrashplay/wishem-scripts/node'
-import { createScriptLibrary } from '@thrashplay/wishem-update'
+import { attachTaskRunner, createScriptLibrary } from '@thrashplay/wishem-update'
+import type { BytesAddPayload, TaskRunner } from '@thrashplay/wishem-update'
 import { ipcChannel } from './ipc-channel.js'
 import type { IpcEndpoint } from './ipc-channel.js'
-import { createBytesRequests } from './process-bytes.js'
-import type { BytesRequests } from './process-bytes.js'
+import { createBytesRequests, createTaskCalls } from './process-bytes.js'
+import type { BytesRequests, TaskCalls } from './process-bytes.js'
 import { attachScriptsWithLines, createProductHub, startProductClock } from './product-construct.js'
 import { watchProductScripts } from './watch-product-scripts.js'
 
@@ -28,6 +30,8 @@ interface StartMessage {
   stepMs?: number
   productScripts?: string
   readsBytes?: boolean
+  /** The parent runs the tasks of the construct. */
+  tasks?: boolean
   answerMs?: number
 }
 
@@ -54,6 +58,8 @@ let clock: { stop(): void } | undefined
 let watch: ScriptsWatch | undefined
 let stepMs: number | undefined
 let bytesRequests: BytesRequests | undefined
+let taskCalls: TaskCalls | undefined
+let runner: TaskRunner | undefined
 let ending = false
 
 const end = async (code: number): Promise<void> => {
@@ -100,7 +106,19 @@ const onStart = async (message: StartMessage): Promise<void> => {
       },
     })
     hub.start()
+    if (message.tasks === true) {
+      taskCalls = createTaskCalls({ send })
+      runner = attachTaskRunner(hub, {
+        execute: taskCalls.execute,
+        onLine: (line) => {
+          console.error(line)
+        },
+      })
+    }
     if (folder !== undefined && set !== undefined) {
+      for (const warning of taskWarnings(set.scripts)) {
+        console.error(warning)
+      }
       const port = attachScriptsWithLines(
         hub,
         (line) => {
@@ -114,6 +132,18 @@ const onStart = async (message: StartMessage): Promise<void> => {
     await send({ t: 'ready' })
   } catch (error) {
     await fail(error)
+  }
+}
+
+const onBytesAdd = async (message: { request?: unknown; payload?: unknown }): Promise<void> => {
+  try {
+    if (runner === undefined) {
+      throw new Error('The construct runs no tasks.')
+    }
+    await runner.addBytes(message.payload as BytesAddPayload)
+    await send({ t: 'task-bytes-answer', request: message.request })
+  } catch (error) {
+    await send({ t: 'task-bytes-answer', request: message.request, error: messageOf(error) })
   }
 }
 
@@ -181,6 +211,10 @@ process.on('message', (message: unknown) => {
     void onServe()
   } else if (t === 'bytes-answer') {
     bytesRequests?.answer(message)
+  } else if (t === 'task-progress' || t === 'task-done') {
+    taskCalls?.message(message)
+  } else if (t === 'task-bytes-add') {
+    void onBytesAdd(message as { request?: unknown; payload?: unknown })
   } else if (t === 'ping') {
     void send({ t: 'pong' })
   } else if (t === 'check-scripts') {
