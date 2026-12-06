@@ -1,0 +1,50 @@
+# Spec Delta
+
+## ADDED Requirements
+
+### Requirement: The page server gives the list of the workbench views of a project
+
+When `--views` names a folder that is not `src/views/` of the page package, the page server SHALL answer `GET /@wishem/workbench-views.json` with one entry for each usable sidecar of that folder: the address of the sidecar, the address of its view file or `null`, and the reason when the view file is missing or refused. With no such folder, the list SHALL be empty. The page server SHALL serve the files of that folder.
+
+#### Scenario: A folder of a project
+
+- **WHEN** a person runs the `start` script with `--views /tmp/t1275/views`, and the folder holds `Note.view.json` and `Note.tsx`
+- **THEN** the list holds one entry with the addresses of `Note.view.json` and `Note.tsx`, and a `GET` of each address gives the file
+
+#### Scenario: No option
+
+- **WHEN** a person runs the `start` script with no `--views`
+- **THEN** the list is empty, and the page draws the views of `src/views/` as before
+
+#### Scenario: A sidecar with no view file
+
+- **WHEN** the folder of `--views` holds `Lamp.view.json` and no `Lamp.tsx`
+- **THEN** the entry of `Lamp.view.json` has the view `null` and a reason that names `Lamp.tsx`
+
+### Requirement: The start script prints the folder of the workbench views
+
+When `--views` names a folder that is not `src/views/` of the page package, the `start` script SHALL print `wishem: workbench views <absolute path>` after the line of the workbench scripts, or after the line of the model when no workbench scripts run.
+
+#### Scenario: The line of the folder
+
+- **WHEN** a person runs the `start` script with `--model /tmp/t1275/model --no-scripts --views /tmp/t1275/views`
+- **THEN** the terminal shows `wishem: workbench views /tmp/t1275/views` after the line `wishem: model /tmp/t1275/model`
+
+### Requirement: A change to a workbench view of a project shows with no restart
+
+While the command runs, a saved change to a view file of the folder of `--views` SHALL show on the open page with no restart and no reload by hand. A sidecar that is added, changed, or removed, a view file that is added or removed, and a view file that the page server cannot transform SHALL make the page load again.
+
+#### Scenario: An edit of a view of the project
+
+- **WHEN** the page shows the view `Note` of the folder of `--views`, and a person saves a change to the text of `Note.tsx`
+- **THEN** the page shows the new text, and the page does not load again
+
+#### Scenario: A new view of the project
+
+- **WHEN** a person adds `Lamp.view.json` and `Lamp.tsx` for a component type that has a component
+- **THEN** the page loads again and draws the view `Lamp`
+
+#### Scenario: A rewind of a view of the project
+
+- **WHEN** a client of the link takes a `MARK` while `Note.tsx` shows `First note`, a person changes it to show `Second note`, and the client rewinds to the `MARK`
+- **THEN** `Note.tsx` has its first bytes, and the page shows `First note` with no action of a person
