@@ -172,6 +172,7 @@ const recording = () => {
       calls.push(args)
       return real.checkCode(...args)
     },
+    resolvePackage: (...args) => real.resolvePackage(...args),
     close: () => real.close(),
   }
   return { checker, calls }
@@ -179,6 +180,7 @@ const recording = () => {
 
 const failing = (error: Error): CodeChecker => ({
   checkCode: () => Promise.reject(error),
+  resolvePackage: () => Promise.resolve([]),
   close: () => Promise.resolve(),
 })
 

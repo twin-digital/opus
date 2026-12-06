@@ -394,6 +394,25 @@ A `package.json` of a side looks like this:
 }
 ```
 
+### A package that the agent asks for
+
+The agent adds a package with the tool `addPackage`. It asks only when your wish needs a package. The agent reads the guide topic `packages` before its first ask.
+
+The ask shows a request in the turn of the wish. The request gives the package name, the side (`workbench` or `product`), the version, the range that goes into `package.json`, the size of the package, the number of its dependencies, and the install script. The version is the highest version of the range that is at least 24 hours old. The size is the unpacked size of the package itself. The request shows only the install script of the package itself. It does not check the install scripts of the dependencies of the package. The workbench runs no install script, so a package with an install script can fail.
+
+Select `Allow` or `Deny`:
+
+- `Allow`: the workbench adds the package to the `package.json` of the side and installs it. The agent gets the installed version, the import names of the package, and the types of the package.
+- `Deny`: the workbench adds nothing. The agent does not ask for that package again in the wish, and it says in its reply what needs the package.
+
+The wish waits for your answer. The rest of the wish stays live. A request expires after 10 minutes with no answer. The workbench then adds nothing, and the wish goes on. A call of the agent ends after about 4 minutes with the result `pending`. The agent can repeat its call while it waits, and a repeated call for the same package, range, and side shows no second request. The agent can have only one request at a time. The wait is not part of the 15 minute limit of a wish.
+
+A package that you add in the panel `Packages` needs no request. When the agent asks for a package that the side already has with the same range, the agent gets the types and no request shows. The agent removes a package with `removePackage`, and no request shows for a removal. A script that imports a removed package fails to load after `Stop` and `Run`, so the agent changes each such script in the same wish.
+
+One undo of the wish removes the package that the wish added, and removes the request lines of the wish.
+
+The approval is a check by you. It is not a boundary against a script that is written to attack. A package that you allow runs in your scripts under the permission model of scripts (see "What a script can reach"), and that model stops mistakes only. Allow only a package that you trust.
+
 ### The install at the start
 
 Wishem includes a pinned pnpm (11.25.0). You install no package manager. (**Agreed**) The workbench runs this pnpm and does not read `PATH`. A different pnpm that you run in the project works too, because no file has a `packageManager` field. (**Agreed**)

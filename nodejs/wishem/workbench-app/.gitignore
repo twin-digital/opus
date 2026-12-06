@@ -68,3 +68,8 @@
 .e2e-packages-views-*/
 .e2e-packages-project-*/
 .e2e-packages-wb-views/
+.e2e-agent-packages-model-*/
+.e2e-agent-packages-product-*/
+.e2e-agent-packages-views-*/
+.e2e-agent-packages-project-*/
+.e2e-agent-packages-wb-views/
