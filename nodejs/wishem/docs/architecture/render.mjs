@@ -1497,12 +1497,10 @@ const containers = {
     ),
 
     // The secret store
-    rel(
-      'quiet',
-      [right(cProcess, SECRETS_LINE_Y), left(cSecrets)],
-      'Reads and\nwrites the\nsecrets\n[file system]',
-      [(CONTAINERS_WIDTH + SECRETS_X) / 2, SECRETS_LINE_Y],
-    ),
+    rel('quiet', [right(cProcess, SECRETS_LINE_Y), left(cSecrets)], 'Reads and\nwrites the\nsecrets\n[file system]', [
+      (CONTAINERS_WIDTH + SECRETS_X) / 2,
+      SECRETS_LINE_Y,
+    ]),
     rel(
       'quiet',
       [top(cDesigner, 247), [247, 22], [SECRETS_X + SECRETS_W / 2, 22], top(cSecrets)],
@@ -2536,11 +2534,7 @@ const componentsWorkbenchProcess = {
     // The secret store
     rel(
       'quiet',
-      [
-        right(wVite, wVite.y + 24),
-        [WP_SECRETS_LANE_X, wVite.y + 24],
-        bottom(wSecrets, WP_SECRETS_LANE_X),
-      ],
+      [right(wVite, wVite.y + 24), [WP_SECRETS_LANE_X, wVite.y + 24], bottom(wSecrets, WP_SECRETS_LANE_X)],
       'Reads and writes\nthe secrets\n[file system]',
       [WP_SECRETS_LANE_X, 335],
     ),
