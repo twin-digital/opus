@@ -466,8 +466,6 @@ These items are **Proposed**:
 
 The **secret store** is one file of the user, outside each project. It holds the values of the secrets that scripts need. A script declares the names of its secrets in its sidecar. The store is not part of the model: no input, record, joined state, or file of a project holds a value. The workbench process serves only the names to the page, and the page sets and removes a value through routes of the workbench process.
 
-The workbench process reads the secret store at its start.
-
 ## Processes and links
 
 A **process** is a running thing that holds subsystems. (**Agreed**)
