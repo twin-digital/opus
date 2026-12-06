@@ -1,10 +1,13 @@
-import { REWIND_INPUT_TYPE } from '@thrashplay/wishem-hub'
+import { createStore } from '@thrashplay/wishem-core'
+import { createHub, REWIND_INPUT_TYPE } from '@thrashplay/wishem-hub'
+import type { Hub } from '@thrashplay/wishem-hub'
 import { afterEach, describe, expect, it } from 'vitest'
 import { connect, sampleProductModel, SET_COUNT, startFixture, toolContext } from '../test-support.js'
 import type { Connection, Fixture } from '../test-support.js'
 import { isWishAnswer, TAG_OF } from '../wishes/answer.js'
 import type { WishAnswer } from '../wishes/answer.js'
 import { createSessionRegistry } from '../sessions.js'
+import { agentInputs, createWishList } from '../wishes/wish-list.js'
 import { SESSION_CLOSED } from './change.js'
 import { addComponentType } from './definitions.js'
 import { setField } from './entities.js'
@@ -354,5 +357,106 @@ describe('a reply after a real session closed', () => {
     await session.close()
     expect(await reply(context, EMPTY_ANSWER)).toEqual({ ok: false, text: SESSION_CLOSED })
     expect(session.answer()).toBeUndefined()
+  })
+})
+
+describe('the package inputs in the check of a reply', () => {
+  const PACKAGE = { name: 'noise', range: '^1.0.0' }
+
+  const packageHub = (): Hub => {
+    const hub = createHub({
+      subsystems: [
+        createStore(),
+        createStore({ id: 'product' }),
+        createWishList(),
+        { id: 'packages', inputs: ['packages/add', 'packages/remove'], initial: {}, apply: (part: unknown) => part },
+      ],
+    })
+    hub.start()
+    return hub
+  }
+
+  const NONE = { text: 'x', changes: [], assumptions: [] }
+
+  it('counts a packages/add of the product as a change of the product', async () => {
+    const context = toolContext(packageHub())
+    await context.port.submit({ type: 'packages/add', payload: { ...PACKAGE, side: 'product' } })
+    expect(await send(context, answerOf())).toMatchObject({ ok: true })
+  })
+
+  it('counts a packages/remove of the workbench as a change of the workbench', async () => {
+    const context = toolContext(packageHub())
+    await context.port.submit({ type: 'packages/remove', payload: { name: 'noise', side: 'workbench' } })
+    expect(await send(context, answerOf([WORKBENCH_CHANGE]))).toMatchObject({ ok: true })
+    expect(await send(context, answerOf([PRODUCT_CHANGE]))).toMatchObject({ ok: false })
+  })
+
+  it('refuses a reply with no tag for the side of a package', async () => {
+    const context = toolContext(packageHub())
+    await context.port.submit({ type: 'packages/add', payload: { ...PACKAGE, name: 'png', side: 'workbench' } })
+    expect(await send(context, NONE)).toEqual({
+      ok: false,
+      text: 'The wish changed the target workbench, but the reply tags no change "workbench".',
+    })
+  })
+
+  it('refuses a tag of the side that the package did not change', async () => {
+    const context = toolContext(packageHub())
+    await context.port.submit({ type: 'packages/add', payload: { ...PACKAGE, side: 'product' } })
+    expect(await send(context, answerOf([WORKBENCH_CHANGE]))).toEqual({
+      ok: false,
+      text: 'The reply tags a change "workbench", but the wish made no change of the target workbench.',
+    })
+  })
+
+  it('does not count an agent/ask and an agent/approve of the wish', async () => {
+    const hub = packageHub()
+    const context = toolContext(hub)
+    const page = hub.attach({ id: 'page', kind: 'input' })
+    await page.submit(agentInputs.wish({ wish: context.wish, text: 'a' }))
+    const asked = await context.port.submit(
+      agentInputs.ask({
+        wish: context.wish,
+        ...PACKAGE,
+        side: 'product',
+        version: '1.0.0',
+        size: null,
+        dependencies: 0,
+        installScript: false,
+      }),
+    )
+    expect(asked.ok).toBe(true)
+    await page.submit(agentInputs.approve({ wish: context.wish, seq: asked.ok ? asked.seq : 0, answer: 'deny' }))
+    expect(await send(context, NONE)).toMatchObject({ ok: true })
+  })
+
+  it('keeps the answer of the session after an agent/ask of the wish', async () => {
+    const hub = packageHub()
+    const registry = createSessionRegistry(hub, () => 'http://127.0.0.1:1/mcp', {
+      stores: { workbench: 'store', product: 'product' },
+      codeParts: { workbench: 'code', product: 'product-code' },
+      folders: {},
+    })
+    const wish = 'wish-3b9f1d2e-6a4c-4e7b-8d05-2f1a9c6e4b73'
+    const session = registry.open(wish)
+    const open = registry.get(wish)
+    const page = hub.attach({ id: 'page', kind: 'input' })
+    await page.submit(agentInputs.wish({ wish, text: 'a' }))
+    open?.setAnswer(NONE, hub.seq)
+    expect(session.answer()).toEqual(NONE)
+    const asked = await open?.port.submit(
+      agentInputs.ask({
+        wish,
+        ...PACKAGE,
+        side: 'product',
+        version: '1.0.0',
+        size: null,
+        dependencies: 0,
+        installScript: false,
+      }),
+    )
+    expect(asked?.ok).toBe(true)
+    expect(session.answer()).toEqual(NONE)
+    await registry.closeAll()
   })
 })

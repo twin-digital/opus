@@ -244,13 +244,13 @@ describe('the topic pixellab through the tool server', { timeout: 30_000 }, () =
     await fixture.stop()
   })
 
-  it('is in the list between model-contract and renderers, with the title PixelLab', async () => {
+  it('is in the list between packages and renderers, with the title PixelLab', async () => {
     const connection = await connect(fixture.server.openSession(newWishId()))
     try {
       const list = await connection.client.callTool({ name: 'guide', arguments: {} })
       const topics = (list.structuredContent as { topics: { name: string; title: string }[] }).topics
       const names = topics.map((topic) => topic.name)
-      expect(names.indexOf('pixellab')).toBe(names.indexOf('model-contract') + 1)
+      expect(names.indexOf('pixellab')).toBe(names.indexOf('packages') + 1)
       expect(names.indexOf('renderers')).toBe(names.indexOf('pixellab') + 1)
       expect(topics.find((topic) => topic.name === 'pixellab')?.title).toBe('PixelLab')
     } finally {
@@ -267,7 +267,7 @@ describe('the topic pixellab through the tool server', { timeout: 30_000 }, () =
       const missing = await connection.client.callTool({ name: 'guide', arguments: { topic: 'physics' } })
       expect(missing.isError).toBe(true)
       expect(JSON.stringify(missing.content)).toContain(
-        'No guide topic has the name \\"physics\\". The topics are: assets, model-contract, pixellab, renderers, script-api, sidecars, view-api, workbench-and-product.',
+        'No guide topic has the name \\"physics\\". The topics are: assets, model-contract, packages, pixellab, renderers, script-api, sidecars, view-api, workbench-and-product.',
       )
     } finally {
       await connection.close()

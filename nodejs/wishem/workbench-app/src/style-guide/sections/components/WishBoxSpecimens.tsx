@@ -1,3 +1,5 @@
+import type { PackageRequest } from '@thrashplay/wishem-agent/wishes'
+import { PackageApproval, type PackageApprovalProps } from '../../../components/PackageApproval.js'
 import { UndoCheck } from '../../../components/UndoCheck.js'
 import { WishDock, type WishDockProps } from '../../../components/WishDock.js'
 import { WishTurn, type WishTurnProps } from '../../../components/WishTurn.js'
@@ -28,6 +30,37 @@ const answered = turn({
     assumptions: ['Two times a second.'],
   },
 })
+
+const request: PackageRequest = {
+  seq: 7,
+  name: 'simplex-noise',
+  range: '^4.0.0',
+  side: 'product',
+  version: '4.0.3',
+  size: 108215,
+  dependencies: 0,
+  installScript: false,
+  status: 'waiting',
+}
+
+const LONG_NAME = '@twin-digital/a-package-with-a-very-long-name-that-has-to-wrap-in-a-narrow-column'
+
+const approval = (extra: Partial<PackageApprovalProps> = {}): PackageApprovalProps => ({
+  request,
+  onAllow: noop,
+  onDeny: noop,
+  ...extra,
+})
+
+const waitingTurn = (extra: Partial<WishTurnProps> = {}) =>
+  turn({
+    wish: 'make the color fill change with smooth noise',
+    status: 'running',
+    tools: ['guide', 'query', 'addPackage'],
+    requests: [request],
+    approval: { onAllow: noop, onDeny: noop },
+    ...extra,
+  })
 
 const FORMATTED = [
   '## What changed',
@@ -138,6 +171,62 @@ export const WishBoxSpecimens = () => (
             changes: 1,
             answer: { text: HTML, changes: [{ target: 'product', text: HTML }], assumptions: [HTML] },
           })}
+        />
+      </div>
+    </Specimen>
+    <Specimen label='Package request'>
+      <div className='p-3'>
+        <PackageApproval {...approval()} />
+      </div>
+    </Specimen>
+    <Specimen label='Package request, install script'>
+      <div className='p-3'>
+        <PackageApproval
+          {...approval({
+            request: { ...request, name: 'sharp', side: 'workbench', range: 'latest', size: null, installScript: true },
+          })}
+        />
+      </div>
+    </Specimen>
+    <Specimen label='Package request, answering'>
+      <div className='p-3'>
+        <PackageApproval {...approval({ answering: 'allow' })} />
+      </div>
+    </Specimen>
+    <Specimen label='Package request, refused'>
+      <div className='p-3'>
+        <PackageApproval {...approval({ problem: 'Not answered. The connection ended before an answer.' })} />
+      </div>
+    </Specimen>
+    <Specimen label='Package request, not connected'>
+      <div className='p-3'>
+        <PackageApproval {...approval({ disabledReason: 'Not connected' })} />
+      </div>
+    </Specimen>
+    <Specimen label='Wish turn, waiting for you'>
+      <div className='p-3'>
+        <WishTurn {...waitingTurn()} />
+      </div>
+    </Specimen>
+    <Specimen label='Wish turn, waiting for you, narrow'>
+      <div className='w-[320px] p-3'>
+        <WishTurn
+          {...waitingTurn({
+            requests: [{ ...request, name: LONG_NAME, range: '^1234567890.1234567890.1234567890', size: 2500000 }],
+          })}
+        />
+      </div>
+    </Specimen>
+    <Specimen label='Wish turn, answered requests'>
+      <div className='p-3'>
+        <WishTurn
+          {...answered}
+          requests={[
+            { ...request, seq: 1, name: 'typed', version: '1.0.0', status: 'allowed' },
+            { ...request, seq: 2, name: 'with-script', version: '1.0.0', status: 'denied' },
+            { ...request, seq: 3, name: 'slow-package', side: 'workbench', version: '2.1.0', status: 'expired' },
+            { ...request, seq: 4, name: 'last-package', version: '3.0.0', status: 'stopped' },
+          ]}
         />
       </div>
     </Specimen>

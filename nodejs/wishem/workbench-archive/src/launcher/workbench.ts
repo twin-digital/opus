@@ -1,9 +1,10 @@
 import { join, resolve } from 'node:path'
 import { parseArgs } from 'node:util'
 import { ensurePackageFolders, linkWarning, outsideLinks, type PackageLink } from '@thrashplay/wishem-scripts/node'
+import type { ViewResult } from '@thrashplay/wishem-agent'
 import type { PnpmRun } from '@thrashplay/wishem-host-nodejs'
 import { ProjectError, projectPaths, type ProjectPaths } from './project-paths.js'
-import { installMessage, installPackages, type InstallResult } from './pnpm.js'
+import { installMessage, installPackages, viewPackage, type InstallResult } from './pnpm.js'
 import { USAGE } from './usage.js'
 import { foreignLockfiles, upgradeProject, WORKSPACE_FILES } from './workspace.js'
 
@@ -16,6 +17,10 @@ export interface ProjectPackages {
   first: PnpmRun
   /** Runs one install with the pinned pnpm. */
   install: (options: { force: boolean; signal: AbortSignal }) => Promise<PnpmRun>
+  /**
+   * Reads the metadata of a package with the pinned pnpm.
+   */
+  view: (request: { name: string; range: string; signal: AbortSignal }) => Promise<ViewResult>
 }
 
 /** The options of `runWorkbench` that the launcher sets. */
@@ -160,6 +165,7 @@ export const projectPackages = (
     })
     return pnpmRun(result, limitMs)
   },
+  view: ({ name, range, signal }) => viewPackage({ root, name, range, signal }),
 })
 
 /**

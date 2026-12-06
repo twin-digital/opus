@@ -1375,3 +1375,82 @@ The components section SHALL show the field row of a list of assets in each stat
 
 - **WHEN** a person opens the components section
 - **THEN** the screenshot of the group `product` holds the seven specimens, axe finds no violation in light mode and in dark mode, and the page requests nothing from a different host
+
+### Requirement: The package request
+
+The package request SHALL be a warning callout with the title `Add <name> to the <side>?`, a list of the terms `Version`, `Range`, `Size`, `Dependencies`, and `Install script`, the maker button `Allow` and the neutral button `Deny`, and an optional problem line. It SHALL take all its content as props and show each text as a string child.
+
+#### Scenario: A package with no install script
+
+- **WHEN** the request gets `simplex-noise`, the side `product`, the version `4.0.3`, the range `^4.0.0`, the size 108215, and 0 dependencies
+- **THEN** it shows `Add simplex-noise to the product?`, `4.0.3`, `^4.0.0`, `108.2 kB`, `0`, `None in the package`, **Allow**, and **Deny**
+
+### Requirement: The package request shows an install script and an unknown size
+
+With `installScript`, the request SHALL show the badge `Install script` (warning) and the text `The workbench installs it with no install script, so it can fail.` Without `installScript`, the term `Install script` SHALL show `None in the package`. A size of `null` SHALL show `Unknown`. A size under 1000 bytes SHALL show `<n> bytes`, else kB or MB with one decimal (1000 as the base).
+
+#### Scenario: An install script
+
+- **WHEN** the request gets `installScript: true` and the size `null`
+- **THEN** it shows `Unknown`, the badge `Install script`, and that text
+
+### Requirement: The style guide shows the package request
+
+The components section SHALL show, in light mode and in dark mode, the specimens "Package request", "Package request, install script", "Package request, answering", "Package request, refused", "Package request, not connected", "Wish turn, waiting for you", "Wish turn, waiting for you, narrow" (320 px, a long name that wraps), and "Wish turn, answered requests".
+
+#### Scenario: The specimens of the package request
+
+- **WHEN** a person opens the components section
+- **THEN** it shows each specimen of the package request in light mode and in dark mode, and the axe check of the section finds no violation
+
+### Requirement: The field row of a list of images
+
+The control of an `image-list` field SHALL be an ordered list in the third column of the field row. Each item SHALL show the thumbnail, and beside it the candidate text and the notes. The mono label of the type SHALL be `IMAGE-LIST`. The row SHALL have the button `Clear` and no other control. No new token and no new component SHALL be added.
+
+#### Scenario: The accessible names
+
+- **WHEN** the row of the field `images` shows two items
+- **THEN** the list has the accessible name `images`, each thumbnail is decorative, and the only control of the row is the button `Clear images`
+
+### Requirement: The text of an item of a list of images
+
+The candidate text SHALL be the labels of the components of the asset in `fg` and the short ID in the mono label style, or `no candidate` in `fg-muted`. The notes SHALL be a description list below the candidate text: each name in the mono label style and each value in `fg`, or `no notes` in `fg-muted`.
+
+#### Scenario: An item with two notes
+
+- **WHEN** an item has no candidate and the notes `{ "changed": 12, "dropped": "fills 40 %" }`
+- **THEN** the item shows `no candidate` in `fg-muted`, and a description list with the names `changed` and `dropped` in the mono label style and the values `12` and `fills 40 %` in `fg`
+
+#### Scenario: A narrow column
+
+- **WHEN** the row is shown in the specimen "Field row, image list, narrow" of `Narrow.tsx`, a container 320 pixels wide, with a note whose value is longer than the column
+- **THEN** the value wraps beside the thumbnail, the item number stays beside the thumbnail, the button `Clear` stays in view, and no part needs a horizontal scroll
+
+#### Scenario: The keyboard
+
+- **WHEN** the designer moves the focus with Tab through the row
+- **THEN** the focus goes to the button `Clear` and to no item
+
+### Requirement: The style guide shows the field row of a list of images
+
+The components section SHALL show the field row of a list of images in each state, in light mode and in dark mode. The specimens SHALL use images of `data:` URLs.
+
+#### Scenario: The states with items
+
+- **WHEN** a person opens the components section
+- **THEN** it shows the specimens "Field row, image list" (two items: one with a candidate and no notes, one with no candidate and two notes), "Field row, image list, clearing" (the button disabled and `Saving`), "Field row, image list, not cleared" (the alert line), and "Field row, image list, disabled" (no clear function)
+
+#### Scenario: The states with no item
+
+- **WHEN** a person opens the components section
+- **THEN** it shows the specimens "Field row, image list, empty" and "Field row, image list, no value"
+
+#### Scenario: The states of the images
+
+- **WHEN** a person opens the components section
+- **THEN** it shows the specimen "Field row, image list, image states" with an item whose image is not shown and an item whose image is loading
+
+#### Scenario: The specimens of a list of images
+
+- **WHEN** a person opens the components section
+- **THEN** the screenshot of the group `product` holds the seven specimens, the narrow specimen is in `Narrow.tsx`, axe finds no violation in light mode and in dark mode, and the page requests nothing from a different host

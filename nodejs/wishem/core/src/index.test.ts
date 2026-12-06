@@ -37,6 +37,7 @@ describe('the package exports', () => {
     expect(api.byteIndexInputs).toBe(byteIndex.byteIndexInputs)
     expect(api.normalizeMediaType).toBe(byteIndex.normalizeMediaType)
     expect(api.bytesProblems).toBe(byteIndex.bytesProblems)
+    expect(api.modelHashes).toBe(byteIndex.modelHashes)
   })
 
   it('gives the code part and its helpers', () => {
@@ -48,7 +49,7 @@ describe('the package exports', () => {
     expect(api.CODE_LIMITS).toBe(code.CODE_LIMITS)
   })
 
-  it('gives FIELD_TYPES with the nine field types', () => {
+  it('gives FIELD_TYPES with the ten field types', () => {
     expect(api.FIELD_TYPES).toBe(FIELD_TYPES)
     expect(api.FIELD_TYPES).toEqual([
       'string',
@@ -59,6 +60,7 @@ describe('the package exports', () => {
       'bytes',
       'asset',
       'asset-list',
+      'image-list',
       'component',
     ])
   })

@@ -5,6 +5,13 @@ import { describe, expect, it } from 'vitest'
 const root = resolve(import.meta.dirname, '..')
 const source = readFileSync(resolve(root, 'scripts', 'e2e-server.ts'), 'utf8')
 const ignored = readFileSync(resolve(root, '.gitignore'), 'utf8').split('\n')
+const playwrightConfig = readFileSync(resolve(root, 'playwright.config.ts'), 'utf8')
+const sliceOf = (from: string, to: string) => {
+  const start = source.indexOf(from)
+  const end = source.indexOf(to, start)
+  return start < 0 || end < 0 ? '' : source.slice(start + from.length, end)
+}
+const lines = (text: string) => text.split('\n').map((line) => line.trim())
 const block = /const modeName =([\s\S]*?)\nconst workbenchViewsCopy/.exec(source)?.[1] ?? ''
 const modes = [...block.matchAll(/(?:(\w+) \?\s*|: )'([\w-]+)'/g)].map((match) => ({
   flag: match[1],
@@ -72,6 +79,24 @@ describe('e2e-server workbench views folders', () => {
     expect(source).toContain("'fixtures', 'asset-list', 'model'")
   })
 
+  it('has a mode for a list of images with its port, its folders, and no code of the product', () => {
+    expect(modes.find((mode) => mode.flag === 'withImageList')?.name).toBe('image-list')
+    expect(source).toMatch(/withImageList \? 4205/)
+    for (const name of ['model', 'product']) {
+      expect(source).toContain(`mkdtemp(resolve(root, '.e2e-image-list-${name}-'))`)
+      expect(ignored).toContain(`.e2e-image-list-${name}-*/`)
+    }
+    expect(lines(sliceOf('const withProduct =\n', '\n\n'))).toContain('withImageList ||')
+    expect(source).not.toMatch(/const withProductCode =[^\n]*withImageList/)
+    expect(source).toContain("'fixtures', 'image-list', 'model'")
+    expect(lines(sliceOf('const removeWishBoxFolders = async () => {\n', '\n}\n'))).toContain(
+      ': withImageList ? imageListFolders',
+    )
+    expect(playwrightConfig).toContain("const IMAGE_LIST_URL = 'http://127.0.0.1:4205'")
+    expect(playwrightConfig).toContain("server('node scripts/e2e-server.ts --image-list', IMAGE_LIST_URL),")
+    expect(playwrightConfig).toContain('baseURL: IMAGE_LIST_URL,')
+  })
+
   it('has a mode for the packages with its port, its folders, and its routes', () => {
     expect(modes.find((mode) => mode.flag === 'withPackages')?.name).toBe('packages')
     expect(source).toMatch(/withPackages \? 4199/)
@@ -82,6 +107,17 @@ describe('e2e-server workbench views folders', () => {
     for (const route of ['/__packages-hold', '/__packages-release', '/__packages-info']) {
       expect(source.match(new RegExp(`'${route}'`, 'g'))).toHaveLength(1)
     }
+  })
+
+  it('has a mode for the agent packages with its port, its folders, and its scripts', () => {
+    expect(modes.find((mode) => mode.flag === 'withAgentPackages')?.name).toBe('agent-packages')
+    expect(source).toMatch(/withAgentPackages \? 4204/)
+    for (const name of ['model', 'product', 'views', 'project']) {
+      expect(source).toContain(`mkdtemp(resolve(root, '.e2e-agent-packages-${name}-'))`)
+      expect(ignored).toContain(`.e2e-agent-packages-${name}-*/`)
+    }
+    expect(source).toContain("'fixtures', 'agent-packages', 'scripts.json'")
+    expect(source).toContain('createWishBoxAdapter(')
   })
 
   it('ignores the folder of each mode in git', () => {

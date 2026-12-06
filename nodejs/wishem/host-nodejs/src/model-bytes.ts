@@ -1,6 +1,7 @@
 import { readdir, readFile } from 'node:fs/promises'
 import path from 'node:path'
-import type { ByteEntry, ByteIndexPart, Model, Problem } from '@thrashplay/wishem-core'
+import { modelHashes } from '@thrashplay/wishem-core'
+import type { ByteEntry, ByteIndexPart, Model, ModelHash, Problem } from '@thrashplay/wishem-core'
 import { ASSETS_FOLDER, assetValues, parseAssetFileMap } from './asset-files.js'
 import { createByteStore } from './byte-store.js'
 import { contentHash } from './content-hash.js'
@@ -42,46 +43,8 @@ export interface ModelBytes {
 const STATE_FILE = 'state.json'
 const MAP_FILE = 'asset-files.json'
 
-/** A `bytes` value of a component of an entity or an asset. */
-interface Value {
-  list: 'entities' | 'assets'
-  ownerIndex: number
-  ownerId: string
-  componentIndex: number
-  componentId: string
-  fieldId: string
-  fieldLabel: string
-  typeLabel: string
-  hash: string
-}
-
-const bytesValues = (model: Model): Value[] => {
-  const values: Value[] = []
-  for (const list of ['entities', 'assets'] as const) {
-    model[list].forEach((owner, ownerIndex) => {
-      owner.components.forEach((component, componentIndex) => {
-        const type = model.definitions.find((definition) => definition.id === component.type)
-        for (const field of type?.fields ?? []) {
-          const hash = component.fields[field.id]
-          if (field.type === 'bytes' && typeof hash === 'string') {
-            values.push({
-              list,
-              ownerIndex,
-              ownerId: owner.id,
-              componentIndex,
-              componentId: component.id,
-              fieldId: field.id,
-              fieldLabel: field.label,
-              typeLabel: type?.label ?? '',
-              hash,
-            })
-          }
-        }
-      })
-    })
-  }
-  return values
-}
+/** A `bytes` value, or an item image, of a component of an entity or an asset. */
+type Value = ModelHash
 
 const isValueOf = (value: Value, entry: AssetFileEntry) =>
   value.list === 'assets' &&
@@ -116,8 +79,8 @@ export const readModelBytes = async (folder: string, model: Model): Promise<Mode
     },
   })
   const assetsFolder = path.join(folder, ASSETS_FOLDER)
-  const values = bytesValues(model)
-  const assets = values.filter((value) => value.list === 'assets')
+  const values = modelHashes(model)
+  const assets = values.filter((value) => value.list === 'assets' && value.item === undefined)
 
   const cache = new Map<string, { data: Uint8Array; hash: string } | undefined>()
   const readAsset = async (file: string) => {
@@ -267,6 +230,27 @@ export const readModelBytes = async (folder: string, model: Model): Promise<Mode
   }
   for (const value of values) {
     if (Object.hasOwn(entries, value.hash) || exempt.has(value) || reported.has(value)) {
+      continue
+    }
+    if (value.item !== undefined) {
+      warnings.push({
+        severity: 'warning',
+        message:
+          `${value.list === 'entities' ? 'Entity' : 'Asset'} ${value.ownerId} has the image "${value.hash}" ` +
+          `at the index ${value.item} in the component ${value.componentId} for the field "${value.fieldLabel}" ` +
+          `of "${value.typeLabel}", and no asset file and no file of the hidden store holds bytes with that hash`,
+        path: [
+          value.list,
+          value.ownerIndex,
+          'components',
+          value.componentIndex,
+          'fields',
+          value.fieldId,
+          value.item,
+          'image',
+        ],
+        source: path.resolve(folder, STATE_FILE),
+      })
       continue
     }
     problems.push({

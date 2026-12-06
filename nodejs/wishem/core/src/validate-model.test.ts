@@ -17,6 +17,7 @@ const FLD6 = 'fld_55555555-6666-4777-8888-000000000006'
 const FLD7 = 'fld_55555555-6666-4777-8888-000000000007'
 const FLD8 = 'fld_55555555-6666-4777-8888-000000000008'
 const FLD9 = 'fld_55555555-6666-4777-8888-000000000009'
+const FLD10 = 'fld_55555555-6666-4777-8888-000000000010'
 const ENT3 = 'e_bbbbbbbb-cccc-4ddd-8eee-ffffffffffff'
 const MISSING = 'e_00000000-0000-4000-8000-000000000000'
 const CT3 = 'ct_55555555-6666-4777-8888-999999999999'
@@ -118,7 +119,7 @@ describe('validateModel', () => {
       expect(problems[0]?.message).toContain('title')
       expect(problems[0]?.message).toContain('has the type "date"')
       expect(problems[0]?.message).toBe(
-        'Field "title" of Component type "AppBar" has the type "date", but the types are "string", "number", "boolean", "reference", "reference-list", "bytes", "asset", "asset-list", "component"',
+        'Field "title" of Component type "AppBar" has the type "date", but the types are "string", "number", "boolean", "reference", "reference-list", "bytes", "asset", "asset-list", "image-list", "component"',
       )
     })
 
@@ -132,10 +133,11 @@ describe('validateModel', () => {
         { id: FLD6, label: 'f', type: 'bytes', accept: ['image/*'] },
         { id: FLD7, label: 'g', type: 'asset' },
         { id: FLD8, label: 'h', type: 'asset-list' },
-        { id: FLD9, label: 'i', type: 'component' },
+        { id: FLD9, label: 'i', type: 'image-list' },
+        { id: FLD10, label: 'j', type: 'component' },
       ]
       const result = validateModel(model([appBar({ fields })], []))
-      expect(FIELD_TYPES).toHaveLength(9)
+      expect(FIELD_TYPES).toHaveLength(10)
       expect(result.ok && result.model.definitions[0]?.fields.map((field) => field.type)).toEqual(
         FIELD_TYPES as unknown as string[],
       )
@@ -1591,7 +1593,7 @@ describe('validateModel: component fields', () => {
       const problems = errors(defs([{ name: 'a', type: 'date' }]))
       expect(problems[0]?.path).toEqual([...base, 0, 'type'])
       expect(problems[0]?.message).toBe(
-        `${thing} has the type "date" at the index 0 of \`requires\`, but the types are "string", "number", "boolean", "reference", "reference-list", "bytes", "asset", "asset-list", "component"`,
+        `${thing} has the type "date" at the index 0 of \`requires\`, but the types are "string", "number", "boolean", "reference", "reference-list", "bytes", "asset", "asset-list", "image-list", "component"`,
       )
       expect(validateModel(defs([{ name: 'a', type: 'component' }])).ok).toBe(true)
     })
@@ -1830,6 +1832,49 @@ describe('validateModel: component fields', () => {
       }
       expect(warnings(data, [productModel()])).toHaveLength(1)
     })
+
+    describe('a list of images and one image', () => {
+      const LIST_TYPE = 'ct_0b6c1f4e-2d3a-4e5f-8a9b-1c2d3e4f5a6b'
+      const LIST_FIELD = 'fld_1a2b3c4d-5e6f-4a7b-8c9d-0e1f2a3b4c5d'
+      const targetType = (label: string, type: string) => ({
+        id: LIST_TYPE,
+        label: 'Frames',
+        fields: [{ id: LIST_FIELD, label, type, ...(type === 'bytes' ? { accept: ['image/*'] } : {}) }],
+      })
+      const frames = (label: string, type: string, requires: unknown) => ({
+        definitions: [targetType(label, type), generator({ requires })],
+        entities: [{ id: ENT, components: [holder(CASSET)] }],
+        assets: [{ id: OWNER_ASSET, components: [{ id: CASSET, type: LIST_TYPE, fields: {} }] }],
+      })
+      const LIST_ITEM = { name: 'images', type: 'image-list' }
+
+      it('warns for a field of one image against a requirement of a list', () => {
+        const list = warnings(frames('images', 'bytes', [LIST_ITEM]))
+        expect(list).toHaveLength(1)
+        expect(list[0]?.message).toBe(
+          `Entity ${ENT} has the field "target" of "Generator", which refers to the component "${CASSET}" of the type "Frames", which has no field "images" of the type "image-list"`,
+        )
+      })
+
+      it('warns for a field of a list against a requirement of one image', () => {
+        const list = warnings(frames('image', 'image-list', REQ))
+        expect(list).toHaveLength(1)
+        expect(list[0]?.message).toBe(
+          `Entity ${ENT} has the field "target" of "Generator", which refers to the component "${CASSET}" of the type "Frames", which has no field "image" of the type "bytes" that accepts "image/*"`,
+        )
+      })
+
+      it('gives no warning for a field of a list against a requirement of a list', () => {
+        expect(warnings(frames('images', 'image-list', [LIST_ITEM]))).toEqual([])
+      })
+
+      it('refuses accept on an item of the type image-list', () => {
+        const problems = errors(frames('images', 'image-list', [{ ...LIST_ITEM, accept: 'image/*' }]))
+        expect(problems).toHaveLength(1)
+        expect(problems[0]?.path).toEqual(['definitions', 1, 'fields', 0, 'requires', 0, 'accept'])
+        expect(problems[0]?.message).toContain('has `accept` at the index 0 of `requires`')
+      })
+    })
   })
 })
 
@@ -1980,6 +2025,271 @@ describe('validateModel: asset-list fields', () => {
       const problems = errors(data([], { requires: [{ name: 'image', type: 'bytes' }] }))
       expect(problems).toHaveLength(1)
       expect(problems[0]?.path).toEqual(['definitions', 1, 'fields', 0, 'requires'])
+    })
+  })
+})
+
+describe('validateModel: image-list fields', () => {
+  const FIRST = 'a_5f0e1d2c-3b4a-4c5d-9e8f-7a6b5c4d3e2f'
+  const SECOND = 'a_6a1f2e3d-4c5b-4d6e-8f9a-0b1c2d3e4f5a'
+  const NONE = 'a_00000000-0000-4000-8000-000000000000'
+  const SNAP = 'ct_2c3d4e5f-6a7b-4c8d-9e0f-1a2b3c4d5e6f'
+  const IMAGES = 'fld_3d4e5f6a-7b8c-4d9e-8f0a-1b2c3d4e5f6a'
+  const H1 = 'sha256-e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855'
+  const H2 = 'sha256-41ac191451363711c1db22216e91eed834d33e80357885581766ab2ffc2007d0'
+  const CG = 'c_9d8c7b6a-5f4e-4d3c-8b2a-1f0e9d8c7b6a'
+
+  const snapType = (extra: Record<string, unknown> = {}) => ({
+    id: SNAP,
+    label: 'Step',
+    fields: [{ id: IMAGES, label: 'images', type: 'image-list', ...extra }],
+  })
+  const asset = (id: string) => ({ id, components: [] })
+  const snap = (value: unknown, id = ENT) => ({
+    id,
+    components: [{ id: CG, type: SNAP, fields: value === undefined ? {} : { [IMAGES]: value } }],
+  })
+  const data = (
+    value: unknown,
+    extra: Record<string, unknown> = {},
+    assets: unknown[] = [asset(FIRST), asset(SECOND)],
+  ) => ({
+    definitions: [snapType(extra)],
+    entities: [snap(value)],
+    assets,
+  })
+  const stored = (value: unknown) => {
+    const result = validateModel(data(value))
+    if (!result.ok) {
+      throw new Error('expected the model to be correct')
+    }
+    return result.model.entities[0]?.components[0]?.fields[IMAGES] as unknown
+  }
+  const AT = (index: number) =>
+    `Entity ${ENT} has the field "images" of "Step", which has an item at the index ${index} that`
+  const PATH = ['entities', 0, 'components', 0, 'fields', IMAGES]
+
+  describe('a value is a list of items', () => {
+    it('accepts two items and keeps the order and the keys', () => {
+      const value = [
+        { image: H1, candidate: FIRST, notes: {} },
+        { image: H2, notes: { changed: 12 } },
+      ]
+      expect(stored(value)).toEqual(value)
+    })
+
+    it('accepts an empty list as a value that differs from no value', () => {
+      expect(stored([])).toEqual([])
+      const none = validateModel(data(undefined))
+      expect(none.ok && none.model.entities[0]?.components[0]?.fields).toEqual({})
+    })
+
+    it('accepts a field in a component of an asset', () => {
+      const sheet = {
+        id: FIRST,
+        components: [{ id: CG, type: SNAP, fields: { [IMAGES]: [{ image: H1, notes: {} }] } }],
+      }
+      const result = validateModel({ definitions: [snapType()], entities: [], assets: [sheet] })
+      expect(result.ok && result.model.assets[0]?.components[0]?.fields[IMAGES]).toEqual([{ image: H1, notes: {} }])
+    })
+
+    it('accepts the same item two times and two items of one candidate', () => {
+      const item = { image: H1, candidate: FIRST, notes: { a: 1 } }
+      expect(stored([item, { ...item }])).toEqual([item, item])
+      expect(validateModel(data([item, { image: H2, candidate: FIRST, notes: {} }])).ok).toBe(true)
+    })
+
+    it('names the entity, the field, and the type for a value that is not a list', () => {
+      const problems = errors(data({ image: H1, notes: {} }))
+      expect(problems).toHaveLength(1)
+      expect(problems[0]?.path).toEqual(PATH)
+      expect(problems[0]?.message).toBe(
+        `Entity ${ENT} has the value {"image":"${H1}","notes":{}} for the field "images" of "Step", but the type of the field is "image-list"`,
+      )
+    })
+
+    it('names the index for an item that is not an object', () => {
+      const problems = errors(data([H1]))
+      expect(problems).toHaveLength(1)
+      expect(problems[0]?.path).toEqual([...PATH, 0])
+      expect(problems[0]?.message).toBe(`${AT(0)} is not an object`)
+      expect(errors(data([null]))[0]?.message).toBe(`${AT(0)} is not an object`)
+      expect(errors(data([[H1]]))[0]?.message).toBe(`${AT(0)} is not an object`)
+    })
+
+    it('names the index and the key for an item with a different key', () => {
+      const problems = errors(
+        data([
+          { image: H1, notes: {} },
+          { image: H2, notes: {}, reason: 'x' },
+        ]),
+      )
+      expect(problems).toHaveLength(1)
+      expect(problems[0]?.path).toEqual([...PATH, 1])
+      expect(problems[0]?.message).toBe(
+        `${AT(1)} has the key "reason", but an item has only "image", "candidate", and "notes"`,
+      )
+    })
+  })
+
+  describe('the model holds a copy', () => {
+    it('gives a plain item with three keys for an item with a getter on image', () => {
+      const item = { candidate: FIRST, notes: {} }
+      Object.defineProperty(item, 'image', { get: () => H1, enumerable: true })
+      const [copy] = stored([item]) as Record<string, unknown>[]
+      expect(Object.keys(copy)).toEqual(['image', 'candidate', 'notes'])
+      expect(Object.getOwnPropertyDescriptor(copy, 'image')?.value).toBe(H1)
+    })
+
+    it('gives a plain item for an item with an extra prototype', () => {
+      const item = Object.assign(Object.create({ extra: 1 }) as object, { image: H1, notes: {} })
+      const [copy] = stored([item]) as object[]
+      expect(Object.getPrototypeOf(copy)).toBe(Object.prototype)
+      expect(Object.keys(copy)).toEqual(['image', 'notes'])
+    })
+
+    it('shares no list, no item, and no notes object with the input', () => {
+      const notes = { a: 1 }
+      const item = { image: H1, notes }
+      const list = [item]
+      const result = stored(list) as { notes: unknown }[]
+      expect(result).not.toBe(list)
+      expect(result[0]).not.toBe(item)
+      expect(result[0]?.notes).not.toBe(notes)
+    })
+
+    it('gives an item with no key candidate for a candidate with the value undefined', () => {
+      const [copy] = stored([{ image: H1, candidate: undefined, notes: {} }]) as object[]
+      expect('candidate' in copy).toBe(false)
+      expect(Object.keys(copy)).toEqual(['image', 'notes'])
+    })
+
+    it('keeps a note named __proto__ as an own key', () => {
+      const notes = JSON.parse('{"__proto__":1}') as object
+      const [copy] = stored([{ image: H1, notes }]) as { notes: object }[]
+      expect(Object.hasOwn(copy.notes, '__proto__')).toBe(true)
+      expect(Object.getPrototypeOf(copy.notes)).toBe(Object.prototype)
+      expect(Object.getOwnPropertyDescriptor(copy.notes, '__proto__')?.value).toBe(1)
+    })
+  })
+
+  describe('the image is a content hash', () => {
+    it('names the index and image for a hash in uppercase', () => {
+      const bad = H1.replace('e3b0', 'E3B0')
+      const problems = errors(data([{ image: bad, notes: {} }]))
+      expect(problems).toHaveLength(1)
+      expect(problems[0]?.path).toEqual([...PATH, 0, 'image'])
+      expect(problems[0]?.message).toBe(
+        `${AT(0)} has the image "${bad}", which is not "sha256-" and 64 hexadecimal digits in lowercase`,
+      )
+    })
+
+    it('names the index and image for an item with no image', () => {
+      const problems = errors(data([{ notes: {} }]))
+      expect(problems).toHaveLength(1)
+      expect(problems[0]?.path).toEqual([...PATH, 0, 'image'])
+      expect(problems[0]?.message).toContain('has the image undefined')
+    })
+
+    it('does not check that bytes with the hash exist', () => {
+      expect(validateModel(data([{ image: H2, notes: {} }])).ok).toBe(true)
+    })
+  })
+
+  describe('the candidate is an asset of the model', () => {
+    it('names the prefix a_ for the ID of an entity', () => {
+      const problems = errors(data([{ image: H1, candidate: ENT, notes: {} }]))
+      expect(problems).toHaveLength(1)
+      expect(problems[0]?.path).toEqual([...PATH, 0, 'candidate'])
+      expect(problems[0]?.message).toBe(
+        `${AT(0)} has a candidate that has the ID "${ENT}" with the prefix "e_", but the prefix "a_" is necessary`,
+      )
+    })
+
+    it('names the index, candidate, and the ID for an asset that does not exist', () => {
+      const problems = errors(
+        data([
+          { image: H1, notes: {} },
+          { image: H2, candidate: NONE, notes: {} },
+        ]),
+      )
+      expect(problems).toHaveLength(1)
+      expect(problems[0]?.path).toEqual([...PATH, 1, 'candidate'])
+      expect(problems[0]?.message).toBe(
+        `${AT(1)} has a candidate that refers to the asset "${NONE}", and no asset has that ID`,
+      )
+    })
+
+    it('names the index for a candidate that is not a string', () => {
+      const problems = errors(data([{ image: H1, candidate: 7, notes: {} }]))
+      expect(problems).toHaveLength(1)
+      expect(problems[0]?.path).toEqual([...PATH, 0, 'candidate'])
+      expect(problems[0]?.message).toBe(`${AT(0)} has a candidate that has an ID that is not a string`)
+    })
+  })
+
+  describe('the notes are a record of simple values', () => {
+    it('accepts a number, a text, a boolean, and no note', () => {
+      const notes = { changed: 12, dropped: 'fills 40 %', kept: true }
+      expect(stored([{ image: H1, notes }])).toEqual([{ image: H1, notes }])
+      expect(stored([{ image: H1, notes: {} }])).toEqual([{ image: H1, notes: {} }])
+    })
+
+    it('does not make the order of the keys a part of the value', () => {
+      const a = validateModel(data([{ image: H1, notes: { a: 1, b: 2 } }]))
+      const b = validateModel(data([{ image: H1, notes: { b: 2, a: 1 } }]))
+      expect(a.ok && b.ok && isEqual(a.model, b.model)).toBe(true)
+    })
+
+    it('names the index and the note for a note with an object', () => {
+      const problems = errors(data([{ image: H1, notes: { size: { width: 32 } } }]))
+      expect(problems).toHaveLength(1)
+      expect(problems[0]?.path).toEqual([...PATH, 0, 'notes', 'size'])
+      expect(problems[0]?.message).toBe(
+        `${AT(0)} has the note "size" with the value {"width":32}, but a note is a string, a number, or a boolean`,
+      )
+    })
+
+    it('refuses a number that is not finite, null, and a list', () => {
+      for (const value of [Number.NaN, Number.POSITIVE_INFINITY, null, [1]]) {
+        expect(errors(data([{ image: H1, notes: { n: value } }]))).toHaveLength(1)
+      }
+    })
+
+    it('names the index and notes for an item with no notes object', () => {
+      for (const notes of [undefined, null, [], 'x']) {
+        const problems = errors(data([{ image: H1, notes }]))
+        expect(problems).toHaveLength(1)
+        expect(problems[0]?.path).toEqual([...PATH, 0, 'notes'])
+        expect(problems[0]?.message).toBe(`${AT(0)} has no "notes" object`)
+      }
+    })
+
+    it('names the index for a note with an empty name', () => {
+      const problems = errors(data([{ image: H1, notes: { '': 1 } }]))
+      expect(problems).toHaveLength(1)
+      expect(problems[0]?.path).toEqual([...PATH, 0, 'notes', ''])
+      expect(problems[0]?.message).toBe(`${AT(0)} has a note with an empty name`)
+    })
+  })
+
+  describe('an image-list field has no accept and no requires', () => {
+    it('names the field, requires, and the three types', () => {
+      const problems = errors(data([], { requires: 'ct_00000000-0000-4000-8000-000000000000' }))
+      expect(problems).toHaveLength(1)
+      expect(problems[0]?.path).toEqual(['definitions', 0, 'fields', 0, 'requires'])
+      expect(problems[0]?.message).toBe(
+        'Field "images" of Component type "Step" has `requires`, but only a field of the type "asset", "asset-list", or "component" has it',
+      )
+    })
+
+    it('names the field, accept, and the type bytes', () => {
+      const problems = errors(data([], { accept: ['image/png'] }))
+      expect(problems).toHaveLength(1)
+      expect(problems[0]?.path).toEqual(['definitions', 0, 'fields', 0, 'accept'])
+      expect(problems[0]?.message).toBe(
+        'Field "images" of Component type "Step" has `accept`, but only a field of the type "bytes" has it',
+      )
     })
   })
 })

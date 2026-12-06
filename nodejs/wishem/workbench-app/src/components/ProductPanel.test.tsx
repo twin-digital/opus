@@ -727,4 +727,83 @@ describe('ProductPanel', () => {
       expect(container.querySelector('section[aria-label="Assets"] img')?.getAttribute('src')).toBe(`/probe/${hash}`)
     })
   })
+
+  describe('an image-list field', () => {
+    const SNAP_TYPE = 'ct_snap'
+    const IMG_TYPE = 'ct_img'
+    const HASH = `sha256-${'5'.repeat(64)}`
+    const OTHER_HASH = `sha256-${'6'.repeat(64)}`
+    const ONE = 'a_5f0e1d2c-0001'
+    const SOUND_ONLY = 'a_99bb34de-0003'
+    const image = (id: string, hash: string) => ({
+      id,
+      enabled: true,
+      components: [{ id: `c_${id}`, type: IMG_TYPE, enabled: true, fields: { fld_b: hash } }],
+    })
+    const withImages: Model = {
+      definitions: [
+        {
+          id: IMG_TYPE,
+          label: 'Image',
+          fields: [{ id: 'fld_b', label: 'bytes', type: 'bytes', accept: ['image/png'] }],
+        },
+        { id: 'ct_sound', label: 'Sound', fields: [] },
+        { id: SNAP_TYPE, label: 'Snap', fields: [{ id: 'fld_images', label: 'images', type: 'image-list' }] },
+      ],
+      assets: [image(ONE, HASH), { id: SOUND_ONLY, enabled: true, components: [comp(SOUND_ONLY, 'ct_sound')] }],
+      entities: [
+        {
+          id: SWITCH_ENTITY,
+          enabled: true,
+          components: [
+            comp(SWITCH_ENTITY, SNAP_TYPE, {
+              fld_images: [
+                { image: OTHER_HASH, candidate: ONE, notes: {} },
+                { image: HASH, notes: { changed: 12 } },
+              ],
+            }),
+          ],
+        },
+      ],
+    }
+    const drawImages = (props: Partial<ProductPanelProps> = {}) => {
+      draw({
+        model: withImages,
+        scope: [{ store: 'product', model: withImages }],
+        selected: SWITCH_ENTITY,
+        bytesUrl: (value) => `/probe/${value}`,
+        ...props,
+      })
+    }
+
+    it('shows the items with their images, and the text of the candidate', () => {
+      drawImages()
+      const items = Array.from(container.querySelectorAll('ol [data-item]'))
+      expect(items.map((item) => item.querySelector('img')?.getAttribute('src'))).toEqual([
+        `/probe/${OTHER_HASH}`,
+        `/probe/${HASH}`,
+      ])
+      expect(items[0]?.textContent).toContain('Image')
+      expect(items[0]?.textContent).toContain('a_5f0e1d2c')
+      expect(items[1]?.textContent).toContain('no candidate')
+    })
+
+    it('counts the candidate as a use in the assets section', () => {
+      drawImages()
+      const section = container.querySelector('section[aria-label="Assets"]')
+      expect(section?.textContent).toContain('1 use')
+    })
+
+    it('calls onClear with the component and the field', async () => {
+      const onClear = vi.fn(() => Promise.resolve({ saved: true as const }))
+      drawImages({ onClear })
+      act(() => {
+        container.querySelector<HTMLButtonElement>('button[aria-label="Clear images"]')?.click()
+      })
+      await act(async () => {
+        await Promise.resolve()
+      })
+      expect(onClear).toHaveBeenCalledTimes(1)
+    })
+  })
 })

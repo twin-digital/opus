@@ -1,0 +1,12 @@
+{
+  "id": "ct_b2c3d4e5-f6a7-4b8c-9d0e-1f2a3b4c5d6e",
+  "label": "Still",
+  "fields": [
+    {
+      "id": "fld_c3d4e5f6-a7b8-4c9d-8e0f-1a2b3c4d5e6f",
+      "label": "images",
+      "type": "bytes",
+      "accept": ["image/png"]
+    }
+  ]
+}

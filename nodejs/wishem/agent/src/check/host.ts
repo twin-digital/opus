@@ -189,8 +189,18 @@ export const blankDirectives = (fileName: string, text: string): string => {
   return result
 }
 
+/**
+ * The compiler host of a check, with the resolution of one specifier.
+ */
+export interface CheckHost extends ts.CompilerHost {
+  /**
+   * Resolves a specifier from a file with the rules of the check.
+   */
+  readonly resolveOne: (name: string, containingFile: string) => ts.ResolvedModuleFull | undefined
+}
+
 /** The host of one check: the files in memory, the answers, the lib folder, and the folders of reached packages. */
-export const createCheckHost = (input: HostInput): ts.CompilerHost => {
+export const createCheckHost = (input: HostInput): CheckHost => {
   const { kind, root, folder, memory, answers, session, packages } = input
   const options = compilerOptions(kind)
   const libFolder = dirname(ts.getDefaultLibFilePath(options))
@@ -390,6 +400,7 @@ export const createCheckHost = (input: HostInput): ts.CompilerHost => {
   }
 
   return {
+    resolveOne,
     getSourceFile: sourceFile,
     getDefaultLibFileName: (compilerOptions) => join(libFolder, ts.getDefaultLibFileName(compilerOptions)),
     getDefaultLibLocation: () => libFolder,

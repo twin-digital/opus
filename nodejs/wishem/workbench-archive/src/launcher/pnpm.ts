@@ -3,6 +3,8 @@ import { readFileSync } from 'node:fs'
 import { findPackageJSON } from 'node:module'
 import { dirname, join } from 'node:path'
 import type { Readable } from 'node:stream'
+import type { ViewResult } from '@thrashplay/wishem-agent'
+import semver from 'semver'
 
 /**
  * The options of each install. The layout options pin where pnpm links the packages, so no setting of the user
@@ -197,4 +199,228 @@ export const installPackages = (options: InstallOptions): Promise<InstallResult>
       }
     })
   })
+}
+
+/**
+ * The age that a version needs before the install takes it: 24 hours, the default of the minimum release age of pnpm.
+ */
+export const MINIMUM_RELEASE_AGE_MS = 24 * 60 * 60 * 1000
+
+const VIEW_LIMIT_MS = 30_000
+
+/**
+ * The options of each view. No pnpmfile runs, and a failed fetch ends the view at once.
+ */
+const viewArgs = (spec: string): string[] => [
+  'view',
+  spec,
+  '--json',
+  '--config.ignore-pnpmfile=true',
+  '--config.fetch-retries=0',
+]
+
+export interface ViewOptions {
+  /**
+   * The root of the project.
+   */
+  root: string
+  /**
+   * The name of the package. It passed the checks of `core`.
+   */
+  name: string
+  /**
+   * The range or the tag. It passed the checks of `core`.
+   */
+  range: string
+  /**
+   * Stops the view.
+   */
+  signal?: AbortSignal
+  /**
+   * The time in milliseconds after which the view stops. It covers each run of pnpm. The default is 30000.
+   */
+  limitMs?: number
+}
+
+interface Manifest {
+  version?: unknown
+  versions?: unknown
+  time?: unknown
+  'dist-tags'?: unknown
+  dist?: unknown
+  dependencies?: unknown
+  scripts?: unknown
+  gypfile?: unknown
+  hasInstallScript?: unknown
+}
+
+type Run = { ok: true; manifest: Manifest } | { ok: false; reason: string }
+
+const isRecord = (value: unknown): value is Record<string, unknown> =>
+  typeof value === 'object' && value !== null && !Array.isArray(value)
+
+const property = (value: unknown, key: string): unknown => (isRecord(value) ? value[key] : undefined)
+
+/**
+ * The reason of a failed run: the message of the JSON error of pnpm (with its code), or the last line of stderr.
+ */
+const failureReason = (stdout: string, stderr: string, code: number | null): string => {
+  try {
+    const error = property(JSON.parse(stdout), 'error')
+    const message = property(error, 'message')
+    if (typeof message === 'string') {
+      const errorCode = property(error, 'code')
+      return typeof errorCode === 'string' && !message.includes(errorCode) ? `${errorCode}: ${message}` : message
+    }
+  } catch {
+    // The output is not JSON.
+  }
+  const last = stderr
+    .split('\n')
+    .map((line) => line.trim())
+    .filter((line) => line !== '')
+    .at(-1)
+  return last ?? `pnpm ended with the exit code ${String(code)}.`
+}
+
+const hasInstallScript = (manifest: Manifest): boolean =>
+  ['preinstall', 'install', 'postinstall'].some((key) => typeof property(manifest.scripts, key) === 'string') ||
+  manifest.gypfile === true ||
+  manifest.hasInstallScript === true
+
+/**
+ * The version that the install takes for the range, or undefined when no version is old enough.
+ */
+const pickVersion = (manifest: Manifest, range: string): string | undefined => {
+  const oldEnough = (version: string) => {
+    const published = property(manifest.time, version)
+    return typeof published !== 'string' || Date.now() - Date.parse(published) >= MINIMUM_RELEASE_AGE_MS
+  }
+  if (semver.validRange(range) === null) {
+    const tagged = property(manifest['dist-tags'], range)
+    return typeof tagged === 'string' && oldEnough(tagged) ? tagged : undefined
+  }
+  const versions = Array.isArray(manifest.versions) ? manifest.versions : [manifest.version]
+  const candidates = versions.filter((version): version is string => typeof version === 'string' && oldEnough(version))
+  return semver.maxSatisfying(candidates, range) ?? undefined
+}
+
+/**
+ * Reads the metadata of a package with the pinned pnpm (`view <name>@<range> --json`) in the root of the project.
+ * The view runs with no shell and in its own process group, with no pnpmfile and no fetch retry. One limit covers
+ * each run of pnpm. The result holds the values of the highest version of the range that is old enough for the install.
+ * The environment `WISHEM_TEST_PNPM` names a file that runs in place of `bin/pnpm.mjs`. Only tests set it.
+ * Never rejects: the result says why the view failed.
+ */
+export const viewPackage = async (options: ViewOptions): Promise<ViewResult> => {
+  const { root, name, range, signal, limitMs = VIEW_LIMIT_MS } = options
+  let file: string
+  try {
+    file = process.env.WISHEM_TEST_PNPM ?? pnpmBin().file
+  } catch (error) {
+    return { ok: false, reason: `pnpm did not start: ${error instanceof Error ? error.message : String(error)}.` }
+  }
+  const stop = new AbortController()
+  const stopReason = () =>
+    stop.signal.reason === 'limit' ?
+      `The view did not end in ${String(limitMs / 1000)} seconds.`
+    : 'The view was stopped.'
+  const limitTimer = setTimeout(() => {
+    stop.abort('limit')
+  }, limitMs)
+  const onAbort = () => {
+    stop.abort('signal')
+  }
+  if (signal?.aborted === true) {
+    onAbort()
+  }
+  signal?.addEventListener('abort', onAbort, { once: true })
+
+  const run = (spec: string): Promise<Run> =>
+    new Promise<Run>((resolve) => {
+      if (stop.signal.aborted) {
+        resolve({ ok: false, reason: stopReason() })
+        return
+      }
+      let stdout = ''
+      let stderr = ''
+      const child = spawn(process.execPath, [file, ...viewArgs(spec)], {
+        cwd: root,
+        env: process.env,
+        stdio: ['ignore', 'pipe', 'pipe'],
+        detached: true,
+      })
+      const killGroup = () => {
+        try {
+          process.kill(-(child.pid ?? 0), 'SIGKILL')
+        } catch {
+          // The group has ended.
+        }
+      }
+      stop.signal.addEventListener('abort', killGroup, { once: true })
+      child.stdout.setEncoding('utf8').on('data', (chunk: string) => {
+        stdout += chunk
+      })
+      child.stderr.setEncoding('utf8').on('data', (chunk: string) => {
+        stderr += chunk
+      })
+      child.on('error', (error) => {
+        stop.signal.removeEventListener('abort', killGroup)
+        resolve({ ok: false, reason: `pnpm did not start: ${error.message}.` })
+      })
+      child.on('close', (code) => {
+        stop.signal.removeEventListener('abort', killGroup)
+        killGroup()
+        if (stop.signal.aborted) {
+          resolve({ ok: false, reason: stopReason() })
+          return
+        }
+        if (code !== 0) {
+          resolve({ ok: false, reason: failureReason(stdout, stderr, code) })
+          return
+        }
+        try {
+          const json: unknown = JSON.parse(stdout)
+          const last: unknown = Array.isArray(json) ? json.at(-1) : json
+          resolve(isRecord(last) ? { ok: true, manifest: last } : { ok: false, reason: `The registry has no ${spec}.` })
+        } catch {
+          resolve({ ok: false, reason: `The registry has no ${spec}.` })
+        }
+      })
+    })
+
+  try {
+    const first = await run(`${name}@${range}`)
+    if (!first.ok) {
+      return first
+    }
+    const version = pickVersion(first.manifest, range)
+    if (version === undefined) {
+      const none = typeof first.manifest.version === 'string' || Array.isArray(first.manifest.versions)
+      return none ?
+          { ok: false, young: true, reason: `No version of ${name} in ${range} is older than 24 hours.` }
+        : { ok: false, reason: `The registry has no ${name}@${range}.` }
+    }
+    let manifest = first.manifest
+    if (version !== first.manifest.version) {
+      const second = await run(`${name}@${version}`)
+      if (!second.ok) {
+        return second
+      }
+      manifest = second.manifest
+    }
+    const published = property(first.manifest.time, version) ?? property(manifest.time, version)
+    const size = property(manifest.dist, 'unpackedSize')
+    return {
+      ok: true,
+      version,
+      size: typeof size === 'number' && Number.isInteger(size) && size >= 0 ? size : null,
+      dependencies: isRecord(manifest.dependencies) ? Object.keys(manifest.dependencies).length : 0,
+      installScript: hasInstallScript(manifest),
+      published: typeof published === 'string' ? published : null,
+    }
+  } finally {
+    clearTimeout(limitTimer)
+    signal?.removeEventListener('abort', onAbort)
+  }
 }

@@ -15,6 +15,8 @@ import {
 } from './tools/entities.js'
 import {
   addAssetSchema,
+  addPackageSchema,
+  removePackageSchema,
   addComponentSchema,
   checkScriptSchema,
   checkViewSchema,
@@ -39,6 +41,7 @@ import {
   writeViewSchema,
 } from './tools/schemas.js'
 import { checkScript, checkView } from './tools/check-code.js'
+import { addPackage, removePackage } from './tools/packages.js'
 import { putImage } from './tools/image-tool.js'
 import { query } from './tools/query.js'
 import { readScript, readView } from './tools/read-code.js'
@@ -70,7 +73,7 @@ const TOOLS = [
   defineTool({
     name: 'query',
     description:
-      'Reads the model of the workbench or of the product: the component types with their fields, scripts, and views, the entities, and the assets with their field values. Each asset has uses, the number of asset fields that name it. Each value of a bytes field has bytes, the entry of the byte index or null. The argument componentType limits the result to one component type. The warnings name each component reference that is not valid.',
+      'Reads the model of the workbench or of the product: the component types with their fields, scripts, and views, the entities, and the assets with their field values. Each asset has uses, the number of asset fields, items of asset-list fields, and candidates of image-list items that name it. Each value of a bytes field has bytes, the entry of the byte index or null. The argument componentType limits the result to one component type. The warnings name each component reference that is not valid.',
     schema: querySchema,
     run: query,
     readOnly: true,
@@ -124,7 +127,7 @@ const TOOLS = [
   defineTool({
     name: 'addComponentType',
     description:
-      'Adds a component type with its fields to the workbench or to the product. A field of the type asset or asset-list can have requires: the ID of a component type that each asset must have. A field of the type component can have requires. Gives the ID of the type and the ID of each field.',
+      'Adds a component type with its fields to the workbench or to the product. A field of the type image-list holds a list of items: { image, candidate?, notes }. A field of the type asset or asset-list can have requires: the ID of a component type that each asset must have. A field of the type component can have requires. Gives the ID of the type and the ID of each field.',
     schema: addComponentTypeSchema,
     run: addComponentType,
   }),
@@ -139,7 +142,7 @@ const TOOLS = [
   defineTool({
     name: 'addField',
     description:
-      'Adds a field to a component type. A field of the type asset or asset-list can have requires: the ID of a component type that each asset must have. A field of the type component can have requires: a list of the fields that its target component must have. Gives the ID of the field.',
+      'Adds a field to a component type. A field of the type image-list holds a list of items: { image, candidate?, notes }. A field of the type asset or asset-list can have requires: the ID of a component type that each asset must have. A field of the type component can have requires: a list of the fields that its target component must have. Gives the ID of the field.',
     schema: addFieldSchema,
     run: addField,
   }),
@@ -217,9 +220,24 @@ const TOOLS = [
   defineTool({
     name: 'removeAsset',
     description:
-      'Removes an asset with its components. The store refuses it while a field of an entity or an item of a list names it.',
+      'Removes an asset with its components. The store refuses it while a field of an entity, an item of a list, or the candidate of an item of an image-list field names it.',
     schema: removeAssetSchema,
     run: removeAsset,
+    destructive: true,
+  }),
+  defineTool({
+    name: 'addPackage',
+    description:
+      'Adds an npm package to the product or to the workbench, after the designer allows it. Give name, range, and side. Shows a request to the designer with the version, the size, and the install script, and waits for the answer. A call ends after about 4 minutes. When the result has pending, call addPackage again with the same input to keep waiting. Gives the installed version, the entry points with the types file of each, and the text of the first types file. No install script runs.',
+    schema: addPackageSchema,
+    run: addPackage,
+  }),
+  defineTool({
+    name: 'removePackage',
+    description:
+      'Removes an npm package from the product or from the workbench. Give name and side. Needs no approval. Waits for the install. Gives a warning for each script that imports the package.',
+    schema: removePackageSchema,
+    run: removePackage,
     destructive: true,
   }),
   defineTool({

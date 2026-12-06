@@ -1,3 +1,4 @@
+import { packageNameProblem, rangeProblem, sideProblem } from '@thrashplay/wishem-core'
 import { InputRefusedError } from '@thrashplay/wishem-hub'
 import type { Input, InputProblem, ModelSubsystem, RecordedInput } from '@thrashplay/wishem-hub'
 import { isWishAnswer } from './answer.js'
@@ -42,6 +43,30 @@ export interface AgentProblem {
   message: string
 }
 
+export type RequestStatus = 'waiting' | 'allowed' | 'denied' | 'expired' | 'stopped'
+
+/**
+ * A request of a wish to add a package. `seq` is the `seq` of its input `agent/ask`.
+ */
+export interface PackageRequest {
+  seq: number
+  name: string
+  range: string
+  side: 'workbench' | 'product'
+  version: string
+  size: number | null
+  dependencies: number
+  installScript: boolean
+  status: RequestStatus
+}
+
+/**
+ * The payload of `agent/ask`.
+ */
+export type AskPayload = Omit<PackageRequest, 'seq' | 'status'> & { wish: string }
+
+export type ApproveAnswer = 'allow' | 'deny' | 'expired'
+
 export interface WishEntry {
   wish: string
   text: string
@@ -53,6 +78,10 @@ export interface WishEntry {
   status: WishStatus
   tools: readonly string[]
   changes: number
+  /**
+   * The package requests of the wish, at most 20.
+   */
+  requests?: readonly PackageRequest[]
   reply?: string
   answer?: WishAnswer
   problem?: AgentProblem
@@ -116,6 +145,11 @@ const MAX_TEXT = 20000
 const MAX_SELECTION = 100
 const MAX_ID = 200
 const MAX_INCLUDE_LATER = 100
+const MAX_VERSION = 64
+export const MAX_REQUESTS = 20
+
+const REQUEST_STATUSES: readonly string[] = ['waiting', 'allowed', 'denied', 'expired', 'stopped']
+const VERSION = /^[0-9A-Za-z.+-]+$/
 
 const STATUSES: readonly string[] = ['running', 'stopping', 'done', 'stopped', 'failed']
 const CODES: readonly string[] = [
@@ -192,6 +226,52 @@ const parseProblem = (value: unknown): AgentProblem | undefined | false => {
   return false
 }
 
+const isVersion = (value: unknown): value is string =>
+  typeof value === 'string' && value.length >= 1 && value.length <= MAX_VERSION && VERSION.test(value)
+
+/**
+ * Returns the request in `value`, or `undefined` when it is not correct.
+ */
+const parseRequest = (value: unknown): PackageRequest | undefined => {
+  if (!isFields(value)) {
+    return undefined
+  }
+  const { seq, name, range, side, version, size, dependencies, installScript, status } = value
+  if (
+    !isNonNegativeInteger(seq) ||
+    packageNameProblem(name) !== undefined ||
+    rangeProblem(range) !== undefined ||
+    sideProblem(side) !== undefined ||
+    !isVersion(version) ||
+    !(size === null || isNonNegativeInteger(size)) ||
+    !isNonNegativeInteger(dependencies) ||
+    typeof installScript !== 'boolean' ||
+    typeof status !== 'string' ||
+    !REQUEST_STATUSES.includes(status)
+  ) {
+    return undefined
+  }
+  return {
+    seq,
+    name: name as string,
+    range: range as string,
+    side: side as PackageRequest['side'],
+    version,
+    size,
+    dependencies,
+    installScript,
+    status: status as RequestStatus,
+  }
+}
+
+const parseRequests = (value: unknown): PackageRequest[] | undefined => {
+  if (!Array.isArray(value) || value.length > MAX_REQUESTS) {
+    return undefined
+  }
+  const requests = (value as unknown[]).map(parseRequest)
+  return requests.every((request) => request !== undefined) ? requests : undefined
+}
+
 /**
  * Returns the wish report in `value`, or `undefined` when it is not correct.
  */
@@ -243,8 +323,12 @@ const parseKept = (value: unknown): WishEntry[] | undefined => {
     ) {
       return undefined
     }
+    const requests = fields.requests === undefined ? undefined : parseRequests(fields.requests)
+    if (fields.requests !== undefined && requests === undefined) {
+      return undefined
+    }
     const { kind: _kind, ...state } = report
-    kept.push({ ...state, text: fields.text, place, seq: fields.seq })
+    kept.push({ ...state, text: fields.text, place, seq: fields.seq, ...(requests === undefined ? {} : { requests }) })
   }
   return kept
 }
@@ -342,6 +426,15 @@ const applyWish = (part: AgentPart, input: RecordedInput): AgentPart => {
   return { ...part, wishes: [...part.wishes, entry].slice(-MAX_WISHES), used: [...part.used, wish] }
 }
 
+const stoppedRequests = (entry: WishEntry): Pick<WishEntry, 'requests'> | undefined =>
+  entry.requests === undefined ?
+    undefined
+  : {
+      requests: entry.requests.map((request) =>
+        request.status === 'waiting' ? { ...request, status: 'stopped' } : request,
+      ),
+    }
+
 const applyStop = (part: AgentPart, input: RecordedInput): AgentPart => {
   const running = part.wishes.find(isRunning)
   if (running === undefined) {
@@ -357,7 +450,89 @@ const applyStop = (part: AgentPart, input: RecordedInput): AgentPart => {
   if (running.status === 'stopping') {
     return part
   }
-  return { ...part, wishes: part.wishes.map((entry) => (entry === running ? { ...entry, status: 'stopping' } : entry)) }
+  return {
+    ...part,
+    wishes: part.wishes.map((entry) =>
+      entry === running ? { ...entry, status: 'stopping', ...stoppedRequests(entry) } : entry,
+    ),
+  }
+}
+
+const applyAsk = (part: AgentPart, input: RecordedInput): AgentPart => {
+  const fields = fieldsOf(input.payload)
+  const running = part.wishes.find((entry) => entry.status === 'running')
+  if (running?.wish !== input.source || fields.wish !== input.source) {
+    return refuse('Only the running wish can ask for a package.')
+  }
+  const requests = running.requests ?? []
+  if (requests.some((request) => request.status === 'waiting')) {
+    return refuse('A package request waits for the designer. Wait for its answer.')
+  }
+  if (requests.length >= MAX_REQUESTS) {
+    return refuse(`A wish can ask for at most ${MAX_REQUESTS} packages.`)
+  }
+  const problems: InputProblem[] = []
+  const add = (message: string | undefined, key: string): void => {
+    if (message !== undefined) {
+      problems.push({ message, path: ['payload', key] })
+    }
+  }
+  const { name, range, side, version, size, dependencies, installScript } = fields
+  add(packageNameProblem(name), 'name')
+  add(rangeProblem(range), 'range')
+  add(sideProblem(side), 'side')
+  add(isVersion(version) ? undefined : 'The version is not correct.', 'version')
+  add(size === null || isNonNegativeInteger(size) ? undefined : 'The size is not correct.', 'size')
+  add(isNonNegativeInteger(dependencies) ? undefined : 'The number of dependencies is not correct.', 'dependencies')
+  add(typeof installScript === 'boolean' ? undefined : 'The install script flag is not correct.', 'installScript')
+  if (problems.length > 0) {
+    throw new InputRefusedError(problems)
+  }
+  const request = {
+    seq: input.seq,
+    name,
+    range,
+    side,
+    version,
+    size,
+    dependencies,
+    installScript,
+    status: 'waiting',
+  } as PackageRequest
+  return {
+    ...part,
+    wishes: part.wishes.map((entry) => (entry === running ? { ...entry, requests: [...requests, request] } : entry)),
+  }
+}
+
+const ANSWER_STATUS = { allow: 'allowed', deny: 'denied', expired: 'expired' } as const
+
+const applyApprove = (part: AgentPart, input: RecordedInput): AgentPart => {
+  const { wish, seq, answer } = fieldsOf(input.payload)
+  if (answer !== 'allow' && answer !== 'deny' && answer !== 'expired') {
+    return refuse('The answer is not correct.', ['payload', 'answer'])
+  }
+  if (answer === 'expired') {
+    if (input.source !== AGENT_RUNNER_ID) {
+      return refuse('Only the agent subsystem can expire a package request.')
+    }
+  } else if (input.source === AGENT_RUNNER_ID || isWishId(input.source)) {
+    return refuse('Only the designer can answer a package request.')
+  }
+  const entry = part.wishes.find((item) => item.wish === wish)
+  const request = entry?.requests?.find((item) => item.seq === seq)
+  if (entry === undefined || request?.status !== 'waiting') {
+    return refuse(`The package request ${String(seq)} does not wait.`)
+  }
+  const status = ANSWER_STATUS[answer]
+  return {
+    ...part,
+    wishes: part.wishes.map((item) =>
+      item === entry ?
+        { ...item, requests: (item.requests ?? []).map((one) => (one === request ? { ...one, status } : one)) }
+      : item,
+    ),
+  }
 }
 
 const applyUndo = (part: AgentPart, input: RecordedInput): AgentPart => {
@@ -397,7 +572,11 @@ const setEntry = (part: AgentPart, report: WishReport): AgentPart => {
     text: current.text,
     place: current.place,
     seq: current.seq,
+    ...(current.requests === undefined ? {} : { requests: current.requests }),
     ...state,
+  }
+  if (report.status === 'done' || report.status === 'stopped' || report.status === 'failed') {
+    Object.assign(next, stoppedRequests(next))
   }
   return { ...part, wishes: part.wishes.map((entry) => (entry === current ? next : entry)) }
 }
@@ -428,12 +607,12 @@ const applyReport = (part: AgentPart, input: RecordedInput): AgentPart => {
 
 /**
  * The model subsystem `agent`. Its part holds the wishes of the run (at most 100), the IDs of each wish
- * that it applied, and the pending or last undo. It applies `agent/wish`, `agent/stop`, `agent/undo`, and
- * `agent/report`. Only the source `agent-runner` can report.
+ * that it applied, and the pending or last undo. It applies `agent/wish`, `agent/stop`, `agent/undo`, `agent/ask`,
+ * `agent/approve`, and `agent/report`. Only the source `agent-runner` can report.
  */
 export const createWishList = (): ModelSubsystem<AgentPart> => ({
   id: AGENT_ID,
-  inputs: ['agent/wish', 'agent/stop', 'agent/undo', 'agent/report'],
+  inputs: ['agent/wish', 'agent/stop', 'agent/undo', 'agent/ask', 'agent/approve', 'agent/report'],
   initial: { wishes: [], used: [] },
   apply: (part, input) => {
     switch (input.type) {
@@ -443,6 +622,10 @@ export const createWishList = (): ModelSubsystem<AgentPart> => ({
         return applyStop(part, input)
       case 'agent/undo':
         return applyUndo(part, input)
+      case 'agent/ask':
+        return applyAsk(part, input)
+      case 'agent/approve':
+        return applyApprove(part, input)
       default:
         return applyReport(part, input)
     }
@@ -467,6 +650,17 @@ export const agentInputs = {
       ...(options.wish === undefined ? {} : { wish: options.wish }),
       includeLater: options.includeLater ?? [],
     },
+  }),
+  /**
+   * The input `agent/ask`. Only the running wish can send it.
+   */
+  ask: (payload: AskPayload): Input => ({ type: 'agent/ask', payload }),
+  /**
+   * The input `agent/approve`. A person sends `allow` and `deny`. Only `agent-runner` sends `expired`.
+   */
+  approve: (payload: { wish: string; seq: number; answer: ApproveAnswer }): Input => ({
+    type: 'agent/approve',
+    payload,
   }),
   /**
    * The input `agent/report`. Only the source `agent-runner` can send it.

@@ -47,7 +47,7 @@ describe('the address', () => {
 })
 
 describe('tools/list', () => {
-  it('names the twenty-three tools, with their annotations', async () => {
+  it('names the twenty-five tools, with their annotations', async () => {
     const connection = await connect(fixture.server.openSession(newWishId()))
     try {
       const { tools } = await connection.client.listTools()
@@ -74,6 +74,8 @@ describe('tools/list', () => {
         'putImage',
         'addAsset',
         'removeAsset',
+        'addPackage',
+        'removePackage',
         'reply',
       ]
       expect(tools.map((tool) => tool.name)).toEqual(names)
@@ -102,6 +104,9 @@ describe('the descriptions of the asset-list tools', () => {
       expect(description('addField')).toContain('asset-list')
       expect(description('addComponentType')).toContain('asset-list')
       expect(description('removeAsset')).toMatch(/item of a list/)
+      expect(description('removeAsset')).toMatch(/candidate of an item/)
+      expect(description('addField')).toContain('image-list')
+      expect(JSON.stringify(tools.find((tool) => tool.name === 'setField')?.inputSchema)).toContain('candidate')
       expect(JSON.stringify(tools.find((tool) => tool.name === 'setField')?.inputSchema)).toContain('asset IDs')
       expect(JSON.stringify(tools.find((tool) => tool.name === 'addField')?.inputSchema)).toContain('asset-list')
     } finally {
