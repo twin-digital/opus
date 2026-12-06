@@ -240,6 +240,30 @@ describe('a write problem of a task result', () => {
     expect(o.tasks()[C1]).toMatchObject({ status: 'failed', error: 'The prop "prompt" is not in the prop map.' })
   })
 
+  it('fails the task for a result of a component that the model no longer holds', async () => {
+    const o = open()
+    const seq = await o.begin()
+    const entity = workbench.entities[0]
+    const removed: Model = {
+      ...workbench,
+      entities: [{ ...entity, components: entity.components.filter((c) => c.id !== C1) }],
+    }
+    expect((await o.input.submit(storeInputs().replaceModel(removed))).ok).toBe(true)
+    expect((await o.result(seq, { result: { prompt: 'dog' } })).ok).toBe(true)
+    expect(o.tasks()[C1]).toMatchObject({ status: 'failed', error: `The component ${C1} is not in the model.` })
+    expect(o.part().fault).toBeNull()
+  })
+
+  it('fails the task for a result of a component whose type has no script', async () => {
+    const o = open()
+    const seq = await o.begin()
+    const version = o.library.add({ scripts: scriptsOf({}).slice(1), digests: {}, digest: 'd2' })
+    expect((await o.input.submit({ type: UPDATE_RELOAD, payload: { version, digest: 'd2' } })).ok).toBe(true)
+    expect((await o.result(seq, { result: { prompt: 'dog' } })).ok).toBe(true)
+    expect(o.own(PROMPT)).toBe('cat')
+    expect(o.tasks()[C1]).toMatchObject({ status: 'failed', error: `The component type ${GEN} has no script.` })
+  })
+
   it('fails the task for a write through a reference that is not valid, also with invalidReference refuse', async () => {
     const o = open({ invalidReference: 'refuse', withTarget: false })
     const seq = await o.begin()

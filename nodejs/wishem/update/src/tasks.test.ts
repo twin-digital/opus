@@ -340,6 +340,18 @@ describe('the inputs progress, stop, and interrupt', () => {
     expect(o.tasks()[C1]).toMatchObject({ status: 'working', progress: '1/10', seq })
   })
 
+  it.each([
+    ['a result', 'idle', (seq: number) => ({ type: TASKS_RESULT, payload: { component: C1, seq } })],
+    ['an error', 'failed', (seq: number) => ({ type: TASKS_RESULT, payload: { component: C1, seq, error: 'bad' } })],
+    ['a stop', 'failed', () => ({ type: TASKS_STOP, payload: { component: C1 } })],
+    ['an interrupt', 'interrupted', (seq: number) => ({ type: TASKS_INTERRUPT, payload: { component: C1, seq } })],
+  ])('keeps the last progress in the entry after %s', async (_name, status, end) => {
+    const { o, seq } = await working()
+    await o.input.submit({ type: TASKS_PROGRESS, payload: { component: C1, seq, message: '3/10' } })
+    expect((await o.input.submit(end(seq))).ok).toBe(true)
+    expect(o.tasks()[C1]).toMatchObject({ status, progress: '3/10' })
+  })
+
   it('ends a working task with tasks/stop', async () => {
     const { o } = await working()
     expect((await o.input.submit({ type: TASKS_STOP, payload: { component: C1 } })).ok).toBe(true)
