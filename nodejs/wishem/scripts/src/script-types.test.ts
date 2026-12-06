@@ -253,6 +253,47 @@ export interface Refs {
     expect(files(await run([color()]))).toEqual([{ file: 'Color.script.gen.ts', status: 'current' }])
   })
 
+  describe('the declared secrets', () => {
+    it('exports the type Secrets with the names in the order of the sidecar', async () => {
+      sidecar('Color', COLOR, { color: COLOR_FIELD }, { secrets: ['fake-image', 'retro-diffusion'] })
+      await run([color()])
+      const generated = text('Color.script.gen.ts')
+      expect(generated).toBe(
+        `${EXPECTED_COLOR}\n/** The secrets that the sidecar declares. */\nexport type Secrets = 'fake-image' | 'retro-diffusion'\n`,
+      )
+    })
+
+    it('writes a new sidecar with secrets and no props, and exports Secrets', async () => {
+      sidecar('Color', COLOR, undefined, { secrets: ['fake-image'] })
+      const result = await run([color()])
+      expect(result.errors).toEqual([])
+      expect(text('Color.script.gen.ts')).toContain("export type Secrets = 'fake-image'\n")
+      expect(JSON.parse(text('Color.script.json'))).toEqual({
+        componentType: COLOR,
+        secrets: ['fake-image'],
+        props: { color: COLOR_FIELD },
+      })
+    })
+
+    it('gives the error of the load for a bad name, and writes no file', async () => {
+      sidecar('Color', COLOR, undefined, { secrets: ['Bad_Name'] })
+      const result = await run([color()])
+      expect(result.errors).toEqual([
+        'Color.script.json: the secret name "Bad_Name" is not correct. Use 1 to 64 characters: a to z, 0 to 9, and "-", with no "-" first.',
+      ])
+      expect(existsSync(join(folder, 'Color.script.gen.ts'))).toBe(false)
+    })
+
+    it('gives current in a check for a sidecar with no secrets, and no type Secrets', async () => {
+      sidecar('Color', COLOR, { color: COLOR_FIELD })
+      await run([color()])
+      const result = await run([color()], { check: true })
+      expect(files(result)).toEqual([{ file: 'Color.script.gen.ts', status: 'current' }])
+      expect(text('Color.script.gen.ts')).not.toContain('Secrets')
+      expect(text('Color.script.gen.ts')).toBe(EXPECTED_COLOR)
+    })
+  })
+
   describe('with check', () => {
     it('changes no file and gives not-current for a file that does not exist', async () => {
       sidecar('Color', COLOR, { color: COLOR_FIELD })

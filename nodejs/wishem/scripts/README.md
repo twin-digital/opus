@@ -26,6 +26,23 @@ A code file name follows the rule `isCodeFileName('scripts', name)` of `@thrashp
 
 The prop map maps the name of each prop to the ID of a field. Each name matches `^[A-Za-z][A-Za-z0-9]*$`. The name `through` is reserved: a prop map that holds it is an error (`<file>: the prop map has the reserved name "through"`). `parseScriptSidecar(file, value)` returns the sidecar, or throws a `ScriptError` that starts with the name of the file.
 
+### The secrets
+
+The key `secrets` is optional. It holds a list of 1 to 16 secret names, each name one time:
+
+```json
+{ "componentType": "ct_6af38bd9-a91d-49d9-9370-fa4e6c04769d", "props": {}, "secrets": ["retro-diffusion"] }
+```
+
+A secret name matches `^[a-z0-9][a-z0-9-]{0,63}$`: 1 to 64 characters, each a lowercase letter, a number, or `-`, with no `-` first. `secretNameProblem` of `@thrashplay/wishem-core` checks a name. A sidecar with no `secrets` declares no secret. `LoadedScript.secrets` gives the names in the order of the sidecar, and has no value when the sidecar declares none.
+
+`parseSecretNames(file, sidecar)` returns `{ names, problem? }`. `MAX_SECRETS` is 16. `parseScriptSidecar` throws a `ScriptError` with the problem. Each text starts with the name of the file:
+
+- `<file>: the entry "secrets" is not a list of 1 to 16 secret names`
+- `<file>: the secret name "Retro_Diffusion" is not correct. Use 1 to 64 characters: a to z, 0 to 9, and "-", with no "-" first.`
+- `<file>: a secret name is text. Use 1 to 64 characters: a to z, 0 to 9, and "-", with no "-" first.`
+- `<file>: the secret "retro-diffusion" is in the list two times`
+
 ### The stored wish and the code mark
 
 A sidecar can hold two more keys. The load of a script ignores both.
@@ -216,6 +233,7 @@ scriptTypesLines(result).forEach((line) => console.log(line))
 `generateScriptTypes` writes `<Name>.script.gen.ts` for each sidecar whose component type has a definition. The file exports `Props`, with one read-only member for each name of the prop map whose field the definition has, and `Handlers<Custom extends string = never>`, which is `Script<Props, Custom, Refs>`, and `Refs`, with one member for each `component` prop, in the order of the map (`readonly target: { readonly image: string | undefined }`). A `component` field with no requirement gives `Record<string, never>`, and a script with no `component` prop has `Refs = Record<string, never>`. `Script<P, Custom, R>` types `ref(name)` and the key `through` with the names of `R`. A `component` field has the type `string | undefined`: the ID of a component, or no value. The header names `command`. A script imports `Handlers` with `import type { Handlers } from './Color.script.gen.js'` and ends its default export with `satisfies Handlers`. A script with custom names lists them: `satisfies Handlers<'reset-title'>`.
 
 - A sidecar with no `props` gets the prop map of the labels of the fields, with the rule of the view sidecars. The generator never changes a map that exists. A label that gives no usable name, or the reserved name `through`, is an error, and the generator writes no map for that sidecar.
+- A sidecar that declares secrets also gets the type `Secrets` in its generated file: the union of the names as string literal types, in the order of the sidecar (`export type Secrets = 'fake-image' | 'retro-diffusion'`). This holds for a new sidecar with no `props` too. A bad name is an error. A sidecar with no secrets gives a file with no `Secrets`. The generator keeps the key `secrets` when it writes a sidecar again.
 - A generated file with no sidecar is removed.
 - A component type with no definition gives a warning, and no file is written.
 - With `check: true`, the generator changes no file and gives the status `not-current` for each file that is not current.

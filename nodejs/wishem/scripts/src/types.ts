@@ -100,6 +100,8 @@ export type Script<P = Record<string, PropValue>, Custom extends string = never,
 export interface ScriptSidecar {
   readonly componentType: Id
   readonly props: PropMap
+  /** The names of the declared secrets. No value: none. */
+  readonly secrets?: readonly string[]
 }
 
 /** The object that keys the asynchronous errors of the code of one script and one load. */
@@ -125,6 +127,8 @@ export interface LoadedScript {
   readonly scope?: ScriptScope
   readonly componentType: Id
   readonly props: PropMap
+  /** The names of the declared secrets, in the order of the sidecar. No value: none. */
+  readonly secrets?: readonly string[]
   /** Each own key of the default export whose value is a function. */
   readonly handlers: Readonly<Record<string, Handler<Record<string, PropValue>>>>
 }

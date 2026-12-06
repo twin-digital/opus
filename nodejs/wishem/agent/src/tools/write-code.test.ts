@@ -445,6 +445,29 @@ describe('writeScript', () => {
       TEST_TIMEOUT,
     )
 
+    it.each([
+      ['no sidecar', undefined],
+      ['a sidecar with the component type', { componentType: COUNTER }],
+    ])(
+      'keeps the key secrets of the sidecar of the state, with its names in order, for a call with %s',
+      async (_label, sidecar) => {
+        const secrets = ['retro-diffusion', 'fake-image']
+        const stateSidecar = JSON.stringify({ componentType: COUNTER, props: { count: COUNT_FIELD }, secrets })
+        const r = await rig({ productFiles: { 'scripts/Count.script.json': stateSidecar } })
+        const result = await writeScript(r.context, {
+          target: 'product',
+          name: 'Count',
+          code: COUNT_TEN,
+          ...(sidecar === undefined ? {} : { sidecar }),
+          wish: 'Count by ten.',
+        })
+        expect(result.ok).toBe(true)
+        const written = JSON.parse(r.productCode()['scripts/Count.script.json'] ?? '') as { secrets?: string[] }
+        expect(written.secrets).toEqual(secrets)
+      },
+      TEST_TIMEOUT,
+    )
+
     it(
       'keeps the text of the sidecar of the state when the written sidecar is equal in value',
       async () => {

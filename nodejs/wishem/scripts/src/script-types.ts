@@ -14,6 +14,7 @@ import {
   type PropMap,
 } from '@thrashplay/wishem-core'
 import { errorText } from './error-text.js'
+import { parseSecretNames } from './secret-names.js'
 import { SCRIPT_RESERVED_PROP_NAMES, parseScriptSidecar } from './sidecar.js'
 import { ScriptError } from './types.js'
 
@@ -66,6 +67,7 @@ const renderScriptTypes = (
   command: string,
   definition: ComponentTypeDefinition,
   propMap: PropMap,
+  secrets: readonly string[] = [],
 ): string => {
   const mapped = mappedProps(propMap, definition)
   const members = mapped.props.map(
@@ -85,6 +87,10 @@ const renderScriptTypes = (
   })
   const refsType =
     refs.length === 0 ? 'export type Refs = Record<string, never>\n' : `export interface Refs {\n${refs.join('')}}\n`
+  const secretsType =
+    secrets.length === 0 ?
+      ''
+    : `\n/** The secrets that the sidecar declares. */\nexport type Secrets = ${secrets.map((name) => `'${name}'`).join(' | ')}\n`
   const component = `${quote(definition.label)} (${componentType})`
   return (
     `// Generated from ${sidecarFile} and the definition of its component type. Do not edit.\n` +
@@ -95,7 +101,8 @@ const renderScriptTypes = (
     '/** The props of the target of each component field, by the names of its requirement. */\n' +
     `${refsType}\n` +
     `/** The handlers of a script of the component type ${component}. */\n` +
-    'export type Handlers<Custom extends string = never> = Script<Props, Custom, Refs>\n'
+    'export type Handlers<Custom extends string = never> = Script<Props, Custom, Refs>\n' +
+    secretsType
   )
 }
 
@@ -162,12 +169,17 @@ export const scriptSidecarTypes = (
   } catch {
     return failed([`${file}: the text is not valid JSON`])
   }
-  let sidecar: { componentType: Id; props?: PropMap }
+  let sidecar: { componentType: Id; props?: PropMap; secrets?: readonly string[] }
   try {
-    sidecar =
-      isObject(data) && typeof data.componentType === 'string' && data.props === undefined ?
-        { componentType: data.componentType }
-      : parseScriptSidecar(file, data)
+    if (isObject(data) && typeof data.componentType === 'string' && data.props === undefined) {
+      const { names, problem } = parseSecretNames(file, data)
+      if (problem !== undefined) {
+        throw new ScriptError(problem)
+      }
+      sidecar = { componentType: data.componentType, secrets: names }
+    } else {
+      sidecar = parseScriptSidecar(file, data)
+    }
   } catch (error) {
     if (!(error instanceof ScriptError)) {
       throw error
@@ -191,7 +203,7 @@ export const scriptSidecarTypes = (
       }
     }
     return {
-      text: renderScriptTypes(file, componentType, command, definition, created.props),
+      text: renderScriptTypes(file, componentType, command, definition, created.props, sidecar.secrets),
       props: created.props,
       isNewMap: true,
       componentType,
@@ -215,7 +227,7 @@ export const scriptSidecarTypes = (
     }
   }
   return {
-    text: renderScriptTypes(file, componentType, command, definition, sidecar.props),
+    text: renderScriptTypes(file, componentType, command, definition, sidecar.props, sidecar.secrets),
     props: sidecar.props,
     isNewMap: false,
     componentType,
