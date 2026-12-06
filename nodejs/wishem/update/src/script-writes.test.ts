@@ -15,6 +15,8 @@ const part = (writes: UpdatePart['writes']): UpdatePart => ({
   version: 1,
   digest: '',
   reloadError: null,
+  marks: [],
+  taskResult: null,
 })
 
 describe('scriptWrites', () => {

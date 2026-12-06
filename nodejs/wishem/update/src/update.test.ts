@@ -100,6 +100,7 @@ describe('createUpdate: the store', () => {
       'update/reload-failed',
       'update/send',
       'update/resume',
+      'tasks/result',
     ])
     expect(update.inputs).toEqual(wrapped.inputs)
   })
@@ -135,6 +136,7 @@ describe('createUpdate: the store', () => {
       'update/reload-failed',
       'update/send',
       'update/resume',
+      'tasks/result',
     ])
     expect(subsystems[1]?.inputs).toEqual(subsystems[2]?.inputs)
     await input.submit({ type: 'update/start' })
@@ -240,6 +242,8 @@ describe('createUpdate: scripts', () => {
         version: 1,
         digest: '',
         reloadError: null,
+        marks: [],
+        taskResult: null,
       })
     })
 
@@ -346,6 +350,8 @@ describe('createUpdate: scripts', () => {
         version: 1,
         digest: '',
         reloadError: null,
+        marks: [],
+        taskResult: null,
       }
       for (const payload of [{}, undefined, null, { ms: 'x' }]) {
         update.apply(started, { ...tickInput, payload }, timeContext)
@@ -373,6 +379,8 @@ describe('createUpdate: scripts', () => {
         version: 1,
         digest: '',
         reloadError: null,
+        marks: [],
+        taskResult: null,
       }
       const current = model(7)
       const next = update.apply(started, tickInput, {
@@ -924,6 +932,11 @@ describe('the exports of the package', () => {
     const api = await import('./index.js')
     expect(Object.keys(api).sort()).toEqual([
       'ReferenceWriteError',
+      'TASKS_ID',
+      'TASKS_INTERRUPT',
+      'TASKS_PROGRESS',
+      'TASKS_RESULT',
+      'TASKS_STOP',
       'UPDATE_ID',
       'UPDATE_RELOAD',
       'UPDATE_RELOAD_FAILED',
@@ -932,6 +945,7 @@ describe('the exports of the package', () => {
       'UPDATE_START',
       'attachScripts',
       'createScriptLibrary',
+      'createTasks',
       'createUpdate',
       'createUpdateSubsystem',
       'createVersionLibrary',

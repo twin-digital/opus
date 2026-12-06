@@ -1,7 +1,7 @@
 import { InputRefusedError } from '@thrashplay/wishem-hub'
 import type { InputProblem, ModelSubsystem, RecordedInput } from '@thrashplay/wishem-hub'
-import { UPDATE_ID, UPDATE_RESUME, UPDATE_SEND } from '@thrashplay/wishem-update'
-import type { UpdatePart } from '@thrashplay/wishem-update'
+import { TASKS_ID, UPDATE_ID, UPDATE_RESUME, UPDATE_SEND } from '@thrashplay/wishem-update'
+import type { TasksPart, UpdatePart } from '@thrashplay/wishem-update'
 import type { ByteIndexPart } from '@thrashplay/wishem-core'
 import type { CallResult } from './call-sync.js'
 import type { ApplyRequest, HostReply, HostState } from './protocol.js'
@@ -75,12 +75,15 @@ export const createUpdateProxy = (options: UpdateProxyOptions): UpdateProxy => {
       message,
       seq: input.seq,
     }
-    return part.fault === fault && part.writes.length === 0 ? part : { ...part, fault, writes: [] }
+    return part.fault === fault && part.writes.length === 0 && part.marks.length === 0 ?
+        part
+      : { ...part, fault, writes: [], marks: [] }
   }
 
   const stateOf = (joined: Readonly<Record<string, unknown>>): HostState => ({
     store: joined[STORE_ID] as HostState['store'],
     ...(TIME_ID in joined ? { time: joined[TIME_ID] } : {}),
+    ...(TASKS_ID in joined ? { tasks: joined[TASKS_ID] as TasksPart } : {}),
     ...(options.byteIndex !== undefined && options.byteIndex in joined ?
       { bytes: joined[options.byteIndex] as ByteIndexPart }
     : {}),

@@ -16,6 +16,26 @@ export type { WritesStoreOptions } from './update.js'
 export type { ReloadFailedPayload, ReloadPayload, UpdateOptions } from './update.js'
 export { createScriptLibrary, createVersionLibrary } from './library.js'
 export type { ScriptLibrary } from './library.js'
-export type { MissedEvents, ReloadError, ScriptFault, StoreWrite, UpdatePart } from './part.js'
+export type {
+  MissedEvents,
+  ReloadError,
+  ScriptFault,
+  StoreWrite,
+  TaskEntry,
+  TaskMark,
+  TaskOutcomeRecord,
+  TaskStatus,
+  TasksPart,
+  UpdatePart,
+} from './part.js'
+export { TASKS_ID, TASKS_INTERRUPT, TASKS_PROGRESS, TASKS_RESULT, TASKS_STOP } from './names.js'
+export { createTasks } from './tasks.js'
+export type {
+  TaskInterruptPayload,
+  TaskProgressPayload,
+  TaskResultPayload,
+  TaskStopPayload,
+  TasksOptions,
+} from './tasks.js'
 export { attachScripts } from './scripts-port.js'
 export type { AttachScriptsOptions, ReloadResult, ScriptsPort } from './scripts-port.js'

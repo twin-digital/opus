@@ -48,6 +48,8 @@ const initial: UpdatePart = {
   version: 1,
   digest: '',
   reloadError: null,
+  marks: [],
+  taskResult: null,
 }
 
 const input = (seq: number, type = 'store/set-field'): RecordedInput => ({ seq, source: 'page', type, payload: null })
@@ -211,6 +213,38 @@ describe('the proxy of the update subsystem', () => {
     expect(downs).toEqual(['bug'])
     expect(part.fault).toMatchObject({ script: 'workbench scripts', message: 'bug', entity: '', component: '' })
     expect(part.writes).toEqual([])
+  })
+
+  it('sends the part tasks when the joined state has it, and none when it has not', () => {
+    const { proxy, requests } = make((request) => ({ kind: 'reply', reply: { id: request.id, type: 'same' } }))
+    const tasks = { [C1]: { status: 'working', seq: 3 } }
+    proxy.update.apply(initial, input(2), context({ store: model, tasks }))
+    proxy.update.apply(initial, input(3), context({ store: model }))
+    expect(requests[0]?.state).toEqual({ store: model, tasks })
+    expect(Object.keys(requests[1]?.state ?? {})).toEqual(['store'])
+  })
+
+  it('gives marks [] in the faulted part of an input that no handler ran for', () => {
+    const marked = {
+      ...initial,
+      marks: [
+        {
+          component: C1,
+          entity: E1,
+          script: 'AppBar',
+          event: { type: 'start' as const },
+          props: {},
+          version: 1,
+          digest: '',
+          timeLimit: 120,
+          seq: 1,
+        },
+      ],
+    }
+    const { proxy } = make(() => ({ kind: 'timed-out' }))
+    const part = proxy.update.apply(marked, input(2), context({ store: model }))
+    expect(part.fault).not.toBeNull()
+    expect(part.marks).toEqual([])
   })
 
   it('goes down with a message for a timeout, and makes no more calls', () => {
