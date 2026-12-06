@@ -1,6 +1,6 @@
 import { errorText, type ScriptSet, type TaskBytes } from '@thrashplay/wishem-scripts'
 import { inLoadedScript } from '@thrashplay/wishem-scripts/script-errors'
-import { runTask } from '@thrashplay/wishem-update'
+import { runTask } from '@thrashplay/wishem-update/run-task'
 import type { TaskOutcome, TaskRequest } from '@thrashplay/wishem-update'
 import type { FromTaskProcess, ToTaskProcess } from './task-process.js'
 
