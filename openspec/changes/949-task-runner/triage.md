@@ -25,3 +25,9 @@ T5-M3 | M | init message missing from design Interfaces | fixed | added to the t
 T5-M4 | M | time assertion starts after the hold so a hub wait passes | fixed | ruling E6; start time before service.hold()
 T5-M5 | M | new Failure Modes row fails prettier | fixed | prettier --write of design.md
 T5-M6 | M | no test that a result for another component or seq leaves its entry after a fault | deferred | follow-up: code is correct (fromResult checks status and seq)
+T6-I1 | I | product construct process prints task warnings only at start | fixed | fixer: lines at each reload; reload test, break shown
+T6-I2 | I | task-bytes-add refusal, answerMs and the await had no test | fixed | fixer: launcher-tasks tests; breaks shown
+T6-I3 | I | 8 product-build tests list the parts without tasks | fixed | fixer: expectations list tasks; 652 tests pass
+T6-M1 | M | the launcher task process gets no targets and no test can see it | rejected | a product has no target store; no break can be tested
+T6-M2 | M | no test with a workbench hub and none with two constructs | fixed | fixer: two tests; the workbench hub test has no small break (relay has no hub)
+T6-M3 | M | plan unclear on limit of task-bytes-add and the answer name | fixed | design names task-bytes-answer and answerMs; the lead may check the reading
