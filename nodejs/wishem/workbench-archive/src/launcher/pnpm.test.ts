@@ -1,5 +1,5 @@
 import { spawnSync, type ChildProcess } from 'node:child_process'
-import { existsSync, readdirSync, realpathSync } from 'node:fs'
+import { existsSync, readdirSync, realpathSync, statSync } from 'node:fs'
 import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { createServer, type Server } from 'node:net'
 import { tmpdir } from 'node:os'
@@ -9,10 +9,13 @@ import {
   INSTALL_ARGS,
   installMessage,
   installPackages,
+  MINIMUM_RELEASE_AGE_MS,
   pnpmBin,
+  viewPackage,
   type InstallOptions,
   type InstallResult,
 } from './pnpm.js'
+import { startRegistry, type Registry } from '../../tests/local-registry.ts'
 import { WORKSPACE_FILES, writeWorkspace } from './workspace.js'
 
 const spawned = vi.hoisted((): { children: ChildProcess[]; failSpawn: boolean } => ({ children: [], failSpawn: false }))
@@ -640,4 +643,266 @@ describe('installPackages with the test pnpm', () => {
     },
     TEST_MS,
   )
+})
+
+describe('viewPackage', { timeout: 60_000 }, () => {
+  /**
+   * A request of the view takes about 1 second. Each wait is at least 3 times longer, and shorter than the test.
+   */
+  const VIEW_MS = 30_000
+  const registries: Registry[] = []
+
+  afterEach(async () => {
+    for (const registry of registries.splice(0)) {
+      await registry.close()
+    }
+  })
+
+  const serveFolders = async (folders: readonly string[]) => {
+    const registry = await startRegistry(folders)
+    registries.push(registry)
+    vi.stubEnv('pnpm_config_registry', registry.url)
+    vi.stubEnv('pnpm_config_cache_dir', await temp())
+    return registry
+  }
+
+  const serve = (names: readonly string[]) => serveFolders(names.map((name) => join(PACKAGES, name)))
+
+  const view = async (name: string, range: string, extra: Partial<Parameters<typeof viewPackage>[0]> = {}) =>
+    viewPackage({ root: await project(), name, range, limitMs: VIEW_MS, ...extra })
+
+  const recordArgs = async () => {
+    const file = join(await temp(), 'args.jsonl')
+    vi.stubEnv('WISHEM_TEST_PNPM', RECORD_PNPM)
+    vi.stubEnv('WISHEM_TEST_PNPM_ARGS', file)
+    return async () =>
+      (await readFile(file, 'utf8'))
+        .trim()
+        .split('\n')
+        .map((line) => JSON.parse(line) as string[])
+  }
+
+  const fakePnpm = async (source: string) => {
+    const script = join(await temp(), 'fake-pnpm.mjs')
+    await writeFile(script, source)
+    vi.stubEnv('WISHEM_TEST_PNPM', script)
+  }
+
+  /**
+   * A process that is a zombie is gone.
+   */
+  const isAlive = async (pid: number) => {
+    try {
+      const stat = await readFile(`/proc/${String(pid)}/stat`, 'utf8')
+      return !stat.slice(stat.lastIndexOf(')') + 2).startsWith('Z')
+    } catch {
+      return false
+    }
+  }
+
+  const sizeOf = (name: string) => {
+    const folder = join(PACKAGES, name)
+    return readdirSync(folder).reduce((total, file) => total + statSync(join(folder, file)).size, 0)
+  }
+
+  it('has a minimum release age of 24 hours', () => {
+    expect(MINIMUM_RELEASE_AGE_MS).toBe(24 * 60 * 60 * 1000)
+  })
+
+  it('gives the values of noise', async () => {
+    await serve(['noise'])
+    expect(await view('noise', '^1.0.0')).toEqual({
+      ok: true,
+      version: '1.0.0',
+      size: sizeOf('noise'),
+      dependencies: 0,
+      installScript: false,
+      published: '2020-01-01T00:00:00.000Z',
+    })
+  })
+
+  it('finds the install script of with-script', async () => {
+    await serve(['with-script'])
+    expect(await view('with-script', '^1.0.0')).toMatchObject({ ok: true, version: '1.0.0', installScript: true })
+  })
+
+  it('gives young for a package that has no version that is old enough', async () => {
+    await serve(['fresh'])
+    const result = await view('fresh', '^1.0.0')
+    expect(result).toMatchObject({ ok: false, young: true })
+    expect(result.ok ? '' : result.reason).toContain('fresh')
+  })
+
+  it('selects the old version, and reads it again, when a newer version is too young', async () => {
+    await serve(['mixed/old', 'mixed/young'])
+    const args = await recordArgs()
+    const result = await view('mixed', '^1.0.0')
+    expect(result).toMatchObject({ ok: true, version: '1.0.0', published: '2020-01-01T00:00:00.000Z' })
+    expect((await args()).map((line) => line[1])).toEqual(['mixed@^1.0.0', 'mixed@1.0.0'])
+  })
+
+  it('gives young for a tag that points to a version that is too young', async () => {
+    await serve(['mixed/old', 'mixed/young'])
+    expect(await view('mixed', 'latest')).toMatchObject({ ok: false, young: true })
+  })
+
+  it('gives a null size for a version that has no unpacked size', async () => {
+    const folder = await temp()
+    await writeFile(join(folder, 'package.json'), '{"name":"no-size","version":"1.0.0","noSize":true}')
+    await serveFolders([folder])
+    expect(await view('no-size', '^1.0.0')).toMatchObject({ ok: true, size: null })
+  })
+
+  it('gives the reason of a package that the registry does not have', async () => {
+    await serve(['noise'])
+    const result = await view('missing', '^1.0.0')
+    expect(result.ok).toBe(false)
+    expect(result.ok ? '' : result.reason).toContain('ERR_PNPM_FETCH_404')
+  })
+
+  it('gives no version for a range that no version meets', async () => {
+    await serve(['noise'])
+    const result = await view('noise', '^2.0.0')
+    expect(result.ok).toBe(false)
+    expect(result).not.toHaveProperty('young')
+  })
+
+  it('ends fast with the fetch error when the registry is paused', async () => {
+    const registry = await serve(['noise'])
+    await registry.pause()
+    const start = Date.now()
+    const result = await view('noise', '^1.0.0', { limitMs: 20_000 })
+    expect(result.ok).toBe(false)
+    expect(result.ok ? '' : result.reason).toContain('ERR_PNPM_META_FETCH_FAIL')
+    expect(Date.now() - start).toBeLessThan(10_000)
+  })
+
+  it('takes the last item of an array output', async () => {
+    await fakePnpm(
+      [
+        "const time = { '1.0.0': '2020-01-01T00:00:00.000Z' }",
+        "const first = { version: '1.0.0', versions: ['1.0.0'], time }",
+        "const last = { ...first, dist: { unpackedSize: 7 }, dependencies: { a: '1', b: '2' }, hasInstallScript: true }",
+        'console.log(JSON.stringify([first, last]))',
+        '',
+      ].join('\n'),
+    )
+    expect(await view('any', '1.0.0')).toEqual({
+      ok: true,
+      version: '1.0.0',
+      size: 7,
+      dependencies: 2,
+      installScript: true,
+      published: '2020-01-01T00:00:00.000Z',
+    })
+  })
+
+  /**
+   * Listens on a Unix socket. The fake pnpm sends the pid of its child there when it holds.
+   */
+  const viewHolds = async () => {
+    const path = join(await temp(), 'view-events.sock')
+    let resolveHold: (pid: number) => void = () => undefined
+    const held = new Promise<number>((resolve) => {
+      resolveHold = resolve
+    })
+    const server = createServer((socket) => {
+      let text = ''
+      socket.on('data', (chunk: Buffer) => {
+        text += chunk.toString()
+      })
+      socket.on('end', () => {
+        const [line, pid] = text.split('\n')
+        if (line === 'fake pnpm holds') {
+          holdPids.push(Number(pid))
+          resolveHold(Number(pid))
+        }
+      })
+    })
+    servers.push(server)
+    await new Promise<void>((resolve) => server.listen(path, resolve))
+    await fakePnpm(
+      [
+        "import { spawn } from 'node:child_process'",
+        "import { connect } from 'node:net'",
+        "const child = spawn(process.execPath, ['-e', 'setTimeout(() => {}, 60000)'], { stdio: 'inherit' })",
+        `connect(${JSON.stringify(path)}).end(\`fake pnpm holds\\n\${child.pid}\\n\`)`,
+        'setTimeout(() => {}, 60000)',
+        '',
+      ].join('\n'),
+    )
+    return { held }
+  }
+
+  /**
+   * Rejects when the promise does not settle in `ms`. Each wait is shorter than the test timeout.
+   */
+  const within = <T>(what: string, promise: Promise<T>, ms: number) =>
+    Promise.race([
+      promise,
+      new Promise<never>((_resolve, reject) => {
+        setTimeout(() => {
+          reject(new Error(`Timeout while waiting for: ${what}`))
+        }, ms).unref()
+      }),
+    ])
+
+  it('stops a pnpm that hangs at the limit, and its process group with it', async () => {
+    const { held } = await viewHolds()
+    const result = await within('the end of the view', view('any', '1.0.0', { limitMs: 5000 }), 20_000)
+    expect(result).toMatchObject({ ok: false })
+    expect(result.ok ? '' : result.reason).toContain('did not end')
+    expect(await isAlive(await within('the hold point', held, 15_000))).toBe(false)
+  })
+
+  it('stops a pnpm at the abort while it runs, and its process group with it', async () => {
+    const { held } = await viewHolds()
+    const controller = new AbortController()
+    const done = view('any', '1.0.0', { signal: controller.signal })
+    const pid = await within('the hold point', held, 15_000)
+    expect(await isAlive(pid)).toBe(true)
+    controller.abort()
+    expect(await within('the end of the view', done, 15_000)).toMatchObject({
+      ok: false,
+      reason: 'The view was stopped.',
+    })
+    expect(await isAlive(pid)).toBe(false)
+  })
+
+  it('starts no shell: metacharacters reach pnpm as one argument and run nothing', async () => {
+    const marker = join(await temp(), 'shell-ran.txt')
+    const args = await recordArgs()
+    await view(`$(touch ${marker})`, '^1.0.0; touch ' + marker)
+    expect(existsSync(marker)).toBe(false)
+    expect(await args()).toEqual([
+      [
+        'view',
+        `$(touch ${marker})@^1.0.0; touch ${marker}`,
+        '--json',
+        '--config.ignore-pnpmfile=true',
+        '--config.fetch-retries=0',
+      ],
+    ])
+  })
+
+  it('runs no pnpmfile of the project', async () => {
+    await serve(['noise'])
+    const root = await project()
+    const marker = join(root, 'marker.txt')
+    await writeFile(
+      join(root, '.pnpmfile.mjs'),
+      `import { writeFileSync } from 'node:fs'\nwriteFileSync(${JSON.stringify(marker)}, 'ran')\nexport const hooks = {}\n`,
+    )
+    expect(await viewPackage({ root, name: 'noise', range: '^1.0.0', limitMs: VIEW_MS })).toMatchObject({ ok: true })
+    expect(existsSync(marker)).toBe(false)
+  })
+
+  it('gives the arguments of the view to pnpm, and no more', async () => {
+    await serve(['noise'])
+    const args = await recordArgs()
+    await view('noise', '^1.0.0')
+    expect(await args()).toEqual([
+      ['view', 'noise@^1.0.0', '--json', '--config.ignore-pnpmfile=true', '--config.fetch-retries=0'],
+    ])
+  })
 })

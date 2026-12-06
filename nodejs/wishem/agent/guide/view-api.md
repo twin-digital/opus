@@ -27,19 +27,20 @@ A view gets one prop for each name of the prop map, in the order of the map. The
 
 The type of a prop follows the type of its field:
 
-| Field type       | Type of the prop                    |
-| ---------------- | ----------------------------------- |
-| `string`         | `string \| undefined`               |
-| `number`         | `number \| undefined`               |
-| `boolean`        | `boolean \| undefined`              |
-| `reference`      | `ReactNode`                         |
-| `reference-list` | `readonly ReactNode[] \| undefined` |
-| `bytes`          | `string \| undefined`               |
-| `asset`          | `string \| undefined`               |
-| `asset-list`     | `readonly string[] \| undefined`    |
-| `component`      | `string \| undefined`               |
+| Field type       | Type of the prop                                                                                                                                         |
+| ---------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `string`         | `string \| undefined`                                                                                                                                    |
+| `number`         | `number \| undefined`                                                                                                                                    |
+| `boolean`        | `boolean \| undefined`                                                                                                                                   |
+| `reference`      | `ReactNode`                                                                                                                                              |
+| `reference-list` | `readonly ReactNode[] \| undefined`                                                                                                                      |
+| `bytes`          | `string \| undefined`                                                                                                                                    |
+| `asset`          | `string \| undefined`                                                                                                                                    |
+| `asset-list`     | `readonly string[] \| undefined`                                                                                                                         |
+| `component`      | `string \| undefined`                                                                                                                                    |
+| `image-list`     | `readonly { readonly image: string; readonly candidate?: string; readonly notes: Readonly<Record<string, string \| number \| boolean>> }[] \| undefined` |
 
-The value of a `bytes` prop is the content hash. The value of an `asset` prop is the ID of the asset. The value of an `asset-list` prop is the list of the IDs of the assets, in the order of the value. The value of a `component` prop is the ID of the component. The renderer gives each value as it is. The view reads the asset with `wishem.assetComponent` (see "The prop wishem").
+The value of a `bytes` prop is the content hash. The value of an `asset` prop is the ID of the asset. The value of an `asset-list` prop is the list of the IDs of the assets, in the order of the value. The value of an `image-list` prop is the list of the items, in the order of the value. The value of a `component` prop is the ID of the component. The renderer gives each value as it is. The view reads the asset with `wishem.assetComponent` (see "The prop wishem").
 
 Each view declares its own `Props` type. The generator writes the types in `<name>.view.gen.ts`: `Values` (the type of each value that `setField` takes) and `Props`.
 

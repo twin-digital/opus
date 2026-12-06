@@ -1,7 +1,7 @@
 import { createHub, InputRefusedError } from '@thrashplay/wishem-hub'
 import type { RecordedInput } from '@thrashplay/wishem-hub'
 import { describe, expect, it } from 'vitest'
-import { byteIndexInputs, bytesProblems, createByteIndex, normalizeMediaType } from './byte-index.js'
+import { byteIndexInputs, bytesProblems, createByteIndex, modelHashes, normalizeMediaType } from './byte-index.js'
 import type { ByteEntry, ByteIndexPart } from './byte-index.js'
 import { ModelError } from './errors.js'
 import type { Model } from './model.js'
@@ -352,5 +352,240 @@ describe('bytesProblems', () => {
 
   it('gives no problem for a model with no bytes value', () => {
     expect(bytesProblems(modelWith(['image/*']), {}, 'bytes')).toEqual([])
+  })
+})
+
+describe('bytesProblems of a list of images', () => {
+  const STEP = 'ct_2c3d4e5f-6a7b-4c8d-9e0f-1a2b3c4d5e6f'
+  const IMAGES = 'fld_3d4e5f6a-7b8c-4d9e-8f0a-1b2c3d4e5f6a'
+  const H4 = 'sha256-0000000000000000000000000000000000000000000000000000000000000004'
+  const WAV: ByteEntry = { mediaType: 'audio/wav', size: 44 }
+
+  const item = (image: string) => ({ image, notes: {} })
+  const listModel = (entity: string[], asset: string[] = []): Model => ({
+    definitions: [{ id: STEP, label: 'Step', fields: [{ id: IMAGES, label: 'images', type: 'image-list' }] }],
+    entities: [
+      {
+        id: E1,
+        enabled: true,
+        components: [{ id: C2, type: STEP, enabled: true, fields: { [IMAGES]: entity.map(item) } }],
+      },
+    ],
+    assets: [
+      {
+        id: A1,
+        enabled: true,
+        components: [{ id: C1, type: STEP, enabled: true, fields: { [IMAGES]: asset.map(item) } }],
+      },
+    ],
+  })
+
+  it('names an item image with no entry, with the index and the path of the item', () => {
+    expect(bytesProblems(listModel([H1, H3]), { [H1]: RING }, 'bytes')).toEqual([
+      {
+        severity: 'error',
+        message: `Entity ${E1} has the image "${H3}" at the index 1 of the field "images" of "Step", and the byte index "bytes" has no bytes with that hash`,
+        path: ['entities', 0, 'components', 0, 'fields', IMAGES, 1, 'image'],
+      },
+    ])
+  })
+
+  it('names an item image of an asset with the path of the asset', () => {
+    const [problem] = bytesProblems(listModel([], [H3]), {}, 'product-bytes')
+    expect(problem.message).toBe(
+      `Asset ${A1} has the image "${H3}" at the index 0 of the field "images" of "Step", and the byte index "product-bytes" has no bytes with that hash`,
+    )
+    expect(problem.path).toEqual(['assets', 0, 'components', 0, 'fields', IMAGES, 0, 'image'])
+  })
+
+  it('names a media type that is not an image', () => {
+    expect(bytesProblems(listModel([H3]), { [H3]: WAV }, 'bytes')).toEqual([
+      {
+        severity: 'error',
+        message: `Entity ${E1} has the image "${H3}" at the index 0 of the field "images" of "Step", which is bytes of the media type "audio/wav", and an item of a list of images accepts only "image/*"`,
+        path: ['entities', 0, 'components', 0, 'fields', IMAGES, 0, 'image'],
+      },
+    ])
+  })
+
+  it('gives no problem for an item image with an image entry, also two times', () => {
+    expect(bytesProblems(listModel([H1, H1], [H2]), { [H1]: RING, [H2]: RING2 }, 'bytes')).toEqual([])
+  })
+
+  it('gives no problem for an empty list and for a field with no value', () => {
+    expect(bytesProblems(listModel([]), {}, 'bytes')).toEqual([])
+    const model = listModel([])
+    model.entities[0].components[0].fields = {}
+    expect(bytesProblems(model, {}, 'bytes')).toEqual([])
+  })
+
+  it('gives no problem for an item image that an item of the part before the input holds', () => {
+    const before = listModel([H4])
+    expect(bytesProblems(listModel([H4, H3]), { [H3]: RING }, 'bytes', before)).toEqual([])
+  })
+
+  it('names an item image that the part before the input does not hold', () => {
+    const before = listModel([H1])
+    const problems = bytesProblems(listModel([H1, H4]), { [H1]: RING }, 'bytes', before)
+    expect(problems).toHaveLength(1)
+    expect(problems[0]?.path).toEqual(['entities', 0, 'components', 0, 'fields', IMAGES, 1, 'image'])
+  })
+
+  it('does not give a held item image a pass for a bytes value', () => {
+    const before = listModel([H4])
+    const model = modelWith(['image/*'], { asset: H4 })
+    expect(bytesProblems(model, {}, 'bytes', before)).toHaveLength(1)
+  })
+
+  it('names an item image that only a bytes value of the part before the input holds', () => {
+    const before = modelWith(['image/*'], { asset: H4 })
+    const problems = bytesProblems(listModel([H4]), {}, 'bytes', before)
+    expect(problems).toHaveLength(1)
+    expect(problems[0]?.path).toEqual(['entities', 0, 'components', 0, 'fields', IMAGES, 0, 'image'])
+  })
+
+  it('names the entry of the hash, not a key of the prototype', () => {
+    const [problem] = bytesProblems(listModel(['toString']), {}, 'bytes')
+    expect(problem.message).toContain('has no bytes with that hash')
+  })
+})
+
+describe('modelHashes', () => {
+  const STEP = 'ct_2c3d4e5f-6a7b-4c8d-9e0f-1a2b3c4d5e6f'
+  const IMAGES = 'fld_3d4e5f6a-7b8c-4d9e-8f0a-1b2c3d4e5f6a'
+  const C3 = 'c_1f0e9d8c-7b6a-4f5e-8d4c-3b2a1f0e9d8c'
+
+  const model = (): Model => ({
+    definitions: [
+      ...modelWith(['image/*']).definitions,
+      { id: STEP, label: 'Step', fields: [{ id: IMAGES, label: 'images', type: 'image-list' }] },
+    ],
+    entities: [
+      {
+        id: E1,
+        enabled: true,
+        components: [
+          { id: C2, type: CT, enabled: true, fields: { [BYTES]: H2, [TEXT]: 'x' } },
+          {
+            id: C3,
+            type: STEP,
+            enabled: true,
+            fields: {
+              [IMAGES]: [
+                { image: H3, notes: {} },
+                { image: H1, notes: {} },
+              ],
+            },
+          },
+        ],
+      },
+    ],
+    assets: [{ id: A1, enabled: true, components: [{ id: C1, type: CT, enabled: true, fields: { [BYTES]: H1 } }] }],
+  })
+
+  it('gives each hash with its place, in the order of the owners, the components, the fields, and the items', () => {
+    const base = { fieldLabel: 'images', typeLabel: 'Step' }
+    expect(modelHashes(model())).toEqual([
+      {
+        list: 'entities',
+        ownerIndex: 0,
+        ownerId: E1,
+        componentIndex: 0,
+        componentId: C2,
+        fieldId: BYTES,
+        fieldLabel: 'bytes',
+        typeLabel: 'Image',
+        hash: H2,
+      },
+      {
+        ...base,
+        list: 'entities',
+        ownerIndex: 0,
+        ownerId: E1,
+        componentIndex: 1,
+        componentId: C3,
+        fieldId: IMAGES,
+        hash: H3,
+        item: 0,
+      },
+      {
+        ...base,
+        list: 'entities',
+        ownerIndex: 0,
+        ownerId: E1,
+        componentIndex: 1,
+        componentId: C3,
+        fieldId: IMAGES,
+        hash: H1,
+        item: 1,
+      },
+      {
+        list: 'assets',
+        ownerIndex: 0,
+        ownerId: A1,
+        componentIndex: 0,
+        componentId: C1,
+        fieldId: BYTES,
+        fieldLabel: 'bytes',
+        typeLabel: 'Image',
+        hash: H1,
+      },
+    ])
+  })
+
+  it('gives the hashes of the fields in the order of the definition, not of the stored values', () => {
+    const SECOND = 'fld_88888888-9999-4aaa-8bbb-cccccccccccc'
+    const two: Model = {
+      definitions: [
+        {
+          id: CT,
+          label: 'Image',
+          fields: [
+            { id: BYTES, label: 'bytes', type: 'bytes', accept: ['image/*'] },
+            { id: SECOND, label: 'second', type: 'bytes', accept: ['image/*'] },
+          ],
+        },
+      ],
+      entities: [
+        {
+          id: E1,
+          enabled: true,
+          components: [{ id: C2, type: CT, enabled: true, fields: { [SECOND]: H2, [BYTES]: H1 } }],
+        },
+      ],
+      assets: [],
+    }
+    expect(modelHashes(two).map(({ fieldId, hash }) => [fieldId, hash])).toEqual([
+      [BYTES, H1],
+      [SECOND, H2],
+    ])
+  })
+
+  it('gives the index of the owner in its list', () => {
+    const second = model()
+    second.entities.unshift({
+      id: 'e_9a8b7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d',
+      enabled: true,
+      components: [],
+    })
+    second.assets.unshift({ id: 'a_9a8b7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d', enabled: true, components: [] })
+    expect(modelHashes(second).map(({ list, ownerIndex, ownerId }) => [list, ownerIndex, ownerId])).toEqual([
+      ['entities', 1, E1],
+      ['entities', 1, E1],
+      ['entities', 1, E1],
+      ['assets', 1, A1],
+    ])
+  })
+
+  it('gives no key item for a bytes value', () => {
+    expect(Object.hasOwn(modelHashes(model())[0] ?? {}, 'item')).toBe(false)
+  })
+
+  it('gives no hash for a model with no hash, an empty list, and a bytes field with no value', () => {
+    expect(modelHashes(modelWith(['image/*']))).toEqual([])
+    const empty = model()
+    empty.entities[0].components = [{ id: C3, type: STEP, enabled: true, fields: { [IMAGES]: [] } }]
+    empty.assets = []
+    expect(modelHashes(empty)).toEqual([])
   })
 })

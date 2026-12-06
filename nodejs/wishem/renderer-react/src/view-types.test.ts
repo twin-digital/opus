@@ -256,6 +256,33 @@ describe('renderViewTypes', () => {
       })
     })
 
+    describe('an image-list field', () => {
+      const IMAGES = 'fld_9d0e1f2a-3b4c-4d5e-8f6a-7b8c9d0e1f2a'
+      const ITEM =
+        '{ readonly image: string; readonly candidate?: string; readonly notes: Readonly<Record<string, string | number | boolean>> }'
+      const gallery = (): ComponentTypeDefinition => ({
+        id: APP_BAR,
+        label: 'Gallery',
+        fields: [
+          { id: FIELD_A, label: 'Title', type: 'string' },
+          { id: IMAGES, label: 'Images', type: 'image-list' },
+        ],
+      })
+
+      it('gives a list of items in Props and in Values, and no import of ReactNode', () => {
+        const text = renderViewTypes('Gallery.view.json', APP_BAR, COMMAND, gallery())
+        const [values, props] = text.split('export interface Props')
+        expect(values).toContain(`/** The field "Images" (${IMAGES}). */\n  readonly images: readonly ${ITEM}[]\n`)
+        expect(props).toContain(
+          `/** The field "Images" (${IMAGES}). */\n  readonly images: readonly ${ITEM}[] | undefined\n`,
+        )
+        expect(text).not.toContain('ReactNode')
+        expect(text.match(/^import .*$/gm)).toEqual([
+          "import type { ViewTools } from '@thrashplay/wishem-renderer-react'",
+        ])
+      })
+    })
+
     it('names the field in the added props', async () => {
       const dir = mkdtempSync(join(tmpdir(), 'wishem-ref-'))
       try {

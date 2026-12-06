@@ -1,7 +1,7 @@
 // The local registry serves the packed fixtures on 127.0.0.1, and the pinned pnpm installs from it.
 import assert from 'node:assert/strict'
 import { createHash } from 'node:crypto'
-import { existsSync } from 'node:fs'
+import { existsSync, readdirSync, statSync } from 'node:fs'
 import { mkdir, readFile, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { test } from 'node:test'
@@ -37,7 +37,11 @@ interface Document {
   'dist-tags': { latest: string }
   versions: Record<
     string,
-    { name: string; version: string; dist: { tarball: string; integrity: string; shasum: string } }
+    {
+      name: string
+      version: string
+      dist: { tarball: string; integrity: string; shasum: string; unpackedSize?: number }
+    }
   >
   time: Record<string, string>
 }
@@ -135,6 +139,32 @@ await test('the local registry', async (t) => {
     const document = (await (await get(`${registry.url}fresh`)).json()) as Document
     const time = Date.parse(document.time['1.0.0'])
     assert.ok(time >= before - 1000 && time <= Date.now() + 1000, document.time['1.0.0'])
+  })
+
+  await t.test('each version has dist.unpackedSize: the sum of the file sizes of the fixture', async () => {
+    const registry = await serve(['typed'])
+    const document = (await (await get(`${registry.url}typed`)).json()) as Document
+    const folder = join(FIXTURES, 'typed')
+    const sum = readdirSync(folder).reduce((total, file) => total + statSync(join(folder, file)).size, 0)
+    assert.equal(document.versions['1.0.0'].dist.unpackedSize, sum)
+    assert.ok(sum > 20000, String(sum))
+  })
+
+  await t.test('"noSize": true leaves dist.unpackedSize out', async () => {
+    const folder = await tempFolder()
+    await writeFile(join(folder, 'package.json'), JSON.stringify({ name: 'no-size', version: '1.0.0', noSize: true }))
+    const registry = await startRegistry([folder])
+    registries.push(registry)
+    const document = (await (await get(`${registry.url}no-size`)).json()) as Document
+    assert.equal('unpackedSize' in document.versions['1.0.0'].dist, false)
+  })
+
+  await t.test('the fixture mixed has an old 1.0.0 and a fresh 1.1.0', async () => {
+    const registry = await serve(['mixed/old', 'mixed/young'])
+    const document = (await (await get(`${registry.url}mixed`)).json()) as Document
+    assert.equal(document['dist-tags'].latest, '1.1.0')
+    assert.equal(document.time['1.0.0'], '2020-01-01T00:00:00.000Z')
+    assert.ok(Date.now() - Date.parse(document.time['1.1.0']) < 5000, document.time['1.1.0'])
   })
 
   await t.test('a name that the registry does not have gives 404, and the requests are listed', async () => {

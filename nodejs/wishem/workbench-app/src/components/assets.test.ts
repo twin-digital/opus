@@ -268,3 +268,51 @@ describe('assetItems', () => {
     expect(assetItems(model({ assets: [asset('constructor')] }))[0]?.uses).toBe(0)
   })
 })
+
+describe('assetUses of an image-list field', () => {
+  const snap = (images: unknown) => ({
+    id: 'c_snap',
+    type: 'ct_snap',
+    enabled: true,
+    fields: { fld_images: images } as never,
+  })
+  const withImages: ComponentTypeDefinition[] = [
+    ...definitions,
+    { id: 'ct_snap', label: 'Snap', fields: [{ id: 'fld_images', label: 'images', type: 'image-list' }] },
+  ]
+  const item = (candidate?: string) => ({ image: HASH_A, ...(candidate === undefined ? {} : { candidate }), notes: {} })
+
+  it('counts each candidate of a list', () => {
+    const uses = assetUses(
+      model({
+        definitions: withImages,
+        entities: [entity('e_1', [snap([item('a_one'), item('a_two'), item('a_one')])])],
+      }),
+    )
+    expect(uses.get('a_one')).toBe(2)
+    expect(uses.get('a_two')).toBe(1)
+  })
+
+  it('counts no item with no candidate', () => {
+    const uses = assetUses(model({ definitions: withImages, entities: [entity('e_1', [snap([item(), item()])])] }))
+    expect(uses.size).toBe(0)
+  })
+
+  it('counts a candidate with an asset value and with a candidate in a component of an asset', () => {
+    const uses = assetUses(
+      model({
+        definitions: withImages,
+        entities: [entity('e_1', [snap([item('a_one')]), sprite({ [FIRST]: 'a_one' })])],
+        assets: [asset('a_x', [snap([item('a_one')])])],
+      }),
+    )
+    expect(uses.get('a_one')).toBe(3)
+  })
+
+  it('counts nothing for an empty list or a value that is not a list', () => {
+    const uses = assetUses(
+      model({ definitions: withImages, entities: [entity('e_1', [snap([])]), entity('e_2', [snap('a_one')])] }),
+    )
+    expect(uses.size).toBe(0)
+  })
+})

@@ -64,7 +64,7 @@ interface TestView extends PixiView<ViewProps, Sprite> {
 /** The color of a test view as a string. Throws when the value is not a string. */
 const colorOf = (value: ViewProps['color']): string => {
   if (typeof value !== 'string') {
-    throw new Error(`Expected a string color, got ${String(value)}`)
+    throw new Error(`Expected a string color, got ${JSON.stringify(value)}`)
   }
   return value
 }

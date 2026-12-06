@@ -22,8 +22,8 @@ export interface InspectedComponent {
   enabled: boolean
   values: Readonly<Record<Id, FieldValue>>
   /**
-   * The options and the state of each `component` field, `asset` field, and `asset-list` field, by field ID.
-   * An `asset-list` entry has `assets` and no `groups`.
+   * The options and the state of each `component` field, `asset` field, `asset-list` field, and `image-list` field, by field ID.
+   * An `asset-list` entry and an `image-list` entry have `assets` and no `groups`.
    */
   targetFields?: Readonly<
     Record<
@@ -52,7 +52,7 @@ export interface EntityInspectorProps {
   fault?: { component: Id; text: string }
   /** With a value, the label of each component type is a button that calls it. */
   onOpenType?: (component: Id, type: Id) => void
-  /** The address of the bytes of a hash, for the thumbnails of an `asset-list` field. */
+  /** The address of the bytes of a hash, for the thumbnails of an `asset-list` field and an `image-list` field. */
   bytesUrl?: (hash: string) => string
 }
 

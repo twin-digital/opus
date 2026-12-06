@@ -1,4 +1,4 @@
-import type { FieldDefinition, Model } from '@thrashplay/wishem-core'
+import type { FieldDefinition, ImageItem, Model } from '@thrashplay/wishem-core'
 import {
   COLOR_COMPONENT,
   COLOR_FIELD,
@@ -221,6 +221,12 @@ const thumbnailAssets: AssetOption[] = [
   { id: NOT_SHOWN_ASSET, text: 'Image · a_bb22dd33', hash: RING_HASH, initial: 'not-shown' },
   { id: HELD_ASSET, text: 'Image · a_cc33ee44', hash: RING_HASH, initial: 'held' },
 ]
+const imageListField: FieldDefinition = { id: 'f_images', label: 'images', type: 'image-list' }
+const twoImages: ImageItem[] = [
+  { image: RING_HASH, candidate: RING_ASSET, notes: {} },
+  { image: WIDE_HASH, notes: { dropped: 'fills 40 %', changed: 12 } },
+]
+const imageListProps = { field: imageListField, assets: listAssets, bytesUrl: specimenBytesUrl }
 const assetListProps = { field: assetListField, assets: listAssets, bytesUrl: specimenBytesUrl }
 const reject = 'The workbench does not run. Start it, and try again.'
 const select = (): void => undefined
@@ -486,6 +492,40 @@ export const ProductPanelSpecimens = () => (
         assets={thumbnailAssets}
         value={[BARE_ASSET, NOT_SHOWN_ASSET, HELD_ASSET]}
         onListChange={keep}
+        onClear={keep}
+      />
+    </Specimen>
+    <Specimen label='Field row, image list'>
+      <FieldRow {...imageListProps} value={twoImages} onClear={keep} />
+    </Specimen>
+    <Specimen label='Field row, image list, clearing'>
+      <FieldRow {...imageListProps} value={twoImages} onClear={keep} initial={{ state: 'saving' }} />
+    </Specimen>
+    <Specimen label='Field row, image list, not cleared'>
+      <FieldRow
+        {...imageListProps}
+        value={twoImages}
+        onClear={keep}
+        initial={{ state: 'not-cleared', reason: reject }}
+      />
+    </Specimen>
+    <Specimen label='Field row, image list, disabled'>
+      <FieldRow {...imageListProps} value={twoImages} />
+    </Specimen>
+    <Specimen label='Field row, image list, empty'>
+      <FieldRow {...imageListProps} value={[]} onClear={keep} />
+    </Specimen>
+    <Specimen label='Field row, image list, no value'>
+      <FieldRow {...imageListProps} value={undefined} onClear={keep} />
+    </Specimen>
+    <Specimen label='Field row, image list, image states'>
+      <FieldRow
+        {...imageListProps}
+        value={[
+          { image: RING_HASH, candidate: RING_ASSET, notes: {} },
+          { image: WIDE_HASH, notes: {} },
+        ]}
+        imageStates={{ [RING_HASH]: 'not-shown', [WIDE_HASH]: 'held' }}
         onClear={keep}
       />
     </Specimen>

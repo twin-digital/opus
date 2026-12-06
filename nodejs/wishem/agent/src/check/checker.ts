@@ -8,6 +8,7 @@ import { PROCESS_FILE, processArguments, processForkOptions } from './options.js
 import type { CodeCheck, CodeKind, CodeProblem } from './problems.js'
 import { QueueError, createQueue } from './queue.js'
 import { createFileReader, listOthers, rootOf } from './read-files.js'
+import type { FileReader } from './read-files.js'
 
 export type { CodeCheck, CodeKind, CodeProblem }
 
@@ -45,6 +46,11 @@ export interface CodeChecker {
     /** Called before a waiting check starts. `false`: the check rejects with `closed`. */
     options?: { readonly isWanted?: () => boolean },
   ): Promise<CodeCheck>
+  /**
+   * Resolves each specifier from a file of the scripts folder `files.folder`, with the rules of `checkScript`. Gives
+   * the absolute path of the types file of each specifier, or `null`. Rejects with a `CodeCheckError`.
+   */
+  resolvePackage(files: CodeFiles, specifiers: readonly string[]): Promise<(string | null)[]>
   /** Ends the running and the waiting checks with `closed`, and ends each process. Gives the same promise on each call. */
   close(): Promise<void>
 }
@@ -216,28 +222,25 @@ export const createCodeChecker = (options: CodeCheckerOptions = {}): CodeChecker
     }, idleMs)
   }
 
-  const run = async (
-    kind: CodeKind,
-    name: string,
-    code: string,
-    sidecar: string,
-    definitions: readonly ComponentTypeDefinition[],
-    files: CodeFiles,
-  ): Promise<CodeCheck> => {
-    clearIdle()
-    let others
-    try {
-      others = await listOthers(kind, name, files)
-    } catch (error) {
-      throw new CodeCheckError('files', messageOf(error))
-    }
-    if (isClosed) {
-      throw new CodeCheckError('closed', 'The tool server is closing.')
-    }
-    const reader = createFileReader({ kind, name, code, sidecar, files })
+  interface Exchange<T> {
+    /**
+     * Answers the paths that the check needs. A resolve has none.
+     */
+    readonly reader?: FileReader
+    readonly message: (id: number) => ToProcess
+    /**
+     * Gives the value of the message that ends the exchange, or `undefined` for a message of another kind.
+     */
+    readonly accept: (message: FromProcess) => T | undefined
+  }
+
+  /**
+   * Sends one message to the process, and gives the value of its answer. The limits and the faults end it.
+   */
+  const exchange = <T>(config: Exchange<T>): Promise<T> => {
     const proc = current ?? spawn()
     const id = (nextId += 1)
-    return new Promise<CodeCheck>((resolve, reject) => {
+    return new Promise<T>((resolve, reject) => {
       const state: { timer?: NodeJS.Timeout } = {}
       const settle = (settleWith: () => void): void => {
         clearTimeout(state.timer)
@@ -286,7 +289,7 @@ export const createCodeChecker = (options: CodeCheckerOptions = {}): CodeChecker
             options.onStarted?.(proc.pid)
             break
           case 'need':
-            reader.answer(message.paths).then(
+            config.reader?.answer(message.paths).then(
               (answers) => {
                 if (!self.isEnding) {
                   send({ kind: 'files', id, files: answers })
@@ -298,11 +301,16 @@ export const createCodeChecker = (options: CodeCheckerOptions = {}): CodeChecker
             )
             break
           case 'result':
-            self.isEnding = true
-            settle(() => {
-              resolve(message.check)
-            })
+          case 'resolved': {
+            const value = config.accept(message)
+            if (value !== undefined) {
+              self.isEnding = true
+              settle(() => {
+                resolve(value)
+              })
+            }
             break
+          }
           case 'failed':
             self.fail('failed', `The check failed: ${message.message}`, false)
             break
@@ -316,7 +324,32 @@ export const createCodeChecker = (options: CodeCheckerOptions = {}): CodeChecker
       state.timer = setTimeout(() => {
         self.fail('time', timeText(timeoutMs), true)
       }, timeoutMs)
-      send({
+      send(config.message(id))
+    })
+  }
+
+  const run = async (
+    kind: CodeKind,
+    name: string,
+    code: string,
+    sidecar: string,
+    definitions: readonly ComponentTypeDefinition[],
+    files: CodeFiles,
+  ): Promise<CodeCheck> => {
+    clearIdle()
+    let others
+    try {
+      others = await listOthers(kind, name, files)
+    } catch (error) {
+      throw new CodeCheckError('files', messageOf(error))
+    }
+    if (isClosed) {
+      throw new CodeCheckError('closed', 'The tool server is closing.')
+    }
+    const reader = createFileReader({ kind, name, code, sidecar, files })
+    return exchange<CodeCheck>({
+      reader,
+      message: (id) => ({
         kind: 'check',
         id,
         request: {
@@ -329,26 +362,29 @@ export const createCodeChecker = (options: CodeCheckerOptions = {}): CodeChecker
           root: rootOf(files),
           others,
         },
-      })
+      }),
+      accept: (message) => (message.kind === 'result' ? message.check : undefined),
     })
   }
 
-  const checkCode: CodeChecker['checkCode'] = async (kind, name, code, sidecar, definitions, files, checkOptions) => {
+  const runResolve = (folder: string, specifiers: readonly string[]): Promise<(string | null)[]> => {
+    clearIdle()
     if (isClosed) {
-      throw new CodeCheckError('closed', 'The tool server is closing.')
+      return Promise.reject(new CodeCheckError('closed', 'The tool server is closing.'))
     }
-    if (!isCodeName(name)) {
-      throw new CodeCheckError('failed', `The name "${name}" is not correct. A name matches ^[A-Za-z][A-Za-z0-9]*$.`)
-    }
-    checkSizes(code, sidecar)
-    const normalized: CodeFiles = {
-      ...files,
-      folder: resolve(files.folder),
-      ...(files.importRoot === undefined ? {} : { importRoot: resolve(files.importRoot) }),
-    }
+    return exchange<(string | null)[]>({
+      message: (id) => ({ kind: 'resolve', id, request: { folder, specifiers } }),
+      accept: (message) => (message.kind === 'resolved' ? message.paths : undefined),
+    })
+  }
+
+  /**
+   * Runs a job in the queue of the checker. A full queue and a close end it with a `CodeCheckError`.
+   */
+  const enqueue = async <T>(job: () => Promise<T>, isWanted?: () => boolean): Promise<T> => {
     pending += 1
     try {
-      return await queue.enqueue(() => run(kind, name, code, sidecar, definitions, normalized), checkOptions?.isWanted)
+      return await queue.enqueue(job, isWanted)
     } catch (error) {
       if (error instanceof QueueError) {
         if (error.reason === 'busy') {
@@ -374,6 +410,30 @@ export const createCodeChecker = (options: CodeCheckerOptions = {}): CodeChecker
     }
   }
 
+  const checkCode: CodeChecker['checkCode'] = async (kind, name, code, sidecar, definitions, files, checkOptions) => {
+    if (isClosed) {
+      throw new CodeCheckError('closed', 'The tool server is closing.')
+    }
+    if (!isCodeName(name)) {
+      throw new CodeCheckError('failed', `The name "${name}" is not correct. A name matches ^[A-Za-z][A-Za-z0-9]*$.`)
+    }
+    checkSizes(code, sidecar)
+    const normalized: CodeFiles = {
+      ...files,
+      folder: resolve(files.folder),
+      ...(files.importRoot === undefined ? {} : { importRoot: resolve(files.importRoot) }),
+    }
+    return enqueue(() => run(kind, name, code, sidecar, definitions, normalized), checkOptions?.isWanted)
+  }
+
+  const resolvePackage: CodeChecker['resolvePackage'] = async (files, specifiers) => {
+    if (isClosed) {
+      throw new CodeCheckError('closed', 'The tool server is closing.')
+    }
+    const folder = resolve(files.folder)
+    return enqueue(() => runResolve(folder, specifiers))
+  }
+
   const close = (): Promise<void> => {
     closing ??= (async () => {
       isClosed = true
@@ -389,5 +449,5 @@ export const createCodeChecker = (options: CodeCheckerOptions = {}): CodeChecker
     return closing
   }
 
-  return { checkCode, close }
+  return { checkCode, resolvePackage, close }
 }

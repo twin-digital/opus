@@ -44,6 +44,7 @@
     "@thrashplay/wishem-command": "workspace:*",
     "@thrashplay/wishem-construct-manager": "workspace:*",
     "@thrashplay/wishem-core": "workspace:*",
+    "@thrashplay/wishem-fake-image-service": "workspace:*",
     "@thrashplay/wishem-host-nodejs": "workspace:*",
     "@thrashplay/wishem-hub": "workspace:*",
     "@thrashplay/wishem-pixi-page": "workspace:*",
@@ -58,6 +59,7 @@
     "@thrashplay/wishem-workbench": "workspace:*",
     "@thrashplay/wishem-workbench-app": "workspace:*",
     "pnpm": "11.25.0",
+    "semver": "catalog:",
     "vite": "catalog:"
   },
   "devDependencies": {
@@ -67,6 +69,7 @@
     "@twin-digital/tsconfig": "workspace:*",
     "@twin-digital/vitest-config": "workspace:*",
     "@types/node": "catalog:",
+    "@types/semver": "catalog:",
     "@vitest/coverage-istanbul": "catalog:",
     "eslint": "catalog:",
     "eslint-config-prettier": "catalog:",
