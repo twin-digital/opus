@@ -2078,7 +2078,7 @@ const pTable = el(
   P_ROW(2),
   'Table of views',
   '[Component: renderer-react]',
-  'Gives the view of a component type.',
+  'Gives the view of a component type, behind a guard.',
 )
 const pRenderer = el(
   'component',
@@ -2146,6 +2146,14 @@ const pProductViews = el(
   '[Component: dynamic import]',
   'The React views of the product.',
 )
+const pProjectViews = el(
+  'component',
+  P_LEFT,
+  P_ROW(8),
+  'Views of the project',
+  '[Component: dynamic import]',
+  'The React views of the views folder of the project.',
+)
 
 // One lane at the left of the cards for each arrow that goes up to the top. The lower the card, the further out the lane.
 const P_LANE = { stage: 34, run: 64, panel: 94, assets: 109 }
@@ -2164,7 +2172,7 @@ const componentsPage = {
   name: 'components-page',
   title: 'Component diagram: the page of the workbench',
   description:
-    'The page has twelve components. The client of the hub connects to the workbench process through the link, with an output subsystem and an input subsystem. The renderer reads the part store from the output port and sends inputs through the input port. It finds the view in the table of views, and mounts it with props. A view sends an input through the prop wishem. The table collects the views and reads the sidecars. The product panel reads the part product or the part store, as its select Model gives, and sends the field inputs and the enabled inputs to the store of that part (product/<operation> or store/<operation>). It also shows the assets of that model, gets their thumbnails from the address of the page, posts dropped and selected PNG files to the workbench process at /import, and sends product/add-asset through the input port. The run controls read the part constructs and send the controls through the same ports, and read the part time of the stage. The stage connects to the product construct through the workbench process, with its own link, and mounts the views of the product. The Settings panel gets the names of the secrets from the workbench process, and sets and removes a secret, through HTTP. It never shows a value. The views, the product panel, the run controls, the stage, the Packages panel, and the Settings panel draw with the catalog.',
+    'The page has thirteen components. The client of the hub connects to the workbench process through the link, with an output subsystem and an input subsystem. The renderer reads the part store from the output port and sends inputs through the input port. It finds the view in the table of views, and mounts it with props. A view sends an input through the prop wishem. The table collects the views and reads the sidecars, and it holds the views of the project over the built-in views, each one behind a guard. The views of the project get their list, their sidecars, and their view files from the workbench process through HTTP. The product panel reads the part product or the part store, as its select Model gives, and sends the field inputs and the enabled inputs to the store of that part (product/<operation> or store/<operation>). It also shows the assets of that model, gets their thumbnails from the address of the page, posts dropped and selected PNG files to the workbench process at /import, and sends product/add-asset through the input port. The run controls read the part constructs and send the controls through the same ports, and read the part time of the stage. The stage connects to the product construct through the workbench process, with its own link, and mounts the views of the product. The Settings panel gets the names of the secrets from the workbench process, and sets and removes a secret, through HTTP. It never shows a value. The views, the views of the project, the product panel, the run controls, the stage, the Packages panel, and the Settings panel draw with the catalog.',
   width: WIDTH_PX + 16,
   height: P_LEGEND_Y + LEGEND_H + 24,
   items: [
@@ -2189,6 +2197,7 @@ const componentsPage = {
     pPackages,
     pSettings,
     pProductViews,
+    pProjectViews,
 
     // The path of the model to a view
     rel('flow', [top(pClient), bottom(pProcess)], 'Connects to the hub [WebSocket link]', [707, 216]),
@@ -2292,6 +2301,26 @@ const componentsPage = {
       [P_SETTINGS_CATALOG_X, P_ROW(8) - 20],
     ),
 
+    // The views of the project: the lanes run left of the cards and between the columns
+    rel(
+      'quiet',
+      [left(pProjectViews, P_ROW(8) + 24), [79, P_ROW(8) + 24], [79, 74], left(pProcess, 74)],
+      'Gets the list and the files\n[HTTP /@wishem/workbench-views.json]',
+      [308, 74],
+    ),
+    rel(
+      'quiet',
+      [left(pProjectViews, P_ROW(8) + 80), [49, P_ROW(8) + 80], [49, P_ROW(2) + 52], left(pTable, P_ROW(2) + 52)],
+      'Gives\nviews',
+      [49, P_ROW(7) + 50],
+    ),
+    rel(
+      'quiet',
+      [right(pProjectViews, P_ROW(8) + 24), [520, P_ROW(8) + 24], [520, P_ROW(5) + 66], left(pCatalog, P_ROW(5) + 66)],
+      'Draw with\n[@thrashplay/\nwishem-ui]',
+      [520, P_ROW(6) + 150],
+    ),
+
     // How the table of views gets its content
     rel('flow', [left(pRenderer), right(pTable)], 'Finds the view', [478, P_ROW(2) + 52]),
     rel('quiet', [top(pTable), bottom(pSidecars)], 'Reads', [P_LEFT + CARD_W / 2, P_ROW(1) + CARD_H + 48]),
@@ -2330,7 +2359,7 @@ const wVite = wpComponent(
   1,
   'Vite development server',
   '[Component: Vite]',
-  'Serves the page and the product views, gives the bytes of a hash, takes POST /import and the secrets, and passes the links.',
+  'Serves the page and the views, gives the bytes of a hash, takes POST /import and the secrets, and passes the links.',
   { y: WP_ROW(1) - 20, h: CARD_H + 20, descriptionLines: 4 },
 )
 // The secret store stands outside the group, between the page and the pnpm process.
