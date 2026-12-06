@@ -704,4 +704,53 @@ describe('EntityInspector', () => {
       })
     })
   })
+
+  describe('an image-list field', () => {
+    const HASH = `sha256-${'4'.repeat(64)}`
+    const snap: ComponentTypeDefinition = {
+      id: 'ct_snap',
+      label: 'Snap',
+      fields: [{ id: 'fld_images', label: 'images', type: 'image-list' }],
+    }
+    const drawSnap = (onClear?: EntityInspectorProps['onClear'], bytesUrl?: EntityInspectorProps['bytesUrl']) => {
+      draw({
+        entity: {
+          id: 'e_1',
+          name: 'Snap',
+          enabled: true,
+          components: [
+            {
+              id: 'c_snap',
+              definition: snap,
+              enabled: true,
+              values: { fld_images: [{ image: HASH, candidate: 'a_one', notes: { changed: 12 } }] },
+              targetFields: { fld_images: { assets: [{ id: 'a_one', text: 'Image · a_one', hash: HASH }] } },
+            },
+          ],
+        },
+        onClear,
+        bytesUrl,
+      })
+    }
+
+    it('gives the row the assets of its field as the text of the candidate', () => {
+      drawSnap(undefined, (hash) => `/probe/${hash}`)
+      const item = container.querySelector('[data-item]')
+      expect(item?.textContent).toContain('Image')
+      expect(item?.textContent).toContain('a_one')
+      expect(item?.querySelector('img')?.getAttribute('src')).toBe(`/probe/${HASH}`)
+    })
+
+    it('passes the clear with the component and the field', async () => {
+      const onClear = vi.fn(() => Promise.resolve({ saved: true as const }))
+      drawSnap(onClear, (hash) => hash)
+      act(() => {
+        container.querySelector<HTMLButtonElement>('button[aria-label="Clear images"]')?.click()
+      })
+      await act(async () => {
+        await Promise.resolve()
+      })
+      expect(onClear).toHaveBeenCalledExactlyOnceWith('c_snap', 'fld_images')
+    })
+  })
 })

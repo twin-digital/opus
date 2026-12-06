@@ -45,6 +45,17 @@ const referenceFixture = (): Fixture => {
   return { sidecar: base.sidecar, definition: { ...base.definition, fields } as ComponentTypeDefinition }
 }
 
+const listFixture = (): Fixture => {
+  const base = fixtureOf('7', [
+    ['target', 'component'],
+    ['image', 'string'],
+  ])
+  const fields = base.definition.fields.map((field) =>
+    field.label === 'target' ? { ...field, requires: [{ name: 'images', type: 'image-list' }] } : field,
+  )
+  return { sidecar: base.sidecar, definition: { ...base.definition, fields } as ComponentTypeDefinition }
+}
+
 interface GuideCase {
   readonly file: string
   readonly kind: 'script' | 'view'
@@ -64,6 +75,7 @@ const GUIDES: readonly GuideCase[] = [
         ['seed', 'number'],
       ]),
       referenceFixture(),
+      listFixture(),
     ],
   },
   { file: 'sidecars.md', kind: 'script', language: 'ts', fixtures: [fixtureOf('1', [['count', 'number']])] },

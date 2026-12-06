@@ -4,7 +4,7 @@ import { describe, expect, it, vi } from 'vitest'
 import { byteIndexInputs, createByteIndex } from './byte-index.js'
 import type { ByteEntry } from './byte-index.js'
 import { ModelError } from './errors.js'
-import type { Model } from './model.js'
+import type { FieldValue, Model } from './model.js'
 import { createStore, storeInputs } from './store.js'
 import { validateModel } from './validate-model.js'
 import type { NewEntity } from './store.js'
@@ -3317,5 +3317,174 @@ describe('the list inputs on an asset-list field', () => {
         path: ['entities', 0, 'components', 0, 'fields', OUTPUTS, 0],
       },
     ])
+  })
+})
+
+describe('the inputs on an image-list field', () => {
+  const STEP = 'ct_2c3d4e5f-6a7b-4c8d-9e0f-1a2b3c4d5e6f'
+  const IMAGES = 'fld_3d4e5f6a-7b8c-4d9e-8f0a-1b2c3d4e5f6a'
+  const LABEL = 'fld_4e5f6a7b-8c9d-4e0f-9a1b-2c3d4e5f6a7b'
+  const H1 = 'sha256-e10544b438d900eec0fafef3aac64a68857cd189e4ba24d0a84985931bcdd228'
+  const H2 = 'sha256-41ac191451363711c1db22216e91eed834d33e80357885581766ab2ffc2007d0'
+  const H3 = 'sha256-ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad'
+  const H4 = 'sha256-0000000000000000000000000000000000000000000000000000000000000004'
+  const FIRST = 'a_5f0e1d2c-3b4a-4c5d-9e8f-7a6b5c4d3e2f'
+  const SECOND = 'a_6a1f2e3d-4c5b-4d6e-8f9a-0b1c2d3e4f5a'
+  const CS = 'c_2a1f0e9d-8c7b-4a6f-9e5d-4c3b2a1f0e9d'
+  const RING = { mediaType: 'image/png', size: 75, width: 2, height: 2 }
+  const WAV = { mediaType: 'audio/wav', size: 10 }
+
+  const item = (image: string, extra: Record<string, unknown> = {}) => ({ image, notes: {}, ...extra })
+  const model = (images: unknown[] = [item(H1, { candidate: FIRST }), item(H2)]): Model =>
+    ({
+      definitions: [
+        {
+          id: STEP,
+          label: 'Step',
+          fields: [
+            { id: IMAGES, label: 'images', type: 'image-list' },
+            { id: LABEL, label: 'label', type: 'string' },
+          ],
+        },
+      ],
+      entities: [
+        { id: ENT, enabled: true, components: [{ id: CS, type: STEP, enabled: true, fields: { [IMAGES]: images } }] },
+      ],
+      assets: [
+        { id: FIRST, enabled: true, components: [] },
+        { id: SECOND, enabled: true, components: [] },
+      ],
+    }) as Model
+  const imagesOf = (part: Model) => part.entities[0]?.components[0]?.fields[IMAGES]
+  const set = (value: unknown) => ({ component: CS, field: IMAGES, value: value as FieldValue })
+
+  it('replaces the whole list with the list of the payload', () => {
+    const store = createStore({ model: model() })
+    const next = send(store, store.initial, 'store/set-field', set([item(H3)]))
+    expect(imagesOf(next)).toEqual([item(H3)])
+    expect(frozenDeep(next)).toBe(true)
+  })
+
+  it('sets an empty list and clears the field', () => {
+    const store = createStore({ model: model() })
+    const empty = send(store, store.initial, 'store/set-field', set([]))
+    expect(imagesOf(empty)).toEqual([])
+    const cleared = send(store, store.initial, 'store/clear-field', { component: CS, field: IMAGES })
+    expect(cleared.entities[0]?.components[0]?.fields).toEqual({})
+  })
+
+  it('refuses an item with a different key, names the index and the key, and keeps the part', () => {
+    const store = createStore({ model: model() })
+    const error = refusal(() =>
+      send(store, store.initial, 'store/set-field', set([item(H1), item(H2, { reason: 'x' })])),
+    )
+    expect(error.problems).toEqual([
+      {
+        message: `Entity ${ENT} has the field "images" of "Step", which has an item at the index 1 that has the key "reason", but an item has only "image", "candidate", and "notes"`,
+        path: ['entities', 0, 'components', 0, 'fields', IMAGES, 1],
+      },
+    ])
+  })
+
+  it('keeps the part for an equal list with notes in a different key order', () => {
+    const store = createStore({ model: model([item(H1, { notes: { a: 1, b: 2 } })]) })
+    const next = send(store, store.initial, 'store/set-field', set([item(H1, { notes: { b: 2, a: 1 } })]))
+    expect(next).toBe(store.initial)
+  })
+
+  it('refuses add-reference and remove-reference for the field', () => {
+    const store = createStore({ model: model() })
+    for (const operation of ['add-reference', 'remove-reference']) {
+      const error = refusal(() =>
+        send(store, store.initial, `store/${operation}`, { component: CS, field: IMAGES, reference: FIRST }),
+      )
+      expect(error.problems).toEqual([
+        {
+          message: 'The field "images" does not have the type "reference-list" or "asset-list"',
+          path: ['payload', 'field'],
+        },
+      ])
+    }
+  })
+
+  it('refuses remove-asset of a candidate and names the item and the ID', () => {
+    const store = createStore({ model: model() })
+    const error = refusal(() => send(store, store.initial, 'store/remove-asset', { asset: FIRST }))
+    expect(error.problems).toEqual([
+      {
+        message: `Entity ${ENT} has the field "images" of "Step", which has an item at the index 0 that has a candidate that refers to the asset "${FIRST}", and no asset has that ID`,
+        path: ['entities', 0, 'components', 0, 'fields', IMAGES, 0, 'candidate'],
+      },
+    ])
+  })
+
+  it('removes an asset that no item names', () => {
+    const store = createStore({ model: model() })
+    expect(send(store, store.initial, 'store/remove-asset', { asset: SECOND }).assets.map((asset) => asset.id)).toEqual(
+      [FIRST],
+    )
+  })
+
+  describe('with a byte index', () => {
+    const start = (entries: Record<string, ByteEntry>, images?: unknown[]) => {
+      const hub = createHub({
+        subsystems: [
+          createByteIndex({ id: 'bytes', entries }),
+          createStore({ model: model(images), byteIndex: 'bytes' }),
+        ],
+      })
+      const form = hub.attach({ id: 'form', kind: 'input' })
+      hub.start()
+      return { hub, form }
+    }
+    const partOf = (hub: { read: () => Record<string, unknown> }) => hub.read().store as Model
+
+    it('refuses an item image with no entry and names the field, the index, and the hash', async () => {
+      const { hub, form } = start({ [H1]: RING }, [item(H1)])
+      const before = partOf(hub)
+      const result = await form.submit(storeInputs().setField(set([item(H1), item(H2)])))
+      expect(result).toEqual({
+        ok: false,
+        reason: 'invalid',
+        problems: [
+          {
+            message: `Entity ${ENT} has the image "${H2}" at the index 1 of the field "images" of "Step", and the byte index "bytes" has no bytes with that hash`,
+            path: ['entities', 0, 'components', 0, 'fields', IMAGES, 1, 'image'],
+          },
+        ],
+      })
+      expect(partOf(hub)).toBe(before)
+    })
+
+    it('refuses audio in a list of images and names both media types', async () => {
+      const { form } = start({ [H1]: RING, [H3]: WAV }, [item(H1)])
+      const result = await form.submit(storeInputs().setField(set([item(H3)])))
+      expect(result.ok).toBe(false)
+      const message = result.ok ? '' : (result.problems[0]?.message ?? '')
+      expect(message).toContain('"audio/wav"')
+      expect(message).toContain('"image/*"')
+    })
+
+    it('accepts a PNG in a list of images', async () => {
+      const { hub, form } = start({ [H1]: RING, [H2]: RING }, [item(H1)])
+      expect(await form.submit(storeInputs().setField(set([item(H2)])))).toMatchObject({ ok: true })
+      expect(imagesOf(partOf(hub))).toEqual([item(H2)])
+    })
+
+    it('accepts an input when the part already holds an item image with no entry', async () => {
+      const { hub, form } = start({ [H1]: RING }, [item(H4)])
+      expect(await form.submit(storeInputs().setField({ component: CS, field: LABEL, value: 'next' }))).toMatchObject({
+        ok: true,
+      })
+      expect(await form.submit(storeInputs().setField(set([item(H4)])))).toMatchObject({ ok: true })
+      expect(await form.submit(storeInputs().setField(set([item(H4), item(H1)])))).toMatchObject({ ok: true })
+      expect(imagesOf(partOf(hub))).toEqual([item(H4), item(H1)])
+    })
+
+    it('refuses a new image with no entry next to an image that the part holds', async () => {
+      const { form } = start({ [H1]: RING }, [item(H4)])
+      const result = await form.submit(storeInputs().setField(set([item(H4), item(H2)])))
+      expect(result).toMatchObject({ ok: false, reason: 'invalid' })
+    })
   })
 })

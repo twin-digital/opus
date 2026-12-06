@@ -84,7 +84,7 @@ const views = (seen: Seen[]) =>
           const hash = wishem.assetComponent(image as string, IMAGE)?.fields[F_HASH]
           const url = wishem.bytesUrl(hash)
           seen.push({ wishem, hash, url })
-          return <span>{`${String(hash)}|${String(url)}`}</span>
+          return <span>{`${hash as string}|${String(url)}`}</span>
         },
       },
     },

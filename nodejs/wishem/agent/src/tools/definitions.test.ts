@@ -3,7 +3,7 @@ import type { Model } from '@thrashplay/wishem-core'
 import { afterEach, describe, expect, it } from 'vitest'
 import { MODEL, sampleProductModel, startFixture, toolContext, wishemPath } from '../test-support.js'
 import type { Fixture } from '../test-support.js'
-import { addFieldSchema } from './schemas.js'
+import { addFieldSchema, setFieldSchema } from './schemas.js'
 import { addComponentType, addField, removeComponentType, removeField } from './definitions.js'
 import type { ToolResult } from './types.js'
 
@@ -323,5 +323,45 @@ describe('an asset-list field', () => {
     )
     const holder = (fixture.hub.read().store as Model).definitions.find((definition) => definition.id === WB_HOLDER)
     expect(holder?.fields).toEqual([{ id: added.field, label: 'outputs', type: 'asset-list', requires: WB_IMAGE }])
+  })
+})
+
+describe('an image-list field', () => {
+  const WB_HOLDER = 'ct_ffffffff-1111-4111-8111-ffffffffffff'
+
+  it('addField adds the field to the workbench with the type image-list', async () => {
+    fixture = await startFixture({
+      model: { assets: [], definitions: [{ id: WB_HOLDER, label: 'Holder', fields: [] }], entities: [] },
+    })
+    const added = values(
+      await addField(toolContext(fixture.hub), {
+        target: 'workbench',
+        componentType: WB_HOLDER,
+        label: 'images',
+        type: 'image-list',
+      }),
+    )
+    const holder = (fixture.hub.read().store as Model).definitions.find((definition) => definition.id === WB_HOLDER)
+    expect(holder?.fields).toEqual([{ id: added.field, label: 'images', type: 'image-list' }])
+  })
+})
+
+describe('the schema of an image-list value', () => {
+  const HASH = `sha256-${'1'.repeat(64)}`
+  const call = (value: unknown) => ({ target: 'workbench', component: 'c_x', field: 'fld_x', value })
+
+  it('takes items with image, candidate, and notes', () => {
+    const items = [{ image: HASH, candidate: 'a_x', notes: { changed: 12, kind: 'fill', kept: true } }]
+    expect(setFieldSchema.safeParse(call(items)).success).toBe(true)
+    expect(setFieldSchema.safeParse(call([{ image: HASH, notes: {} }])).success).toBe(true)
+  })
+
+  it('refuses an item with an extra key', () => {
+    expect(setFieldSchema.safeParse(call([{ image: HASH, notes: {}, extra: 1 }])).success).toBe(false)
+  })
+
+  it('refuses an item with no notes and a note that is not a plain value', () => {
+    expect(setFieldSchema.safeParse(call([{ image: HASH }])).success).toBe(false)
+    expect(setFieldSchema.safeParse(call([{ image: HASH, notes: { size: { width: 1 } } }])).success).toBe(false)
   })
 })

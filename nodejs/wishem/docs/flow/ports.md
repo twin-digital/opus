@@ -29,6 +29,7 @@ Read this file before you add or move a port of a test server, and before you wr
 | 4201 | `workbench-app`                                  | end-to-end server with the stage fit (`--stage-fit`)               |
 | 4202 | `workbench-app`                                  | end-to-end server with the asset list (`--asset-list`)             |
 | 4204 | `workbench-app`                                  | end-to-end server with the agent packages (`--agent-packages`)     |
+| 4205 | `workbench-app`                                  | end-to-end server with a list of images (`--image-list`)           |
 | 4747 | `host-nodejs`                                    | default port of a construct                                        |
 | 4748 | `host-nodejs`                                    | example port of a hub in the documentation                         |
 | 4749 | `renderer-godot`                                 | link of the unit tests of the Godot code                           |

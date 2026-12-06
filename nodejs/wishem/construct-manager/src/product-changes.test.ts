@@ -1350,6 +1350,160 @@ describe('productChanges', () => {
           ])
         })
       })
+
+      describe('an image-list field', () => {
+        const CT_STEP = 'ct_dddd0000-dddd-4ddd-8ddd-dddddddd0000'
+        const F_IMAGES = 'fld_dddd0000-dddd-4ddd-8ddd-dddddddd0000'
+        const F_TITLE = 'fld_dddd1111-dddd-4ddd-8ddd-dddddddd1111'
+        const A_FIRST = 'a_44444444-4444-4444-8444-444444444444'
+        const A_SECOND = 'a_55555555-5555-4555-8555-555555555555'
+        const CT_KEEP = 'ct_dddd2222-dddd-4ddd-8ddd-dddddddd2222'
+        const stepDefinitions: Model['definitions'] = [
+          { id: CT_KEEP, label: 'Keep', fields: [] },
+          {
+            id: CT_STEP,
+            label: 'Step',
+            fields: [
+              { id: F_IMAGES, label: 'images', type: 'image-list' },
+              { id: F_TITLE, label: 'title', type: 'string' },
+            ],
+          },
+        ]
+        const item = (candidate?: string, notes: Record<string, string | number | boolean> = {}) => ({
+          image: hash,
+          ...(candidate === undefined ? {} : { candidate }),
+          notes,
+        })
+        const step = (id: string, images?: unknown[], title?: string): Component => {
+          const fields: Component['fields'] = {}
+          if (images !== undefined) {
+            fields[F_IMAGES] = images as Component['fields'][string]
+          }
+          if (title !== undefined) {
+            fields[F_TITLE] = title
+          }
+          return component(id, CT_STEP, fields)
+        }
+        const asset = (id: string): Entity => ({ id, enabled: true, components: [] })
+
+        it('gives the add-asset before the set-field of a list that names the new candidate', async () => {
+          const before: Model = {
+            definitions: stepDefinitions,
+            entities: [owner(E_1, [step(E_1, [item(A_FIRST)])])],
+            assets: [asset(A_FIRST)],
+          }
+          const after: Model = {
+            definitions: stepDefinitions,
+            entities: [owner(E_1, [step(E_1, [item(A_FIRST), item(A_SECOND, { why: 'a' })])])],
+            assets: [asset(A_FIRST), asset(A_SECOND)],
+          }
+          await expectChange(before, after, [
+            { type: 'store/add-asset', payload: { asset: asset(A_SECOND) } },
+            setValue(cid(E_1, CT_STEP), F_IMAGES, [item(A_FIRST), item(A_SECOND, { why: 'a' })]),
+          ])
+        })
+
+        it('gives the set-field of the new list before the remove-asset of a removed candidate', async () => {
+          const before: Model = {
+            definitions: stepDefinitions,
+            entities: [owner(E_1, [step(E_1, [item(A_FIRST)])])],
+            assets: [asset(A_FIRST)],
+          }
+          const after: Model = {
+            definitions: stepDefinitions,
+            entities: [owner(E_1, [step(E_1, [item()])])],
+            assets: [],
+          }
+          await expectChange(before, after, [
+            setValue(cid(E_1, CT_STEP), F_IMAGES, [item()]),
+            { type: 'store/remove-asset', payload: { asset: A_FIRST } },
+          ])
+        })
+
+        it('gives the remove-component before the remove-asset when a removed component holds the list', async () => {
+          const before: Model = {
+            definitions: stepDefinitions,
+            entities: [owner(E_1, [step(E_1, [item(A_FIRST)]), component(E_1, CT_KEEP, {})])],
+            assets: [asset(A_FIRST)],
+          }
+          const after: Model = {
+            definitions: stepDefinitions,
+            entities: [owner(E_1, [component(E_1, CT_KEEP, {})])],
+            assets: [],
+          }
+          await expectChange(before, after, [
+            { type: 'store/remove-component', payload: { component: cid(E_1, CT_STEP) } },
+            { type: 'store/remove-asset', payload: { asset: A_FIRST } },
+          ])
+        })
+
+        it('gives the clear-field before the remove-asset of a candidate that the list of a removed asset names', async () => {
+          const before: Model = {
+            definitions: stepDefinitions,
+            entities: [],
+            assets: [asset(A_FIRST), owner(A_SECOND, [step(A_SECOND, [item(A_FIRST)])])],
+          }
+          const after: Model = { definitions: stepDefinitions, entities: [], assets: [] }
+          await expectChange(before, after, [
+            clearValue(cid(A_SECOND, CT_STEP), F_IMAGES),
+            { type: 'store/remove-asset', payload: { asset: A_FIRST } },
+            { type: 'store/remove-asset', payload: { asset: A_SECOND } },
+          ])
+        })
+
+        it('gives one set-field of a list with no candidate, and keeps the live values of the other fields', async () => {
+          const before: Model = {
+            definitions: stepDefinitions,
+            entities: [owner(E_1, [step(E_1, [item()], 'live')])],
+            assets: [],
+          }
+          const after: Model = {
+            definitions: stepDefinitions,
+            entities: [owner(E_1, [step(E_1, [item(undefined, { a: 1 }), item()], 'live')])],
+            assets: [],
+          }
+          await expectChange(before, after, [
+            setValue(cid(E_1, CT_STEP), F_IMAGES, [item(undefined, { a: 1 }), item()]),
+          ])
+        })
+
+        it('waits with the set-field of a list until each candidate asset is added, for any item of the list', async () => {
+          const holder = (images: unknown[], withImages: boolean): Entity =>
+            owner(A_FIRST, [step(A_FIRST, withImages ? images : undefined)])
+          const images = [item(), item(A_SECOND)]
+          const before: Model = { definitions: stepDefinitions, entities: [], assets: [] }
+          const after: Model = {
+            definitions: stepDefinitions,
+            entities: [],
+            assets: [holder(images, true), asset(A_SECOND)],
+          }
+          await expectChange(before, after, [
+            { type: 'store/add-asset', payload: { asset: holder(images, false) } },
+            { type: 'store/add-asset', payload: { asset: asset(A_SECOND) } },
+            setValue(cid(A_FIRST, CT_STEP), F_IMAGES, images),
+          ])
+        })
+
+        it('adds an entity with a list of items with no candidate in one input', async () => {
+          const images = [item(), item(undefined, { a: 1 })]
+          const before: Model = { definitions: stepDefinitions, entities: [], assets: [] }
+          const after: Model = {
+            definitions: stepDefinitions,
+            entities: [owner(E_1, [step(E_1, images)])],
+            assets: [],
+          }
+          await expectChange(before, after, [{ type: 'store/add-entity', payload: { entity: after.entities[0] } }])
+        })
+
+        it('gives no input for an equal list', () => {
+          const model: Model = {
+            definitions: stepDefinitions,
+            entities: [owner(E_1, [step(E_1, [item(A_FIRST, { a: 1, b: 2 })])])],
+            assets: [asset(A_FIRST)],
+          }
+          expect(productChanges(model, structuredClone(model))).toEqual([])
+        })
+      })
     })
 
     it('compares 2000 values against 2000 fields with work that grows linearly', () => {

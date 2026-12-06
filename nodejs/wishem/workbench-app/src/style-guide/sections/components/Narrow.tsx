@@ -1,10 +1,11 @@
-import type { ComponentTypeDefinition } from '@thrashplay/wishem-core'
+import type { ComponentTypeDefinition, ImageItem } from '@thrashplay/wishem-core'
 import { COLOR_COMPONENT, COLOR_FIELD, COLOR_TYPE, SAMPLE_ENTITY } from '@thrashplay/wishem-sample-product'
 import { AppBar } from '../../../components/AppBar.js'
 import { AssetList } from '../../../components/AssetList.js'
 import { Button } from '../../../components/Button.js'
 import { Callout } from '../../../components/Callout.js'
 import { EntityInspector } from '../../../components/EntityInspector.js'
+import { FieldRow } from '../../../components/FieldRow.js'
 import { ImportControls } from '../../../components/ImportControls.js'
 import { Field } from '../../../components/Field.js'
 import { Panel } from '../../../components/Panel.js'
@@ -14,7 +15,15 @@ import { Select, type SelectOption } from '../../../components/Select.js'
 import { TextInput } from '../../../components/TextInput.js'
 import { ScriptFaultCallout } from '../../../tools/ScriptFault.js'
 import { Specimen } from '../../Specimen.js'
-import { idleImports, longItems, longResults, specimenBytesUrl, specimenItems } from './AssetSpecimens.js'
+import {
+  idleImports,
+  longItems,
+  longResults,
+  RING_HASH,
+  specimenBytesUrl,
+  specimenItems,
+  WIDE_HASH,
+} from './AssetSpecimens.js'
 import { GENERATOR_ENTITY, workbenchModel, workbenchScope } from './workbench-panel.js'
 
 const noop = () => undefined
@@ -28,6 +37,14 @@ const colorType: ComponentTypeDefinition = {
 const keep = () => Promise.resolve({ saved: true } as const)
 const reset = () => Promise.resolve({ reset: true } as const)
 const WORKBENCH_FAULT = 'The script AppBar failed at the event changed: boom. Correct the script, then press Resume.'
+const narrowImages: ImageItem[] = [
+  {
+    image: RING_HASH,
+    candidate: 'a_5f0e1d2c-0001',
+    notes: { prompt: 'a long value that does not fit the column, so it wraps beside the thumbnail' },
+  },
+  { image: WIDE_HASH, notes: { changed: 12 } },
+]
 const FAULT = 'The script Color failed at the event time/advance: boom'
 
 /**
@@ -132,6 +149,17 @@ export const Narrow = () => (
         </div>
       </Specimen>
     </div>
+    <Specimen label='Field row, image list, narrow'>
+      <div className='w-[320px]' data-testid='image-list-narrow'>
+        <FieldRow
+          field={{ id: 'f_images', label: 'images', type: 'image-list' }}
+          value={narrowImages}
+          assets={[{ id: 'a_5f0e1d2c-0001', text: 'Image, Generation · a_5f0e1d2c', hash: RING_HASH }]}
+          bytesUrl={specimenBytesUrl}
+          onClear={keep}
+        />
+      </div>
+    </Specimen>
     <Specimen label='Asset list, narrow'>
       <div className='w-[390px] max-w-full' data-testid='asset-list-narrow'>
         <AssetList items={[...specimenItems, ...longItems]} bytesUrl={specimenBytesUrl} />

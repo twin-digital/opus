@@ -28,8 +28,9 @@ const toolsOf = (states: Record<string, TextureState>, asks: string[] = []): Pix
     assetComponent: (asset: FieldValue | undefined, type: string) =>
       typeof asset === 'string' && type === IMAGE_TYPE ? components[asset] : undefined,
     texture: (hash) => {
-      asks.push(String(hash))
-      return states[String(hash)] ?? { status: 'failed' }
+      const key = hash as string
+      asks.push(key)
+      return states[key] ?? { status: 'failed' }
     },
   })
 

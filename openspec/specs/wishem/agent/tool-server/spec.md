@@ -333,7 +333,7 @@ Each field in the result of `query` SHALL have its ID, its label, its type, and 
 
 ### Requirement: The tool query gives the uses of each asset
 
-Each asset in the result of `query` SHALL have `uses`: the number of `asset` field values and of `asset-list` items of the entities and of the other assets of the target that name it.
+Each asset in the result of `query` SHALL have `uses`: the number of `asset` field values, of `asset-list` items, and of `image-list` items of the entities and of the other assets of the target that name it, an `image-list` item by its `candidate`. A value of an `image-list` field SHALL NOT have the key `bytes`.
 
 #### Scenario: An asset that a sprite uses
 
@@ -349,6 +349,11 @@ Each asset in the result of `query` SHALL have `uses`: the number of `asset` fie
 
 - **WHEN** the target `workbench` holds the asset `first`, the `asset-list` field `outputs` of an entity names `first`, and the `asset` field `picked` of the same component names `first`, and a client calls `query`
 - **THEN** the asset `first` in the result has `uses: 2`
+
+#### Scenario: Two items of one candidate
+
+- **WHEN** the target `workbench` holds the asset `first`, two items of the `image-list` field `images` of an entity name `first` as `candidate`, and a client calls `query`
+- **THEN** the asset `first` in the result has `uses: 2`, and the field `images` has its value and no key `bytes`
 
 ### Requirement: The tool query gives the byte index entry of each bytes value
 
@@ -629,3 +634,27 @@ For the check of the targets of the tool reply, a `packages/add` or `packages/re
 
 - **WHEN** a wish added `png` to the workbench, and the agent calls `reply` with no change
 - **THEN** the result is the error `The wish changed the target workbench, but the reply tags no change "workbench".`
+
+### Requirement: The change tools take an image-list field
+
+The tools `addField` and `addComponentType` SHALL take a field of the type `image-list`. `setField` SHALL take a list of image items as the value of an `image-list` field, and `addEntity`, `addAsset`, and `addComponent` SHALL take it in the values of a new component. The schema of a value SHALL describe the item form. The store checks each value.
+
+#### Scenario: A field of images in the workbench
+
+- **WHEN** a client calls `addField` for the target `workbench` with the type `image-list`
+- **THEN** the result is `ok`, and the field of the part `store` has the type `image-list`
+
+#### Scenario: A list of two items
+
+- **WHEN** a client calls `setField` for the target `workbench` with that field and two items whose images have entries in the byte index `bytes`, the first with a `candidate` of the workbench
+- **THEN** the hub applies one `store/set-field` input, and the field holds the two items in that order
+
+#### Scenario: An item with no entry
+
+- **WHEN** a client calls `setField` with an item whose image has no entry in the byte index of the target
+- **THEN** the result is an error result with the problem of the store that names the index and the hash, and the record holds no new input
+
+#### Scenario: A removal of a candidate
+
+- **WHEN** a client calls `removeAsset` for an asset that the `candidate` of an item names
+- **THEN** the result is an error result with the problem of the store that names the entity, the field, and the index, and the record holds no new input

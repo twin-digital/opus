@@ -129,8 +129,8 @@ The architecture document SHALL hold an entity diagram of the model folder, in `
 
 #### Scenario: A field value refers to an asset
 
-- **WHEN** a field of the type `asset` holds the ID of an asset, or a field of the type `asset-list` holds a list of asset IDs
-- **THEN** the entity diagram shows a relationship from `FieldValue` to `Asset` with the label "Uses", with the mark "zero or more" at `Asset`, and the mark "zero or more" at `FieldValue`, and the text of the document says that a `bytes` value is a content hash, that a `bytes` value of an asset has an asset file, that the bytes of each hash are in the hidden byte store, and that the model folder of the workbench and the product folder each hold their own assets
+- **WHEN** a field of the type `asset` holds the ID of an asset, a field of the type `asset-list` holds a list of asset IDs, or a field of the type `image-list` holds items with a `candidate`
+- **THEN** the entity diagram shows a relationship from `FieldValue` to `Asset` with the label "Uses", with the mark "zero or more" at `Asset`, and the mark "zero or more" at `FieldValue`, and the text of the document says that the `candidate` of an item is a use, that a `bytes` value and the image of an item are each a content hash, that the image of an item has no asset file, that a `bytes` value of an asset has an asset file, that the bytes of each hash are in the hidden byte store, and that the model folder of the workbench and the product folder each hold their own assets
 
 #### Scenario: An asset file holds the current bytes of a value
 
@@ -557,7 +557,7 @@ The architecture document SHALL hold an entity diagram of the hidden byte store,
 #### Scenario: The bytes
 
 - **WHEN** the hidden byte store holds the files `blobs/<hash>`
-- **THEN** the entity diagram shows `Bytes` with the primary key `hash`, and the text of the document says that a `bytes` value names one `Bytes` record by its hash, that the hidden byte store is a local cache that the `.gitignore` of a project of `wishem new` ignores, and that a start needs no file of it
+- **THEN** the entity diagram shows `Bytes` with the primary key `hash`, and the text of the document says that a `bytes` value and the image of an item of an `image-list` value each name one `Bytes` record by its hash, that the hidden byte store is a local cache that the `.gitignore` of a project of `wishem new` ignores, and that a start needs no file of it for a hash that an asset file holds, and needs it for the bytes of a `bytes` value of an entity, which no asset file holds, and reads it for the bytes of an item image
 
 #### Scenario: A change adds an entity to the hidden byte store
 

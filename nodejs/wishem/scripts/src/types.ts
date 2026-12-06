@@ -1,4 +1,4 @@
-import type { ByteEntry, Id, PropMap } from '@thrashplay/wishem-core'
+import type { ByteEntry, Id, ImageItem, PropMap } from '@thrashplay/wishem-core'
 
 export const SCRIPT_EVENTS = ['time/advance', 'start', 'enable', 'disable', 'changed', 'reload'] as const
 export type ScriptEventType = (typeof SCRIPT_EVENTS)[number]
@@ -8,7 +8,7 @@ export type ScriptEvent =
   | { readonly type: 'start' | 'enable' | 'disable' | 'reload' }
   | { readonly type: 'changed'; readonly props: readonly string[] }
 
-export type PropValue = string | number | boolean | readonly string[] | undefined
+export type PropValue = string | number | boolean | readonly string[] | readonly ImageItem[] | undefined
 
 export interface ScriptSelf {
   readonly component: Id
