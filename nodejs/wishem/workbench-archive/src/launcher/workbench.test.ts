@@ -561,6 +561,43 @@ describe('the start of the workbench with pnpm', () => {
     )
 
     it(
+      'passes view: the metadata of a package from the pinned pnpm in the root of the project, with a stop at the signal',
+      async () => {
+        const root = await earlierProject()
+        const script = join(await temp(), 'fake-pnpm.mjs')
+        await writeFile(
+          script,
+          [
+            "import { writeFileSync } from 'node:fs'",
+            "writeFileSync('cwd.txt', process.cwd())",
+            "console.log(JSON.stringify({ version: '2.0.0', versions: ['2.0.0'], dist: { unpackedSize: 9 } }))",
+            '',
+          ].join('\n'),
+        )
+        vi.stubEnv('WISHEM_TEST_PNPM', script)
+        started.options.length = 0
+        await runWorkbenchCommand([root])
+        const packages = lastOptions().packages as ProjectPackages
+        expect(await packages.view({ name: 'pkg', range: '^2.0.0', signal: new AbortController().signal })).toEqual({
+          ok: true,
+          version: '2.0.0',
+          size: 9,
+          dependencies: 0,
+          installScript: false,
+          published: null,
+        })
+        expect(await readFile(join(root, 'cwd.txt'), 'utf8')).toBe(await realpath(root))
+        const stopped = new AbortController()
+        stopped.abort()
+        expect(await packages.view({ name: 'pkg', range: '^2.0.0', signal: stopped.signal })).toEqual({
+          ok: false,
+          reason: 'The view was stopped.',
+        })
+      },
+      TEST_MS,
+    )
+
+    it(
       'gives the message and the lines of a failed install, and prints the warning of the run phase',
       async () => {
         const root = await earlierProject()

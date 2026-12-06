@@ -15,6 +15,8 @@ import {
 } from './tools/entities.js'
 import {
   addAssetSchema,
+  addPackageSchema,
+  removePackageSchema,
   addComponentSchema,
   checkScriptSchema,
   checkViewSchema,
@@ -39,6 +41,7 @@ import {
   writeViewSchema,
 } from './tools/schemas.js'
 import { checkScript, checkView } from './tools/check-code.js'
+import { addPackage, removePackage } from './tools/packages.js'
 import { putImage } from './tools/image-tool.js'
 import { query } from './tools/query.js'
 import { readScript, readView } from './tools/read-code.js'
@@ -220,6 +223,21 @@ const TOOLS = [
       'Removes an asset with its components. The store refuses it while a field of an entity, an item of a list, or the candidate of an item of an image-list field names it.',
     schema: removeAssetSchema,
     run: removeAsset,
+    destructive: true,
+  }),
+  defineTool({
+    name: 'addPackage',
+    description:
+      'Adds an npm package to the product or to the workbench, after the designer allows it. Give name, range, and side. Shows a request to the designer with the version, the size, and the install script, and waits for the answer. A call ends after about 4 minutes. When the result has pending, call addPackage again with the same input to keep waiting. Gives the installed version, the entry points with the types file of each, and the text of the first types file. No install script runs.',
+    schema: addPackageSchema,
+    run: addPackage,
+  }),
+  defineTool({
+    name: 'removePackage',
+    description:
+      'Removes an npm package from the product or from the workbench. Give name and side. Needs no approval. Waits for the install. Gives a warning for each script that imports the package.',
+    schema: removePackageSchema,
+    run: removePackage,
     destructive: true,
   }),
   defineTool({

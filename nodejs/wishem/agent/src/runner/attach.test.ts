@@ -1,5 +1,7 @@
 import { readFile } from 'node:fs/promises'
-import { hubInputs } from '@thrashplay/wishem-hub'
+import { createStore } from '@thrashplay/wishem-core'
+import { createHub, hubInputs } from '@thrashplay/wishem-hub'
+import type { Hub, Port } from '@thrashplay/wishem-hub'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { createScriptedAdapter } from '../adapters/scripted.js'
 import type { AgentScript } from '../adapters/scripted.js'
@@ -7,10 +9,12 @@ import type { AdapterResult, AgentAdapter, WishRequest } from '../adapters/types
 import { SET_COUNT, WRITE_COUNT, WRITE_HOLD, startAgentFixture, waitFor, wishemPath, within } from '../test-support.js'
 import type { AgentFixture } from '../test-support.js'
 import { SYSTEM_PROMPT_FILE } from '../system-prompt.js'
-import { WISH_TIME_LIMIT_MS } from './attach.js'
+import type { ToolServer } from '../tool-server.js'
+import { attachAgent, WISH_TIME_LIMIT_MS } from './attach.js'
+import type { AgentRunner } from './attach.js'
 import { newWishId } from '../wish-id.js'
-import { agentInputs } from '../wishes/wish-list.js'
-import type { WishReport } from '../wishes/wish-list.js'
+import { agentInputs, createWishList } from '../wishes/wish-list.js'
+import type { AgentPart, WishReport } from '../wishes/wish-list.js'
 
 const TEST_TIMEOUT = 90_000
 const TIME_PROBLEM = 'The wish took more than 15 minutes, so the workbench stopped it. The changes that it made stay.'
@@ -813,6 +817,122 @@ describe('a wish from the panel of a component type', () => {
       const { f } = await startRecording({ calls: [await writeColor(), untagged], reply: 'ok' })
       const wish = await f.wish(NEW_TEXT, { place: place(COLOR) })
       expect((await f.ended(wish)).answer).toBeUndefined()
+    },
+    TEST_TIMEOUT,
+  )
+})
+
+describe('a package request of a wish', () => {
+  interface Stub {
+    hub: Hub
+    page: Port
+    runner: AgentRunner
+    part: () => AgentPart
+  }
+
+  const ASK = {
+    name: 'noise',
+    range: '^1.0.0',
+    side: 'product',
+    version: '1.0.0',
+    size: 120,
+    dependencies: 0,
+    installScript: false,
+  } as const
+
+  let stub: Stub | undefined
+
+  afterEach(async () => {
+    await stub?.runner.close()
+    stub?.hub.stop()
+    stub = undefined
+  })
+
+  /**
+   * A hub with a wish list and a package part that accepts each input. The adapter acts as the wish: it asks, the page
+   * answers, and the wish adds the package when `answer` is `allow`.
+   */
+  const startStub = (answer: 'allow' | 'deny'): Stub => {
+    const hub = createHub({
+      subsystems: [
+        createStore(),
+        createWishList(),
+        { id: 'packages', inputs: ['packages/add'], initial: {}, apply: (part: unknown) => part },
+      ],
+    })
+    hub.start()
+    const page = hub.attach({ id: 'page', kind: 'input' })
+    const adapter: AgentAdapter = {
+      name: 'asking',
+      run: async (request) => {
+        const wish = hub.attach({ id: request.wish, kind: 'input' })
+        const asked = await wish.submit(agentInputs.ask({ wish: request.wish, ...ASK }))
+        if (!asked.ok) {
+          throw new Error('The ask was refused.')
+        }
+        await page.submit(agentInputs.approve({ wish: request.wish, seq: asked.seq, answer }))
+        if (answer === 'allow') {
+          await wish.submit({ type: 'packages/add', payload: { name: 'noise', range: '^1.0.0', side: 'product' } })
+        }
+        wish.close()
+        return { ok: true, reply: 'Done.' }
+      },
+    }
+    const tools = {
+      url: 'http://127.0.0.1:1/mcp',
+      openSession: (wish: string) => ({
+        wish,
+        url: 'http://127.0.0.1:1/mcp',
+        token: 'token',
+        answer: () => undefined,
+        storeWish: () => Promise.resolve({ ok: false, text: 'No store.' }),
+        close: () => Promise.resolve(),
+      }),
+      close: () => Promise.resolve(),
+    } as unknown as ToolServer
+    const runner = attachAgent({ hub, tools, adapter, log: () => undefined })
+    const part = () => hub.read().agent as AgentPart
+    stub = { hub, page, runner, part }
+    return stub
+  }
+
+  const sendWish = async (s: Stub): Promise<string> => {
+    const wish = newWishId()
+    await s.page.submit(agentInputs.wish({ wish, text: 'add noise' }))
+    await waitFor(s.page, () => {
+      const status = s.part().wishes.find((entry) => entry.wish === wish)?.status
+      return status === 'running' || status === 'stopping' || status === undefined ? undefined : true
+    })
+    return wish
+  }
+
+  it(
+    'counts no change for a request and a denial, and the wish is not the target of an undo',
+    async () => {
+      const s = startStub('deny')
+      const wish = await sendWish(s)
+      const entry = s.part().wishes.find((item) => item.wish === wish)
+      expect(entry).toMatchObject({ status: 'done', changes: 0 })
+      expect(entry?.requests?.map((request) => request.status)).toEqual(['denied'])
+      const result = await s.page.submit(agentInputs.undo())
+      expect(result.ok).toBe(false)
+      expect(result.ok ? [] : result.problems).toEqual([{ message: 'No wish of this run has a change to undo.' }])
+    },
+    TEST_TIMEOUT,
+  )
+
+  it(
+    'counts the package of an allowed request as one change, and an undo leaves the entry with no request',
+    async () => {
+      const s = startStub('allow')
+      const wish = await sendWish(s)
+      expect(s.part().wishes.find((item) => item.wish === wish)).toMatchObject({ status: 'done', changes: 1 })
+      expect((await s.page.submit(agentInputs.undo())).ok).toBe(true)
+      await waitFor(s.page, () => (s.part().undo?.status === 'done' ? true : undefined))
+      const entry = s.part().wishes.find((item) => item.wish === wish)
+      expect(entry?.undone).toBeDefined()
+      expect(entry?.status).toBe('done')
+      expect(entry?.requests ?? []).toEqual([])
     },
     TEST_TIMEOUT,
   )

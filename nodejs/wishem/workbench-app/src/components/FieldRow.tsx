@@ -60,7 +60,9 @@ export interface FieldRowProps {
   imageStates?: Readonly<Record<string, 'loading' | 'not-shown' | 'held'>>
   /** With no value, the control is disabled. */
   onChange?: (value: FieldValue) => Promise<ChangeOutcome>
-  /** The changes of a `reference-list` field and of an `asset-list` field. With no value, the list control is disabled. */
+  /**
+   * The changes of a `reference-list` field and of an `asset-list` field. With no value, the list control is disabled.
+   */
   onListChange?: (change: ListChange) => Promise<ChangeOutcome>
   /** With no value, the button Clear is disabled. */
   onClear?: () => Promise<ChangeOutcome>

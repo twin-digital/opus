@@ -26,6 +26,8 @@ Terms in each group are in alphabetical order.
 
 **Mount** (**Proposed**): To put the model of a product in the workbench construct. The product model is the store `product` of the workbench construct. The store validates it alone, and it refers to nothing of the workbench. A storage subsystem of its own keeps it.
 
+**Package request** (**Proposed**): The question that the agent sends to the designer when it calls `addPackage`. It names the package, the side, the version, the range, the size, the number of dependencies, and the install script of the package itself. The designer selects **Allow** or **Deny**. A request that has no answer in 10 minutes expires. A wish has one open request at a time. The part `agent` holds it, and the record holds the metadata and the answer (`agent/ask` and `agent/approve`).
+
 **Pinned pnpm** (**Agreed**): The pnpm of the npm package `pnpm` with an exact version, which `@thrashplay/wishem` depends on. The workbench runs its `bin/pnpm.mjs` with its own Node.js, and finds it from its own module location, not with `PATH`. The designer installs no package manager.
 
 **Presentation side** (**Proposed**): The views of a product or of a workbench for one output subsystem. The presentation side is code of the product. It is not part of the model.
@@ -79,6 +81,8 @@ Terms in each group are in alphabetical order.
 **Entity definition** (**Proposed**): The declaration of a kind of entity, such as "goat": its name and its component types.
 
 **Event** (**Proposed**): Something that happens in a construct at one point in its time. A behavior can respond to an event. A script gets the events `start`, `enable`, `disable`, `time/advance`, `changed`, and `reload` for a component. It also gets a custom event (see **Custom event**). A construct can make a bookmark at an event. An event is not a hub event.
+
+**Fake image service** (**Proposed**, #956): A local HTTP service that stands in for PixelLab in the automatic tests and in a test guide. It needs a key, gives one known PNG for each valid request, and logs each request. It is the package `@thrashplay/wishem-fake-image-service`. No test calls a real image service.
 
 **Field**: One declared value in a component. A field has one of ten types: `string`, `number`, `boolean`, `reference`, `reference-list`, `bytes`, `asset`, `asset-list`, `image-list`, or `component`. The value of a `bytes` field is a content hash. A `bytes` field has `accept`, a list of the media types that it accepts. The value of an `asset` field is the ID of an asset. An `asset` field can have `requires`, the ID of a component type that the asset must have. The value of an `asset-list` field is a list of IDs of assets, with no ID two times, and its `requires` applies to each item. The value of an `image-list` field is a list of image items, and the field has no `accept` and no `requires`. An image item is `{ image, candidate?, notes }`. The value of a `component` field is the ID of a component. A `component` field can have `requires`, a list of requirements.
 

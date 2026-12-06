@@ -9,7 +9,17 @@ import { addAssetSchema, addEntitySchema, putImageSchema, replySchema } from './
 import { blocksOf } from '../tests/markdown-blocks.js'
 import { readSystemPrompt } from './system-prompt.js'
 
-const TOPICS = ['assets', 'model-contract', 'renderers', 'script-api', 'sidecars', 'view-api', 'workbench-and-product']
+const TOPICS = [
+  'assets',
+  'model-contract',
+  'packages',
+  'pixellab',
+  'renderers',
+  'script-api',
+  'sidecars',
+  'view-api',
+  'workbench-and-product',
+]
 
 const texts = new Map<string, string>()
 
@@ -22,7 +32,7 @@ beforeAll(async () => {
 const text = (topic: string): string => texts.get(topic) ?? ''
 
 describe('the first guide topics', () => {
-  it('are the seven topics of the specification, in their order', async () => {
+  it('are the topics of the specification, in their order', async () => {
     const topics = await listGuideTopics()
     expect(topics.map((topic) => topic.name)).toEqual(TOPICS)
   })
@@ -263,6 +273,54 @@ describe('assets field names', () => {
     const body = text('assets')
     expect(body).toContain(`<ID of the ${labelOf('Image', 'bytes') ?? '?'} field of Image>`)
     expect(body).toContain(`<ID of the ${labelOf('Sprite', 'asset') ?? '?'} field of Sprite>`)
+  })
+})
+
+describe('packages', () => {
+  it('names the tools, the two sides, the answers, the limit, and the result fields', () => {
+    const body = text('packages')
+    for (const word of [
+      '`addPackage`',
+      '`removePackage`',
+      '`product`',
+      '`workbench`',
+      '**Allow**',
+      '**Deny**',
+      '10 minutes',
+      '`entryPoints`',
+      '`typesText`',
+      '`pending`',
+      '@types/',
+      '`unchanged`',
+    ]) {
+      expect(body, word).toContain(word)
+    }
+  })
+
+  it('says what a script imports, how to repeat a pending call, and what the request shows', () => {
+    const body = text('packages')
+    expect(body).toMatch(/A script imports only the packages of its side/)
+    expect(body).toMatch(/call `addPackage` again with the same input/i)
+    expect(body).toMatch(/request shows only the install script of the package itself/)
+    expect(body).toMatch(/`addPackage` with the same range[^.]*package that the side has/)
+  })
+
+  it('says that a removal can break a script, and to change the scripts in the same wish', () => {
+    const body = text('packages')
+    expect(body).toMatch(/`warnings`/)
+    expect(body).toMatch(/same wish/)
+  })
+
+  it('has two ts examples, each a fixture package block', () => {
+    const blocks = blocksOf(text('packages')).filter((block) => block.language === 'ts')
+    expect(blocks).toHaveLength(2)
+    for (const block of blocks) {
+      expect(block.text.split('\n')[0]).toBe('// fixture package')
+    }
+  })
+
+  it('points to the topic in script-api', () => {
+    expect(text('script-api')).toContain('the topic `packages`')
   })
 })
 
