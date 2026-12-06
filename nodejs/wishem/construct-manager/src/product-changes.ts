@@ -101,6 +101,12 @@ const namedBy = (fields: FieldMap, componentType: string, field: string, value: 
       .filter((item): item is string => typeof item === 'string')
       .map((id) => ({ kind: 'asset', id, ...(typeof requires === 'string' ? { requires } : {}) }))
   }
+  if (definition?.type === 'image-list' && Array.isArray(value)) {
+    return value.flatMap((item: unknown) => {
+      const { candidate } = (typeof item === 'object' && item !== null ? item : {}) as { candidate?: unknown }
+      return typeof candidate === 'string' ? [{ kind: 'asset' as const, id: candidate }] : []
+    })
+  }
   if (definition?.type === 'reference-list' && Array.isArray(value)) {
     return value.filter((item): item is string => typeof item === 'string').map((id) => ({ kind: 'entity', id }))
   }

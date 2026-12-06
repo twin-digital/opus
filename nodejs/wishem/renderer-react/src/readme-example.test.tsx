@@ -1,4 +1,4 @@
-import { act } from 'react'
+import { act, type ReactNode } from 'react'
 import { createRoot } from 'react-dom/client'
 import { expect, it } from 'vitest'
 // The README example imports from the entries of the packages. The test imports the same names from the source.
@@ -52,7 +52,7 @@ it('runs the example of the README', async () => {
               void wishem.setField('title', 'Wishem studio')
             }}
           >
-            {title}
+            {title as ReactNode}
           </button>
         ),
       },

@@ -42,8 +42,14 @@ const componentField = (script: LoadedScript, definition: ComponentTypeDefinitio
   return field
 }
 
-const freezeValue = (value: FieldValue | undefined) =>
-  Array.isArray(value) ? Object.freeze([...(value as string[])]) : value
+const freezeItem = (item: unknown) =>
+  isRecord(item) ?
+    Object.freeze({ ...item, ...(isRecord(item.notes) ? { notes: Object.freeze({ ...item.notes }) } : {}) })
+  : item
+
+/** A frozen copy of a list, with a frozen copy of each object item and of its `notes`. */
+const freezeValue = (value: FieldValue | undefined): FieldValue | undefined =>
+  Array.isArray(value) ? (Object.freeze((value as readonly unknown[]).map(freezeItem)) as FieldValue) : value
 
 /** The read `ref` of the context of one handler. */
 export const createRef =

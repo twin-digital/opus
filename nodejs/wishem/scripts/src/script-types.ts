@@ -46,10 +46,15 @@ export interface ScriptTypesResult {
 const isObject = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value)
 
+/** The text of the type of an item of an `image-list` value. It holds no import. */
+const IMAGE_ITEM =
+  '{ readonly image: string; readonly candidate?: string; readonly notes: Readonly<Record<string, string | number | boolean>> }'
+
 /** The TypeScript type of the value of a prop. */
 const propType = (type: FieldType): string =>
   type === 'reference' || type === 'bytes' || type === 'asset' || type === 'component' ? 'string | undefined'
   : type === 'reference-list' || type === 'asset-list' ? 'readonly string[] | undefined'
+  : type === 'image-list' ? `readonly ${IMAGE_ITEM}[] | undefined`
   : `${type} | undefined`
 
 const newPropMap = (definition: ComponentTypeDefinition) => coreNewPropMap(definition, SCRIPT_RESERVED_PROP_NAMES)
