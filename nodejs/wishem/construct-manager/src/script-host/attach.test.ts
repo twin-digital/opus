@@ -295,6 +295,7 @@ describe('attachScriptHost with the product', () => {
         refusals.add(listener)
         return () => refusals.delete(listener)
       },
+      tasks: { execute: () => Promise.resolve({ result: undefined }) },
     } as unknown as ScriptHost
     const lines: string[] = []
     const attached = await attachScriptHost(hub, host, { onLine: (line) => lines.push(line) })

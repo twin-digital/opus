@@ -1,7 +1,7 @@
 import type { Model } from '@thrashplay/wishem-core'
 import type { Hub, SubmitResult } from '@thrashplay/wishem-hub'
-import { attachScripts } from '@thrashplay/wishem-update'
-import type { ReloadResult, ScriptsPort, StoreWrite, UpdatePart } from '@thrashplay/wishem-update'
+import { attachScripts, attachTaskRunner } from '@thrashplay/wishem-update'
+import type { ReloadResult, ScriptsPort, StoreWrite, TaskRunner, UpdatePart } from '@thrashplay/wishem-update'
 import { faultLine } from '../product-construct.js'
 import type { HostScan, ScriptHost } from './host.js'
 
@@ -137,6 +137,7 @@ export const attachScriptHost = async (
   })
 
   let port: ScriptsPort | undefined
+  let runner: TaskRunner | undefined
   const unsubscribeDown = host.onDown((message) => {
     print(`the workbench scripts stopped: ${message.replace(/\.$/, '')}. Restart the workbench to run scripts again.`)
     port?.close()
@@ -149,6 +150,7 @@ export const attachScriptHost = async (
     unsubscribeRefused()
     unsubscribeWatch()
     unsubscribeDown()
+    runner?.close()
     observer.close()
   }
 
@@ -156,6 +158,7 @@ export const attachScriptHost = async (
     if (options.holdScriptsStart !== undefined) {
       await options.holdScriptsStart
     }
+    runner = attachTaskRunner(hub, { execute: host.tasks.execute, onLine: print })
     port = attachScripts(hub, {
       ...(options.codeDigest === undefined ? {} : { codeDigest: options.codeDigest }),
       onFault: (fault) => {

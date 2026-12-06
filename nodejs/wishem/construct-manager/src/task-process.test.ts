@@ -326,7 +326,7 @@ describe('a task process', () => {
       const folder = folderOf()
       const base = await requestOf(folder, 'ref')
       const request = { ...base, state: { store: workbench, product } }
-      const script = (await loadScriptSet(folder)).scripts[0]
+      const script = (await loadScriptSet(folder)).scripts.find((candidate) => candidate.name === 'Widget')
       if (script === undefined) {
         throw new Error('The fixture has no script.')
       }

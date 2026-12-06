@@ -242,7 +242,7 @@ A new process loads the current product scripts. A running process loads them ag
 
 ## The script host
 
-`startScriptHost({ folder, callTimeoutMs, startTimeoutMs, onLine, byteIndex, targets })` (entry `node`) runs the scripts of a workbench in a script process. It gives a `ScriptHost`: the process ID (`pid`), the model subsystem `update` (the update proxy), the `state` (`running` or `down`), the message of the failure (`failure`), the listeners `onScan`, `onWatchLine`, `onDown`, and `onRefused`, `scanned(scan, result)`, and `close()`. The start rejects with a `ScriptError` when the folder cannot be loaded, and with an `Error` when the process does not start in `startTimeoutMs` (default 20000). No process stays after a rejected start.
+`startScriptHost({ folder, callTimeoutMs, startTimeoutMs, onLine, byteIndex, targets, taskBytes })` (entry `node`) runs the scripts of a workbench in a script process. It gives a `ScriptHost`: the process ID (`pid`), the model subsystem `update` (the update proxy), the task process `tasks` (see "The workbench tasks"), the `state` (`running` or `down`), the message of the failure (`failure`), the listeners `onScan`, `onWatchLine`, `onDown`, and `onRefused`, `scanned(scan, result)`, and `close()`. The start rejects with a `ScriptError` when the folder cannot be loaded, and with an `Error` when the process does not start in `startTimeoutMs` (default 20000). No process stays after a rejected start.
 
 The parts:
 
@@ -265,9 +265,9 @@ await host.close()
 
 ### The scripts port
 
-`attachScriptHost(hub, host, { onLine, onScan, holdScriptsStart })` (entry `node`) connects the host to a running hub. It attaches `attachScripts(hub, { onFault })`, so the first input of the record is `update/start` from the source `scripts`. With no hold, the port submits `update/start` before `attachScriptHost` returns its promise. The promise resolves after `update/start` is applied. It gives an `AttachedScriptHost` with the `port` and `close()`.
+`attachScriptHost(hub, host, { onLine, onScan, holdScriptsStart })` (entry `node`) connects the host to a running hub. It attaches the task runner and then `attachScripts(hub, { onFault })`, so the first input of the record is `update/start` from the source `scripts`. With no hold, the port submits `update/start` before `attachScriptHost` returns its promise. The promise resolves after `update/start` is applied. It gives an `AttachedScriptHost` with the `port` and `close()`.
 
-Use it as the option `onStart` of `startConstruct`, with `wrapStore: (store) => [host.update, createWritesStore(store)]`. The link then serves after `update/start`.
+Use it as the option `onStart` of `startConstruct`, with `wrapStore: (store) => [host.update, createWritesStore(store)]` and `subsystems: [createTasks({ inputs: host.update.inputs })]`. The link then serves after `update/start`.
 
 - Each `scan` message of the script process becomes `port.reloaded(version, digest, changed)` or `port.reloadFailed(message)`. `attachScriptHost` answers it with `host.scanned`. `onScan` of the options gets the scan, with the promise `submitted` of its input, before the input is applied. A scan that arrives while the start is held is submitted after `update/start`.
 - A rewind sends `update/reload` for the last load, because the port of the workbench has no library.
@@ -299,7 +299,7 @@ A forged answer of a script process can also write into the product. The permiss
 
 ### The trust model of the script process
 
-`startScriptHost` forks the script process with `scriptProcessOptions(folder, { link: false })`. The flags are `--permission` and one `--allow-fs-read=<real path>` for each read path of "The trust model of a process that loads product scripts" (with the scripts folder). The environment is empty. A script cannot write a file, start a process, or start a worker thread, and it reads no variable of the host process. Each attempt gives `ERR_ACCESS_DENIED`. `--allow-net` is never set, so the script process has no network. `host-permissions.test.ts` tests each of these with real processes.
+`startScriptHost` forks the script process with `scriptProcessOptions(folder, { link: false })`. The flags are `--permission` and one `--allow-fs-read=<real path>` for each read path of "The trust model of a process that loads product scripts" (with the scripts folder). The environment is empty. A script cannot write a file, start a process, or start a worker thread, and it reads no variable of the host process. Each attempt gives `ERR_ACCESS_DENIED`. `--allow-net` is never set, also when the host runs tasks, so the script process has no network. On Node.js 26, a script that opens a TCP connection gets `ERR_ACCESS_DENIED`. `host-permissions.test.ts` tests each of these with real processes.
 
 The same limits as for the product construct process apply:
 
@@ -308,6 +308,20 @@ The same limits as for the product construct process apply:
 - The host trusts the reply of the script process. The bridge relays only the first answer for the ID of a call, but a handler can forge that answer, a `scan` message, or a `line` message. A forged answer can write a field of a different component, or give a different script name. It gives no file, no network, and no secret.
 
 The permission model is not a boundary against code that is written to attack. A script is trusted code.
+
+### The workbench tasks
+
+A workbench task (`task(...)` of `@thrashplay/wishem-scripts`) runs in the task process `host.tasks`, with the code of the digest of its mark. The workbench process and the script process never load the code of a task.
+
+- `attachScriptHost` attaches `attachTaskRunner(hub, { execute: host.tasks.execute })` before `attachScripts`, so the runner sees the applied `update/start` and runs each task on `start` one time. `close()` of the attached host closes the runner.
+- `host.tasks` starts at the first task, with the folder, `links`, and `targets` of the host. The script process keeps its own flags. It gets no `--allow-net`.
+- The option `taskBytes` gives the byte services of the workbench construct (`construct.bytes.store`, and with a product `construct.bytes.product`). It is a function that returns a promise, so it can resolve when `startConstruct` returns. A put of a task on `start` waits for it, and the start does not wait for the task. With no `taskBytes`, a put or a get of a task rejects with `The workbench gives no byte services to a task.`
+- The runner prints `wishem: the task <event> of <component> started`, `... ended`, and `... failed: <error>` through the `onLine` of `attachScriptHost`. The lines of the task process (its standard output and error) go to the `onLine` of `startScriptHost`.
+- At the start and at each load of the scripts, the script process writes one line for each script that has a task on `time/advance`: `the script <name> runs a task at each tick of time/advance`. The line goes to the `onLine` of `startScriptHost`.
+- When the task process ends during a task, the entry of the task is `failed` with `The task process ended (<exit code or signal>).`, and `fault` of the part `update` stays `null`. A `store/set-field` with a handler of `changed` applies in its call limit while a task waits.
+- `close()` of the host closes the script process and the task process.
+
+`host-tasks.test.ts` and `host-permissions.test.ts` test these with a real host, a hub, and the fake image service. The test of the network grant skips on Node.js 24 with the reason `Node.js 24 has no network permission.`
 
 ## The task process
 
@@ -323,7 +337,8 @@ await tasks.close()
 
 - `execute` is a `TaskExecutor` of `@thrashplay/wishem-update`. It starts the process at its first call and never rejects. The outcome is `{ result }` or `{ error }`.
 - The process runs `dist/task-process-entry.js` with `scriptProcessOptions(folder, { link: false, net: true })`: the permission model, the read paths of the scripts folder, no write, no child process, no worker thread, no variable, and `--allow-net` on Node.js 25 or later. It serves no link and has no connection to the hub. It gets only the task request and a byte channel to its parent. The options `entry`, `args`, and `execArgv` replace the entry, its arguments, and its flags.
-- The messages on the IPC channel are `ToTaskProcess` (`run`, `stop`, `bytes-answer`) and `FromTaskProcess` (`progress`, `bytes-put`, `bytes-get`, `done`). The parent does each `bytes-put` and `bytes-get` with the services of the option `bytes`. The child side is `serveTasks(load)`.
+- The option `targets` lists the IDs of the target stores of the construct. The parent sends them to the process in the message `init` before the first task, and `serveTasks` gives them to `runTask`, so `context.ref` gives the same result as in the construct.
+- The messages on the IPC channel are `ToTaskProcess` (`init`, `run`, `stop`, `bytes-answer`) and `FromTaskProcess` (`progress`, `bytes-put`, `bytes-get`, `done`). The parent does each `bytes-put` and `bytes-get` with the services of the option `bytes`. A put of more than 32 MiB gives the error `The bytes are larger than 32 MiB.` The child side is `serveTasks(load)`.
 - `serveTasks` keeps each loaded `ScriptSet` by its digest. For a digest that it does not hold, it calls `load`. When the set has another digest, the task fails with `The code of the script <name> changed before the task ran.`
 - A `stop` aborts the signal of the task. When the process gives no `done` in `stopMs` (default 5000), the parent kills it with `SIGKILL`.
 - When the process ends, each open task fails with `The task process ended (<exit code or signal>).`, and the next task starts a new process. `close` kills the process and resolves when it has ended.

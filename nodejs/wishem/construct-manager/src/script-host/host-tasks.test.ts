@@ -1,10 +1,25 @@
-import { rm } from 'node:fs/promises'
+import { rm, writeFile } from 'node:fs/promises'
+import { join } from 'node:path'
+import { storeInputs } from '@thrashplay/wishem-core'
+import { FAKE_IMAGE_PATH, FAKE_PNG, startFakeImageService } from '@thrashplay/wishem-fake-image-service'
+import type { FakeImageService } from '@thrashplay/wishem-fake-image-service'
 import { InputRefusedError } from '@thrashplay/wishem-hub'
-import type { TaskEntry, TasksPart } from '@thrashplay/wishem-update'
+import type { Hub, Port } from '@thrashplay/wishem-hub'
+import type { TaskBytes } from '@thrashplay/wishem-scripts'
+import type { TaskEntry, TasksPart, UpdatePart } from '@thrashplay/wishem-update'
 import { afterEach, describe, expect, it } from 'vitest'
+import {
+  TITLE,
+  RENAMES,
+  makeModel,
+  makeScripts as makeBarScripts,
+  startWorkbench,
+  untilApplied,
+} from './attach-test-support.js'
+import type { Workbench } from './attach-test-support.js'
 import { startScriptHost } from './host.js'
 import type { ScriptHost } from './host.js'
-import { C1, E1, MODEL, input, makeScripts, send, untilNone } from './host-test-support.js'
+import { C1, E1, MODEL, input, makeScripts, processesOf, send, untilNone } from './host-test-support.js'
 
 /** A task is a function with the registry symbol `wishem.task`. */
 const CODE = `
@@ -78,4 +93,239 @@ describe('the part tasks in the workbench script process', () => {
     expect(applied.taskResult).toEqual({ seq: entry.seq, component: C1, error: null })
     expect(applied.writes).toMatchObject([{ type: 'set-field', payload: { component: C1, value: 'made' } }])
   }, 60_000)
+})
+
+const KEY = 'fake-key-5f2c'
+const major = Number(process.versions.node.split('.')[0])
+const TEST_MS = 40_000
+const WAIT_MS = 15_000
+const HOOK_MS = 30_000
+
+/** A fake byte service of the workbench construct: `put` keeps the data under a fixed hash. */
+const fakeBytes = (puts: Uint8Array[] = []): TaskBytes => ({
+  put: (data) => {
+    puts.push(data)
+    return Promise.resolve(`sha256-fake-${puts.length}`)
+  },
+  get: () => Promise.resolve(undefined),
+})
+
+/** The scripts of the tasks. `url` is the image service. */
+const taskScripts = (url: string): string => `
+const task = (handler) => Object.assign(handler, { [Symbol.for('wishem.task')]: { timeLimit: 20 } })
+const fetchImage = async (bytes, signal) => {
+  const response = await fetch(${JSON.stringify(`${url}${FAKE_IMAGE_PATH}`)}, {
+    method: 'POST',
+    signal,
+    headers: { authorization: 'Bearer ${KEY}', 'content-type': 'application/json' },
+    body: JSON.stringify({ description: 'a slime', image_size: { width: 32, height: 32 } }),
+  })
+  const body = await response.json()
+  const data = Buffer.from(body.image.base64.split(',')[1], 'base64')
+  return bytes.put(new Uint8Array(data), 'image/png')
+}
+export default {
+  changed: (props) => ({ renames: (props.renames ?? 0) + 1 }),
+  generate: task(async (_props, { bytes, signal }) => ({ title: await fetchImage(bytes, signal) })),
+  start: task(async (_props, { bytes }) => ({ title: await bytes.put(new Uint8Array([7]), 'application/octet-stream') })),
+}
+`
+
+const taskScriptsNoStart = (url: string): string => taskScripts(url).replace(/ {2}start: task[^\n]*\n/, '')
+
+/** A promise that the test resolves by hand. */
+const deferred = <T = void>() => {
+  let resolve: (value: T) => void = () => undefined
+  const promise = new Promise<T>((done) => {
+    resolve = done
+  })
+  return { promise, resolve }
+}
+
+describe('the workbench tasks of the script host', () => {
+  const benches: Workbench[] = []
+  const folders: string[] = []
+  const scriptFolders: string[] = []
+  let service: FakeImageService | undefined
+
+  const open = async (code: (url: string) => string, taskBytes: () => Promise<TaskBytes>, lines: string[] = []) => {
+    service = await startFakeImageService({ key: KEY })
+    const scripts = await makeBarScripts(code(service.url))
+    const model = await makeModel()
+    scriptFolders.push(scripts)
+    folders.push(scripts, model)
+    const bench = await startWorkbench({
+      scripts,
+      model,
+      tasks: true,
+      host: { taskBytes },
+      onLine: (line) => lines.push(line),
+    })
+    benches.push(bench)
+    const client = bench.construct.hub.attach({ id: 'client', kind: 'input' })
+    return { bench, client, scripts, hub: bench.construct.hub }
+  }
+
+  const entryOf = (hub: Hub) => (hub.read().tasks as TasksPart | undefined)?.[C1]
+  const fieldOf = (reader: Port | Hub, field: string): unknown =>
+    (reader.read().store as { entities: { components: { fields: Record<string, unknown> }[] }[] }).entities[0]
+      ?.components[0]?.fields[field]
+  const results = (hub: Hub) => hub.record().filter((recorded) => recorded.type === 'tasks/result')
+  const generate = (client: Port) =>
+    client.submit({ type: 'update/send', payload: { component: C1, name: 'generate' } })
+
+  afterEach(async () => {
+    try {
+      service?.release()
+      for (const bench of benches.splice(0)) {
+        await bench.construct.close()
+        await bench.host.close()
+      }
+      await service?.close()
+      service = undefined
+      for (const folder of scriptFolders) {
+        expect(await untilNone(folder, 9000)).toEqual([])
+      }
+    } finally {
+      for (const folder of scriptFolders.splice(0)) {
+        for (const pid of processesOf(folder)) {
+          try {
+            process.kill(pid, 'SIGKILL')
+          } catch {
+            // The process is gone.
+          }
+        }
+      }
+      for (const folder of folders.splice(0)) {
+        await rm(folder, { recursive: true, force: true })
+      }
+    }
+  }, HOOK_MS)
+
+  it(
+    'runs a task that fetches from the service and puts the hash that the byte service gives',
+    async () => {
+      const lines: string[] = []
+      const puts: Uint8Array[] = []
+      const { hub, client } = await open(taskScriptsNoStart, () => Promise.resolve(fakeBytes(puts)), lines)
+      expect((await generate(client)).ok).toBe(true)
+      await untilApplied(hub, (recorded) => recorded.type === 'tasks/result', WAIT_MS)
+      expect(fieldOf(hub, TITLE)).toBe('sha256-fake-1')
+      expect(entryOf(hub)).toMatchObject({ status: 'idle', error: null })
+      expect(service?.requests()).toHaveLength(1)
+      expect(Buffer.from(puts[0] ?? []).equals(Buffer.from(FAKE_PNG))).toBe(true)
+      expect(lines).toContain(`wishem: the task generate of ${C1} started`)
+      expect(lines).toContain(`wishem: the task generate of ${C1} ended`)
+    },
+    TEST_MS,
+  )
+
+  it(
+    'runs a task on start one time, and the put waits until taskBytes resolves after the start',
+    async () => {
+      const gate = deferred<TaskBytes>()
+      const puts: Uint8Array[] = []
+      const { hub } = await open(taskScripts, () => gate.promise)
+      expect(entryOf(hub)).toMatchObject({ status: 'working', event: { type: 'start' } })
+      expect(fieldOf(hub, TITLE)).toBe('T1')
+      gate.resolve(fakeBytes(puts))
+      await untilApplied(hub, (recorded) => recorded.type === 'tasks/result', WAIT_MS)
+      expect(entryOf(hub)).toMatchObject({ status: 'idle', error: null })
+      expect(fieldOf(hub, TITLE)).toBe('sha256-fake-1')
+      expect(puts).toHaveLength(1)
+      expect(results(hub)).toHaveLength(1)
+    },
+    TEST_MS,
+  )
+
+  it(
+    'applies a store/set-field with a handler of changed in its call limit while a task waits for the service',
+    async () => {
+      const { hub, client } = await open(taskScriptsNoStart, () => Promise.resolve(fakeBytes()))
+      service?.hold()
+      const arrived = service?.nextRequest()
+      expect((await generate(client)).ok).toBe(true)
+      await arrived
+      expect(entryOf(hub)).toMatchObject({ status: 'working' })
+
+      const set = await client.submit(storeInputs().setField({ component: C1, field: TITLE, value: 'T2' }))
+      expect(set.ok).toBe(true)
+      expect(fieldOf(hub, TITLE)).toBe('T2')
+      expect(fieldOf(hub, RENAMES)).toBe(1)
+      expect((hub.read().update as UpdatePart).fault).toBeNull()
+      expect(results(hub)).toHaveLength(0)
+      expect(entryOf(hub)).toMatchObject({ status: 'working' })
+
+      service?.release()
+      await untilApplied(hub, (recorded) => recorded.type === 'tasks/result', WAIT_MS)
+      expect(entryOf(hub)).toMatchObject({ status: 'idle', error: null })
+      expect(fieldOf(hub, TITLE)).toBe('sha256-fake-1')
+    },
+    TEST_MS,
+  )
+
+  it(
+    'fails the task and keeps the fault null when the task process ends during the task',
+    async () => {
+      const { hub, client, scripts, bench } = await open(taskScriptsNoStart, () => Promise.resolve(fakeBytes()))
+      service?.hold()
+      const arrived = service?.nextRequest()
+      expect((await generate(client)).ok).toBe(true)
+      await arrived
+      const pids = processesOf(`task-process-entry.js ${scripts}`)
+      expect(pids).toHaveLength(1)
+      for (const pid of pids) {
+        process.kill(pid, 'SIGKILL')
+      }
+      await untilApplied(hub, (recorded) => recorded.type === 'tasks/result', WAIT_MS)
+      expect(entryOf(hub)).toMatchObject({ status: 'failed', error: 'The task process ended (SIGKILL).' })
+      expect((hub.read().update as UpdatePart).fault).toBeNull()
+      expect(bench.host.state).toBe('running')
+    },
+    TEST_MS,
+  )
+})
+
+describe('the task warnings of the workbench script process', () => {
+  it(
+    'prints a line for a task on time/advance at the start and at each load, as a line of the script process',
+    async () => {
+      const code = `
+const task = (handler) => Object.assign(handler, { [Symbol.for('wishem.task')]: { timeLimit: 5 } })
+export default { 'time/advance': task(async () => ({ title: 'tick' })) }
+`
+      const folder = await makeBarScripts(code)
+      const lines: string[] = []
+      const second = deferred()
+      const warning = 'the script AppBar runs a task at each tick of time/advance'
+      const host = await startScriptHost({
+        folder,
+        quietMs: 20,
+        onLine: (line) => {
+          lines.push(line)
+          if (lines.filter((candidate) => candidate === warning).length === 2) {
+            second.resolve()
+          }
+        },
+      })
+      try {
+        expect(lines.filter((line) => line === warning)).toHaveLength(1)
+        await writeFile(join(folder, 'AppBar.ts'), `${code}\n// changed\n`)
+        await Promise.race([
+          second.promise,
+          new Promise((_resolve, reject) => {
+            setTimeout(() => {
+              reject(new Error('no second line'))
+            }, 15_000)
+          }),
+        ])
+        expect(lines.filter((line) => line === warning)).toHaveLength(2)
+      } finally {
+        await host.close()
+        expect(await untilNone(folder, 9000)).toEqual([])
+        await rm(folder, { recursive: true, force: true })
+      }
+    },
+    TEST_MS,
+  )
 })
