@@ -276,6 +276,37 @@ describe('the part tasks', () => {
     expect(next[C1]).not.toHaveProperty('component')
   })
 
+  describe('a result of the update part for an entry that it does not match', () => {
+    const held: TasksPart = createTasks({ inputs: ['store/set-field'] }).apply({}, recorded(5), withMarks([mark(5)]))
+    const withOutcome = (taskResult: { seq: number; component: string; error: string | null }): ApplyContext => ({
+      read: () => ({ [UPDATE_ID]: { marks: [], taskResult } }),
+    })
+
+    it('leaves the working entry as it is for a result of another component', () => {
+      const tasks = createTasks({ inputs: [] })
+
+      expect(tasks.apply(held, recorded(6, TASKS_RESULT), withOutcome({ seq: 5, component: C2, error: 'bad' }))).toBe(
+        held,
+      )
+    })
+
+    it('leaves the working entry as it is for a result of another seq', () => {
+      const tasks = createTasks({ inputs: [] })
+
+      expect(tasks.apply(held, recorded(6, TASKS_RESULT), withOutcome({ seq: 4, component: C1, error: 'bad' }))).toBe(
+        held,
+      )
+    })
+
+    it('ends the working entry for a result of its component and seq', () => {
+      const tasks = createTasks({ inputs: [] })
+
+      expect(
+        tasks.apply(held, recorded(6, TASKS_RESULT), withOutcome({ seq: 5, component: C1, error: 'bad' }))[C1],
+      ).toMatchObject({ status: 'failed', error: 'bad' })
+    })
+  })
+
   it('declares the inputs of the update subsystem and the four inputs of a task', () => {
     const tasks = createTasks({ inputs: ['store/set-field', TASKS_RESULT] })
     expect(tasks.id).toBe('tasks')
