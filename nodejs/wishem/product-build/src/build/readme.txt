@@ -8,11 +8,20 @@ Run the product:
 
 Then open http://127.0.0.1:4770/ in a web browser. Press Ctrl+C to stop.
 
+How the time starts:
+
+  A build with a page waits for the player. The terminal shows "wishem: the game waits for Start on the page".
+  Press Start on the page. The time then runs.
+  construct.mjs pauses the time when the last page closes. A new page shows Resume.
+  With --godot, or with no page, the time runs at once, and construct.mjs does not pause it.
+
 Options:
 
   --port <number>   Listen on this port. Default 4770. Use 0 to let the system select a port.
-  --paused          Start with the time stopped.
-  --godot <path>    Start the Godot application of this build with the Godot program at <path>.
+  --paused          Start with the time stopped. A build with a page waits for Start on the page.
+                    A build with no page, or with --godot, waits for a client of the link to start the time.
+  --godot <path> [-- <godot argument>...]
+                    Start the Godot application of this build with the Godot program at <path>.
                     The build needs Godot 4.7.2 and the file godot/product.pck.
                     Arguments after -- go to Godot.
 

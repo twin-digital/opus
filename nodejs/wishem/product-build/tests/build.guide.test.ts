@@ -14,6 +14,7 @@ import {
   EDIT_COLOR,
   openClient,
   RED,
+  sleep,
   start,
   tempFolder,
   waitFor,
@@ -24,6 +25,9 @@ import type { Client } from './support.ts'
 const BUILD_MS = 90_000
 const WAIT_MS = 20_000
 const COLOR_ID = 'fld_694d6cb2-97e8-444e-961e-aa76744837fb'
+const PLAYER_LINE = 'wishem: the game waits for Start on the page'
+const PAUSED_LINE = 'wishem: the time of the product starts paused'
+const NO_TICK_MS = 1500
 
 after(cleanup)
 
@@ -88,8 +92,13 @@ await test('the build and the run of the sample product', { timeout: 240_000 }, 
     const root = join(run, 'sample-product')
     const first = start(process.execPath, ['run.mjs', '--port', '0'], root)
     const found = await waitFor('the link line', () => addresses(first.lines), WAIT_MS)
-    assert.equal(first.lines.length, 4, first.lines.join('\n'))
-    assert.deepEqual(first.lines.slice(0, 2), ['wishem: product sample-product', 'wishem: 4 component types, 1 entity'])
+    assert.equal(first.lines.length, 5, first.lines.join('\n'))
+    assert.deepEqual(first.lines.slice(0, 3), [
+      'wishem: product sample-product',
+      'wishem: 4 component types, 1 entity',
+      PLAYER_LINE,
+    ])
+    assert.match(first.lines[3], /^wishem: page at /)
     const port = new URL(found.link).port
     assert.equal(new URL(found.page).port, port, 'the page and the link have one port')
 
@@ -120,8 +129,12 @@ await test('the build and the run of the sample product', { timeout: 240_000 }, 
     clients.push(client)
     const picture = await waitFor('the first picture', () => client.picture(), WAIT_MS)
     assert.match(picture.color, /^#[0-9a-f]{6}$/)
+    // A build with a page waits for the player: with no input, no tick comes.
+    await sleep(NO_TICK_MS)
+    assert.equal(client.picture().ticks, 0)
     const paused = start(process.execPath, ['run.mjs', '--port', '0', '--paused'], root)
     const pausedLink = await waitFor('the paused link line', () => addresses(paused.lines), WAIT_MS)
+    assert.deepEqual(paused.lines.slice(2, 4), [PAUSED_LINE, PLAYER_LINE])
     const pausedClient = await openClient(pausedLink.link)
     clients.push(pausedClient)
     assert.deepEqual(
@@ -159,11 +172,7 @@ await test('the build and the run of the sample product', { timeout: 240_000 }, 
     }
     await writeFile(statePath, JSON.stringify(state))
     const edited = start(process.execPath, ['run.mjs', '--port', port, '--paused'], root)
-    await waitFor(
-      'the line of the paused time',
-      () => edited.lines.find((l) => l === 'wishem: the time of the product starts paused'),
-      WAIT_MS,
-    )
+    await waitFor('the line of the paused time', () => edited.lines.find((l) => l === PAUSED_LINE), WAIT_MS)
     const editedLink = await waitFor('the link line', () => addresses(edited.lines), WAIT_MS)
     assert.equal(new URL(editedLink.link).port, port, 'the same port')
     const editedClient = await openClient(editedLink.link)

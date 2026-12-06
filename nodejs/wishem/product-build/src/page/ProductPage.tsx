@@ -2,7 +2,9 @@ import { connectLink } from '@thrashplay/wishem-hub'
 import type { Port, WebSocketLike } from '@thrashplay/wishem-hub'
 import { Renderer } from '@thrashplay/wishem-renderer-react'
 import type { ViewTable } from '@thrashplay/wishem-renderer-react'
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
+import type { KeyboardEvent } from 'react'
+import { PAGE_INPUT_SUFFIX, PAGE_PREFIX, PAGE_VIEW_SUFFIX } from '../link-ids.js'
 
 export interface ProductPageProps {
   /** For example `ws://127.0.0.1:4770/link`. */
@@ -27,9 +29,50 @@ const STATUS_TEXT = {
   down: 'No link. The page tries again.',
 } as const
 
-/** Draws the part `store` of the hub with the views of the product, and shows the state of the link. */
+const FAULT_TEXT = 'The game stopped because a script failed. See the terminal of run.mjs.'
+
+const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null
+
+/**
+ * Reads one value of the joined state of a port, and draws again when the value changes.
+ */
+const useJoined = <T,>(port: Port | undefined, select: (joined: Record<string, unknown>) => T): T =>
+  useSyncExternalStore(
+    (listener) => port?.subscribe(listener) ?? (() => undefined),
+    () => select(port ? (port.read() as Record<string, unknown>) : {}),
+  )
+
+/**
+ * `running` of the part `time`, or `undefined` when the state has no part `time`.
+ */
+const runningOf = (joined: Record<string, unknown>) =>
+  isRecord(joined.time) && typeof joined.time.running === 'boolean' ? joined.time.running : undefined
+
+/**
+ * `ticks` of the part `time`, or 0.
+ */
+const ticksOf = (joined: Record<string, unknown>) =>
+  isRecord(joined.time) && typeof joined.time.ticks === 'number' ? joined.time.ticks : 0
+
+/**
+ * True when the part `update` holds a fault.
+ */
+const hasFault = (joined: Record<string, unknown>) =>
+  isRecord(joined.update) && joined.update.fault !== null && joined.update.fault !== undefined
+
+const refusalText = (reason: string) => `The game did not start: ${reason}`
+
+/**
+ * Draws the part `store` of the hub with the views of the product, shows the state of the link, and shows the start control while the time is paused.
+ */
 export const ProductPage = ({ url, createSocket, views, firstDelayMs, maxDelayMs }: ProductPageProps) => {
   const [state, setState] = useState<PageState>({ status: 'connecting', ports: undefined })
+  const [pending, setPending] = useState(false)
+  const [refusal, setRefusal] = useState('')
+  const sending = useRef(false)
+  const startButton = useRef<HTMLButtonElement>(null)
+  const rootViews = useRef<HTMLDivElement>(null)
+  const covered = useRef(false)
 
   useEffect(() => {
     const client = connectLink({
@@ -38,8 +81,8 @@ export const ProductPage = ({ url, createSocket, views, firstDelayMs, maxDelayMs
       firstDelayMs,
       maxDelayMs,
       subsystems: [
-        { prefix: 'product-page', suffix: '-view', kind: 'output' },
-        { prefix: 'product-page', suffix: '-input', kind: 'input' },
+        { prefix: PAGE_PREFIX, suffix: PAGE_VIEW_SUFFIX, kind: 'output' },
+        { prefix: PAGE_PREFIX, suffix: PAGE_INPUT_SUFFIX, kind: 'input' },
       ],
       onLink: ([output, input]) => {
         setState({ status: 'linked', ports: { output, input } })
@@ -59,13 +102,88 @@ export const ProductPage = ({ url, createSocket, views, firstDelayMs, maxDelayMs
     }
   }, [url, createSocket, firstDelayMs, maxDelayMs])
 
+  const running = useJoined(state.ports?.output, runningOf)
+  const ticks = useJoined(state.ports?.output, ticksOf)
+  const fault = useJoined(state.ports?.output, hasFault)
+  const showCover = state.status === 'linked' && running === false && !fault
+
+  // The button takes the focus with the cover. The views take it when the cover goes and the focus is lost.
+  useEffect(() => {
+    if (showCover) {
+      startButton.current?.focus()
+    } else if (covered.current && (document.activeElement === document.body || document.activeElement === null)) {
+      rootViews.current?.focus()
+    }
+    covered.current = showCover
+  }, [showCover])
+
+  useEffect(() => {
+    if (running !== false) {
+      setRefusal('')
+    }
+  }, [running])
+
+  const start = () => {
+    if (sending.current || !state.ports) {
+      return
+    }
+    sending.current = true
+    setPending(true)
+    setRefusal('')
+    state.ports.input
+      .submit({ type: 'time/set-running', payload: { running: true } })
+      .then((result) => {
+        if (!result.ok) {
+          setRefusal(refusalText(result.problems[0]?.message ?? result.reason))
+        }
+      })
+      .catch((error: unknown) => {
+        setRefusal(refusalText(error instanceof Error ? error.message : String(error)))
+      })
+      .finally(() => {
+        sending.current = false
+        setPending(false)
+      })
+  }
+
+  const stopKey = (event: KeyboardEvent) => {
+    event.stopPropagation()
+  }
+
+  let statusText: string = STATUS_TEXT[state.status]
+  if (state.status === 'linked') {
+    statusText = fault ? FAULT_TEXT : refusal
+  }
+
   return (
     <>
-      <div id='root-views'>
-        {state.ports && <Renderer port={state.ports.output} views={views} input={state.ports.input} />}
+      <div id='game'>
+        {showCover && (
+          <div
+            className='start-cover'
+            onMouseDown={(event) => {
+              event.preventDefault()
+            }}
+          >
+            <button
+              type='button'
+              id='start'
+              ref={startButton}
+              disabled={pending}
+              onClick={start}
+              onKeyDown={stopKey}
+              onKeyUp={stopKey}
+            >
+              {ticks > 0 ? 'Resume' : 'Start'}
+            </button>
+          </div>
+        )}
+        <div id='root-views' ref={rootViews} tabIndex={-1} inert={showCover}>
+          {state.ports && <Renderer port={state.ports.output} views={views} input={state.ports.input} />}
+        </div>
       </div>
       <p id='status' role='status'>
-        {STATUS_TEXT[state.status]}
+        {statusText}
       </p>
     </>
   )
