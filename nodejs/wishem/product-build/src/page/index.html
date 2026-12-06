@@ -16,6 +16,43 @@
         display: flex;
         flex-wrap: wrap;
       }
+      #game {
+        position: relative;
+        width: fit-content;
+        max-width: 100%;
+      }
+      #root-views:focus {
+        outline: none;
+      }
+      .start-cover {
+        position: absolute;
+        inset: 0;
+        z-index: 1;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        min-height: 120px;
+        background: color-mix(in srgb, Canvas 55%, transparent);
+      }
+      #start {
+        min-width: 44px;
+        min-height: 44px;
+        padding: 8px 24px;
+        font: 600 1.25rem system-ui;
+        color: ButtonText;
+        background: ButtonFace;
+        border: 2px solid ButtonBorder;
+        border-radius: 6px;
+        cursor: pointer;
+      }
+      #start:focus-visible {
+        outline: 3px solid Highlight;
+        outline-offset: 2px;
+      }
+      #start:disabled {
+        color: GrayText;
+        cursor: default;
+      }
       #status {
         margin: 8px;
       }
