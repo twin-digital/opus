@@ -31,3 +31,9 @@ T6-I3 | I | 8 product-build tests list the parts without tasks | fixed | fixer: 
 T6-M1 | M | the launcher task process gets no targets and no test can see it | rejected | a product has no target store; no break can be tested
 T6-M2 | M | no test with a workbench hub and none with two constructs | fixed | fixer: two tests; the workbench hub test has no small break (relay has no hub)
 T6-M3 | M | plan unclear on limit of task-bytes-add and the answer name | fixed | design names task-bytes-answer and answerMs; the lead may check the reading
+T7-I1 | I | no test of execArgv in startTaskProcess used by the run.mjs bundle | fixed | fixer: task-process.execargv.test.ts, break shown
+T7-I2 | I | build-product test allows hub/src/names.ts in run.mjs, spec says no hub module | escalated | plan question: spec and README say run.mjs loads no hub module; the lead decides
+T7-I3 | I | findProjectModule refuses the scripts package root entry in an installed layout | escalated | real fault: both the .pnpm path and the node_modules symlink path are refused; snippet t7-i3-snippet.txt; the lead decides the fix
+T7-M1 | M | README line of allowed construct-manager modules is stale | fixed | README matches module-check.ts
+T7-M2 | M | entry of a build put has no width or height | deferred | follow-up: plan question, spec and D9 do not require them; the lead decides
+T7-M3 | M | docs-check expects old card text of construct-manager | fixed | expectation updated; render.mjs --check passes
