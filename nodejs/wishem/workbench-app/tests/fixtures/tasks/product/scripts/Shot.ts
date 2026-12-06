@@ -1,11 +1,15 @@
 // A task is a function with the registry key of `@thrashplay/wishem-scripts`, so the file has no import.
 interface Props {
   readonly service: string | undefined
+  readonly image: string | undefined
 }
 
 interface Context {
   readonly signal: AbortSignal
-  readonly bytes: { put(data: Uint8Array, mediaType: string): Promise<string> }
+  readonly bytes: {
+    put(data: Uint8Array, mediaType: string): Promise<string>
+    get(hash: string): Promise<Uint8Array | undefined>
+  }
 }
 
 const task = (handler: (props: Props, context: Context) => unknown) =>
@@ -14,6 +18,10 @@ const task = (handler: (props: Props, context: Context) => unknown) =>
 const BODY = { description: 'a slime', image_size: { width: 32, height: 32 } }
 
 export default {
+  // Reads the bytes of `image` and writes their length as the text of `service`, which proves the read.
+  read: task(async ({ image }, { bytes }) => ({
+    service: `read ${String((await bytes.get(image ?? ''))?.length ?? -1)}`,
+  })),
   generate: task(async ({ service }, { signal, bytes }) => {
     const response = await fetch(service ?? '', {
       method: 'POST',

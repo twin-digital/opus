@@ -9,7 +9,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { constructInputs } from '@thrashplay/wishem-construct-manager'
 import type { ConstructList } from '@thrashplay/wishem-construct-manager'
 import { storeInputs } from '@thrashplay/wishem-core'
-import { FAKE_IMAGE_PATH, FAKE_PNG_HASH, startFakeImageService } from '@thrashplay/wishem-fake-image-service'
+import { FAKE_IMAGE_PATH, FAKE_PNG, FAKE_PNG_HASH, startFakeImageService } from '@thrashplay/wishem-fake-image-service'
 import type { FakeImageService } from '@thrashplay/wishem-fake-image-service'
 import { connectLink, hubInputs } from '@thrashplay/wishem-hub'
 import type { HubEvent, Port, RecordedInput, SubmitResult } from '@thrashplay/wishem-hub'
@@ -227,6 +227,14 @@ describe('the test guide: the tasks of the workbench and of a product construct'
       await lineWhen(started('start', C_GENERATOR), 1, TASK_MS)
       await lineWhen(ended('start', C_GENERATOR), 1, TASK_MS)
       const hub = await open(workbench.linkUrl)
+      const hubInputsSeen: RecordedInput[] = []
+      closers.push(
+        hub.subscribe((event: HubEvent) => {
+          if (event.type === 'applied') {
+            hubInputsSeen.push(event.input)
+          }
+        }),
+      )
       expect(countOf(started('start', C_GENERATOR))).toBe(1)
       expect(countOf(ended('start', C_GENERATOR))).toBe(1)
       expect(lines.filter((line) => line.includes('ExperimentalWarning'))).toEqual([])
@@ -242,7 +250,17 @@ describe('the test guide: the tasks of the workbench and of a product construct'
       await stateWhen(hub, () => fieldOf(hub, C_GENERATOR, F_IMAGE) === H2, 'the image is H2', TASK_MS)
       expect(countOf(started('generate', C_GENERATOR))).toBe(1)
       expect(service.requests().map((request) => request.status)).toEqual([200])
+      // A put of a task of the workbench goes to each store of the construct: the workbench and the product.
       expect(existsSync(join(model, '.wishem', 'blobs', H2))).toBe(true)
+      expect(existsSync(join(product, '.wishem', 'blobs', H2))).toBe(true)
+      // A task reads the stored bytes with `bytes.get`: the field holds their length.
+      expect((await send(hub, C_GENERATOR, 'read')).ok).toBe(true)
+      await stateWhen(
+        hub,
+        () => fieldOf(hub, C_GENERATOR, F_STARTED_AT) === FAKE_PNG.length,
+        'the task read the bytes',
+        TASK_MS,
+      )
 
       // Step 5: a second send of a working task is refused. The service is held, so the task still works.
       service.hold()
@@ -259,6 +277,8 @@ describe('the test guide: the tasks of the workbench and of a product construct'
 
       // Step 6: stop a task that waits for the service. The field `image` keeps its hash.
       service.hold()
+      // A late write of the stopped task would show another hash.
+      service.failNext(200, { image: { base64: `data:image/png;base64,${Buffer.from('other').toString('base64')}` } })
       const waited = service.nextRequest()
       expect((await send(hub, C_GENERATOR, 'generate')).ok).toBe(true)
       await within(waited, 'the request of the third task', TASK_MS)
@@ -268,14 +288,28 @@ describe('the test guide: the tasks of the workbench and of a product construct'
       expect(tasksOf(hub)[C_GENERATOR]).toMatchObject({ status: 'failed', error: 'The task was stopped.' })
       expect(fieldOf(hub, C_GENERATOR, F_IMAGE)).toBe(H2)
       service.release()
+      // Step 7 checks that the held answer does not write.
 
       // Step 7: a status that is not 200 fails the task, and the hub holds no fault.
       expect((await setField(hub, C_GENERATOR, F_SERVICE, `${service.url}/missing`)).ok).toBe(true)
       expect((await send(hub, C_GENERATOR, 'generate')).ok).toBe(true)
       await lineWhen(`wishem: the task generate of ${C_GENERATOR} failed: The service answered 404.`, 1, TASK_MS)
+      await stateWhen(
+        hub,
+        () => tasksOf(hub)[C_GENERATOR]?.error === 'The service answered 404.',
+        'the entry holds the error of the status',
+        TASK_MS,
+      )
+      expect(tasksOf(hub)[C_GENERATOR]).toMatchObject({ status: 'failed', error: 'The service answered 404.' })
       expect(faultOf(hub)).toBeNull()
       expect((await setField(hub, C_GENERATOR, F_SERVICE, url)).ok).toBe(true)
       expect(fieldOf(hub, C_GENERATOR, F_SERVICE)).toBe(url)
+      // A task with a put follows the held answer of the stopped task, which did not write: the field keeps its hash.
+      expect((await send(hub, C_GENERATOR, 'generate')).ok).toBe(true)
+      await lineWhen(ended('generate', C_GENERATOR), 3, TASK_MS)
+      expect(fieldOf(hub, C_GENERATOR, F_IMAGE)).toBe(H2)
+      const hashesSeen = new Set(JSON.stringify(hubInputsSeen).match(/sha256-[0-9a-f]{64}/g))
+      expect([...hashesSeen].filter((hash) => hash !== H1 && hash !== H2)).toEqual([])
       const logLength = service.requests().length
 
       // Step 8: the product construct. Its task puts `H2` in the hidden store of the product model folder.
@@ -308,6 +342,15 @@ describe('the test guide: the tasks of the workbench and of a product construct'
       expect(tasksOf(stage)[C_SHOT]?.status).toBe('idle')
       expect(existsSync(join(product, '.wishem', 'blobs', H2))).toBe(true)
       expect(service.requests()).toHaveLength(logLength + 1)
+      // The task of the product construct reads the bytes with `bytes.get`: the field holds their length.
+      expect((await send(stage, C_SHOT, 'read')).ok).toBe(true)
+      await stateWhen(
+        stage,
+        () => fieldOf(stage, C_SHOT, F_SHOT_SERVICE) === `read ${String(FAKE_PNG.length)}`,
+        'the task of Shot read the bytes',
+        TASK_MS,
+      )
+      expect((await setField(stage, C_SHOT, F_SHOT_SERVICE, url)).ok).toBe(true)
 
       // Step 9: step back to the `bytes/add` input, which comes after the mark and before the result.
       const add = events.find((input) => input.type === 'bytes/add')
@@ -330,7 +373,14 @@ describe('the test guide: the tasks of the workbench and of a product construct'
       )
       expect(fieldOf(stage, C_SHOT, F_SHOT_IMAGE)).toBe(H1)
       expect(events.some((input) => input.type === 'tasks/interrupt')).toBe(true)
-      expect(service.requests()).toHaveLength(requests)
+      // A probe task follows. A second run of the stopped task would send its request before the probe request.
+      service.hold()
+      const probed = service.nextRequest()
+      expect((await send(stage, C_SHOT, 'generate')).ok).toBe(true)
+      await within(probed, 'the request of the probe task', TASK_MS)
+      service.release()
+      await stateWhen(stage, () => fieldOf(stage, C_SHOT, F_SHOT_IMAGE) === H2, 'the probe task ended', TASK_MS)
+      expect(service.requests()).toHaveLength(requests + 1)
     },
   )
 })
