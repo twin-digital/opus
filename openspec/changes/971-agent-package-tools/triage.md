@@ -30,3 +30,6 @@ T5-M3 | M | Callout uses break-words, design says break-all | rejected | break-w
 T6-M1 | M | designer guide lacks the call limit of 4 minutes | fixed | sentence added (text only)
 T6-M2 | M | no #967 blueprint item exists in the docs to set | deferred | follow-up (lead: #967 text is in the issue only)
 T6-M3 | M | glossary status Proposed and agent/ask names | deferred | follow-up (lead: confirm status; spec gives none)
+T7-I1 | I | fake-claude cut at 2000 and parallel flag untested | fixed | tests pin the cut, the overlap and each field; fail when broken
+T7-M1 | M | step 9 restored version equals the current version | fixed | setup has a request of version 2.0.0; test fails when equal
+T7-M2 | M | step 12 call limit 1000 ms equals the expected time of the view | escalated | plan fault (the limit comes from design.md); lead decides
