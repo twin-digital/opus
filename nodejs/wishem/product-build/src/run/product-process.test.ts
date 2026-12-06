@@ -7,6 +7,7 @@ import type { TimePart } from '@thrashplay/wishem-clock'
 import { ModelError } from '@thrashplay/wishem-core'
 import { openLink, webSocketChannel } from '@thrashplay/wishem-hub'
 import { loadScripts } from '@thrashplay/wishem-scripts/node'
+import { task } from '@thrashplay/wishem-scripts'
 import type { LoadedScript } from '@thrashplay/wishem-scripts'
 import type { HubEvent, RemoteLink } from '@thrashplay/wishem-hub'
 import { afterEach, describe, expect, it } from 'vitest'
@@ -792,10 +793,8 @@ describe('the clock and the scripts of the product process', () => {
 
     it('prints a line for a task on time/advance', { timeout: TEST_MS }, async () => {
       const [count] = await loadScripts(join(SAMPLE, 'scripts'))
-      const handler = Object.assign(() => Promise.resolve(undefined), {
-        [Symbol.for('wishem.task')]: { timeLimit: 30 },
-      })
-      const ticking: LoadedScript = { ...count, name: 'Ticker', handlers: { 'time/advance': handler } }
+      const handler = task(() => Promise.resolve(undefined))
+      const ticking: LoadedScript = { ...count, name: 'Ticker', handlers: { 'time/advance': handler as never } }
 
       const { lines } = await start(await build(), { scripts: [ticking], execute })
 

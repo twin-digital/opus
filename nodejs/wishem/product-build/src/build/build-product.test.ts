@@ -143,7 +143,15 @@ describe('buildProduct', () => {
       .filter((id) => /\/construct-manager\/(?:src|dist)\//.test(id))
       .map((id) => id.replace(/^.*\/construct-manager\/(?:src|dist)\//, ''))
       .sort()
-    expect(manager).toEqual(['ids.ts', 'product-construct.ts'])
+    expect(manager).toEqual([
+      'ids.ts',
+      'process-bytes.ts',
+      'product-construct.ts',
+      'reaper.ts',
+      'script-process.ts',
+      'task-process-child.ts',
+      'task-process.ts',
+    ])
   })
 
   it('holds no module of a script and no module of the hub in run.mjs', async () => {
@@ -151,13 +159,15 @@ describe('buildProduct', () => {
 
     expect(build.modules.run.length).toBeGreaterThan(0)
     expect(build.modules.run.some((id) => id.endsWith('/run/main.ts'))).toBe(true)
-    expect(
-      build.modules.run.filter((id) =>
-        /\/(?:hub|scripts|update|construct-manager|sample-product|core)\/|\/node_modules\/ws\/|\/sample-scripts\//.test(
-          id,
-        ),
-      ),
-    ).toEqual([expect.stringMatching(/\/construct-manager\/(?:src|dist)\/reaper\.(?:ts|js)$/)])
+    const held = (pattern: RegExp) =>
+      build.modules.run
+        .filter((id) => pattern.test(id))
+        .map((id) => id.replace(/^.*\/(?:hub|construct-manager)\/(?:src|dist)\//, ''))
+        .sort()
+    // The task process of run.mjs (`task-process`) holds these modules of construct-manager and no module of the hub itself.
+    expect(held(/\/construct-manager\//)).toEqual(['reaper.ts', 'script-process.ts', 'task-process.ts'])
+    expect(held(/\/hub\//)).toEqual(['names.ts'])
+    expect(held(/\/(?:update|sample-product)\/|\/node_modules\/ws\/|\/sample-scripts\//)).toEqual([])
     expect(run).not.toContain('time/advance')
   })
 
