@@ -47,7 +47,10 @@ const rootEntry = (folder: string): string | undefined => {
   }
 }
 
-/** True for the root entry of the scripts package of the builder, below the `node_modules` of the project. */
+/**
+ * True for the root entry of the scripts package of the builder, below the `node_modules` of the project root.
+ * A copy of the package in another `node_modules` folder is not the package of the builder.
+ */
 const isScriptsRootEntry = (path: string, root: string): boolean => {
   const match = SCRIPTS_PACKAGE.exec(path)
   if (match === null || !isBelow(match[1], join(root, 'node_modules'))) {

@@ -9,9 +9,13 @@ import type { TaskRunner } from '@thrashplay/wishem-update'
  * The task process of `run.mjs` reaches them through the messages `task-bytes-put` and `task-bytes-get`.
  */
 export interface TaskBytesStore {
-  /** The bytes of a hash that a task put, or `undefined`. */
+  /**
+   * The bytes of a hash that a task put, or `undefined`.
+   */
   read(hash: string): Uint8Array | undefined
-  /** Gives the runner that adds the entries, and the reader of the other bytes of the build. */
+  /**
+   * Gives the runner that adds the entries, and the reader of the other bytes of the build.
+   */
   attach(runner: TaskRunner, fallback: ReadBytes): void
   /**
    * Gives the answer to a message `task-bytes-put` or `task-bytes-get` of the parent, as `task-bytes-answer`.
@@ -27,7 +31,9 @@ interface Attached {
 
 const OCTET_STREAM = 'application/octet-stream'
 
-/** The entry of bytes that a task put: the size and the media type of the task. The bundle holds no image reader. */
+/**
+ * The entry of bytes that a task put: the size and the media type of the task. The bundle holds no image reader.
+ */
 const describePut = (data: Uint8Array, mediaType: string): ByteEntry => ({
   mediaType: normalizeMediaType(mediaType) ?? OCTET_STREAM,
   size: data.length,
@@ -36,7 +42,9 @@ const describePut = (data: Uint8Array, mediaType: string): ByteEntry => ({
 const objectOf = (message: unknown): Record<string, unknown> =>
   (typeof message === 'object' && message !== null ? message : {}) as Record<string, unknown>
 
-/** Makes the memory store of the bytes of the tasks of a build. */
+/**
+ * Makes the memory store of the bytes of the tasks of a build.
+ */
 export const createTaskBytes = (): TaskBytesStore => {
   const memory = new Map<string, Uint8Array>()
   let ready: (attached: Attached) => void = () => undefined

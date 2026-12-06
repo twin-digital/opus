@@ -169,7 +169,9 @@ export const isFree = (port: number): Promise<boolean> =>
 export const linkOf = (output: string): string | undefined =>
   /wishem: link at (ws:\/\/127\.0\.0\.1:\d+\/link)/.exec(output)?.[1]
 
-/** The child processes of a running product that run `construct.mjs`, with their arguments. */
+/**
+ * The child processes of a running product that run `construct.mjs`, with their arguments.
+ */
 const constructProcesses = (product: RunningProduct): { pid: number; args: string }[] => {
   try {
     const text = execFileSync('pgrep', ['-a', '-P', String(product.child.pid ?? 0), '-f', 'construct.mjs'], {
@@ -185,11 +187,15 @@ const constructProcesses = (product: RunningProduct): { pid: number; args: strin
   }
 }
 
-/** The process ID of the construct process of a running product, or `undefined` when it has none. */
+/**
+ * The process ID of the construct process of a running product, or `undefined` when it has none.
+ */
 export const constructPid = (product: RunningProduct): number | undefined =>
   constructProcesses(product).find((item) => !item.args.endsWith('--tasks'))?.pid
 
-/** The process ID of the task process (`construct.mjs --tasks`) of a running product, or `undefined` when it has none. */
+/**
+ * The process ID of the task process (`construct.mjs --tasks`) of a running product, or `undefined` when it has none.
+ */
 export const taskProcessPid = (product: RunningProduct): number | undefined =>
   constructProcesses(product).find((item) => item.args.endsWith('--tasks'))?.pid
 

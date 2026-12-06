@@ -8,22 +8,32 @@ import type { RunBuild } from './run-build.js'
 
 const FIXTURES = join(import.meta.dirname, 'fixtures')
 
-/** The IDs of the component, and of the fields, of the fixture product. */
+/**
+ * The IDs of the component, and of the fields, of the fixture product.
+ */
 export const TASK_COMPONENT = 'c_8b9c0d1e-2f3a-4b4c-9d5e-6f7a8b9c0d1e'
 export const TASK_PICTURE = 'fld_3d4e5f60-7182-493a-a4b5-c6d7e8f9a0b1'
 export const TASK_NOTE = 'fld_4e5f6071-8293-4a4b-85c6-d7e8f9a0b1c2'
-/** The hash of `assets/ring.png` of the fixture product with an asset. */
+/**
+ * The hash of `assets/ring.png` of the fixture product with an asset.
+ */
 export const TASK_ASSET_HASH = 'sha256-e10544b438d900eec0fafef3aac64a68857cd189e4ba24d0a84985931bcdd228'
 
 export interface TaskBuildOptions {
-  /** The fixture product `task-asset` (an asset, so the build holds `bytes.json`) or `task-no-asset`. */
+  /**
+   * The fixture product `task-asset` (an asset, so the build holds `bytes.json`) or `task-no-asset`.
+   */
   asset: boolean
-  /** The URL and the key that the model gives to the task `fetch`. */
+  /**
+   * The URL and the key that the model gives to the task `fetch`.
+   */
   url?: string
   key?: string
 }
 
-/** Builds the fixture product with the scripts of `fixtures/task-scripts`. No Docker starts. */
+/**
+ * Builds the fixture product with the scripts of `fixtures/task-scripts`. No Docker starts.
+ */
 export const makeTaskBuild = async (options: TaskBuildOptions): Promise<RunBuild> => {
   const root = await realpath(await mkdtemp(join(tmpdir(), 'wishem-task-build-')))
   try {

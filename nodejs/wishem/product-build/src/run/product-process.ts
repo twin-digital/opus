@@ -43,7 +43,9 @@ export interface ProductProcessOptions {
    * byte index starts empty when the build has no `bytes.json`. Default: no task runner.
    */
   execute?: TaskExecutor
-  /** The bytes that tasks put. With `execute`, the construct serves them from memory and gives the runner to the store. */
+  /**
+   * The bytes that tasks put. With `execute`, the construct serves them from memory and gives the runner to the store.
+   */
   taskBytes?: TaskBytesStore
   /**
    * For tests: `startProductConstruct` waits for it before `update/start`.

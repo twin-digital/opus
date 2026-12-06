@@ -257,6 +257,19 @@ describe('findProjectModule', () => {
       expect(findProjectModule([id], installedSources, { wishemRoot })).toBe(id)
     })
 
+    it('finds the root entry of a copy of the scripts package below the product folder', async () => {
+      const copy = join(installed, 'product', 'node_modules', SCRIPTS)
+      await mkdir(join(copy, 'dist'), { recursive: true })
+      await writeFile(
+        join(copy, 'package.json'),
+        JSON.stringify({ name: SCRIPTS, exports: { '.': { import: { import: './dist/index.js' } } } }),
+      )
+      await writeFile(join(copy, 'dist', 'index.js'), '')
+      const id = join(copy, 'dist', 'index.js')
+
+      expect(findProjectModule([id], installedSources, { wishemRoot })).toBe(id)
+    })
+
     it('finds a module of another package below the store of pnpm', () => {
       const id = join(installed, 'node_modules', '.pnpm', 'left-pad@1.0.0', 'node_modules', 'left-pad', 'index.js')
 

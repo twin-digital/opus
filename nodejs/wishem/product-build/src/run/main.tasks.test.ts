@@ -69,7 +69,9 @@ interface Applied {
   until(predicate: (input: RecordedInput) => boolean): Promise<RecordedInput>
 }
 
-/** Collects the inputs that the hub applies. A wait ends at the first input that matches, also an earlier one. */
+/**
+ * Collects the inputs that the hub applies. A wait ends at the first input that matches, also an earlier one.
+ */
 const collect = (link: RemoteLink): Applied => {
   const items: RecordedInput[] = []
   const waiting: { predicate: (input: RecordedInput) => boolean; resolve: (input: RecordedInput) => void }[] = []

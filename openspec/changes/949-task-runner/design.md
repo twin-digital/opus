@@ -11,7 +11,7 @@ The current state that shapes the design:
 - A product construct (`startProductConstruct`) runs the hub and the scripts in one process. In the workbench, that is the product construct process (`product-construct-process.ts`), which reads bytes from the workbench process over IPC. In a product build, it is `construct.mjs`, which `run.mjs` starts. Both serve a link, so both get `--allow-net` on Node.js 25 or later.
 - `startProductConstruct` and `attachScriptHost` submit `update/start` through `attachScripts`, and the hub applies it in the submit. A subsystem that attaches after that call does not see the `start` marks as new.
 - The hub emits `applied` for each accepted input, also for `hub/rewind`. A rewind applies the inputs of the record again and emits no event for them. A new hub with a `record` emits no event.
-- `Construct.bytes.<store>.put` of `host-nodejs` writes the hidden store and sends the `add` input of the byte index. The store refuses a `bytes` value whose hash the byte index lacks. A product build with no asset has no `bytes.json`, so its construct has no byte index.
+- `Construct.bytes.<store>.put` of `host-nodejs` writes the hidden store and sends the `add` input of the byte index. The store refuses a `bytes` value whose hash the byte index lacks. A product build with no asset has no `bytes.json`, so its construct has no byte index, except for a build whose scripts have a task.
 - A script imports only types of `@thrashplay/wishem-scripts`. The product build refuses each import of a product script that is not a file of the product.
 
 ## Goals / Non-Goals

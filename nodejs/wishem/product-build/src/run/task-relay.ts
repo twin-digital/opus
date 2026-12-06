@@ -5,18 +5,28 @@ import type { TaskBytes } from '@thrashplay/wishem-scripts'
 import type { TaskRequest } from '@thrashplay/wishem-update'
 
 export interface TaskRelayOptions {
-  /** The build folder. */
+  /**
+   * The build folder.
+   */
   root: string
-  /** The flags of the task process: the flags of the construct process. */
+  /**
+   * The flags of the task process: the flags of the construct process.
+   */
   execArgv: readonly string[]
-  /** The limit of the answer of the construct process to a message of bytes, in milliseconds. */
+  /**
+   * The limit of the answer of the construct process to a message of bytes, in milliseconds.
+   */
   answerMs?: number
-  /** Gets each line of the task process. */
+  /**
+   * Gets each line of the task process.
+   */
   onLine?: (line: string) => void
 }
 
 export interface TaskRelay {
-  /** Kills the task process and rejects each open request of bytes. Gives the same promise on each call. */
+  /**
+   * Kills the task process and rejects each open request of bytes. Gives the same promise on each call.
+   */
   close(): Promise<void>
 }
 

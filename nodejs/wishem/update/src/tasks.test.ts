@@ -298,6 +298,18 @@ describe('the part tasks', () => {
       )
     })
 
+    it.each(['idle', 'failed', 'interrupted'] as const)(
+      'leaves an entry that is %s as it is for a result of its component and seq',
+      (status) => {
+        const tasks = createTasks({ inputs: [] })
+        const part: TasksPart = { [C1]: { ...held[C1], status } }
+
+        expect(tasks.apply(part, recorded(6, TASKS_RESULT), withOutcome({ seq: 5, component: C1, error: 'bad' }))).toBe(
+          part,
+        )
+      },
+    )
+
     it('ends the working entry for a result of its component and seq', () => {
       const tasks = createTasks({ inputs: [] })
 
