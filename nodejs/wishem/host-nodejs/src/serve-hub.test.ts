@@ -436,17 +436,20 @@ describe('serveHub', () => {
       return { hub, port: link.ports[id] }
     }
 
-    it.each(['viewer-input', 'task-runner'])('refuses result, progress, and interrupt for the client %s', async (id) => {
-      const { hub, port } = await connect({}, id)
-      for (const type of ['tasks/result', 'tasks/progress', 'tasks/interrupt']) {
-        expect(await port.submit({ type, payload: { component: 'c', seq: 1 } })).toEqual({
-          ok: false,
-          reason: 'not-permitted',
-          problems: [{ message: `The link does not permit the input ${type}.` }],
-        })
-      }
-      expect(hub.record()).toHaveLength(0)
-    })
+    it.each(['viewer-input', 'task-runner'])(
+      'refuses result, progress, and interrupt for the client %s',
+      async (id) => {
+        const { hub, port } = await connect({}, id)
+        for (const type of ['tasks/result', 'tasks/progress', 'tasks/interrupt']) {
+          expect(await port.submit({ type, payload: { component: 'c', seq: 1 } })).toEqual({
+            ok: false,
+            reason: 'not-permitted',
+            problems: [{ message: `The link does not permit the input ${type}.` }],
+          })
+        }
+        expect(hub.record()).toHaveLength(0)
+      },
+    )
 
     it('accepts tasks/stop', async () => {
       const { hub, port } = await connect({}, 'viewer-input')
@@ -456,7 +459,9 @@ describe('serveHub', () => {
 
     it('adds the option refusedInputs to the task inputs', async () => {
       const { hub, port } = await connect({ refusedInputs: ['time/advance'] }, 'viewer-input')
-      expect(await port.submit({ type: 'time/advance', payload: { ms: 10 } })).toMatchObject({ reason: 'not-permitted' })
+      expect(await port.submit({ type: 'time/advance', payload: { ms: 10 } })).toMatchObject({
+        reason: 'not-permitted',
+      })
       expect(await port.submit({ type: 'tasks/result', payload: { component: 'c', seq: 1 } })).toMatchObject({
         reason: 'not-permitted',
       })

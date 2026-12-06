@@ -201,7 +201,7 @@ The launcher runs at most 4 reads at a time and holds at most 256 more. A reques
 
 ### The trust model of a process that loads product scripts
 
-`scriptProcessOptions(folder, { link })` (entry `node`) makes the `execArgv` and the `env` of each product construct process (`link: true`) and each check (`link: false`). The flags are `--permission` and one `--allow-fs-read=<real path>` for each read path. A product construct process gets `--allow-net` for its link, so its network is not limited. A check never gets it. The `env` is empty (on Windows, only `SystemRoot`).
+`scriptProcessOptions(folder, { link, net })` (entry `node`) makes the `execArgv` and the `env` of each product construct process (`link: true`), each check (`link: false`), and each task process (`link: false, net: true`). The flags are `--permission` and one `--allow-fs-read=<real path>` for each read path. A product construct process and a task process get `--allow-net` on Node.js 25 or later, so their network is not limited. A check never gets it. The `env` is empty (on Windows, only `SystemRoot`).
 
 The read paths are computed at each call:
 
@@ -308,6 +308,28 @@ The same limits as for the product construct process apply:
 - The host trusts the reply of the script process. The bridge relays only the first answer for the ID of a call, but a handler can forge that answer, a `scan` message, or a `line` message. A forged answer can write a field of a different component, or give a different script name. It gives no file, no network, and no secret.
 
 The permission model is not a boundary against code that is written to attack. A script is trusted code.
+
+## The task process
+
+A task runs only in a task process. A process that holds the hub or a link never runs task code. `startTaskProcess` (entry `node`, and the subpath `task-process`) starts the parent of a task process:
+
+```ts
+import { startTaskProcess } from '@thrashplay/wishem-construct-manager/task-process'
+
+const tasks = startTaskProcess({ folder, bytes: async () => ({ put, get }) })
+const outcome = await tasks.execute(request, signal, (message) => console.log(message))
+await tasks.close()
+```
+
+- `execute` is a `TaskExecutor` of `@thrashplay/wishem-update`. It starts the process at its first call and never rejects. The outcome is `{ result }` or `{ error }`.
+- The process runs `dist/task-process-entry.js` with `scriptProcessOptions(folder, { link: false, net: true })`: the permission model, the read paths of the scripts folder, no write, no child process, no worker thread, no variable, and `--allow-net` on Node.js 25 or later. It serves no link and has no connection to the hub. It gets only the task request and a byte channel to its parent. The options `entry`, `args`, and `execArgv` replace the entry, its arguments, and its flags.
+- The messages on the IPC channel are `ToTaskProcess` (`run`, `stop`, `bytes-answer`) and `FromTaskProcess` (`progress`, `bytes-put`, `bytes-get`, `done`). The parent does each `bytes-put` and `bytes-get` with the services of the option `bytes`. The child side is `serveTasks(load)`.
+- `serveTasks` keeps each loaded `ScriptSet` by its digest. For a digest that it does not hold, it calls `load`. When the set has another digest, the task fails with `The code of the script <name> changed before the task ran.`
+- A `stop` aborts the signal of the task. When the process gives no `done` in `stopMs` (default 5000), the parent kills it with `SIGKILL`.
+- When the process ends, each open task fails with `The task process ended (<exit code or signal>).`, and the next task starts a new process. `close` kills the process and resolves when it has ended.
+- The parent drops the `ExperimentalWarning` line of `--allow-net` and the line after it from the standard error of the process, and passes each other line to `onLine`.
+
+`task-process.test.ts` and `task-process.permissions.test.ts` test these with real processes and the fake image service. The test of the network grant skips on Node.js 24 with the reason `Node.js 24 has no network permission.`
 
 ## The check of the product scripts
 
