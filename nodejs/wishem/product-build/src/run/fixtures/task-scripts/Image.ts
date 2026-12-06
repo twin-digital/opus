@@ -1,0 +1,31 @@
+import { task } from '@thrashplay/wishem-scripts'
+
+type Props = Readonly<Record<string, string>>
+
+const BODY = { description: 'a slime', image_size: { width: 32, height: 32 } }
+
+export default {
+  // Fetches the PNG from the image service and puts it through `bytes`.
+  fetch: task<Props>(async (props, { signal, bytes }) => {
+    const response = await fetch(props.url, {
+      method: 'POST',
+      signal,
+      headers: { authorization: `Bearer ${props.key}`, 'content-type': 'application/json' },
+      body: JSON.stringify(BODY),
+    })
+    const body = (await response.json()) as { image: { base64: string } }
+    const data = Buffer.from(body.image.base64.split(',')[1], 'base64')
+    return { picture: await bytes.put(new Uint8Array(data), 'image/png') }
+  }),
+  put: task<Props>(async (_props, { bytes }) => ({
+    picture: await bytes.put(new Uint8Array([1, 2, 3]), 'application/octet-stream'),
+  })),
+  pid: task<Props>(() => Promise.resolve({ note: String(process.pid) })),
+  // Sends a progress line, then blocks the event loop.
+  block: task<Props>((_props, context) => {
+    context.progress('blocking')
+    for (;;) {
+      // The loop never ends.
+    }
+  }),
+}

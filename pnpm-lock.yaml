@@ -4036,6 +4036,9 @@ importers:
       '@thrashplay/wishem-clock':
         specifier: workspace:*
         version: link:../clock
+      '@thrashplay/wishem-fake-image-service':
+        specifier: workspace:*
+        version: link:../fake-image-service
       '@thrashplay/wishem-sample-product':
         specifier: workspace:*
         version: link:../sample-product

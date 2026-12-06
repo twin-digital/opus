@@ -734,6 +734,75 @@ describe('the clock and the scripts of the product process', () => {
     )
   })
 
+  describe('with a task executor', () => {
+    const execute = () => Promise.resolve({ result: {} })
+
+    it('starts the byte index empty for a build with no bytes.json', { timeout: TEST_MS }, async () => {
+      const { product } = await start(await build(), { execute })
+      const link = await connect(product)
+
+      expect(link.ports.viewer.read().bytes).toEqual({})
+    })
+
+    it('keeps the byte index of bytes.json', { timeout: TEST_MS }, async () => {
+      const { product } = await start(await build({ asset: true }), { execute })
+      const link = await connect(product)
+
+      expect(Object.keys(link.ports.viewer.read().bytes as object)).toEqual([RING_HASH])
+    })
+
+    it('starts no byte index without it', { timeout: TEST_MS }, async () => {
+      const { product } = await start(await build())
+      const link = await connect(product)
+
+      expect(link.ports.viewer.read()).not.toHaveProperty('bytes')
+    })
+
+    it('gives the runner and the file reader to the store of the bytes', { timeout: TEST_MS }, async () => {
+      const calls: unknown[] = []
+      const taskBytes = {
+        read: () => undefined,
+        attach: (...args: unknown[]) => calls.push(args),
+        answer: () => Promise.resolve(undefined),
+      }
+
+      await start(await build({ asset: true }), { execute, taskBytes })
+
+      expect(calls).toHaveLength(1)
+      const [runner, fallback] = calls[0] as [{ addBytes: unknown }, (hash: string) => Promise<Uint8Array | undefined>]
+      expect(typeof runner.addBytes).toBe('function')
+      expect(await fallback(RING_HASH)).toEqual(RING)
+    })
+
+    it('serves the bytes of the store before the files', { timeout: TEST_MS }, async () => {
+      const memory = new Uint8Array([7, 7])
+      const taskBytes = {
+        read: (hash: string) => (hash === RING_HASH ? memory : undefined),
+        attach: () => undefined,
+        answer: () => Promise.resolve(undefined),
+      }
+      const { product } = await start(await build({ asset: true }), { execute, taskBytes })
+
+      const response = await fetch(
+        `${product.linkUrl.replace(/^ws:/, 'http:').replace(/\/link$/, '')}/bytes/${RING_HASH}`,
+      )
+
+      expect(new Uint8Array(await response.arrayBuffer())).toEqual(memory)
+    })
+
+    it('prints a line for a task on time/advance', { timeout: TEST_MS }, async () => {
+      const [count] = await loadScripts(join(SAMPLE, 'scripts'))
+      const handler = Object.assign(() => Promise.resolve(undefined), {
+        [Symbol.for('wishem.task')]: { timeLimit: 30 },
+      })
+      const ticking: LoadedScript = { ...count, name: 'Ticker', handlers: { 'time/advance': handler } }
+
+      const { lines } = await start(await build(), { scripts: [ticking], execute })
+
+      expect(lines).toContain('wishem: the script Ticker runs a task at each tick of time/advance')
+    })
+  })
+
   it('runs no script when it gets none', { timeout: TEST_MS }, async () => {
     const { product } = await start(await build())
     const link = await connect(product)

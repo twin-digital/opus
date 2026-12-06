@@ -1,0 +1,35 @@
+{
+  "entities": [
+    {
+      "id": "e_7a8b9c0d-1e2f-4a3b-8c4d-5e6f7a8b9c0d",
+      "enabled": true,
+      "components": [
+        {
+          "id": "c_8b9c0d1e-2f3a-4b4c-9d5e-6f7a8b9c0d1e",
+          "type": "ct_5a1d3c70-8b2e-4f49-a6d1-0e7c9b2f4a18",
+          "enabled": true,
+          "fields": {
+            "fld_1b2c3d4e-5f60-4718-8293-a4b5c6d7e8f9": "URL",
+            "fld_2c3d4e5f-6071-4829-93a4-b5c6d7e8f9a0": "KEY"
+          }
+        }
+      ]
+    }
+  ],
+  "assets": [
+    {
+      "id": "a_5f0e1d2c-3b4a-4c5d-9e8f-7a6b5c4d3e2f",
+      "enabled": true,
+      "components": [
+        {
+          "id": "c_00000000-0000-4000-8000-0000000000a1",
+          "type": "ct_5a1d3c70-8b2e-4f49-a6d1-0e7c9b2f4a18",
+          "enabled": true,
+          "fields": {
+            "fld_3d4e5f60-7182-493a-a4b5-c6d7e8f9a0b1": "sha256-e10544b438d900eec0fafef3aac64a68857cd189e4ba24d0a84985931bcdd228"
+          }
+        }
+      ]
+    }
+  ]
+}

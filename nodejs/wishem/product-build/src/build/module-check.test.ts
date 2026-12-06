@@ -67,6 +67,26 @@ describe('findWorkbenchModule', () => {
     ).toBeUndefined()
   })
 
+  it('passes the modules of the task process of construct-manager', () => {
+    expect(
+      findWorkbenchModule([
+        `${REPO}/construct-manager/src/task-process.ts`,
+        `${REPO}/construct-manager/src/task-process-child.ts`,
+        `${REPO}/construct-manager/src/script-process.ts`,
+        `${REPO}/construct-manager/src/process-bytes.ts`,
+        `${REPO}/construct-manager/dist/task-process.js`,
+      ]),
+    ).toBeUndefined()
+  })
+
+  it.each([
+    `${REPO}/construct-manager/src/task-process-entry.ts`,
+    `${REPO}/construct-manager/src/task-process-support.ts`,
+    `${REPO}/construct-manager/src/launcher-tasks.ts`,
+  ])('finds a module of construct-manager that the task process does not need: %s', (id) => {
+    expect(findWorkbenchModule([id])).toBe(id)
+  })
+
   it('finds a module of construct-manager with a name that only ends like an allowed name', () => {
     const id = `${REPO}/construct-manager/src/not-product-construct.ts`
 

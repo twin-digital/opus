@@ -6,7 +6,8 @@ import type { ProductSources } from './product-sources.js'
 const WORKBENCH = /\/(?:nodejs\/wishem\/|node_modules\/@thrashplay\/wishem-)(?:workbench|workbench-app|command)\//
 const CONSTRUCT_MANAGER =
   /\/(?:nodejs\/wishem\/|node_modules\/@thrashplay\/wishem-)construct-manager\/(?:src|dist)\/(.+)$/
-const ALLOWED_CONSTRUCT_MANAGER = /^(?:product-construct|ids|reaper)\.(?:ts|js)$/
+const ALLOWED_CONSTRUCT_MANAGER =
+  /^(?:product-construct|ids|reaper|task-process|task-process-child|script-process|process-bytes)\.(?:ts|js)$/
 
 /** Removes the plugin mark of a module ID: a leading NUL and a query. */
 export const cleanModuleId = (id: string): string => id.replace(/^\0/, '').replace(/\?.*$/, '')

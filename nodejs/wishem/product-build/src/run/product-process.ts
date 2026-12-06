@@ -4,12 +4,16 @@ import { ModelError, validateModel } from '@thrashplay/wishem-core'
 import type { ByteIndexPart, Model, Problem } from '@thrashplay/wishem-core'
 import type { Port } from '@thrashplay/wishem-hub'
 import { startProductConstruct } from '@thrashplay/wishem-construct-manager/product-construct'
+import type { ReadBytes } from '@thrashplay/wishem-construct-manager/product-construct'
 import { createModelBytesReader } from '@thrashplay/wishem-host-nodejs/model-files'
 import { readModelFolder, withSource } from '@thrashplay/wishem-host-nodejs/read-model-folder'
 import { describeCounts, formatProblem } from '@thrashplay/wishem-host-nodejs/format'
+import { taskWarnings } from '@thrashplay/wishem-scripts'
 import type { LoadedScript } from '@thrashplay/wishem-scripts'
+import type { TaskExecutor } from '@thrashplay/wishem-update'
 import { PAGE_INPUT_SUFFIX, PAGE_VIEW_ID, PAGE_VIEW_SUFFIX, PROCESS_INPUT_ID } from '../link-ids.js'
 import { createStaticFiles } from './static-files.js'
+import type { TaskBytesStore } from './task-bytes.js'
 
 export const DEFAULT_PORT = 4770
 
@@ -34,6 +38,13 @@ export interface ProductProcessOptions {
   /** The scripts of the product. Default: none. */
   scripts?: readonly LoadedScript[]
   log?: (line: string) => void
+  /**
+   * Runs the code of each task. With it, the construct attaches the task runner before `update/start`, and the
+   * byte index starts empty when the build has no `bytes.json`. Default: no task runner.
+   */
+  execute?: TaskExecutor
+  /** The bytes that tasks put. With `execute`, the construct serves them from memory and gives the runner to the store. */
+  taskBytes?: TaskBytesStore
   /**
    * For tests: `startProductConstruct` waits for it before `update/start`.
    */
@@ -171,12 +182,14 @@ export const startProductProcess = async (options: ProductProcessOptions): Promi
     })
   const manifest = await readManifest(root)
   const model = await readModel(root, log)
-  const bytes = await readByteEntries(root)
-  const readBytes = await createModelBytesReader({
+  const bytes = (await readByteEntries(root)) ?? (options.execute === undefined ? undefined : {})
+  const readFiles = await createModelBytesReader({
     folder: join(root, 'model'),
     model,
     bytesFolder: join(root, 'bytes'),
   })
+  const { taskBytes } = options
+  const readBytes: ReadBytes = async (hash) => taskBytes?.read(hash) ?? (await readFiles(hash))
 
   log(`wishem: product ${manifest.name}`)
   log(`wishem: ${describeCounts(model)}`)
@@ -188,6 +201,9 @@ export const startProductProcess = async (options: ProductProcessOptions): Promi
   if (playerMode) {
     log(PLAYER_LINE)
   }
+  taskWarnings(options.scripts ?? []).forEach((warning) => {
+    log(`wishem: ${warning}`)
+  })
 
   const tracker = createPageTracker()
   let stopped = false
@@ -208,6 +224,7 @@ export const startProductProcess = async (options: ProductProcessOptions): Promi
     ...(bytes === undefined ? {} : { bytes }),
     readBytes,
     scripts: options.scripts ?? [],
+    ...(options.execute === undefined ? {} : { execute: options.execute }),
     onFaultLine: (line) => {
       log(`wishem: ${line}`)
     },
@@ -228,6 +245,10 @@ export const startProductProcess = async (options: ProductProcessOptions): Promi
       log(`wishem: a listener failed: ${error instanceof Error ? error.message : String(error)}`)
     },
   })
+
+  if (construct.tasks !== undefined) {
+    taskBytes?.attach(construct.tasks, readFiles)
+  }
 
   if (playerMode) {
     pauser = construct.hub.attach({ id: PROCESS_INPUT_ID, kind: 'input' })

@@ -169,18 +169,29 @@ export const isFree = (port: number): Promise<boolean> =>
 export const linkOf = (output: string): string | undefined =>
   /wishem: link at (ws:\/\/127\.0\.0\.1:\d+\/link)/.exec(output)?.[1]
 
-/** The process ID of the construct process of a running product, or `undefined` when it has none. */
-export const constructPid = (product: RunningProduct): number | undefined => {
+/** The child processes of a running product that run `construct.mjs`, with their arguments. */
+const constructProcesses = (product: RunningProduct): { pid: number; args: string }[] => {
   try {
-    const text = execFileSync('pgrep', ['-P', String(product.child.pid ?? 0), '-f', 'construct.mjs'], {
+    const text = execFileSync('pgrep', ['-a', '-P', String(product.child.pid ?? 0), '-f', 'construct.mjs'], {
       encoding: 'utf8',
     })
-    const pid = Number(text.trim().split('\n')[0])
-    return Number.isInteger(pid) && pid > 0 ? pid : undefined
+    return text
+      .trim()
+      .split('\n')
+      .map((line) => ({ pid: Number(line.split(' ')[0]), args: line.slice(line.indexOf(' ') + 1) }))
+      .filter((item) => Number.isInteger(item.pid) && item.pid > 0)
   } catch {
-    return undefined
+    return []
   }
 }
+
+/** The process ID of the construct process of a running product, or `undefined` when it has none. */
+export const constructPid = (product: RunningProduct): number | undefined =>
+  constructProcesses(product).find((item) => !item.args.endsWith('--tasks'))?.pid
+
+/** The process ID of the task process (`construct.mjs --tasks`) of a running product, or `undefined` when it has none. */
+export const taskProcessPid = (product: RunningProduct): number | undefined =>
+  constructProcesses(product).find((item) => item.args.endsWith('--tasks'))?.pid
 
 /** The arguments of a process, from `ps`. */
 export const argsOf = (pid: number): string[] =>
