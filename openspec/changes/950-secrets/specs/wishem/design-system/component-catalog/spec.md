@@ -9,7 +9,7 @@ The components section SHALL show the secret key form, the remove check of a sec
 #### Scenario: The specimens
 
 - **WHEN** a person opens the components section
-- **THEN** it shows the specimens "Secret key form", "Secret key form, refused", "Secret key form, saving", "Remove check of a secret", "Remove check of a secret, removing", "Settings panel", "Settings panel, empty", "Settings panel, loading", "Settings panel, error", "Settings panel, narrow", "Component type panel, needs a key", and "Component type panel, key stored"
+- **THEN** it shows the specimens "Secret key form", "Secret key form, refused", "Secret key form, saving", "Remove check of a secret", "Remove check of a secret, removing", "Settings panel", "Settings panel, empty", "Settings panel, loading", "Settings panel, error", "Settings panel, narrow", "Component type panel, needs a key", "Component type panel, key stored", "Component type panel, reading the store", and "Component type panel, store error"
 
 #### Scenario: The roles
 

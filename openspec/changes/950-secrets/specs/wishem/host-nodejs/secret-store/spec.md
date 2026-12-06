@@ -30,6 +30,20 @@ The file of the secret store SHALL be the value of `WISHEM_SECRETS_FILE` when it
 - **WHEN** `WISHEM_SECRETS_FILE` is `secrets.json`
 - **THEN** the store gives the error `WISHEM_SECRETS_FILE must be an absolute path.`
 
+### Requirement: The edge cases of the place
+
+An empty `WISHEM_SECRETS_FILE` SHALL count as not set. On Windows with no `APPDATA`, the file SHALL be `~/AppData/Roaming/wishem/secrets.json`. The start of the workbench SHALL stop with the error of a relative `WISHEM_SECRETS_FILE`.
+
+#### Scenario: No APPDATA
+
+- **WHEN** the platform is Windows, `APPDATA` is not set, and the home folder is `C:\Users\ada`
+- **THEN** the file is `C:\Users\ada\AppData\Roaming\wishem\secrets.json`
+
+#### Scenario: An empty variable
+
+- **WHEN** `WISHEM_SECRETS_FILE` is the empty text, and the other rules give `/home/ada/.config/wishem/secrets.json`
+- **THEN** the file is `/home/ada/.config/wishem/secrets.json`
+
 ### Requirement: The form of the file
 
 The file SHALL be a JSON object `{ "version": 1, "secrets": { "<name>": "<value>" } }`, written with two spaces of indent and a line end at the end. A missing file SHALL be a store with no secret. The store SHALL give the names in sorted order.
@@ -46,7 +60,7 @@ The file SHALL be a JSON object `{ "version": 1, "secrets": { "<name>": "<value>
 
 ### Requirement: A file that is not correct gives an error with no value
 
-When the text of the file is not valid JSON, or its form is not correct, each read and each change SHALL fail with `The secret store <file> is not correct: <reason>.` The reason SHALL be `the text is not valid JSON` or `the form is not { "version": 1, "secrets": { ... } }`. The error SHALL hold no part of the text of the file. A change SHALL NOT write the file.
+When the text of the file is not valid JSON, or its form is not correct (also a name that breaks the rule of a secret name, or a value that breaks the rules of a value), each read and each change SHALL fail with `The secret store <file> is not correct: <reason>.` The reason SHALL be `the text is not valid JSON` or `the form is not { "version": 1, "secrets": { ... } }`. The error SHALL hold no part of the text of the file. A change SHALL NOT write the file.
 
 #### Scenario: Not JSON
 
@@ -60,7 +74,12 @@ When the text of the file is not valid JSON, or its form is not correct, each re
 
 ### Requirement: The rules of a value
 
-A value SHALL be a string of 8 to 4096 characters with no character below U+0020 and no U+007F. Else the store SHALL refuse the change with `A secret value has 8 to 4096 characters and no line break or control character.` A secret name SHALL follow the rule of a secret name of `wishem/scripts/script-contract`.
+A value SHALL be a string of 8 to 4096 characters with no character below U+0020 and no U+007F. Else the store SHALL refuse the change with `A secret value has 8 to 4096 characters and no line break or control character.` The store SHALL NOT trim a value, and a space is a valid character. A secret name SHALL follow the rule of a secret name of `wishem/scripts/script-contract`.
+
+#### Scenario: A bad name or a short value in the file
+
+- **WHEN** the file holds `{ "version": 1, "secrets": { "Fake_Image": "fake-key-5f2c" } }` or `{ "version": 1, "secrets": { "fake-image": "abc" } }`
+- **THEN** a read fails with the reason `the form is not { "version": 1, "secrets": { ... } }`, and the error text does not hold `fake-key-5f2c`
 
 #### Scenario: A short value
 
@@ -83,7 +102,7 @@ The store SHALL make a missing folder of the file with the mode 0700, and SHALL 
 
 ### Requirement: Each change of the store is atomic
 
-Each set and each remove SHALL read the file, change one entry, write the new text to a temporary file in the same folder, and then rename it over the file. A reader SHALL always find the earlier text or the new text, never a part of a text. A failed write SHALL leave the earlier file and no temporary file. The changes of one store SHALL run one at a time.
+Each set and each remove SHALL read the file, change one entry, write the new text to a temporary file in the same folder, and then rename it over the file. A reader SHALL always find the earlier text or the new text, never a part of a text. A failed write SHALL leave the earlier file and no temporary file. The test of a failed write uses a path whose folder is a file, which fails also for the user root. The changes of one store SHALL run one at a time.
 
 #### Scenario: A read during a write
 

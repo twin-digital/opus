@@ -1,5 +1,31 @@
 # Spec Delta
 
+## MODIFIED Requirements
+
+### Requirement: The sidecar of a script holds its component type and its prop map
+
+A script sidecar SHALL be a JSON object with the text `componentType` and the prop map `props`, in the form of the prop map of a view sidecar: each name matches `^[A-Za-z][A-Za-z0-9]*$`, and each value is the text of a field ID. A sidecar with no `props` SHALL be an error that tells the person to run the generator. Other keys, except `secrets`, SHALL be ignored. The name `through` SHALL be reserved: a prop map that holds it SHALL be an error.
+
+#### Scenario: A correct sidecar
+
+- **WHEN** a sidecar holds `{ "componentType": "ct_d85ac719-7dd0-45d8-bf98-0da9e6ab0512", "props": { "color": "fld_694d6cb2-97e8-444e-961e-aa76744837fb" } }`
+- **THEN** the script has that component type and that prop map
+
+#### Scenario: No prop map
+
+- **WHEN** a sidecar `Color.script.json` holds a component type and no `props`
+- **THEN** the load fails with the error `Color.script.json: the sidecar has no prop map. Run the generator to write it.`
+
+#### Scenario: A name that is not correct
+
+- **WHEN** the prop map of `Color.script.json` holds the name `max-health`
+- **THEN** the load fails with the error `Color.script.json: the entry "props" is not a map from names to field IDs`
+
+#### Scenario: The reserved name
+
+- **WHEN** the prop map of `Color.script.json` holds the name `through`
+- **THEN** the load fails with the error `Color.script.json: the prop map has the reserved name "through"`
+
 ## ADDED Requirements
 
 ### Requirement: A script sidecar can declare its secrets
@@ -35,10 +61,24 @@ A secret name SHALL match `^[a-z0-9][a-z0-9-]{0,63}$`: 1 to 64 characters, each 
 - **WHEN** `Generator.script.json` holds `"secrets": ["Retro_Diffusion"]`
 - **THEN** the load fails with the error `Generator.script.json: the secret name "Retro_Diffusion" is not correct. Use 1 to 64 characters: a to z, 0 to 9, and "-", with no "-" first.`
 
+#### Scenario: A name that is not text
+
+- **WHEN** `Generator.script.json` holds `"secrets": [7]`
+- **THEN** the load fails with the error `Generator.script.json: a secret name is text. Use 1 to 64 characters: a to z, 0 to 9, and "-", with no "-" first.`
+
 #### Scenario: A correct name
 
 - **WHEN** the check gets `fake-image`
 - **THEN** it gives no problem
+
+### Requirement: A problem text of a secret name
+
+The text for a name that is not a string SHALL be `A secret name is text. Use 1 to 64 characters: a to z, 0 to 9, and "-", with no "-" first.` and SHALL NOT hold the entry. The error of a sidecar SHALL have the prefix `<file>: ` and a lowercase first letter.
+
+#### Scenario: The text of the core
+
+- **WHEN** the check of a name gets the number `7`
+- **THEN** it gives `A secret name is text. Use 1 to 64 characters: a to z, 0 to 9, and "-", with no "-" first.`
 
 ### Requirement: The generator writes the type of the declared secrets
 
@@ -48,6 +88,11 @@ For a sidecar that declares secrets, the generated file SHALL also export the ty
 
 - **WHEN** the generator runs for a sidecar with `"secrets": ["fake-image", "retro-diffusion"]`
 - **THEN** the generated file exports `export type Secrets = 'fake-image' | 'retro-diffusion'`
+
+#### Scenario: A new sidecar with secrets and no props
+
+- **WHEN** `Generator.script.json` holds a component type and `"secrets": ["fake-image"]` and no `props`, and the generator runs
+- **THEN** the generated file exports `Secrets` with `fake-image`, and the sidecar of a bad name gives the error of the load
 
 #### Scenario: No secret
 

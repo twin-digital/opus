@@ -24,11 +24,20 @@ A product build has no secret store of its own. In this milestone, the product p
 
 Alternatives: the keychain of the operating system (not in scope); one file in each project (rejected by #948: a secret is never in the files of the project); `replaceFile` of `host-nodejs` (rejected: it keeps a copy in `.wishem/replaced/`, which is a file of the project).
 
+## Why the routes check the origin and the host themselves (review P-I1)
+
+Vite 8.3.4 adds the cors middleware and the host check before the `configureServer` hooks. The default `cors` option answers the preflight of `PUT` and `DELETE` and sets `Access-Control-Allow-Origin` for each local origin (localhost, `*.localhost`, 127.0.0.1, [::1], each port). `isAllowedOrigin` of `host-nodejs` also accepts each local port. So a page on another local port could read the names and change the store. The routes accept only the exact origin and host of the page. A local program can still forge an `Origin` for `PUT` and `DELETE`, and cannot read a value.
+
+## The agent and a new secret (review P-M10)
+
+`writeScript` takes `componentType` and `props` only (`agent/src/tools/code-state.ts`), so the agent cannot declare a secret in a new script. It keeps an existing `secrets`. A person adds the key by hand. No issue gives the agent a way yet. The agent tools and guide issue of the milestone is the likely place. The lead decides.
+
 ## Other work and open bugs (full)
 
 - #949 (`949-task-runner`, apply in progress): Task 1 changes `scripts/src/types.ts`, `src/index.ts`, `README.md`, and maybe `src/script-types.ts`; Task 8 changes `workbench-app/scripts/start.ts`, `docs/architecture/render.mjs`, `README.md` and the SVG files, `docs/concepts.md`, `docs/glossary.md`, and `nodejs/wishem/CLAUDE.md`. Either order: the second change merges the text and runs `render.mjs` again.
+- #956 (`956-generator-guide`, PR #1270, merging): changes `nodejs/wishem/CLAUDE.md`, `docs/architecture/README.md`, `render.mjs`, `packages-{light,dark}.svg`, and `docs/glossary.md`. Merge rule: keep both texts, and run `render.mjs` again.
 - #1264 (`1264-task-chains`, plan final): adds `path` to `TaskMark`; it shares `docs/concepts.md` and `docs/glossary.md`. No source file is shared.
-- #951 (planned now): the status of a task in views; it will likely change `ComponentTypePanel.tsx`, `ComponentTypeTool.tsx`, `ComponentTypePanelSpecimens.tsx`, and `scripts/README.md`. This change puts its specimens in a new file to keep the screenshots of the component type panel apart.
+- #951 (`951-task-status`, local branch): the tasks change `core/src/index.ts`, `core/README.md`, `workbench-app/scripts/start.ts`, `scripts/e2e-server.ts`, `playwright.config.ts`, `src/e2e-server.modes.test.ts`, `src/style-guide/sections/Components.tsx`, `tests/style-guide.spec.ts`, `README.md`, `docs/flow/ports.md`, and `docs/designer-guide.md`. It also changes the panel files (`ComponentTypePanel.tsx`, `ComponentTypeTool.tsx`, `ComponentTypePanelSpecimens.tsx`, `scripts/README.md`). It uses port 4208. Merge rule: keep both `groups` entries of `tests/style-guide.spec.ts`, both modes, and both ports (4206 and 4208).
 - #1221 (Bug, open: minor gaps of the component type panel): shares `ComponentTypePanel.tsx`, `ComponentTypeTool.tsx`, and `ComponentTypePanelSpecimens.tsx`. This change does not fix it, and keeps its ids unique.
 - #971 (`971-agent-package-tools`, apply): changes `scripts/start.ts`, `scripts/e2e-server.ts`, `playwright.config.ts`, `src/e2e-server.modes.test.ts`, `tests/style-guide.spec.ts`, and `render.mjs`; it uses port 4204. Either order: merge the modes and the options.
 - #973 (`973-image-list-field`, plan): changes `scripts/e2e-server.ts`, `playwright.config.ts`, `src/e2e-server.modes.test.ts`, `docs/flow/ports.md`, `.gitignore`, `docs/designer-guide.md`, `docs/architecture/README.md`, and `render.mjs`; it uses port 4205. This change uses port 4206.
