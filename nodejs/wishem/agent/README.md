@@ -260,6 +260,7 @@ The guide has eight topics:
 | `assets`                | The assets, the three layers, the tool `putImage`, and an example.        |
 | `model-contract`        | The model, the assets, the IDs, the field types, and the component field. |
 | `packages`              | The package tools, the approval, the install script, and the types.       |
+| `pixellab`              | The PixelLab image API, its decisions, and its facts.                     |
 | `renderers`             | The React, PixiJS, and Godot renderers and their views.                   |
 | `script-api`            | A script, its handlers, its context, the events, and a fault.             |
 | `sidecars`              | The sidecars and the prop map.                                            |

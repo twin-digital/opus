@@ -13,6 +13,7 @@ const TOPICS = [
   'assets',
   'model-contract',
   'packages',
+  'pixellab',
   'renderers',
   'script-api',
   'sidecars',
