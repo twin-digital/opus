@@ -1,0 +1,78 @@
+import { fileURLToPath } from 'node:url'
+import ts from 'typescript'
+import { describe, expect, expectTypeOf, it } from 'vitest'
+import { task, type Task, type TaskBytes, type TaskContext } from './task.js'
+import type { CustomEvent, Script, ScriptEvent } from './types.js'
+
+interface Props {
+  readonly title: string | undefined
+  readonly image: string | undefined
+}
+
+interface Refs {
+  readonly target: { readonly name: string | undefined }
+}
+
+// The shape of the generated `Handlers` type.
+type Handlers<Custom extends string = never> = Script<Props, Custom, Refs>
+
+describe('the types of a task', () => {
+  it('types the props, the event, the refs, and the context', () => {
+    const script = {
+      generate: task(async (props, context) => {
+        expectTypeOf(props).toEqualTypeOf<Readonly<Props>>()
+        expectTypeOf(context).toEqualTypeOf<TaskContext<CustomEvent<'generate'>, Refs>>()
+        expectTypeOf(context.event.type).toEqualTypeOf<'generate'>()
+        expectTypeOf(context.ref('target')).toEqualTypeOf<Readonly<Refs['target']> | undefined>()
+        expectTypeOf(context.bytes).toEqualTypeOf<TaskBytes>()
+        expectTypeOf(context.signal.aborted).toBeBoolean()
+        expectTypeOf(context.progress).toBeFunction()
+        return { image: await context.bytes.put(new Uint8Array(), 'image/png') }
+      }),
+    } satisfies Handlers<'generate'>
+    expectTypeOf(script.generate).toExtend<Task<Props, CustomEvent<'generate'>, Refs>>()
+  })
+
+  it('accepts a task in a Script for an event and for a custom name', () => {
+    const script = {
+      start: task(() => Promise.resolve(undefined)),
+      'time/advance': task((_props, { event }) => {
+        expectTypeOf(event).toEqualTypeOf<Extract<ScriptEvent, { type: 'time/advance' }>>()
+        return Promise.resolve(undefined)
+      }),
+      generate: task(() => Promise.resolve({ title: 'made' })),
+    } satisfies Handlers<'generate'>
+    expectTypeOf(script.generate).toBeFunction()
+  })
+
+  it('rejects a result with a prop that Props does not have', () => {
+    const wrong = {
+      // @ts-expect-error -- `other` is not a prop
+      generate: task(() => Promise.resolve({ other: 1 })),
+    } satisfies Handlers<'generate'>
+    expectTypeOf(wrong).toBeObject()
+  })
+})
+
+const fixtureDir = fileURLToPath(new URL('../task-types-fixture/', import.meta.url))
+const packageDir = fileURLToPath(new URL('../', import.meta.url))
+
+describe('a project with the DOM library', () => {
+  it('gives a task the global AbortSignal, which passes to fetch', () => {
+    const config = ts.getParsedCommandLineOfConfigFile(`${fixtureDir}tsconfig.json`, undefined, {
+      ...ts.sys,
+      onUnRecoverableConfigFileDiagnostic: (diagnostic) => {
+        throw new Error(ts.flattenDiagnosticMessageText(diagnostic.messageText, '\n'))
+      },
+    })
+    if (!config) {
+      throw new Error('The fixture config is not readable.')
+    }
+    const program = ts.createProgram({ rootNames: config.fileNames, options: config.options })
+    const errors = ts
+      .getPreEmitDiagnostics(program)
+      .filter((diagnostic) => diagnostic.file?.fileName.startsWith(packageDir) ?? true)
+      .map((diagnostic) => ts.flattenDiagnosticMessageText(diagnostic.messageText, '\n'))
+    expect(errors).toEqual([])
+  })
+})

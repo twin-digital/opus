@@ -1,0 +1,117 @@
+import type {
+  CustomEvent,
+  HandlerResult,
+  LoadedScript,
+  Lookups,
+  ScriptEvent,
+  ScriptContext,
+  ScriptRefs,
+  ScriptSelf,
+} from './types.js'
+
+/**
+ * The key of the mark of a task handler. The symbol is in the registry, so a copy of this package that a bundle holds
+ * gives the same key as the copy of the loader.
+ */
+export const TASK_MARK: unique symbol = Symbol.for('wishem.task')
+
+const DEFAULT_TIME_LIMIT = 120
+const MAX_TIME_LIMIT = 3600
+
+export interface TaskOptions {
+  /** The seconds that a run of the task can last: an integer from 1 to 3600. Default 120. */
+  readonly timeLimit?: number
+}
+
+/** The global `AbortSignal` when the project declares it, else an object with the flag `aborted`. */
+export type TaskSignal =
+  typeof globalThis extends { AbortSignal: { prototype: infer S } } ? S : { readonly aborted: boolean }
+
+export interface TaskBytes {
+  /** Stores the bytes and gives their content hash. */
+  put(data: Uint8Array, mediaType: string): Promise<string>
+  /** The bytes of a content hash, or no value when the store has none. */
+  get(hash: string): Promise<Uint8Array | undefined>
+}
+
+export interface TaskContext<
+  E extends ScriptEvent | CustomEvent = ScriptEvent,
+  R extends object = ScriptRefs,
+> extends Omit<Lookups, 'bytes'> {
+  readonly event: E
+  readonly self: ScriptSelf
+  /** The props of the target of the `component` prop `name`. No value when the field has no value. */
+  ref<K extends keyof R & string>(name: K): Readonly<R[K]> | undefined
+  readonly bytes: TaskBytes
+  readonly signal: TaskSignal
+  progress(message: string): void
+}
+
+export type TaskHandler<P, E extends ScriptEvent | CustomEvent = ScriptEvent, R extends object = ScriptRefs> = (
+  props: Readonly<P>,
+  context: TaskContext<E, R>,
+  // eslint-disable-next-line @typescript-eslint/no-invalid-void-type -- a task can return nothing
+) => Promise<HandlerResult<NoInfer<P>, NoInfer<R>> | undefined | void>
+
+/**
+ * A task as a value of a key of a script: a function with the mark `TASK_MARK`. Its parameters are the parameters of
+ * a `Handler`, so the contextual type of a plain handler in the same position stays unambiguous. The task runner
+ * calls it with a `TaskContext`.
+ */
+export type Task<P, E extends ScriptEvent | CustomEvent = ScriptEvent, R extends object = ScriptRefs> = ((
+  props: Readonly<P>,
+  context: ScriptContext<E, R>,
+  // eslint-disable-next-line @typescript-eslint/no-invalid-void-type -- a task can return nothing
+) => Promise<HandlerResult<P, R> | undefined | void>) & { readonly [TASK_MARK]: Required<TaskOptions> }
+
+const LIMIT_MESSAGE = `The time limit of a task is an integer from 1 to ${MAX_TIME_LIMIT} seconds.`
+
+const isTimeLimit = (value: unknown): value is number =>
+  typeof value === 'number' && Number.isInteger(value) && value >= 1 && value <= MAX_TIME_LIMIT
+
+/**
+ * Marks an asynchronous handler as a task. The update subsystem never calls a task. A task runner runs it and writes
+ * its result. Throws a `TypeError` when `timeLimit` is not an integer from 1 to 3600.
+ */
+export const task = <P, E extends ScriptEvent | CustomEvent = ScriptEvent, R extends object = ScriptRefs>(
+  handler: TaskHandler<P, E, R>,
+  options: TaskOptions = {},
+): Task<P, E, R> => {
+  const timeLimit = options.timeLimit ?? DEFAULT_TIME_LIMIT
+  if (!isTimeLimit(timeLimit)) {
+    throw new TypeError(LIMIT_MESSAGE)
+  }
+  const wrapper = (props: Readonly<P>, context: unknown) => handler(props, context as TaskContext<E, R>)
+  return Object.defineProperty(wrapper, TASK_MARK, { value: Object.freeze({ timeLimit }) }) as Task<P, E, R>
+}
+
+/** The options of a task, or no value for a value that is not a task. Reads the mark of each copy of the package. */
+export const taskOptions = (value: unknown): Required<TaskOptions> | undefined => {
+  try {
+    if (typeof value !== 'function') {
+      return undefined
+    }
+    const mark = (value as { readonly [TASK_MARK]?: unknown })[TASK_MARK]
+    if (typeof mark !== 'object' || mark === null) {
+      return undefined
+    }
+    const { timeLimit } = mark as { readonly timeLimit?: unknown }
+    return isTimeLimit(timeLimit) ? { timeLimit } : undefined
+  } catch {
+    return undefined
+  }
+}
+
+export const isTask = (value: unknown): boolean => taskOptions(value) !== undefined
+
+/** The names of the task handlers of a script, in the order of its handlers. */
+export const taskNames = (script: LoadedScript): readonly string[] =>
+  Object.entries(script.handlers)
+    .filter(([, handler]) => isTask(handler))
+    .map(([name]) => name)
+
+/** One line for each script that has a task on `time/advance`. */
+export const taskWarnings = (scripts: readonly LoadedScript[]): readonly string[] =>
+  scripts
+    .filter((script) => isTask(script.handlers['time/advance']))
+    .map((script) => `the script ${script.name} runs a task at each tick of time/advance`)
