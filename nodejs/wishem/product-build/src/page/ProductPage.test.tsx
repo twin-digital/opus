@@ -43,8 +43,11 @@ class FakeWebSocket {
     })
   }
 
-  welcome = (store: unknown) => {
-    this.emit('message', JSON.stringify({ t: 'welcome', protocol: 1, status: 'running', seq: 0, state: { store } }))
+  welcome = (store: unknown, parts: Record<string, unknown> = {}) => {
+    this.emit(
+      'message',
+      JSON.stringify({ t: 'welcome', protocol: 1, status: 'running', seq: 0, state: { store, ...parts } }),
+    )
   }
 }
 
@@ -365,5 +368,251 @@ describe('ProductPage', () => {
 
     expect(socket(0).readyState).toBe(3)
     root = createRoot(container)
+  })
+
+  describe('the start control', () => {
+    const paused = (ticks: number) => ({ time: { now: ticks * 500, ticks, running: false }, update: { fault: null } })
+    const running = (ticks: number) => ({ time: { now: ticks * 500, ticks, running: true }, update: { fault: null } })
+
+    interface Sent {
+      t: string
+      request: number
+      subsystem: string
+      input?: { type: string; payload: unknown }
+    }
+
+    const joined = async (parts: Record<string, unknown>, count = 0, extraStore: Record<string, unknown> = {}) => {
+      await act(async () => {
+        socket(0).welcome({ ...storeWith(count), ...extraStore }, parts)
+        await Promise.resolve()
+      })
+    }
+
+    const cover = () => container.querySelector('.start-cover')
+    const start = () => container.querySelector<HTMLButtonElement>('#start')
+    const rootViews = () => container.querySelector<HTMLElement>('#root-views')
+
+    const submits = () =>
+      socket(0)
+        .sent.map((text) => JSON.parse(text) as Sent)
+        .filter(({ t }) => t === 'submit')
+
+    const reply = async (message: unknown) => {
+      await act(async () => {
+        socket(0).emit('message', JSON.stringify(message))
+        await Promise.resolve()
+      })
+    }
+
+    const appliedRunning = () =>
+      reply({
+        t: 'applied',
+        input: { seq: 1, source: 'product-process', type: 'time/set-running', payload: { running: true } },
+        parts: running(1),
+      })
+
+    const click = async () => {
+      await act(async () => {
+        start()?.click()
+        await Promise.resolve()
+      })
+    }
+
+    it('shows no cover while connecting', async () => {
+      await draw()
+
+      expect(cover()).toBeNull()
+      expect(status()).toBe('Connecting')
+    })
+
+    it('shows no cover while the time runs', async () => {
+      await draw()
+      await joined(running(4))
+
+      expect(cover()).toBeNull()
+      expect(start()).toBeNull()
+      expect(rootViews()?.hasAttribute('inert')).toBe(false)
+    })
+
+    it('default-prevents a mousedown on the cover so the button keeps the focus', async () => {
+      await draw()
+      await joined(paused(0))
+
+      const event = new MouseEvent('mousedown', { bubbles: true, cancelable: true })
+      await act(async () => {
+        cover()?.dispatchEvent(event)
+        await Promise.resolve()
+      })
+
+      expect(event.defaultPrevented).toBe(true)
+    })
+
+    it('shows Start with 0 ticks next to the first picture', async () => {
+      await draw()
+      await joined(paused(0))
+
+      expect(start()?.textContent).toBe('Start')
+      expect(container.querySelector('#root-views button')?.textContent).toBe('Count 0')
+    })
+
+    it('shows Resume with ticks and the count of the hub, with no new game', async () => {
+      await draw()
+      await joined(paused(7), 7)
+
+      expect(start()?.textContent).toBe('Resume')
+      expect(container.querySelector('#root-views button')?.textContent).toBe('Count 7')
+    })
+
+    it('shows no cover for a store with a game-over field while the time runs', async () => {
+      await draw()
+      await joined(running(12), 3, { gameOver: true })
+
+      expect(cover()).toBeNull()
+    })
+
+    it('shows no cover when the welcome holds only the part store', async () => {
+      await draw()
+      await welcome(0, 3)
+
+      expect(cover()).toBeNull()
+      expect(rootViews()?.hasAttribute('inert')).toBe(false)
+    })
+
+    it('gives the button the focus when the cover shows', async () => {
+      await draw()
+      await joined(paused(0))
+
+      expect(document.activeElement).toBe(start())
+    })
+
+    it('makes the button the first stop of the Tab key', async () => {
+      await draw()
+      await joined(paused(0))
+
+      const first = container.querySelector('button, a[href], input, select, textarea, [tabindex]:not([tabindex="-1"])')
+      expect(first).toBe(start())
+    })
+
+    it('sets inert on the views while the cover shows and removes it with the cover', async () => {
+      await draw()
+      await joined(paused(0))
+      expect(rootViews()?.hasAttribute('inert')).toBe(true)
+
+      await appliedRunning()
+
+      expect(rootViews()?.hasAttribute('inert')).toBe(false)
+      expect(cover()).toBeNull()
+    })
+
+    it('moves the focus to the views when the cover goes', async () => {
+      await draw()
+      await joined(paused(0))
+
+      await appliedRunning()
+
+      expect(document.activeElement).toBe(rootViews())
+    })
+
+    it('sends time/set-running with true on a click and disables the button', async () => {
+      await draw()
+      await joined(paused(0))
+
+      await click()
+
+      expect(submits()).toHaveLength(1)
+      expect(submits()[0]?.input).toEqual({ type: 'time/set-running', payload: { running: true } })
+      expect(submits()[0]?.subsystem).toMatch(/^product-page-[0-9a-f]{16}-input$/)
+      expect(start()?.disabled).toBe(true)
+    })
+
+    it('sends one input for a double click', async () => {
+      await draw()
+      await joined(paused(0))
+
+      await act(async () => {
+        start()?.click()
+        start()?.click()
+        await Promise.resolve()
+      })
+      await click()
+
+      expect(submits()).toHaveLength(1)
+    })
+
+    it('shows the text of a refusal with the first problem and enables the button', async () => {
+      await draw()
+      await joined(paused(0))
+      await click()
+
+      await reply({
+        t: 'result',
+        request: submits()[0]?.request,
+        result: { ok: false, reason: 'invalid', problems: [{ message: 'boom' }] },
+      })
+
+      expect(status()).toBe('The game did not start: boom')
+      expect(start()?.disabled).toBe(false)
+    })
+
+    it('shows the reason when the refusal has no problem', async () => {
+      await draw()
+      await joined(paused(0))
+      await click()
+
+      await reply({
+        t: 'result',
+        request: submits()[0]?.request,
+        result: { ok: false, reason: 'not-running', problems: [] },
+      })
+
+      expect(status()).toBe('The game did not start: not-running')
+    })
+
+    it('shows the fault text and no cover', async () => {
+      await draw()
+      await joined({ time: { now: 500, ticks: 1, running: false }, update: { fault: { script: 'count', seq: 3 } } })
+
+      expect(cover()).toBeNull()
+      expect(status()).toBe('The game stopped because a script failed. See the terminal of run.mjs.')
+    })
+
+    it('shows no cover and the text of the link when the link of a paused page goes down', async () => {
+      await draw()
+      await joined(paused(0))
+
+      await act(async () => {
+        socket(0).emit('close')
+        await Promise.resolve()
+      })
+
+      expect(cover()).toBeNull()
+      expect(status()).toBe('No link. The page tries again.')
+    })
+
+    it('does not give the key events of the button to a listener on window', async () => {
+      const seen: string[] = []
+      const listener = (event: KeyboardEvent) => {
+        seen.push(event.type)
+      }
+      window.addEventListener('keydown', listener)
+      window.addEventListener('keyup', listener)
+      try {
+        await draw()
+        await joined(paused(0))
+        expect(start()).not.toBeNull()
+
+        await act(async () => {
+          for (const type of ['keydown', 'keyup']) {
+            start()?.dispatchEvent(new KeyboardEvent(type, { key: 'Enter', bubbles: true }))
+          }
+          await Promise.resolve()
+        })
+
+        expect(seen).toEqual([])
+      } finally {
+        window.removeEventListener('keydown', listener)
+        window.removeEventListener('keyup', listener)
+      }
+    })
   })
 })

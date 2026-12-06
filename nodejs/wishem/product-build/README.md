@@ -13,15 +13,29 @@ A product build has two processes.
 $ node run.mjs
 wishem: product sample-product
 wishem: 4 component types, 1 entity
+wishem: the game waits for Start on the page
 wishem: page at http://127.0.0.1:4770/
 wishem: link at ws://127.0.0.1:4770/link
 ```
 
-| Option            | Effect                                                                                  |
-| ----------------- | --------------------------------------------------------------------------------------- |
-| `--port <number>` | Listen on this port. Default 4770. Use `0` to let the system select a port.             |
-| `--paused`        | Start with the time stopped.                                                            |
-| `--godot <path>`  | Start the Godot application with `godot/product.pck`. Arguments after `--` go to Godot. |
+| Option                                    | Effect                                                                                     |
+| ----------------------------------------- | ------------------------------------------------------------------------------------------ |
+| `--port <number>`                         | Listen on this port. Default 4770. Use `0` to let the system select a port.                |
+| `--paused`                                | Start with the time stopped, in each mode. A build with a page also prints the start line. |
+| `--godot <path> [-- <godot argument>...]` | Start the Godot application with `godot/product.pck`. Arguments after `--` go to Godot.    |
+
+`run.mjs` starts `construct.mjs` with the arguments `[--port <n>] [--paused] [--godot]`. `--godot` tells the construct process that the Godot application draws the run. `run.mjs` does not read `page/`.
+
+The start mode of the construct process (`startProductProcess`):
+
+| Build and options                     | `running` at the start | Start line                                      | Pause when the last page closes |
+| ------------------------------------- | ---------------------- | ----------------------------------------------- | ------------------------------- |
+| Page, no `--godot`                    | `false`                | `wishem: the game waits for Start on the page`  | Yes                             |
+| No page, or `--godot`                 | `true`                 | None                                            | No                              |
+| Page, no `--godot`, with `--paused`   | `false`                | The paused line, then the start line            | Yes                             |
+| No page or `--godot`, with `--paused` | `false`                | `wishem: the time of the product starts paused` | No                              |
+
+A page is a link whose subsystems are `product-page-<16 hexadecimal digits>-view` and `product-page-<16 hexadecimal digits>-input` (`src/link-ids.ts`). When a run that waits for the player has no page link left and `running` is `true`, the construct process submits `time/set-running` with `running` `false` from its input subsystem `product-process`. A link of a different client does not count as a page.
 
 When a handler of a script throws, the construct process writes `wishem: the script <name> failed at the event <event>: <message>`, the time pauses, and the link stays up.
 
@@ -64,13 +78,17 @@ The tests set two variables that no end user sets. `WISHEM_TEST_CONSTRUCT_PRELOA
 
 The product page is a React application. The product process serves its files from `page/` of the build. The page opens one link at `/link` of its own address, with one output subsystem and one input subsystem. It draws the part `store` with the React renderer and the React views of the product. It gives the views the input port. A view can call `wishem.send(name)`. The page then submits `update/send` for the component of the view, and the handler of the custom name in the script runs. While the part `update` holds a fault, the hub refuses the input.
 
-| State      | Status text                      |
-| ---------- | -------------------------------- |
-| Connecting | `Connecting`                     |
-| Linked     | No text                          |
-| No link    | `No link. The page tries again.` |
+| State      | Status text                                                               |
+| ---------- | ------------------------------------------------------------------------- |
+| Connecting | `Connecting`                                                              |
+| Linked     | No text                                                                   |
+| Fault      | `The game stopped because a script failed. See the terminal of run.mjs.`  |
+| Refused    | `The game did not start: <message>`, with the first problem or the reason |
+| No link    | `No link. The page tries again.`                                          |
 
 After a loss of the link, the page keeps the last picture and opens the link again. The page holds no hub.
+
+The page shows the start control when the link is open, the part `time` has `running` `false`, and the part `update` holds no fault. The control is a cover over the views with one button. The button text is `Start` for 0 ticks and `Resume` for more ticks. The button gets the focus, and it is the first stop of the Tab key. A click, Enter, or Space submits `time/set-running` with `running` `true` through the input port, one time. The button is disabled until the result arrives. A refusal shows the refused text and enables the button. While the cover shows, `#root-views` has the attribute `inert`, and the button stops its `keydown` and `keyup` events, so no view gets them. When the cover goes, the focus moves to `#root-views`. A fault, a link that is down, and a state with no part `time` show no cover. The CSS is in `src/page/index.html` and uses system colours.
 
 `pageConfig(views, outDir)` (`src/build/page-config.ts`) gives the Vite settings that build the page. It gives the virtual module `virtual:wishem-product-views`. That module holds the views table of each sidecar of the kind `react` in the folder `views`, with its view file, and no test file. A folder with no React view stops the build with `wishem: the folder <folder> holds no React view`. The build writes no source map.
 
@@ -107,12 +125,13 @@ In a project, the bundles hold only the files of the product. `productSources(sc
 
 `pnpm test:ui` runs the tests that do the steps of the test guide with real processes. It needs Docker.
 
-| File                           | Runner        | Steps of the guide                                                                              |
-| ------------------------------ | ------------- | ----------------------------------------------------------------------------------------------- |
-| `tests/build.guide.test.ts`    | `node --test` | 1, 2, 3, 5, 6, 7, 8, 9, 12: the real `wishem build` command and `node run.mjs`                  |
-| `tests/page.ui.test.ts`        | Playwright    | 4, 6, 7: the page of the extracted build in the browser container (`scripts/browser-server.ts`) |
-| `tests/images.page.ui.test.ts` | Playwright    | The page of a build with an image asset: the image, a stop, and a new start                     |
-| `tests/godot.ui.test.ts`       | `node --test` | 10, 11: the build with the Godot pack, run in a container of the Godot image                    |
+| File                           | Runner        | Steps of the guide                                                                                                        |
+| ------------------------------ | ------------- | ------------------------------------------------------------------------------------------------------------------------- |
+| `tests/build.guide.test.ts`    | `node --test` | 1, 2, 3, 5, 6, 7, 8, 9, 12: the real `wishem build` command and `node run.mjs` (the start line and 0 ticks with no input) |
+| `tests/page.ui.test.ts`        | Playwright    | 4, 6, 7: the page of the extracted build in the browser container (`scripts/browser-server.ts`)                           |
+| `tests/images.page.ui.test.ts` | Playwright    | The page of a build with an image asset: the image, a stop, and a new start                                               |
+| `tests/start.page.ui.test.ts`  | Playwright    | 2 to 8: the start control (focus, Enter, two pages, reload, close, `--paused`, fault, click on the cover, axe, 320 px)    |
+| `tests/godot.ui.test.ts`       | `node --test` | 10, 11: the build with the Godot pack, run in a container of the Godot image                                              |
 
 - Each test uses port 0, or the port of its own run. No fixed port is in use.
 - Each test builds the sample product once, extracts the archive in a folder outside the repository, and removes each process group and each container of its own run.
