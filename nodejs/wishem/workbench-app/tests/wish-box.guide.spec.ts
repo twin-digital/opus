@@ -19,8 +19,8 @@ const BASE = 'http://127.0.0.1:4198'
 const STAGE = 'section[aria-label="Stage"]'
 const COLOR_FIRST = '#1d4ed8'
 const COLOR_FLICKER = '#ff00aa'
-const HTML =
-  '<img src=x onerror="window.injected=1"><script>window.injected=2</script> **bold** <a href="https://example.com">link</a>'
+// The part of the reply with HTML that shows as text. The mark `**bold**` of the reply shows as strong text.
+const SHOWN = '<img src=x onerror="window.injected=1"><script>window.injected=2</script>'
 
 interface Folders {
   model: string
@@ -195,17 +195,19 @@ test('steps 1 to 7 and 9: the wish box through the page', async ({ page }) => {
   // Of the hand edits, the copies hold edit 2 only: the person overwrote edit 1.
   expect(copies.filter((text) => text.startsWith('// hand edit'))).toEqual(['// hand edit 2\n'])
 
-  // Step 6: a reply with HTML shows as text.
+  // Step 6: a reply with HTML shows the HTML as text and the Markdown as formatted text.
   const images = await page.locator('img').count()
   const links = await page.locator('a').count()
   await send(page, 'show html')
-  await expect(lastTurn(page)).toContainText('**bold**')
-  expect(await lastTurn(page).textContent()).toContain(HTML)
-  await expect(dock(page).locator('img, script, a, strong, em, b')).toHaveCount(0)
+  await expect(lastTurn(page)).toContainText(SHOWN)
+  expect(await lastTurn(page).textContent()).toContain(SHOWN)
+  expect(await lastTurn(page).textContent()).toContain('<a href="https://example.com">link</a>')
+  await expect(dock(page).locator('img, script, a, b')).toHaveCount(0)
+  await expect(lastTurn(page).locator('strong').first()).toHaveText('bold')
   const tags = await lastTurn(page).evaluate((element) =>
     [...element.querySelectorAll('*')].map((node) => node.tagName),
   )
-  expect(tags.filter((tag) => !['DIV', 'SPAN', 'P', 'UL', 'LI'].includes(tag))).toEqual([])
+  expect(tags.filter((tag) => !['DIV', 'SPAN', 'P', 'UL', 'LI', 'STRONG'].includes(tag))).toEqual([])
   expect(await page.evaluate(() => (window as unknown as { injected?: unknown }).injected)).toBeUndefined()
   expect(await page.locator('img').count()).toBe(images)
   expect(await page.locator('a').count()).toBe(links)
@@ -226,11 +228,11 @@ test('steps 1 to 7 and 9: the wish box through the page', async ({ page }) => {
   await expect(ring).toBeVisible()
   await expect.poll(() => ring.evaluate((image: HTMLImageElement) => image.naturalWidth)).toBe(64)
   await send(page, 'show html')
-  await expect(lastTurn(page)).toContainText('**bold**')
+  await expect(lastTurn(page)).toContainText(SHOWN)
   await undoLast(page).click()
   await expect(turns(page).nth(-2)).toContainText('Undone')
   await expect(turns(page)).toHaveCount(count + 2)
-  await expect(lastTurn(page)).toContainText('**bold**')
+  await expect(lastTurn(page)).toContainText(SHOWN)
   await expect(lastTurn(page)).not.toContainText('Undone')
   await expect.poll(() => !existsSync(assets) || readdirSync(assets).length === 0, { timeout: WAIT_MS }).toBe(true)
   await expect(ring).toHaveCount(0)
@@ -249,7 +251,7 @@ test('a long conversation and an undo check of 30 items at 1280 by 720', async (
     const before = await turns(page).count()
     await send(page, 'show html')
     await expect(turns(page)).toHaveCount(before + 1)
-    await expect(lastTurn(page)).toContainText('**bold**')
+    await expect(lastTurn(page)).toContainText(SHOWN)
   }
   const before = await turns(page).count()
   await send(page, 'make the color fill flicker')

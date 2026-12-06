@@ -13,15 +13,29 @@ A product build has two processes.
 $ node run.mjs
 wishem: product sample-product
 wishem: 4 component types, 1 entity
+wishem: the game waits for Start on the page
 wishem: page at http://127.0.0.1:4770/
 wishem: link at ws://127.0.0.1:4770/link
 ```
 
-| Option            | Effect                                                                                  |
-| ----------------- | --------------------------------------------------------------------------------------- |
-| `--port <number>` | Listen on this port. Default 4770. Use `0` to let the system select a port.             |
-| `--paused`        | Start with the time stopped.                                                            |
-| `--godot <path>`  | Start the Godot application with `godot/product.pck`. Arguments after `--` go to Godot. |
+| Option                                    | Effect                                                                                     |
+| ----------------------------------------- | ------------------------------------------------------------------------------------------ |
+| `--port <number>`                         | Listen on this port. Default 4770. Use `0` to let the system select a port.                |
+| `--paused`                                | Start with the time stopped, in each mode. A build with a page also prints the start line. |
+| `--godot <path> [-- <godot argument>...]` | Start the Godot application with `godot/product.pck`. Arguments after `--` go to Godot.    |
+
+`run.mjs` starts `construct.mjs` with the arguments `[--port <n>] [--paused] [--godot]`. `--godot` tells the construct process that the Godot application draws the run. `run.mjs` does not read `page/`.
+
+The start mode of the construct process (`startProductProcess`):
+
+| Build and options                     | `running` at the start | Start line                                      | Pause when the last page closes |
+| ------------------------------------- | ---------------------- | ----------------------------------------------- | ------------------------------- |
+| Page, no `--godot`                    | `false`                | `wishem: the game waits for Start on the page`  | Yes                             |
+| No page, or `--godot`                 | `true`                 | None                                            | No                              |
+| Page, no `--godot`, with `--paused`   | `false`                | The paused line, then the start line            | Yes                             |
+| No page or `--godot`, with `--paused` | `false`                | `wishem: the time of the product starts paused` | No                              |
+
+A page is a link whose subsystems are `product-page-<16 hexadecimal digits>-view` and `product-page-<16 hexadecimal digits>-input` (`src/link-ids.ts`). When a run that waits for the player has no page link left and `running` is `true`, the construct process submits `time/set-running` with `running` `false` from its input subsystem `product-process`. A link of a different client does not count as a page.
 
 When a handler of a script throws, the construct process writes `wishem: the script <name> failed at the event <event>: <message>`, the time pauses, and the link stays up.
 
@@ -64,19 +78,23 @@ The tests set two variables that no end user sets. `WISHEM_TEST_CONSTRUCT_PRELOA
 
 The product page is a React application. The product process serves its files from `page/` of the build. The page opens one link at `/link` of its own address, with one output subsystem and one input subsystem. It draws the part `store` with the React renderer and the React views of the product. It gives the views the input port. A view can call `wishem.send(name)`. The page then submits `update/send` for the component of the view, and the handler of the custom name in the script runs. While the part `update` holds a fault, the hub refuses the input.
 
-| State      | Status text                      |
-| ---------- | -------------------------------- |
-| Connecting | `Connecting`                     |
-| Linked     | No text                          |
-| No link    | `No link. The page tries again.` |
+| State      | Status text                                                               |
+| ---------- | ------------------------------------------------------------------------- |
+| Connecting | `Connecting`                                                              |
+| Linked     | No text                                                                   |
+| Fault      | `The game stopped because a script failed. See the terminal of run.mjs.`  |
+| Refused    | `The game did not start: <message>`, with the first problem or the reason |
+| No link    | `No link. The page tries again.`                                          |
 
 After a loss of the link, the page keeps the last picture and opens the link again. The page holds no hub.
+
+The page shows the start control when the link is open, the part `time` has `running` `false`, and the part `update` holds no fault. The control is a cover over the views with one button. The button text is `Start` for 0 ticks and `Resume` for more ticks. The button gets the focus, and it is the first stop of the Tab key. A click, Enter, or Space submits `time/set-running` with `running` `true` through the input port, one time. The button is disabled until the result arrives. A refusal shows the refused text and enables the button. While the cover shows, `#root-views` has the attribute `inert`, and the button stops its `keydown` and `keyup` events, so no view gets them. When the cover goes, the focus moves to `#root-views`. A fault, a link that is down, and a state with no part `time` show no cover. The CSS is in `src/page/index.html` and uses system colours.
 
 `pageConfig(views, outDir)` (`src/build/page-config.ts`) gives the Vite settings that build the page. It gives the virtual module `virtual:wishem-product-views`. That module holds the views table of each sidecar of the kind `react` in the folder `views`, with its view file, and no test file. A folder with no React view stops the build with `wishem: the folder <folder> holds no React view`. The build writes no source map.
 
 ## The builder
 
-`buildProduct(options)` (`src/build/build-product.ts`) writes the product build and its archive. It checks the output paths (it refuses a link as `out`; with `replace`, it accepts an earlier build or an empty folder, and removes `<out>.tar.gz` and the files of `out` after the other checks pass, and follows no link; it refuses an `<out>.tar.gz` that is a folder, and an input folder in `out`), the model, the bytes of the model (`readModelBytes`), the product scripts (`checkProductScripts`), and the views before it writes a file. It then makes three bundles with Vite (the page, `run.mjs`, and `construct.mjs`) and writes the other files. It rejects with a `BuildError`. Its `reason` is one of `exists`, `not-build`, `model`, `product-scripts`, `packages`, `views`, `workbench-module`, `notice`, and `godot`. Its `lines` hold the lines for the terminal. When the product scripts folder is in a project (the side `product`), `construct.mjs` holds the code of each package that a product script imports, and of each package that such a package imports. For each name in `dependencies` of `product/package.json`, `product/node_modules/<name>` must be a link into a slot of `node_modules/.pnpm/` that holds a `package.json` (`isProductPackageFolder`, `src/build/installed.ts`). The builder runs no install. For each name that fails, it prints `wishem: the package <name> of product/package.json is not installed. Start the workbench to install the packages, then build again.`, stops with the reason `packages`, and writes no file. The check runs before `checkProductScripts`. A `package.json` with only `devDependencies`, and a scripts folder outside a project, do not stop the build. Before this check, the builder runs `outsideLinks(root)` and, for each link of the side `product` and each link with no side, prints `wishem: the link <path> leads to <target>, which is outside the project. A build bundles no file outside the project.`, stops with the reason `packages`, and writes no file.
+`buildProduct(options)` (`src/build/build-product.ts`) writes the product build and its archive. It checks the output paths (it refuses a link as `out`; with `replace`, it accepts an earlier build or an empty folder, and follows no link; it refuses an `<out>.tar.gz` that is a folder, an input folder in `out`, and an `out` in an input folder), the model, the bytes of the model (`readModelBytes`), the product scripts (`checkProductScripts`), and the views before it writes a file. It then makes three bundles with Vite (the page, `run.mjs`, and `construct.mjs`) and writes the other files in `<out>.building` and `<out>.building.tar.gz`. When all steps pass, it moves the earlier build to `<out>.earlier` (and `<out>.earlier.tar.gz`), moves the new build to `out`, and removes the earlier build. When a step fails, it removes the staged files, and `out` and `<out>.tar.gz` do not change. When a rename fails, it moves each path back, and its `BuildError` says whether the earlier build is in place or names the path of the earlier build. A crash can leave `<out>.building` (with the marker file `.wishem-staging`, which the archive and the build do not hold) and, between the renames, the earlier build at `<out>.earlier`. Before each other step, the next build moves `<out>.earlier` and `<out>.earlier.tar.gz` back to `out` when `out` or its archive is missing, and then removes `<out>.building` and, when `out` exists, `<out>.earlier`. It removes a staging path only when it made it (the marker, an empty folder, a Wishem build, or an archive of the build); for any other path it stops with the reason `exists`. It stops with the reason `output` for an input folder in `<out>.building` or `<out>.earlier`. It rejects with a `BuildError`. Its `reason` is one of `exists`, `not-build`, `output`, `replace`, `model`, `product-scripts`, `packages`, `views`, `workbench-module`, `notice`, and `godot`. Its `lines` hold the lines for the terminal. When the product scripts folder is in a project (the side `product`), `construct.mjs` holds the code of each package that a product script imports, and of each package that such a package imports. For each name in `dependencies` of `product/package.json`, `product/node_modules/<name>` must be a link into a slot of `node_modules/.pnpm/` that holds a `package.json` (`isProductPackageFolder`, `src/build/installed.ts`). The builder runs no install. For each name that fails, it prints `wishem: the package <name> of product/package.json is not installed. Start the workbench to install the packages, then build again.`, stops with the reason `packages`, and writes no file. The check runs before `checkProductScripts`. A `package.json` with only `devDependencies`, and a scripts folder outside a project, do not stop the build. Before this check, the builder runs `outsideLinks(root)` and, for each link of the side `product` and each link with no side, prints `wishem: the link <path> leads to <target>, which is outside the project. A build bundles no file outside the project.`, stops with the reason `packages`, and writes no file.
 
 In a project, the bundles hold only the files of the product. `productSources(scriptsFolder)` (`src/build/product-sources.ts`) gives the real paths of the root, the scripts folder, and the product packages (`sidePackageFolders(root, 'product')` of `scripts/node`). The guard `productImportsPlugin` judges each import of a product script and of a file of a product package. The import must resolve to a Node.js module, a virtual module, a file of a product package, or (for a script) a file of the scripts folder. An import with a query (`?`) is refused. A CommonJS `require` that nothing resolves stays a runtime `require`. The builder prints `wishem: the package <name> <version> imports <specifier>, which is not a file of a product package`, or `wishem: the product script <file> imports <specifier>, which is not a file of the product scripts folder or of a product package`, stops with the reason `packages`, and writes no archive. Each line has no ESC sequence and writes each other control character as `\u{<hex>}` (`printable`), and a package with no `version` gives `(no version)`. The page bundle has `viewImportsPlugin`: a view that imports a module of a product package or of `product/node_modules` stops the build with `wishem: the view <file> imports the package <name>; a view cannot use a product package`. After the bundles, `findProjectModule` (`src/build/module-check.ts`) refuses a module below `product/`, `workbench/`, or `node_modules/.pnpm` that is not a script, a view, or a file of a product package (the page bundle also refuses a package module and an absolute module outside the project and Wishem), with the line of `findWorkbenchModule`.
 
@@ -107,12 +125,13 @@ In a project, the bundles hold only the files of the product. `productSources(sc
 
 `pnpm test:ui` runs the tests that do the steps of the test guide with real processes. It needs Docker.
 
-| File                           | Runner        | Steps of the guide                                                                              |
-| ------------------------------ | ------------- | ----------------------------------------------------------------------------------------------- |
-| `tests/build.guide.test.ts`    | `node --test` | 1, 2, 3, 5, 6, 7, 8, 9, 12: the real `wishem build` command and `node run.mjs`                  |
-| `tests/page.ui.test.ts`        | Playwright    | 4, 6, 7: the page of the extracted build in the browser container (`scripts/browser-server.ts`) |
-| `tests/images.page.ui.test.ts` | Playwright    | The page of a build with an image asset: the image, a stop, and a new start                     |
-| `tests/godot.ui.test.ts`       | `node --test` | 10, 11: the build with the Godot pack, run in a container of the Godot image                    |
+| File                           | Runner        | Steps of the guide                                                                                                        |
+| ------------------------------ | ------------- | ------------------------------------------------------------------------------------------------------------------------- |
+| `tests/build.guide.test.ts`    | `node --test` | 1, 2, 3, 5, 6, 7, 8, 9, 12: the real `wishem build` command and `node run.mjs` (the start line and 0 ticks with no input) |
+| `tests/page.ui.test.ts`        | Playwright    | 4, 6, 7: the page of the extracted build in the browser container (`scripts/browser-server.ts`)                           |
+| `tests/images.page.ui.test.ts` | Playwright    | The page of a build with an image asset: the image, a stop, and a new start                                               |
+| `tests/start.page.ui.test.ts`  | Playwright    | 2 to 8: the start control (focus, Enter, two pages, reload, close, `--paused`, fault, click on the cover, axe, 320 px)    |
+| `tests/godot.ui.test.ts`       | `node --test` | 10, 11: the build with the Godot pack, run in a container of the Godot image                                              |
 
 - Each test uses port 0, or the port of its own run. No fixed port is in use.
 - Each test builds the sample product once, extracts the archive in a folder outside the repository, and removes each process group and each container of its own run.

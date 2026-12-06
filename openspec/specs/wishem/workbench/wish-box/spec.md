@@ -112,14 +112,31 @@ For an entry with changes, a reply, and no answer, the turn SHALL show the reply
 - **WHEN** a wish made 2 changes, and the agent gave the reply `Done.` and did not call `reply`
 - **THEN** the turn shows `Done.` and `The agent did not tag its changes.`
 
-### Requirement: Each text of the agent shows as plain text
+### Requirement: The text of the agent shows as formatted text, and other texts show as plain text
 
-The wish box SHALL show the reply, the text of the answer, each change, each assumption, each problem, and the text of each wish as text. It SHALL NOT make an element, a link, or a style from such a text, and it SHALL NOT run a script from it.
+The wish box SHALL show the reply, the text of the answer, each change, and each assumption as Markdown. It SHALL show paragraphs, emphasis, strong text, inline code, code blocks, lists (also nested), block quotes, rules, and links. It SHALL show a heading at the body scale. It SHALL show a table as text. The wish box SHALL show the text of each wish and each problem as plain text.
+
+The text of the agent is not trusted. The wish box SHALL NOT make an element from HTML in it, and it SHALL NOT run a script from it. HTML SHALL show as text. A link with the scheme `http` or `https` SHALL open in a new tab with `rel="noopener noreferrer"`. A link with a different scheme, or with no scheme, SHALL show as its text with no link element. An image SHALL NOT load, and it SHALL show as its alt text. A code line that is wider than its block SHALL scroll inside the block.
+
+#### Scenario: A reply with Markdown
+
+- **WHEN** the reply is `The **Board** view changed:\n\n- one\n- two`
+- **THEN** the turn shows `Board` as strong text and a list with two items, and it shows none of the marks `**` or `- `
 
 #### Scenario: A reply with HTML
 
 - **WHEN** the reply is `<img src=x onerror="window.injected=1"><script>window.injected=2</script> **bold** <a href="https://example.com">link</a>`
-- **THEN** the turn shows that text with each character, the region `Wishes` holds no `img`, `script`, `a`, `strong`, `em`, or `b` element, the turn holds only the elements of the components of the wish box, and `window.injected` has no value
+- **THEN** the turn shows the HTML with each character as text and `bold` as strong text, the region `Wishes` holds no `img`, `script`, `a`, or `b` element, and `window.injected` has no value
+
+#### Scenario: A link and an image in a reply
+
+- **WHEN** the reply has the link `[a](https://example.com)`, the link `[b](javascript:alert(1))`, and the image `![c](https://example.com/c.png)`
+- **THEN** the turn shows one link with the `href` `https://example.com`, `target="_blank"`, and `rel="noopener noreferrer"`, shows `b` as text with no link element, and shows `c` as text with no `img` element
+
+#### Scenario: A reply that is not complete
+
+- **WHEN** the reply holds a code fence that has no end
+- **THEN** the turn shows the text of the fence as a code block and shows no error
 
 ### Requirement: A failed wish shows its problem
 

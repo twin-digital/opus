@@ -555,7 +555,8 @@ export const attachModelFolderStorage = (options: ModelFolderStorageOptions): Mo
   }
 
   /**
-   * Writes or removes one model file with the commit step: move aside, compare with the last text, link.
+   * Writes or removes one model file with the commit step. A write keeps a second name of the file, compares it with
+   * the last text, and renames the new file over the path. A removal moves the file aside and compares it.
    * Gives `edit` when the disk holds a version that the storage did not write.
    */
   const commitFile = async (file: string, text: string | null, role: string): Promise<'done' | 'edit'> => {
@@ -584,6 +585,15 @@ export const attachModelFolderStorage = (options: ModelFolderStorageOptions): Mo
       log(`wishem: cannot put back ${displayName(file)}: no way to put it back worked. The file is ${result.aside}`)
     }
     if (result.result === 'failed') {
+      if (result.moved !== undefined) {
+        keepMovedFile(
+          result.moved,
+          file,
+          role,
+          (place) =>
+            `wishem: ${displayName(file)} has a newer file, so the file of a write that did not end is in ${place}`,
+        )
+      }
       throw result.error ?? new Error('the write failed')
     }
     if (result.result === 'edit') {

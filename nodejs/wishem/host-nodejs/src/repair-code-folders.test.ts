@@ -486,7 +486,7 @@ describe('repair after a kill', () => {
   const STEPS: Record<Op, string[]> = {
     write: ['start', 'moved', 'compared', 'placed', 'done', 'kept'],
     removal: ['start', 'moved', 'compared', 'placed', 'done', 'kept'],
-    edit: ['start', 'moved', 'compared', 'back-linked'],
+    edit: ['start', 'moved', 'compared'],
   }
   const scenarios: Scenario[] = (Object.keys(STEPS) as Op[]).flatMap((op) =>
     STEPS[op].flatMap((killAt) => [false, true].map((save) => ({ op, killAt, save }))),
@@ -632,8 +632,10 @@ describe('repair after a kill', () => {
         if (pathText !== T3) {
           fail(`path has ${pathText}`)
         }
-        const must = !['start', 'kept'].includes(scenario.killAt)
-        if (must && !kept.includes(movedText) && !(scenario.killAt === 'back-linked' && pathText === T3)) {
+        // a write in place changes the second name of the file at the path
+        const shared = scenario.op !== 'removal' && ['moved', 'compared'].includes(scenario.killAt)
+        const must = !['start', 'kept'].includes(scenario.killAt) && !shared
+        if (must && !kept.includes(movedText)) {
           fail('the moved text is in no replaced folder')
         }
       } else {
@@ -652,8 +654,9 @@ describe('repair after a kill', () => {
           fail('the text before the write is lost')
         }
       }
-      // a moved file gives one line; no moved file, or a back link, gives none
-      const wantLines = ['start', 'kept'].includes(scenario.killAt) || scenario.killAt === 'back-linked' ? 0 : 1
+      // a moved file that is not a second name of the path gives one line
+      const second = scenario.op !== 'removal' && ['moved', 'compared'].includes(scenario.killAt)
+      const wantLines = ['start', 'kept'].includes(scenario.killAt) || second || scenario.op === 'edit' ? 0 : 1
       if (lines.length !== wantLines) {
         fail(`${String(lines.length)} lines, not ${String(wantLines)}`)
       }

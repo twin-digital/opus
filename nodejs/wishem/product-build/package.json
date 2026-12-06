@@ -52,6 +52,7 @@
     "vite": "catalog:"
   },
   "devDependencies": {
+    "@axe-core/playwright": "catalog:",
     "@eslint/js": "catalog:",
     "@playwright/test": "catalog:",
     "@thrashplay/wishem-clock": "workspace:*",

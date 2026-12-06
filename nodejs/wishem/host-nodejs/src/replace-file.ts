@@ -5,9 +5,12 @@ import path from 'node:path'
 import { readCodeFileSync } from './code-folders.js'
 
 /**
- * `start`: before the move. `moved`: after the move. `compared`: after the compare of the moved file, also when it is not
- * `S`, before the put back. `back-linked`: between the link and the unlink of a put back. `placed`: the new file is at
- * the path. `done`: the temporary file is gone, and the moved file is not yet in the replaced folder.
+ * `start`: before the first change. `moved`: after the moved file exists. A replace gives it as a second name or a copy
+ * of the file at the path, and a removal moves the file. `compared`: after the compare of the moved file, also when it
+ * is not `S`. `back-linked`: between the link and the unlink of a put back. `placed`: the new file is at the path.
+ * `done`: the temporary file is gone, and the moved file is not yet in the replaced folder.
+ *
+ * A replace keeps a whole file at the path in each step. A removal has no file at the path from `moved` to `done`.
  */
 export type CommitStep = 'start' | 'moved' | 'compared' | 'back-linked' | 'placed' | 'done'
 
@@ -145,9 +148,8 @@ export const prepareChange = async (change: {
     return outcome === 'aside' ? { ...base, aside: old } : base
   }
 
-  // Steps 3 and 4. `hasOld`: the old file is aside.
-  const place = (hasOld: boolean): CommitResult => {
-    const withOld = (base: CommitResult): CommitResult => (hasOld ? { ...base, moved: old } : base)
+  // Places a new file where the path has no file.
+  const place = (): CommitResult => {
     try {
       if (hardLinks) {
         fs.linkSync(tmp, target)
@@ -158,15 +160,69 @@ export const prepareChange = async (change: {
         fs.renameSync(tmp, target)
       }
     } catch (error) {
-      if (codeOf(error) === 'EEXIST') {
-        return withOld({ result: 'edit' })
-      }
-      return hasOld ? back('failed', toError(error)) : { result: 'failed', error: toError(error) }
+      return codeOf(error) === 'EEXIST' ? { result: 'edit' } : { result: 'failed', error: toError(error) }
     }
     step('placed')
     remove(tmp)
     step('done')
-    return withOld({ result: 'done' })
+    return { result: 'done' }
+  }
+
+  const identity = (file: string) => fs.lstatSync(file, { bigint: true, throwIfNoEntry: false })
+
+  // Tells whether the path has still the file that the replaced copy has. `text`: the text of that file.
+  const unchanged = (first: fs.BigIntStats | undefined, text: string | undefined): boolean => {
+    if (hardLinks) {
+      const second = identity(target)
+      return second !== undefined && first?.dev === second.dev && first.ino === second.ino
+    }
+    const now = readCodeFileSync(target)
+    return now.kind === 'text' ? now.text === text : text === undefined
+  }
+
+  // Ends with `edit`. The replaced copy is kept when a person changed the path after the link.
+  const edit = (first: fs.BigIntStats | undefined, text: string | undefined): CommitResult => {
+    if (unchanged(first, text)) {
+      remove(old)
+      return { result: 'edit' }
+    }
+    return { result: 'edit', moved: old }
+  }
+
+  // Keeps a copy of the old file, and renames the new file over the path. The path always has a whole file.
+  const replace = (): CommitResult => {
+    if (lookup(target)?.isFile() !== true) {
+      return { result: 'edit' }
+    }
+    try {
+      if (hardLinks) {
+        fs.linkSync(target, old)
+      } else {
+        fs.copyFileSync(target, old, fs.constants.COPYFILE_EXCL)
+      }
+    } catch (error) {
+      return codeOf(error) === 'ENOENT' ? { result: 'edit' } : { result: 'failed', error: toError(error) }
+    }
+    const linked = identity(old)
+    step('moved')
+    const current = readCodeFileSync(old)
+    step('compared')
+    const text = current.kind === 'text' ? current.text : undefined
+    if (text !== expected || !unchanged(linked, text)) {
+      return edit(linked, text)
+    }
+    try {
+      fs.renameSync(tmp, target)
+    } catch (error) {
+      if (unchanged(linked, text)) {
+        remove(old)
+        return { result: 'failed', error: toError(error) }
+      }
+      return { result: 'failed', error: toError(error), moved: old }
+    }
+    step('placed')
+    step('done')
+    return { result: 'done', moved: old }
   }
 
   const run = (): CommitResult => {
@@ -176,7 +232,10 @@ export const prepareChange = async (change: {
         step('done')
         return { result: 'done' }
       }
-      return place(false)
+      return place()
+    }
+    if (text !== null) {
+      return replace()
     }
     try {
       fs.renameSync(target, old)
@@ -189,12 +248,9 @@ export const prepareChange = async (change: {
     if (current.kind !== 'text' || current.text !== expected) {
       return back('edit')
     }
-    if (text === null) {
-      step('placed')
-      step('done')
-      return { result: 'done', moved: old }
-    }
-    return place(true)
+    step('placed')
+    step('done')
+    return { result: 'done', moved: old }
   }
 
   return {

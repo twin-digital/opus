@@ -150,7 +150,11 @@ const main = async () => {
   const options = constructProcessOptions(root, preload === undefined ? {} : { preload: resolve(preload) })
   const child = fork(
     join(root, 'construct.mjs'),
-    [...(port === undefined ? [] : ['--port', String(port)]), ...(values.paused === true ? ['--paused'] : [])],
+    [
+      ...(port === undefined ? [] : ['--port', String(port)]),
+      ...(values.paused === true ? ['--paused'] : []),
+      ...(godotCommand === undefined ? [] : ['--godot']),
+    ],
     {
       execArgv: options.execArgv,
       env: options.env,

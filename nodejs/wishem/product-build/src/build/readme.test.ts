@@ -13,8 +13,22 @@ describe('the readme of a product build', () => {
     expect(text).toContain(`http://127.0.0.1:${String(DEFAULT_PORT)}/`)
   })
 
-  it.each(['--port <number>', '--paused', '--godot <path>'])('names the option %s of run.mjs', (option) => {
-    expect(text).toContain(option)
+  it.each(['--port <number>', '--paused', '--godot <path> [-- <godot argument>...]'])(
+    'names the option %s of run.mjs',
+    (option) => {
+      expect(text).toContain(option)
+    },
+  )
+
+  it('says how a build with a page starts and when the time pauses', () => {
+    for (const phrase of [
+      'the game waits for Start on the page',
+      'Press Start on the page',
+      'pauses the time when the last page closes',
+      'With --godot, or with no page, the time runs at once',
+    ]) {
+      expect(text).toContain(phrase)
+    }
   })
 
   it('names each file of a build', () => {
