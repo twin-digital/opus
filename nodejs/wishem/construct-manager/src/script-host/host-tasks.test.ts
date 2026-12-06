@@ -245,13 +245,13 @@ describe('the workbench tasks of the script host', () => {
     'applies a store/set-field with a handler of changed in its call limit while a task waits for the service',
     async () => {
       const { hub, client } = await open(taskScriptsNoStart, () => Promise.resolve(fakeBytes()))
+      const began = Date.now()
       service?.hold()
       const arrived = service?.nextRequest()
       expect((await generate(client)).ok).toBe(true)
       await arrived
       expect(entryOf(hub)).toMatchObject({ status: 'working' })
 
-      const began = Date.now()
       const set = await client.submit(storeInputs().setField({ component: C1, field: TITLE, value: 'T2' }))
       expect(Date.now() - began).toBeLessThan(CALL_MS)
       expect(set.ok).toBe(true)
@@ -265,6 +265,26 @@ describe('the workbench tasks of the script host', () => {
       await untilApplied(hub, (recorded) => recorded.type === 'tasks/result', WAIT_MS)
       expect(entryOf(hub)).toMatchObject({ status: 'idle', error: null })
       expect(fieldOf(hub, TITLE)).toBe('sha256-fake-1')
+    },
+    TEST_MS,
+  )
+
+  it(
+    'fails the task at once with the fault when the script process ends during the task',
+    async () => {
+      const { hub, client, bench } = await open(taskScriptsNoStart, () => Promise.resolve(fakeBytes()))
+      service?.hold()
+      const arrived = service?.nextRequest()
+      expect((await generate(client)).ok).toBe(true)
+      await arrived
+      const down = new Promise<string>((resolve) => bench.host.onDown(resolve))
+      process.kill(bench.host.pid, 'SIGKILL')
+      const message = await down
+      service?.release()
+      await untilApplied(hub, (recorded) => recorded.type === 'tasks/result', WAIT_MS)
+      const fault = (hub.read().update as UpdatePart).fault
+      expect(fault).toMatchObject({ script: 'workbench scripts', event: 'tasks/result', message })
+      expect(entryOf(hub)).toMatchObject({ status: 'failed', error: message })
     },
     TEST_MS,
   )

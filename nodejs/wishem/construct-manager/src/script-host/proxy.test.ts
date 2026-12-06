@@ -286,6 +286,24 @@ describe('the proxy of the update subsystem', () => {
     expect(part.fault).toMatchObject({ event: 'store/clear-field', seq: 7 })
   })
 
+  it('gives a taskResult with the fault text for a tasks/result input after the failure', () => {
+    const { proxy } = make(() => ({ kind: 'ended', code: null, signal: 'SIGKILL' }))
+    proxy.update.apply(initial, input(1), context({ store: model }))
+    const result = { ...input(2, 'tasks/result'), payload: { component: C1, seq: 1, result: { title: 'x' } } }
+    const part = proxy.update.apply(initial, result, context({ store: model }))
+    const message = 'The workbench script process ended with the signal SIGKILL.'
+    expect(part.fault).toMatchObject({ event: 'tasks/result', message })
+    expect(part.taskResult).toEqual({ seq: 1, component: C1, error: message })
+    expect(part.writes).toEqual([])
+  })
+
+  it('gives no taskResult for a tasks/result input with a bad payload after the failure', () => {
+    const { proxy } = make(() => ({ kind: 'timed-out' }))
+    proxy.update.apply(initial, input(1), context({ store: model }))
+    const part = proxy.update.apply(initial, input(2, 'tasks/result'), context({ store: model }))
+    expect(part.taskResult).toBeNull()
+  })
+
   it('keeps the fault that the part has, and clears the writes', () => {
     const fault = { script: 'Old', event: 'e', entity: 'x', component: 'y', message: 'old', seq: 1 }
     const write = { type: 'set-field', script: 'Old', payload: { component: C1, field: TITLE, value: 'a' } }

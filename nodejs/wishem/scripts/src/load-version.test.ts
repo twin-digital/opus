@@ -3,8 +3,11 @@ import { mkdtempSync, renameSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { changedScripts } from './index.js'
+import { ScriptError, changedScripts } from './index.js'
 import { loadScriptSet } from './node.js'
+
+/** The source of `task`: a script in a temporary folder cannot resolve the package name. */
+const TASK_URL = new URL('./task.ts', import.meta.url).href
 
 const COLOR = 'ct_d85ac719-7dd0-45d8-bf98-0da9e6ab0512'
 const COUNTER = 'ct_6af38bd9-a91d-49d9-9370-fa4e6c04769d'
@@ -41,6 +44,18 @@ describe('the load of a folder with a version of each load', () => {
 
   afterEach(() => {
     rmSync(folder, { recursive: true, force: true })
+  })
+
+  it('fails the load of a script with a bad time limit of a task, with the text of the limit', async () => {
+    write(
+      'Count.ts',
+      `import { task } from ${JSON.stringify(TASK_URL)}\nexport default { start: task(async () => undefined, { timeLimit: 0 }) }\n`,
+    )
+    await expect(loadScriptSet(folder)).rejects.toThrow(
+      new ScriptError(
+        'Count.ts: the code file cannot be loaded: The time limit of a task is an integer from 1 to 3600 seconds.',
+      ),
+    )
   })
 
   it('gives equal digests for two loads of the same files', async () => {

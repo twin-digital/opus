@@ -85,6 +85,11 @@ When a write of a task result breaks a rule of a write, the input SHALL be accep
 
 While the part `update` holds a fault, a task result SHALL be accepted with no write, and the entry SHALL become `failed` with the error `A fault of the script <name> holds the construct.`
 
+#### Scenario: The script process ends while a task works
+
+- **WHEN** the workbench script process ends while the task of `C` works, and the result of the task arrives at the update proxy that is down
+- **THEN** the entry of `C` is `failed` with the text of the fault, `fault` of the part `update` holds that fault, and the entry does not stay `working`
+
 #### Scenario: A fault of a different script
 
 - **WHEN** the script `Count` holds a fault, and the result of the task of `C` arrives
