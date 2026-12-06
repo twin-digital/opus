@@ -478,18 +478,18 @@ wishem: the task generate of c_5b1e… failed: The service answered 500.
 
 ## Failure Modes
 
-| Failure                                                                | Behavior                                                                         | Recovery                         |
-| ---------------------------------------------------------------------- | -------------------------------------------------------------------------------- | -------------------------------- |
-| The service times out or answers an error                              | the handler throws; result with the error; entry `failed`; no pause              | send the event again             |
-| The handler never settles                                              | the time limit aborts the signal and sends the error result                      | the next event starts a new task |
-| A task blocks the event loop of its task process                       | the time limit sends the error; after 5 s more, the parent kills the process     | the next task starts a new one   |
-| A duplicate or late result (after a stop, a rewind, or the time limit) | refused, because the entry is not `working` with that `seq`                      | none needed                      |
-| A write problem of the result (hash with no entry, wrong prop)         | input accepted with no write, entry `failed` with the problem                    | correct the script               |
-| A put fails (store refuses, size, IPC error)                           | `bytes.put` rejects; the handler can catch it, else the task fails               | send the event again             |
-| The workbench script process ends during a task                        | the result applies with no write; the entry is `failed` with the text of the fault; `fault` is set | restart the script process |
-| The task process ends                                                  | each open task gets a result with `The task process ended (…).`                  | the next task starts a new one   |
-| The code of the mark is not in the folder (an edit or a rewind)        | the task fails with `The code of the script <name> changed before the task ran.` | save the code; send it again     |
-| A rewind or a replay                                                   | no task runs again; a working entry with no run becomes `interrupted`            | send the event again             |
+| Failure                                                                | Behavior                                                                                           | Recovery                         |
+| ---------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------- | -------------------------------- |
+| The service times out or answers an error                              | the handler throws; result with the error; entry `failed`; no pause                                | send the event again             |
+| The handler never settles                                              | the time limit aborts the signal and sends the error result                                        | the next event starts a new task |
+| A task blocks the event loop of its task process                       | the time limit sends the error; after 5 s more, the parent kills the process                       | the next task starts a new one   |
+| A duplicate or late result (after a stop, a rewind, or the time limit) | refused, because the entry is not `working` with that `seq`                                        | none needed                      |
+| A write problem of the result (hash with no entry, wrong prop)         | input accepted with no write, entry `failed` with the problem                                      | correct the script               |
+| A put fails (store refuses, size, IPC error)                           | `bytes.put` rejects; the handler can catch it, else the task fails                                 | send the event again             |
+| The workbench script process ends during a task                        | the result applies with no write; the entry is `failed` with the text of the fault; `fault` is set | restart the script process       |
+| The task process ends                                                  | each open task gets a result with `The task process ended (…).`                                    | the next task starts a new one   |
+| The code of the mark is not in the folder (an edit or a rewind)        | the task fails with `The code of the script <name> changed before the task ran.`                   | save the code; send it again     |
+| A rewind or a replay                                                   | no task runs again; a working entry with no run becomes `interrupted`                              | send the event again             |
 
 A task is not idempotent: each mark calls the service one time. The `seq` of the mark prevents a second result for one mark. A put is idempotent (content hash).
 

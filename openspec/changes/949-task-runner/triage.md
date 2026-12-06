@@ -1,7 +1,7 @@
-T1-M1 | M | no loader test of a bad timeLimit load error message | deferred | follow-up: the lead files an issue; task() throws the tested TypeError
+T1-M1 | M | no loader test of a bad timeLimit load error message | fixed | ruling E8; loader test added in load-version.test.ts, break shown
 T2-I1 | I | script process joined state lacks the part tasks | fixed | fixer round 1, test with a real script process
 T2-I2 | I | one mark per component in one input has no failing test | fixed | fixer round 1; rule follows the spec "one task at a time"
-T2-M1 | M | LoadedScript.handlers types Handler only, tests cast a Task | deferred | follow-up: design D1 says LoadedScript does not change; the lead decides
+T2-M1 | M | LoadedScript.handlers types Handler only, tests cast a Task | rejected | ruling E8; design D1 keeps LoadedScript; a cast in a test is accepted
 T2-M2 | M | faulted proxy part sets no taskResult, entry stays working | deferred | follow-up: Task 5 tests the real host; the lead files an issue if Task 5 does not cover it
 T2-M3 | M | two guards survive their breaks | rejected | equivalent breaks; the reviewer asks for no action
 T3-I1 | I | no test finds live timers after a task ends | fixed | fixer round 1, fake-timer count tests
@@ -17,9 +17,11 @@ T4-M1 | M | child does not check 32 MiB before the put crosses IPC | deferred | 
 T4-M2 | M | no changeset for Task 4 packages | rejected | Task 8.5 adds the changesets
 T4-I3 | I | task process still loads the hub through core, design line says no hub import | escalated | ruling E2: core stays; design text and test name change; plan commit now, code and test in Task 5 (5.0)
 T4-M3 | M | doc comments of the import test are single-line | fixed | made multi-line
-T5-I1 | I | script process death mid-task leaves the entry working (T2-M2) | escalated | design choice: faulted proxy gives no taskResult; the lead decides the outcome (the reviewer proposes failed); fix touches proxy.ts faulted(), update.ts, a spec scenario
+T5-I1 | I | script process death mid-task leaves the entry working (T2-M2) | fixed | ruling E5; faulted() gives taskResult; unit and host tests, break shown
 T5-I2 | I | host targets wiring to the task process had no failing test | fixed | fixer: host test with context.ref to a target store; break shown
-T5-M1 | M | no test finds a hub that waits for a task | deferred | follow-up: see T5-M4; the assertion exists but cannot fail
+T5-M1 | M | no test finds a hub that waits for a task | fixed | ruling E6; time assertion; 6 s hub wait breaks it
 T5-M2 | M | 32 MiB check after await bytes and no exact-boundary test | fixed | check moved before the await; boundary test; break shown
 T5-M3 | M | init message missing from design Interfaces | fixed | added to the type and D10 text
-T5-M4 | M | time assertion starts after the hold so a hub wait passes | deferred | follow-up: take the start time before service.hold() in host-tasks.test.ts
+T5-M4 | M | time assertion starts after the hold so a hub wait passes | fixed | ruling E6; start time before service.hold()
+T5-M5 | M | new Failure Modes row fails prettier | fixed | prettier --write of design.md
+T5-M6 | M | no test that a result for another component or seq leaves its entry after a fault | deferred | follow-up: code is correct (fromResult checks status and seq)
