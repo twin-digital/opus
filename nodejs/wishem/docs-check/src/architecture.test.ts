@@ -294,7 +294,7 @@ describe('the arrows of the package dependency view, with the real document', ()
       }
       expect(tested).toBeGreaterThan(0)
       expect(cardText(svg, 'host-nodejs')).toContain('Tests with: clock')
-      expect(cardText(svg, 'construct-manager')).toContain('Tests with: sample-product')
+      expect(cardText(svg, 'construct-manager')).toContain('Tests with: fake-image-service, sample-product')
       expect(cardText(svg, 'docs-check')).toContain('Tests with: each other')
     })
 
