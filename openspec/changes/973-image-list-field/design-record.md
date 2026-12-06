@@ -4,7 +4,7 @@ This file holds the text that no implementer needs: the options that the planner
 
 ## The form of the value
 
-1. **A separate type `image-list` with an item object (selected).** One switch branch for each consumer. The item form is fixed, so a later step reads `item.notes.changed` with a type.
+1. **A separate type `image-list` with an item object (selected).** One switch branch for each consumer. The item form is fixed, so a later step reads `item.notes.changed` with a type. An `asset-list` item is an ID, and `add-reference` and `remove-reference` work by ID with no repeats; an image item has no ID, can repeat, and a step changes the image and keeps the candidate. One type with two item forms would make each switch over the field types check the form of each item.
 2. **`asset-list` with an option `items: 'image'`.** Rejected: `add-reference` and `remove-reference` work by ID with no repeats, and an image item has no ID and can repeat. Each consumer of `asset-list` would check the form of each item.
 3. **Each item is an asset of the workbench.** A step would add an asset for each image that it makes. Rejected: each run of each step would add assets with no limit, and #902 (the removal of old candidates) is not done. The brief #492 says that a step keeps the reference to the candidate, not that it makes a candidate.
 4. **Three parallel lists (images, candidates, notes).** Rejected: the lists can get out of step, and a write through a reference writes one name.
@@ -51,6 +51,16 @@ The thumbnail stays decorative, as the component catalog says on `main`. The tex
 - `workbench-app`: `FieldRow` (`isList`), `ProductPanel` (`targetFields`), `assets.ts` (`assetUses`), `asset-list-field.ts` (`assetListView`), `Thumbnail` (decorative).
 - Ports: `workbench-app` uses 4173 to 4202 on `main`; #971 adds 4204. 4205 is free.
 - `concepts.md` and `glossary.md` say "a start needs only `state.json`, `definitions/`, and `assets/`". This is not true for a `bytes` value of an entity on `main` (its bytes are only in the hidden store). This change corrects the text for both cases.
+
+## Open bugs with no change
+
+- #1227 (the scan of the validation): fixed on `main` (`fieldsById`, `assetsById`), and the issue is still open. The new item loop uses `assetsById` through `assetUses`, and adds no scan.
+- #1213 (asset files lose a save) and #1183 (a flaky test of the asset watch): an item image has no asset file. Step 6 does not race a save.
+- #1007 (a component field shows a component that nobody selected) is in the select branch of `FieldRow`. #979 is the message of a name that is not in the prop map.
+
+## Facts of main (cause)
+
+`validate-model.ts` copies each list value (`readOwners`), and `withFields` of the store keeps the checked copy. `meetsItem` of `core/src/references.ts` matches a requirement item only to a field of the same `type`. `throughWrites` of `update/src/through.ts` gives one `set-field` with the whole value for each name. `product-build` uses `readModelBytes`.
 
 ## Other open work
 

@@ -1,5 +1,51 @@
 # Spec Delta
 
+## MODIFIED Requirements
+
+### Requirement: The assets section shows each asset of the model
+
+The product panel SHALL show an assets section below the entity list. The section SHALL show each asset of the model of the panel, in the order of the model, with the labels of its components, its short ID, a thumbnail, and its number of uses. The number of uses SHALL count each `asset` value, `asset-list` item, and `image-list` candidate of that model that names the asset. A disabled asset SHALL have the badge `Disabled`. The section SHALL be read only, other than the import.
+
+#### Scenario: One asset with two uses
+
+- **WHEN** two entities name the asset `ring` in an `asset` field
+- **THEN** the section shows one item with `Image`, the short ID of `ring`, its thumbnail, and `2 uses`
+
+#### Scenario: An asset that an asset names
+
+- **WHEN** one component of an asset names `ring`, and no entity does
+- **THEN** the item of `ring` shows `1 use`
+
+#### Scenario: No use
+
+- **WHEN** no value names `ring`
+- **THEN** the item of `ring` shows `0 uses`
+
+#### Scenario: No asset
+
+- **WHEN** the model of the panel has no asset
+- **THEN** the section shows `No assets yet.`
+
+#### Scenario: A different client adds an asset
+
+- **WHEN** a different client sends `product/add-asset`
+- **THEN** the section shows the new asset with no reload
+
+#### Scenario: An asset in a list
+
+- **WHEN** an `asset-list` field of one entity names `ring`, and an `asset` field of a different entity names `ring`
+- **THEN** the item of `ring` shows `2 uses`
+
+#### Scenario: The assets of the workbench with their images
+
+- **WHEN** the workbench model has two assets with an `Image` component, a client of the link sends `store/add-asset` for a third one, and the designer selects `Workbench`
+- **THEN** the section shows three items with a thumbnail each, in the order of the part `store`, with no reload
+
+#### Scenario: A candidate of two items
+
+- **WHEN** two items of the `images` of one entity name `first` as `candidate`, and an `asset-list` field of a different entity names `first`
+- **THEN** the item of `first` in the assets section shows `3 uses`
+
 ## ADDED Requirements
 
 ### Requirement: A list of images shows its images and notes
@@ -18,7 +64,7 @@ The row of an `image-list` field SHALL show one item for each item of the value,
 
 #### Scenario: Bytes that the workbench does not have
 
-- **WHEN** the request for the bytes of an item gets status 404
+- **WHEN** the request for the bytes of an item gets status 404, for example for an item image that the start found no bytes for
 - **THEN** the image of the item shows `not shown`, and the rest of the row works
 
 #### Scenario: A list that a different client changes
@@ -39,15 +85,6 @@ The row of an `image-list` field SHALL have no control that adds, removes, or ch
 
 - **WHEN** the row shows two items
 - **THEN** no item holds a button, a select, or a text field
-
-### Requirement: The assets section counts each candidate as a use
-
-The number of uses of an asset in the assets section SHALL also count each item of an `image-list` value of the model of the panel whose `candidate` names the asset.
-
-#### Scenario: A candidate of two items
-
-- **WHEN** two items of the `images` of one entity name `first`, and an `asset-list` field of a different entity names `first`
-- **THEN** the item of `first` in the assets section shows `3 uses`
 
 ### Requirement: A rewind of the workbench restores a list of images
 

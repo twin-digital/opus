@@ -4,8 +4,6 @@
 
 See `proposal.md` for the reason. The brief #492 gives the decisions of the owner: images go from step to step as a list; each item holds the image, a reference to its candidate, and notes; a list field cannot push into a field of one image. `design-record.md` holds the alternatives and the facts that the planner checked on `main` (dd506db9).
 
-Facts of `main`: `core` has nine field types and `FieldValue = string | number | boolean | readonly Id[]` (`core/src/model.ts`). The validation copies each list value (`validate-model.ts`, `readOwners`), and `withFields` of the store keeps the checked copy (`store.ts`). `meetsItem` of `core/src/references.ts` matches a requirement item only to a field of the same `type`. `throughWrites` of `update/src/through.ts` gives one `set-field` with the whole value for each name. The byte storage counts only `bytes` values (`host-nodejs/src/model-bytes.ts` `bytesValues`, `model-folder-storage.ts` `bytesHashes`), and `product-build` uses `readModelBytes`.
-
 ## Goals / Non-Goals
 
 **Goals:**
@@ -24,7 +22,7 @@ Facts of `main`: `core` has nine field types and `FieldValue = string | number |
 
 ### D1: A separate type `image-list`
 
-`image-list` is a new member of `FieldType`, after `asset-list` in `FIELD_TYPES`: `string`, `number`, `boolean`, `reference`, `reference-list`, `bytes`, `asset`, `asset-list`, `image-list`, `component`. It is not an option of `asset-list`: an `asset-list` item is an ID, and the list inputs `add-reference` and `remove-reference` work by ID with no repeats. An image item has no ID, two items can be equal, and a step changes the image and keeps the candidate. One type with two item forms would make each switch over the field types check the form of each item. `design-record.md` gives the other options.
+`image-list` is a new member of `FieldType`, after `asset-list` in `FIELD_TYPES`: `string`, `number`, `boolean`, `reference`, `reference-list`, `bytes`, `asset`, `asset-list`, `image-list`, `component`. `design-record.md` gives the reasons and the other options.
 
 ### D2: The value
 
@@ -36,12 +34,12 @@ Facts of `main`: `core` has nine field types and `FieldValue = string | number |
 ```
 
 - `image` (required): a content hash (`isBytesHash`). The validation does not check the bytes. A store with a byte index refuses a hash with no entry, or with a media type that `acceptsMediaType(['image/*'], …)` refuses (D4).
-- `candidate` (optional): an asset ID of the same model (`checkId(…, 'a', …)` and an entry in `assetUses` with no `requires`). It is optional because an image can come from no candidate, for example an image that the designer puts in a list by hand. A candidate is a use: the store refuses `remove-asset` while an item names the asset.
+- `candidate` (optional): an asset ID of the same model (`checkId(…, 'a', …)` and an entry in `assetUses` with no `requires`). It is optional. This changes the Agreed item of #492 ("each item holds the image, a reference to the candidate, and notes"): an image that no candidate makes, for example one that the agent sets with `setField`, or one that a step makes with no candidate, is a correct item. A candidate is a use: the store refuses `remove-asset` while an item names the asset.
 - `notes` (required, `{}` is correct): a plain object. Each key is a text that is not empty. Each value is a string, a finite number, or a boolean. One fixed form makes the reads of a later step simple (`item.notes.changed`). A measure step of #975 gives the reason of a dropped image as a note.
 - No other key. No `accept` and no `requires` on the field: the item media type is always `image/*`.
 - An item can repeat. `[]` is a value that differs from no value. No cap on the length (as `asset-list`).
 
-The validation builds a new plain object for each item with only the three keys, and a new `notes` object, so the model holds a copy and no getter of the input. Messages, with `<at>` = `Entity <ID> has the field "<label>" of "<type>", which has an item at the index <i> that`:
+The validation builds a new plain object for each item with only the three keys, and a new `notes` object, so the model holds a copy and no getter of the input. A `candidate` with the value `undefined` counts as no candidate, and the copy omits the key. The copy of `notes` uses `Object.fromEntries`, so a note named `__proto__` is an own key. Messages, with `<at>` = `Entity <ID> has the field "<label>" of "<type>", which has an item at the index <i> that`:
 
 | Case                   | Message                                                                                             |
 | ---------------------- | --------------------------------------------------------------------------------------------------- |
@@ -66,19 +64,19 @@ Each problem has the path `[…fieldPath, i]`, `[…, i, 'image']`, `[…, i, 'c
 - `set-field` and `clear-field` need no change: `withFields` runs the validation and keeps the copy. `isEqual` sorts the keys, so notes in a different key order are equal (the part stays).
 - `locateList` refuses an `image-list` field with the message of a field of another type. `LIST_KINDS` stays with two keys; the text of the message does not change.
 - `remove-asset`: the validation of the next model gives the problem of D2 at the candidate. The current code of `removeAsset` runs the validation, so the refusal comes with no new branch. The task checks it with a test.
-- `bytesProblems` (`byte-index.ts`) also walks the items of each `image-list` value. A hash with no entry: `<Kind> <ID> has the image "<hash>" at the index <i> of the field "<label>" of "<type>", and the byte index "<id>" has no bytes with that hash`. A media type that is not an image: `…, which is bytes of the media type "<type>", and an item of a list of images accepts only "image/*"`. The path is `[list, owner, 'components', c, 'fields', fieldId, i, 'image']`.
+- `bytesProblems` (`byte-index.ts`) also walks the items of each `image-list` value. It takes the part before the input as a fourth argument, and `checkBytes` of `store.ts` passes it. An item image that an item of that part already holds gives no problem, so a start that found no bytes for an item image (D6) does not block each later input. A hash with no entry: `<Kind> <ID> has the image "<hash>" at the index <i> of the field "<label>" of "<type>", and the byte index "<id>" has no bytes with that hash`. A media type that is not an image: `…, which is bytes of the media type "<type>", and an item of a list of images accepts only "image/*"`. The path is `[list, owner, 'components', c, 'fields', fieldId, i, 'image']`.
 - New export of `core`: `modelHashes(model): ModelHash[]`, each hash of a `bytes` value and of an item image, with its place. `host-nodejs` uses it (D6).
 
 ### D5: The generated types and the run
 
 - `scripts`: `PropValue` gets `readonly ImageItem[]`. `propType` gives `readonly IMAGE_ITEM[] | undefined`, with `IMAGE_ITEM` the inline text `{ readonly image: string; readonly candidate?: string; readonly notes: Readonly<Record<string, string | number | boolean>> }`. The text is inline so that the generated file imports nothing new (a script folder of a project resolves only `@thrashplay/wishem-scripts`).
 - `renderer-react`: `valueType` gives `readonly IMAGE_ITEM[]` and `propType` adds `| undefined`. The same inline text. The PixiJS and Godot renderers pass a value as it is, so they need no change (the task reads their props code and reports a renderer that does not).
-- `update`: `freezeValue` of `through.ts` and of `scripts/src/lookups.ts` copies the list. The items of the part are frozen already (`deepFreeze` of the store). The change keeps this and adds the tests of "A handler gets a list of images as it is". The cast `as string[]` becomes `as readonly unknown[]`.
+- `update`: `freezeValue` of `through.ts` and of `scripts/src/lookups.ts` gives a frozen copy of the list, of each object item, and of its `notes`. The store part is frozen only in the process of the store: in the script process of the workbench the state comes from an IPC message (`construct-manager/src/script-host/process.ts`) and is not frozen. The cast `as string[]` becomes `as readonly unknown[]`. A test goes through the script process (the pattern of the `script-host/host*.test.ts` files) and shows that an assignment to `images[0].notes.x` in a handler throws; the implementer breaks the item freeze once to show that it fails.
 - `construct-manager`: `namedBy` gives `{ kind: 'asset', id: item.candidate }` for each item with a string `candidate`.
 
 ### D6: The byte storage
 
-`bytesValues` (`model-bytes.ts`) and `bytesHashes` (`model-folder-storage.ts`) use `modelHashes` of `core`. An item image is a value with `list` and an `item` index; it is never `isValueOf` an asset file entry, because `assetValues` (`asset-files.ts`) stays with `bytes` values only. So the start reads its bytes from the hidden store, a missing hash fails the start with the problem of D4, and `addEntries` sends `bytes/add` before `replace-model`. `product-build` gets the entries through `readModelBytes` with no code change, and the build writes `bytes/<hash>` (a test proves it).
+`bytesValues` (`model-bytes.ts`) and `bytesHashes` (`model-folder-storage.ts`) use `modelHashes` of `core`. An item image is a value with `list` and an `item` index. It has no asset file: `readModelBytes` filters each value with an `item` out of `assets` in the map step and in the search of `assets/`, and `assetValues` (`asset-files.ts`) stays with `bytes` values only. The start reads its bytes from the hidden store. A hash with no bytes does not fail the start: `readModelBytes` gives one warning in `warnings` for each such item (the entity or asset, component, field, index, and hash), and the byte index holds no entry. The panel then shows the image as `not shown`. `addEntries` sends `bytes/add` before `replace-model`. `product-build` gets the entries through `readModelBytes` with no code change, and the build writes `bytes/<hash>` (a test proves it).
 
 ### D7: The agent
 
@@ -148,7 +146,7 @@ export const modelHashes: (model: Model) => ModelHash[]
 
 ## Data Model
 
-The schema of `state.json` changes: a `FieldValue` can be a list of items. Modified: `FieldValue`. New: `ImageItem`. The relationship "Uses" from `FieldValue` to `Asset` (zero or more) already exists and now also covers a candidate, so the entity diagram of the model folder does not change. The text of the entity diagram of the hidden byte store changes (Task 3).
+The schema of `state.json` changes: a `FieldValue` can be a list of items. Modified: `FieldValue`. New: `ImageItem`. The relationship "Uses" from `FieldValue` to `Asset` (zero or more) already exists and now also covers a candidate, so the entity diagram of the model folder keeps its shapes. Its `alt`, its `render.mjs` description, the container row of the hidden byte stores in `README.md`, and the text of the hidden byte store diagram change (Task 3).
 
 ```mermaid
 erDiagram
@@ -213,14 +211,14 @@ sequenceDiagram
 
 ## Failure Modes
 
-| Failure                                                      | Behavior                                                                                               | Recovery                                                       |
-| ------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------- |
-| An item image has no entry in the byte index                 | The store refuses the input; the record holds nothing                                                  | Put the bytes first (`putImage`, `bytes.put` of #948)          |
-| A clone with no `.wishem/blobs/` and a list of images        | The start fails with the problem that names the hash (the rule of a `bytes` value of an entity)        | Run the step again on its candidates, or copy the hidden store |
-| A hand edit of `state.json` with an item that is not correct | The storage sends the model, the store refuses it, and the storage keeps the file (the rule of `main`) | The person corrects the file                                   |
-| A write through a reference of a list into a `bytes` field   | A handler error: a fault in a product construct, a refused input in the workbench                      | Set the target to a step with an `image-list` field            |
-| `remove-asset` of a candidate                                | Refused                                                                                                | Replace or clear the list first                                |
-| A handler returns an item with a getter or a Proxy           | The rule of #1058 of a list value (no change)                                                          | #1058                                                          |
+| Failure                                                      | Behavior                                                                                               | Recovery                                                 |
+| ------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------ | -------------------------------------------------------- |
+| An item image has no entry in the byte index                 | The store refuses the input; the record holds nothing                                                  | Put the bytes first (`putImage`, `bytes.put` of #948)    |
+| A clone with no `.wishem/blobs/` and a list of images        | The start prints one warning for each item image with no bytes; the row shows `not shown`              | Start, then run the step again; or copy `.wishem/blobs/` |
+| A hand edit of `state.json` with an item that is not correct | The storage sends the model, the store refuses it, and the storage keeps the file (the rule of `main`) | The person corrects the file                             |
+| A write through a reference of a list into a `bytes` field   | A handler error: a fault in a product construct, a refused input in the workbench                      | Set the target to a step with an `image-list` field      |
+| `remove-asset` of a candidate                                | Refused                                                                                                | Replace or clear the list first                          |
+| A handler returns an item with a getter or a Proxy           | The rule of #1058 of a list value (no change)                                                          | #1058                                                    |
 
 Each input is idempotent: a second `set-field` of an equal list keeps the part, and a second `clear-field` of no value keeps it.
 
@@ -283,9 +281,9 @@ images         IMAGE-LIST
 ```
 
 - Components: `FieldRow` (new branch), `Thumbnail` (no change, decorative), `Button` (no change). No new token, no new component.
-- Markup: `<ol aria-labelledby=<label id>>`; each `<li data-item>` holds the thumbnail, a `<span>` with the candidate text, and a `<dl>` with a `<dt>` (mono label) and a `<dd>` (`text-ui text-fg`) for each note, or `no notes`. The number of the item is the list marker.
+- Markup: `<ol aria-labelledby=<label id>>`; each `<li data-item>` holds the thumbnail, a `<span>` with the candidate text, and a `<dl>` with a `<dt>` (mono label) and a `<dd>` (`text-ui text-fg`) for each note, or `no notes`. The number of the item is the list marker: `<ol className='grid list-decimal gap-2 pl-6'>` (the preflight of Tailwind removes the marker, so the classes are required).
 - States: items with images; `empty list`; `no value`; clearing (`Clear` disabled, `aria-busy="true"` on the list, the label `Saving`); not cleared (the alert line `The value is not cleared. <reason>`); no clear function (`Clear` disabled); the image states of the thumbnail (no image cannot happen: an item always has an image; not shown; loading). Light mode and dark mode.
-- Narrow viewport: the row follows its container (`@lg`). Below 512 pixels, the control spans the two columns. A long note value wraps beside the thumbnail, and `Clear` stays in view. The test guide checks a page 320 pixels wide.
+- Narrow viewport: the row follows its container (`@lg`). Below 512 pixels, the control spans the two columns. A long note value wraps beside the thumbnail, and `Clear` stays in view. The specimen "Field row, image list, narrow" (`Narrow.tsx`, a box of 320 pixels with a long note value) and step 9 of the test guide check it.
 - Keyboard and focus: the items have no control, so the Tab order of the row is `Clear` only. After a clear, the focus stays on `Clear` (disabled with `focusableWhenDisabled`, as on `main`).
 - Style guide: the seven specimens of `wishem/design-system/component-catalog` "The style guide shows the field row of a list of images", in `ProductPanelSpecimens.tsx` (group `product`), with the images `RING_HASH` and `WIDE_HASH` of `AssetSpecimens.tsx` and `specimenBytesUrl`. The screenshots are `tests/__screenshots__/components-product-{light,dark}.png`.
 
@@ -294,10 +292,10 @@ images         IMAGE-LIST
 | Package                                | Published | Bump  | Changeset                                            |
 | -------------------------------------- | --------- | ----- | ---------------------------------------------------- |
 | `@thrashplay/wishem-core`              | no        | minor | `973-01-image-list-core`: the type and `modelHashes` |
-| `@thrashplay/wishem-scripts`           | no        | minor | `973-02-image-list-types`, with `renderer-react`     |
-| `@thrashplay/wishem-renderer-react`    | no        | minor | the same changeset                                   |
-| `@thrashplay/wishem-update`            | no        | patch | `973-02-image-list-run`: types of the frozen values  |
-| `@thrashplay/wishem-construct-manager` | no        | minor | `973-02-image-list-run`: `namedBy`                   |
+| `@thrashplay/wishem-scripts`           | no        | minor | `973-02-image-list-scripts`: the script types        |
+| `@thrashplay/wishem-renderer-react`    | no        | minor | `973-02-image-list-view-types`: the view types       |
+| `@thrashplay/wishem-update`            | no        | patch | `973-02-image-list-update`: the frozen items         |
+| `@thrashplay/wishem-construct-manager` | no        | minor | `973-02-image-list-construct-manager`: `namedBy`     |
 | `@thrashplay/wishem-host-nodejs`       | no        | minor | `973-03-image-list-bytes`                            |
 | `@thrashplay/wishem-product-build`     | no        | none  | a test only                                          |
 | `@thrashplay/wishem-agent`             | no        | minor | `973-04-image-list-agent`                            |
@@ -313,7 +311,7 @@ No change is breaking: a model of `main` stays correct, and no input or export g
 - The tests with real processes run with Node.js 24 and Node.js 26.
 - An implementer that writes a test of real processes after its code breaks the code on purpose once, shows the failing run, and restores the code.
 - Constants: `RING` (`H1`) and `RING2` (`H2`) of `workbench-app/src/test/start-bytes-guide.ts`; `H3`, a third PNG of 2 by 2 pixels that the test makes with `putImage`.
-- Fixture `workbench-app/tests/fixtures/image-list/`: `model/` is the base workbench model plus the types `Image` (`bytes` field `image`, `accept: ["image/png"]`) and `Step` (`image-list` field `images`, `component` field `target` with `requires: [{ "name": "images", "type": "image-list" }]`), the assets `first` (`H1`) and `second` (`H2`) with their asset files, and the entities `snap` (`images` = `[{ H1, candidate first, notes {} }, { H2, notes { changed: 12, dropped: "fills 40 %" } }]`, `target` = the `Step` of `select`) and `select` (`images` = `[{ H2, candidate second, notes {} }]`, no `target`). `scripts/` is the scripts folder of the base workbench plus `Step.ts` with the handler `push` (`({ images }) => ({ through: { target: { images: images ?? [] } } })`), `Step.script.json`, and `Step.script.gen.ts`.
+- Fixture `workbench-app/tests/fixtures/image-list/`: `model/` is the base workbench model plus the types `Image` (`bytes` field `image`, `accept: ["image/png"]`) `Still` (`bytes` field `images`), and `Step` (`image-list` field `images`, `component` field `target` with `requires: [{ "name": "images", "type": "image-list" }]`), the assets `first` (`H1`) and `second` (`H2`) with their asset files, the entity `still` (a `Still` component, `images` = `H1`), and the entities `snap` (`images` = `[{ H1, candidate first, notes {} }, { H2, notes { changed: 12, dropped: "fills 40 %" } }]`, `target` = the `Step` of `select`) and `select` (`images` = `[{ H2, candidate second, notes {} }]`, no `target`). `scripts/` is the scripts folder of the base workbench plus `Step.ts` with the handler `push` (`({ images }) => ({ through: { target: { images: images ?? [] } } })`), `Step.script.json`, and `Step.script.gen.ts`.
 - E2e mode `--image-list`: port 4205 (no other package uses it; #971 takes 4204), flag group `withProduct` and not `withProductCode`, the folders `.e2e-image-list-model-<id>/`, `.e2e-image-list-product-<id>/`, and `.e2e-image-list-wb-views/`, as `--asset-list`.
 
 ## The test guide
@@ -324,8 +322,8 @@ The results are the results after the change. No run on `main` gives them, becau
 2. Call `putImage` for the target `workbench` with a third grid of pixels. Result: the hash `H3`, `.wishem/blobs/H3` holds the bytes, and `assets/` has no new file. Call `setField` for `images` of `snap` with `[{ image: H3, candidate: first, notes: { changed: 3 } }]`. Result: one `store/set-field`; `state.json` holds the one item; `assets/` and `asset-files.json` do not change.
 3. Call `setField` for `images` of `snap` with an item whose image is `sha256-` and 64 zeros, then with an item with no `notes`, then with the candidate set to the ID of the entity `select`. Result: three error results; the problems name the hash, `notes`, and `candidate` with the prefix `a_`; the record has no new input; `state.json` does not change. Call `removeAsset` for `first`. Result: an error result whose problem names `snap`, `images`, and the index `0`.
 4. Send `update/send` with the name `push` for the `Step` component of `snap` through the link client. Result: accepted; `images` of `select` is the one item of `H3` (it was the item of `H2`); `state.json` holds it. Send `hub/rewind` to the sequence number before the `update/send`. Result: `images` of `select` is the item of `H2` again, in the part and in `state.json`.
-5. Call `setField` for `target` of `snap` with the ID of the `Image` component of `first`. Result: `ok` with the warning that names `"images" of the type "image-list"`. Send `update/send` `push` for `snap`. Result: rejected; the problem is `The reference "target" is not valid: the component <ID> of the type "Image" has no field "images" of the type "image-list".`; the part `store` does not change.
-6. Stop the workbench. Start it again with the same folders. Result: the part `bytes` holds `H3` (read from `.wishem/blobs/`), and `GET /bytes/H3` at the address of the page gives the bytes. Stop it. Edit `state.json` so that the item of `snap` names `H2` in place of `H3`, and start again. Result: the part `store` holds `H2` in that item. While it runs, edit `state.json` again to `H3`. Result: the record holds `bytes/add` for `H3` (the restart did not hold its entry) and then `store/replace-model`. Stop it, move `.wishem/blobs/H3` away, and start again. Result: the start fails with the problem that names `snap`, `images`, and `H3`.
+5. Call `setField` for `target` of `snap` with the ID of the `Still` component of `still`. Result: `ok` with the warning that names `"images" of the type "image-list"`. Send `update/send` `push` for `snap`. Result: rejected; the problem is `The reference "target" is not valid: the component <ID> of the type "Still" has no field "images" of the type "image-list".`; the part `store` does not change.
+6. Stop the workbench. Start it again with the same folders. Result: the part `bytes` holds `H3` (read from `.wishem/blobs/`), and `GET /bytes/H3` at the address of the page gives the bytes. Stop it. Edit `state.json` so that the item of `snap` names `H2` in place of `H3`, and start again. Result: the part `store` holds `H2` in that item. While it runs, edit `state.json` again to `H3`. Result: the record holds `bytes/add` for `H3` (the restart did not hold its entry) and then `store/replace-model`. Stop it, move `.wishem/blobs/H3` away, and start again. Result: the start succeeds with one warning line that names `snap`, `images`, the index, and `H3`; the part `bytes` has no entry for `H3`; a `setField` for another field of `snap` is accepted.
 7. Open the page of the e2e mode `--image-list`. Select `Workbench` in the select `Model`, and select the entity `snap`. Result: the row `images` shows the type `IMAGE-LIST` and two items: the first with the image of `H1`, `Image` and the short ID of `first`, and `no notes`; the second with the image of `H2`, `no candidate`, `changed 12`, and `dropped fills 40 %`. The assets section shows `first` with `1 use` and `second` with `1 use` (the item of `select`).
 8. A link client sends `store/set-field` for `images` of `snap` with `[{ image: H2, candidate: second, notes: {} }]`. Result: the row shows one item with no reload, and `second` shows `2 uses`. The link client sends `hub/rewind` to the sequence number before it. Result: the row shows the two items again. Activate `Clear`. Result: one `store/clear-field` whose source is `page-<hex>-input`; the row shows `no value`; the focus is on `Clear`.
 9. Resize the page to 320 pixels wide and select `snap` after a rewind of the clear. Result: the row needs no horizontal scroll, `Clear` is in view, and the Tab key from the type label goes to `Clear` and to no item.
@@ -335,20 +333,20 @@ The tests of the other packages (no real process): `core` (each scenario of the 
 ## Open work in the same files
 
 - #971 (`971-agent-package-tools`, final review): `core/src/model.ts` and `store.ts` (comments only), `agent/src/tools/schemas.ts`, `agent/src/mcp.ts`, `agent/guide/script-api.md`, `agent/src/guide-topics.test.ts`, `workbench-app/src/components/FieldRow.tsx` (a comment), `playwright.config.ts`, `scripts/e2e-server.ts`, `src/e2e-server.modes.test.ts`, `.gitignore`, `tests/style-guide.spec.ts`, `docs/flow/ports.md` (4194 to 4198 and 4204), `docs/glossary.md`, `docs/designer-guide.md`, the architecture README and `render.mjs`, and the READMEs of `agent` and `workbench-app`. This change edits no `style-guide.spec.ts`, and its screenshots are `components-product-{light,dark}.png`. The second change to merge rebases, keeps 4205 apart from 4204, takes the screenshots again, and runs `render.mjs --check`.
+- #1264 (`1264-task-chains`, plan): `core/src/validate-model.ts` (a map of component IDs) and its test, `core/src/index.ts`, `core/README.md`, `agent/guide/script-api.md`, `docs/concepts.md`, `docs/glossary.md`, and an ADDED delta of `wishem/core/model`. It also sends `changed` for a write through a reference in a task result, so a write of a whole list through a reference works the same in a task result. Text and code merge; the change that merges second rebases and runs the core tests.
 
 #956, #1231, and #949 change other nearby files, and #974 and #975 build on this change: see `design-record.md` "Other open work".
 
 Open bugs that touch the same files or behavior:
 
-- #1227 (the scan of the validation): fixed on `main` (`fieldsById`, `assetsById`), and the issue is still open. The new item loop uses `assetsById` through `assetUses`, and adds no scan. No change.
 - #1058 (a list value with `toJSON` or a Proxy ends the process): an item object of a handler result has the same risk. No change; the validation copy of D2 does not run before `isEqual` of `setField`.
-- #1213 (asset files lose a save) and #1183 (a flaky test of the asset watch): an item image has no asset file, so no change. Step 6 does not race a save.
 - #1063, #1039, and #1222 (servers left on a port after a cut or a timeout, and the Vite cache): they apply to the server `--image-list` (port 4205). The implementer stops a server on 4205 by its process group, runs a test that the cache fails alone again, and reports each case.
-- #1007 (a component field shows a component that nobody selected) is in the select branch of `FieldRow`; #979 (the message of a name that is not in the prop map). No change for either.
+- #1227, #1213, #1183, #1007, and #979 need no change: `design-record.md` gives the reasons.
 
 ## Risks / Trade-offs
 
-- [A clone of a project has no hidden store, so a list of images whose images are not in asset files stops the start] → It is the rule of a `bytes` value of an entity on `main`. The architecture README and `concepts.md` say so. #974 and #975 can run the steps again; a follow-up issue can give item images files if the owner wants it.
+- [A clone of a project has no hidden store, and each list of a pipeline holds derived images with no asset file, so each committed pipeline starts with warnings and with images that show `not shown`] → The start does not fail. Starting and running the step again gives the list. The architecture README and `concepts.md` say so. #1271 (files that a clone gets for item images) is the follow-up.
+- [A candidate is a use, so a removal of old candidates (#902) is refused while a list names them] → #902 first replaces each list that names the candidates.
 - [A long list makes a long row] → Question 3 of #492 is in #974.
 - [Notes can hold any name] → The panel sorts them; #975 gives the names that the guide topic uses.
 

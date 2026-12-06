@@ -21,6 +21,35 @@ A component type SHALL be declared as data with an `id`, a `label`, and a list o
 - **WHEN** a field has the type `date`
 - **THEN** the model is not correct, and the problem names the component type, the field, and the ten field types
 
+### Requirement: A component field can require fields of its target
+
+The `requires` of a `component` field SHALL be a list. Each item SHALL be an object with a `name` and a `type`. The `name` SHALL be a prop name: a letter, then letters and digits. No `name` SHALL be in one list two times. The `type` SHALL be a field type. An empty list SHALL be correct. A list that does not obey these rules SHALL make the model incorrect.
+
+#### Scenario: A requirement of an image
+
+- **WHEN** a `component` field has `requires: [{ "name": "image", "type": "bytes", "accept": "image/*" }]`
+- **THEN** the model is correct
+
+#### Scenario: A requirement that is not a list
+
+- **WHEN** a `component` field has `requires: "image"`
+- **THEN** the model is not correct, and the problem names the field and `requires`
+
+#### Scenario: A name that is not a prop name
+
+- **WHEN** an item of `requires` has the name `the image` or `2d`
+- **THEN** the model is not correct, and the problem names the field, the index of the item, and the name
+
+#### Scenario: A name two times
+
+- **WHEN** two items of `requires` have the name `image`
+- **THEN** the model is not correct, and the problem names the field and the name `image`
+
+#### Scenario: A type that is not known
+
+- **WHEN** an item of `requires` has the type `date`
+- **THEN** the model is not correct, and the problem names the field, the index of the item, and each member of `FIELD_TYPES`
+
 ## ADDED Requirements
 
 ### Requirement: A value of an image-list field is a list of image items
@@ -80,6 +109,11 @@ The `candidate` of an item SHALL be the ID of an asset of the same model, by the
 - **WHEN** the item at the index `1` has `candidate` `a_00000000-0000-4000-8000-000000000000`, and no asset of the model has that ID
 - **THEN** the model is not correct, and the problem names the entity, the field, the index `1`, `candidate`, and the ID
 
+#### Scenario: A candidate with the value undefined
+
+- **WHEN** the item at the index `0` has the key `candidate` with the value `undefined`
+- **THEN** the model is correct, and the item of the model has no key `candidate`
+
 #### Scenario: A candidate that is an entity ID
 
 - **WHEN** the item at the index `0` has the ID of an entity as `candidate`
@@ -103,6 +137,11 @@ The `notes` of an item SHALL be an object. Each key SHALL be a text that is not 
 
 - **WHEN** the item at the index `0` has `notes` `{ "size": { "width": 32 } }`
 - **THEN** the model is not correct, and the problem names the entity, the field, the index `0`, and the note `size`
+
+#### Scenario: A note named **proto**
+
+- **WHEN** the item has `notes` with the own key `__proto__` and the value `1`
+- **THEN** the model is correct, and the notes of the item of the model have the own key `__proto__` with the value `1`
 
 #### Scenario: No notes
 

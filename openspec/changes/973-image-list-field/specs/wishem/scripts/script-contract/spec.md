@@ -27,7 +27,7 @@ A handler SHALL get the value of an `image-list` field, and `ref` SHALL give the
 
 #### Scenario: The value in a handler
 
-- **WHEN** a handler runs for a component whose `images` holds two items
+- **WHEN** a handler runs in the script process of the workbench for a component whose `images` holds two items, and the state comes from an IPC message
 - **THEN** the prop `images` is the list of the two items in their order, and an assignment to `images[0].notes.x` fails in strict mode
 
 #### Scenario: The list of a target

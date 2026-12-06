@@ -22,8 +22,8 @@ The candidate text SHALL be the labels of the components of the asset in `fg` an
 
 #### Scenario: A narrow column
 
-- **WHEN** the row is shown in a container 320 pixels wide with a note whose value is longer than the column
-- **THEN** the value wraps beside the thumbnail, the button `Clear` stays in view, and no part needs a horizontal scroll
+- **WHEN** the row is shown in the specimen "Field row, image list, narrow" of `Narrow.tsx`, a container 320 pixels wide, with a note whose value is longer than the column
+- **THEN** the value wraps beside the thumbnail, the item number stays beside the thumbnail, the button `Clear` stays in view, and no part needs a horizontal scroll
 
 #### Scenario: The keyboard
 
@@ -52,4 +52,4 @@ The components section SHALL show the field row of a list of images in each stat
 #### Scenario: The specimens of a list of images
 
 - **WHEN** a person opens the components section
-- **THEN** the screenshot of the group `product` holds the seven specimens, axe finds no violation in light mode and in dark mode, and the page requests nothing from a different host
+- **THEN** the screenshot of the group `product` holds the seven specimens, the narrow specimen is in `Narrow.tsx`, axe finds no violation in light mode and in dark mode, and the page requests nothing from a different host
