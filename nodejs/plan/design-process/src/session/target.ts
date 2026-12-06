@@ -1,5 +1,5 @@
 import { execFileSync } from 'node:child_process'
-import { mkdtempSync } from 'node:fs'
+import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
@@ -192,6 +192,7 @@ const treeOn = (
       } catch {
         // a worktree the owner moved or removed is already gone; nothing to clean
       }
+      rmSync(dir, { recursive: true, force: true })
     },
   }
 }
@@ -249,10 +250,16 @@ export const resolveSessionTarget = async (
   if ('refused' in tree) {
     return tree
   }
-  const chosen =
-    choices.length === 1 ?
-      choices[0]
-    : await pick(choices, { branch: view.headRefName, pullRequest: view.number }, options.choose)
+  let chosen: DraftChoice
+  try {
+    chosen =
+      choices.length === 1 ?
+        choices[0]
+      : await pick(choices, { branch: view.headRefName, pullRequest: view.number }, options.choose)
+  } catch (error) {
+    tree.release()
+    throw error
+  }
   return {
     root: tree.root,
     product: chosen.product,

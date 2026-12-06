@@ -112,6 +112,11 @@ packages:
     rules:
       package-manifest: false
       test: false
+  '@twin-digital/vitest-config':
+    # The package tests its own source, so its config imports `./src/index.ts`; the generated
+    # config would import the package from itself, which is a dependency cycle.
+    rules:
+      test: false
   '@twin-digital/opus-scripts':
     rules:
       clean: false

@@ -102,6 +102,9 @@ describe('wishem build --replace when the process stops', () => {
       await chmod(path.join(bin, 'docker'), 0o755)
       const views = path.join(root, 'godot-views')
       await mkdir(views)
+      // the stage of the export lives in the root, so a killed process leaves nothing outside it
+      const scratch = path.join(root, 'scratch')
+      await mkdir(scratch)
       const held = new Promise<void>((resolve) => {
         const watcher = watch(hold, (_event, name) => {
           if (name === 'held') {
@@ -113,7 +116,12 @@ describe('wishem build --replace when the process stops', () => {
       const child = spawn(process.execPath, [cli, ...base, '--godot-views', views, '--replace'], {
         detached: true,
         stdio: ['ignore', 'pipe', 'pipe'],
-        env: { ...process.env, PATH: `${bin}${path.delimiter}${process.env.PATH ?? ''}`, HOLD_DIR: hold },
+        env: {
+          ...process.env,
+          PATH: `${bin}${path.delimiter}${process.env.PATH ?? ''}`,
+          HOLD_DIR: hold,
+          TMPDIR: scratch,
+        },
       })
       groups.push(child.pid ?? 0)
       if (child.pid !== undefined) {
@@ -138,6 +146,9 @@ describe('wishem build --replace when the process stops', () => {
 
       killGroup(child.pid, signal)
       await ended
+      if (signal === 'SIGINT') {
+        expect(await readdir(scratch)).toEqual([])
+      }
 
       expect(await snapshot(out)).toEqual(folder)
       expect(await hashOf(`${out}.tar.gz`)).toBe(archive)
