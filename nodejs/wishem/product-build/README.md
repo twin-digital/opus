@@ -6,8 +6,8 @@ The product build of Wishem. The builder reads `src/` of its own package, so it 
 
 A product build has two processes.
 
-- `run.mjs` is the product process (`src/run/main.ts`). It checks the version of Node.js and the options, starts the construct process, and starts the Godot application with `--godot`. It loads no script and no module of the hub.
-- `construct.mjs` is the construct process (`src/run/construct.ts`). It reads `product.json`, `model/`, and `bytes.json` (when it exists) of the build folder. It starts the product construct (a hub with the parts `time`, `update`, and `store`, and the part `bytes` when the build holds `bytes.json`, the scripts of the build, a clock, and the link at `/link`). It serves the files of `page/` on the same port, and listens only on `127.0.0.1`. It writes its lines to the terminal of `run.mjs`. When it serves the link, it sends the IPC message `{ type: 'listening', linkUrl }`.
+- `run.mjs` is the product process (`src/run/main.ts`). It checks the version of Node.js and the options, starts the construct process, starts the Godot application with `--godot`, and starts the task process at the first task. It loads no script and no module of the hub.
+- `construct.mjs` is the construct process (`src/run/construct.ts`). It reads `product.json`, `model/`, and `bytes.json` (when it exists) of the build folder. It starts the product construct (a hub with the parts `time`, `update`, and `store`, and the part `bytes` when the build holds `bytes.json`, the scripts of the build, a clock, and the link at `/link`). It serves the files of `page/` on the same port, and listens only on `127.0.0.1`. It writes its lines to the terminal of `run.mjs`. With `--tasks`, it is the task process (see Tasks). When it serves the link, it sends the IPC message `{ type: 'listening', linkUrl }`.
 
 ```
 $ node run.mjs
@@ -49,6 +49,19 @@ The limits of the two processes:
 - The start: when the construct process does not send `listening` in 20 seconds, `run.mjs` sends `SIGKILL`, prints `wishem: the construct process did not start in 20 seconds`, and ends with exit code 1. When the construct process ends before `listening`, `run.mjs` ends with its exit code (1 for a signal).
 - The end of `run.mjs`: the construct process stops when its IPC channel closes. A reaper (`startReaper` of `construct-manager`, file `src/reaper.ts`) also ends it. The reaper is a small detached Node.js process with no permission model. It checks `run.mjs` and the construct process about each 500 milliseconds, and sends `SIGKILL` to the construct process when `run.mjs` is gone. It ends the construct process also when a handler of a script blocks the event loop.
 - A Godot application that `run.mjs` is starting when the construct process ends gets the stop in the same way as a Godot application that runs.
+
+### Tasks
+
+A task is a handler that a product script marks with `task` of `@thrashplay/wishem-scripts`. A task runs in a task process, never in the construct process. The task process has the flags of the construct process: `--permission`, `--allow-fs-read` for the build folder, and `--allow-net` on Node.js 25 or later. On Node.js 24, a task has no network.
+
+- `run.mjs` starts the task process (`node construct.mjs --tasks`) at the first task, and kills it when `run.mjs` ends. A build with no task starts no such process. The reaper of `startTaskProcess` kills it also when `run.mjs` is killed.
+- The construct process attaches the task runner before `update/start`, only when a script has a task. It sends `task-run` and `task-stop` to `run.mjs` over IPC, and `run.mjs` (`src/run/task-relay.ts`) passes them to the task process and passes `progress` and `done` back.
+- `construct.mjs --tasks` serves the tasks of the one set of scripts that `construct.mjs` bundles. It starts no product construct, serves no link, and listens on no port.
+- A product script can import `task` from `@thrashplay/wishem-scripts`, also when `product/package.json` has no such dependency. The bundle holds one copy of the root entry of the package of the builder. A product package that imports `@thrashplay/wishem-scripts` stops the build.
+- `bytes.put` of a task goes to the construct process as `task-bytes-put`. The construct process (`src/run/task-bytes.ts`) keeps the bytes in memory for the life of the process, adds the entry to the byte index, and answers with the hash. `bytes.get` reads the memory first, then the files of the build. `/bytes/<hash>` serves the bytes from memory. No file of the build holds them.
+- The entry of a put has the size of the bytes and the media type of the task (normalized, or `application/octet-stream`). It has no width and no height, because the bundles hold no image reader.
+- A build with a task and no `bytes.json` starts its construct with an empty byte index, so a put can add its entry. A build with no task and no `bytes.json` has no part `bytes`.
+- The construct process prints a line `wishem: the script <name> runs a task at each tick of time/advance` at the start for each script that has a task on `time/advance`.
 
 ### What a script can reach
 
@@ -113,7 +126,7 @@ In a project, the bundles hold only the files of the product. `productSources(sc
 | `godot/product.pck`       | The Godot pack, with `--godot-views`. `exportGodotPack` makes it in Docker.                                      |
 
 - The page bundle uses `pageConfig`. The bundles of `run.mjs` and `construct.mjs` use `runConfig` (`src/build/run-config.ts`) with `entry: 'run'` or `entry: 'construct'`. Each one is an SSR build with `ssr.noExternal: true`, of `src/run/main.ts` or `src/run/construct.ts`. In `construct.mjs`, the module `virtual:wishem-product-scripts` replaces `src/run/product-scripts.ts` with a function `load` that imports the code file of each script of `--product-scripts` with its own dynamic import, in the order of the names, and gives the sidecars (or with a function that gives an empty list). `construct.ts` runs each import in the scope of its script and checks the sources with `checkScripts`. `run.mjs` holds no script.
-- The bytes of the model: an asset file that holds bytes that `state.json` does not name, a missing asset file, and a hash with no bytes stop the build with a problem that names the file or the hash. For each hash that no asset file of the copied `model/` gives (`createModelBytesReader`), `buildProduct` writes `bytes/<hash>` from an asset file of the copied `model/` that has that hash (found with the map or by content), or else from the hidden store. It checks the hash of each file it writes. When it cannot read the bytes of a hash, it stops with the line `wishem: the bytes of <hash> cannot be read`. A build with no such hash has no `bytes/` folder. The bundles of `run.mjs` and `construct.mjs` hold no module of `image-size`: the construct process reads `bytes.json` and does not describe bytes.
+- The bytes of the model: an asset file that holds bytes that `state.json` does not name, a missing asset file, and a hash with no bytes stop the build with a problem that names the file or the hash. For each hash that no asset file of the copied `model/` gives (`createModelBytesReader`), `buildProduct` writes `bytes/<hash>` from an asset file of the copied `model/` that has that hash (found with the map or by content), or else from the hidden store. It checks the hash of each file it writes. When it cannot read the bytes of a hash, it stops with the line `wishem: the bytes of <hash> cannot be read`. A build with no such hash has no `bytes/` folder. The bundles of `run.mjs` and `construct.mjs` hold no module of `image-size`: the construct process reads `bytes.json` and does not describe bytes. The entry of a put of a task has no image size.
 - `findWorkbenchModule` (`src/build/module-check.ts`) checks the modules of the three bundles. A module of `workbench`, `workbench-app`, `command`, `vite`, or of `construct-manager` other than `product-construct.ts` and `ids.ts` refuses the build before the archive.
 - The load check: `checkLoad` (`src/build/load-check.ts`) forks `construct.mjs --check` of the build with `constructProcessOptions`, `cwd` set to the build folder, an IPC channel, and a reaper. It reads and drops all output. It never rejects. It gives `loaded`, `failed` (the text and the stack of the message `load-failed`), `limit` (the limit is 20 seconds, and the check process gets `SIGKILL`), or `exit` (the process ended with no answer). `loadCheckLine` gives the line of `limit` and `exit`. `BuildProductOptions` has `loadCheckMs` and `loadCheckPreload` for tests. `construct.mjs` has the source map `construct.mjs.map` (`sourcemap: 'hidden'`, `sourcemapExcludeSources: true`: no source text). The builder removes a map of an earlier run before it makes the bundle, and removes the map after the load check.
 - The package line (`src/build/package-line.ts`): `reasonLine` gives one line of at most 500 characters (it removes ESC sequences, writes each control character as `\u{<hex>}`, and takes the line after `Caused by:`). `packageLine` gives `wishem: the package <name> <version> cannot run in the product construct: <reason>`. `bundleErrorPackage` finds the product package in the text of a bundle error (a relative path resolves against `process.cwd()`). `stackPackage` maps the frames of `construct.mjs` through the source map to a product package. A load failure in no product package gives `wishem: the product scripts cannot be loaded in the build: <reason>` (reason `product-scripts`). A package line has the reason `packages`.
@@ -141,15 +154,16 @@ In a project, the bundles hold only the files of the product. `productSources(sc
 
 The construct process cannot run from source under the permission model. Each test file of `run.mjs` makes its real builds in `beforeAll` with `makeRunBuild` (`src/run/run-build.ts`: `buildProduct` with the scripts of the test, no page, and a fake `exportPack` that writes `godot/product.pck`, so no Docker starts). One build takes about 0.2 seconds. Each test runs `node run.mjs` of a build with `runProduct` (`src/run/run-process.ts`) in its own process group, and `afterEach` ends each group.
 
-| File                            | Builds | Content                                                                                                |
-| ------------------------------- | ------ | ------------------------------------------------------------------------------------------------------ |
-| `main.usage.test.ts`            | 1      | The options, the usage errors, the refusal of Godot, the ports                                         |
-| `main.test.ts`                  | 3      | The lines of the product, the two processes, the fault line, `--paused`, a bad model                   |
-| `main.stop.test.ts`             | 1      | The stop on a signal, the hold points, the kill of a construct process that does not stop              |
-| `main.end.test.ts`              | 3      | `SIGKILL` of `run.mjs`, the start limit, the port in use, the end of the construct process, Godot      |
-| `main.godot.test.ts`            | 1      | The arguments of Godot, a Godot that does not start, the stop of Godot, a Godot that ignores `SIGTERM` |
-| `construct-send.test.ts`        | 2      | `update/send` of a custom name through the link, and its refusal while a fault is held                 |
-| `construct-permissions.test.ts` | 4      | A read, a write, a child process, and an environment variable of a script; the flags                   |
+| File                            | Builds | Content                                                                                                                         |
+| ------------------------------- | ------ | ------------------------------------------------------------------------------------------------------------------------------- |
+| `main.usage.test.ts`            | 1      | The options, the usage errors, the refusal of Godot, the ports                                                                  |
+| `main.test.ts`                  | 3      | The lines of the product, the two processes, the fault line, `--paused`, a bad model                                            |
+| `main.stop.test.ts`             | 1      | The stop on a signal, the hold points, the kill of a construct process that does not stop                                       |
+| `main.end.test.ts`              | 3      | `SIGKILL` of `run.mjs`, the start limit, the port in use, the end of the construct process, Godot                               |
+| `main.godot.test.ts`            | 1      | The arguments of Godot, a Godot that does not start, the stop of Godot, a Godot that ignores `SIGTERM`                          |
+| `construct-send.test.ts`        | 2      | `update/send` of a custom name through the link, and its refusal while a fault is held                                          |
+| `construct-permissions.test.ts` | 4      | A read, a write, a child process, and an environment variable of a script; the flags                                            |
+| `main.tasks.test.ts`            | 3      | The task process of a build: no process before the first task, a task against the fake service, the bytes in memory, the reaper |
 
 ## Release steps
 
@@ -165,8 +179,11 @@ Each archive has the notice "All rights reserved." Wishem has no licence. Each n
 - `src/run/main.ts`: the entry of `run.mjs` (the product process).
 - `src/run/construct.ts`: the entry of `construct.mjs` (the construct process).
 - `src/run/construct-options.ts`: `constructProcessOptions`, the flags and the environment of the construct process.
+- `src/run/task-relay.ts`: `relayTasks`, the task process of `run.mjs` and the relay of the task messages and the bytes messages.
+- `src/run/task-bytes.ts`: `createTaskBytes`, the memory store of the bytes that tasks put.
 - `src/run/godot.ts`: `startGodot`, the start and the stop of the Godot application.
 - `src/run/hold-listen.ts`, `hold-early.ts`, `block-stop.ts`, `end-at-listening.ts`: the test preloads.
+- `src/run/task-build.ts` and `src/run/fixtures/`: test support. A real build of the fixture products with a task (with an asset and with no asset).
 - `src/run/run-build.ts`, `src/run/run-process.ts`, and `src/run/stop-support.ts`: test support. A real build with the scripts of a test, and `node run.mjs` in its own process group.
 - `src/page/`: the product page (`ProductPage`, `main.tsx`, `index.html`).
 - `src/build/page-config.ts`: `pageConfig`.
