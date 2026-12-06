@@ -80,9 +80,11 @@ Terms in each group are in alphabetical order.
 
 **Event** (**Proposed**): Something that happens in a construct at one point in its time. A behavior can respond to an event. A script gets the events `start`, `enable`, `disable`, `time/advance`, `changed`, and `reload` for a component. It also gets a custom event (see **Custom event**). A construct can make a bookmark at an event. An event is not a hub event.
 
-**Field**: One declared value in a component. A field has one of nine types: `string`, `number`, `boolean`, `reference`, `reference-list`, `bytes`, `asset`, `asset-list`, or `component`. The value of a `bytes` field is a content hash. A `bytes` field has `accept`, a list of the media types that it accepts. The value of an `asset` field is the ID of an asset. An `asset` field can have `requires`, the ID of a component type that the asset must have. The value of an `asset-list` field is a list of IDs of assets, with no ID two times, and its `requires` applies to each item. The value of a `component` field is the ID of a component. A `component` field can have `requires`, a list of requirements.
+**Field**: One declared value in a component. A field has one of ten types: `string`, `number`, `boolean`, `reference`, `reference-list`, `bytes`, `asset`, `asset-list`, `image-list`, or `component`. The value of a `bytes` field is a content hash. A `bytes` field has `accept`, a list of the media types that it accepts. The value of an `asset` field is the ID of an asset. An `asset` field can have `requires`, the ID of a component type that the asset must have. The value of an `asset-list` field is a list of IDs of assets, with no ID two times, and its `requires` applies to each item. The value of an `image-list` field is a list of image items, and the field has no `accept` and no `requires`. An image item is `{ image, candidate?, notes }`. The value of a `component` field is the ID of a component. A `component` field can have `requires`, a list of requirements.
 
 **ID** (**Agreed** for a component type, a field, an entity, and an asset): The name of a registered thing that code and links use. It does not change. It has a prefix for the kind of thing, an underscore, and a UUID in lowercase. Prefixes: `ct_` for a component type, `fld_` for a field, `e_` for an entity, `a_` for an asset, `c_` for a component.
+
+**Image item**: One item of the value of an `image-list` field: `{ image, candidate?, notes }`. The `image` is a content hash. The `candidate` is the ID of an asset of the same model, and it is optional. The `notes` are an object of strings, numbers, and booleans. An image item has no asset file.
 
 **Import** (**Proposed**): The action of the designer that adds PNG files to the product. The designer drops files on the page or presses `Import PNG`. For each file, the workbench keeps the bytes in the hidden store of the product and adds one asset with one component that holds the hash. The designer can undo an import with a rewind. An import is not a hand edit of an asset file.
 
@@ -106,7 +108,7 @@ Terms in each group are in alphabetical order.
 
 **State**: The authored state and the live state together.
 
-**Use**: A component of an entity or of an asset with an `asset` field that names an asset, or with an `asset-list` field that names the asset in one of its items. Each item of the list is one use. The assets section shows the number of uses of each asset. A setting of one use only, such as a flip, is a field of the use. A use reads only the enabled components of an enabled asset.
+**Use**: A component of an entity or of an asset with an `asset` field that names an asset, with an `asset-list` field that names the asset in one of its items, or with an `image-list` field that names the asset as the `candidate` of one of its items. Each item of the list is one use, and each candidate of an item is one use. The assets section shows the number of uses of each asset. A setting of one use only, such as a flip, is a field of the use. A use reads only the enabled components of an enabled asset.
 
 ## Time
 
@@ -216,7 +218,7 @@ Terms in each group are in alphabetical order.
 
 **Godot view** (**Proposed**): The kind of view that the Godot renderer runs, with a sidecar of the kind `godot`. A Godot view makes one node for each component of its component type. Rule R17 gives each renderer its own kind of view, as for the PixiJS view.
 
-**Hidden store**: The folder `.wishem/blobs/` of a model folder, of the workbench or of the product, in the cache of the workbench: the bytes of each hash in `blobs/<hash>`. Only the storage subsystem reads and writes it. An import puts the bytes of a file in it. It is a local cache: a start needs only `state.json`, `definitions/`, and `assets/`.
+**Hidden store**: The folder `.wishem/blobs/` of a model folder, of the workbench or of the product, in the cache of the workbench: the bytes of each hash in `blobs/<hash>`. Only the storage subsystem reads and writes it. An import puts the bytes of a file in it. It is a local cache: a start needs only `state.json`, `definitions/`, and `assets/`, and it needs the hidden store for the bytes of a `bytes` value of an entity and for the bytes of an item image.
 
 **Hub**: The part of a construct that connects the subsystems. Each subsystem communicates only with the hub. The hub joins the model data that the model subsystems hold, and gives that data to each subsystem that asks. The hub carries hub events, and it keeps the ordered record of inputs that rewind and replay use. A job belongs in the hub only if a subsystem cannot do it.
 

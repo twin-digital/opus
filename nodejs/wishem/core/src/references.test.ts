@@ -108,6 +108,43 @@ describe('meetsRequirement', () => {
     })
   })
 
+  describe('a list of images and one image', () => {
+    const framesOf = (type: 'bytes' | 'image-list'): ComponentTypeDefinition => ({
+      id: SPRITE,
+      label: 'Frames',
+      fields: [
+        type === 'bytes' ?
+          { id: IMAGE_FIELD, label: 'images', type, accept: ['image/*'] }
+        : { id: IMAGE_FIELD, label: 'images', type },
+      ],
+    })
+    const LIST_ITEM = { name: 'images', type: 'image-list' } as const
+
+    it('meets an item of a list with a field of a list', () => {
+      expect(meetsRequirement(framesOf('image-list'), [LIST_ITEM])).toEqual({
+        ok: true,
+        props: { images: IMAGE_FIELD },
+      })
+    })
+
+    it('does not meet an item of a list with a field of one image', () => {
+      expect(meetsRequirement(framesOf('bytes'), [LIST_ITEM])).toEqual({ ok: false, unmet: LIST_ITEM })
+    })
+
+    it('does not meet an item of one image with a field of a list', () => {
+      const item = { name: 'images', type: 'bytes', accept: 'image/*' } as const
+      expect(meetsRequirement(framesOf('image-list'), [item])).toEqual({ ok: false, unmet: item })
+      expect(meetsRequirement(framesOf('image-list'), [{ name: 'images', type: 'bytes' }])).toEqual({
+        ok: false,
+        unmet: { name: 'images', type: 'bytes' },
+      })
+    })
+
+    it('names an item of a list with no media type', () => {
+      expect(describeRequirementItem(LIST_ITEM)).toBe('"images" of the type "image-list"')
+    })
+  })
+
   it('does not meet a label in a different case', () => {
     const upper = { ...sprite, fields: [{ ...sprite.fields[0], label: 'Image' }] }
     expect(meetsRequirement(upper, [IMAGE_BYTES])).toEqual({ ok: false, unmet: IMAGE_BYTES })

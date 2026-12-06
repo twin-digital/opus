@@ -3,7 +3,7 @@ import type { Input, InputProblem, ModelSubsystem, RecordedInput } from '@thrash
 import { ModelError } from './errors.js'
 import { deepFreeze } from './equality.js'
 import { acceptsMediaType, isBytesHash } from './media-types.js'
-import type { ComponentOwner, Model, Problem } from './model.js'
+import type { ComponentOwner, Id, ImageItem, Model, Problem } from './model.js'
 
 export interface ByteEntry {
   /** `<type>/<subtype>` in lowercase with no parameters. */
@@ -20,6 +20,21 @@ export type ByteIndexPart = Readonly<Record<string, ByteEntry>>
 
 export interface AddBytesPayload extends ByteEntry {
   hash: string
+}
+
+/** A hash of a `bytes` value, or of the image of an item when `item` is set. */
+export interface ModelHash {
+  list: 'entities' | 'assets'
+  ownerIndex: number
+  ownerId: Id
+  componentIndex: number
+  componentId: Id
+  fieldId: Id
+  fieldLabel: string
+  typeLabel: string
+  hash: string
+  /** The index of the item in an `image-list` value. */
+  item?: number
 }
 
 export interface ByteIndexOptions {
@@ -162,13 +177,54 @@ export const byteIndexInputs = (id: string): ByteIndexInputs => ({
   add: (payload) => ({ type: `${id}/add`, payload }),
 })
 
+/** Each hash of the model, in the order of the owners, the components, the fields, and the items. */
+export const modelHashes = (model: Model): ModelHash[] => {
+  const hashes: ModelHash[] = []
+  for (const list of ['entities', 'assets'] as const) {
+    model[list].forEach((owner, ownerIndex) => {
+      owner.components.forEach((component, componentIndex) => {
+        const type = model.definitions.find((definition) => definition.id === component.type)
+        for (const [fieldId, value] of Object.entries(component.fields)) {
+          const field = type?.fields.find((candidate) => candidate.id === fieldId)
+          if (type === undefined || field === undefined) {
+            continue
+          }
+          const place = {
+            list,
+            ownerIndex,
+            ownerId: owner.id,
+            componentIndex,
+            componentId: component.id,
+            fieldId,
+            fieldLabel: field.label,
+            typeLabel: type.label,
+          }
+          if (field.type === 'bytes' && typeof value === 'string') {
+            hashes.push({ ...place, hash: value })
+          } else if (field.type === 'image-list' && Array.isArray(value)) {
+            ;(value as ImageItem[]).forEach((item, position) => {
+              hashes.push({ ...place, hash: item.image, item: position })
+            })
+          }
+        }
+      })
+    })
+  }
+  return hashes
+}
+
 /**
- * The problems of each `bytes` value of the entities and the assets of a correct model whose hash has no entry in
- * `index`, or whose media type the `accept` list of its field does not accept. Each problem has the path of the value.
+ * The problems of each `bytes` value and of each item image of the entities and the assets of a correct model whose
+ * hash has no entry in `index`, or whose media type the field does not accept (an item image accepts only `image/*`).
+ * Each problem has the path of the value, or of the `image` of the item.
  * `indexId` is the ID of the byte index in the problem texts.
+ * An item image that an item of `before` (the part before the input) holds gives no problem for a missing entry.
  */
-export const bytesProblems = (model: Model, index: ByteIndexPart, indexId: string): Problem[] => {
+export const bytesProblems = (model: Model, index: ByteIndexPart, indexId: string, before?: Model): Problem[] => {
   const problems: Problem[] = []
+  const held = new Set(
+    before === undefined ? [] : modelHashes(before).flatMap(({ hash, item }) => (item === undefined ? [] : [hash])),
+  )
   const kinds = [
     ['entities', 'Entity'],
     ['assets', 'Asset'],
@@ -179,6 +235,29 @@ export const bytesProblems = (model: Model, index: ByteIndexPart, indexId: strin
         const type = model.definitions.find((definition) => definition.id === component.type)
         for (const [fieldId, value] of Object.entries(component.fields)) {
           const field = type?.fields.find((candidate) => candidate.id === fieldId)
+          if (type !== undefined && field?.type === 'image-list' && Array.isArray(value)) {
+            ;(value as ImageItem[]).forEach((item, itemIndex) => {
+              const text = `${kind} ${owner.id} has the image "${item.image}" at the index ${itemIndex} of the field "${field.label}" of "${type.label}"`
+              const path = [list, ownerIndex, 'components', componentIndex, 'fields', fieldId, itemIndex, 'image']
+              const entry = Object.hasOwn(index, item.image) ? index[item.image] : undefined
+              if (entry === undefined) {
+                if (!held.has(item.image)) {
+                  problems.push({
+                    severity: 'error',
+                    message: `${text}, and the byte index "${indexId}" has no bytes with that hash`,
+                    path,
+                  })
+                }
+              } else if (!acceptsMediaType(['image/*'], entry.mediaType)) {
+                problems.push({
+                  severity: 'error',
+                  message: `${text}, which is bytes of the media type "${entry.mediaType}", and an item of a list of images accepts only "image/*"`,
+                  path,
+                })
+              }
+            })
+            continue
+          }
           if (type === undefined || field?.type !== 'bytes' || typeof value !== 'string') {
             continue
           }
