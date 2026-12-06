@@ -31,7 +31,7 @@ await server.close() // stops the hub, closes each link, releases the port
 - The server listens only on `127.0.0.1`. Use port 0 to let the system select a port. There is no default port.
 - The server obeys the rules of [The link](#the-link): the path `/link`, the `Origin` check, and status 404 for each other request.
 - The option `handleRequest(request, response)` gets each HTTP request that does not open a WebSocket. The default answers with status 404 and a JSON error. A WebSocket at a path other than `/link` still gets status 404, and the handler gets no request. When the handler throws or rejects, the server answers status 500 with a JSON error, or ends the response if the handler sent the headers. The link keeps running.
-- The option `refusedInputs` lists input types that a client of the link cannot send. A `submit` with such a type gets the rejection `not-permitted`, and the hub gets no input.
+- The option `refusedInputs` adds input types to the list that a client of the link cannot send. The list always holds `tasks/result`, `tasks/progress`, and `tasks/interrupt`, which only the task runner in the process of the hub sends. `tasks/stop` stays permitted. A `submit` with such a type gets the rejection `not-permitted`, and the hub gets no input.
 - `serveHub` does not start the hub. Start it after `serveHub` resolves.
 - If the listen fails (for example, `EADDRINUSE`), `serveHub` rejects with the error and holds no socket.
 - `close()` stops the hub when it runs. It gives the same promise on each call.

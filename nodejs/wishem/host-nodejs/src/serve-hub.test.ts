@@ -4,7 +4,7 @@ import { createTime } from '@thrashplay/wishem-clock'
 import { createStore } from '@thrashplay/wishem-core'
 import type { Model } from '@thrashplay/wishem-core'
 import { createHub, LINK_PROTOCOL_VERSION, openLink, webSocketChannel } from '@thrashplay/wishem-hub'
-import type { Hub, HubEvent, RemoteLink } from '@thrashplay/wishem-hub'
+import type { Hub, HubEvent, ModelSubsystem, RemoteLink } from '@thrashplay/wishem-hub'
 import { afterEach, describe, expect, it } from 'vitest'
 import { serveHub } from './serve-hub.js'
 import type { HubServer, ServeHubOptions } from './serve-hub.js'
@@ -418,6 +418,50 @@ describe('serveHub', () => {
     expect(hub.record()).toHaveLength(0)
     const accepted = await link.ports['viewer-input'].submit({ type: 'time/set-running', payload: { running: true } })
     expect(accepted.ok).toBe(true)
+  })
+
+  describe('the inputs of the task runner', () => {
+    const TASK_INPUTS = ['tasks/result', 'tasks/progress', 'tasks/stop', 'tasks/interrupt']
+    const tasks: ModelSubsystem<null> = { id: 'tasks', inputs: TASK_INPUTS, initial: null, apply: (part) => part }
+
+    const connect = async (options: Partial<ServeHubOptions>, id: string) => {
+      const hub = createHub({ subsystems: [createTime(), createStore({ model }), tasks] })
+      const server = await serveHub(hub, { port: 0, ...options })
+      servers.push(server)
+      hub.start()
+      const socket = new WebSocket(server.linkUrl)
+      sockets.push(socket)
+      const link = await openLink(await webSocketChannel(socket), [{ id, kind: 'input' }])
+      links.push(link)
+      return { hub, port: link.ports[id] }
+    }
+
+    it.each(['viewer-input', 'task-runner'])('refuses result, progress, and interrupt for the client %s', async (id) => {
+      const { hub, port } = await connect({}, id)
+      for (const type of ['tasks/result', 'tasks/progress', 'tasks/interrupt']) {
+        expect(await port.submit({ type, payload: { component: 'c', seq: 1 } })).toEqual({
+          ok: false,
+          reason: 'not-permitted',
+          problems: [{ message: `The link does not permit the input ${type}.` }],
+        })
+      }
+      expect(hub.record()).toHaveLength(0)
+    })
+
+    it('accepts tasks/stop', async () => {
+      const { hub, port } = await connect({}, 'viewer-input')
+      expect((await port.submit({ type: 'tasks/stop', payload: { component: 'c' } })).ok).toBe(true)
+      expect(hub.record().map((input) => input.type)).toEqual(['tasks/stop'])
+    })
+
+    it('adds the option refusedInputs to the task inputs', async () => {
+      const { hub, port } = await connect({ refusedInputs: ['time/advance'] }, 'viewer-input')
+      expect(await port.submit({ type: 'time/advance', payload: { ms: 10 } })).toMatchObject({ reason: 'not-permitted' })
+      expect(await port.submit({ type: 'tasks/result', payload: { component: 'c', seq: 1 } })).toMatchObject({
+        reason: 'not-permitted',
+      })
+      expect(hub.record()).toHaveLength(0)
+    })
   })
 
   it('runs the example of the README', async () => {

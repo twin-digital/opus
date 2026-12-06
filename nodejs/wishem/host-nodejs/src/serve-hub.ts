@@ -15,10 +15,13 @@ export interface ServeHubOptions {
    */
   handleRequest?: (request: IncomingMessage, response: ServerResponse) => void | Promise<void>
   /**
-   * The input types that a client of the link cannot send. Default: none.
+   * The input types that a client of the link cannot send, in addition to `TASK_RUNNER_INPUTS`. Default: none.
    */
   refusedInputs?: readonly string[]
 }
+
+/** The input types that only the task runner in the process of the hub sends. The link refuses them for each client. */
+const TASK_RUNNER_INPUTS: readonly string[] = ['tasks/result', 'tasks/progress', 'tasks/interrupt']
 
 export interface HubServer {
   /** For example `http://127.0.0.1:4748`. */
@@ -56,7 +59,9 @@ export const serveHub = async (hub: Hub, options: ServeHubOptions): Promise<HubS
       failRequest(response)
     }
   })
-  const linkServer = attachLinkServer(server, hub, { refusedInputs: options.refusedInputs })
+  const linkServer = attachLinkServer(server, hub, {
+    refusedInputs: [...TASK_RUNNER_INPUTS, ...(options.refusedInputs ?? [])],
+  })
   const closeServer = () =>
     new Promise<void>((resolve) => {
       server.close(() => {
