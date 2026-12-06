@@ -377,10 +377,6 @@ The panel `Settings` is after the panel `Packages`. Its group `Secrets` shows th
 
 You can edit the file of the store in a text editor. The page reads the file again when its window gets the focus. A file that is not correct shows as an error in the panel `Settings` and in the row `Secrets`. The page does not show the text of the file.
 
-### A built game
-
-A built game reads the secret store of the user who runs it.
-
 ## Packages
 
 A project is a pnpm workspace with two packages: `product` and `workbench`. The files `pnpm-workspace.yaml`, `workbench/package.json`, and `product/package.json` describe them. The root of the project has no `package.json`. The project has one lockfile, `pnpm-lock.yaml`, at the root. (**Agreed**)

@@ -145,6 +145,18 @@ test('both panels need no horizontal scroll at 320 by 720 pixels', async ({ page
   await page.goto('/', { timeout: LOAD_MS })
   await settings(page).getByRole('button', { name: 'Replace fake-image' }).click()
   await now(settings(page).getByLabel('New value of fake-image', { exact: true })).toBeVisible()
+  const panelBox = (await settings(page).boundingBox())!
+  const form = settings(page).getByLabel('New value of fake-image', { exact: true }).locator('xpath=ancestor::form[1]')
+  for (const target of [
+    form,
+    settings(page).getByLabel('New value of fake-image', { exact: true }),
+    settings(page).getByRole('button', { name: 'Save key of fake-image' }),
+    settings(page).getByRole('button', { name: 'Cancel' }),
+  ]) {
+    const rect = (await target.boundingBox())!
+    expect(rect.x).toBeGreaterThanOrEqual(panelBox.x)
+    expect(rect.x + rect.width).toBeLessThanOrEqual(panelBox.x + panelBox.width)
+  }
   await settings(page).getByRole('button', { name: 'Remove retro-diffusion' }).click()
   await now(settings(page)).toContainText('Remove the secret retro-diffusion?')
   const settingsScroll = await settings(page).evaluate((element) => element.scrollWidth - element.clientWidth)

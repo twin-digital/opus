@@ -1714,10 +1714,14 @@ test.describe('component type panel specimens', () => {
       const stacked = await box.locator('dt').evaluateAll((all) =>
         all.map((e) => {
           const value = e.nextElementSibling!.getBoundingClientRect()
-          return value.top >= e.getBoundingClientRect().bottom - 1
+          return [e.textContent, value.top >= e.getBoundingClientRect().bottom - 1] as const
         }),
       )
-      expect(stacked).toEqual([true, true, true, true])
+      const byTerm = Object.fromEntries(stacked)
+      for (const term of ['Fields', 'Script', 'Secrets', 'Views']) {
+        expect(byTerm[term], term).toBe(true)
+      }
+      expect(stacked.filter(([, ok]) => !ok)).toEqual([])
       expect(await narrow.evaluate((e) => e.scrollWidth > e.clientWidth)).toBe(false)
       expect(
         await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth),
