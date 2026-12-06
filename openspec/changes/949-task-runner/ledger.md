@@ -8,13 +8,13 @@ Plan: `openspec/changes/949-task-runner/tasks.md`. Sublead 1 runs Tasks 1 to 3. 
 
 ## Pre-flight
 
-| Pair or task | Shared | Result |
-| --- | --- | --- |
-| T1 to T2 | `isTask`, `taskOptions` | T2 consumes the T1 exports. No conflict. |
-| T2 to T3 | inputs, part `tasks`, `update/src/index.ts`, `update/README.md` | T3 adds to the files of T2. No conflict. |
-| T1 | own files | Tests 1.1 match the code of 1.2 and 1.3. |
-| T2 | own files | 2.4 touches `construct-manager` proxy; filter `...update` covers it. |
-| T3 | own files | 3.3 needs a break run of the rewind check. Matches the brief. |
+| Pair or task | Shared                                                          | Result                                                               |
+| ------------ | --------------------------------------------------------------- | -------------------------------------------------------------------- |
+| T1 to T2     | `isTask`, `taskOptions`                                         | T2 consumes the T1 exports. No conflict.                             |
+| T2 to T3     | inputs, part `tasks`, `update/src/index.ts`, `update/README.md` | T3 adds to the files of T2. No conflict.                             |
+| T1           | own files                                                       | Tests 1.1 match the code of 1.2 and 1.3.                             |
+| T2           | own files                                                       | 2.4 touches `construct-manager` proxy; filter `...update` covers it. |
+| T3           | own files                                                       | 3.3 needs a break run of the rewind check. Matches the brief.        |
 
 ## Tasks
 
