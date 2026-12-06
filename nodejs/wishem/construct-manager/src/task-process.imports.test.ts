@@ -6,7 +6,9 @@ import { describe, expect, it } from 'vitest'
 
 const here = dirname(fileURLToPath(import.meta.url))
 
-/** The source file of a workspace package specifier, or undefined for an outside package. */
+/**
+ * The source file of a workspace package specifier, or undefined for an outside package.
+ */
 const workspaceFile = (specifier: string): string | undefined => {
   const match = /^(@thrashplay\/[^/]+)(?:\/(.+))?$/.exec(specifier)
   if (match === null) {
@@ -20,7 +22,9 @@ const workspaceFile = (specifier: string): string | undefined => {
   return join(realpathSync(folder), 'src', `${subpath}.ts`)
 }
 
-/** The specifiers of the value imports and re-exports of a file. */
+/**
+ * The specifiers of the value imports and re-exports of a file.
+ */
 const valueImports = (file: string): string[] => {
   const source = ts.createSourceFile(file, readFileSync(file, 'utf8'), ts.ScriptTarget.Latest, true)
   const found: string[] = []
@@ -48,7 +52,9 @@ const valueImports = (file: string): string[] => {
   return found
 }
 
-/** The packages that the value imports of an entry reach, through source files. The core package is a boundary. */
+/**
+ * The packages that the value imports of an entry reach, through source files. The core package is a boundary.
+ */
 const reachedPackages = (entry: string): Set<string> => {
   const packages = new Set<string>()
   const seen = new Set<string>()
