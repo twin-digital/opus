@@ -1364,9 +1364,15 @@ importers:
       '@twin-digital/tsconfig':
         specifier: workspace:*
         version: link:../tsconfig
+      '@twin-digital/vitest-config':
+        specifier: workspace:*
+        version: 'link:'
       '@types/node':
         specifier: 'catalog:'
         version: 26.6.11
+      '@vitest/coverage-istanbul':
+        specifier: 'catalog:'
+        version: 4.1.11(supports-color@8.1.1)(vitest@4.1.11)
       eslint:
         specifier: 'catalog:'
         version: 10.9.1(jiti@2.7.0)(supports-color@8.1.1)
