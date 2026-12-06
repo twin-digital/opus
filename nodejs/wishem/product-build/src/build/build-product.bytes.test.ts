@@ -14,6 +14,11 @@ import type { ProductBuild } from './build-product.js'
 // Measured: a build takes under 1 s. Limit: each test 15 s.
 const BUILD_MS = 15_000
 
+const CT_STEP = 'ct_4b5c6d7e-8f90-4a1b-8c2d-3e4f5a6b7c8d'
+const FLD_IMAGES = 'fld_2b3c4d5e-6f70-4a81-9d0e-1f2a3b4c5d6e'
+const STEP_ENTITY = 'e_7c2a1d3b-0e4f-4a69-b8c5-2d3e4f5a6b7c'
+const H4 = 'sha256-0000000000000000000000000000000000000000000000000000000000000004'
+
 const names = async (folder: string) =>
   (await readdir(folder, { recursive: true, withFileTypes: true }))
     .filter((entry) => entry.isFile())
@@ -28,6 +33,22 @@ describe('buildProduct with bytes', () => {
   const product = async (options: AssetProductOptions = {}) => {
     const folder = join(root, `product-${String(count++)}`)
     await writeAssetProduct(folder, options)
+    return folder
+  }
+
+  /** A product with an entity whose `image-list` value holds one item for each hash. */
+  const listProduct = async (hashes: string[]) => {
+    const folder = await product()
+    const definition = { id: CT_STEP, label: 'Step', fields: [{ id: FLD_IMAGES, label: 'images', type: 'image-list' }] }
+    await writeFile(join(folder, 'definitions', `${CT_STEP}.json`), JSON.stringify(definition))
+    const state = JSON.parse(await readFile(join(folder, 'state.json'), 'utf8')) as { entities: unknown[] }
+    const fields = { [FLD_IMAGES]: hashes.map((image) => ({ image, notes: {} })) }
+    state.entities.push({
+      id: STEP_ENTITY,
+      enabled: true,
+      components: [{ id: 'c_00000000-0000-4000-8000-0000000000c3', type: CT_STEP, enabled: true, fields }],
+    })
+    await writeFile(join(folder, 'state.json'), JSON.stringify(state, null, 2))
     return folder
   }
 
@@ -61,6 +82,31 @@ describe('buildProduct with bytes', () => {
     expect((await names(built.folder)).some((file) => file.includes('.wishem'))).toBe(false)
     const entries = JSON.parse(await readFile(join(built.folder, 'bytes.json'), 'utf8')) as Record<string, unknown>
     expect(Object.keys(entries).sort()).toEqual([RING_HASH, RING2_HASH].sort())
+  })
+
+  it('holds bytes/<hash> of an item image that only the hidden store has', { timeout: BUILD_MS }, async () => {
+    const built = await run(await listProduct([RING2_HASH]), 'item')
+
+    expect(await bytesFiles(built)).toEqual([`bytes/${RING2_HASH}`])
+    expect(new Uint8Array(await readFile(join(built.folder, 'bytes', RING2_HASH)))).toEqual(RING2)
+    expect((await names(built.folder)).some((file) => file.includes('.wishem'))).toBe(false)
+    const entries = JSON.parse(await readFile(join(built.folder, 'bytes.json'), 'utf8')) as Record<string, unknown>
+    expect(Object.keys(entries)).toContain(RING2_HASH)
+  })
+
+  it('warns for an item image with no bytes, builds, and holds no entry for it', { timeout: BUILD_MS }, async () => {
+    const lines: string[] = []
+
+    const built = await run(await listProduct([RING2_HASH, H4]), 'item-lost', (line) => lines.push(line))
+
+    const warnings = lines.filter((line) => line.includes(H4))
+    expect(warnings).toHaveLength(1)
+    expect(warnings[0]).toContain(`Entity ${STEP_ENTITY} has the image "${H4}" at the index 1`)
+    expect(warnings[0]).toContain('the field "images" of "Step"')
+    const entries = JSON.parse(await readFile(join(built.folder, 'bytes.json'), 'utf8')) as Record<string, unknown>
+    expect(Object.keys(entries)).toContain(RING2_HASH)
+    expect(Object.keys(entries)).not.toContain(H4)
+    expect(await bytesFiles(built)).toEqual([`bytes/${RING2_HASH}`])
   })
 
   it('puts the same files in the archive, and no image-size in the bundles', { timeout: BUILD_MS }, async () => {

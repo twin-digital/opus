@@ -1,7 +1,7 @@
 import { act } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi, type MockInstance } from 'vitest'
-import type { FieldDefinition, FieldValue } from '@thrashplay/wishem-core'
+import type { FieldDefinition, FieldValue, ImageItem } from '@thrashplay/wishem-core'
 import { FieldRow, type ChangeOutcome, type FieldRowProps, type ListChange } from './FieldRow.js'
 
 interface Deferred {
@@ -1546,6 +1546,199 @@ describe('FieldRow', () => {
     it('disables the select for a row with no input port', () => {
       draw({ field: component, value: SPRITE, groups, reference: { text: SPRITE_TEXT } })
       expect(select()?.disabled).toBe(true)
+    })
+  })
+
+  describe('the list control of an image-list field', () => {
+    const images: FieldDefinition = { id: 'f_images', label: 'images', type: 'image-list' }
+    const H1 = `sha256-${'1'.repeat(64)}`
+    const H2 = `sha256-${'2'.repeat(64)}`
+    const assets = [{ id: 'a_first', text: 'Image, Generation · a_5f0e1d2c', hash: H1 }]
+    const bytesUrl = (hash: string) => `/bytes/${hash}`
+    const two: ImageItem[] = [
+      { image: H1, candidate: 'a_first', notes: {} },
+      { image: H2, notes: { dropped: 'fills 40 %', changed: 12 } },
+    ]
+    const props = (value: FieldRowProps['value'], more: Partial<FieldRowProps> = {}): FieldRowProps => ({
+      field: images,
+      value,
+      assets,
+      bytesUrl,
+      onClear: accept,
+      ...more,
+    })
+    const list = () => container.querySelector('ol')
+    const items = () => Array.from(container.querySelectorAll('[data-item]'))
+    const clearButton = () => container.querySelector<HTMLButtonElement>('button')
+    /** The element of the item with this own text. */
+    const textOf = (item: Element | undefined, text: string) =>
+      Array.from(item?.querySelectorAll('span, dt, dd') ?? []).find(
+        (element) => element.children.length === 0 && element.textContent === text,
+      )
+    const tokens = (element: Element | undefined) => Array.from(element?.classList ?? [])
+    const MONO = ['font-mono', 'text-label', 'font-medium', 'uppercase']
+
+    it('shows the type label and an item with a thumbnail for each image', () => {
+      draw(props(two))
+      expect(container.querySelector('.font-mono')?.textContent).toBe('image-list')
+      expect(items()).toHaveLength(2)
+      expect(items().map((item) => item.querySelector('img')?.getAttribute('src'))).toEqual([
+        `/bytes/${H1}`,
+        `/bytes/${H2}`,
+      ])
+    })
+
+    it('shows the labels and the short ID of the candidate, or no candidate in fg-muted', () => {
+      draw(props(two))
+      const [first, second] = items()
+      expect(first.textContent).toContain('Image, Generation')
+      expect(first.textContent).toContain('a_5f0e1d2c')
+      expect(first.textContent).not.toContain('no candidate')
+      const none = textOf(second, 'no candidate')
+      expect(tokens(none)).toContain('text-fg-muted')
+      expect(tokens(none)).not.toContain('text-fg')
+    })
+
+    it('shows the candidate name in fg and the short ID in the mono label style', () => {
+      draw(props(two))
+      const name = textOf(items()[0], 'Image, Generation')
+      expect(tokens(name)).toContain('text-fg')
+      expect(tokens(name)).not.toContain('text-fg-muted')
+      expect(tokens(name)).not.toContain('font-mono')
+      const short = textOf(items()[0], 'a_5f0e1d2c')
+      MONO.forEach((token) => {
+        expect(tokens(short)).toContain(token)
+      })
+    })
+
+    it('shows the short ID of a candidate that the assets do not hold', () => {
+      draw(props([{ image: H1, candidate: 'a_5f0e1d2c-9999', notes: {} }], { assets: [] }))
+      expect(items()[0]?.textContent).toContain('a_5f0e1d2c')
+    })
+
+    it('shows the notes sorted by name, with the value as text', () => {
+      draw(props([{ image: H1, notes: { zeta: true, beta: 'fills 40 %', alpha: 12, gamma: false } }]))
+      const item = items()[0]
+      const names = Array.from(item.querySelectorAll('dt')).map((term) => term.textContent)
+      const values = Array.from(item.querySelectorAll('dd')).map((value) => value.textContent)
+      expect(names).toEqual(['alpha', 'beta', 'gamma', 'zeta'])
+      expect(values).toEqual(['12', 'fills 40 %', 'false', 'true'])
+      item.querySelectorAll('dt').forEach((term) => {
+        MONO.forEach((token) => {
+          expect(tokens(term)).toContain(token)
+        })
+      })
+      item.querySelectorAll('dd').forEach((value) => {
+        expect(tokens(value)).toContain('text-fg')
+        expect(tokens(value)).not.toContain('text-fg-muted')
+      })
+      expect(item.textContent).not.toContain('no notes')
+    })
+
+    it('shows the note value as plain text', () => {
+      const markup = '<img src=x onerror=alert(1)>'
+      draw(props([{ image: H1, notes: { name: markup } }]))
+      expect(items()[0]?.querySelector('dd')?.textContent).toBe(markup)
+      expect(items()[0]?.querySelectorAll('img')).toHaveLength(1)
+    })
+
+    it('shows no notes for an item with no note', () => {
+      draw(props(two))
+      expect(items()[0]?.textContent).toContain('no notes')
+      const none = textOf(items()[0], 'no notes')
+      expect(tokens(none)).toContain('text-fg-muted')
+      expect(tokens(none)).not.toContain('text-fg')
+      expect(items()[0]?.querySelector('dl')).toBeNull()
+      expect(items()[1]?.textContent).not.toContain('no notes')
+    })
+
+    it('shows empty list for an empty list', () => {
+      draw(props([]))
+      expect(container.textContent).toContain('empty list')
+      expect(container.textContent).not.toContain('no value')
+      expect(list()).toBeNull()
+    })
+
+    it('shows no value for no value', () => {
+      draw(props(undefined))
+      expect(container.textContent).toContain('no value')
+      expect(container.textContent).not.toContain('empty list')
+      expect(list()).toBeNull()
+    })
+
+    it('names the list by the label of the field', () => {
+      draw(props(two))
+      const label = container.querySelector('label')
+      expect(list()?.getAttribute('aria-labelledby')).toBe(label?.id)
+      expect(label?.textContent).toBe('images')
+      expect(clearButton()?.getAttribute('aria-label')).toBe('Clear images')
+    })
+
+    it('has the marker classes of an ordered list', () => {
+      draw(props(two))
+      expect(list()?.tagName).toBe('OL')
+      expect(list()?.classList.contains('list-decimal')).toBe(true)
+      expect(list()?.classList.contains('pl-6')).toBe(true)
+      expect(list()?.classList.contains('grid')).toBe(true)
+    })
+
+    it('has no control in an item, and Clear as the only button', () => {
+      draw(props(two))
+      expect(container.querySelectorAll('[data-item] button, [data-item] select, [data-item] input')).toHaveLength(0)
+      expect(container.querySelectorAll('button')).toHaveLength(1)
+      expect(container.querySelector('select, input')).toBeNull()
+      expect(container.querySelector('[data-item][tabindex], [data-item] [tabindex]')).toBeNull()
+    })
+
+    it('sends one clear', async () => {
+      const onClear = vi.fn(accept)
+      draw(props(two, { onClear }))
+      act(() => {
+        clearButton()?.click()
+      })
+      await flush()
+      expect(onClear).toHaveBeenCalledTimes(1)
+    })
+
+    it('disables Clear and shows Saving and aria-busy while it clears', () => {
+      draw(props(two, { initial: { state: 'saving' } }))
+      expect(clearButton()?.getAttribute('aria-disabled')).toBe('true')
+      expect(list()?.getAttribute('aria-busy')).toBe('true')
+      expect(container.textContent).toContain('Saving')
+    })
+
+    it('shows the reason of a clear that is not saved', () => {
+      draw(props(two, { initial: { state: 'not-cleared', reason: 'The workbench does not run.' } }))
+      expect(alert()?.textContent).toBe('The value is not cleared. The workbench does not run.')
+      expect(clearButton()?.getAttribute('aria-disabled')).toBeNull()
+    })
+
+    it('disables Clear with no clear function', () => {
+      draw(props(two, { onClear: undefined }))
+      expect(clearButton()?.getAttribute('aria-disabled')).toBe('true')
+    })
+
+    it('disables Clear with no value', () => {
+      draw(props(undefined))
+      expect(clearButton()?.getAttribute('aria-disabled')).toBe('true')
+    })
+
+    it('shows not shown for a row with no address', () => {
+      draw(props(two, { bytesUrl: undefined }))
+      expect(items().map((item) => item.querySelector('img'))).toEqual([null, null])
+      expect(items()[0]?.textContent).toContain('not shown')
+    })
+
+    it('shows not shown for an image that holds that state', () => {
+      draw(props(two, { imageStates: { [H1]: 'not-shown' } }))
+      expect(items()[0]?.textContent).toContain('not shown')
+      expect(items()[1]?.querySelector('img')).not.toBeNull()
+    })
+
+    it('shows a loading image for a held image', () => {
+      draw(props(two, { imageStates: { [H2]: 'held' } }))
+      expect(items()[1]?.querySelector('img')?.className).toContain('invisible')
+      expect(items()[0]?.textContent).not.toContain('not shown')
     })
   })
 })

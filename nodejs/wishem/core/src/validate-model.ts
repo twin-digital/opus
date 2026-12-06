@@ -14,6 +14,7 @@ import type {
   FieldType,
   FieldValue,
   Id,
+  ImageItem,
   Model,
   Problem,
   ValidationResult,
@@ -39,7 +40,7 @@ const describeValue = (value: unknown): string =>
 const agrees = (type: FieldType, value: unknown): boolean =>
   type === 'number' ? typeof value === 'number' && Number.isFinite(value)
   : type === 'boolean' ? typeof value === 'boolean'
-  : type === 'reference-list' || type === 'asset-list' ? Array.isArray(value)
+  : type === 'reference-list' || type === 'asset-list' || type === 'image-list' ? Array.isArray(value)
   : typeof value === 'string'
 
 export interface ValidateOptions {
@@ -165,6 +166,62 @@ export const validateModel = (data: unknown, options: ValidateOptions = {}): Val
       }
     })
     return problems.length === before ? items : undefined
+  }
+
+  const assetUses: { id: string; path: Path; thing: string; requires?: Id }[] = []
+
+  /** Reads one item of an `image-list` value. Gives the copy of the item, or `undefined` when it has a problem. */
+  const readImageItem = (item: unknown, index: number, fieldPath: Path, at: string): ImageItem | undefined => {
+    const path = [...fieldPath, index]
+    if (!isRecord(item)) {
+      error(path, `${at} is not an object`)
+      return undefined
+    }
+    const before = problems.length
+    for (const key of Object.keys(item)) {
+      if (key !== 'image' && key !== 'candidate' && key !== 'notes') {
+        error(path, `${at} has the key "${key}", but an item has only "image", "candidate", and "notes"`)
+      }
+    }
+    const { image, candidate, notes } = item
+    if (!isBytesHash(image)) {
+      error(
+        [...path, 'image'],
+        `${at} has the image ${image === undefined ? 'undefined' : describeValue(image)}, which is not "sha256-" and 64 hexadecimal digits in lowercase`,
+      )
+    }
+    if (candidate !== undefined && checkId(candidate, 'a', `${at} has a candidate that`, [...path, 'candidate'])) {
+      assetUses.push({ id: candidate, path: [...path, 'candidate'], thing: `${at} has a candidate that` })
+    }
+    const entries: [string, string | number | boolean][] = []
+    if (!isRecord(notes)) {
+      error([...path, 'notes'], `${at} has no "notes" object`)
+    } else {
+      for (const [name, note] of Object.entries(notes)) {
+        if (name === '') {
+          error([...path, 'notes', name], `${at} has a note with an empty name`)
+        } else if (
+          typeof note === 'string' ||
+          typeof note === 'boolean' ||
+          (typeof note === 'number' && Number.isFinite(note))
+        ) {
+          entries.push([name, note])
+        } else {
+          error(
+            [...path, 'notes', name],
+            `${at} has the note "${name}" with the value ${describeValue(note)}, but a note is a string, a number, or a boolean`,
+          )
+        }
+      }
+    }
+    if (problems.length > before) {
+      return undefined
+    }
+    return {
+      image: image as string,
+      ...(candidate === undefined ? {} : { candidate: candidate as Id }),
+      notes: Object.fromEntries(entries),
+    }
   }
 
   const definitions: ComponentTypeDefinition[] = []
@@ -305,7 +362,6 @@ export const validateModel = (data: unknown, options: ValidateOptions = {}): Val
   }
 
   const references: { id: string; path: Path; thing: string }[] = []
-  const assetUses: { id: string; path: Path; thing: string; requires?: Id }[] = []
   const componentUses: { id: Id; path: Path; thing: string; field: FieldDefinition }[] = []
   const entityIds = new Set<Id>()
   const assetIds = new Set<Id>()
@@ -431,6 +487,15 @@ export const validateModel = (data: unknown, options: ValidateOptions = {}): Val
             })
             if (problems.length === before) {
               fields[fieldId] = [...(value as Id[])]
+            }
+          } else if (field.type === 'image-list') {
+            const valueThing = `${thing} has the field "${field.label}" of "${type.label}", which`
+            const before = problems.length
+            const items = (value as unknown[]).map((item, itemIndex) =>
+              readImageItem(item, itemIndex, fieldPath, `${valueThing} has an item at the index ${itemIndex} that`),
+            )
+            if (problems.length === before) {
+              fields[fieldId] = items as ImageItem[]
             }
           } else if (field.type === 'bytes') {
             if (isBytesHash(value)) {

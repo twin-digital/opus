@@ -470,3 +470,38 @@ describe('asset-list in the guide', () => {
     expect(text('renderers')).toMatch(/The prop of an `asset-list` field is the list of IDs/)
   })
 })
+
+describe('image-list in the guide', () => {
+  it('model-contract has one row for each field type, and the row image-list names the item keys', () => {
+    const body = text('model-contract')
+    for (const type of FIELD_TYPES) {
+      expect(body, type).toMatch(new RegExp(`^\\| \`${type}\` +\\|`, 'm'))
+    }
+    const row = /^\| `image-list` .*$/m.exec(body)?.[0] ?? ''
+    expect(row).toContain('`image`')
+    expect(row).toContain('`candidate`')
+    expect(row).toContain('`notes`')
+  })
+
+  it('the table of view-api gives the list type of the items in the row image-list', () => {
+    expect(text('view-api')).toMatch(/^\| `image-list` +\| `readonly \{.*notes.*\}\[\] \\\| undefined`/m)
+  })
+
+  it('assets gives the item form, notes that can be empty, and add-reference', () => {
+    const body = text('assets')
+    expect(body).toContain('{ "image": "sha256-…", "candidate": "a_…", "notes": { "changed": 12 } }')
+    expect(body).toMatch(/`notes` is required and can be `\{\}`/)
+    expect(body).toMatch(/`add-reference` does not apply to a list of images/)
+    expect(body).toMatch(/item image has no asset file/)
+    expect(body).toMatch(/`candidate`[^.]*use/)
+  })
+
+  it('script-api says that a written list replaces the list and that a list cannot go into a bytes field', () => {
+    const body = text('script-api')
+    expect(body).toMatch(/replaces the whole list of the target/)
+    expect(body).toMatch(/select step/)
+    expect(body).toMatch(/`bytes` field/)
+    const blocks = blocksOf(body).filter((block) => block.language === 'ts')
+    expect(blocks.some((block) => block.text.includes('push') && block.text.includes('through:'))).toBe(true)
+  })
+})

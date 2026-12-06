@@ -2,7 +2,16 @@
 export type Id = string
 
 export type FieldType =
-  'string' | 'number' | 'boolean' | 'reference' | 'reference-list' | 'bytes' | 'asset' | 'asset-list' | 'component'
+  | 'string'
+  | 'number'
+  | 'boolean'
+  | 'reference'
+  | 'reference-list'
+  | 'bytes'
+  | 'asset'
+  | 'asset-list'
+  | 'image-list'
+  | 'component'
 
 /** The field types, in the order of the specification. */
 export const FIELD_TYPES: readonly FieldType[] = [
@@ -14,6 +23,7 @@ export const FIELD_TYPES: readonly FieldType[] = [
   'bytes',
   'asset',
   'asset-list',
+  'image-list',
   'component',
 ]
 
@@ -21,9 +31,19 @@ export const FIELD_TYPES: readonly FieldType[] = [
  * A reference is the ID of an entity. A reference list is a list of distinct entity IDs.
  * A `bytes` value is a content hash. An `asset` value is the ID of an asset.
  * An `asset-list` value is a list of distinct asset IDs.
+ * An `image-list` value is a list of image items.
  * A `component` value is the ID of a component.
  */
-export type FieldValue = string | number | boolean | readonly Id[]
+export type FieldValue = string | number | boolean | readonly Id[] | readonly ImageItem[]
+
+/** One item of an `image-list` value. */
+export interface ImageItem {
+  /** A content hash of image bytes. */
+  readonly image: string
+  /** The ID of an asset of the same model. */
+  readonly candidate?: Id
+  readonly notes: Readonly<Record<string, string | number | boolean>>
+}
 
 /** One item of the `requires` of a `component` field. */
 export interface FieldRequirement {

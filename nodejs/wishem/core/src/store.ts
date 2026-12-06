@@ -796,13 +796,13 @@ const handlers: Record<(typeof OPERATIONS)[number], (part: Model, payload: unkno
   'replace-definitions': replaceDefinitions,
 }
 
-/** Throws `InputRefusedError` when a `bytes` value has no entry in the byte index, or has a media type that its field does not accept. */
-const checkBytes = (model: Model, context: ApplyContext, indexId: string, storeId: string): void => {
+/** Throws `InputRefusedError` when a `bytes` value or an item image has no entry in the byte index, or has a media type that its field does not accept. */
+const checkBytes = (model: Model, context: ApplyContext, indexId: string, storeId: string, before: Model): void => {
   const joined = context.read()
   if (!Object.hasOwn(joined, indexId)) {
     return refuse(`The byte index "${indexId}" of the store "${storeId}" is not a part of the joined state`, [])
   }
-  const problems = bytesProblems(model, joined[indexId] as ByteIndexPart, indexId)
+  const problems = bytesProblems(model, joined[indexId] as ByteIndexPart, indexId, before)
   if (problems.length > 0) {
     throw new InputRefusedError(toInputProblems(problems))
   }
@@ -828,7 +828,7 @@ export const createStore = (options: StoreOptions = {}): ModelSubsystem<Model> =
       }
       const next = handlers[operation](part, input.payload)
       if (options.byteIndex !== undefined) {
-        checkBytes(next, context, options.byteIndex, id)
+        checkBytes(next, context, options.byteIndex, id, part)
       }
       return next
     },

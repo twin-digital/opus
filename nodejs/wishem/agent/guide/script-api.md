@@ -26,7 +26,7 @@ The sidecar maps the name of each prop to the ID of a field:
 
 The default export has one handler for each event that the script uses. A handler is a function with two arguments:
 
-- `props`: one key for each name of the prop map. The value is the value of the field, or `undefined` when the field has no value. A `reference` field gives the ID of an entity. A `reference-list` field gives a list of IDs. An `asset` field gives the ID, and an `asset-list` field gives a list of IDs.
+- `props`: one key for each name of the prop map. The value is the value of the field, or `undefined` when the field has no value. A `reference` field gives the ID of an entity. A `reference-list` field gives a list of IDs. An `asset` field gives the ID, and an `asset-list` field gives a list of IDs. An `image-list` field gives a list of items `{ image, candidate?, notes }`.
 - `context`: the event, the component, `random`, `ref`, and the lookups. See "The context".
 
 A handler returns an object with the props that it changes, or `undefined`. The key `through` writes into a target (see "A write through a reference"). Another key that the prop map does not have is an error. A value of `undefined` clears the field. A handler is synchronous. A handler that returns a promise (also an `async` function) is a fault with the message "The handler gives a promise." Do not start asynchronous work in a handler: an error of that work gives no fault and no input. The process prints one line, `the script <name> has an asynchronous error: <message>`, one time for each load of the script, and it continues. The message has one line and at most 500 characters, and `...` follows a cut message. These cases can still end the process: code that removes the listeners of the process, calls `process.exit`, or replaces `console.error` or `process.send`, a callback of a `FinalizationRegistry`, a rejection of `WebAssembly.compile` or `WebAssembly.instantiate`, a listener on `process` that the process calls with no scope, a list value of a result that has code (a Proxy, a getter, a `toJSON`, or an iterator), and an error of a Wishem class that a script imports.
@@ -153,6 +153,39 @@ const script: Script<Props, never, Refs> = {
       return undefined
     }
     return { through: { target: { image: prompt === undefined ? undefined : IMAGES[prompt] } } }
+  },
+}
+
+export default script
+```
+
+A write through a reference to an `image-list` field replaces the whole list of the target. To add an item, read the list with `ref` and write the old items and the new item. A requirement item of the type `image-list` matches only an `image-list` field. A list cannot go into a `bytes` field, and one image cannot go into a list. To fill a field of one image from a list, a select step must choose one item first.
+
+```ts
+import type { Script } from '@thrashplay/wishem-scripts'
+
+interface Props {
+  readonly target: string | undefined
+  readonly image: string | undefined
+}
+
+interface Item {
+  readonly image: string
+  readonly candidate?: string
+  readonly notes: Readonly<Record<string, string | number | boolean>>
+}
+
+interface Refs {
+  readonly target: { readonly images: readonly Item[] | undefined }
+}
+
+const script: Script<Props, never, Refs> = {
+  changed: ({ image }, { event, ref }) => {
+    if (!event.props.includes('image') || image === undefined) {
+      return undefined
+    }
+    const push: Item = { image, notes: {} }
+    return { through: { target: { images: [...(ref('target')?.images ?? []), push] } } }
   },
 }
 

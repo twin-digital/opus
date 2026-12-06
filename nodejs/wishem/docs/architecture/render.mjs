@@ -2985,7 +2985,7 @@ const entitiesModelFolder = {
   name: 'entities-model-folder',
   title: 'Entity diagram: the model folder',
   description:
-    'The model folder has eight entities. A component type has zero or more fields. An entity or an asset has zero or more components in a list, and each component has one component type. A component has zero or more field values, and each field value has one field. A field value of the type reference or reference-list refers to zero or more entities. A field value of the type asset or asset-list uses zero or more assets. A field value of the type component names zero or one component. An asset file holds the bytes of one or more field values, and each field value has zero or one asset file. A replaced file has the primary key path, which is the path under .wishem/replaced/, and has no relationship. No program reads or removes it.',
+    'The model folder has eight entities. A component type has zero or more fields. An entity or an asset has zero or more components in a list, and each component has one component type. A component has zero or more field values, and each field value has one field. A field value of the type reference or reference-list refers to zero or more entities. A field value of the type asset, asset-list, or image-list uses zero or more assets. The candidate of an item of an image-list value is one use. A field value of the type component names zero or one component. An asset file holds the bytes of one or more field values, and each field value has zero or one asset file. A replaced file has the primary key path, which is the path under .wishem/replaced/, and has no relationship. No program reads or removes it.',
   width: ENTITY_WIDTH,
   height: 792,
   items: [
@@ -3038,7 +3038,7 @@ const entitiesByteStore = {
   name: 'entities-byte-store',
   title: 'Entity diagram: the hidden byte store',
   description:
-    'The hidden byte store has one entity. Bytes has the primary key hash, and the store keeps one file blobs/<hash> for each record. The byte index is part of the joined state, and no file of the store holds it.',
+    'The hidden byte store has one entity. Bytes has the primary key hash, and the store keeps one file blobs/<hash> for each record. A bytes value and the image of an item of an image-list value each name one Bytes record by its hash. The byte index is part of the joined state, and no file of the store holds it.',
   width: WIDTH_PX,
   height: 230,
   items: [

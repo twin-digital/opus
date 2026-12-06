@@ -111,7 +111,8 @@ export const ProductPanel = ({
                     field.type === 'component' ?
                       [[field.id, componentFieldView(scope, field, component.fields[field.id])]]
                     : field.type === 'asset' ? [[field.id, assetFieldView(model, field, component.fields[field.id])]]
-                    : field.type === 'asset-list' ? [[field.id, assetListView(model, field)]]
+                    : field.type === 'asset-list' || field.type === 'image-list' ?
+                      [[field.id, assetListView(model, field)]]
                     : [],
                   ),
                 ),

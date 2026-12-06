@@ -52,10 +52,15 @@ const isObject = (value: unknown): value is Record<string, unknown> =>
 const SIDECAR_SUFFIX = '.view.json'
 const GENERATED_SUFFIX = '.view.gen.ts'
 
+/** The text of the type of an item of an `image-list` value. It holds no import. */
+const IMAGE_ITEM =
+  '{ readonly image: string; readonly candidate?: string; readonly notes: Readonly<Record<string, string | number | boolean>> }'
+
 /** The TypeScript type of the value of a field. */
 const valueType = (type: FieldType): string =>
   type === 'reference' || type === 'bytes' || type === 'asset' || type === 'component' ? 'string'
   : type === 'reference-list' || type === 'asset-list' ? 'readonly string[]'
+  : type === 'image-list' ? `readonly ${IMAGE_ITEM}[]`
   : type
 
 /** The TypeScript type of a prop. A reference gives the picture of its entity, and a reference list gives the pictures in order. */

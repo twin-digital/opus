@@ -1,8 +1,19 @@
 import type { ByteEntry, ByteIndexPart, Component, Entity, Id, Model, PropMap } from '@thrashplay/wishem-core'
 import type { ComponentInfo, EntityInfo, Lookups, PropValue } from './types.js'
 
+const isRecord = (value: unknown): value is Record<string, unknown> =>
+  typeof value === 'object' && value !== null && !Array.isArray(value)
+
+const freezeItem = (item: unknown) =>
+  isRecord(item) ?
+    Object.freeze({ ...item, ...(isRecord(item.notes) ? { notes: Object.freeze({ ...item.notes }) } : {}) })
+  : item
+
+/** A frozen copy of a list, with a frozen copy of each object item and of its `notes`. */
 const freezeValue = (value: unknown): PropValue =>
-  Array.isArray(value) ? Object.freeze([...(value as string[])]) : (value as PropValue)
+  Array.isArray(value) ?
+    (Object.freeze((value as readonly unknown[]).map(freezeItem)) as PropValue)
+  : (value as PropValue)
 
 /**
  * The lookups of a model. `propMapOf` gives the prop map of a component type, or no value when it has no script.

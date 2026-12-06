@@ -2,9 +2,10 @@
 import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, expectTypeOf, it } from 'vitest'
 import type { ComponentTypeDefinition } from '@thrashplay/wishem-core'
 import { generateScriptTypes, scriptTypesLines, type ScriptTypesResult } from './script-types.js'
+import type { HandlerResult, PropValue, Script } from './types.js'
 
 const COLOR = 'ct_d85ac719-7dd0-45d8-bf98-0da9e6ab0512'
 const COUNTER = 'ct_6af38bd9-a91d-49d9-9370-fa4e6c04769d'
@@ -12,6 +13,9 @@ const COLOR_FIELD = 'fld_694d6cb2-97e8-444e-961e-aa76744837fb'
 const COUNT_FIELD = 'fld_ef085a2e-22ef-4409-bac4-9cd5648d0705'
 const NEXT_FIELD = 'fld_6f7a8b9c-0d1e-4f2a-9b3c-5d6e7f809102'
 const STEPS_FIELD = 'fld_7a8b9c0d-1e2f-4a3b-8c4d-6e7f80910213'
+const IMAGES_FIELD = 'fld_9d0e1f2a-3b4c-4d5e-8f6a-7b8c9d0e1f2a'
+const IMAGE_ITEM =
+  '{ readonly image: string; readonly candidate?: string; readonly notes: Readonly<Record<string, string | number | boolean>> }'
 const COMMAND = 'pnpm --filter @thrashplay/wishem-workbench-app generate'
 
 const color = (label = 'color'): ComponentTypeDefinition => ({
@@ -148,6 +152,32 @@ describe('generateScriptTypes', () => {
       },
     ])
     expect(text('Task.script.gen.ts')).toContain('readonly target: { readonly outputs: readonly string[] | undefined }')
+  })
+
+  it('gives an image-list field as a list of items or no value, with no new import', async () => {
+    sidecar('Task', COUNTER, { images: IMAGES_FIELD })
+    await run([{ id: COUNTER, label: 'Task', fields: [{ id: IMAGES_FIELD, label: 'images', type: 'image-list' }] }])
+    const generated = text('Task.script.gen.ts')
+    const members = [...generated.matchAll(/^ {2}readonly (.*)$/gm)].map((match) => match[1])
+    expect(members).toEqual([`images: readonly ${IMAGE_ITEM}[] | undefined`])
+    expect(generated.match(/^import .*$/gm)).toEqual(["import type { Script } from '@thrashplay/wishem-scripts'"])
+  })
+
+  it('gives a requirement item of the type image-list as a list of items or no value', async () => {
+    const TARGET_FIELD = 'fld_8b9c0d1e-2f3a-4b4c-9d5e-7f8091a2b3c4'
+    sidecar('Task', COUNTER, { target: TARGET_FIELD })
+    await run([
+      {
+        id: COUNTER,
+        label: 'Task',
+        fields: [
+          { id: TARGET_FIELD, label: 'target', type: 'component', requires: [{ name: 'images', type: 'image-list' }] },
+        ],
+      },
+    ])
+    const generated = text('Task.script.gen.ts')
+    expect(generated).toContain(`readonly target: { readonly images: readonly ${IMAGE_ITEM}[] | undefined }`)
+    expect(generated.match(/^import .*$/gm)).toEqual(["import type { Script } from '@thrashplay/wishem-scripts'"])
   })
 
   it('gives a component field as a string or no value', async () => {
@@ -531,5 +561,31 @@ describe('scriptTypesLines', () => {
     expect(scriptTypesLines({ warnings: [], errors: [], files: [file('changed')] })).toEqual([
       'wishem: changed Count.script.gen.ts',
     ])
+  })
+})
+
+describe('the types of an image-list prop', () => {
+  interface Item {
+    readonly image: string
+    readonly candidate?: string
+    readonly notes: Readonly<Record<string, string | number | boolean>>
+  }
+  interface Props {
+    readonly images: readonly Item[] | undefined
+  }
+
+  it('accepts a list of items as a prop value', () => {
+    expectTypeOf<readonly Item[]>().toExtend<PropValue>()
+    const result: HandlerResult<Props> = { images: [{ image: 'H1', notes: { a: 1 } }] }
+    expect(result.images).toHaveLength(1)
+  })
+
+  it('refuses a string for the list', () => {
+    // @ts-expect-error -- `images` is a list of items
+    const result = { start: () => ({ images: 'H1' }) } satisfies Script<Props>
+    // @ts-expect-error -- an item needs `notes`
+    const bare = { start: () => ({ images: [{ image: 'H1' }] }) } satisfies Script<Props>
+    expect(result).toBeDefined()
+    expect(bare).toBeDefined()
   })
 })
