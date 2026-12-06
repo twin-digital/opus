@@ -67,6 +67,7 @@ export type {
   StoreInputs,
   StoreOptions,
 } from './store.js'
+export { SECRET_NAME_PATTERN, secretNameProblem } from './secret-name.js'
 export { fieldName, isPropName, mappedProps, newPropMap, propNames } from './prop-names.js'
 export type { MapProblem, NameProblem, PropMap, PropNames } from './prop-names.js'
 export { CODE_LIMITS, codeInputs, createCode, isCodeFileName, isCodePath, setFilesType } from './code.js'

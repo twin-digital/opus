@@ -75,6 +75,31 @@ describe('scriptSidecarTypes', () => {
     expect(result.text).toBe(await generated(text, [counter()]))
   })
 
+  it('gives the type Secrets for a sidecar with secrets, with props', async () => {
+    const text = JSON.stringify({ componentType: COUNTER, props: { count: COUNT_FIELD }, secrets: ['fake-image'] })
+    const result = scriptSidecarTypes(FILE, text, [counter()], COMMAND)
+    expect(result.errors).toEqual([])
+    expect(result.text).toContain("export type Secrets = 'fake-image'\n")
+    expect(result.text).toBe(await generated(text, [counter()]))
+  })
+
+  it('gives the type Secrets for a sidecar with secrets and no props', () => {
+    const text = JSON.stringify({ componentType: COUNTER, secrets: ['fake-image', 'retro-diffusion'] })
+    const result = scriptSidecarTypes(FILE, text, [counter()], COMMAND)
+    expect(result.isNewMap).toBe(true)
+    expect(result.text).toContain("export type Secrets = 'fake-image' | 'retro-diffusion'\n")
+  })
+
+  it('gives the error of the load for a bad secret name, with and without props', () => {
+    const expected = [
+      `${FILE}: the secret name "Bad_Name" is not correct. Use 1 to 64 characters: a to z, 0 to 9, and "-", with no "-" first.`,
+    ]
+    const bad = { componentType: COUNTER, secrets: ['Bad_Name'] }
+    expect(scriptSidecarTypes(FILE, JSON.stringify(bad), [counter()], COMMAND).errors).toEqual(expected)
+    const withProps = { ...bad, props: { count: COUNT_FIELD } }
+    expect(scriptSidecarTypes(FILE, JSON.stringify(withProps), [counter()], COMMAND).errors).toEqual(expected)
+  })
+
   it('gives an error for text that is not JSON', () => {
     const result = scriptSidecarTypes(FILE, '{', [counter()], COMMAND)
     expect(result.errors).toEqual([`${FILE}: the text is not valid JSON`])

@@ -120,6 +120,25 @@ describe('e2e-server workbench views folders', () => {
     expect(source).toContain('createWishBoxAdapter(')
   })
 
+  it('has a mode for the secrets with its port, its fixture, and its route', () => {
+    expect(modes.find((mode) => mode.flag === 'withSecrets')?.name).toBe('secrets')
+    expect(source).toMatch(/withSecrets \? 4206/)
+    expect(source).toContain("'fixtures', 'secrets', 'workbench'")
+    expect(source.match(/'\/__secrets-info'/g)).toHaveLength(1)
+    expect(ignored).toContain('.e2e-secrets-model/')
+    expect(ignored).toContain('.e2e-secrets-scripts/')
+    expect(ignored).toContain('.e2e-secrets-product/')
+  })
+
+  it('gives each mode its own secret store file outside the default place', () => {
+    expect(source).toContain('mkdtemp(resolve(root, `.e2e-${modeName}-secrets-`))')
+    expect(source).toContain("resolve(secretsFolder, 'secrets.json')")
+    expect(source).toMatch(/^ {2}secretsFile,$/m)
+    expect(source).not.toMatch(/\.wishem/)
+    expect(ignored).toContain('.e2e-*-secrets-*/')
+    expect(source).toContain('rm(secretsFolder, { recursive: true, force: true })')
+  })
+
   it('ignores the folder of each mode in git', () => {
     for (const mode of modes) {
       expect(ignored).toContain(`.e2e-${mode.name}-wb-views/`)

@@ -358,6 +358,25 @@ You can still change the title and the other fields, and an undo still works. No
 
 If the scripts cannot be loaded at the start, the workbench prints `wishem: the workbench scripts are not correct: <message>`, starts no server, and ends with exit code 1. A project of an earlier version has no `workbench/scripts/` folder and runs no workbench script.
 
+## Secrets
+
+A secret is a key that a script needs, for example the key of an image service. The secret store holds the keys of all your projects. It is one file of your user, outside each project: `$XDG_CONFIG_HOME/wishem/secrets.json` or `~/.config/wishem/secrets.json` on Linux and macOS, and `%APPDATA%\wishem\secrets.json` on Windows. The line `wishem: secret store at <file>` in the terminal shows the file at each start. No key is in the model, in the record, or in a file of the project.
+
+### Needs a key
+
+A script declares the secrets that it needs in the key `secrets` of its sidecar, for example `"secrets": ["fake-image"]`. When the store does not hold a secret of the script, the panel of the component type shows the badge `Needs a key` in its header and in the row `Secrets`. The row shows a field `Key of <name>`. Type the key, and press `Save key`. The row then shows `Stored`, and the header has no badge. The page does not show the key again.
+
+### The panel Settings
+
+The panel `Settings` is after the panel `Packages`. Its group `Secrets` shows the file of the store and the name of each secret. It never shows a value.
+
+- `Replace` opens a field `New value of <name>`. Type the new key, and press `Save key`.
+- `Remove` asks first. Press `Remove` in the check to remove the secret. A script that declares it then shows `Needs a key` again.
+
+### A hand edit
+
+You can edit the file of the store in a text editor. The page reads the file again when its window gets the focus. A file that is not correct shows as an error in the panel `Settings` and in the row `Secrets`. The page does not show the text of the file.
+
 ## Packages
 
 A project is a pnpm workspace with two packages: `product` and `workbench`. The files `pnpm-workspace.yaml`, `workbench/package.json`, and `product/package.json` describe them. The root of the project has no `package.json`. The project has one lockfile, `pnpm-lock.yaml`, at the root. (**Agreed**)

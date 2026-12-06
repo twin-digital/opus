@@ -9,6 +9,7 @@ import { outcomeText } from '../outcome-text.js'
 import type { PagePort } from './page-port.js'
 import { faultText, useScriptFault } from './script-fault.js'
 import { usePart } from './use-part.js'
+import { useSecrets } from './use-secrets.js'
 import type { StageState } from './use-stage-link.js'
 
 export interface ComponentTypeToolProps {
@@ -43,6 +44,7 @@ export const ComponentTypeTool = ({ port, input, stage, target, type, selection,
   const model = usePart(port, target === 'product' ? 'product' : 'store') as Model | undefined
   const code = (usePart(port, target === 'product' ? 'product-code' : 'code') as CodePart | undefined) ?? NO_CODE
   const part = (usePart(port, 'agent') as AgentPart | undefined) ?? NO_PART
+  const secrets = useSecrets()
   const stageFault = useScriptFault(stage)
   const updatePart = usePart(port, 'update') as UpdatePart | undefined
   const fault = target === 'product' ? stageFault : (updatePart?.fault ?? undefined)
@@ -139,6 +141,13 @@ export const ComponentTypeTool = ({ port, input, stage, target, type, selection,
         entityCount={
           model?.entities.filter((entity) => entity.components.some((component) => component.type === type)).length ?? 0
         }
+        secrets={info.secrets}
+        storedSecrets={{
+          status: secrets.status,
+          names: secrets.names,
+          ...(secrets.error !== undefined && { error: secrets.error }),
+        }}
+        onSaveKey={secrets.save}
         tab={tab}
         onTab={setTab}
         box={current}

@@ -71,7 +71,7 @@ export const checkScripts = (
   const nameOfType = new Map<string, string>()
   for (const source of sources) {
     const { name, sidecar, code, scope } = source
-    const { componentType, props } = parseScriptSidecar(`${name}.script.json`, sidecar)
+    const { componentType, props, secrets } = parseScriptSidecar(`${name}.script.json`, sidecar)
     const earlier = nameOfType.get(componentType)
     if (earlier !== undefined) {
       throw new ScriptError(
@@ -80,7 +80,14 @@ export const checkScripts = (
     }
     nameOfType.set(componentType, name)
     const handlers = Object.freeze(inScript(source, () => handlersOf(name, code)))
-    scripts.push({ name, ...(scope === undefined ? {} : { scope }), componentType, props, handlers })
+    scripts.push({
+      name,
+      ...(scope === undefined ? {} : { scope }),
+      componentType,
+      props,
+      ...(secrets === undefined ? {} : { secrets }),
+      handlers,
+    })
   }
   return scripts
 }

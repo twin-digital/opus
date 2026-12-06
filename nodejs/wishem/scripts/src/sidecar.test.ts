@@ -74,4 +74,59 @@ describe('parseScriptSidecar', () => {
     expect(error).toBeInstanceOf(ScriptError)
     expect((error as Error).message).toBe('Color.script.json: the sidecar is not an object with a text "componentType"')
   })
+
+  describe('the key secrets', () => {
+    const FILE = 'Generator.script.json'
+    const RULE = 'Use 1 to 64 characters: a to z, 0 to 9, and "-", with no "-" first.'
+    const message = (secrets: unknown) => {
+      try {
+        parseScriptSidecar(FILE, { componentType: TYPE, props: {}, secrets })
+      } catch (error) {
+        expect(error).toBeInstanceOf(ScriptError)
+        return (error as Error).message
+      }
+      return undefined
+    }
+
+    it('gives the declared names in the order of the sidecar', () => {
+      const sidecar = parseScriptSidecar(FILE, {
+        componentType: TYPE,
+        props: {},
+        secrets: ['retro-diffusion', 'fake-image'],
+      })
+      expect(sidecar.secrets).toEqual(['retro-diffusion', 'fake-image'])
+    })
+
+    it('has no member secrets when the sidecar declares none', () => {
+      expect('secrets' in parseScriptSidecar(FILE, { componentType: TYPE, props: {} })).toBe(false)
+    })
+
+    it('fails for a value that is not a list', () => {
+      expect(message('retro-diffusion')).toBe(`${FILE}: the entry "secrets" is not a list of 1 to 16 secret names`)
+    })
+
+    it('fails for an empty list', () => {
+      expect(message([])).toBe(`${FILE}: the entry "secrets" is not a list of 1 to 16 secret names`)
+    })
+
+    it('fails for 17 names', () => {
+      expect(message(Array.from({ length: 17 }, (_, index) => `s${index}`))).toBe(
+        `${FILE}: the entry "secrets" is not a list of 1 to 16 secret names`,
+      )
+    })
+
+    it('fails for a name that is not correct', () => {
+      expect(message(['Retro_Diffusion'])).toBe(`${FILE}: the secret name "Retro_Diffusion" is not correct. ${RULE}`)
+    })
+
+    it('fails for a name that is not text', () => {
+      expect(message([7])).toBe(`${FILE}: a secret name is text. ${RULE}`)
+    })
+
+    it('fails for a name two times', () => {
+      expect(message(['retro-diffusion', 'retro-diffusion'])).toBe(
+        `${FILE}: the secret "retro-diffusion" is in the list two times`,
+      )
+    })
+  })
 })
