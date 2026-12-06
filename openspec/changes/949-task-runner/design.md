@@ -101,7 +101,7 @@ A task process is a Node.js child process with `scriptProcessOptions(folder, { l
 
 - **Start:** the parent starts it at its first task and keeps it until the parent closes. When the task process ends, each open task fails with `The task process ended (<exit code or signal>).`, and the next task starts a new one. When a stopped or timed-out task gives no `done` in 5 seconds, the parent kills the process with `SIGKILL`. The parent kills it when the parent closes, and the reaper of the parent covers it.
 - **Code:** the task process loads its folder with `loadScriptSet` (D2) and keeps each set by its digest. For the digest of a mark that it does not hold, it loads the folder again. When the folder gives a different digest, the task fails with `The code of the script <name> changed before the task ran.` In a build, `construct.mjs --tasks` holds the one set that `construct.mjs` bundles.
-- **Messages** (IPC, key `t`): the parent sends `run { task, request }`, `stop { task }`, and `bytes-answer { request, hash?, base64?, error? }`. The task process sends `progress { task, message }`, `bytes-put { task, request, base64, mediaType }`, `bytes-get { task, request, hash }`, and `done { task, outcome }`. `serveTasks` runs `runTask` with services that send `bytes-put` and `bytes-get` and wait for the answer. `stop` aborts the signal.
+- **Messages** (IPC, key `t`): the parent sends `init { targets }` after the fork (before any `run`), `run { task, request }`, `stop { task }`, and `bytes-answer { request, hash?, base64?, error? }`. The task process sends `progress { task, message }`, `bytes-put { task, request, base64, mediaType }`, `bytes-get { task, request, hash }`, and `done { task, outcome }`. `serveTasks` runs `runTask` with services that send `bytes-put` and `bytes-get` and wait for the answer. `stop` aborts the signal.
 - **Standard error:** on Node.js 26, `--allow-net` makes the process print `ExperimentalWarning: The flag --allow-net is under experimental phase.` and the line `(Use \`node --trace-warnings ...\` to show where the warning was created)`. The parent drops these two lines and passes each other line on, as for the script process.
 
 ### D11. The task process of each place
@@ -259,6 +259,7 @@ export const runTask: (
 ```ts
 // task-process: the parent and the child of D10
 export type ToTaskProcess =
+  | { t: 'init'; targets: readonly string[] }
   | { t: 'run'; task: number; request: TaskRequest }
   | { t: 'stop'; task: number }
   | { t: 'bytes-answer'; request: number; hash?: string; base64?: string; error?: string }

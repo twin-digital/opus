@@ -29,6 +29,14 @@ export default {
       return { caught: (error as Error).message }
     }
   },
+  'put-exact': async (_props: Props, { bytes }: TaskContext) => {
+    try {
+      await bytes.put(new Uint8Array(32 * 1024 * 1024), 'application/octet-stream')
+      return { caught: null }
+    } catch (error) {
+      return { caught: (error as Error).message }
+    }
+  },
   pid: () => ({ pid: process.pid }),
   version: () => ({ version: 1 }),
   'put-get': async (_props: Props, { bytes }: TaskContext) => {

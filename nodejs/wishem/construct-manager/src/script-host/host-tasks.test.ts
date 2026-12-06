@@ -19,6 +19,7 @@ import {
 import type { Workbench } from './attach-test-support.js'
 import { startScriptHost } from './host.js'
 import type { ScriptHost } from './host.js'
+import { copyTaskScripts, product, requestOf, workbench } from '../task-process-support.js'
 import { C1, E1, MODEL, input, makeScripts, processesOf, send, untilNone } from './host-test-support.js'
 
 /** A task is a function with the registry symbol `wishem.task`. */
@@ -100,6 +101,8 @@ const major = Number(process.versions.node.split('.')[0])
 const TEST_MS = 40_000
 const WAIT_MS = 15_000
 const HOOK_MS = 30_000
+/** The limit of a call while the task waits: at least 3 times its time of less than 1 second. */
+const CALL_MS = 5000
 
 /** A fake byte service of the workbench construct: `put` keeps the data under a fixed hash. */
 const fakeBytes = (puts: Uint8Array[] = []): TaskBytes => ({
@@ -248,7 +251,9 @@ describe('the workbench tasks of the script host', () => {
       await arrived
       expect(entryOf(hub)).toMatchObject({ status: 'working' })
 
+      const began = Date.now()
       const set = await client.submit(storeInputs().setField({ component: C1, field: TITLE, value: 'T2' }))
+      expect(Date.now() - began).toBeLessThan(CALL_MS)
       expect(set.ok).toBe(true)
       expect(fieldOf(hub, TITLE)).toBe('T2')
       expect(fieldOf(hub, RENAMES)).toBe(1)
@@ -281,6 +286,35 @@ describe('the workbench tasks of the script host', () => {
       expect(entryOf(hub)).toMatchObject({ status: 'failed', error: 'The task process ended (SIGKILL).' })
       expect((hub.read().update as UpdatePart).fault).toBeNull()
       expect(bench.host.state).toBe('running')
+    },
+    TEST_MS,
+  )
+})
+
+describe('the targets of the workbench tasks', () => {
+  it(
+    'gives context.ref the target stores through the script host',
+    async () => {
+      const folder = copyTaskScripts()
+      const hosts: ScriptHost[] = []
+      try {
+        const request = { ...(await requestOf(folder, 'ref')), state: { store: workbench, product } }
+        const withTargets = await startScriptHost({ folder, targets: ['product'], startTimeoutMs: START_MS })
+        hosts.push(withTargets)
+        const outcome = await withTargets.tasks.execute(request, new AbortController().signal, () => undefined)
+        expect(outcome).toEqual({ result: { target: { name: 'slime' } } })
+        const without = await startScriptHost({ folder, startTimeoutMs: START_MS })
+        hosts.push(without)
+        expect(await without.tasks.execute(request, new AbortController().signal, () => undefined)).toEqual({
+          result: { target: null },
+        })
+      } finally {
+        for (const host of hosts) {
+          await host.close()
+        }
+        expect(await untilNone(folder, 9000)).toEqual([])
+        await rm(folder, { recursive: true, force: true })
+      }
     },
     TEST_MS,
   )

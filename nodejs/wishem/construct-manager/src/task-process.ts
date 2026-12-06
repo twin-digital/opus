@@ -107,15 +107,16 @@ export const startTaskProcess = (options: TaskProcessOptions): TaskProcess => {
     }
     const { request } = message
     try {
-      const bytes = await options.bytes()
       if (message.t === 'bytes-put') {
         const data = new Uint8Array(Buffer.from(message.base64, 'base64'))
         if (data.byteLength > MAX_BYTES) {
           throw new Error('The bytes are larger than 32 MiB.')
         }
+        const bytes = await options.bytes()
         const hash = await bytes.put(data, message.mediaType)
         send(target, { t: 'bytes-answer', request, hash })
       } else {
+        const bytes = await options.bytes()
         const data = await bytes.get(message.hash)
         send(target, {
           t: 'bytes-answer',

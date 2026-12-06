@@ -2,14 +2,13 @@ import { readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { FAKE_IMAGE_PATH, FAKE_PNG, startFakeImageService } from '@thrashplay/wishem-fake-image-service'
 import type { FakeImageService } from '@thrashplay/wishem-fake-image-service'
-import type { Model } from '@thrashplay/wishem-core'
 import type { TaskBytes } from '@thrashplay/wishem-scripts'
 import { loadScriptSet } from '@thrashplay/wishem-scripts/node'
 import { runTask } from '@thrashplay/wishem-update/run-task'
 import type { TaskOutcome } from '@thrashplay/wishem-update'
 import { afterEach, describe, expect, it } from 'vitest'
 import { processesOf, untilNone } from './script-host/host-test-support.js'
-import { COMPONENT, ENTITY, copyTaskScripts, requestOf } from './task-process-support.js'
+import { COMPONENT, ENTITY, copyTaskScripts, product, requestOf, workbench } from './task-process-support.js'
 import { startTaskProcess } from './task-process.js'
 import type { TaskProcess } from './task-process.js'
 
@@ -20,43 +19,6 @@ const major = Number(process.versions.node.split('.')[0])
 const TEST_MS = 30_000
 /** The limit of one wait: shorter than the limit of the test. */
 const WAIT_MS = 20_000
-
-const WIDGET = 'ct_11111111-1111-4111-8111-111111111111'
-const SPRITE = 'ct_33333333-3333-4333-8333-333333333333'
-const TARGET_FIELD = 'fld_44444444-4444-4444-8444-444444444444'
-const SPRITE_NAME = 'fld_55555555-5555-4555-8555-555555555555'
-const C_SPRITE = 'c_33333333-3333-4333-8333-333333333333'
-
-/** A workbench model whose component refers to a component of the product model. */
-const workbench: Model = {
-  assets: [],
-  definitions: [
-    {
-      id: WIDGET,
-      label: 'Widget',
-      fields: [{ id: TARGET_FIELD, label: 'target', type: 'component', requires: [{ name: 'name', type: 'string' }] }],
-    },
-  ],
-  entities: [
-    {
-      id: ENTITY,
-      enabled: true,
-      components: [{ id: COMPONENT, type: WIDGET, enabled: true, fields: { [TARGET_FIELD]: C_SPRITE } }],
-    },
-  ],
-}
-
-const product: Model = {
-  assets: [],
-  definitions: [{ id: SPRITE, label: 'Sprite', fields: [{ id: SPRITE_NAME, label: 'name', type: 'string' }] }],
-  entities: [
-    {
-      id: 'e_22222222-2222-4222-8222-222222222222',
-      enabled: true,
-      components: [{ id: C_SPRITE, type: SPRITE, enabled: true, fields: { [SPRITE_NAME]: 'slime' } }],
-    },
-  ],
-}
 
 /** Rejects when `promise` is not settled in `ms` milliseconds. */
 const within = async <T>(promise: Promise<T>, ms = WAIT_MS): Promise<T> => {
@@ -342,6 +304,20 @@ describe('a task process', () => {
       expect(await within(without.execute(request, new AbortController().signal, () => undefined))).toEqual({
         result: { target: null },
       })
+    },
+    TEST_MS,
+  )
+
+  it(
+    'accepts a put of exactly 32 MiB and rejects 32 MiB + 1',
+    async () => {
+      const folder = folderOf()
+      const puts: Puts[] = []
+      const task = start(folder, { bytes: fakeBytes(puts) })
+      expect(await run(task, folder, 'put-exact')).toEqual({ result: { caught: null } })
+      expect(puts.map((put) => put.data.byteLength)).toEqual([32 * 1024 * 1024])
+      expect(await run(task, folder, 'put-big')).toEqual({ result: { caught: 'The bytes are larger than 32 MiB.' } })
+      expect(puts).toHaveLength(1)
     },
     TEST_MS,
   )
