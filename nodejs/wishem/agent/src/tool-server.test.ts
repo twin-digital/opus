@@ -102,6 +102,9 @@ describe('the descriptions of the asset-list tools', () => {
       expect(description('addField')).toContain('asset-list')
       expect(description('addComponentType')).toContain('asset-list')
       expect(description('removeAsset')).toMatch(/item of a list/)
+      expect(description('removeAsset')).toMatch(/candidate of an item/)
+      expect(description('addField')).toContain('image-list')
+      expect(JSON.stringify(tools.find((tool) => tool.name === 'setField')?.inputSchema)).toContain('candidate')
       expect(JSON.stringify(tools.find((tool) => tool.name === 'setField')?.inputSchema)).toContain('asset IDs')
       expect(JSON.stringify(tools.find((tool) => tool.name === 'addField')?.inputSchema)).toContain('asset-list')
     } finally {

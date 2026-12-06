@@ -1,5 +1,5 @@
 import { createByteIndex, createCode, createStore } from '@thrashplay/wishem-core'
-import type { ByteIndexPart, CodePart, Model } from '@thrashplay/wishem-core'
+import type { ByteIndexPart, CodePart, ImageItem, Model } from '@thrashplay/wishem-core'
 import { createHub } from '@thrashplay/wishem-hub'
 import type { Hub } from '@thrashplay/wishem-hub'
 import { afterEach, describe, expect, it } from 'vitest'
@@ -423,6 +423,36 @@ describe('the assets', () => {
       { id: RING, uses: 2 },
       { id: COIN, uses: 1 },
     ])
+  })
+
+  it('counts two items of one candidate as uses 2 and gives no key bytes on an image-list value', async () => {
+    const LIST = 'ct_0a1b2c3d-1111-4222-8333-444455556710'
+    const IMAGES = 'fld_0a1b2c3d-1111-4222-8333-444455556711'
+    const OWNER = 'e_0a1b2c3d-1111-4222-8333-444455556712'
+    const items: ImageItem[] = [
+      { image: HASH, candidate: RING, notes: {} },
+      { image: OTHER_HASH, candidate: RING, notes: { changed: 3 } },
+    ]
+    const product = model({
+      definitions: [
+        ...definitions,
+        { id: LIST, label: 'Step', fields: [{ id: IMAGES, label: 'images', type: 'image-list' }] },
+      ],
+      entities: [
+        {
+          id: OWNER,
+          enabled: true,
+          components: [
+            { id: 'c_0a1b2c3d-1111-4222-8333-444455556713', type: LIST, enabled: true, fields: { [IMAGES]: items } },
+          ],
+        },
+      ],
+    })
+    const result = await value(contextOf(product), { target: 'product' })
+    expect(result.assets[0].uses).toBe(2)
+    const field = result.entities[0].components[0].fields[0]
+    expect(field).toEqual({ id: IMAGES, label: 'images', value: items })
+    expect(field).not.toHaveProperty('bytes')
   })
 
   it('gives uses 0 for an asset that no field names', async () => {

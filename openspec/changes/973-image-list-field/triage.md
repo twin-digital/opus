@@ -7,3 +7,6 @@ T2-M3 | M | host-images test has no event hold point or own limits | fixed | eve
 T2-M4 | M | hash type check runs on hand-copied Values type | deferred | follow-up: same pattern as the asset-list check
 T3-I1 | I | no storage test for image-list of an asset (assetValues mutant survives) | fixed | test added; re-review found no fault
 T3-M1 | M | no test for one warning for each item with the same hash | fixed | test added; re-review found no fault
+T4-I1 | I | no test for image-list in addField and addComponentType schemas | fixed | schema tests added; re-review found no fault
+T4-M1 | M | no test of an image-list value in addEntity, addAsset, addComponent | fixed | schema tests added; re-review found no fault
+T4-M2 | M | body of the guide section on image-list has no test | deferred | follow-up: only the table row is tested

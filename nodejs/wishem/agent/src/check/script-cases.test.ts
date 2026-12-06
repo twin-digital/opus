@@ -118,6 +118,23 @@ const guideFixtures: { title: string; sidecar: object; definition: ComponentType
       ],
     },
   },
+  {
+    title: 'a push of an image into a list',
+    sidecar: { componentType: `ct_${ID('7')}`, props: { target: `fld_${ID('7')}`, image: `fld_${ID('8')}` } },
+    definition: {
+      id: `ct_${ID('7')}`,
+      label: 'Push',
+      fields: [
+        {
+          id: `fld_${ID('7')}`,
+          label: 'target',
+          type: 'component',
+          requires: [{ name: 'images', type: 'image-list' }],
+        },
+        { id: `fld_${ID('8')}`, label: 'image', type: 'string' },
+      ],
+    },
+  },
 ]
 
 describe('the ts examples of guide/script-api.md', () => {
