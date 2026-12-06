@@ -36,7 +36,7 @@ The tool `guide` with no `topic` SHALL give each topic in the order of the names
 #### Scenario: The first topics
 
 - **WHEN** a client calls `guide` with no argument
-- **THEN** the result names the topics `assets`, `model-contract`, `packages`, `renderers`, `script-api`, `sidecars`, `view-api`, and `workbench-and-product`, in that order, each with its title and its summary
+- **THEN** the result names the topics `assets`, `model-contract`, `packages`, `pixellab`, `renderers`, `script-api`, `sidecars`, `view-api`, and `workbench-and-product`, in that order, each with its title and its summary
 
 ### Requirement: guide with a topic gives the text of that topic
 
@@ -50,7 +50,7 @@ The tool `guide` with `topic` SHALL give the full text of the file of that topic
 #### Scenario: A topic that does not exist
 
 - **WHEN** a client calls `guide` with `topic` set to `physics`
-- **THEN** the result is an error result with the text `No guide topic has the name "physics". The topics are: assets, model-contract, packages, renderers, script-api, sidecars, view-api, workbench-and-product.`
+- **THEN** the result is an error result with the text `No guide topic has the name "physics". The topics are: assets, model-contract, packages, pixellab, renderers, script-api, sidecars, view-api, workbench-and-product.`
 
 #### Scenario: A name with a path
 
