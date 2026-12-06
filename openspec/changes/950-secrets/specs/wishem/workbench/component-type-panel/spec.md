@@ -2,20 +2,6 @@
 
 ## MODIFIED Requirements
 
-### Requirement: The panel shows the parts of the component type
-
-The panel SHALL show the label as a heading with the badge `Component type`, and the rows `Fields` (each field as `<label> · <type>`, read-only, or `No fields`), `Script` (the file path and the status badge, or the status badge only), `Secrets` (the declared secrets with badges, or `None`), `Views` (each view sidecar of the code part of the target for the type, that is the React views that the workbench holds, as `<name> · <kind>`, or `No views`), and `Used by` (`No entity`, `1 entity`, or `<n> entities` of the model of the target).
-
-#### Scenario: Color of the sample product
-
-- **WHEN** the panel of `Color` of the sample product shows
-- **THEN** it shows the heading `Color`, `color · string`, `scripts/Color.ts` with the badge `From wish`, `None` in the row `Secrets`, `ClearColor · react`, and `1 entity`, and the tab `Wish` shows the stored wish of the sample
-
-#### Scenario: Sprite with no script
-
-- **WHEN** the panel of `Sprite` of the sample product shows
-- **THEN** the row `Script` shows the badge `No script`, and the row `Views` shows `Sprite · react`
-
 ### Requirement: The panel with a keyboard
 
 The focus order SHALL be: `Back to the product panel`, the field `Key of <name>` and the button `Save key of <name>` of each missing secret in the order of the row `Secrets`, the selected tab, then the content of the tab (the text of the prompt box and its button, or the code region). Left and Right SHALL move between the tabs and select them, and Home and End SHALL go to the first and the last tab. When the panel opens, the focus SHALL move to its heading.
