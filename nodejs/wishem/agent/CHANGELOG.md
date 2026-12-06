@@ -1,5 +1,65 @@
 # @thrashplay/wishem-agent
 
+## 0.3.0
+
+### Minor Changes
+
+- 80aa2d4: Add the tools `writeScript` and `writeView`: each checks the code with the state, then writes the code and the sidecar as one `set-files` input of the wish. The `start` script marks the views of an installed workbench as only read.
+- 80aa2d4: Make the tools `readScript`, `readView`, `checkScript`, and `query` read the code part of the state, not the files. `readScript` and `readView` give `changedBy` and `warnings`. Update the guide and the system prompt for the tools `writeScript` and `writeView`.
+- c400c48: Add the wish list of the agent: the model subsystem `agent` with the inputs `agent/wish`, `agent/stop`, `agent/undo`, and `agent/report`.
+- c400c48: Add the agent subsystem (`attachAgent`): it runs each wish through an adapter, reports the tools and the end, and does the stop, the time limit, and the undo. Add the adapter interface, `wishPrompt`, and the scripted adapter.
+- c400c48: Add the Claude adapter (`createClaudeAdapter`): it runs a wish with `claude -p`, gives the command only the tool server of the wish, and stops its process group.
+- 7a943fb: Add the tool `reply` and `WishSession.answer()`: the agent gives its answer as structured data, and the session checks the tags against the changes of the wish.
+- 4af2210: Add the stored wish of a script: `StoredWish`, `parseStoredWish`, `codeMark`, and `wishCodeMark`. The tool `writeScript` sets the stored wish and the code mark, `readScript` warns about a hand edit, and a wish from a component type panel stores the wish of the designer before the agent starts. The script `Color` of the sample product has a stored wish.
+- a114674: Add the asset tools of the agent. The tool `putImage` keeps an image from a grid of pixels or from SVG text. The tools `addAsset` and `removeAsset` change the assets. The tools `addComponent` and `setEnabled` work on an asset. The tool `query` gives the assets. The guide has the topic `assets`.
+- 7045790: Add the field type `asset-list` to the tools and the guide of the agent. `query` counts each item of an `asset-list` value as a use of its asset. The topics `assets`, `model-contract`, `view-api`, `script-api`, and `renderers` give the type.
+- 78f705b: Add the guide topic `pixellab`: the API of PixelLab for the endpoint `create-image-pixen`, with the request, the response, the errors, the price, the decisions about size and background, and a table of facts with a source and a date for each fact. The tests of the package use the fake image service.
+- b804b20: `checkScript` checks the imports of a script in a project against the packages of its side. The check resolves a package of `dependencies` or `devDependencies` from `<side>/node_modules`, and accepts only types of a package of `devDependencies`. A package of the other side and a name of a Node.js module are problems. A change of `node_modules/.pnpm/lock.yaml` makes the check resolve the packages again. `guide/script-api.md` gives the rule.
+- 048598d: Add the package inputs to the later changes of an undo, and the note about the copies of the package files.
+- 81351ca: The part agent holds package requests of a wish, with the inputs `agent/ask` and `agent/approve`.
+- 81351ca: The launcher reads the metadata of a package with `pnpm view` (`viewPackage`), and the workbench gives it to the tool server.
+- 81351ca: Add the tools addPackage and removePackage, the result pending with its join, and CodeChecker.resolvePackage.
+- 81351ca: Add the limit of a package request (10 minutes, `approvalLimitMs`), the pause of the time limit of a wish during a request, and `MCP_TOOL_TIMEOUT` for the Claude command.
+- 81351ca: Add the guide topic `packages` and the package rules of the system prompt.
+- 81351ca: Add the test guide of the package tools as automated tests: a guide test of the launcher and a browser test with the mode `--agent-packages`.
+- 067484d: Take the field type `image-list` in the change tools, count each `candidate` of its items as a use in `query`, and add the type to the guide.
+
+### Patch Changes
+
+- 6576e6c: Update the dependents of the packages that keep the code in the state. The documents describe the code parts, the code storages, and the replaced files.
+- b8aeb75: Normalize the folder and the import root of `checkCode` with `path.resolve`, so a path that ends with `/` gives the same result as the path with no `/`. Step 11 of the project guide test asserts `TS2322`.
+- eb831d6: Show a message below the stage when the stage refuses an input, and tell the agent in the guide and the system prompt to use `wishem.send` with a handler for each player input of a product view.
+- 4fb20f9: Keep the stored wish of a component type and the status of its script true to the code. A wish from the wish box can replace the stored wish of the agent, and needs to for a new script and when it changes the code of such a script. A write of new code with no new stored wish keeps the earlier code mark, so a script with no stored wish shows `Hand-written`.
+- edabd3e: The description of `removeComponent` and the topic `model-contract` say that the tools find a component of an asset.
+- 98c27b6: Say in the guide and the system prompt that a change tool keeps the live values of a running product.
+- Updated dependencies [6576e6c]
+- Updated dependencies [6576e6c]
+- Updated dependencies [6576e6c]
+- Updated dependencies [6576e6c]
+- Updated dependencies [4af2210]
+- Updated dependencies [edabd3e]
+- Updated dependencies [edabd3e]
+- Updated dependencies [edabd3e]
+- Updated dependencies [edabd3e]
+- Updated dependencies [98c27b6]
+- Updated dependencies [7045790]
+- Updated dependencies [7045790]
+- Updated dependencies [7045790]
+- Updated dependencies [b804b20]
+- Updated dependencies [048598d]
+- Updated dependencies [048598d]
+- Updated dependencies [048598d]
+- Updated dependencies [048598d]
+- Updated dependencies [0dba777]
+- Updated dependencies [0dba777]
+- Updated dependencies [067484d]
+- Updated dependencies [067484d]
+- Updated dependencies [067484d]
+  - @thrashplay/wishem-core@0.3.0
+  - @thrashplay/wishem-scripts@0.3.0
+  - @thrashplay/wishem-hub@0.3.0
+  - @thrashplay/wishem-renderer-react@0.3.0
+
 ## 0.2.0
 
 ### Minor Changes

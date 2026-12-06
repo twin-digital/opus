@@ -1,5 +1,64 @@
 # @thrashplay/wishem-construct-manager
 
+## 0.3.0
+
+### Minor Changes
+
+- 6576e6c: Add the option `codeDigest` of `attachScripts` and of `attachScriptHost`. A rewind with a `codeDigest` runs no `reload` handler of code that the rewind undoes.
+- 6576e6c: Add `createVersionLibrary` to `update`, and `recordedLibrary` and `codeVersions` to `construct-manager`. A process with no scripts folder can replay a record that has code.
+- 188e9f7: Add the option `onLinkSubsystems` of `startProductConstruct`. It gets the IDs of the subsystems that the clients of the link hold.
+- 98c27b6: A change of the product model keeps the live values of a running product construct. `productChanges` gives `replace-definitions`, `add-component`, and `remove-component` inputs, and gives `replace-model` only when the order of the owners or of the kept components changes, when a kept component gets a different type, or when an added component reuses a component ID.
+- 7045790: Make `productChanges` wait for the assets of an `asset-list` value, and clear the value before a removal that it blocks.
+- b804b20: The scripts of a project import the packages of their side. `scriptProcessOptions` adds the package read paths of the side for a scripts folder of a project, and a link out of the project removes them. A link at `<side>/node_modules` or at `node_modules/.pnpm` counts as a link out of the project, at any target. One start walks the links once. `wishem workbench` makes the package folders and warns about each such link. `wishem build` stops for a product with `dependencies`.
+- 0dba777: Name the package when the check of the product scripts fails in its code. A `ScriptError` of a load error has `packageFolder`. The check process sends it, `checkProductScripts` gives it, and `wishem build` prints the package line before the line of the check.
+- 067484d: Make `productChanges` send an `image-list` value after the assets that its items name as `candidate`.
+
+### Patch Changes
+
+- 4af2210: Add the stored wish of a script: `StoredWish`, `parseStoredWish`, `codeMark`, and `wishCodeMark`. The tool `writeScript` sets the stored wish and the code mark, `readScript` warns about a hand edit, and a wish from a component type panel stores the wish of the designer before the agent starts. The script `Color` of the sample product has a stored wish.
+- 048598d: Update the dependents of the packages that keep the package files in the state.
+- 0dba777: Build a product with packages. `wishem build` bundles the product packages that the product scripts import into `construct.mjs`, names them in `THIRD-PARTY-NOTICES.txt`, and stops with the reason `packages` when a package of `dependencies` is not installed by the workbench. Extend the layout helper `script-packages-support` of `construct-manager` (a `LICENSE` in each package, the links of a package, scoped names, and a `version` option).
+- Updated dependencies [6576e6c]
+- Updated dependencies [6576e6c]
+- Updated dependencies [6576e6c]
+- Updated dependencies [6576e6c]
+- Updated dependencies [6576e6c]
+- Updated dependencies [6576e6c]
+- Updated dependencies [6576e6c]
+- Updated dependencies [18d315e]
+- Updated dependencies [a224289]
+- Updated dependencies [7f57589]
+- Updated dependencies [87321f6]
+- Updated dependencies [4af2210]
+- Updated dependencies [edabd3e]
+- Updated dependencies [edabd3e]
+- Updated dependencies [edabd3e]
+- Updated dependencies [edabd3e]
+- Updated dependencies [98c27b6]
+- Updated dependencies [7045790]
+- Updated dependencies [7045790]
+- Updated dependencies [7045790]
+- Updated dependencies [7045790]
+- Updated dependencies [b804b20]
+- Updated dependencies [048598d]
+- Updated dependencies [048598d]
+- Updated dependencies [048598d]
+- Updated dependencies [048598d]
+- Updated dependencies [048598d]
+- Updated dependencies [0dba777]
+- Updated dependencies [0dba777]
+- Updated dependencies [067484d]
+- Updated dependencies [067484d]
+- Updated dependencies [067484d]
+- Updated dependencies [067484d]
+- Updated dependencies [067484d]
+  - @thrashplay/wishem-core@0.3.0
+  - @thrashplay/wishem-scripts@0.3.0
+  - @thrashplay/wishem-hub@0.3.0
+  - @thrashplay/wishem-host-nodejs@0.3.0
+  - @thrashplay/wishem-update@0.3.0
+  - @thrashplay/wishem-clock@0.1.2
+
 ## 0.2.0
 
 ### Minor Changes

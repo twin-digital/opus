@@ -1,5 +1,33 @@
 # @thrashplay/wishem-scripts
 
+## 0.3.0
+
+### Minor Changes
+
+- 6576e6c: Use one rule for the code file names of a scripts folder (`isCodeFileName`) in the digests, the watch, and the loader. Add `digestScriptFiles` and `codeDigests`.
+- 4af2210: Add the stored wish of a script: `StoredWish`, `parseStoredWish`, `codeMark`, and `wishCodeMark`. The tool `writeScript` sets the stored wish and the code mark, `readScript` warns about a hand edit, and a wish from a component type panel stores the wish of the designer before the agent starts. The script `Color` of the sample product has a stored wish.
+- 7045790: Give an `asset-list` field the type `readonly string[]` in the generated types of scripts and views.
+- b804b20: The scripts of a project import the packages of their side. `scriptProcessOptions` adds the package read paths of the side for a scripts folder of a project, and a link out of the project removes them. A link at `<side>/node_modules` or at `node_modules/.pnpm` counts as a link out of the project, at any target. One start walks the links once. `wishem workbench` makes the package folders and warns about each such link. `wishem build` stops for a product with `dependencies`.
+- 048598d: Add `installedVersions`, which gives the installed version of each package of each side.
+- 048598d: Add `packageImports`, which lists the packages that a script text imports.
+- 0dba777: Bundle only the files of the product. `scripts` gets `sidePackageFolders` and `packageFolderOf` in the entry `node`. `wishem build` refuses an import of a product script or of a product package that leads to a file outside the scripts folder and the product packages (also an import with a query), keeps product packages out of the page bundle, refuses other files of the project in a bundle, and stops for a link out of the project.
+- 0dba777: Name the package when the check of the product scripts fails in its code. A `ScriptError` of a load error has `packageFolder`. The check process sends it, `checkProductScripts` gives it, and `wishem build` prints the package line before the line of the check.
+- 067484d: Give an `image-list` prop the type of a list of items in the script types, and give a handler a frozen list of frozen items.
+
+### Patch Changes
+
+- Updated dependencies [6576e6c]
+- Updated dependencies [edabd3e]
+- Updated dependencies [edabd3e]
+- Updated dependencies [edabd3e]
+- Updated dependencies [edabd3e]
+- Updated dependencies [98c27b6]
+- Updated dependencies [7045790]
+- Updated dependencies [7045790]
+- Updated dependencies [048598d]
+- Updated dependencies [067484d]
+  - @thrashplay/wishem-core@0.3.0
+
 ## 0.2.0
 
 ### Minor Changes

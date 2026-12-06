@@ -1,5 +1,34 @@
 # @thrashplay/wishem-host-nodejs
 
+## 0.3.0
+
+### Minor Changes
+
+- 6576e6c: Add the option `code` of `startConstruct`: the parts `code` and `product-code` with a code storage for each, the repair of the code folders at the start, and a link that refuses `set-files`. Add `serveHub` option `refusedInputs`, the options `onCodeSync` and `holdCodeWrite`, and the exports `CODE_ID`, `PRODUCT_CODE_ID`, and `repairCodeFolders`.
+- 048598d: Add the package storage (`attachPackageStorage`, `readPackageFiles`) and the option `packages` of `startConstruct`.
+- 067484d: Read the bytes of each item image of an `image-list` value from the hidden store, with one warning for an image with no bytes.
+
+### Patch Changes
+
+- 18d315e: Fix `describeBytes`. It now checks the full signature of a PNG and a JPEG. Bytes with a wrong signature are no image.
+- a224289: Fix the races in the storage of the model folder (#1065). A write of `state.json` or of a definition file no longer overwrites a version that a person saved after the last read. The write moves the file aside, compares it with the last text, and places the new file with a hard link. A write that replaces a hand edit keeps a copy in `.wishem/replaced/` and prints a line that names it. A write waits while a model file is not valid, and a read keeps the model changes that it replaces. A start puts back a model file that a stopped write moved aside.
+- 7f57589: Keep the file of a person when a wish writes over it, and report it on a rewind: a rewind to a position before the hand edit leaves the file on the disk and writes the line `is not removed: it was not state at that position`.
+- 87321f6: Keep a whole file at the path while Wishem replaces a code file, `state.json`, or a definition file (#1263). A write keeps a second name of the old file in `.wishem/replaced/` and renames the new file over the path. A reader of the path gets the old file or the new file, never `ENOENT`. A removal still moves the file aside.
+- 7045790: Update the dependents of the packages that add the field type `asset-list`.
+- Updated dependencies [6576e6c]
+- Updated dependencies [6576e6c]
+- Updated dependencies [edabd3e]
+- Updated dependencies [edabd3e]
+- Updated dependencies [edabd3e]
+- Updated dependencies [edabd3e]
+- Updated dependencies [98c27b6]
+- Updated dependencies [7045790]
+- Updated dependencies [7045790]
+- Updated dependencies [048598d]
+- Updated dependencies [067484d]
+  - @thrashplay/wishem-core@0.3.0
+  - @thrashplay/wishem-hub@0.3.0
+
 ## 0.2.0
 
 ### Minor Changes

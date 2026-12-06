@@ -1,5 +1,25 @@
 # @thrashplay/wishem-core
 
+## 0.3.0
+
+### Minor Changes
+
+- 6576e6c: Add the code part (`createCode`): a model subsystem that holds the text of the code files, with the input `set-files`.
+- edabd3e: The input `add-component` takes `asset` in place of `entity` and adds a component to an asset.
+- edabd3e: The input `remove-component` removes a component of an asset. An unknown ID gives the problem `No component has the ID "<ID>"`.
+- edabd3e: The input `remove-field` also removes the values of the field from the components of the assets.
+- edabd3e: The input `remove-component-type` also refuses the removal of a component type that a component of an asset has.
+- 98c27b6: The store applies the new input `replace-definitions`. It replaces the definitions and keeps the values of each field that stays the same.
+- 7045790: Add the field type `asset-list`, a list of asset IDs. The inputs `add-reference` and `remove-reference` work on it.
+- 048598d: Add the part `packages` (`createPackages`) with the inputs `packagesInputs` and the rules of a package name, a range, and a side.
+- 067484d: Add the field type `image-list` (a list of image items), the type `ImageItem`, and `modelHashes`. The store checks the image of each item with the byte index.
+
+### Patch Changes
+
+- 7045790: Find the field definition of each value and the asset of each use with a map. The time of `validateModel` grows with the size of the model.
+- Updated dependencies [6576e6c]
+  - @thrashplay/wishem-hub@0.3.0
+
 ## 0.2.0
 
 ### Minor Changes

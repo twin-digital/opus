@@ -1,5 +1,11 @@
 # @thrashplay/wishem-hub
 
+## 0.3.0
+
+### Minor Changes
+
+- 6576e6c: Add the option `refusedInputs` of `serveLink`. A client of the link gets the rejection `not-permitted` for an input with a named type.
+
 ## 0.2.0
 
 ### Minor Changes
