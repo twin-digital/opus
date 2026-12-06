@@ -1,14 +1,9 @@
 import { useLayoutEffect, useRef, useState, type ReactNode } from 'react'
-import { Button } from './Button.js'
-import { Badge } from './Badge.js'
-import { Callout } from './Callout.js'
+import { Button, Badge, Callout, Spinner, Tabs, type TabItem, ZeroState } from '@thrashplay/wishem-ui'
 import { PromptBox } from './PromptBox.js'
 import { SecretKeyForm } from './SecretKeyForm.js'
 import { ScriptStatusBadge } from './ScriptStatusBadge.js'
 import type { ScriptInfo } from './script-status.js'
-import { Spinner } from './Spinner.js'
-import { Tabs, type TabItem } from './Tabs.js'
-import { ZeroState } from './ZeroState.js'
 
 /**
  * The state of the secret store, as the page reads it. It holds names, never a value.

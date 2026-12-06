@@ -1,4 +1,4 @@
-import { Badge, type BadgeVariant } from './Badge.js'
+import { Badge, type BadgeVariant } from '@thrashplay/wishem-ui'
 import type { ScriptStatus } from './script-status.js'
 
 export interface ScriptStatusBadgeProps {

@@ -11,7 +11,7 @@ import { basename, join, resolve } from 'node:path'
 import { parseArgs } from 'node:util'
 
 const here = import.meta.dirname
-const tokensFile = join(here, '..', '..', 'workbench-app', 'src', 'styles', 'tokens.css')
+const tokensFile = join(here, '..', '..', 'ui', 'src', 'styles', 'tokens.css')
 
 const { values: options } = parseArgs({
   options: {
@@ -3099,6 +3099,7 @@ const packageLayers = [
       'renderer-godot',
       'sample-product',
       'agent',
+      'ui',
     ],
   },
   { name: 'Commands', packages: ['command', 'product-build'] },

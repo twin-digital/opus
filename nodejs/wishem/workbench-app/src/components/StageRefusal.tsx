@@ -1,4 +1,4 @@
-import { Callout } from './Callout.js'
+import { Callout } from '@thrashplay/wishem-ui'
 
 export const STAGE_REFUSAL_TEXT =
   'The stage takes only custom events. Ask the agent to use a custom event for this input.'

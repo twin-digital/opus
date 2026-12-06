@@ -1,6 +1,6 @@
 # @thrashplay/wishem-workbench-app
 
-The Wishem workbench application. The package holds the workbench page, the views, the `start` script, and the style guide. The page gives the port of each link to the renderer of `@thrashplay/wishem-renderer-react`. The generator of the types of the props is also in that package. The design tokens, the components, and the screenshot tests of the style guide are also here.
+The Wishem workbench application. The package holds the workbench page, the views, the `start` script, and the style guide. The page gives the port of each link to the renderer of `@thrashplay/wishem-renderer-react`. The generator of the types of the props is also in that package. The general components, the design tokens, and the CSS are in `@thrashplay/wishem-ui` (the folder `ui`). The page, the parts of the page, and the style guide with its screenshot tests are here.
 
 ## Start the workbench
 
@@ -547,7 +547,7 @@ node scripts/browser-server.ts <command> [args...]
 
 ## Design tokens
 
-`src/styles/tokens.css` holds the value of each token. It is the only place for a value. A role that changes with the theme uses `light-dark()`.
+`../ui/src/styles/tokens.css` holds the value of each token. It is the only place for a value. A role that changes with the theme uses `light-dark()`.
 
 The theme follows the color scheme of the system. The workbench has no control that changes the theme. The component `ThemeScope` forces a theme on its content. The style guide and the tests use it.
 
@@ -561,7 +561,7 @@ Text and marks on a bright fill use the role `on-fill` (`text-on-fill`, `border-
 
 The style guide shows the hover, active, and focus look of a component with no pointer and no key. The attribute `data-force` on a wrapper element forces the state. Its values are `hover`, `active`, `focus`, and `focus-within`. The helper `Forced` in `src/style-guide/Forced.tsx` draws the wrapper.
 
-A component does not use the Tailwind variants `hover:`, `active:`, `focus:`, `focus-visible:`, and `focus-within:`. It uses the variants of `src/styles/theme.css`: `st-hover`, `st-active`, `st-focus`, `st-focus-visible`, and `st-focus-within`. Each variant matches the real state, a forced state, and the content of a forced element. `st-focus-within` matches the force value `focus-within` and not `focus`, so a specimen can show the focus look of a box with no key ring on the controls in it. Thus the real state and the forced state use one style rule.
+A component does not use the Tailwind variants `hover:`, `active:`, `focus:`, `focus-visible:`, and `focus-within:`. It uses the variants of `../ui/src/styles/theme.css`: `st-hover`, `st-active`, `st-focus`, `st-focus-visible`, and `st-focus-within`. Each variant matches the real state, a forced state, and the content of a forced element. `st-focus-within` matches the force value `focus-within` and not `focus`, so a specimen can show the focus look of a box with no key ring on the controls in it. Thus the real state and the forced state use one style rule.
 
 To keep a disabled control from reacting, write `enabled:st-hover:`, as the select does.
 
@@ -569,7 +569,7 @@ The browser tests compare the computed style of a forced specimen with the compu
 
 ## Components
 
-`src/components/` holds the components. Each component takes all its content as props.
+`src/components/` holds the parts of the page. The general components (`Badge`, `Button`, `Callout`, `Checkbox`, `Divider`, `Field`, `Panel`, `Quote`, `Select`, `Spinner`, `Tabs`, `TextArea`, `TextInput`, `ThemeScope`, `Thumbnail`, and `ZeroState`) come from `@thrashplay/wishem-ui`, and the style guide shows them. Each component takes all its content as props.
 
 - `AppBar` (`title`, `onRename`, `onResetTitle`, `initialReset`, `initial`): the night bar, 48 pixels high. It shows the title in lowercase in the display typeface, with a full stop in the `maker` color. A title that is too long ends with an ellipsis. With `onRename`, the title is a button. `initial` sets the first state of the edit, for the style guide and the tests. With `onResetTitle`, the bar shows the `night` button `Reset title` at its end (see "The button Reset title"). `initialReset` sets the first state of that button (`saving` or `not-reset`), for the style guide.
 - `ZeroState` (`label`, `message`): a mono label and one line of text in the center of the space that it gets. Both texts use `fg-muted`.
@@ -603,7 +603,7 @@ The browser tests compare the computed style of a forced specimen with the compu
 
 ### Rules for the props of a component
 
-- A component does not accept `className` or `style`. `Native<'button'>` in `src/components/native.ts` gives the native props of an element with no `className` and no `style`.
+- A component does not accept `className` or `style`. `Native<'button'>` in `../ui/src/components/native.ts` gives the native props of an element with no `className` and no `style`.
 - A component with variants selects the variant with a `variant` prop that has a fixed set of names.
 - A control and a button pass each other native attribute to their element.
 - A control that holds no value reports a change to its caller and shows the value that the caller gives.
@@ -620,12 +620,12 @@ The components section holds `SpecimenGroup` elements. Each group has the test i
 
 ### Add a token
 
-1. Add the custom property to `src/styles/tokens.css`. Write the value one time.
+1. Add the custom property to `../ui/src/styles/tokens.css`. Write the value one time.
 2. Add the name to a group in `src/tokens.ts`.
-3. For a color role, add `--color-<name>: var(--<name>);` to `src/styles/theme.css`.
+3. For a color role, add `--color-<name>: var(--<name>);` to `../ui/src/styles/theme.css`.
 4. Run `pnpm test --filter @thrashplay/wishem-workbench-app`. The tests check that the two files have the same names. They also check the contrast rules of the specification.
 5. Run `test:ui:update` and commit the new baselines. The style guide shows the new token with no other change.
 
 ## Fonts
 
-The fonts come from the `@fontsource` packages, Latin subset only: Bricolage Grotesque (variable), Inter (variable, normal and italic), and JetBrains Mono (weights 400 and 500). `src/styles/theme.css` declares them.
+The fonts come from the `@fontsource` packages, Latin subset only: Bricolage Grotesque (variable), Inter (variable, normal and italic), and JetBrains Mono (weights 400 and 500). `../ui/src/styles/theme.css` declares them.

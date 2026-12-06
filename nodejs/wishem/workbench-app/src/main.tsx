@@ -6,7 +6,7 @@ import { reloadOnRestore } from './reload-on-restore.js'
 import type { PagePort } from './tools/page-port.js'
 import { loadProductViews, type ProductViews } from './tools/product-views.js'
 import { collectAppViews } from './views.js'
-import './styles/theme.css'
+import '@thrashplay/wishem-ui/theme.css'
 
 const loadViews = (): ViewTable => {
   try {

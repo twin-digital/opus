@@ -6,7 +6,7 @@ import { afterEach, describe, expect, it } from 'vitest'
 import { architectureFolder, renderScript } from './index.js'
 
 const wishemFolder = join(architectureFolder, '..', '..')
-const tokensPath = join('workbench-app', 'src', 'styles', 'tokens.css')
+const tokensPath = join('ui', 'src', 'styles', 'tokens.css')
 
 interface Manifest {
   name: string
@@ -89,7 +89,7 @@ const patchedScript = (root: string, from: string, to: string) => {
   expect(source).toContain(from)
   const folder = join(root, 'nodejs', 'wishem', 'docs', 'architecture')
   mkdirSync(folder, { recursive: true })
-  mkdirSync(join(root, 'nodejs', 'wishem', 'workbench-app', 'src', 'styles'), { recursive: true })
+  mkdirSync(join(root, 'nodejs', 'wishem', 'ui', 'src', 'styles'), { recursive: true })
   cpSync(join(wishemFolder, tokensPath), join(root, 'nodejs', 'wishem', tokensPath))
   const script = join(folder, 'render.mjs')
   writeFileSync(script, source.replace(from, to))

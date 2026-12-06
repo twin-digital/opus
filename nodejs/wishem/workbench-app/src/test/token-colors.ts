@@ -1,11 +1,13 @@
 import { readFileSync } from 'node:fs'
-import { join } from 'node:path'
+import { createRequire } from 'node:module'
+import { dirname, join } from 'node:path'
 
 export type Theme = 'light' | 'dark'
 
 export const themes: Theme[] = ['light', 'dark']
 
-const tokensCss = readFileSync(join(import.meta.dirname, '..', 'styles', 'tokens.css'), 'utf8')
+const stylesDir = dirname(createRequire(import.meta.url).resolve('@thrashplay/wishem-ui/theme.css'))
+const tokensCss = readFileSync(join(stylesDir, 'tokens.css'), 'utf8')
 
 /**
  * Custom properties declared in tokens.css, name (no dashes) to raw value.

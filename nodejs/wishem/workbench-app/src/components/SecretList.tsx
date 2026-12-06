@@ -1,5 +1,5 @@
 import { useLayoutEffect, useRef, type ReactNode } from 'react'
-import { Button } from './Button.js'
+import { Button } from '@thrashplay/wishem-ui'
 
 export interface SecretListProps {
   /**

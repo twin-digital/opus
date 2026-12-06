@@ -1,5 +1,4 @@
-import { Field } from '../../../components/Field.js'
-import { Select, type SelectOption } from '../../../components/Select.js'
+import { Field, Select, type SelectOption } from '@thrashplay/wishem-ui'
 import { Forced } from '../../Forced.js'
 import { Specimen } from '../../Specimen.js'
 import { StateMatrix } from '../../StateMatrix.js'

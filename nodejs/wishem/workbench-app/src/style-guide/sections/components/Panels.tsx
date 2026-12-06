@@ -1,12 +1,6 @@
-import { Badge } from '../../../components/Badge.js'
-import { Button } from '../../../components/Button.js'
-import { Checkbox } from '../../../components/Checkbox.js'
-import { Field } from '../../../components/Field.js'
+import { Badge, Button, Checkbox, Field, Panel, Select, type SelectOption, TextInput } from '@thrashplay/wishem-ui'
 import { MakerLine } from '../../../components/MakerLine.js'
-import { Panel } from '../../../components/Panel.js'
-import { Select, type SelectOption } from '../../../components/Select.js'
 import { SpiritLine } from '../../../components/SpiritLine.js'
-import { TextInput } from '../../../components/TextInput.js'
 import { Specimen } from '../../Specimen.js'
 
 const noop = () => undefined
