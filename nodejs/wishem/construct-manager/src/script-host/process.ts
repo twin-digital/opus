@@ -108,6 +108,7 @@ const onApply = (request: ApplyRequest): void => {
   const joined: Record<string, unknown> = {
     store: request.state.store,
     ...('time' in request.state ? { time: request.state.time } : {}),
+    ...('tasks' in request.state ? { tasks: request.state.tasks } : {}),
     ...(byteIndex !== undefined && request.state.bytes !== undefined ? { [byteIndex]: request.state.bytes } : {}),
     ...Object.fromEntries(
       targets.flatMap((id) =>
