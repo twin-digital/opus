@@ -1,12 +1,28 @@
-import { useLayoutEffect, useRef, type ReactNode } from 'react'
+import { useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { Button } from './Button.js'
 import { Badge } from './Badge.js'
 import { Callout } from './Callout.js'
 import { PromptBox } from './PromptBox.js'
+import { SecretKeyForm } from './SecretKeyForm.js'
 import { ScriptStatusBadge } from './ScriptStatusBadge.js'
 import type { ScriptInfo } from './script-status.js'
+import { Spinner } from './Spinner.js'
 import { Tabs, type TabItem } from './Tabs.js'
 import { ZeroState } from './ZeroState.js'
+
+/**
+ * The state of the secret store, as the page reads it. It holds names, never a value.
+ */
+export interface StoredSecrets {
+  status: 'loading' | 'ready' | 'error'
+  names: readonly string[]
+  /**
+   * The error text of the store, for the status `error`.
+   */
+  error?: string
+}
+
+export type SaveKeyOutcome = { ok: true } | { ok: false; error: string }
 
 export interface ComponentTypePanelProps {
   label: string
@@ -18,6 +34,15 @@ export interface ComponentTypePanelProps {
    */
   faultText?: string
   entityCount: number
+  /**
+   * The names of the secrets that the script declares, in the order of its sidecar.
+   */
+  secrets: readonly string[]
+  storedSecrets: StoredSecrets
+  /**
+   * Sends the key of a secret. The panel never keeps the text after the outcome.
+   */
+  onSaveKey: (name: string, value: string) => Promise<SaveKeyOutcome>
   tab: 'wish' | 'code'
   onTab: (tab: 'wish' | 'code') => void
   /**
@@ -78,6 +103,100 @@ const List = ({ items }: { items: readonly string[] }) => (
   </ul>
 )
 
+interface SecretsRowProps {
+  secrets: readonly string[]
+  problem: string | undefined
+  stored: StoredSecrets
+  onSaveKey: (name: string, value: string) => Promise<SaveKeyOutcome>
+}
+
+const SecretsRow = ({ secrets, problem, stored, onSaveKey }: SecretsRowProps) => {
+  const rootRef = useRef<HTMLDivElement>(null)
+  const [values, setValues] = useState<Record<string, string>>({})
+  const [saving, setSaving] = useState<string>()
+  const [errors, setErrors] = useState<Record<string, string>>({})
+  const [saved, setSaved] = useState<string>()
+  const busy = useRef(false)
+
+  const save = async (name: string) => {
+    if (busy.current) {
+      return
+    }
+    busy.current = true
+    setSaving(name)
+    setSaved(undefined)
+    const outcome = await onSaveKey(name, values[name] ?? '')
+    busy.current = false
+    setSaving(undefined)
+    if (outcome.ok) {
+      setValues(({ [name]: _gone, ...rest }) => rest)
+      setErrors(({ [name]: _gone, ...rest }) => rest)
+      setSaved(`The key of ${name} is saved.`)
+      Array.from(rootRef.current?.querySelectorAll<HTMLElement>('[data-secret-name]') ?? [])
+        .find((element) => element.dataset.secretName === name)
+        ?.focus()
+    } else {
+      setErrors((current) => ({ ...current, [name]: outcome.error }))
+    }
+  }
+
+  const empty = secrets.length === 0
+  return (
+    <div ref={rootRef} className='grid gap-2'>
+      {problem !== undefined && <p className='text-small break-words text-danger-text'>{problem}</p>}
+      {empty && problem === undefined && 'None'}
+      {stored.status === 'error' && !empty && <Callout variant='danger'>{stored.error}</Callout>}
+      {!empty && (
+        <ul className='grid gap-2'>
+          {secrets.map((name) => {
+            const missing = stored.status === 'ready' && !stored.names.includes(name)
+            return (
+              <li key={name} className='grid gap-1.5'>
+                <span className='flex flex-wrap items-center gap-x-2 gap-y-1'>
+                  <span
+                    tabIndex={-1}
+                    data-secret-name={name}
+                    className='rounded-sm font-mono break-all st-focus-visible:outline-2 st-focus-visible:outline-offset-2 st-focus-visible:outline-maker-text'
+                  >
+                    {name}
+                  </span>
+                  {stored.status === 'ready' &&
+                    (missing ? <Badge variant='warning'>Needs a key</Badge> : <Badge variant='success'>Stored</Badge>)}
+                  {stored.status === 'loading' && (
+                    <span className='flex items-center text-small text-fg-muted'>
+                      <Spinner />
+                      Reading the secret store
+                    </span>
+                  )}
+                </span>
+                {missing && (
+                  <SecretKeyForm
+                    name={name}
+                    label={`Key of ${name}`}
+                    value={values[name] ?? ''}
+                    saving={saving === name}
+                    error={errors[name]}
+                    onChange={(value) => {
+                      setValues((current) => ({ ...current, [name]: value }))
+                      setErrors(({ [name]: _gone, ...rest }) => rest)
+                    }}
+                    onSubmit={() => {
+                      void save(name)
+                    }}
+                  />
+                )}
+              </li>
+            )
+          })}
+        </ul>
+      )}
+      <div role='status' className='text-small text-fg-muted empty:sr-only'>
+        {saved}
+      </div>
+    </div>
+  )
+}
+
 const BackButton = ({ onBack }: { onBack: () => void }) => (
   <div>
     <Button variant='quiet' onClick={onBack}>
@@ -100,6 +219,9 @@ export const ComponentTypePanel = ({
   info,
   faultText,
   entityCount,
+  secrets,
+  storedSecrets,
+  onSaveKey,
   tab,
   onTab,
   box,
@@ -114,6 +236,7 @@ export const ComponentTypePanel = ({
   const boxRef = useRef<HTMLDivElement>(null)
   const boxHadFocus = useRef(false)
   const previousKey = useRef(box.key)
+  const needsKey = storedSecrets.status === 'ready' && secrets.some((name) => !storedSecrets.names.includes(name))
 
   // The text keeps the focus through a remount of the box.
   useLayoutEffect(() => {
@@ -142,7 +265,10 @@ export const ComponentTypePanel = ({
         <h2 tabIndex={-1} className='min-w-0 text-ui font-semibold break-words text-fg'>
           {label}
         </h2>
-        <Badge>Component type</Badge>
+        <span className='flex flex-wrap items-center gap-1.5'>
+          <Badge>Component type</Badge>
+          {needsKey && <Badge variant='warning'>Needs a key</Badge>}
+        </span>
       </div>
       <dl className='@container grid gap-2'>
         <Row name='Fields'>
@@ -153,6 +279,9 @@ export const ComponentTypePanel = ({
             {info.codePath !== undefined && <span className='font-mono'>{info.codePath}</span>}
             <ScriptStatusBadge status={info.status} />
           </span>
+        </Row>
+        <Row name='Secrets'>
+          <SecretsRow secrets={secrets} problem={info.secretsProblem} stored={storedSecrets} onSaveKey={onSaveKey} />
         </Row>
         <Row name='Views'>
           {info.views.length === 0 ?

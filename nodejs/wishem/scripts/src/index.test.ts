@@ -5,6 +5,7 @@ describe('the root entry', () => {
   it('gives the values of the contract of a script', () => {
     expect(Object.keys(api).sort()).toEqual(
       [
+        'MAX_SECRETS',
         'SCRIPT_EVENTS',
         'SCRIPT_RESERVED_PROP_NAMES',
         'SEND_INPUT',
@@ -22,6 +23,7 @@ describe('the root entry', () => {
         'packageImports',
         'packageNameOf',
         'parseScriptSidecar',
+        'parseSecretNames',
         'parseStoredWish',
         'task',
         'taskNames',

@@ -141,6 +141,27 @@ The product folder has the same form as the model folder. The construct mounts i
 - The product folder and the model folder must be different folders. A product folder inside the model folder is permitted.
 - Each problem and each warning of a file of the product folder names the absolute path of the file. Each other line about the product starts with `wishem: product: `, for example `wishem: product: the last correct model stays`.
 
+## The secret store
+
+The secret store is one file of the user, outside each project. It holds the values of the secrets by name. The subpath `@thrashplay/wishem-host-nodejs/secret-store` exports `createSecretStore`, `secretStoreFile`, `secretValueProblem`, `SecretStoreError`, and the types `SecretStore` and `SecretStoreOptions`.
+
+```ts
+import { createSecretStore, secretStoreFile } from '@thrashplay/wishem-host-nodejs/secret-store'
+
+const store = createSecretStore({ file: secretStoreFile() })
+await store.set('fake-image', 'fake-key-5f2c')
+await store.names() // ['fake-image']
+await store.get(['fake-image']) // { 'fake-image': 'fake-key-5f2c' }
+await store.remove('fake-image') // true
+```
+
+- `secretStoreFile` gives the file. The value of `WISHEM_SECRETS_FILE` wins when it is not empty, and it must be an absolute path. Else the file is `%APPDATA%\wishem\secrets.json` on Windows (`~/AppData/Roaming` with no `APPDATA`), `$XDG_CONFIG_HOME/wishem/secrets.json` when `XDG_CONFIG_HOME` is an absolute path, and `~/.config/wishem/secrets.json` in each other case.
+- The file is `{ "version": 1, "secrets": { "<name>": "<value>" } }`. A missing file is a store with no secret. A name follows `secretNameProblem` of `@thrashplay/wishem-core`. A value has 8 to 4096 characters, with no character below U+0020 and no U+007F, and the store does not trim it.
+- A change reads the file, changes one entry, writes a temporary file in the same folder, and renames it over the file. The file has the mode 0600 and a new folder has the mode 0700. The changes of one store run one at a time. On Windows the store sets no mode.
+- `get` is the only operation that gives values, and only for the names that the caller gives. `names` gives the names in sorted order.
+- A file that is not correct gives `SecretStoreError` with the text `The secret store <file> is not correct: <reason>.` The error text holds no value and no part of the text of the file.
+- The option `beforeRename` is for tests.
+
 ## The hidden store and the entry of bytes
 
 The hidden store keeps the bytes of each content hash of a model folder in `.wishem/blobs/<hash>`. It is a local cache. A start needs no file of it for a hash that an asset file holds. A start needs it for the bytes of a `bytes` value of an entity, and reads it for the bytes of an item image. The folder `.wishem/replaced/` is no cache: the code storages fill it, and no program reads or removes it. A write uses a temporary file and a rename, so that a reader never gets part of a file. A hash that has a file is not written again. The store never changes or removes a file.

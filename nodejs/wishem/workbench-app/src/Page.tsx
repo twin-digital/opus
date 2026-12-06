@@ -11,6 +11,7 @@ import { ProductTool } from './tools/ProductTool.js'
 import type { ProductViews } from './tools/product-views.js'
 import { ScriptFault } from './tools/ScriptFault.js'
 import { RunTool } from './tools/RunTool.js'
+import { SettingsTool } from './tools/SettingsTool.js'
 import { WishTool } from './tools/WishTool.js'
 import { usePart } from './tools/use-part.js'
 import { useStageLink, type StageState } from './tools/use-stage-link.js'
@@ -73,7 +74,7 @@ interface ContentProps extends Omit<BelowProps, 'stage'> {
   productViews: ProductViews | undefined
 }
 
-/** The product panel and the Packages panel, with the run area beside them when the port reads a part `constructs`. */
+/** The product panel, the Packages panel, and the Settings panel, with the run area beside them when the port reads a part `constructs`. */
 const Content = ({ port, input, productViews, selection, onSelection, open, onOpen }: ContentProps) => {
   const constructs = usePart(port, 'constructs') as ConstructList | undefined
   const hasRun = constructs !== undefined
@@ -92,6 +93,7 @@ const Content = ({ port, input, productViews, selection, onSelection, open, onOp
           onOpen={onOpen}
         />
         <PackagesTool port={port} input={input} />
+        <SettingsTool />
       </main>
     )
   }
@@ -107,6 +109,7 @@ const Content = ({ port, input, productViews, selection, onSelection, open, onOp
         onOpen={onOpen}
       />
       <PackagesTool port={port} input={input} />
+      <SettingsTool />
     </div>
   )
   const run = (

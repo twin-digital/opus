@@ -166,7 +166,19 @@ describe('the container diagram', () => {
     for (const name of ['Agent process', 'Agent reaper']) {
       expect(svg).toContain(`>${name}</text>`)
     }
-    expect(svg).toContain('Wishem has thirty-three containers.')
+    expect(svg).toContain('Wishem has thirty-four containers.')
+  })
+
+  it('shows the secret store and its two relationships', () => {
+    expect(svg).toContain('>Secret store</text>')
+    expect(svg).toContain('the secrets')
+    expect(svg).toContain('Edits')
+  })
+
+  it('has an entity diagram of the secret store', () => {
+    const entities = readFileSync(join(architectureFolder, 'entities-secret-store-light.svg'), 'utf8')
+    expect(entities).toContain('>Secret</text>')
+    expect(entities).toContain('>name</text>')
   })
 
   it('shows the Godot export container and the command process that exports', () => {
@@ -187,6 +199,7 @@ describe('the container diagram', () => {
       'Package: construct-manager',
       'Package: construct-manager',
       'Package: construct-manager',
+      'Package: host-nodejs',
       'Package: host-nodejs',
       'Package: pixi-page',
       'Package: pixi-page',

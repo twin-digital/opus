@@ -21,6 +21,7 @@ export type {
   ScriptSource,
 } from './types.js'
 export { SCRIPT_RESERVED_PROP_NAMES, parseScriptSidecar } from './sidecar.js'
+export { MAX_SECRETS, parseSecretNames } from './secret-names.js'
 export { checkScripts } from './check.js'
 export type { CheckScriptsOptions } from './check.js'
 export { changedScripts } from './script-set.js'
