@@ -7,17 +7,36 @@ import {
   readdirSync,
   readFileSync,
   rmSync,
+  utimesSync,
   writeFileSync,
 } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-import setupTmpGuard from './tmp-guard.js'
+import setupTmpGuard, { PID_FILE } from './tmp-guard.js'
+
+// readdir gives the names in descending order, so only an explicit sort gives the ascending order
+vi.mock('node:fs', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('node:fs')>()
+  return {
+    ...actual,
+    readdirSync: (dir: string) => actual.readdirSync(dir).sort().reverse(),
+  }
+})
 
 const VARS = ['TMPDIR', 'TEMP', 'TMP', 'VITEST_TMP_STRICT'] as const
+
+/** The folder of the guard under test; fails when `TMPDIR` is not set. */
+const guardFolder = (): string => {
+  const folder = process.env.TMPDIR
+  if (folder === undefined) {
+    throw new Error('TMPDIR is not set')
+  }
+  return folder
+}
 
 describe('tmp guard', () => {
   const saved: Record<string, string | undefined> = {}
@@ -31,6 +50,10 @@ describe('tmp guard', () => {
       saved[name] = process.env[name]
     }
     delete process.env.VITEST_TMP_STRICT
+    // each test has its own base folder
+    const base = mkdtempSync(path.join(tmpdir(), 'tmp-guard-test-'))
+    cleanup.push(base)
+    process.env.TMPDIR = base
   })
 
   afterEach(() => {
@@ -49,11 +72,12 @@ describe('tmp guard', () => {
 
   it('points TMPDIR, TEMP and TMP at a fresh empty folder', () => {
     const teardown = setupTmpGuard()
-    const folder = process.env.TMPDIR ?? ''
+    const folder = guardFolder()
     cleanup.push(folder)
 
     expect(existsSync(folder)).toBe(true)
-    expect(readdirSync(folder)).toEqual([])
+    expect(readdirSync(folder)).toEqual([PID_FILE])
+    expect(readFileSync(path.join(folder, PID_FILE), 'utf8')).toBe(String(process.pid))
     expect(process.env.TEMP).toBe(folder)
     expect(process.env.TMP).toBe(folder)
     expect(tmpdir()).toBe(folder)
@@ -62,7 +86,7 @@ describe('tmp guard', () => {
 
   it('removes the folder at teardown', () => {
     const teardown = setupTmpGuard()
-    const folder = process.env.TMPDIR ?? ''
+    const folder = guardFolder()
     mkdirSync(path.join(folder, 'leftover', 'deep'), { recursive: true })
     writeFileSync(path.join(folder, 'leftover', 'deep', 'a.txt'), 'a')
 
@@ -73,7 +97,7 @@ describe('tmp guard', () => {
 
   it('removes a folder that holds read-only files and folders', () => {
     const teardown = setupTmpGuard()
-    const folder = process.env.TMPDIR ?? ''
+    const folder = guardFolder()
     const inner = path.join(folder, 'product', 'definitions')
     mkdirSync(inner, { recursive: true })
     const file = path.join(inner, 'a.json')
@@ -88,7 +112,7 @@ describe('tmp guard', () => {
 
   it('does not fail in the default mode when the run leaves entries', () => {
     const teardown = setupTmpGuard()
-    mkdirSync(path.join(process.env.TMPDIR ?? '', 'leftover'))
+    mkdirSync(path.join(guardFolder(), 'leftover'))
 
     expect(() => {
       teardown()
@@ -98,20 +122,20 @@ describe('tmp guard', () => {
   it('fails in strict mode with the list of the entries that the run left', () => {
     process.env.VITEST_TMP_STRICT = '1'
     const teardown = setupTmpGuard()
-    const folder = process.env.TMPDIR ?? ''
-    mkdirSync(path.join(folder, 'wishem-one-abc'))
-    writeFileSync(path.join(folder, 'two.txt'), 'x')
+    const folder = guardFolder()
+    mkdirSync(path.join(folder, 'b-entry'))
+    writeFileSync(path.join(folder, 'a-entry'), 'x')
 
     expect(() => {
       teardown()
-    }).toThrow(/two\.txt[\s\S]*wishem-one-abc/)
+    }).toThrow(/a-entry[\s\S]*b-entry/)
     expect(existsSync(folder)).toBe(false)
   })
 
   it('does not report the compile cache of Node.js in strict mode', () => {
     process.env.VITEST_TMP_STRICT = '1'
     const teardown = setupTmpGuard()
-    mkdirSync(path.join(process.env.TMPDIR ?? '', 'node-compile-cache'))
+    mkdirSync(path.join(guardFolder(), 'node-compile-cache'))
 
     expect(() => {
       teardown()
@@ -129,11 +153,121 @@ describe('tmp guard', () => {
 
   it('reads the strict mode from the provided project value', () => {
     const teardown = setupTmpGuard({ config: { provide: { tmpStrict: true } } })
-    mkdirSync(path.join(process.env.TMPDIR ?? '', 'leftover'))
+    mkdirSync(path.join(guardFolder(), 'leftover'))
 
     expect(() => {
       teardown()
     }).toThrow(/leftover/)
+  })
+
+  it('gives two guards at the same time different folders', () => {
+    const base = guardFolder()
+    const teardownOne = setupTmpGuard()
+    const one = guardFolder()
+    process.env.TMPDIR = base
+    const teardownTwo = setupTmpGuard()
+    const two = guardFolder()
+
+    expect(two).not.toBe(one)
+    teardownOne()
+    expect(existsSync(one)).toBe(false)
+    expect(existsSync(two)).toBe(true)
+    teardownTwo()
+  })
+
+  describe('signals', () => {
+    const counts = () => [process.listenerCount('SIGINT'), process.listenerCount('SIGTERM')]
+
+    it('removes the folder and exits with the code of the signal', () => {
+      const exit = vi.spyOn(process, 'exit').mockImplementation((() => undefined) as never)
+      try {
+        const before = counts()
+        setupTmpGuard()
+        const folder = guardFolder()
+        mkdirSync(path.join(folder, 'leftover'))
+        process.emit('SIGTERM')
+
+        expect(existsSync(folder)).toBe(false)
+        expect(exit).toHaveBeenCalledWith(143)
+        expect(counts()).toEqual(before)
+      } finally {
+        exit.mockRestore()
+      }
+    })
+
+    it('exits with 130 on SIGINT', () => {
+      const exit = vi.spyOn(process, 'exit').mockImplementation((() => undefined) as never)
+      try {
+        setupTmpGuard()
+        process.emit('SIGINT')
+
+        expect(exit).toHaveBeenCalledWith(130)
+      } finally {
+        exit.mockRestore()
+      }
+    })
+
+    it('removes its handlers at teardown', () => {
+      const before = counts()
+      setupTmpGuard()()
+
+      expect(counts()).toEqual(before)
+    })
+  })
+
+  describe('sweep of old folders', () => {
+    const HOUR = 60 * 60 * 1000
+
+    const makeOld = (name: string, pid: number | undefined, ageMs: number) => {
+      const folder = path.join(guardFolder(), name)
+      mkdirSync(folder)
+      if (pid !== undefined) {
+        writeFileSync(path.join(folder, PID_FILE), String(pid))
+      }
+      const when = new Date(Date.now() - ageMs)
+      utimesSync(folder, when, when)
+      return folder
+    }
+
+    const sweep = (alive: number[]) => {
+      const teardown = setupTmpGuard(undefined, { isAlive: (pid) => alive.includes(pid) })
+      teardown()
+    }
+
+    it('removes an old folder whose process does not run', () => {
+      const old = makeOld('vitest-run-dead', 4242, 2 * HOUR)
+      sweep([])
+
+      expect(existsSync(old)).toBe(false)
+    })
+
+    it('keeps an old folder whose process runs', () => {
+      const old = makeOld('vitest-run-live', 4242, 2 * HOUR)
+      sweep([4242])
+
+      expect(existsSync(old)).toBe(true)
+    })
+
+    it('keeps an old folder with no PID file', () => {
+      const old = makeOld('vitest-run-nopid', undefined, 2 * HOUR)
+      sweep([])
+
+      expect(existsSync(old)).toBe(true)
+    })
+
+    it('keeps a folder younger than 1 hour', () => {
+      const young = makeOld('vitest-run-young', 4242, HOUR / 2)
+      sweep([])
+
+      expect(existsSync(young)).toBe(true)
+    })
+
+    it('keeps a folder that does not have the name of a run folder', () => {
+      const other = makeOld('other-dir', 4242, 2 * HOUR)
+      sweep([])
+
+      expect(existsSync(other)).toBe(true)
+    })
   })
 
   describe('in a vitest run', () => {
