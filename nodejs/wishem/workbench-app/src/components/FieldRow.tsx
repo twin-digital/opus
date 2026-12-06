@@ -1,9 +1,9 @@
-import { useEffect, useId, useLayoutEffect, useRef, useState, type KeyboardEvent } from 'react'
+import { Fragment, useEffect, useId, useLayoutEffect, useRef, useState, type KeyboardEvent } from 'react'
 import { Button } from './Button.js'
 import type { AssetOption } from './asset-list-field.js'
 import { shortId } from './entity-name.js'
 import { Thumbnail } from './Thumbnail.js'
-import type { FieldDefinition, FieldValue, Id } from '@thrashplay/wishem-core'
+import type { FieldDefinition, FieldValue, Id, ImageItem } from '@thrashplay/wishem-core'
 
 export type ChangeOutcome = { saved: true } | { saved: false; reason: string }
 
@@ -52,10 +52,12 @@ export interface FieldRowProps {
    * The state of the value of a `component` field and of an `asset` field.
    */
   reference?: ReferenceState
-  /** The assets that an `asset-list` field can name, and the text and the image of each item. */
+  /** The assets that an `asset-list` field can name, and the text and the image of each item. For an `image-list` field, the assets that give the text of a candidate. */
   assets?: readonly AssetOption[]
-  /** The address of the bytes of a hash, for the thumbnails of an `asset-list` field. */
+  /** The address of the bytes of a hash, for the thumbnails of an `asset-list` field and an `image-list` field. */
   bytesUrl?: (hash: string) => string
+  /** The first state of the thumbnail of each image of an `image-list` field, by hash. For a specimen only. */
+  imageStates?: Readonly<Record<string, 'loading' | 'not-shown' | 'held'>>
   /** With no value, the control is disabled. */
   onChange?: (value: FieldValue) => Promise<ChangeOutcome>
   /** The changes of a `reference-list` field and of an `asset-list` field. With no value, the list control is disabled. */
@@ -83,6 +85,9 @@ const noBytes = (): string => {
   throw new Error('No address for the bytes.')
 }
 
+/** The text of a scalar value; a list has no text. */
+const textOf = (value: FieldValue): string => (typeof value === 'object' ? '' : String(value))
+
 /** The name and the short ID of an option text such as `Card · e_2a3b4c5d`. */
 const splitText = (text: string) => {
   const cut = text.lastIndexOf(' · ')
@@ -97,6 +102,7 @@ export const FieldRow = ({
   groups = [],
   assets = [],
   bytesUrl,
+  imageStates,
   reference,
   onChange,
   onListChange,
@@ -208,7 +214,7 @@ export const FieldRow = ({
       send(number)
       return
     }
-    if (text === (value === undefined ? '' : String(value))) {
+    if (text === (value === undefined ? '' : textOf(value))) {
       end()
       return
     }
@@ -223,7 +229,7 @@ export const FieldRow = ({
       end()
       return
     }
-    setDraft(typeof next === 'boolean' ? next : String(next))
+    setDraft(typeof next === 'boolean' ? next : textOf(next))
     send(next)
   }
 
@@ -233,6 +239,7 @@ export const FieldRow = ({
   const disabled = !onChange || saving
   const items = Array.isArray(value) ? (value as readonly Id[]) : []
   const isAssets = field.type === 'asset-list'
+  const isImages = field.type === 'image-list'
   const isList = isAssets || field.type === 'reference-list'
   const choices: readonly ReferenceOption[] = isAssets ? assets : options
   const available = choices.filter((option) => !items.includes(option.id))
@@ -289,7 +296,7 @@ export const FieldRow = ({
   const shownText =
     typeof draft === 'string' ? draft
     : value === undefined ? ''
-    : String(value)
+    : textOf(value)
 
   const onKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
     if (event.key === 'Enter' && !event.nativeEvent.isComposing) {
@@ -324,6 +331,68 @@ export const FieldRow = ({
         }}
         className='size-4 accent-maker focus-visible:outline-2 focus-visible:outline-accent'
       />
+    )
+  } else if (isImages) {
+    const pictures = Array.isArray(value) ? (value as readonly ImageItem[]) : []
+    control = (
+      <div className='min-w-0 flex-1'>
+        {value === undefined && (
+          <span className='font-mono text-label font-medium whitespace-nowrap text-fg-muted uppercase'>no value</span>
+        )}
+        {value !== undefined && pictures.length === 0 && (
+          <span className='font-mono text-label font-medium whitespace-nowrap text-fg-muted uppercase'>empty list</span>
+        )}
+        {pictures.length > 0 && (
+          <ol aria-labelledby={`${id}-label`} aria-busy={busy} className='grid list-decimal gap-2 pl-6'>
+            {pictures.map((picture, index) => {
+              const candidate =
+                picture.candidate === undefined ?
+                  undefined
+                : splitText(
+                    assets.find((option) => option.id === picture.candidate)?.text ?? shortId(picture.candidate),
+                  )
+              const notes = Object.entries(picture.notes).sort(([a], [b]) => a.localeCompare(b))
+              return (
+                <li key={`${index}:${picture.image}`} data-item className='min-w-0'>
+                  <div className='flex min-w-0 items-start gap-2'>
+                    <Thumbnail
+                      hash={picture.image}
+                      bytesUrl={bytesUrl ?? noBytes}
+                      initial={imageStates?.[picture.image]}
+                    />
+                    <div className='grid min-w-0 gap-1'>
+                      <span className='flex min-w-0 flex-wrap items-baseline gap-x-2'>
+                        {candidate === undefined ?
+                          <span className='text-ui text-fg-muted'>no candidate</span>
+                        : <>
+                            <span className='min-w-0 text-ui break-words text-fg'>{candidate.name}</span>
+                            {candidate.short !== '' && (
+                              <span className='font-mono text-label font-medium text-fg-muted uppercase'>
+                                {candidate.short}
+                              </span>
+                            )}
+                          </>
+                        }
+                      </span>
+                      {notes.length === 0 ?
+                        <span className='text-ui text-fg-muted'>no notes</span>
+                      : <dl className='grid gap-x-2 @lg:grid-cols-[auto_minmax(0,1fr)]'>
+                          {notes.map(([name, note]) => (
+                            <Fragment key={name}>
+                              <dt className='font-mono text-label font-medium text-fg-muted uppercase'>{name}</dt>
+                              <dd className='min-w-0 text-ui break-words text-fg'>{String(note)}</dd>
+                            </Fragment>
+                          ))}
+                        </dl>
+                      }
+                    </div>
+                  </div>
+                </li>
+              )
+            })}
+          </ol>
+        )}
+      </div>
     )
   } else if (isList) {
     const listDisabled = !onListChange || saving
@@ -524,11 +593,17 @@ export const FieldRow = ({
   return (
     <div className='@container'>
       <div className='grid grid-cols-[auto_1fr] items-center gap-x-3 gap-y-1 px-4 py-2 @lg:grid-cols-[8rem_5rem_minmax(0,1fr)]'>
-        <label id={`${id}-label`} htmlFor={isList ? undefined : id} className='min-w-0 text-ui break-words text-fg'>
+        <label
+          id={`${id}-label`}
+          htmlFor={isList || isImages ? undefined : id}
+          className='min-w-0 text-ui break-words text-fg'
+        >
           {field.label}
         </label>
         <span className='font-mono text-label font-medium text-fg-muted uppercase'>{field.type}</span>
-        <div className={`col-span-2 flex min-w-0 gap-3 @lg:col-span-1 ${isList ? 'items-start' : 'items-center'}`}>
+        <div
+          className={`col-span-2 flex min-w-0 gap-3 @lg:col-span-1 ${isList || isImages ? 'items-start' : 'items-center'}`}
+        >
           {control}
           <span className='shrink-0'>
             <Button
@@ -541,7 +616,7 @@ export const FieldRow = ({
             </Button>
           </span>
           {saving && <span className='font-mono text-label font-medium text-fg-muted uppercase'>Saving</span>}
-          {value === undefined && !saving && field.type !== 'reference' && !isList && (
+          {value === undefined && !saving && field.type !== 'reference' && !isList && !isImages && (
             <span className='font-mono text-label font-medium whitespace-nowrap text-fg-muted uppercase'>no value</span>
           )}
         </div>
