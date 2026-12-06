@@ -421,6 +421,13 @@ describe('ComponentTypePanel secrets', () => {
     expect(pageDump(view.container)).not.toContain('fake-key')
   })
 
+  it('keeps the empty status region in the row, not hidden', () => {
+    draw()
+    const region = row().querySelector('[role="status"]')
+    expect(region).not.toBeNull()
+    expect(region?.className).not.toMatch(/hidden/)
+  })
+
   it('shows a refusal under the field and keeps the text', async () => {
     const onSaveKey = vi.fn().mockResolvedValue({
       ok: false,

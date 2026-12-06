@@ -1,10 +1,10 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 880 2054" width="880" height="2054" role="img" aria-labelledby="title desc">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 896 2054" width="896" height="2054" role="img" aria-labelledby="title desc">
 <title id="title">Component diagram: the page of the workbench</title>
 <desc id="desc">The page has twelve components. The client of the hub connects to the workbench process through the link, with an output subsystem and an input subsystem. The renderer reads the part store from the output port and sends inputs through the input port. It finds the view in the table of views, and mounts it with props. A view sends an input through the prop wishem. The table collects the views and reads the sidecars. The product panel reads the part product or the part store, as its select Model gives, and sends the field inputs and the enabled inputs to the store of that part (product/&lt;operation&gt; or store/&lt;operation&gt;). It also shows the assets of that model, gets their thumbnails from the address of the page, posts dropped and selected PNG files to the workbench process at /import, and sends product/add-asset through the input port. The run controls read the part constructs and send the controls through the same ports, and read the part time of the stage. The stage connects to the product construct through the workbench process, with its own link, and mounts the views of the product. The Settings panel gets the names of the secrets from the workbench process, and sets and removes a secret, through HTTP. It never shows a value. The views, the product panel, the run controls, the stage, the Packages panel, and the Settings panel draw with the catalog.</desc>
 <defs><filter id="shadow" x="-10%" y="-10%" width="120%" height="130%"><feDropShadow dx="0" dy="1" stdDeviation="2" flood-color="#17172a" flood-opacity="0.12"/></filter></defs>
-<rect width="880" height="2054" fill="#f7f7fa"/>
+<rect width="896" height="2054" fill="#f7f7fa"/>
 <text x="24" y="36" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif" font-weight="600" font-size="18" fill="#1c1c2e" text-anchor="start">Component diagram: the page of the workbench</text>
-<rect x="24" y="244" width="832" height="1706" rx="14" fill="#eaecf2" stroke="#c4c4cf" stroke-width="1.5" stroke-dasharray="7 5"/>
+<rect x="24" y="244" width="848" height="1706" rx="14" fill="#eaecf2" stroke="#c4c4cf" stroke-width="1.5" stroke-dasharray="7 5"/>
 <text x="40" y="270" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif" font-weight="600" font-size="12" fill="#5b5b70" text-anchor="start">Page [Container: React, web browser]</text>
 <rect x="582" y="64" width="250" height="104" rx="14" fill="#ffffff" stroke="#c4c4cf" filter="url(#shadow)"/>
 <text x="707" y="88.5" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif" font-weight="600" font-size="15" fill="#1c1c2e" text-anchor="middle">Workbench process</text>
@@ -152,7 +152,7 @@
 <polygon points="582,1230 571,1235.5 571,1224.5" fill="#85859a" stroke="#85859a" stroke-width="1" stroke-linejoin="round"/>
 <rect x="443" y="1218" width="94" height="24" rx="12" fill="#ffffff" stroke="#85859a"/>
 <text x="490" y="1234.5" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif" font-weight="500" font-size="12" fill="#5b5b70" text-anchor="middle">Draws with</text>
-<path d="M640 1816 L640 1778 Q640 1768 650 1768 L842 1768 Q852 1768 852 1758 L852 145 Q852 140 847 140 L842 140" fill="none" stroke="#85859a" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M640 1816 L640 1778 Q640 1768 650 1768 L852 1768 Q862 1768 862 1758 L862 150 Q862 140 852 140 L842 140" fill="none" stroke="#85859a" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
 <polygon points="832,140 843,134.5 843,145.5" fill="#85859a" stroke="#85859a" stroke-width="1" stroke-linejoin="round"/>
 <rect x="677.4" y="1740.5" width="137.2" height="55" rx="12" fill="#ffffff" stroke="#85859a"/>
 <text x="746" y="1757.5" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif" font-weight="500" font-size="12" fill="#5b5b70" text-anchor="middle">Gets the names,</text>
@@ -174,7 +174,7 @@
 <polygon points="186,816 180.5,805 191.5,805" fill="#85859a" stroke="#85859a" stroke-width="1" stroke-linejoin="round"/>
 <rect x="146.2" y="756" width="79.6" height="24" rx="12" fill="#ffffff" stroke="#85859a"/>
 <text x="186" y="772.5" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif" font-weight="500" font-size="12" fill="#5b5b70" text-anchor="middle">Collects</text>
-<rect x="24" y="1986" width="832" height="44" rx="12" fill="#ffffff" stroke="#c4c4cf"/>
+<rect x="24" y="1986" width="848" height="44" rx="12" fill="#ffffff" stroke="#c4c4cf"/>
 <text x="40" y="2012.5" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif" font-weight="600" font-size="12" fill="#3f5682" text-anchor="start">Legend</text>
 <rect x="100.64" y="2000" width="26" height="16" rx="5" fill="#ffffff" stroke="#c4c4cf"/>
 <text x="134.64" y="2012.5" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif" font-weight="400" font-size="12" fill="#5b5b70" text-anchor="start">Container</text>

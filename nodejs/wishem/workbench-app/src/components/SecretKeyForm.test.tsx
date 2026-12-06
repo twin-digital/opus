@@ -87,4 +87,19 @@ describe('SecretKeyForm', () => {
     pressKey(inputOf(view.container, 'Key of fake-image') as HTMLInputElement, 'Escape')
     expect(onCancel).toHaveBeenCalledTimes(2)
   })
+
+  it('calls Cancel on Escape from each control of the form', () => {
+    const onCancel = vi.fn()
+    draw({ onCancel })
+    pressKey(inputOf(view.container, 'Key of fake-image') as HTMLInputElement, 'Escape')
+    pressKey(buttonOf(view.container, 'Save key of fake-image') as HTMLElement, 'Escape')
+    pressKey(buttonOf(view.container, 'Cancel') as HTMLElement, 'Escape')
+    expect(onCancel).toHaveBeenCalledTimes(3)
+  })
+
+  it('does nothing on Escape without a Cancel handler', () => {
+    draw()
+    pressKey(buttonOf(view.container, 'Save key of fake-image') as HTMLElement, 'Escape')
+    expect(view.container.querySelector('form')).not.toBeNull()
+  })
 })

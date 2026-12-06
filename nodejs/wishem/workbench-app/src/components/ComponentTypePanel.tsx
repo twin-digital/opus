@@ -190,7 +190,7 @@ const SecretsRow = ({ secrets, problem, stored, onSaveKey }: SecretsRowProps) =>
           })}
         </ul>
       )}
-      <div role='status' className='text-small text-fg-muted empty:hidden'>
+      <div role='status' className='text-small text-fg-muted empty:sr-only'>
         {saved}
       </div>
     </div>

@@ -7,7 +7,7 @@ import { color, Panel as TypePanel } from './ComponentTypePanelSpecimens.js'
 
 const noop = () => undefined
 
-const FILE = '/home/designer/.wishem/secrets.json'
+const FILE = '/home/designer/.config/wishem/secrets.json'
 const NAMES = ['fake-image', 'retro-diffusion']
 const SHORT_VALUE = 'A secret value has 8 to 4096 characters and no line break or control character.'
 const FAKE_VALUE = 'fake-key-5f2c'
@@ -92,7 +92,7 @@ export const SecretsSpecimens = () => (
       <Settings
         status='error'
         names={[]}
-        error='The secret store /home/designer/.wishem/secrets.json is not correct: the text is not valid JSON.'
+        error='The secret store /home/designer/.config/wishem/secrets.json is not correct: the text is not valid JSON.'
       />
     </Specimen>
     <Specimen label='Settings panel, narrow'>
@@ -115,7 +115,8 @@ export const SecretsSpecimens = () => (
         storedSecrets={{
           status: 'error',
           names: [],
-          error: 'The secret store /home/designer/.wishem/secrets.json is not correct: the text is not valid JSON.',
+          error:
+            'The secret store /home/designer/.config/wishem/secrets.json is not correct: the text is not valid JSON.',
         }}
       />
     </Specimen>

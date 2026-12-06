@@ -19,7 +19,7 @@ export interface SecretKeyFormProps {
   onChange: (value: string) => void
   onSubmit: () => void
   /**
-   * With a handler, the form shows `Cancel`, and Escape in the field calls it.
+   * With a handler, the form shows `Cancel`, and Escape in any control of the form calls it.
    */
   onCancel?: () => void
   /**
@@ -53,11 +53,14 @@ export const SecretKeyForm = ({
       onSubmit()
     }
   }
-  const onKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
+  const onEnter = (event: KeyboardEvent<HTMLInputElement>) => {
     if (event.key === 'Enter' && !event.nativeEvent.isComposing) {
       event.preventDefault()
       send()
-    } else if (event.key === 'Escape' && onCancel !== undefined) {
+    }
+  }
+  const onEscape = (event: KeyboardEvent<HTMLFormElement>) => {
+    if (event.key === 'Escape' && onCancel !== undefined) {
       event.preventDefault()
       onCancel()
     }
@@ -66,6 +69,7 @@ export const SecretKeyForm = ({
     <form
       noValidate
       className='grid gap-2'
+      onKeyDown={onEscape}
       onSubmit={(event) => {
         event.preventDefault()
         send()
@@ -80,7 +84,7 @@ export const SecretKeyForm = ({
           value={value}
           invalid={hasError}
           aria-describedby={hasError ? errorId : undefined}
-          onKeyDown={onKeyDown}
+          onKeyDown={onEnter}
           onChange={(event) => {
             onChange(event.target.value)
           }}

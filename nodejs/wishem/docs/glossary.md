@@ -132,11 +132,11 @@ Terms in each group are in alphabetical order.
 
 **Rewind**: To return a construct to an earlier point in its record. A rewind is the input `hub/rewind` with the target sequence number, and its hub event is `applied`. The hub restores the last checkpoint at or before the target and applies the record from there (**Proposed**).
 
+**Script** (**Agreed**, #839): The code part of a behavior: a code file and a sidecar, attached to a component type, with one handler for each event that it listens for. The prompt stays the source of a behavior that the agent writes. A handler also reads the target of a reference with `ref(name)`. The workbench construct also has scripts (the workbench scripts). They run in the workbench script process.
+
 **Secret** (**Proposed**, #950): A key that a script needs, for example the key of an image service. The sidecar of the script declares its name in the key `secrets`. The value is only in the secret store. No model, record, joined state, route answer, or file of a project holds it.
 
 **Secret store** (**Proposed**, #950): The file of a user that holds the values of the secrets, with the mode 0600 in a folder with the mode 0700. It is outside each project. The package `host-nodejs` provides it (`createSecretStore`, `secretStoreFile`). The page gets only the names, through the routes `/@wishem/secrets`.
-
-**Script** (**Agreed**, #839): The code part of a behavior: a code file and a sidecar, attached to a component type, with one handler for each event that it listens for. The prompt stays the source of a behavior that the agent writes. A handler also reads the target of a reference with `ref(name)`. The workbench construct also has scripts (the workbench scripts). They run in the workbench script process.
 
 **Snapshot**: The state of one model subsystem, saved as data. A model library that holds its own state makes a snapshot and restores it.
 

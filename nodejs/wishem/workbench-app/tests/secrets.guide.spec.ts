@@ -3,7 +3,7 @@ import { expect as baseExpect, test, type Locator, type Page } from '@playwright
 import { readFileSync, writeFileSync } from 'node:fs'
 
 // Steps 2 to 8 of "The test guide" of the change 950 (secrets), with the server `--secrets` (its own secret store),
-// the axe check, and a check of both panels at 320 by 720 pixels. The hand edits write the file of the store from the
+// the axe check, and a check of both panels and of the type panel with a missing key at 320 by 720 pixels. The hand edits write the file of the store from the
 // test and then send the `focus` event. The values are fake keys.
 // The load of the page has the limit LOAD_MS (30 s, expected 5 s). Each of the fourteen waits for a state has the
 // limit STATE_MS (10 s, expected under 1 s). The sum is 30 + 14 x 10 = 170 s, and the limit of the test is 240 s. A
@@ -154,5 +154,22 @@ test('both panels need no horizontal scroll at 320 by 720 pixels', async ({ page
   await now(secretsRow(page)).toContainText('Stored')
   const rowScroll = await typePanel(page).evaluate((element) => element.scrollWidth - element.clientWidth)
   expect(rowScroll).toBeLessThanOrEqual(0)
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0)
+})
+
+test('the type panel with a missing key needs no horizontal scroll at 320 by 720 pixels', async ({ page }) => {
+  test.setTimeout(60_000)
+  const file = await fileOfStore()
+  writeFileSync(file, JSON.stringify({ version: 1, secrets: {} }))
+  await page.setViewportSize({ width: 320, height: 720 })
+  await page.goto('/', { timeout: LOAD_MS })
+  await openTypePanel(page)
+  await expect(secretsRow(page)).toContainText('Needs a key')
+  const field = typePanel(page).getByLabel('Key of fake-image', { exact: true })
+  await now(field).toBeVisible()
+  await now(typePanel(page).getByRole('button', { name: 'Save key of fake-image' })).toBeVisible()
+  await field.fill(`${THIRD}${THIRD}${THIRD}`)
+  const panelScroll = await typePanel(page).evaluate((element) => element.scrollWidth - element.clientWidth)
+  expect(panelScroll).toBeLessThanOrEqual(0)
   expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0)
 })

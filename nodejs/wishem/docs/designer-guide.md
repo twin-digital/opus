@@ -379,7 +379,7 @@ You can edit the file of the store in a text editor. The page reads the file aga
 
 ### A built game
 
-A built game reads the secret store of the user who runs it. On a computer whose store does not hold the key, a task that declares the secret fails with `The secret "<name>" is not in the secret store.`
+A built game reads the secret store of the user who runs it.
 
 ## Packages
 

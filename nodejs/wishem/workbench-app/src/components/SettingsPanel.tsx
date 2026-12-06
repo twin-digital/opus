@@ -72,7 +72,7 @@ export const SettingsPanel = ({
     : undefined
   return (
     <Panel title='Settings'>
-      <div role='status' className='text-small break-words text-fg-muted empty:hidden'>
+      <div role='status' className='text-small break-words text-fg-muted empty:sr-only'>
         {notice}
       </div>
       <SecretList

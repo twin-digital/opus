@@ -63,6 +63,13 @@ describe('SettingsPanel', () => {
     expect(view.container.querySelector('[role="status"]')?.textContent).toBe('The key of fake-image is saved.')
   })
 
+  it('keeps the empty status region in the page, not hidden', () => {
+    draw()
+    const region = view.container.querySelector('[role="status"]')
+    expect(region).not.toBeNull()
+    expect(region?.className).not.toMatch(/hidden/)
+  })
+
   it('draws the form of Replace with the label and the button names', () => {
     draw({ replacing: { name: 'fake-image', value: '' } })
     const label = Array.from(view.container.querySelectorAll('label')).find(
@@ -76,6 +83,28 @@ describe('SettingsPanel', () => {
     draw({ checking: { name: 'fake-image', removing: false } })
     expect(text()).toContain('Remove the secret fake-image?')
     expect(view.container.querySelector('button[aria-label="Remove the secret fake-image"]')).not.toBeNull()
+  })
+
+  it('puts the controls in the focus order of the rows, with a form or a check below its row', () => {
+    draw({
+      replacing: { name: 'fake-image', value: '' },
+      checking: { name: 'retro-diffusion', removing: false },
+    })
+    const controls = Array.from(
+      view.container.querySelectorAll<HTMLElement>('button, input, textarea, select, a[href]'),
+    )
+    expect(controls.every((element) => element.tabIndex === 0)).toBe(true)
+    expect(controls.map((element) => element.getAttribute('aria-label') ?? element.textContent)).toEqual([
+      'Replace fake-image',
+      'Remove fake-image',
+      '',
+      'Save key of fake-image',
+      'Cancel',
+      'Replace retro-diffusion',
+      'Remove retro-diffusion',
+      'Cancel',
+      'Remove the secret retro-diffusion',
+    ])
   })
 
   it('calls onReplace and onRemove with the name', () => {

@@ -2156,7 +2156,7 @@ const P_RUN_Y = 302
 const P_BELOW_RENDERER = P_ROW(2) + CARD_H
 const P_MID = (n) => P_ROW(n) + CARD_H / 2
 // The lane of the Settings panel to the workbench process: right of the cards, left of the boundary.
-const P_SETTINGS_LANE_X = 852
+const P_SETTINGS_LANE_X = 862
 const P_SETTINGS_CATALOG_X = 562
 const P_LEGEND_Y = P_ROW(8) + CARD_H + 66
 
@@ -2165,7 +2165,7 @@ const componentsPage = {
   title: 'Component diagram: the page of the workbench',
   description:
     'The page has twelve components. The client of the hub connects to the workbench process through the link, with an output subsystem and an input subsystem. The renderer reads the part store from the output port and sends inputs through the input port. It finds the view in the table of views, and mounts it with props. A view sends an input through the prop wishem. The table collects the views and reads the sidecars. The product panel reads the part product or the part store, as its select Model gives, and sends the field inputs and the enabled inputs to the store of that part (product/<operation> or store/<operation>). It also shows the assets of that model, gets their thumbnails from the address of the page, posts dropped and selected PNG files to the workbench process at /import, and sends product/add-asset through the input port. The run controls read the part constructs and send the controls through the same ports, and read the part time of the stage. The stage connects to the product construct through the workbench process, with its own link, and mounts the views of the product. The Settings panel gets the names of the secrets from the workbench process, and sets and removes a secret, through HTTP. It never shows a value. The views, the product panel, the run controls, the stage, the Packages panel, and the Settings panel draw with the catalog.',
-  width: WIDTH_PX,
+  width: WIDTH_PX + 16,
   height: P_LEGEND_Y + LEGEND_H + 24,
   items: [
     pProcess,
@@ -2173,7 +2173,7 @@ const componentsPage = {
       kind: 'group',
       x: 24,
       y: 244,
-      w: 832,
+      w: 848,
       h: P_ROW(8) + CARD_H + 30 - 244,
       label: 'Page [Container: React, web browser]',
     },
@@ -2300,7 +2300,7 @@ const componentsPage = {
       kind: 'legend',
       x: 24,
       y: P_LEGEND_Y,
-      w: 832,
+      w: 848,
       entries: [
         ['container', 'Container'],
         ['component', 'Component'],
