@@ -6,9 +6,6 @@ import { WishTurn, type WishTurnProps } from './WishTurn.js'
 const HTML =
   '<img src=x onerror="window.injected=1"><script>window.injected=2</script> **bold** <a href="https://example.com">link</a>'
 
-const ALLOWED_TAGS = new Set(['DIV', 'P', 'SPAN', 'OL', 'UL', 'LI'])
-const FORBIDDEN_TAGS = ['img', 'script', 'a', 'strong', 'em', 'b']
-
 const base: WishTurnProps = {
   wish: 'make the color fill flicker',
   status: 'done',
@@ -72,12 +69,12 @@ describe('WishTurn', () => {
   describe('a reply with an answer', () => {
     it('shows the text, the tagged changes, and the assumptions', () => {
       draw({ answer: ANSWER, changes: 1 })
-      expect(byText(ANSWER.text)?.className).toContain('text-spirit-text')
+      expect(byText(ANSWER.text)?.parentElement?.className).toContain('text-spirit-text')
       const change = byText('The script Color picks a warm color two times a second.')
-      expect(change?.className).toContain('text-fg')
-      expect(change?.previousElementSibling?.textContent).toBe('game')
+      expect(change?.parentElement?.className).toContain('text-fg')
+      expect(change?.closest('li')?.firstElementChild?.textContent).toBe('game')
       expect(byText('Assumptions')).toBeDefined()
-      expect(byText('Two times a second.')?.className).toContain('text-spirit-text')
+      expect(byText('Two times a second.')?.parentElement?.className).toContain('text-spirit-text')
       expect(text()).not.toContain('The agent did not tag its changes.')
     })
 
@@ -85,7 +82,7 @@ describe('WishTurn', () => {
       draw({
         answer: { text: 'Done.', changes: [{ target: 'workbench', text: 'The title is new.' }], assumptions: [] },
       })
-      expect(byText('The title is new.')?.previousElementSibling?.textContent).toBe('workbench')
+      expect(byText('The title is new.')?.closest('li')?.firstElementChild?.textContent).toBe('workbench')
     })
 
     it('shows no label with no assumption', () => {
@@ -102,7 +99,7 @@ describe('WishTurn', () => {
   describe('a reply with no answer', () => {
     it('shows the reply and says that it has no tags when it has changes', () => {
       draw({ reply: 'Done.', changes: 2 })
-      expect(byText('Done.')?.className).toContain('text-spirit-text')
+      expect(byText('Done.')?.parentElement?.className).toContain('text-spirit-text')
       expect(byText('The agent did not tag its changes.')?.className).toContain('text-fg-muted')
     })
 
@@ -163,7 +160,50 @@ describe('WishTurn', () => {
     })
   })
 
-  describe('plain text', () => {
+  describe('the text of the agent', () => {
+    const MARKDOWN = 'A **strong** word:\n\n- `one`\n- two'
+
+    const expectFormatted = (scope: ParentNode) => {
+      expect(scope.querySelector('strong')?.textContent).toBe('strong')
+      expect(scope.querySelector('code')?.textContent).toBe('one')
+      expect(scope.querySelectorAll('ul > li')).toHaveLength(2)
+      expect(scope.textContent).not.toMatch(/[*`]|- /)
+    }
+
+    it('shows the reply as formatted text', () => {
+      draw({ reply: MARKDOWN })
+      expectFormatted(view.container)
+    })
+
+    it('shows the text of the answer as formatted text', () => {
+      draw({ answer: { text: MARKDOWN, changes: [], assumptions: [] } })
+      expectFormatted(view.container)
+    })
+
+    it('shows the text of a change as formatted text, after its tag', () => {
+      draw({
+        changes: 1,
+        answer: { text: 'Done.', changes: [{ target: 'product', text: 'A **strong** word.' }], assumptions: [] },
+      })
+      const item = view.container.querySelector('ul > li')
+      expect(item?.querySelector('strong')?.textContent).toBe('strong')
+      expect(item?.firstElementChild?.textContent).toBe('game')
+    })
+
+    it('shows an assumption as formatted text', () => {
+      draw({ answer: { text: 'Done.', changes: [], assumptions: ['A **strong** word.'] } })
+      expect(view.container.querySelector('strong')?.textContent).toBe('strong')
+    })
+
+    it('shows the wish and the problem as plain text', () => {
+      draw({ wish: 'a **wish**', status: 'failed', problem: 'a **problem** with `code`' })
+      expect(view.container.querySelector('strong, code')).toBeNull()
+      expect(text()).toContain('a **wish**')
+      expect(text()).toContain('a **problem** with `code`')
+    })
+  })
+
+  describe('HTML in a text', () => {
     const everything: Partial<WishTurnProps> = {
       wish: HTML,
       status: 'done',
@@ -171,10 +211,8 @@ describe('WishTurn', () => {
       answer: { text: HTML, changes: [{ target: 'product', text: HTML }], assumptions: [HTML] },
     }
 
-    const expectPlain = () => {
-      const elements = Array.from(view.container.querySelectorAll('*'))
-      expect(elements.filter((element) => !ALLOWED_TAGS.has(element.tagName)).map((e) => e.tagName)).toEqual([])
-      for (const tag of FORBIDDEN_TAGS) {
+    const expectNoElementOfHtml = () => {
+      for (const tag of ['img', 'script', 'a', 'b']) {
         expect(view.container.querySelector(tag), tag).toBeNull()
       }
       expect(Object.hasOwn(window, 'injected')).toBe(false)
@@ -185,16 +223,22 @@ describe('WishTurn', () => {
       ['the reply', { wish: 'a wish', reply: HTML, changes: 1 }],
       ['the problem of a failure', { wish: 'a wish', status: 'failed' as const, problem: HTML }],
       ['the problem of a stop', { wish: 'a wish', status: 'stopped' as const, changes: 1, problem: HTML }],
-    ])('shows %s as text', (_name, props) => {
+    ])('shows %s with the HTML as text', (_name, props) => {
       draw(props)
-      expectPlain()
-      expect(view.container.textContent).toContain(HTML)
+      expectNoElementOfHtml()
+      expect(view.container.textContent).toContain('<img src=x onerror="window.injected=1"><script>')
+      expect(view.container.textContent).toContain('<a href="https://example.com">link</a>')
     })
 
-    it('shows the HTML text of the wish, the answer, a change, and an assumption with each character', () => {
+    it('shows the HTML of the wish, the answer, a change, and an assumption as text', () => {
       draw(everything)
-      const copies = view.container.textContent.split(HTML).length - 1
+      const copies = view.container.textContent.split('<script>window.injected=2</script>').length - 1
       expect(copies).toBe(4)
+    })
+
+    it('shows the Markdown mark of a text with HTML as formatted text', () => {
+      draw({ reply: HTML })
+      expect(view.container.querySelector('strong')?.textContent).toBe('bold')
     })
   })
 })

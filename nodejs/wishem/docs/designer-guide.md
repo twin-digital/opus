@@ -333,10 +333,10 @@ These files are code files:
 Some limits apply:
 
 - An undo restores no file of a sub-folder. It removes no file that was not state at that position. The terminal shows `wishem: <path> is not removed: it was not state at that position`.
-- For a very short time (about 0.06 ms, at most 5 ms), the path of a file that Wishem writes has no file. A program that opens the file then gets an error, and the program must tell you. Save the file again after an error.
+- A program that opens a file that Wishem writes gets the old file or the new file, never no file. When Wishem removes a file, the path has no file for a very short time (about 0.06 ms, at most 5 ms). A program that opens the file then gets an error, and the program must tell you. Save the file again after an error.
 - A program that keeps a file open and writes later writes to the replaced file, not to the path. When the model folder is on a different file system, Wishem copies the file. A text that a program writes through an open handle after the copy is lost.
 - When the file system of a folder has no hard links, the terminal shows `wishem: the folder <path> has no hard links, so a save at the moment of a write can be lost`. The line comes before the first write. Wishem keeps the text that it replaces.
-- When the workbench stops during a write, a file can be missing. At the next start, Wishem puts it back and prints `wishem: <path> was put back: a write of it did not end`. After a crash, start the workbench one time before you run `wishem build`.
+- When the workbench stops during the removal of a file, the file can be missing. At the next start, Wishem puts it back and prints `wishem: <path> was put back: a write of it did not end`. After a crash, start the workbench one time before you run `wishem build`.
 - When the start of a product construct failed with edited code, a rewind restores the files. Press `Run` (`Stop`, then `Run`) after the rewind to run the restored code.
 - In an installed workbench (`wishem workbench`), Wishem writes nothing in the install. A save of a workbench view in the install is in the state, and an undo does not restore it. The terminal shows `wishem: the folder <path> is only read, so the state follows its files`.
 
@@ -554,9 +554,13 @@ wishem build --product product/model --product-scripts ./product/scripts \
   --product-views product/views/react --name my-game --out build/my-game --replace
 ```
 
-The command removes the archive and the files of the folder after the checks of the model and the product pass. A build that fails in a check keeps the earlier build. A build that fails later, for example in the bundle, leaves no earlier build.
+The command builds in the new folder `build/my-game.building`. When all steps pass, it moves the earlier build aside, moves the new build to `build/my-game`, and removes the earlier build. A build that fails in a check, in a bundle, in the load check, or in the export of the Godot pack removes `build/my-game.building` and keeps the earlier build in place, unchanged. A stop of the command (for example Ctrl+C) can leave `build/my-game.building`. The next build removes it. A stop in the swap can leave the earlier build at `build/my-game.earlier`. The next build moves it back to `build/my-game` before it does anything else. A build without `--replace` then stops with `wishem: <path> exists`. The command removes `build/my-game.building` and `build/my-game.earlier` only when it made them. For a folder or an archive of yours at one of these names, it prints `wishem: <path> exists, so the build cannot use it. Select another --out.`, changes no file, and ends with exit code 1. The command refuses an input folder that is `build/my-game.building` or `build/my-game.earlier`.
 
-`--replace` removes a folder only when it is empty or holds `product.json` and `run.mjs`. For a different folder, the command changes no file, prints `wishem: <path> is not a Wishem build, so --replace does not remove it`, and ends with exit code 1. The command follows no link in the folder when it removes files. `--replace` also removes each file that you added to the folder. The command refuses `--replace` when an input folder (the model, the scripts, or the views) is in the `--out` folder, and when `--out` is a link.
+When a rename fails, the command moves the earlier build back, removes the new build, prints `wishem: the build did not replace <path>: <reason>` and `wishem: the earlier build is in place`, and ends with exit code 1. When the command cannot move the earlier build back, it prints `wishem: the earlier build is at <path>`. Rename that path to the `--out` folder.
+
+`--replace` removes a folder only when it is empty or holds `product.json` and `run.mjs`. For a different folder, the command changes no file, prints `wishem: <path> is not a Wishem build, so --replace does not remove it`, and ends with exit code 1. The command follows no link in the folder when it removes files. `--replace` also removes each file that you added to the folder. The command refuses `--replace` when an input folder (the model, the scripts, or the views) is in the `--out` folder.
+
+With or without `--replace`, the command refuses a build when `--out` is a link, and when `--out` is in an input folder. For `--out` in an input folder, the command prints `wishem: <out> is in <input>, so a build cannot write it. Select another --out.`, changes no file, and ends with exit code 1.
 
 ## Run a build
 

@@ -181,7 +181,8 @@ describe('replace-file', () => {
       expect(prepared.commit()).toEqual({ result: 'edit' })
       expect(read(target)).toBe('person text')
       expect(ino(target)).toBe(before)
-      expect(steps).toEqual(['start', 'moved', 'compared', 'back-linked'])
+      expect(steps).toEqual(['start', 'moved', 'compared'])
+      expect(names(code)).toEqual(['Color.ts'])
     })
 
     it('gives edit when the file is gone at the move', async () => {
@@ -192,11 +193,11 @@ describe('replace-file', () => {
       expect(names(code)).toEqual([])
     })
 
-    it('fails with nothing changed when the move fails with EBUSY', async () => {
+    it('fails with nothing changed when the rename of the new file fails with EBUSY', async () => {
       fs.writeFileSync(target, S)
       const before = ino(target)
       const prepared = await prepareChange({ target, text: N, expected: S, hardLinks: true })
-      failOn('renameSync', ([from]) => from === target, 'EBUSY')
+      failOn('renameSync', ([, to]) => to === target, 'EBUSY')
       const result = prepared.commit()
       expect(result.result).toBe('failed')
       expect((result.error as NodeJS.ErrnoException).code).toBe('EBUSY')
@@ -205,7 +206,7 @@ describe('replace-file', () => {
       expect(names(code)).toEqual(['Color.ts'])
     })
 
-    it('puts the file back and gives edit when the read of the moved file fails', async () => {
+    it('gives edit and keeps the file at the path when the read of the moved file fails', async () => {
       fs.writeFileSync(target, S)
       const prepared = await prepareChange({ target, text: N, expected: S, hardLinks: true })
       failOn('openSync', ([file]) => String(file).endsWith('.wishem-old'), 'EIO')
@@ -215,11 +216,11 @@ describe('replace-file', () => {
       expect(names(code)).toEqual(['Color.ts'])
     })
 
-    it('puts the old file back, with the same inode, when the link of the new file fails with ENOSPC', async () => {
+    it('fails with nothing changed when the link of the old file fails with ENOSPC', async () => {
       fs.writeFileSync(target, S)
       const before = ino(target)
       const prepared = await prepareChange({ target, text: N, expected: S, hardLinks: true })
-      failOn('linkSync', ([, to]) => to === target, 'ENOSPC')
+      failOn('linkSync', ([from]) => from === target, 'ENOSPC')
       const result = prepared.commit()
       expect(result.result).toBe('failed')
       expect((result.error as NodeJS.ErrnoException).code).toBe('ENOSPC')
@@ -228,16 +229,15 @@ describe('replace-file', () => {
       expect(names(code)).toEqual(['Color.ts'])
     })
 
-    it('gives done when the unlink of the temporary file fails', async () => {
-      fs.writeFileSync(target, S)
-      const prepared = await prepareChange({ target, text: N, expected: S, hardLinks: true })
+    it('gives done when the unlink of the temporary file of a new file fails', async () => {
+      const prepared = await prepareChange({ target, text: N, expected: undefined, hardLinks: true })
       failOn('unlinkSync', ([file]) => String(file).endsWith('.tmp'), 'EPERM')
       const result = prepared.commit()
       expect(result.result).toBe('done')
       expect(read(target)).toBe(N)
     })
 
-    it('writes with a rename after an lstat when there are no hard links', async () => {
+    it('copies the old file and renames the new file over the path when there are no hard links', async () => {
       fs.writeFileSync(target, S)
       const link = vi.spyOn(fs, 'linkSync')
       const prepared = await prepareChange({ target, text: N, expected: S, hardLinks: false })

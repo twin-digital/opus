@@ -65,7 +65,7 @@ The command makes a product build of the model folder `--product`: the folder `-
 - `--product-views` is a folder of React views with sidecars. `--godot-views` is a folder of Godot views. The second option needs Docker.
 - `--name` is the name of the product. The default is the base name of `--out`.
 - `--step-ms` is the step of the clock in milliseconds. The default is 50.
-- `--replace` replaces an earlier build. After the checks pass, the command removes `<out>.tar.gz` and the files of `--out`, and then writes the new build. It removes the files of `--out` only when the folder is empty or holds `product.json` and `run.mjs`. It follows no link.
+- `--replace` replaces an earlier build. The command writes the new build to `<out>.building`. When all steps pass, it moves the earlier build to `<out>.earlier`, moves the new build to `--out`, and removes the earlier build. A build that fails keeps the earlier build in place, unchanged. When a rename fails, the command moves the earlier build back and prints `wishem: the earlier build is in place`; when it cannot, it prints `wishem: the earlier build is at <path>`. It replaces `--out` only when the folder is empty or holds `product.json` and `run.mjs`. It follows no link. The next build removes `<out>.building` that a crash left. When a crash left an earlier build at `<out>.earlier`, the next build moves it back to `--out` first. The build removes `<out>.building` and `<out>.earlier` only when it made them. For another path at those names, it prints `wishem: <path> exists, so the build cannot use it. Select another --out.` and ends with exit code 1.
 
 ```
 wishem: product /path/to/model
@@ -85,6 +85,8 @@ wishem: archive at /tmp/w/sample-product.tar.gz
 | `--out` is a link                            | `wishem: <out> is a link. Select a folder for --out.`                                        | 1         |
 | `--replace` and `<out>.tar.gz` is a folder   | `wishem: <out>.tar.gz is not an archive, so --replace does not remove it`                    | 1         |
 | `--replace` and an input is in `--out`       | `wishem: <input> is in <out>, so --replace does not remove it`                               | 1         |
+| `--out` is in an input folder                | `wishem: <out> is in <input>, so a build cannot write it. Select another --out.`             | 1         |
+| `--replace` and a rename fails               | `wishem: the build did not replace <out>: <reason>` and the state of the earlier build       | 1         |
 | A model, product scripts, or views that fail | The lines of the problems, and no file                                                       | 1         |
 | A module of the workbench in a bundle        | `wishem: the build holds <module>, which is not part of a product`                           | 1         |
 
