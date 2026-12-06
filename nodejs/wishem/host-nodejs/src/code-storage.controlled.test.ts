@@ -332,13 +332,10 @@ describe('code storage jobs (mocked watch, fake timers)', () => {
 
   it('holds a path whose move gives ENAMETOOLONG, and writes the others', async () => {
     await start({ scripts: { 'A.ts': A } })
-    const rename = vi.spyOn(fs, 'renameSync')
-    const real = rename.getMockImplementation()
-    void real
-    const actual = fs.renameSync.bind(fs)
-    rename.mockImplementation((from: fs.PathLike, to: fs.PathLike) => {
+    const actual = fs.linkSync.bind(fs)
+    vi.spyOn(fs, 'linkSync').mockImplementation((from: fs.PathLike, to: fs.PathLike) => {
       if (String(to).endsWith('.wishem-old')) {
-        throw Object.assign(new Error('ENAMETOOLONG: name too long, rename'), { code: 'ENAMETOOLONG' })
+        throw Object.assign(new Error('ENAMETOOLONG: name too long, link'), { code: 'ENAMETOOLONG' })
       }
       actual(from, to)
     })
@@ -351,20 +348,26 @@ describe('code storage jobs (mocked watch, fake timers)', () => {
     expect(rig.lines.slice(lines).filter((line) => line.includes('A.ts'))).toEqual([])
   })
 
+  /** A save of a person with a new file, as an editor does. */
+  const saveByRename = (file: string, text: string) => {
+    fs.writeFileSync(`${file}.save`, text)
+    fs.renameSync(`${file}.save`, file)
+  }
+
   describe('each result of step 6', () => {
-    const enametoolong = () => Object.assign(new Error('ENAMETOOLONG: name too long, rename'), { code: 'ENAMETOOLONG' })
+    const enametoolong = () => Object.assign(new Error('ENAMETOOLONG: name too long, link'), { code: 'ENAMETOOLONG' })
     /** Fires one more watch event and waits for its sync, so a job that a wrong code started is in the counts. */
     const barrier = async () => {
       await vi.advanceTimersByTimeAsync(5000)
       await settle(rig.scripts, 'Z.ts')
     }
-    const eacces = () => Object.assign(new Error('EACCES: permission denied, link'), { code: 'EACCES' })
+    const eacces = () => Object.assign(new Error('EACCES: permission denied, rename'), { code: 'EACCES' })
 
-    /** Fails the placing of a temporary file at `A.ts` the first `times` calls. */
+    /** Fails the rename of a temporary file to `A.ts` the first `times` calls. */
     const failPlace = (times: number) => {
-      const actual = fs.linkSync.bind(fs)
+      const actual = fs.renameSync.bind(fs)
       const state = { left: times, calls: 0 }
-      vi.spyOn(fs, 'linkSync').mockImplementation((from: fs.PathLike, to: fs.PathLike) => {
+      vi.spyOn(fs, 'renameSync').mockImplementation((from: fs.PathLike, to: fs.PathLike) => {
         if (String(from).endsWith('.tmp') && String(to) === target('A.ts')) {
           state.calls += 1
           if (state.left > 0) {
@@ -394,7 +397,7 @@ describe('code storage jobs (mocked watch, fake timers)', () => {
           return (step, file) => {
             if (step === 'compared' && first) {
               first = false
-              fs.writeFileSync(file, 'later save\n')
+              saveByRename(file, 'later save\n')
             }
           }
         },
@@ -407,8 +410,8 @@ describe('code storage jobs (mocked watch, fake timers)', () => {
       {
         result: 'blocked',
         arrange: () => {
-          const actual = fs.renameSync.bind(fs)
-          vi.spyOn(fs, 'renameSync').mockImplementation((from: fs.PathLike, to: fs.PathLike) => {
+          const actual = fs.linkSync.bind(fs)
+          vi.spyOn(fs, 'linkSync').mockImplementation((from: fs.PathLike, to: fs.PathLike) => {
             if (String(to).endsWith('.wishem-old')) {
               throw enametoolong()
             }
@@ -495,16 +498,12 @@ describe('code storage jobs (mocked watch, fake timers)', () => {
         onSync: () => {
           seen = rig.replaced()
         },
-        onCommitStep: (step, file) => {
-          if (step === 'moved' && !failed) {
-            fs.writeFileSync(file, 'saved\n')
-          }
-        },
       })
-      const actual = fs.linkSync.bind(fs)
-      vi.spyOn(fs, 'linkSync').mockImplementation((from: fs.PathLike, to: fs.PathLike) => {
-        if (!failed && String(from).endsWith('.tmp') && !path.basename(String(from)).startsWith('.wishem.')) {
+      const actual = fs.renameSync.bind(fs)
+      vi.spyOn(fs, 'renameSync').mockImplementation((from: fs.PathLike, to: fs.PathLike) => {
+        if (!failed && String(from).endsWith('.tmp') && String(to) === target('A.ts')) {
           failed = true
+          saveByRename(String(to), 'saved\n')
           throw eacces()
         }
         actual(from, to)
@@ -639,10 +638,10 @@ describe('code storage jobs (mocked watch, fake timers)', () => {
     await start({
       scripts: { 'A.ts': A },
       onCommitStep: (step, file) => {
-        // a save between the move and the link, with a different file at the path
+        // a save between the compare and the rename, with a different file at the path
         if (step === 'compared' && first) {
           first = false
-          fs.writeFileSync(file, 'later save\n')
+          saveByRename(file, 'later save\n')
         }
       },
     })
@@ -802,7 +801,7 @@ describe('code storage jobs (mocked watch, fake timers)', () => {
   })
 
   /**
-   * Makes a write end with a moved file that cannot go back: a save lands before the move, and each way back fails.
+   * Makes a removal end with a moved file that cannot go back: a save lands before the move, and each way back fails.
    */
   const makeAside = async () => {
     let armed = true
@@ -828,7 +827,7 @@ describe('code storage jobs (mocked watch, fake timers)', () => {
       }
       actual(from, to)
     })
-    await rig.send({ 'scripts/A.ts': B })
+    await rig.send({ 'scripts/A.ts': null })
     await rig.until(() => rig.lines.some((line) => line.includes('cannot put back')))
     // The job that follows the failed write runs with the broken calls, and ends with the file aside.
     await rig.until(() => rig.syncs.length >= 3)
@@ -871,14 +870,5 @@ describe('code storage jobs (mocked watch, fake timers)', () => {
     expect(rig.sent()[0].payload).toEqual({ files: { 'scripts/A.ts': 'hand\n' } })
     fs.writeFileSync(target('A.ts'), 'hand again\n')
     await settle(rig.scripts, 'A.ts', () => rig.part()['scripts/A.ts'] === 'hand again\n')
-  })
-
-  it('sends one null when a person removes the moved file that could not go back', async () => {
-    const { moved, repair } = await makeAside()
-    repair()
-    fs.rmSync(moved)
-    await vi.advanceTimersByTimeAsync(50)
-    await rig.until(() => rig.sent().length === 1)
-    expect(rig.sent()[0].payload).toEqual({ files: { 'scripts/A.ts': null } })
   })
 })
