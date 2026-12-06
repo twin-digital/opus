@@ -3,6 +3,7 @@ import { join } from 'node:path'
 import { describe, expect, it, vi } from 'vitest'
 import { useRender } from '../test/render.js'
 import { pressElement } from '../test/press.js'
+import { flush, inputOf, pageDump, press, typeInto } from '../test/secrets-dom.js'
 import { ComponentTypePanel, type ComponentTypePanelProps } from './ComponentTypePanel.js'
 import { ScriptStatusBadge } from './ScriptStatusBadge.js'
 import type { ScriptInfo } from './script-status.js'
@@ -14,6 +15,7 @@ const color: ScriptInfo = {
   codePath: 'scripts/Color.ts',
   code: "export default { 'time/advance': () => ({}) }\n",
   views: [{ name: 'ClearColor', kind: 'react' }],
+  secrets: [],
   stored: { text: 'Flicker between warm colors.', by: 'designer' },
 }
 
@@ -28,6 +30,9 @@ const base: ComponentTypePanelProps = {
   box: { key: 0, draft: 'Flicker between warm colors.' },
   working: false,
   gone: false,
+  secrets: [],
+  storedSecrets: { status: 'ready', names: [] },
+  onSaveKey: () => Promise.resolve({ ok: true }),
   onSend: noop,
   onStop: noop,
   onBack: noop,
@@ -73,6 +78,7 @@ describe('ComponentTypePanel', () => {
     expect(rows()).toEqual({
       Fields: 'color · string',
       Script: 'scripts/Color.tsFrom wish',
+      Secrets: 'None',
       Views: 'ClearColor · react',
       'Used by': '1 entity',
     })
@@ -82,10 +88,16 @@ describe('ComponentTypePanel', () => {
     draw({
       label: 'Sprite',
       fields: [],
-      info: { status: 'none', views: [] },
+      info: { status: 'none', views: [], secrets: [] },
       entityCount: 0,
     })
-    expect(rows()).toEqual({ Fields: 'No fields', Script: 'No script', Views: 'No views', 'Used by': 'No entity' })
+    expect(rows()).toEqual({
+      Fields: 'No fields',
+      Script: 'No script',
+      Secrets: 'None',
+      Views: 'No views',
+      'Used by': 'No entity',
+    })
   })
 
   it('counts the entities', () => {
@@ -232,7 +244,7 @@ describe('ComponentTypePanel', () => {
   })
 
   it('shows the text for a type with no script in the tab Code', () => {
-    draw({ tab: 'code', info: { status: 'none', views: [] } })
+    draw({ tab: 'code', info: { status: 'none', views: [], secrets: [] } })
     expect(text()).toContain('This type has no script. Make a wish in the tab Wish to make one.')
     expect(view.container.querySelector('pre')).toBeNull()
   })
@@ -266,6 +278,7 @@ describe('ComponentTypePanel', () => {
         codePath: html,
         code: html,
         views: [{ name: html, kind: 'react' }],
+        secrets: [],
         stored: { text: html, by: 'agent' },
       },
       faultText: html,
@@ -291,6 +304,155 @@ describe('ComponentTypePanel', () => {
       noMarkup()
       expect(view.container.querySelector('pre')?.textContent).toBe(html)
     })
+  })
+})
+
+describe('ComponentTypePanel secrets', () => {
+  const view = useRender()
+  const generator: ScriptInfo = { ...color, secrets: ['fake-image'] }
+  const draw = (props: Partial<ComponentTypePanelProps> = {}) => {
+    view.draw(<ComponentTypePanel {...base} info={generator} secrets={['fake-image']} {...props} />)
+  }
+  const text = () => view.container.textContent
+  const row = () =>
+    Array.from(view.container.querySelectorAll('dt')).find((dt) => dt.textContent === 'Secrets')
+      ?.parentElement as HTMLElement
+  const labels = () => Array.from(row().querySelectorAll('label')).map((label) => label.textContent)
+
+  it('puts the row Secrets after Script and before Views', () => {
+    draw()
+    expect(Array.from(view.container.querySelectorAll('dt')).map((dt) => dt.textContent)).toEqual([
+      'Fields',
+      'Script',
+      'Secrets',
+      'Views',
+      'Used by',
+    ])
+  })
+
+  it('shows None with no declared secret', () => {
+    draw({ info: color, secrets: [] })
+    expect(row().textContent).toBe('SecretsNone')
+    expect(text()).not.toContain('Needs a key')
+  })
+
+  it('shows Needs a key in the row and in the header for a missing key', () => {
+    draw()
+    expect(row().textContent).toContain('fake-image')
+    expect(row().textContent).toContain('Needs a key')
+    const header = view.container.querySelector('h2')?.parentElement
+    expect(header?.textContent).toBe('ColorComponent typeNeeds a key')
+  })
+
+  it('shows Stored and no badge in the header when the store holds the key', () => {
+    draw({ storedSecrets: { status: 'ready', names: ['fake-image'] } })
+    expect(row().textContent).toContain('Stored')
+    expect(view.container.querySelector('h2')?.parentElement?.textContent).toBe('ColorComponent type')
+    expect(labels()).toEqual([])
+  })
+
+  it('uses the success badge for Stored and the warning badge for Needs a key', () => {
+    draw({ secrets: ['fake-image', 'other'], storedSecrets: { status: 'ready', names: ['fake-image'] } })
+    const badges = Array.from(row().querySelectorAll('span.rounded-full'))
+    expect(badges.map((badge) => badge.textContent)).toEqual(['Stored', 'Needs a key'])
+    expect(badges[0]?.className).toContain('text-success-text')
+    expect(badges[1]?.className).toContain('text-warning-text')
+  })
+
+  it('shows a form for each missing key in the order of the row', () => {
+    draw({ secrets: ['b-key', 'a-key'] })
+    expect(labels()).toEqual(['Key of b-key', 'Key of a-key'])
+    expect(row().querySelector('button[aria-label="Save key of a-key"]')?.textContent).toBe('Save key')
+  })
+
+  it('puts the forms in the focus order before the tabs', () => {
+    draw()
+    const order = Array.from(view.container.querySelectorAll('button, input, [role="tab"]')).map(
+      (element) => element.getAttribute('aria-label') ?? element.textContent,
+    )
+    expect(order[0]).toContain('Back to the product panel')
+    expect(order.slice(1, 3)).toEqual(['', 'Save key of fake-image'])
+    expect(order.indexOf('Wish')).toBeGreaterThan(2)
+  })
+
+  it('shows Reading the secret store, no form, no badge, and no header badge while it loads', () => {
+    draw({ storedSecrets: { status: 'loading', names: [] } })
+    expect(row().textContent).toContain('fake-image')
+    expect(row().textContent).toContain('Reading the secret store')
+    expect(view.container.querySelector('input')).toBeNull()
+    expect(text()).not.toContain('Needs a key')
+    expect(text()).not.toContain('Stored')
+  })
+
+  it('shows the error as plain text in a danger callout, with no form and no badge', () => {
+    draw({ storedSecrets: { status: 'error', names: [], error: 'The secret store /x is not correct: <b>bad</b>' } })
+    expect(row().textContent).toContain('fake-image')
+    expect(row().textContent).toContain('The secret store /x is not correct: <b>bad</b>')
+    expect(row().querySelector('b')).toBeNull()
+    expect(row().querySelector('[class*="border-s-danger"]')).not.toBeNull()
+    expect(view.container.querySelector('input')).toBeNull()
+    expect(text()).not.toContain('Needs a key')
+  })
+
+  it('shows the problem text of a secrets entry as plain text', () => {
+    draw({
+      info: { ...color, secretsProblem: 'scripts/Gen.script.json: <img src=x onerror="window.injected=3">' },
+      secrets: [],
+    })
+    expect(row().textContent).toContain('<img src=x onerror="window.injected=3">')
+    expect(view.container.querySelector('img')).toBeNull()
+  })
+
+  it('shows the names with markup as plain text', () => {
+    draw({ secrets: ['<img src=x onerror="window.injected=3">'] })
+    expect(view.container.querySelector('img')).toBeNull()
+  })
+
+  it('saves a key as typed, clears the field, shows the line, and moves the focus to the name', async () => {
+    const onSaveKey = vi.fn().mockResolvedValue({ ok: true })
+    draw({ onSaveKey })
+    typeInto(inputOf(view.container, 'Key of fake-image') as HTMLInputElement, 'fake-key-5f2c ')
+    press(view.container, 'Save key of fake-image')
+    await flush()
+    expect(onSaveKey).toHaveBeenCalledWith('fake-image', 'fake-key-5f2c ')
+    expect(inputOf(view.container, 'Key of fake-image')?.value).toBe('')
+    expect(row().querySelector('[role="status"]')?.textContent).toBe('The key of fake-image is saved.')
+    expect(document.activeElement?.textContent).toBe('fake-image')
+    expect(pageDump(view.container)).not.toContain('fake-key')
+  })
+
+  it('keeps the empty status region in the row, not hidden', () => {
+    draw()
+    const region = row().querySelector('[role="status"]')
+    expect(region).not.toBeNull()
+    expect(region?.className).not.toMatch(/hidden/)
+  })
+
+  it('shows a refusal under the field and keeps the text', async () => {
+    const onSaveKey = vi.fn().mockResolvedValue({
+      ok: false,
+      error: 'A secret value has 8 to 4096 characters and no line break or control character.',
+    })
+    draw({ onSaveKey })
+    typeInto(inputOf(view.container, 'Key of fake-image') as HTMLInputElement, 'abc')
+    press(view.container, 'Save key of fake-image')
+    await flush()
+    expect(row().querySelector('[role="alert"]')?.textContent).toBe(
+      'A secret value has 8 to 4096 characters and no line break or control character.',
+    )
+    expect(inputOf(view.container, 'Key of fake-image')?.value).toBe('abc')
+  })
+
+  it('sends nothing while a save runs', async () => {
+    let finish: (value: { ok: true }) => void = noop
+    const onSaveKey = vi.fn(() => new Promise<{ ok: true }>((done) => (finish = done)))
+    draw({ onSaveKey })
+    typeInto(inputOf(view.container, 'Key of fake-image') as HTMLInputElement, 'fake-key-5f2c')
+    press(view.container, 'Save key of fake-image')
+    press(view.container, 'Save key of fake-image')
+    expect(onSaveKey).toHaveBeenCalledTimes(1)
+    finish({ ok: true })
+    await flush()
   })
 })
 

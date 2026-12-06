@@ -18,11 +18,12 @@ export default {
 } satisfies Handlers
 `
 
-const color: ScriptInfo = {
+export const color: ScriptInfo = {
   status: 'from-wish',
   codePath: 'scripts/Color.ts',
   code: CODE,
   views: [{ name: 'ClearColor', kind: 'react' }],
+  secrets: [],
   stored: { text: WISH, by: 'designer' },
 }
 
@@ -32,6 +33,9 @@ const base: ComponentTypePanelProps = {
   fields: [{ label: 'color', type: 'string' }],
   info: color,
   entityCount: 1,
+  secrets: [],
+  storedSecrets: { status: 'ready', names: [] },
+  onSaveKey: () => Promise.resolve({ ok: true }),
   tab: 'wish',
   onTab: noop,
   box: { key: 0, draft: WISH },
@@ -47,12 +51,12 @@ const STATUSES: readonly ScriptStatus[] = ['none', 'from-wish', 'hand-written', 
 /**
  * The panel with its own tab, so the tabs work in the specimen.
  */
-const Panel = (props: Partial<ComponentTypePanelProps>) => {
+export const Panel = (props: Partial<ComponentTypePanelProps>) => {
   const [tab, setTab] = useState<'wish' | 'code'>(props.tab ?? 'wish')
   return <ComponentTypePanel {...base} {...props} tab={tab} onTab={setTab} />
 }
 
-const sprite: ScriptInfo = { status: 'none', views: [{ name: 'Sprite', kind: 'react' }] }
+const sprite: ScriptInfo = { status: 'none', views: [{ name: 'Sprite', kind: 'react' }], secrets: [] }
 
 /**
  * The script status badge and the component type panel in each state.

@@ -9,6 +9,7 @@ import * as mediaTypes from './media-types.js'
 import { FIELD_TYPES } from './model.js'
 import * as propNames from './prop-names.js'
 import * as references from './references.js'
+import * as secretName from './secret-name.js'
 import * as store from './store.js'
 import { validateModel } from './validate-model.js'
 
@@ -71,6 +72,11 @@ describe('the package exports', () => {
     expect(api.propNames).toBe(propNames.propNames)
     expect(api.newPropMap).toBe(propNames.newPropMap)
     expect(api.mappedProps).toBe(propNames.mappedProps)
+  })
+
+  it('gives the rule of a secret name', () => {
+    expect(api.SECRET_NAME_PATTERN).toBe(secretName.SECRET_NAME_PATTERN)
+    expect(api.secretNameProblem).toBe(secretName.secretNameProblem)
   })
 
   it('gives isFieldRequirementList', () => {

@@ -241,6 +241,16 @@ await page.submit(packagesInputs.add({ name: 'simplex-noise', range: '^4.0.0', s
 packageNameProblem('--registry=http://evil') // 'The name "--registry=http://evil" is not the name of an npm package.'
 ```
 
+## The rule of a secret name
+
+`secretNameProblem(name)` gives a message, or `undefined` for a correct name. A correct name matches `SECRET_NAME_PATTERN` (`^[a-z0-9][a-z0-9-]{0,63}$`): 1 to 64 characters, each a lowercase letter, a number, or `-`, with no `-` first. The text for a name that is not a string does not hold the entry.
+
+```ts
+secretNameProblem('fake-image') // undefined
+secretNameProblem('Retro_Diffusion') // 'The secret name "Retro_Diffusion" is not correct. Use 1 to 64 characters: a to z, 0 to 9, and "-", with no "-" first.'
+secretNameProblem(7) // 'A secret name is text. Use 1 to 64 characters: a to z, 0 to 9, and "-", with no "-" first.'
+```
+
 ## API
 
 - `validateModel(data, options?)`: checks data against the rules of the model, with the option `targets`. Returns `{ ok: true, model, warnings }` or `{ ok: false, problems }`.
@@ -250,6 +260,7 @@ packageNameProblem('--registry=http://evil') // 'The name "--registry=http://evi
 - `createByteIndex(options)`, `byteIndexInputs(id)`, `normalizeMediaType(text)`, `bytesProblems(model, index, indexId, before?)`, and `modelHashes(model)`: the byte index. See "The byte index".
 - `createCode(options)`, `codeInputs(id)`, `setFilesType(id)`, `isCodeFileName(role, name)`, `isCodePath(path)`, and `CODE_LIMITS`: the code part. See "The code part".
 - `createPackages(options)`, `packagesInputs`, `packageNameProblem`, `rangeProblem`, `sideProblem`, `manifestEntries`, `manifestProblems`, `PACKAGE_LIMITS`, `PACKAGES_ID`, and `PACKAGES_FILES_ID`: the part packages. See "The part packages".
+- `secretNameProblem(name)` and `SECRET_NAME_PATTERN`: the rule of a secret name. See "The rule of a secret name".
 - `enabledComponents(owner)`: gives the enabled components of an enabled entity or asset, in their order.
 - `assetComponent(model, asset, componentType)`: gives the first enabled component of the type of an enabled asset, or `undefined`.
 - `isBytesHash(value)`: tells whether a value is a content hash.

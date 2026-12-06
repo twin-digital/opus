@@ -35,6 +35,23 @@ describe('checkScripts', () => {
     expect(scripts[1].handlers).toEqual({ 'time/advance': handler })
   })
 
+  it('gives the declared secrets in the order of the sidecar, and no member for none', () => {
+    const scripts = checkScripts([
+      source('Generator', {
+        sidecar: { componentType: TYPE_B, props: {}, secrets: ['retro-diffusion', 'fake-image'] },
+      }),
+      source('Count'),
+    ])
+    expect(scripts[0].secrets).toEqual(['retro-diffusion', 'fake-image'])
+    expect('secrets' in scripts[1]).toBe(false)
+  })
+
+  it('fails with the error of the sidecar for a bad secret list', () => {
+    expect(
+      message([source('Generator', { sidecar: { componentType: TYPE_A, props: {}, secrets: ['Bad_Name'] } })]),
+    ).toContain('Generator.script.json: the secret name "Bad_Name" is not correct.')
+  })
+
   it('freezes the handlers of a script', () => {
     expect(Object.isFrozen(checkScripts([source('Count')])[0].handlers)).toBe(true)
   })

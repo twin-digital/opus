@@ -7,6 +7,8 @@ import { act } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { pressElement } from '../test/press.js'
 import { useRender } from '../test/render.js'
+import { stubSecrets } from '../test/fake-secrets.js'
+import { buttonOf, flush, inputOf, pageDump, press, typeInto } from '../test/secrets-dom.js'
 import { colorFault, connected, fakeStagePort, STAGE_OFF, updatePart } from '../test/stage.js'
 import { ComponentTypeTool, type ComponentTypeToolProps } from './ComponentTypeTool.js'
 
@@ -270,5 +272,80 @@ describe('ComponentTypeTool', () => {
       pressElement(back)
     }
     expect(onBack).toHaveBeenCalledTimes(1)
+  })
+})
+
+describe('ComponentTypeTool secrets', () => {
+  const view = useRender()
+  const port = fakeStagePort()
+  const generatorCode = {
+    'scripts/Color.script.json': JSON.stringify({ componentType: COLOR_TYPE, secrets: ['fake-image'] }),
+    'scripts/Color.ts': CODE,
+  }
+  afterEach(() => {
+    vi.unstubAllGlobals()
+  })
+  const draw = () => {
+    act(() => {
+      port.set({ product: model, 'product-code': generatorCode, agent: agent() })
+    })
+    view.draw(
+      <ComponentTypeTool
+        port={Object.assign(port, { bytesUrl: (hash: string) => `/bytes/${hash}` })}
+        input={{ submit: vi.fn() }}
+        stage={STAGE_OFF}
+        target='product'
+        type={COLOR_TYPE}
+        selection={SELECTION}
+        onBack={() => undefined}
+      />,
+    )
+  }
+  const text = () => view.container.textContent
+
+  it('shows Reading the secret store, no form, and no badge before the first answer', () => {
+    const fake = stubSecrets()
+    fake.hold = true
+    draw()
+    expect(text()).toContain('Reading the secret store')
+    expect(inputOf(view.container, 'Key of fake-image')).toBeUndefined()
+    expect(text()).not.toContain('Needs a key')
+    fake.release()
+  })
+
+  it('shows Needs a key with a form, and Stored after the save, with no value in the page', async () => {
+    const fake = stubSecrets()
+    draw()
+    await flush()
+    expect(text()).toContain('Needs a key')
+    typeInto(inputOf(view.container, 'Key of fake-image') as HTMLInputElement, 'fake-key-5f2c')
+    press(view.container, 'Save key of fake-image')
+    await flush()
+    expect(fake.values.get('fake-image')).toBe('fake-key-5f2c')
+    expect(text()).not.toContain('Needs a key')
+    expect(text()).toContain('Stored')
+    expect(text()).toContain('The key of fake-image is saved.')
+    expect(buttonOf(view.container, 'Save key of fake-image')).toBeUndefined()
+    expect(pageDump(view.container)).not.toContain('fake-key')
+  })
+
+  it('follows a hand edit of the store on the focus event', async () => {
+    const fake = stubSecrets()
+    draw()
+    await flush()
+    fake.values.set('fake-image', 'fake-key-9b03')
+    window.dispatchEvent(new Event('focus'))
+    await flush()
+    expect(text()).not.toContain('Needs a key')
+  })
+
+  it('shows the error of the store with no form', async () => {
+    const fake = stubSecrets()
+    fake.storeError = 'The secret store /x is not correct: the text is not valid JSON.'
+    draw()
+    await flush()
+    expect(text()).toContain('The secret store /x is not correct: the text is not valid JSON.')
+    expect(inputOf(view.container, 'Key of fake-image')).toBeUndefined()
+    expect(text()).not.toContain('Needs a key')
   })
 })
