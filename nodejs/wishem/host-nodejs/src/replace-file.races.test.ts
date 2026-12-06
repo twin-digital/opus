@@ -40,7 +40,7 @@ const emptyAt = (op: Op, point: Point): boolean => {
     return point === 'start'
   }
   if (op === 'write') {
-    return point === 'moved' || point === 'compared'
+    return false
   }
   return point !== 'start'
 }
@@ -83,6 +83,19 @@ const expectation = (op: Op, point: Point, action: Action, P: string): Expected 
       return make({ path: 'absent', result: 'edit' })
     }
     return make({ path: afterChange, moved: S, result: 'done' })
+  }
+  if (op === 'write' && (point === 'moved' || point === 'compared')) {
+    // the moved file is a second name of the file at the path
+    if (action === 'handle' || action === 'inplace') {
+      return point === 'moved' ? make({ path: P, result: 'edit' }) : make({ path: N, moved: P, result: 'done' })
+    }
+    if (action === 'rename' || action === 'rmnew') {
+      return make({ path: P, moved: S, result: 'edit' })
+    }
+    if (action === 'remove') {
+      return make({ path: 'absent', moved: S, result: 'edit' })
+    }
+    return make({ path: N, moved: S, result: 'done' })
   }
   if (point === 'moved' || point === 'compared') {
     if (action === 'handle') {
@@ -284,7 +297,9 @@ describe('races of prepareChange', () => {
       const observed = await run(op, point, action, P, false)
       expect(observed.stray).toEqual([])
       expect(read(outside)).toBe(OUTSIDE)
-      if (observed.error === undefined && ['inplace', 'rename', 'rmnew', 'handle'].includes(action)) {
+      // a held handle of the replaced file has no way to reach a copy
+      const lostHandle = op === 'write' && point === 'placed' && action === 'handle'
+      if (observed.error === undefined && !lostHandle && ['inplace', 'rename', 'rmnew', 'handle'].includes(action)) {
         expect([observed.path, observed.moved]).toContain(P)
       }
       // a write through the handle changes the moved file itself
@@ -296,31 +311,6 @@ describe('races of prepareChange', () => {
         expect([observed.path, observed.moved]).toContain(S)
       }
     })
-  })
-
-  it('keeps both texts of a save at the start and a save at the move', async () => {
-    fs.writeFileSync(target, S)
-    let first: string | undefined
-    const prepared = await prepareChange({
-      target,
-      text: N,
-      expected: S,
-      hardLinks: true,
-      onStep: (step) => {
-        if (step === 'start') {
-          fs.writeFileSync(target, 'first save')
-        }
-        if (step === 'moved') {
-          first = read(path.join(code, fs.readdirSync(code).find((name) => name.endsWith('.wishem-old')) as string))
-          fs.writeFileSync(target, 'second save')
-        }
-      },
-    })
-    const result = prepared.commit()
-    expect(first).toBe('first save')
-    expect(result.result).toBe('edit')
-    expect(read(target)).toBe('second save')
-    expect(read(result.moved as string)).toBe('first save')
   })
 
   it('puts a regular file back by a link, so no rename can lose a save before it', async () => {
@@ -336,7 +326,7 @@ describe('races of prepareChange', () => {
     })
     const prepared = await prepareChange({
       target,
-      text: N,
+      text: null,
       expected: S,
       hardLinks: true,
       onStep: (step) => {
@@ -351,12 +341,35 @@ describe('races of prepareChange', () => {
     expect(state.saved).toBe(false)
   })
 
-  it('gives ENOENT to an open with r+ while the path has no file, and writes the text of the part', async () => {
+  it('gives no ENOENT to an open with r+ while a replace is between its steps', async () => {
+    fs.writeFileSync(target, S)
+    const errors: (string | undefined)[] = []
+    const prepared = await prepareChange({
+      target,
+      text: N,
+      expected: S,
+      hardLinks: true,
+      onStep: () => {
+        try {
+          fs.closeSync(fs.openSync(target, 'r+'))
+          errors.push(undefined)
+        } catch (e) {
+          errors.push((e as NodeJS.ErrnoException).code)
+        }
+      },
+    })
+    expect(prepared.commit().result).toBe('done')
+    expect(errors.length).toBeGreaterThan(0)
+    expect(errors.every((error) => error === undefined)).toBe(true)
+    expect(read(target)).toBe(N)
+  })
+
+  it('gives ENOENT to an open with r+ while a removal has no file at the path', async () => {
     fs.writeFileSync(target, S)
     let error: string | undefined
     const prepared = await prepareChange({
       target,
-      text: N,
+      text: null,
       expected: S,
       hardLinks: true,
       onStep: (step) => {
@@ -371,15 +384,15 @@ describe('races of prepareChange', () => {
     })
     expect(prepared.commit().result).toBe('done')
     expect(error).toBe('ENOENT')
-    expect(read(target)).toBe(N)
+    expect(fs.existsSync(target)).toBe(false)
   })
 
-  it('gives no error to a removal that ignores a missing file, and writes the text of the part', async () => {
+  it('gives no error to a removal that ignores a missing file', async () => {
     fs.writeFileSync(target, S)
     let error: unknown
     const prepared = await prepareChange({
       target,
-      text: N,
+      text: null,
       expected: S,
       hardLinks: true,
       onStep: (step) => {
@@ -394,6 +407,6 @@ describe('races of prepareChange', () => {
     })
     expect(prepared.commit().result).toBe('done')
     expect(error).toBeUndefined()
-    expect(read(target)).toBe(N)
+    expect(fs.existsSync(target)).toBe(false)
   })
 })

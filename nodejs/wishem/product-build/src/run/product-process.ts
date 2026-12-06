@@ -2,24 +2,42 @@ import { readFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { ModelError, validateModel } from '@thrashplay/wishem-core'
 import type { ByteIndexPart, Model, Problem } from '@thrashplay/wishem-core'
+import type { Port } from '@thrashplay/wishem-hub'
 import { startProductConstruct } from '@thrashplay/wishem-construct-manager/product-construct'
 import { createModelBytesReader } from '@thrashplay/wishem-host-nodejs/model-files'
 import { readModelFolder, withSource } from '@thrashplay/wishem-host-nodejs/read-model-folder'
 import { describeCounts, formatProblem } from '@thrashplay/wishem-host-nodejs/format'
 import type { LoadedScript } from '@thrashplay/wishem-scripts'
+import { PAGE_INPUT_SUFFIX, PAGE_VIEW_ID, PAGE_VIEW_SUFFIX, PROCESS_INPUT_ID } from '../link-ids.js'
 import { createStaticFiles } from './static-files.js'
 
 export const DEFAULT_PORT = 4770
+
+/**
+ * The line that tells that the game waits for the player to press Start on the page.
+ */
+export const PLAYER_LINE = 'wishem: the game waits for Start on the page'
 
 export interface ProductProcessOptions {
   /** The folder of the build. */
   root: string
   /** Default 4770. */
   port?: number
+  /**
+   * Start with the time stopped. Applies in each mode.
+   */
   paused?: boolean
+  /**
+   * The Godot application draws this run. Default false.
+   */
+  godot?: boolean
   /** The scripts of the product. Default: none. */
   scripts?: readonly LoadedScript[]
   log?: (line: string) => void
+  /**
+   * For tests: `startProductConstruct` waits for it before `update/start`.
+   */
+  holdScriptsStart?: Promise<void>
 }
 
 export interface ProductProcess {
@@ -40,6 +58,10 @@ export class ProductProcessError extends Error {
     this.name = 'ProductProcessError'
     this.reason = reason
   }
+}
+
+interface TimeState {
+  running?: boolean
 }
 
 interface ProductManifest {
@@ -105,6 +127,37 @@ const readModel = async (root: string, log: (line: string) => void): Promise<Mod
 }
 
 /**
+ * The number of pages in a list of link subsystem IDs: a view and an input with the same 16 hexadecimal digits.
+ */
+const countPages = (ids: readonly string[]): number => {
+  const set = new Set(ids)
+  return ids.filter(
+    (id) => PAGE_VIEW_ID.test(id) && set.has(`${id.slice(0, -PAGE_VIEW_SUFFIX.length)}${PAGE_INPUT_SUFFIX}`),
+  ).length
+}
+
+/**
+ * Follows the page count of the link. `takePause` tells if the time must pause now:
+ * the last page closed, no page is open now, and the time runs.
+ */
+export const createPageTracker = () => {
+  let pages = 0
+  let lastPageClosed = false
+  return {
+    change: (ids: readonly string[]): void => {
+      const count = countPages(ids)
+      lastPageClosed ||= pages > 0 && count === 0
+      pages = count
+    },
+    takePause: (running: boolean | undefined): boolean => {
+      const pause = lastPageClosed && pages === 0 && running === true
+      lastPageClosed = false
+      return pause
+    },
+  }
+}
+
+/**
  * Starts the product construct of a build folder and serves its link and its page on one port of 127.0.0.1.
  * Rejects with a `ModelError` for a model that is not correct, with a `ProductProcessError`, or with the error of the listen
  * (for example `EADDRINUSE`). A rejection leaves no port, no timer, and no program.
@@ -128,8 +181,24 @@ export const startProductProcess = async (options: ProductProcessOptions): Promi
   log(`wishem: product ${manifest.name}`)
   log(`wishem: ${describeCounts(model)}`)
   const paused = options.paused === true
+  const playerMode = manifest.page && options.godot !== true
   if (paused) {
     log('wishem: the time of the product starts paused')
+  }
+  if (playerMode) {
+    log(PLAYER_LINE)
+  }
+
+  const tracker = createPageTracker()
+  let stopped = false
+  let pauser: Port | undefined
+  const pauseWhenLastPageClosed = () => {
+    if (pauser === undefined || stopped) {
+      return
+    }
+    if (tracker.takePause((pauser.read().time as TimeState | undefined)?.running)) {
+      pauser.submit({ type: 'time/set-running', payload: { running: false } }).catch(() => undefined)
+    }
   }
 
   const pageHandler = manifest.page ? createStaticFiles(join(root, 'page')) : undefined
@@ -142,7 +211,16 @@ export const startProductProcess = async (options: ProductProcessOptions): Promi
     onFaultLine: (line) => {
       log(`wishem: ${line}`)
     },
-    running: !paused,
+    running: !paused && !playerMode,
+    ...(options.holdScriptsStart === undefined ? {} : { holdScriptsStart: options.holdScriptsStart }),
+    ...(playerMode ?
+      {
+        onLinkSubsystems: (ids: readonly string[]) => {
+          tracker.change(ids)
+          pauseWhenLastPageClosed()
+        },
+      }
+    : {}),
     port: options.port ?? DEFAULT_PORT,
     stepMs: manifest.stepMs,
     ...(pageHandler === undefined ? {} : { handleRequest: pageHandler }),
@@ -150,6 +228,11 @@ export const startProductProcess = async (options: ProductProcessOptions): Promi
       log(`wishem: a listener failed: ${error instanceof Error ? error.message : String(error)}`)
     },
   })
+
+  if (playerMode) {
+    pauser = construct.hub.attach({ id: PROCESS_INPUT_ID, kind: 'input' })
+    pauseWhenLastPageClosed()
+  }
 
   const pageUrl = manifest.page ? `${construct.url}/` : undefined
   if (pageUrl !== undefined) {
@@ -161,6 +244,10 @@ export const startProductProcess = async (options: ProductProcessOptions): Promi
   return {
     ...(pageUrl === undefined ? {} : { pageUrl }),
     linkUrl: construct.linkUrl,
-    close: () => (closing ??= construct.close()),
+    close: () => {
+      stopped = true
+      pauser?.close()
+      return (closing ??= construct.close())
+    },
   }
 }

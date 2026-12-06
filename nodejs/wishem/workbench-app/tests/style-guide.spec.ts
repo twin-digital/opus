@@ -1408,6 +1408,93 @@ test.describe('wish dock specimens', () => {
   }
 })
 
+test.describe('formatted reply specimens', () => {
+  for (const theme of themes) {
+    const specimen = (page: Page, name: string) =>
+      page.getByTestId(`components-${theme}`).getByRole('region', { name, exact: true })
+
+    test(`${theme}: the formatted reply shows each element and no raw mark`, async ({ page }) => {
+      const box = specimen(page, 'Wish turn, formatted reply')
+      await expect(box.locator('strong').first()).toHaveText('Board')
+      await expect(box.locator('em')).toHaveText('140-pixel')
+      await expect(box.locator('p code').first()).toHaveText('cell.size')
+      await expect(box.locator('ul ul > li')).toHaveCount(2)
+      await expect(box.locator('ol > li')).toHaveCount(2)
+      await expect(box.locator('blockquote')).toContainText('The board stays at the top left.')
+      await expect(box.locator('pre')).toContainText('export const cellSize = 140')
+      await expect(box.locator('h1, h2, h3, h4, h5, h6, img, table')).toHaveCount(0)
+      await expect(box.getByText('What changed', { exact: true })).toBeVisible()
+      const text = await box.innerText()
+      expect(text).not.toMatch(/\*\*|```|## /)
+      expect(text).toContain('<b>HTML</b> shows as text.')
+      expect(text).toContain('a picture')
+    })
+
+    test(`${theme}: a link of the web opens in a new tab and another link shows as text`, async ({ page }) => {
+      const box = specimen(page, 'Wish turn, formatted reply')
+      const links = box.locator('a')
+      await expect(links).toHaveCount(1)
+      await expect(links).toHaveText('the guide')
+      await expect(links).toHaveAttribute('href', 'https://example.com/guide')
+      await expect(links).toHaveAttribute('target', '_blank')
+      await expect(links).toHaveAttribute('rel', 'noopener noreferrer')
+      await expect(box.getByText('a mail address')).toBeVisible()
+    })
+
+    test(`${theme}: the code block has the keyboard focus and a visible ring`, async ({ page }) => {
+      const block = specimen(page, 'Wish turn, formatted reply').locator('pre')
+      await block.focus()
+      await expect(block).toBeFocused()
+      const outline = await block.evaluate((e) => getComputedStyle(e).outlineStyle)
+      expect(outline).not.toBe('none')
+    })
+
+    test(`${theme}: at 320 pixels a long code line scrolls inside its block`, async ({ page }) => {
+      const box = specimen(page, 'Wish turn, formatted reply, narrow')
+      const block = box.locator('pre')
+      const sizes = await block.evaluate((e) => ({ scroll: e.scrollWidth, client: e.clientWidth }))
+      expect(sizes.scroll).toBeGreaterThan(sizes.client)
+      const turn = box.locator('> div > div').first()
+      const fit = await turn.evaluate((e) => ({ scroll: e.scrollWidth, client: e.clientWidth }))
+      expect(fit.scroll).toBeLessThanOrEqual(fit.client)
+      expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true)
+    })
+
+    test(`${theme}: a reply that is not complete shows its open code block`, async ({ page }) => {
+      const box = specimen(page, 'Wish turn, reply that is not complete')
+      await expect(box.locator('pre')).toContainText('export const cellSize =')
+      await expect(box.getByText('The code so far:')).toBeVisible()
+    })
+
+    test(`${theme}: the text of the formatted reply uses the colors of the tokens`, async ({ page }) => {
+      const box = specimen(page, 'Wish turn, formatted reply')
+      const colors = await box.evaluate((root) => {
+        const color = (selector: string) => {
+          const element = Array.from(root.querySelectorAll(selector)).find((e) => e.textContent.startsWith('The Board'))
+          const found = selector === 'p' ? element : root.querySelector(selector)
+          return found ? getComputedStyle(found).color : ''
+        }
+        const token = (name: string) => {
+          const probe = document.createElement('span')
+          probe.style.color = `var(${name})`
+          root.append(probe)
+          const value = getComputedStyle(probe).color
+          probe.remove()
+          return value
+        }
+        return {
+          paragraph: [color('p'), token('--spirit-text')],
+          link: [color('a'), token('--accent-text')],
+          block: [color('pre'), token('--fg')],
+        }
+      })
+      for (const [actual, expected] of Object.values(colors)) {
+        expect(actual).toBe(expected)
+      }
+    })
+  }
+})
+
 test.describe('tabs specimens', () => {
   const FG = { light: 'rgb(28, 28, 46)', dark: 'rgb(236, 236, 243)' }
   const ACCENT_TEXT = { light: 'rgb(63, 86, 130)', dark: 'rgb(194, 208, 234)' }

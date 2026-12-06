@@ -61,9 +61,9 @@ describe('failures of the code storage', () => {
   const cannotWrite = () => state.rig.lines.filter((line) => line.includes('cannot write'))
 
   describe('a failed write', () => {
-    it('leaves the old text at the path after a failed move, and writes at the next try', async () => {
+    it('leaves the old text at the path after a failed link of the old file, and writes at the next try', async () => {
       await start({ scripts: { 'Color.ts': A } })
-      const failed = failOnce('renameSync', (_from, to) => to.endsWith('.wishem-old'))
+      const failed = failOnce('linkSync', (_from, to) => to.endsWith('.wishem-old'), 'EBUSY')
       await state.rig.send({ 'scripts/Color.ts': PART })
       await state.rig.waitSyncs(2)
       expect(failed()).toBe(1)
@@ -76,9 +76,9 @@ describe('failures of the code storage', () => {
       expect(read('Other.ts')).toBe(B)
     })
 
-    it('puts the old text back after a failed link of the new file, and writes at the next try', async () => {
+    it('leaves the old text at the path after a failed rename of the new file, and writes at the next try', async () => {
       await start({ scripts: { 'Color.ts': A } })
-      const failed = failOnce('linkSync', (from, to) => from.endsWith('.tmp') && to.endsWith('Color.ts'), 'ENOSPC')
+      const failed = failOnce('renameSync', (from, to) => from.endsWith('.tmp') && to.endsWith('Color.ts'), 'ENOSPC')
       await state.rig.send({ 'scripts/Color.ts': PART })
       await state.rig.waitSyncs(2)
       expect(failed()).toBe(1)
@@ -92,7 +92,7 @@ describe('failures of the code storage', () => {
 
     it('stops before the sidecar when the write of a code file fails', async () => {
       await start({ scripts: { 'Color.ts': A, 'Color.script.json': '{}' } })
-      failOnce('renameSync', (from, to) => from.endsWith('Color.ts') && to.endsWith('.wishem-old'))
+      failOnce('linkSync', (from, to) => from.endsWith('Color.ts') && to.endsWith('.wishem-old'), 'EBUSY')
       await state.rig.send({ 'scripts/Color.ts': PART, 'scripts/Color.script.json': '{"a":1}' })
       await state.rig.waitSyncs(2)
       expect(read('Color.script.json')).toBe('{}')

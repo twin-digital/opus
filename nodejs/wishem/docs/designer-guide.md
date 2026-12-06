@@ -333,10 +333,10 @@ These files are code files:
 Some limits apply:
 
 - An undo restores no file of a sub-folder. It removes no file that was not state at that position. The terminal shows `wishem: <path> is not removed: it was not state at that position`.
-- For a very short time (about 0.06 ms, at most 5 ms), the path of a file that Wishem writes has no file. A program that opens the file then gets an error, and the program must tell you. Save the file again after an error.
+- A program that opens a file that Wishem writes gets the old file or the new file, never no file. When Wishem removes a file, the path has no file for a very short time (about 0.06 ms, at most 5 ms). A program that opens the file then gets an error, and the program must tell you. Save the file again after an error.
 - A program that keeps a file open and writes later writes to the replaced file, not to the path. When the model folder is on a different file system, Wishem copies the file. A text that a program writes through an open handle after the copy is lost.
 - When the file system of a folder has no hard links, the terminal shows `wishem: the folder <path> has no hard links, so a save at the moment of a write can be lost`. The line comes before the first write. Wishem keeps the text that it replaces.
-- When the workbench stops during a write, a file can be missing. At the next start, Wishem puts it back and prints `wishem: <path> was put back: a write of it did not end`. After a crash, start the workbench one time before you run `wishem build`.
+- When the workbench stops during the removal of a file, the file can be missing. At the next start, Wishem puts it back and prints `wishem: <path> was put back: a write of it did not end`. After a crash, start the workbench one time before you run `wishem build`.
 - When the start of a product construct failed with edited code, a rewind restores the files. Press `Run` (`Stop`, then `Run`) after the rewind to run the restored code.
 - In an installed workbench (`wishem workbench`), Wishem writes nothing in the install. A save of a workbench view in the install is in the state, and an undo does not restore it. The terminal shows `wishem: the folder <path> is only read, so the state follows its files`.
 
@@ -594,11 +594,36 @@ node run.mjs
 ```
 wishem: product my-game
 wishem: 4 component types, 1 entity
+wishem: the game waits for Start on the page
 wishem: page at http://127.0.0.1:4770/
 wishem: link at ws://127.0.0.1:4770/link
 ```
 
-Open the address after `page at` in a web browser. Use `--port <number>` to select another port. Press Ctrl+C to stop the build.
+Open the address after `page at` in a web browser. Press Ctrl+C to stop the build.
+
+### How a built game starts
+
+A build with a page waits for the player. The time does not run, and the terminal shows the line `wishem: the game waits for Start on the page`. The page shows the first picture of the game and a button `Start`. Press `Start`, or press Enter or Space. The button has the focus when the page opens. The cover goes away, and the game runs. The game gets no key and no click until it runs.
+
+If a script fails while the game runs, the game pauses and the page shows no cover. The page shows the text `The game stopped because a script failed. See the terminal of run.mjs.` Read the failure in the terminal of `run.mjs`. If the start is refused, the page shows `The game did not start: <message>`, and you can press the button again.
+
+A build with no page, and a run with `--godot`, start at once when you do not give `--paused`. They print no start line.
+
+### The options of `run.mjs`
+
+| Option                                    | Effect                                                                                                                                       |
+| ----------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
+| `--port <number>`                         | Listen on this port. The default is 4770. Use `0` to let the system select a port.                                                           |
+| `--paused`                                | Start with the time stopped. A build with a page prints both start lines, and the player starts the time with `Start`.                       |
+| `--godot <path> [-- <godot argument>...]` | Start the Godot application of the build with the Godot program at `<path>`. Each argument after `--` goes to Godot. See "Build with Godot". |
+
+### While the game runs
+
+- **Reload.** When the only page reloads, the game pauses and the new page shows `Resume`. Press `Resume` to go on from the same state. If the new page links before the old page closes, the game does not pause.
+- **Two tabs.** Both tabs show the same game. A `Start` in one tab removes the cover in the other tab. The game pauses when the last tab closes.
+- **Close.** When the last page closes, the game pauses. A new page shows `Resume`.
+- **Game over.** A game over is a state of your product. Wishem has no concept of it. To give a new start after a game over, make a wish for it, for example: `After a game over, a click starts a new game.` Without such a wish, stop `run.mjs` with Ctrl+C and run it again.
+- **A game with no end.** `Start` starts it. It runs while a page is open and pauses when the last page closes.
 
 ## Build with Godot
 

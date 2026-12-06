@@ -62,6 +62,19 @@ const waitingTurn = (extra: Partial<WishTurnProps> = {}) =>
     ...extra,
   })
 
+const FORMATTED = [
+  '## What changed',
+  'The **Board** view now has *140-pixel* cells. The field `cell.size` holds the new size.',
+  '- The grid uses columns and rows:\n  - 3 columns\n  - 3 rows\n- The turn line is **36 pixels**.',
+  '1. Open the page.\n2. Press `Restart`.',
+  '> The board stays at the top left.',
+  '```ts\nexport const cellSize = 140 // a long line of code scrolls inside its block, never the page\n```',
+  'See [the guide](https://example.com/guide), [a mail address](mailto:a@example.com), and ![a picture](https://example.com/a.png).',
+  '<b>HTML</b> shows as text.',
+].join('\n\n')
+
+const formatted = turn({ reply: FORMATTED, changes: 0 })
+
 const working = turn({ wish: 'add a score', status: 'running', tools: ['query', 'writeScript'] })
 
 const dock = (extra: Partial<WishDockProps>): WishDockProps => ({
@@ -133,6 +146,21 @@ export const WishBoxSpecimens = () => (
     <Specimen label='Wish turn, undone'>
       <div className='p-3'>
         <WishTurn {...answered} undone />
+      </div>
+    </Specimen>
+    <Specimen label='Wish turn, formatted reply'>
+      <div className='p-3'>
+        <WishTurn {...formatted} />
+      </div>
+    </Specimen>
+    <Specimen label='Wish turn, formatted reply, narrow'>
+      <div className='w-[320px] p-3'>
+        <WishTurn {...formatted} />
+      </div>
+    </Specimen>
+    <Specimen label='Wish turn, reply that is not complete'>
+      <div className='p-3'>
+        <WishTurn {...turn({ reply: 'The code so far:\n\n```ts\nexport const cellSize =' })} />
       </div>
     </Specimen>
     <Specimen label='Wish turn, text with HTML'>

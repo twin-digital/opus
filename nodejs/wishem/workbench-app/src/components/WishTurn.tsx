@@ -3,7 +3,7 @@ import { Badge } from './Badge.js'
 import { Callout } from './Callout.js'
 import { MakerLine } from './MakerLine.js'
 import { PackageApproval, type PackageApprovalProps } from './PackageApproval.js'
-import { SpiritLine } from './SpiritLine.js'
+import { Markdown } from './Markdown.js'
 
 export interface WishTurnProps {
   wish: string
@@ -67,15 +67,15 @@ const RequestLines = ({ requests }: { requests: readonly PackageRequest[] }) =>
 
 const Answer = ({ answer }: { answer: WishAnswer }) => (
   <>
-    <div className={plain}>
-      <SpiritLine>{answer.text}</SpiritLine>
-    </div>
+    <Markdown>{answer.text}</Markdown>
     {answer.changes.length > 0 && (
       <ul className='grid gap-1'>
         {answer.changes.map((change, index) => (
           <li key={index} className='flex items-baseline gap-2'>
             <Badge>{TAG_OF[change.target]}</Badge>
-            <span className={`min-w-0 text-ui text-fg ${plain}`}>{change.text}</span>
+            <div className='min-w-0'>
+              <Markdown tone='plain'>{change.text}</Markdown>
+            </div>
           </li>
         ))}
       </ul>
@@ -85,8 +85,8 @@ const Answer = ({ answer }: { answer: WishAnswer }) => (
         <p className='font-mono text-label text-fg-muted uppercase'>Assumptions</p>
         <ul className='grid gap-1'>
           {answer.assumptions.map((assumption, index) => (
-            <li key={index} className={plain}>
-              <SpiritLine>{assumption}</SpiritLine>
+            <li key={index}>
+              <Markdown>{assumption}</Markdown>
             </li>
           ))}
         </ul>
@@ -113,9 +113,7 @@ const Ended = ({ status, changes, reply, answer, problem, undone }: WishTurnProp
         <Answer answer={answer} />
       : reply !== undefined && (
           <>
-            <div className={plain}>
-              <SpiritLine>{reply}</SpiritLine>
-            </div>
+            <Markdown>{reply}</Markdown>
             {changes > 0 && <p className='text-small text-fg-muted'>The agent did not tag its changes.</p>}
           </>
         )
@@ -128,8 +126,8 @@ const Ended = ({ status, changes, reply, answer, problem, undone }: WishTurnProp
 
 /**
  * One wish and its state: the text of the wish, the tool calls while it works, and the reply, the changes with
- * their tags, the assumptions, or the problem after it ends. Each text shows as a string child, so the turn makes
- * no element, link, or style from a text.
+ * their tags, the assumptions, or the problem after it ends. The text of the agent (the reply, the answer, the
+ * changes, and the assumptions) shows as Markdown. The wish and the problem show as plain text.
  */
 export const WishTurn = (props: WishTurnProps) => {
   const { wish, status, tools, undone, requests = [], approval } = props

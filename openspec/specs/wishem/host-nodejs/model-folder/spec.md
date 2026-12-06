@@ -196,7 +196,7 @@ The storage subsystem SHALL write or remove `state.json` and each definition fil
 #### Scenario: The commit step
 
 - **WHEN** the storage subsystem writes a model file
-- **THEN** it uses the commit step of the code storage (`wishem/host-nodejs/code-storage`): it moves the file aside, compares the moved file with the last text, and places the new file with a hard link; when the path has a newer file than the moved file, the moved file goes to `.wishem/replaced/` with one line that names it
+- **THEN** it uses the commit step of the code storage (`wishem/host-nodejs/code-storage`): it keeps a second name of the file with a hard link, compares that file with the last text, and renames the new file over the path; the path always has a whole file; when the path has a newer file than the kept file, the kept file goes to `.wishem/replaced/` with one line that names it
 
 #### Scenario: The asset files
 
@@ -249,10 +249,10 @@ When a write replaces `state.json` or a definition file whose text came from a r
 
 Before the first read, the process SHALL put back each `state.json` and each definition file that a stopped write left as `.<name>.<hex>.wishem-old`, with the rules for the code folders (`wishem/host-nodejs/code-storage`).
 
-#### Scenario: A stop between the move and the link
+#### Scenario: A stop between the link and the rename
 
-- **WHEN** a process stopped after it moved `state.json` aside and before it placed the new file
-- **THEN** the next start puts the moved file back as `state.json`, and the store holds its entities
+- **WHEN** a process stopped after it linked the second name of `state.json` and before it renamed the new file over the path
+- **THEN** the next start removes the second name, and `state.json` holds its entities
 
 ### Requirement: A write of the model folder does not come back as a change
 
