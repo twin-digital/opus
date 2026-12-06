@@ -159,7 +159,12 @@ export const ProductPage = ({ url, createSocket, views, firstDelayMs, maxDelayMs
     <>
       <div id='game'>
         {showCover && (
-          <div className='start-cover'>
+          <div
+            className='start-cover'
+            onMouseDown={(event) => {
+              event.preventDefault()
+            }}
+          >
             <button
               type='button'
               id='start'

@@ -142,6 +142,30 @@ test('the page shows the first picture and the focused Start, and Enter starts t
     expect(outline.style).not.toBe('none')
     expect(outline.width).toBeGreaterThanOrEqual(2)
 
+    interface Box {
+      x: number
+      y: number
+      width: number
+      height: number
+    }
+    const boxes = await page.evaluate(() => {
+      // Views that are narrower than the page.
+      document.querySelector<HTMLElement>('#root-views')?.style.setProperty('width', '300px')
+      const box = (selector: string) => {
+        const { x, y, width, height } = (document.querySelector(selector) as Element).getBoundingClientRect()
+        return { x, y, width, height }
+      }
+      return { start: box('#start'), cover: box('.start-cover'), views: box('#root-views') }
+    })
+    const { start: startBox, cover: coverBox, views: viewsBox }: Record<'start' | 'cover' | 'views', Box> = boxes
+    expect(startBox.x + startBox.width / 2).toBeGreaterThanOrEqual(viewsBox.x)
+    expect(startBox.x + startBox.width / 2).toBeLessThanOrEqual(viewsBox.x + viewsBox.width)
+    expect(startBox.y + startBox.height / 2).toBeGreaterThanOrEqual(viewsBox.y)
+    expect(startBox.y + startBox.height / 2).toBeLessThanOrEqual(viewsBox.y + viewsBox.height)
+    for (const key of ['x', 'y', 'width', 'height'] as const) {
+      expect(Math.abs(coverBox[key] - viewsBox[key])).toBeLessThanOrEqual(1)
+    }
+
     await page.keyboard.press('Enter')
 
     await expect(button).toBeHidden({ timeout: WAIT_MS })
@@ -295,9 +319,20 @@ test('a click on the cover outside the button reaches no view and keeps the time
         w.viewClicks += 1
       })
     })
+    await page.evaluate(() => {
+      const w = window as unknown as { keysSeen: string[] }
+      w.keysSeen = []
+      window.addEventListener('keydown', (event) => {
+        w.keysSeen.push(event.key)
+      })
+    })
 
     await page.locator('.start-cover').click({ position: { x: 4, y: 4 }, timeout: WAIT_MS })
 
+    await page.keyboard.press('ArrowLeft')
+
+    expect(await page.evaluate(() => (window as unknown as { keysSeen: string[] }).keysSeen)).toEqual([])
+    await expect(page.getByRole('button', { name: 'Start' })).toBeFocused()
     expect(await page.evaluate(() => (window as unknown as { viewClicks: number }).viewClicks)).toBe(0)
     await expect(page.getByRole('button', { name: 'Start' })).toBeVisible()
     await expect(page.getByText('Count 0')).toBeVisible()

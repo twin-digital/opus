@@ -588,7 +588,7 @@ A build with a page waits for the player. The time does not run, and the termina
 
 If a script fails while the game runs, the game pauses and the page shows no cover. The page shows the text `The game stopped because a script failed. See the terminal of run.mjs.` Read the failure in the terminal of `run.mjs`. If the start is refused, the page shows `The game did not start: <message>`, and you can press the button again.
 
-A build with no page, and a run with `--godot`, start at once. They print no start line.
+A build with no page, and a run with `--godot`, start at once when you do not give `--paused`. They print no start line.
 
 ### The options of `run.mjs`
 

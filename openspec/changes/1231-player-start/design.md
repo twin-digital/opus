@@ -44,10 +44,10 @@ In player mode, `product-process.ts`:
 
 1. attaches its own input subsystem `product-process` after `startProductConstruct` returns;
 2. counts the pages: a page is a 16-digit hexadecimal part for which the set holds both `product-page-<hex>-view` (`PAGE_VIEW_ID`, in `src/link-ids.ts`) and `product-page-<hex>-input`. A hello that the hub refuses after the first attach gives a view with no input, so it is not a page and gives no 1 to 0 change;
-3. when the count goes from 1 or more to 0, and `hub.read().time.running` is `true`, submits `time/set-running` `{ running: false }` and ignores the result;
+3. when the count goes from 1 or more to 0 (and is still 0 when the pause is accepted), and `hub.read().time.running` is `true`, submits `time/set-running` `{ running: false }` and ignores the result;
 4. stops this in `close()` before the construct closes, and closes its port.
 
-A count that changes before step 1 (a page link during a held start) is kept in a variable, and step 3 runs on the first change after step 1 with the same rule. The input is in the record (rule R20).
+A count that changes before step 1 (a page link during a held start) is kept in a variable. When the port `product-process` attaches (step 1), the pause runs if the last page closed before the attach, the page count is 0 at that moment, and `hub.read().time.running` is `true`. After that, step 3 runs at each change. Edge case: a page closes and a second page opens before the port attaches. The count is not 0 at the attach, so there is no pause. The input is in the record (rule R20).
 
 ### D4: The start control of the page
 

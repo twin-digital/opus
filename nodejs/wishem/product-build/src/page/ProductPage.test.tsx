@@ -434,6 +434,19 @@ describe('ProductPage', () => {
       expect(rootViews()?.hasAttribute('inert')).toBe(false)
     })
 
+    it('default-prevents a mousedown on the cover so the button keeps the focus', async () => {
+      await draw()
+      await joined(paused(0))
+
+      const event = new MouseEvent('mousedown', { bubbles: true, cancelable: true })
+      await act(async () => {
+        cover()?.dispatchEvent(event)
+        await Promise.resolve()
+      })
+
+      expect(event.defaultPrevented).toBe(true)
+    })
+
     it('shows Start with 0 ticks next to the first picture', async () => {
       await draw()
       await joined(paused(0))
