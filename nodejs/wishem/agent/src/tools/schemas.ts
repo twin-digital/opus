@@ -84,9 +84,21 @@ export type WriteViewArgs = z.infer<typeof writeViewSchema>
 
 const idSchema = (what: string) => z.string().describe(`The ID of ${what}.`)
 
+const imageItemSchema = z
+  .object({
+    image: z.string().describe('The content hash of the image: "sha256-" and 64 hexadecimal digits in lowercase.'),
+    candidate: z.string().optional().describe('Optional. The ID of the asset of the same model that made the image.'),
+    notes: z
+      .record(z.string(), z.union([z.string(), z.number(), z.boolean()]))
+      .describe('Required. Notes of the item: each value is text, a number, or true or false. Use {} for no note.'),
+  })
+  .strict()
+
 const valueSchema = z
-  .union([z.string(), z.number(), z.boolean(), z.array(z.string())])
-  .describe('A field value: text, a number, true or false, or a list of entity IDs or asset IDs.')
+  .union([z.string(), z.number(), z.boolean(), z.array(z.string()), z.array(imageItemSchema)])
+  .describe(
+    'A field value: text, a number, true or false, a list of entity IDs or asset IDs, or for an "image-list" field a list of items { image, candidate?, notes }.',
+  )
 
 const fieldValuesSchema = z
   .record(z.string(), valueSchema)
@@ -264,6 +276,27 @@ export const putImageSchema = z.object({
 })
 
 export type PutImageArgs = z.infer<typeof putImageSchema>
+
+const packageNameSchema = z.string().describe('The name of an npm package, for example "simplex-noise".')
+
+const packageSideSchema = z
+  .string()
+  .describe('The side of the package: "product" for the scripts of the game, "workbench" for the workbench.')
+
+export const addPackageSchema = z.object({
+  name: packageNameSchema,
+  range: z.string().describe('The version range that goes into package.json, for example "^4.0.0".'),
+  side: packageSideSchema,
+})
+
+export type AddPackageArgs = z.infer<typeof addPackageSchema>
+
+export const removePackageSchema = z.object({
+  name: packageNameSchema,
+  side: packageSideSchema,
+})
+
+export type RemovePackageArgs = z.infer<typeof removePackageSchema>
 
 export const replySchema = z.object({
   text: z

@@ -14,11 +14,13 @@ export type { GuideTopic } from './guide.js'
 export type {
   ByteWriter,
   PutBytesOptions,
+  PackageView,
   PutBytesResult,
   Target,
   TargetFolders,
   ToolContext,
   ToolResult,
+  ViewResult,
 } from './tools/types.js'
 export { readSystemPrompt, SYSTEM_PROMPT_FILE } from './system-prompt.js'
 export { CodeCheckError, createCodeChecker } from './check/checker.js'

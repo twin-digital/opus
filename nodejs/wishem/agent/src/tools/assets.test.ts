@@ -1,5 +1,6 @@
-import type { Model } from '@thrashplay/wishem-core'
-import { hubInputs } from '@thrashplay/wishem-hub'
+import { createByteIndex, createStore } from '@thrashplay/wishem-core'
+import type { ImageItem, Model } from '@thrashplay/wishem-core'
+import { createHub, hubInputs } from '@thrashplay/wishem-hub'
 import { afterEach, describe, expect, it } from 'vitest'
 import { startFixture, toolContext } from '../test-support.js'
 import type { Fixture } from '../test-support.js'
@@ -329,5 +330,101 @@ describe('an asset-list field of the workbench', () => {
       expect(result.text).toContain(OUTPUTS)
     }
     expect(f.hub.record().map((input) => input.type)).toEqual(['store/set-field'])
+  })
+})
+
+describe('an image-list field of the workbench', () => {
+  const TYPE = 'ct_11111111-1111-4111-8111-111111111111'
+  const IMAGES = 'fld_11111111-2222-4222-8222-111111111111'
+  const CAND_TYPE = 'ct_11111111-3333-4333-8333-111111111111'
+  const CANDIDATE = 'a_11111111-4444-4444-8444-111111111111'
+  const OWNER = 'e_11111111-5555-4555-8555-111111111111'
+  const COMPONENT = 'c_11111111-6666-4666-8666-111111111111'
+  const HASH_ONE = `sha256-${'1'.repeat(64)}`
+  const HASH_TWO = `sha256-${'2'.repeat(64)}`
+  const HASH_NONE = `sha256-${'3'.repeat(64)}`
+  const ENTRY = { mediaType: 'image/png', size: 10, width: 2, height: 2 }
+
+  const workbench = (): Model => ({
+    assets: [{ id: CANDIDATE, enabled: true, components: [] }],
+    definitions: [
+      { id: TYPE, label: 'Step', fields: [{ id: IMAGES, label: 'images', type: 'image-list' }] },
+      { id: CAND_TYPE, label: 'Unused', fields: [] },
+    ],
+    entities: [{ id: OWNER, enabled: true, components: [{ id: COMPONENT, type: TYPE, enabled: true, fields: {} }] }],
+  })
+
+  const startImages = () => {
+    const hub = createHub({
+      subsystems: [
+        createStore({ model: workbench(), byteIndex: 'bytes' }),
+        createStore({ id: 'product', model: model() }),
+        createByteIndex({ id: 'bytes', entries: { [HASH_ONE]: ENTRY, [HASH_TWO]: ENTRY } }),
+        createByteIndex({ id: 'product-bytes' }),
+      ],
+    })
+    hub.start()
+    return hub
+  }
+
+  const wishOf = (hub: ReturnType<typeof startImages>): ToolContext => ({
+    ...toolContext(hub),
+    port: hub.attach({ id: WISH, kind: 'input' }),
+    wish: WISH,
+  })
+
+  const ITEMS: ImageItem[] = [
+    { image: HASH_ONE, candidate: CANDIDATE, notes: { changed: 12 } },
+    { image: HASH_TWO, notes: {} },
+  ]
+
+  it('setField gives the field two items in order with one input', async () => {
+    const hub = startImages()
+    try {
+      values(await setField(wishOf(hub), { target: 'workbench', component: COMPONENT, field: IMAGES, value: ITEMS }))
+      const store = hub.read().store as Model
+      expect(store.entities[0]?.components[0]?.fields[IMAGES]).toEqual(ITEMS)
+      expect(hub.record().map((input) => input.type)).toEqual(['store/set-field'])
+    } finally {
+      hub.stop()
+    }
+  })
+
+  it('setField refuses an item whose image has no entry, with the problem of the store and no input', async () => {
+    const hub = startImages()
+    try {
+      const result = await setField(wishOf(hub), {
+        target: 'workbench',
+        component: COMPONENT,
+        field: IMAGES,
+        value: [{ image: HASH_NONE, notes: {} }],
+      })
+      expect(result.ok).toBe(false)
+      if (!result.ok) {
+        expect(result.text).toContain('bytes')
+        expect(result.text).toContain(HASH_NONE)
+      }
+      expect(hub.record()).toEqual([])
+    } finally {
+      hub.stop()
+    }
+  })
+
+  it('removeAsset refuses a candidate of an item and names the entity, the field, and the index', async () => {
+    const hub = startImages()
+    try {
+      const context = wishOf(hub)
+      values(await setField(context, { target: 'workbench', component: COMPONENT, field: IMAGES, value: ITEMS }))
+      const result = await removeAsset(context, { target: 'workbench', asset: CANDIDATE })
+      expect(result.ok).toBe(false)
+      if (!result.ok) {
+        expect(result.text).toContain(OWNER)
+        expect(result.text).toContain(IMAGES)
+        expect(result.text).toMatch(/index 0/)
+      }
+      expect(hub.record().map((input) => input.type)).toEqual(['store/set-field'])
+    } finally {
+      hub.stop()
+    }
   })
 })

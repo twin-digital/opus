@@ -57,6 +57,9 @@ const labelType = (withTitle = true) => ({
   label: 'Label',
   fields: withTitle ? [{ id: FLD_TITLE, label: 'title', type: 'string' }] : [],
 })
+const CT_STEP = 'ct_4b5c6d7e-8f90-4a1b-8c2d-3e4f5a6b7c8d'
+const FLD_IMAGES = 'fld_2b3c4d5e-6f70-4a81-9d0e-1f2a3b4c5d6e'
+const stepType = { id: CT_STEP, label: 'Step', fields: [{ id: FLD_IMAGES, label: 'images', type: 'image-list' }] }
 const image = (owner: string, hash: string): Component => comp(owner, CT_IMG, { [FLD_BYTES]: hash })
 const label = (title: string): Component[] => [comp(E1, CT_LBL, { [FLD_TITLE]: title })]
 const asset = (id: string, hash: string) => ({ id, enabled: true, components: [image(id, hash)] })
@@ -167,15 +170,24 @@ describe('the storage subsystem and the asset files', () => {
     hidden?: boolean
     byteIndex?: boolean
     watch?: boolean
+    /** The model has the component type with an `image-list` field. */
+    withList?: boolean
   }
 
-  const start = async ({ withAsset = false, hidden = true, byteIndex = true, watch = false }: StartOptions = {}) => {
+  const start = async ({
+    withAsset = false,
+    hidden = true,
+    byteIndex = true,
+    watch = false,
+    withList = false,
+  }: StartOptions = {}) => {
+    const definitions = [imageType, labelType(), ...(withList ? [stepType] : [])]
     await mkdir(assetPath('definitions'), { recursive: true })
-    for (const definition of [imageType, labelType()]) {
+    for (const definition of definitions) {
       await writeFile(assetPath(`definitions/${definition.id}.json`), JSON.stringify(definition))
     }
     const model = {
-      definitions: [imageType, labelType()],
+      definitions,
       entities: [{ id: E1, enabled: true, components: label('Hi') }],
       assets: withAsset ? [asset(A1, RING_HASH)] : [],
     } as unknown as Model
@@ -298,6 +310,19 @@ describe('the storage subsystem and the asset files', () => {
       expect(end).toEqual({ written: [], removed: [], held: false })
       expect(await assetNames()).toEqual(['image-5f0e1d2c.png'])
       expect(order).toEqual(['state.json'])
+    })
+
+    it('writes no asset file and no map entry for an image-list value of an asset', async () => {
+      await start({ withList: true })
+      await addBytes(RING)
+      const list = [{ image: RING_HASH, notes: {} }]
+      const step = comp(A1, CT_STEP, { [FLD_IMAGES]: list })
+      const end = await send(inputs.addAsset({ id: A1, enabled: true, components: [step] }))
+      expect(end).toEqual({ written: [], removed: [], held: false })
+      expect(existsSync(assetPath('assets'))).toBe(false)
+      expect(existsSync(assetPath('asset-files.json'))).toBe(false)
+      expect(await bytes(`.wishem/blobs/${RING_HASH}`)).toEqual(RING)
+      expect((await stateOnDisk()).assets?.map((item) => item.id)).toEqual([A1])
     })
 
     it('keeps no bytes in a storage subsystem with no byte index', async () => {

@@ -81,7 +81,7 @@ const watching = (label: string, seen: string[], extra: Handlers = {}): ScriptSe
   const log =
     (name: string): Handlers['start'] =>
     (props, { self }) => {
-      seen.push(`${label}.${name}:${self.component === A ? 'a' : 'b'}:${String(props.color)}`)
+      seen.push(`${label}.${name}:${self.component === A ? 'a' : 'b'}:${props.color as string}`)
       return undefined
     }
   const set = setOf(

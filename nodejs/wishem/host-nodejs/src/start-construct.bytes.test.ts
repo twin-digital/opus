@@ -31,6 +31,10 @@ const imageType = {
   label: 'Image',
   fields: [{ id: FLD_BYTES, label: 'bytes', type: 'bytes', accept: ['image/*'] }],
 }
+const CT_STEP = 'ct_4b5c6d7e-8f90-4a1b-8c2d-3e4f5a6b7c8d'
+const FLD_IMAGES = 'fld_2b3c4d5e-6f70-4a81-9d0e-1f2a3b4c5d6e'
+const stepType = { id: CT_STEP, label: 'Step', fields: [{ id: FLD_IMAGES, label: 'images', type: 'image-list' }] }
+const H4 = 'sha256-0000000000000000000000000000000000000000000000000000000000000004'
 const textType = { id: CT_TXT, label: 'Title', fields: [{ id: FLD_TITLE, label: 'title', type: 'string' }] }
 const image = (owner: string, hash: string): Component => comp(owner, CT_IMG, { [FLD_BYTES]: hash })
 const asset = (id: string, hash: string) => ({ id, enabled: true, components: [image(id, hash)] })
@@ -324,6 +328,46 @@ describe('startConstruct gives each store a byte index', () => {
           source: path.resolve(product, 'asset-files.json'),
         },
       ])
+    })
+  })
+
+  describe('an item image of an image-list value', () => {
+    const makeList = async (hashes: string[]) => {
+      await put(`definitions/${CT_STEP}.json`, JSON.stringify(stepType))
+      const components = [comp(E1, CT_STEP, { [FLD_IMAGES]: hashes.map((image) => ({ image, notes: {} })) })]
+      await put('state.json', JSON.stringify({ entities: [{ id: E1, enabled: true, components }], assets: [] }))
+    }
+
+    it('starts with the warning for an item image with no bytes, and holds the entry of the others', async () => {
+      await makeList([RING_HASH, H4])
+      await blob(RING)
+
+      const started = await start()
+
+      expect(started.hub.read()['product-bytes']).toEqual({ [RING_HASH]: describeBytes(RING) })
+      const warnings = lines.filter((line) => line.includes(H4))
+      expect(warnings).toHaveLength(1)
+      expect(warnings[0]).toContain(`wishem: warning in ${path.resolve(product, 'state.json')}`)
+      expect(warnings[0]).toContain(`Entity ${E1} has the image "${H4}" at the index 1`)
+      expect(warnings[0]).toContain('the field "images" of "Step"')
+      expect(await readdir(product)).not.toContain('assets')
+    })
+
+    it('names the absolute path of state.json of the model folder in the warning for an item image with no bytes', async () => {
+      await writeFile(path.join(base, 'state.json'), JSON.stringify({ entities: [], assets: [] }))
+      await mkdir(path.join(base, 'definitions'), { recursive: true })
+      await writeFile(path.join(base, 'definitions', `${CT_STEP}.json`), JSON.stringify(stepType))
+      const components = [comp(E1, CT_STEP, { [FLD_IMAGES]: [{ image: H4, notes: {} }] })]
+      await writeFile(
+        path.join(base, 'state.json'),
+        JSON.stringify({ entities: [{ id: E1, enabled: true, components }], assets: [] }),
+      )
+
+      await start({ product: undefined })
+
+      const warnings = lines.filter((line) => line.includes(H4))
+      expect(warnings).toHaveLength(1)
+      expect(warnings[0]).toContain(`wishem: warning in ${path.resolve(base, 'state.json')}: `)
     })
   })
 

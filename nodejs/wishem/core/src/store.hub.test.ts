@@ -1,7 +1,7 @@
 import { createChannelPair, createHub, hubInputs, LINK_PROTOCOL_VERSION, serveLink } from '@thrashplay/wishem-hub'
 import type { HubRecord } from '@thrashplay/wishem-hub'
 import { describe, expect, it } from 'vitest'
-import type { Model } from './model.js'
+import type { FieldValue, Model } from './model.js'
 import { byteIndexInputs, createByteIndex } from './byte-index.js'
 import { createStore, storeInputs } from './store.js'
 
@@ -1036,5 +1036,56 @@ describe('a list of assets in a hub', () => {
     })
     expect(replay.read().store).toEqual(hub.read().store)
     expect(outputsOf(replay.read().store)).toEqual([SECOND])
+  })
+})
+
+describe('a list of images in a hub', () => {
+  const STEP = 'ct_2c3d4e5f-6a7b-4c8d-9e0f-1a2b3c4d5e6f'
+  const IMAGES = 'fld_3d4e5f6a-7b8c-4d9e-8f0a-1b2c3d4e5f6a'
+  const CS = 'c_2a1f0e9d-8c7b-4a6f-9e5d-4c3b2a1f0e9d'
+  const A = 'sha256-e10544b438d900eec0fafef3aac64a68857cd189e4ba24d0a84985931bcdd228'
+  const B = 'sha256-41ac191451363711c1db22216e91eed834d33e80357885581766ab2ffc2007d0'
+  const C = 'sha256-ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad'
+  const item = (image: string) => ({ image, notes: { n: 1 } })
+
+  const stepModel: Model = {
+    definitions: [{ id: STEP, label: 'Step', fields: [{ id: IMAGES, label: 'images', type: 'image-list' }] }],
+    entities: [{ id: ENT, enabled: true, components: [{ id: CS, type: STEP, enabled: true, fields: {} }] }],
+    assets: [],
+  }
+  const imagesOf = (part: unknown) => (part as Model).entities[0]?.components[0]?.fields[IMAGES]
+  const set = (value: unknown) => storeInputs().setField({ component: CS, field: IMAGES, value: value as FieldValue })
+  const startSteps = () => {
+    const hub = createHub({ subsystems: [createStore({ model: stepModel })], checkpointInterval: 50, recordLimit: 100 })
+    const form = hub.attach({ id: 'form', kind: 'input' })
+    hub.start()
+    return { hub, form }
+  }
+
+  it('restores a list of images with a rewind to the sequence number before the replacement', async () => {
+    const { hub, form } = startSteps()
+    expect(await form.submit(set([item(A), item(B)]))).toEqual({ ok: true, seq: 1 })
+    expect(await form.submit(set([item(C)]))).toEqual({ ok: true, seq: 2 })
+    expect(imagesOf(hub.read().store)).toEqual([item(C)])
+    expect(await form.submit(hubInputs.rewind(1))).toMatchObject({ ok: true })
+    expect(imagesOf(hub.read().store)).toEqual([item(A), item(B)])
+  })
+
+  it('gives an equal part with a replay of the record', async () => {
+    const { hub, form } = startSteps()
+    await form.submit(set([item(A), item(B)]))
+    await form.submit(set([item(C)]))
+    await form.submit(storeInputs().clearField({ component: CS, field: IMAGES }))
+    expect(hub.record().map((input) => input.type)).toEqual(['store/set-field', 'store/set-field', 'store/clear-field'])
+    const replay = createHub({
+      subsystems: [createStore({ model: stepModel })],
+      record: { start: { seq: 0, state: { store: stepModel } }, inputs: hub.record() },
+    })
+    expect(replay.read().store).toEqual(hub.read().store)
+    const second = createHub({
+      subsystems: [createStore({ model: stepModel })],
+      record: { start: { seq: 0, state: { store: stepModel } }, inputs: hub.record().slice(0, 2) },
+    })
+    expect(imagesOf(second.read().store)).toEqual([item(C)])
   })
 })

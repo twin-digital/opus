@@ -1,5 +1,5 @@
 import { parentPort } from 'node:worker_threads'
-import { startCheck } from './check-program.js'
+import { resolvePackage, startCheck } from './check-program.js'
 import type { FromWorker, ToProcess } from './messages.js'
 
 const MAX_ROUNDS = 1000
@@ -42,9 +42,20 @@ const run = async (message: Extract<ToProcess, { kind: 'check' }>): Promise<void
   }
 }
 
+const resolve = (message: Extract<ToProcess, { kind: 'resolve' }>): void => {
+  const { id, request } = message
+  try {
+    send({ kind: 'resolved', id, paths: resolvePackage(request) })
+  } catch (error) {
+    send({ kind: 'failed', id, message: error instanceof Error ? error.message : String(error) })
+  }
+}
+
 port.on('message', (message: ToProcess) => {
   if (message.kind === 'check') {
     void run(message)
+  } else if (message.kind === 'resolve') {
+    resolve(message)
   } else {
     waiting.get(message.id)?.(message.files)
   }

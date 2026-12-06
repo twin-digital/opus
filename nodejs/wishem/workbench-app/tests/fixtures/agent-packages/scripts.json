@@ -1,0 +1,31 @@
+{
+  "count with noise": {
+    "calls": [
+      { "tool": "addPackage", "arguments": { "name": "typed", "range": "^1.0.0", "side": "product" } },
+      {
+        "tool": "writeScript",
+        "arguments": {
+          "target": "product",
+          "name": "Count",
+          "code": "import { step } from 'typed'\nimport type { Handlers } from './Count.script.gen.js'\n\nexport default {\n  'time/advance': ({ count }) => (typeof count === 'number' ? { count: count + step() } : undefined),\n} satisfies Handlers\n"
+        }
+      },
+      {
+        "tool": "reply",
+        "arguments": {
+          "text": "The count goes up by 2.",
+          "changes": [{ "target": "product", "text": "The script Count adds the step of typed." }],
+          "assumptions": []
+        }
+      }
+    ]
+  },
+  "add with-script": {
+    "calls": [{ "tool": "addPackage", "arguments": { "name": "with-script", "range": "^1.0.0", "side": "product" } }],
+    "reply": "The package was denied."
+  },
+  "add noise": {
+    "calls": [{ "tool": "addPackage", "arguments": { "name": "noise", "range": "^1.0.0", "side": "product" } }],
+    "reply": "The package was not added."
+  }
+}

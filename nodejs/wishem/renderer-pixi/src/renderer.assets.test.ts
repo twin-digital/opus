@@ -937,8 +937,8 @@ describe('the display objects follow the part store', { timeout: TEST_MS }, () =
     const t = setup({
       entities: [pic(1)],
       body: () => (sprite, props) => {
-        labels.push(String(props.label))
-        sprite.label = String(props.label)
+        labels.push(props.label as string)
+        sprite.label = props.label as string
       },
     })
     const [sprite] = t.sprites()

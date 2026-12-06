@@ -3,7 +3,7 @@ import type { FSWatcher } from 'node:fs'
 import { mkdir, readdir, readFile, rename, rm, writeFile } from 'node:fs/promises'
 import { randomBytes } from 'node:crypto'
 import path from 'node:path'
-import { byteIndexInputs, isEqual, storeInputs, validateModel } from '@thrashplay/wishem-core'
+import { byteIndexInputs, isEqual, modelHashes, storeInputs, validateModel } from '@thrashplay/wishem-core'
 import type { Asset, ByteIndexPart, Entity, Model, Problem } from '@thrashplay/wishem-core'
 import { REWIND_INPUT_TYPE } from '@thrashplay/wishem-hub'
 import type { Hub, Input, Port } from '@thrashplay/wishem-hub'
@@ -183,22 +183,8 @@ const writeAtomic = async (target: string, text: string | Uint8Array) => {
   }
 }
 
-/** The hashes of each `bytes` value of the entities and the assets of a model. */
-const bytesHashes = (model: Model): string[] => {
-  const hashes: string[] = []
-  for (const owner of [...model.entities, ...model.assets]) {
-    for (const component of owner.components) {
-      const type = model.definitions.find((definition) => definition.id === component.type)
-      for (const field of type?.fields ?? []) {
-        const value = component.fields[field.id]
-        if (field.type === 'bytes' && typeof value === 'string') {
-          hashes.push(value)
-        }
-      }
-    }
-  }
-  return hashes
-}
+/** The hashes of each `bytes` value and of each item image of the entities and the assets of a model. */
+const bytesHashes = (model: Model): string[] => modelHashes(model).map(({ hash }) => hash)
 
 const describeError = (error: unknown) => (error instanceof Error ? error.message : String(error))
 

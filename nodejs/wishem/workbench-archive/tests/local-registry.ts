@@ -32,6 +32,10 @@ interface Fixture {
   manifest: Record<string, unknown>
   tarball: Buffer
   fresh: boolean
+  /**
+   * The sum of the file sizes, or undefined for a manifest with `"noSize": true`.
+   */
+  unpackedSize: number | undefined
 }
 
 const header = (name: string, size: number): Buffer => {
@@ -77,6 +81,10 @@ const readFixture = (folder: string): Fixture => {
     manifest,
     tarball: pack(folder),
     fresh: manifest.fresh === true,
+    unpackedSize:
+      manifest.noSize === true ?
+        undefined
+      : files(folder).reduce((total, file) => total + readFileSync(join(folder, file)).length, 0),
   }
 }
 
@@ -97,7 +105,8 @@ const unscoped = (name: string) => name.slice(name.lastIndexOf('/') + 1)
 /**
  * Starts a registry that serves the fixture folders on 127.0.0.1. Each folder holds a `package.json` and the files
  * of the package. `"fresh": true` in the manifest gives the version the publish time of the request, so the
- * minimum release age refuses it. Each other version has the time 2020-01-01.
+ * minimum release age refuses it. `dist.unpackedSize` is the sum of the file sizes of the folder, and `"noSize": true`
+ * leaves it out. Each other version has the time 2020-01-01.
  */
 export const startRegistry = async (folders: readonly string[], options: { port?: number } = {}): Promise<Registry> => {
   const fixtures: Fixture[] = folders.map(readFixture)
@@ -125,6 +134,7 @@ export const startRegistry = async (folders: readonly string[], options: { port?
               tarball: `${base()}/${name}/-/${unscoped(name)}-${fixture.version}.tgz`,
               integrity: `sha512-${createHash('sha512').update(fixture.tarball).digest('base64')}`,
               shasum: createHash('sha1').update(fixture.tarball).digest('hex'),
+              ...(fixture.unpackedSize === undefined ? {} : { unpackedSize: fixture.unpackedSize }),
             },
           },
         ]),

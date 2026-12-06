@@ -562,7 +562,7 @@ describe('stubViewTools with images', () => {
     const component = { id: 'c', type: 'ct', enabled: true, fields: {} }
     const { tools, calls } = stubViewTools(undefined, {
       assetComponent: (asset, type) => (asset === 'a' && type === 'ct' ? component : undefined),
-      bytesUrl: (hash) => `http://x/${String(hash)}`,
+      bytesUrl: (hash) => `http://x/${String(hash as string | undefined)}`,
     })
     expect(tools.assetComponent('a', 'ct')).toBe(component)
     expect(tools.assetComponent('b', 'ct')).toBeUndefined()

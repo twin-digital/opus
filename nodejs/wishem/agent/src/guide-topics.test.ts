@@ -9,7 +9,17 @@ import { addAssetSchema, addEntitySchema, putImageSchema, replySchema } from './
 import { blocksOf } from '../tests/markdown-blocks.js'
 import { readSystemPrompt } from './system-prompt.js'
 
-const TOPICS = ['assets', 'model-contract', 'renderers', 'script-api', 'sidecars', 'view-api', 'workbench-and-product']
+const TOPICS = [
+  'assets',
+  'model-contract',
+  'packages',
+  'pixellab',
+  'renderers',
+  'script-api',
+  'sidecars',
+  'view-api',
+  'workbench-and-product',
+]
 
 const texts = new Map<string, string>()
 
@@ -22,7 +32,7 @@ beforeAll(async () => {
 const text = (topic: string): string => texts.get(topic) ?? ''
 
 describe('the first guide topics', () => {
-  it('are the seven topics of the specification, in their order', async () => {
+  it('are the topics of the specification, in their order', async () => {
     const topics = await listGuideTopics()
     expect(topics.map((topic) => topic.name)).toEqual(TOPICS)
   })
@@ -266,6 +276,54 @@ describe('assets field names', () => {
   })
 })
 
+describe('packages', () => {
+  it('names the tools, the two sides, the answers, the limit, and the result fields', () => {
+    const body = text('packages')
+    for (const word of [
+      '`addPackage`',
+      '`removePackage`',
+      '`product`',
+      '`workbench`',
+      '**Allow**',
+      '**Deny**',
+      '10 minutes',
+      '`entryPoints`',
+      '`typesText`',
+      '`pending`',
+      '@types/',
+      '`unchanged`',
+    ]) {
+      expect(body, word).toContain(word)
+    }
+  })
+
+  it('says what a script imports, how to repeat a pending call, and what the request shows', () => {
+    const body = text('packages')
+    expect(body).toMatch(/A script imports only the packages of its side/)
+    expect(body).toMatch(/call `addPackage` again with the same input/i)
+    expect(body).toMatch(/request shows only the install script of the package itself/)
+    expect(body).toMatch(/`addPackage` with the same range[^.]*package that the side has/)
+  })
+
+  it('says that a removal can break a script, and to change the scripts in the same wish', () => {
+    const body = text('packages')
+    expect(body).toMatch(/`warnings`/)
+    expect(body).toMatch(/same wish/)
+  })
+
+  it('has two ts examples, each a fixture package block', () => {
+    const blocks = blocksOf(text('packages')).filter((block) => block.language === 'ts')
+    expect(blocks).toHaveLength(2)
+    for (const block of blocks) {
+      expect(block.text.split('\n')[0]).toBe('// fixture package')
+    }
+  })
+
+  it('points to the topic in script-api', () => {
+    expect(text('script-api')).toContain('the topic `packages`')
+  })
+})
+
 describe('workbench-and-product', () => {
   it('says that product is "game" and workbench is "workbench"', () => {
     const body = text('workbench-and-product')
@@ -410,5 +468,40 @@ describe('asset-list in the guide', () => {
   it('script-api and renderers say what an asset-list prop gives', () => {
     expect(text('script-api')).toMatch(/An `asset` field gives the ID, and an `asset-list` field gives a list of IDs/)
     expect(text('renderers')).toMatch(/The prop of an `asset-list` field is the list of IDs/)
+  })
+})
+
+describe('image-list in the guide', () => {
+  it('model-contract has one row for each field type, and the row image-list names the item keys', () => {
+    const body = text('model-contract')
+    for (const type of FIELD_TYPES) {
+      expect(body, type).toMatch(new RegExp(`^\\| \`${type}\` +\\|`, 'm'))
+    }
+    const row = /^\| `image-list` .*$/m.exec(body)?.[0] ?? ''
+    expect(row).toContain('`image`')
+    expect(row).toContain('`candidate`')
+    expect(row).toContain('`notes`')
+  })
+
+  it('the table of view-api gives the list type of the items in the row image-list', () => {
+    expect(text('view-api')).toMatch(/^\| `image-list` +\| `readonly \{.*notes.*\}\[\] \\\| undefined`/m)
+  })
+
+  it('assets gives the item form, notes that can be empty, and add-reference', () => {
+    const body = text('assets')
+    expect(body).toContain('{ "image": "sha256-…", "candidate": "a_…", "notes": { "changed": 12 } }')
+    expect(body).toMatch(/`notes` is required and can be `\{\}`/)
+    expect(body).toMatch(/`add-reference` does not apply to a list of images/)
+    expect(body).toMatch(/item image has no asset file/)
+    expect(body).toMatch(/`candidate`[^.]*use/)
+  })
+
+  it('script-api says that a written list replaces the list and that a list cannot go into a bytes field', () => {
+    const body = text('script-api')
+    expect(body).toMatch(/replaces the whole list of the target/)
+    expect(body).toMatch(/select step/)
+    expect(body).toMatch(/`bytes` field/)
+    const blocks = blocksOf(body).filter((block) => block.language === 'ts')
+    expect(blocks.some((block) => block.text.includes('push') && block.text.includes('through:'))).toBe(true)
   })
 })
