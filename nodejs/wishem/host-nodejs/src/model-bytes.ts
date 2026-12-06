@@ -249,7 +249,7 @@ export const readModelBytes = async (folder: string, model: Model): Promise<Mode
           value.item,
           'image',
         ],
-        source: STATE_FILE,
+        source: path.resolve(folder, STATE_FILE),
       })
       continue
     }

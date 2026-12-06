@@ -1570,6 +1570,13 @@ describe('FieldRow', () => {
     const list = () => container.querySelector('ol')
     const items = () => Array.from(container.querySelectorAll('[data-item]'))
     const clearButton = () => container.querySelector<HTMLButtonElement>('button')
+    /** The element of the item with this own text. */
+    const textOf = (item: Element | undefined, text: string) =>
+      Array.from(item?.querySelectorAll('span, dt, dd') ?? []).find(
+        (element) => element.children.length === 0 && element.textContent === text,
+      )
+    const tokens = (element: Element | undefined) => Array.from(element?.classList ?? [])
+    const MONO = ['font-mono', 'text-label', 'font-medium', 'uppercase']
 
     it('shows the type label and an item with a thumbnail for each image', () => {
       draw(props(two))
@@ -1587,10 +1594,21 @@ describe('FieldRow', () => {
       expect(first.textContent).toContain('Image, Generation')
       expect(first.textContent).toContain('a_5f0e1d2c')
       expect(first.textContent).not.toContain('no candidate')
-      const none = Array.from(second.querySelectorAll('span')).find(
-        (span) => span.children.length === 0 && span.textContent === 'no candidate',
-      )
-      expect(none?.className).toContain('text-fg-muted')
+      const none = textOf(second, 'no candidate')
+      expect(tokens(none)).toContain('text-fg-muted')
+      expect(tokens(none)).not.toContain('text-fg')
+    })
+
+    it('shows the candidate name in fg and the short ID in the mono label style', () => {
+      draw(props(two))
+      const name = textOf(items()[0], 'Image, Generation')
+      expect(tokens(name)).toContain('text-fg')
+      expect(tokens(name)).not.toContain('text-fg-muted')
+      expect(tokens(name)).not.toContain('font-mono')
+      const short = textOf(items()[0], 'a_5f0e1d2c')
+      MONO.forEach((token) => {
+        expect(tokens(short)).toContain(token)
+      })
     })
 
     it('shows the short ID of a candidate that the assets do not hold', () => {
@@ -1605,8 +1623,15 @@ describe('FieldRow', () => {
       const values = Array.from(item.querySelectorAll('dd')).map((value) => value.textContent)
       expect(names).toEqual(['alpha', 'beta', 'gamma', 'zeta'])
       expect(values).toEqual(['12', 'fills 40 %', 'false', 'true'])
-      expect(item.querySelector('dt')?.className).toContain('font-mono')
-      expect(item.querySelector('dd')?.className).toContain('text-fg')
+      item.querySelectorAll('dt').forEach((term) => {
+        MONO.forEach((token) => {
+          expect(tokens(term)).toContain(token)
+        })
+      })
+      item.querySelectorAll('dd').forEach((value) => {
+        expect(tokens(value)).toContain('text-fg')
+        expect(tokens(value)).not.toContain('text-fg-muted')
+      })
       expect(item.textContent).not.toContain('no notes')
     })
 
@@ -1620,6 +1645,9 @@ describe('FieldRow', () => {
     it('shows no notes for an item with no note', () => {
       draw(props(two))
       expect(items()[0]?.textContent).toContain('no notes')
+      const none = textOf(items()[0], 'no notes')
+      expect(tokens(none)).toContain('text-fg-muted')
+      expect(tokens(none)).not.toContain('text-fg')
       expect(items()[0]?.querySelector('dl')).toBeNull()
       expect(items()[1]?.textContent).not.toContain('no notes')
     })
@@ -1659,7 +1687,7 @@ describe('FieldRow', () => {
       expect(container.querySelectorAll('[data-item] button, [data-item] select, [data-item] input')).toHaveLength(0)
       expect(container.querySelectorAll('button')).toHaveLength(1)
       expect(container.querySelector('select, input')).toBeNull()
-      expect(container.querySelector('[data-item] [tabindex]')).toBeNull()
+      expect(container.querySelector('[data-item][tabindex], [data-item] [tabindex]')).toBeNull()
     })
 
     it('sends one clear', async () => {

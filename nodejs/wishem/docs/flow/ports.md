@@ -20,6 +20,7 @@ Read this file before you add or move a port of a test server, and before you wr
 | 4192 | `workbench-app`                                  | end-to-end server with component fields (`--refs`)                 |
 | 4193 | `workbench-app`                                  | end-to-end server with writes through a reference (`--refs-write`) |
 | 4200 | `workbench-app`                                  | end-to-end server with the component type panel (`--type-panel`)   |
+| 4205 | `workbench-app`                                  | end-to-end server with a list of images (`--image-list`)           |
 | 4747 | `host-nodejs`                                    | default port of a construct                                        |
 | 4748 | `host-nodejs`                                    | example port of a hub in the documentation                         |
 | 4749 | `renderer-godot`                                 | link of the unit tests of the Godot code                           |

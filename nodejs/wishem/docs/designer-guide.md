@@ -201,13 +201,15 @@ You add PNG files to your product with an import. Use one of these two ways:
 - Drag the files from your file manager and drop them on the page of the workbench.
 - Press `Import PNG` in the assets section and select the files.
 
-The assets section is below the list of entities in the product panel. It shows one item for each asset of your product: a thumbnail, the labels of the components, a short ID, and the number of uses. A use is a value of a field of the type `asset` that names the asset, or an item of a field of the type `asset-list` that names it. Each item is one use.
+The assets section is below the list of entities in the product panel. It shows one item for each asset of your product: a thumbnail, the labels of the components, a short ID, and the number of uses. A use is a value of a field of the type `asset` that names the asset, an item of a field of the type `asset-list` that names it, or the `candidate` of an item of a field of the type `image-list`. Each item is one use.
 
 Each file gets one result in the assets section, above the list. A result says `Imported` or says why Wishem did not import the file. You can import up to 20 files at one time. Press `Clear results` to remove the results.
 
 Each import adds a new asset. The asset has no use. To use the asset, select it in the select of an `asset` field in the inspector. The asset file is `assets/<name>.png` in your product model folder. The name comes from the name of the file. If an asset file already holds the same bytes, the import writes no new file, and the new asset uses that file.
 
 A field of the type `asset-list` shows its assets as a list, each with a thumbnail. Select an asset below the list and press `Add` to add it at the end. Press `Remove` to remove an item. The list shows only the assets of the same model that have the component that the field requires.
+
+A field of the type `image-list` shows its images as a numbered list. Each item has a thumbnail, the asset that made the image (its name and short ID, or `no candidate`), and its notes as pairs of a name and a value (or `no notes`). The notes are in the order of their names. The row shows `no value` when the field has no value, and `empty list` when the list has no item. Press `Clear` to remove the value of the field. The panel does not add, remove, or edit an item. The agent and the scripts of your product set the list.
 
 To undo an import, rewind (see "Undo"). The asset goes away. To change the image of an asset, save a new PNG over its file in `assets/`. The thumbnail changes with no reload.
 

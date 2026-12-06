@@ -593,7 +593,7 @@ describe('readModelBytes', () => {
           severity: 'warning',
           message: `Entity ${E1} has the image "${H4}" at the index 1 in the component ${cid(E1, CT_STEP)} for the field "images" of "Step", and no asset file and no file of the hidden store holds bytes with that hash`,
           path: ['entities', 0, 'components', 0, 'fields', FLD_IMAGES, 1, 'image'],
-          source: 'state.json',
+          source: path.resolve(folder, 'state.json'),
         },
       ])
     })

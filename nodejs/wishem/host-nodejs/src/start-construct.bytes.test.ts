@@ -352,6 +352,23 @@ describe('startConstruct gives each store a byte index', () => {
       expect(warnings[0]).toContain('the field "images" of "Step"')
       expect(await readdir(product)).not.toContain('assets')
     })
+
+    it('names the absolute path of state.json of the model folder in the warning for an item image with no bytes', async () => {
+      await writeFile(path.join(base, 'state.json'), JSON.stringify({ entities: [], assets: [] }))
+      await mkdir(path.join(base, 'definitions'), { recursive: true })
+      await writeFile(path.join(base, 'definitions', `${CT_STEP}.json`), JSON.stringify(stepType))
+      const components = [comp(E1, CT_STEP, { [FLD_IMAGES]: [{ image: H4, notes: {} }] })]
+      await writeFile(
+        path.join(base, 'state.json'),
+        JSON.stringify({ entities: [{ id: E1, enabled: true, components }], assets: [] }),
+      )
+
+      await start({ product: undefined })
+
+      const warnings = lines.filter((line) => line.includes(H4))
+      expect(warnings).toHaveLength(1)
+      expect(warnings[0]).toContain(`wishem: warning in ${path.resolve(base, 'state.json')}: `)
+    })
   })
 
   describe('at the start, state.json is the truth', () => {
