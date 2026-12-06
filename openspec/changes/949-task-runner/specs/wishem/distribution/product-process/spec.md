@@ -2,6 +2,25 @@
 
 ## MODIFIED Requirements
 
+### Requirement: The product process gives the byte index of the build
+
+When the product build holds `bytes.json`, the construct process `construct.mjs` SHALL read it and SHALL give its entries to the product construct, so that the product construct has the byte index `bytes` and its store checks each hash. With no `bytes.json`, the construct process SHALL start the product construct with no byte index, except for a build whose scripts have a task: for that build it SHALL start the product construct with an empty byte index, so that a put can add its entry. No process of the build SHALL write a file of bytes.
+
+#### Scenario: A build of a product with an asset
+
+- **WHEN** an end user runs `node run.mjs --port 0` in a build that holds `bytes.json` with the entry of `H1`, and `model/state.json` names `H1`
+- **THEN** the process starts, and a client of the link gets a `welcome` with the parts `time`, `bytes`, `update`, and `store`, and the part `bytes` holds the entry of `H1`
+
+#### Scenario: A build with no bytes value
+
+- **WHEN** an end user runs `node run.mjs --port 0` in a build of the sample product
+- **THEN** a client of the link gets a `welcome` with no part `bytes`
+
+#### Scenario: A build with no bytes value and a task
+
+- **WHEN** an end user runs `node run.mjs --port 0` in a build with no `bytes.json` whose scripts have a task
+- **THEN** a client of the link gets a `welcome` with the part `bytes`, and the part `bytes` holds no entry
+
 ### Requirement: The construct process serves only the bytes of the build
 
 The construct process SHALL serve the bytes of a hash that `bytes.json` has an entry for, from the asset file of `model/assets/` that the map of the asset files ties to the hash, or else from `bytes/<hash>` of the build, and the bytes that a task put, from memory. It SHALL read a file again at each request, and SHALL serve it only when its bytes have the hash of the path. It SHALL serve the bytes also in a build with no page. It SHALL keep its flags of the permission model.
@@ -49,7 +68,7 @@ The construct process SHALL serve the bytes of a hash that `bytes.json` has an e
 
 ### Requirement: The bytes of a task of a build stay in memory
 
-`bytes.put` of a task of a build SHALL keep the bytes in the memory of the construct process for the life of the process, add the entry to the byte index, and write no file. A build with no `bytes.json` SHALL start its construct with an empty byte index, so a put can add its entry.
+`bytes.put` of a task of a build SHALL keep the bytes in the memory of the construct process for the life of the process, add the entry to the byte index, and write no file. A build with no `bytes.json` whose scripts have a task SHALL start its construct with an empty byte index, so a put can add its entry.
 
 #### Scenario: A build with a task and no asset
 
