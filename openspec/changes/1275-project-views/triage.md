@@ -5,3 +5,8 @@ T1-M2 | M | no test for a product sidecar change reload | fixed | new test; fail
 T1-M3 | M | afterEach close limit 15 s above the 10 s hook timeout | fixed | hook timeout set to 2 x CLOSE_MS
 T2-M1 | M | workbench-app lists unused base-ui and fontsource packages | fixed | removed from package.json; ui holds them
 T2-M2 | M | main.test.tsx failed 2 tests once in a full run | fixed | cause was the cold import of the first test; beforeAll loads main.js once
+T3-I1 | I | test timeout under the sum of the limits of its waits | fixed | timeouts 90/90/120/90/150 s; re-reviewed
+T3-M1 | M | afterEach skips cleanup when the close fails | fixed | nested try/finally; re-reviewed
+T3-M2 | M | comment above CHILD has two lines | fixed | one line
+T3-M3 | M | D9 reload only for view files and sidecars | fixed | any add or unlink in the project folder reloads; test added
+T3-M4 | M | afterEach hook timeout equals the sum of its worst-case limits | rejected | reached only when each limit is hit; no wait runs at its limit in a pass

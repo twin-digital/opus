@@ -1,0 +1,18 @@
+[
+  {
+    "tool": "checkView",
+    "arguments": {
+      "target": "workbench",
+      "name": "Note",
+      "code": "import { Badge } from '@thrashplay/wishem-ui'\nimport type { Props } from './Note.view.gen.js'\n\nconst Note = ({ text }: Props) => (\n  <div>\n    <p className='tracking-[0.37em]'>Note: {text}</p>\n    <Badge variant='info'>Project</Badge>\n  </div>\n)\n\nexport default Note\n"
+    }
+  },
+  {
+    "tool": "checkView",
+    "arguments": {
+      "target": "workbench",
+      "name": "Note",
+      "code": "import { Badge } from '@thrashplay/wishem-ui/src/index.ts'\nimport type { Props } from './Note.view.gen.js'\n\nconst Note = ({ text }: Props) => (\n  <div>\n    <p className='tracking-[0.37em]'>Note: {text}</p>\n    <Badge variant='info'>Project</Badge>\n  </div>\n)\n\nexport default Note\n"
+    }
+  }
+]

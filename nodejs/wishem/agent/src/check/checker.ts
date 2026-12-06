@@ -17,6 +17,8 @@ export interface CodeFiles {
   readonly folder: string
   /** A folder around `folder` whose files a view can import. Default: `folder`. */
   readonly importRoot?: string
+  /** Package name → real package folder that a view imports. */
+  readonly packages?: Readonly<Record<string, string>>
   /** Texts that replace files, by the path in `folder` with `/`. `null`: the file does not exist. */
   readonly texts?: Readonly<Record<string, string | null>>
 }
@@ -361,6 +363,7 @@ export const createCodeChecker = (options: CodeCheckerOptions = {}): CodeChecker
           folder: files.folder,
           root: rootOf(files),
           others,
+          ...(files.packages === undefined ? {} : { viewPackages: files.packages }),
         },
       }),
       accept: (message) => (message.kind === 'result' ? message.check : undefined),

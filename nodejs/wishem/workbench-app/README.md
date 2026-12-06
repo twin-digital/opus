@@ -34,6 +34,10 @@ The list of the project views is `GET /@wishem/workbench-views.json`. It answers
 
 A saved change of a view file shows with no reload. A sidecar that changes, and a view file or sidecar that is added or removed, reload the page. A view file that the page server cannot transform reloads the page, and so does the next correct save of that file. This check also runs for the product views.
 
+A project view imports the components from `@thrashplay/wishem-ui`. The page server gives that import the module of the page (`resolveViewPackages` and `viewPackagesPlugin` in `scripts/start.ts`), so that the view and the page share one React and one copy of the styles. Only a file in the project folder or in `src/views/` gets the map. A product view, a subpath of the name, and each other bare name get no map.
+
+The CSS of the page holds each class that a project view uses. With a project folder, `projectStylesPlugin` adds `@source "<real path of the folder>"` to `theme.css`, also for a git-ignored folder or a folder outside the workspace. A saved view updates the CSS with no reload. A view file that is added or removed drops the module of `theme.css` and reloads the page.
+
 For example: `pnpm --filter @thrashplay/wishem-workbench-app start --model ./my-model --port 0`. A relative `--model` or `--product` path starts from the folder where you run the command, not from the package folder.
 
 With `--product`, the script mounts the model of that folder as the store `product` of the construct. It prints `wishem: product <absolute path>` after the model line. The page shows the part `product` in the product panel (see "The product panel"). To start the workbench with the sample product, from the root of the repository:
@@ -212,7 +216,7 @@ wishem: secret store at /home/ada/.config/wishem/secrets.json
 wishem: workbench at http://127.0.0.1:42379/
 ```
 
-The tool server reads the folders `--views` and `--scripts` for the target `workbench`, and checks the code of a workbench view with the source folder of the page as its import root. With `--product`, it reads `--product-views` and `--product-scripts` for the target `product`. The tools `checkScript` and `checkView` check code in a child process of the tool server. They write no file. The script prints no token: only the code that opens a wish session gets a token. `startWorkbench` gives that code `Workbench.tools`, a `ToolServer`. The option `toolPort` of `WorkbenchOptions` selects the port, for a test only. The stop of the script stops the tool server before the construct manager. When the tool server cannot listen, the script prints `wishem: the tool server cannot start on 127.0.0.1:<port>: <reason>`, stops each part that it started, and ends with exit code 1.
+The tool server reads the folders `--views` and `--scripts` for the target `workbench`, and checks the code of a workbench view with the source folder of the page as its import root, and with the map of `@thrashplay/wishem-ui` (`folders.workbench.viewPackages`), so that a workbench view can import the toolkit. With `--product`, it reads `--product-views` and `--product-scripts` for the target `product`. The tools `checkScript` and `checkView` check code in a child process of the tool server. They write no file. The script prints no token: only the code that opens a wish session gets a token. `startWorkbench` gives that code `Workbench.tools`, a `ToolServer`. The option `toolPort` of `WorkbenchOptions` selects the port, for a test only. The stop of the script stops the tool server before the construct manager. When the tool server cannot listen, the script prints `wishem: the tool server cannot start on 127.0.0.1:<port>: <reason>`, stops each part that it started, and ends with exit code 1.
 
 ### The secret store
 

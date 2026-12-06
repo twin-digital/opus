@@ -3272,6 +3272,9 @@ importers:
       '@thrashplay/wishem-fake-image-service':
         specifier: workspace:*
         version: link:../fake-image-service
+      '@thrashplay/wishem-ui':
+        specifier: workspace:*
+        version: link:../ui
       '@twin-digital/eslint-config':
         specifier: workspace:*
         version: link:../../devtools/eslint-config

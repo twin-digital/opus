@@ -58,13 +58,19 @@ const check = async (context: ToolContext, args: Args, kind: Kind): Promise<Tool
       }
     }
     const importRoot = kind.kind === 'view' ? resolved.folders?.viewsImportRoot : undefined
+    const packages = kind.kind === 'view' && target === 'workbench' ? resolved.folders?.viewPackages : undefined
     const result = await context.checker.checkCode(
       kind.kind,
       name,
       code,
       sidecar,
       resolved.model.definitions,
-      { folder, ...(importRoot === undefined ? {} : { importRoot }), texts: codeTexts(part, kind.folder) },
+      {
+        folder,
+        ...(importRoot === undefined ? {} : { importRoot }),
+        ...(packages === undefined ? {} : { packages }),
+        texts: codeTexts(part, kind.folder),
+      },
       { isWanted: context.isOpen },
     )
     if (!context.isOpen()) {

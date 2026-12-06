@@ -208,13 +208,19 @@ const write = async (context: ToolContext, tool: string, args: Args, kind: Kind)
   try {
     checkSizes(code, checkText)
     const importRoot = kind.kind === 'view' ? resolved.folders?.viewsImportRoot : undefined
+    const packages = kind.kind === 'view' && target === 'workbench' ? resolved.folders?.viewPackages : undefined
     check = await context.checker.checkCode(
       kind.kind,
       name,
       code,
       checkText,
       resolved.model.definitions,
-      { folder, ...(importRoot === undefined ? {} : { importRoot }), texts },
+      {
+        folder,
+        ...(importRoot === undefined ? {} : { importRoot }),
+        ...(packages === undefined ? {} : { packages }),
+        texts,
+      },
       { isWanted: context.isOpen },
     )
   } catch (error) {

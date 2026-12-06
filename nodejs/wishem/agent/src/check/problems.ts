@@ -36,6 +36,8 @@ export interface CodeRequest {
   folder: string
   root: string
   others: readonly { name: string; componentType: Id }[]
+  /** Package name → real package folder that a view imports. No value: a view imports no such package. */
+  viewPackages?: Readonly<Record<string, string>>
 }
 
 /**

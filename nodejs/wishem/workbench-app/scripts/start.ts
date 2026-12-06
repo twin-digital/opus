@@ -1,11 +1,12 @@
 // Starts the construct of the workbench, the tool server of the agent, and the page server in one Node.js process.
 // Usage: node start.ts [--model <folder>] [--product <folder>] [--product-scripts <folder>] [--port <number>] [--hub-port <number>]
 //   [--product-views <folder>] [--views <folder>] [--no-view-types] [--scripts <folder> | --no-scripts]
-import { existsSync, realpathSync, statSync, watch, type FSWatcher } from 'node:fs'
+import { existsSync, readFileSync, realpathSync, statSync, watch, type FSWatcher } from 'node:fs'
 import type { IncomingMessage } from 'node:http'
+import { createRequire } from 'node:module'
 import { connect, type AddressInfo, type Socket } from 'node:net'
 import type { Duplex } from 'node:stream'
-import { basename, dirname, isAbsolute, resolve } from 'node:path'
+import { basename, dirname, isAbsolute, join, resolve, sep } from 'node:path'
 import { parseArgs } from 'node:util'
 import {
   attachAgent,
@@ -232,12 +233,87 @@ const invalidateFolder = (server: ViteDevServer, folders: string[]) => {
   }
 }
 
+const VIEW_PACKAGE = '@thrashplay/wishem-ui'
+
+/** The real folder of each package that a workbench view imports, as `workbench-app` resolves it. */
+const resolveViewPackages = (root: string): Record<string, string> => {
+  const require = createRequire(join(root, 'package.json'))
+  return { [VIEW_PACKAGE]: realpathSync(dirname(require.resolve(`${VIEW_PACKAGE}/package.json`))) }
+}
+
+const realOf = (path: string) => {
+  try {
+    return realpathSync(path)
+  } catch {
+    return resolve(path)
+  }
+}
+
+/**
+ * Gives a workbench view the module that the page has for each name of `packages`. A file in the project views folder
+ * or in `src/views/` gets the map. Each other importer, each subpath, and each other bare name get no map.
+ */
+const viewPackagesPlugin = (
+  packages: Record<string, string>,
+  root: string,
+  projectViews: string | undefined,
+): Plugin => {
+  const folders = [join(root, 'src', 'views'), ...(projectViews === undefined ? [] : [projectViews])].map(realOf)
+  const entry = join(root, 'src', 'main.tsx')
+  return {
+    name: 'wishem-view-packages',
+    enforce: 'pre',
+    async resolveId(source, importer, options) {
+      if (importer === undefined || !Object.hasOwn(packages, source)) {
+        return undefined
+      }
+      const file = realOf(importer.split('?')[0] ?? '')
+      if (!folders.some((folder) => file.startsWith(folder + sep))) {
+        return undefined
+      }
+      return this.resolve(source, entry, { ...options, skipSelf: true })
+    },
+  }
+}
+
+const themeFileOf = (root: string) =>
+  realOf(createRequire(join(root, 'package.json')).resolve(`${VIEW_PACKAGE}/theme.css`))
+
+/** Adds the project views folder to the sources of `theme.css`, so that the CSS holds each class of a project view. */
+const projectStylesPlugin = (folder: string | undefined): Plugin => {
+  const theme = themeFileOf(packageRoot)
+  return {
+    name: 'wishem-project-styles',
+    enforce: 'pre',
+    load(id) {
+      if (folder === undefined || realOf(id.split('?')[0] ?? '') !== theme) {
+        return undefined
+      }
+      return `${readFileSync(theme, 'utf8')}\n@source ${JSON.stringify(realOf(folder))};\n`
+    },
+  }
+}
+
+/** Drops the cached modules of `theme.css` and of the files that import it, so that Tailwind scans the sources again. */
+const invalidateTheme = (server: ViteDevServer) => {
+  const graph = server.environments.client.moduleGraph
+  const theme = themeFileOf(packageRoot)
+  for (const module of graph.getModulesByFile(theme) ?? []) {
+    graph.invalidateModule(module)
+    for (const importer of module.importers) {
+      graph.invalidateModule(importer)
+    }
+  }
+}
+
 interface ViewsListOptions {
   path: '/@wishem/product-views.json' | '/@wishem/workbench-views.json'
   folder: string | undefined
   list: (folder: string) => Promise<unknown[]>
   /** Checks that each saved view file of the folder can be transformed. */
   checkTransform: boolean
+  /** Called before the reload for an added or a removed file of the folder; the reload then covers each file. */
+  beforeReload?: (server: ViteDevServer) => void
 }
 
 /**
@@ -247,7 +323,7 @@ interface ViewsListOptions {
  * With `checkTransform`, a saved view file that the page server cannot transform reloads the page, and the next correct
  * save of that file reloads it too. The check runs in the `hotUpdate` hook, after Vite invalidates the module.
  */
-const viewsListPlugin = ({ path, folder, list, checkTransform }: ViewsListOptions): Plugin => {
+const viewsListPlugin = ({ path, folder, list, checkTransform, beforeReload }: ViewsListOptions): Plugin => {
   const folders = folder === undefined ? [] : [folder, realpathSync(folder)]
   const failed = new Set<string>()
   const isViewFile = (file: string) => file.endsWith(VIEW_SUFFIX) && !file.endsWith(TEST_VIEW_SUFFIX)
@@ -309,7 +385,16 @@ const viewsListPlugin = ({ path, folder, list, checkTransform }: ViewsListOption
         }
       }
       server.watcher.add(folder)
-      server.watcher.on('add', reload).on('unlink', reload).on('change', reloadSidecar)
+      // With `beforeReload`, a file of the folder that is no view file also drops the styles and reloads the page.
+      const reloadAfterStyles = (file: string) => {
+        if (beforeReload !== undefined && folders.includes(dirname(file))) {
+          beforeReload(server)
+          server.ws.send({ type: 'full-reload' })
+          return
+        }
+        reload(file)
+      }
+      server.watcher.on('add', reloadAfterStyles).on('unlink', reloadAfterStyles).on('change', reloadSidecar)
     },
     hotUpdate: async function ({ type, file, server }) {
       if (!checkTransform || this.environment.name !== 'client' || type !== 'update') {
@@ -667,6 +752,7 @@ export const startWorkbench = async (options: WorkbenchOptions = {}): Promise<Wo
     log(line.replace(/^wishem: /, 'wishem: product: '))
   }
 
+  const viewPackages = resolveViewPackages(packageRoot)
   const defaultViews = resolve(packageRoot, 'src', 'views')
   const viewsExist = existsSync(views) && statSync(views).isDirectory()
   const isProjectViews =
@@ -875,6 +961,7 @@ export const startWorkbench = async (options: WorkbenchOptions = {}): Promise<Wo
           views,
           ...(scripts === undefined ? {} : { scripts: resolve(scripts) }),
           ...(options.views === undefined ? { viewsImportRoot: resolve(packageRoot, 'src') } : {}),
+          viewPackages,
           ...(writeViews ? {} : { readOnly: ['views'] as const }),
         },
         ...(product === undefined ?
@@ -938,6 +1025,8 @@ export const startWorkbench = async (options: WorkbenchOptions = {}): Promise<Wo
         logLevel: 'warn',
         plugins: [
           ...(options.plugins ?? []),
+          viewPackagesPlugin(viewPackages, packageRoot, projectViews),
+          projectStylesPlugin(projectViews),
           viewFilesPlugin([views, ...(productViews === undefined ? [] : [productViews])], log),
           viewsListPlugin({
             path: '/@wishem/product-views.json',
@@ -950,6 +1039,7 @@ export const startWorkbench = async (options: WorkbenchOptions = {}): Promise<Wo
             folder: projectViews,
             list: workbenchViewList,
             checkTransform: true,
+            beforeReload: invalidateTheme,
           }),
           productBytesPlugin(() => manager, {
             entries: () => construct.hub.read()[PRODUCT_BYTES_ID] as ByteIndexPart | undefined,
