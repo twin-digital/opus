@@ -83,12 +83,17 @@ The page SHALL have one hidden element with `role="status"` that says `The view 
 
 ### Requirement: A view of a project imports the toolkit
 
-A workbench view of a project SHALL import the general components of the catalog from `@thrashplay/wishem-ui`. The page SHALL give that import the module that the page itself uses, so that the view and the page share one React and one copy of the styles. The page SHALL map no subpath of that name and no other package name for a view of a project.
+A workbench view of a project SHALL import the general components of the catalog from `@thrashplay/wishem-ui`. The page SHALL give that import the module that the page itself uses, so that the view and the page share one React and one copy of the styles. The page SHALL map no subpath of that name, no other package name, and no import of a product view.
 
 #### Scenario: A badge in a view of a project
 
 - **WHEN** `Note.tsx` of the folder of `--views` imports `Badge` from `@thrashplay/wishem-ui` and draws `<Badge variant='info'>Project</Badge>`
 - **THEN** the page shows the badge `Project` with the look of the `info` badge of the style guide
+
+#### Scenario: A product view imports the toolkit
+
+- **WHEN** a view of the folder of `--product-views` imports `Badge` from `@thrashplay/wishem-ui`
+- **THEN** the import fails as it fails with no toolkit, and the stage shows `The views of the product are not correct.`
 
 #### Scenario: A subpath of the toolkit
 
@@ -97,7 +102,7 @@ A workbench view of a project SHALL import the general components of the catalog
 
 ### Requirement: The styles of the page cover the views of a project
 
-When the start has a workbench views folder of a project, the CSS of the page SHALL hold each utility class that a view file of that folder uses, also when the folder is git-ignored or is outside the workspace. A class that a saved view file adds SHALL show with no restart.
+When the start has a workbench views folder of a project, the CSS of the page SHALL hold each utility class that a view file of that folder uses, also when the folder is git-ignored or is outside the workspace. A class that a saved or a new view file adds SHALL show with no restart.
 
 #### Scenario: A class that only a view of the project uses
 
@@ -108,3 +113,8 @@ When the start has a workbench views folder of a project, the CSS of the page SH
 
 - **WHEN** a person saves `Note.tsx` with the class `tracking-[0.41em]` in place of `tracking-[0.37em]`
 - **THEN** the computed letter spacing of the text is `0.41em`, and the page does not load again
+
+#### Scenario: A class in a new view file
+
+- **WHEN** a person adds `Lamp.view.json` and a `Lamp.tsx` that has a class which no other file uses
+- **THEN** after the page loads again, the CSS of the page holds that class

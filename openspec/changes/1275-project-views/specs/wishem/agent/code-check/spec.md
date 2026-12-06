@@ -4,7 +4,7 @@
 
 ### Requirement: Code reaches only its folder and the type packages
 
-A script SHALL import only files of its folder, types of `@thrashplay/wishem-scripts`, and the packages of its side. A view SHALL import only `react`, `react-dom`, files of its folder, types of `@thrashplay/wishem-renderer-react`, and for the target `workbench` `@thrashplay/wishem-ui`. A view of the workbench page SHALL also import files of the page source. Each other import, a reference directive, and `// @ts-nocheck` SHALL be a problem. The check SHALL read no other file because of the code.
+A script SHALL import only files of its folder, types of `@thrashplay/wishem-scripts`, and the packages of its side. A view SHALL import only `react`, `react-dom`, files of its folder, and types of `@thrashplay/wishem-renderer-react`. A view of the workbench page SHALL also import files of the source folder of the page and `@thrashplay/wishem-ui`. Each other import, a reference directive, and `// @ts-nocheck` SHALL be a problem. The check SHALL read no other file because of the code.
 
 #### Scenario: A Node.js module
 

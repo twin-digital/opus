@@ -43,6 +43,7 @@ None.
 - `workbench-app`: `scripts/start.ts`, `scripts/view-files.ts`, `scripts/e2e-server.ts`, `playwright.config.ts`, `src/main.tsx`, `src/tools/` (the loader of the views of the project), `src/view-guard.tsx`, `src/components/ViewError.tsx`, the style guide, tests, and the README.
 - `workbench-app`: the general components, their tests, and `src/styles/` move to the new package `ui`; the other components and the style guide import them from it.
 - `agent`: the code checker and the topic `view-api`.
-- `workbench-archive`: the archive holds `ui` in the closure of the page.
+- `workbench-archive`: the launcher depends on `ui`, and the archive holds it in the closure of the page.
+- `docs-check` and `turbo.json`: the path of the token file.
 - `docs/architecture/` (the component diagram of the page, the text of the workbench process, and the package dependency view), `docs/flow/ports.md`, `nodejs/wishem/CLAUDE.md` (the package list), `.repo-kit.yml` (the entry of `ui`), and the README list of the packages.
 - No change to `renderer-react`, `product-build`, or a product build.

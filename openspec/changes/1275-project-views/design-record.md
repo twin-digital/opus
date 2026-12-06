@@ -76,7 +76,7 @@ The owner decided on 2026-12-06 ([#1278](https://github.com/twin-digital/opus/is
 
 **The tokens and the CSS.** `tokens.css` and `theme.css` move to the package, because its components need the classes and the package is the toolkit. The style guide, its token list `tokens.ts`, and the token checks stay in `workbench-app`, because the owner keeps the style guide there.
 
-**The barrel and the types of the props.** The barrel exports the types of the props with `export type`. A type export has no value at run time, and the page needs them (`SelectOption`, `TabItem`, `BadgeVariant`).
+**The barrel and the types of the props.** The decision of [#1278](https://github.com/twin-digital/opus/issues/1278) says that the barrel "exports only the top-level components". The lead reads it so: the barrel exports the top-level components and the props types of those components (type-only exports, no value at run time; the page needs `SelectOption`, `TabItem`, `BadgeVariant`, `Theme`, and `Status`). It exports no helper, hook, or part of a component.
 
 **The CSS of a project view.** Tailwind 4.3.3 (`@tailwindcss/vite`) scans `**/*` of the Vite root with no git-ignored file, plus each `@source`. The Vite root is `workbench-app`, so a `--views` folder outside the package and each `.e2e-*` folder (git-ignored) are not scanned. D9 adds the folder.
 
@@ -96,4 +96,16 @@ This change does not change the plan of #951. When #951 is updated or applied af
 - `TaskStatus` goes to `nodejs/wishem/ui/src/components/TaskStatus.tsx` with its test, and the barrel exports `TaskStatus` and `type TaskStatusProps`. The spec requirement "The toolkit package" lists the value exports, so #951 modifies it.
 - `TaskStatusProps` uses `TaskView` and `InputOutcome`, so `ui` gets a dependency on the package of each type (`@thrashplay/wishem-core`, and `@thrashplay/wishem-renderer-react` or a local type). The package view then has the arrows from `ui`, and `render.mjs --check` runs.
 - The UI section and the Interfaces of #951 say `@thrashplay/wishem-ui` in place of "the source folder of the page". The fixture view `Generator` imports `TaskStatus` from `@thrashplay/wishem-ui`, and its check passes through the map of D8.
+- Replace the placeholder `#PROJECT-VIEWS` (line 11 of the design of #951 and "Steps 2 to 8 need #PROJECT-VIEWS" in its test guide) with #1275.
+- The test of `TaskStatus` in `ui` uses `src/test/render.ts` of `ui`, or #951 adds Testing Library as a dependency of `ui` (task 5.1 of #951 uses it, and neither `ui` nor `workbench-app` has it).
 - The Package Impact table of #951 adds `@thrashplay/wishem-ui` (minor). Task 5 of #951 names the files in `nodejs/wishem/ui/`. The specimens of the group `tasks` stay in the style guide of `workbench-app`, and import `TaskStatus` from the package.
+
+## Detail moved from the design
+
+**Security.** A project view runs in the page as a built-in view and as a product view of the stage run: same origin, same JavaScript realm. It can read the DOM of the page, open a link at `/link` (the link refuses the code and package inputs of a page client), call each route of the page server (for example `/import`, and the routes of #950), and use the network of the browser. The code of a project view can also read the keys that a person types into the Settings panel of #950, and can set or remove a secret through its routes. A product view on the stage has the same reach on `main`, so the change gives no new reach to the code of a project. A follow-up issue is proposed for the isolation of views (for example, a sandboxed frame). The page server serves one more folder (`--views`) through `/@fs/`, and `viewFilesPlugin` still refuses a file that the part `code` does not hold. The list route takes no input, and it is behind the host check and the CORS rule of Vite, as the list of the product views is. `/@fs/` checks the real path of a file against `fs.allow`. `renderer-react`, `product-build`, and the product page do not change: a product view in a product build reaches what it reaches on `main`. Difference: on `main`, `--views` gave a folder whose code never ran in the page; now its code runs there.
+
+**D6 reason.** With D1 a copy of `AppBar.tsx` in a `wb-views` folder replaces the built-in view and fails, because it imports `../components/AppBar.js`. The empty folder still keeps each rewind out of `src/views/`.
+
+**Why the first sentence of D1 holds.** The part `code` holds the `--views` folder, so a project view is the state; a project with no view of `AppBar` still gets the built-in app bar.
+
+**The banner.** A banner at the top of the page for each failed view was rejected (see Alternatives).

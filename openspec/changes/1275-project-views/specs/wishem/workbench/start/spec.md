@@ -63,3 +63,24 @@ While the command runs, a saved change to a view file of the folder of `--views`
 
 - **WHEN** a client of the link takes a `MARK` while `Note.tsx` draws `Note:`, a person changes `Note:` to `Memo:` in it, and the client rewinds to the `MARK`
 - **THEN** `Note.tsx` has its first bytes, and the page shows `Note: First note` with no action of a person
+
+## MODIFIED Requirements
+
+### Requirement: The folders of the workbench that the tool server gets
+
+The scripts folder of the workbench that the tool server gets SHALL be the folder of `--scripts`, or the scripts of the base workbench when no `--model` and no `--no-scripts` is given. With no scripts of the workbench, the tool server SHALL get no such folder. For the default views folder, the tool server SHALL also get the source folder of the page, which the views of the workbench import. It SHALL also get the folder of `@thrashplay/wishem-ui` that the page uses.
+
+#### Scenario: The scripts of the workbench
+
+- **WHEN** a person runs the `start` script with `--scripts` and a folder that holds the script `AppBar`, and a client calls `query` for the target `workbench`
+- **THEN** the component type of the sidecar `AppBar.script.json` names the script `AppBar`
+
+#### Scenario: No scripts of the workbench
+
+- **WHEN** a person runs the `start` script with `--no-scripts`, and a client calls `checkScript` for the target `workbench`
+- **THEN** the result is an error result with the text `The workbench has no scripts folder.`
+
+#### Scenario: The toolkit in a view of a project
+
+- **WHEN** a person runs the `start` script with `--views /tmp/t1275/views`, and a client calls `writeView` for the target `workbench` with the name `Note` and code that imports `Badge` from `@thrashplay/wishem-ui`
+- **THEN** the result holds `ok: true`
