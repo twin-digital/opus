@@ -17,3 +17,9 @@ T4-M1 | M | child does not check 32 MiB before the put crosses IPC | deferred | 
 T4-M2 | M | no changeset for Task 4 packages | rejected | Task 8.5 adds the changesets
 T4-I3 | I | task process still loads the hub through core, design line says no hub import | escalated | ruling E2: core stays; design text and test name change; plan commit now, code and test in Task 5 (5.0)
 T4-M3 | M | doc comments of the import test are single-line | fixed | made multi-line
+T5-I1 | I | script process death mid-task leaves the entry working (T2-M2) | escalated | design choice: faulted proxy gives no taskResult; the lead decides the outcome (the reviewer proposes failed); fix touches proxy.ts faulted(), update.ts, a spec scenario
+T5-I2 | I | host targets wiring to the task process had no failing test | fixed | fixer: host test with context.ref to a target store; break shown
+T5-M1 | M | no test finds a hub that waits for a task | deferred | follow-up: see T5-M4; the assertion exists but cannot fail
+T5-M2 | M | 32 MiB check after await bytes and no exact-boundary test | fixed | check moved before the await; boundary test; break shown
+T5-M3 | M | init message missing from design Interfaces | fixed | added to the type and D10 text
+T5-M4 | M | time assertion starts after the hold so a hub wait passes | deferred | follow-up: take the start time before service.hold() in host-tasks.test.ts
