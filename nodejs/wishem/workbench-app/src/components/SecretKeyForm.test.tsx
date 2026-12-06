@@ -63,6 +63,13 @@ describe('SecretKeyForm', () => {
     expect(buttonOf(view.container, 'Save key of fake-image')?.getAttribute('aria-busy')).toBe('true')
   })
 
+  it('disables the field while it saves, and not otherwise', () => {
+    draw({ saving: true })
+    expect(inputOf(view.container, 'Key of fake-image')?.disabled).toBe(true)
+    draw({ saving: false })
+    expect(inputOf(view.container, 'Key of fake-image')?.disabled).toBe(false)
+  })
+
   it('shows a refusal as an alert under the field and marks the field', () => {
     draw({ error: 'A secret value has 8 to 4096 characters and no line break or control character.' })
     const alert = view.container.querySelector('[role="alert"]')

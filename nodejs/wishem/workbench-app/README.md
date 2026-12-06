@@ -223,6 +223,7 @@ The page server answers three routes. No route gives a value.
 - A route accepts only the `Host` of the page and the exact origin of the page. A `GET` can have no `Origin`. A `PUT` or a `DELETE` needs the `Origin`. Else the answer is `403`.
 - An error gives `{ "error": "<fixed text>" }`: `400` (name, value, JSON, or shape), `403`, `404` (a `DELETE` of a name that the store lacks), `405` with `Allow`, `413` (a body of more than 16384 bytes), `415` (a content type that is not `application/json`), and `500` (the text of the error of the store).
 - No answer and no line of the terminal holds a value, a part of a body, or the message of the JSON parser.
+- Code that runs in the page, also a project view or a product view, has the origin of the page. It can read the file and the names, and replace or remove a secret. It cannot read a value.
 
 ### The agent subsystem
 

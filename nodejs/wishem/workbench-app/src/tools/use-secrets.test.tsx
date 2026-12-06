@@ -129,6 +129,36 @@ describe('useSecrets', () => {
     expect(result).toEqual({ ok: false, error: 'The secret store has no secret "fake-image".' })
   })
 
+  it('drops the late answer of an older read after a save', async () => {
+    const json = (body: unknown) =>
+      new Response(JSON.stringify(body), { status: 200, headers: { 'Content-Type': 'application/json' } })
+    let reads = 0
+    let releaseOld: () => void = () => undefined
+    vi.stubGlobal('fetch', async (_url: string, init?: RequestInit) => {
+      if (init?.method === 'PUT') {
+        return json({ names: ['fake-image'] })
+      }
+      reads++
+      if (reads === 2) {
+        await new Promise<void>((done) => (releaseOld = done))
+        return json({ file: FAKE_FILE, names: [] })
+      }
+      return json({ file: FAKE_FILE, names: reads === 1 ? [] : ['fake-image'] })
+    })
+    view.draw(<Probe />)
+    await flush()
+    act(() => {
+      window.dispatchEvent(new Event('focus'))
+    })
+    await act(async () => {
+      await api?.save('fake-image', 'fake-key-5f2c')
+    })
+    expect(text()).toBe('ready|fake-image|')
+    releaseOld()
+    await flush()
+    expect(text()).toBe('ready|fake-image|')
+  })
+
   it('holds no value in its state after a save', async () => {
     stubSecrets()
     view.draw(<Probe />)

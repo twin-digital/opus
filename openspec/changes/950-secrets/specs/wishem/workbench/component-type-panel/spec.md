@@ -4,7 +4,7 @@
 
 ### Requirement: The panel shows the parts of the component type
 
-The panel SHALL show the label as a heading with the badge `Component type`, and the rows `Fields` (each field as `<label> · <type>`, read-only, or `No fields`), `Script` (the file path and the status badge, or the status badge only), `Secrets` (the declared secrets with badges, or `None`), `Views` (each view sidecar of the code part of the target for the type, as `<name> · <kind>`, or `No views`), and `Used by` (`No entity`, `1 entity`, or `<n> entities` of the model of the target).
+The panel SHALL show the label as a heading with the badge `Component type`, and the rows `Fields` (each field as `<label> · <type>`, read-only, or `No fields`), `Script` (the file path and the status badge, or the status badge only), `Secrets` (the declared secrets with badges, or `None`), `Views` (each view sidecar of the code part of the target for the type, that is the React views that the workbench holds, as `<name> · <kind>`, or `No views`), and `Used by` (`No entity`, `1 entity`, or `<n> entities` of the model of the target).
 
 #### Scenario: Color of the sample product
 

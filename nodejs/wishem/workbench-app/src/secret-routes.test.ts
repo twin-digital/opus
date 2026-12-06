@@ -235,6 +235,14 @@ describe('PUT /@wishem/secrets/<name>', () => {
     expect(await store.names()).toEqual([])
   })
 
+  it('gives 400 for a string value with one more key, and stores nothing', async () => {
+    const answer = await put('fake-image', '{"value":"fake-key-5f2c","other":1}')
+    expect(answer.status).toBe(400)
+    expect(answer.json).toEqual({ error: 'The body is not { "value": "<text>" }.' })
+    expect(answer.text).not.toContain('fake-key-5f2c')
+    expect(await store.names()).toEqual([])
+  })
+
   it.each(['[]', 'null', '"text"', '{}', `{"value": ["${KEY_A}"]}`])('gives 400 for the shape %s', async (body) => {
     const answer = await put('fake-image', body)
     expect(answer.status).toBe(400)
@@ -282,7 +290,8 @@ describe('PUT /@wishem/secrets/<name>', () => {
         },
       )
       request.on('error', reject)
-      request.end(body)
+      request.write(body)
+      request.end()
     })
     expect(answer.status).toBe(413)
     expect(answer.json).toEqual({ error: 'The body has more than 16384 bytes.' })

@@ -221,6 +221,7 @@ Keyboard and focus: the specs give the order and the moves. Escape closes a form
 - The file has the mode 0600 and the folder 0700. The process of the workbench runs as the user, so a script of a project can still read the file if it runs with no permission model. The script process and the product construct process run with the permission model and have no read path to the store.
 - The agent has no file tool (`--tools ''`) and no tool that reads the store. A person adds the key `secrets` of a new script by hand (design-record.md).
 - A value is never in an input, a part, a file of the project, a line of the terminal, or an error text. Tests check each route and the record.
+- Code that runs in the page, also a project view or a product view, has the origin of the page. It can read the file and the names, and replace or remove a secret. It cannot read a value. #1272 keeps this in mind.
 - No test reads the store of the user (see "The test guide").
 
 ## Failure Modes
@@ -254,7 +255,7 @@ No published package changes.
 
 The expected results are the results after the change. The fixture `workbench-app/tests/fixtures/secrets/` holds a workbench model with the type `Generator` (field `prompt`) and one entity, and the script `Generator` whose sidecar holds `"secrets": ["fake-image"]`.
 
-1. Copy the fixture to `/tmp/w950/project`. Copy `nodejs/wishem/sample-product/model` to `/tmp/w950/product`. Run `WISHEM_SECRETS_FILE=/tmp/w950/store/secrets.json node nodejs/wishem/workbench-app/scripts/start.ts --model /tmp/w950/project/workbench/model --scripts /tmp/w950/project/workbench/scripts --product /tmp/w950/product`. The terminal shows `wishem: secret store at /tmp/w950/store/secrets.json`. `ls /tmp/w950/store` fails.
+1. Copy the fixture to `/tmp/w950/project`. Copy `nodejs/wishem/sample-product/model` to `/tmp/w950/product`. Run `WISHEM_SECRETS_FILE=/tmp/w950/store/secrets.json node nodejs/wishem/workbench-app/scripts/start.ts --model /tmp/w950/project/workbench/model --scripts /tmp/w950/project/workbench/scripts --product /tmp/w950/product --no-view-types`. The terminal shows `wishem: secret store at /tmp/w950/store/secrets.json`. `ls /tmp/w950/store` fails.
 2. Open the page. The panel `Settings` shows `No secrets yet. …`. In the product panel, select the model `Workbench`, select the entity, and open the type `Generator`. The header shows `Needs a key`, and the row `Secrets` shows `fake-image` with `Needs a key`.
 3. Type `abc` in `Key of fake-image` and press `Save key`. The field shows the rule of a value. Type `fake-key-5f2c` and press `Save key`. The line `The key of fake-image is saved.` shows, the browser offers no save of a password, the header has no `Needs a key`, the row shows `Stored`, and the panel `Settings` lists `fake-image`.
 4. Run `stat -c %a /tmp/w950/store /tmp/w950/store/secrets.json`. It prints `700` and `600`. `cat` of the file shows the JSON of the Examples. `grep -r fake-key-5f2c /tmp/w950/project` prints nothing.
@@ -262,7 +263,7 @@ The expected results are the results after the change. The fixture `workbench-ap
 6. Press `Remove` of `fake-image`, then `Remove` in the check. The list shows the empty text, the focus is on `Secrets`, and the panel of `Generator` shows `Needs a key` again.
 7. Write `{"version":1,"secrets":{"fake-image":"fake-key-9b03"}}` to the file in a text editor. Click into the page. The panel of `Generator` shows `Stored`, and `Settings` lists `fake-image`.
 8. Write `not json fake-key-9b03` to the file. Click into the page. `Settings` shows the danger callout `The secret store /tmp/w950/store/secrets.json is not correct: the text is not valid JSON.` The page text holds no `fake-key`.
-9. Stop the workbench with Ctrl+C. `grep -r fake-key /tmp/w950/project` prints nothing, and the terminal output holds no `fake-key`.
+9. Stop the workbench with Ctrl+C. `grep -r fake-key /tmp/w950/project` prints nothing, and the terminal output holds no `fake-key`. `git status --short` in the checkout prints nothing.
 
 Automated tests (the limits are in tasks.md):
 

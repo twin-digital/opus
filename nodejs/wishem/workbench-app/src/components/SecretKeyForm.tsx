@@ -23,7 +23,7 @@ export interface SecretKeyFormProps {
    */
   onCancel?: () => void
   /**
-   * Shows the loading state of `Save key`. Enter sends nothing.
+   * Shows the loading state of `Save key` and disables the field. Enter sends nothing.
    */
   saving?: boolean
   /**
@@ -82,6 +82,7 @@ export const SecretKeyForm = ({
           spellCheck={false}
           autoCapitalize='off'
           value={value}
+          disabled={saving}
           invalid={hasError}
           aria-describedby={hasError ? errorId : undefined}
           onKeyDown={onEnter}

@@ -136,7 +136,7 @@ Terms in each group are in alphabetical order.
 
 **Secret** (**Proposed**, #950): A key that a script needs, for example the key of an image service. The sidecar of the script declares its name in the key `secrets`. The value is only in the secret store. No model, record, joined state, route answer, or file of a project holds it.
 
-**Secret store** (**Proposed**, #950): The file of a user that holds the values of the secrets, with the mode 0600 in a folder with the mode 0700. It is outside each project. The package `host-nodejs` provides it (`createSecretStore`, `secretStoreFile`). The page gets only the names, through the routes `/@wishem/secrets`.
+**Secret store** (**Proposed**, #950): The file of a user that holds the values of the secrets, with the mode 0600; the store makes a missing folder with the mode 0700. It is outside each project. The package `host-nodejs` provides it (`createSecretStore`, `secretStoreFile`). The page gets only the names, through the routes `/@wishem/secrets`.
 
 **Snapshot**: The state of one model subsystem, saved as data. A model library that holds its own state makes a snapshot and restores it.
 
