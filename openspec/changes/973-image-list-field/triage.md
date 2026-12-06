@@ -5,3 +5,5 @@ T2-M1 | M | scenarios pass with image-list branch of namedBy off | fixed | waits
 T2-M2 | M | ledger row fails prettier | fixed | prettier run on the ledger
 T2-M3 | M | host-images test has no event hold point or own limits | fixed | event wait and own 5 s limits; Node 24 and 26 pass
 T2-M4 | M | hash type check runs on hand-copied Values type | deferred | follow-up: same pattern as the asset-list check
+T3-I1 | I | no storage test for image-list of an asset (assetValues mutant survives) | fixed | test added; re-review found no fault
+T3-M1 | M | no test for one warning for each item with the same hash | fixed | test added; re-review found no fault
