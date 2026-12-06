@@ -317,7 +317,7 @@ describe('WishDock', () => {
   })
 })
 
-describe('WishDock plain text', () => {
+describe('WishDock text', () => {
   const view = useRender()
   const HTML = '<img src=x onerror="window.injected=1"><script>window.injected=2</script> **bold** <a href="#">link</a>'
   const tags = () => Array.from(view.container.querySelectorAll('*')).map((element) => element.tagName)
@@ -333,21 +333,31 @@ describe('WishDock plain text', () => {
     expect(Object.hasOwn(window, 'injected')).toBe(false)
   }
 
-  it('shows the texts of a turn as text', () => {
-    sameTags((value) => ({
+  const noHtmlElement = () => {
+    for (const tag of ['img', 'script', 'a', 'b']) {
+      expect(view.container.querySelector(tag), tag).toBeNull()
+    }
+    expect(view.container.textContent).toContain('<img src=x onerror="window.injected=1"><script>')
+    expect(Object.hasOwn(window, 'injected')).toBe(false)
+  }
+
+  it('shows the HTML in the texts of a turn as text', () => {
+    drawWith({
       turns: [
         turn(1, {
-          wish: value,
+          wish: HTML,
           reply: undefined,
           changes: 1,
-          answer: { text: value, changes: [{ target: 'product', text: value }], assumptions: [value] },
+          answer: { text: HTML, changes: [{ target: 'product', text: HTML }], assumptions: [HTML] },
         }),
       ],
-    }))
+    })
+    noHtmlElement()
   })
 
-  it('shows the reply of a turn as text', () => {
-    sameTags((value) => ({ turns: [turn(1, { reply: value })] }))
+  it('shows the HTML in the reply of a turn as text', () => {
+    drawWith({ turns: [turn(1, { reply: HTML })] })
+    noHtmlElement()
   })
 
   it('shows the problem of a turn as text', () => {
@@ -382,6 +392,7 @@ describe('WishDock plain text', () => {
 describe('the source of the wish box', () => {
   const src = join(import.meta.dirname, '..')
   const files = [
+    'components/Markdown.tsx',
     'components/WishTurn.tsx',
     'components/UndoCheck.tsx',
     'components/WishDock.tsx',

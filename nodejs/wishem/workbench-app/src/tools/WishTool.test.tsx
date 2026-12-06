@@ -345,7 +345,7 @@ describe('WishTool', () => {
     })
   })
 
-  describe('the plain text of the turns', () => {
+  describe('the text of the turns', () => {
     it('shows the reply with HTML as text and makes no element from it', async () => {
       const s = setup()
       draw(s)
@@ -353,10 +353,22 @@ describe('WishTool', () => {
         '<img src=x onerror="window.injected=1"><script>window.injected=2</script> **bold** <a href="https://example.com">link</a>'
       await submit(s.other, agentInputs.wish({ wish: id(1), text: html }))
       await report(s, id(1), 'done', { reply: html, changes: 1 })
-      expect(text()).toContain(html)
+      expect(text()).toContain('<img src=x onerror="window.injected=1"><script>window.injected=2</script>')
       const dock = view.container.querySelector('aside') as HTMLElement
-      expect(dock.querySelector('img, script, a, strong, em, b')).toBeNull()
+      expect(dock.querySelector('img, script, a, b')).toBeNull()
       expect((window as { injected?: number }).injected).toBeUndefined()
+    })
+
+    it('shows the reply with Markdown as formatted text', async () => {
+      const s = setup()
+      draw(s)
+      const markdown = 'Changes:\n\n- **Board** view with `board`'
+      await submit(s.other, agentInputs.wish({ wish: id(1), text: 'a wish' }))
+      await report(s, id(1), 'done', { reply: markdown, changes: 1 })
+      const dock = view.container.querySelector('aside') as HTMLElement
+      expect(dock.querySelector('li > strong')?.textContent).toBe('Board')
+      expect(dock.querySelector('li > code')?.textContent).toBe('board')
+      expect(text()).not.toContain('**')
     })
   })
 
