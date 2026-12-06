@@ -51,6 +51,7 @@
     "@modelcontextprotocol/client": "catalog:",
     "@playwright/test": "catalog:",
     "@thrashplay/wishem-browser-server": "workspace:*",
+    "@thrashplay/wishem-fake-image-service": "workspace:*",
     "@thrashplay/wishem-sample-product": "workspace:*",
     "@twin-digital/eslint-config": "workspace:*",
     "@twin-digital/opus-scripts": "workspace:*",

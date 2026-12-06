@@ -498,6 +498,14 @@ A task is not idempotent: each mark calls the service one time. The `seq` of the
 
 No data migration. The part `tasks` is new and starts empty. A record made before the change has no `tasks` input. A script with no task works as before, and no task process starts.
 
+## Accepted deviations
+
+- The import hook is in `scripts-import-hook.ts`, and `read-sources.ts` registers it (D2 names `node.ts`).
+- `process.ts` of the script host also changes (D3).
+- `workbench-app/src/test/stage.ts` changes for the types.
+- `TaskSignal` replaces `AbortSignal` in `TaskExecutor` and `TaskServices` (D6).
+- One input holds one mark for each component.
+
 ## Package Impact
 
 | Package                                | Published or private | Bump  | Why                                                                                     |

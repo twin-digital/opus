@@ -438,6 +438,26 @@ Each password field has `type="password"`, `autocomplete="new-password"`, `spell
 
 The e2e mode `--secrets` (port 4206) has the fixture `tests/fixtures/secrets/workbench` and the sample product. Each e2e mode has its own secret store file in `.e2e-<mode>-secrets-<id>/`.
 
+## Test the tasks by hand
+
+The fixture `tests/fixtures/tasks/` has a workbench script `Generator` and a product script `Shot`. Each script has a task `generate` that posts a request to the fake image service and puts the PNG of the answer. `Generator` also has a task `start`. Each of the two components has a view with a button `generate`, a button `stop`, and an image of the field `image`. The field `image` starts with the hash `H1`. The first task writes the hash `H2`, the hash of the PNG of the service.
+
+The automated test `src/start.tasks.guide.test.ts` does steps 1 to 9 through the link. It sends the inputs `update/send` and `tasks/stop` in place of the clicks. Steps 4 to 7 need the page that draws the views of the project (`--views` and `--product-views`). That work is #1275. Do these steps by hand when the page of #1275 is in the workbench.
+
+Run each command from the root of the repository. Use Node.js 26. Copy the fixture first, because the workbench writes in the model folders: `cp -r nodejs/wishem/workbench-app/tests/fixtures/tasks /tmp/tasks-guide`. In the steps below, `<F>` is `/tmp/tasks-guide`, and `<C>` is the ID of the component.
+
+1. Run `WISHEM_FAKE_IMAGE_KEY=test-key pnpm --filter @thrashplay/wishem-workbench-app exec wishem-fake-image-service --log /tmp/fake.log`. The terminal shows `fake-image-service: listening at http://127.0.0.1:<port>`. The URL of the service is `http://127.0.0.1:<port>/v2/create-image-pixen`.
+2. Run `node -e "const s=require('net').createServer(()=>{}).listen(0,'127.0.0.1',()=>console.log(s.address().port))"`. The terminal shows the port of a service that never answers.
+3. Run `node nodejs/wishem/workbench-app/scripts/start.ts --model <F>/workbench/model --scripts <F>/workbench/scripts --views <F>/workbench/views --product <F>/product/model --product-scripts <F>/product/scripts --product-views <F>/product/views`. The terminal shows `wishem: the task start of <C> started` and `wishem: the task start of <C> ended` one time each. The terminal shows no `ExperimentalWarning` line. Open the page. Set the field `service` of `Generator` to the URL of step 1.
+4. Click the button `generate` of `Generator`. The terminal shows `wishem: the task generate of <C> started` and `wishem: the task generate of <C> ended`. The file `/tmp/fake.log` has one line with the status 200. The view shows the PNG. The file `<F>/workbench/model/.wishem/blobs/<H2>` exists.
+5. Click `generate` two times fast. The terminal shows one `started` line and one `ended` line. The file `/tmp/fake.log` has one new line. The hub refuses the second click with `The task of the component <C> is working.`
+6. Set `service` to the URL of step 2 (`http://127.0.0.1:<port>/`). Click `generate`, and then click `stop`. The part `tasks` shows `failed` with the error `The task was stopped.` The field `image` keeps its hash.
+7. Set `service` to the URL of step 1 with the path `/missing`. Click `generate`. The terminal shows `wishem: the task generate of <C> failed: The service answered 404.` The field `fault` of the part `update` is `null`. An edit of a field of `Generator` applies.
+8. Start the product construct `play` in the stage. Set the field `service` of `Shot` to the URL of step 1. Click the button `generate` of `Shot`. The stage shows the PNG. The file `<F>/product/model/.wishem/blobs/<H2>` exists.
+9. Step back in the stage to the input `bytes/add` of the task of step 8. This input comes after the mark of the task and before its result. The field `image` of `Shot` is `H1`. The entry of `Shot` is `interrupted`. The file `/tmp/fake.log` has no new line.
+
+Stop the processes of steps 1 and 3 with Ctrl+C when you finish.
+
 ## Start the style guide
 
 ```
