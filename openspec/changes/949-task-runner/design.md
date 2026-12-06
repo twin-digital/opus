@@ -88,7 +88,7 @@ Each message that the runner sends is the input `tasks/progress`, in the record,
 `bytes.put(data, mediaType)` rejects data that is not a `Uint8Array` or is larger than 32 MiB (`The bytes are larger than 32 MiB.`). It resolves the hash only after the byte index of the construct holds the entry, so the result can refer to it. The task process sends the put to its parent (D10). The parent does the put of its place:
 
 - Workbench: the parent calls `put` of each store of the construct (`construct.bytes.store`, and with a product `construct.bytes.product`), which writes the hidden store and sends the `add` input. The script host gets the byte services as `() => Promise<TaskBytes>`, which resolves when `startConstruct` returns. A put of a task on `start` waits for it. No step of the start waits for a task, so the wait ends.
-- Product construct of the workbench: the launcher writes the bytes to the hidden store of the product model folder with `createByteStore(...).write` (`writeBytes`), and sends no input to the workbench construct. It then sends `task-bytes-add` with the entry (`describeBytes`) to the product construct process, whose runner calls `addBytes`. The page reads the bytes through `/constructs/<id>/bytes/<hash>` from that hidden store.
+- Product construct of the workbench: the launcher writes the bytes to the hidden store of the product model folder with `createByteStore(...).write` (`writeBytes`), and sends no input to the workbench construct. It then sends `task-bytes-add` with the entry (`describeBytes`) to the product construct process, whose runner calls `addBytes` and then sends the answer `task-bytes-answer { request, error? }`. When the answer does not come in `answerMs`, the put rejects with `The construct did not answer in <n> ms.` The page reads the bytes through `/constructs/<id>/bytes/<hash>` from that hidden store.
 - Product build: `run.mjs` sends the bytes to `construct.mjs`, which keeps them in a `Map` for the life of the process and calls `addBytes`. `readBytes` reads the map first. It writes no file. A build with no `bytes.json` starts its construct with an empty byte index (`bytes: {}`), so a put can add its entry.
 
 `bytes.get(hash)` reads the same places in the same order (in the workbench, `read` of each store).
@@ -301,7 +301,8 @@ export interface ChildProcessLauncherOptions {
   /* ... */ writeBytes?: (data: Uint8Array) => Promise<string>
 }
 // IPC between the launcher and the product construct process gets task-run, task-stop, task-progress,
-// task-done, and task-bytes-add { request, payload: BytesAddPayload } with its answer.
+// task-done, task-bytes-add { request, payload: BytesAddPayload }, and its answer task-bytes-answer { request, error? }.
+// The limit of task-bytes-add is the answer time `answerMs` of the launcher.
 ```
 
 ## Data Model

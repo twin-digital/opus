@@ -194,14 +194,14 @@ describe('startProductProcess', () => {
   )
 
   it(
-    'gives the parts time, bytes, update, and store, and the entry of the hash, for a build with bytes.json',
+    'gives the parts time, bytes, update, store, and tasks, and the entry of the hash, for a build with bytes.json',
     { timeout: TEST_MS },
     async () => {
       const { product } = await start(await build({ asset: true }))
       const link = await connect(product)
 
       const parts = link.ports.viewer.read()
-      expect(Object.keys(parts).sort()).toEqual(['bytes', 'store', 'time', 'update'])
+      expect(Object.keys(parts).sort()).toEqual(['bytes', 'store', 'tasks', 'time', 'update'])
       expect(parts.bytes).toEqual({ [RING_HASH]: { mediaType: 'image/png', size: RING.length, width: 2, height: 2 } })
       expect(JSON.stringify(parts.store)).toContain(RING_HASH)
     },
@@ -211,7 +211,7 @@ describe('startProductProcess', () => {
     const { product } = await start(await build())
     const link = await connect(product)
 
-    expect(Object.keys(link.ports.viewer.read()).sort()).toEqual(['store', 'time', 'update'])
+    expect(Object.keys(link.ports.viewer.read()).sort()).toEqual(['store', 'tasks', 'time', 'update'])
   })
 
   it('serves no page and no page line for a build with no page', { timeout: TEST_MS }, async () => {
@@ -702,11 +702,11 @@ describe('the clock and the scripts of the product process', () => {
     )
   })
 
-  it('gives a client the parts time, update, and store in welcome', { timeout: TEST_MS }, async () => {
+  it('gives a client the parts time, update, store, and tasks in welcome', { timeout: TEST_MS }, async () => {
     const { product } = await start(await build(), { scripts: await loadScripts(join(SAMPLE, 'scripts')) })
     const link = await connect(product)
 
-    expect(Object.keys(link.ports.viewer.read()).sort()).toEqual(['store', 'time', 'update'])
+    expect(Object.keys(link.ports.viewer.read()).sort()).toEqual(['store', 'tasks', 'time', 'update'])
   })
 
   it('prints the fault line and pauses the time when a handler throws', { timeout: TEST_MS }, async () => {
@@ -908,7 +908,12 @@ describe('the bytes of the product process', () => {
       expect(response.status).toBe(404)
       expect(response.headers.get('cache-control')).toBe('no-store')
       expect((await get(product, '/')).status).toBe(200)
-      expect(Object.keys((await connect(product)).ports.viewer.read()).sort()).toEqual(['store', 'time', 'update'])
+      expect(Object.keys((await connect(product)).ports.viewer.read()).sort()).toEqual([
+        'store',
+        'tasks',
+        'time',
+        'update',
+      ])
     },
   )
 

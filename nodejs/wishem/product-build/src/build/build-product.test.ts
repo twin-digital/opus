@@ -398,7 +398,7 @@ describe('buildProduct', () => {
           output.includes('wishem: the script Count failed at the event time/advance: boom'),
         )
         await eventually('the paused time', () => !(link.ports.viewer.read().time as { running: boolean }).running)
-        expect(Object.keys(link.ports.viewer.read()).sort()).toEqual(['store', 'time', 'update'])
+        expect(Object.keys(link.ports.viewer.read()).sort()).toEqual(['store', 'tasks', 'time', 'update'])
       })
     },
   )

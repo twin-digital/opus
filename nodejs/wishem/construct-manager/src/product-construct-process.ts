@@ -10,6 +10,7 @@ import type { Hub } from '@thrashplay/wishem-hub'
 import type { ByteIndexPart, Model } from '@thrashplay/wishem-core'
 import { loadScripts, loadScriptSet } from '@thrashplay/wishem-scripts/node'
 import { taskWarnings } from '@thrashplay/wishem-scripts'
+import type { ScriptSet } from '@thrashplay/wishem-scripts'
 import { handleScriptErrors } from '@thrashplay/wishem-scripts/script-errors'
 import type { ScriptsWatch } from '@thrashplay/wishem-scripts/node'
 import { attachTaskRunner, createScriptLibrary } from '@thrashplay/wishem-update'
@@ -36,6 +37,13 @@ interface StartMessage {
 }
 
 const messageOf = (error: unknown): string => (error instanceof Error ? error.message : String(error))
+
+/** One line for each script that runs a task at each tick of `time/advance`. */
+const printTaskWarnings = (set: ScriptSet): void => {
+  for (const warning of taskWarnings(set.scripts)) {
+    console.error(warning)
+  }
+}
 
 const send = (message: object): Promise<void> =>
   new Promise((resolve) => {
@@ -116,9 +124,7 @@ const onStart = async (message: StartMessage): Promise<void> => {
       })
     }
     if (folder !== undefined && set !== undefined) {
-      for (const warning of taskWarnings(set.scripts)) {
-        console.error(warning)
-      }
+      printTaskWarnings(set)
       const port = attachScriptsWithLines(
         hub,
         (line) => {
@@ -126,7 +132,18 @@ const onStart = async (message: StartMessage): Promise<void> => {
         },
         library,
       )
-      watch = await watchProductScripts(folder, port, set)
+      const reload = port.reload.bind(port)
+      watch = await watchProductScripts(
+        folder,
+        {
+          ...port,
+          reload: (next) => {
+            printTaskWarnings(next)
+            return reload(next)
+          },
+        },
+        set,
+      )
     }
     serveLink(hub, ipcChannel(process as unknown as IpcEndpoint))
     await send({ t: 'ready' })
