@@ -50,10 +50,10 @@ const rootEntry = (folder: string): string | undefined => {
 /** True for the root entry of the scripts package of the builder, below the `node_modules` of the project. */
 const isScriptsRootEntry = (path: string, root: string): boolean => {
   const match = SCRIPTS_PACKAGE.exec(path)
-  if (match === null || !isBelow(match[1] ?? '', join(root, 'node_modules'))) {
+  if (match === null || !isBelow(match[1], join(root, 'node_modules'))) {
     return false
   }
-  return rootEntry(match[1] ?? '') === match[2]
+  return rootEntry(match[1]) === match[2]
 }
 
 /**
