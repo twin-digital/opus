@@ -19,6 +19,16 @@ export default {
     const data = Buffer.from(body.image.base64.split(',')[1], 'base64')
     return { image: await bytes.put(new Uint8Array(data), 'image/png') }
   },
+  // Reads the reference of the prop `target`.
+  ref: (_props: Props, { ref }: TaskContext) => ({ target: ref('target') ?? null }),
+  'put-big': async (_props: Props, { bytes }: TaskContext) => {
+    try {
+      await bytes.put(new Uint8Array(32 * 1024 * 1024 + 1), 'application/octet-stream')
+      return { caught: null }
+    } catch (error) {
+      return { caught: (error as Error).message }
+    }
+  },
   pid: () => ({ pid: process.pid }),
   version: () => ({ version: 1 }),
   'put-get': async (_props: Props, { bytes }: TaskContext) => {

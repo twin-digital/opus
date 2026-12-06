@@ -12,9 +12,11 @@ export { serveTasks } from './task-process-child.js'
 
 const ENTRY_FILE = fileURLToPath(new URL('../dist/task-process-entry.js', import.meta.url))
 const DEFAULT_STOP_MS = 5000
+const MAX_BYTES = 32 * 1024 * 1024
 
 /** The messages of the parent to the task process. */
 export type ToTaskProcess =
+  | { t: 'init'; targets: readonly string[] }
   | { t: 'run'; task: number; request: TaskRequest }
   | { t: 'stop'; task: number }
   | { t: 'bytes-answer'; request: number; hash?: string; base64?: string; error?: string }
@@ -30,6 +32,8 @@ export interface TaskProcessOptions {
   /** The scripts folder. Absent for an entry with its own code. */
   folder?: string
   links?: readonly PackageLink[]
+  /** The IDs of the target stores of the construct. The process gives them to `runTask`. Default: none. */
+  targets?: readonly string[]
   /** The byte services of the place of the parent. */
   bytes: () => Promise<TaskBytes>
   /** The file that the process runs. Default: the task process entry of construct-manager. */
@@ -105,7 +109,11 @@ export const startTaskProcess = (options: TaskProcessOptions): TaskProcess => {
     try {
       const bytes = await options.bytes()
       if (message.t === 'bytes-put') {
-        const hash = await bytes.put(new Uint8Array(Buffer.from(message.base64, 'base64')), message.mediaType)
+        const data = new Uint8Array(Buffer.from(message.base64, 'base64'))
+        if (data.byteLength > MAX_BYTES) {
+          throw new Error('The bytes are larger than 32 MiB.')
+        }
+        const hash = await bytes.put(data, message.mediaType)
         send(target, { t: 'bytes-answer', request, hash })
       } else {
         const data = await bytes.get(message.hash)
@@ -156,6 +164,9 @@ export const startTaskProcess = (options: TaskProcessOptions): TaskProcess => {
       },
     )
     startReaper(target.pid)
+    if (options.targets !== undefined) {
+      send(target, { t: 'init', targets: options.targets })
+    }
     const lines = (line: string): void => {
       options.onLine?.(line)
     }

@@ -79,7 +79,34 @@ const reachedPackages = (entry: string): Set<string> => {
   return packages
 }
 
-describe('the value imports of the task process', () => {
+/** The names that a source file calls: `createHub(...)`, `attach(...)`, and `x.attach(...)`. */
+const calledNames = (file: string): Set<string> => {
+  const source = ts.createSourceFile(file, readFileSync(file, 'utf8'), ts.ScriptTarget.Latest, true)
+  const names = new Set<string>()
+  const visit = (node: ts.Node): void => {
+    if (ts.isCallExpression(node)) {
+      const callee = node.expression
+      if (ts.isIdentifier(callee)) {
+        names.add(callee.text)
+      } else if (ts.isPropertyAccessExpression(callee)) {
+        names.add(callee.name.text)
+      }
+    }
+    ts.forEachChild(node, visit)
+  }
+  visit(source)
+  return names
+}
+
+describe('the task-process modules import nothing from the hub module directly', () => {
+  it.each(['task-process.ts', 'task-process-entry.ts', 'task-process-child.ts'])(
+    '%s has no value import of the hub package',
+    (name) => {
+      const specifiers = valueImports(join(here, name))
+      expect(specifiers.filter((specifier) => specifier.startsWith('@thrashplay/wishem-hub'))).toEqual([])
+    },
+  )
+
   it.each(['task-process.ts', 'task-process-entry.ts'])('%s reaches no hub package at run time', (name) => {
     expect(reachedPackages(join(here, name)).has('@thrashplay/wishem-hub')).toBe(false)
   })
@@ -87,4 +114,15 @@ describe('the value imports of the task process', () => {
   it('the entry reaches the update package', () => {
     expect(reachedPackages(join(here, 'task-process-entry.ts')).has('@thrashplay/wishem-update')).toBe(true)
   })
+})
+
+describe('the task process makes no hub and attaches to none', () => {
+  it.each(['task-process.ts', 'task-process-entry.ts', 'task-process-child.ts'])(
+    '%s calls neither createHub nor attach',
+    (name) => {
+      const names = calledNames(join(here, name))
+      expect(names.has('createHub')).toBe(false)
+      expect(names.has('attach')).toBe(false)
+    },
+  )
 })

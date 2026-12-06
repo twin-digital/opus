@@ -27,6 +27,7 @@ export const serveTasks = (load: (digest: string) => Promise<ScriptSet>): void =
   const sets = new Map<string, ScriptSet>()
   const controllers = new Map<number, AbortController>()
   const pending = new Map<number, Pending>()
+  let targets: readonly string[] = []
   let counter = 0
 
   type Question =
@@ -79,7 +80,7 @@ export const serveTasks = (load: (digest: string) => Promise<ScriptSet>): void =
           send({ t: 'progress', task, message })
         },
       },
-      { inScript: inLoadedScript },
+      { inScript: inLoadedScript, targets },
     )
   }
 
@@ -98,6 +99,9 @@ export const serveTasks = (load: (digest: string) => Promise<ScriptSet>): void =
 
   process.on('message', (message: ToTaskProcess) => {
     switch (message.t) {
+      case 'init':
+        targets = message.targets
+        break
       case 'run':
         void onRun(message.task, message.request)
         break
