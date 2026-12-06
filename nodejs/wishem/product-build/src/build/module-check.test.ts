@@ -208,6 +208,62 @@ describe('findProjectModule', () => {
     ).toBeUndefined()
   })
 
+  describe('an installed layout of the scripts package', () => {
+    const SCRIPTS = '@thrashplay/wishem-scripts'
+    let installed: string
+    let installedSources: ProductSources
+    let store: string
+
+    beforeAll(async () => {
+      installed = join(base, 'installed')
+      await mkdir(installed)
+      await makeLayout(installed, [])
+      store = join(installed, 'node_modules', '.pnpm', '@thrashplay+wishem-scripts@1.0.0', 'node_modules', SCRIPTS)
+      await mkdir(join(store, 'dist'), { recursive: true })
+      await writeFile(
+        join(store, 'package.json'),
+        JSON.stringify({ name: SCRIPTS, exports: { '.': { import: { import: './dist/index.js' } }, './*': null } }),
+      )
+      await writeFile(join(store, 'dist', 'index.js'), '')
+      await writeFile(join(store, 'dist', 'node.js'), '')
+      await writeFile(join(store, 'dist', 'other.js'), '')
+      await mkdir(join(installed, 'node_modules', '@thrashplay'), { recursive: true })
+      await symlink(store, join(installed, 'node_modules', SCRIPTS))
+      const other = join(installed, 'node_modules', '.pnpm', 'left-pad@1.0.0', 'node_modules', 'left-pad')
+      await mkdir(other, { recursive: true })
+      await writeFile(join(other, 'index.js'), '')
+      const found = productSources(join(installed, 'product', 'scripts'))
+      if (found === undefined) {
+        throw new Error('no sources')
+      }
+      installedSources = found
+    })
+
+    it('gives the result for the root entry by the id below the store of pnpm', () => {
+      const id = join(store, 'dist', 'index.js')
+
+      expect(findProjectModule([id], installedSources, { wishemRoot })).toBeUndefined()
+    })
+
+    it('gives the result for the root entry by the id of the link in node_modules', () => {
+      const id = join(installed, 'node_modules', SCRIPTS, 'dist', 'index.js')
+
+      expect(findProjectModule([id], installedSources, { wishemRoot })).toBeUndefined()
+    })
+
+    it.each(['node.js', 'other.js'])('finds the file %s of the scripts package that is not the root entry', (name) => {
+      const id = join(installed, 'node_modules', SCRIPTS, 'dist', name)
+
+      expect(findProjectModule([id], installedSources, { wishemRoot })).toBe(id)
+    })
+
+    it('finds a module of another package below the store of pnpm', () => {
+      const id = join(installed, 'node_modules', '.pnpm', 'left-pad@1.0.0', 'node_modules', 'left-pad', 'index.js')
+
+      expect(findProjectModule([id], installedSources, { wishemRoot })).toBe(id)
+    })
+  })
+
   describe('exemptions that stay narrow', () => {
     const near = (folder: string, name: string) => join(`${folder}-near`, name)
 
