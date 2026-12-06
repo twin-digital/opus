@@ -12,8 +12,8 @@ T3-M3 | M | seq condition of the start loop untested | fixed | test with an inpu
 T3-M4 | M | late progress after the end can send a refused input | fixed | tests after a stop and after a result
 T3-M5 | M | abort on stopping and close and some guards untested | fixed | tests added; three guards are covered by other code
 T4-I1 | I | task process child imports the update index and so the hub | fixed | fixer: import from update/run-task; static import test added
-T4-I2 | I | targets of runTask have no path into the task process | escalated | plan fault: TaskRequest, TaskProcessOptions, serveTasks carry no targets; the lead decides before Task 5
-T4-M1 | M | child does not check 32 MiB before the put crosses IPC | deferred | follow-up: Task 5 parent services own the limit (D9)
+T4-I2 | I | targets of runTask have no path into the task process | escalated | ruling E1: targets? in TaskProcessOptions; plan commit now, code and test in Task 5 (5.0)
+T4-M1 | M | child does not check 32 MiB before the put crosses IPC | deferred | follow-up: ruling E3, Task 5 step 5.0 checks the limit
 T4-M2 | M | no changeset for Task 4 packages | rejected | Task 8.5 adds the changesets
-T4-I3 | I | task process still loads the hub through core, design line says no hub import | escalated | core imports the hub as a value; lead decides: change core or the design text and the test name
+T4-I3 | I | task process still loads the hub through core, design line says no hub import | escalated | ruling E2: core stays; design text and test name change; plan commit now, code and test in Task 5 (5.0)
 T4-M3 | M | doc comments of the import test are single-line | fixed | made multi-line

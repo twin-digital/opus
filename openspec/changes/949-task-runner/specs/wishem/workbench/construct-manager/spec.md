@@ -27,6 +27,11 @@ On Node.js 25 or later, `scriptProcessOptions` SHALL add `--allow-net` for a pro
 
 Task code SHALL run only in a task process, never in a process that holds the hub or a link. A task process SHALL run with the options of `scriptProcessOptions(folder, { link: false, net: true })`: the permission model, the read paths of its scripts folder, no write, no child process, no worker thread, no variable, and `--allow-net` on Node.js 25 or later. It SHALL serve no link and SHALL have no connection to the hub. It SHALL get only the task request and a byte channel to its parent.
 
+#### Scenario: A reference to a target store
+
+- **WHEN** a task process starts with `targets` that name a target store, and a task calls `ref` for a reference into that store
+- **THEN** `ref` gives the same result as in a task that runs in the construct itself
+
 #### Scenario: A task uses the network
 
 - **WHEN** a task process runs a task that fetches a PNG from the local service on Node.js 26

@@ -18,7 +18,7 @@ The current state that shapes the design:
 
 **Goals:** each item of #949, and the **Agreed** items of #948 that the task runner needs: a task in each construct, a task on `start` that runs at each start, the context, `bytes.put` before the result, and no direct write to the hub.
 
-**Non-Goals:** secrets (#950); "out of date", `wishem.task`, `wishem.stopTask()`, and `taskOf` (#951); the guide topic, the agent tools, and the warning of the agent check (#952); `changed` from a task result, the path of a task result, the refusal of a cycle, and the end-to-end run of the milestone test guide (#1264).
+**Non-Goals:** secrets (#1272); "out of date", `wishem.task`, `wishem.stopTask()`, and `taskOf` (#951); the guide topic, the agent tools, and the warning of the agent check (#952); `changed` from a task result, the path of a task result, the refusal of a cycle, and the end-to-end run of the milestone test guide (#1264).
 
 ## Decisions
 
@@ -97,7 +97,7 @@ Each message that the runner sends is the input `tasks/progress`, in the record,
 
 Decision of the lead (R2 of the plan review, 2026-12-05): a task runs only in a **task process**. A process that holds the hub or a link never runs task code. Reason: the network that #948 needs is only in task code, and the answer of the owner to #885 (2026-11-30) stays true: the workbench script process serves no link and gets no `--allow-net`. The rule of #839 (no network for a pure handler) and the scope of #843 stay. The held milestone "[WSH] Script security" (#1016, #911) keeps its goal for each script process. A person sees no difference.
 
-A task process is a Node.js child process with `scriptProcessOptions(folder, { link: false, net: true })`: the permission model, the read paths of its scripts folder, no write, no child process, no worker thread, no variable, and `--allow-net` on Node.js 25 or later. It serves no link and has no connection to the hub. It gets only the task request (the mark and the joined state of the applied input), the code of the mark, and a byte channel to its parent. Each other process keeps its flags of `main`.
+A task process is a Node.js child process with `scriptProcessOptions(folder, { link: false, net: true })`: the permission model, the read paths of its scripts folder, no write, no child process, no worker thread, no variable, and `--allow-net` on Node.js 25 or later. It serves no link and has no connection to the hub. It gets only the task request (the mark and the joined state of the applied input), the code of the mark, the `targets` of the construct (a start value of the parent, as `folder` and `links`), and a byte channel to its parent. `context.ref` in a task process gives the same result as in a task that runs in the construct itself. Each other process keeps its flags of `main`.
 
 - **Start:** the parent starts it at its first task and keeps it until the parent closes. When the task process ends, each open task fails with `The task process ended (<exit code or signal>).`, and the next task starts a new one. When a stopped or timed-out task gives no `done` in 5 seconds, the parent kills the process with `SIGKILL`. The parent kills it when the parent closes, and the reaper of the parent covers it.
 - **Code:** the task process loads its folder with `loadScriptSet` (D2) and keeps each set by its digest. For the digest of a mark that it does not hold, it loads the folder again. When the folder gives a different digest, the task fails with `The code of the script <name> changed before the task ran.` In a build, `construct.mjs --tasks` holds the one set that `construct.mjs` bundles.
@@ -254,7 +254,7 @@ export const runTask: (
 ) => Promise<TaskOutcome>
 ```
 
-`@thrashplay/wishem-construct-manager` (entry `node`, and the subpath `task-process` with no import of the hub, for `run.mjs`):
+`@thrashplay/wishem-construct-manager` (entry `node`, and the subpath `task-process`, for `run.mjs`: its modules import nothing from the hub module directly, and a task process does not create or attach to a hub):
 
 ```ts
 // task-process: the parent and the child of D10
@@ -270,6 +270,7 @@ export type FromTaskProcess =
 export interface TaskProcessOptions {
   folder?: string // the scripts folder; absent for an entry with its own code
   links?: readonly PackageLink[]
+  targets?: readonly string[] // the target stores of the construct; the child gives them to runTask
   bytes: () => Promise<TaskBytes>
   entry?: string // default: the task process entry of construct-manager
   args?: readonly string[] // construct.mjs: ['--tasks']
