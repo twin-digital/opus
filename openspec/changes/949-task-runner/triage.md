@@ -4,3 +4,10 @@ T2-I2 | I | one mark per component in one input has no failing test | fixed | fi
 T2-M1 | M | LoadedScript.handlers types Handler only, tests cast a Task | deferred | follow-up: design D1 says LoadedScript does not change; the lead decides
 T2-M2 | M | faulted proxy part sets no taskResult, entry stays working | deferred | follow-up: Task 5 tests the real host; the lead files an issue if Task 5 does not cover it
 T2-M3 | M | two guards survive their breaks | rejected | equivalent breaks; the reviewer asks for no action
+T3-I1 | I | no test finds live timers after a task ends | fixed | fixer round 1, fake-timer count tests
+T3-I2 | I | attach-time interrupt untested for a running hub | fixed | fixer round 1, attach to a running hub test
+T3-M1 | M | RunTaskOptions.byteIndex is never read | fixed | option removed; design D6 has no such option
+T3-M2 | M | strict JSON check of undefined is not documented | fixed | sentence in update/README.md
+T3-M3 | M | seq condition of the start loop untested | fixed | test with an input queued before the interrupt
+T3-M4 | M | late progress after the end can send a refused input | fixed | tests after a stop and after a result
+T3-M5 | M | abort on stopping and close and some guards untested | fixed | tests added; three guards are covered by other code
