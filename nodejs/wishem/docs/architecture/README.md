@@ -361,10 +361,10 @@ A `bytes` value names one `Bytes` record by its hash. The byte index is part of 
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="entities-secret-store-dark.svg">
-  <img alt="Entity diagram of the secret store. The secret store has one entity. Secret has the primary key name and the field value, and the store keeps each Secret as one entry of the file secrets.json of the user. The file is outside each project, and no model, record, or joined state holds a value." src="entities-secret-store-light.svg">
+  <img alt="Entity diagram of the secret store. The secret store has one entity. Secret has the primary key name, and the store keeps each Secret as one entry of the file secrets.json of the user. The file is outside each project, and no model, record, or joined state holds a value." src="entities-secret-store-light.svg">
 </picture>
 
-The diagram applies to the secret store of the user. The store is one file, `secrets.json`, outside each project. It has the form `{ "version": 1, "secrets": { "<name>": "<value>" } }`. A `Secret` has the primary key `name` and the field `value`. The diagram shows the key only. No model, record, or joined state holds a value, and no route gives a value to the page.
+The diagram applies to the secret store of the user. The store is one file, `secrets.json`, outside each project. It has the form `{ "version": 1, "secrets": { "<name>": "<value>" } }`. A `Secret` has the primary key `name`. The field `value` holds the secret. The diagram shows the key only. No model, record, or joined state holds a value, and no route gives a value to the page.
 
 | Entity   | Purpose                                                  | Schema                                                                           |
 | -------- | -------------------------------------------------------- | -------------------------------------------------------------------------------- |

@@ -74,7 +74,7 @@ The container diagram SHALL show the container "Secret store [file]" outside eac
 
 ### Requirement: The entity diagram of the secret store
 
-The architecture document SHALL hold an entity diagram of the secret store, in `nodejs/wishem/docs/architecture/entities-secret-store-light.svg` and `entities-secret-store-dark.svg`. It SHALL show the entity `Secret` with the primary key `name` and the field `value`.
+The architecture document SHALL hold an entity diagram of the secret store, in `nodejs/wishem/docs/architecture/entities-secret-store-light.svg` and `entities-secret-store-dark.svg`. It SHALL show the entity `Secret` with the primary key `name`. The text next to the diagram SHALL say that the field `value` holds the secret.
 
 #### Scenario: The secrets
 

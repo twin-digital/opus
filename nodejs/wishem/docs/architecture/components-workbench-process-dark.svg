@@ -216,11 +216,11 @@
 <text x="220" y="1975" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif" font-weight="400" font-size="12" fill="#a3a3b8" text-anchor="middle">and sends code</text>
 <text x="220" y="1990" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif" font-weight="400" font-size="12" fill="#a3a3b8" text-anchor="middle">[child process,</text>
 <text x="220" y="2005" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif" font-weight="400" font-size="12" fill="#a3a3b8" text-anchor="middle">IPC]</text>
-<path d="M48 444 L22 444 Q12 444 12 434 L12 60 Q12 50 22 50 L1440 50 Q1450 50 1450 60 L1450 78 Q1450 88 1440 88 L1376 88" fill="none" stroke="#6b6b88" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M48 444 L22 444 Q12 444 12 434 L12 52 Q12 42 22 42 L1440 42 Q1450 42 1450 52 L1450 78 Q1450 88 1440 88 L1376 88" fill="none" stroke="#6b6b88" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
 <polygon points="1366,88 1377,82.5 1377,93.5" fill="#6b6b88" stroke="#6b6b88" stroke-width="1" stroke-linejoin="round"/>
-<rect x="697.4" y="30" width="245.2" height="40" rx="12" fill="#1b1b30" stroke="#6b6b88"/>
-<text x="820" y="47" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif" font-weight="500" font-size="12" fill="#a3a3b8" text-anchor="middle">Reads the metadata of a package</text>
-<text x="820" y="62" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif" font-weight="400" font-size="12" fill="#a3a3b8" text-anchor="middle">[child process]</text>
+<rect x="697.4" y="22" width="245.2" height="40" rx="12" fill="#1b1b30" stroke="#6b6b88"/>
+<text x="820" y="39" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif" font-weight="500" font-size="12" fill="#a3a3b8" text-anchor="middle">Reads the metadata of a package</text>
+<text x="820" y="54" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif" font-weight="400" font-size="12" fill="#a3a3b8" text-anchor="middle">[child process]</text>
 <path d="M48 470 L22 470 Q12 470 12 480 L12 2178 Q12 2188 22 2188 L230 2188 Q240 2188 240 2178 L240 2156" fill="none" stroke="#6b6b88" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
 <polygon points="240,2146 245.5,2157 234.5,2157" fill="#6b6b88" stroke="#6b6b88" stroke-width="1" stroke-linejoin="round"/>
 <rect x="43" y="2160.5" width="166" height="55" rx="12" fill="#1b1b30" stroke="#6b6b88"/>

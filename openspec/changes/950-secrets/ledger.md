@@ -1,11 +1,11 @@
-# Ledger (#950, sublead run 2)
+# Ledger (#950, sublead run 3)
 
-Branch 950-secrets. Run 2 merged origin/main (no conflict).
+Branch 950-secrets. Run 3 merged origin/main (81351ca5). The conflicts in the architecture documents were resolved by keeping both sides, and the SVGs were generated again.
 
-| Task | State                                                                                  |
-| ---- | -------------------------------------------------------------------------------------- |
-| 1    | reviewed, 0 C/I, 1 M rejected                                                          |
-| 2    | implemented, reviewed; T2-I1 and T2-M1 fixed (NOT re-reviewed); T2-I2 escalated (stop) |
-| 3    | not started                                                                            |
+| Task | State                                                                   |
+| ---- | ----------------------------------------------------------------------- |
+| 1    | reviewed, 0 C/I, 1 M rejected                                           |
+| 2    | reviewed and re-reviewed; D1 applied; T2-I1, T2-I2, T2-I3 fixed; 0 open |
+| 3    | not started                                                             |
 
-Stop: T2-I2. The spec requires `value` on the Secret entity card. `docs/diagrams.md` line 64 says an entity card shows keys only. The lead decides which one changes (the card, the spec, or the rule). Then: fix render.mjs, SVGs and README, re-review T2, then T3.
+Task 3 also gives each e2e mode its own secrets file (ruling D3, T2-M2).

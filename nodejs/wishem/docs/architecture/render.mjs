@@ -2512,7 +2512,7 @@ const WP_CCP_LANE_X = 12
 const WP_PNPM_LANE_X = 1472
 const WP_WIDTH = WP_PNPM_LANE_X + 78
 // The lane of the tool server to the pnpm process runs above the top row of cards.
-const WP_VIEW_LANE_Y = 50
+const WP_VIEW_LANE_Y = 42
 const WP_VIEW_LANE_X = 1450
 const WP_GROUP_W = WP_CODE_X + CARD_W + 40 - 24
 const WP_BLOBS_LANE_X = 956
@@ -3026,7 +3026,7 @@ const entitiesSecretStore = {
   name: 'entities-secret-store',
   title: 'Entity diagram: the secret store',
   description:
-    'The secret store has one entity. Secret has the primary key name and the field value, and the store keeps each Secret as one entry of the file secrets.json of the user. The file is outside each project, and no model, record, or joined state holds a value.',
+    'The secret store has one entity. Secret has the primary key name, and the store keeps each Secret as one entry of the file secrets.json of the user. The file is outside each project, and no model, record, or joined state holds a value.',
   width: WIDTH_PX,
   height: 230,
   items: [
