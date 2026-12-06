@@ -1,6 +1,6 @@
 import { createTime, timeInputs } from '@thrashplay/wishem-clock'
 import { createByteIndex, createStore, type ByteEntry, type Model } from '@thrashplay/wishem-core'
-import { createHub, hubInputs, type HubRecord, type ModelSubsystem } from '@thrashplay/wishem-hub'
+import { createHub, hubInputs, type Hub, type HubRecord, type ModelSubsystem } from '@thrashplay/wishem-hub'
 import { task, type Handler, type LoadedScript, type PropValue } from '@thrashplay/wishem-scripts'
 import { describe, expect, it } from 'vitest'
 import { createScriptLibrary } from './library.js'
@@ -41,7 +41,7 @@ interface Call {
   end: (outcome: TaskOutcome) => Promise<void>
 }
 
-const open = (record?: HubRecord) => {
+const open = (record?: HubRecord, late = false) => {
   const calls: Call[] = []
   const execute: TaskExecutor = (request, signal) => {
     let resolve!: (outcome: TaskOutcome) => void
@@ -80,9 +80,28 @@ const open = (record?: HubRecord) => {
     createTasks({ inputs: update.inputs }),
   ]
   const hub = createHub({ subsystems, checkpointInterval: 1000, ...(record === undefined ? {} : { record }) })
-  const runner = attachTaskRunner(hub, { execute, setTimer: () => () => undefined })
+  const submitted: string[] = []
+  const spied = {
+    attach: ((subsystem) => {
+      const port = hub.attach(subsystem)
+      if (subsystem.id !== 'task-runner') {
+        return port
+      }
+      return {
+        ...port,
+        submit: (next: Parameters<typeof port.submit>[0]) => {
+          submitted.push(next.type)
+          return port.submit(next)
+        },
+      }
+    }) as Hub['attach'],
+  }
+  const attachRunner = () => attachTaskRunner(spied, { execute, setTimer: () => () => undefined })
+  const before = hub.attach({ id: 'before', kind: 'input' })
+  const early = late ? undefined : attachRunner()
   const input = hub.attach({ id: 'input', kind: 'input' })
   hub.start()
+  const runner = early ?? attachRunner()
   const tasks = () => hub.read()[TASKS_ID] as TasksPart
   const types = () => hub.record().map((recorded) => recorded.type)
   const image = () => (hub.read().store as Model).entities[0]?.components[0]?.fields[IMAGE]
@@ -91,8 +110,11 @@ const open = (record?: HubRecord) => {
     return sent.ok ? sent.seq : -1
   }
   const recordOf = (): HubRecord => ({ start: hub.recordStart(), inputs: hub.record() })
-  return { hub, runner, input, calls, tasks, types, image, send, recordOf }
+  return { hub, runner, input, before, calls, submitted, tasks, types, image, send, recordOf }
 }
+
+/** Runs the pending microtasks of the runner. */
+const settle = () => new Promise<void>((resolve) => setImmediate(resolve))
 
 /** A hub that ran one task to its result `H2`, with an input between the mark and the result. */
 const ended = async () => {
@@ -165,6 +187,52 @@ describe('the task runner and a rewind', () => {
     const types = second.types()
     expect(types.lastIndexOf('tasks/interrupt')).toBeLessThan(types.lastIndexOf(UPDATE_START))
     expect(second.calls).toHaveLength(0)
+  })
+
+  it('sends tasks/interrupt at the attach to a running hub for a working entry of its record', async () => {
+    const first = open()
+    await first.input.submit({ type: UPDATE_START })
+    const mark = await first.send()
+
+    const second = open(first.recordOf(), true)
+    expect(second.calls).toHaveLength(0)
+    expect(second.submitted).toEqual(['tasks/interrupt'])
+    expect(second.tasks()[C1]).toMatchObject({ status: 'interrupted', seq: mark })
+  })
+
+  it('sends one tasks/interrupt for two rewinds before the first interrupt applies', async () => {
+    const { o, between } = await ended()
+    const first = o.input.submit(hubInputs.rewind(between))
+    const second = o.input.submit(hubInputs.rewind(between))
+    await Promise.all([first, second])
+    await o.input.submit(timeInputs.advance(1))
+    expect(o.submitted.filter((type) => type === 'tasks/interrupt')).toHaveLength(1)
+  })
+
+  it('starts no second run for an older working entry at an input that applies before its interrupt', async () => {
+    const { o, between } = await ended()
+    const advances: Promise<unknown>[] = []
+    o.before.subscribe((event) => {
+      if (event.type === 'applied' && event.input.type === 'hub/rewind') {
+        advances.push(o.before.submit(timeInputs.advance(1)))
+      }
+    })
+    await o.input.submit(hubInputs.rewind(between))
+    await Promise.all(advances)
+    expect(advances).toHaveLength(1)
+    expect(o.types().slice(-3)).toEqual(['hub/rewind', 'time/advance', 'tasks/interrupt'])
+    expect(o.calls).toHaveLength(1)
+    expect(o.tasks()[C1].status).toBe('interrupted')
+  })
+
+  it('sends tasks/interrupt again for the same entry after a second rewind to the working state', async () => {
+    const { o, between } = await ended()
+    await o.input.submit(hubInputs.rewind(between))
+    expect(o.tasks()[C1].status).toBe('interrupted')
+    await settle()
+    await o.input.submit(hubInputs.rewind(between))
+    expect(o.submitted.filter((type) => type === 'tasks/interrupt')).toHaveLength(2)
+    expect(o.tasks()[C1].status).toBe('interrupted')
   })
 
   it('sends no interrupt at the attach to a hub with no record', async () => {

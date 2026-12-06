@@ -179,6 +179,8 @@ describe('runTask', () => {
       { image: 1n },
       'text',
       42,
+      null,
+      [{ image: H1 }],
     ]
     for (const value of bad) {
       expect(await run(asTask(() => Promise.resolve(value as never)))).toEqual({ error })
@@ -231,5 +233,52 @@ describe('runTask', () => {
     expect(await runTask(script, request, servicesOf())).toEqual({
       error: 'The script Generator has no handler for the event "generate".',
     })
+  })
+
+  it('gives the no-handler error for an event named like a property of Object.prototype', async () => {
+    const script = scriptOf(asTask(() => Promise.resolve(undefined)))
+    const mark = { ...entry, event: { type: 'toString' } }
+    expect(await runTask(script, { ...request, mark }, servicesOf())).toEqual({
+      error: 'The script Generator has no handler for the event "toString".',
+    })
+  })
+
+  it('gives no reference for a component that is not in the state', async () => {
+    let target: unknown = 'unset'
+    const script = scriptOf(
+      asTask((_props, context) => {
+        target = (context as unknown as { ref: (name: string) => unknown }).ref('target')
+        return Promise.resolve(undefined)
+      }),
+    )
+    await runTask(script, { ...request, component: 'c_99999999-9999-4999-8999-999999999999' }, servicesOf(), {
+      targets: ['product'],
+    })
+    expect(target).toBeUndefined()
+  })
+
+  it('reads the model of the owner, not a target model, for the lookups', async () => {
+    const copy: Model = {
+      ...product,
+      entities: [
+        ...product.entities,
+        {
+          ...workbench.entities[0],
+          components: [{ ...workbench.entities[0].components[0], fields: { [PROMPT]: 'dog' } }],
+        },
+      ],
+    }
+    let seen = ''
+    const script = scriptOf(
+      asTask((_props, context) => {
+        seen = JSON.stringify(context.component(C1))
+        return Promise.resolve(undefined)
+      }),
+    )
+    await runTask(script, { ...request, state: { product: copy, store: workbench } }, servicesOf(), {
+      targets: ['product'],
+    })
+    expect(seen).toContain('cat')
+    expect(seen).not.toContain('dog')
   })
 })

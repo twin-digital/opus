@@ -33,8 +33,6 @@ export interface TaskServices {
 }
 
 export interface RunTaskOptions {
-  /** The ID of the byte index part. Default: none. */
-  byteIndex?: string
   /** The IDs of the parts that hold the target models of a reference, in the order of the scope. Default: none. */
   targets?: readonly string[]
   /** Runs the code of a script. Default: `(script, body) => body()`. */

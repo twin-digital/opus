@@ -1,6 +1,6 @@
 import { createTime } from '@thrashplay/wishem-clock'
 import { createByteIndex, createStore, type ByteEntry, type ByteIndexPart, type Model } from '@thrashplay/wishem-core'
-import { createHub, type Hub, type ModelSubsystem, type RecordedInput } from '@thrashplay/wishem-hub'
+import { createHub, hubInputs, type Hub, type ModelSubsystem, type RecordedInput } from '@thrashplay/wishem-hub'
 import { task, type Handler, type LoadedScript, type PropValue } from '@thrashplay/wishem-scripts'
 import { describe, expect, it } from 'vitest'
 import { createScriptLibrary } from './library.js'
@@ -135,7 +135,23 @@ const open = (options: Options = {}) => {
     createTasks({ inputs: update.inputs }),
   ]
   const hub = createHub({ subsystems, checkpointInterval: 1000 })
-  const runner = attachTaskRunner(hub, {
+  const submitted: string[] = []
+  const spied = {
+    attach: ((subsystem) => {
+      const port = hub.attach(subsystem)
+      if (subsystem.id !== 'task-runner') {
+        return port
+      }
+      return {
+        ...port,
+        submit: (next: Parameters<typeof port.submit>[0]) => {
+          submitted.push(next.type)
+          return port.submit(next)
+        },
+      }
+    }) as Hub['attach'],
+  }
+  const runner = attachTaskRunner(spied, {
     execute,
     onLine: (line) => lines.push(line),
     progressMs: 50,
@@ -150,7 +166,7 @@ const open = (options: Options = {}) => {
     const sent = await input.submit({ type: UPDATE_SEND, payload: { component: C1, name: 'generate' } })
     return sent.ok ? sent.seq : -1
   }
-  return { hub, runner, input, calls, fire, lines, tasks, types, image, send }
+  return { hub, runner, input, calls, fire, timers, submitted, lines, tasks, types, image, send }
 }
 
 let probes = 0
@@ -316,5 +332,80 @@ describe('the task runner', () => {
     o.runner.close()
     await o.send()
     expect(o.calls).toHaveLength(0)
+  })
+
+  it('ends the timers of a run after a result, a stop, the time limit, and a rewind abort', async () => {
+    const live = (o: ReturnType<typeof open>) => o.timers.filter((timer) => timer.live)
+
+    const result = open({ timeLimit: 1 })
+    await result.input.submit({ type: UPDATE_START })
+    await result.send()
+    result.calls[0].progress('1/2')
+    result.calls[0].progress('2/2')
+    expect(live(result)).toHaveLength(2)
+    await result.calls[0].end({ result: undefined })
+    expect(live(result)).toHaveLength(0)
+
+    const stopped = open({ timeLimit: 1 })
+    await stopped.input.submit({ type: UPDATE_START })
+    await stopped.send()
+    stopped.calls[0].progress('1/2')
+    expect(live(stopped)).toHaveLength(2)
+    await stopped.input.submit({ type: TASKS_STOP, payload: { component: C1 } })
+    expect(live(stopped)).toHaveLength(0)
+
+    const limited = open({ timeLimit: 1 })
+    await limited.input.submit({ type: UPDATE_START })
+    await limited.send()
+    limited.calls[0].progress('1/2')
+    limited.fire(1000)
+    expect(live(limited)).toHaveLength(0)
+
+    const rewound = open({ timeLimit: 1 })
+    await rewound.input.submit({ type: UPDATE_START })
+    const mark = await rewound.send()
+    rewound.calls[0].progress('1/2')
+    expect(live(rewound)).toHaveLength(2)
+    await rewound.input.submit(hubInputs.rewind(mark - 1))
+    expect(rewound.calls[0].signal.aborted).toBe(true)
+    expect(live(rewound)).toHaveLength(0)
+  })
+
+  it('sends no progress for a late progress call after a stop and after a result', async () => {
+    const stopped = open()
+    await stopped.input.submit({ type: UPDATE_START })
+    await stopped.send()
+    await stopped.input.submit({ type: TASKS_STOP, payload: { component: C1 } })
+    stopped.calls[0].progress('late')
+    expect(stopped.submitted).not.toContain('tasks/progress')
+
+    const ended = open()
+    await ended.input.submit({ type: UPDATE_START })
+    await ended.send()
+    await ended.calls[0].end({ result: undefined })
+    ended.calls[0].progress('late')
+    expect(ended.submitted).not.toContain('tasks/progress')
+  })
+
+  it('aborts each running task on the stop of the hub', async () => {
+    const o = open()
+    await o.input.submit({ type: UPDATE_START })
+    await o.send()
+    expect(o.calls[0].signal.aborted).toBe(false)
+    o.hub.stop()
+    expect(o.calls[0].signal.aborted).toBe(true)
+    await o.calls[0].end({ result: { image: H2 } })
+    expect(o.submitted).not.toContain('tasks/result')
+  })
+
+  it('aborts each running task on close, and sends nothing for a late outcome', async () => {
+    const o = open()
+    await o.input.submit({ type: UPDATE_START })
+    await o.send()
+    o.runner.close()
+    expect(o.calls[0].signal.aborted).toBe(true)
+    await o.calls[0].end({ result: { image: H2 } })
+    expect(o.types()).not.toContain('tasks/result')
+    expect(o.image()).toBe(H1)
   })
 })
