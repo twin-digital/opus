@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import type { ViewProps, ViewTools } from '@thrashplay/wishem-renderer-react'
-import { afterEach, beforeEach, describe, expect, it, vi, type Mock } from 'vitest'
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi, type Mock } from 'vitest'
 
 class FakeWebSocket {
   static instances: FakeWebSocket[] = []
@@ -52,6 +52,12 @@ const baseModel = {
 
 describe('workbench page', () => {
   let fetchMock: Mock<() => Promise<Response>>
+
+  // Transforms the page modules once, so no test pays the cold import (up to 2.5 s alone).
+  beforeAll(async () => {
+    document.body.innerHTML = ''
+    await import('./main.js')
+  }, 60_000)
 
   beforeEach(() => {
     vi.resetModules()

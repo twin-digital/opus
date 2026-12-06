@@ -1,5 +1,5 @@
 // @vitest-environment node
-import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
@@ -18,6 +18,9 @@ const CLOSE_MS = 15_000
 const TEST_MS = 90_000
 const SAVE_WAIT_MS = 6_000
 const SAVE_ATTEMPTS = 3
+const REMOVE_MS = 20_000
+const REMOVE_STABLE_MS = 1_500
+const REMOVE_POLL_MS = 200
 
 const NOTE_VIEW = '{ "kind": "react", "componentType": "ct_note" }\n'
 const note = (text: string) => `export default function Note() {\n  return <p>${text}</p>\n}\n`
@@ -27,6 +30,24 @@ interface ListEntry {
   sidecar: string
   view: string | null
   problem?: string
+}
+
+/** Removes a folder until it stays gone; the dependency optimizer of the server can write after the close. */
+const removeFolder = async (folder: string) => {
+  const deadline = Date.now() + REMOVE_MS
+  let goneSince = Number.POSITIVE_INFINITY
+  while (Date.now() < deadline) {
+    rmSync(folder, { recursive: true, force: true })
+    if (existsSync(folder)) {
+      goneSince = Number.POSITIVE_INFINITY
+    } else if (goneSince === Number.POSITIVE_INFINITY) {
+      goneSince = Date.now()
+    } else if (Date.now() - goneSince >= REMOVE_STABLE_MS) {
+      return
+    }
+    await new Promise((resolvePromise) => setTimeout(resolvePromise, REMOVE_POLL_MS))
+  }
+  rmSync(folder, { recursive: true, force: true })
 }
 
 /** A promise that rejects when the wait is longer than `ms`. */
@@ -57,17 +78,20 @@ describe('the workbench views of a project on the page server', { timeout: TEST_
     lines = []
   })
 
-  afterEach(async () => {
-    for (const socket of sockets) {
-      socket.close()
-    }
-    sockets = []
-    if (workbench !== undefined) {
-      await within('close', workbench.close(), CLOSE_MS)
-      workbench = undefined
-    }
-    rmSync(folder, { recursive: true, force: true })
-  }, CLOSE_MS * 2)
+  afterEach(
+    async () => {
+      for (const socket of sockets) {
+        socket.close()
+      }
+      sockets = []
+      if (workbench !== undefined) {
+        await within('close', workbench.close(), CLOSE_MS)
+        workbench = undefined
+      }
+      await removeFolder(folder)
+    },
+    CLOSE_MS * 2 + REMOVE_MS,
+  )
 
   const start = async (extra: WorkbenchOptions = {}) => {
     workbench = await within(
