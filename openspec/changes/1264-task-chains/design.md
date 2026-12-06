@@ -1,0 +1,246 @@
+# Design
+
+## Context
+
+See proposal.md for the reason. The brief of the milestone is issue #948, section "`changed` from a task result". Its items marked **Agreed** bind this design. The rulings of the lead on the outline (O1 to O4, 2026-12-06) are in `/workspace/.agent/wishem/reports/1264/1264-outline-rulings.txt`.
+
+This change builds on the plan of #949 (branch `949-task-runner`, reviewed, apply in progress) and **merges after #949**. The delta of `wishem/update/tasks` modifies requirements that #949 adds, so the archive of #949 comes first. The interfaces of #949 that this change uses (design of #949, section Interfaces):
+
+- `@thrashplay/wishem-update`: `TaskMark`, `TaskEntry`, `TasksPart`, `createTasks`, `TaskResultPayload`, `TaskStopPayload`, `TaskInterruptPayload`, the input names `TASKS_RESULT`, `TASKS_STOP`, `TASKS_INTERRUPT`, `UpdatePart.marks`, `UpdatePart.taskResult`, `attachTaskRunner`, `TaskRunner`, `TaskExecutor`, `TaskRequest`, `runTask`.
+- The result conversion of #949 D4 (`update/src/task-result.ts`, the result code of `runHandlers` in one function) and the mark of #949 D3 (`marks` with `seq`, read by `createTasks`).
+- The fixture `workbench-app/tests/fixtures/tasks/`, the guide test `workbench-app/src/start.tasks.guide.test.ts` (for its helpers), and the dev dependency of `workbench-app` on `@thrashplay/wishem-fake-image-service` (#956).
+
+The current state on `main` that shapes the design:
+
+- `changedProps(before, after, propMapOf)` (`update/src/events.ts`) gives the changed mapped props of each component. `eventsOf` gives `changed` only for a started, live component. Only a store input calls them (`update.ts`, `isStoreInput`), so a write of a handler sends no `changed`.
+- `throughWrites` (`update/src/through.ts`) skips a write whose value equals the current value.
+- `validateModel` (`core/src/validate-model.ts`) collects each `component` value in `componentUses` and gives the warnings of references after the field checks. The storage subsystem of `host-nodejs` prints the warnings of a read of the model folder (`wishem: warning in state.json: ...`), at the start and after each change of the folder.
+
+## Goals / Non-Goals
+
+**Goals:** each item of #1264 that O1 keeps: `changed` from a task result, the path, the refusal of a cycle with the cycle in the part `tasks` of both components, two paths, no depth limit, the validation warning, and a real-process test of steps 8 and 9 of #948 at the data level.
+
+**Non-Goals:** the views of the component of the task and of the target that show the cycle, step 9 in a view, and the end-to-end run of steps 1 to 9 of #948: these are in #1268. A guide topic of tasks is in #952. This change adds no UI and no start control.
+
+## Decisions
+
+### D1. The path
+
+`TaskMark` and `TaskEntry` get `path: readonly Id[]`. The update subsystem makes the path when it puts a mark:
+
+- In the input `tasks/result`, the mark of a target has `[...payload path, target]`.
+- Each other mark has `[component]`.
+
+The runner (`attachTaskRunner`) copies `path` of the entry into the payload of `tasks/result`. Thus the record holds the path of each result (Agreed). The update subsystem refuses a result whose `path` is present and differs from the path of the entry (as for a different `seq`). A payload with no `path` uses the path of the entry, so a record of #949 replays.
+
+A path never holds a component two times (D3), so a chain ends. No limit applies to the length.
+
+### D2. `changed` from a task result
+
+After the result conversion of #949 D4 applies the writes, the update subsystem computes `changedProps(before, after, propMapOf)` of the own store and keeps only the components that a write `through` changed, without the task component. It gives this map to `eventsOf` with `tick: false`, and keeps only the `changed` events. It runs them with `runHandlers` of the input of the result:
+
+- A pure handler runs and writes. Its writes through a reference send no `changed` (as on `main`).
+- A task handler gets a mark with the path of D1.
+- A target in a different store gets no event, because its scripts run in a different construct.
+
+A write that `throughWrites` skips (the same value) changes nothing, so it sends no `changed` and is not checked by D3.
+
+A fault of a target handler is held as for a store input: the writes of the result stay, `missed` keeps the `changed` of the live components, and the task entry becomes `idle`. Reason: the task did its work; the fault belongs to the script of the target.
+
+### D3. The refusal of a cycle
+
+Before the conversion applies a write `through`, it checks the target component ID against the path of the result. When the write changes a value and the target is on the path, the conversion throws `TaskCycleError` with the prop and the cycle `[...path, target]`. The input applies no write of the result (the result is one input, as #949 D4). `taskResult` of the part `update` holds `{ seq, component, error, cycle }`. The `tasks` subsystem sets:
+
+- the entry of the task component: `failed`, `error` `The write through the reference "<prop>" enters a cycle: <describeComponentCycle(cycle)>.`, `cycle`;
+- the entry of the target: `cycle`, with no change of status. When the target has no entry, a new entry: `status: 'idle'`, `event: null`, `path: [target]`, `pending: []`, the script name of the type of the target (or `''`), `version` and `digest` of the part `update`, `timeLimit: 0`, `seq` of the input, `props: {}`, `error: null`, `progress: null`.
+
+Each new mark of a component sets its `cycle` to `null`. The path includes the task component, so a write into its own component through a reference is a cycle `[A, A]` (the literal rule of #948; the validation warns about the same self-reference).
+
+The secret guard of #950 is also a check of the result conversion. Order: the guard first, then the cycle check. Reason: a refusal for a secret must never depend on a different check.
+
+### D4. Two paths and the pending mark (ruling O2)
+
+The update subsystem puts a mark for a `changed` from a task result also when the entry of the target is `working`. The `tasks` subsystem appends such a mark to `pending` of the entry. In one input, the `tasks` subsystem works in this order:
+
+1. The result, stop, or interrupt of the input ends its entry (#949).
+2. A `tasks/result` that ended an entry with `pending` makes the first pending mark the working task, with `seq` of this input. `tasks/stop` and `tasks/interrupt` make `pending` empty.
+3. The new marks of the input with `seq` of this input: an entry that is not `working` becomes `working`; a `working` entry gets the mark in `pending` when the input is a `tasks/result`, and ignores it otherwise (#949 D5).
+
+The runner of #949 starts each entry that is `working` with the `seq` of the applied input, so it starts a promoted mark with no change. A rewind and a restart send `tasks/interrupt`, which drops `pending`, so no task starts from a record. Reason: a person who stops a task stops what waits behind it, and a rewind never calls a service again.
+
+Alternative: drop the second path (#949 D5 as it is). Rejected: it breaks the Agreed item "D runs one time for each path".
+
+### D5. The cycle warning (ruling O4)
+
+`validateModel` builds one graph after the reference checks: a node for each component of the model (entities and assets), and an edge for each `component` value whose target is a component of the same model. It finds the strongly connected components with an iterative Tarjan algorithm (an explicit stack, no recursion). Each group with two or more components, or with a component that refers to itself, gives one warning. The warning uses the first component of the group in the model order, and its first `component` field (in the order of the fields) whose target is in the group. The cycle is the shortest path in the group from that target back to that component (a breadth-first search inside the group).
+
+Cost: the map of the IDs, Tarjan, and the search each visit each component and each reference a fixed number of times: O(C + R). The expected time of the cycle check for a ring of 20000 components is less than 20 ms. The field checks of #1227 (values times fields) cost much more, so the cycle check does not change the time that a user sees.
+
+The test of a large model (Task 1): a ring of 20000 entities, each with one `Stage` component (one type, so #1227 does not apply). It expects one cycle warning with the cut text, no `RangeError`, and a time of `validateModel` below 2000 ms. The implementer measures the time of `validateModel` on that model with and without the `next` values, and gives both numbers in the report. A chain of 20000 components with no cycle gives no cycle warning.
+
+`describeComponentCycle(ids)` of `core` makes the text of a cycle (see the spec). The update subsystem uses it for the error of D3.
+
+## Interfaces
+
+`@thrashplay/wishem-core` (root entry):
+
+```ts
+export const describeComponentCycle: (ids: readonly Id[]) => string
+```
+
+`@thrashplay/wishem-update` (changes of the types of #949):
+
+```ts
+// TaskMark gets:          readonly path: readonly Id[]
+// TaskEntry:              readonly event: ScriptEvent | CustomEvent | null   (null only for an entry of D3)
+//                         readonly pending: readonly TaskMark[]              (initial [])
+//                         readonly cycle: readonly Id[] | null               (initial null)
+// TaskResultPayload gets: path?: readonly Id[]
+// UpdatePart.taskResult:  { seq: number; component: Id; error: string | null; cycle: readonly Id[] | null } | null
+export class TaskCycleError extends Error {
+  readonly prop: string
+  readonly cycle: readonly Id[]
+}
+```
+
+`attachTaskRunner`, `runTask`, `TaskExecutor`, and the task process of #949 keep their signatures.
+
+## Data Model
+
+Modified: `TaskMark` (`path`), `TaskEntry` (`pending`, `cycle`, `event` can be `null`), `UpdatePart.taskResult` (`cycle`).
+
+```mermaid
+classDiagram
+  class TaskMark { component; event; props; seq; path }
+  class TaskEntry { status; event?; seq; path; pending: TaskMark[]; cycle; error }
+  class TasksPart { [component]: TaskEntry }
+  TasksPart "1" o-- "*" TaskEntry : by component
+  TaskEntry "1" o-- "*" TaskMark : pending
+```
+
+```mermaid
+stateDiagram-v2
+  [*] --> working: mark
+  [*] --> idle: target of a refused write (cycle)
+  working --> working: tasks/result with pending (first pending starts)
+  working --> idle: tasks/result, no pending
+  working --> failed: tasks/result with error, write problem, or cycle
+  working --> failed: tasks/stop (pending dropped)
+  working --> interrupted: tasks/interrupt (pending dropped)
+  idle --> working: mark
+  failed --> working: mark
+  interrupted --> working: mark
+```
+
+## Sequence
+
+```mermaid
+sequenceDiagram
+  participant V as View
+  participant H as Hub
+  participant U as Update subsystem
+  participant T as tasks subsystem
+  participant R as Task runner
+  V->>H: update/send generate A (input 50)
+  H->>U: mark A, path [A]
+  U-->>T: A working
+  R->>H: tasks/result A, path [A] (input 52)
+  H->>U: writes of A; through next into B
+  U->>U: changed to B; B is a task: mark, path [A, B]
+  U-->>T: A idle, B working
+  R->>H: tasks/result B, path [A, B] (input 54)
+  alt next of B refers to A
+    H->>U: write into A: A is on the path
+    U-->>T: B failed, cycle [A, B, A]; A gets cycle
+  else no cycle
+    H->>U: writes of B
+    U-->>T: B idle
+  end
+```
+
+## Examples
+
+The record of step 9 of the test guide (IDs cut):
+
+```json
+{ "seq": 61, "source": "link-2", "type": "update/send", "payload": { "component": "c_a1…", "name": "generate" } }
+{ "seq": 62, "source": "files", "type": "bytes/add", "payload": { "hash": "sha256-5c0e…", "mediaType": "image/png", "size": 1180, "width": 32, "height": 32 } }
+{ "seq": 63, "source": "task-runner", "type": "tasks/result", "payload": { "component": "c_a1…", "seq": 61, "path": ["c_a1…"], "result": { "image": "sha256-5c0e…", "round": 2, "through": { "next": { "image": "sha256-5c0e…", "round": 2 } } } } }
+{ "seq": 64, "source": "task-runner", "type": "tasks/result", "payload": { "component": "c_b2…", "seq": 63, "path": ["c_a1…", "c_b2…"], "result": { "seen": 2, "through": { "next": { "round": 3 } } } } }
+```
+
+The entry of `B` after input 64: `{ "status": "failed", "error": "The write through the reference \"next\" enters a cycle: c_a1… -> c_b2… -> c_a1….", "path": ["c_a1…", "c_b2…"], "cycle": ["c_a1…", "c_b2…", "c_a1…"], "pending": [], "seq": 63, … }`. The terminal: `wishem: the task changed of c_b2… failed: The write through the reference "next" enters a cycle: c_a1… -> c_b2… -> c_a1….`
+
+A result with a wrong path: `{ "ok": false, "reason": "invalid", "problems": [{ "message": "The path of the task result of the component c_b2… is not the path of its task." }] }`.
+
+The warning at a start: `wishem: warning in state.json: Entity e_b2… has the field "next" of "Stage", which refers to the component "c_a1…", and the component references make a cycle: c_a1… -> c_b2… -> c_a1…`.
+
+## Failure Modes
+
+| Failure                                           | Behavior                                                                     | Recovery                         |
+| ------------------------------------------------- | ---------------------------------------------------------------------------- | -------------------------------- |
+| A write enters a cycle                            | result applies no write; task `failed` with `cycle`; target gets `cycle`     | change the reference; send again |
+| A result with a path that is not of its entry     | refused (`invalid`), as a wrong `seq`                                        | none needed                      |
+| A pure handler of a target throws                 | fault held; the writes of the result stay; task `idle`                       | correct the script; resume       |
+| A second path while the target works              | pending mark; it starts when the result of the working task applies          | none needed                      |
+| A stop, a rewind, or a restart with pending marks | pending dropped; no task starts                                              | send the event again             |
+| A very long chain or a large reference graph      | no limit; the path grows; the warning text is cut (`describeComponentCycle`) | none needed                      |
+
+The marks and the refusal are a function of the record, so a replay gives the same state and calls no service. A task is not idempotent (#949); each pending mark calls its service one time.
+
+## Migration Plan
+
+No data migration. A record of #949 has no `path` in `tasks/result`; the entry gives it. An entry of a part made before this change does not exist: the part `tasks` starts empty at each start (#949).
+
+## Package Impact
+
+| Package                            | Published or private | Bump  | Why                                                                                 |
+| ---------------------------------- | -------------------- | ----- | ----------------------------------------------------------------------------------- |
+| `@thrashplay/wishem-core`          | private              | minor | the cycle warning, `describeComponentCycle`                                         |
+| `@thrashplay/wishem-update`        | private              | minor | `changed` from a task result, the path, the pending mark, the refusal of a cycle    |
+| `@thrashplay/wishem-agent`         | private              | patch | `guide/script-api.md`: a write through a reference in a task result sends `changed` |
+| `@thrashplay/wishem-workbench-app` | private              | none  | a test and a fixture only                                                           |
+
+No published package changes. The dependents of `core` and `update` (for example `host-nodejs`, `construct-manager`, `product-build`) change no code; they print the new warning and run chains through `update`. The architecture document does not change: no package, process, relationship, or import is added or removed.
+
+## The test guide
+
+The expected results are the results after the change. The fixture `workbench-app/tests/fixtures/chains/` has one component type `Stage` (fields `service` text, `image` bytes, `round` number, `seen` number, `next` component that requires `image: bytes` and `round: number`), two entities `A` and `B` with one `Stage` each (`next` of `A` refers to `B`, `next` of `B` has no value, `round` 0), and the workbench script `Stage`:
+
+- `generate: task(...)`: posts to `service`, puts the PNG, and returns `{ image, round: round + 1 }` and, when `next` has a value, `through: { next: { image, round: round + 1 } }`.
+- `changed: task(...)`: returns nothing when `event.props` has no `round`; otherwise `{ seen: round }` and, when `next` has a value, `through: { next: { round: round + 1 } }`.
+- A React view with a button that calls `wishem.send('generate')`, and the fields `round` and `seen`.
+
+1. Run `WISHEM_FAKE_IMAGE_KEY=test-key pnpm --filter @thrashplay/wishem-fake-image-service exec wishem-fake-image-service --log /tmp/fake.log`. It prints `fake-image-service: listening at http://127.0.0.1:<port>`.
+2. Copy the fixture to `/tmp/chains`. Run `node nodejs/wishem/workbench-app/scripts/start.ts --model /tmp/chains/model --scripts /tmp/chains/scripts`. Open the page. Set `service` of `A` to the URL of step 1.
+3. Click `generate` of `A`. The terminal shows `the task generate of <A> started`, `... ended`, then `the task changed of <B> started` and `... ended`. `round` of `A` and of `B` is `1`, `seen` of `B` is `1`, and `/tmp/fake.log` has one line.
+4. Set `next` of `B` to `A` in the panel. The terminal shows `the task changed of <B> started` and `... ended` (no `round` in the event, no write).
+5. Click `generate` of `A`. The terminal shows `the task changed of <B> failed: The write through the reference "next" enters a cycle: <A> -> <B> -> <A>.` `round` of `A` and of `B` is `2`, `seen` of `B` stays `1`, and `fault` of the part `update` is `null`.
+6. Stop the workbench with Ctrl+C and start it again with the command of step 2. The terminal shows `wishem: warning in state.json: Entity <entity of A> has the field "next" of "Stage", which refers to the component "<B>", and the component references make a cycle: <A> -> <B> -> <A>`.
+
+The automated test `workbench-app/src/start.chains.guide.test.ts` does steps 1 to 6 with real processes, the in-process fake service, the workbench on `--port 0 --hub-port 0`, and a copy of the fixture in a temporary folder. It sends the inputs of the clicks and of the panel through the link, and reads the parts `tasks`, `update`, and `store` and the record:
+
+- Step 3: the record holds the `tasks/result` of `B` with `path` `[A, B]`; the entry of `B` has `path` `[A, B]`.
+- Step 4: the input is `store/set-field` of `next` of `B`.
+- Step 5: the entry of `B` is `failed` with `cycle` `[A, B, A]`, the entry of `A` is `idle` with the same `cycle`, and the record holds the `tasks/result` of `B` with `path` `[A, B]`.
+- Step 6: the test stops the process group with `SIGTERM` and reads the warning line at the second start.
+- Limits: the expected time is 25 s. Each wait has its own limit: each start 30 s (expected 8 s), each of the five task waits 10 s (expected 2 s), and the stop 10 s (expected 1 s). The sum is 120 s. The test timeout is 180 s. The test kills the process group of each start, also on a failure. It uses no fixed port. No hold point is needed: no event comes during a start, and no signal is sent during a task.
+
+The test runs on Node.js 24 and 26. The rewind and the replay of a chain and of a cycle, with restored values that differ from the current values, are tests of `update` (Task 3), because a replay needs a new hub with the scripts in the test process.
+
+## Other work and open bugs
+
+- #949 (`949-task-runner`, apply): this change merges after it and its archive. Each task rebases onto `main` after #949 merges. The delta of `wishem/update/tasks` needs the main spec of #949 at the archive.
+- #950 (secrets, no plan): its guard is a check in the same result conversion (`update/src/task-result.ts`). Whichever merges second keeps both checks in the order of D3.
+- #951 (the status in views, no plan): `wishem.task` and `taskOf` give the entry of this change, with `path`, `pending`, `cycle`, and an `event` that can be `null`. #1268 shows the cycle in the views.
+- #952 (the guide topic of tasks): whichever merges second writes the chains (`changed` from a task result, the path, the cycle) in the topic. This change updates `agent/guide/script-api.md`.
+- #956 (`956-generator-guide`, finish): the fake service; it merges before #949 Task 4, so it is on `main` here.
+- #971 (`971-agent-package-tools`) and #1231 (`1231-player-start`): no shared file with this change. `pnpm-lock.yaml` does not change.
+- #1268: the views of a cycle and the end-to-end run of steps 1 to 9 of #948. It is blocked by #950, #951, and this change.
+- Open bugs: #1227 (the validation is slow with many fields and values): D5 adds a linear check and does not fix #1227. #1058 (a list value with `toJSON` or a `Proxy` in a handler result): a task result is a JSON copy (#949), so the path of D2 does not reach it; a pure handler of a target keeps the bug. #979 (the message of a prop that is not in the prop map): unchanged. #941 (the state of the update subsystem after a failure of the script process during a replay): a target handler of D2 runs in the same proxy call as the result; the change keeps the proxy rules. #1085 (a pause behind a rewind): the change sends no pause.
+
+## Risks / Trade-offs
+
+- [The pending list grows with the number of paths, which can grow fast in a graph of many diamonds] → No limit, as #948 agrees. Each path is finite (D1), and a stop drops the list.
+- [A write that sets the same value into a component on the path is not refused] → Such a write changes nothing and sends no `changed`, so no loop comes from it. The validation warns about the cycle of references.
+- [An entry with `event: null` is new for the readers of #951] → The type says it, and #951 is not planned yet.
