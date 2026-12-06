@@ -313,4 +313,21 @@ describe('the toolkit of a workbench view', () => {
     },
     TIMEOUT,
   )
+
+  it(
+    'gives a problem for the import when the package has no dist folder',
+    async () => {
+      const unbuilt = await mkdtemp(join(tmpdir(), 'wishem-ui-unbuilt-'))
+      try {
+        await writeFile(join(unbuilt, 'package.json'), await readFile(join(uiFolder, 'package.json')))
+        const { problems } = checkView(BADGE('info'), {}, { viewPackages: { [UI]: unbuilt } })
+        expect(problems).toHaveLength(1)
+        expect(problems[0]).toMatchObject({ file: 'Count.tsx' })
+        expect(problems[0]?.message).toContain(UI)
+      } finally {
+        await rm(unbuilt, { recursive: true, force: true })
+      }
+    },
+    TIMEOUT,
+  )
 })

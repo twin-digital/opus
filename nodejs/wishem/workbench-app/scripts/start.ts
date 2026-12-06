@@ -253,7 +253,7 @@ const realOf = (path: string) => {
  * Gives a workbench view the module that the page has for each name of `packages`. A file in the project views folder
  * or in `src/views/` gets the map. Each other importer, each subpath, and each other bare name get no map.
  */
-const viewPackagesPlugin = (
+export const viewPackagesPlugin = (
   packages: Record<string, string>,
   root: string,
   projectViews: string | undefined,

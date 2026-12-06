@@ -82,3 +82,6 @@
 .e2e-secrets-product/
 .e2e-secrets-wb-views/
 .e2e-view-packages-*/
+.e2e-project-views-model/
+.e2e-project-views-views/
+.e2e-project-views-wb-views/

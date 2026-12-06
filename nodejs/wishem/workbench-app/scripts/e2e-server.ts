@@ -1,5 +1,5 @@
 // Starts the workbench for the browser tests, on a copy of the model folder in `.e2e-model/`.
-// Usage: node e2e-server.ts [--product | --run | --list | --refs | --refs-write | --scripts | --stage-send | --bytes | --import | --agent-ring | --write-tools | --wish-box | --type-panel | --asset-list | --image-list | --stage-fit | --packages | --agent-packages | --secrets] [--port <number>] [--model-copy <folder>]
+// Usage: node e2e-server.ts [--product | --run | --list | --refs | --refs-write | --scripts | --stage-send | --bytes | --import | --agent-ring | --write-tools | --wish-box | --type-panel | --asset-list | --image-list | --stage-fit | --packages | --agent-packages | --secrets | --project-views] [--port <number>] [--model-copy <folder>]
 // With `--product`, the workbench mounts a copy of the sample product from `.e2e-product/`, and its model is in
 // `.e2e-product-model/`.
 // With `--list`, the workbench mounts a copy of the fixture product `tests/fixtures/list-product` (a deck of cards) from
@@ -66,6 +66,9 @@
 // `.e2e-secrets-model/`, and its scripts are the fixture `scripts` in `.e2e-secrets-scripts/`. The product is a copy of the
 // sample product in `.e2e-secrets-product/`, so that the page shows the product panel with the select Model. The path
 // `/__secrets-info` answers `{ file }`, the secret store of the server. Port 4206.
+// With `--project-views`, the workbench model is the fixture `tests/fixtures/project-views/model` in
+// `.e2e-project-views-model/`, and the project views are the fixture `views` in `.e2e-project-views-views/`. Each start
+// removes both folders and makes them again. No scripts run. `.e2e-project-views-wb-views/` stays empty. Port 4207.
 // Each mode has its own secret store in a new folder `.e2e-<mode>-secrets-<id>/`. The server removes it when it stops.
 // With `--run`, the workbench mounts a copy of the sample product from `.e2e-run-product/`, with the scripts of the
 // sample product copied to `.e2e-run-scripts/` and its view files (no test file) copied to `.e2e-run-views/`, which
@@ -111,6 +114,7 @@ const { values } = parseArgs({
     packages: { type: 'boolean' },
     'agent-packages': { type: 'boolean' },
     secrets: { type: 'boolean' },
+    'project-views': { type: 'boolean' },
     port: { type: 'string' },
     'model-copy': { type: 'string' },
   },
@@ -129,6 +133,7 @@ const withStageFit = values['stage-fit'] === true
 const withPackages = values.packages === true
 const withAgentPackages = values['agent-packages'] === true
 const withSecrets = values.secrets === true
+const withProjectViews = values['project-views'] === true
 /** The modes with the fake install of the packages. */
 const withPackageProject = withPackages || withAgentPackages
 /** The modes that run the adapter of the wish box with its routes. */
@@ -157,6 +162,7 @@ const withProduct =
 /** The port of the page. `playwright.config.ts` uses the same numbers. */
 const PAGE_PORT =
   values.port !== undefined ? Number(values.port)
+  : withProjectViews ? 4207
   : withSecrets ? 4206
   : withImageList ? 4205
   : withAgentPackages ? 4204
@@ -233,6 +239,7 @@ const copy = resolve(
   root,
   values['model-copy'] !== undefined ? resolve(values['model-copy'])
   : withPackageProject ? projectFolders.model
+  : withProjectViews ? '.e2e-project-views-model'
   : withSecrets ? '.e2e-secrets-model'
   : withWishAdapter ? adapterFolders.model
   : withAssetList ? assetListFolders.model
@@ -301,6 +308,7 @@ const scriptsCopy = resolve(
 // The views of the workbench: an empty folder for each mode, so that no rewind writes a file of `src/views/`.
 const modeName =
   withAgentPackages ? 'agent-packages'
+  : withProjectViews ? 'project-views'
   : withSecrets ? 'secrets'
   : withAssetList ? 'asset-list'
   : withImageList ? 'image-list'
@@ -321,6 +329,9 @@ const modeName =
   : withProduct ? 'product'
   : 'base'
 const workbenchViewsCopy = resolve(root, `.e2e-${modeName}-wb-views`)
+// The project views of `--project-views`: made again from the fixture at each start.
+const projectModelCopy = resolve(root, '.e2e-project-views-model')
+const projectViewsCopy = resolve(root, '.e2e-project-views-views')
 // The secret store of the mode: a new folder for each start, so no test reads or writes the store of the user.
 const secretsFolder = await mkdtemp(resolve(root, `.e2e-${modeName}-secrets-`))
 const secretsFile = resolve(secretsFolder, 'secrets.json')
@@ -328,10 +339,20 @@ const secretsScriptsCopy = resolve(root, '.e2e-secrets-scripts')
 const refsWriteScriptsCopy = resolve(root, '.e2e-refs-write-scripts')
 const workbenchScriptsCopy = resolve(root, '.e2e-scripts')
 
-// Overwrites files. Deletes only the folder of the workbench views, which each start makes again empty.
+// Overwrites files. Deletes only the folder of the workbench views, which each start makes again empty, and the two
+// folders of `--project-views`.
+if (withProjectViews) {
+  await rm(projectModelCopy, { recursive: true, force: true })
+  await rm(projectViewsCopy, { recursive: true, force: true })
+}
 await cp(modelFolder, copy, { recursive: true })
 await rm(workbenchViewsCopy, { recursive: true, force: true })
 await mkdir(workbenchViewsCopy, { recursive: true })
+if (withProjectViews) {
+  const fixture = resolve(root, 'tests', 'fixtures', 'project-views')
+  await cp(resolve(fixture, 'model'), projectModelCopy, { recursive: true })
+  await cp(resolve(fixture, 'views'), projectViewsCopy, { recursive: true })
+}
 if (withAssetList) {
   await cp(resolve(root, 'tests', 'fixtures', 'asset-list', 'model'), copy, { recursive: true })
 }
@@ -668,7 +689,7 @@ if (withPackageProject) {
 // The generator stays off so that the tests change no file of the repository.
 const workbench = await startWorkbench({
   model: copy,
-  views: workbenchViewsCopy,
+  views: withProjectViews ? projectViewsCopy : workbenchViewsCopy,
   ...(withScripts ? { scripts: workbenchScriptsCopy } : {}),
   ...(withSecrets ? { scripts: secretsScriptsCopy, plugins: [secretsInfo] } : {}),
   secretsFile,

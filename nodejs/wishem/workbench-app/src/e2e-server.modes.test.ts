@@ -131,6 +131,37 @@ describe('e2e-server workbench views folders', () => {
     expect(ignored).toContain('.e2e-secrets-product/')
   })
 
+  it('has a mode for the project views with its port, its folders, and its two projects', () => {
+    expect(modes.find((mode) => mode.flag === 'withProjectViews')?.name).toBe('project-views')
+    expect(source).toMatch(/withProjectViews \? 4207/)
+    for (const folder of ['model', 'views', 'wb-views']) {
+      expect(ignored).toContain(`.e2e-project-views-${folder}/`)
+    }
+    for (const folder of ['model', 'views']) {
+      const removed = source.indexOf(
+        `await rm(project${folder === 'model' ? 'Model' : 'Views'}Copy, { recursive: true, force: true })`,
+      )
+      const made = source.indexOf(`resolve(fixture, '${folder}'), project${folder === 'model' ? 'Model' : 'Views'}Copy`)
+      expect(removed).toBeGreaterThan(0)
+      expect(made).toBeGreaterThan(removed)
+    }
+    expect(source).toContain("'fixtures', 'project-views'")
+    expect(source).toMatch(/views: withProjectViews \? projectViewsCopy : workbenchViewsCopy,/)
+    expect(playwrightConfig).toContain("const PROJECT_VIEWS_URL = 'http://127.0.0.1:4207'")
+    expect(playwrightConfig).toContain("server('node scripts/e2e-server.ts --project-views', PROJECT_VIEWS_URL),")
+    expect(playwrightConfig).toContain("testMatch: 'project-views.guide.spec.ts',")
+    expect(playwrightConfig).toContain("testMatch: 'project-views-files.guide.spec.ts',")
+    expect(playwrightConfig.match(/baseURL: PROJECT_VIEWS_URL,/g)).toHaveLength(2)
+  })
+
+  it('gives the check of the fixture the text of its view file', () => {
+    const fixture = resolve(root, 'tests', 'fixtures', 'project-views')
+    const calls = JSON.parse(readFileSync(resolve(fixture, 'calls', 'check-note.json'), 'utf8')) as {
+      arguments: { code: string }
+    }[]
+    expect(calls[0]?.arguments.code).toBe(readFileSync(resolve(fixture, 'views', 'Note.tsx'), 'utf8'))
+  })
+
   it('gives each mode its own secret store file outside the default place', () => {
     expect(source).toContain('mkdtemp(resolve(root, `.e2e-${modeName}-secrets-`))')
     expect(source).toContain("resolve(secretsFolder, 'secrets.json')")

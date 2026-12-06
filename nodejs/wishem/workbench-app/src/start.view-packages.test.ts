@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { callThroughClient, parseCalls } from '../scripts/call-tools.js'
-import { startWorkbench, type Workbench, type WorkbenchOptions } from '../scripts/start.js'
+import { startWorkbench, viewPackagesPlugin, type Workbench, type WorkbenchOptions } from '../scripts/start.js'
 
 const here = import.meta.dirname
 const fixture = join(here, '..', 'tests', 'fixtures', 'project-views')
@@ -46,7 +46,6 @@ const SAVE_ATTEMPTS = 3
 
 // Tailwind scans the source of the package, so no class of a test is written whole in this file.
 const spacing = (em: string) => `tracking-[${em}em]`
-const FIXTURE_CLASS = spacing('0.37')
 let counter = 0
 /** The rule that Tailwind writes for a class with an arbitrary letter spacing. */
 const ruleOf = (name: string) => `letter-spacing: ${/\[([\d.]+em)\]/.exec(name)?.[1] ?? ''}`
@@ -81,12 +80,14 @@ const within = <T>(what: string, promise: Promise<T>, ms: number) =>
   })
 
 /**
- * Gives the copy of the fixture a class that no file of the package uses. Tailwind scans the fixture folder of the
- * package, so the class of the fixture itself is in the CSS of the page for each test.
+ * Gives the `<p>` of the copy of `Note.tsx` a class that no file of the package holds. Tailwind scans the folder of the
+ * package, so the fixture holds no class and each test builds its own.
  */
 const ownClass = (views: string, className: string) => {
   const file = join(views, 'Note.tsx')
-  writeFileSync(file, readFileSync(file, 'utf8').replace(FIXTURE_CLASS, className))
+  const text = readFileSync(file, 'utf8')
+  expect(text).toContain('<p>')
+  writeFileSync(file, text.replace('<p>', `<p className='${className}'>`))
 }
 
 /** Ends a child process with SIGTERM, and with SIGKILL when it does not end in time. */
@@ -454,5 +455,36 @@ describe('the toolkit and the styles of a workbench view of a project', { timeou
       },
       CALLS_TIMEOUT_MS,
     )
+  })
+})
+
+describe('the map of the toolkit name for an importer of the package', () => {
+  const packages = { [UI]: join(here, '..', '..', 'ui') }
+  const entry = join(packageRoot, 'src', 'main.tsx')
+  type Resolve = (this: unknown, source: string, importer: string | undefined, options: object) => Promise<unknown>
+
+  /** Calls `resolveId` of the plugin with a context that records each `this.resolve`. */
+  const resolveFor = async (importer: string) => {
+    const seen: { source: string; importer: string | undefined }[] = []
+    const context = {
+      resolve: (source: string, from: string | undefined) => {
+        seen.push({ source, importer: from })
+        return Promise.resolve({ id: 'mapped' })
+      },
+    }
+    const plugin = viewPackagesPlugin(packages, packageRoot, undefined)
+    const answer = await (plugin.resolveId as unknown as Resolve).call(context, UI, importer, {})
+    return { answer, seen }
+  }
+
+  it('gives the map to an importer in src/views/ of the package', async () => {
+    const { answer, seen } = await resolveFor(join(packageRoot, 'src', 'views', 'AppBar.tsx'))
+    expect(answer).toEqual({ id: 'mapped' })
+    expect(seen).toEqual([{ source: UI, importer: entry }])
+  })
+
+  it('gives no map to an importer in the page source or in a folder of a product', async () => {
+    expect((await resolveFor(join(packageRoot, 'src', 'Page.tsx'))).answer).toBeUndefined()
+    expect((await resolveFor(join(packageRoot, 'src', 'views-other', 'X.tsx'))).answer).toBeUndefined()
   })
 })
