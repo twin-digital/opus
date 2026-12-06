@@ -14,3 +14,12 @@ T4-I1 | I | boundary resets at each draw for a view with a reference field | fix
 T4-M1 | M | long-message style guide test does not check the count | fixed | test checks 301 characters and the ellipsis
 T4-M2 | M | no test counts console lines after a field change | fixed | test added; fails without the dedupe
 T4-M3 | M | no test for a change inside a referenced entity element props | rejected | untested branch of the content compare; reported to the lead
+
+Rulings of the lead (apply 3, 2026-12-06):
+
+- P1: no scanned file holds the class of the D9 check; the test writes its own view at run time with the class built from parts, and a negative check covers a workbench with no project views; design and tasks changed in the plan commit.
+- P2: accepted deviations: third parameter `projectViews` of `viewPackagesPlugin`, the child `node` process of the CSS tests, `beforeReload`, `src/hot.ts`, `isGuardedError`, the `ui` dev dependency of `docs-check`, the moves by `mv`.
+- P3: Task 5 adds the two missing tests of Task 3 (importer in `src/views/`; `ui` with no `dist`).
+- P4: T3-M4 and T4-M3 rejections accepted; the 1.5 s wait of the `start.project-views` tests accepted.
+- P5: changesets come in the finish.
+- P6: `start.scripts.child.test.ts` is flaky (SIGTERM, one temp entry); report it if it fails again in Task 5.
