@@ -118,7 +118,8 @@ The command SHALL check the model, the product scripts, and the views before it 
 #### Scenario: Replace an earlier build
 
 - **WHEN** the designer adds `--replace`, and the model and the other checks pass, and one of these conditions is true: `--out` names a folder with `product.json` and `run.mjs`, or `<out>.tar.gz` exists
-- **THEN** the command removes `<out>.tar.gz` and the files of `<out>`, writes the new build and its archive, and ends with exit code 0
+- **THEN** the command writes the new build and its archive in `<out>.building` and `<out>.building.tar.gz`, and moves them into place only after every step passes
+- **AND** the command removes the earlier build and its archive, leaves no `<out>.building` and no `<out>.earlier`, and ends with exit code 0
 - **AND** a file of the earlier build that the new build does not write does not exist after the command
 - **AND** the command follows no link in `<out>` when it removes the files, so a file that a link points to stays
 
@@ -132,10 +133,47 @@ The command SHALL check the model, the product scripts, and the views before it 
 - **WHEN** the designer adds `--replace`, and `--out` names a folder that is not empty and holds no `product.json` or no `run.mjs`
 - **THEN** the command prints `wishem: <out> is not a Wishem build, so --replace does not remove it`, changes no file, and ends with exit code 1
 
-#### Scenario: Replace loses the earlier build when a later step fails
+#### Scenario: Replace keeps the earlier build when a later step fails
 
-- **WHEN** the designer adds `--replace`, and the checks pass, and a step after the removal fails, for example a bundle or the export of the Godot pack
-- **THEN** the command prints the problem, the earlier build does not exist, no archive exists, and the command ends with exit code 1
+- **WHEN** the designer adds `--replace`, and the checks pass, and a later step fails, for example a bundle, the load check, or the export of the Godot pack
+- **THEN** the command prints the problem, removes `<out>.building` and `<out>.building.tar.gz`, and ends with exit code 1
+- **AND** the files of the earlier build and `<out>.tar.gz` stay as they were, byte for byte
+
+#### Scenario: A stop of the command loses no earlier build
+
+- **WHEN** the designer adds `--replace`, and the process of the command ends in the build before the swap (a signal or a crash)
+- **THEN** the files of the earlier build and `<out>.tar.gz` stay as they were, byte for byte
+- **AND** the next build removes `<out>.building` and `<out>.building.tar.gz`, and the files that the stop left do not stop it
+
+#### Scenario: A stop between the renames of the swap
+
+- **WHEN** the process of the command ends in the swap, after it moved the earlier build to `<out>.earlier` and `<out>.earlier.tar.gz`, so that `<out>` or `<out>.tar.gz` does not exist
+- **THEN** the next build moves `<out>.earlier` back to `<out>`, and `<out>.earlier.tar.gz` back to `<out>.tar.gz`, before it checks the output, with `--replace` and without it
+- **AND** a build without `--replace` then stops with the reason `exists`, and the earlier build stays at `<out>`
+- **AND** the build removes `<out>.earlier` and `<out>.earlier.tar.gz` only when `<out>` and `<out>.tar.gz` exist
+
+#### Scenario: A path of the user at a staging name
+
+- **WHEN** `<out>.building`, `<out>.building.tar.gz`, `<out>.earlier`, or `<out>.earlier.tar.gz` exists, and the build did not make it
+- **THEN** the command prints `wishem: <path> exists, so the build cannot use it. Select another --out.`, changes no file, and ends with exit code 1
+- **AND** the build makes `<out>.building` with a marker file `.wishem-staging`, and removes `<out>.building` of an earlier run only when it holds the marker or is empty, and `<out>.earlier` only when it is empty or is a Wishem build
+
+#### Scenario: An input folder is a staging folder
+
+- **WHEN** an input folder (the model, the scripts, or the views) is `<out>.building` or `<out>.earlier`, or is in one of them
+- **THEN** the command prints `wishem: <input> is in <path>, so a build cannot remove it. Select another --out.`, changes no file, and ends with exit code 1
+
+#### Scenario: A rename fails when the build replaces the earlier build
+
+- **WHEN** the designer adds `--replace`, and every step of the build passes, and a rename fails
+- **THEN** the command moves each path that it moved back, and removes the new build
+- **AND** the command prints `wishem: the build did not replace <out>: <reason>` and `wishem: the earlier build is in place`, and ends with exit code 1
+- **AND** when the command cannot move a path of the earlier build back, it prints `wishem: the earlier build is at <path>` for it
+
+#### Scenario: The output folder is in an input folder
+
+- **WHEN** `--out` is `<input>` or is in `<input>`, where `<input>` is the real path of `--product`, `--product-scripts`, `--product-views`, or `--godot-views`, with or without `--replace`
+- **THEN** the command prints `wishem: <out> is in <input>, so a build cannot write it. Select another --out.`, changes no file, and ends with exit code 1
 
 #### Scenario: Replace refuses an input in the output folder
 

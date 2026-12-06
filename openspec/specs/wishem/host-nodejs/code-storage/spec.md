@@ -276,7 +276,7 @@ When the file system of a code folder has no hard links, the storage SHALL print
 
 #### Scenario: A save in a folder with no hard links
 
-- **WHEN** a save puts a file at the path after the storage moved the old file and before its last look at the path
+- **WHEN** a save puts a file at the path after the storage copied the old file and before its last look at the path
 - **THEN** the save stays at the path and becomes an input
 
 ### Requirement: A folder can be only read
@@ -344,7 +344,7 @@ A file that was on the disk and was not state while the part did not have it SHA
 
 ### Requirement: A newer hand edit wins over a write
 
-Before its first write, the storage SHALL compare each file with its last sync, and SHALL write nothing when one differs. A write or a removal SHALL move the file away, SHALL compare what it moved, and SHALL place a new file only when the path has no file. A moved file that differs SHALL go back, and a file at the path SHALL stay. The storage SHALL take the hand edit as in "A hand edit is an input", and SHALL print one line when the part had a different change of the file.
+Before its first write, the storage SHALL compare each file with its last sync, and SHALL write nothing when one differs. A removal SHALL move the file away, SHALL compare what it moved, and SHALL put a moved file that differs back. A write of an existing file SHALL keep a second name of the file at the path, SHALL compare that file, and SHALL rename the new file over the path only when the path has still that file. The path of a write SHALL always have a whole file, the old or the new. A write of a new file SHALL place it only when the path has no file. A file that a person put at the path SHALL stay. The storage SHALL take the hand edit as in "A hand edit is an input", and SHALL print one line when the part had a different change of the file.
 
 #### Scenario: A hand edit during a write
 
@@ -356,9 +356,9 @@ Before its first write, the storage SHALL compare each file with its last sync, 
 - **WHEN** the storage compared all files of a job, and a person saves `Color.ts` directly before the move: in place, by a rename, or by a removal and a new file
 - **THEN** `Color.ts` has the text of the person, the record has it, and the storage does not write the file in that step
 
-#### Scenario: A save while the path has no file
+#### Scenario: A save while the storage holds the second name
 
-- **WHEN** the storage moved `Color.ts`, and a person makes the file again, directly after the move or directly before the new file is placed, in place or by a rename
+- **WHEN** the storage linked the second name of `Color.ts`, and a person saves the file by a rename or by a removal and a new file, directly after the link or directly before the new file is renamed over the path
 - **THEN** `Color.ts` has the text of the person, the record has it, the replaced folder has the text before it, and the terminal shows the line that the edit stays
 
 #### Scenario: A save after the new file is placed
@@ -397,7 +397,7 @@ In a folder with hard links, and with the limits of the requirement "The limits 
 
 #### Scenario: A moved file that a later save follows
 
-- **WHEN** a person saves `Color.ts` directly before the move, and saves it again with a different text while the path has no file
+- **WHEN** a person saves `Color.ts` directly before the link, and saves it again by a rename with a different text after the link
 - **THEN** `Color.ts` has the second text, the replaced folder has the first one, and the terminal shows one line that names it
 
 #### Scenario: A file that cannot go back
@@ -413,11 +413,11 @@ In a folder with hard links, and with the limits of the requirement "The limits 
 #### Scenario: Many saves and writes at one time
 
 - **WHEN** a second process saves a file at the same time as each write of the storage, in place, by a rename, by a removal and a new file, and through an open handle
-- **THEN** each save that ended with no error is at the path or in a moved file: no version is lost
+- **THEN** each save in place or through a handle that ended with no error is at the path or in a moved file: no version is lost. A save by a new file that lands during the rename of the new file of a write can be replaced
 
 ### Requirement: The limits of a write are known
 
-While the path has no file, a program that opens, renames, or removes it can get an error, and only that program can tell the person. The storage SHALL give no line for a text that a program writes through a handle after the second read, and cannot see a text that a program replaces between two reads. A file of a different user that the system does not permit to link goes back by a rename, and a save in that moment can be lost.
+While a removal has no file at the path, a program that opens, renames, or removes it can get an error, and only that program can tell the person. A write always leaves a whole file at the path. The storage SHALL give no line for a text that a program writes through a handle after the second read, and cannot see a text that a program replaces between two reads. A file of a different user that the system does not permit to link goes back by a rename, and a save in that moment can be lost. In a folder with no hard links, the storage copies the old file, and a text that a program writes through an open handle after the rename is lost.
 
 #### Scenario: A save that opens the file for a change
 

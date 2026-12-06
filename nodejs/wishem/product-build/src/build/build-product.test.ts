@@ -30,6 +30,8 @@ const README_SOURCE = join(import.meta.dirname, 'readme.txt')
 // Limits: beforeAll 10 s, 8 tests of 10 s, 5 tests of 8 s or 16 s, and 23 tests with the default of 5 s.
 const BUILD_MS = 10_000
 const RUN_MS = 8_000
+// A test with two builds takes under 1 s here. The limit fits a loaded CI runner.
+const TWO_BUILDS_MS = 20_000
 const FIX = 'Add --replace to replace an earlier build, or select another --out.'
 const COUNT_FIELD = 'fld_ef085a2e-22ef-4409-bac4-9cd5648d0705'
 
@@ -455,21 +457,25 @@ describe('buildProduct', () => {
     expect(await readdir(out)).toEqual(['keep.txt'])
   })
 
-  it('replaces an earlier build, and removes a file that the new build does not write', async () => {
-    const options = base('again', { productViews: VIEWS })
-    const first = await buildProduct(options)
-    await writeFile(join(first.folder, 'old-only.txt'), 'old')
-    await mkdir(join(first.folder, 'old-dir'))
-    await writeFile(join(first.folder, 'old-dir', 'a.txt'), 'old')
-    await writeFile(join(first.folder, 'run.mjs'), 'stale')
+  it(
+    'replaces an earlier build, and removes a file that the new build does not write',
+    { timeout: TWO_BUILDS_MS },
+    async () => {
+      const options = base('again', { productViews: VIEWS })
+      const first = await buildProduct(options)
+      await writeFile(join(first.folder, 'old-only.txt'), 'old')
+      await mkdir(join(first.folder, 'old-dir'))
+      await writeFile(join(first.folder, 'old-dir', 'a.txt'), 'old')
+      await writeFile(join(first.folder, 'run.mjs'), 'stale')
 
-    const second = await buildProduct({ ...options, replace: true })
+      const second = await buildProduct({ ...options, replace: true })
 
-    expect(await exists(join(second.folder, 'old-only.txt'))).toBe(false)
-    expect(await exists(join(second.folder, 'old-dir'))).toBe(false)
-    expect(await readFile(join(second.folder, 'run.mjs'), 'utf8')).not.toBe('stale')
-    expect(await exists(second.archive)).toBe(true)
-  })
+      expect(await exists(join(second.folder, 'old-only.txt'))).toBe(false)
+      expect(await exists(join(second.folder, 'old-dir'))).toBe(false)
+      expect(await readFile(join(second.folder, 'run.mjs'), 'utf8')).not.toBe('stale')
+      expect(await exists(second.archive)).toBe(true)
+    },
+  )
 
   it('replaces an empty folder and an archive with replace', async () => {
     await mkdir(join(root, 'empty-replace'))
@@ -481,17 +487,21 @@ describe('buildProduct', () => {
     expect(await readFile(built.archive, 'utf8')).not.toBe('old')
   })
 
-  it('keeps the earlier build when the model is not correct and replace is set', async () => {
-    const options = base('keep-old', { productViews: VIEWS })
-    const first = await buildProduct(options)
-    const before = await readFile(join(first.folder, 'run.mjs'), 'utf8')
+  it(
+    'keeps the earlier build when the model is not correct and replace is set',
+    { timeout: TWO_BUILDS_MS },
+    async () => {
+      const options = base('keep-old', { productViews: VIEWS })
+      const first = await buildProduct(options)
+      const before = await readFile(join(first.folder, 'run.mjs'), 'utf8')
 
-    const error = await refused({ ...options, replace: true, product: join(root, 'no-model') })
+      const error = await refused({ ...options, replace: true, product: join(root, 'no-model') })
 
-    expect(error.reason).toBe('model')
-    expect(await readFile(join(first.folder, 'run.mjs'), 'utf8')).toBe(before)
-    expect(await exists(first.archive)).toBe(true)
-  })
+      expect(error.reason).toBe('model')
+      expect(await readFile(join(first.folder, 'run.mjs'), 'utf8')).toBe(before)
+      expect(await exists(first.archive)).toBe(true)
+    },
+  )
 
   it('refuses replace for a folder that is not a build, and changes no file', async () => {
     const out = join(root, 'not-build')
@@ -507,7 +517,7 @@ describe('buildProduct', () => {
     expect(await readFile(`${out}.tar.gz`, 'utf8')).toBe('keep')
   })
 
-  it('does not follow a link inside the folder when replace removes a build', async () => {
+  it('does not follow a link inside the folder when replace removes a build', { timeout: TWO_BUILDS_MS }, async () => {
     const options = base('link-out', { productViews: VIEWS })
     const first = await buildProduct(options)
     const outside = join(root, 'outside-target')
@@ -547,21 +557,25 @@ describe('buildProduct', () => {
     BUILD_MS,
   )
 
-  it('refuses replace when an input is a link to a folder in the output folder', async () => {
-    const options = base('input-link', { productViews: VIEWS })
-    const first = await buildProduct(options)
-    const outside = join(root, 'input-link-outside')
-    await symlink(join(first.folder, 'model'), outside)
-    const before = await names(first.folder)
+  it(
+    'refuses replace when an input is a link to a folder in the output folder',
+    { timeout: TWO_BUILDS_MS },
+    async () => {
+      const options = base('input-link', { productViews: VIEWS })
+      const first = await buildProduct(options)
+      const outside = join(root, 'input-link-outside')
+      await symlink(join(first.folder, 'model'), outside)
+      const before = await names(first.folder)
 
-    const error = await refused({ ...options, replace: true, product: outside })
+      const error = await refused({ ...options, replace: true, product: outside })
 
-    expect(error.reason).toBe('not-build')
-    expect(error.lines).toEqual([`wishem: ${outside} is in ${first.folder}, so --replace does not remove it`])
-    expect(await names(first.folder)).toEqual(before)
-  })
+      expect(error.reason).toBe('not-build')
+      expect(error.lines).toEqual([`wishem: ${outside} is in ${first.folder}, so --replace does not remove it`])
+      expect(await names(first.folder)).toEqual(before)
+    },
+  )
 
-  it('refuses replace when --out is a link to a build, and keeps the target', async () => {
+  it('refuses replace when --out is a link to a build, and keeps the target', { timeout: TWO_BUILDS_MS }, async () => {
     const target = await buildProduct(base('link-target', { productViews: VIEWS }))
     const out = join(root, 'link-to-build')
     await symlink(target.folder, out)
@@ -601,7 +615,7 @@ describe('buildProduct', () => {
     expect(await readdir(out)).toEqual([file])
   })
 
-  it('removes the link of <out>.tar.gz and keeps the file that it points to', async () => {
+  it('removes the link of <out>.tar.gz and keeps the file that it points to', { timeout: TWO_BUILDS_MS }, async () => {
     const options = base('archive-link', { productViews: VIEWS })
     const first = await buildProduct(options)
     const user = join(root, 'archive-link-user.txt')
@@ -616,7 +630,7 @@ describe('buildProduct', () => {
     expect((await lstat(second.archive)).isFile()).toBe(true)
   })
 
-  it('refuses replace when <out>.tar.gz is a folder, and keeps its files', async () => {
+  it('refuses replace when <out>.tar.gz is a folder, and keeps its files', { timeout: TWO_BUILDS_MS }, async () => {
     const options = base('archive-dir', { productViews: VIEWS })
     const first = await buildProduct(options)
     await rm(first.archive)

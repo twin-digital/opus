@@ -6,8 +6,8 @@ import { test } from 'node:test'
 import { notBuiltLine } from '../scripts/not-built.ts'
 import { cleanup, PACKAGE, run, tempFolder } from './support.ts'
 
-// Each limit is at least 3 times the measured time (about 1 s).
-const SCRIPT_MS = 15_000
+// Measured: the build step 1 s locally and up to 13.2 s in CI. Each limit is at least 3 times the CI time.
+const SCRIPT_MS = 45_000
 
 const SAMPLE = join(PACKAGE, '..', 'sample-product')
 const NOT_BUILT = 'wishem: @thrashplay/wishem-hub is not built. Run pnpm build first.'
@@ -26,7 +26,7 @@ const missingEntry = async (): Promise<string> => {
   return entry
 }
 
-await test('the failures of the scripts of the package', { timeout: 100_000 }, async (t) => {
+await test('the failures of the scripts of the package', { timeout: 200_000 }, async (t) => {
   t.after(cleanup)
 
   await t.test('notBuiltLine names the package of a missing dist', () => {
@@ -49,7 +49,7 @@ await test('the failures of the scripts of the package', { timeout: 100_000 }, a
     assert.equal(notBuiltLine('text'), undefined)
   })
 
-  await t.test('release-assets removes its temporary folder when wishem build fails', { timeout: 40_000 }, async () => {
+  await t.test('release-assets removes its temporary folder when wishem build fails', { timeout: 60_000 }, async () => {
     const sample = await tempFolder()
     for (const folder of ['model', 'scripts', 'views']) {
       await cp(join(SAMPLE, folder), join(sample, folder), { recursive: true })
@@ -71,7 +71,7 @@ await test('the failures of the scripts of the package', { timeout: 100_000 }, a
   })
 
   for (const script of ['release-assets', 'write-archive']) {
-    await t.test(`${script} says that a package is not built`, { timeout: 40_000 }, async () => {
+    await t.test(`${script} says that a package is not built`, { timeout: 60_000 }, async () => {
       const out = await tempFolder()
       await mkdir(join(out, 'assets', 'folder'), { recursive: true })
       await writeFile(join(out, 'assets', 'stale.tgz'), 'old')

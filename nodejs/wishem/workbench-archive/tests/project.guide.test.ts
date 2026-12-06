@@ -220,6 +220,8 @@ const get = async (url: string) => {
 
 // A module of a page: a path with a file extension, or a path of Vite with `/@`.
 const MODULE = /^(?:[./].*\.(?:[cm]?[jt]sx?|css|json)(?:\?.*)?|\/@.*)$/
+// A block comment of a bundled dependency can name a file in a JSDoc `@import`.
+const COMMENT = /\/\*[\s\S]*?\*\//g
 const IMPORT = /(?:\bfrom\s*|\bimport\s*\(?\s*|\bimport\s+)["']([^"']+)["']/g
 
 /** Gets the page and each module that it imports, through the page server. */
@@ -240,7 +242,7 @@ const crawl = async (page: string) => {
     if (answer.status !== 200 || /\.(?:css|svg|png|woff2?)(?:\?|$)/.test(url)) {
       continue
     }
-    for (const match of answer.text.matchAll(IMPORT)) {
+    for (const match of answer.text.replace(COMMENT, '').matchAll(IMPORT)) {
       const specifier = match[1]
       if (MODULE.test(specifier)) {
         queue.push(new URL(specifier, url).href)
