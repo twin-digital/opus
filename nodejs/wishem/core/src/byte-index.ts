@@ -184,9 +184,10 @@ export const modelHashes = (model: Model): ModelHash[] => {
     model[list].forEach((owner, ownerIndex) => {
       owner.components.forEach((component, componentIndex) => {
         const type = model.definitions.find((definition) => definition.id === component.type)
-        for (const [fieldId, value] of Object.entries(component.fields)) {
-          const field = type?.fields.find((candidate) => candidate.id === fieldId)
-          if (type === undefined || field === undefined) {
+        for (const field of type?.fields ?? []) {
+          const fieldId = field.id
+          const value = Object.hasOwn(component.fields, fieldId) ? component.fields[fieldId] : undefined
+          if (type === undefined || value === undefined) {
             continue
           }
           const place = {

@@ -533,6 +533,28 @@ describe('modelHashes', () => {
     ])
   })
 
+  it('gives the hashes of the fields in the order of the definition, not of the stored values', () => {
+    const SECOND = 'fld_88888888-9999-4aaa-8bbb-cccccccccccc'
+    const two: Model = {
+      definitions: [
+        {
+          id: CT,
+          label: 'Image',
+          fields: [
+            { id: BYTES, label: 'bytes', type: 'bytes', accept: ['image/*'] },
+            { id: SECOND, label: 'second', type: 'bytes', accept: ['image/*'] },
+          ],
+        },
+      ],
+      entities: [{ id: E1, enabled: true, components: [{ id: C2, type: CT, enabled: true, fields: { [SECOND]: H2, [BYTES]: H1 } }] }],
+      assets: [],
+    }
+    expect(modelHashes(two).map(({ fieldId, hash }) => [fieldId, hash])).toEqual([
+      [BYTES, H1],
+      [SECOND, H2],
+    ])
+  })
+
   it('gives the index of the owner in its list', () => {
     const second = model()
     second.entities.unshift({

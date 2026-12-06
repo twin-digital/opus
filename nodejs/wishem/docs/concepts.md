@@ -96,7 +96,7 @@ An asset has three layers. Each layer has its own name. (**Agreed**)
 
 - The **bytes** are the content of a file, such as a PNG. They are not in the model. A **content hash** names them.
 - The **asset** is an item of `assets`. It holds components. A component of the asset has a `bytes` field with the content hash. The ID of the asset does not change when it gets new bytes.
-- The **use** is a component of an entity or of an asset with an `asset` field an `asset-list` field, or an `image-list` field. The value of an `asset` field is the ID of the asset, each item of an `asset-list` value is the ID of an asset, and the `candidate` of an image item is the ID of an asset.
+- The **use** is a component of an entity or of an asset with an `asset` field, an `asset-list` field, or an `image-list` field. The value of an `asset` field is the ID of the asset, each item of an `asset-list` value is the ID of an asset, and the `candidate` of an image item is the ID of an asset.
 
 The four field types: (**Agreed**)
 
@@ -113,7 +113,7 @@ A renderer gets the bytes in two steps. The hash comes through the link, as the 
 
 The file `asset-files.json` ties each asset file to the asset, the component, and the field of its values. At a start, `state.json` is the truth: the start reads the file of each entry, and a file with a hash that differs from `state.json` is a new version that the first scan sends. A person can save an asset file while no construct runs. A start needs only `state.json`, `definitions/`, `assets/`, and `asset-files.json`, with two exceptions: the bytes of a `bytes` value of an entity and the bytes of an item image come only from the hidden store. The hidden store is also the source of a missing asset file.
 
-Each model has its own assets. The workbench model keeps its assets, the asset files, `asset-files.json`, and the hidden store in its model folder, with a product and with no product. A field of the type `asset` or `asset-list`, and the candidate of an image item, name only an asset of their own model, and its select lists only the assets of that model. A person can edit an asset file in each model folder by hand.
+Each model has its own assets. The workbench model keeps its assets, the asset files, `asset-files.json`, and the hidden store in its model folder, with a product and with no product. A field of the type `asset` or `asset-list`, and the candidate of an image item, name only an asset of their own model. The select of a field lists only the assets of that model. A person can edit an asset file in each model folder by hand.
 
 An asset is not content of the world. A room layout is entities, and an asset prompt makes it. (**Agreed**)
 

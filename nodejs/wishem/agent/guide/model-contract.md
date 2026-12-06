@@ -46,8 +46,8 @@ A field has one of ten types. The type of the field decides which values the fie
 | `bytes`          | A content hash: `sha256-` and 64 hexadecimal digits in lowercase.                            |
 | `asset`          | The ID of an asset of the model.                                                             |
 | `asset-list`     | A list of asset IDs of the model, with no ID two times. The order is a value.                |
-| `component`      | The ID of a component of an entity or of an asset.                                           |
 | `image-list`     | A list of items with the keys `image`, `candidate`, and `notes`. See "The image-list field". |
+| `component`      | The ID of a component of an entity or of an asset.                                           |
 
 A `reference-list` value of `[]` is a correct value. It is different from a field with no value. The same is true for an `asset-list` value of `[]`.
 
