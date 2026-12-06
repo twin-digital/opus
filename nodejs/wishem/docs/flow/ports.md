@@ -25,6 +25,7 @@ Read this file before you add or move a port of a test server, and before you wr
 | 4197 | `workbench-app`                                  | end-to-end server with the write tools (`--write-tools`)           |
 | 4198 | `workbench-app`                                  | end-to-end server with the wish box (`--wish-box`)                 |
 | 4200 | `workbench-app`                                  | end-to-end server with the component type panel (`--type-panel`)   |
+| 4204 | `workbench-app`                                  | end-to-end server with the agent packages (`--agent-packages`)     |
 | 4747 | `host-nodejs`                                    | default port of a construct                                        |
 | 4748 | `host-nodejs`                                    | example port of a hub in the documentation                         |
 | 4749 | `renderer-godot`                                 | link of the unit tests of the Godot code                           |
