@@ -175,7 +175,8 @@ describe('the test guide: run, pause, step, and step back through the page serve
     ])
     expect(lines[5]).toMatch(/^wishem: link at ws:\/\/127\.0\.0\.1:\d+\/link$/)
     expect(lines[6]).toMatch(/^wishem: tool server at http:\/\/127\.0\.0\.1:\d+\/mcp$/)
-    expect(lines[7]).toBe(`wishem: workbench at ${page}`)
+    expect(lines[7]).toBe(`wishem: secret store at ${process.env.WISHEM_SECRETS_FILE ?? ''}`)
+    expect(lines[8]).toBe(`wishem: workbench at ${page}`)
     const workbench = await connect('link')
     expect(Object.keys(workbench.port.read()).sort()).toEqual([
       'agent',

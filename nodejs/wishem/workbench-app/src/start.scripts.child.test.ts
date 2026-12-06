@@ -165,7 +165,7 @@ describe('the start script with the workbench scripts, as a process', () => {
       const started = run([])
       const { scriptPid } = await running(started)
       const pattern = new RegExp(
-        `^wishem: model ${model}\\nwishem: scripts ${scripts}\\nwishem: workbench scripts run in the process ${String(scriptPid)}\\nwishem: link at ws://127\\.0\\.0\\.1:\\d+/link\\nwishem: tool server at \\S+\\nwishem: workbench at http://127\\.0\\.0\\.1:\\d+/\\n`,
+        `^wishem: model ${model}\\nwishem: scripts ${scripts}\\nwishem: workbench scripts run in the process ${String(scriptPid)}\\nwishem: link at ws://127\\.0\\.0\\.1:\\d+/link\\nwishem: tool server at \\S+\\nwishem: secret store at \\S+\\nwishem: workbench at http://127\\.0\\.0\\.1:\\d+/\\n`,
       )
       expect(started.output()).toMatch(pattern)
       expect(alive(scriptPid)).toBe(true)

@@ -5,7 +5,7 @@ import { existsSync, realpathSync, statSync, watch, type FSWatcher } from 'node:
 import type { IncomingMessage } from 'node:http'
 import { connect, type AddressInfo, type Socket } from 'node:net'
 import type { Duplex } from 'node:stream'
-import { dirname, resolve } from 'node:path'
+import { dirname, isAbsolute, resolve } from 'node:path'
 import { parseArgs } from 'node:util'
 import {
   attachAgent,
@@ -59,6 +59,7 @@ import {
   type ConstructPackages,
   type PnpmRun,
 } from '@thrashplay/wishem-host-nodejs'
+import { createSecretStore, SecretStoreError, secretStoreFile } from '@thrashplay/wishem-host-nodejs/secret-store'
 import { createWritesStore } from '@thrashplay/wishem-update'
 import { describeCounts, formatProblem } from '@thrashplay/wishem-host-nodejs/format'
 import type { ByteIndexPart } from '@thrashplay/wishem-core'
@@ -66,6 +67,7 @@ import type { Hub } from '@thrashplay/wishem-hub'
 import { modelFolder, scriptsFolder } from '@thrashplay/wishem-workbench'
 import { generateViewTypes } from './view-types.ts'
 import { importPlugin } from './import-bytes.ts'
+import { secretsPlugin } from './secret-routes.ts'
 import { decodeConstructId, productBytesPlugin } from './product-bytes.ts'
 import { viewTypesLines } from './view-types-report.ts'
 import { logRefusedViewFiles, productViewPairs, viewFilesPlugin } from './view-files.ts'
@@ -140,6 +142,11 @@ export interface WorkbenchOptions {
   serveFolders?: readonly string[]
   /** For tests: called when the queue of writes of a `state.json` is empty. `store` is `store` or `product`. */
   onStorageIdle?: (store: 'store' | 'product') => void
+  /**
+   * The absolute path of the secret store file. Default: `WISHEM_SECRETS_FILE`, else the file of the user.
+   * With `VITEST` set, the start needs this option or `WISHEM_SECRETS_FILE`.
+   */
+  secretsFile?: string
   /** More plugins of the page server. Only a test sets it. */
   plugins?: readonly Plugin[]
   /** For tests: called after each scan of the asset files. `store` is `store` or `product`. */
@@ -484,6 +491,31 @@ const withoutAddedExitHandlers = async <T>(create: () => Promise<T>): Promise<T>
   return result
 }
 
+/**
+ * Gives the file of the secret store. A test start (`VITEST` set) with no option and no `WISHEM_SECRETS_FILE` throws,
+ * so that no test reads the store of the user. A file that is not correct logs its reason and throws a `StartError`.
+ */
+const secretsFileOf = (option: string | undefined, log: (line: string) => void): string => {
+  if (option === undefined && process.env.VITEST !== undefined && (process.env.WISHEM_SECRETS_FILE ?? '') === '') {
+    throw new Error('A test start must set WISHEM_SECRETS_FILE.')
+  }
+  try {
+    if (option === undefined) {
+      return secretStoreFile()
+    }
+    if (!isAbsolute(option)) {
+      throw new SecretStoreError('The option secretsFile must be an absolute path.')
+    }
+    return option
+  } catch (error) {
+    if (error instanceof SecretStoreError) {
+      log(`wishem: ${error.message}`)
+      throw new StartError('the secret store file is not correct')
+    }
+    throw error
+  }
+}
+
 export const startWorkbench = async (options: WorkbenchOptions = {}): Promise<Workbench> => {
   const {
     model = modelFolder,
@@ -505,6 +537,7 @@ export const startWorkbench = async (options: WorkbenchOptions = {}): Promise<Wo
     ((line: string) => {
       console.log(line)
     })
+  const secretStore = createSecretStore({ file: secretsFileOf(options.secretsFile, log) })
   const walks = new Map<string, readonly PackageLink[]>()
   /** The links of the project of a scripts folder: one walk for each start and project. */
   const linksOf = (folder: string | undefined): readonly PackageLink[] | undefined => {
@@ -806,6 +839,9 @@ export const startWorkbench = async (options: WorkbenchOptions = {}): Promise<Wo
             read: (hash) => construct.bytes.product.read(hash),
           }),
           importPlugin(() => (product === undefined ? undefined : construct.bytes.product), { log }),
+          secretsPlugin(secretStore, {
+            pageOrigin: () => `http://${PAGE_ADDRESS}:${String((server?.httpServer?.address() as AddressInfo).port)}`,
+          }),
         ],
         ...(productViews === undefined ? {} : { resolve: { dedupe: ['react', 'react-dom'] } }),
         server: {
@@ -838,6 +874,7 @@ export const startWorkbench = async (options: WorkbenchOptions = {}): Promise<Wo
   const pageUrl = `http://${PAGE_ADDRESS}:${String((server.httpServer?.address() as AddressInfo).port)}/`
   log(`wishem: link at ${construct.linkUrl}`)
   log(`wishem: tool server at ${tools.url}`)
+  log(`wishem: secret store at ${secretStore.file}`)
   log(`wishem: workbench at ${pageUrl}`)
 
   const keeper = viewTypes ? keepViewTypesCurrent({ hub: construct.hub, server, views, log }) : undefined

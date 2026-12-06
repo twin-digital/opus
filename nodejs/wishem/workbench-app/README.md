@@ -200,10 +200,27 @@ The `start` script starts the tool server of the agent (`startToolServer` of `@t
 ```
 wishem: link at ws://127.0.0.1:44793/link
 wishem: tool server at http://127.0.0.1:45151/mcp
+wishem: secret store at /home/ada/.config/wishem/secrets.json
 wishem: workbench at http://127.0.0.1:42379/
 ```
 
 The tool server reads the folders `--views` and `--scripts` for the target `workbench`, and checks the code of a workbench view with the source folder of the page as its import root. With `--product`, it reads `--product-views` and `--product-scripts` for the target `product`. The tools `checkScript` and `checkView` check code in a child process of the tool server. They write no file. The script prints no token: only the code that opens a wish session gets a token. `startWorkbench` gives that code `Workbench.tools`, a `ToolServer`. The option `toolPort` of `WorkbenchOptions` selects the port, for a test only. The stop of the script stops the tool server before the construct manager. When the tool server cannot listen, the script prints `wishem: the tool server cannot start on 127.0.0.1:<port>: <reason>`, stops each part that it started, and ends with exit code 1.
+
+### The secret store
+
+The `start` script reads the file of the secret store (`secretStoreFile` of `@thrashplay/wishem-host-nodejs/secret-store`) and prints it in the line `wishem: secret store at <file>`. The option `secretsFile` and the variable `WISHEM_SECRETS_FILE` set the file, and the file must be an absolute path. A relative `WISHEM_SECRETS_FILE` stops the start. With `VITEST` set, a start with no option and no variable throws, so no test reads the store of the user. The setup file `src/test-setup/secrets-file.ts` sets the variable to a temporary file for each test file.
+
+The page server answers three routes. No route gives a value.
+
+| Route                            | Body of the request            | Answer                                     |
+| -------------------------------- | ------------------------------ | ------------------------------------------ |
+| `GET /@wishem/secrets`           |                                | `200 { "file": "<file>", "names": [...] }` |
+| `PUT /@wishem/secrets/<name>`    | `{ "value": "<value>" }`, JSON | `200 { "names": [...] }`                   |
+| `DELETE /@wishem/secrets/<name>` |                                | `200 { "names": [...] }`                   |
+
+- A route accepts only the `Host` of the page and the exact origin of the page. A `GET` can have no `Origin`. A `PUT` or a `DELETE` needs the `Origin`. Else the answer is `403`.
+- An error gives `{ "error": "<fixed text>" }`: `400` (name, value, JSON, or shape), `403`, `404` (a `DELETE` of a name that the store lacks), `405` with `Allow`, `413` (a body of more than 16384 bytes), `415` (a content type that is not `application/json`), and `500` (the text of the error of the store).
+- No answer and no line of the terminal holds a value, a part of a body, or the message of the JSON parser.
 
 ### The agent subsystem
 

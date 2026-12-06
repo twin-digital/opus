@@ -910,6 +910,19 @@ const cBlobs = el(
   'By content hash, a local cache.',
   { h: STORE_H, w: 184, pkg: 'Package: host-nodejs' },
 )
+// The secret store stands right of the group, in the free area at the height of the workbench process.
+const SECRETS_X = 1390
+const SECRETS_W = 230
+const SECRETS_LINE_Y = BLOBS_GAP + 538 + 118
+const cSecrets = el(
+  'store',
+  SECRETS_X,
+  SECRETS_LINE_Y - 64,
+  'Secret store',
+  '[Container: JSON file]',
+  'Holds the secrets of the user, outside each project.',
+  { h: STORE_H, w: SECRETS_W, pkg: 'Package: host-nodejs' },
+)
 const cProduct = el(
   'store',
   COLUMN,
@@ -1411,8 +1424,8 @@ const containers = {
   name: 'containers',
   title: 'Container diagram: Wishem',
   description:
-    'Wishem has thirty-three containers. The designer starts the five processes and the Godot runner, edits the model folder and the product model folder with a text editor and an image editor, edits the product scripts folder, the workbench scripts folder, and the views folders, and looks at the three pages, and imports files on the page of the workbench. The page gets page code and bytes, and sends imported files, over HTTP, and connects to the hub and to each product construct over a WebSocket link through the workbench process. The workbench process and the Wishem command process each read, watch, and write the two folders, and read and write the hidden byte stores, which hold the bytes of each hash as files in a local cache. The workbench process starts a product construct process for each product construct, reaches its hub over a child process link, gives it the bytes of a hash over the same channel, and passes the WebSocket link of the product construct to it. The Wishem command process starts and reaches the product construct processes, and gives them bytes, in the same way, and passes no link. Each of the two processes starts a reaper for each product construct process and for each check process, and the reaper kills its child process when its parent ends. Each of the two processes starts a check process that loads the product scripts. The workbench process starts the workbench script process, and starts, stops, and calls its handlers over IPC. The workbench process never loads a workbench script. The workbench script process serves no link, runs with the permission model of Node.js, and reads and watches the workbench scripts folder. The reaper kills the workbench script process when the workbench process ends. The workbench process serves the tool server of the agent on 127.0.0.1, and it reads, watches, and writes the product scripts folder, the workbench scripts folder, and the views folders. The workbench process starts the code check process at the first check of code, and sends the code to it over IPC. The code check process checks the code in a worker thread, runs no code of the designer, writes no file, and has no network. The product construct process reads and watches the product scripts folder, and loads the scripts again when a file changes. The check process and the Wishem command process also read the product scripts folder. The Wishem command process also reads the views folders. The React page and the PixiJS page connect the same way to their page servers, and get page code and bytes over HTTP. The React page server and the PixiJS process pass the link over a WebSocket, and the bytes over HTTP, to the sample construct process, which reads the product model folder and serves the bytes of its asset files. The Godot runner starts the Godot application in Docker and carries the link of the application over TCP to the sample construct process. The Wishem command process writes the product build, and exports the Godot pack in the Godot export container over Docker. The end user runs the product process, which starts the construct process, a reaper of a build that kills the construct process when run.mjs ends, and the Godot app of a build. The construct process reads the product build and serves the product page, the bytes of the build, and the link. The product page and the Godot app of a build connect to the hub in the construct process over a WebSocket link. The end user looks at the product page and the Godot app of a build. The archive writer writes the workbench archive in the file system, starts the Wishem command process as a child process, and the designer installs the workbench archive with npm. At the start and after a change of the packages, the workbench process starts the pnpm process, which installs the packages of the project in the project packages in the file system and gets them from the npm registry over HTTPS. The workbench process reads, watches, and writes the package files of the project packages, and the designer edits package.json. The workbench script process, the product construct process, and the check process import the packages of their own side from the project packages. The code check process reads the types of these packages. The Wishem command process reads the product packages to bundle them. The Wishem command process starts the construct process of a build for the load check, over a child process with an IPC channel. The workbench process starts the agent reaper and the agent process, which is the Claude command, outside Wishem. It sends the wish to the agent process over its standard input, and the agent process calls the tools of the tool server over MCP with a bearer token. The agent reaper kills the agent process when the workbench process ends.',
-  width: CONTAINERS_WIDTH,
+    'Wishem has thirty-four containers. The designer starts the five processes and the Godot runner, edits the model folder and the product model folder with a text editor and an image editor, edits the product scripts folder, the workbench scripts folder, and the views folders, and looks at the three pages, and imports files on the page of the workbench. The page gets page code and bytes, and sends imported files, over HTTP, and connects to the hub and to each product construct over a WebSocket link through the workbench process. The workbench process and the Wishem command process each read, watch, and write the two folders, and read and write the hidden byte stores, which hold the bytes of each hash as files in a local cache. The workbench process starts a product construct process for each product construct, reaches its hub over a child process link, gives it the bytes of a hash over the same channel, and passes the WebSocket link of the product construct to it. The Wishem command process starts and reaches the product construct processes, and gives them bytes, in the same way, and passes no link. Each of the two processes starts a reaper for each product construct process and for each check process, and the reaper kills its child process when its parent ends. Each of the two processes starts a check process that loads the product scripts. The workbench process starts the workbench script process, and starts, stops, and calls its handlers over IPC. The workbench process never loads a workbench script. The workbench script process serves no link, runs with the permission model of Node.js, and reads and watches the workbench scripts folder. The reaper kills the workbench script process when the workbench process ends. The workbench process reads and writes the secret store, one file of the user outside each project, and the designer edits it with a text editor. The workbench process serves the tool server of the agent on 127.0.0.1, and it reads, watches, and writes the product scripts folder, the workbench scripts folder, and the views folders. The workbench process starts the code check process at the first check of code, and sends the code to it over IPC. The code check process checks the code in a worker thread, runs no code of the designer, writes no file, and has no network. The product construct process reads and watches the product scripts folder, and loads the scripts again when a file changes. The check process and the Wishem command process also read the product scripts folder. The Wishem command process also reads the views folders. The React page and the PixiJS page connect the same way to their page servers, and get page code and bytes over HTTP. The React page server and the PixiJS process pass the link over a WebSocket, and the bytes over HTTP, to the sample construct process, which reads the product model folder and serves the bytes of its asset files. The Godot runner starts the Godot application in Docker and carries the link of the application over TCP to the sample construct process. The Wishem command process writes the product build, and exports the Godot pack in the Godot export container over Docker. The end user runs the product process, which starts the construct process, a reaper of a build that kills the construct process when run.mjs ends, and the Godot app of a build. The construct process reads the product build and serves the product page, the bytes of the build, and the link. The product page and the Godot app of a build connect to the hub in the construct process over a WebSocket link. The end user looks at the product page and the Godot app of a build. The archive writer writes the workbench archive in the file system, starts the Wishem command process as a child process, and the designer installs the workbench archive with npm. At the start and after a change of the packages, the workbench process starts the pnpm process, which installs the packages of the project in the project packages in the file system and gets them from the npm registry over HTTPS. The workbench process reads, watches, and writes the package files of the project packages, and the designer edits package.json. The workbench script process, the product construct process, and the check process import the packages of their own side from the project packages. The code check process reads the types of these packages. The Wishem command process reads the product packages to bundle them. The Wishem command process starts the construct process of a build for the load check, over a child process with an IPC channel. The workbench process starts the agent reaper and the agent process, which is the Claude command, outside Wishem. It sends the wish to the agent process over its standard input, and the agent process calls the tools of the tool server over MCP with a bearer token. The agent reaper kills the agent process when the workbench process ends.',
+  width: SECRETS_X + SECRETS_W + 24,
   height: LEGEND_Y + LEGEND_H + 24,
   items: [
     { kind: 'group', x: 24, y: 212, w: CONTAINERS_WIDTH - 48, h: GROUP_BOTTOM - 212, label: SYSTEM },
@@ -1425,6 +1438,7 @@ const containers = {
     cModel,
     cProduct,
     cBlobs,
+    cSecrets,
     cScripts,
     cScriptProcess,
     cWorkbenchScripts,
@@ -1480,6 +1494,20 @@ const containers = {
       ],
       'Edits files [text editor]',
       [540, cViews.y + LY.dv.en],
+    ),
+
+    // The secret store
+    rel(
+      'quiet',
+      [right(cProcess, SECRETS_LINE_Y), left(cSecrets)],
+      'Reads and\nwrites the\nsecrets\n[file system]',
+      [(CONTAINERS_WIDTH + SECRETS_X) / 2, SECRETS_LINE_Y],
+    ),
+    rel(
+      'quiet',
+      [top(cDesigner, 247), [247, 22], [SECRETS_X + SECRETS_W / 2, 22], top(cSecrets)],
+      'Edits [text editor]',
+      [SECRETS_X + SECRETS_W / 2, 330],
     ),
 
     // The workbench process
@@ -2253,8 +2281,20 @@ const wVite = wpComponent(
   1,
   'Vite development server',
   '[Component: Vite]',
-  'Serves the page and the product views, gives the bytes of a hash, takes POST /import, and passes the links.',
+  'Serves the page and the product views, gives the bytes of a hash, takes POST /import and the secrets, and passes the links.',
   { y: WP_ROW(1) - 20, h: CARD_H + 20, descriptionLines: 4 },
+)
+// The secret store stands outside the group, between the page and the pnpm process.
+const WP_SECRETS_X = 868
+const WP_SECRETS_LANE_X = 990
+const wSecrets = el(
+  'store',
+  WP_SECRETS_X,
+  64,
+  'Secret store',
+  '[Container: JSON file]',
+  'Holds the secrets of the user, outside each project.',
+  { w: 220, h: 112 },
 )
 const wConstruct = wpComponent(
   RIGHT,
@@ -2456,7 +2496,7 @@ const componentsWorkbenchProcess = {
   name: 'components-workbench-process',
   title: 'Component diagram: the workbench process',
   description:
-    'The workbench process has thirteen components, and starts the code check process and the pnpm process. The start script checks the product scripts with the launcher, starts the tool server, the workbench construct, and the Vite development server, and attaches the construct manager with the launcher. The agent process outside the process calls the tools of the tool server as an MCP client with a bearer token. The agent subsystem reads the wishes and rewinds from the workbench construct, sends the reports and the rewinds to it, opens and closes the wish sessions of the tool server, and starts and stops the agent process. The tool server reads the model and the code, and sends the changes of both through a port of the workbench construct. It reads the views folders and the scripts folders only for a check of code and for a file that is not state. It reads the guide and the system prompt in the files of its store. The tool server keeps the bytes of an image in the storage subsystems. The page gets page code and bytes, and sends imported files, to the Vite development server over HTTP, and connects to the hub and to each product construct through it. The Vite development server answers POST /import and keeps the imported bytes in the storage subsystems. The Vite development server passes the link and the requests for /bytes/ to the workbench construct, answers /constructs/<id>/bytes/<hash> from the bytes of the product construct and of the workbench construct, and passes the link of each product construct to its product construct process, outside the boundary. The storage subsystems read and watch the model folder and the product model folder, write the definition files, state.json, and the asset files of each one, and send the model to the workbench construct. They also write the bytes of each hash to the hidden byte stores, outside the boundary, and read them from there. The construct manager reads the product and the construct list from the workbench construct, and starts, stops, and updates the product constructs through the launcher. The launcher starts, stops, and reaches each product construct process through a child process link, and gives it bytes. The generator of the view types reads the definitions from the workbench construct. The start script starts the script host. The script host starts the script bridge and the workbench script process, outside the boundary, through a child process with an IPC channel, and sends the start and reload inputs to the workbench construct. The workbench construct calls the script bridge once for each input with the parts store and bytes, and with a product also the parts product and product-bytes. A workbench script reads and writes a component of the product through a reference. The workbench process never loads a workbench script. The tool server starts and stops the code check process, outside the boundary, through a child process with an IPC channel, and sends the code of a check to it. The code check process checks the code in a worker thread. The code storages keep the code files of the views folders and the scripts folders in agreement with the code parts of the workbench construct. A code storage sends a hand edit to the workbench construct as an input, writes each change of a code part to the files, moves each file that it overwrites or removes to .wishem/replaced/ of the model folder or of the product model folder, and loads no script.',
+    'The workbench process has thirteen components, and starts the code check process and the pnpm process. The Vite development server reads and writes the secret store, one file of the user outside the group, and no process gives a value to the page. The start script checks the product scripts with the launcher, starts the tool server, the workbench construct, and the Vite development server, and attaches the construct manager with the launcher. The agent process outside the process calls the tools of the tool server as an MCP client with a bearer token. The agent subsystem reads the wishes and rewinds from the workbench construct, sends the reports and the rewinds to it, opens and closes the wish sessions of the tool server, and starts and stops the agent process. The tool server reads the model and the code, and sends the changes of both through a port of the workbench construct. It reads the views folders and the scripts folders only for a check of code and for a file that is not state. It reads the guide and the system prompt in the files of its store. The tool server keeps the bytes of an image in the storage subsystems. The page gets page code and bytes, and sends imported files, to the Vite development server over HTTP, and connects to the hub and to each product construct through it. The Vite development server answers POST /import and keeps the imported bytes in the storage subsystems. The Vite development server passes the link and the requests for /bytes/ to the workbench construct, answers /constructs/<id>/bytes/<hash> from the bytes of the product construct and of the workbench construct, and passes the link of each product construct to its product construct process, outside the boundary. The storage subsystems read and watch the model folder and the product model folder, write the definition files, state.json, and the asset files of each one, and send the model to the workbench construct. They also write the bytes of each hash to the hidden byte stores, outside the boundary, and read them from there. The construct manager reads the product and the construct list from the workbench construct, and starts, stops, and updates the product constructs through the launcher. The launcher starts, stops, and reaches each product construct process through a child process link, and gives it bytes. The generator of the view types reads the definitions from the workbench construct. The start script starts the script host. The script host starts the script bridge and the workbench script process, outside the boundary, through a child process with an IPC channel, and sends the start and reload inputs to the workbench construct. The workbench construct calls the script bridge once for each input with the parts store and bytes, and with a product also the parts product and product-bytes. A workbench script reads and writes a component of the product through a reference. The workbench process never loads a workbench script. The tool server starts and stops the code check process, outside the boundary, through a child process with an IPC channel, and sends the code of a check to it. The code check process checks the code in a worker thread. The code storages keep the code files of the views folders and the scripts folders in agreement with the code parts of the workbench construct. A code storage sends a hand edit to the workbench construct as an input, writes each change of a code part to the files, moves each file that it overwrites or removes to .wishem/replaced/ of the model folder or of the product model folder, and loads no script.',
   width: WP_WIDTH,
   height: WP_LEGEND_Y + LEGEND_H + 24,
   items: [
@@ -2491,6 +2531,19 @@ const componentsWorkbenchProcess = {
     wAgent,
     wPkgStorage,
     wPnpm,
+    wSecrets,
+
+    // The secret store
+    rel(
+      'quiet',
+      [
+        right(wVite, wVite.y + 24),
+        [WP_SECRETS_LANE_X, wVite.y + 24],
+        bottom(wSecrets, WP_SECRETS_LANE_X),
+      ],
+      'Reads and writes\nthe secrets\n[file system]',
+      [WP_SECRETS_LANE_X, 335],
+    ),
 
     // The package storage
     clearChip(
@@ -2559,7 +2612,7 @@ const componentsWorkbenchProcess = {
       'quiet',
       [top(wAgent, 1260), [1260, 244], [470, 244], bottom(wClient, 470)],
       'Starts and stops\n[child process]',
-      [1000, 244],
+      [1180, 244],
     ),
 
     // The tool server
@@ -2725,7 +2778,7 @@ const componentsWorkbenchProcess = {
         bottom(wFiles, 90),
       ],
       'Reads, watches, and writes [file system]',
-      [1000, 190],
+      [1230, 190],
     ),
     rel(
       'quiet',
@@ -2903,6 +2956,31 @@ const entitiesByteStore = {
   height: 230,
   items: [
     eBytes,
+    {
+      kind: 'legend',
+      x: 24,
+      y: 162,
+      w: 832,
+      entries: [
+        ['entity', 'Entity'],
+        ['pk', 'Primary key'],
+      ],
+    },
+  ],
+}
+
+// Entity of the secret store (`host-nodejs/src/secret-store.ts`)
+const eSecret = ent(ENTITY_LEFT, 72, H_SHORT, 'Secret', [pk('name')])
+
+const entitiesSecretStore = {
+  name: 'entities-secret-store',
+  title: 'Entity diagram: the secret store',
+  description:
+    'The secret store has one entity. Secret has the primary key name and the field value, and the store keeps each Secret as one entry of the file secrets.json of the user. The file is outside each project, and no model, record, or joined state holds a value.',
+  width: WIDTH_PX,
+  height: 230,
+  items: [
+    eSecret,
     {
       kind: 'legend',
       x: 24,
@@ -3483,6 +3561,7 @@ const diagrams = [
   packagesDiagram(packages, layerOf),
   entitiesModelFolder,
   entitiesByteStore,
+  entitiesSecretStore,
 ]
 
 // ---------------------------------------------------------------------------

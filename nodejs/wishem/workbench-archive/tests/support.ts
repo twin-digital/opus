@@ -113,12 +113,14 @@ export const start = (
  */
 export const launcherEnv = (): Record<string, string> => {
   const store = mkdtempSync(join(tmpdir(), 'wishem-archive-store-'))
-  folders.push(store)
+  const secrets = mkdtempSync(join(tmpdir(), 'wishem-archive-secrets-'))
+  folders.push(store, secrets)
   return {
     PATH: process.env.PATH ?? '',
     HOME: process.env.HOME ?? tmpdir(),
     pnpm_config_store_dir: store,
     pnpm_config_registry: 'http://127.0.0.1:9/',
+    WISHEM_SECRETS_FILE: join(secrets, 'secrets.json'),
   }
 }
 
