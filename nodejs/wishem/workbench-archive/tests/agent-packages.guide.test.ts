@@ -621,8 +621,25 @@ await test('the package tools of the agent, with bin/wishem.js, a local registry
 
   await t.test(
     'step 9: a rewind into the wait stops the request, and a rewind to the end allows it again',
-    { skip, timeout: budget(WISH_MS, INSTALL_MS, WISH_MS, TICK_MS) },
+    { skip, timeout: budget(REQUEST_MS, WISH_MS, WISH_MS, INSTALL_MS, WISH_MS, TICK_MS) },
     async () => {
+      // A newer request with another version is the current request when the rewinds start.
+      const other = join(work, 'other-2.0.0')
+      await mkdir(other)
+      await writeFile(
+        join(other, 'package.json'),
+        JSON.stringify({ name: 'other', version: '2.0.0', main: 'index.js' }),
+      )
+      await writeFile(join(other, 'index.js'), 'export const other = 2\n')
+      registry.add(other)
+      await fake(main, [add('other', '^2.0.0')])
+      const later = await sendWish(main, 'add other')
+      await untilRequest(main, later)
+      const current = requestOf(main, later)
+      assert.equal(current?.version, '2.0.0')
+      await answer(main, later, 'deny')
+      await untilEnded(main, later, 'done')
+
       const first = await main.bar.submit(hubInputs.rewind(approve3 - 1))
       assert.equal(first.ok, true, JSON.stringify(first))
       await until(main, () => requestOf(main, wish3)?.status === 'stopped', 'the stopped request', WISH_MS)
@@ -636,6 +653,8 @@ await test('the package tools of the agent, with bin/wishem.js, a local registry
       const second = await main.bar.submit(hubInputs.rewind(end3))
       assert.equal(second.ok, true, JSON.stringify(second))
       await until(main, () => requestOf(main, wish3)?.status === 'allowed', 'the allowed request', WISH_MS)
+      assert.equal(requestOf(main, wish3)?.version, '1.0.0')
+      assert.notEqual(requestOf(main, wish3)?.version, current.version)
       await until(
         main,
         () => packageStatus(main) === 'installed' && packagesOf(main).installed.product.typed === '1.0.0',

@@ -54,7 +54,13 @@ interface FakeRecord {
   dirMode: string
   mcpConfig: string
   stdin: string
-  calls: { tool: string; isError: boolean; structuredContent?: Record<string, unknown>; text: string }[]
+  calls: {
+    tool: string
+    isError: boolean
+    structuredContent?: Record<string, unknown>
+    text: string
+    overlap: number
+  }[]
   leaks: { tokenInArgv: boolean; tokenInEnv: boolean; textInArgv: boolean; textInEnv: boolean }
 }
 
@@ -346,6 +352,7 @@ describe('createClaudeAdapter: the command', () => {
           isError: false,
           structuredContent: expect.objectContaining({ ok: true }) as unknown,
           text: expect.any(String) as unknown,
+          overlap: 0,
         },
       ])
       expect(inputs()).toEqual([[run.wish, 'store/add-entity']])
@@ -354,25 +361,68 @@ describe('createClaudeAdapter: the command', () => {
   )
 
   it(
-    'records the content of each result, with the text cut to 2000 characters, and sends the calls at once with parallel',
+    'records tool, isError, structuredContent and text of each result',
     async () => {
-      const long = 'x'.repeat(5000)
       const run = await startRun({
         fixture: 'success',
-        parallel: true,
         calls: [
           { tool: 'addEntity', arguments: { target: 'workbench' } },
-          { tool: 'writeScript', arguments: { target: 'product', name: long, code: '' } },
+          { tool: 'writeScript', arguments: { target: 'product', name: 'x'.repeat(50), code: '' } },
         ],
       })
       await within(run.done, WAIT)
-      const calls = run.record().calls
-      expect(calls.map((call) => call.tool).sort()).toEqual(['addEntity', 'writeScript'])
-      const failed = calls.find((call) => call.tool === 'writeScript')
-      expect(failed?.isError).toBe(true)
-      expect(typeof failed?.text).toBe('string')
-      expect(failed?.text.length).toBeLessThanOrEqual(2000)
-      expect(calls.find((call) => call.tool === 'addEntity')?.structuredContent).toMatchObject({ ok: true })
+      const [ok, failed] = run.record().calls
+      expect(ok).toMatchObject({ tool: 'addEntity', isError: false, structuredContent: { ok: true } })
+      expect(ok.text).not.toBe('')
+      expect(failed).toMatchObject({ tool: 'writeScript', isError: true })
+      expect(failed.structuredContent).toBeUndefined()
+      expect(failed.text).not.toBe('')
+    },
+    TEST_TIMEOUT,
+  )
+
+  it.each([
+    [1999, 1999],
+    [2000, 2000],
+    [2001, 2000],
+    [5000, 2000],
+  ])(
+    'records a result text of %i characters with %i characters',
+    async (size, recorded) => {
+      const call = async (name: string) => {
+        const run = await startRun({
+          fixture: 'success',
+          calls: [{ tool: 'writeScript', arguments: { target: 'product', name, code: '' } }],
+        })
+        await within(run.done, WAIT)
+        return run.record().calls[0]
+      }
+      const overhead = (await call('')).text.length
+      const result = await call('-'.repeat(size - overhead))
+      expect(result.isError).toBe(true)
+      expect(result.text.length).toBe(recorded)
+    },
+    TEST_TIMEOUT,
+  )
+
+  it(
+    'sends the calls one after the other, or at once with parallel',
+    async () => {
+      const calls = [
+        { tool: 'addEntity', arguments: { target: 'workbench' } },
+        { tool: 'addEntity', arguments: { target: 'workbench' } },
+      ]
+      const sequential = await startRun({ fixture: 'success', calls })
+      await within(sequential.done, WAIT)
+      expect(sequential.record().calls.map((call) => call.overlap)).toEqual([0, 0])
+      const parallel = await startRun({ fixture: 'success', parallel: true, calls })
+      await within(parallel.done, WAIT)
+      expect(
+        parallel
+          .record()
+          .calls.map((call) => call.overlap)
+          .sort(),
+      ).toEqual([0, 1])
     },
     TEST_TIMEOUT,
   )

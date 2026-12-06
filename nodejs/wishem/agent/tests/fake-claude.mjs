@@ -2,7 +2,8 @@
 //   record: path of the file that receives what the fake saw
 //   fixture: name of a file of tests/claude-stream (without `.ndjson`) to print
 //   calls: [{ tool, arguments }] that the fake calls through the MCP file of `--mcp-config`; the record of each result
-//     is { tool, isError, structuredContent, text } (the text cut to 2000 characters)
+//     is { tool, isError, structuredContent, text, overlap } (the text cut to 2000 characters; overlap is the number of
+//     calls in flight when the call started)
 //   parallel: send each call of `calls` at once, record each result when it ends, and wait for all
 //   hold: print the lines before the result, then wait for a signal and make no call
 //   sigtermMarker: path of a file that the fake writes in its SIGTERM handler before it ends with code 0
@@ -135,17 +136,22 @@ if (script.exitBeforeStdin) {
     const { url, headers } = JSON.parse(mcpConfig).mcpServers.wishem
     const client = new Client({ name: 'fake-claude', version: '0.0.0' })
     await client.connect(new StreamableHTTPClientTransport(new URL(url), { requestInit: { headers } }))
+    let inFlight = 0
     const callOne = async (call) => {
+      const overlap = inFlight
+      inFlight += 1
       const reply = await client.callTool({ name: call.tool, arguments: call.arguments })
       const text = (reply.content ?? [])
         .filter((part) => part.type === 'text')
         .map((part) => part.text)
         .join('\n')
+      inFlight -= 1
       record.calls.push({
         tool: call.tool,
         isError: reply.isError === true,
         structuredContent: reply.structuredContent,
         text: text.slice(0, 2000),
+        overlap,
       })
       save()
     }
