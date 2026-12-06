@@ -10,3 +10,7 @@ T3-M1 | M | afterEach skips cleanup when the close fails | fixed | nested try/fi
 T3-M2 | M | comment above CHILD has two lines | fixed | one line
 T3-M3 | M | D9 reload only for view files and sidecars | fixed | any add or unlink in the project folder reloads; test added
 T3-M4 | M | afterEach hook timeout equals the sum of its worst-case limits | rejected | reached only when each limit is hit; no wait runs at its limit in a pass
+T4-I1 | I | boundary resets at each draw for a view with a reference field | fixed | props compared by content; tests added; re-reviewed
+T4-M1 | M | long-message style guide test does not check the count | fixed | test checks 301 characters and the ellipsis
+T4-M2 | M | no test counts console lines after a field change | fixed | test added; fails without the dedupe
+T4-M3 | M | no test for a change inside a referenced entity element props | rejected | untested branch of the content compare; reported to the lead
