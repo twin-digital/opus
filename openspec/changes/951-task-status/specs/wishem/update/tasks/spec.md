@@ -1,18 +1,63 @@
+## MODIFIED Requirements
+
+### Requirement: The part tasks holds the status of each task by its component
+
+A construct with tasks SHALL have the model subsystem `tasks`, after the update subsystem. Its part SHALL hold one entry for each component that had a task, by the ID of the component. An entry SHALL hold `status` (`working`, `idle`, `failed`, or `interrupted`), `script`, `entity`, `event` (`null` for an entry that no task made), `props`, `version`, `seq` (the input of the mark), `error`, `progress`, `made` (what the last successful result was made from, or `null`), and `outOfDate`. A restore of the task storage SHALL make an `idle` entry for a component that has none. A component with no entry is idle. Only an input SHALL change the part.
+
+#### Scenario: A mark
+
+- **WHEN** the input 41 marks the task of `C`
+- **THEN** the entry of `C` has the status `working`, the event and the props of the mark, `seq` `41`, `error` `null`, `progress` `null`, `made` `null`, and `outOfDate` `false`
+
+#### Scenario: A construct starts
+
+- **WHEN** a product construct starts
+- **THEN** its part `tasks` is empty
+
+#### Scenario: An entry from a restore
+
+- **WHEN** `task-storage` sends `tasks/restore` with a fact for `C`, and `C` has no entry
+- **THEN** the entry of `C` has the status `idle`, `event` `null`, `error` `null`, `progress` `null`, and `made` set
+
 ## ADDED Requirements
 
 ### Requirement: A successful task result records what it was made from
 
-When a task result applies with no error and no write problem, the update subsystem SHALL put `made` in `taskResult` of the part `update`: `fields`, the sorted field IDs of the props of the mark that the result does not write on its own component, and `hash`, `propsHash` of the values of these props in the mark. The model subsystem `tasks` SHALL set `made` of the entry to it. An error, a stop, an interrupt, and a write problem SHALL keep `made`.
+A successful task result SHALL put `made` in `taskResult` of the part `update`: `fields`, the sorted field IDs of the props of the mark that the result does not write on its own component, and `hash`, the `propsHash` of their values in the mark. The model subsystem `tasks` SHALL set `made` of the entry that the result ends, before any promotion of a pending mark, and a result of each event SHALL replace it.
 
 #### Scenario: A result that writes its own image
 
 - **WHEN** the mark of `C` holds the props `prompt` `a red ring`, `service`, and `image` `H1`, and the result `{ image: H2 }` applies
 - **THEN** `made` of the entry of `C` has the field IDs of `prompt` and `service` and not of `image`, and `outOfDate` is `false`
 
+#### Scenario: A result of a second event
+
+- **WHEN** the entry of `C` has `made` from the event `generate`, and a task of the event `refine` of `C` ends with a successful result
+- **THEN** `made` of the entry of `C` is the `made` of the result of `refine`
+
+#### Scenario: A result that promotes a pending mark
+
+- **WHEN** a successful result ends the entry of `C`, and the entry has a pending mark that the result promotes in the same input
+- **THEN** the entry is `working` with the pending mark, and `made` is the `made` of that result
+
+#### Scenario: A result under a held fault of a target
+
+- **WHEN** a successful result of `C` writes through a reference, and the script of the target holds a fault in the same input, so the writes of the result stay
+- **THEN** the entry of `C` is `idle` and `made` is the `made` of that result
+
 #### Scenario: A failed run after a successful run
 
 - **WHEN** the entry of `C` has `made` from a successful result, and the next task of `C` fails with `The service answered 500.`
 - **THEN** the entry is `failed` and keeps the same `made`
+
+### Requirement: A run that does not succeed keeps made
+
+An error, a stop, an interrupt, a write problem, and a cycle SHALL keep `made` of the entry.
+
+#### Scenario: A stop after a successful run
+
+- **WHEN** the entry of `C` has `made` from a successful result, and `tasks/stop` ends the next task of `C`
+- **THEN** the entry is `failed` with `The task was stopped.` and keeps the same `made`
 
 ### Requirement: The hash of the props
 
@@ -52,6 +97,16 @@ After each input that it applies, the model subsystem `tasks` SHALL set `outOfDa
 - **WHEN** `time/advance` applies and no field of a component with an entry changes
 - **THEN** the part `tasks` is the same object as before
 
+#### Scenario: A tick
+
+- **WHEN** `time/advance` applies, the part `store` is the same object as at the last input, and no entry got a new `made`
+- **THEN** the subsystem reads no component, and the part `tasks` is the same object as before
+
+#### Scenario: A new made with the same fields object
+
+- **WHEN** a result sets a new `made` for `C` and writes no field, so the object of the fields of `C` is the same, and the new `made` has a different hash
+- **THEN** `outOfDate` of `C` uses the new `made`, not a hash from an earlier `made`
+
 #### Scenario: A working entry
 
 - **WHEN** `outOfDate` of `C` is `true`, and a new mark makes the entry `working`
@@ -78,12 +133,12 @@ The model subsystem `tasks` SHALL apply `tasks/restore` with `{ facts }`, a map 
 #### Scenario: A restore at the start
 
 - **WHEN** the part `tasks` is empty, the store holds `C`, and `task-storage` sends `tasks/restore` with a fact for `C` whose hash differs from the current values
-- **THEN** the entry of `C` is `idle`, `event` is `null`, `made` is the fact, and `outOfDate` is `true`
+- **THEN** the entry of `C` is `idle`, `event` is `null`, `script` is the name of the script of the type of `C` (or an empty text), `made` is the fact, and `outOfDate` is `true`
 
-#### Scenario: A restore from a client of the link
+#### Scenario: A restore from another subsystem of the hub
 
-- **WHEN** a client of the link sends `tasks/restore`
-- **THEN** the hub refuses it with the message `The input tasks/restore comes only from the task storage.`, and the record does not hold it
+- **WHEN** a subsystem in the process of the hub, with a source other than `task-storage`, sends `tasks/restore`
+- **THEN** the hub refuses it with the reason `invalid` and the message `The input tasks/restore comes only from the task storage.`, and the record does not hold it
 
 #### Scenario: A fact of a component that is gone
 

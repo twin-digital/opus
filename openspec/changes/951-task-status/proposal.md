@@ -23,22 +23,23 @@ The task runner of #949 keeps the status of each task in the part `tasks` of the
 
 ### New Capabilities
 
-- `wishem/workbench/task-storage`: the file `.wishem/tasks.json`, its write, and its restore at the start.
+- `wishem/workbench/task-storage`: the file `.wishem/tasks.json`, its write, its restore at the start, and the refusal of `tasks/restore` by the links.
 
 ### Modified Capabilities
 
-- `wishem/update/tasks`: the record of `made`, `outOfDate`, and the input `tasks/restore`.
+- `wishem/update/tasks`: the fields of an entry (`made`, `outOfDate`), the record of `made`, and the input `tasks/restore`.
 - `wishem/renderer-html/views`: `wishem.task`, `wishem.stopTask()`, `wishem.taskOf()`, and the stub.
 - `wishem/renderer-html/renderer`: the views follow the part `tasks`.
 - `wishem/renderer-pixi/renderer`: the same members in the tools of a PixiJS view, and the optional input port.
 - `wishem/workbench/stage`: the stage accepts `tasks/stop`, and the new refusal message.
 - `wishem/design-system/component-catalog`: `TaskStatus` and the style guide group `tasks`.
 - `wishem/agent/guide`: the topics `view-api` and `renderers` give the task members.
-- `wishem/architecture/diagrams`: the entity diagram of the model folder and the component diagram of the workbench process show the task storage.
+- `wishem/architecture/diagrams`: a new entity diagram of the task facts, and the component diagram of the workbench process shows the task storage.
 
 ## Impact
 
-- Packages: `core`, `update`, `construct-manager`, `renderer-react`, `renderer-pixi`, `workbench-app`, `agent` (guide text), and `docs-check`. No new package and no new dependency between packages.
+- Packages: `core`, `update`, `host-nodejs`, `construct-manager`, `renderer-react`, `renderer-pixi`, `workbench-app`, `wishem` (the installed workbench), `agent` (guide text), and `docs-check`. No new package and no new dependency between packages.
+- The test guide and the Playwright specs of steps 2 to 8 need a workbench view of the project on the page. The issue "The workbench page draws the views of the project" (#PROJECT-VIEWS) makes the page draw the views of the `--views` folder. This change does not do that work, and Task 5 starts after it merges.
 - The change builds on the plan of #949 and merges after it. #1264 adds `path`, `pending`, and `cycle` to the entries; `taskView` reads `cycle` with the default `null`, so either order works.
 - **#1273 (Task status in Godot views)** holds the Godot part, while Godot work is paused. It needs: the fourth argument `tools` of `update` when a Godot view declares four parameters (`get_method_argument_count`); `tools.task` (a Dictionary with the keys of `TaskView`), `tools.stop_task()`, and `tools.task_of(id)`; an optional input port of the Godot renderer; and one input subsystem of the Godot application. The names are in design.md, D4.
 - #1268 uses `wishem.task`, `wishem.stopTask()`, `wishem.taskOf()`, `outOfDate`, and `cycle` for steps 2 to 5 and 9 of the milestone.

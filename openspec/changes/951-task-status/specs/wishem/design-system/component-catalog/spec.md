@@ -17,7 +17,7 @@ The catalog SHALL have `TaskStatus`, which shows one `TaskView`. It SHALL show a
 #### Scenario: A stop that is refused
 
 - **WHEN** the person presses `Stop`, and `onStop` gives a rejection
-- **THEN** `Stop` shows the loading state until the outcome, and then the text `The task is not stopped.` with the text of the outcome
+- **THEN** `Stop` shows the loading state until the outcome, and then the text `The task is not stopped.` with the text of the outcome, in the element with `role="status"`
 
 #### Scenario: Reduced motion
 
@@ -26,7 +26,7 @@ The catalog SHALL have `TaskStatus`, which shows one `TaskView`. It SHALL show a
 
 ### Requirement: The task status with a keyboard and a screen reader
 
-The badges and the error of `TaskStatus` SHALL be in one element with `role="status"`. The progress and `Stop` SHALL be outside it. `Stop` SHALL have the accessible name `Stop the task <event>`, or `Stop the task` with no event, and SHALL work with Enter and Space. When the status stops being `working` while `Stop` has the focus, the focus SHALL move to the root element of `TaskStatus`.
+The badges, the error, and the outcome text of a refused stop of `TaskStatus` SHALL be in one element with `role="status"`. The progress and `Stop` SHALL be outside it. `Stop` SHALL have the accessible name `Stop the task <event>`, or `Stop the task` with no event, and SHALL work with Enter and Space. When the status stops being `working` while `Stop` has the focus, the focus SHALL move to the root element of `TaskStatus`.
 
 #### Scenario: A stop with the keyboard
 

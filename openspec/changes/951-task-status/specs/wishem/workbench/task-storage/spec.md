@@ -8,7 +8,7 @@ Defines the task storage of the workbench: the file `.wishem/tasks.json` that ke
 
 ### Requirement: The task storage keeps the facts of the results in a file
 
-The workbench SHALL attach the task storage (`attachTaskStorage` of `construct-manager`) when its scripts run. After each applied input, also a rewind, the storage SHALL write `.wishem/tasks.json` of the workbench model folder when the facts of the part `tasks` (each entry with `made`) differ from the text that it last read or wrote. Each write SHALL be a temporary file in `.wishem/` and a rename. The file SHALL hold no status, no error, and no value of a field.
+The workbench SHALL attach the task storage (`attachTaskStorage` of `construct-manager`) when its scripts run. After each applied input, also a rewind, the storage SHALL write `.wishem/tasks.json` of the workbench model folder when the facts of the part `tasks` (each entry with `made`) differ from the text that it last read or wrote. The file SHALL hold no status, no error, and no value of a field.
 
 #### Scenario: A successful result
 
@@ -25,13 +25,27 @@ The workbench SHALL attach the task storage (`attachTaskStorage` of `construct-m
 - **WHEN** a person rewinds the workbench to an input after the mark and before the first result of `C`
 - **THEN** the storage writes the file again with no fact for `C`
 
+#### Scenario: A rewind to before the restore
+
+- **WHEN** a person rewinds the workbench to an input before `tasks/restore`
+- **THEN** the storage writes the file with no fact, and a restart in that state restores no fact
+
+### Requirement: Each write of the file replaces it whole
+
+Each write of `.wishem/tasks.json` SHALL write the temporary file `.wishem/tasks.json.tmp`, which each write replaces, and SHALL rename it to `.wishem/tasks.json`.
+
+#### Scenario: A write that stops
+
+- **WHEN** the process stops after the write of `.wishem/tasks.json.tmp` and before the rename
+- **THEN** `.wishem/tasks.json` is the whole file of the last write that ended, and the next write replaces the temporary file
+
 ### Requirement: The task storage restores the facts at the start
 
 At the start, before `update/start`, the storage SHALL read `.wishem/tasks.json` and SHALL send `tasks/restore` with its facts from the input subsystem `task-storage`. A file that does not exist SHALL give no input and no line.
 
 #### Scenario: A restart after a change of a prop
 
-- **WHEN** the task of `C` ended with a successful result, a person changed `prompt` of `C`, and the workbench stops and starts again
+- **WHEN** the task of `C` ended with a successful result, `C` has a type with no task `start`, a person changed `prompt` of `C`, and the workbench stops and starts again
 - **THEN** the first input of the record is `tasks/restore` with the fact of `C`, the input `update/start` comes after it, and the entry of `C` is `idle` with `outOfDate` `true`
 
 #### Scenario: A workbench with no file
@@ -41,7 +55,12 @@ At the start, before `update/start`, the storage SHALL read `.wishem/tasks.json`
 
 ### Requirement: A file of facts that is not valid is ignored
 
-When `.wishem/tasks.json` is not JSON, or does not hold `version` `1` and an object `facts` of facts with `fields` (a list of strings) and `hash` (a string), the storage SHALL print `wishem: .wishem/tasks.json is not valid, so it is ignored`, SHALL send no input, and SHALL replace the file at the next change of the facts.
+When `.wishem/tasks.json` is larger than 4 MiB, is not JSON, or does not hold `version` `1` and an object `facts` of facts with `fields` (a list of strings) and `hash` (a string), the storage SHALL print `wishem: .wishem/tasks.json is not valid, so it is ignored`, SHALL send no input, and SHALL replace the file at the next change of the facts.
+
+#### Scenario: A file above the limit
+
+- **WHEN** `.wishem/tasks.json` is larger than 4 MiB, and the workbench starts
+- **THEN** the storage does not read it, the terminal shows the line, and the record holds no `tasks/restore`
 
 #### Scenario: A file with one character
 
@@ -56,3 +75,22 @@ When a write of the file fails, the storage SHALL print `wishem: .wishem/tasks.j
 
 - **WHEN** `.wishem/` cannot be written, and a result changes the facts
 - **THEN** the terminal shows the line, and the part `tasks` holds the new `made`
+
+### Requirement: The links refuse the restore
+
+Each link of a construct (`startConstruct` of `host-nodejs` for the workbench, `startProductConstruct` and the product construct process of `construct-manager` for a product) SHALL refuse the input `tasks/restore` from a client, with the reason `not-permitted`. The input subsystem `task-storage` SHALL stay attached until the hub stops.
+
+#### Scenario: A client of the link
+
+- **WHEN** a client of the link of the workbench sends `tasks/restore`
+- **THEN** the outcome is a rejection with the reason `not-permitted` and the problem `The link does not permit the input tasks/restore.`, and the record holds no `tasks/restore` from it
+
+#### Scenario: A client that selects the ID task-storage
+
+- **WHEN** a client selects the subsystem ID `task-storage` in `hello`, in a workbench with no task storage, or in a product construct, and sends `tasks/restore`
+- **THEN** the outcome is a rejection with the reason `not-permitted`, and the record does not hold the input
+
+#### Scenario: The storage after its close
+
+- **WHEN** `close()` of the task storage resolves while the hub runs
+- **THEN** the ID `task-storage` is still in use, and a client cannot attach it

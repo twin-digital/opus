@@ -62,7 +62,7 @@ The member `task` of the prop `wishem` SHALL be the `TaskView` of the component 
 #### Scenario: A stop of a task that does not work
 
 - **WHEN** the entry of the component is `idle`, and the view calls `wishem.stopTask()`
-- **THEN** the outcome is a rejection with the reason `invalid`, and the record holds no input
+- **THEN** the outcome is a rejection (the refusal of the task runner), and the record holds no input
 
 ### Requirement: A view reads the status of a different component
 
