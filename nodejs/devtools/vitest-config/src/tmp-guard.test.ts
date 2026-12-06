@@ -130,7 +130,7 @@ describe('tmp guard', () => {
     const root = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'fixtures', 'leak')
     const vitestCli = path.join(path.dirname(fileURLToPath(import.meta.resolve('vitest/package.json'))), 'vitest.mjs')
 
-    const run = (strict: boolean) => {
+    const run = (strict: boolean, config = 'vitest.config.ts') => {
       const scratch = mkdtempSync(path.join(tmpdir(), 'tmp-guard-run-'))
       cleanup.push(scratch)
       const env: Record<string, string | undefined> = {
@@ -139,10 +139,14 @@ describe('tmp guard', () => {
         TMPDIR: scratch,
         VITEST_TMP_STRICT: strict ? '1' : undefined,
       }
-      const result = spawnSync(process.execPath, ['--conditions=source', vitestCli, 'run', '--root', root], {
-        encoding: 'utf8',
-        env,
-      })
+      const result = spawnSync(
+        process.execPath,
+        ['--conditions=source', vitestCli, 'run', '--root', root, '--config', config],
+        {
+          encoding: 'utf8',
+          env,
+        },
+      )
       return { ...result, scratch }
     }
 
@@ -161,6 +165,13 @@ describe('tmp guard', () => {
       expect(result.status).not.toBe(0)
       expect(result.stdout + result.stderr).toContain('leaked-by-fixture')
       expect(readdirSync(result.scratch)).toEqual(['where.txt'])
+    }, 60_000)
+
+    it('fails the run when the project config provides tmpStrict', () => {
+      const result = run(false, 'vitest.strict.config.ts')
+
+      expect(result.status).not.toBe(0)
+      expect(result.stdout + result.stderr).toContain('leaked-by-fixture')
     }, 60_000)
   })
 })

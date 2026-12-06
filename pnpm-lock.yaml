@@ -1364,9 +1364,6 @@ importers:
       '@twin-digital/tsconfig':
         specifier: workspace:*
         version: link:../tsconfig
-      '@twin-digital/vitest-config':
-        specifier: workspace:*
-        version: 'link:'
       '@types/node':
         specifier: 'catalog:'
         version: 26.6.11
