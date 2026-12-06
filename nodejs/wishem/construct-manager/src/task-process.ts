@@ -79,6 +79,10 @@ const warningFilter = (pass: (line: string) => void): ((line: string) => void) =
   }
 }
 
+/** The environment of a task process with its own flags: empty, or only `SystemRoot` on Windows. */
+const systemEnv = (): Record<string, string> =>
+  process.platform === 'win32' && process.env.SystemRoot !== undefined ? { SystemRoot: process.env.SystemRoot } : {}
+
 const normalized = (outcome: TaskOutcome): TaskOutcome =>
   'error' in outcome ? { error: outcome.error } : { result: outcome.result }
 
@@ -149,16 +153,20 @@ export const startTaskProcess = (options: TaskProcessOptions): TaskProcess => {
   }
 
   const spawn = (): ChildProcess => {
-    const flags = scriptProcessOptions(options.folder, {
-      link: false,
-      net: true,
-      ...(options.links === undefined ? {} : { links: options.links }),
-    })
+    // With `execArgv`, the default flags are not made: a bundle cannot find the package.json of this package.
+    const flags =
+      options.execArgv === undefined ?
+        scriptProcessOptions(options.folder, {
+          link: false,
+          net: true,
+          ...(options.links === undefined ? {} : { links: options.links }),
+        })
+      : { execArgv: [...options.execArgv], env: systemEnv() }
     const target = fork(
       options.entry ?? ENTRY_FILE,
       [...(options.args ?? (options.folder === undefined ? [] : [options.folder]))],
       {
-        execArgv: [...(options.execArgv ?? flags.execArgv)],
+        execArgv: flags.execArgv,
         env: flags.env,
         stdio: ['ignore', 'pipe', 'pipe', 'ipc'],
         serialization: 'json',
