@@ -254,7 +254,7 @@ No published package changes.
 
 The expected results are the results after the change. The fixture `workbench-app/tests/fixtures/secrets/` holds a workbench model with the type `Generator` (field `prompt`) and one entity, and the script `Generator` whose sidecar holds `"secrets": ["fake-image"]`.
 
-1. Copy the fixture to `/tmp/w950/project`. Run `WISHEM_SECRETS_FILE=/tmp/w950/store/secrets.json node nodejs/wishem/workbench-app/scripts/start.ts --model /tmp/w950/project/workbench/model --scripts /tmp/w950/project/workbench/scripts`. The terminal shows `wishem: secret store at /tmp/w950/store/secrets.json`. `ls /tmp/w950/store` fails.
+1. Copy the fixture to `/tmp/w950/project`. Copy `nodejs/wishem/sample-product/model` to `/tmp/w950/product`. Run `WISHEM_SECRETS_FILE=/tmp/w950/store/secrets.json node nodejs/wishem/workbench-app/scripts/start.ts --model /tmp/w950/project/workbench/model --scripts /tmp/w950/project/workbench/scripts --product /tmp/w950/product`. The terminal shows `wishem: secret store at /tmp/w950/store/secrets.json`. `ls /tmp/w950/store` fails.
 2. Open the page. The panel `Settings` shows `No secrets yet. …`. In the product panel, select the model `Workbench`, select the entity, and open the type `Generator`. The header shows `Needs a key`, and the row `Secrets` shows `fake-image` with `Needs a key`.
 3. Type `abc` in `Key of fake-image` and press `Save key`. The field shows the rule of a value. Type `fake-key-5f2c` and press `Save key`. The line `The key of fake-image is saved.` shows, the browser offers no save of a password, the header has no `Needs a key`, the row shows `Stored`, and the panel `Settings` lists `fake-image`.
 4. Run `stat -c %a /tmp/w950/store /tmp/w950/store/secrets.json`. It prints `700` and `600`. `cat` of the file shows the JSON of the Examples. `grep -r fake-key-5f2c /tmp/w950/project` prints nothing.
@@ -266,7 +266,7 @@ The expected results are the results after the change. The fixture `workbench-ap
 
 Automated tests (the limits are in tasks.md):
 
-- `tests/secrets.guide.spec.ts` (Playwright, e2e mode `--secrets`, port 4206) does steps 2 to 8 with the axe check and a 320 by 720 pixel check of both panels. The hand edits write the file from the test and then send the `focus` event.
+- `tests/secrets.guide.spec.ts` (Playwright, e2e mode `--secrets`, port 4206; the mode mounts a copy of the sample product, as step 1 does) does steps 2 to 8 with the axe check and a 320 by 720 pixel check of both panels. The hand edits write the file from the test and then send the `focus` event.
 - `src/start.secrets.test.ts` (real start, Node.js 24 and 26) does steps 1, 3 to 5, and 9 through the routes, and checks that no answer, line, `hub.record()`, `hub.read()`, or file of the project holds a value.
 - No test reads the store of the user. A setup file sets `WISHEM_SECRETS_FILE` for each test worker, `start.ts` throws when `VITEST` is set and no file is set, and `scripts/e2e-server.ts` gives each mode its own file.
 
