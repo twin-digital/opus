@@ -379,16 +379,17 @@ const answerResult = (name: string, answer: 'denied' | 'expired' | 'stopped'): T
   value: { ok: false, answer },
 })
 
-const forget = (context: ToolContext): void => {
-  context.session.openRequest = undefined
+const forget = (context: ToolContext, open: OpenRequest): void => {
+  if (context.session.openRequest === open) {
+    context.session.openRequest = undefined
+  }
 }
 
 const isStillOpen = (context: ToolContext, open: OpenRequest): boolean =>
   open.stage === 'waiting' ?
     requestOf(context, open.seq)?.status === 'waiting'
-  : open.addSeq !== undefined &&
-    installEnd(context, open.addSeq) === undefined &&
-    Date.now() < (open.installDeadline ?? 0)
+  : open.addSeq === undefined ||
+    (installEnd(context, open.addSeq) === undefined && Date.now() < (open.installDeadline ?? 0))
 
 /**
  * Waits for the install of the open request until its limit or the end of the call.
@@ -402,12 +403,12 @@ const waitInstall = async (context: ToolContext, call: Call, open: OpenRequest):
   }
   if (ended.kind === 'deadline') {
     if (limit < call.deadline) {
-      forget(context)
+      forget(context, open)
       return { ok: false, text: INSTALL_LIMIT_TEXT(call.side) }
     }
     return pendingResult(call, 'installing', after)
   }
-  forget(context)
+  forget(context, open)
   const end = ended.value
   if (end.kind === 'failed') {
     return failedResult(end)
@@ -426,6 +427,23 @@ const waitInstall = async (context: ToolContext, call: Call, open: OpenRequest):
 }
 
 /**
+ * Waits for the send of `packages/add`, then waits for the install.
+ */
+const joinAdding = async (
+  context: ToolContext,
+  call: Call,
+  open: OpenRequest,
+  adding: Promise<ToolResult | undefined>,
+): Promise<ToolResult> => {
+  const failed = await adding
+  if (failed !== undefined) {
+    forget(context, open)
+    return failed
+  }
+  return waitInstall(context, call, open)
+}
+
+/**
  * Waits for the answer of the designer, then sends `packages/add` and waits for the install.
  */
 const afterAsk = async (context: ToolContext, call: Call, open: OpenRequest): Promise<ToolResult> => {
@@ -438,67 +456,51 @@ const afterAsk = async (context: ToolContext, call: Call, open: OpenRequest): Pr
   }
   const status = ended.value
   if (status !== 'allowed') {
-    forget(context)
+    forget(context, open)
     return answerResult(call.name, status)
+  }
+  if (open.adding !== undefined) {
+    return joinAdding(context, call, open, open.adding)
   }
   const part = packagesOf(context)
   if (part !== undefined && dependencyRange(part, call.side, call.name) === call.range) {
-    forget(context)
+    forget(context, open)
     return successResult(context, call, { unchanged: true, fallbackVersion: requestOf(context, open.seq)?.version })
   }
-  const sent = await submit(context, 'addPackage', call.side, () =>
-    packagesInputs.add({ name: call.name, range: call.range, side: call.side }),
-  )
-  if (!sent.ok) {
-    forget(context)
-    return sent
-  }
-  const seq = sent.value.seq as number
+  const adding = (async (): Promise<ToolResult | undefined> => {
+    const sent = await submit(context, 'addPackage', call.side, () =>
+      packagesInputs.add({ name: call.name, range: call.range, side: call.side }),
+    )
+    if (!sent.ok) {
+      return sent
+    }
+    open.addSeq = sent.value.seq as number
+    open.installDeadline = Date.now() + (context.installLimitMs ?? INSTALL_LIMIT_MS)
+    return undefined
+  })()
   open.stage = 'installing'
-  open.addSeq = seq
-  open.installDeadline = Date.now() + (context.installLimitMs ?? INSTALL_LIMIT_MS)
-  return waitInstall(context, call, open)
+  open.adding = adding
+  return joinAdding(context, call, open, adding)
 }
 
 /**
- * Asks the designer to allow a package, adds it after the answer `allow`, waits for the install, and gives the
- * installed version, the entry points, and the types. A call ends after about 4 minutes with `pending`, and a call
- * with the same input joins the request or the install.
+ * Joins the open request in its stage.
  */
-export const addPackage: Tool<AddPackageArgs> = async (context, args) => {
-  const checked = checkArguments(context, args, true)
-  if (!isChecked(checked)) {
-    return checked
-  }
-  const { part, side } = checked
-  const { name, range } = args
-  const call: Call = { name, range, side, deadline: Date.now() + (context.callLimitMs ?? CALL_LIMIT_MS) }
-  const { session } = context
-  const open = session.openRequest
-  if (open !== undefined) {
-    if (open.name === name && open.range === range && open.side === side) {
-      return open.stage === 'waiting' ? afterAsk(context, call, open) : waitInstall(context, call, open)
-    }
-    if (!isStillOpen(context, open)) {
-      forget(context)
-    }
-  }
-  if (dependencyRange(part, side, name) === range) {
-    return successResult(context, call, { unchanged: true })
-  }
-  const view = context.packages?.view
+const joinOpen = (context: ToolContext, call: Call, open: OpenRequest): Promise<ToolResult> =>
+  open.adding !== undefined ? joinAdding(context, call, open, open.adding)
+  : open.stage === 'waiting' ? afterAsk(context, call, open)
+  : waitInstall(context, call, open)
+
+/**
+ * Reads the view and sends `agent/ask`. Gives the open request, or the error result.
+ */
+const ask = async (context: ToolContext, call: Call): Promise<OpenRequest | ToolResult> => {
+  const { name, range, side } = call
   const controller = new AbortController()
-  const abort = (): void => {
+  void context.whenClosed.then(() => {
     controller.abort()
-  }
-  void context.whenClosed.then(abort)
-  const timer = setTimeout(abort, Math.max(0, call.deadline - Date.now()))
-  let metadata
-  try {
-    metadata = await view?.({ name, range, signal: controller.signal })
-  } finally {
-    clearTimeout(timer)
-  }
+  })
+  const metadata = await context.packages?.view({ name, range, signal: controller.signal })
   if (!context.isOpen()) {
     return { ok: false, text: SESSION_CLOSED }
   }
@@ -537,8 +539,56 @@ export const addPackage: Tool<AddPackageArgs> = async (context, args) => {
     }
   }
   const request: OpenRequest = { seq: asked.seq, name, range, side, stage: 'waiting' }
-  session.openRequest = request
-  return afterAsk(context, call, request)
+  context.session.openRequest = request
+  return request
+}
+
+const isRequest = (value: OpenRequest | ToolResult): value is OpenRequest => 'seq' in value
+
+/**
+ * Asks the designer to allow a package, adds it after the answer `allow`, waits for the install, and gives the
+ * installed version, the entry points, and the types. A call ends after about 4 minutes with `pending`, and a call
+ * with the same input joins the request, the ask in flight, or the install.
+ */
+export const addPackage: Tool<AddPackageArgs> = async (context, args) => {
+  const checked = checkArguments(context, args, true)
+  if (!isChecked(checked)) {
+    return checked
+  }
+  const { part, side } = checked
+  const { name, range } = args
+  const call: Call = { name, range, side, deadline: Date.now() + (context.callLimitMs ?? CALL_LIMIT_MS) }
+  const { session } = context
+  const isSame = (other: { name: string; range: string; side: PackageSide }): boolean =>
+    other.name === name && other.range === range && other.side === side
+  const open = session.openRequest
+  if (open !== undefined) {
+    if (isSame(open)) {
+      return joinOpen(context, call, open)
+    }
+    if (!isStillOpen(context, open)) {
+      forget(context, open)
+    }
+  }
+  if (session.asking !== undefined && isSame(session.asking)) {
+    const ready = await session.asking.ready
+    return isRequest(ready) ? joinOpen(context, call, ready) : ready
+  }
+  if (dependencyRange(part, side, name) === range) {
+    return successResult(context, call, { unchanged: true })
+  }
+  const ready = ask(context, call)
+  const asking = { name, range, side, ready }
+  session.asking = asking
+  let result: OpenRequest | ToolResult
+  try {
+    result = await ready
+  } finally {
+    if (session.asking === asking) {
+      session.asking = undefined
+    }
+  }
+  return isRequest(result) ? afterAsk(context, call, result) : result
 }
 
 /**

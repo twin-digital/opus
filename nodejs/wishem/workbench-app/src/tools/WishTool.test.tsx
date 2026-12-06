@@ -747,6 +747,8 @@ describe('WishTool', () => {
       await press('Allow')
       expect(disabled('Allow')).toBe(true)
       expect(disabled('Deny')).toBe(true)
+      expect(button('Allow')?.getAttribute('aria-busy')).toBe('true')
+      expect(button('Deny')?.getAttribute('aria-busy')).toBeNull()
       await press('Deny')
       open()
       await flush()

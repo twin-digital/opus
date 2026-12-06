@@ -90,6 +90,20 @@ export interface OpenRequest {
    * The time (ms since the epoch) at which the install limit passes. Set in the stage `installing`.
    */
   installDeadline?: number
+  /**
+   * The send of `packages/add`, in flight or done. Ends with `undefined`, or with the error result of the send.
+   */
+  adding?: Promise<ToolResult | undefined>
+}
+
+/**
+ * The call of `addPackage` that reads the view and sends `agent/ask`. A call with the same input waits for `ready`.
+ */
+export interface AskingRequest {
+  name: string
+  range: string
+  side: 'workbench' | 'product'
+  ready: Promise<OpenRequest | ToolResult>
 }
 
 /**
@@ -97,6 +111,7 @@ export interface OpenRequest {
  */
 export interface SessionState {
   openRequest?: OpenRequest
+  asking?: AskingRequest
 }
 
 export type ToolResult =

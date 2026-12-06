@@ -79,6 +79,16 @@ One call of `addPackage` SHALL end about 4 minutes after its start. When the req
 - **WHEN** the limit of a call is 300 ms, the agent calls `addPackage` for `noise` `^1.0.0`, no answer comes, the first result is `pending`, the agent calls `addPackage` with the same input, and the designer then selects **Allow**
 - **THEN** the record holds one `agent/ask` and one `packages/add`, and the second call gives the installed version
 
+#### Scenario: A view that ends after the limit of a call
+
+- **WHEN** the limit of a call is 300 ms, and the view of the registry ends after 300 ms
+- **THEN** the result is `pending` with the stage `waiting`, the record holds one `agent/ask`, and the request waits
+
+#### Scenario: Two calls with the same input at once
+
+- **WHEN** the agent calls `addPackage` twice with the same input before the first call sent `agent/ask`, and the designer then selects **Allow**
+- **THEN** both calls give the installed version, and the record holds one `agent/ask` and one `packages/add`
+
 #### Scenario: The result pending while the install runs
 
 - **WHEN** the limit of a call is 300 ms, the designer allows `noise`, and the install does not end in 300 ms

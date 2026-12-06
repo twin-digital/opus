@@ -190,7 +190,7 @@ export const WishBoxSpecimens = () => (
     </Specimen>
     <Specimen label='Package request, answering'>
       <div className='p-3'>
-        <PackageApproval {...approval({ answering: true })} />
+        <PackageApproval {...approval({ answering: 'allow' })} />
       </div>
     </Specimen>
     <Specimen label='Package request, refused'>

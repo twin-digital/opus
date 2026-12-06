@@ -6,9 +6,9 @@ import { Callout } from './Callout.js'
 export interface PackageApprovalProps {
   request: PackageRequest
   /**
-   * An answer is in flight. Both buttons are disabled.
+   * The answer in flight. Both buttons are disabled, and the selected button shows its loading state.
    */
-  answering?: boolean
+  answering?: 'allow' | 'deny'
   /**
    * Disables both buttons and shows the reason, for example `Not connected`.
    */
@@ -49,13 +49,13 @@ const valueClass = 'min-w-0 font-mono text-ui break-words text-fg'
  */
 export const PackageApproval = ({
   request,
-  answering = false,
+  answering,
   disabledReason,
   problem,
   onAllow,
   onDeny,
 }: PackageApprovalProps) => {
-  const inert = answering || disabledReason !== undefined
+  const inert = answering !== undefined || disabledReason !== undefined
   return (
     <div aria-live='polite' data-package-request=''>
       <Callout variant='warning' title={`Add ${request.name} to the ${request.side}?`}>
@@ -82,10 +82,16 @@ export const PackageApproval = ({
             </dd>
           </dl>
           <div className='flex flex-wrap gap-2'>
-            <Button variant='maker' disabled={inert} focusableWhenDisabled onClick={onAllow}>
+            <Button
+              variant='maker'
+              loading={answering === 'allow'}
+              disabled={inert}
+              focusableWhenDisabled
+              onClick={onAllow}
+            >
               Allow
             </Button>
-            <Button disabled={inert} focusableWhenDisabled onClick={onDeny}>
+            <Button loading={answering === 'deny'} disabled={inert} focusableWhenDisabled onClick={onDeny}>
               Deny
             </Button>
           </div>

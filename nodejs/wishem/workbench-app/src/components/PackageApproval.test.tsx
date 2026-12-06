@@ -111,7 +111,7 @@ describe('PackageApproval', () => {
   })
 
   it('disables both buttons while answering', () => {
-    const props = draw({ answering: true })
+    const props = draw({ answering: 'allow' })
     button('Allow')?.click()
     button('Deny')?.click()
     expect(props.onAllow).not.toHaveBeenCalled()
@@ -119,6 +119,15 @@ describe('PackageApproval', () => {
     for (const name of ['Allow', 'Deny']) {
       expect(button(name)?.getAttribute('aria-disabled')).toBe('true')
     }
+  })
+
+  it('shows the loading state on the selected button only', () => {
+    draw({ answering: 'allow' })
+    expect(button('Allow')?.getAttribute('aria-busy')).toBe('true')
+    expect(button('Deny')?.getAttribute('aria-busy')).toBeNull()
+    draw({ answering: 'deny' })
+    expect(button('Deny')?.getAttribute('aria-busy')).toBe('true')
+    expect(button('Allow')?.getAttribute('aria-busy')).toBeNull()
   })
 
   it('disables both buttons with a reason and shows the reason', () => {

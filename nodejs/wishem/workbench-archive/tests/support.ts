@@ -151,25 +151,40 @@ export const tempFolder = async (): Promise<string> => {
 /**
  * Listens on a Unix socket. The test pnpm (`WISHEM_TEST_PNPM`) tells there that it holds.
  * `env` is the pair of variables for the workbench process. `held` resolves with the process ID of the test pnpm.
+ * `heldBy(command)` resolves with the process ID of the test pnpm that holds that pnpm command.
  * `fixture` is the file name of the test pnpm in `tests/fixtures`.
  */
 export const holdPoint = async (
   fixture = 'test-pnpm.mjs',
-): Promise<{ env: Record<string, string>; held: Promise<number> }> => {
+): Promise<{ env: Record<string, string>; held: Promise<number>; heldBy(command: string): Promise<number> }> => {
   const path = join(await tempFolder(), 'events.sock')
   let resolveHold: (pid: number) => void = () => undefined
   const held = new Promise<number>((resolve) => {
     resolveHold = resolve
   })
+  const byCommand = new Map<string, { promise: Promise<number>; resolve: (pid: number) => void }>()
+  const entry = (command: string) => {
+    let found = byCommand.get(command)
+    if (found === undefined) {
+      let resolve: (pid: number) => void = () => undefined
+      const promise = new Promise<number>((done) => {
+        resolve = done
+      })
+      found = { promise, resolve }
+      byCommand.set(command, found)
+    }
+    return found
+  }
   const server = createServer((socket) => {
     let text = ''
     socket.on('data', (chunk: Buffer) => {
       text += chunk.toString()
     })
     socket.on('end', () => {
-      const [line, pid] = text.split('\n')
+      const [line, pid, command] = text.split('\n')
       if (line === 'test pnpm holds') {
         resolveHold(Number(pid))
+        entry(command).resolve(Number(pid))
       }
     })
   })
@@ -178,6 +193,7 @@ export const holdPoint = async (
   return {
     env: { WISHEM_TEST_PNPM: join(PACKAGE, 'tests', 'fixtures', fixture), WISHEM_TEST_PNPM_EVENTS: path },
     held,
+    heldBy: (command) => entry(command).promise,
   }
 }
 
@@ -186,20 +202,28 @@ export interface InstallHold {
   env: Record<string, string>
   /** Makes the next `install` hold. */
   arm(): Promise<void>
+  /** Makes the next `view` hold. */
+  armView(): Promise<void>
+  /** Resolves with the process ID of the held `view`. */
+  heldView: Promise<number>
   /** Resolves with the process ID of the held pnpm. */
   held: Promise<number>
   /** Lets the held pnpm go on. */
   release(pid: number): void
 }
 
-/** A hold point for one install that starts after `arm`. A `view` and each other install run the real pnpm. */
+/** A hold point for one install that starts after `arm`, and one view after `armView`. Each other pnpm command runs the real pnpm. */
 export const holdInstallPoint = async (): Promise<InstallHold> => {
   const point = await holdPoint('hold-install-pnpm.mjs')
-  const file = join(await tempFolder(), 'arm')
+  const folder = await tempFolder()
+  const file = join(folder, 'arm')
+  const viewFile = join(folder, 'arm-view')
   return {
-    env: { ...point.env, WISHEM_TEST_PNPM_ARM: file },
+    env: { ...point.env, WISHEM_TEST_PNPM_ARM: file, WISHEM_TEST_PNPM_ARM_VIEW: viewFile },
     arm: () => writeFile(file, ''),
-    held: point.held,
+    armView: () => writeFile(viewFile, ''),
+    heldView: point.heldBy('view'),
+    held: point.heldBy('install'),
     release: (pid) => {
       process.kill(pid, 'SIGUSR1')
     },

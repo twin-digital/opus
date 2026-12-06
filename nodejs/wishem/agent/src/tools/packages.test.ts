@@ -21,8 +21,9 @@ import { MODEL, waitFor, within } from '../test-support.js'
 import { AGENT_RUNNER_ID } from '../wishes/ids.js'
 import { agentInputs, createWishList } from '../wishes/wish-list.js'
 import type { AgentPart, PackageRequest } from '../wishes/wish-list.js'
+import { MCP_TOOL_TIMEOUT_MS } from '../adapters/claude.js'
 import { SESSION_CLOSED } from './change.js'
-import { addPackage, removePackage } from './packages.js'
+import { CALL_LIMIT_MS, addPackage, removePackage } from './packages.js'
 import { addPackageSchema, removePackageSchema } from './schemas.js'
 import type { PackageView, ToolContext, ToolResult, ViewResult } from './types.js'
 
@@ -800,6 +801,11 @@ describe('addPackage: the result of the types', () => {
 })
 
 describe('addPackage: the limit of a call', () => {
+  it('has a call limit of 240 s, below the limit of an MCP tool call by more than the 30 s of the view', () => {
+    expect(CALL_LIMIT_MS).toBe(240_000)
+    expect(CALL_LIMIT_MS + 30_000).toBeLessThan(MCP_TOOL_TIMEOUT_MS)
+  })
+
   it('gives pending with the stage waiting, and the request still waits', async () => {
     const h = await start({ callLimitMs: 300 })
     const result = success(await addPackage(h.context, ARGS))
@@ -960,6 +966,63 @@ describe('addPackage: the limit of a call', () => {
     await h.asked()
     h.close()
     expect(failure(await within(call, WAIT_MS)).text).toBe(SESSION_CLOSED)
+  })
+
+  it('gives pending with the stage waiting when the view ends after the limit of the call', async () => {
+    const h = await start({ callLimitMs: 100 })
+    let release: () => void = () => undefined
+    h.view.mockImplementation(
+      ({ signal }) =>
+        new Promise<ViewResult>((resolve) => {
+          release = () => {
+            resolve(OK_VIEW)
+          }
+          signal.addEventListener('abort', () => {
+            resolve({ ok: false, reason: 'The view was stopped.' })
+          })
+        }),
+    )
+    const call = addPackage(h.context, ARGS)
+    await vi.waitFor(() => {
+      expect(h.view).toHaveBeenCalled()
+    })
+    await new Promise((resolve) => setTimeout(resolve, 150))
+    release()
+    const result = success(await within(call, WAIT_MS))
+    const seq = await h.asked()
+    expect(result.value).toEqual({ ok: false, pending: true, stage: 'waiting', seq, name: 'noise', side: 'product' })
+    expect(h.inputs('agent/ask')).toHaveLength(1)
+    expect(h.request(seq)?.status).toBe('waiting')
+  })
+
+  it('joins a call that starts while the first call reads the view', async () => {
+    const h = await start({ callLimitMs: 60_000 })
+    const first = addPackage(h.context, ARGS)
+    const second = addPackage(h.context, ARGS)
+    await h.answer(await h.asked(), 'allow')
+    await h.changed('packages/add')
+    await h.reportInstalled()
+    const expected = { version: '1.0.0', install: 'installed' }
+    expect(success(await within(first, WAIT_MS)).value).toMatchObject(expected)
+    expect(success(await within(second, WAIT_MS)).value).toMatchObject(expected)
+    expect(h.inputs('agent/ask')).toHaveLength(1)
+    expect(h.inputs('packages/add')).toHaveLength(1)
+    expect(h.view).toHaveBeenCalledTimes(1)
+  })
+
+  it('gives the same result to two calls that join after pending', async () => {
+    const h = await start({ callLimitMs: 300 })
+    expect(success(await addPackage(h.context, ARGS)).value.pending).toBe(true)
+    const second = addPackage(h.context, ARGS)
+    const third = addPackage(h.context, ARGS)
+    await h.answer(h.inputs('agent/ask')[0]?.seq, 'allow')
+    await h.changed('packages/add')
+    await h.reportInstalled()
+    const expected = { version: '1.0.0', install: 'installed' }
+    expect(success(await within(second, WAIT_MS)).value).toMatchObject(expected)
+    expect(success(await within(third, WAIT_MS)).value).toMatchObject(expected)
+    expect(h.inputs('agent/ask')).toHaveLength(1)
+    expect(h.inputs('packages/add')).toHaveLength(1)
   })
 
   it('holds before agent/ask until the test releases the hold', async () => {

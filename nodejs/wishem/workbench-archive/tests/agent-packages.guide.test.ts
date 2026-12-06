@@ -718,9 +718,14 @@ await test('the package tools of the agent, with bin/wishem.js, a local registry
       const bench = await startBench('long-game', { ...hold.env, WISHEM_TEST_CALL_LIMIT_MS: '1000' })
       try {
         await hold.arm()
+        await hold.armView()
         const same = add('noise', '^1.0.0')
         const read = await fake(bench, [same, same, same, same])
         const wish = await sendWish(bench, 'count with noise')
+        // The view ends after the call limit of 1000 ms, so the first result is pending, not an error.
+        const viewPid = await within('the hold point of the view', hold.heldView, INSTALL_MS)
+        await new Promise((resolve) => setTimeout(resolve, 1200))
+        hold.release(viewPid)
         const [first] = await untilResults(read, 1, 'the first result')
         assert.equal(first.isError, false)
         assert.deepEqual(first.structuredContent, {

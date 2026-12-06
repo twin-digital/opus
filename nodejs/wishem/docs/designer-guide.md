@@ -398,7 +398,7 @@ A `package.json` of a side looks like this:
 
 The agent adds a package with the tool `addPackage`. It asks only when your wish needs a package. The agent reads the guide topic `packages` before its first ask.
 
-The ask shows a request in the turn of the wish. The request gives the package name, the side (`Workbench` or `Product`), the version, the range that goes into `package.json`, the size of the package, the number of its dependencies, and the install script. The version is the highest version of the range that is at least 24 hours old. The size is the unpacked size of the package itself. The request shows only the install script of the package itself. It does not check the install scripts of the dependencies of the package. The workbench runs no install script, so a package with an install script can fail.
+The ask shows a request in the turn of the wish. The request gives the package name, the side (`workbench` or `product`), the version, the range that goes into `package.json`, the size of the package, the number of its dependencies, and the install script. The version is the highest version of the range that is at least 24 hours old. The size is the unpacked size of the package itself. The request shows only the install script of the package itself. It does not check the install scripts of the dependencies of the package. The workbench runs no install script, so a package with an install script can fail.
 
 Select `Allow` or `Deny`:
 

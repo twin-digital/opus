@@ -87,13 +87,9 @@ export interface ClearFieldPayload {
 export interface ReferencePayload {
   /** The ID of the component that holds the list. */
   component: Id
-  /**
-   * The ID of a `reference-list` field or of an `asset-list` field.
-   */
+  /** The ID of a `reference-list` field or of an `asset-list` field. */
   field: Id
-  /**
-   * The ID of the entity, or of the asset for an `asset-list` field, to add or to remove.
-   */
+  /** The ID of the entity, or of the asset for an `asset-list` field, to add or to remove. */
   reference: Id
 }
 
@@ -428,14 +424,10 @@ const clearField = (part: Model, payload: unknown): Model => {
 const isIdList = (value: unknown): value is readonly Id[] =>
   Array.isArray(value) && value.every((item) => typeof item === 'string')
 
-/**
- * The kind of the things that a list field names, for each list type.
- */
+/** The kind of the things that a list field names, for each list type. */
 const LIST_KINDS = { 'reference-list': 'entity', 'asset-list': 'asset' } as const
 
-/**
- * Locates the list of a `reference-list` or `asset-list` field, and gives its items, or `undefined` when it has no value.
- */
+/** Locates the list of a `reference-list` or `asset-list` field, and gives its items, or `undefined` when it has no value. */
 const locateList = (part: Model, payload: unknown) => {
   const target = locate(part, payload, [])
   const reference = requireString(target.fields, 'reference')

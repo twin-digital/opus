@@ -279,7 +279,6 @@ describe('WishTurn', () => {
     })
   })
 
-
   describe('the text of the agent', () => {
     const MARKDOWN = 'A **strong** word:\n\n- `one`\n- two'
 

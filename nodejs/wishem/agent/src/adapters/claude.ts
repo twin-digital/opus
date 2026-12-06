@@ -35,9 +35,9 @@ const GROUP_WAIT_MS = 2000
 const STDERR_TAIL = 4096
 
 /**
- * The time that the Claude command waits for a call of a tool: 15 minutes.
+ * The time that the Claude command waits for a call of a tool: 15 minutes, in ms.
  */
-const MCP_TOOL_TIMEOUT_MS = '900000'
+export const MCP_TOOL_TIMEOUT_MS = 900_000
 
 const argsOf = (request: WishRequest, mcpConfig: string): string[] => [
   '-p',
@@ -108,7 +108,7 @@ const runCommand = (
     const child = spawn(program, [...first, ...args], {
       cwd,
       detached: true,
-      env: { ...process.env, MCP_TOOL_TIMEOUT: MCP_TOOL_TIMEOUT_MS },
+      env: { ...process.env, MCP_TOOL_TIMEOUT: String(MCP_TOOL_TIMEOUT_MS) },
       stdio: ['pipe', 'pipe', 'pipe'],
     })
     let stderr = ''

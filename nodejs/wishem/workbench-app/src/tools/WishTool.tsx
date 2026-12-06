@@ -48,7 +48,7 @@ export const WishTool = ({ port, input, selection }: WishToolProps) => {
   const [undoLine, setUndoLine] = useState<string>()
   const [ownUndo, setOwnUndo] = useState<number>()
   const [check, setCheck] = useState<Check>()
-  const [answering, setAnswering] = useState<number>()
+  const [answering, setAnswering] = useState<{ seq: number; answer: 'allow' | 'deny' }>()
   const [approveLine, setApproveLine] = useState<{ seq: number; text: string }>()
   const [box, setBox] = useState({ key: 0, draft: '' })
   const busy = useRef({ send: false, undo: false, approve: false })
@@ -146,7 +146,7 @@ export const WishTool = ({ port, input, selection }: WishToolProps) => {
     // The focus returns to the prompt box only when it was on a button of the request.
     const dock =
       document.activeElement?.closest('[data-package-request]') ? document.activeElement.closest('aside') : null
-    setAnswering(seq)
+    setAnswering({ seq, answer })
     setApproveLine(undefined)
     const outcome = await sendInput(input, agentInputs.approve({ wish, seq, answer }))
     busy.current.approve = false
@@ -164,7 +164,7 @@ export const WishTool = ({ port, input, selection }: WishToolProps) => {
     }
     return {
       approval: {
-        answering: answering === waiting.seq,
+        ...(answering?.seq === waiting.seq && { answering: answering.answer }),
         ...(input === undefined && { disabledReason: 'Not connected' }),
         ...(approveLine?.seq === waiting.seq && { problem: approveLine.text }),
         onAllow: () => {
