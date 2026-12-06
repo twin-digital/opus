@@ -177,9 +177,9 @@ describe('a product construct with scripts', () => {
     expect(countOf(construct)).toBe(1)
   })
 
-  it('holds the parts time, update, and store, in this order', async () => {
+  it('holds the parts time, update, store, and tasks, in this order', async () => {
     const { construct } = await start({ scripts: [script({})] })
-    expect(Object.keys(construct.hub.read())).toEqual(['time', 'update', 'store'])
+    expect(Object.keys(construct.hub.read())).toEqual(['time', 'update', 'store', 'tasks'])
     expect(construct.hub.read().store).toEqual({ ...model, assets: [] })
   })
 

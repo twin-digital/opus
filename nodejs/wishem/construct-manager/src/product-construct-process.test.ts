@@ -297,7 +297,7 @@ describe('the product construct process', () => {
     await setup()
     const construct = await launch()
     const port = await connect(construct, { id: 'probe', kind: 'output' })
-    expect(Object.keys(port.read())).toEqual(['time', 'update', 'store'])
+    expect(Object.keys(port.read())).toEqual(['time', 'update', 'store', 'tasks'])
     expect((port.read().time as TimePart).stepMs).toBe(50)
   })
 
@@ -310,11 +310,11 @@ describe('the product construct process', () => {
       // The launch waits for `ready` and `serving`, each with the limit `startMs` (10 seconds).
       const withBytes = await launch({}, {}, true, entries)
       const port = await connect(withBytes, { id: 'probe', kind: 'output' })
-      expect(Object.keys(withBytes.reader.read())).toEqual(['time', 'bytes', 'update', 'store'])
-      expect(Object.keys(port.read())).toEqual(['time', 'bytes', 'update', 'store'])
+      expect(Object.keys(withBytes.reader.read())).toEqual(['time', 'bytes', 'update', 'store', 'tasks'])
+      expect(Object.keys(port.read())).toEqual(['time', 'bytes', 'update', 'store', 'tasks'])
       expect(port.read().bytes).toEqual(entries)
       const without = await launch()
-      expect(Object.keys(without.reader.read())).toEqual(['time', 'update', 'store'])
+      expect(Object.keys(without.reader.read())).toEqual(['time', 'update', 'store', 'tasks'])
       await withBytes.close()
       await without.close()
       expect(alive(withBytes.pid)).toBe(false)
