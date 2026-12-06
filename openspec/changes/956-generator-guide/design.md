@@ -44,6 +44,8 @@ The body of a 422 has the form of FastAPI: `{"detail":[{"loc":[...],"msg":"<text
 | A value is not valid  | `["body","image_size","width"]` (or `height`, `description`, `no_background`, `seed`, `image_size`) | `Not a valid value.`             | `value_error`           |
 | An unknown key        | `["body","<key>"]`                                                                                  | `Extra inputs are not permitted` | `extra_forbidden`       |
 
+The values are checked in this order: `description`; `image_size` (the object and its keys, `width`, `height`, then the area and the square rule, with `loc` `["body","image_size"]`); `no_background` (the type, then the area); `seed`. An unknown key comes after the values.
+
 The form follows `HTTPValidationError` of other v2 endpoints. The exact `msg` and `type` of `create-image-pixen` are not verified. The topic tells the agent to show `detail` as JSON text when it is not a string.
 
 ### D4: The known PNG

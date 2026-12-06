@@ -155,6 +155,33 @@ describe('the bin wishem-fake-image-service (test guide)', { timeout: TEST_TIMEO
     }
   })
 
+  it('logs a body that is nested 5000 levels deep with body null, answers 422, and keeps running', async () => {
+    const logFile = path.join(root, 'deep.log')
+    const process_ = run(['--log', logFile], { WISHEM_FAKE_IMAGE_KEY: KEY })
+    const url = await listening(process_)
+    const deep = await within(
+      fetch(`${url}/v2/create-image-pixen`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json', authorization: `Bearer ${KEY}` },
+        body: '['.repeat(5000) + ']'.repeat(5000),
+        signal: AbortSignal.timeout(REQUEST_MS),
+      }),
+      REQUEST_MS,
+      'the deep request',
+    )
+    expect(deep.status).toBe(422)
+    const valid = { description: 'a green slime', image_size: { width: 64, height: 64 }, no_background: true }
+    expect((await request(url, valid, `Bearer ${KEY}`)).status).toBe(200)
+    process_.child.kill('SIGTERM')
+    expect(await within(process_.exit, EXIT_MS, 'the exit')).toEqual({ code: 0, signal: null })
+    const lines = (await readFile(logFile, 'utf8')).split('\n').filter(Boolean)
+    expect(lines).toHaveLength(2)
+    const entry = JSON.parse(lines[0] ?? '') as { status: number; body: unknown }
+    expect(entry.status).toBe(422)
+    // Node.js 24 cannot serialize the depth and logs null; Node.js 26 logs the nested arrays.
+    expect(entry.body === null || Array.isArray(entry.body)).toBe(true)
+  })
+
   it('stops with 0 on SIGINT', async () => {
     const process_ = run([], { WISHEM_FAKE_IMAGE_KEY: KEY })
     await listening(process_)

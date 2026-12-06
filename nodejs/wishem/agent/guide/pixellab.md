@@ -17,7 +17,7 @@ The agent uses these keys:
 - `no_background`: a boolean. The default is `false`. `true` gives a transparent background.
 - `seed`: an integer or `null`.
 
-PixelLab accepts more keys (`outline`, `detail`, `view`, `direction`, and `enhance_prompt`). The agent does not send them. PixelLab refuses a key that it does not know.
+PixelLab accepts more keys (`outline`, `detail`, `view`, `direction`, `background_removal_task`, and `enhance_prompt`). The agent does not send them. PixelLab refuses a key that it does not know.
 
 A call takes from a few seconds to some minutes. Set a time limit of some minutes for the call.
 
@@ -75,7 +75,7 @@ One image of 64 by 64 pixels costs $0.00718. One image of 128 by 128 pixels cost
 | The required keys are `description` and `image_size`. No other key is accepted (`additionalProperties: false`)                                                              | https://api.pixellab.ai/v2/openapi.json | 2026-12-05   |
 | `image_size`: integers from 16 to 768, multiples of 4, area at most 512 by 512, `width` equal to `height` below 32                                                          | https://api.pixellab.ai/v2/openapi.json | 2026-12-05   |
 | `no_background` (default `false`) gives a transparent background up to 65,536 pixels of area. A larger canvas is refused                                                    | https://api.pixellab.ai/v2/openapi.json | 2026-12-05   |
-| The other keys are `outline`, `detail`, `view`, `direction`, `seed`, and `enhance_prompt`. There is no `text_guidance_scale`                                                | https://api.pixellab.ai/v2/openapi.json | 2026-12-05   |
+| The other keys are `outline`, `detail`, `view`, `direction`, `background_removal_task`, `seed`, and `enhance_prompt`. There is no `text_guidance_scale`                                                | https://api.pixellab.ai/v2/openapi.json | 2026-12-05   |
 | The response has `image` (`type` `base64`, a `data:image/png;base64,` URL), `usage`, `enhanced_prompt`, and `enhance_usage`                                                 | https://api.pixellab.ai/v2/openapi.json | 2026-12-05   |
 | The statuses are 401, 402, 422, 429, and 529                                                                                                                                | https://api.pixellab.ai/v2/openapi.json | 2026-12-05   |
 | A generation takes from a few seconds to a few minutes                                                                                                                      | https://api.pixellab.ai/v2/openapi.json | 2026-12-05   |

@@ -42,8 +42,14 @@ const main = async () => {
         if (log === undefined || failed) {
           return
         }
+        let line: string
         try {
-          appendFileSync(log, `${JSON.stringify(entry)}\n`)
+          line = JSON.stringify(entry)
+        } catch {
+          line = JSON.stringify({ ...entry, body: null })
+        }
+        try {
+          appendFileSync(log, `${line}\n`)
         } catch (error) {
           failed = true
           void (service?.close() ?? Promise.resolve()).finally(() => fail(errorText(error), 1))

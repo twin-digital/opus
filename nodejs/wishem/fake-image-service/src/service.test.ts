@@ -84,6 +84,20 @@ describe('the fake image service', { timeout: TEST_TIMEOUT }, () => {
       expect(response.status).toBe(200)
     })
 
+    it('refuses a connection to 127.0.0.2 on its port', async () => {
+      const running = await start()
+      await expect(
+        new Promise((resolve, reject) => {
+          const socket = connect(running.port, '127.0.0.2')
+          socket.on('connect', () => {
+            socket.destroy()
+            resolve('connected')
+          })
+          socket.on('error', reject)
+        }),
+      ).rejects.toThrow('ECONNREFUSED')
+    })
+
     it('fails with an empty key and opens no port', async () => {
       await expect(startFakeImageService({ key: '' })).rejects.toThrow('The key of the fake image service is empty.')
     })
