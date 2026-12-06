@@ -72,7 +72,8 @@
 // ESLint ignores, and its model is in `.e2e-run-model/`.
 // With `--scripts`, the workbench runs the scripts of the base workbench from a copy in `.e2e-scripts/`, and its model is
 // in `.e2e-scripts-model/`.
-// Each server has its own copy of `src/views/` (no test file) in `.e2e-<mode>-wb-views/`, with the mode `base`,
+// Each server has its own empty folder of workbench views in `.e2e-<mode>-wb-views/` (the page draws the built-in views
+// of `src/views/` itself), made new at each start, with the mode `base`,
 // `product`, `list`, `refs`, `refs-write`, `scripts`, `stage`, `bytes`, `import`, `agent-ring`, `write-tools`, `wish-box`, `type-panel`, `stage-fit`, `asset-list`, `image-list`, `packages`, `agent-packages`, `secrets`, or `run`.
 // With `--stage-send`, the workbench mounts a copy of the sample product from `.e2e-stage-product/`, with the scripts
 // and the views of the sample product copied to `.e2e-stage-scripts/` and `.e2e-stage-views/`, and the fixture files of
@@ -80,7 +81,7 @@
 // model is in `.e2e-stage-model/`.
 import type { Plugin } from 'vite'
 import { readFileSync } from 'node:fs'
-import { cp, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
+import { cp, mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { resolve } from 'node:path'
 import { parseArgs } from 'node:util'
 import { modelFolder, scriptsFolder } from '@thrashplay/wishem-workbench'
@@ -297,7 +298,7 @@ const scriptsCopy = resolve(
   : withBytes ? '.e2e-bytes-scripts'
   : '.e2e-run-scripts',
 )
-// The views of the workbench: a copy for each mode, so that no rewind writes a file of `src/views/`.
+// The views of the workbench: an empty folder for each mode, so that no rewind writes a file of `src/views/`.
 const modeName =
   withAgentPackages ? 'agent-packages'
   : withSecrets ? 'secrets'
@@ -327,12 +328,10 @@ const secretsScriptsCopy = resolve(root, '.e2e-secrets-scripts')
 const refsWriteScriptsCopy = resolve(root, '.e2e-refs-write-scripts')
 const workbenchScriptsCopy = resolve(root, '.e2e-scripts')
 
-// Overwrites files. Deletes nothing.
+// Overwrites files. Deletes only the folder of the workbench views, which each start makes again empty.
 await cp(modelFolder, copy, { recursive: true })
-await cp(resolve(root, 'src', 'views'), workbenchViewsCopy, {
-  recursive: true,
-  filter: (source) => !/\.test\.tsx?$/.test(source),
-})
+await rm(workbenchViewsCopy, { recursive: true, force: true })
+await mkdir(workbenchViewsCopy, { recursive: true })
 if (withAssetList) {
   await cp(resolve(root, 'tests', 'fixtures', 'asset-list', 'model'), copy, { recursive: true })
 }

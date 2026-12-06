@@ -5,7 +5,7 @@ import { existsSync, realpathSync, statSync, watch, type FSWatcher } from 'node:
 import type { IncomingMessage } from 'node:http'
 import { connect, type AddressInfo, type Socket } from 'node:net'
 import type { Duplex } from 'node:stream'
-import { dirname, isAbsolute, resolve } from 'node:path'
+import { basename, dirname, isAbsolute, resolve } from 'node:path'
 import { parseArgs } from 'node:util'
 import {
   attachAgent,
@@ -71,7 +71,7 @@ import { importPlugin } from './import-bytes.ts'
 import { secretsPlugin } from './secret-routes.ts'
 import { decodeConstructId, productBytesPlugin } from './product-bytes.ts'
 import { viewTypesLines } from './view-types-report.ts'
-import { logRefusedViewFiles, productViewPairs, viewFilesPlugin } from './view-files.ts'
+import { logRefusedViewFiles, productViewPairs, viewFilesPlugin, workbenchViewList } from './view-files.ts'
 
 /** The packages of a project: the start install, and the install that the package storage runs. */
 export interface ProjectPackages {
@@ -199,7 +199,6 @@ const packageRoot = resolve(import.meta.dirname, '..')
 const SIDECAR_SUFFIX = '.view.json'
 const VIEW_SUFFIX = '.tsx'
 const TEST_VIEW_SUFFIX = '.test.tsx'
-const PRODUCT_VIEWS_PATH = '/@wishem/product-views.json'
 const PRODUCT_LINK_PATH = /^\/constructs\/([^/]+)\/link$/
 
 /** Checks the product scripts in a child process. Logs the reason and throws a `StartError` when they cannot be used. */
@@ -233,43 +232,107 @@ const invalidateFolder = (server: ViteDevServer, folders: string[]) => {
   }
 }
 
+interface ViewsListOptions {
+  path: '/@wishem/product-views.json' | '/@wishem/workbench-views.json'
+  folder: string | undefined
+  list: (folder: string) => Promise<unknown[]>
+  /** Checks that each saved view file of the folder can be transformed. */
+  checkTransform: boolean
+}
+
 /**
- * Answers the list of the product views and reloads the page when a sidecar or a view file appears or goes.
- * A request of the list also clears the cached transforms of the files of the views folder.
+ * Answers a list of the views of a folder and reloads the page when a sidecar or a view file appears or goes, or when a
+ * sidecar changes. A request of the list also clears the cached transforms of the files of the folder.
+ *
+ * With `checkTransform`, a saved view file that the page server cannot transform reloads the page, and the next correct
+ * save of that file reloads it too. The check runs in the `hotUpdate` hook, after Vite invalidates the module.
  */
-const productViewsPlugin = (folder: string | undefined): Plugin => ({
-  name: 'wishem-product-views',
-  configureServer: (server) => {
-    const folders = folder === undefined ? [] : [folder, realpathSync(folder)]
-    server.middlewares.use(PRODUCT_VIEWS_PATH, (request, response, next) => {
-      if (request.method !== 'GET') {
-        next()
-        return
-      }
-      if (folder !== undefined) {
-        invalidateFolder(server, folders)
-      }
-      const pairs = folder === undefined ? Promise.resolve([]) : productViewPairs(folder)
-      pairs
-        .then((views) => {
+const viewsListPlugin = ({ path, folder, list, checkTransform }: ViewsListOptions): Plugin => {
+  const folders = folder === undefined ? [] : [folder, realpathSync(folder)]
+  const failed = new Set<string>()
+  const isViewFile = (file: string) => file.endsWith(VIEW_SUFFIX) && !file.endsWith(TEST_VIEW_SUFFIX)
+  const transformFails = async (server: ViteDevServer, file: string) => {
+    try {
+      await server.environments.client.transformRequest(`/@fs${file}`)
+      return false
+    } catch {
+      return true
+    }
+  }
+  return {
+    name: `wishem-views-list${path}`,
+    configureServer: (server) => {
+      server.middlewares.use(path, (request, response, next) => {
+        if (request.method !== 'GET') {
+          next()
+          return
+        }
+        if (folder === undefined) {
           response.setHeader('Content-Type', 'application/json')
           response.setHeader('Cache-Control', 'no-store')
-          response.end(JSON.stringify({ views }))
-        })
-        .catch(next)
-    })
-    if (folder === undefined) {
-      return
-    }
-    const reload = (path: string) => {
-      if (dirname(path) === folder && isProductViewFile(path)) {
-        server.ws.send({ type: 'full-reload' })
+          response.end(JSON.stringify({ views: [] }))
+          return
+        }
+        invalidateFolder(server, folders)
+        list(folder)
+          .then(async (views) => {
+            if (checkTransform) {
+              for (const entry of views as { view?: string | null }[]) {
+                const file = entry.view?.slice('/@fs'.length)
+                if (file === undefined) {
+                  continue
+                }
+                if (await transformFails(server, file)) {
+                  failed.add(basename(file))
+                } else {
+                  failed.delete(basename(file))
+                }
+              }
+            }
+            response.setHeader('Content-Type', 'application/json')
+            response.setHeader('Cache-Control', 'no-store')
+            response.end(JSON.stringify({ views }))
+          })
+          .catch(next)
+      })
+      if (folder === undefined) {
+        return
       }
-    }
-    server.watcher.add(folder)
-    server.watcher.on('add', reload).on('unlink', reload)
-  },
-})
+      const reload = (file: string) => {
+        if (folders.includes(dirname(file)) && isProductViewFile(file)) {
+          server.ws.send({ type: 'full-reload' })
+        }
+      }
+      const reloadSidecar = (file: string) => {
+        if (file.endsWith(SIDECAR_SUFFIX)) {
+          reload(file)
+        }
+      }
+      server.watcher.add(folder)
+      server.watcher.on('add', reload).on('unlink', reload).on('change', reloadSidecar)
+    },
+    hotUpdate: async function ({ type, file, server }) {
+      if (!checkTransform || this.environment.name !== 'client' || type !== 'update') {
+        return undefined
+      }
+      if (!folders.includes(dirname(file)) || !isViewFile(file)) {
+        return undefined
+      }
+      const fails = await transformFails(server, file)
+      const wasFailed = failed.has(basename(file))
+      if (fails) {
+        failed.add(basename(file))
+      } else {
+        failed.delete(basename(file))
+      }
+      if (!fails && !wasFailed) {
+        return undefined
+      }
+      server.ws.send({ type: 'full-reload' })
+      return []
+    },
+  }
+}
 
 const NOT_FOUND = 'HTTP/1.1 404 Not Found\r\nConnection: close\r\nContent-Length: 0\r\n\r\n'
 
@@ -604,6 +667,13 @@ export const startWorkbench = async (options: WorkbenchOptions = {}): Promise<Wo
     log(line.replace(/^wishem: /, 'wishem: product: '))
   }
 
+  const defaultViews = resolve(packageRoot, 'src', 'views')
+  const viewsExist = existsSync(views) && statSync(views).isDirectory()
+  const isProjectViews =
+    options.views !== undefined &&
+    (viewsExist ? realpathSync(views) !== realpathSync(defaultViews) : resolve(views) !== defaultViews)
+  const projectViews = isProjectViews && viewsExist ? views : undefined
+
   log(`wishem: model ${model}`)
   if (scripts !== undefined) {
     if (!existsSync(scripts) || !statSync(scripts).isDirectory()) {
@@ -611,6 +681,9 @@ export const startWorkbench = async (options: WorkbenchOptions = {}): Promise<Wo
       throw new StartError('the scripts folder does not exist')
     }
     log(`wishem: scripts ${scripts}`)
+  }
+  if (isProjectViews) {
+    log(viewsExist ? `wishem: workbench views ${views}` : `wishem: the workbench views folder ${views} does not exist`)
   }
   if (product !== undefined) {
     log(`wishem: product ${product}`)
@@ -844,9 +917,14 @@ export const startWorkbench = async (options: WorkbenchOptions = {}): Promise<Wo
   }
 
   const allowedFolders =
-    productViews === undefined && serveFolders.length === 0 ?
+    productViews === undefined && projectViews === undefined && serveFolders.length === 0 ?
       undefined
-    : [searchForWorkspaceRoot(packageRoot), ...(productViews === undefined ? [] : [productViews]), ...serveFolders]
+    : [
+        searchForWorkspaceRoot(packageRoot),
+        ...(productViews === undefined ? [] : [productViews]),
+        ...(projectViews === undefined ? [] : [projectViews, realpathSync(projectViews)]),
+        ...serveFolders,
+      ]
   const proxy = { target: construct.url, ws: true, changeOrigin: false }
   let server: ViteDevServer | undefined
   let links: { close: () => void } | undefined
@@ -861,7 +939,18 @@ export const startWorkbench = async (options: WorkbenchOptions = {}): Promise<Wo
         plugins: [
           ...(options.plugins ?? []),
           viewFilesPlugin([views, ...(productViews === undefined ? [] : [productViews])], log),
-          productViewsPlugin(productViews),
+          viewsListPlugin({
+            path: '/@wishem/product-views.json',
+            folder: productViews,
+            list: productViewPairs,
+            checkTransform: true,
+          }),
+          viewsListPlugin({
+            path: '/@wishem/workbench-views.json',
+            folder: projectViews,
+            list: workbenchViewList,
+            checkTransform: true,
+          }),
           productBytesPlugin(() => manager, {
             entries: () => construct.hub.read()[PRODUCT_BYTES_ID] as ByteIndexPart | undefined,
             read: (hash) => construct.bytes.product.read(hash),
@@ -871,8 +960,11 @@ export const startWorkbench = async (options: WorkbenchOptions = {}): Promise<Wo
             pageOrigin: () => `http://${PAGE_ADDRESS}:${String((server?.httpServer?.address() as AddressInfo).port)}`,
           }),
         ],
-        ...(productViews === undefined ? {} : { resolve: { dedupe: ['react', 'react-dom'] } }),
+        ...(productViews === undefined && projectViews === undefined ?
+          {}
+        : { resolve: { dedupe: ['react', 'react-dom'] } }),
         server: {
+          ...(projectViews === undefined ? {} : { hmr: { overlay: false } }),
           ...(allowedFolders === undefined ? {} : { fs: { allow: allowedFolders } }),
           host: PAGE_ADDRESS,
           port,
