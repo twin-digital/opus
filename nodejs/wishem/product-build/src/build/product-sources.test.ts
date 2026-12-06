@@ -404,6 +404,48 @@ describe('product sources', () => {
       expect(out.result).toEqual({ id })
     })
 
+    describe('the scripts package', () => {
+      const SCRIPTS = '@thrashplay/wishem-scripts'
+      const ENTRY = resolve(import.meta.dirname, '..', '..', '..', 'scripts', 'src', 'index.ts')
+
+      it('resolves the exact specifier for a script from a file of the builder, and gives the result', async () => {
+        const importers: (string | undefined)[] = []
+        const refusals: ImportRefusal[] = []
+        const context = {
+          resolve: (_source: string, importer: string | undefined) => {
+            importers.push(importer)
+            return Promise.resolve({ id: ENTRY })
+          },
+          error: (message: string) => {
+            throw new Error(message)
+          },
+        }
+        const hook = productImportsPlugin(sources, refusals).resolveId as unknown as (...args: unknown[]) => unknown
+
+        const result = await hook.call(context, SCRIPTS, inScript(), { kind: 'import-statement' })
+
+        expect(result).toEqual({ id: ENTRY })
+        expect(importers).toHaveLength(1)
+        expect(importers[0]).toMatch(/product-sources\.(?:ts|js)$/)
+        expect(refusals).toEqual([])
+      })
+
+      it('refuses the specifier for a package, with one refusal, also when nothing resolves it', async () => {
+        const out = await run(null, SCRIPTS, inPackage())
+
+        expect(out.result).toBe('error')
+        expect(out.refusals).toEqual([
+          { importer: inPackage(), specifier: SCRIPTS, packageFolder: slot(project, 'noise') },
+        ])
+      })
+
+      it('refuses a different file of the scripts package for a script', async () => {
+        const out = await run({ id: ENTRY }, `${SCRIPTS}/node`, inScript())
+
+        expect(out.result).toBe('error')
+      })
+    })
+
     it('records no package folder for a script', async () => {
       const out = await run({ id: join(outside, 'lib.js') }, '../x', inScript())
 
@@ -790,6 +832,45 @@ describe('product sources', () => {
           expect(text).toContain(marker)
         }
         expect(text).not.toContain(SECRET)
+      },
+      BUILD_MS,
+    )
+
+    it(
+      'builds a script that imports task, with one copy of the root entry of the scripts package',
+      async () => {
+        const code = [
+          "import { task } from '@thrashplay/wishem-scripts'",
+          "export default { fetch: task(async () => ({ count: 1 })), 'time/advance': () => undefined }",
+          '',
+        ].join('\n')
+        const made = await makeProject('imports-task', [], code)
+        const refusals: ImportRefusal[] = []
+
+        const outDir = await bundle(made, refusals)
+
+        const text = await readFile(join(outDir, 'construct.mjs'), 'utf8')
+        expect(refusals).toEqual([])
+        expect(text.match(/Symbol\.for\(['"]wishem\.task['"]\)/g)).toHaveLength(1)
+      },
+      BUILD_MS,
+    )
+
+    it(
+      'stops the build for a product package that imports the scripts package',
+      async () => {
+        const leak: LayoutPackage = {
+          name: 'leak',
+          side: 'product',
+          code: "import { task } from '@thrashplay/wishem-scripts'\nexport const leak = () => task\n",
+        }
+
+        const { refusals, made } = await refused('package-imports-scripts', [leak], USE_LEAK)
+
+        expect(refusals).toHaveLength(1)
+        expect(refusalLine(refusals[0], made.sources)).toBe(
+          'wishem: the package leak 1.0.0 imports @thrashplay/wishem-scripts, which is not a file of a product package',
+        )
       },
       BUILD_MS,
     )
