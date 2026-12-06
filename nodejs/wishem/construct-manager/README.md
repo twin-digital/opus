@@ -199,6 +199,20 @@ A product construct process has no file access. For a request, it sends `{ t: 'b
 
 The launcher runs at most 4 reads at a time and holds at most 256 more. A request over the limit gets `error: true` at once. A product construct process gives status 503 for an `error` answer. A close of the process drops the waiting requests.
 
+### The tasks of a product construct
+
+A product construct has the part `tasks` (`createTasks` after the update subsystem and the wrapped store). The option `execute` (a `TaskExecutor`) of `startProductConstruct` attaches the task runner (`attachTaskRunner`) to the raw hub before `update/start`, so a task on `start` runs one time. The runner is not a link subsystem: `onLinkSubsystems` does not count it. `ProductConstruct.tasks` gives the `TaskRunner`. A task puts bytes with `tasks.addBytes(payload)`, which submits `bytes/add` and resolves after the hub applies it. The construct needs the option `bytes` for it. The runner prints its lines through `onFaultLine`.
+
+`childProcessLauncher` with `productScripts` runs the tasks of each product construct process in one task process (`startTaskProcess`, started at the first task). The task process gets no `targets`. The launcher starts it with the start message `tasks: true`. The messages on the IPC channel are:
+
+- `task-run { task, request }` and `task-stop { task }` (child to launcher). The child has an executor that sends them. The launcher runs the task in the task process and aborts its signal at `task-stop`.
+- `task-progress { task, message }` and `task-done { task, outcome }` (launcher to child). The launcher passes them back from the task process.
+- `task-bytes-add { request, payload }` (launcher to child) and `task-bytes-answer { request, error? }` (child to launcher). The child calls `addBytes` with the payload. The put of the task waits for the answer. The launcher rejects the put when no answer comes in `answerMs`.
+
+The option `writeBytes` of `childProcessLauncher` (`(data) => Promise<string>`) writes the bytes of a put to the hidden store of the product model folder and gives the hash, for example `createByteStore({ folder }).write`. The launcher then sends `task-bytes-add` with the entry of `describeBytes`. It sends no input to a workbench construct. The page reads the bytes through `readBytes`. With no `writeBytes`, a put rejects with `The construct gives no byte services to a task.` A put over 32 MiB rejects with `The bytes are larger than 32 MiB.`, and the launcher writes no file. A get reads with `readBytes`.
+
+The product construct process writes one line for each script that has a task on `time/advance` at its start. The process ends the task process when the product construct process ends. `product-construct.tasks.test.ts` and `launchers.tasks.test.ts` test these. The test of the network grant skips on Node.js 24 with the reason `Node.js 24 has no network permission.`
+
 ### The trust model of a process that loads product scripts
 
 `scriptProcessOptions(folder, { link, net })` (entry `node`) makes the `execArgv` and the `env` of each product construct process (`link: true`), each check (`link: false`), and each task process (`link: false, net: true`). The flags are `--permission` and one `--allow-fs-read=<real path>` for each read path. A product construct process and a task process get `--allow-net` on Node.js 25 or later, so their network is not limited. A check never gets it. The `env` is empty (on Windows, only `SystemRoot`).
