@@ -54,7 +54,7 @@ interface FakeRecord {
   dirMode: string
   mcpConfig: string
   stdin: string
-  calls: { tool: string; isError: boolean }[]
+  calls: { tool: string; isError: boolean; structuredContent?: Record<string, unknown>; text: string }[]
   leaks: { tokenInArgv: boolean; tokenInEnv: boolean; textInArgv: boolean; textInEnv: boolean }
 }
 
@@ -340,8 +340,39 @@ describe('createClaudeAdapter: the command', () => {
         { type: 'tool', name: 'query' },
         { type: 'tool', name: 'writeScript' },
       ])
-      expect(run.record().calls).toEqual([{ tool: 'addEntity', isError: false }])
+      expect(run.record().calls).toEqual([
+        {
+          tool: 'addEntity',
+          isError: false,
+          structuredContent: expect.objectContaining({ ok: true }) as unknown,
+          text: expect.any(String) as unknown,
+        },
+      ])
       expect(inputs()).toEqual([[run.wish, 'store/add-entity']])
+    },
+    TEST_TIMEOUT,
+  )
+
+  it(
+    'records the content of each result, with the text cut to 2000 characters, and sends the calls at once with parallel',
+    async () => {
+      const long = 'x'.repeat(5000)
+      const run = await startRun({
+        fixture: 'success',
+        parallel: true,
+        calls: [
+          { tool: 'addEntity', arguments: { target: 'workbench' } },
+          { tool: 'writeScript', arguments: { target: 'product', name: long, code: '' } },
+        ],
+      })
+      await within(run.done, WAIT)
+      const calls = run.record().calls
+      expect(calls.map((call) => call.tool).sort()).toEqual(['addEntity', 'writeScript'])
+      const failed = calls.find((call) => call.tool === 'writeScript')
+      expect(failed?.isError).toBe(true)
+      expect(typeof failed?.text).toBe('string')
+      expect(failed?.text.length).toBeLessThanOrEqual(2000)
+      expect(calls.find((call) => call.tool === 'addEntity')?.structuredContent).toMatchObject({ ok: true })
     },
     TEST_TIMEOUT,
   )

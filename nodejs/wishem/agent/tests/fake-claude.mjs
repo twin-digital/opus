@@ -1,7 +1,9 @@
 // A fake of the `claude` command for tests. The file of `WISHEM_FAKE_CLAUDE` holds its script (JSON):
 //   record: path of the file that receives what the fake saw
 //   fixture: name of a file of tests/claude-stream (without `.ndjson`) to print
-//   calls: [{ tool, arguments }] that the fake calls through the MCP file of `--mcp-config`
+//   calls: [{ tool, arguments }] that the fake calls through the MCP file of `--mcp-config`; the record of each result
+//     is { tool, isError, structuredContent, text } (the text cut to 2000 characters)
+//   parallel: send each call of `calls` at once, record each result when it ends, and wait for all
 //   hold: print the lines before the result, then wait for a signal and make no call
 //   sigtermMarker: path of a file that the fake writes in its SIGTERM handler before it ends with code 0
 //   printLines: print only the first n lines of the fixture before the hold
@@ -133,10 +135,26 @@ if (script.exitBeforeStdin) {
     const { url, headers } = JSON.parse(mcpConfig).mcpServers.wishem
     const client = new Client({ name: 'fake-claude', version: '0.0.0' })
     await client.connect(new StreamableHTTPClientTransport(new URL(url), { requestInit: { headers } }))
-    for (const call of script.calls) {
+    const callOne = async (call) => {
       const reply = await client.callTool({ name: call.tool, arguments: call.arguments })
-      record.calls.push({ tool: call.tool, isError: reply.isError === true })
+      const text = (reply.content ?? [])
+        .filter((part) => part.type === 'text')
+        .map((part) => part.text)
+        .join('\n')
+      record.calls.push({
+        tool: call.tool,
+        isError: reply.isError === true,
+        structuredContent: reply.structuredContent,
+        text: text.slice(0, 2000),
+      })
       save()
+    }
+    if (script.parallel) {
+      await Promise.all(script.calls.map(callOne))
+    } else {
+      for (const call of script.calls) {
+        await callOne(call)
+      }
     }
     await client.close()
   }

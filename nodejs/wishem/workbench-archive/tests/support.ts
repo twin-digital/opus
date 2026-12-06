@@ -2,7 +2,7 @@
 import { spawn } from 'node:child_process'
 import type { ChildProcess } from 'node:child_process'
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs'
-import { mkdtemp, rm } from 'node:fs/promises'
+import { mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { createServer } from 'node:net'
 import type { Server } from 'node:net'
 import { tmpdir } from 'node:os'
@@ -151,8 +151,11 @@ export const tempFolder = async (): Promise<string> => {
 /**
  * Listens on a Unix socket. The test pnpm (`WISHEM_TEST_PNPM`) tells there that it holds.
  * `env` is the pair of variables for the workbench process. `held` resolves with the process ID of the test pnpm.
+ * `fixture` is the file name of the test pnpm in `tests/fixtures`.
  */
-export const holdPoint = async (): Promise<{ env: Record<string, string>; held: Promise<number> }> => {
+export const holdPoint = async (
+  fixture = 'test-pnpm.mjs',
+): Promise<{ env: Record<string, string>; held: Promise<number> }> => {
   const path = join(await tempFolder(), 'events.sock')
   let resolveHold: (pid: number) => void = () => undefined
   const held = new Promise<number>((resolve) => {
@@ -173,8 +176,33 @@ export const holdPoint = async (): Promise<{ env: Record<string, string>; held: 
   servers.push(server)
   await new Promise<void>((resolve) => server.listen(path, resolve))
   return {
-    env: { WISHEM_TEST_PNPM: join(PACKAGE, 'tests', 'fixtures', 'test-pnpm.mjs'), WISHEM_TEST_PNPM_EVENTS: path },
+    env: { WISHEM_TEST_PNPM: join(PACKAGE, 'tests', 'fixtures', fixture), WISHEM_TEST_PNPM_EVENTS: path },
     held,
+  }
+}
+
+export interface InstallHold {
+  /** The variables for the workbench process. */
+  env: Record<string, string>
+  /** Makes the next `install` hold. */
+  arm(): Promise<void>
+  /** Resolves with the process ID of the held pnpm. */
+  held: Promise<number>
+  /** Lets the held pnpm go on. */
+  release(pid: number): void
+}
+
+/** A hold point for one install that starts after `arm`. A `view` and each other install run the real pnpm. */
+export const holdInstallPoint = async (): Promise<InstallHold> => {
+  const point = await holdPoint('hold-install-pnpm.mjs')
+  const file = join(await tempFolder(), 'arm')
+  return {
+    env: { ...point.env, WISHEM_TEST_PNPM_ARM: file },
+    arm: () => writeFile(file, ''),
+    held: point.held,
+    release: (pid) => {
+      process.kill(pid, 'SIGUSR1')
+    },
   }
 }
 
