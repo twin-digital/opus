@@ -6,11 +6,11 @@ This file holds the text that no implementer needs: the outline, the rulings, an
 
 The outline (`/workspace/.agent/wishem/reports/951/plan/951-outline.txt`) had two parts that can merge alone: the status in views (A) and out of date (B). The lead kept one change (ruling O1, rule 3 of "The size of a plan": B has two tasks, and a second change repeats a final review). The lead moved the Godot part to #1273, because the owner paused Godot work (O2). O3 accepted the decisions that a user sees. O4 gave port 4208. O6 sends the refusal of `tasks/result` from a client of the link to #949.
 
-The plan review (`/workspace/.agent/wishem/reports/951/plan-review/951-plan-review.txt`) and the rulings of the lead (`951-plan-rulings.txt`, R1 to R10) changed the plan: the workbench views of a project come from the issue #PROJECT-VIEWS (R1); one `made` for each component (R2); the link refuses `tasks/restore` (R3); the hash memo has two keys (R4); `made` follows the pending marks of #1264 (R5); the entry requirement is modified (R6); the PixiJS stub (R7); the specs of the Playwright test (R8); the minor findings (R9).
+The plan review (`/workspace/.agent/wishem/reports/951/plan-review/951-plan-review.txt`) and the rulings of the lead (`951-plan-rulings.txt`, R1 to R10) changed the plan: the workbench views of a project come from #1275 (R1); one `made` for each component (R2); the link refuses `tasks/restore` (R3); the hash memo has two keys (R4); `made` follows the pending marks of #1264 (R5); the entry requirement is modified (R6); the PixiJS stub (R7); the specs of the Playwright test (R8); the minor findings (R9).
 
 ## Goals and non-goals
 
-**Goals:** each item of #951 (the task members in the React and PixiJS renderers, out of date, the saved fact and its restore, the style guide of the states of a task). **Non-Goals:** the Godot renderer (#1273; D4 gives its names), the cycle views and the end-to-end run of #948 (#1268), secrets (#950), the guide topic `tasks` (#952), image generators, and the work of #PROJECT-VIEWS.
+**Goals:** each item of #951 (the task members in the React and PixiJS renderers, out of date, the saved fact and its restore, the style guide of the states of a task). **Non-Goals:** the Godot renderer (#1273; D4 gives its names), the cycle views and the end-to-end run of #948 (#1268), secrets (#950), the guide topic `tasks` (#952), image generators, and the work of #1275.
 
 ## Alternatives
 
@@ -27,7 +27,7 @@ The plan review (`/workspace/.agent/wishem/reports/951/plan-review/951-plan-revi
 
 ## Probes
 
-The planner ran no code. The facts of `main` come from a read of `renderer-react/src/view-tools.ts`, `Renderer.tsx`, `renderer-pixi/src/renderer.ts` and `types.ts`, `renderer-godot/godot/wishem/renderer.gd` and `main.gd`, `workbench-app/src/tools/stage-input.ts`, `scripts/start.ts`, `construct-manager/src/construct-list.ts`, `host-nodejs/src/start-construct.ts`, and `hub/src/types.ts` at `188e9f77`.
+The planner ran no code. The facts of `main` come from a read of `renderer-react/src/view-tools.ts`, `Renderer.tsx`, `renderer-pixi/src/renderer.ts` and `types.ts`, `renderer-godot/godot/wishem/renderer.gd` and `main.gd`, `workbench-app/src/tools/stage-input.ts`, `scripts/start.ts`, `construct-manager/src/construct-list.ts`, `host-nodejs/src/start-construct.ts`, and `hub/src/types.ts` at `188e9f77`; the merge of `main` at `067484d0` changed none of these facts.
 
 ## The state of main
 
@@ -45,10 +45,20 @@ The state of `main` that shapes the design:
 - #1264 (`1264-task-chains`, plan final): shared `TaskEntry` (`event` can be `null`, `path`, `pending`, `cycle`) and `update/src/tasks.ts`. Either order: the second keeps one copy of the `event` change and adds the fields of the other to the restored entry of D6.
 - #950 (planned now): shared `workbench-app/scripts/start.ts` (`onStart`), the panels of `workbench-app`, `docs/designer-guide.md`, `scripts/e2e-server.ts`, `playwright.config.ts`, `docs/flow/ports.md` (#950 uses port 4206), and the style guide screenshots. The second to merge rebases and takes the screenshots again.
 - #952 (no plan): shared `agent/guide/view-api.md` and `renderers.md`. #952 writes the topic `tasks`; it links to the members that this change documents.
-- #973 (`973-image-list-field`, plan): this change adds its own requirement "The entity diagram of the task facts" and does not modify "The entity diagram of the model folder", so the two changes share no requirement. Shared: `scripts/e2e-server.ts` (port 4205), `playwright.config.ts`, `.gitignore`, `docs/flow/ports.md`, `docs/designer-guide.md`, the architecture README and `render.mjs`.
-- #971 (`971-agent-package-tools`, finish): shared `scripts/e2e-server.ts` (port 4204), `docs/flow/ports.md`, `render.mjs`, the README of `workbench-app`.
-- #PROJECT-VIEWS (the lead sets the number): the page draws the views of `--views`. It blocks #951 and #1268. Steps 2 to 8 of the test guide need it.
+- #973 (`973-image-list-field`, merged and archived): this change adds its own requirement "The entity diagram of the task facts" and does not modify "The entity diagram of the model folder", so the two changes share no requirement. Shared: `scripts/e2e-server.ts` (port 4205), `playwright.config.ts`, `.gitignore`, `docs/flow/ports.md`, `docs/designer-guide.md`, the architecture README and `render.mjs`.
+- #971 (`971-agent-package-tools`, merged and archived): shared `scripts/e2e-server.ts` (port 4204), `docs/flow/ports.md`, `render.mjs`, the README of `workbench-app`.
+- #1275 (`1275-project-views`, plan): the page draws the views of `--views`, and it makes the package `@thrashplay/wishem-ui` (#1278). It blocks #951 and #1268. Steps 2 to 8 of the test guide need it. #1275 is not on `main` yet, so this change applies after it, and its delta of the requirement "The toolkit package" is a MODIFIED copy of the text of #1275. The archive of #1275 comes first.
 - #949 and #1264 share `TaskEntry`, and both define the requirement "The part tasks holds the status of each task by its component". This change modifies it too. The second change to archive keeps the fields of both.
 - #1268: steps 2 to 5 and 9 of #948 use the members of this change. #1273: the Godot part (D4).
 - Open bugs: #1063 and #1039 (an e2e server left on its port after a cut or a timeout) apply to the server `--tasks`: the implementer stops it by its process group and reports each case. #1222 (the Vite cache in full runs of `workbench-app`) applies to the new Playwright test; the change does not fix it. #941 (the state of the update subsystem after a failure of the script process during a replay or a reload): `made` comes in the part `update` of the proxy, so it follows the same rules; the change does not fix #941. #1188 (a SIGTERM test of the workbench scripts): the restart test sends SIGTERM to the process group and waits for the exit with its own limit; it does not depend on the exit code.
 - `host-nodejs/src/start-construct.ts` (`refusedInputs`) holds the refused inputs of the code and package storages on `main`; this change adds `tasks/restore` to the list.
+
+## The decision of Question #1278
+
+The owner decided on 2026-12-06 ([#1278](https://github.com/twin-digital/opus/issues/1278)): a project view imports toolkit components from `@thrashplay/wishem-ui`, a real package (`nodejs/wishem/ui`) with one barrel that exports the top-level components. #951 adds `TaskStatus` to it (design D9). The lead reads the decision as top-level components plus type-only exports of their props, as in the plan of #1275.
+
+Choices of D9: `ui` depends on `core` for `TaskView`, and `TaskStatusProps.onStop` has a local result type, so `ui` does not depend on `renderer-react` (a package of the same layer, for one type). The test uses `useRender` of `ui`, so `ui` adds no Testing Library. The alternative, `InputOutcome` from `renderer-react`, was not taken because the PixiJS outcome and the React outcome then need one import of a renderer in the toolkit.
+
+## What the merge of main changed
+
+Merge of `origin/main` at `067484d0`. The line numbers in Task 3 (README, `view-api.md`, `system.md`, `guide-check.test.ts`, designer guide, `concepts.md`) moved and are updated. #971 and #973 are merged. The e2e ports 4204 and 4205 are in use (port 4208 is free). The fake image service, `hold()`, and `refusedInputs` of `start-construct.ts` are as the plan says. The requirements that this change modifies keep their names on `main`, except the requirements of #949 and #1275, which are not on `main`.

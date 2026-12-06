@@ -1,8 +1,29 @@
+## MODIFIED Requirements
+
+### Requirement: The toolkit package
+
+The general components of the catalog SHALL be in the package `@thrashplay/wishem-ui`, with the token values and the CSS of the workbench. Its one module entry SHALL export only these components, `TaskStatus`, and the types of their props. The page and the style guide SHALL import them from the package. A component that is a part of the page SHALL stay in the page package.
+
+#### Scenario: The entry of the package
+
+- **WHEN** a test reads the value exports of `@thrashplay/wishem-ui`
+- **THEN** they are `Badge`, `Button`, `Callout`, `Checkbox`, `Divider`, `Field`, `Panel`, `Quote`, `Select`, `Spinner`, `TaskStatus`, `Tabs`, `TextArea`, `TextInput`, `ThemeScope`, `Thumbnail`, and `ZeroState`, and no other
+
+#### Scenario: The style guide after the move
+
+- **WHEN** the style guide tests run in the pinned browser image
+- **THEN** each screenshot that `main` has matches its baseline with no update, and the axe check of each group finds no violation
+
+#### Scenario: The task status from the package
+
+- **WHEN** a view of a project imports `TaskStatus` from `@thrashplay/wishem-ui`
+- **THEN** the code check passes, and the page draws the component with the classes of the package
+
 ## ADDED Requirements
 
 ### Requirement: The task status
 
-The catalog SHALL have `TaskStatus`, which shows one `TaskView`. It SHALL show a badge for the status (Idle `neutral`, Working `info` with the spinner, Failed `danger`, Interrupted `warning`), the badge `Out of date` (`warning`) when `outOfDate` is `true`, the event, the progress while it works, the error, and `Stop` while it works and `onStop` exists. It SHALL use only the tokens and the components of the catalog, and add no token.
+The package `@thrashplay/wishem-ui` SHALL have `TaskStatus`, which shows one `TaskView`. It SHALL show a badge for the status (Idle `neutral`, Working `info` with the spinner, Failed `danger`, Interrupted `warning`), the badge `Out of date` (`warning`) when `outOfDate` is `true`, the event, the progress while it works, the error, and `Stop` while it works and `onStop` exists. It SHALL use only the tokens and the components of the catalog, and add no token.
 
 #### Scenario: A working task
 

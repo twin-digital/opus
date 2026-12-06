@@ -8,7 +8,7 @@ This change builds on the plan of #949 (branch `949-task-runner`) and **merges a
 
 The names of #1264 (plan final): `TaskEntry` gets `path`, `pending`, `cycle`, and an `event` that can be `null`. #951 depends on #949 for the refusal of `tasks/result`, `tasks/progress`, and `tasks/interrupt` from a client of the link (ruling O6); this change plans no such refusal.
 
-#951 also depends on the issue "The workbench page draws the views of the project" (#PROJECT-VIEWS; it blocks #951 and #1268). The page draws only the views of the package `workbench-app`, so a workbench view of a project (the folder of `--views`) does not show. Steps 2 to 8 of the test guide and their Playwright specs need it. This change does not do that work. Tasks 1 to 4 do not need it; Task 5 starts after it merges.
+#951 also depends on #1275 ("The workbench page draws the views of the project"; it blocks #951 and #1268). #1275 makes the package `@thrashplay/wishem-ui` (`nodejs/wishem/ui`, the toolkit of the owner decision of #1278), makes the page draw the views of the `--views` folder, and gives a project view the import of the package (its D7 to D9). This change applies after #1275 and does not do that work. Tasks 1 to 4 do not need it; Task 5 starts after it merges.
 
 ## Decisions
 
@@ -84,6 +84,10 @@ The file:
 ### D8. The stage
 
 `createStageInput` accepts `update/send` and `tasks/stop`, and passes both to `play` with `constructs/send`. Each other input is refused with `not-permitted`. The message of a refusal is `The stage takes only custom events and the stop of a task. Ask the agent to use a custom event for this input.` The link of the stage keeps no input subsystem. The stage cannot change `made`: it passes no `tasks/restore`.
+
+### D9. TaskStatus in the toolkit package
+
+`TaskStatus` is a top-level component of `@thrashplay/wishem-ui` (#1278): `nodejs/wishem/ui/src/components/TaskStatus.tsx`, its test beside it, and `src/index.ts` exports `TaskStatus` and `type TaskStatusProps` (no helper). `ui` gets the dependency `@thrashplay/wishem-core` (`workspace:*`) for `TaskView`, so the package view shows the arrow from `ui` to `core` and `render.mjs --check` runs. `onStop` has a local result type, so `ui` does not depend on `renderer-react`: an object that is `InputOutcome` or `PixiInputOutcome` fits it. `TaskStatus` makes the refusal text with its own private function of the reasons of `InputOutcome`. The test uses `useRender` of `ui/src/test/render.ts`; `ui` gets no Testing Library. The specimens of the group `tasks` stay in the style guide of `workbench-app` and import `TaskStatus` from the package. The fixture view `Generator` imports it from `@thrashplay/wishem-ui`, and passes the check through the map of #1275 D8.
 
 ## Interfaces
 
@@ -188,13 +192,16 @@ export type PixiViewToolsStub = PixiViewTools & { readonly calls: readonly { rea
 export const stubPixiViewTools: (images?: Partial<PixiViewTools>, tasks?: StubPixiTasks) => PixiViewToolsStub
 ```
 
-`@thrashplay/wishem-workbench-app` (source folder of the page):
+`@thrashplay/wishem-ui` (made by #1275; `src/index.ts` adds `export { TaskStatus }` and `export type { TaskStatusProps }`):
 
 ```ts
 export interface TaskStatusProps {
-  task: TaskView
+  task: TaskView // from @thrashplay/wishem-core
   /** With no value, no Stop button. */
-  onStop?: () => Promise<InputOutcome>
+  onStop?: () => Promise<
+    | { readonly ok: true }
+    | { readonly ok: false; readonly reason: string; readonly problems: readonly { readonly message: string }[] }
+  >
 }
 export const TaskStatus: (props: TaskStatusProps) => JSX.Element
 ```
@@ -268,7 +275,7 @@ A stop of a component that does not work: `wishem.stopTask()` gives `{ "ok": fal
 
 ## UI
 
-**Option.** `TaskStatus` (`workbench-app/src/components/TaskStatus.tsx`) shows one `TaskView`; a view of the workbench imports it from the source folder of the page. Accepted by the lead (ruling O3): one line of badges, with the text of the status beside it, and `Stop` at the end. It reuses `Badge`, `Spinner`, and `Button`. The other options are in `design-record.md`.
+**Option.** `TaskStatus` (`ui/src/components/TaskStatus.tsx`) shows one `TaskView`; a view of the workbench imports it from `@thrashplay/wishem-ui`. Accepted by the lead (ruling O3): one line of badges, with the text of the status beside it, and `Stop` at the end. It reuses `Badge`, `Spinner`, and `Button`. The other options are in `design-record.md`.
 
 **Look.**
 
@@ -300,7 +307,7 @@ A view of a task (specimen and fixture): the prompt, a 64×64 thumbnail, `Genera
 
 **Narrow viewport.** The line wraps: the badges stay together, the text wraps with `break-words`, and `Stop` goes to the next line. No horizontal scroll at 320 pixels.
 
-**Style guide.** A new group `tasks` (test id `components-tasks-<theme>`) with the specimens of the spec `wishem/design-system/component-catalog`. The task views use `stubViewTools` with a `TaskView` and an image of a `data:` URL. The screenshots `components-tasks-{light,dark}.png` are new baselines.
+**Style guide.** In `workbench-app`, a new group `tasks` (test id `components-tasks-<theme>`) with the specimens of the spec `wishem/design-system/component-catalog`. The task views use `stubViewTools` with a `TaskView` and an image of a `data:` URL, and import `TaskStatus` from the package. The screenshots `components-tasks-{light,dark}.png` are new baselines.
 
 ## Failure Modes
 
@@ -329,16 +336,17 @@ The storage sends the restore one time for each start. A write of the file is id
 | `@thrashplay/wishem-construct-manager` | private              | minor | task storage; proxy passes `made`; product links   |
 | `@thrashplay/wishem-renderer-react`    | private              | minor | `task`, `stopTask`, `taskOf`, the stub             |
 | `@thrashplay/wishem-renderer-pixi`     | private              | minor | the same members, the optional input port          |
-| `@thrashplay/wishem-workbench-app`     | private              | minor | `TaskStatus`, style guide, stage input, `--tasks`  |
+| `@thrashplay/wishem-ui`                | private              | minor | `TaskStatus` and its props; dependency on `core`   |
+| `@thrashplay/wishem-workbench-app`     | private              | minor | style guide group `tasks`, stage input, `--tasks`  |
 | `@thrashplay/wishem`                   | private              | patch | the installed workbench keeps `.wishem/tasks.json` |
 | `@thrashplay/wishem-agent`             | private              | patch | the topics `view-api` and `renderers`              |
-| `@thrashplay/wishem-docs-check`        | private              | patch | the architecture document                          |
+| `@thrashplay/wishem-docs-check`        | private              | patch | the architecture document, the arrow from `ui`     |
 
 No published package changes. `pixi-page`, `three-renderers`, and `product-build` do not change; the final review runs their checks.
 
 ## The test guide
 
-The expected results are the results after the change. Steps 2 to 8 need #PROJECT-VIEWS. The fixture is `workbench-app/tests/fixtures/tasks-status/`: a copy of `tasks/` of #949 in which `Generator` has the task `generate` and no task `start` (a task `start` would replace `made` at each start). Task 5 gives the React views: `Generator` shows `TaskStatus` with `wishem.task` and `onStop={wishem.stopTask}`, and its task calls `progress('Asking the service')` before the request; `Shot` shows `wishem.task.status`, `error`, and `outOfDate` as text, and has a button `Stop` that calls `wishem.stopTask()`. `<C>` is the component of `Generator`.
+The expected results are the results after the change. Steps 2 to 8 need #1275. The fixture is `workbench-app/tests/fixtures/tasks-status/`: a copy of `tasks/` of #949 in which `Generator` has the task `generate` and no task `start` (a task `start` would replace `made` at each start). Task 5 gives the React views: `Generator` imports `TaskStatus` from `@thrashplay/wishem-ui` and shows it with `wishem.task` and `onStop={wishem.stopTask}`, and its task calls `progress('Asking the service')` before the request; `Shot` shows `wishem.task.status`, `error`, and `outOfDate` as text, and has a button `Stop` that calls `wishem.stopTask()`. `<C>` is the component of `Generator`.
 
 1. Run `node nodejs/wishem/docs/flow-scripts/heavy.mjs pnpm exec turbo run build --filter @thrashplay/wishem-fake-image-service`. Run `WISHEM_FAKE_IMAGE_KEY=test-key node nodejs/wishem/fake-image-service/bin/wishem-fake-image-service.js --log /tmp/fake.log`. It prints `fake-image-service: listening at http://127.0.0.1:<port>`. Run `node -e "const s=require('net').createServer(()=>{}).listen(0,'127.0.0.1',()=>console.log(s.address().port))"`. It prints the port of a service that never answers.
 2. Copy the fixture to `/tmp/t951/`. Run `node nodejs/wishem/workbench-app/scripts/start.ts --model /tmp/t951/workbench/model --scripts /tmp/t951/workbench/scripts --views /tmp/t951/workbench/views --product /tmp/t951/product/model --product-scripts /tmp/t951/product/scripts --product-views /tmp/t951/product/views`. Open the page. The view of `Generator` shows the badge `IDLE` and no `Stop`.
