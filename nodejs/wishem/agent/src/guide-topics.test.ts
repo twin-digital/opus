@@ -9,7 +9,16 @@ import { addAssetSchema, addEntitySchema, putImageSchema, replySchema } from './
 import { blocksOf } from '../tests/markdown-blocks.js'
 import { readSystemPrompt } from './system-prompt.js'
 
-const TOPICS = ['assets', 'model-contract', 'renderers', 'script-api', 'sidecars', 'view-api', 'workbench-and-product']
+const TOPICS = [
+  'assets',
+  'model-contract',
+  'pixellab',
+  'renderers',
+  'script-api',
+  'sidecars',
+  'view-api',
+  'workbench-and-product',
+]
 
 const texts = new Map<string, string>()
 
@@ -22,7 +31,7 @@ beforeAll(async () => {
 const text = (topic: string): string => texts.get(topic) ?? ''
 
 describe('the first guide topics', () => {
-  it('are the seven topics of the specification, in their order', async () => {
+  it('are the eight topics of the specification, in their order', async () => {
     const topics = await listGuideTopics()
     expect(topics.map((topic) => topic.name)).toEqual(TOPICS)
   })

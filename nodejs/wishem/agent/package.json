@@ -57,6 +57,7 @@
   "devDependencies": {
     "@eslint/js": "catalog:",
     "@modelcontextprotocol/client": "catalog:",
+    "@thrashplay/wishem-fake-image-service": "workspace:*",
     "@twin-digital/eslint-config": "workspace:*",
     "@twin-digital/opus-scripts": "workspace:*",
     "@twin-digital/tsconfig": "workspace:*",
