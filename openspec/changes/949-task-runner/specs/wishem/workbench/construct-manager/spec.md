@@ -83,3 +83,22 @@ A product construct SHALL have the part `tasks` and SHALL attach the task runner
 
 - **WHEN** the task of `play` changed `image` from `H1` to `H2`, and a person steps back in the stage to the `bytes/add` input of the task, after its mark and before its result, and then runs the time again
 - **THEN** `image` is `H1`, the entry is `interrupted`, the record of `play` holds `tasks/interrupt`, and the local service gets no new request
+
+### Requirement: The link refuses the inputs of the task runner
+
+Each link that `serveHub` serves SHALL refuse `tasks/result`, `tasks/progress`, and `tasks/interrupt` from a client, with the reason `not-permitted` and the message `The link does not permit the input <type>.` The check SHALL use the type only, so it SHALL hold for each subsystem ID that a client picks, also `task-runner`. The hub SHALL get no input. `tasks/stop` SHALL stay permitted.
+
+#### Scenario: A page sends a task result
+
+- **WHEN** a page client of the link sends `tasks/result` for a working task of `C`
+- **THEN** the client gets `not-permitted`, the record holds no input, and the entry of `C` stays `working`
+
+#### Scenario: A client picks the ID task-runner
+
+- **WHEN** a client of the link joins with the subsystem ID `task-runner` and sends `tasks/progress`
+- **THEN** the client gets `not-permitted`, and the record holds no input
+
+#### Scenario: A page stops a task
+
+- **WHEN** a page client sends `tasks/stop` for a working task of `C`
+- **THEN** the hub accepts the input, and the entry of `C` is `failed` with `The task was stopped.`

@@ -36,12 +36,17 @@ A construct with tasks SHALL have the model subsystem `tasks`, after the update 
 
 ### Requirement: One task runs for each component at a time
 
-While the entry of a component has the status `working`, the update subsystem SHALL refuse an input `update/send` whose handler is a task of that component, with the reason `invalid` and the message `The task of the component <ID> is working.` For each other event of a task handler of that component, it SHALL put no mark and SHALL NOT refuse the input.
+While the entry of a component has the status `working`, the update subsystem SHALL refuse an input `update/send` whose handler is a task of that component, with the reason `invalid` and the message `The task of the component <ID> is working.` For each other event of a task handler of that component, it SHALL put no mark and SHALL NOT refuse the input. When one input gives events to more than one task handler of one component, it SHALL put one mark for that component, for the first event.
 
 #### Scenario: A second custom event
 
 - **WHEN** the task of `C` is working, and an input subsystem sends `update/send` with `generate` for `C`
 - **THEN** the hub refuses the input with the message `The task of the component C is working.`, and the record does not hold it
+
+#### Scenario: Two task handlers in one input
+
+- **WHEN** one input gives events to two task handlers of the component `C`
+- **THEN** `marks` holds one mark for `C`, for the first event
 
 #### Scenario: A change while the task works
 
@@ -87,12 +92,22 @@ While the part `update` holds a fault, a task result SHALL be accepted with no w
 
 ### Requirement: A result of a task that is not working is refused
 
-The construct SHALL refuse `tasks/result`, `tasks/progress`, and `tasks/interrupt` with the reason `invalid` when the entry of the component is not `working` or its `seq` differs from the `seq` of the payload.
+The construct SHALL refuse `tasks/result`, `tasks/progress`, and `tasks/interrupt` with the reason `invalid` when the entry of the component is not `working` or its `seq` differs from the `seq` of the payload. It SHALL refuse a payload that has no string `component`, or no number `seq` where the input needs it.
 
 #### Scenario: A result after a stop
 
 - **WHEN** the task of `C` with `seq` `41` was stopped, and its result arrives later
 - **THEN** the hub refuses the result, and no field changes
+
+#### Scenario: The text of the refusal of a result
+
+- **WHEN** the entry of `C` is not `working` with `seq` `41`, and `tasks/result`, `tasks/progress`, or `tasks/interrupt` arrives with `seq` `41`
+- **THEN** the message is `The component C has no working task with the sequence number 41.`, and `tasks/stop` for `C` gets `The component C has no working task.`
+
+#### Scenario: A payload that is not correct
+
+- **WHEN** a task input has no string `component`, or no number `seq`, or `tasks/progress` has no string `message`
+- **THEN** the message is `The payload of <type> has no string component.`, `The payload of <type> has no number seq.`, or `The payload of tasks/progress has no string message.`
 
 ### Requirement: An error, a stop, and the time limit end a task with no writes
 
