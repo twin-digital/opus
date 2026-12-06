@@ -80,3 +80,31 @@ The page SHALL have one hidden element with `role="status"` that says `The view 
 
 - **WHEN** a person saves a `Note.tsx` that throws while the page shows the view `Note`
 - **THEN** the status element says `The view Note.tsx cannot be drawn.` once, and it says nothing more while the view stays broken
+
+### Requirement: A view of a project imports the toolkit
+
+A workbench view of a project SHALL import the general components of the catalog from `@thrashplay/wishem-ui`. The page SHALL give that import the module that the page itself uses, so that the view and the page share one React and one copy of the styles. The page SHALL map no subpath of that name and no other package name for a view of a project.
+
+#### Scenario: A badge in a view of a project
+
+- **WHEN** `Note.tsx` of the folder of `--views` imports `Badge` from `@thrashplay/wishem-ui` and draws `<Badge variant='info'>Project</Badge>`
+- **THEN** the page shows the badge `Project` with the look of the `info` badge of the style guide
+
+#### Scenario: A subpath of the toolkit
+
+- **WHEN** `Note.tsx` imports `Badge` from `@thrashplay/wishem-ui/src/index.ts`
+- **THEN** the place of the `Note` component shows `The view Note.tsx cannot be drawn.`, and the app bar still shows
+
+### Requirement: The styles of the page cover the views of a project
+
+When the start has a workbench views folder of a project, the CSS of the page SHALL hold each utility class that a view file of that folder uses, also when the folder is git-ignored or is outside the workspace. A class that a saved view file adds SHALL show with no restart.
+
+#### Scenario: A class that only a view of the project uses
+
+- **WHEN** `Note.tsx` gives its text the class `tracking-[0.37em]`, and no file of the page uses that class
+- **THEN** the computed letter spacing of the text is `0.37em`
+
+#### Scenario: A new class after a save
+
+- **WHEN** a person saves `Note.tsx` with the class `tracking-[0.41em]` in place of `tracking-[0.37em]`
+- **THEN** the computed letter spacing of the text is `0.41em`, and the page does not load again

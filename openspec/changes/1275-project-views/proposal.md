@@ -17,6 +17,8 @@ The workbench page draws only the views of `src/views/` of `workbench-app`. The 
 - A view with an error shows an error state at the place of each of its components. The other views continue to work. This applies to each view of the page: a view of the project and a built-in view of `src/views/`.
 - The new catalog component `ViewError` shows the error state. The style guide shows it. One hidden status element of the page says each new failure to a screen reader.
 - The `start` script prints `wishem: workbench views <path>` for a `--views` folder of a project.
+- A new private package `@thrashplay/wishem-ui` (`nodejs/wishem/ui`) holds the general components of the catalog, the token values, and the CSS. Its one barrel exports only the components. `workbench-app` and its style guide import them from the package; the parts of the page stay in `workbench-app` (decision of Question #1278).
+- A project view imports the toolkit from `@thrashplay/wishem-ui`. The page server gives that import the module of the page, and the code checker of the agent accepts it for the target `workbench`. The guide topic `view-api` documents it. The CSS of the page holds the classes of the project views.
 - The e2e servers give the workbench an empty views folder in place of a copy of `src/views/`, because a copy of `AppBar.tsx` cannot import the page outside the package.
 - A new e2e mode `--project-views` (port 4207) and Playwright specs do the test guide in a browser.
 
@@ -29,13 +31,18 @@ None.
 ### Modified Capabilities
 
 - `wishem/workbench/start`: the list of the workbench views of the project, the line of the folder, the change of a view with no restart.
-- `wishem/renderer-html/page`: the views of the project on the page, the replacement of a built-in view, and the error state of a view.
+- `wishem/renderer-html/page`: the views of the project on the page, the replacement of a built-in view, the error state of a view, the import of the toolkit, and the classes of a project view.
 - `wishem/renderer-html/views`: the errors of a sidecar and two views for one component type apply to one view of a project, not to the page.
-- `wishem/design-system/component-catalog`: `ViewError` and its specimens.
-- `wishem/architecture/diagrams`: the component diagram of the page shows the views of the project.
+- `wishem/design-system/component-catalog`: `ViewError` and its specimens, and the toolkit package.
+- `wishem/architecture/diagrams`: the component diagram of the page shows the views of the project, and the package view shows `ui`.
+- `wishem/agent/code-check`: a view of the target `workbench` imports `@thrashplay/wishem-ui`.
+- `wishem/agent/guide`: the topic `view-api` gives the import of the toolkit.
 
 ## Impact
 
 - `workbench-app`: `scripts/start.ts`, `scripts/view-files.ts`, `scripts/e2e-server.ts`, `playwright.config.ts`, `src/main.tsx`, `src/tools/` (the loader of the views of the project), `src/view-guard.tsx`, `src/components/ViewError.tsx`, the style guide, tests, and the README.
-- `docs/architecture/` (the component diagram of the page and the text of the workbench process), `docs/flow/ports.md`.
+- `workbench-app`: the general components, their tests, and `src/styles/` move to the new package `ui`; the other components and the style guide import them from it.
+- `agent`: the code checker and the topic `view-api`.
+- `workbench-archive`: the archive holds `ui` in the closure of the page.
+- `docs/architecture/` (the component diagram of the page, the text of the workbench process, and the package dependency view), `docs/flow/ports.md`, `nodejs/wishem/CLAUDE.md` (the package list), `.repo-kit.yml` (the entry of `ui`), and the README list of the packages.
 - No change to `renderer-react`, `product-build`, or a product build.

@@ -29,3 +29,17 @@ The components section SHALL show `ViewError` in a group `views`, in light mode 
 
 - **WHEN** the style guide tests run in the pinned browser image
 - **THEN** the screenshots `components-views-light.png` and `components-views-dark.png` match the baselines, and the axe check of the group finds no violation
+
+### Requirement: The toolkit package
+
+The general components of the catalog SHALL be in the package `@thrashplay/wishem-ui`, with the token values and the CSS of the workbench. Its one module entry SHALL export only these components and the types of their props. The page and the style guide SHALL import them from the package. A component that is a part of the page SHALL stay in the page package.
+
+#### Scenario: The entry of the package
+
+- **WHEN** a test reads the value exports of `@thrashplay/wishem-ui`
+- **THEN** they are `Badge`, `Button`, `Callout`, `Checkbox`, `Divider`, `Field`, `Panel`, `Quote`, `Select`, `Spinner`, `Tabs`, `TextArea`, `TextInput`, `ThemeScope`, `Thumbnail`, and `ZeroState`, and no other
+
+#### Scenario: The style guide after the move
+
+- **WHEN** the style guide tests run in the pinned browser image
+- **THEN** each screenshot that `main` has matches its baseline with no update, and the axe check of each group finds no violation
