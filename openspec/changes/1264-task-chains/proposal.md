@@ -15,7 +15,7 @@ The milestone `[WSH] Tasks` (#948) needs chains of tasks: the result of one task
 - Each task mark, each entry of the part `tasks`, and each task result hold the **path**: the list of the components that the chain went through, from the first input to this task. The record holds the path in the payload of `tasks/result`.
 - A write through a reference whose target is on the path fails the whole task result with no write. The entry of the task component and the entry of the target each show the cycle in the part `tasks`. A target with no entry gets one. A replay gives the same refusal.
 - The rule uses the path, not each component that the chain reached. Two paths can reach one component, and that component runs one time for each path. A `changed` from a task result for a component whose task is working waits as a pending mark, and starts when the working task ends. A chain has no depth limit.
-- The validation of a model gives one warning for each cycle of `component` references. It is not an error. The check is linear in the number of components and references.
+- The validation of a model gives one warning for each group of components that make a cycle of `component` references. It is not an error. The check is linear in the number of components and references.
 - A real-process test in `workbench-app` does steps 8 and 9 of the test guide of #948 at the data level, on Node.js 24 and 26.
 - The views of a cycle and the end-to-end run of steps 1 to 9 of #948 are in #1268, not in this change.
 

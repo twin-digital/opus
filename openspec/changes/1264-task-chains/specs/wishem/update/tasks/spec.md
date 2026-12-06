@@ -2,6 +2,58 @@
 
 ## MODIFIED Requirements
 
+### Requirement: The part tasks holds the status of each task by its component
+
+A construct with tasks SHALL have the model subsystem `tasks`, after the update subsystem. Its part SHALL hold one entry for each component that had a task, and one entry for each target of a refused write, by the ID of the component. An entry SHALL hold `status` (`working`, `idle`, `failed`, or `interrupted`), `script`, `entity`, `event` (`null` for an entry of a target with no task), `props`, `version`, `digest`, `timeLimit`, `seq` (the input of the mark, or of the promotion of a pending mark), `path`, `pending`, `cycle`, `error`, and `progress`. A component with no entry is idle. Only an input SHALL change the part.
+
+#### Scenario: A mark
+
+- **WHEN** the input 41 marks the task of `C`
+- **THEN** the entry of `C` has the status `working`, the event and the props of the mark, `seq` `41`, the path `[C]`, `pending` empty, `cycle` `null`, `error` `null`, and `progress` `null`
+
+#### Scenario: A construct starts
+
+- **WHEN** a product construct starts
+- **THEN** its part `tasks` is empty
+
+#### Scenario: A target with no entry
+
+- **WHEN** a refused write names a target that never had a task
+- **THEN** the part `tasks` has an entry for it with the status `idle`, its `entity`, `event` `null`, `pending` empty, and the `cycle` of the refusal
+
+### Requirement: The context of a task
+
+The context SHALL hold `event`, `self`, `entity`, `component`, `components`, `entitiesWith`, and `ref`, which read the joined state after the input of the mark, and `bytes`, `signal`, and `progress`. For a promoted pending mark, the joined state SHALL be the state after the input of the promotion, and `event` and the props SHALL be those of the mark. `bytes.put(data, mediaType)` SHALL give the hash after the bytes are stored and the byte index holds the entry. `bytes.get(hash)` SHALL give the bytes, or no value.
+
+#### Scenario: A task stores a PNG
+
+- **WHEN** a task calls `await bytes.put(png, 'image/png')` and returns `{ image: hash }`
+- **THEN** the byte index has the entry of the hash before the record holds the task result, and the result applies
+
+#### Scenario: The context has no handle on the hub
+
+- **WHEN** a task reads the keys of its context
+- **THEN** the context has no `submit`, no `read`, and no port
+
+#### Scenario: A promoted mark
+
+- **WHEN** a pending mark of `D` (input 55) starts after the result of input 60
+- **THEN** the context reads the state after input 60, and `event` and `props` are those of the mark
+
+### Requirement: A task result while a fault is held applies no write
+
+While the part `update` holds a fault, a task result SHALL be accepted with no write, the entry SHALL become `failed` with the error `A fault of the script <name> holds the construct.`, and `pending` of the entry SHALL become empty.
+
+#### Scenario: A fault of a different script
+
+- **WHEN** the script `Count` holds a fault, and the result of the task of `C` arrives
+- **THEN** no field changes, the entry of `C` is `failed` with `A fault of the script Count holds the construct.`, and the fault stays
+
+#### Scenario: A held fault with a pending mark
+
+- **WHEN** the entry of `D` has one pending mark, a fault is held, and the result of `D` arrives
+- **THEN** the entry of `D` is `failed`, `pending` is empty, and the runner starts no task for `D`
+
 ### Requirement: One task runs for each component at a time
 
 While the entry of a component has the status `working`, the update subsystem SHALL refuse an input `update/send` whose handler is a task of that component, with the reason `invalid` and the message `The task of the component <ID> is working.` For a `changed` from a task result to a task handler of that component, it SHALL put a mark, and the mark SHALL wait as a pending mark. For each other event of a task handler of that component, it SHALL put no mark and SHALL NOT refuse the input.
@@ -93,6 +145,11 @@ When a write `through` of a task result changes a field of a component that is o
 - **WHEN** `next` of `A` refers to `B`, `next` of `B` refers to `A`, the task result of `A` writes into `B`, and the task of `B` (path `[A, B]`) returns `{ seen: 2, through: { next: { round: 3 } } }`
 - **THEN** `seen` of `B` and `round` of `A` do not change, the entry of `B` is `failed` with `The write through the reference "next" enters a cycle: A -> B -> A.`, and `cycle` of `B` is `[A, B, A]`
 
+#### Scenario: A write of the same value
+
+- **WHEN** the task result of `B` (path `[A, B]`) writes through `next` the value that a field of `A` already holds
+- **THEN** the write is not refused, and `A` gets no `changed`
+
 #### Scenario: A write into the own component
 
 - **WHEN** `next` of `A` refers to `A`, and the task result of `A` (path `[A]`) changes `round` through `next`
@@ -100,7 +157,7 @@ When a write `through` of a task result changes a field of a component that is o
 
 ### Requirement: The target of a refused write shows the cycle
 
-When a write enters a cycle, the entry of the target SHALL get `cycle`, the same list as the entry of the task component, and SHALL keep its status. A target with no entry SHALL get an entry with the status `idle`, `event` `null`, its own component as its path, and that `cycle`. The next mark of a component SHALL set its `cycle` to `null`.
+When a write enters a cycle, the entry of the target SHALL get `cycle`, the same list as the entry of the task component, and SHALL keep its status. A target with no entry SHALL get an entry with the status `idle`, its `entity`, `event` `null`, its own component as its path, `pending` empty, and that `cycle`. The next mark of a component that is not a promotion SHALL set its `cycle` to `null`.
 
 #### Scenario: The first component of the cycle
 
@@ -110,29 +167,59 @@ When a write enters a cycle, the entry of the target SHALL get `cycle`, the same
 #### Scenario: A target with no entry
 
 - **WHEN** the task result of `B` (path `[A, B]`) writes into `A`, which never had a task
-- **THEN** the part `tasks` has an entry for `A` with the status `idle`, `event` `null`, and `cycle` `[A, B, A]`
+- **THEN** the part `tasks` has an entry for `A` with the status `idle`, its `entity`, `event` `null`, and `cycle` `[A, B, A]`
 
 ### Requirement: Two paths to one component run two times
 
-The rule SHALL use the path, not each component that the chain reached. When a task result ends a task, the first pending mark of that entry SHALL become the working task in the same input, with the `seq` of that input. The runner SHALL start it as a new task.
+The rule SHALL use the path, not each component that the chain reached. When a task result ends a task, with success, an error, a write problem, or a cycle, the first pending mark of that entry SHALL become the working task in the same input, with the `seq` of that input. The promotion SHALL keep `cycle` of the entry. The runner SHALL start it as a new task. A mark that is not a promotion SHALL set `cycle` to `null`.
 
 #### Scenario: A diamond
 
 - **WHEN** the result of `A` writes into `B` and `C`, the results of `B` and `C` each write into `D`, and the task of `D` works when the second result comes
 - **THEN** the task of `D` runs two times, one time with the path `[A, B, D]` and one time with the path `[A, C, D]`
 
-### Requirement: A stop and an interrupt drop the pending marks
+#### Scenario: A result with a cycle and a pending mark
 
-`tasks/stop` and `tasks/interrupt` SHALL make the `pending` list of the entry empty. No pending mark SHALL start after a stop, a rewind, or a start from a record.
+- **WHEN** the first result of `D` writes into `A` (a cycle), and `D` has a pending mark with the path `[A, C, D]`
+- **THEN** the write is refused, `A` shows the cycle, the pending mark starts, and the entry of `D` is `working` with `cycle` `[A, B, D, A]`
+
+#### Scenario: A result with an error and a pending mark
+
+- **WHEN** the task of `D` ends with an error, and `D` has a pending mark
+- **THEN** the record holds the failed result, the pending mark starts, and the entry of `D` is `working` with `error` `null`
+
+#### Scenario: A result with a write problem and a pending mark
+
+- **WHEN** the result of `D` has a write problem, and `D` has a pending mark
+- **THEN** no write applies, the pending mark starts, and the entry of `D` is `working` with `error` `null`
+
+#### Scenario: A result while a fault is held
+
+- **WHEN** a fault is held, and the result of `D` arrives with a pending mark
+- **THEN** the entry of `D` is `failed`, `pending` is empty, and no task starts
+
+### Requirement: A stop, an interrupt, and a rewind that ends the run drop the pending marks
+
+`tasks/stop` and `tasks/interrupt` SHALL make the `pending` list of the entry empty. A rewind that ends the run of the entry SHALL make the runner send `tasks/interrupt`, so no pending mark of that entry starts. A rewind that keeps the run of the entry SHALL keep the pending marks of the restored state. No pending mark SHALL start after a start from a record. A pending mark SHALL never call its service two times.
 
 #### Scenario: A stop with a pending mark
 
 - **WHEN** the task of `D` works with one pending mark, and a person sends `tasks/stop` for `D`
 - **THEN** the entry of `D` is `failed` with `The task was stopped.`, `pending` is empty, and the runner starts no task for `D`
 
+#### Scenario: A rewind before the mark of the running task
+
+- **WHEN** the task of `D` (mark at input 50) works with a pending mark, and a rewind goes to an input before 50
+- **THEN** the runner sends `tasks/interrupt` for `D`, `pending` is empty, and no task starts
+
+#### Scenario: A rewind that keeps the running task
+
+- **WHEN** the task of `D` (mark at input 50) works, a pending mark came at input 55, and a rewind goes to an input after 55
+- **THEN** the run of input 50 continues, `pending` keeps the mark, and the pending mark starts one time after the result of that run
+
 ### Requirement: A fault of a target keeps the writes of the task result
 
-When a pure handler of a target that got `changed` from a task result throws, the update subsystem SHALL hold the fault as for each other input. The writes of the task result SHALL stay, and the entry of the task component SHALL become `idle`.
+When a pure handler of a target that got `changed` from a task result throws, the update subsystem SHALL hold the fault as for each other input. The writes of the task result SHALL stay, `writes` of the part `update` SHALL hold the writes of the result, and the entry of the task component SHALL become `idle`. A `changed` that `missed` keeps SHALL start a new path with the target only at the resume.
 
 #### Scenario: The handler of the target throws
 

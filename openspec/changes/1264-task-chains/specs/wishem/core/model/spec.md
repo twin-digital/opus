@@ -42,9 +42,14 @@ The validation SHALL give one warning for each group of components whose `compon
 
 ### Requirement: The cycle check of a large model is linear
 
-The cycle check SHALL visit each component and each `component` reference a fixed number of times, and SHALL use no recursion that grows with the length of a chain.
+The validation SHALL look up the target of each `component` reference in one map of the component IDs, SHALL visit each component and each `component` reference a fixed number of times for the reference check and the cycle check, and SHALL use no recursion that grows with the length of a chain.
 
 #### Scenario: A ring of 20000 components
 
 - **WHEN** a model has 20000 entities with one component each, and each `next` refers to the next component, and the last to the first
-- **THEN** the validation gives one warning of a cycle, throws no `RangeError`, and the cycle check ends in the time limit of the test
+- **THEN** the validation gives one warning of a cycle, throws no `RangeError`, and ends in the time limit of the test
+
+#### Scenario: The time grows with the size
+
+- **WHEN** the validation runs for a ring of 5000 and for a ring of 20000 components
+- **THEN** the time for 20000 is at most 12 times the time for 5000
