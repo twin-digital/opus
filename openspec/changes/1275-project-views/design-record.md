@@ -14,7 +14,7 @@ The outline (`/workspace/.agent/wishem/reports/1275/plan/1275-outline.txt`) has 
 
 - The installed workbench (`wishem workbench`) passes no `--views` (`workbench-archive/src/launcher/workbench.ts`), so a project of `wishem new` has no workbench views folder. To give it `workbench/views/` is a later change of `workbench-archive` (a new issue is proposed in the report).
 - The error state of a product view on the stage. A product view that throws on the stage still removes the page, as on `main`. A follow-up issue is proposed in the report.
-- An import of the components of the page from a project view (see "#951" below).
+- An import of the components of the page from a project view. A project view cannot import a catalog component. The import path waits for the owner answer in Question #1278. The answer goes into #1275 if its apply has not started, else into #951.
 - The product page of a product build.
 
 ## Alternatives
@@ -37,18 +37,18 @@ The outline (`/workspace/.agent/wishem/reports/1275/plan/1275-outline.txt`) has 
 
 ## How #949, #951, and #1268 put a view in `--views`
 
-- **#949** (`949-task-runner`, apply): step 3 of its test guide runs `start.ts` with no `--views`, so the React view of `Generator` is on no page. After this change, step 3 needs `--views <fixture>/workbench/views`, and the fixture needs `workbench/views/Generator.{tsx,view.json}` (a view that imports only `react`). Its automated test goes through the link and needs no change. Step 8.3 of its tasks (the steps by hand) needs the option. This change does not change the plan of #949; the report gives the need.
-- **#951** (`951-task-status`, plan final): step 2 already passes `--views /tmp/t951/workbench/views`, and `Shot` is a product view of the stage. The view `Generator` imports `TaskStatus` "from the source folder of the page". A project view in `/tmp/t951/` cannot import `workbench-app/src/components/`: no relative path reaches it, the checker gives a project folder no import root (spec "The folders of the workbench that the tool server gets"), and no package exports the page. The report gives the need and a recommendation.
+- **#949** (`949-task-runner`, apply): step 3 of its test guide runs `start.ts` with no `--views`, so the React view of `Generator` is on no page. Step 8 also clicks the button of the product view `Shot` on the stage. After this change, step 3 (and step 8.3 of its tasks, the steps by hand) needs `--views <fixture>/workbench/views --product-views <fixture>/product/views`, and the fixture needs `workbench/views/Generator.{tsx,view.json}` (a view that imports only `react`). Its automated test goes through the link and needs no change. This change does not change the plan of #949; the report gives the need.
+- **#951** (`951-task-status`, plan final): step 2 already passes `--views /tmp/t951/workbench/views`, and `Shot` is a product view of the stage. The view `Generator` imports `TaskStatus` "from the source folder of the page". A project view in `/tmp/t951/` cannot import `workbench-app/src/components/`: no relative path reaches it, the checker gives a project folder no import root (spec "The folders of the workbench that the tool server gets"), and no package exports the page. Question #1278 holds the decision.
 - **#1268**: uses the views of #951.
 
 ## Other work that changes nearby files
 
 - #949 (apply): `scripts/start.ts`, `workbench-app/README.md`, the architecture document (`render.mjs`, `README.md`). Either order; the second rebases.
-- #950 (apply, Settings panel): `scripts/start.ts` (`onStart` and the routes), `src/Page.tsx`, `scripts/e2e-server.ts`, `playwright.config.ts`, `docs/flow/ports.md` (4206), the style guide (`Components.tsx`, `tests/style-guide.spec.ts`), the component diagram of the page. The second to merge rebases and takes the screenshots again.
+- #950 (`origin/950-secrets`, Settings panel): adds the start line `wishem: secret store at <file>` and changes the exact-line checks of `src/start.test.ts`, `src/start.guide.test.ts`, and `src/start.scripts.child.test.ts`. The second to merge keeps both start lines and fixes the Examples of the other: the Example lines of design.md change when #950 merges first. It also changes `scripts/start.ts` (`onStart` and the routes), `src/Page.tsx`, `scripts/e2e-server.ts`, `playwright.config.ts`, `docs/flow/ports.md` (4206), the style guide (`Components.tsx`, `tests/style-guide.spec.ts`), the component diagram of the page. The second to merge rebases and takes the screenshots again.
 - #951 (plan final): `scripts/e2e-server.ts` (mode `--tasks`, 4208), `playwright.config.ts`, `.gitignore`, `tests/style-guide.spec.ts` (group `tasks`), `Components.tsx`, `docs/flow/ports.md`, `workbench-app/README.md`.
 - #971 (finish): `scripts/e2e-server.ts` (4204), `docs/flow/ports.md`, `render.mjs`, the README of `workbench-app`.
 - #973 (final review): `scripts/e2e-server.ts` (4205), `playwright.config.ts`, `.gitignore`, `docs/flow/ports.md`, `render.mjs`, the architecture README.
-- #1264 (plan final): no shared file of the page found.
+- #1264 (`origin/1264-task-chains`): changes `docs/architecture/render.mjs` and adds `src/start.chains.guide.test.ts` (it reads the start lines too). The second to merge rebases.
 
 ## Open bugs
 

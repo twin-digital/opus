@@ -15,7 +15,7 @@ The workbench page draws only the views of `src/views/` of `workbench-app`. The 
 - The page loads each view of the list, and adds it to the table of views. A view of the project replaces the built-in view of the same component type.
 - A saved change to a view of the project shows on the page with no restart. A new view and a removed view show after a page load that the server starts.
 - A view with an error shows an error state at the place of each of its components. The other views continue to work. This applies to each view of the page: a view of the project and a built-in view of `src/views/`.
-- The new catalog component `ViewError` shows the error state. The style guide shows it.
+- The new catalog component `ViewError` shows the error state. The style guide shows it. One hidden status element of the page says each new failure to a screen reader.
 - The `start` script prints `wishem: workbench views <path>` for a `--views` folder of a project.
 - The e2e servers give the workbench an empty views folder in place of a copy of `src/views/`, because a copy of `AppBar.tsx` cannot import the page outside the package.
 - A new e2e mode `--project-views` (port 4207) and Playwright specs do the test guide in a browser.

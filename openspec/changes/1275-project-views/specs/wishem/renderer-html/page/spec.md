@@ -22,12 +22,17 @@ When a view of the project and a built-in view of `src/views/` have the same com
 
 ### Requirement: A view that throws shows an error state
 
-When a view throws while it draws, the page SHALL show `ViewError` with the file of the view and the message in the place of that component, SHALL write one error line to the browser console, and SHALL draw each other component. This SHALL apply to a view of a project and to a built-in view.
+When a view throws while it draws, the page SHALL show `ViewError` with the file of the view and the message in the place of that component, SHALL write one `wishem:` error line to the browser console for each view file and message, and SHALL draw each other component. This SHALL apply to a view of a project and to a built-in view.
 
 #### Scenario: A view of the project throws
 
 - **WHEN** `Note.tsx` throws `The note is broken.` while it draws
 - **THEN** the place of the `Note` component shows `The view Note.tsx cannot be drawn.` and `The note is broken.`, and the app bar still shows and still sends a rename of the title
+
+#### Scenario: A view that stays broken
+
+- **WHEN** `Note.tsx` throws at each draw, and a person renames the title in the app bar three times
+- **THEN** the console has one `wishem:` error line for `Note.tsx` and that message, and no second line
 
 #### Scenario: A built-in view throws
 
@@ -66,3 +71,12 @@ The page SHALL draw a view again in the place of its error state when its view f
 
 - **WHEN** a view throws for an empty text, and a person sets the text of its component in the product panel
 - **THEN** the page draws the view with the new text
+
+### Requirement: The page announces a view that cannot be drawn
+
+The page SHALL have one hidden element with `role="status"` that says `The view <file> cannot be drawn.` once for each new failure of a view, with the file of the view. `ViewError` SHALL have no live region.
+
+#### Scenario: A render error after a save
+
+- **WHEN** a person saves a `Note.tsx` that throws while the page shows the view `Note`
+- **THEN** the status element says `The view Note.tsx cannot be drawn.` once, and it says nothing more while the view stays broken
