@@ -1,5 +1,6 @@
 ---
 '@thrashplay/wishem': patch
+'@thrashplay/wishem-agent': patch
 '@thrashplay/wishem-command': patch
 '@thrashplay/wishem-docs-check': patch
 '@thrashplay/wishem-pixi-page': patch
