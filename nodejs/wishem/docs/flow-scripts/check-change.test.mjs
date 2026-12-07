@@ -1,16 +1,18 @@
 // Usage: node --test check-change.test.mjs
 import assert from 'node:assert/strict'
+import { createHash } from 'node:crypto'
 import {
   existsSync,
   mkdirSync,
   mkdtempSync,
   readFileSync,
   readdirSync,
+  realpathSync,
   rmSync,
   utimesSync,
   writeFileSync,
 } from 'node:fs'
-import { tmpdir } from 'node:os'
+import { hostname, tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { after, test } from 'node:test'
 import { spawn, spawnSync } from 'node:child_process'
@@ -1326,14 +1328,20 @@ const until = async (check) => {
   assert.ok(check(), 'the condition did not become true')
 }
 
-/** Makes a git repository with one package. The fake pnpm stays alive while the file `hold` exists. */
-const makeRealWorld = () => {
+/**
+ * Makes a git repository with one package. The fake pnpm stays alive in the task `holdTask` while the file `hold`
+ * exists. The fake docker records each call.
+ */
+const makeRealWorld = ({ holdTask = 'build', extraEnv = {} } = {}) => {
   const dir = mkdtempSync(join(tmpdir(), 'check-change-real-'))
   const root = join(dir, 'repo')
   mkdirSync(join(root, 'p', 'a'), { recursive: true })
   mkdirSync(join(dir, 'bin'))
   writeFileSync(join(root, 'pnpm-workspace.yaml'), 'packages:\n  - p/*\n')
-  writeFileSync(join(root, 'p', 'a', 'package.json'), JSON.stringify({ name: '@t/a', scripts: { build: 'x' } }))
+  const scripts = { build: 'x', 'test:ui': 'x' }
+  writeFileSync(join(root, 'p', 'a', 'package.json'), JSON.stringify({ name: '@t/a', scripts }))
+  const dockerLog = join(dir, 'docker-log')
+  writeFileSync(join(dir, 'bin', 'docker'), `#!/bin/sh\necho "$@" >> '${dockerLog}'\n`, { mode: 0o755 })
   const hold = join(dir, 'hold')
   const held = join(dir, 'held')
   const overlap = join(dir, 'overlap')
@@ -1343,7 +1351,7 @@ const makeRealWorld = () => {
     join(dir, 'bin', 'pnpm'),
     `#!/usr/bin/env node
 const fs = require('node:fs')
-if (fs.existsSync(${JSON.stringify(hold)})) {
+if (fs.existsSync(${JSON.stringify(hold)}) && process.argv.includes(${JSON.stringify(holdTask)})) {
   for (const signal of ['SIGHUP', 'SIGINT', 'SIGTERM'])
     process.on(signal, () => {
       fs.appendFileSync(${JSON.stringify(got)}, signal + '\\n')
@@ -1367,6 +1375,7 @@ if (fs.existsSync(${JSON.stringify(hold)})) {
     WISHEM_STATE_DIR: join(dir, 'state'),
     WISHEM_LOCK_DIR: dir,
     WISHEM_RECEIPTS_DIR: join(dir, 'receipts'),
+    ...extraEnv,
   })
   for (const args of [
     ['init', '-q'],
@@ -1375,7 +1384,7 @@ if (fs.existsSync(${JSON.stringify(hold)})) {
   ])
     assert.equal(spawnSync('git', args, { cwd: root, env }).status, 0)
   const start = () => {
-    const child = spawn(process.execPath, [SCRIPT, 'run', '--packages', '@t/a'], { cwd: root, env })
+    const child = spawn(process.execPath, [SCRIPT, 'run', '--ui', '--packages', '@t/a'], { cwd: root, env })
     startedPids.push(child.pid)
     let output = ''
     child.stdout.on('data', (data) => (output += data))
@@ -1394,8 +1403,34 @@ if (fs.existsSync(${JSON.stringify(hold)})) {
     const name = readdirSync(join(dir, 'receipts')).find((file) => file.endsWith('.json'))
     return JSON.parse(readFileSync(join(dir, 'receipts', name), 'utf8'))
   }
-  return { dir, hold, got, overlap, start, holdPoint, receipt }
+  const dockerCalls = () => (existsSync(dockerLog) ? readFileSync(dockerLog, 'utf8').trim().split('\n') : [])
+  const hash = createHash('sha1')
+    .update(`${hostname()}:${join(realpathSync(root), 'p', 'a')}`)
+    .digest('hex')
+  const removal = `rm -f wishem-playwright-${hash.slice(0, 8)}`
+  return { dir, hold, got, overlap, start, holdPoint, receipt, dockerCalls, removal }
 }
+
+for (const signal of ['SIGINT', 'SIGTERM']) {
+  test(`${signal} of run in a ui part removes only the browser container of the package folder`, async () => {
+    const world = makeRealWorld({ holdTask: 'test:ui' })
+    const run = world.start()
+    await world.holdPoint()
+    assert.deepEqual(world.dockerCalls(), [])
+    run.child.kill(signal)
+    await run.ended
+    assert.deepEqual(world.dockerCalls(), [world.removal])
+    cleanup(world)
+  })
+}
+
+test('a ui part that the time limit cuts has its browser container removed', async () => {
+  const world = makeRealWorld({ holdTask: 'test:ui', extraEnv: { WISHEM_HEAVY_TIMEOUT_MS: '3000' } })
+  const run = world.start()
+  assert.deepEqual(await run.ended, { code: 1, signal: null })
+  assert.deepEqual(world.dockerCalls(), [world.removal])
+  cleanup(world)
+})
 
 for (const [signal, code] of [
   ['SIGHUP', 129],
@@ -1413,6 +1448,7 @@ for (const [signal, code] of [
     const output = await run.done
     assert.match(output, new RegExp(`CHECK STOPPED by ${signal}: the part build was not run`))
     assert.deepEqual(world.receipt().parts, [])
+    assert.deepEqual(world.dockerCalls(), [])
     cleanup(world)
   })
 }

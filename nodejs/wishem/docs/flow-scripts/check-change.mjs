@@ -24,7 +24,7 @@ import {
   unlinkSync,
   writeFileSync,
 } from 'node:fs'
-import { homedir } from 'node:os'
+import { homedir, hostname } from 'node:os'
 import { dirname, join, relative } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { failureLines } from './failure-lines.mjs'
@@ -749,6 +749,9 @@ const runParts = async ({ io, options, plan, found, packages, commit, tree, key,
       if (result.status !== 75 || io.stopSignal?.()) break
     }
     const signal = io.stopSignal?.()
+    // turbo ends a stopped task without the cleanup of browser-server.
+    if (item.kind === 'ui' && (signal || result?.status === 124))
+      io.removeBrowser?.(join(io.root, packages.get(item.package).dir))
     if (signal) {
       state.stopped = true
       state.signal = signal
@@ -1077,6 +1080,16 @@ const endOrphans = async (root) => {
   return true
 }
 
+/** Removes the browser container of the package folder. browser-server gives the same name. */
+const removeBrowser = (packageDir) => {
+  const hash = createHash('sha1').update(`${hostname()}:${packageDir}`).digest('hex')
+  const name = `wishem-playwright-${hash.slice(0, 8)}`
+  const result = spawnSync('docker', ['rm', '-f', name], { encoding: 'utf8', timeout: 30_000 })
+  // A computer with no docker command has no container.
+  if (result.status === 0 || result.error?.code === 'ENOENT' || /No such container/.test(result.stderr)) return
+  console.log(`CHECK: could not remove the browser container ${name}. Run: docker rm -f ${name}`)
+}
+
 /** Makes `exec` and `stopSignal`: a signal to this process sends SIGTERM to the heavy.mjs of the running part. */
 const realRunner = (root) => {
   const mark = `${process.pid}:${root}`
@@ -1086,7 +1099,6 @@ const realRunner = (root) => {
   for (const signal of Object.keys(SIGNALS)) {
     process.on(signal, () => {
       received ??= signal
-      // On SIGINT, the browser server ends without the removal of its container.
       child?.kill('SIGTERM')
       killTimer ??= setTimeout(
         () =>
@@ -1140,6 +1152,7 @@ if (process.argv[1] !== undefined && import.meta.url === pathToFileURL(process.a
     git: realGit(root),
     ...realRunner(root),
     endOrphans: () => endOrphans(root),
+    removeBrowser,
     nodeVersion,
     nodeFolder,
     now: () => Date.now(),
