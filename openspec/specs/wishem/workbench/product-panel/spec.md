@@ -64,7 +64,7 @@ When no entity is selected, the inspector SHALL show the zero state with the tex
 
 ### Requirement: Each field type has its control
 
-A row SHALL show a control for the type of its field. A `string` field SHALL have a text field, and a `number` field one with the number in decimal form. A `boolean` field SHALL have a check box. A `reference` field SHALL have a select of the entities of the model of the panel, with the name and the short ID of each. A `reference-list` field SHALL have the list control. A `component` field SHALL have a select of the components, and an `asset` field one of the assets, that meet its requirement.
+A row SHALL show a control for the type of its field. A `string` field SHALL have a text field (see "A string with line breaks keeps them"), and a `number` field one with the number in decimal form. A `boolean` field SHALL have a check box. A `reference` field SHALL have a select of the entities of the model of the panel, with the name and the short ID of each. A `reference-list` field SHALL have the list control. A `component` field SHALL have a select of the components, and an `asset` field one of the assets, that meet its requirement.
 
 #### Scenario: A reference field
 
@@ -85,6 +85,20 @@ A row SHALL show a control for the type of its field. A `string` field SHALL hav
 
 - **WHEN** the selected entity has an `asset` field, and the model has two assets that meet its requirement
 - **THEN** the row of the field shows a select of the assets that meet the requirement of the field, with two options, and the option of the asset that the field names is selected
+
+### Requirement: A string with line breaks keeps them
+
+When the value of a text field has a line break, the text field SHALL be the catalog text area, and SHALL show each line. Shift+Enter in the text area SHALL add a line break. A commit SHALL keep each line break that the designer did not remove, as LF or as CR LF as the value has it. The row SHALL keep the text area while it shows the same component. While a text field of one line holds text that the designer did not commit, the row SHALL NOT replace that field.
+
+#### Scenario: An edit of one character
+
+- **WHEN** a `string` field holds `abc`, a line break, and `def`, and the designer changes `e` to `X` and presses Enter
+- **THEN** the page sends one `set-field` input with `abc`, a line break, and `dXf`
+
+#### Scenario: A new line
+
+- **WHEN** the designer presses Shift+Enter in the text area
+- **THEN** the text area gets a line break, and the page sends no input
 
 ### Requirement: A commit sends one set-field input to the product
 

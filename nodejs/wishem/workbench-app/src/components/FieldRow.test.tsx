@@ -93,6 +93,116 @@ describe('FieldRow', () => {
     })
   }
 
+  describe('a string with line breaks', () => {
+    const notes: FieldDefinition = { id: 'f_notes', label: 'notes', type: 'string' }
+    const lines = 'abc\ndef\nghi'
+    const area = () => container.querySelector('textarea')
+    const typeArea = (value: string) => {
+      act(() => {
+        const element = area()
+        if (element) {
+          Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value')?.set?.call(element, value)
+          element.dispatchEvent(new Event('input', { bubbles: true }))
+        }
+      })
+    }
+    const pressArea = (key: string, shiftKey = false) => {
+      const event = new KeyboardEvent('keydown', { key, shiftKey, bubbles: true, cancelable: true })
+      act(() => {
+        area()?.dispatchEvent(event)
+      })
+      return event
+    }
+
+    it('shows the value in a text area named by the label', () => {
+      draw({ field: notes, value: lines, onChange: accept })
+      expect(area()?.value).toBe(lines)
+      expect(area()?.labels[0]?.textContent).toBe('notes')
+      expect(text()).toBeNull()
+    })
+
+    it('commits an edit of one character with Enter and keeps each line break', async () => {
+      const onChange = vi.fn(accept)
+      draw({ field: notes, value: lines, onChange })
+      typeArea('abc\ndXf\nghi')
+      expect(pressArea('Enter').defaultPrevented).toBe(true)
+      await flush()
+      expect(onChange).toHaveBeenCalledExactlyOnceWith('abc\ndXf\nghi')
+    })
+
+    it('commits when the focus leaves the text area', async () => {
+      const onChange = vi.fn(accept)
+      draw({ field: notes, value: lines, onChange })
+      act(() => {
+        area()?.focus()
+      })
+      typeArea('abc\ndXf\nghi')
+      act(() => {
+        area()?.blur()
+      })
+      await flush()
+      expect(onChange).toHaveBeenCalledExactlyOnceWith('abc\ndXf\nghi')
+    })
+
+    it('leaves Shift+Enter to the text area and sends nothing', () => {
+      const onChange = vi.fn(accept)
+      draw({ field: notes, value: lines, onChange })
+      typeArea(`${lines}\n`)
+      expect(pressArea('Enter', true).defaultPrevented).toBe(false)
+      expect(onChange).not.toHaveBeenCalled()
+    })
+
+    it('restores the value with Escape', () => {
+      const onChange = vi.fn(accept)
+      draw({ field: notes, value: lines, onChange })
+      typeArea('x')
+      pressArea('Escape')
+      expect(area()?.value).toBe(lines)
+      expect(onChange).not.toHaveBeenCalled()
+    })
+
+    it('keeps CR LF line breaks', async () => {
+      const onChange = vi.fn(accept)
+      draw({ field: notes, value: 'abc\r\ndef', onChange })
+      typeArea('abc\ndXf')
+      pressArea('Enter')
+      await flush()
+      expect(onChange).toHaveBeenCalledExactlyOnceWith('abc\r\ndXf')
+    })
+
+    it('sends nothing for CR LF text that is equal to the value', () => {
+      const onChange = vi.fn(accept)
+      draw({ field: notes, value: 'abc\r\ndef', onChange })
+      typeArea('abc\ndeX')
+      typeArea('abc\ndef')
+      pressArea('Enter')
+      expect(onChange).not.toHaveBeenCalled()
+    })
+
+    it('keeps the same text area after the value loses its line breaks', () => {
+      draw({ field: notes, value: lines, onChange: accept })
+      const first = area()
+      draw({ field: notes, value: 'abc', onChange: accept })
+      expect(area()).toBe(first)
+      expect(area()?.value).toBe('abc')
+    })
+
+    it('changes to a text area when the value gets a line break', () => {
+      draw({ field: notes, value: 'abc', onChange: accept })
+      draw({ field: notes, value: lines, onChange: accept })
+      expect(area()?.value).toBe(lines)
+    })
+
+    it('does not replace the control that holds an uncommitted text', () => {
+      draw({ field: notes, value: 'abc', onChange: accept })
+      type('abcd')
+      draw({ field: notes, value: lines, onChange: accept })
+      expect(text()?.value).toBe('abcd')
+      press('Escape')
+      expect(area()?.value).toBe(lines)
+    })
+  })
+
   describe('controls', () => {
     it('shows the label, the mono type, and a text field named by the label for a number', () => {
       draw({ field: count, value: 0, onChange: accept })

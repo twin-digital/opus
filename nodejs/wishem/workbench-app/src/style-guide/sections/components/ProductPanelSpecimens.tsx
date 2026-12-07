@@ -264,6 +264,9 @@ export const ProductPanelSpecimens = () => (
     <Specimen label='Field row, string'>
       <FieldRow field={field('color', 'string')} value='#1d4ed8' onChange={keep} onClear={keep} />
     </Specimen>
+    <Specimen label='Field row, string, many lines'>
+      <FieldRow field={field('notes', 'string')} value={'#####\n#...#\n#.@.#\n#####'} onChange={keep} onClear={keep} />
+    </Specimen>
     <Specimen label='Field row, number'>
       <FieldRow field={field('count', 'number')} value={0} onChange={keep} onClear={keep} />
     </Specimen>

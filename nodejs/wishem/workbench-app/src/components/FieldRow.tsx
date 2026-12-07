@@ -1,5 +1,5 @@
 import { Fragment, useEffect, useId, useLayoutEffect, useRef, useState, type KeyboardEvent } from 'react'
-import { Button, Thumbnail } from '@thrashplay/wishem-ui'
+import { Button, TextArea, Thumbnail } from '@thrashplay/wishem-ui'
 import type { AssetOption } from './asset-list-field.js'
 import { shortId } from './entity-name.js'
 import { LIST_LIMIT, shownItems } from './list-limit.js'
@@ -93,6 +93,12 @@ const noBytes = (): string => {
 /** The text of a scalar value; a list has no text. */
 const textOf = (value: FieldValue): string => (typeof value === 'object' ? '' : String(value))
 
+const hasLineBreak = (value: unknown) => typeof value === 'string' && /[\r\n]/.test(value)
+
+/** A text area gives LF line breaks only. This restores the CR LF line breaks of the value. */
+const withLineBreaksOf = (value: FieldValue | undefined, text: string) =>
+  typeof value === 'string' && value.includes('\r\n') ? text.replace(/\r?\n/g, '\r\n') : text
+
 /** The name and the short ID of an option text such as `Card · e_2a3b4c5d`. */
 const splitText = (text: string) => {
   const cut = text.lastIndexOf(' · ')
@@ -141,6 +147,12 @@ export const FieldRow = ({
   const clearButton = useRef<HTMLButtonElement>(null)
   const [showAll, setShowAll] = useState(initialShowAll ?? false)
   const clearFocus = useRef(false)
+  // A one-line input removes line breaks. The row keeps the text area, so the focus stays.
+  const [multiline, setMultiline] = useState(() => hasLineBreak(value) || hasLineBreak(initial?.draft))
+  // An uncommitted text keeps its control.
+  if (!multiline && draft === undefined && hasLineBreak(value)) {
+    setMultiline(true)
+  }
 
   useEffect(() => {
     mounted.current = true
@@ -230,11 +242,12 @@ export const FieldRow = ({
       send(number)
       return
     }
-    if (text === (value === undefined ? '' : textOf(value))) {
+    const next = withLineBreaksOf(value, text)
+    if (next === (value === undefined ? '' : textOf(value))) {
       end()
       return
     }
-    send(text)
+    send(next)
   }
 
   const commitChoice = (next: FieldValue) => {
@@ -334,8 +347,9 @@ export const FieldRow = ({
     : value === undefined ? ''
     : textOf(value)
 
-  const onKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
-    if (event.key === 'Enter' && !event.nativeEvent.isComposing) {
+  const onKeyDown = (event: KeyboardEvent<HTMLInputElement | HTMLTextAreaElement>) => {
+    // Shift+Enter makes a line break in a text area.
+    if (event.key === 'Enter' && !(multiline && event.shiftKey) && !event.nativeEvent.isComposing) {
       event.preventDefault()
       if (typeof draft === 'string') {
         commitText(draft)
@@ -648,6 +662,24 @@ export const FieldRow = ({
         ))}
       </select>
     )
+  } else if (multiline) {
+    control = (
+      <div className='min-w-0 flex-1'>
+        <TextArea
+          id={id}
+          rows={Math.min(Math.max(shownText.split('\n').length, 2), 12)}
+          value={shownText}
+          disabled={!onChange}
+          readOnly={saving}
+          aria-busy={busy}
+          onChange={(event) => {
+            setDraft(event.target.value)
+          }}
+          onKeyDown={onKeyDown}
+          onBlur={onBlur}
+        />
+      </div>
+    )
   } else {
     control = (
       <input
@@ -681,7 +713,7 @@ export const FieldRow = ({
         </label>
         <span className='font-mono text-label font-medium text-fg-muted uppercase'>{field.type}</span>
         <div
-          className={`col-span-2 flex min-w-0 gap-3 @lg:col-span-1 ${isList || isImages ? 'items-start' : 'items-center'}`}
+          className={`col-span-2 flex min-w-0 gap-3 @lg:col-span-1 ${isList || isImages || multiline ? 'items-start' : 'items-center'}`}
         >
           {control}
           <span className='shrink-0'>
