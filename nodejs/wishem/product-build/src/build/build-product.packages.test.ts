@@ -130,7 +130,10 @@ const running = async (
 const countOf = (link: Awaited<ReturnType<typeof openLink>>) =>
   Number(new RegExp(`"${COUNT_FIELD}":(\\d+)`).exec(JSON.stringify(link.ports.viewer.read().store))?.[1] ?? 0)
 
-/** Gives the counts that the port shows, in order, when it has shown `length` distinct counts. */
+/**
+ * Gives the first `length` distinct counts that the port shows, in order.
+ * The subscription ends at `length` counts, so later ticks do not change the result.
+ */
 const countsOf = (link: Awaited<ReturnType<typeof openLink>>, length: number): Promise<number[]> =>
   new Promise<number[]>((done, fail) => {
     const counts: number[] = []
@@ -138,16 +141,20 @@ const countsOf = (link: Awaited<ReturnType<typeof openLink>>, length: number): P
       fail(new Error(`no ${length} counts, only ${counts.join(', ')}`))
     }, WAIT_MS)
     const see = () => {
+      if (counts.length >= length) {
+        return
+      }
       const count = countOf(link)
       if (counts.at(-1) !== count) {
         counts.push(count)
       }
       if (counts.length >= length) {
         clearTimeout(timer)
+        unsubscribe()
         done(counts)
       }
     }
-    link.ports.viewer.subscribe(see)
+    const unsubscribe = link.ports.viewer.subscribe(see)
     see()
   })
 

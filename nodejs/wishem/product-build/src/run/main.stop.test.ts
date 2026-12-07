@@ -27,6 +27,8 @@ const TEST_MS = 15_000
 const SLOW_TEST_MS = 25_000
 // The signal of run.mjs follows the death of the construct process by this time. The wait of run.mjs is 10 times longer.
 const LATE_SIGNAL_MS = 50
+// The exit limit of a stop before the link line. The hold of the preload is 10 seconds, so an exit in this time did not wait for it.
+const HOLD_EXIT_MS = 8000
 
 let build: RunBuild
 
@@ -61,18 +63,16 @@ describe('run.mjs of a real build: the stop', () => {
 
   it('ends with exit code 0 and a free port for SIGTERM before the link line', { timeout: TEST_MS }, async () => {
     const port = await freePort()
-    const started = runProduct(build.folder, ['--port', String(port)], { preload: HOLD_LISTEN })
+    const started = runProduct(build.folder, ['--port', String(port)], { preload: HOLD_LISTEN, exitMs: HOLD_EXIT_MS })
     await until(
       () => started.output().includes('wishem: product fixture'),
       () => started.output(),
     )
 
     expect(linkOf(started.output())).toBeUndefined()
-    const signalled = Date.now()
     started.child.kill('SIGTERM')
 
     expect(await started.exit).toBe(0)
-    expect(Date.now() - signalled).toBeLessThan(5000)
     expect(await isFree(port)).toBe(true)
     expect(groupAlive(started)).toBe(false)
   })
@@ -81,17 +81,15 @@ describe('run.mjs of a real build: the stop', () => {
     'ends with exit code 0 for Ctrl+C before the link line, with no wait for the hold',
     { timeout: TEST_MS },
     async () => {
-      const started = runProduct(build.folder, ['--port', '0'], { preload: HOLD_LISTEN })
+      const started = runProduct(build.folder, ['--port', '0'], { preload: HOLD_LISTEN, exitMs: HOLD_EXIT_MS })
       await until(
         () => started.output().includes('wishem: product fixture'),
         () => started.output(),
       )
-      const signalled = Date.now()
 
       started.signalGroup('SIGINT')
 
       expect(await started.exit).toBe(0)
-      expect(Date.now() - signalled).toBeLessThan(5000)
       expect(groupAlive(started)).toBe(false)
     },
   )

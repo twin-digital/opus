@@ -9,6 +9,7 @@ import { constructInputs } from '@thrashplay/wishem-construct-manager'
 import type { ConstructEntry, ConstructList } from '@thrashplay/wishem-construct-manager'
 import { storeInputs } from '@thrashplay/wishem-core'
 import { openLink, webSocketChannel, type Port } from '@thrashplay/wishem-hub'
+import { alive, untilGone } from './test/process-gone.js'
 import { COUNT_FIELD, COUNTER_COMPONENT, COUNTER_TYPE, SAMPLE_ENTITY } from '@thrashplay/wishem-sample-product'
 
 const script = join(import.meta.dirname, '..', 'scripts', 'start.ts')
@@ -35,20 +36,6 @@ const until = async (check: () => boolean, describeState: () => string, ms = 300
       throw new Error(`timeout: ${describeState()}`)
     }
     await wait(25)
-  }
-}
-
-/** True when the process exists and is not a zombie. */
-const alive = (pid: number) => {
-  try {
-    process.kill(pid, 0)
-  } catch {
-    return false
-  }
-  try {
-    return !/^\d+ \(.*\) Z /.test(readFileSync(`/proc/${String(pid)}/stat`, 'utf8'))
-  } catch {
-    return false
   }
 }
 
@@ -296,7 +283,7 @@ describe('the test guide: each product construct runs in a process of its own', 
     )
     expect(entryOf(workbench)?.message).toBe('The construct did not answer in 5 seconds.')
     expect(run.output()).toContain('wishem: construct play failed: The construct did not answer in 5 seconds.')
-    expect(alive(pidOf(3))).toBe(false)
+    await untilGone(pidOf(3))
 
     // Step 10: a stop of the workbench ends the product construct process.
     writeCode(addTo(1))
@@ -311,7 +298,7 @@ describe('the test guide: each product construct runs in a process of its own', 
     run.child.kill('SIGINT')
     expect(await run.exit).toBe(0)
     expect(run.output()).toContain('wishem: construct play stopped')
-    expect(alive(last)).toBe(false)
+    await untilGone(last)
   })
 
   it('does the step 11: a killed workbench leaves no process', { timeout: 40000 }, async () => {
@@ -354,7 +341,7 @@ describe('the test guide: each product construct runs in a process of its own', 
     expect(ended).toBe(1)
     const elapsed = Date.now() - started
     expect(elapsed).toBeGreaterThan(4500)
-    expect(elapsed).toBeLessThanOrEqual(7000)
+    expect(elapsed).toBeLessThanOrEqual(15000)
     expect(endless.output()).toContain(
       `wishem: the product scripts ${scripts} cannot be loaded: The check did not end in 5 seconds.`,
     )

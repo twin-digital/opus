@@ -5,7 +5,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync,
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { after, test } from 'node:test'
-import { checkQuote, cluster, formatPlaces, mergeRun, prepareRun, searchRun } from './scout.mjs'
+import { checkQuote, cluster, formatPlaces, mergeRun, prepareRun, runnerLine, searchRun } from './scout.mjs'
 
 const temps = []
 after(() => {
@@ -293,6 +293,23 @@ test('index ranks a file with an archive path last', () => {
   const rows = readFileSync(join(run, 'index-Q1.txt'), 'utf8').trim().split('\n').slice(1)
   assert.match(rows[0], /^src\/a\.ts \|/)
   assert.match(rows.at(-1), /^openspec\/changes\/archive\/old\/gamma\.md \|/)
+})
+
+test('runner gives one sonnet prompt with the run, the commit, and the subject', () => {
+  const line = runnerLine('/state/scout/1015-plan', { commit: COMMIT, subject: '1015' })
+  assert.equal(line.split('\n').length, 1)
+  assert.match(line, /^\[sonnet\] #1015 scout runner: Follow .*briefs\/runner\.txt\. /)
+  assert.match(line, new RegExp(`Run folder: /state/scout/1015-plan\\. Commit: ${COMMIT}\\. Subject: 1015\\.`))
+  assert.throws(() => runnerLine('/state/scout/x', { commit: COMMIT }), /needs --commit and --subject/)
+  assert.throws(() => runnerLine('/state/scout/x', { subject: '1015' }), /needs --commit and --subject/)
+})
+
+test('the runner brief names each step of the scout and the model of each child', () => {
+  const brief = readFileSync(join(import.meta.dirname, 'briefs', 'runner.txt'), 'utf8')
+  for (const step of ['questions.txt', 'scout.mjs prepare', 'scout.mjs search', 'scout.mjs briefs', 'scout.mjs merge'])
+    assert.ok(brief.includes(step), step)
+  assert.match(brief, /model haiku/)
+  assert.match(brief, /places=<n>/)
 })
 
 test('prepare resolves a ref to a 40-character sha and rejects a bad commit', () => {

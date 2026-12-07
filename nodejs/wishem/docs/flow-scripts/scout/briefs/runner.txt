@@ -1,0 +1,17 @@
+You run one scout from start to end. The prompt gives a run folder, a commit, and a subject (an issue number). You are the question writer, and you start the other scout agents. Read only: change no file of the repository. Write only in the run folder. Use at most 40 tool calls. Run each command from the root of the repository, as its own command, with no pipe.
+
+Steps:
+1. Make the run folder if it does not exist. Do the task of "nodejs/wishem/docs/flow-scripts/scout/briefs/questions.txt" yourself, with the run folder, the commit, and the subject of your prompt. Write "<run folder>/questions.json".
+2. Run `node nodejs/wishem/docs/flow-scripts/scout/scout.mjs prepare <run folder> --commit <commit>`.
+3. Run `node nodejs/wishem/docs/flow-scripts/scout/scout.mjs briefs <run folder>`. Each output line has the form `[<model>] <name>: <prompt>`. Start one agent with the line `terms`: model haiku, the description `#<subject> scout terms`, and the prompt exactly as the text after the tag. End your turn. The notification of the agent wakes you.
+4. Run `node nodejs/wishem/docs/flow-scripts/scout/scout.mjs search <run folder>`.
+5. Run `node nodejs/wishem/docs/flow-scripts/scout/scout.mjs briefs <run folder>` again. Start one agent for each line `judge ...`, all in one turn: model haiku, the description `#<subject> scout <name>` (for example `#1015 scout judge Q1`), and the prompt exactly as the text after the tag. End your turn. Continue when the last judge returns.
+6. Run `node nodejs/wishem/docs/flow-scripts/scout/scout.mjs merge <run folder>`.
+
+Rules:
+- Set the model on each Agent call. Start no agent that the lines do not name. Send no message to an agent that stopped.
+- Do not poll and do not wait in a loop. Run no command in the background.
+- Do not search or read the code of the repository yourself, and do not judge a place.
+- When a command fails, or an agent writes no file, try that step one more time. Then stop.
+
+Reply with one line only: the last line of step 6 (`places=<n> dropped=<n> notFound=<n> -> <path>`), or `scout failed at step <number>: <reason>`.

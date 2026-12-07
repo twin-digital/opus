@@ -54,7 +54,7 @@ const rootCannotLock = process.getuid?.() === 0
 
 const pause = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))
 
-const eventually = async (check: () => boolean | Promise<boolean>, ms = 2000) => {
+const eventually = async (check: () => boolean | Promise<boolean>, ms = 10_000) => {
   const deadline = Date.now() + ms
   while (!(await check())) {
     if (Date.now() > deadline) {
@@ -815,7 +815,7 @@ describe('the storage subsystem with a controlled watcher, reader, and writer', 
     watcher.change()
     watcher.change()
     watcher.change()
-    await pause(150)
+    await eventually(() => reads() === count + 1)
     expect(reads()).toBe(count + 1)
   })
 
@@ -881,7 +881,7 @@ describe('the storage subsystem with a controlled watcher, reader, and writer', 
     const count = reads()
     watcher.change()
     await eventually(() => reads() > count)
-    await pause(50)
+    await eventually(() => lines.filter((line) => line.includes('warning')).length === 1)
     expect(lines.filter((line) => line.includes('warning'))).toHaveLength(1)
   })
 

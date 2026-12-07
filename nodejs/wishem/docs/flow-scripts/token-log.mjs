@@ -211,6 +211,8 @@ for (const source of sources) {
       target.output += u.output_tokens ?? 0
     }
     row.models.add(call.model)
+    row.first = Math.min(row.first ?? call.time, call.time)
+    row.last = Math.max(row.last ?? call.time, call.time)
     rows.set(key, row)
   }
 }
@@ -228,6 +230,8 @@ if (asJson) {
           ...r,
           ...(by === 'agent' ? { parent } : {}),
           models: [...r.models],
+          first: new Date(r.first).toISOString(),
+          last: new Date(r.last).toISOString(),
         })),
         total,
         cumulative,

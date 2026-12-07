@@ -32,5 +32,5 @@ describe('hub source with no Node.js types', () => {
       })
 
     expect(problems).toEqual([])
-  })
+  }, 30_000) // A full program build is slow on a loaded CI runner.
 })

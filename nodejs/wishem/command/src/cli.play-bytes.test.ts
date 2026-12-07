@@ -8,7 +8,7 @@ import {
   H2,
   HOOK_TIMEOUT_MS,
   RING,
-  alive,
+  untilGone,
   bytesOf,
   connect,
   endRuns,
@@ -61,6 +61,6 @@ describe('the bytes of a product construct of the command', () => {
 
     command.close()
     expect(await stopped(run)).toBe(0)
-    expect(alive(pid)).toBe(false)
+    await untilGone(pid)
   })
 })

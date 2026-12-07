@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useId, useRef, useState } from 'react'
 import type { ComponentTypeDefinition, FieldValue, Id } from '@thrashplay/wishem-core'
 import { Button, Callout, Checkbox, ZeroState } from '@thrashplay/wishem-ui'
 import type { AssetOption } from './asset-list-field.js'
@@ -161,6 +161,7 @@ export const EntityInspector = ({
   onOpenType,
   bytesUrl,
 }: EntityInspectorProps) => {
+  const scope = useId()
   if (!entity) {
     return (
       <div className='h-32'>
@@ -183,7 +184,7 @@ export const EntityInspector = ({
                 <Button
                   variant='quiet'
                   data-type-button={id}
-                  aria-describedby={`open-type-${id}`}
+                  aria-describedby={`${scope}-open-type-${id}`}
                   onClick={() => {
                     onOpenType(id, definition.id)
                   }}
@@ -195,7 +196,7 @@ export const EntityInspector = ({
             <span className='font-mono text-label font-medium text-fg-muted uppercase'>{shortId(id)}</span>
           </legend>
           {onOpenType && (
-            <span id={`open-type-${id}`} className='sr-only'>
+            <span id={`${scope}-open-type-${id}`} className='sr-only'>
               Opens the component type panel
             </span>
           )}

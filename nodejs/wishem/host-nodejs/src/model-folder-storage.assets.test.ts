@@ -132,6 +132,9 @@ describe('the storage subsystem and the asset files', () => {
   /** Called after each commit of a model file, with the target and whether a file was placed. */
   let afterCommit: ((target: string, written: boolean) => void) | undefined
 
+  /** Called before each commit of a file, with the paths. */
+  let holdHook: ((paths: readonly string[]) => Promise<void>) | undefined
+
   const note = async (step: string) => {
     const result = validateModel((await actualRead(folder)).data)
     order.push(step)
@@ -236,6 +239,7 @@ describe('the storage subsystem and the asset files', () => {
           afterCommit?.(target, existsSync(target))
         }
       },
+      holdWrite: (paths) => holdHook?.(paths) ?? Promise.resolve(),
       ...(byteIndex ? { byteIndex: 'bytes', firstBytes } : {}),
       onAssetWrite: (write) => {
         writes.push(write)
@@ -260,6 +264,7 @@ describe('the storage subsystem and the asset files', () => {
     order.length = 0
     folders.length = 0
     afterCommit = undefined
+    holdHook = undefined
     vi.mocked(rename).mockReset()
     vi.mocked(rename).mockImplementation(actualFs.rename)
     vi.mocked(rm).mockReset()
@@ -467,8 +472,9 @@ describe('the storage subsystem and the asset files', () => {
         resolveRead()
         return result
       })
-      recordOrder(async (step) => {
-        if (step.startsWith('assets/') && read === undefined) {
+      recordOrder()
+      holdHook = async (paths) => {
+        if (paths.some((item) => item.startsWith('assets/')) && read === undefined) {
           read = new Promise<void>((resolve) => {
             resolveRead = resolve
           })
@@ -476,7 +482,7 @@ describe('the storage subsystem and the asset files', () => {
           await actualFs.rename(assetPath('notes.txt.part'), assetPath('notes.txt'))
           await read
         }
-      })
+      }
       const flicker = { id: CT_FLICKER, label: 'Flicker', fields: [] }
       const model = {
         definitions: [...store().definitions, flicker],
@@ -490,8 +496,43 @@ describe('the storage subsystem and the asset files', () => {
       expect(filesInputs()).toEqual([])
       expect(folders.every((item) => item.ok)).toBe(true)
     })
-  })
 
+    it('sends no input for a read of the folder between the asset file and state.json', async () => {
+      await start({ watch: true })
+      await addBytes(RING)
+      let read: Promise<void> | undefined
+      let resolveRead: () => void = () => undefined
+      vi.mocked(readModelFolder).mockImplementation(async (target) => {
+        const result = await actualRead(target)
+        resolveRead()
+        return result
+      })
+      recordOrder()
+      holdHook = async (paths) => {
+        if (paths.includes('state.json') && read === undefined) {
+          read = new Promise<void>((resolve) => {
+            resolveRead = resolve
+          })
+          await actualFs.writeFile(assetPath('notes.txt.part'), 'x')
+          await actualFs.rename(assetPath('notes.txt.part'), assetPath('notes.txt'))
+          await read
+        }
+      }
+      const flicker = { id: CT_FLICKER, label: 'Flicker', fields: [] }
+      const model = {
+        definitions: [...store().definitions, flicker],
+        entities: store().entities,
+        assets: [asset(A1, RING_HASH)],
+      }
+      const end = await send(inputs.replaceModel(model))
+      expect(end.written).toEqual([PATH1])
+      await storage.close()
+      expect(read).toBeDefined()
+      expect(order.indexOf(PATH1)).toBeLessThan(order.indexOf('state.json'))
+      expect(filesInputs()).toEqual([])
+      expect(folders.every((item) => item.ok)).toBe(true)
+    })
+  })
   describe('A failed write of a definition file holds the asset files', () => {
     it.skipIf(rootCannotLock)(
       'writes no asset file and no state.json while a definition cannot be written',
@@ -521,20 +562,32 @@ describe('the storage subsystem and the asset files', () => {
       await start({ withAsset: true })
       await addBytes(RING2)
       const stateBefore = await text('state.json')
-      vi.mocked(rename).mockImplementation(async (from, to) => {
-        if (path.relative(folder, String(to)).startsWith('assets/')) {
-          throw new Error('disk full')
-        }
-        await actualFs.rename(from, to)
-      })
+      holdHook = (paths) =>
+        paths.some((item) => item.startsWith('assets/')) ? Promise.reject(new Error('disk full')) : Promise.resolve()
       const end = await send(setImage(A1, RING2_HASH))
       expect(end).toEqual({ written: [], removed: [], held: false })
       expect(lines).toContain(`wishem: cannot write ${PATH1}: disk full`)
       expect(await text('state.json')).toBe(stateBefore)
       expect(await bytes(PATH1)).toEqual(RING)
     })
-  })
 
+    it.skipIf(rootCannotLock)('writes no state.json when the commit of an asset file fails', async () => {
+      await start({ withAsset: true })
+      await addBytes(RING2)
+      const stateBefore = await text('state.json')
+      holdHook = async (paths) => {
+        if (paths.some((item) => item.startsWith('assets/'))) {
+          await chmod(assetPath('assets'), 0o555)
+          locked.push(assetPath('assets'))
+        }
+      }
+      const end = await send(setImage(A1, RING2_HASH))
+      expect(end).toEqual({ written: [], removed: [], held: false })
+      expect(lines.some((line) => line.startsWith(`wishem: cannot write ${PATH1}: `))).toBe(true)
+      expect(await text('state.json')).toBe(stateBefore)
+      expect(await bytes(PATH1)).toEqual(RING)
+    })
+  })
   describe('The line for a hash with no bytes', () => {
     it('prints the line one time for two write jobs', async () => {
       await start({ withAsset: true, hidden: false })

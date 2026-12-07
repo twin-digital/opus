@@ -1,12 +1,20 @@
 // Usage: node heavy.mjs <command> [<argument>...]
-// Runs a heavy command (lint, type check, test, build) in a free slot, with `timeout 140`.
+// Runs a heavy command (lint, type check, test, build) in a free slot. After 140 seconds it sends SIGTERM to the process
+// group of the command, and after 10 more seconds SIGKILL. A run that the time limit ends exits 124.
+// Under heavy.mjs the 10 seconds apply. The 15 seconds of `CHILD_GRACE_MS` in browser-server.ts do not fire.
+// When the command ends, each process that the run started and that is still alive (also a process that left the
+// process group) gets SIGTERM, and after the same wait of 10 seconds SIGKILL. Such a process holds a port or the lock.
+// The run adds its ID to the list in the variable WISHEM_HEAVY_RUN, which a child process inherits. A nested run keeps
+// the IDs of the outer runs, so the sweep of an outer run also ends the leftovers of an inner run.
 // The number of slots is in /workspace/.agent/wishem/heavy-slots (default 2, at most 4).
 // Sets TURBO_CONCURRENCY from /workspace/.agent/wishem/turbo-concurrency (default 4, at most 8), if it is not set.
 // Waits at most 15 seconds for a free slot. Exits 75 with no run when each slot stays busy; then try again.
 // WISHEM_LOCK_DIR sets the folder of the lock files (default /tmp). Only a test sets it.
+// WISHEM_HEAVY_TIMEOUT_MS and WISHEM_HEAVY_KILL_MS set the two waits (default 140000 and 10000). Only a test sets them.
 // Each call appends one line to /workspace/.agent/wishem/heavy-log.csv.
-import { spawnSync } from 'node:child_process'
-import { appendFileSync, existsSync, mkdirSync, readFileSync } from 'node:fs'
+import { spawn } from 'node:child_process'
+import { randomBytes } from 'node:crypto'
+import { appendFileSync, existsSync, mkdirSync, readdirSync, readFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { STATE_DIR as STATE } from './state-dir.mjs'
 
@@ -50,7 +58,124 @@ const log = (slot, waitMs, runMs, exit, slots) => {
   }
 }
 
-const sleep = (ms) => Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms)
+const TIMEOUT_MS = Number.parseInt(process.env.WISHEM_HEAVY_TIMEOUT_MS ?? '', 10) || 140_000
+const KILL_MS = Number.parseInt(process.env.WISHEM_HEAVY_KILL_MS ?? '', 10) || 10_000
+const RUN_ID = randomBytes(8).toString('hex')
+const MARK_NAME = 'WISHEM_HEAVY_RUN'
+const OUTER_IDS = (process.env[MARK_NAME] ?? '').split(',').filter(Boolean)
+const MARK_VALUE = [...OUTER_IDS, RUN_ID].join(',')
+const SIGNALS = { SIGHUP: 1, SIGINT: 2, SIGTERM: 15 }
+
+/** The process IDs of the processes that carry the mark of this run, not this process. */
+const markedProcesses = () => {
+  const found = []
+  for (const name of readdirSync('/proc')) {
+    const pid = Number(name)
+    if (!Number.isInteger(pid) || pid === process.pid) continue
+    try {
+      const entry = readFileSync(`/proc/${name}/environ`, 'latin1')
+        .split('\0')
+        .find((item) => item.startsWith(`${MARK_NAME}=`))
+      if (
+        entry
+          ?.slice(MARK_NAME.length + 1)
+          .split(',')
+          .includes(RUN_ID)
+      )
+        found.push(pid)
+    } catch {
+      // The process ended, or it is not ours.
+    }
+  }
+  return found
+}
+
+const signalAll = (pids, signal) => {
+  for (const pid of pids) {
+    try {
+      process.kill(pid, signal)
+    } catch {
+      // The process ended.
+    }
+  }
+}
+
+/** The process group ID of a process, or undefined when the process ended. */
+const groupOf = (pid) => {
+  try {
+    return Number(
+      readFileSync(`/proc/${pid}/stat`, 'utf8')
+        .replace(/^.*\) /, '')
+        .split(' ')[2],
+    )
+  } catch {
+    return undefined
+  }
+}
+
+/** Ends each process of the run: SIGTERM, then SIGKILL after the wait. Skips the SIGTERM for a group that has it. */
+const endLeftovers = async (groupSignaled, group) => {
+  for (const [signal, waitMs] of [
+    ['SIGTERM', KILL_MS],
+    ['SIGKILL', Math.min(KILL_MS, 1000)],
+  ]) {
+    const pids = markedProcesses()
+    if (pids.length === 0) return
+    signalAll(signal === 'SIGTERM' && groupSignaled ? pids.filter((pid) => groupOf(pid) !== group) : pids, signal)
+    const end = Date.now() + waitMs
+    while (Date.now() < end && markedProcesses().length > 0) await delay(50)
+  }
+}
+
+const delay = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
+
+/** Runs the command in the slot, in its own process group. Gives the exit code, or BUSY. */
+const runInSlot = (slot, env) =>
+  new Promise((resolve) => {
+    const child = spawn('flock', ['-n', '-E', String(BUSY), slot, ...command], {
+      stdio: 'inherit',
+      env: { ...env, [MARK_NAME]: MARK_VALUE },
+      detached: true,
+    })
+    const signalGroup = (signal) => {
+      try {
+        process.kill(-child.pid, signal)
+      } catch {
+        // The group ended.
+      }
+    }
+    let timedOut = false
+    let received
+    let killTimer
+    const timer = setTimeout(() => {
+      timedOut = true
+      signalGroup('SIGTERM')
+      killTimer = setTimeout(() => signalGroup('SIGKILL'), KILL_MS)
+    }, TIMEOUT_MS)
+    const forwards = Object.keys(SIGNALS).map((signal) => {
+      const forward = () => {
+        received ??= signal
+        signalGroup(signal)
+        killTimer ??= setTimeout(() => signalGroup('SIGKILL'), KILL_MS)
+      }
+      process.on(signal, forward)
+      return [signal, forward]
+    })
+    const finish = async (code) => {
+      clearTimeout(timer)
+      if (code !== BUSY) await endLeftovers(timedOut || received !== undefined, child.pid)
+      clearTimeout(killTimer)
+      for (const [signal, forward] of forwards) process.off(signal, forward)
+      if (timedOut) resolve(124)
+      else if (received) resolve(128 + SIGNALS[received])
+      else resolve(code ?? 1)
+    }
+    child.on('error', (error) => {
+      console.error(`heavy: ${error.message}`)
+      void finish(1)
+    })
+    child.on('exit', (code) => void finish(code))
+  })
 
 const slots = ALL_SLOTS.slice(0, slotCount())
 const env = { ...process.env, TURBO_CONCURRENCY: process.env.TURBO_CONCURRENCY ?? turboConcurrency() }
@@ -59,19 +184,14 @@ const deadline = start + WAIT_MS
 for (;;) {
   for (const [index, slot] of slots.entries()) {
     const began = Date.now()
-    const run = spawnSync('flock', ['-n', '-E', String(BUSY), slot, 'timeout', '140', ...command], {
-      stdio: 'inherit',
-      env,
-    })
-    if (run.error) throw run.error
-    if (run.status !== BUSY) {
-      const exit = run.status ?? 1
-      log(index + 1, began - start, Date.now() - began, exit, slots.length)
-      process.exit(exit)
+    const status = await runInSlot(slot, env)
+    if (status !== BUSY) {
+      log(index + 1, began - start, Date.now() - began, status, slots.length)
+      process.exit(status)
     }
   }
   if (Date.now() >= deadline) break
-  sleep(POLL_MS)
+  await delay(POLL_MS)
 }
 log('busy', Date.now() - start, 0, 75, slots.length)
 console.error('heavy: each slot is busy. Run the same command again.')

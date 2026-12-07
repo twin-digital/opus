@@ -117,11 +117,12 @@ describe('the storage subsystem watches the asset files', () => {
   }
   /** Saves a stray file in assets/ and waits for its scan. Earlier jobs end before it. */
   const strayScan = (name: string) => scanAfter(() => save(`assets/${name}`, 'stray'))
-  const writeAfter = async (action: () => Promise<unknown>) => {
+  /** Runs the action, and waits for the first write after it that `match` accepts. */
+  const writeAfter = async (action: () => Promise<unknown>, match: (write: AssetWrite) => boolean) => {
     const count = writes.length
     await action()
-    await growth(writes, count)
-    return writes[count]
+    await until(() => writes.slice(count).some(match), 'write of the action')
+    return writes.slice(count).find(match) as AssetWrite
   }
 
   /** Writes a file in one step: a temporary file and a rename. */
@@ -330,7 +331,10 @@ describe('the storage subsystem watches the asset files', () => {
     it('watches assets/ that appears after the start', async () => {
       await start()
       await client.submit(bytesInputs.add({ hash: RING_HASH, ...bytesOf(RING) }))
-      await writeAfter(() => client.submit(inputs.addAsset(asset(A1, RING_HASH))))
+      await writeAfter(
+        () => client.submit(inputs.addAsset(asset(A1, RING_HASH))),
+        (write) => write.written.length > 0,
+      )
       expect(existsSync(assetPath(PATH1))).toBe(true)
       const scan = await scanAfter(() => save(PATH1, RING2))
       expect(scan.submitted.map((input) => input.type)).toEqual(['bytes/add', 'store/set-field'])
@@ -430,7 +434,10 @@ describe('the storage subsystem watches the asset files', () => {
   describe('A removed asset removes its file', () => {
     it('removes the file of the last asset, and warns for a later save of its name', async () => {
       await start({ assets: [[A1, RING_HASH]] })
-      const end = await writeAfter(() => client.submit(inputs.removeAsset(A1)))
+      const end = await writeAfter(
+        () => client.submit(inputs.removeAsset(A1)),
+        (write) => write.removed.length > 0,
+      )
       expect(end.removed).toEqual([PATH1])
       expect(existsSync(assetPath(PATH1))).toBe(false)
       await strayScan('zz.png')
@@ -442,7 +449,10 @@ describe('the storage subsystem watches the asset files', () => {
   describe('A removed asset file is written again', () => {
     it('writes the file from the hidden store and sends no input', async () => {
       await start({ assets: [[A1, RING_HASH]] })
-      const end = await writeAfter(() => rm(assetPath(PATH1)))
+      const end = await writeAfter(
+        () => rm(assetPath(PATH1)),
+        (write) => write.written.length > 0,
+      )
       expect(end.written).toEqual([PATH1])
       expect(await bytes(PATH1)).toEqual(RING)
       expect(filesInputs()).toEqual([])
@@ -499,7 +509,10 @@ describe('the storage subsystem watches the asset files', () => {
     it('adds the entry of a hash of the hidden store, and then writes the asset file', async () => {
       await start({ assets: [[A1, RING2_HASH]], present: { [PATH1]: RING2 }, indexed: [RING2] })
       expect(part()[RING_HASH]).toBeUndefined()
-      const end = await writeAfter(() => setState(RING_HASH))
+      const end = await writeAfter(
+        () => setState(RING_HASH),
+        (write) => write.written.length > 0,
+      )
       expect(end.written).toEqual([PATH1])
       expect(filesInputs().map((input) => input.type)).toEqual(['bytes/add', 'store/replace-model'])
       expect(filesInputs()[0].payload).toMatchObject({ hash: RING_HASH, mediaType: 'image/png' })
@@ -508,7 +521,10 @@ describe('the storage subsystem watches the asset files', () => {
 
     it('adds the entry of a hash that a new file of assets holds', async () => {
       await start({ assets: [[A1, RING_HASH]], present: { [PATH1]: RING, 'assets/extra.gif': GIF } })
-      await writeAfter(() => setState(GIF_HASH))
+      await writeAfter(
+        () => setState(GIF_HASH),
+        (write) => write.written.length > 0,
+      )
       expect(filesInputs().map((input) => input.type)).toEqual(['bytes/add', 'store/replace-model'])
       expect(part()[GIF_HASH]).toMatchObject({ mediaType: 'image/gif', width: 2, height: 3 })
       expect(existsSync(assetPath(`.wishem/blobs/${GIF_HASH}`))).toBe(true)

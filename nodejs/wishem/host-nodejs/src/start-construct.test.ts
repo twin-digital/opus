@@ -62,7 +62,7 @@ const E = 'e_c0d5e6f1-7a82-4b93-a104-5d6e7f8091a2'
 
 const pause = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))
 
-const eventually = async (check: () => boolean | Promise<boolean>, ms = 2000) => {
+const eventually = async (check: () => boolean | Promise<boolean>, ms = 10_000) => {
   const deadline = Date.now() + ms
   while (!(await check())) {
     if (Date.now() > deadline) {
@@ -644,6 +644,49 @@ describe('startConstruct with a product', () => {
     await writeFile(path.join(target, 'state.json'), JSON.stringify(stateValue))
   }
 
+  /** The order of the file events, the starts of the reads, and the idle states of the storage subsystems. */
+  let sequence = 0
+  const delivered = new Map<string, number>()
+  const readStarts = new Map<string, number[]>()
+  const lastIdle = new Map<string, number>()
+  let canaries = 0
+
+  const recordingRead: typeof actualReadModelFolder = (target) => {
+    const starts = readStarts.get(target) ?? []
+    starts.push(++sequence)
+    readStarts.set(target, starts)
+    return actualReadModelFolder(target)
+  }
+
+  const recordingWatch = ((target: string, options: unknown, listener: (event: string, name: string | null) => void) =>
+    actualWatch(target, options as { recursive: false }, (event, name) => {
+      if (typeof name === 'string') {
+        delivered.set(name, ++sequence)
+      }
+      listener(event, name)
+    })) as typeof actualWatch
+
+  /**
+   * Waits until the storage subsystems handled all file events that happened before the call. A new file in each model
+   * folder is the last event. The wait ends when a read that started after the event ended, with no job left.
+   */
+  const settled = async (...targets: { folder: string; store: 'store' | 'product' }[]) => {
+    await Promise.all(
+      targets.map(async (target) => {
+        const name = `canary-${String(++canaries)}.tmp`
+        await writeFile(path.join(target.folder, name), '')
+        await eventually(() => {
+          const arrived = delivered.get(name)
+          const start =
+            arrived === undefined ? undefined : readStarts.get(target.folder)?.find((value) => value > arrived)
+          return start !== undefined && (lastIdle.get(target.store) ?? 0) > start
+        })
+      }),
+    )
+  }
+  const WORKBENCH = () => ({ folder, store: 'store' as const })
+  const PRODUCT = () => ({ folder: productFolder, store: 'product' as const })
+
   const start = async (
     options: Partial<
       Pick<ConstructOptions, 'folder' | 'port' | 'product' | 'onWatchError' | 'wrapProduct' | 'onStorageIdle'>
@@ -655,6 +698,10 @@ describe('startConstruct with a product', () => {
       port: 0,
       log: (line) => lines.push(line),
       ...options,
+      onStorageIdle: (store) => {
+        lastIdle.set(store, ++sequence)
+        options.onStorageIdle?.(store)
+      },
     })
     return construct
   }
@@ -708,9 +755,9 @@ describe('startConstruct with a product', () => {
     construct = undefined
     vi.mocked(createHub).mockClear()
     vi.mocked(watch).mockReset()
-    vi.mocked(watch).mockImplementation(actualWatch)
+    vi.mocked(watch).mockImplementation(recordingWatch)
     vi.mocked(readModelFolder).mockReset()
-    vi.mocked(readModelFolder).mockImplementation(actualReadModelFolder)
+    vi.mocked(readModelFolder).mockImplementation(recordingRead)
     folder = await mkdtemp(path.join(tmpdir(), 'wishem-construct-'))
     productFolder = await mkdtemp(path.join(tmpdir(), 'wishem-product-'))
     await writeModel(folder, [definition], state('Wishem'))
@@ -1112,7 +1159,7 @@ describe('startConstruct with a product', () => {
       const before = part(started, 'store')
       await writeFile(productFile(), JSON.stringify(productState('5')))
       await eventually(() => count(started) === '5')
-      await pause(200)
+      await settled(WORKBENCH(), PRODUCT())
       expect(started.hub.record().map(({ type, source }) => [type, source])).toEqual([
         ['product/replace-model', PRODUCT_FILES_ID],
       ])
@@ -1123,7 +1170,7 @@ describe('startConstruct with a product', () => {
       const started = await start()
       await setCount(client(started), '7')
       await eventually(() => fileHas(productFolder, '"7"'))
-      await pause(200)
+      await settled(WORKBENCH(), PRODUCT())
       expect(JSON.parse(await readFile(path.join(folder, 'state.json'), 'utf8'))).toEqual(state('Wishem'))
     })
 
@@ -1131,7 +1178,7 @@ describe('startConstruct with a product', () => {
       const started = await start()
       await setTitle(client(started), 'Second')
       await eventually(() => fileHas(folder, 'Second'))
-      await pause(200)
+      await settled(WORKBENCH(), PRODUCT())
       expect(JSON.parse(await readFile(productFile(), 'utf8'))).toEqual(productState('0'))
     })
 
@@ -1197,11 +1244,11 @@ describe('startConstruct with a product', () => {
       const started = await start({ product: nested })
       await writeFile(path.join(folder, 'state.json'), JSON.stringify(state('By hand')))
       await eventually(() => workbenchTitle(started) === 'By hand')
-      await pause(200)
+      await settled(WORKBENCH(), { folder: nested, store: 'product' })
       expect(started.hub.record().map(({ type }) => type)).toEqual(['store/replace-model'])
       await writeFile(path.join(nested, 'state.json'), JSON.stringify(productState('4')))
       await eventually(() => count(started) === '4')
-      await pause(200)
+      await settled(WORKBENCH(), { folder: nested, store: 'product' })
       expect(started.hub.record().map(({ type }) => type)).toEqual(['store/replace-model', 'product/replace-model'])
     })
   })

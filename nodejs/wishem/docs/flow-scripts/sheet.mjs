@@ -2,12 +2,14 @@
 // Edits the lead sheet (default /workspace/.agent/wishem/lead.md, override with WISHEM_LEAD_SHEET).
 // `row` and `drop` need exactly one table row that contains <match> (else exit 1).
 // `add` appends a row to the first table. Each command sets the `Updated:` stamp (UTC) and prints the changed row.
+// A sheet above 6000 bytes gives one warning line on stderr. The exit code stays 0.
 import { readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { STATE_DIR, requireStateDir } from './state-dir.mjs'
 
 if (!process.env.WISHEM_LEAD_SHEET) requireStateDir('sheet')
 const file = process.env.WISHEM_LEAD_SHEET ?? join(STATE_DIR, 'lead.md')
+const WARN_BYTES = 6000
 const [command, first, second] = process.argv.slice(2)
 const fail = (message) => {
   console.error(`sheet: ${message}`)
@@ -51,5 +53,8 @@ if (command === 'row') {
 }
 
 const stamp = new Date().toISOString().slice(0, 16).replace('T', ' ')
-writeFileSync(file, lines.join('\n').replace(/Updated: [^.\n]*? UTC/, `Updated: ${stamp} UTC`))
+const text = lines.join('\n').replace(/Updated: [^.\n]*? UTC/, `Updated: ${stamp} UTC`)
+writeFileSync(file, text)
+const bytes = Buffer.byteLength(text)
+if (bytes > WARN_BYTES) console.error(`sheet: ${bytes} bytes (target 5000): move the done rows to the archive`)
 console.log(changed.length > 300 ? `${changed.slice(0, 300)}...` : changed)

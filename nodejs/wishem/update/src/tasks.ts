@@ -11,6 +11,8 @@ export interface TaskResultPayload {
   seq: number
   result?: Record<string, unknown>
   error?: string
+  /** The path of the entry. No value: the update subsystem uses the path of the entry. */
+  path?: readonly Id[]
 }
 
 /** The payload of `tasks/progress`. */
@@ -44,9 +46,10 @@ const isRecord = (value: unknown): value is Record<string, unknown> => typeof va
 const refuse = (message: string, path?: readonly string[]) =>
   new InputRefusedError([path === undefined ? { message } : { message, path: [...path] }])
 
-const entryOf = (mark: TaskMark): TaskEntry => {
+/** The working entry of a mark. */
+const entryOf = (mark: TaskMark, cycle: TaskEntry['cycle'] = null, pending: readonly TaskMark[] = []): TaskEntry => {
   const { component: _component, ...rest } = mark
-  return { ...rest, status: 'working', error: null, progress: null }
+  return { ...rest, status: 'working', pending, cycle, error: null, progress: null }
 }
 
 /** The working entry of the payload, or a refusal. `withSeq` also checks the `seq` of the payload. */
@@ -84,22 +87,64 @@ export const createTasks = (options: TasksOptions): ModelSubsystem<TasksPart> =>
     if (marks.length === 0) {
       return part
     }
-    return { ...part, ...Object.fromEntries(marks.map((mark) => [mark.component, entryOf(mark)] as const)) }
+    const next: Record<Id, TaskEntry> = { ...part }
+    for (const mark of marks) {
+      const entry = next[mark.component] as TaskEntry | undefined
+      if (entry?.status !== 'working') {
+        next[mark.component] = entryOf(mark)
+      } else if (input.type === TASKS_RESULT) {
+        next[mark.component] = { ...entry, pending: [...entry.pending, mark] }
+      }
+    }
+    return next
   }
 
-  const fromResult = (part: TasksPart, context: ApplyContext): TasksPart => {
-    const outcome = (context.read()[UPDATE_ID] as UpdatePart | undefined)?.taskResult
+  /** Ends the entry of the result, gives the cycle to its target, and promotes the first pending mark. */
+  const fromResult = (part: TasksPart, input: RecordedInput, context: ApplyContext): TasksPart => {
+    const update = context.read()[UPDATE_ID] as UpdatePart | undefined
+    const outcome = update?.taskResult
     const entry = outcome ? (part[outcome.component] as TaskEntry | undefined) : undefined
-    if (!outcome || entry?.status !== 'working' || entry.seq !== outcome.seq) {
+    if (!update || !outcome || entry?.status !== 'working' || entry.seq !== outcome.seq) {
       return part
     }
-    return {
-      ...part,
-      [outcome.component]:
-        outcome.error === null ?
-          { ...entry, status: 'idle', error: null }
-        : { ...entry, status: 'failed', error: outcome.error },
+    const cycle = outcome.cycle
+    const next: Record<Id, TaskEntry> = { ...part }
+    if (cycle !== null) {
+      const id = cycle[cycle.length - 1]
+      const target = next[id] as TaskEntry | undefined
+      next[id] =
+        target !== undefined ?
+          { ...target, cycle }
+        : {
+            status: 'idle',
+            entity: '',
+            script: '',
+            event: null,
+            props: {},
+            version: update.version,
+            digest: update.digest,
+            timeLimit: 0,
+            seq: input.seq,
+            path: [id],
+            pending: [],
+            cycle,
+            error: null,
+            progress: null,
+          }
     }
+    const ended = next[outcome.component]
+    const own = cycle === null ? ended : { ...ended, cycle }
+    const faulted = update.fault !== null
+    const first = own.pending.at(0)
+    if (first !== undefined && !faulted) {
+      next[outcome.component] = entryOf({ ...first, seq: input.seq }, own.cycle, own.pending.slice(1))
+      return next
+    }
+    next[outcome.component] =
+      outcome.error === null ?
+        { ...own, status: 'idle', error: null, pending: [] }
+      : { ...own, status: 'failed', error: outcome.error, pending: [] }
+    return next
   }
 
   return {
@@ -109,7 +154,7 @@ export const createTasks = (options: TasksOptions): ModelSubsystem<TasksPart> =>
     apply: (part, input, context) => {
       switch (input.type) {
         case TASKS_RESULT:
-          return fromResult(part, context)
+          return fromMarks(fromResult(part, input, context), input, context)
         case TASKS_PROGRESS: {
           const { id, entry } = working(part, input.type, input.payload, true)
           const { message } = input.payload as { message?: unknown }
@@ -120,11 +165,11 @@ export const createTasks = (options: TasksOptions): ModelSubsystem<TasksPart> =>
         }
         case TASKS_STOP: {
           const { id, entry } = working(part, input.type, input.payload, false)
-          return { ...part, [id]: { ...entry, status: 'failed', error: STOPPED } }
+          return { ...part, [id]: { ...entry, status: 'failed', error: STOPPED, pending: [] } }
         }
         case TASKS_INTERRUPT: {
           const { id, entry } = working(part, input.type, input.payload, true)
-          return { ...part, [id]: { ...entry, status: 'interrupted', error: INTERRUPTED } }
+          return { ...part, [id]: { ...entry, status: 'interrupted', error: INTERRUPTED, pending: [] } }
         }
         default:
           return fromMarks(part, input, context)

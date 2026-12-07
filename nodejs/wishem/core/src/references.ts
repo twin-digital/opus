@@ -84,6 +84,17 @@ function* allComponents(scope: ReferenceScope): Generator<ComponentTarget> {
   }
 }
 
+/** The map from each component ID of the scope to its component. The first model that has an ID wins. */
+export const indexComponents = (scope: ReferenceScope): Map<Id, ComponentTarget> => {
+  const index = new Map<Id, ComponentTarget>()
+  for (const target of allComponents(scope)) {
+    if (!index.has(target.component.id)) {
+      index.set(target.component.id, target)
+    }
+  }
+  return index
+}
+
 /** The component with the ID in the first model of the scope that has it. */
 export const findComponent = (scope: ReferenceScope, id: Id): ComponentTarget | undefined => {
   for (const target of allComponents(scope)) {

@@ -1,4 +1,4 @@
-import { existsSync, writeFileSync } from 'node:fs'
+import { existsSync, watch, writeFileSync } from 'node:fs'
 import { chmod, mkdir, mkdtemp, readdir, readFile, rename, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
@@ -12,6 +12,11 @@ import type { ModelFolderStorage, ModelFolderStorageOptions } from './model-fold
 import { readModelFolder } from './read-model-folder.js'
 import { cid, comp } from './test/components.js'
 import { readFolderSync } from './test/model-folder.js'
+
+vi.mock('node:fs', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('node:fs')>()
+  return { ...actual, watch: vi.fn(actual.watch) }
+})
 
 vi.mock('node:fs/promises', async (importOriginal) => {
   const actual = await importOriginal<typeof import('node:fs/promises')>()
@@ -32,6 +37,7 @@ const actualRead = (await vi.importActual<typeof import('./read-model-folder.js'
   .readModelFolder
 const actualFs = await vi.importActual<typeof import('node:fs/promises')>('node:fs/promises')
 const actualWriteFile = actualFs.writeFile
+const actualWatch = (await vi.importActual<typeof import('node:fs')>('node:fs')).watch
 
 const CT = 'ct_3f2a9c1e-8b47-4d0a-9e51-6c2f7a1b0d34'
 const FLD = 'fld_b81d04e7-2c6f-4a39-8d15-0e9a7f3c5b62'
@@ -44,24 +50,53 @@ const writeFailures: Error[] = []
 /** Called after each commit of a model file. */
 let afterCommit: ((target: string, written: boolean) => void) | undefined
 
-/** The options that record the commits and give the failures of the writes. */
-const hooks = (): Pick<ModelFolderStorageOptions, 'holdWrite' | 'onCommitStep'> => ({
+/** A counter of the events of the tests: the order of the file events, the reads, and the idle states. */
+let sequence = 0
+/** The sequence number of the event that gave each name to a watch, for example a canary file. */
+const delivered = new Map<string, number>()
+/** The sequence numbers of the starts of the reads of each model folder. */
+const readStarts = new Map<string, number[]>()
+/** The sequence number of the last idle state of the storage subsystem of each model folder. */
+const lastIdle = new Map<string, number>()
+
+/** The read of a model folder that records its start. */
+const recordingRead: typeof actualRead = (target) => {
+  const starts = readStarts.get(target) ?? []
+  starts.push(++sequence)
+  readStarts.set(target, starts)
+  return actualRead(target)
+}
+
+/** The watch of `node:fs` that records the sequence number of each event name. */
+const recordingWatch = ((target: string, options: unknown, listener: (event: string, name: string | null) => void) =>
+  actualWatch(target, options as { recursive: false }, (event, name) => {
+    if (typeof name === 'string') {
+      delivered.set(name, ++sequence)
+    }
+    listener(event, name)
+  })) as typeof actualWatch
+
+/** The options that record the commits and the idle states, and give the failures of the writes. */
+const hooks = (target: string): Pick<ModelFolderStorageOptions, 'holdWrite' | 'onCommitStep' | 'onIdle'> => ({
   holdWrite: (_paths, change) => {
     const failure = change === 'write' ? writeFailures.shift() : undefined
     return failure === undefined ? Promise.resolve() : Promise.reject(failure)
   },
-  onCommitStep: (step, target) => {
+  onCommitStep: (step, file) => {
     if (step === 'placed') {
-      const written = existsSync(target)
-      commits.push({ target, written })
-      afterCommit?.(target, written)
+      const written = existsSync(file)
+      commits.push({ target: file, written })
+      afterCommit?.(file, written)
     }
+  },
+  onIdle: () => {
+    lastIdle.set(target, ++sequence)
   },
 })
 
 const pause = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))
 
-const eventually = async (check: () => boolean | Promise<boolean>, ms = 2000) => {
+const eventually = async (check: () => boolean | Promise<boolean>, ms = 10_000) => {
   const deadline = Date.now() + ms
   while (!(await check())) {
     if (Date.now() > deadline) {
@@ -69,6 +104,33 @@ const eventually = async (check: () => boolean | Promise<boolean>, ms = 2000) =>
     }
     await pause(20)
   }
+}
+
+let canaries = 0
+
+/** Waits until the watch of a model folder gave the event of a new file. Gives the name of the file. */
+const observed = async (target: string) => {
+  const name = `canary-${String(++canaries)}.tmp`
+  await actualWriteFile(path.join(target, name), '')
+  await eventually(() => delivered.has(name))
+  return name
+}
+
+/**
+ * Waits until the storage subsystem of each model folder handled all file events that happened before the call. A new
+ * file in the folder is the last event. The wait ends when a read that started after the event ended, with no job left.
+ */
+const settled = async (...targets: string[]) => {
+  await Promise.all(
+    targets.map(async (target) => {
+      const name = await observed(target)
+      await eventually(() => {
+        const arrived = delivered.get(name)
+        const start = arrived === undefined ? undefined : readStarts.get(target)?.find((value) => value > arrived)
+        return start !== undefined && (lastIdle.get(target) ?? 0) > start
+      })
+    }),
+  )
 }
 
 const definition = (label: string) => ({ id: CT, label, fields: [{ id: FLD, label: 'title', type: 'string' }] })
@@ -152,8 +214,9 @@ describe('the storage subsystem for files', () => {
     vi.mocked(rm).mockImplementation(actualFs.rm)
     vi.mocked(rename).mockClear()
     vi.mocked(isEqual).mockClear()
+    vi.mocked(watch).mockImplementation(recordingWatch)
     vi.mocked(readModelFolder).mockReset()
-    vi.mocked(readModelFolder).mockImplementation(actualRead)
+    vi.mocked(readModelFolder).mockImplementation(recordingRead)
     folder = await mkdtemp(path.join(tmpdir(), 'wishem-storage-'))
     await mkdir(path.join(folder, 'definitions'))
     await writeFile(path.join(folder, 'definitions', `${CT}.json`), JSON.stringify(definition('AppBar')))
@@ -169,12 +232,12 @@ describe('the storage subsystem for files', () => {
       hub,
       first: result.model,
       log: (line) => lines.push(line),
-      ...hooks(),
+      ...hooks(folder),
     })
     hub.start()
     storage.watch()
     client = hub.attach({ id: 'client', kind: 'input' })
-    await pause(150)
+    await settled(folder)
   })
 
   afterEach(async () => {
@@ -182,7 +245,7 @@ describe('the storage subsystem for files', () => {
     if (hub.status === 'running') {
       hub.stop()
     }
-    vi.mocked(readModelFolder).mockImplementation(actualRead)
+    vi.mocked(readModelFolder).mockImplementation(recordingRead)
     await Promise.all(locked.splice(0).map((target) => chmod(target, 0o755)))
     vi.mocked(rename).mockImplementation(actualFs.rename)
     vi.mocked(rm).mockImplementation(actualFs.rm)
@@ -218,7 +281,7 @@ describe('the storage subsystem for files', () => {
     it('records one replace-model input with the source files', async () => {
       await writeFile(path.join(folder, 'state.json'), JSON.stringify(state('Edited')))
       await eventually(() => title() === 'Edited')
-      await pause(200)
+      await settled(folder)
       expect(storeInputsRecorded().map(({ type }) => type)).toEqual(['store/replace-model'])
       expect(hub.record().map(({ source }) => source)).toEqual(['files'])
       expect(writes()).toBe(0)
@@ -232,7 +295,7 @@ describe('the storage subsystem for files', () => {
       expect((await setTitle(value)).ok).toBe(true)
       await eventually(() => writes() > before)
       await eventually(async () => (await fileTitle()) === value)
-      await pause(200)
+      await settled(folder)
     }
     const editInPlace = (value: string) => writeFile(statePath(), JSON.stringify(state(value)))
     const editByReplace = async (value: string) => {
@@ -274,7 +337,7 @@ describe('the storage subsystem for files', () => {
 
     it('follows a state.json that is removed and made again', async () => {
       await rm(statePath())
-      await pause(200)
+      await settled(folder)
       expect(title()).toBe('Wishem')
       await editInPlace('Back')
       await eventually(() => title() === 'Back')
@@ -325,6 +388,8 @@ describe('the storage subsystem for files', () => {
         writeFileSync(path.join(folder, 'state.json'), JSON.stringify(state(`Burst ${String(index)}`)))
       }
       await eventually(() => title() === 'Burst 7')
+      await eventually(() => warnings() === 2)
+      // The wait is bounded: a canary read prints the warnings again.
       await pause(300)
       expect(warnings()).toBe(2)
     })
@@ -341,7 +406,7 @@ describe('the storage subsystem for files', () => {
       await eventually(() => lines.filter((line) => line.includes('the model is correct')).length === 1)
       await writeFile(path.join(folder, 'state.json'), JSON.stringify(state('Three')))
       await eventually(() => title() === 'Three')
-      await pause(200)
+      await settled(folder)
       expect(lines.filter((line) => line.includes('the model is correct'))).toHaveLength(1)
     })
   })
@@ -388,7 +453,7 @@ describe('the storage subsystem for files', () => {
       const second = setTitle('Two')
       await Promise.all([first, second])
       await eventually(async () => (await fileTitle()) === 'Two')
-      await pause(200)
+      await settled(folder)
       expect(await fileTitle()).toBe('Two')
     })
 
@@ -396,7 +461,7 @@ describe('the storage subsystem for files', () => {
       const model = { definitions: [definition('Renamed')], entities: store().entities, assets: [] }
       expect((await client.submit(inputs.replaceModel(model as Model))).ok).toBe(true)
       await eventually(async () => ((await readDefinition()) as { label: string }).label === 'Renamed')
-      await pause(250)
+      await settled(folder)
       expect(writes()).toBe(1)
       expect(await stateText()).toBe(JSON.stringify(state('Wishem')))
       expect(lines.filter(isHeld)).toHaveLength(0)
@@ -407,7 +472,7 @@ describe('the storage subsystem for files', () => {
       const before = hub.record().at(-1)?.seq ?? 0
       expect((await setTitle('Hello')).ok).toBe(true)
       await eventually(async () => (await fileTitle()) === 'Hello')
-      await pause(250)
+      await settled(folder)
 
       expect((await client.submit(hubInputs.rewind(before))).ok).toBe(true)
 
@@ -420,6 +485,7 @@ describe('the storage subsystem for files', () => {
       vi.mocked(isEqual).mockClear()
 
       expect((await client.submit({ type: 'counter/bump', payload: {} })).ok).toBe(true)
+      // The wait is bounded: a canary read calls `isEqual`.
       await pause(150)
 
       expect(hub.read().store).toBe(store)
@@ -439,7 +505,7 @@ describe('the storage subsystem for files', () => {
     const second = { id: CT2, label: 'Card', fields: [{ id: FLD2, label: 'text', type: 'string' as const }] }
     const entity2 = () => ({ id: E2, enabled: true, components: [comp(E2, CT2, { [FLD2]: 'x' })] })
     const unchanged = async () => {
-      await pause(300)
+      await settled(folder)
       expect(writes()).toBe(0)
       expect(await stateText()).toBe(JSON.stringify(state('Wishem')))
     }
@@ -488,7 +554,7 @@ describe('the storage subsystem for files', () => {
       expect((await client.submit(inputs.replaceModel(model))).ok).toBe(true)
       expect((await setTitle('Waiting')).ok).toBe(true)
       await eventually(async () => (await fileTitle()) === 'Waiting')
-      await pause(250)
+      await settled(folder)
       expect(lines.filter(isHeld)).toHaveLength(0)
       expect(writes()).toBe(1)
       expect(
@@ -507,7 +573,7 @@ describe('the storage subsystem for files', () => {
       expect((await client.submit(inputs.replaceModel({ assets: [], definitions: [], entities }))).ok).toBe(true)
       await eventually(async () => (await definitionNames()).length === 0)
       expect((await stateFile()).entities).toEqual(entities)
-      await pause(150)
+      await settled(folder)
       expect(lines.filter(isHeld)).toHaveLength(0)
     })
 
@@ -600,7 +666,7 @@ describe('the storage subsystem for files', () => {
 
     it('makes the definitions folder for a new component type', async () => {
       await rm(definitionsFolder(), { recursive: true })
-      await pause(200)
+      await settled(folder)
       expect((await client.submit(inputs.addComponentType({ componentType: second }))).ok).toBe(true)
       await eventually(() =>
         readDefinition(CT2).then(
@@ -674,7 +740,7 @@ describe('the storage subsystem for files', () => {
       const before = hub.seq
       expect((await client.submit(inputs.addComponentType({ componentType: second }))).ok).toBe(true)
       await eventually(async () => (await definitionNames()).length === 2)
-      await pause(250)
+      await settled(folder)
       expect((await client.submit(hubInputs.rewind(before))).ok).toBe(true)
       await eventually(async () => (await definitionNames()).length === 1)
       expect(await definitionNames()).toEqual([`${CT}.json`])
@@ -686,7 +752,7 @@ describe('the storage subsystem for files', () => {
       const model = { definitions: [definition('Tint')], entities: store().entities, assets: [] }
       expect((await client.submit(inputs.replaceModel(model as Model))).ok).toBe(true)
       await eventually(async () => (await labelOf()) === 'Tint')
-      await pause(250)
+      await settled(folder)
       expect((await client.submit(hubInputs.rewind(before))).ok).toBe(true)
       await eventually(async () => (await labelOf()) === 'AppBar')
       expect(store().definitions[0]?.label).toBe('AppBar')
@@ -695,7 +761,7 @@ describe('the storage subsystem for files', () => {
 
     it('keeps a file name that is not the ID of the definition', async () => {
       await actualFs.rename(definitionFile(), path.join(definitionsFolder(), 'app-bar.json'))
-      await pause(250)
+      await settled(folder)
       const model = { definitions: [definition('Tint')], entities: store().entities, assets: [] }
       expect((await client.submit(inputs.replaceModel(model as Model))).ok).toBe(true)
       await eventually(async () => (await labelOf('app-bar')) === 'Tint')
@@ -715,7 +781,7 @@ describe('the storage subsystem for files', () => {
       const added = { id: NEW_ID, label: 'Card', fields: [] }
       expect((await client.submit(inputs.addComponentType({ componentType: added }))).ok).toBe(true)
       await eventually(async () => (await definitionNames()).length === 2)
-      await pause(300)
+      await settled(folder)
       expect((await actualRead(folder)).definitionFiles).toEqual([
         `definitions/${NEW_ID}.json`,
         `definitions/${CT}.json`,
@@ -740,7 +806,7 @@ describe('the storage subsystem for files', () => {
 
     const finish = async (steps: number) => {
       await eventually(() => order.length === steps)
-      await pause(300)
+      await settled(folder)
       expect(order).toHaveLength(steps)
     }
     const expectCorrectAndQuiet = () => {
@@ -764,7 +830,7 @@ describe('the storage subsystem for files', () => {
       expect((await client.submit(inputs.addComponentType({ componentType: flicker }))).ok).toBe(true)
       expect((await client.submit(inputs.addEntity(flickerEntity))).ok).toBe(true)
       await eventually(async () => (await stateFile()).entities.length === 2)
-      await pause(250)
+      await settled(folder)
       const known = hub.record().length
       recordOrder()
       const model = { definitions: [definition('AppBar')], entities: [store().entities[0]], assets: [] }
@@ -875,7 +941,7 @@ describe('the storage subsystem for files', () => {
         fields: [{ id: FB, label: 'data', type: 'bytes', accept: ['image/*'] }],
       })
       await eventually(() => store().definitions.length === 2)
-      await pause(250)
+      await settled(folder)
       recordOrder()
       const asset = { id: A1, enabled: true, components: [comp(A1, CTB, { [FB]: H1 })] }
       const model = {
@@ -898,7 +964,7 @@ describe('the storage subsystem for files', () => {
       const model = { definitions: [definition('Renamed')], entities: store().entities }
       await client.submit(inputs.replaceModel(model as Model))
       await setTitle('Title')
-      await pause(300)
+      await settled(folder)
       expect(lines.filter(isHeld)).toHaveLength(1)
       expect(lines.filter(isEqualAgain)).toHaveLength(0)
     })
@@ -913,7 +979,7 @@ describe('the storage subsystem for files', () => {
       await eventually(() => lines.filter(isEqualAgain).length === 1)
       await client.submit(inputs.replaceModel(renamed))
       await eventually(() => lines.filter(isHeld).length === 2)
-      await pause(200)
+      await settled(folder)
       expect(lines.filter(isEqualAgain)).toHaveLength(1)
     })
   })
@@ -923,7 +989,7 @@ describe('the storage subsystem for files', () => {
       const model = { definitions: [definition('Renamed')], entities: store().entities, assets: [] }
       expect((await client.submit(inputs.replaceModel(model as Model))).ok).toBe(true)
       await eventually(() => writes() === 1)
-      await pause(250)
+      await settled(folder)
       expect(lines.filter(isHeld)).toHaveLength(0)
     })
   })
@@ -1026,7 +1092,7 @@ describe('the storage subsystem for files', () => {
       const text = await stateText()
 
       expect((await addAsset()).ok).toBe(true)
-      await pause(300)
+      await settled(folder)
 
       expect(writes()).toBe(0)
       expect(await stateText()).toBe(text)
@@ -1044,7 +1110,7 @@ describe('the storage subsystem for files', () => {
           }
           expect((await client.submit(inputs.replaceModel(model as Model))).ok).toBe(true)
           expect((await addAsset()).ok).toBe(true)
-          await pause(300)
+          await settled(folder)
           expect(writes()).toBe(0)
           expect(await fileKeys()).toEqual(['entities'])
         } finally {
@@ -1056,7 +1122,7 @@ describe('the storage subsystem for files', () => {
     it('writes one time for an asset input, and sends no input for the write', async () => {
       await addAsset()
       await eventually(hasAssets)
-      await pause(400)
+      await settled(folder)
       expect(writes()).toBe(1)
       expect(recordedTypes()).toEqual(['store/add-asset'])
     })
@@ -1066,7 +1132,7 @@ describe('the storage subsystem for files', () => {
       await eventually(hasAssets)
       await writeFile(path.join(folder, 'definitions', `${CT}.json`), JSON.stringify(definition('Bar')))
       await eventually(() => store().definitions.find((item) => item.id === CT)?.label === 'Bar')
-      await pause(200)
+      await settled(folder)
       expect(store().assets).toHaveLength(1)
       expect(hash()).toBe(H1)
     })
@@ -1074,22 +1140,22 @@ describe('the storage subsystem for files', () => {
     it('sends one replace-model input for a hand edit of a hash', async () => {
       await addAsset()
       await eventually(hasAssets)
-      await pause(200)
+      await settled(folder)
       await writeFile(path.join(folder, 'state.json'), (await stateText()).replace(H1, H3))
       await eventually(() => hash() === H3)
-      await pause(200)
+      await settled(folder)
       expect(recordedTypes()).toEqual(['store/add-asset', 'store/replace-model'])
     })
 
     it('sends one replace-model input for a hand edit that removes an asset that no entity uses', async () => {
       await addAsset()
       await eventually(hasAssets)
-      await pause(200)
+      await settled(folder)
       const file = JSON.parse(await stateText()) as { assets?: unknown }
       delete file.assets
       await writeFile(path.join(folder, 'state.json'), JSON.stringify(file))
       await eventually(() => store().assets.length === 0)
-      await pause(200)
+      await settled(folder)
       expect(recordedTypes()).toEqual(['store/add-asset', 'store/replace-model'])
     })
 
@@ -1098,7 +1164,7 @@ describe('the storage subsystem for files', () => {
       const user = { id: E2, components: [comp(E2, CTU, { [FU]: A1 })] }
       expect((await client.submit(inputs.addEntity(user))).ok).toBe(true)
       await eventually(async () => (await stateText()).includes(E2))
-      await pause(200)
+      await settled(folder)
       const before = store()
       const count = hub.record().length
       const file = JSON.parse(await stateText()) as { assets?: unknown }
@@ -1106,7 +1172,7 @@ describe('the storage subsystem for files', () => {
       await writeFile(path.join(folder, 'state.json'), JSON.stringify(file))
 
       await eventually(() => lines.some((line) => line.includes('state.json') && line.includes(A1)))
-      await pause(200)
+      await settled(folder)
 
       expect(store()).toBe(before)
       expect(hub.record()).toHaveLength(count)
@@ -1136,13 +1202,13 @@ describe('the storage subsystem for files', () => {
       const before = hub.seq
       await place(definitionFile(), definition('Bar'))
       await eventually(() => store().definitions[0]?.label === 'Bar')
-      await pause(250)
+      await settled(folder)
       expect(lines.filter(isHeld)).toHaveLength(0)
 
       expect((await client.submit(hubInputs.rewind(before))).ok).toBe(true)
 
       await eventually(async () => ((await readDefinition()) as { label: string }).label === 'AppBar')
-      await pause(250)
+      await settled(folder)
       expect(store().definitions[0]?.label).toBe('AppBar')
       const [stamp] = await readdir(path.join(folder, '.wishem', 'replaced'))
       const kept = path.join(folder, '.wishem', 'replaced', stamp, 'definitions', `${CT}.json`)
@@ -1185,7 +1251,7 @@ describe('the storage subsystem for files', () => {
       })
       vi.mocked(readModelFolder).mockClear()
       vi.mocked(readModelFolder).mockImplementation(async (target) => {
-        const result = await actualRead(target)
+        const result = await recordingRead(target)
         await gate
         return result
       })
@@ -1214,6 +1280,7 @@ describe('the storage subsystem for files', () => {
       await writeFile(path.join(folder, 'state.json'), JSON.stringify(state('One')))
       await eventually(() => vi.mocked(readModelFolder).mock.calls.length === 1)
       await writeFile(path.join(folder, 'state.json'), JSON.stringify(state('Two')))
+      await observed(folder)
       await pause(200)
       const closing = storage.close()
       release()
@@ -1229,7 +1296,7 @@ describe('the storage subsystem for files', () => {
       await client.submit(inputs.replaceModel({ ...disk, definitions: [definition('Renamed')] } as Model))
       await eventually(() => lines.filter(isHeld).length === 1)
       expect((await setTitle('Waiting')).ok).toBe(true)
-      await pause(200)
+      await settled(folder)
       expect(await stateText()).toBe(JSON.stringify(state('Wishem')))
       await client.submit(
         inputs.replaceModel({ assets: [], definitions: disk.definitions, entities: store().entities }),
@@ -1262,11 +1329,11 @@ describe('the storage subsystem for files', () => {
       await rm(thirdFile)
       await chmod(definitionsFolder(), 0o555)
       await eventually(() => lines.includes('wishem: the last correct model stays'))
-      await pause(150)
+      await settled(folder)
 
       const equal = { definitions: [definition('AppBar'), third], entities: store().entities } as Model
       expect((await client.submit(inputs.replaceModel(equal))).ok).toBe(true)
-      await pause(300)
+      await settled(folder)
 
       expect(await stateText()).toBe(afterStep2)
       expect(lines.filter(isEqualAgain)).toHaveLength(0)
@@ -1311,7 +1378,7 @@ describe('the storage subsystem for files', () => {
       await client.submit(inputs.replaceModel(model as Model))
       await setTitle('Not written')
       await eventually(() => lines.some((line) => line.includes('cannot write')))
-      await pause(300)
+      await settled(folder)
       expect(await stateText()).toBe(JSON.stringify(state('Wishem')))
       expect(await definitionNames()).toEqual([`${CT}.json`])
       expect(await readFile(definitionFile(), 'utf8')).toBe(before)
@@ -1322,7 +1389,7 @@ describe('the storage subsystem for files', () => {
     it('sees the write and does not write again or send a replace-model input', async () => {
       await setTitle('Hello')
       await eventually(async () => (await fileTitle()) === 'Hello')
-      await pause(400)
+      await settled(folder)
       expect(writes()).toBe(1)
       const types = hub.record().map(({ type }) => type)
       expect(types).toEqual(['store/set-field'])
@@ -1332,7 +1399,7 @@ describe('the storage subsystem for files', () => {
       const extra = { id: FLD2, label: 'text', type: 'string' as const }
       expect((await client.submit(inputs.addField({ componentType: CT, field: extra }))).ok).toBe(true)
       await eventually(async () => ((await readDefinition()) as { fields: unknown[] }).fields.length === 2)
-      await pause(400)
+      await settled(folder)
       expect(writes()).toBe(1)
       expect(hub.record().map(({ type }) => type)).toEqual(['store/add-field'])
     })
@@ -1340,7 +1407,7 @@ describe('the storage subsystem for files', () => {
     it('sends no input for a file that is saved with no change', async () => {
       const count = hub.record().length
       await writeFile(path.join(folder, 'state.json'), await stateText())
-      await pause(300)
+      await settled(folder)
       expect(hub.record()).toHaveLength(count)
     })
 
@@ -1356,7 +1423,7 @@ describe('the storage subsystem for files', () => {
       const before = store()
       const result = await client.submit(inputs.replaceModel(JSON.parse(JSON.stringify(before)) as Model))
       expect(result.ok).toBe(true)
-      await pause(300)
+      await settled(folder)
       expect(hub.record().map(({ type }) => type)).toEqual(['store/replace-model'])
       expect(store()).toBe(before)
       expect(writes()).toBe(0)
@@ -1368,17 +1435,16 @@ describe('the storage subsystem for files', () => {
         release = resolve
       })
       vi.mocked(readModelFolder).mockImplementation(async (target) => {
-        const result = await actualRead(target)
+        const result = await recordingRead(target)
         await gate
         return result
       })
       await writeFile(path.join(folder, 'state.json'), await stateText())
       await eventually(() => vi.mocked(readModelFolder).mock.calls.length > 0)
-      await pause(50)
       await setTitle('New title')
       release()
       await eventually(async () => (await fileTitle()) === 'New title')
-      await pause(200)
+      await settled(folder)
       expect(title()).toBe('New title')
       expect(hub.record().map(({ type }) => type)).toEqual(['store/set-field'])
     })
@@ -1513,7 +1579,7 @@ describe('two storage subsystems on one hub', () => {
     hub = createHub({
       subsystems: [createStore({ model: first }), createStore({ id: 'product', model: productFirst })],
     })
-    storage = attachModelFolderStorage({ folder, hub, first, log: (line) => lines.push(line), ...hooks() })
+    storage = attachModelFolderStorage({ folder, hub, first, log: (line) => lines.push(line), ...hooks(folder) })
     productStorage = attachModelFolderStorage({
       folder: options.productFolder ?? productFolder,
       hub,
@@ -1522,13 +1588,13 @@ describe('two storage subsystems on one hub', () => {
       storeId: 'product',
       subsystemIds: IDS,
       absoluteSources: options.absoluteSources ?? true,
-      ...hooks(),
+      ...hooks(options.productFolder ?? productFolder),
     })
     hub.start()
     storage.watch()
     productStorage.watch()
     client = hub.attach({ id: 'client', kind: 'input' })
-    await pause(150)
+    await settled(folder, options.productFolder ?? productFolder)
   }
 
   beforeEach(async () => {
@@ -1538,8 +1604,9 @@ describe('two storage subsystems on one hub', () => {
     writeFailures.length = 0
     vi.mocked(rename).mockReset()
     vi.mocked(rename).mockImplementation(actualFs.rename)
+    vi.mocked(watch).mockImplementation(recordingWatch)
     vi.mocked(readModelFolder).mockReset()
-    vi.mocked(readModelFolder).mockImplementation(actualRead)
+    vi.mocked(readModelFolder).mockImplementation(recordingRead)
     folder = await mkdtemp(path.join(tmpdir(), 'wishem-storage-a-'))
     productFolder = await mkdtemp(path.join(tmpdir(), 'wishem-storage-b-'))
     await mkdir(path.join(folder, 'definitions'))
@@ -1558,7 +1625,7 @@ describe('two storage subsystems on one hub', () => {
     if (hub.status === 'running') {
       hub.stop()
     }
-    vi.mocked(readModelFolder).mockImplementation(actualRead)
+    vi.mocked(readModelFolder).mockImplementation(recordingRead)
     await Promise.all(locked.splice(0).map((target) => chmod(target, 0o755)))
     await rm(folder, { recursive: true, force: true })
     await rm(productFolder, { recursive: true, force: true })
@@ -1570,7 +1637,7 @@ describe('two storage subsystems on one hub', () => {
       const before = part('store')
       await writeFile(path.join(productFolder, 'state.json'), JSON.stringify(productState('5')))
       await eventually(() => count() === '5')
-      await pause(200)
+      await settled(folder, productFolder)
       expect(hub.record().map(({ type, source }) => [type, source])).toEqual([['product/replace-model', IDS.input]])
       expect(part('store')).toBe(before)
     })
@@ -1580,7 +1647,7 @@ describe('two storage subsystems on one hub', () => {
       const before = part('product')
       await writeFile(path.join(folder, 'state.json'), JSON.stringify(state('By hand')))
       await eventually(() => workbenchTitle() === 'By hand')
-      await pause(200)
+      await settled(folder, productFolder)
       expect(hub.record().map(({ type, source }) => [type, source])).toEqual([['store/replace-model', FILES_ID]])
       expect(part('product')).toBe(before)
     })
@@ -1589,12 +1656,12 @@ describe('two storage subsystems on one hub', () => {
       await attach()
       await setCount('7')
       await eventually(() => fileHas(productFolder, '"7"'))
-      await pause(200)
+      await settled(folder, productFolder)
       expect(renamedInto(productFolder)).toBe(1)
       expect(renamedInto(folder)).toBe(0)
       await setTitle('Second')
       await eventually(() => fileHas(folder, 'Second'))
-      await pause(200)
+      await settled(folder, productFolder)
       expect(renamedInto(folder)).toBe(1)
       expect(renamedInto(productFolder)).toBe(1)
       expect(await readJson(productFolder)).toEqual(productState('7'))
@@ -1608,7 +1675,7 @@ describe('two storage subsystems on one hub', () => {
       await setTitle('Second')
       await eventually(() => fileHas(folder, 'Second'))
       await setCount('3')
-      await pause(300)
+      await settled(folder, productFolder)
       expect(await readJson(productFolder)).toEqual(productState('0'))
       expect(productLines.filter(isHeld)).toHaveLength(1)
       expect(lines.filter(isHeld)).toHaveLength(0)
@@ -1657,6 +1724,7 @@ describe('two storage subsystems on one hub', () => {
       await writeFile(path.join(folder, 'state.json'), JSON.stringify(state('Still open')))
       await eventually(() => workbenchTitle() === 'Still open')
       await writeFile(path.join(productFolder, 'state.json'), JSON.stringify(productState('9')))
+      // The closed watch gives no event. The wait is bounded.
       await pause(300)
       expect(count()).toBe('0')
     })

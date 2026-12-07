@@ -119,7 +119,7 @@ describe('the tasks of a product construct', () => {
         bytes: { [H1]: OLD },
         scripts: [scriptOf({ start: asTask(() => Promise.resolve(undefined)) })],
         execute: (request) => {
-          calls.push(request.mark.event.type)
+          calls.push(request.mark.event?.type ?? '')
           return Promise.resolve({ result: { width: 7 } })
         },
         timer: clock.timer,

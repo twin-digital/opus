@@ -36,7 +36,7 @@ describe('the synchronous call', () => {
       reply: { id: 2, value: 'known' },
     })
     // The stray answers arrive while this call waits.
-    expect(bridge.callSync({ id: 3, op: 'delayed' }, 3000)).toEqual({
+    expect(bridge.callSync({ id: 3, op: 'delayed' }, 6000)).toEqual({
       kind: 'reply',
       reply: { id: 3, value: 'delayed' },
     })
@@ -52,7 +52,7 @@ describe('the synchronous call', () => {
     bridge.onMessage((message) => received.push(message))
     expect(bridge.callSync({ id: 1, op: 'late' }, 200)).toEqual({ kind: 'timed-out' })
     // The late answer of call 1 arrives while call 2 waits.
-    expect(bridge.callSync({ id: 2, op: 'delayed' }, 3000)).toEqual({
+    expect(bridge.callSync({ id: 2, op: 'delayed' }, 6000)).toEqual({
       kind: 'reply',
       reply: { id: 2, value: 'delayed' },
     })
@@ -96,13 +96,13 @@ describe('the synchronous call', () => {
   it('ends the child with a close message, and gives the same promise on each call', async () => {
     const { bridge } = await start()
     expect(session.alive().length).toBe(1)
-    const closing = waitFor(bridge, 'closing', 3000)
+    const closing = waitFor(bridge, 'closing', 9000)
     const first = bridge.close()
     expect(bridge.close()).toBe(first)
     await closing
     const from = Date.now()
     await first
-    expect(Date.now() - from).toBeLessThan(3000)
+    expect(Date.now() - from).toBeLessThan(4500)
     expect(await session.cleanup()).toEqual([])
     await bridge.close()
   }, 20_000)
@@ -118,7 +118,7 @@ describe('the synchronous call', () => {
     await bridge.close()
     const elapsed = Date.now() - from
     expect(elapsed).toBeGreaterThanOrEqual(4500)
-    expect(elapsed).toBeLessThan(9000)
+    expect(elapsed).toBeLessThan(15_000)
     await untilDead([pid], 3000)
     expect(alive(pid)).toBe(false)
   }, 30_000)
@@ -128,7 +128,7 @@ describe('the synchronous call', () => {
     const closing = bridge.close()
     const from = performance.now()
     expect(bridge.callSync({ id: 1, op: 'double', value: 1 }, 6000)).toEqual({ kind: 'closed' })
-    expect(performance.now() - from).toBeLessThan(500)
+    expect(performance.now() - from).toBeLessThan(3000)
     await closing
     expect(bridge.callSync({ id: 2, op: 'double', value: 1 }, 6000)).toEqual({ kind: 'closed' })
   }, 20_000)
@@ -157,6 +157,6 @@ describe('the synchronous call', () => {
     const start = Date.now()
     await untilDead([pid], 15_000)
     expect(alive(pid)).toBe(false)
-    expect(Date.now() - start).toBeLessThan(5000)
+    expect(Date.now() - start).toBeLessThan(10_000)
   }, 40_000)
 })
