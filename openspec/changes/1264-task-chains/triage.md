@@ -1,5 +1,5 @@
 T1-M1 | M | targets-model edge rule survives a mutant in graph nodes | rejected | equivalent mutant: models of targets give no references; the unit test holds the rule
-T2-I1 | I | invalidReference refuse skips tasks/result, a decision outside the plan | escalated | design choice for the lead; the code stays as the implementer wrote it
+T2-I1 | I | invalidReference refuse skips tasks/result, a decision outside the plan | fixed | fixed per R12: refuse fails the task with no write; re-review has no finding
 T2-I2 | I | no test pins the writes of the faulted part | fixed | test with a handler write before the throw; the mutation fails
 T2-M1 | M | error payload path of the runner untested | fixed | test added; the mutation fails
 T2-M2 | M | disabled target test used a component never started | fixed | test of a started then disabled component

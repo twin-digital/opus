@@ -40,6 +40,30 @@ The context SHALL hold `event`, `self`, `entity`, `component`, `components`, `en
 - **WHEN** a pending mark of `D` (input 55) starts after the result of input 60
 - **THEN** the context reads the state after input 60, and `event` and `props` are those of the mark
 
+### Requirement: A write problem of a task result fails the task
+
+When a write of a task result breaks a rule of a write, the input SHALL be accepted with no write, and the entry SHALL become `failed` with the text of the problem as `error`. The part `update` SHALL hold no fault, and the time SHALL NOT pause. A bad reference that a handler makes while a task result runs it, under `invalidReference: 'refuse'`, SHALL be such a problem: all writes of that input roll back, and the `error` SHALL hold the text of the refusal.
+
+#### Scenario: A hash that the byte index does not hold
+
+- **WHEN** the result of the task of `C` is `{ image: H }`, and the byte index has no entry for `H`
+- **THEN** `C` keeps its old `image`, the entry of `C` is `failed` with an error that names the hash, `fault` of the part `update` is `null`, and `running` of the part `time` does not change
+
+#### Scenario: A prop that is not in the prop map
+
+- **WHEN** the result is `{ colour: 'red' }`, and the prop map has no `colour`
+- **THEN** the entry is `failed` with the error `The prop "colour" is not in the prop map.`
+
+#### Scenario: A bad reference in a handler of a target under refuse
+
+- **WHEN** `invalidReference` is `'refuse'`, the result of the task of `A` writes `{ image: 'own', through: { next: { image: 'new' } } }`, and the `changed` handler of the target `B` writes through a reference of `B` that is not valid
+- **THEN** no field changes (also not the `image` of `A`), the entry of `A` is `failed` with `The script <name> cannot write through the reference "<prop>" of the component B: <reason>.`, `fault` of the part `update` is `null`, and `running` of the part `time` does not change
+
+#### Scenario: The same under the hold mode
+
+- **WHEN** `invalidReference` is `'fault'`, and the case of the scenario above occurs
+- **THEN** the writes of the result stay, `fault` of the part `update` holds the problem with `reference`, and the entry of `A` is `idle`
+
 ### Requirement: A task result while a fault is held applies no write
 
 While the part `update` holds a fault, a task result SHALL be accepted with no write, the entry SHALL become `failed` with the error `A fault of the script <name> holds the construct.`, and `pending` of the entry SHALL become empty.

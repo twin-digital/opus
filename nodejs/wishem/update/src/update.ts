@@ -330,12 +330,7 @@ export const createUpdateSubsystem = (options: UpdateOptions): ModelSubsystem<Up
           return undefined
         } catch (error) {
           const write = referenceWriteOf(error)
-          if (
-            write !== undefined &&
-            options.invalidReference === 'refuse' &&
-            input.type !== UPDATE_START &&
-            input.type !== TASKS_RESULT
-          ) {
+          if (write !== undefined && options.invalidReference === 'refuse' && input.type !== UPDATE_START) {
             throw new InputRefusedError([
               {
                 message: `The script ${script.name} cannot write through the reference "${write.prop}" of the component ${event.component}: ${write.detail}.`,
@@ -546,10 +541,15 @@ export const createUpdateSubsystem = (options: UpdateOptions): ModelSubsystem<Up
       return done(null, session.writes)
     }
     const resultWrites = [...session.writes]
-    const handled = runHandlers(events, session.model, input, context, undefined, view, {
-      session,
-      path: entry.path,
-    })
+    let handled: ReturnType<typeof runHandlers>
+    try {
+      handled = runHandlers(events, session.model, input, context, undefined, view, { session, path: entry.path })
+    } catch (problem) {
+      if (problem instanceof InputRefusedError) {
+        return done(problem.message)
+      }
+      throw problem
+    }
     if (handled.fault) {
       const live = liveComponents(model)
       const liveIds = session.model.entities

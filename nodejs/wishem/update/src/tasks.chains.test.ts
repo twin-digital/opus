@@ -1,6 +1,6 @@
-import { createTime } from '@thrashplay/wishem-clock'
+import { TIME_ID, createTime } from '@thrashplay/wishem-clock'
 import { createStore, storeInputs, type Model } from '@thrashplay/wishem-core'
-import { createHub, type ModelSubsystem } from '@thrashplay/wishem-hub'
+import { createHub, type HubRecord, type ModelSubsystem } from '@thrashplay/wishem-hub'
 import { task, type Handler, type LoadedScript, type PropValue } from '@thrashplay/wishem-scripts'
 import { describe, expect, it } from 'vitest'
 import { createScriptLibrary } from './library.js'
@@ -91,6 +91,7 @@ const open = (
   handlers: LoadedScript['handlers'],
   invalidReference?: 'refuse',
   leafChanged: Handler<Record<string, PropValue>> = () => undefined,
+  record?: HubRecord,
 ) => {
   const store = createStore({ model: workbench() })
   const productStore = createStore({ id: 'product', model: product() })
@@ -116,7 +117,7 @@ const open = (
     createWritesStore(productStore, { owner: 'store', inputs: update.inputs }),
     createTasks({ inputs: update.inputs }),
   ]
-  const hub = createHub({ subsystems, checkpointInterval: 1000 })
+  const hub = createHub({ subsystems, checkpointInterval: 1000, ...(record === undefined ? {} : { record }) })
   const input = hub.attach({ id: 'input', kind: 'input' })
   hub.start()
   const part = () => hub.read()[UPDATE_ID] as UpdatePart
@@ -239,23 +240,58 @@ describe('changed from a task result', () => {
     expect(o.tasks()[A]).toMatchObject({ status: 'idle', error: null })
   })
 
-  it('holds the fault, and does not refuse the result, for an invalid reference in the handler of the target', async () => {
-    const o = open(
-      {
-        changed: (_props, { event }) =>
-          event.type === 'changed' && event.props.includes('image') ? { through: { next: { round: 1 } } } : undefined,
-      },
-      'refuse',
-    )
-    await o.begin()
-    await o.input.submit(
-      storeInputs().setField({ component: B, field: NEXT, value: 'c_99999999-9999-4999-8999-999999999999' }),
-    )
-    await o.generate(A)
-    const sent = await o.result(A, o.tasks()[A].seq, through({ image: 'new' }))
-    expect(sent.ok).toBe(true)
-    expect(o.part().fault).toMatchObject({ component: B, reference: 'next' })
-    expect(o.tasks()[A].status).toBe('idle')
+  describe('an invalid reference in the handler of a target', () => {
+    const BAD = 'c_99999999-9999-4999-8999-999999999999'
+    const handlers = {
+      changed: (_props: unknown, { event }: { event: { type: string; props?: readonly string[] } }) =>
+        event.type === 'changed' && event.props?.includes('image') === true ?
+          { seen: 1, through: { next: { round: 1 } } }
+        : undefined,
+    } as LoadedScript['handlers']
+    const run = async (mode?: 'refuse') => {
+      const o = open(handlers, mode, undefined, undefined)
+      await o.begin()
+      await o.input.submit(storeInputs().setField({ component: B, field: NEXT, value: BAD }))
+      await o.generate(A)
+      const before = structuredClone(o.hub.read().store)
+      const running = (o.hub.read()[TIME_ID] as { running: boolean }).running
+      const sent = await o.result(A, o.tasks()[A].seq, {
+        result: { image: 'own', through: { next: { image: 'new' } } },
+      })
+      return { o, sent, before, running }
+    }
+
+    it('fails the task and applies no write under refuse', async () => {
+      const { o, sent, before, running } = await run('refuse')
+      expect(sent.ok).toBe(true)
+      expect(o.hub.read().store).toEqual(before)
+      expect(o.field(A, IMAGE)).toBe('old')
+      expect(o.field(B, IMAGE)).toBe('old')
+      expect(o.part().writes).toEqual([])
+      expect(o.part().marks).toEqual([])
+      expect(o.tasks()[A].status).toBe('failed')
+      expect(o.tasks()[A].error).toMatch(
+        new RegExp(`^The script Stage cannot write through the reference "next" of the component ${B}: .+\\.$`),
+      )
+      expect(o.part().fault).toBeNull()
+      expect((o.hub.read()[TIME_ID] as { running: boolean }).running).toBe(running)
+    })
+
+    it('gives the same state when a new hub replays the record under refuse', async () => {
+      const { o } = await run('refuse')
+      const replay = open(handlers, 'refuse', undefined, { start: o.hub.recordStart(), inputs: o.hub.record() })
+      expect(replay.hub.read()).toEqual(o.hub.read())
+      expect(replay.tasks()[A].status).toBe('failed')
+    })
+
+    it('holds the fault and keeps the writes of the result under the hold mode', async () => {
+      const { o, sent } = await run()
+      expect(sent.ok).toBe(true)
+      expect(o.field(A, IMAGE)).toBe('own')
+      expect(o.field(B, IMAGE)).toBe('new')
+      expect(o.part().fault).toMatchObject({ component: B, reference: 'next' })
+      expect(o.tasks()[A]).toMatchObject({ status: 'idle', error: null })
+    })
   })
 
   it('puts no mark and does not fail when the target task works', async () => {
