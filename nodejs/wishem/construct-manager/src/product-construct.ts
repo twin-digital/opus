@@ -1,7 +1,7 @@
 import type { IncomingMessage, ServerResponse } from 'node:http'
 import { createTime, startClock } from '@thrashplay/wishem-clock'
 import type { Clock, ClockTimer } from '@thrashplay/wishem-clock'
-import { createByteIndex, createStore } from '@thrashplay/wishem-core'
+import { createByteIndex, createStore, TASKS_RESTORE } from '@thrashplay/wishem-core'
 import type { ByteIndexPart, Model } from '@thrashplay/wishem-core'
 import { withBytes } from '@thrashplay/wishem-host-nodejs/bytes-handler'
 import { serveHub } from '@thrashplay/wishem-host-nodejs/serve-hub'
@@ -202,6 +202,7 @@ export const startProductConstruct = async (options: ProductConstructOptions): P
   const { onLinkSubsystems } = options
   const server = await serveHub(onLinkSubsystems === undefined ? hub : trackAttaches(hub, onLinkSubsystems), {
     port: options.port ?? 0,
+    refusedInputs: [TASKS_RESTORE],
     ...(readBytes === undefined ?
       handleRequest === undefined ?
         {}

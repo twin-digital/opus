@@ -211,6 +211,34 @@ describe('startConstruct', () => {
     })
   })
 
+  describe('The link refuses tasks/restore', () => {
+    it.each(['page-input', 'task-storage'])('refuses it for a client with the ID %s', async (id) => {
+      let applied = 0
+      const subsystem: ModelSubsystem<number> = {
+        id: 'tasks',
+        inputs: ['tasks/restore'],
+        initial: 0,
+        apply: (part) => {
+          applied += 1
+          return part
+        },
+      }
+      construct = await startConstruct({ folder, port: 0, log: (line) => lines.push(line), subsystems: [subsystem] })
+      const socket = new WebSocket(construct.linkUrl)
+      sockets.push(socket)
+      const link = await openLink(await webSocketChannel(socket as unknown as WebSocketLike), [{ id, kind: 'input' }])
+      links.push(link)
+      const result = await link.ports[id].submit({ type: 'tasks/restore', payload: { facts: {} } })
+      expect(result).toEqual({
+        ok: false,
+        reason: 'not-permitted',
+        problems: [{ message: 'The link does not permit the input tasks/restore.' }],
+      })
+      expect(construct.hub.record()).toEqual([])
+      expect(applied).toBe(0)
+    })
+  })
+
   describe('The server stops each link cleanly', () => {
     it('sends stopping, closes the link, and frees the port', async () => {
       const port = await freePort()

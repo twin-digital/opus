@@ -40,3 +40,8 @@ Sublead apply1. Branch 951-task-status. Plan head 6ef93b01; merge of origin/main
 - The break `outOfDate: true` of the target entry survives: step 3 of D5 sets `false` again. The break of `made` of that entry fails its test.
 - `openspec validate --strict` fails on one warning (requirement text of more than 500 characters). The run without `--strict` passes.
 - Node.js 24: not run: not installed.
+- T2: implementer done (report .superpowers/2-implementer.txt, copy in reports/951/apply2/); NOT reviewed. STOP (two plan faults); the lead decides. Next: review of T2 (diff from 18532b99), then T3.
+- Plan fault 1: tasks.md 2.3 says that a client with the ID `task-storage` gets `not-permitted` from the running workbench. The storage holds that ID, so the hello gets `id-in-use` (D7; spec "The storage after its close"). The guide test asserts `id-in-use`, and `not-permitted` for a second client.
+- Plan fault 2: the test guide and 2.3 use a field `prompt` of `Generator`, and the fixture `tasks/` has no such field. `tasks-status/` has the added field, which `generate` sends as `description`.
+- T2 deviations, open for the review: `onWrite` can return a promise; the timeout of the guide test is 240 s (plan: 180 s).
+- `workbench-app` full test: 2119 tests pass, exit 1 by temporary folders (#1374). Node.js 24: not run: not installed.

@@ -166,6 +166,15 @@ describe('the refusal of a cycle', () => {
     expect(o.tasks()[A]).toEqual({ ...before, cycle: [A, B, A] })
   })
 
+  it('keeps outOfDate of an existing target at a cycle', async () => {
+    const o = await cycleOfTwo()
+    await o.input.submit(storeInputs().setField({ component: A, field: SEEN, value: 9 }))
+    expect(o.tasks()[A].outOfDate).toBe(true)
+    await o.result(B, through({ round: 3 }))
+    expect(o.tasks()[A].cycle).toEqual([A, B, A])
+    expect(o.tasks()[A].outOfDate).toBe(true)
+  })
+
   it('refuses a write into the own component (a cycle of one)', async () => {
     const o = open()
     await o.link(A, A)

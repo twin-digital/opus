@@ -54,6 +54,7 @@ it('exports these names from the node entry', () => {
   expect(Object.keys(node).sort()).toEqual([
     'attachConstructManager',
     'attachScriptHost',
+    'attachTaskStorage',
     'checkProductScripts',
     'childProcessLauncher',
     'codeVersions',

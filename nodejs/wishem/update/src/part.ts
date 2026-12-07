@@ -120,7 +120,9 @@ export type TaskStatus = 'working' | 'idle' | 'failed' | 'interrupted'
 /** The state of the task of one component. */
 export interface TaskEntry extends Omit<TaskMark, 'component' | 'event'> {
   readonly status: TaskStatus
-  /** The event of the task. `null` for an entry that a refused write made for a target with no task. */
+  /**
+   * The event of the task. `null` for an entry of a target with no task, and for an entry that a restore made.
+   */
   readonly event: TaskMark['event'] | null
   /** The marks of other paths that wait for the end of the working task, in the order of their arrival. */
   readonly pending: readonly TaskMark[]
