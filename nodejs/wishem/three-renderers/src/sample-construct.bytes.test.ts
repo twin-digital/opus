@@ -195,6 +195,18 @@ describe('the bytes of the sample construct', () => {
       expect(Object.keys((await welcome(construct as SampleConstruct)).bytes as object).sort()).toEqual([H1, H2].sort())
     })
 
+    it('serves an entity hash that only a byte file has', async () => {
+      await addAsset(H1)
+      await addEntityValue(H2)
+      await put(`bytes/${H2}.png`, RING2)
+
+      const base = await start()
+      const response = await get(`${base}/bytes/${H2}`)
+
+      expect(response.status).toBe(200)
+      expect(new Uint8Array(await response.arrayBuffer())).toEqual(RING2)
+    })
+
     it('serves an asset file with a lost map and an empty hidden store', async () => {
       await addAsset(H1)
       await rm(path.join(folder, 'asset-files.json'))

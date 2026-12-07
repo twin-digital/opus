@@ -912,7 +912,7 @@ const cModel = el(
   COLUMN,
   cCommand.y + CARD_H + 110,
   'Model folder',
-  '[Container: JSON, asset files]',
+  '[Container: JSON, binary files]',
   'Holds the definitions, the state, and assets/.',
   { h: STORE_H, pkg: 'Package: workbench' },
 )
@@ -944,7 +944,7 @@ const cProduct = el(
   COLUMN,
   cModel.y + STORE_H + UNIT_GAP,
   'Product model folder',
-  '[Container: JSON, asset files]',
+  '[Container: JSON, binary files]',
   'Holds the model of the mounted product, and assets/.',
   { h: STORE_H, pkg: 'Example: sample-product' },
 )
@@ -2600,7 +2600,7 @@ const wModel = el(
   RIGHT,
   WP_FOLDER_Y,
   'Model folder',
-  '[Container: JSON, asset files]',
+  '[Container: JSON, binary files]',
   'Holds the definitions, state.json, and assets/.',
   { h: WP_FOLDER_H },
 )
@@ -2627,7 +2627,7 @@ const wProduct = el(
   LEFT,
   WP_PRODUCT_Y,
   'Product model folder',
-  '[Container: JSON, asset files]',
+  '[Container: JSON, binary files]',
   'The model of the mounted product, and assets/.',
   { h: WP_FOLDER_H },
 )
@@ -2728,7 +2728,7 @@ const componentsWorkbenchProcess = {
   name: 'components-workbench-process',
   title: 'Component diagram: the workbench process',
   description:
-    'The workbench process has thirteen components, and starts the code check process and the pnpm process. The Vite development server reads and writes the secret store, one file of the user outside the group, and no process gives a value to the page. The start script checks the product scripts with the launcher, starts the tool server, the workbench construct, and the Vite development server, and attaches the construct manager with the launcher. The agent process outside the process calls the tools of the tool server as an MCP client with a bearer token. The agent subsystem reads the wishes and rewinds from the workbench construct, sends the reports and the rewinds to it, opens and closes the wish sessions of the tool server, and starts and stops the agent process. The tool server reads the model and the code, and sends the changes of both through a port of the workbench construct. It reads the views folders and the scripts folders only for a check of code and for a file that is not state. It reads the guide and the system prompt in the files of its store. The tool server keeps the bytes of an image in the storage subsystems. The page gets page code and bytes, and sends imported files, to the Vite development server over HTTP, and connects to the hub and to each product construct through it. The Vite development server answers POST /import and keeps the imported bytes in the storage subsystems. The Vite development server passes the link and the requests for /bytes/ to the workbench construct, answers /constructs/<id>/bytes/<hash> from the bytes of the product construct and of the workbench construct, and passes the link of each product construct to its product construct process, outside the boundary. The storage subsystems read and watch the model folder and the product model folder, write the definition files, state.json, and the asset files of each one, and send the model to the workbench construct. They also write the bytes of each hash to the hidden byte stores, outside the boundary, and read them from there. The construct manager reads the product and the construct list from the workbench construct, and starts, stops, and updates the product constructs through the launcher. The launcher starts, stops, and reaches each product construct process through a child process link, and gives it bytes. The generator of the view types reads the definitions from the workbench construct. The start script starts the script host. The script host starts the script bridge and the workbench script process, outside the boundary, through a child process with an IPC channel, and sends the start and reload inputs to the workbench construct. The script host also starts the task process, outside the boundary, through a child process with an IPC channel, starts, stops, and sends the tasks to it, and keeps the bytes of a task in the storage subsystems. The launcher starts, stops, and relays the tasks to a task process, and writes the bytes of a product task to the hidden byte stores. The task process runs the tasks with --allow-net, serves no link, and has no connection to the hub. The workbench construct calls the script bridge once for each input with the parts store and bytes, and with a product also the parts product and product-bytes. A workbench script reads and writes a component of the product through a reference. The workbench process never loads a workbench script. The tool server starts and stops the code check process, outside the boundary, through a child process with an IPC channel, and sends the code of a check to it. The code check process checks the code in a worker thread. The tool server starts the pnpm process to read the metadata of a package, and reads the entry points and the types of the installed packages in the project packages in the file system. The code storages keep the code files of the views folders and the scripts folders in agreement with the code parts of the workbench construct. A code storage sends a hand edit to the workbench construct as an input, writes each change of a code part to the files, moves each file that it overwrites or removes to .wishem/replaced/ of the model folder or of the product model folder, and loads no script.',
+    'The workbench process has thirteen components, and starts the code check process and the pnpm process. The Vite development server reads and writes the secret store, one file of the user outside the group, and no process gives a value to the page. The start script checks the product scripts with the launcher, starts the tool server, the workbench construct, and the Vite development server, and attaches the construct manager with the launcher. The agent process outside the process calls the tools of the tool server as an MCP client with a bearer token. The agent subsystem reads the wishes and rewinds from the workbench construct, sends the reports and the rewinds to it, opens and closes the wish sessions of the tool server, and starts and stops the agent process. The tool server reads the model and the code, and sends the changes of both through a port of the workbench construct. It reads the views folders and the scripts folders only for a check of code and for a file that is not state. It reads the guide and the system prompt in the files of its store. The tool server keeps the bytes of an image in the storage subsystems. The page gets page code and bytes, and sends imported files, to the Vite development server over HTTP, and connects to the hub and to each product construct through it. The Vite development server answers POST /import and keeps the imported bytes in the storage subsystems. The Vite development server passes the link and the requests for /bytes/ to the workbench construct, answers /constructs/<id>/bytes/<hash> from the bytes of the product construct and of the workbench construct, and passes the link of each product construct to its product construct process, outside the boundary. The storage subsystems read and watch the model folder and the product model folder, write the definition files, state.json, the asset files, and the byte files of each one, and send the model to the workbench construct. They also write the bytes of each hash to the hidden byte stores, outside the boundary, and read them from there. The construct manager reads the product and the construct list from the workbench construct, and starts, stops, and updates the product constructs through the launcher. The launcher starts, stops, and reaches each product construct process through a child process link, and gives it bytes. The generator of the view types reads the definitions from the workbench construct. The start script starts the script host. The script host starts the script bridge and the workbench script process, outside the boundary, through a child process with an IPC channel, and sends the start and reload inputs to the workbench construct. The script host also starts the task process, outside the boundary, through a child process with an IPC channel, starts, stops, and sends the tasks to it, and keeps the bytes of a task in the storage subsystems. The launcher starts, stops, and relays the tasks to a task process, and writes the bytes of a product task to the hidden byte stores. The task process runs the tasks with --allow-net, serves no link, and has no connection to the hub. The workbench construct calls the script bridge once for each input with the parts store and bytes, and with a product also the parts product and product-bytes. A workbench script reads and writes a component of the product through a reference. The workbench process never loads a workbench script. The tool server starts and stops the code check process, outside the boundary, through a child process with an IPC channel, and sends the code of a check to it. The code check process checks the code in a worker thread. The tool server starts the pnpm process to read the metadata of a package, and reads the entry points and the types of the installed packages in the project packages in the file system. The code storages keep the code files of the views folders and the scripts folders in agreement with the code parts of the workbench construct. A code storage sends a hand edit to the workbench construct as an input, writes each change of a code part to the files, moves each file that it overwrites or removes to .wishem/replaced/ of the model folder or of the product model folder, and loads no script.',
   width: WP_WIDTH,
   height: WP_LEGEND_Y + LEGEND_H + 24,
   items: [
@@ -3172,7 +3172,8 @@ const eComponent = ent(ENTITY_LEFT, ROW_2, H_TALL, 'Component', [
 ])
 const eValue = ent(ENTITY_RIGHT, ROW_2, H_MID, 'FieldValue', [pkfk('Component.id'), pkfk('FieldDefinition.id')])
 const eEntity = ent(ENTITY_LEFT, ROW_3, H_SHORT, 'Entity', [pk('id')])
-const eAssetFile = { ...ent(ENTITY_RIGHT, ROW_3, H_MID, 'AssetFile', [pk('path'), fk('hash')]), w: 200 }
+const eAssetFile = { ...ent(ENTITY_RIGHT, ROW_3, H_MID, 'AssetFile', [pk('path'), fk('hash')]), w: 150 }
+const eByteFile = { ...ent(770, ROW_3, H_SHORT, 'ByteFile', [pk('hash')]), w: 142 }
 const eAsset = ent(ENTITY_RIGHT, ROW_4, H_SHORT, 'Asset', [pk('id')])
 const eReplaced = ent(ENTITY_LEFT, ROW_4, H_SHORT, 'ReplacedFile', [pk('path')])
 
@@ -3183,7 +3184,7 @@ const entitiesModelFolder = {
   name: 'entities-model-folder',
   title: 'Entity diagram: the model folder',
   description:
-    'The model folder has eight entities. A component type has zero or more fields. An entity or an asset has zero or more components in a list, and each component has one component type. A component has zero or more field values, and each field value has one field. A field value of the type reference or reference-list refers to zero or more entities. A field value of the type asset, asset-list, or image-list uses zero or more assets. The candidate of an item of an image-list value is one use. A field value of the type component names zero or one component. An asset file holds the bytes of one or more field values, and each field value has zero or one asset file. A replaced file has the primary key path, which is the path under .wishem/replaced/, and has no relationship. No program reads or removes it.',
+    'The model folder has nine entities. A component type has zero or more fields. An entity or an asset has zero or more components in a list, and each component has one component type. A component has zero or more field values, and each field value has one field. A field value of the type reference or reference-list refers to zero or more entities. A field value of the type asset, asset-list, or image-list uses zero or more assets. The candidate of an item of an image-list value is one use. A field value of the type component names zero or one component. An asset file holds the bytes of one or more field values, and each field value has zero or one asset file. A byte file holds the bytes of one or more field values that have no asset file, and each of these field values has zero or one byte file. A replaced file has the primary key path, which is the path under .wishem/replaced/, and has no relationship. No program reads or removes it.',
   width: ENTITY_WIDTH,
   height: 792,
   items: [
@@ -3193,6 +3194,7 @@ const entitiesModelFolder = {
     eValue,
     eEntity,
     eAssetFile,
+    eByteFile,
     eAsset,
     eReplaced,
     link(right(eType), 'one', left(eField), 'many'),
@@ -3206,10 +3208,14 @@ const entitiesModelFolder = {
     }),
     link(bottom(eField), 'one', top(eValue), 'many'),
     link(bottom(eValue, 590), 'many', right(eEntity, 504), 'many', { line: 'Refers to', at: [527, 378] }),
-    link(bottom(eValue, 790), 'many', top(eAsset, 790), 'many', { line: 'Uses', at: [790, 470] }),
-    link(bottom(eValue, 690), 'one-or-many', top(eAssetFile, 690), 'zero-or-one', {
+    link(bottom(eValue, 735), 'many', top(eAsset, 735), 'many', { line: 'Uses', at: [735, 470] }),
+    link(bottom(eValue, 617), 'one-or-many', top(eAssetFile, 617), 'zero-or-one', {
       line: 'Holds the bytes of',
-      at: [690, 404],
+      at: [617, 404],
+    }),
+    link(bottom(eValue, 815), 'one-or-many', top(eByteFile, 815), 'zero-or-one', {
+      line: 'Holds the bytes of',
+      at: [815, 404],
     }),
     {
       kind: 'legend',
@@ -3236,7 +3242,7 @@ const entitiesByteStore = {
   name: 'entities-byte-store',
   title: 'Entity diagram: the hidden byte store',
   description:
-    'The hidden byte store has one entity. Bytes has the primary key hash, and the store keeps one file blobs/<hash> for each record. A bytes value and the image of an item of an image-list value each name one Bytes record by its hash. The byte index is part of the joined state, and no file of the store holds it.',
+    'The hidden byte store has one entity. Bytes has the primary key hash, and the store keeps one file blobs/<hash> for each record. A bytes value and the image of an item of an image-list value each name one Bytes record by its hash. A start needs no file of the store for a hash that an asset file or a byte file holds. The byte index is part of the joined state, and no file of the store holds it.',
   width: WIDTH_PX,
   height: 230,
   items: [

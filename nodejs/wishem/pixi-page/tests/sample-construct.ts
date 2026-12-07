@@ -31,7 +31,7 @@ export interface SampleConstructOptions {
    */
   bytes?: StartOptions['bytes']
   /**
-   * Reads the bytes of a hash. Default: the asset files, then the hidden store of the model folder.
+   * Reads the bytes of a hash. Default: the asset files, the byte files, then the hidden store of the model folder.
    */
   readBytes?: StartOptions['readBytes']
 }
@@ -53,7 +53,11 @@ export const startSampleConstruct = async (options: SampleConstructOptions = {})
   }
   const { model } = checked
   const found = await readModelBytes(modelFolder, model)
-  const readAsset = await createModelBytesReader({ folder: modelFolder, model, files: found.files })
+  const readAsset = await createModelBytesReader({
+    folder: modelFolder,
+    model,
+    files: new Map([...found.files, ...found.byteFiles]),
+  })
   const store = createByteStore({ folder: modelFolder })
   return startProductConstruct({
     id: 'sample',
