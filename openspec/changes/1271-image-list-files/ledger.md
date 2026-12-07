@@ -26,3 +26,7 @@ Ruling: Task 1 runs as two sequential implementers (1a: 1.1 to 1.3, code; 1b: 1.
 - Task 1b: e8fc9925 complete. `render.mjs --check` pass; build, typecheck, lint, test of host-nodejs, three-renderers, pixi-page, docs-check pass (Node.js 26; Node.js 24 not run: not installed).
 - The triage lines T1-I1, T1-I2, T1-M1 of apply 1 have no commit that fixes them and no review file. The Task 1 review checks them.
 - Ruling (merge resolution): the delta of "A write loses no save of a person" takes the text and the scenarios of main (#1296), and its scenario "The asset files" becomes "A byte file". The earlier block removed the protection of the asset files. Cost if wrong: one spec block.
+- Task 1: done. Review 11 findings, fix 51097306, re-review 0 findings. host-nodejs: 1351 tests, typecheck, lint pass (Node.js 26).
+- Deviation: the changeset of Task 1 is two files (one change for each file).
+- STOP (plan fault, for the lead): step 4 of the test guide and the scenario "A clone keeps the bytes of an SVG" use `core.autocrlf=true` on add and on clone. For an all-CRLF SVG the clone has the same bytes also with no `bytes/.gitattributes`, so the step cannot fail for that rule. The host-nodejs test also checks the blob that git stores.
+- Next: Task 2, then Task 3 (after the ruling on the stop).
