@@ -27,3 +27,8 @@ Plan: `openspec/changes/952-task-guide/tasks.md`. Branch `952-task-guide`. Start
 - T2: review .superpowers/T2-review.txt: spec PASS, T2-I1 + 2 Minor. Fix round 1 started (all three).
 - T2: fixer 3295454a (report .superpowers/T2-fix-report.txt); re-review .superpowers/T2-re-review.txt: all fixed, Findings: 0.
   Task 2: complete (commits dabf754..3295454, review clean after 1 fix round)
+- T3: BASE f768d07a. Implementer started.
+- T3: implementer 399bc07e..8dc3f415 DONE_WITH_CONCERNS (report .superpowers/T3-report.txt; concern: the manual guide step 2 may race on the second reload of Keyed). Review waits for the resource check.
+- T3: review .superpowers/T3-review.txt: spec PASS, quality PASS, 5 Minor. T3-M1 (plan and manual guide step 2 wait only for the Fetcher reload) escalated to the lead. Fix round 1 started for M2-M5.
+- T3: fixer 342d85d9 (report .superpowers/T3-fix-report.txt); re-review .superpowers/T3-re-review.txt: M2-M5 fixed, Findings: 0.
+  Task 3: complete (commits f768d07..342d85d, review clean after 1 fix round; T3-M1 escalated)
