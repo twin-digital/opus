@@ -90,6 +90,20 @@ None of these functions reads the flag `enabled`.
 
 The store accepts an input after which a `component` value is a reference that is not valid. It refuses only a value that is not a component ID. No removal depends on a component reference.
 
+## A cycle of component references
+
+`validateModel` gives one warning for each group of components whose `component` fields refer to each other in a cycle. A component that refers to itself is a group. A reference to a component of a model of `targets` is not part of a cycle. The model stays correct.
+
+The warning uses the first component of the group in the model order, and its first `component` field whose target is in the group. The path of the warning is the path of that field. The message ends with the shortest cycle from that target back to the component:
+
+```
+Entity e_… has the field "next" of "Stage", which refers to the component "c_B", and the component references make a cycle: c_A -> c_B -> c_A
+```
+
+`describeComponentCycle(ids)` makes the text of a cycle. It joins the IDs with `->`. For more than 6 IDs, it gives the first 5 IDs, then `... (<n> components) ->`, and the last ID. `<n>` is the number of distinct components. For example, a cycle of 20000 components gives `c1 -> c2 -> c3 -> c4 -> c5 -> ... (20000 components) -> c1`.
+
+The validation looks up each target in one map of the component IDs. It finds the groups with an explicit stack and uses no recursion. The time grows in a linear way with the number of components and references.
+
 ## The store
 
 The store is a model subsystem of a hub (`@thrashplay/wishem-hub`). Its part of the joined state is one model. `createStore(options)` makes the store. `createStore` throws a `ModelError` when the first model is not correct.
@@ -254,6 +268,7 @@ secretNameProblem(7) // 'A secret name is text. Use 1 to 64 characters: a to z, 
 ## API
 
 - `validateModel(data, options?)`: checks data against the rules of the model, with the option `targets`. Returns `{ ok: true, model, warnings }` or `{ ok: false, problems }`.
+- `describeComponentCycle(ids)`: gives the text of a cycle of component references. See "A cycle of component references".
 - `ModelError`: the error with the list `problems`. `createStore` throws it for a first model that is not correct.
 - `createStore(options)`: makes the store, a model subsystem for a hub. See "The store".
 - `storeInputs(id)`: gives the functions that make the inputs of a store.

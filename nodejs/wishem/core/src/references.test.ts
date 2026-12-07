@@ -4,6 +4,7 @@ import {
   componentTargets,
   describeRequirementItem,
   findComponent,
+  indexComponents,
   isFieldRequirementList,
   meetsRequirement,
 } from './references.js'
@@ -310,5 +311,24 @@ describe('componentTargets', () => {
       ['store', 'c_22222222-5f4e-4d3c-8b2a-1f0e9d8c7b6a'],
       ['product', SPRITE_COMPONENT],
     ])
+  })
+})
+
+describe('indexComponents', () => {
+  it('maps each component ID to the same target as findComponent', () => {
+    const index = indexComponents(scope)
+    expect(index.get(SPRITE_COMPONENT)).toEqual(findComponent(scope, SPRITE_COMPONENT))
+    expect(index.get(CAPTION_COMPONENT)).toEqual(findComponent(scope, CAPTION_COMPONENT))
+    expect(index.get(MISSING)).toBeUndefined()
+  })
+
+  it('keeps the first component for an ID in two models', () => {
+    const own: Model = {
+      definitions: [caption],
+      entities: [owner(ENTITY, [component(SPRITE_COMPONENT, CAPTION)])],
+      assets: [],
+    }
+    const index = indexComponents([{ store: 'store', model: own }, ...scope.slice(1)])
+    expect(index.get(SPRITE_COMPONENT)?.store).toBe('store')
   })
 })

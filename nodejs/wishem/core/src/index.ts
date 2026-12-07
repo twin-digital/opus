@@ -17,6 +17,7 @@ export type {
 } from './model.js'
 export { FIELD_TYPES } from './model.js'
 export { ModelError } from './errors.js'
+export { describeComponentCycle } from './component-cycles.js'
 export { validateModel } from './validate-model.js'
 export type { ValidateOptions } from './validate-model.js'
 export {
