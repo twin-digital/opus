@@ -66,11 +66,16 @@ When the store does not hold a declared name, the parent SHALL end the task with
 
 ### Requirement: A value that is not usable fails the task
 
-When a value that the reader gives is not a string of at least 8 characters, the parent SHALL end the task with `The secret "<name>" has no usable value.`, SHALL send no run, and SHALL keep that value out of the guard.
+When a value that the reader gives is not a well-formed string of at least 8 characters with no character in U+0000 to U+001F, U+007F to U+009F, U+2028, or U+2029, the parent SHALL end the task with `The secret "<name>" has no usable value.`, SHALL send no run, and SHALL keep that value out of the guard.
 
 #### Scenario: A value that is empty or too short
 
 - **WHEN** a reader gives the value `` (empty) or `short` for `fake-image`, and a task that declares `fake-image` starts
+- **THEN** the entry is `failed` with `The secret "fake-image" has no usable value.`, no `run` is sent, and the guard masks no text of a later task
+
+#### Scenario: A value with a line separator
+
+- **WHEN** a reader gives `fake-key`, U+2028, and `5f2c` as one value for `fake-image`, and a task that declares `fake-image` starts
 - **THEN** the entry is `failed` with `The secret "fake-image" has no usable value.`, no `run` is sent, and the guard masks no text of a later task
 
 ### Requirement: Only the task process gets a value
@@ -148,6 +153,11 @@ The parent SHALL replace each value in each line that the task process writes on
 - **WHEN** a task calls `console.log('key', context.secrets['fake-image'])`, and later an asynchronous error of the task prints a stack whose message holds the key
 - **THEN** the terminal shows `key [secret fake-image]` and the stack with `[secret fake-image]`, and no line holds `fake-key-5f2c`
 
+#### Scenario: A long error text that the task process cuts
+
+- **WHEN** an asynchronous error of a task has a message of 492 characters of `x` followed by `fake-key-5f2c`
+- **THEN** no line of the terminal holds `fake-key-5f2c` or a part of it that is before `...`
+
 ### Requirement: The guard refuses a put or a get of bytes that holds a value
 
 The parent SHALL refuse a put whose bytes or media type hold the UTF-8 bytes of a value or of its encoded forms, with `The put holds the value of the secret "<name>". The put is refused.`, and a get whose hash holds a value, with `The get holds the value of the secret "<name>". The get is refused.` A refused put SHALL write no file and send no input.
@@ -159,7 +169,12 @@ The parent SHALL refuse a put whose bytes or media type hold the UTF-8 bytes of 
 
 ### Requirement: A message of the task process cannot make the parent throw
 
-Each handler of a message of the task process SHALL be total: it SHALL never throw out of the listener of the parent. A message that is not a plain object, a `done` with an outcome that is not a plain object, and a message of an unknown type or of a task that is not open SHALL be dropped or SHALL give `{ error }`. When the guard throws, the parent SHALL refuse the message with a fixed text that holds no value. The guard SHALL walk a result without recursion.
+Each handler of a message of the task process SHALL be total: it SHALL never throw out of the listener of the parent. A message that is not a plain object, a `done` with an outcome that is not a plain object, and a message of an unknown type or of a task that is not open SHALL be dropped or SHALL give `{ error }`. When the guard throws, the parent SHALL refuse the message with a fixed text that holds no value. The guard SHALL walk a result without recursion. A `bytes-put` whose `base64` or `mediaType` is not a string SHALL answer `error` with `The put message is not valid. The put is refused.`, and a `bytes-get` whose `hash` is not a string SHALL answer `error` with `The get message is not valid. The get is refused.`; neither SHALL call the byte service. When `add` throws in `execute`, the task SHALL end with `{ error: SECRET_GUARD_FAILED }` and no `run` SHALL be sent.
+
+#### Scenario: A put with no data
+
+- **WHEN** a task process sends `bytes-put` with no `base64`
+- **THEN** the put rejects with `The put message is not valid. The put is refused.` and no file is written under `.wishem/blobs/`
 
 #### Scenario: A forged done
 

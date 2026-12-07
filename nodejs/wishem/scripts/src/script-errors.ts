@@ -35,9 +35,19 @@ const escapeControls = (text: string): string =>
 
 const isHighSurrogate = (unit: string): boolean => unit >= '\ud800' && unit <= '\udbff'
 
-/** The text of the line: one line, well formed, at most `TEXT_LIMIT` characters before `...`. Never throws. */
-const safeText = (error: unknown): string => {
+/** The error text after the mask. A mask that throws gives a fixed text. */
+const maskedText = (error: unknown, mask: (text: string) => string): string => {
   const text = errorText(error)
+  try {
+    return mask(text)
+  } catch {
+    return '[the guard failed]'
+  }
+}
+
+/** The text of the line: one line, well formed, at most `TEXT_LIMIT` characters before `...`. Never throws. */
+const safeText = (error: unknown, mask: (text: string) => string): string => {
+  const text = maskedText(error, mask)
   // An escape never makes the text shorter, so the first `TEXT_LIMIT` characters of the text are enough.
   const escaped = escapeControls(text.length > TEXT_LIMIT ? text.slice(0, TEXT_LIMIT) : text)
   const isCut = text.length > TEXT_LIMIT || escaped.length > TEXT_LIMIT
@@ -67,9 +77,13 @@ const endWith = (error: unknown): never => {
  * Handles each uncaught error and each unhandled rejection of the process. An error of a scope gives one line to
  * `onLine` for each scope, and the process continues. Each other error ends the process with exit code 1 and its text
  * on the standard error. `onLine` runs outside the scope. An error of `onLine` ends the process like an error of our
- * own code.
+ * own code. `mask` changes the raw error text before the escape and the cut. When `mask` throws, the text of the line
+ * is `[the guard failed]`.
  */
-export const handleScriptErrors = (onLine: (line: string) => void): void => {
+export const handleScriptErrors = (
+  onLine: (line: string) => void,
+  mask: (text: string) => string = (text) => text,
+): void => {
   const reported = new WeakSet<ScriptScope>()
   const onError = (error: unknown): void => {
     const scope = scopes.getStore()
@@ -82,7 +96,7 @@ export const handleScriptErrors = (onLine: (line: string) => void): void => {
     // The scope is marked before the text is read, so an error that the read starts finds a marked scope.
     reported.add(scope)
     try {
-      const line = `the script ${scope.name} has an asynchronous error: ${safeText(error)}`
+      const line = `the script ${scope.name} has an asynchronous error: ${safeText(error, mask)}`
       scopes.exit(() => {
         onLine(line)
       })

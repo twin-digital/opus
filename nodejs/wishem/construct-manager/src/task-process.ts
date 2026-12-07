@@ -17,6 +17,9 @@ const ENTRY_FILE = fileURLToPath(new URL('../dist/task-process-entry.js', import
 const DEFAULT_STOP_MS = 5000
 const MAX_BYTES = 32 * 1024 * 1024
 const MIN_SECRET_LENGTH = 8
+/** The control characters and the line separators. */
+// eslint-disable-next-line no-control-regex
+const UNUSABLE_CHARACTER = /[\u0000-\u001f\u007f-\u009f\u2028\u2029]/
 const STOPPED = 'The task was stopped.'
 const GUARD_FAILED_LINE = '[the guard failed]'
 const INVALID_OUTCOME = 'The task process sent an outcome that is not valid.'
@@ -104,6 +107,13 @@ const warningFilter = (pass: (line: string) => void): ((line: string) => void) =
 /** The environment of a task process with its own flags: empty, or only `SystemRoot` on Windows. */
 const systemEnv = (): Record<string, string> =>
   process.platform === 'win32' && process.env.SystemRoot !== undefined ? { SystemRoot: process.env.SystemRoot } : {}
+
+/** A value that the guard can mask in each line: long enough, well formed, and with no character that an escape changes. */
+const isUsableValue = (value: unknown): boolean =>
+  typeof value === 'string' &&
+  value.length >= MIN_SECRET_LENGTH &&
+  value.isWellFormed() &&
+  !UNUSABLE_CHARACTER.test(value)
 
 /** The declared secret names of a request. A request with no mark declares none (the child reports it). */
 const declaredSecrets = (request: TaskRequest): readonly string[] => {
@@ -361,10 +371,7 @@ export const startTaskProcess = (options: TaskProcessOptions): TaskProcess => {
       if (missing !== undefined) {
         return { outcome: { error: SECRET_MISSING(missing) } }
       }
-      const unusable = names.find((name) => {
-        const value = held(name)
-        return typeof value !== 'string' || value.length < MIN_SECRET_LENGTH
-      })
+      const unusable = names.find((name) => !isUsableValue(held(name)))
       if (unusable !== undefined) {
         return { outcome: { error: `The secret "${unusable}" has no usable value.` } }
       }

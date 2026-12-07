@@ -242,19 +242,6 @@ describe('the secret guard of a task process', () => {
       },
       TEST_MS,
     )
-
-    it(
-      'refuses a result with a value that has a lone surrogate, and runs the next tasks',
-      async () => {
-        const { run, current } = setup()
-        current.value = `${KEY}\ud800`
-        expect(await run('echo')).toEqual({ error: refusal('fake-image') })
-        expect(await run('recall', 'Plain')).toEqual({ result: { note: null } })
-        current.value = KEY
-        expect(await run('upper')).toEqual({ result: { note: 'FAKE-KEY-5F2C' } })
-      },
-      TEST_MS,
-    )
   })
 
   describe('the error and the progress (E, P)', () => {
@@ -329,6 +316,19 @@ describe('the secret guard of a task process', () => {
         expect(await run('late-error')).toEqual({ result: {} })
         await lineOf('the script Keyed has an asynchronous error: late [secret fake-image]')
         expect(lines.join('\n')).not.toContain(KEY)
+      },
+      TEST_MS,
+    )
+  })
+
+  describe('a cut line (L)', () => {
+    it(
+      'masks a value before the cut of the line of an asynchronous error',
+      async () => {
+        const { run, lines, lineOf } = setup()
+        expect(await run('late-error-long')).toEqual({ result: {} })
+        await lineOf(`the script Keyed has an asynchronous error: ${'x'.repeat(492)}[secret ...`)
+        expect(lines.join('\n')).not.toContain(KEY.slice(0, 2))
       },
       TEST_MS,
     )
@@ -525,6 +525,52 @@ describe('the secret guard of a task process', () => {
         }
         const { run } = setup(() => Promise.resolve({ 'fake-image': KEY.slice(0, 8) }))
         expect(await run('upper')).toEqual({ result: { note: 'FAKE-KEY' } })
+      },
+      TEST_MS,
+    )
+
+    it.each(['fake-key\u20285f2c', 'fake-key\u00855f2c', 'fake-key-5f2c\ud800'])(
+      'fails a task with the value %j, sends no run, and keeps the value out of the guard',
+      async (value) => {
+        const { run, folder, current } = setup()
+        const unusable = { error: 'The secret "fake-image" has no usable value.' }
+        current.value = value
+        expect(await run('echo')).toEqual(unusable)
+        expect(processesOf(folder)).toEqual([])
+        current.value = NEXT_KEY
+        expect(await run('upper')).toEqual({ result: { note: 'FAKE-KEY-7A91' } })
+        current.value = value
+        expect(await run('echo')).toEqual(unusable)
+        expect(await run('unusable-texts', 'Plain')).toEqual({
+          result: { notes: ['fake-key\u20285f2c', 'fake-key\u00855f2c', 'fake-key-5f2c\ud800'] },
+        })
+      },
+      TEST_MS,
+    )
+
+    it(
+      'fails a task with a value that has a character at a limit of a refused range, and starts no process',
+      async () => {
+        for (const character of ['\u0000', '\u001f', '\u007f', '\u009f', '\u2029', '\udc00']) {
+          const { run, folder } = setup(() => Promise.resolve({ 'fake-image': `fake-key${character}5f2c` }))
+          expect(await run('echo'), JSON.stringify(character)).toEqual({
+            error: 'The secret "fake-image" has no usable value.',
+          })
+          expect(processesOf(folder)).toEqual([])
+        }
+      },
+      TEST_MS,
+    )
+
+    it(
+      'runs a task with a usual non-ASCII value and with a character next to a refused range',
+      async () => {
+        const { run, current } = setup()
+        const characters = [' ', '~', '\u00a0', '\u2027', '\u202a', '\u{1f511}']
+        for (const value of ['fake-kéy-9b03', ...characters.map((character) => `fake-key${character}5f2c`)]) {
+          current.value = value
+          expect(await run('keep'), JSON.stringify(value)).toEqual({ result: {} })
+        }
       },
       TEST_MS,
     )

@@ -77,6 +77,14 @@ export default {
     }, 10)
     return new Promise((resolve) => setTimeout(() => resolve({}), 100))
   },
+  // An asynchronous error whose message reaches the cut of the line inside the value.
+  'late-error-long': (_props: Props, context: TaskContext) => {
+    const value = secretOf(context)
+    setTimeout(() => {
+      throw new Error(`${'x'.repeat(492)}${value}`)
+    }, 10)
+    return new Promise((resolve) => setTimeout(() => resolve({}), 100))
+  },
   put: async (_props: Props, context: TaskContext) => {
     try {
       await context.bytes.put(new TextEncoder().encode(secretOf(context)), 'text/plain')

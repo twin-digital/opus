@@ -2,6 +2,7 @@ import { errorText, type ScriptSet, type TaskBytes } from '@thrashplay/wishem-sc
 import { inLoadedScript } from '@thrashplay/wishem-scripts/script-errors'
 import { runTask } from '@thrashplay/wishem-update/run-task'
 import type { TaskOutcome, TaskRequest } from '@thrashplay/wishem-update'
+import type { SecretGuard } from './secret-guard.js'
 import type { FromTaskProcess, ToTaskProcess } from './task-process.js'
 
 interface Pending {
@@ -17,9 +18,10 @@ const send = (message: FromTaskProcess): void => {
 /**
  * Serves the tasks of a task process over `process.send` and `process.on('message')`. The process keeps each loaded set
  * by its digest. For a digest that it does not hold, it calls `load`. When the set that `load` gives has another digest,
- * the task fails with `The code of the script <name> changed before the task ran.`
+ * the task fails with `The code of the script <name> changed before the task ran.` `guard` gets the `secrets` of each
+ * `run` before the task starts.
  */
-export const serveTasks = (load: (digest: string) => Promise<ScriptSet>): void => {
+export const serveTasks = (load: (digest: string) => Promise<ScriptSet>, guard?: Pick<SecretGuard, 'add'>): void => {
   if (process.send === undefined) {
     process.stderr.write('This file runs as a child process with an IPC channel.\n')
     process.exit(1)
@@ -113,6 +115,8 @@ export const serveTasks = (load: (digest: string) => Promise<ScriptSet>): void =
         targets = message.targets
         break
       case 'run':
+        // A `run` with no `secrets` adds no value.
+        guard?.add({ ...message.secrets })
         void onRun(message.task, message.request, message.secrets)
         break
       case 'stop':

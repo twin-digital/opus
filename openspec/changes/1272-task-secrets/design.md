@@ -35,7 +35,7 @@ Types (`scripts`, signatures in Interfaces): `S extends string = never` is the l
 
 1. `names = request.mark.secrets ?? []`. With no name, no read.
 2. `values = await readSecrets(names)`. A rejection ends the task with `{ error: errorText(error) }`. A `SecretStoreError` holds no value, and its text keeps the path of the store file: the designer guide and `README.txt` say that a store error shows the path in the task status. The read waits for no other task.
-3. The first name in `names` with no value ends the task with `SECRET_MISSING(name)`. The first name whose value is not a string of at least 8 characters (a reader that is not the store) ends the task with `The secret "<name>" has no usable value.`, and no value of that read goes into the guard.
+3. The first name in `names` with no value ends the task with `SECRET_MISSING(name)`. The first name whose value is not a well-formed string of at least 8 characters with no character in U+0000 to U+001F, U+007F to U+009F, U+2028, or U+2029 ends the task with `The secret "<name>" has no usable value.`, and no value of that read goes into the guard.
 4. The values go into the guard of the current child (D5), then `run { task, request, secrets }`.
 
 A stop during the read ends the task with the error of a stop of #949: the runner already sent nothing for an aborted run, so `execute` resolves `{ error: 'The task was stopped.' }` and sends no `run`. Reason for a read at each run: a replaced key works at the next run with no restart (#950 proposal).
@@ -60,7 +60,7 @@ A new module `construct-manager/src/secret-guard.ts` (no export from the entries
 - `resultHolds(result)`: walks the result without recursion (an explicit stack): each key, each string, and `String(n)` of each number. Gives the name, or `undefined`. A cycle or a depth does not end the walk with a throw (a visited set; a node that is not a plain object or an array is skipped).
 - `bytesHold(data)`: `Buffer.indexOf` of the UTF-8 bytes of each form.
 
-`startTaskProcess` applies it to each message of the child before anything else. Each handler of a message of the child is total: a message that is not a plain object with a known `t`, and an outcome that is not a plain object, are dropped (row U) or give `{ error }`. A throw of the guard refuses the message with a fixed text and never leaves the listener (fail closed): a result gives `{ error: SECRET_GUARD_FAILED }`, a put or a get answers `error` with `The guard cannot check the bytes. The put is refused.` or `... The get is refused.`, and a progress message or a line is replaced with `[the guard failed]`.
+`startTaskProcess` applies it to each message of the child before anything else. Each handler of a message of the child is total: a message that is not a plain object with a known `t`, and an outcome that is not a plain object, are dropped (row U) or give `{ error }`. A throw of the guard refuses the message with a fixed text and never leaves the listener (fail closed): a result gives `{ error: SECRET_GUARD_FAILED }`, a put or a get answers `error` with `The guard cannot check the bytes. The put is refused.` or `... The get is refused.`, and a progress message or a line is replaced with `[the guard failed]`. A `bytes-put` whose `base64` or `mediaType` is not a string answers `error` with `The put message is not valid. The put is refused.`, and a `bytes-get` whose `hash` is not a string answers `error` with `The get message is not valid. The get is refused.`; neither calls the byte service. When `add` throws in `execute`, the task ends with `{ error: SECRET_GUARD_FAILED }` and no `run` is sent.
 
 - `done` with `result`: a found value gives the outcome `{ error: 'The task result holds the value of the secret "<name>". The result is refused.' }`.
 - `done` with `error`: `mask(String(error))`.
@@ -69,7 +69,7 @@ A new module `construct-manager/src/secret-guard.ts` (no export from the entries
 - `bytes-get`: the hash holds a value: answer `error` `The get holds the value of the secret "<name>". The get is refused.`
 - each line: `mask(line)` before the warning filter passes it to `onLine`.
 
-A value has no line break (#950), so a value is inside one line. The runner cuts a progress message to 200 characters after the mask, so a cut never leaves part of a value. A value has at least 8 characters, so a guard can refuse common text only for a short value; the store rule (#950 D4) is the mitigation. A JSON-escaped form differs from the value only for a value with `"` or `\`; an encoded form differs for a value with a character such as `+`, `/`, `=`, or a space.
+The reader step refuses a value with a line break or a line separator (D3), so a value is inside one line. The runner cuts a progress message to 200 characters after the mask, so a cut never leaves part of a value. The task process masks the text of an asynchronous error with a guard of its own before it cuts the text to 500 characters (`TEXT_LIMIT`), so a cut never leaves part of a value. A value has at least 8 characters, so a guard can refuse common text only for a short value; the store rule (#950 D4) is the mitigation. A JSON-escaped form differs from the value only for a value with `"` or `\`; an encoded form differs for a value with a character such as `+`, `/`, `=`, or a space.
 
 ### D6. A refused result in the record
 
@@ -141,7 +141,7 @@ export type SecretReader = (names: readonly string[]) => Promise<Readonly<Record
 // ChildProcessLauncherOptions gets: readSecrets?: SecretReader
 // TaskRelayOptions (launcher) gets: readSecrets?: SecretReader
 export const SECRET_REFUSAL: (name: string) => string // 'The task result holds the value of the secret "<name>". The result is refused.'
-export const SECRET_GUARD_FAILED: string // 'The guard cannot check the task result. The result is refused.'
+export const SECRET_GUARD_FAILED: string // 'The guard cannot check the task result. The result is refused.'; also when the guard cannot take the values (no run)
 // SECRET_MISSING is imported from @thrashplay/wishem-update (one source)
 ```
 
