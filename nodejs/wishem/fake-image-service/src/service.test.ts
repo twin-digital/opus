@@ -118,6 +118,24 @@ describe('the fake image service', { timeout: TEST_TIMEOUT }, () => {
       const images = await Promise.all(responses.map(async (response) => imageOf(await response)))
       expect(images).toEqual(FAKE_PNGS.slice(0, 3))
     })
+
+    it('gives a file to a held request that the client stops', async () => {
+      const running = await start(KEY, 'sequence')
+      running.hold()
+      const controller = new AbortController()
+      const firstArrived = running.nextRequest()
+      const first = post(running, VALID, undefined, { signal: controller.signal }).catch(() => 'aborted')
+      await within(firstArrived, 'the first arrival')
+      const secondArrived = running.nextRequest()
+      const second = post(running)
+      await within(secondArrived, 'the second arrival')
+      const aborted = nextLog()
+      controller.abort()
+      expect(await within(first, 'abort')).toBe('aborted')
+      expect((await aborted).status).toBe('aborted')
+      running.release()
+      expect(await imageOf(await within(second, 'the second response'))).toEqual(FAKE_PNGS[1])
+    })
   })
 
   describe('the start', () => {
