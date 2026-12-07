@@ -494,12 +494,12 @@ export const createUpdateSubsystem = (options: UpdateOptions): ModelSubsystem<Up
       outcome: string | null,
       writes: readonly StoreWrite[] = [],
       marks: readonly TaskMark[] = NO_MARKS,
-      cycle: Pick<TaskOutcomeRecord, 'cycle' | 'target'> = { cycle: null },
+      cycle: TaskOutcomeRecord['cycle'] = null,
     ): UpdatePart => ({
       ...part,
       writes: [...writes],
       marks: marks.length === 0 ? NO_MARKS : marks,
-      taskResult: { seq, component, error: outcome, ...cycle },
+      taskResult: { seq, component, error: outcome, cycle },
     })
     if (part.fault !== null) {
       return done(holdMessage(part.fault))
@@ -530,13 +530,7 @@ export const createUpdateSubsystem = (options: UpdateOptions): ModelSubsystem<Up
       writeResult(session, result, script, component, current, definition, entry.path)
     } catch (problem) {
       if (problem instanceof TaskCycleError) {
-        const target = problem.cycle[problem.cycle.length - 1]
-        const owner = model.entities.find((candidate) => candidate.components.some((item) => item.id === target))
-        const targetType = owner?.components.find((item) => item.id === target)?.type
-        return done(problem.message, [], NO_MARKS, {
-          cycle: problem.cycle,
-          target: { entity: owner?.id ?? '', script: view.scripts.get(targetType ?? '')?.name ?? '' },
-        })
+        return done(problem.message, [], NO_MARKS, problem.cycle)
       }
       return done(errorText(problem))
     }

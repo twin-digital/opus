@@ -222,7 +222,6 @@ describe('the entry of a target with no entry', () => {
     component: B,
     error: cycleText([A, B, A]),
     cycle: [A, B, A],
-    target: { entity: 'e_a', script: 'Stage' },
   }
   const context = (update: Partial<UpdatePart>): ApplyContext => ({
     read: () => ({ [UPDATE_ID]: { marks: [], fault: null, version: 3, digest: 'dg', ...update } }),
@@ -251,8 +250,8 @@ describe('the entry of a target with no entry', () => {
     const next = tasks.apply({ [B]: working() }, result(10), context({ taskResult: outcome }))
     expect(next[A]).toEqual({
       status: 'idle',
-      entity: 'e_a',
-      script: 'Stage',
+      entity: '',
+      script: '',
       event: null,
       props: {},
       version: 3,

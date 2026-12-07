@@ -24,6 +24,9 @@ const A = 'c_aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa'
 const B = 'c_bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb'
 const C = 'c_cccccccc-cccc-4ccc-8ccc-cccccccccccc'
 const D = 'c_dddddddd-dddd-4ddd-8ddd-dddddddddddd'
+const LEAF = 'ct_22222222-2222-4222-8222-222222222222'
+const LEAF_IMAGE = 'fld_55555555-5555-4555-8555-555555555555'
+const L = 'c_eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee'
 
 const definition = () => ({
   id: STAGE,
@@ -53,8 +56,18 @@ const stage = (id: string) => ({
 })
 
 const workbench = (): Model => ({
-  definitions: [definition()],
-  entities: [A, B, C, D].map((id) => ({ id: `e_${id.slice(2)}`, enabled: true, components: [stage(id)] })),
+  definitions: [
+    definition(),
+    { id: LEAF, label: 'Leaf', fields: [{ id: LEAF_IMAGE, label: 'image', type: 'string' as const }] },
+  ],
+  entities: [
+    ...[A, B, C, D].map((id) => ({ id: `e_${id.slice(2)}`, enabled: true, components: [stage(id)] })),
+    {
+      id: `e_${L.slice(2)}`,
+      enabled: true,
+      components: [{ id: L, type: LEAF, enabled: true, fields: { [LEAF_IMAGE]: 'old' } }],
+    },
+  ],
   assets: [],
 })
 
@@ -68,6 +81,16 @@ const scriptsOf = (): LoadedScript[] => [
       changed: asTask(() => Promise.resolve(undefined)),
       boom: () => {
         throw new Error('boom')
+      },
+    },
+  },
+  {
+    name: 'Leaf',
+    componentType: LEAF,
+    props: { image: LEAF_IMAGE },
+    handlers: {
+      changed: () => {
+        throw new Error('leaf boom')
       },
     },
   },
@@ -258,6 +281,16 @@ describe('the pending mark of a second path', () => {
     })
     expect(Object.values(o.tasks()).filter((candidate) => candidate.status === 'working')).toEqual([])
     expect(o.part().marks).toEqual([])
+  })
+
+  it('starts no task for a result when a handler of a target faults in the same input', async () => {
+    const o = await waiting([[D, NEXT2, L]])
+    const sent = await o.result(D, { result: { through: { next2: { image: 'x' } } } })
+    expect(sent.ok).toBe(true)
+    expect(o.part().fault).toMatchObject({ script: 'Leaf', component: L })
+    expect(entry(o, D)).toMatchObject({ status: 'idle', pending: [], error: null })
+    expect(Object.values(o.tasks()).filter((candidate) => candidate.status === 'working')).toEqual([])
+    expect(o.field(L, LEAF_IMAGE)).toBe('x')
   })
 
   it('drops pending at tasks/stop', async () => {

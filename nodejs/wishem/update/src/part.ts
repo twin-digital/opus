@@ -75,8 +75,6 @@ export interface TaskOutcomeRecord {
   readonly error: string | null
   /** The components of a write that entered a cycle, followed by the target, or `null`. */
   readonly cycle: readonly Id[] | null
-  /** The entity and the script name of the target of the cycle, for a target with no entry. Set with `cycle`. */
-  readonly target?: { readonly entity: Id; readonly script: string }
 }
 
 /** The mark of one task handler: the update subsystem puts it in `marks` and does not call the handler. */

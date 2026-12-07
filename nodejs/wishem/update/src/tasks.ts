@@ -117,8 +117,8 @@ export const createTasks = (options: TasksOptions): ModelSubsystem<TasksPart> =>
           { ...target, cycle }
         : {
             status: 'idle',
-            entity: outcome.target?.entity ?? '',
-            script: outcome.target?.script ?? '',
+            entity: '',
+            script: '',
             event: null,
             props: {},
             version: update.version,
@@ -134,7 +134,7 @@ export const createTasks = (options: TasksOptions): ModelSubsystem<TasksPart> =>
     }
     const ended = next[outcome.component]
     const own = cycle === null ? ended : { ...ended, cycle }
-    const faulted = update.fault !== null && update.fault.seq !== input.seq
+    const faulted = update.fault !== null
     const first = own.pending.at(0)
     if (first !== undefined && !faulted) {
       next[outcome.component] = entryOf({ ...first, seq: input.seq }, own.cycle, own.pending.slice(1))

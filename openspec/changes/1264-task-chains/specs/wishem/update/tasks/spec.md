@@ -19,7 +19,7 @@ A construct with tasks SHALL have the model subsystem `tasks`, after the update 
 #### Scenario: A target with no entry
 
 - **WHEN** a refused write names a target that never had a task
-- **THEN** the part `tasks` has an entry for it with the status `idle`, its `entity`, `event` `null`, `pending` empty, and the `cycle` of the refusal
+- **THEN** the part `tasks` has an entry for it with the status `idle`, `entity` and `script` empty text, `event` `null`, `pending` empty, and the `cycle` of the refusal
 
 ### Requirement: The context of a task
 
@@ -82,6 +82,11 @@ While the part `update` holds a fault, a task result SHALL be accepted with no w
 
 - **WHEN** the entry of `D` has one pending mark, a fault is held, and the result of `D` arrives
 - **THEN** the entry of `D` is `failed`, `pending` is empty, and the runner starts no task for `D`
+
+#### Scenario: A fault of a target in the input of the result
+
+- **WHEN** the entry of `D` has one pending mark, and the result of `D` is successful, and a handler of a target faults in the same input
+- **THEN** the writes of the result stay, `fault` of the part `update` holds the fault, the entry of `D` is `idle` with `error` `null`, `pending` is empty, and the runner starts no task
 
 ### Requirement: One task runs for each component at a time
 
@@ -191,7 +196,7 @@ When a write `through` of a task result changes a field of a component that is o
 
 ### Requirement: The target of a refused write shows the cycle
 
-When a write enters a cycle, the entry of the target SHALL get `cycle`, the same list as the entry of the task component, and SHALL keep its status. A target with no entry SHALL get an entry with the status `idle`, its `entity`, `event` `null`, its own component as its path, `pending` empty, and that `cycle`. The next mark of a component that is not a promotion SHALL set its `cycle` to `null`.
+When a write enters a cycle, the entry of the target SHALL get `cycle`, the same list as the entry of the task component, and SHALL keep its status. A target with no entry SHALL get an entry with the status `idle`, `entity` and `script` empty text, `event` `null`, its own component as its path, `pending` empty, and that `cycle`. The next mark of a component that is not a promotion SHALL set its `cycle` to `null`.
 
 #### Scenario: The first component of the cycle
 
@@ -201,7 +206,7 @@ When a write enters a cycle, the entry of the target SHALL get `cycle`, the same
 #### Scenario: A target with no entry
 
 - **WHEN** the task result of `B` (path `[A, B]`) writes into `A`, which never had a task
-- **THEN** the part `tasks` has an entry for `A` with the status `idle`, its `entity`, `event` `null`, and `cycle` `[A, B, A]`
+- **THEN** the part `tasks` has an entry for `A` with the status `idle`, `entity` and `script` empty text, `event` `null`, and `cycle` `[A, B, A]`
 
 ### Requirement: Two paths to one component run two times
 
@@ -229,8 +234,8 @@ The rule SHALL use the path, not each component that the chain reached. When a t
 
 #### Scenario: A result while a fault is held
 
-- **WHEN** a fault is held, and the result of `D` arrives with a pending mark
-- **THEN** the entry of `D` is `failed`, `pending` is empty, and no task starts
+- **WHEN** a fault is held at the end of the input of the result of `D`, and `D` has a pending mark
+- **THEN** `pending` is empty, no task starts, and the entry of `D` is `failed` for a fault that was held before the input, or `idle` for a fault that a handler of a target made in the input
 
 ### Requirement: A stop, an interrupt, and a rewind that ends the run drop the pending marks
 
@@ -241,10 +246,10 @@ The rule SHALL use the path, not each component that the chain reached. When a t
 - **WHEN** the task of `D` works with one pending mark, and a person sends `tasks/stop` for `D`
 - **THEN** the entry of `D` is `failed` with `The task was stopped.`, `pending` is empty, and the runner starts no task for `D`
 
-#### Scenario: A rewind before the mark of the running task
+#### Scenario: A rewind to the input of the pending mark
 
-- **WHEN** the task of `D` (mark at input 50) works with a pending mark, and a rewind goes to an input before 50
-- **THEN** the runner sends `tasks/interrupt` for `D`, `pending` is empty, and no task starts
+- **WHEN** the task of `D` (run 1, mark at input 50) works, the input 55 gives it a pending mark, run 1 ends and the pending mark starts as run 2, and a rewind goes to input 55
+- **THEN** the restored entry of `D` is `working` with the `seq` of run 1 and holds the pending mark, the runner (which runs run 2) sends `tasks/interrupt` for `D`, the entry of `D` is `interrupted`, `pending` is dropped, and no task starts
 
 #### Scenario: A rewind that keeps the running task
 

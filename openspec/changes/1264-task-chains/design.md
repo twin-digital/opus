@@ -52,7 +52,7 @@ A fault of a target handler is held as for a store input: the writes of the resu
 Before the conversion applies a write `through`, it checks the target component ID against the path of the result. When the write changes a value and the target is on the path, the conversion throws `TaskCycleError` with the prop and the cycle `[...path, target]`. The input applies no write of the result (the result is one input, as #949 D4). `taskResult` of the part `update` holds `{ seq, component, error, cycle }`. The `tasks` subsystem sets:
 
 - the entry of the task component: `failed`, `error` `The write through the reference "<prop>" enters a cycle: <describeComponentCycle(cycle)>.`, `cycle`;
-- the entry of the target: `cycle`, with no change of status. When the target has no entry, a new entry: `status: 'idle'`, `entity` (the entity of the target), `event: null`, `path: [target]`, `pending: []`, `cycle`, the script name of the type of the target (or `''`), `version` and `digest` of the part `update`, `timeLimit: 0`, `seq` of the input, `props: {}`, `error: null`, `progress: null`.
+- the entry of the target: `cycle`, with no change of status. When the target has no entry, a new entry: `status: 'idle'`, `entity: ''`, `script: ''`, `event: null`, `path: [target]`, `pending: []`, `cycle`, `version` and `digest` of the part `update`, `timeLimit: 0`, `seq` of the input, `props: {}`, `error: null`, `progress: null`.
 
 Each new mark of a component that is not a promotion (D4) sets its `cycle` to `null`. A write that sets the value that the field holds is not refused. This changes the Agreed item of #948 ("a write through a reference whose target is already on the path is refused"): such a write changes nothing and sends no `changed`, so no loop comes from it, and a later check is easy to add. The path includes the task component, so a write into its own component through a reference is a cycle `[A, A]` (the literal rule of #948; the validation warns about the same self-reference).
 
@@ -63,7 +63,7 @@ The update subsystem puts a mark for a `changed` from a task result also when th
 1. The result, stop, or interrupt of the input ends its entry (#949).
 2. A `tasks/result` that ended an entry with `pending` makes the first pending mark the working task (a promotion), with `seq` of this input. The promotion keeps `cycle` of the entry and sets `error` to `null`. The outcome of the result decides:
    - success or error of the task, write problem, or cycle: the promotion follows (the other path is a different chain; the failure stays in the record, the terminal line, and `cycle`);
-   - a fault held when the result comes: the result applies no write, the entry becomes `failed` (#949), and `pending` becomes empty.
+   - a fault held at the end of the input: no promotion, and `pending` becomes empty. The fault is held when the result comes (the result applies no write, and the entry becomes `failed` as in #949), or a handler of a target in the same input made it (the writes of the result stay, and the entry becomes `idle`).
 
    `tasks/stop` and `tasks/interrupt` make `pending` empty.
 
@@ -174,7 +174,7 @@ The warning at a start: `wishem: warning in state.json: Entity e_b2… has the f
 | A write enters a cycle                                | result applies no write; task `failed` with `cycle`; target gets `cycle`                | change the reference; send again |
 | A result with a path that is not of its entry         | refused (`invalid`), as a wrong `seq`                                                   | none needed                      |
 | A pure handler of a target throws                     | fault held; the writes of the result stay; task `idle`; `missed` starts path `[target]` | correct the script; resume       |
-| A result with pending marks fails                     | entry shows the failure; first pending mark starts (a held fault drops them)            | none needed                      |
+| A result with pending marks fails                     | entry shows the failure; first pending mark starts (a fault held at the end drops them) | none needed                      |
 | A second path while the target works                  | pending mark; it starts when the result of the working task applies                     | none needed                      |
 | A stop, an interrupt, or a restart with pending marks | pending dropped; no task starts                                                         | send the event again             |
 | A rewind that keeps the run of the entry              | pending marks of the restored state stay; each starts one time                          | none needed                      |
