@@ -480,7 +480,7 @@ These items are **Proposed**:
 - The **store** is the built-in model subsystem that holds the definitions and the entities. A write is an input to the store. The package `core` holds the code of the store. `core` is a current name in the code.
 - The authored state is the state of the stores of the workbench construct. A storage subsystem keeps each store.
 - A **storage subsystem** keeps the authored state. It has one job, and it attaches two subsystems. Its output subsystem writes each change to files. Its input subsystem sends an input when a file changes on the disk. Only the storage subsystem knows that the authored state is in files.
-- The storage subsystem also keeps the bytes of the assets: the asset files in `assets/`, the map `asset-files.json`, the byte files in `bytes/`, and the hidden store `.wishem/blobs/`. A save of an asset file in an image editor is a new version of the asset.
+- The storage subsystem also keeps the bytes of the model: the asset files in `assets/`, the map `asset-files.json`, the byte files in `bytes/`, and the hidden store `.wishem/blobs/`. A save of an asset file in an image editor is a new version of the asset.
 - The live state is the joined state of a product construct. The store of that construct starts from the authored model that the workbench gives to the construct.
 - The live state is in memory. Its durable form is a checkpoint and the record.
 

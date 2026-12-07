@@ -91,7 +91,7 @@ my-game/
   product/package.json        the packages of your product scripts (none)
   product/model/definitions/  the component types of your product (empty)
   product/model/state.json    the entities of your product (none)
-  product/model/bytes/        image files that the workbench writes (not in a new project)
+  product/model/bytes/        files of entity values and image lists (not in a new project)
   product/views/react/        the React views of your product (empty)
   product/scripts/            the scripts of your product (empty)
 ```

@@ -202,7 +202,7 @@ A response with status 200 has the `Content-Type` of the entry, `Content-Length`
 
 ## The asset files
 
-A storage subsystem with the option `byteIndex` (the ID of the byte index of its store) and the option `firstBytes` (the result of the read of the asset files for the first model) keeps one asset file for each hash of a `bytes` value of an asset. The file is in `assets/` of the model folder. The store `store` keeps its assets in the same way as the store `product`: the model folder of the workbench holds `assets/`, `asset-files.json`, and `.wishem/blobs/`, and the workbench keeps them with a product and with no product. A storage subsystem with no `byteIndex` writes no asset file, no byte file, no map, and no file of the hidden store. A model with no `bytes` value of an asset gets no `assets/` and no `asset-files.json`. A model with no item image and no `bytes` value of an entity gets no `bytes/`.
+A storage subsystem with the option `byteIndex` (the ID of the byte index of its store) and the option `firstBytes` (the result of the read of the asset files for the first model) keeps one asset file for each hash of a `bytes` value of an asset. The file is in `assets/` of the model folder. The store `store` keeps its assets in the same way as the store `product`: the model folder of the workbench can hold `assets/`, `asset-files.json`, `bytes/`, and `.wishem/blobs/`, and the workbench keeps them with a product and with no product. A storage subsystem with no `byteIndex` writes no asset file, no byte file, no map, and no file of the hidden store. A model with no `bytes` value of an asset gets no `assets/` and no `asset-files.json`. A model with no item image and no `bytes` value of an entity gets no `bytes/`.
 
 ```
 model/
