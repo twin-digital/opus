@@ -34,7 +34,9 @@ interface StartMessage {
   /** The parent runs the tasks of the construct. */
   tasks?: boolean
   answerMs?: number
-  /** No watch of the product scripts and no clock. */
+  /**
+   * No watch of the product scripts and no clock.
+   */
   playTest?: boolean
 }
 

@@ -31,9 +31,13 @@ const MODEL_FOLDER = fileURLToPath(new URL('../../sample-product/model', import.
 const SAMPLE_SCRIPTS = fileURLToPath(new URL('../../sample-product/scripts', import.meta.url))
 
 const TEST_MS = 120_000
-/** The limit of a start of a construct process. */
+/**
+ * The limit of a start of a construct process.
+ */
 const START_MS = 15_000
-/** The limit of each wait for an event. */
+/**
+ * The limit of each wait for an event.
+ */
 const WAIT_MS = 10_000
 const INPUT = 'wish-1'
 
@@ -91,7 +95,9 @@ afterEach(async () => {
   }
 }, 30_000)
 
-/** Copies the sample scripts to `scripts` in a new temporary folder. */
+/**
+ * Copies the sample scripts to `scripts` in a new temporary folder.
+ */
 const copyScripts = (): string => {
   const root = realpathSync(mkdtempSync(join(tmpdir(), 'wishem-scripts-load-play-test-')))
   folders.push(root)
@@ -138,7 +144,9 @@ const open = async (launch: ProductConstructLauncher, playTest: boolean) => {
 
 const typesOf = (inputs: readonly RecordedInput[]) => inputs.map((input) => input.type)
 
-/** `make` gives a launcher. `onScan` gets each scan of an in-process watch. */
+/**
+ * `make` gives a launcher. `onScan` gets each scan of an in-process watch.
+ */
 const launchers = [
   [
     'inProcessLauncher',
@@ -175,7 +183,7 @@ describe.each(launchers)(
         const test = await open(make(scripts, onScan), true)
         const control = await open(make(scripts), false)
         await test.submit(setCount)
-        // Two reloads of the control: a watch of the test construct ends its first scan before the second one.
+        // The two reloads of the control are the hold for the child process. In process, `onScan` is the check.
         for (const [step, version] of [
           [10, 2],
           [20, 3],
@@ -205,7 +213,7 @@ describe('inProcessLauncher with playTest', () => {
         ['update/start', 'scripts'],
         ['time/advance', INPUT],
       ])
-      expect(() => hub.attach({ id: INPUT, kind: 'input' })).toThrow()
+      expect(() => hub.attach({ id: INPUT, kind: 'input' })).toThrow('The subsystem ID "wish-1" is in use.')
       hub.attach({ id: 'construct-manager', kind: 'input' }).close()
     },
     TEST_MS,
@@ -252,7 +260,10 @@ describe('childProcessLauncher with playTest', () => {
       expect(await test.submit(advance)).toBe(2)
       expect(test.updateOf().begun).toBe(true)
       expect(test.applied.items.map((input) => [input.type, input.source])).toEqual([['time/advance', INPUT]])
-      await expect(attachByLink(linkUrl, INPUT)).rejects.toThrow()
+      await expect(attachByLink(linkUrl, INPUT)).rejects.toMatchObject({
+        reason: 'id-in-use',
+        message: 'A subsystem ID is in use.',
+      })
       await attachByLink(linkUrl, 'construct-manager')
       await test.construct.close()
       expect(() => process.kill(pid, 0)).toThrow('ESRCH')

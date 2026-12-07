@@ -265,6 +265,8 @@ A new process loads the current product scripts. A running process loads them ag
 
 The process, the permission model, `update/start`, the byte index, the bytes, the link, and the reaper are the same as for each other launch.
 
+For a play-test launch, these differences replace the statements above on the input ID, the clock, the watch, and the tasks. The ID `construct-manager` is free: a link client can attach it, and that client can send `hub/rewind`.
+
 ## The script host
 
 `startScriptHost({ folder, callTimeoutMs, startTimeoutMs, onLine, byteIndex, targets, taskBytes })` (entry `node`) runs the scripts of a workbench in a script process. It gives a `ScriptHost`: the process ID (`pid`), the model subsystem `update` (the update proxy), the task process `tasks` (see "The workbench tasks"), the `state` (`running` or `down`), the message of the failure (`failure`), the listeners `onScan`, `onWatchLine`, `onDown`, and `onRefused`, `scanned(scan, result)`, and `close()`. The start rejects with a `ScriptError` when the folder cannot be loaded, and with an `Error` when the process does not start in `startTimeoutMs` (default 20000). No process stays after a rejected start.
