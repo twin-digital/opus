@@ -190,11 +190,16 @@ test('steps 1 to 7 and 9: the wish box through the page', async ({ page }) => {
   await expect(lastTurn(page)).toContainText('Undone')
   await expect.poll(() => read(folders.scripts, 'Count.ts'), { timeout: WAIT_MS }).toBe(countFirst)
   const replaced = join(folders.product, '.wishem', 'replaced')
-  await expect.poll(() => existsSync(replaced) && readdirSync(replaced, { recursive: true }).length > 0).toBe(true)
-  const held = readdirSync(replaced, { recursive: true, withFileTypes: true }).filter((entry) => entry.isFile())
-  const copies = held.map((entry) => readFileSync(join(entry.parentPath, entry.name), 'utf8'))
+  // The folder shows before its files do, so the poll reads the copies.
+  const handCopies = () =>
+    existsSync(replaced) ?
+      readdirSync(replaced, { recursive: true, withFileTypes: true })
+        .filter((entry) => entry.isFile())
+        .map((entry) => readFileSync(join(entry.parentPath, entry.name), 'utf8'))
+        .filter((text) => text.startsWith('// hand edit'))
+    : []
   // Of the hand edits, the copies hold edit 2 only: the person overwrote edit 1.
-  expect(copies.filter((text) => text.startsWith('// hand edit'))).toEqual(['// hand edit 2\n'])
+  await expect.poll(handCopies, { timeout: WAIT_MS }).toEqual(['// hand edit 2\n'])
 
   // Step 6: a reply with HTML shows the HTML as text and the Markdown as formatted text.
   const images = await page.locator('img').count()
