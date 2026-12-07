@@ -805,5 +805,34 @@ describe('ProductPanel', () => {
       })
       expect(onClear).toHaveBeenCalledTimes(1)
     })
+
+    it('returns a long list to the last 8 items when the inspector shows another entity', () => {
+      const OTHER_ENTITY = 'e_5f0c1d2e-dddd-eeee'
+      const longList = (entity: string) => ({
+        ...comp(entity, SNAP_TYPE, {
+          fld_images: Array.from({ length: 20 }, () => ({ image: HASH, notes: {} })),
+        }),
+        id: 'c_shared_snap',
+      })
+      const longModel: Model = {
+        ...withImages,
+        entities: [
+          { id: SWITCH_ENTITY, enabled: true, components: [longList(SWITCH_ENTITY)] },
+          { id: OTHER_ENTITY, enabled: true, components: [longList(OTHER_ENTITY)] },
+        ],
+      }
+      const toggle = () => container.querySelector<HTMLButtonElement>('button[aria-controls]')
+      const count = () => container.querySelectorAll('ol [data-item]').length
+      drawImages({ model: longModel, scope: [{ store: 'product', model: longModel }] })
+      expect(count()).toBe(8)
+      act(() => {
+        toggle()?.click()
+      })
+      expect(count()).toBe(20)
+      drawImages({ model: longModel, scope: [{ store: 'product', model: longModel }], selected: OTHER_ENTITY })
+      expect(count()).toBe(8)
+      expect(toggle()?.textContent).toBe('Show all 20')
+      expect(toggle()?.getAttribute('aria-expanded')).toBe('false')
+    })
   })
 })
