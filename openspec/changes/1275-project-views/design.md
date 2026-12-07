@@ -170,6 +170,7 @@ wishem: model /tmp/t1275/model
 wishem: workbench views /tmp/t1275/views
 wishem: link at ws://127.0.0.1:4747/link
 wishem: tool server at http://127.0.0.1:41873/mcp
+wishem: secret store at /home/ada/.config/wishem/secrets.json
 wishem: workbench at http://127.0.0.1:5173/
 ```
 
@@ -236,18 +237,19 @@ The toolkit (D7 to D9) gives no new reach. The map is fixed in `start.ts`; no in
 
 ## Package Impact
 
-| Package                            | Published or private | Bump  | Why                                                                    |
-| ---------------------------------- | -------------------- | ----- | ---------------------------------------------------------------------- |
-| `@thrashplay/wishem-ui`            | private (new)        | minor | changeset 1: the general components, the tokens, and the CSS (D7)      |
-| `@thrashplay/wishem-workbench-app` | private              | patch | changeset 2: the page and the style guide use `@thrashplay/wishem-ui`  |
-| `@thrashplay/wishem-workbench-app` | private              | minor | changeset 3: the project views on the page (list, load, merge, reload) |
-| `@thrashplay/wishem-workbench-app` | private              | minor | changeset 4: a project view imports the toolkit; its classes (D8, D9)  |
-| `@thrashplay/wishem-workbench-app` | private              | minor | changeset 5: the guard, the notice, and `ViewError`                    |
-| `@thrashplay/wishem-agent`         | private              | minor | changeset 6: a workbench view imports the toolkit (check, `view-api`)  |
-| `@thrashplay/wishem`               | private              | patch | changeset 7: the launcher depends on `ui`, and the archive holds it    |
-| `@thrashplay/wishem-docs-check`    | private              | patch | changeset 8: the architecture document and the token path              |
+| Package                              | Published or private | Bump  | Why                                                                            |
+| ------------------------------------ | -------------------- | ----- | ------------------------------------------------------------------------------ |
+| `@thrashplay/wishem-ui`              | private (new)        | minor | changeset 1: the general components, the tokens, and the CSS (D7)              |
+| `@thrashplay/wishem-workbench-app`   | private              | patch | changeset 2: the page and the style guide use `@thrashplay/wishem-ui`          |
+| `@thrashplay/wishem-workbench-app`   | private              | minor | changeset 3: the project views on the page (list, load, merge, reload)         |
+| `@thrashplay/wishem-workbench-app`   | private              | minor | changeset 4: a project view imports the toolkit; its classes (D8, D9)          |
+| `@thrashplay/wishem-workbench-app`   | private              | minor | changeset 5: the guard, the notice, and `ViewError`                            |
+| `@thrashplay/wishem-agent`           | private              | minor | changeset 6: a workbench view imports the toolkit (check, `view-api`)          |
+| `@thrashplay/wishem`                 | private              | patch | changeset 7: the launcher depends on `ui`, and the archive holds it            |
+| `@thrashplay/wishem-docs-check`      | private              | patch | changeset 8: the architecture document and the token path                      |
+| `@thrashplay/wishem-three-renderers` | private              | patch | changeset 9: the dev dependency `workbench-app` takes its components from `ui` |
 
-One changeset for each row (one change each). The e2e folders and modes need none (tests only). No published package changes. `renderer-react` and `product-build` do not change; the final review runs the checks of the dependents of `workbench-app` and `agent` (`...@thrashplay/wishem-workbench-app`, `...@thrashplay/wishem-agent`), which include `workbench-archive`.
+One changeset for each row (one change each; nine files). The e2e folders and modes need none (tests only). No published package changes. `renderer-react` and `product-build` do not change; the final review runs the checks of the dependents of `workbench-app` and `agent` (`...@thrashplay/wishem-workbench-app`, `...@thrashplay/wishem-agent`), which include `workbench-archive` and `three-renderers`.
 
 ## The test guide
 
@@ -265,3 +267,12 @@ The expected results are the results after the change. The fixture is `workbench
 10. Stop the start with Ctrl+C. Run `node nodejs/wishem/workbench-app/scripts/call-tools.ts --calls nodejs/wishem/workbench-app/tests/fixtures/project-views/calls/check-note.json --model /tmp/t1275/model --no-scripts --views /tmp/t1275/views`. The terminal shows `wishem: call 1 checkView: ok {"passes":true,"problems":[]` (then the other members), and `wishem: call 2 checkView: ok {"passes":false,` with a problem that names `@thrashplay/wishem-ui/src/index.ts` and says what a view can import.
 
 Automated tests (limits in `tasks.md`, Tasks 3 and 5): `src/start.view-packages.test.ts` holds the checks of D8 and D9 and, in its own test, step 10. The e2e mode `--project-views` (port 4207, in the `modeName` chain, folders `.e2e-project-views-{model,views,wb-views}/`, no scripts) and two Playwright specs, `project-views.guide.spec.ts` (steps 2 to 5 and 8) and `project-views-files.guide.spec.ts` (steps 6, 7, and 9). A spec proves "does not load again" with a mark on `window` that a load clears. The first spec writes its own `Note.tsx` with the class (built from parts in code) into its temporary project folder, checks the badge and the computed letter spacing of step 2, and checks that the CSS of a workbench with no project views lacks the class. Task 1 tests the list, the line, and the files with real processes (`src/start.project-views.test.ts`) on Node.js 24 and 26.
+
+Run the Playwright tests of `workbench-app` with `pnpm --dir nodejs/wishem/workbench-app run test:ui`, and name the servers in `WISHEM_E2E_SERVERS`, for example `WISHEM_E2E_SERVERS=project-views,workbench` for the project `project-views`. Turbo does not pass the variable to the script. Run the 30 projects in groups of less than 150 s.
+
+## Deviations from the plan
+
+- The specs `project-views.guide.spec.ts` and `project-views-files.guide.spec.ts` hold the sums of their waits in their header comments: 145 s with a test timeout of 240 s, and 220 s with a test timeout of 300 s. Each wait has its own limit below the test timeout.
+- `scripts/start.ts` exports `viewPackagesPlugin`, so that `src/start.view-packages.test.ts` tests it.
+- The test "the check gives a problem when `ui` has no `dist/`" is in `nodejs/wishem/agent/src/check/check-program.view.test.ts`, next to the other checks of a view program.
+- The sidecars `extra/Lamp.view.json` and `extra/AppBar.view.json` of the fixture hold `"props": {}`.
