@@ -67,6 +67,15 @@ When `.wishem/tasks.json` is larger than 4 MiB, is not JSON, or does not hold `v
 - **WHEN** `.wishem/tasks.json` holds `{`, and the workbench starts
 - **THEN** the terminal shows the line, the record holds no `tasks/restore`, and after the next successful result the file holds valid JSON with the new fact
 
+### Requirement: A file of facts that cannot be read is kept
+
+When the read of `.wishem/tasks.json` fails for a reason other than a file that does not exist, the storage SHALL print `wishem: .wishem/tasks.json cannot be read, so it is not kept: <message>`, SHALL send no input, and SHALL write no file until the process stops. The input subsystem `task-storage` SHALL stay attached.
+
+#### Scenario: A folder at the path of the file
+
+- **WHEN** `.wishem/tasks.json` is a folder, the workbench starts, and a successful result changes the facts
+- **THEN** the terminal shows the line, the record holds no `tasks/restore`, the part `tasks` holds the new `made`, and `.wishem/tasks.json` is still the folder
+
 ### Requirement: A failed write of the facts keeps the workbench running
 
 When a write of the file fails, the storage SHALL print `wishem: .wishem/tasks.json cannot be written: <message>`, SHALL keep running, and SHALL write again at the next change. `close()` SHALL resolve after the write in flight and the one write that waits.

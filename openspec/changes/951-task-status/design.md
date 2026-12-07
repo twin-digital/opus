@@ -71,7 +71,7 @@ A fact for a component that the store does not hold is ignored. Then step 3 of D
 
 `attachTaskStorage(hub, options)` of `construct-manager` (entry `node`) attaches the input subsystem `task-storage` and the output subsystem `task-storage-reader`. It touches only `.wishem/tasks.json` and `.wishem/tasks.json.tmp` of the workbench model folder. The file holds component IDs, field IDs, and hashes, and no value of a field. A workbench with no file starts as before, and the entries of a record of #949 keep `made: null`.
 
-- **Start.** It reads `<folder>/.wishem/tasks.json`. A file that does not exist gives no input. A file that is not valid, or above 4 MiB (4194304 bytes, not read), gives the line `wishem: .wishem/tasks.json is not valid, so it is ignored` and no input. Else it submits `tasks/restore` with the facts and resolves after the hub applies it. A refusal gives one line with the problems.
+- **Start.** It reads `<folder>/.wishem/tasks.json`. A file that does not exist gives no input. A file that is not valid, or above 4 MiB (4194304 bytes, not read), gives the line `wishem: .wishem/tasks.json is not valid, so it is ignored` and no input. A read that fails for a reason other than `ENOENT` (of `stat` or of the read) gives the line `wishem: .wishem/tasks.json cannot be read, so it is not kept: <message>`, no input, and no write until the process stops, so the file keeps the facts that it holds. Else it submits `tasks/restore` with the facts and resolves after the hub applies it. A refusal gives one line with the problems.
 - **Write.** After each `applied` event (also `hub/rewind`), it makes the facts of the part `tasks`: each entry with `made`, by component ID, in the order of the IDs. When the text differs from the text that it last read or wrote, it writes `.wishem/tasks.json.tmp` (each write replaces it) and renames it. It makes `.wishem/` when it does not exist. One write runs at a time; a change during a write gives one more write with the newest facts. A failed write gives `wishem: .wishem/tasks.json cannot be written: <message>`, and the next change writes again.
 - **Close.** `close()` removes the listener and resolves after the write in flight and the one write that waits. The input subsystem stays attached until the hub stops, so no client of the link can take the ID `task-storage`. `onWrite(text)` is for tests.
 
@@ -313,18 +313,19 @@ A view of a task (specimen and fixture): the prompt, a 64×64 thumbnail, `Genera
 
 ## Failure Modes
 
-| Failure                              | Behavior                                                                              | Recovery                |
-| ------------------------------------ | ------------------------------------------------------------------------------------- | ----------------------- |
-| No file                              | no restore; no `made`                                                                 | the next result writes  |
-| File not JSON, not valid, or > 4 MiB | one line; no restore                                                                  | the next change writes  |
-| A write fails                        | one line; the part keeps its state                                                    | the next change writes  |
-| The process stops during a write     | `.wishem/tasks.json.tmp` stays; the old file is whole                                 | the next write replaces |
-| A rewind to before a result          | `made` of that state; the file gets that state                                        | none needed             |
-| A rewind to before `tasks/restore`   | the file gets no fact; a restart there loses all                                      | none (accepted)         |
-| `tasks/restore` from a link client   | `not-permitted`; the ID `task-storage` is in use while the storage runs (`id-in-use`) | none needed             |
-| `stopTask()`, component not working  | refused by #949; the view shows the text                                              | none needed             |
-| The link ends during `stopTask()`    | `unknown`; no new send                                                                | press `Stop` again      |
-| A hash collision of `propsHash`      | no out of date mark (one in 2^64)                                                     | run the task again      |
+| Failure                                | Behavior                                                                              | Recovery                |
+| -------------------------------------- | ------------------------------------------------------------------------------------- | ----------------------- |
+| No file                                | no restore; no `made`                                                                 | the next result writes  |
+| File not JSON, not valid, or > 4 MiB   | one line; no restore                                                                  | the next change writes  |
+| The file cannot be read (not `ENOENT`) | one line; no restore; no write in this process                                        | the next start reads it |
+| A write fails                          | one line; the part keeps its state                                                    | the next change writes  |
+| The process stops during a write       | `.wishem/tasks.json.tmp` stays; the old file is whole                                 | the next write replaces |
+| A rewind to before a result            | `made` of that state; the file gets that state                                        | none needed             |
+| A rewind to before `tasks/restore`     | the file gets no fact; a restart there loses all                                      | none (accepted)         |
+| `tasks/restore` from a link client     | `not-permitted`; the ID `task-storage` is in use while the storage runs (`id-in-use`) | none needed             |
+| `stopTask()`, component not working    | refused by #949; the view shows the text                                              | none needed             |
+| The link ends during `stopTask()`      | `unknown`; no new send                                                                | press `Stop` again      |
+| A hash collision of `propsHash`        | no out of date mark (one in 2^64)                                                     | run the task again      |
 
 The storage sends the restore one time for each start. A write of the file is idempotent.
 

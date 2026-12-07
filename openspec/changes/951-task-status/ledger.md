@@ -56,3 +56,7 @@ Sublead apply1. Branch 951-task-status. Plan head 6ef93b01; merge of origin/main
 - T2-M8: the guide test has 10 inputs and a limit of 5 s for the fake service; the sum is 235 s (timeout 240 s). tasks.md 2.3 says so (R3 gave 8 inputs and 220 s).
 - STOP after T2 (design choice, T2-M5): a read error of `.wishem/tasks.json` other than "no file" gives the "is not valid" line, and the next change replaces the file. D7 names no such case. The lead decides.
 - Next: T3. `origin/main` has a0d975d2 (#1394), not merged.
+
+## Sublead apply4
+
+- Ruling: T2-M5: a read error of `.wishem/tasks.json` other than ENOENT keeps the file: one line, no input, no write. Item 2.5 of Task 2 (spec, design, tasks).
