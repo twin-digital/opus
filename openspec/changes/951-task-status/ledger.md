@@ -26,3 +26,17 @@ Sublead apply1. Branch 951-task-status. Plan head 6ef93b01; merge of origin/main
 - STOP before T2: the merge of `origin/main` (d7e2d382) has conflicts that are not trivial. #1264 is on main (b01fd460, #1347). The merge is aborted. No task is applied.
 - Conflicts (hunks): `update/src/tasks.ts` (4), `update.ts` (4), `part.ts` (2), `task-runner.ts` (1), `tasks.result.test.ts` (1), `update.test.ts` (1), `update/README.md` (2), `construct-manager/src/script-host/proxy.ts` (1), `proxy.test.ts` (1), `host-tasks.test.ts` (2).
 - The resolution is an integration of T1 with #1264, with a review: D5 steps 1 and 2 (`made` before a promotion, `made` under a held fault), the D6 fields `path`, `pending`, `cycle`, the fields `made` and `outOfDate` in the target entry of a refused write, and the conditional tests of 1.1 (T1-M1).
+
+## Integration of main (#1264)
+
+- Merge commit b1122d81: `origin/main` (d7e2d382) into 5179adfe. The review of the integration is open. T2 does not start before it passes.
+- Ruling: R1: the integration is a separate step with its own review, and it is not a task of tasks.md.
+- Ruling: R2: a restored entry has `path: [<component ID>]`, `pending: []`, and `cycle: null`; a restore of an existing entry sets only `made`.
+- Ruling: R3: the target entry of a refused write has `made: null` and `outOfDate: false`; each existing entry keeps `made` at a cycle.
+- Ruling: R4: the code is the union with the order of D5, and the MODIFIED requirement of `wishem/update/tasks` starts from the text of main.
+- T1-M1 | fixed by the integration (R4 A7).
+- The return of `taskResult` for a payload with no `result` is also a success (a result with no `changed`), so it keeps its `made`.
+- Tests of this change also got `cycle: null` (`tasks.made.test.ts`, `proxy.test.ts`).
+- The break `outOfDate: true` of the target entry survives: step 3 of D5 sets `false` again. The break of `made` of that entry fails its test.
+- `openspec validate --strict` fails on one warning (requirement text of more than 500 characters). The run without `--strict` passes.
+- Node.js 24: not run: not installed.

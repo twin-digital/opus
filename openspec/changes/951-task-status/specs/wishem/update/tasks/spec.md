@@ -2,22 +2,27 @@
 
 ### Requirement: The part tasks holds the status of each task by its component
 
-A construct with tasks SHALL have the model subsystem `tasks`, after the update subsystem. Its part SHALL hold one entry for each component that had a task, by the ID of the component. An entry SHALL hold `status` (`working`, `idle`, `failed`, or `interrupted`), `script`, `entity`, `event` (`null` for an entry that no task made), `props`, `version`, `seq` (the input of the mark), `error`, `progress`, `made` (what the last successful result was made from, or `null`), and `outOfDate`. A restore of the task storage SHALL make an `idle` entry for a component that has none. A component with no entry is idle. Only an input SHALL change the part.
+A construct with tasks SHALL have the model subsystem `tasks`, after the update subsystem. Its part SHALL hold one entry for each component that had a task, one entry for each target of a refused write, and one entry for each component of a fact of a restore of the task storage, by the ID of the component. An entry SHALL hold `status` (`working`, `idle`, `failed`, or `interrupted`), `script`, `entity`, `event` (`null` for an entry of a target with no task and for an entry that a restore made), `props`, `version`, `digest`, `timeLimit`, `seq` (the input of the mark, of the promotion of a pending mark, or of the restore), `path`, `pending`, `cycle`, `error`, `progress`, `made` (what the last successful result was made from, or `null`), and `outOfDate`. A component with no entry is idle. Only an input SHALL change the part.
 
 #### Scenario: A mark
 
-- **WHEN** the input 41 marks the task of `C`
-- **THEN** the entry of `C` has the status `working`, the event and the props of the mark, `seq` `41`, `error` `null`, `progress` `null`, `made` `null`, and `outOfDate` `false`
+- **WHEN** the input 41 marks the task of `C`, and `C` has no entry
+- **THEN** the entry of `C` has the status `working`, the event and the props of the mark, `seq` `41`, the path `[C]`, `pending` empty, `cycle` `null`, `error` `null`, `progress` `null`, `made` `null`, and `outOfDate` `false`
 
 #### Scenario: A construct starts
 
 - **WHEN** a product construct starts
 - **THEN** its part `tasks` is empty
 
+#### Scenario: A target with no entry
+
+- **WHEN** a refused write names a target that never had a task
+- **THEN** the part `tasks` has an entry for it with the status `idle`, `entity` and `script` empty text, `event` `null`, `pending` empty, the `cycle` of the refusal, `made` `null`, and `outOfDate` `false`
+
 #### Scenario: An entry from a restore
 
 - **WHEN** `task-storage` sends `tasks/restore` with a fact for `C`, and `C` has no entry
-- **THEN** the entry of `C` has the status `idle`, `event` `null`, `error` `null`, `progress` `null`, and `made` set
+- **THEN** the entry of `C` has the status `idle`, `event` `null`, the path `[C]`, `pending` empty, `cycle` `null`, `error` `null`, `progress` `null`, and `made` set
 
 ## ADDED Requirements
 

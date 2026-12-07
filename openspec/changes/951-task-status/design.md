@@ -6,7 +6,7 @@ See proposal.md for the reason. The items of #948 marked **Agreed** bind this de
 
 This change builds on the plan of #949 (branch `949-task-runner`) and **merges after #949**. It uses the interfaces of #949 (its design, section Interfaces): `TaskEntry`, `TasksPart`, `createTasks({ inputs })`, `UpdatePart.taskResult`, the result conversion (`update/src/task-result.ts`), `attachScriptHost`, `HostState.tasks`, the update proxy (`script-host/proxy.ts`), `scripts/start.ts`, the fixture `tests/fixtures/tasks/`, and the helpers of `src/start.tasks.guide.test.ts`. Its rules stay: `tasks/stop` for a component that is not working is refused, and a `working` entry of a record becomes `interrupted` at the attach of the runner.
 
-The names of #1264 (plan final): `TaskEntry` gets `path`, `pending`, `cycle`, and an `event` that can be `null`. #951 depends on #949 for the refusal of `tasks/result`, `tasks/progress`, and `tasks/interrupt` from a client of the link (ruling O6); this change plans no such refusal.
+#1264 is on `main` (archived 2026-12-07): `TaskEntry` has `path`, `pending`, `cycle`, and an `event` that can be `null`, and `UpdatePart.taskResult` has `cycle`. #951 depends on #949 for the refusal of `tasks/result`, `tasks/progress`, and `tasks/interrupt` from a client of the link (ruling O6); this change plans no such refusal.
 
 #951 also depends on #1275 ("The workbench page draws the views of the project"; it blocks #951 and #1268). #1275 makes the package `@thrashplay/wishem-ui` (`nodejs/wishem/ui`, the toolkit of the owner decision of #1278), makes the page draw the views of the `--views` folder, and gives a project view the import of the package (its D7 to D9). This change applies after #1275 and does not do that work. Tasks 1 to 4 do not need it; Task 5 starts after it merges.
 
@@ -43,12 +43,14 @@ When the update subsystem applies a successful `tasks/result` (no `error`, no wr
 - `fields`: the field IDs of the props of the mark (`entry.props`), with the prop map of the version that applies the result, without the props that the result writes on its own component (the keys of `result` other than `through`), sorted. A prop that the prop map does not have is left out.
 - `hash`: `propsHash(fields, values)`, with the values of these props in the mark.
 
+The successful outcomes are a result with no `changed`, a result whose `changed` handlers ran, and a result whose writes stay under a fault that a handler of a target made (#1264 D2). Each other outcome (a fault held when the result came, an error of the task, a write problem, a cycle, a refusal under `invalidReference: 'refuse'`) gives `made` `null`.
+
 `propsHash` (no Node.js API) is FNV-1a with 64 bits over the UTF-16 code units of `JSON.stringify` of `[[fieldId, value ?? null], ...]`, as `fnv1a64-` and 16 lowercase hexadecimal digits.
 
 The model subsystem `tasks` gets two fields in each entry: `made: TaskMade | null` (initial `null`) and `outOfDate: boolean` (initial `false`). A component has one `made`: a successful result of each event replaces it. In each input, the subsystem works in this order:
 
-1. It ends the entries of the input (result, stop, interrupt; #949 and #1264 D4 step 1). A successful result sets `made` of the entry that it ends, from `taskResult.made`, matched by the `seq` of the entry before any promotion. A result whose writes stay under a held fault of a target (#1264 D2) is a successful result and sets `made`. An error, a stop, an interrupt, a write problem, and a cycle keep `made`.
-2. A promotion of a pending mark (#1264 D4 step 2) comes after step 1 and keeps `made` and `outOfDate` of the entry.
+1. It ends the entries of the input (result, stop, interrupt; #949 and #1264 D4 step 1). A successful result sets `made` of the entry that it ends, from `taskResult.made`, matched by the `seq` of the entry before any promotion. A result whose writes stay under a held fault of a target (#1264 D2) is a successful result and sets `made`. An error, a stop, an interrupt, a write problem, and a cycle keep `made`. The entry that a refused write makes for a target (#1264 D3) has `made` `null` and `outOfDate` `false`; an existing target entry keeps them.
+2. A promotion of a pending mark (#1264 D4 step 2) comes after step 1. The promoted entry keeps the `made` that step 1 set and the `outOfDate` of the ended entry; step 3 then sets `outOfDate` for that `made`.
 3. For each entry with `made`, it reads the component in the part of `options.store` (default `store`). `outOfDate` is `true` when the component exists and `propsHash` of its current values differs from `made.hash`; a component that is gone gives `false`. It skips this step when that part is the same object as at the last input and no entry got a new `made` in this input (a tick scans nothing).
 4. It gives the same part object when no entry changes.
 
@@ -61,9 +63,9 @@ A failed run keeps `made` of the last successful result (Agreed: "the hash of th
 `tasks/restore` with `{ facts: Record<Id, TaskMade> }` is applied only by the subsystem `tasks`. It is refused (`invalid`) when its source is not `task-storage`, with `The input tasks/restore comes only from the task storage.`, and when a fact is not `{ fields: string[], hash: string }`. A client of the link selects its own subsystem IDs in `hello`, so each link also refuses `tasks/restore` with `not-permitted` (`refusedInputs`): `startConstruct` of `host-nodejs` (the workbench), and `startProductConstruct` and the product construct process of `construct-manager` (the product build runs this process). `TASKS_RESTORE` is a name of `core`, so `host-nodejs` needs no new dependency. For each fact whose component is in the store:
 
 - an entry exists: its `made` is set;
-- no entry: a new entry `status: 'idle'`, `entity` of the component, `script` `''` (a later mark sets it from the script of its event), `event: null`, `props: {}`, `version` and `digest` of the part `update` (from `context.read()`), `timeLimit: 0`, `seq` of the input, `error: null`, `progress: null`, `made`. When #1264 merged first, also `path: [component]`, `pending: []`, `cycle: null`.
+- no entry: a new entry `status: 'idle'`, `entity` of the component, `script` `''` (a later mark sets it from the script of its event), `event: null`, `props: {}`, `version` and `digest` of the part `update` (from `context.read()`), `timeLimit: 0`, `seq` of the input, `path: [component]`, `pending: []`, `cycle: null`, `error: null`, `progress: null`, `made`, `outOfDate: false`. An existing entry keeps each field but `made`.
 
-A fact for a component that the store does not hold is ignored. Then step 3 of D5 sets `outOfDate`. `TaskEntry.event` becomes `ScriptEvent | CustomEvent | null` (the text of #1264); the second change to merge keeps one copy.
+A fact for a component that the store does not hold is ignored. Then step 3 of D5 sets `outOfDate`. `TaskEntry.event` is `ScriptEvent | CustomEvent | null` on `main` (#1264). The runner and `runTask` take `TaskEntry` and give `The entry has no event.` for `event` `null`; this change adds no type for an entry with an event.
 
 ### D7. The task storage
 
@@ -123,8 +125,8 @@ export interface TaskRestorePayload {
   facts: Record<Id, TaskMade>
 }
 export const propsHash: (fields: readonly string[], values: readonly (FieldValue | undefined)[]) => string
-// TaskEntry gets: made: TaskMade | null, outOfDate: boolean, event: ScriptEvent | CustomEvent | null
-// UpdatePart.taskResult gets: made: TaskMade | null
+// TaskEntry gets: made: TaskMade | null, outOfDate: boolean (path, pending, cycle, and the event that can be null are of #1264)
+// TaskOutcomeRecord (UpdatePart.taskResult) gets: made: TaskMade | null, beside cycle of #1264
 // createTasks(options: { inputs: readonly string[]; store?: string }): store defaults to 'store'; inputs gain tasks/restore
 ```
 
@@ -208,11 +210,11 @@ export const TaskStatus: (props: TaskStatusProps) => JSX.Element
 
 ## Data Model
 
-New: `TaskView`, `TaskMade`, `TaskFact` (a record of `.wishem/tasks.json`). Modified: `TaskEntry` (`made`, `outOfDate`, `event` can be `null`), `UpdatePart.taskResult` (`made`).
+New: `TaskView`, `TaskMade`, `TaskFact` (a record of `.wishem/tasks.json`). Modified: `TaskEntry` (`made`, `outOfDate`), `UpdatePart.taskResult` (`made`).
 
 ```mermaid
 classDiagram
-  class TaskEntry { status; event; error; progress; made; outOfDate; cycle }
+  class TaskEntry { status; event; error; progress; made; outOfDate; path; pending; cycle }
   class TaskMade { fields: string[]; hash }
   class TaskView { status; event; error; progress; outOfDate; cycle }
   TaskEntry "1" o-- "0..1" TaskMade : made of the last successful result
