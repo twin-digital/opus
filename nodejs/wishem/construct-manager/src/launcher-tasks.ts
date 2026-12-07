@@ -4,7 +4,7 @@ import type { PackageLink } from '@thrashplay/wishem-scripts/node'
 import { describeBytes } from '@thrashplay/wishem-host-nodejs/describe-bytes'
 import type { BytesAddPayload, TaskOutcome, TaskRequest } from '@thrashplay/wishem-update'
 import { startTaskProcess } from './task-process.js'
-import type { TaskProcess } from './task-process.js'
+import type { SecretReader, TaskProcess } from './task-process.js'
 
 export interface TaskRelayOptions {
   /** The scripts folder of the product. */
@@ -14,6 +14,8 @@ export interface TaskRelayOptions {
   writeBytes?: (data: Uint8Array) => Promise<string>
   /** Reads the bytes of a hash. Default: a get gives no bytes. */
   readBytes?: (hash: string) => Promise<Uint8Array | undefined>
+  /** Reads the values of the declared secrets of a task. The child gets no value. */
+  readSecrets?: SecretReader
   /** The limit of the answer of the construct to `task-bytes-add` in milliseconds. */
   answerMs: number
   /** Gets each line of the task process. */
@@ -89,6 +91,7 @@ export const relayTasks = (child: ChildProcess, options: TaskRelayOptions): Task
     folder: options.folder,
     ...(options.links === undefined ? {} : { links: options.links }),
     bytes: () => Promise.resolve(bytes),
+    ...(options.readSecrets === undefined ? {} : { readSecrets: options.readSecrets }),
     ...(options.onLine === undefined ? {} : { onLine: options.onLine }),
   })
 

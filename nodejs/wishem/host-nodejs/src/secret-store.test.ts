@@ -2,9 +2,9 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { createSecretStore, SecretStoreError, secretValueProblem } from './secret-store.js'
+import { createSecretStore, SecretStoreError, secretValueProblem, userSecretReader } from './secret-store.js'
 
 const posix = process.platform !== 'win32'
 const VALUE_RULE = 'A secret value has 8 to 4096 characters and no line break or control character.'
@@ -266,5 +266,43 @@ describe('the secret store', () => {
       writeFile(JSON.stringify({ version: 1, secrets: { 'fake-image': KEY_A } }))
       expect(await store.names()).toEqual(['fake-image'])
     })
+  })
+})
+
+describe('userSecretReader', () => {
+  afterEach(() => {
+    vi.unstubAllEnvs()
+  })
+
+  const storeText = (value: string) => JSON.stringify({ version: 1, secrets: { 'fake-image': value } })
+
+  it('finds the file of WISHEM_SECRETS_FILE at its first call only, and gives the values of that file', async () => {
+    const other = path.join(folder, 'other.json')
+    fs.writeFileSync(other, storeText(KEY_C))
+    writeFile(storeText(KEY_A))
+    const env: NodeJS.ProcessEnv = { WISHEM_SECRETS_FILE: other }
+    const read = userSecretReader(env)
+    env.WISHEM_SECRETS_FILE = file
+    expect(await read(['fake-image', 'other'])).toEqual({ 'fake-image': KEY_A })
+
+    env.WISHEM_SECRETS_FILE = other
+    writeFile(storeText(KEY_B))
+    expect(await read(['fake-image'])).toEqual({ 'fake-image': KEY_B })
+  })
+
+  it('rejects a relative path at the call, not at its creation, and finds the file at a later call', async () => {
+    const env: NodeJS.ProcessEnv = { WISHEM_SECRETS_FILE: 'secrets.json' }
+    const read = userSecretReader(env)
+    expect(await failure(read(['fake-image']))).toBe('WISHEM_SECRETS_FILE must be an absolute path.')
+
+    writeFile(storeText(KEY_A))
+    env.WISHEM_SECRETS_FILE = file
+    expect(await read(['fake-image'])).toEqual({ 'fake-image': KEY_A })
+  })
+
+  it('reads the environment of the process by default', async () => {
+    writeFile(storeText(KEY_A))
+    vi.stubEnv('WISHEM_SECRETS_FILE', file)
+    expect(await userSecretReader()(['fake-image'])).toEqual({ 'fake-image': KEY_A })
   })
 })

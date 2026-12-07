@@ -1,14 +1,17 @@
-import { rm, writeFile } from 'node:fs/promises'
+import { mkdtemp, rm, writeFile } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { storeInputs } from '@thrashplay/wishem-core'
 import { FAKE_IMAGE_PATH, FAKE_PNG, startFakeImageService } from '@thrashplay/wishem-fake-image-service'
 import type { FakeImageService } from '@thrashplay/wishem-fake-image-service'
+import { createSecretStore } from '@thrashplay/wishem-host-nodejs/secret-store'
 import { InputRefusedError } from '@thrashplay/wishem-hub'
 import type { Hub, Port } from '@thrashplay/wishem-hub'
 import type { TaskBytes } from '@thrashplay/wishem-scripts'
 import type { TaskEntry, TasksPart, UpdatePart } from '@thrashplay/wishem-update'
 import { afterEach, describe, expect, it } from 'vitest'
 import {
+  BAR,
   TITLE,
   RENAMES,
   makeModel,
@@ -18,7 +21,8 @@ import {
 } from './attach-test-support.js'
 import type { Workbench } from './attach-test-support.js'
 import { startScriptHost } from './host.js'
-import type { ScriptHost } from './host.js'
+import type { ScriptHost, ScriptHostOptions } from './host.js'
+import { SECRET_REFUSAL } from '../task-process.js'
 import { copyTaskScripts, product, requestOf, workbench } from '../task-process-support.js'
 import { C1, E1, MODEL, input, makeScripts, processesOf, send, untilNone } from './host-test-support.js'
 
@@ -145,15 +149,40 @@ const deferred = <T = void>() => {
   return { promise, resolve }
 }
 
+/** The scripts of the tasks that declare a secret. */
+const SECRET_SCRIPTS = `
+const task = (handler) => Object.assign(handler, { [Symbol.for('wishem.task')]: { timeLimit: 20 } })
+export default {
+  shout: task(async (_props, { secrets }) => ({ title: secrets['fake-image'].toUpperCase() })),
+  leak: task(async (_props, { secrets }) => ({ title: secrets['fake-image'] })),
+}
+`
+const SECRET_SIDECAR = JSON.stringify({
+  componentType: BAR,
+  props: { title: TITLE, renames: RENAMES },
+  secrets: ['fake-image'],
+})
+const STORED_KEY = 'fake-key-7a91'
+// Limits: start 30 s (expected 8 s), 2 task waits of 10 s (expected 2 s), stop 20 s (expected 3 s).
+// The sum is 70 s. The test timeout is 90 s.
+const SECRET_START_MS = 30_000
+const SECRET_WAIT_MS = 10_000
+const SECRET_TEST_MS = 90_000
+
 describe('the workbench tasks of the script host', () => {
   const benches: Workbench[] = []
   const folders: string[] = []
   const scriptFolders: string[] = []
   let service: FakeImageService | undefined
 
-  const open = async (code: (url: string) => string, taskBytes: () => Promise<TaskBytes>, lines: string[] = []) => {
+  const open = async (
+    code: (url: string) => string,
+    taskBytes: () => Promise<TaskBytes>,
+    lines: string[] = [],
+    extra: { sidecar?: string; host?: Partial<ScriptHostOptions> } = {},
+  ) => {
     service = await startFakeImageService({ key: KEY })
-    const scripts = await makeBarScripts(code(service.url))
+    const scripts = await makeBarScripts(code(service.url), extra.sidecar)
     const model = await makeModel()
     scriptFolders.push(scripts)
     folders.push(scripts, model)
@@ -161,7 +190,7 @@ describe('the workbench tasks of the script host', () => {
       scripts,
       model,
       tasks: true,
-      host: { taskBytes },
+      host: { taskBytes, ...extra.host },
       onLine: (line) => lines.push(line),
     })
     benches.push(bench)
@@ -204,6 +233,43 @@ describe('the workbench tasks of the script host', () => {
       }
     }
   }, HOOK_MS)
+
+  it(
+    'gives a declared value of the store to a task, and refuses a result that holds it',
+    async () => {
+      const storeFolder = await mkdtemp(join(tmpdir(), 'wishem-host-secrets-'))
+      folders.push(storeFolder)
+      const store = createSecretStore({ file: join(storeFolder, 'secrets.json') })
+      await store.set('fake-image', STORED_KEY)
+      const lines: string[] = []
+      const { hub, client } = await open(
+        () => SECRET_SCRIPTS,
+        () => Promise.resolve(fakeBytes()),
+        lines,
+        {
+          sidecar: SECRET_SIDECAR,
+          host: {
+            startTimeoutMs: SECRET_START_MS,
+            readSecrets: (names) => store.get(names),
+            onLine: (line) => lines.push(line),
+          },
+        },
+      )
+      const submit = (name: string) => client.submit({ type: 'update/send', payload: { component: C1, name } })
+
+      expect((await submit('shout')).ok).toBe(true)
+      await untilApplied(hub, (recorded) => recorded.type === 'tasks/result', SECRET_WAIT_MS)
+      expect(entryOf(hub)).toMatchObject({ status: 'idle', error: null })
+      expect(fieldOf(hub, TITLE)).toBe(STORED_KEY.toUpperCase())
+
+      expect((await submit('leak')).ok).toBe(true)
+      await untilApplied(hub, () => results(hub).length === 2, SECRET_WAIT_MS)
+      expect(entryOf(hub)).toMatchObject({ status: 'failed', error: SECRET_REFUSAL('fake-image') })
+      expect(fieldOf(hub, TITLE)).toBe(STORED_KEY.toUpperCase())
+      expect(JSON.stringify([hub.record(), hub.read(), lines]).includes(STORED_KEY)).toBe(false)
+    },
+    SECRET_TEST_MS,
+  )
 
   it(
     'runs a task that fetches from the service and puts the hash that the byte service gives',

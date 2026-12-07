@@ -143,7 +143,7 @@ The product folder has the same form as the model folder. The construct mounts i
 
 ## The secret store
 
-The secret store is one file of the user, outside each project. It holds the values of the secrets by name. The subpath `@thrashplay/wishem-host-nodejs/secret-store` exports `createSecretStore`, `secretStoreFile`, `secretValueProblem`, `SecretStoreError`, and the types `SecretStore` and `SecretStoreOptions`.
+The secret store is one file of the user, outside each project. It holds the values of the secrets by name. The subpath `@thrashplay/wishem-host-nodejs/secret-store` exports `createSecretStore`, `secretStoreFile`, `secretValueProblem`, `userSecretReader`, `SecretStoreError`, and the types `SecretStore` and `SecretStoreOptions`.
 
 ```ts
 import { createSecretStore, secretStoreFile } from '@thrashplay/wishem-host-nodejs/secret-store'
@@ -161,6 +161,19 @@ await store.remove('fake-image') // true
 - `get` is the only operation that gives values, and only for the names that the caller gives. `names` gives the names in sorted order.
 - A file that is not correct gives `SecretStoreError` with the text `The secret store <file> is not correct: <reason>.` The error text holds no value and no part of the text of the file.
 - The option `beforeRename` is for tests.
+
+`userSecretReader(env = process.env)` gives a reader of the values in the store of the user. It has the shape of `SecretStore.get`.
+
+```ts
+import { userSecretReader } from '@thrashplay/wishem-host-nodejs/secret-store'
+
+const readSecrets = userSecretReader()
+await readSecrets(['fake-image']) // { 'fake-image': 'fake-key-5f2c' }
+```
+
+- The first call finds the file with `secretStoreFile(env)`, and the reader keeps that file. Each call reads the file again.
+- A relative `WISHEM_SECRETS_FILE` rejects the call with the `SecretStoreError`. The creation of the reader does not fail.
+- The reader prints no line.
 
 ## The hidden store and the entry of bytes
 

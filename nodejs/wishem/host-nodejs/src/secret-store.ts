@@ -206,3 +206,20 @@ export const createSecretStore = (options: SecretStoreOptions): SecretStore => {
       }),
   }
 }
+
+/**
+ * Gives a reader of the values in the secret store of the user. The first call finds the file with
+ * `secretStoreFile(env)` and keeps that store. Each call reads the file. A `SecretStoreError` rejects the call.
+ *
+ * ```ts
+ * const readSecrets = userSecretReader()
+ * await readSecrets(['fake-image'])
+ * ```
+ */
+export const userSecretReader = (env: NodeJS.ProcessEnv = process.env): SecretStore['get'] => {
+  let store: SecretStore | undefined
+  return async (names) => {
+    store ??= createSecretStore({ file: secretStoreFile(env) })
+    return store.get(names)
+  }
+}

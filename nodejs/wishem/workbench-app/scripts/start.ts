@@ -888,6 +888,7 @@ export const startWorkbench = async (options: WorkbenchOptions = {}): Promise<Wo
         ...(hostLinks === undefined ? {} : { links: hostLinks }),
         byteIndex: 'bytes',
         taskBytes: () => taskBytes,
+        readSecrets: (names) => secretStore.get(names),
         ...(product === undefined ? {} : { targets: [PRODUCT_ID] }),
         ...(callTimeoutMs === undefined ? {} : { callTimeoutMs }),
         ...(startTimeoutMs === undefined ? {} : { startTimeoutMs }),
@@ -1015,6 +1016,7 @@ export const startWorkbench = async (options: WorkbenchOptions = {}): Promise<Wo
             ...(productLinks === undefined ? {} : { links: productLinks }),
             readBytes: (hash) => construct.bytes.product.read(hash),
             writeBytes: (data) => createByteStore({ folder: product }).write(data),
+            readSecrets: (names) => secretStore.get(names),
           }),
           log,
         })

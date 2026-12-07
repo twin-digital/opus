@@ -207,6 +207,11 @@ describe('the container diagram', () => {
     expect(svg).toContain('Edits')
   })
 
+  it('shows that the Wishem command process reads the secrets of a task', () => {
+    expect(svg.match(/>Reads the secrets<\/text>/g)).toHaveLength(1)
+    expect(svg).toContain('The Wishem command process reads the secrets of a task from the secret store.')
+  })
+
   it('has an entity diagram of the secret store', () => {
     const entities = readFileSync(join(architectureFolder, 'entities-secret-store-light.svg'), 'utf8')
     expect(entities).toContain('>Secret</text>')
@@ -294,6 +299,12 @@ describe('the component diagram of the workbench process', () => {
     expect(svg).toContain('>of a task</text>')
     expect(svg).toContain('>product task [file system]</text>')
     expect(svg.match(/>tasks \[child<\/text>/g)).toHaveLength(2)
+  })
+
+  it('shows that the script host and the launcher read the secrets of a task', () => {
+    const svg = readFileSync(join(architectureFolder, 'components-workbench-process-light.svg'), 'utf8')
+    expect(svg.match(/>Reads the secrets<\/text>/g)).toHaveLength(2)
+    expect(svg).toContain('The script host and the launcher read the secrets of a task from the secret store.')
   })
 })
 

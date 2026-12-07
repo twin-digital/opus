@@ -6,7 +6,7 @@ import type { PackageLink } from '@thrashplay/wishem-scripts/node'
 import type { ReloadResult, UpdatePart } from '@thrashplay/wishem-update'
 import { scriptProcessOptions } from '../script-process.js'
 import { startTaskProcess } from '../task-process.js'
-import type { TaskProcess } from '../task-process.js'
+import type { SecretReader, TaskProcess } from '../task-process.js'
 import { startBridge } from './call-sync.js'
 import type { HostReply, HostRequest, HostScan } from './protocol.js'
 import { createUpdateProxy } from './proxy.js'
@@ -37,6 +37,8 @@ export interface ScriptHostOptions {
    * of the host. Default: a put or a get of a task rejects.
    */
   taskBytes?: () => Promise<TaskBytes>
+  /** Reads the values of the declared secrets of a task. Default: a task that declares a secret fails as missing. */
+  readSecrets?: SecretReader
   /** The options of `watchProductScripts`. */
   quietMs?: number
   warnEvery?: number
@@ -175,6 +177,7 @@ export const startScriptHost = async (options: ScriptHostOptions): Promise<Scrip
     targets: options.targets ?? [],
     bytes: options.taskBytes ?? (() => Promise.reject(new Error(NO_TASK_BYTES))),
     onLine,
+    ...(options.readSecrets === undefined ? {} : { readSecrets: options.readSecrets }),
   })
   const downListeners = new Set<(message: string) => void>()
   const refusedListeners = new Set<(input: RecordedInput, problems: readonly InputProblem[]) => void>()

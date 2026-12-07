@@ -16,6 +16,7 @@ import { DEFAULT_PORT, PRODUCT_ID, startConstruct } from '@thrashplay/wishem-hos
 import type { Construct } from '@thrashplay/wishem-host-nodejs'
 import { createByteStore } from '@thrashplay/wishem-host-nodejs/byte-store'
 import { describeCounts, formatProblem } from '@thrashplay/wishem-host-nodejs/format'
+import { userSecretReader } from '@thrashplay/wishem-host-nodejs/secret-store'
 
 const USAGE = [
   'usage: wishem start <folder> [--product <folder>] [--product-scripts <folder>] [--port <number>]',
@@ -300,6 +301,7 @@ const main = async () => {
             ...(links === undefined ? {} : { links }),
             readBytes: (hash) => started.bytes.product.read(hash),
             writeBytes: (data) => createByteStore({ folder: product }).write(data),
+            readSecrets: userSecretReader(),
           }),
           log: say,
         })

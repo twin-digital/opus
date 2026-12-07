@@ -222,6 +222,8 @@ The tool server reads the folders `--views` and `--scripts` for the target `work
 
 The `start` script reads the file of the secret store (`secretStoreFile` of `@thrashplay/wishem-host-nodejs/secret-store`) and prints it in the line `wishem: secret store at <file>`. The option `secretsFile` and the variable `WISHEM_SECRETS_FILE` set the file, and the file must be an absolute path. A relative `WISHEM_SECRETS_FILE` stops the start. With `VITEST` set, a start with no option and no variable throws, so no test reads the store of the user. The setup file `src/test-setup/secrets-file.ts` sets the variable to a temporary file for each test file.
 
+The tasks of the workbench scripts and of the product scripts read their declared secrets from this store. The `start` script gives the reader `(names) => secretStore.get(names)` to the script host and to the launcher of the product constructs (the option `readSecrets`). Each run of a task that declares a secret reads the file, so a new value applies at the next run. Only the task process gets a value.
+
 The page server answers three routes. No route gives a value.
 
 | Route                            | Body of the request            | Answer                                     |

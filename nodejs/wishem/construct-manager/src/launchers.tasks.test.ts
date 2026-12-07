@@ -1,5 +1,6 @@
+import type * as childProcess from 'node:child_process'
 import { existsSync } from 'node:fs'
-import { mkdir, mkdtemp, readdir, readFile, rename, rm, writeFile } from 'node:fs/promises'
+import { copyFile, mkdir, mkdtemp, readdir, readFile, rename, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import type { Model } from '@thrashplay/wishem-core'
@@ -8,6 +9,7 @@ import type { FakeImageService } from '@thrashplay/wishem-fake-image-service'
 import { createByteIndex, createStore } from '@thrashplay/wishem-core'
 import { PRODUCT_BYTES_ID } from '@thrashplay/wishem-host-nodejs'
 import { createByteStore } from '@thrashplay/wishem-host-nodejs/byte-store'
+import { createSecretStore } from '@thrashplay/wishem-host-nodejs/secret-store'
 import { createHub } from '@thrashplay/wishem-hub'
 import type { RecordedInput } from '@thrashplay/wishem-hub'
 import type { TasksPart } from '@thrashplay/wishem-update'
@@ -15,9 +17,28 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { attachConstructManager } from './construct-manager.js'
 import { constructInputs, createConstructList } from './construct-list.js'
 import { childProcessLauncher } from './node.js'
-import type { LaunchedConstruct } from './node.js'
+import type { ChildProcessLauncherOptions, LaunchedConstruct } from './node.js'
 import { collector, type Collector } from './script-host/attach-test-support.js'
 import { processesOf, untilNone } from './script-host/host-test-support.js'
+import { SECRET_REFUSAL } from './task-process.js'
+import { within } from './task-process-support.js'
+
+/** Each message that this process sent to a child of `fork`, with the file of the child. */
+const ipc = vi.hoisted(() => ({ sent: [] as { file: string; message: unknown }[] }))
+
+vi.mock('node:child_process', async (importOriginal) => {
+  const original = await importOriginal<typeof childProcess>()
+  const fork = (...args: Parameters<typeof original.fork>) => {
+    const child = original.fork(...args)
+    const send = child.send.bind(child)
+    child.send = (message: childProcess.Serializable, ...rest: unknown[]) => {
+      ipc.sent.push({ file: String(args[0]), message })
+      return Reflect.apply(send, child, [message, ...rest]) as boolean
+    }
+    return child
+  }
+  return { ...original, fork }
+})
 
 const major = Number(process.versions.node.split('.')[0])
 const KEY = 'fake-key-5f2c'
@@ -46,6 +67,27 @@ const model: Model = {
       id: 'e_11111111-1111-4111-8111-111111111111',
       enabled: true,
       components: [{ id: C1, type: IMAGE, enabled: true, fields: {} }],
+    },
+  ],
+}
+
+const SHOT = 'ct_33333333-3333-4333-8333-333333333333'
+const SHOT_NOTE = 'fld_55555555-5555-4555-8555-555555555555'
+const STORED_KEY = 'fake-key-7a91'
+// Limits: start 30 s (expected 8 s), 2 task waits of 10 s (expected 2 s), stop 20 s (expected 3 s).
+// The sum is 70 s. The test timeout is 90 s.
+const SHOT_START_MS = 30_000
+const SHOT_WAIT_MS = 10_000
+const SHOT_TEST_MS = 90_000
+
+const shotModel: Model = {
+  assets: [],
+  definitions: [{ id: SHOT, label: 'Shot', fields: [{ id: SHOT_NOTE, label: 'note', type: 'string' }] }],
+  entities: [
+    {
+      id: 'e_11111111-1111-4111-8111-111111111111',
+      enabled: true,
+      components: [{ id: C1, type: SHOT, enabled: true, fields: { [SHOT_NOTE]: 'none' } }],
     },
   ],
 }
@@ -130,6 +172,8 @@ describe('the tasks of a product construct process', () => {
       lines?: string[]
       code?: string
       write?: (data: Uint8Array) => Promise<string>
+      /** Runs the product of the fixture `task-secrets`, not the product of `Image`. */
+      shot?: Pick<ChildProcessLauncherOptions, 'readSecrets' | 'startMs'>
     } = {},
   ) => {
     service = await startFakeImageService({ key: KEY })
@@ -138,13 +182,20 @@ describe('the tasks of a product construct process', () => {
     productFolder = join(root, 'product')
     await mkdir(scripts)
     await mkdir(productFolder)
-    await writeFile(
-      join(scripts, 'Image.script.json'),
-      JSON.stringify({ componentType: IMAGE, props: { picture: PICTURE, note: NOTE } }),
-    )
-    await writeFile(join(scripts, 'Image.ts'), options.code ?? CODE(service.url))
+    if (options.shot === undefined) {
+      await writeFile(
+        join(scripts, 'Image.script.json'),
+        JSON.stringify({ componentType: IMAGE, props: { picture: PICTURE, note: NOTE } }),
+      )
+      await writeFile(join(scripts, 'Image.ts'), options.code ?? CODE(service.url))
+    } else {
+      for (const file of ['Shot.ts', 'Shot.script.json']) {
+        await copyFile(new URL(`./fixtures/task-secrets/${file}`, import.meta.url), join(scripts, file))
+      }
+    }
     const store = createByteStore({ folder: productFolder })
     const construct = await childProcessLauncher({
+      ...options.shot,
       productScripts: scripts,
       readBytes: (hash) => store.read(hash),
       ...(options.writeBytes === false ?
@@ -156,7 +207,7 @@ describe('the tasks of a product construct process', () => {
           },
         }),
     })(
-      { id: 'play', model, running: false, bytes: {} },
+      { id: 'play', model: options.shot === undefined ? model : shotModel, running: false, bytes: {} },
       {
         onProcess: (pid) => {
           pids.push(pid)
@@ -177,6 +228,51 @@ describe('the tasks of a product construct process', () => {
 
   const fieldOf = (construct: LaunchedConstruct, field: string): unknown =>
     (construct.reader.read().store as Model).entities[0]?.components[0]?.fields[field]
+
+  it(
+    'gives a declared value to a task, refuses a result that holds it, and sends no value to the construct process',
+    async () => {
+      const storeFolder = await mkdtemp(join(tmpdir(), 'wishem-launch-secrets-'))
+      try {
+        const secrets = createSecretStore({ file: join(storeFolder, 'secrets.json') })
+        await secrets.set('fake-image', STORED_KEY)
+        ipc.sent.length = 0
+        const lines: string[] = []
+        const { construct, inputs, send } = await open({
+          lines,
+          shot: { startMs: SHOT_START_MS, readSecrets: (names) => secrets.get(names) },
+        })
+        const entry = () => (construct.reader.read().tasks as TasksPart)[C1]
+        const result = (after?: RecordedInput) =>
+          within(
+            inputs.until((input) => input.type === 'tasks/result' && input !== after),
+            SHOT_WAIT_MS,
+          )
+
+        expect((await send('shout')).ok).toBe(true)
+        const first = await result()
+        expect(entry()).toMatchObject({ status: 'idle', error: null })
+        expect(fieldOf(construct, SHOT_NOTE)).toBe(STORED_KEY.toUpperCase())
+
+        expect((await send('leak')).ok).toBe(true)
+        await result(first)
+        expect(entry()).toMatchObject({ status: 'failed', error: SECRET_REFUSAL('fake-image') })
+        expect(fieldOf(construct, SHOT_NOTE)).toBe(STORED_KEY.toUpperCase())
+
+        const holds = (value: unknown) => JSON.stringify(value).includes(STORED_KEY)
+        const sentTo = (file: string) => ipc.sent.filter((item) => item.file.endsWith(file))
+        const toConstruct = sentTo('product-construct-process.js')
+        expect(toConstruct.map((item) => (item.message as { t?: string }).t)).toContain('task-done')
+        expect(toConstruct.filter(holds).length).toBe(0)
+        // Control: the spy sees the value in each `run` message to the task process.
+        expect(sentTo('task-process-entry.js').filter(holds).length).toBe(2)
+        expect(holds([inputs.items, construct.reader.read(), lines])).toBe(false)
+      } finally {
+        await rm(storeFolder, { recursive: true, force: true })
+      }
+    },
+    SHOT_TEST_MS,
+  )
 
   it(
     'runs a task in the task process of the launcher and writes the bytes to the hidden store of the product folder',
