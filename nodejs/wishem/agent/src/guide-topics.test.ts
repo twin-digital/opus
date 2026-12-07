@@ -515,6 +515,7 @@ describe('image-list in the guide', () => {
     const [line] = lines
     expect(line).toContain('`asset-list`')
     expect(line).toContain('the last 8 items')
+    expect(line).toContain('the newest last')
     expect(line).toContain('`8 of <count> shown`')
     expect(line).toContain('`Show all <count>`')
     expect(line).toContain('`Show the last 8`')
