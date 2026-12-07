@@ -1,6 +1,5 @@
 import { copyNotes } from '@thrashplay/wishem-agent/wishes'
-import { Button } from './Button.js'
-import { Callout } from './Callout.js'
+import { Button, Callout } from '@thrashplay/wishem-ui'
 
 export interface UndoCheckProps {
   /**

@@ -72,9 +72,10 @@ Repository of all public works developed by Twin Digital.
 - [@thrashplay/wishem-sample-product](./nodejs/wishem/sample-product): The sample product of Wishem: a model with a color and a count, and the scripts that make the clock advance the count and change the color. Runs with no Node.js API.
 - [@thrashplay/wishem-scripts](./nodejs/wishem/scripts): The contract of a Wishem script: the types, the check, the lookups, and random. The root entry runs with no Node.js API.
 - [@thrashplay/wishem-three-renderers](./nodejs/wishem/three-renderers): The sample construct of Wishem and its command, which the React, PixiJS, and Godot renderers draw.
+- [@thrashplay/wishem-ui](./nodejs/wishem/ui): The general components of the Wishem catalog, with the design tokens and the CSS of the workbench.
 - [@thrashplay/wishem-update](./nodejs/wishem/update): The update subsystem of a Wishem construct: runs the handlers of the scripts. Runs with no Node.js API.
 - [@thrashplay/wishem-workbench](./nodejs/wishem/workbench): The base workbench of Wishem. Holds the first model and a command to start it.
-- [@thrashplay/wishem-workbench-app](./nodejs/wishem/workbench-app): The Wishem workbench application: design tokens, components, and the style guide.
+- [@thrashplay/wishem-workbench-app](./nodejs/wishem/workbench-app): The Wishem workbench application: the page and the style guide.
 - [@thrashplay/wishem](./nodejs/wishem/workbench-archive): The workbench archive of Wishem: the archive writer and the wishem launcher of an installed workbench.
 - [@twin-digital/renovate-tools](./tooling/renovate-tools): Reconciles Renovate dependency updates with changesets by generating one managed changeset per PR.
 - [@twin-digital/opus-scripts](./tooling/scripts): Scripts used to perform package-level operations in the Opus repository.

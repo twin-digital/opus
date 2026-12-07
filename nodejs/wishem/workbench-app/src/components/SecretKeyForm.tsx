@@ -1,7 +1,5 @@
 import { useId, type KeyboardEvent } from 'react'
-import { Button } from './Button.js'
-import { Field } from './Field.js'
-import { TextInput } from './TextInput.js'
+import { Button, Field, TextInput } from '@thrashplay/wishem-ui'
 
 export interface SecretKeyFormProps {
   /**

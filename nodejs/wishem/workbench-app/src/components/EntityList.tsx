@@ -1,6 +1,5 @@
 import type { Id } from '@thrashplay/wishem-core'
-import { Badge } from './Badge.js'
-import { ZeroState } from './ZeroState.js'
+import { Badge, ZeroState } from '@thrashplay/wishem-ui'
 
 export interface EntityListItem {
   id: Id

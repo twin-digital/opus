@@ -1,9 +1,7 @@
-import { Callout } from './Callout.js'
-import { Panel } from './Panel.js'
+import { Callout, Panel, Spinner } from '@thrashplay/wishem-ui'
 import { RemoveSecretCheck } from './RemoveSecretCheck.js'
 import { SecretKeyForm } from './SecretKeyForm.js'
 import { SecretList } from './SecretList.js'
-import { Spinner } from './Spinner.js'
 
 export interface SettingsPanelProps {
   status: 'loading' | 'ready' | 'error'

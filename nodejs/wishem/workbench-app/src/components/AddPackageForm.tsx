@@ -1,9 +1,6 @@
 import type { PackageSide } from '@thrashplay/wishem-core'
 import type { KeyboardEvent } from 'react'
-import { Button } from './Button.js'
-import { Field } from './Field.js'
-import { Select, type SelectOption } from './Select.js'
-import { TextInput } from './TextInput.js'
+import { Button, Field, Select, type SelectOption, TextInput } from '@thrashplay/wishem-ui'
 
 export interface AddPackageFormValues {
   name: string

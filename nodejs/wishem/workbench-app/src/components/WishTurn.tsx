@@ -1,6 +1,5 @@
 import { TAG_OF, type PackageRequest, type WishAnswer, type WishStatus } from '@thrashplay/wishem-agent/wishes'
-import { Badge } from './Badge.js'
-import { Callout } from './Callout.js'
+import { Badge, Callout } from '@thrashplay/wishem-ui'
 import { MakerLine } from './MakerLine.js'
 import { PackageApproval, type PackageApprovalProps } from './PackageApproval.js'
 import { Markdown } from './Markdown.js'

@@ -15,6 +15,7 @@ import { SecretsSpecimens } from './components/SecretsSpecimens.js'
 import { SelectSpecimens } from './components/SelectSpecimens.js'
 import { ComponentTypePanelSpecimens } from './components/ComponentTypePanelSpecimens.js'
 import { TabsSpecimens } from './components/TabsSpecimens.js'
+import { ViewSpecimens } from './components/ViewSpecimens.js'
 import { WishBoxSpecimens } from './components/WishBoxSpecimens.js'
 import { WorkbenchScriptFault } from './components/WorkbenchScriptFault.js'
 
@@ -60,6 +61,9 @@ export const Components = () => (
     </SpecimenGroup>
     <SpecimenGroup group='wish-box'>
       <WishBoxSpecimens />
+    </SpecimenGroup>
+    <SpecimenGroup group='views'>
+      <ViewSpecimens />
     </SpecimenGroup>
   </Section>
 )

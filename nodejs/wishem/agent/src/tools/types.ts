@@ -12,6 +12,8 @@ export interface TargetFolders {
   scripts?: string
   /** The absolute path of a folder around `views` whose files a view can import. Default: `views`. */
   viewsImportRoot?: string
+  /** Package name → real package folder. A view of this target imports these names. */
+  viewPackages?: Readonly<Record<string, string>>
   /** The folders that a tool does not write. Default: none. */
   readOnly?: readonly ('scripts' | 'views')[]
 }

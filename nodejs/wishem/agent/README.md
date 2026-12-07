@@ -211,6 +211,7 @@ No flag of `claude --help` removes the `CLAUDE.md` and rules files of the home f
 
 - `folder`: the absolute path of the scripts folder or the views folder. A folder that does not exist is an empty folder.
 - `importRoot`: a folder around `folder`. A view can import the files of this folder. The default is `folder`.
+- `packages`: a map from a package name to the real folder of that package. A view of the folder imports the names of the map as values, and the check takes their types from `<folder>/package.json` with the `types` condition. A subpath of a name is a problem. The tools `checkView` and `writeView` of the target `workbench` give the map `viewPackages` of `folders.workbench`. The target `product` gets no map.
 - `texts`: texts that replace files of `folder`, by the path in `folder` with `/`. The value `null` means that the file does not exist.
 
 The sources of a file have this order: the arguments `code` and `sidecar`, then `texts`, then the disk. A text for the code file, for its sidecar, or for the generated file has no effect.
@@ -461,7 +462,7 @@ A call on a closed session gives `The wish session is closed.` and keeps no answ
 
 The `start` script of `@thrashplay/wishem-workbench-app` starts the tool server in the workbench process (`startToolServer({ hub, folders, bytes, port })`). It gives the hub of the workbench construct, the byte storage of each store (`bytes`), and the folders of the views and of the product scripts:
 
-- `workbench`: the folder `--views`.
+- `workbench`: the folder `--views`, and the map `viewPackages` (`@thrashplay/wishem-ui`, so that a workbench view imports the toolkit).
 - `product` (only with `--product`): the folders `--product-views` and `--product-scripts`.
 
 The script prints `wishem: tool server at <address>` before the address of the page, and exposes the server as `Workbench.tools`. The dev script `scripts/call-tools.ts` opens a wish session through `Workbench.tools` and sends the tool calls of a JSON file through the real transport. See the README of `workbench-app`.

@@ -1,0 +1,5 @@
+{
+  "id": "ct_5a1e0b2c-3d4f-4a56-8b7c-9d0e1f2a3b4c",
+  "label": "Note",
+  "fields": [{ "id": "fld_6b2f1c3d-4e5a-4b67-9c8d-0e1f2a3b4c5d", "label": "text", "type": "string" }]
+}

@@ -1,5 +1,5 @@
 import { useRef, type KeyboardEvent } from 'react'
-import { Button } from './Button.js'
+import { Button } from '@thrashplay/wishem-ui'
 import type { RunControl, RunState } from './run-bar-types.js'
 
 export interface RunBarProps {

@@ -1,0 +1,27 @@
+import { describe, expect, it } from 'vitest'
+import * as ui from './index.js'
+
+describe('the barrel of @thrashplay/wishem-ui', () => {
+  it('exports exactly the 16 general components as values', () => {
+    expect(Object.keys(ui).sort()).toEqual(
+      [
+        'Badge',
+        'Button',
+        'Callout',
+        'Checkbox',
+        'Divider',
+        'Field',
+        'Panel',
+        'Quote',
+        'Select',
+        'Spinner',
+        'Tabs',
+        'TextArea',
+        'TextInput',
+        'ThemeScope',
+        'Thumbnail',
+        'ZeroState',
+      ].sort(),
+    )
+  })
+})

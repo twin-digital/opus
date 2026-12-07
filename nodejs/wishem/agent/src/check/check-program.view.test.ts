@@ -1,6 +1,7 @@
+import { createRequire } from 'node:module'
 import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { dirname, join } from 'node:path'
 import type { ComponentTypeDefinition } from '@thrashplay/wishem-core'
 import { describe, expect, it } from 'vitest'
 import { wishemPath } from '../test-support.js'
@@ -262,6 +263,69 @@ describe('the root of a view', () => {
         expect(result.problems.map((problem) => problem.code)).toEqual(['TS2322'])
       } finally {
         await rm(base, { recursive: true })
+      }
+    },
+    TIMEOUT,
+  )
+})
+
+describe('the toolkit of a workbench view', () => {
+  const UI = '@thrashplay/wishem-ui'
+  const uiFolder = dirname(createRequire(import.meta.url).resolve(`${UI}/package.json`))
+  const viewPackages = { [UI]: uiFolder }
+  const BADGE = (variant: string) =>
+    `${countHead('wishem: ViewTools')}import { Badge } from '${UI}'\n` +
+    `const V = ({ count }: P) => <Badge variant='${variant}'>{count}</Badge>\nexport default V\n`
+
+  it(
+    'passes a Badge with the map',
+    () => {
+      expect(checkView(BADGE('info'), {}, { viewPackages }).problems).toEqual([])
+    },
+    TIMEOUT,
+  )
+
+  it(
+    'takes the types from the package: a wrong variant is a problem',
+    () => {
+      const { problems } = checkView(BADGE('nonsense'), {}, { viewPackages })
+      expect(problems).toHaveLength(1)
+      expect(problems[0]).toMatchObject({ file: 'Count.tsx', code: 'TS2322' })
+      expect(problems[0]?.message).toContain('"nonsense"')
+    },
+    TIMEOUT,
+  )
+
+  it(
+    'refuses a subpath, and a call with no map',
+    () => {
+      const subpath = BADGE('info').replace(`'${UI}'`, `'${UI}/src/index.ts'`)
+      const sub = checkView(subpath, {}, { viewPackages })
+      expect(sub.problems).toHaveLength(1)
+      expect(sub.problems[0]?.message).toContain(
+        `The module "${UI}/src/index.ts" cannot be imported. A view imports only`,
+      )
+      const none = checkView(BADGE('info'))
+      expect(none.problems).toHaveLength(1)
+      expect(none.problems[0]?.message).toBe(
+        `The module "${UI}" cannot be imported. A view imports only react, react-dom, files of its folder, and types of @thrashplay/wishem-renderer-react.`,
+      )
+    },
+    TIMEOUT,
+  )
+
+  it(
+    'gives a problem for the import when the package has no dist folder',
+    async () => {
+      const unbuilt = await mkdtemp(join(tmpdir(), 'wishem-ui-unbuilt-'))
+      try {
+        await writeFile(join(unbuilt, 'package.json'), await readFile(join(uiFolder, 'package.json')))
+        const { problems } = checkView(BADGE('info'), {}, { viewPackages: { [UI]: unbuilt } })
+        expect(problems).toHaveLength(1)
+        expect(problems[0]).toMatchObject({ file: 'Count.tsx' })
+        expect(problems[0]?.message).toContain(UI)
+      } finally {
+        await rm(unbuilt, { recursive: true, force: true })
       }
     },
     TIMEOUT,

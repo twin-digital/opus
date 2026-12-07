@@ -1,7 +1,4 @@
-import { Badge, type BadgeVariant } from '../../../components/Badge.js'
-import { Callout, type Status } from '../../../components/Callout.js'
-import { Divider } from '../../../components/Divider.js'
-import { Quote } from '../../../components/Quote.js'
+import { Badge, type BadgeVariant, Callout, type Status, Divider, Quote } from '@thrashplay/wishem-ui'
 import { SpiritAside } from '../../../components/SpiritAside.js'
 import { Specimen } from '../../Specimen.js'
 

@@ -3,7 +3,7 @@ import { Renderer, type InputPort, type ViewTable } from '@thrashplay/wishem-ren
 import { useLayoutEffect, useRef, useState } from 'react'
 import type { Id } from '@thrashplay/wishem-core'
 import type { PanelModel } from './components/ProductPanel.js'
-import { ZeroState } from './components/ZeroState.js'
+import { ZeroState } from '@thrashplay/wishem-ui'
 import type { PagePort } from './tools/page-port.js'
 import { ComponentTypeTool } from './tools/ComponentTypeTool.js'
 import { PackagesTool } from './tools/PackagesTool.js'

@@ -22,6 +22,8 @@ export interface RulesInput {
   others: readonly { name: string; componentType: string }[]
   /** The packages of the side of a script in a project. No value: the code has no packages. */
   packages?: ScriptPackages
+  /** The names that a view imports as values from the folders of the map (a workbench view). */
+  viewPackages?: readonly string[]
 }
 
 export interface RulesResult {
@@ -170,7 +172,8 @@ export const checkRules = (input: RulesInput): RulesResult => {
     const { line, character } = file.getLineAndCharacterOfPosition(position)
     return { file: posix.basename(fileName), message, line: line + 1, column: character + 1 }
   }
-  const permitted = PERMITTED_PACKAGES[kind]
+  const toolkit = kind === 'view' ? (input.viewPackages ?? []) : []
+  const permitted = [...PERMITTED_PACKAGES[kind], ...toolkit]
   const dropped: { start: number; end: number }[] = []
 
   const packageProblems: CodeProblem[] = []
@@ -186,6 +189,8 @@ export const checkRules = (input: RulesInput): RulesResult => {
       packages ?
         `A script imports only files of its folder, types of @thrashplay/wishem-scripts, and the packages of ${sideFile}.`
       : 'A script imports only files of its folder and types of @thrashplay/wishem-scripts.'
+    : toolkit.length > 0 ?
+      `A view imports only react, react-dom, files of its folder, types of @thrashplay/wishem-renderer-react, and the components of ${toolkit.join(', ')}.`
     : 'A view imports only react, react-dom, files of its folder, and types of @thrashplay/wishem-renderer-react.'
 
   for (const site of sitesOf(file)) {

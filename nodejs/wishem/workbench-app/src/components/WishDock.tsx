@@ -1,5 +1,5 @@
 import { useLayoutEffect, useRef } from 'react'
-import { Button } from './Button.js'
+import { Button } from '@thrashplay/wishem-ui'
 import { PromptBox } from './PromptBox.js'
 import { UndoCheck, type UndoCheckProps } from './UndoCheck.js'
 import { WishTurn, type WishTurnProps } from './WishTurn.js'

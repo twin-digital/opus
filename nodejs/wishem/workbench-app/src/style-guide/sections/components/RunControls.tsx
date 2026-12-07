@@ -1,4 +1,4 @@
-import { Button } from '../../../components/Button.js'
+import { Button } from '@thrashplay/wishem-ui'
 import { RunBar } from '../../../components/RunBar.js'
 import type { RunControl, RunState } from '../../../components/run-bar-types.js'
 import { StageFrame } from '../../../components/StageFrame.js'

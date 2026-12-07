@@ -14,6 +14,7 @@ const groups = [
   'packages',
   'secrets',
   'wish-box',
+  'views',
 ] as const
 const themes = ['light', 'dark'] as const
 
@@ -1938,6 +1939,34 @@ test.describe('secrets specimens', () => {
       const box = specimen(page, 'Settings panel, narrow').getByTestId('settings-narrow')
       const overflow = await box.evaluate((element) => element.scrollWidth - element.clientWidth)
       expect(overflow).toBeLessThanOrEqual(0)
+    })
+  }
+})
+
+test.describe('views group', () => {
+  for (const theme of themes) {
+    const specimen = (page: Page, label: string) =>
+      page.getByTestId(`components-views-${theme}`).getByRole('region', { name: label, exact: true })
+
+    test(`${theme}: the view error shows its title in a group, and no live region`, async ({ page }) => {
+      const error = specimen(page, 'View error').getByRole('group', { name: 'The view Note.tsx cannot be drawn.' })
+      await expect(error).toContainText('The note is broken.')
+      await expect(error.locator('[role="alert"], [role="status"], [aria-live]')).toHaveCount(0)
+    })
+
+    test(`${theme}: the long message shows 300 characters, an ellipsis, and not the second line`, async ({ page }) => {
+      const group = specimen(page, 'View error, long message').getByRole('group')
+      const text = (await group.textContent()) ?? ''
+      const message = (await group.locator('.font-mono').textContent()) ?? ''
+      expect(message).toHaveLength(301)
+      expect(message.endsWith('…')).toBe(true)
+      expect(text).not.toContain('NoteView')
+    })
+
+    test(`${theme}: the narrow view error needs no horizontal scroll`, async ({ page }) => {
+      const box = specimen(page, 'View error, narrow').getByTestId('view-error-narrow')
+      expect(await box.evaluate((element) => element.getBoundingClientRect().width)).toBeLessThanOrEqual(320)
+      expect(await box.evaluate((element) => element.scrollWidth - element.clientWidth)).toBeLessThanOrEqual(0)
     })
   }
 })

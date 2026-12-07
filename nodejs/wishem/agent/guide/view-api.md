@@ -15,9 +15,29 @@ Use `checkView` to check the code of a view. `checkView` writes nothing. Use `wr
 
 ## What a view imports
 
-A view imports only `react`, `react-dom`, files of its folder, and types of `@thrashplay/wishem-renderer-react`. A view of the workbench page can also import files of the source folder of the page. A value import of `@thrashplay/wishem-renderer-react`, any other package, a path out of the folder, a reference directive, and `// @ts-nocheck` are problems. The generated types come from `./<name>.view.gen.js` with `import type`. The check makes this file in memory.
+A view imports only `react`, `react-dom`, files of its folder, and types of `@thrashplay/wishem-renderer-react`. A view of the target `workbench` can also import files of the source folder of the page, and the components of the toolkit from `@thrashplay/wishem-ui`. A view of the target `product` has no toolkit. Import the toolkit from the barrel `@thrashplay/wishem-ui` and from no subpath of it: a subpath is a problem. The types of the toolkit come from the package, so a wrong prop is a problem. A value import of `@thrashplay/wishem-renderer-react`, any other package, a path out of the folder, a reference directive, and `// @ts-nocheck` are problems. The generated types come from `./<name>.view.gen.js` with `import type`. The check makes this file in memory.
 
 The check takes only views of the kind `react`. It also checks that the default export is a function component, and that its prop `wishem` has the type `ViewTools` or `ViewTools<Values>`.
+
+This view of the target `workbench` draws a title in a badge of the toolkit:
+
+```tsx
+import { Badge } from '@thrashplay/wishem-ui'
+import type { ViewTools } from '@thrashplay/wishem-renderer-react'
+
+interface Values {
+  title: string
+}
+
+interface Props {
+  title: string | undefined
+  wishem: ViewTools<Values>
+}
+
+const TitleBadge = ({ title }: Props) => <Badge variant='info'>{title}</Badge>
+
+export default TitleBadge
+```
 
 Correct each problem of a check, and call `checkView` again. Tell the designer that code is correct only when the check has no problem.
 

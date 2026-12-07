@@ -1,7 +1,7 @@
 import type { ComponentProps, ReactNode } from 'react'
 import ReactMarkdown, { type Components } from 'react-markdown'
 import remarkBreaks from 'remark-breaks'
-import { Quote } from './Quote.js'
+import { Quote } from '@thrashplay/wishem-ui'
 
 export type MarkdownTone = 'spirit' | 'plain'
 
