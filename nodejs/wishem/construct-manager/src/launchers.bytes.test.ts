@@ -37,6 +37,20 @@ const alive = (pid: number): boolean => {
   }
 }
 
+/**
+ * Waits until the process is gone. The test gets no exit event of a process that is not its child, so the wait polls.
+ * Rejects after `ms`.
+ */
+const untilGone = async (pid: number, ms = 4000): Promise<void> => {
+  const end = Date.now() + ms
+  while (alive(pid)) {
+    if (Date.now() > end) {
+      throw new Error(`The process ${String(pid)} was not gone in ${String(ms)} ms.`)
+    }
+    await new Promise<void>((resolve) => setTimeout(resolve, 20))
+  }
+}
+
 /** Rejects when the promise does not settle in `WAIT_MS`. */
 const within = <T>(promise: Promise<T>): Promise<T> => {
   let timer: NodeJS.Timeout | undefined
@@ -294,7 +308,7 @@ export default {
     const rejected = expect(response).rejects.toThrow()
     await hold.calls(1)
     await within(construct.close())
-    expect(alive(construct.pid)).toBe(false)
+    await untilGone(construct.pid)
     await rejected
     hold.reads[0]?.resolve(BYTES1)
     let ended: string | undefined

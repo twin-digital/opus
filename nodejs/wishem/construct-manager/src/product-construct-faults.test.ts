@@ -29,6 +29,20 @@ const alive = (pid: number): boolean => {
   }
 }
 
+/**
+ * Waits until the process is gone. The test gets no exit event of a process that is not its child, so the wait polls.
+ * Rejects after `ms`.
+ */
+const untilGone = async (pid: number, ms = 4000): Promise<void> => {
+  const end = Date.now() + ms
+  while (alive(pid)) {
+    if (Date.now() > end) {
+      throw new Error(`The process ${String(pid)} was not gone in ${String(ms)} ms.`)
+    }
+    await new Promise<void>((resolve) => setTimeout(resolve, 20))
+  }
+}
+
 /** The text of a script file whose handler of `time/advance` runs `body`. */
 // Each wait on the child process ends in less than 1 s; the test timeout is 5000 ms.
 const WAIT_LIMIT_MS = 4000
@@ -39,6 +53,12 @@ const countOf = (state: Readonly<Record<string, unknown>>): FieldValue | undefin
   (state.store as Model).entities
     .find((entity) => entity.id === SAMPLE_ENTITY)
     ?.components.find((component) => component.type === COUNTER_TYPE)?.fields[COUNT_FIELD]
+
+describe('untilGone', () => {
+  it('rejects when the process stays', async () => {
+    await expect(untilGone(process.pid, 100)).rejects.toThrow('was not gone in 100 ms')
+  })
+})
 
 describe('the faults of a product construct process', () => {
   const launched: LaunchedConstruct[] = []
@@ -57,10 +77,10 @@ describe('the faults of a product construct process', () => {
     return scripts
   }
 
-  const launch = async (options: ChildProcessLauncherOptions, running = true) => {
+  const launch = async (options: ChildProcessLauncherOptions, running = true, onLine?: (line: string) => void) => {
     const construct = await childProcessLauncher(options)(
       { id: 'play', model, running },
-      { onProcess: (pid) => pids.push(pid) },
+      { onProcess: (pid) => pids.push(pid), ...(onLine === undefined ? {} : { onLine }) },
     )
     launched.push(construct)
     return construct
@@ -71,7 +91,7 @@ describe('the faults of a product construct process', () => {
       childProcessLauncher(options)({ id: 'play', model, running: true }, { onProcess: (pid) => pids.push(pid) }),
     ).rejects.toThrow(message)
     expect(pids.length).toBeGreaterThan(0)
-    expect(alive(pids[pids.length - 1])).toBe(false)
+    await untilGone(pids[pids.length - 1])
   }
 
   afterEach(async () => {
@@ -97,7 +117,7 @@ describe('the faults of a product construct process', () => {
     const productScripts = await writeScripts('exit', handlerCode('process.exit(3)'))
     const construct = await launch({ productScripts, stepMs: 10 })
     expect(await construct.ended).toBe('The process of the construct ended with the exit code 3.')
-    expect(alive(construct.pid)).toBe(false)
+    await untilGone(construct.pid)
   })
 
   it('gives stepMs to the hub and to the clock', async () => {
@@ -126,12 +146,12 @@ describe('the faults of a product construct process', () => {
     async () => {
       await setup()
       const productScripts = await writeScripts('loop', handlerCode('for (;;) {}'))
-      const begin = Date.now()
       const construct = await launch({ productScripts, stepMs: 10, pingMs: 200, answerMs: 1000 })
+      const begin = Date.now()
       expect(await construct.ended).toBe('The construct did not answer in 1 second.')
-      // The ping kill takes about 1.2 s. The answer limit of a submit or of the default is 5 s.
+      // The ping kill takes about 1.2 s after the launch. The default answer limit is 5 s.
       expect(Date.now() - begin).toBeLessThan(4000)
-      expect(alive(construct.pid)).toBe(false)
+      await untilGone(construct.pid)
     },
   )
 
@@ -146,7 +166,7 @@ describe('the faults of a product construct process', () => {
         'The construct did not answer in 1 second.',
       )
       await construct.ended
-      expect(alive(construct.pid)).toBe(false)
+      await untilGone(construct.pid)
     },
   )
 
@@ -162,15 +182,26 @@ describe('the faults of a product construct process', () => {
     await expectLaunchError({ productScripts }, /Counter\.ts/)
   })
 
-  it('ends after close() in less than 1.5 seconds for a handler that does not end, with stopMs 500', async () => {
+  it('waits the stopMs after close() before it kills a handler that does not end', { timeout: 20000 }, async () => {
     await setup()
-    const productScripts = await writeScripts('loop-stop', handlerCode('for (;;) {}'))
-    const construct = await launch({ productScripts, stepMs: 10, pingMs: 60000, stopMs: 500 })
-    await new Promise((resolve) => setTimeout(resolve, 200))
+    const productScripts = await writeScripts('loop-stop', handlerCode("console.log('looping'); for (;;) {}"))
+    const lines: string[] = []
+    const construct = await launch({ productScripts, stepMs: 10, pingMs: 60000, stopMs: 4000 }, true, (line) =>
+      lines.push(line),
+    )
+    await vi.waitFor(
+      () => {
+        expect(lines).toContain('looping')
+      },
+      { timeout: 10000 },
+    )
     const begin = Date.now()
     await construct.close()
-    expect(Date.now() - begin).toBeLessThan(1500)
-    expect(alive(construct.pid)).toBe(false)
+    const elapsed = Date.now() - begin
+    // The default stopMs is 2 s, so a wait of at least 3.5 s shows that the option applies.
+    expect(elapsed).toBeGreaterThanOrEqual(3500)
+    expect(elapsed).toBeLessThan(12000)
+    await untilGone(construct.pid)
   })
 
   it('never resolves ended after close()', async () => {
