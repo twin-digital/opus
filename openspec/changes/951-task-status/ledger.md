@@ -62,3 +62,7 @@ Sublead apply1. Branch 951-task-status. Plan head 6ef93b01; merge of origin/main
 - Ruling: T2-M5: a read error of `.wishem/tasks.json` other than ENOENT keeps the file: one line, no input, no write. Item 2.5 of Task 2 (spec, design, tasks).
 - T2: item 2.5 done (3905d022), re-review (T2-M11, text fix). T2 done.
 - Merge of origin/main (a0d975d2, #1394): no conflict; no MODIFIED requirement of this change is touched. #1394 adds the style guide group long-lists (check at T5).
+- T3: implemented (bc839d61, 40040c0a, 619e3a28), review (0 C, 0 I, 2 M), text fix 024cbb7b. T3 done, except the two baselines.
+- STOP after T3 (changed baseline): `components-run-light` and `components-run-dark` fail, because the style guide draws the longer stage message of D8. Not updated. Diffs: reports/951/apply4/components-run-{light,dark}-diff.png. The lead decides.
+- Open for T5 (T3 fixer): `docs/architecture/README.md` lines 175, 217, 225 name only the part `store`, not `tasks`; lines 200 and 217 omit `task`, `taskOf`, `stopTask` of the prop `wishem`.
+- Next: T4.

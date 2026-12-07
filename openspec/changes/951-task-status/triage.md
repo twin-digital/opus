@@ -14,3 +14,5 @@ T2-M8 | M | guide test limit comment counts too few inputs | fixed | comment, ta
 T2-M9 | M | close test comment false and no margin | fixed | limits corrected, re-reviewed
 T2-M10 | M | three one-line doc comments | fixed | multi-line comments
 T2-M11 | M | text omits that a missing file is no read failure | fixed | text-only fix by the sublead
+T3-M1 | M | renderer-react README list of core values is incomplete | fixed | text-only fix 024cbb7b
+T3-M2 | M | one-line doc comments | fixed | text-only fix 024cbb7b
