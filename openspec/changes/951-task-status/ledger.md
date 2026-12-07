@@ -71,3 +71,4 @@ Sublead apply1. Branch 951-task-status. Plan head 6ef93b01; merge of origin/main
 
 - Merge of origin/main (cfb391ef, #1400, CI time limit only): no conflict.
 - Ruling: R1 (baselines): update `components-run-{light,dark}.png` in this change with a Task 3 fixer; the style guide sample and the D8 message stay. tasks.md Task 3 says so. Task 5.2 does not change `components-run-*` again.
+- T3: the two baselines are taken (afac4586, 4 passed). T3 done.
