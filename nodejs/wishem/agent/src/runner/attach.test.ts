@@ -937,3 +937,66 @@ describe('a package request of a wish', () => {
     TEST_TIMEOUT,
   )
 })
+
+describe('a stop during the store of a wish', () => {
+  it(
+    'ends the wish as stopped before the adapter starts',
+    async () => {
+      const hub = createHub({ subsystems: [createStore(), createWishList()] })
+      hub.start()
+      const page = hub.attach({ id: 'page', kind: 'input' })
+      const part = () => hub.read().agent as AgentPart
+      let release: () => void = () => undefined
+      const hold = new Promise<void>((resolve) => {
+        release = resolve
+      })
+      let entered: () => void = () => undefined
+      const inStore = new Promise<void>((resolve) => {
+        entered = resolve
+      })
+      const runs: string[] = []
+      const adapter: AgentAdapter = {
+        name: 'counting',
+        run: (request) => {
+          runs.push(request.wish)
+          return Promise.resolve({ ok: true, reply: 'Done.' })
+        },
+      }
+      const tools = {
+        url: 'http://127.0.0.1:1/mcp',
+        openSession: (wish: string) => ({
+          wish,
+          url: 'http://127.0.0.1:1/mcp',
+          token: 'token',
+          answer: () => undefined,
+          storeWish: async () => {
+            entered()
+            await hold
+            return { ok: true }
+          },
+          close: () => Promise.resolve(),
+        }),
+        close: () => Promise.resolve(),
+      } as unknown as ToolServer
+      const runner = attachAgent({ hub, tools, adapter, log: () => undefined })
+      try {
+        const wish = newWishId()
+        const place = { kind: 'component-type', target: 'product', componentType: 'ct_x' } as const
+        await page.submit(agentInputs.wish({ wish, text: 'slower', place }))
+        await inStore
+        await page.submit(agentInputs.stop(wish))
+        release()
+        await waitFor(page, () => {
+          const status = part().wishes.find((item) => item.wish === wish)?.status
+          return status === 'running' || status === 'stopping' || status === undefined ? undefined : true
+        })
+        expect(part().wishes.find((item) => item.wish === wish)?.status).toBe('stopped')
+        expect(runs).toEqual([])
+      } finally {
+        await runner.close()
+        hub.stop()
+      }
+    },
+    TEST_TIMEOUT,
+  )
+})

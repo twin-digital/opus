@@ -342,25 +342,28 @@ export const attachAgent = (options: AgentOptions): AgentRunner => {
       systemPromptFile: SYSTEM_PROMPT_FILE,
     }
 
-    let result: AdapterResult | { ok: false; stopped: true }
+    let result: AdapterResult | { ok: false; stopped: true } = { ok: false, stopped: true }
     try {
-      result = await adapter.run(request, {
-        signal: controller.signal,
-        onEvent: (event) => {
-          if (ending) {
-            return
-          }
-          used.push(event.name)
-          const names = [...used]
-          reports = reports
-            .then(() => {
-              const live = partOf().wishes.find((item) => item.wish === wish)
-              const status = live?.status === 'stopping' ? 'stopping' : 'running'
-              return send({ kind: 'wish', wish, status, tools: names, changes: changesOf(entry) })
-            })
-            .catch(() => undefined)
-        },
-      })
+      // A stop during the store ends the wish before the adapter starts.
+      if (current.reason === undefined) {
+        result = await adapter.run(request, {
+          signal: controller.signal,
+          onEvent: (event) => {
+            if (ending) {
+              return
+            }
+            used.push(event.name)
+            const names = [...used]
+            reports = reports
+              .then(() => {
+                const live = partOf().wishes.find((item) => item.wish === wish)
+                const status = live?.status === 'stopping' ? 'stopping' : 'running'
+                return send({ kind: 'wish', wish, status, tools: names, changes: changesOf(entry) })
+              })
+              .catch(() => undefined)
+          },
+        })
+      }
     } catch (error) {
       result = { ok: false, problem: { code: 'failed', message: messageOf(error) } }
     }
