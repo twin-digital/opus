@@ -521,9 +521,10 @@ export const FieldRow = ({
             {reference && known === value ? reference.text : shortId(selected)}
           </option>
         )}
-        {!isAsset && invalid && selected !== '' && !listed && (
+        {!isAsset && selected !== '' && !listed && (
           <option value={selected} disabled>
-            {reference.text} (not valid)
+            {known === value && reference ? reference.text : shortId(selected)}
+            {invalid ? ' (not valid)' : ''}
           </option>
         )}
         {groups.map(({ label, options: items }) => {
