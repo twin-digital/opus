@@ -550,6 +550,9 @@ describe('tasks', () => {
     expect(body).toMatch(/1 to 3600 seconds/)
     expect(body).toMatch(/default is 120/)
     expect(body).toMatch(/A task has no other way to change the model/)
+    expect(body).toContain('`changed`')
+    expect(body).toContain('enters a cycle')
+    expect(body).not.toMatch(/same rules as for a handler/)
   })
 
   it('gives the four statuses, the texts of an end, and the rules of a run', () => {

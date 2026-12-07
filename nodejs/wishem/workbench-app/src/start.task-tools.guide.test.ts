@@ -1,7 +1,7 @@
 // @vitest-environment node
 // Steps 1 to 6 of the test guide of the task tools: the guide, the check, and the write of a task script and of
 // a script with a declared secret, through the tool server of the workbench, with real processes and the in-process fake
-// image service. Step 7 is manual.
+// image service. The owner step, with the real model, is manual.
 // Expected times (Node.js 24, local): start 8 s, each call under 1 s, reload 2 s, sync under 1 s, failed task 2 s.
 // Limits: start 30 s, call 10 s (also each connect), reload 20 s (2 waits), code sync 15 s (4 waits), hand edit sync 15 s, failed task 10 s,
 // route 5 s (2 waits), close 20 s, no process 10 s. The sum of the waits of the test is 295 s, and its timeout is 360 s.

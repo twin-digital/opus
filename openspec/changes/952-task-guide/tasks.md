@@ -39,6 +39,6 @@ Interfaces: consumes the rule and the globals of Task 1 and `sidecar.secrets` of
 
 ## Workflow follow-up
 
-- The final reviewer does steps 1 to 7 of the test guide on the branch and reports the result of each step. Step 7 is manual with the real model.
+- The final reviewer does steps 1 to 6 of the test guide on the branch and reports the result of each step. The owner step is manual, with the real model.
 - Read the main specs of `wishem/agent/guide`, `code-check`, `code-write`, and `wishem/scripts/script-contract` on `main` again before the archive, and copy each scenario that another change added.
 - Archive the change, then finish the branch with `superpowers:finishing-a-development-branch`.

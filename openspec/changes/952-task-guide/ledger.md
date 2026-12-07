@@ -35,3 +35,6 @@ Plan: `openspec/changes/952-task-guide/tasks.md`. Branch `952-task-guide`. Start
 - After T3: `test:ui` of `workbench-archive` on Node.js 26, by file (godot.ui.test.ts not run: no Godot work): 13 files pass, 0 fail. origin/main moved to 38d984a0 after Task 3; not merged (no task left).
 
 Ruling: R1 (.agent/wishem/reports/952/952-gate-rulings.txt): step 7 of the test guide is an unnumbered owner paragraph. No agent runs it. The pull request body states that.
+Ruling R1 (952-gate2): gate passed in a lighter form; workbench-app test:ui done in parts at 2d794d5e, see reports/952/gate3/ui-summary.txt.
+Ruling: R1 (.agent/wishem/reports/952/952-final-rulings.txt): F-I1 is fixed in this change with the exception of `changed`, the cycle text, and test lines. The rest of the chain text stays with #1358.
+Ruling: R2 (.agent/wishem/reports/952/952-final-rulings.txt): F-M1 (three facts of a chain), F-M2, and F-M3 are fixed in the final fix wave. No follow-up issue.

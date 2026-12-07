@@ -30,7 +30,9 @@ The context has no `random`, and no handle on the hub. A task can read the clock
 
 ## The writes of a task
 
-A task returns its writes as a handler of `script-api` does: the own props, and `through` for a write through a reference. The writes apply as one recorded input, with the same rules as for a handler. A task has no other way to change the model.
+A task returns its writes as a handler of `script-api` does: the own props, and `through` for a write through a reference. The writes apply as one recorded input, with the rules of the result of a handler, except one: a write `through` of a task result sends `changed` to its target (see "A write through a reference" in the topic `script-api`). A task has no other way to change the model.
+
+A write `through` into a component that is on the path of the task result enters a cycle. The path is the chain of tasks that led to this task, and it holds the task component. No write applies, and the task is `failed` with the text `The write through the reference "<prop>" enters a cycle: <cycle>.` The full text of a chain of tasks comes with #1358.
 
 When a write breaks a rule, no write applies and the task is `failed` with the text of the problem. A task that returns no value, or `undefined`, writes nothing.
 
@@ -42,6 +44,8 @@ The part `tasks` of the model holds one entry for each component that had a task
 - `idle`: the task ended and its writes applied.
 - `failed`: the task ended with an error. The entry holds the text as `error`. An error that the handler throws, a stop, and the time limit end a task with no writes. The texts of a stop and of the time limit are `The task was stopped.` and `The task did not end in <n> seconds.`
 - `interrupted`: a rewind or a restart left a task that no runner runs. The text is `The task was interrupted.`
+
+With a chain of tasks (#1358), three facts differ. A target of a refused write gets an entry with the status `idle` and the event `null`. When a task ends and its entry has a pending mark, the pending mark starts at once, so the entry stays `working` with `error` `null`. A task that starts from a pending mark reads the model after the input that starts it.
 
 The rules of a run:
 
