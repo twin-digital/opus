@@ -238,6 +238,7 @@ describe('the proxy of the update subsystem', () => {
           digest: '',
           timeLimit: 120,
           seq: 1,
+          path: [C1],
         },
       ],
     }

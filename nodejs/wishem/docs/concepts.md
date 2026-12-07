@@ -149,7 +149,7 @@ A handler writes into the target with the key `through` of its result: `{ throug
 
 A script uses the names of the requirement and never the IDs of the fields of the target. The map `props` of `checkComponentReference` gives the field ID of each name.
 
-The writes of one input apply in the order in which the handlers run. In one result, the own props come first, and then `through`. When two writes change one field, the last write gives the value. A handler reads the writes of the handlers before it. A write through a reference sends no `changed` to its target.
+The writes of one input apply in the order in which the handlers run. In one result, the own props come first, and then `through`. When two writes change one field, the last write gives the value. A handler reads the writes of the handlers before it. A write through a reference in the result of a handler sends no `changed` to its target. A write through a reference in the result of a task sends `changed` to its target. The `changed` comes in the input of the task result. A task handler of the target gets a mark, and the mark holds the path of the chain: the path of the task result and then the target.
 
 A write through a reference that is not valid is an error of the handler: the field has no value, no component has the ID, or the target does not meet the requirement. In a product construct, the error is a fault with `reference`, the name of the prop. The scripts port pauses the time.
 

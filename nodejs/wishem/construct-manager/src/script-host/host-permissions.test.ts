@@ -246,6 +246,7 @@ export default {
           digest,
           timeLimit: 5,
           seq: 1,
+          path: [C1],
           status: 'working',
           error: null,
           progress: null,

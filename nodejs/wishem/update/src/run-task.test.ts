@@ -64,6 +64,7 @@ const entry: TaskEntry = {
   digest: 'd1',
   timeLimit: 120,
   seq: 41,
+  path: [C1],
   status: 'working',
   error: null,
   progress: null,

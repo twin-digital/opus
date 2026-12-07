@@ -72,6 +72,7 @@ export const requestOf = async (
     digest,
     timeLimit: 5,
     seq,
+    path: [COMPONENT],
     status: 'working',
     error: null,
     progress: null,

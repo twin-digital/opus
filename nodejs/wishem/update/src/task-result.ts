@@ -30,8 +30,6 @@ export interface WriteSessionOptions {
   readonly start: Model
   readonly input: RecordedInput
   readonly context: ApplyContext
-  /** Runs after each applied write. */
-  readonly onWrite?: () => void
 }
 
 /** The models of the stores of one input, and the writes that apply to them. */
@@ -75,7 +73,6 @@ export const createWriteSession = (options: WriteSessionOptions): WriteSession =
         others.set(id, written)
       }
       session.writes.push(write)
-      options.onWrite?.()
     },
   }
   return session

@@ -57,7 +57,7 @@ export default {
 } satisfies Handlers
 ```
 
-The own props apply first, in the order of the keys, and then `through`, in the order of its keys. Each write has `script`. A write to the own store has no key `store`. A write to a target in a different store has `store`, the ID of that store (see "The targets"). A write through a reference sends no `changed` to its target.
+The own props apply first, in the order of the keys, and then `through`, in the order of its keys. Each write has `script`. A write to the own store has no key `store`. A write to a target in a different store has `store`, the ID of that store (see "The targets"). A write through a reference sends no `changed` to its target, except a write through a reference in a task result (see "The tasks").
 
 A write through a reference that is not valid throws `ReferenceWriteError` (`The reference "target" is not valid: <reason>.`). It is a fault of the handler, and `fault.reference` holds the prop. A key that is not a `component` prop, a name that the requirement does not hold, and a value that is not an object fail the handler with a `TypeError`. These faults have no `reference`.
 
@@ -159,25 +159,25 @@ The update subsystem refuses `update/send` with the reason `invalid` and no reco
 
 ## The tasks
 
-A handler that `task()` of `@thrashplay/wishem-scripts` marks is a task. The update subsystem never calls it. For each event of a task handler, it puts a `TaskMark` in `marks` of the part `update`: `component`, `entity`, `script`, `event`, a copy of the `props`, `version` and `digest` of the scripts, `timeLimit`, and `seq` (the sequence number of the input). The input applies no write of that handler. A component gets at most one mark in one input.
+A handler that `task()` of `@thrashplay/wishem-scripts` marks is a task. The update subsystem never calls it. For each event of a task handler, it puts a `TaskMark` in `marks` of the part `update`: `component`, `entity`, `script`, `event`, a copy of the `props`, `version` and `digest` of the scripts, `timeLimit`, `seq` (the sequence number of the input), and `path` (the components of the chain that led to the mark: the path of a task result and then the component for a mark from a `changed` of that result, and the component only for each other mark). The input applies no write of that handler. A component gets at most one mark in one input.
 
 The model subsystem `tasks` (`createTasks({ inputs: update.inputs })`, ID `tasks`) holds the part `tasks`: one `TaskEntry` for each component that had a task, by the ID of the component. An entry has `status` (`working`, `idle`, `failed`, or `interrupted`), `script`, `entity`, `event`, `props`, `version`, `digest`, `timeLimit`, `seq`, `error`, and `progress`. A component with no entry is idle. Only an input changes the part. The part is empty at the start.
 
 The order of the hub is `[time, bytes?, update, store, product?, ..., tasks]`. The subsystem `tasks` comes after the update subsystem and the wrapped stores.
 
-| Input                                                | Applied by                        | Effect                                           |
-| ---------------------------------------------------- | --------------------------------- | ------------------------------------------------ |
-| each input of the update subsystem                   | `tasks`                           | each mark with `seq` of the input: `working`     |
-| `tasks/result` `{ component, seq, result?, error? }` | `update`, wrapped stores, `tasks` | writes of `result`; entry `idle` or `failed`     |
-| `tasks/progress` `{ component, seq, message }`       | `tasks`                           | `progress` of the working entry                  |
-| `tasks/stop` `{ component }`                         | `tasks`                           | entry `failed`, `The task was stopped.`          |
-| `tasks/interrupt` `{ component, seq }`               | `tasks`                           | entry `interrupted`, `The task was interrupted.` |
+| Input                                                       | Applied by                        | Effect                                                                                     |
+| ----------------------------------------------------------- | --------------------------------- | ------------------------------------------------------------------------------------------ |
+| each input of the update subsystem                          | `tasks`                           | each mark with `seq` of the input: `working`                                               |
+| `tasks/result` `{ component, seq, result?, error?, path? }` | `update`, wrapped stores, `tasks` | writes of `result`; entry `idle` or `failed`; each mark with `seq` of the input: `working` |
+| `tasks/progress` `{ component, seq, message }`              | `tasks`                           | `progress` of the working entry                                                            |
+| `tasks/stop` `{ component }`                                | `tasks`                           | entry `failed`, `The task was stopped.`                                                    |
+| `tasks/interrupt` `{ component, seq }`                      | `tasks`                           | entry `interrupted`, `The task was interrupted.`                                           |
 
 A mark with a `seq` that differs from the sequence number of the input is stale and sets nothing.
 
-The construct refuses (reason `invalid`) `tasks/result`, `tasks/progress`, and `tasks/interrupt` when the entry of the component is not `working` or its `seq` differs. It refuses `tasks/stop` when the entry is not `working`. It refuses `update/send` for a task handler of a component whose task is working (`The task of the component <ID> is working.`). Each other event of a working task handler gives no mark.
+The construct refuses (reason `invalid`) `tasks/result`, `tasks/progress`, and `tasks/interrupt` when the entry of the component is not `working` or its `seq` differs. It refuses `tasks/result` with a `path` that differs from the `path` of the entry (`The path of the task result of the component <ID> is not the path of its task.`). A payload with no `path` uses the path of the entry. It refuses `tasks/stop` when the entry is not `working`. It refuses `update/send` for a task handler of a component whose task is working (`The task of the component <ID> is working.`). Each other event of a working task handler gives no mark.
 
-`tasks/result` applies `result` with the rules of the result of a pure handler (see "The writes" and "Reads and writes through a reference"), with the prop map of the version that the part `update` holds. The writes apply as the writes of one input, and the entry becomes `idle`. A task result sends no event to a handler, and `invalidReference: 'refuse'` does not apply to it. When a write breaks a rule, the input applies no write, the part `update` holds no fault, and the entry becomes `failed` with the text of the problem. `taskResult` of the part `update` holds the outcome. A result with `error` applies no write, and the entry becomes `failed` with that error. While the part `update` holds a fault, a task result applies no write, and the entry becomes `failed` with `A fault of the script <name> holds the construct.`
+`tasks/result` applies `result` with the rules of the result of a pure handler (see "The writes" and "Reads and writes through a reference"), with the prop map of the version that the part `update` holds. The writes apply as the writes of one input, and the entry becomes `idle`. A task result sends no event to the own component. For each started, enabled component of the own store that a write `through` changed, it sends `changed` with the names of the changed props in the order of the prop map. A pure handler runs in the same input, and a task handler gets a mark with the path of the result and then its component. A target in a different store, a disabled component, and a component of an asset get no event. A write of the same value sends no `changed`. A write through a reference in a pure handler of a target sends no `changed`. A fault of a handler of a target is held as for each other input: the writes of the result stay, `writes` holds the writes of the result only, and the entry of the task becomes `idle`. `invalidReference: 'refuse'` does not apply to a task result. When a write breaks a rule, the input applies no write, the part `update` holds no fault, and the entry becomes `failed` with the text of the problem. `taskResult` of the part `update` holds the outcome. A result with `error` applies no write, and the entry becomes `failed` with that error. While the part `update` holds a fault, a task result applies no write, and the entry becomes `failed` with `A fault of the script <name> holds the construct.`
 
 ### The task runner
 
@@ -197,7 +197,7 @@ await runner.addBytes({ hash, mediaType: 'image/png', size: 75, width: 2, height
 
 `execute` gets the `TaskRequest` (`component`, `mark`, and the joined `state` after the input of the mark), an `AbortSignal`, and `progress`. It resolves `{ result }` or `{ error }`.
 
-- For each applied input that is not `hub/rewind`, the runner starts each `working` entry whose `seq` is the sequence number of that input. It sends `tasks/result` for the outcome.
+- For each applied input that is not `hub/rewind`, the runner starts each `working` entry whose `seq` is the sequence number of that input. It sends `tasks/result` for the outcome, with the `path` of the entry.
 - The time limit of the mark starts a timer. At the end of the time, the runner aborts the signal and sends the result with `The task did not end in <n> seconds.` It drops the later outcome.
 - When an entry stops being `working` with its `seq` (a stop, an interrupt, or a rewind), the runner aborts the signal and sends nothing.
 - After `hub/rewind`, the runner sends `tasks/interrupt` for each `working` entry that it does not run. At the attach, it sends `tasks/interrupt` for each `working` entry of the state. Such an entry comes from a record.

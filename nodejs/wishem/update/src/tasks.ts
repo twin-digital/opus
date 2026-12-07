@@ -11,6 +11,8 @@ export interface TaskResultPayload {
   seq: number
   result?: Record<string, unknown>
   error?: string
+  /** The path of the entry. No value: the update subsystem uses the path of the entry. */
+  path?: readonly Id[]
 }
 
 /** The payload of `tasks/progress`. */
@@ -109,7 +111,7 @@ export const createTasks = (options: TasksOptions): ModelSubsystem<TasksPart> =>
     apply: (part, input, context) => {
       switch (input.type) {
         case TASKS_RESULT:
-          return fromResult(part, context)
+          return fromMarks(fromResult(part, context), input, context)
         case TASKS_PROGRESS: {
           const { id, entry } = working(part, input.type, input.payload, true)
           const { message } = input.payload as { message?: unknown }

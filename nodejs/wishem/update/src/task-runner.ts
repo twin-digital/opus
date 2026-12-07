@@ -82,9 +82,10 @@ const none = (): void => undefined
  * `attachScripts`, so it sees the `applied` event of `update/start`.
  *
  * For each applied input that is not a rewind, the runner starts each `working` entry whose `seq` is the sequence
- * number of that input, and sends `tasks/result` for its outcome. After a rewind, it aborts each task whose entry is
- * not `working` with its `seq`, and sends `tasks/interrupt` for each `working` entry that it does not run. At the
- * attach, it sends `tasks/interrupt` for each `working` entry of the state. Such an entry comes from a record.
+ * number of that input, and sends `tasks/result` for its outcome, with the `path` of the entry. After a rewind, it
+ * aborts each task whose entry is not `working` with its `seq`, and sends `tasks/interrupt` for each `working` entry
+ * that it does not run. At the attach, it sends `tasks/interrupt` for each `working` entry of the state. Such an entry
+ * comes from a record.
  */
 export const attachTaskRunner = (hub: Pick<Hub, 'attach'>, options: TaskRunnerOptions): TaskRunner => {
   const input: Port = hub.attach({ id: TASK_RUNNER_ID, kind: 'input' })
@@ -124,12 +125,13 @@ export const attachTaskRunner = (hub: Pick<Hub, 'attach'>, options: TaskRunnerOp
     const label = `the task ${entry.event.type} of ${run.component}`
     if ('error' in outcome) {
       print(`${label} failed: ${outcome.error}`)
-      void send(TASKS_RESULT, { component: run.component, seq: run.seq, error: outcome.error })
+      void send(TASKS_RESULT, { component: run.component, seq: run.seq, path: entry.path, error: outcome.error })
     } else {
       print(`${label} ended`)
       void send(TASKS_RESULT, {
         component: run.component,
         seq: run.seq,
+        path: entry.path,
         ...(outcome.result === undefined ? {} : { result: outcome.result }),
       })
     }

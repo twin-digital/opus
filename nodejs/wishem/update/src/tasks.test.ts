@@ -125,6 +125,7 @@ describe('the marks of the update subsystem', () => {
         digest: 'd1',
         timeLimit: 120,
         seq,
+        path: [C1],
       },
     ])
     expect(o.tasks()[C1]).toEqual({
@@ -137,6 +138,7 @@ describe('the marks of the update subsystem', () => {
       digest: 'd1',
       timeLimit: 120,
       seq,
+      path: [C1],
       error: null,
       progress: null,
     })
@@ -254,6 +256,7 @@ describe('the part tasks', () => {
     digest: 'd1',
     timeLimit: 120,
     seq,
+    path: [C1],
   })
   const withMarks = (marks: readonly TaskMark[]): ApplyContext => ({ read: () => ({ [UPDATE_ID]: { marks } }) })
   const recorded = (seq: number, type = 'store/set-field'): RecordedInput => ({

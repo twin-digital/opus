@@ -91,6 +91,11 @@ export interface TaskMark {
   readonly timeLimit: number
   /** The sequence number of the input of the mark. */
   readonly seq: number
+  /**
+   * The components of the chain that led to the mark. A mark from a `changed` of a task result has the path of that
+   * result and then its own component. Each other mark has its own component only.
+   */
+  readonly path: readonly Id[]
 }
 
 export type TaskStatus = 'working' | 'idle' | 'failed' | 'interrupted'

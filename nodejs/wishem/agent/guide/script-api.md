@@ -73,14 +73,14 @@ Correct each problem of a check, and call `checkScript` again. Tell the designer
 
 A script handles these events. A component gets at most one event for each input.
 
-| Event          | The handler runs when                                                                                              | `event`                                           |
-| -------------- | ------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------- |
-| `time/advance` | A tick of the clock passes. The handler runs for each started live component.                                      | `{ type, ms, ticks, now }`                        |
-| `start`        | The component and its entity are enabled, and the component did not get `start` before.                            | `{ type }`                                        |
-| `enable`       | A started component was not live and is live.                                                                      | `{ type }`                                        |
-| `disable`      | A started component was live and is not live, and it is still in the model.                                        | `{ type }`                                        |
-| `changed`      | An input other than a tick changed a mapped prop of a started live component. The write of a handler is not one.   | `{ type, props }`: the names of the changed props |
-| `reload`       | The code of the script of a started live component was loaded again, while the construct runs. No `start` follows. | `{ type }`                                        |
+| Event          | The handler runs when                                                                                                                                                 | `event`                                           |
+| -------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------- |
+| `time/advance` | A tick of the clock passes. The handler runs for each started live component.                                                                                         | `{ type, ms, ticks, now }`                        |
+| `start`        | The component and its entity are enabled, and the component did not get `start` before.                                                                               | `{ type }`                                        |
+| `enable`       | A started component was not live and is live.                                                                                                                         | `{ type }`                                        |
+| `disable`      | A started component was live and is not live, and it is still in the model.                                                                                           | `{ type }`                                        |
+| `changed`      | An input other than a tick changed a mapped prop of a started live component. The write of a handler is not one. A write through a reference in a task result is one. | `{ type, props }`: the names of the changed props |
+| `reload`       | The code of the script of a started live component was loaded again, while the construct runs. No `start` follows.                                                    | `{ type }`                                        |
 
 A component is live when the component and its entity are enabled. A handler runs only for a component that has a script. No handler runs before the input `update/start`. The product construct sends `update/start` when it starts, so each live component gets `start` then.
 
@@ -192,7 +192,7 @@ const script: Script<Props, never, Refs> = {
 export default script
 ```
 
-The writes of one input apply in the order of the handlers. In one result, the own props apply first, and then `through`, in the order of its keys. When two writes change one field, the last write gives the value. A write through a reference sends no `changed` to its target.
+The writes of one input apply in the order of the handlers. In one result, the own props apply first, and then `through`, in the order of its keys. When two writes change one field, the last write gives the value. A write through a reference in the result of a handler sends no `changed` to its target. A write through a reference in the result of a task sends `changed` to its target, in the input of the task result, with the names of the changed props in the order of the prop map. A task handler of the target gets a mark with the path of the chain: the path of the task result and then the target.
 
 A write through a reference that is not valid is an error of the handler. A reference is not valid when the field has no value, the target does not exist, or the target has no field for a name of the requirement.
 
