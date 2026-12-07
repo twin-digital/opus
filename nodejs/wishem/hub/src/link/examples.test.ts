@@ -15,6 +15,9 @@ const document = readFileSync(new URL('../../LINK.md', import.meta.url), 'utf8')
 const blocksOf = (text: string) =>
   [...text.matchAll(/```json\n([\s\S]*?)```/g)].map((match) => JSON.parse(match[1]) as unknown)
 
+// The JSON text also holds the order of the keys.
+const textsOf = (values: readonly unknown[]) => values.map((value) => JSON.stringify(value))
+
 const sections = document.split(/^(?=## )/m)
 const patchSection = sections.filter((section) => section.startsWith('## A patch\n')).join('')
 const jsonBlocks = blocksOf(sections.filter((section) => !section.startsWith('## A patch\n')).join(''))
@@ -39,13 +42,13 @@ describe('LINK.md', () => {
   it('has only JSON blocks that equal an example', () => {
     expect(jsonBlocks.length).toBeGreaterThan(0)
     for (const block of jsonBlocks) {
-      expect(Object.values(examples)).toContainEqual(block)
+      expect(textsOf(Object.values(examples))).toContain(JSON.stringify(block))
     }
   })
 
   it('shows each example', () => {
     for (const [name, example] of Object.entries(examples)) {
-      expect(jsonBlocks, `The example ${name} is not in LINK.md.`).toContainEqual(example)
+      expect(textsOf(jsonBlocks), `The example ${name} is not in LINK.md.`).toContain(JSON.stringify(example))
     }
   })
 })
@@ -56,13 +59,15 @@ describe('the section A patch of LINK.md', () => {
   it('has only JSON blocks that equal a patch example', () => {
     expect(patchBlocks.length).toBeGreaterThan(0)
     for (const block of patchBlocks) {
-      expect(all).toContainEqual(block)
+      expect(textsOf(all)).toContain(JSON.stringify(block))
     }
   })
 
   it('shows each patch example', () => {
     for (const example of all) {
-      expect(patchBlocks, `The example "${example.name}" is not in LINK.md.`).toContainEqual(example)
+      expect(textsOf(patchBlocks), `The example "${example.name}" is not in LINK.md.`).toContain(
+        JSON.stringify(example),
+      )
     }
   })
 

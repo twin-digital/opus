@@ -252,6 +252,21 @@ describe('diffValue', () => {
   })
 
   it.each<[string, unknown, unknown]>([
+    ['the first key of an object', {}, { '1': 1 }],
+    ['a key after a smaller key of decimal digits', { '1': 1 }, { '1': 1, '2': 2 }],
+  ])('rule 3: gives `whole` for a new key of decimal digits: %s', (_name, before, after) => {
+    expect(diffValue(before, after)).toBe('whole')
+  })
+
+  it('rule 3: gives a patch for a new key that has digits and other characters', () => {
+    expect(diffValue({}, { a1: 1, '1a': 2 })).toEqual({ s: { a1: 1, '1a': 2 } })
+  })
+
+  it('rule 3: reads only the own keys', () => {
+    expect(diffValue(Object.create({ x: 1 }), {})).toBeUndefined()
+  })
+
+  it.each<[string, unknown, unknown]>([
     ['two different texts', 'a', 'b'],
     ['an array and an object', [], {}],
     ['an object and null', {}, null],
