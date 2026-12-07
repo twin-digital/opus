@@ -1,0 +1,420 @@
+{
+  "eslint.config.d/50-react.js": {
+    "wishem/one-line-comment": {
+      "count": 2
+    }
+  },
+  "scripts/browser-server.ts": {
+    "wishem/one-line-comment": {
+      "count": 1
+    }
+  },
+  "scripts/call-tools.ts": {
+    "wishem/one-line-comment": {
+      "count": 1
+    }
+  },
+  "scripts/e2e-server.ts": {
+    "wishem/one-line-comment": {
+      "count": 2
+    }
+  },
+  "scripts/generate.ts": {
+    "wishem/one-line-comment": {
+      "count": 1
+    }
+  },
+  "scripts/start.ts": {
+    "wishem/one-line-comment": {
+      "count": 1
+    }
+  },
+  "src/call-tools.guide.test.ts": {
+    "wishem/one-line-comment": {
+      "count": 1
+    },
+    "wishem/no-fixed-wait": {
+      "count": 1
+    }
+  },
+  "src/e2e-server.type-panel.test.ts": {
+    "wishem/limits-fit-timeout": {
+      "count": 1
+    }
+  },
+  "src/e2e-server.wish-box.test.ts": {
+    "wishem/limits-fit-timeout": {
+      "count": 1
+    }
+  },
+  "src/start.agent.guide.test.ts": {
+    "wishem/one-line-comment": {
+      "count": 1
+    }
+  },
+  "src/start.asset-tools.guide.test.ts": {
+    "wishem/one-line-comment": {
+      "count": 1
+    }
+  },
+  "src/start.bytes.guide.live.test.ts": {
+    "wishem/one-line-comment": {
+      "count": 1
+    }
+  },
+  "src/start.bytes.guide.restart.test.ts": {
+    "wishem/one-line-comment": {
+      "count": 1
+    }
+  },
+  "src/start.bytes.guide.test.ts": {
+    "wishem/one-line-comment": {
+      "count": 1
+    }
+  },
+  "src/start.chains.guide.test.ts": {
+    "wishem/one-line-comment": {
+      "count": 1
+    },
+    "wishem/no-fixed-wait": {
+      "count": 1
+    }
+  },
+  "src/start.check-stop.guide.test.ts": {
+    "wishem/one-line-comment": {
+      "count": 2
+    },
+    "wishem/limits-fit-timeout": {
+      "count": 1
+    }
+  },
+  "src/start.check.guide.test.ts": {
+    "wishem/one-line-comment": {
+      "count": 1
+    },
+    "wishem/limits-fit-timeout": {
+      "count": 1
+    }
+  },
+  "src/start.child.guide.test.ts": {
+    "wishem/no-fixed-wait": {
+      "count": 1
+    }
+  },
+  "src/start.code-child.guide.test.ts": {
+    "wishem/one-line-comment": {
+      "count": 1
+    }
+  },
+  "src/start.code-faults.guide.test.ts": {
+    "wishem/one-line-comment": {
+      "count": 1
+    }
+  },
+  "src/start.code.guide.test.ts": {
+    "wishem/one-line-comment": {
+      "count": 1
+    }
+  },
+  "src/start.guide.test.ts": {
+    "wishem/no-fixed-wait": {
+      "count": 1
+    }
+  },
+  "src/start.image-list.guide.test.ts": {
+    "wishem/one-line-comment": {
+      "count": 1
+    },
+    "wishem/no-fixed-wait": {
+      "count": 1
+    }
+  },
+  "src/start.images.guide.test.ts": {
+    "wishem/one-line-comment": {
+      "count": 1
+    }
+  },
+  "src/start.live-values.guide.test.ts": {
+    "wishem/one-line-comment": {
+      "count": 1
+    }
+  },
+  "src/start.packages.test.ts": {
+    "wishem/no-fixed-wait": {
+      "count": 1
+    }
+  },
+  "src/start.project-views.test.ts": {
+    "wishem/no-fixed-wait": {
+      "count": 1
+    }
+  },
+  "src/start.put-image.test.ts": {
+    "wishem/one-line-comment": {
+      "count": 1
+    }
+  },
+  "src/start.refs-refuse.test.ts": {
+    "wishem/no-fixed-wait": {
+      "count": 4
+    }
+  },
+  "src/start.refs.test.ts": {
+    "wishem/no-fixed-wait": {
+      "count": 2
+    }
+  },
+  "src/start.scripts.child.test.ts": {
+    "wishem/one-line-comment": {
+      "count": 1
+    },
+    "wishem/no-fixed-wait": {
+      "count": 2
+    },
+    "wishem/limits-fit-timeout": {
+      "count": 1
+    }
+  },
+  "src/start.scripts.test.ts": {
+    "wishem/no-fixed-wait": {
+      "count": 1
+    },
+    "wishem/limits-fit-timeout": {
+      "count": 4
+    }
+  },
+  "src/start.stored-wish-status.guide.test.ts": {
+    "wishem/one-line-comment": {
+      "count": 1
+    }
+  },
+  "src/start.tasks.guide.test.ts": {
+    "wishem/one-line-comment": {
+      "count": 1
+    },
+    "wishem/no-fixed-wait": {
+      "count": 1
+    },
+    "wishem/limits-fit-timeout": {
+      "count": 1
+    }
+  },
+  "src/start.test.ts": {
+    "wishem/no-fixed-wait": {
+      "count": 5
+    },
+    "wishem/limits-fit-timeout": {
+      "count": 1
+    }
+  },
+  "src/start.type-panel.guide.test.ts": {
+    "wishem/one-line-comment": {
+      "count": 1
+    }
+  },
+  "src/start.view-packages.test.ts": {
+    "wishem/no-fixed-wait": {
+      "count": 1
+    }
+  },
+  "src/start.wish-box.guide.test.ts": {
+    "wishem/one-line-comment": {
+      "count": 1
+    }
+  },
+  "src/start.workbench-assets.guide.test.ts": {
+    "wishem/one-line-comment": {
+      "count": 1
+    }
+  },
+  "src/start.write-tools.guide.test.ts": {
+    "wishem/one-line-comment": {
+      "count": 1
+    }
+  },
+  "src/start.write-tools.test.ts": {
+    "wishem/one-line-comment": {
+      "count": 1
+    }
+  },
+  "src/static-server.test.ts": {
+    "wishem/no-fixed-wait": {
+      "count": 1
+    }
+  },
+  "src/test/eventsource-types.d.ts": {
+    "wishem/one-line-comment": {
+      "count": 1
+    }
+  },
+  "src/test/process-gone.test.ts": {
+    "wishem/no-fixed-wait": {
+      "count": 1
+    }
+  },
+  "src/test/start-bytes-guide.ts": {
+    "wishem/one-line-comment": {
+      "count": 1
+    }
+  },
+  "src/test/start-check.child.ts": {
+    "wishem/one-line-comment": {
+      "count": 1
+    }
+  },
+  "tests/agent-packages.guide.spec.ts": {
+    "wishem/one-line-comment": {
+      "count": 1
+    }
+  },
+  "tests/agent-ring.guide.spec.ts": {
+    "wishem/one-line-comment": {
+      "count": 1
+    }
+  },
+  "tests/bytes.guide.spec.ts": {
+    "wishem/one-line-comment": {
+      "count": 1
+    }
+  },
+  "tests/code.guide.spec.ts": {
+    "wishem/one-line-comment": {
+      "count": 1
+    }
+  },
+  "tests/images.guide.spec.ts": {
+    "wishem/one-line-comment": {
+      "count": 1
+    }
+  },
+  "tests/link-retry.spec.ts": {
+    "wishem/one-line-comment": {
+      "count": 1
+    }
+  },
+  "tests/order-enabled.guide.spec.ts": {
+    "wishem/no-fixed-wait": {
+      "count": 1
+    }
+  },
+  "tests/packages.guide.spec.ts": {
+    "wishem/one-line-comment": {
+      "count": 1
+    }
+  },
+  "tests/product-list.spec.ts": {
+    "wishem/no-fixed-wait": {
+      "count": 1
+    }
+  },
+  "tests/product.spec.ts": {
+    "wishem/no-fixed-wait": {
+      "count": 2
+    }
+  },
+  "tests/project-views-files.guide.spec.ts": {
+    "wishem/one-line-comment": {
+      "count": 1
+    }
+  },
+  "tests/project-views.guide.spec.ts": {
+    "wishem/one-line-comment": {
+      "count": 1
+    }
+  },
+  "tests/read-live.ts": {
+    "wishem/no-fixed-wait": {
+      "count": 1
+    }
+  },
+  "tests/refs-fault.guide.spec.ts": {
+    "wishem/one-line-comment": {
+      "count": 1
+    }
+  },
+  "tests/refs-play.guide.spec.ts": {
+    "wishem/one-line-comment": {
+      "count": 1
+    }
+  },
+  "tests/refs-write.guide.spec.ts": {
+    "wishem/one-line-comment": {
+      "count": 1
+    }
+  },
+  "tests/reload-faults.guide.spec.ts": {
+    "wishem/one-line-comment": {
+      "count": 3
+    }
+  },
+  "tests/reload-support.ts": {
+    "wishem/no-fixed-wait": {
+      "count": 1
+    }
+  },
+  "tests/reload.guide.spec.ts": {
+    "wishem/one-line-comment": {
+      "count": 3
+    }
+  },
+  "tests/run.guide.spec.ts": {
+    "wishem/no-fixed-wait": {
+      "count": 2
+    }
+  },
+  "tests/scripts.guide.spec.ts": {
+    "wishem/no-fixed-wait": {
+      "count": 1
+    }
+  },
+  "tests/secrets.guide.spec.ts": {
+    "wishem/one-line-comment": {
+      "count": 1
+    }
+  },
+  "tests/stage-fit.guide.spec.ts": {
+    "wishem/one-line-comment": {
+      "count": 1
+    }
+  },
+  "tests/stage-send.guide.spec.ts": {
+    "wishem/one-line-comment": {
+      "count": 1
+    }
+  },
+  "tests/start-fake.ts": {
+    "wishem/one-line-comment": {
+      "count": 1
+    }
+  },
+  "tests/style-guide.spec.ts": {
+    "wishem/no-fixed-wait": {
+      "count": 2
+    }
+  },
+  "tests/type-panel.guide.spec.ts": {
+    "wishem/one-line-comment": {
+      "count": 1
+    }
+  },
+  "tests/wish-box.guide.spec.ts": {
+    "wishem/one-line-comment": {
+      "count": 1
+    }
+  },
+  "tests/workbench-scripts.guide.spec.ts": {
+    "wishem/one-line-comment": {
+      "count": 2
+    }
+  },
+  "tests/workbench.spec.ts": {
+    "wishem/no-fixed-wait": {
+      "count": 4
+    }
+  },
+  "tests/write-tools.guide.spec.ts": {
+    "wishem/one-line-comment": {
+      "count": 1
+    }
+  }
+}

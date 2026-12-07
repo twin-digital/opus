@@ -1,0 +1,37 @@
+{
+  "eslint.config.d/10-ignores.js": {
+    "wishem/one-line-comment": {
+      "count": 1
+    }
+  },
+  "scripts/stop-during-export.ts": {
+    "wishem/one-line-comment": {
+      "count": 1
+    }
+  },
+  "src/runner/export-pack.stop.test.ts": {
+    "wishem/no-fixed-wait": {
+      "count": 1
+    }
+  },
+  "src/runner/relay.test.ts": {
+    "wishem/no-fixed-wait": {
+      "count": 5
+    }
+  },
+  "src/runner/run-godot.test.ts": {
+    "wishem/no-fixed-wait": {
+      "count": 1
+    }
+  },
+  "tests/godot.ui.test.ts": {
+    "wishem/no-fixed-wait": {
+      "count": 1
+    }
+  },
+  "tests/pack.ui.test.ts": {
+    "wishem/no-fixed-wait": {
+      "count": 1
+    }
+  }
+}

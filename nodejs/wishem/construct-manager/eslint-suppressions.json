@@ -1,0 +1,137 @@
+{
+  "src/check-product-scripts.test.ts": {
+    "wishem/no-fixed-wait": {
+      "count": 1
+    }
+  },
+  "src/construct-manager.async.child.test.ts": {
+    "wishem/no-fixed-wait": {
+      "count": 1
+    }
+  },
+  "src/construct-manager.bytes.test.ts": {
+    "wishem/no-fixed-wait": {
+      "count": 2
+    }
+  },
+  "src/construct-manager.child.test.ts": {
+    "wishem/no-fixed-wait": {
+      "count": 2
+    }
+  },
+  "src/construct-manager.reload.child.test.ts": {
+    "wishem/no-fixed-wait": {
+      "count": 1
+    }
+  },
+  "src/construct-manager.remove.child.test.ts": {
+    "wishem/no-fixed-wait": {
+      "count": 1
+    }
+  },
+  "src/construct-manager.test.ts": {
+    "wishem/no-fixed-wait": {
+      "count": 2
+    }
+  },
+  "src/ipc-channel.test.ts": {
+    "wishem/no-fixed-wait": {
+      "count": 1
+    }
+  },
+  "src/launcher-reaper.test.ts": {
+    "wishem/no-fixed-wait": {
+      "count": 2
+    }
+  },
+  "src/launchers.bytes.test.ts": {
+    "wishem/no-fixed-wait": {
+      "count": 1
+    }
+  },
+  "src/launchers.tasks.test.ts": {
+    "wishem/limits-fit-timeout": {
+      "count": 1
+    }
+  },
+  "src/launchers.test.ts": {
+    "wishem/no-fixed-wait": {
+      "count": 1
+    }
+  },
+  "src/product-construct-faults.test.ts": {
+    "wishem/no-fixed-wait": {
+      "count": 3
+    }
+  },
+  "src/product-construct-process.test.ts": {
+    "wishem/no-fixed-wait": {
+      "count": 4
+    }
+  },
+  "src/product-construct.close.test.ts": {
+    "wishem/no-fixed-wait": {
+      "count": 1
+    }
+  },
+  "src/product-construct.reload.test.ts": {
+    "wishem/no-fixed-wait": {
+      "count": 1
+    }
+  },
+  "src/product-construct.tasks.test.ts": {
+    "wishem/limits-fit-timeout": {
+      "count": 1
+    }
+  },
+  "src/readme-example.test.ts": {
+    "wishem/no-fixed-wait": {
+      "count": 1
+    }
+  },
+  "src/script-host/call-sync.fake-worker.test.ts": {
+    "wishem/no-fixed-wait": {
+      "count": 1
+    }
+  },
+  "src/script-host/host-down.test.ts": {
+    "wishem/no-fixed-wait": {
+      "count": 1
+    }
+  },
+  "src/script-host/host-permissions.test.ts": {
+    "wishem/no-fixed-wait": {
+      "count": 2
+    }
+  },
+  "src/script-host/host.test.ts": {
+    "wishem/no-fixed-wait": {
+      "count": 2
+    }
+  },
+  "src/script-host/worker.test.ts": {
+    "wishem/no-fixed-wait": {
+      "count": 1
+    }
+  },
+  "src/script-packages.child.test.ts": {
+    "wishem/no-fixed-wait": {
+      "count": 1
+    }
+  },
+  "src/script-permissions.reload.test.ts": {
+    "wishem/no-fixed-wait": {
+      "count": 1
+    }
+  },
+  "src/task-process.test.ts": {
+    "wishem/no-fixed-wait": {
+      "count": 1
+    }
+  },
+  "src/watch-product-scripts.test.ts": {
+    "wishem/no-fixed-wait": {
+      "count": 1
+    }
+  }
+}

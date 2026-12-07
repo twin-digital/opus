@@ -115,7 +115,7 @@ pnpm build --filter "@thrashplay/wishem..."
 pnpm --filter @thrashplay/wishem release-assets
 ```
 
-The archive writer starts at the packages in `LAUNCHER_PACKAGES` (`src/archive/packages.ts`). `dependencies` of this package holds each Wishem package except `docs-check`, so a new version of a Wishem package gives this package a new version. The archive holds only the closure of `LAUNCHER_PACKAGES`. The test `src/wishem-dependencies.test.ts` of `docs-check` checks `dependencies`.
+The archive writer starts at the packages in `LAUNCHER_PACKAGES` (`src/archive/packages.ts`). `dependencies` of this package holds each Wishem package except `docs-check` and `lint-rules`, so a new version of a Wishem package gives this package a new version. The archive holds only the closure of `LAUNCHER_PACKAGES`. The test `src/wishem-dependencies.test.ts` of `docs-check` checks `dependencies`.
 
 ## The packages of the code check
 

@@ -276,10 +276,10 @@ The package storage (`attachPackageStorage` of `host-nodejs`) keeps the part `pa
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="packages-dark.svg">
-  <img alt="Package dependency view of Wishem. Six layers hold 22 packages. Layer 1 is at the bottom and layer 6 is at the top. Each of 61 arrows goes down from a package to a package that it uses at run time. A package uses only packages in its own layer or in a lower layer. The line Tests with on a card names the packages that its package has only in devDependencies." src="packages-light.svg">
+  <img alt="Package dependency view of Wishem. Six layers hold 23 packages. Layer 1 is at the bottom and layer 6 is at the top. Each of 61 arrows goes down from a package to a package that it uses at run time. A package uses only packages in its own layer or in a lower layer. The line Tests with on a card names the packages that its package has only in devDependencies." src="packages-light.svg">
 </picture>
 
-The view is not a C4 diagram. `render.mjs` makes it from the `package.json` files of the packages in `nodejs/wishem/`. Each card names one package. Each arrow goes from a package to a package of Wishem that it uses at run time: one in `dependencies` or `peerDependencies`. Each arrow goes down. The line `Tests with:` on a card lists each package of Wishem that is only in `devDependencies`. A test dependency has no arrow.
+The view is not a C4 diagram. `render.mjs` makes it from the `package.json` files of the packages in `nodejs/wishem/`. Each card names one package. Each arrow goes from a package to a package of Wishem that it uses at run time: one in `dependencies` or `peerDependencies`. Each arrow goes down. The line `Tests with:` on a card lists each package of Wishem that is only in `devDependencies`. The line does not name `lint-rules`, because each package lints with it. A test dependency has no arrow.
 
 The layers are data in `render.mjs`. A package uses only packages in its own layer or in a lower layer. A package can test with a package in any layer.
 
@@ -313,8 +313,9 @@ node nodejs/wishem/docs/architecture/render.mjs --check
 | `browser-server`     | 6     | The browser server (Docker image of the browser for the browser tests) and the page server of a page that connects through the link. `pixi-page`, `three-renderers`, and `workbench-app` use it.                                                                                                                                                         |
 | `docs-check`         | 6     | Tests that this document agrees with the packages.                                                                                                                                                                                                                                                                                                       |
 | `fake-image-service` | 6     | The fake image service: a local HTTP service that stands in for PixelLab in tests. It needs a key, gives one known PNG, and logs each request. It has the bin `wishem-fake-image-service`.                                                                                                                                                               |
+| `lint-rules`         | 6     | The ESLint rules of Wishem for comments and for the waits of tests. Each package turns them on in `eslint.config.d/`.                                                                                                                                                                                                                                    |
 
-`@thrashplay/wishem` (the folder `workbench-archive`) is not in the view. It depends on each other package except `docs-check`, only for its version (`docs/diagrams.md`).
+`@thrashplay/wishem` (the folder `workbench-archive`) is not in the view. It depends on each other package except `docs-check` and `lint-rules`, only for its version (`docs/diagrams.md`).
 
 ## Entity diagram: the model folder
 
