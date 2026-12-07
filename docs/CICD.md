@@ -32,6 +32,17 @@ invokes from its own `main` run, with `needs: lint-build-test`, so **releases an
 deploys only proceed after CI succeeds** on exactly the commit being released. `deploy-preview.yaml`
 still chains off CI via `workflow_run`, because it serves pull requests (see below).
 
+### Affected base on `main`
+
+Each job of `ci.yaml` runs turbo with `--affected`. A PR run uses the base commit of the PR. A push run
+uses the step `Select the affected base` (`.github/scripts/affected-base.mjs`). The step sets
+`TURBO_SCM_BASE` to the head commit of the newest earlier run on `main` where the jobs `lint-build-test`
+and `ui-tests` passed. A failed or cancelled run on `main` has no such result, so the next run tests the
+packages of its commits again. The step reads the run list through the API with the token of the workflow
+(`contents: read` is enough, because the repository is public). It checks at most 15 runs. When it finds
+no run, or the API fails, the base is `github.event.before`. Run the test of the script with
+`node --test .github/scripts/affected-base.test.mjs`; `lint-build-test` runs it.
+
 ### Fork pull requests and credentials
 
 A fork's PR run executes **the fork's version of the workflow files**, so an attacker can add jobs.
