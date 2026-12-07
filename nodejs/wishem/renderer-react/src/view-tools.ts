@@ -50,7 +50,9 @@ export interface ViewTools<Values extends object = Readonly<Record<string, Field
    * The status of the task of the component of the view.
    */
   readonly task: TaskView
-  /** Sends `tasks/stop` for the component of the view. */
+  /**
+   * Sends `tasks/stop` for the component of the view.
+   */
   stopTask(): Promise<InputOutcome>
   /**
    * The status of the task of a component.

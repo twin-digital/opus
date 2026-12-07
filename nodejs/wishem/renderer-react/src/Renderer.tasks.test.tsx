@@ -50,7 +50,9 @@ const working: Entry = {
   cycle: null,
 }
 
-/** A stand-in for the subsystem `tasks`: it refuses an input for a task that does not work. */
+/**
+ * A stand-in for the subsystem `tasks`: it refuses an input for a task that does not work.
+ */
 const tasks: ModelSubsystem<Readonly<Record<string, Entry>>> = {
   id: 'tasks',
   inputs: ['tasks/stop', 'tasks/progress'],

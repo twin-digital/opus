@@ -51,7 +51,9 @@ interface ViewHostProps {
   input: InputPort | undefined
   assets: readonly Asset[]
   bytesUrl: ViewTools['bytesUrl']
-  /** The part `tasks`. */
+  /**
+   * The part `tasks`.
+   */
   tasks: unknown
 }
 

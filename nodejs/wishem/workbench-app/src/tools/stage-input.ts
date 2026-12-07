@@ -52,7 +52,9 @@ export interface StageInputOptions {
   input: InputPort | undefined
   /** The port of the workbench, which reads the part `constructs`. */
   port: PortReader
-  /** Called once for each input that the stage refuses because its type is not `update/send` or `tasks/stop`. */
+  /**
+   * Called once for each input that the stage refuses because its type is not `update/send` or `tasks/stop`.
+   */
   onRefused?: () => void
 }
 
@@ -62,7 +64,9 @@ const refuse = (reason: Extract<SubmitResult, { ok: false }>['reason']): SubmitR
   problems: [],
 })
 
-/** The input port of the stage. It accepts only `update/send` and `tasks/stop`, sends each to `play`, and gives the result of the construct. */
+/**
+ * The input port of the stage. It accepts only `update/send` and `tasks/stop`, sends each to `play`, and gives the result of the construct.
+ */
 export const createStageInput = ({ input, port, onRefused }: StageInputOptions): InputPort => ({
   submit: async (message: Input): Promise<SubmitResult> => {
     if (message.type !== SEND_INPUT && message.type !== TASKS_STOP) {

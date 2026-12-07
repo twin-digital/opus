@@ -4,7 +4,7 @@ The React renderer of Wishem. It draws React views from the joined state of a po
 
 The root entry uses no Node.js API, so it runs in a web browser. The generator is the separate entry `@thrashplay/wishem-renderer-react/view-types`. It runs in Node.js.
 
-The package is private. React is a peer dependency. The package uses `assetComponent`, `taskView`, and `IDLE_TASK` of `@thrashplay/wishem-core` at run time. It uses `LinkClosedError` of `@thrashplay/wishem-hub` at run time.
+The package is private. React is a peer dependency. The package uses `@thrashplay/wishem-core` at run time. It uses `LinkClosedError` of `@thrashplay/wishem-hub` at run time.
 
 ## What the package does
 

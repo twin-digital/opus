@@ -16,12 +16,16 @@ export type TaskViewStatus = 'idle' | 'working' | 'failed' | 'interrupted'
  */
 export interface TaskView {
   readonly status: TaskViewStatus
-  /** The type of the event of the task, or `null`. */
+  /**
+   * The type of the event of the task, or `null`.
+   */
   readonly event: string | null
   readonly error: string | null
   readonly progress: string | null
   readonly outOfDate: boolean
-  /** The components of the cycle of the last refused write, or `null`. */
+  /**
+   * The components of the cycle of the last refused write, or `null`.
+   */
   readonly cycle: readonly Id[] | null
 }
 
