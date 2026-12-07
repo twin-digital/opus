@@ -98,6 +98,16 @@ For each other finding, create a follow-up issue:
 - A brief does not replace a skill. A brief for work that a skill covers names the skill and tells the subagent to invoke it. The brief does not give the steps of the skill again, does not limit them, and does not remove one.
 - When the lead agent does a step in a lighter form than the workflow gives, it tells the owner in the same message, with the reason.
 
+### The facts of the machine in a brief
+
+A rebuild of the devcontainer changes these facts. This section is their one place. A brief gives them as they are here.
+
+- **Node.js.** The default `node` is Node.js 26 (`/usr/local/share/nvm/versions/node/v26.13.1/bin`). Node.js 24 is not installed. A brief names no other path of Node.js and asks for no run on Node.js 24. An agent does not download Node.js. When a plan asks for a run on Node.js 24, the agent reports the run as "not run: not installed".
+- **Ports.** A server that an agent starts itself uses no port of the table in [ports](ports.md) and no port from 4771 to 4773 (the ports of the owner). The `test:ui` task of a package binds the ports of the table. A brief does not forbid these ports for `test:ui`.
+- **A new brief for each agent.** The brief of the next agent of a change is a new file that holds only the current facts. Do not put a block that overrides the text below it above an older brief. The ledger holds the history.
+
+Reason: on 2026-12-07, after a rebuild, the brief of the final review of #952 kept an older text with a path of Node.js 24 that did not exist. A command with that path ran Node.js 26 with no error, and the reviewer downloaded Node.js 24. On the same day, the briefs of a sublead and of a gate runner excluded the ports that `test:ui` binds.
+
 ### What each brief of a planner and of a reviewer holds
 
 A brief of a planner holds each item. A brief of a task reviewer and of a final reviewer holds the items that apply to the task.
