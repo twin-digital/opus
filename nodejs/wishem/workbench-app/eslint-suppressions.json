@@ -57,6 +57,11 @@
       "count": 1
     }
   },
+  "src/start.byte-files.guide.test.ts": {
+    "wishem/one-line-comment": {
+      "count": 1
+    }
+  },
   "src/start.bytes.guide.live.test.ts": {
     "wishem/one-line-comment": {
       "count": 1
