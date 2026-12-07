@@ -213,6 +213,7 @@ describe('the storage subsystem and the asset files', () => {
     const firstBytes: ModelBytes = {
       entries,
       files: new Map(withAsset ? [[PATH1, RING_HASH]] : []),
+      byteFiles: new Map(),
       map: withAsset ? [mapEntry(A1)] : [],
       edits: [],
       restores: [],
@@ -291,7 +292,7 @@ describe('the storage subsystem and the asset files', () => {
       await addBytes(RING)
       recordOrder()
       const end = await send(inputs.addAsset(asset(A1, RING_HASH)))
-      expect(end).toEqual({ written: [PATH1], removed: [], held: false })
+      expect(end).toEqual({ written: [PATH1], removed: [], bytesWritten: [], bytesRemoved: [], held: false })
       expect(await bytes(PATH1)).toEqual(RING)
       expect(await mapOnDisk()).toEqual({ files: [mapEntry(A1)] })
       expect(await text('asset-files.json')).not.toContain('sha256')
@@ -302,7 +303,7 @@ describe('the storage subsystem and the asset files', () => {
     it('writes no new file for a second asset with the same hash, and two entries with one path', async () => {
       await start({ withAsset: true })
       const end = await send(inputs.addAsset(asset(A2, RING_HASH)))
-      expect(end).toEqual({ written: [], removed: [], held: false })
+      expect(end).toEqual({ written: [], removed: [], bytesWritten: [], bytesRemoved: [], held: false })
       expect(await assetNames()).toEqual(['image-5f0e1d2c.png'])
       expect(await mapOnDisk()).toEqual({ files: [mapEntry(A1), mapEntry(A2)] })
     })
@@ -312,9 +313,15 @@ describe('the storage subsystem and the asset files', () => {
       recordOrder()
       const entity = { id: E2, enabled: true, components: [image(E2, RING_HASH)] }
       const end = await send(inputs.addEntity(entity))
-      expect(end).toEqual({ written: [], removed: [], held: false })
+      expect(end).toEqual({
+        written: [],
+        removed: [],
+        bytesWritten: [`bytes/${RING_HASH}.png`],
+        bytesRemoved: [],
+        held: false,
+      })
       expect(await assetNames()).toEqual(['image-5f0e1d2c.png'])
-      expect(order).toEqual(['state.json'])
+      expect(order).toEqual(['bytes/.gitattributes', `bytes/${RING_HASH}.png`, 'state.json'])
     })
 
     it('writes no asset file and no map entry for an image-list value of an asset', async () => {
@@ -323,7 +330,13 @@ describe('the storage subsystem and the asset files', () => {
       const list = [{ image: RING_HASH, notes: {} }]
       const step = comp(A1, CT_STEP, { [FLD_IMAGES]: list })
       const end = await send(inputs.addAsset({ id: A1, enabled: true, components: [step] }))
-      expect(end).toEqual({ written: [], removed: [], held: false })
+      expect(end).toEqual({
+        written: [],
+        removed: [],
+        bytesWritten: [`bytes/${RING_HASH}.png`],
+        bytesRemoved: [],
+        held: false,
+      })
       expect(existsSync(assetPath('assets'))).toBe(false)
       expect(existsSync(assetPath('asset-files.json'))).toBe(false)
       expect(await bytes(`.wishem/blobs/${RING_HASH}`)).toEqual(RING)
@@ -350,7 +363,7 @@ describe('the storage subsystem and the asset files', () => {
     it('writes no assets, no map, and no hidden store for a model with no bytes value', async () => {
       await start({ hidden: false })
       const end = await send(inputs.setField({ component: cid(E1, CT_LBL), field: FLD_TITLE, value: 'Changed' }))
-      expect(end).toEqual({ written: [], removed: [], held: false })
+      expect(end).toEqual({ written: [], removed: [], bytesWritten: [], bytesRemoved: [], held: false })
       expect(await readdir(folder).then((names) => names.sort())).toEqual(['definitions', 'state.json'])
     })
   })
@@ -362,7 +375,7 @@ describe('the storage subsystem and the asset files', () => {
       const before = await text('asset-files.json')
       recordOrder()
       const end = await send(setImage(A1, RING2_HASH))
-      expect(end).toEqual({ written: [PATH1], removed: [], held: false })
+      expect(end).toEqual({ written: [PATH1], removed: [], bytesWritten: [], bytesRemoved: [], held: false })
       expect(await bytes(PATH1)).toEqual(RING2)
       expect(await text('asset-files.json')).toBe(before)
       expect(order).toEqual([PATH1, 'state.json'])
@@ -372,7 +385,13 @@ describe('the storage subsystem and the asset files', () => {
       await start({ withAsset: true })
       await addBytes(GIF)
       const end = await send(setImage(A1, GIF_HASH))
-      expect(end).toEqual({ written: ['assets/image-5f0e1d2c.gif'], removed: [PATH1], held: false })
+      expect(end).toEqual({
+        written: ['assets/image-5f0e1d2c.gif'],
+        removed: [PATH1],
+        bytesWritten: [],
+        bytesRemoved: [],
+        held: false,
+      })
       expect(await assetNames()).toEqual(['image-5f0e1d2c.gif'])
       expect(await bytes('assets/image-5f0e1d2c.gif')).toEqual(GIF)
       expect(await mapOnDisk()).toEqual({ files: [mapEntry(A1, 'assets/image-5f0e1d2c.gif')] })
@@ -385,7 +404,7 @@ describe('the storage subsystem and the asset files', () => {
       await send(setImage(A1, RING2_HASH))
       expect(await bytes(PATH1)).toEqual(RING2)
       const end = await send(hubInputs.rewind(before))
-      expect(end).toEqual({ written: [PATH1], removed: [], held: false })
+      expect(end).toEqual({ written: [PATH1], removed: [], bytesWritten: [], bytesRemoved: [], held: false })
       expect(await bytes(PATH1)).toEqual(RING)
       expect((await stateOnDisk()).assets).toEqual(store().assets)
       expect(Object.keys(part()).sort()).toEqual([RING_HASH, RING2_HASH].sort())
@@ -396,7 +415,7 @@ describe('the storage subsystem and the asset files', () => {
       const before = hub.record().at(-1)?.seq ?? 0
       recordOrder()
       const removal = await send(inputs.removeAsset(A1))
-      expect(removal).toEqual({ written: [], removed: [PATH1], held: false })
+      expect(removal).toEqual({ written: [], removed: [PATH1], bytesWritten: [], bytesRemoved: [], held: false })
       expect(await exists(PATH1)).toBe(false)
       expect(await exists(`.wishem/blobs/${RING_HASH}`)).toBe(true)
       expect(await mapOnDisk()).toEqual({ files: [] })
@@ -404,7 +423,7 @@ describe('the storage subsystem and the asset files', () => {
       expect(folders.every((item) => item.ok)).toBe(true)
 
       const restored = await send(hubInputs.rewind(before))
-      expect(restored).toEqual({ written: [PATH1], removed: [], held: false })
+      expect(restored).toEqual({ written: [PATH1], removed: [], bytesWritten: [], bytesRemoved: [], held: false })
       expect(await bytes(PATH1)).toEqual(RING)
       expect(await mapOnDisk()).toEqual({ files: [mapEntry(A1)] })
     })
@@ -414,7 +433,7 @@ describe('the storage subsystem and the asset files', () => {
       await addBytes(RING2)
       await rm(assetPath(PATH1))
       const end = await addBytes(GIF)
-      expect(end).toEqual({ written: [PATH1], removed: [], held: false })
+      expect(end).toEqual({ written: [PATH1], removed: [], bytesWritten: [], bytesRemoved: [], held: false })
       expect(await bytes(PATH1)).toEqual(RING)
     })
 
@@ -422,7 +441,7 @@ describe('the storage subsystem and the asset files', () => {
       await start({ withAsset: true, hidden: false })
       await addBytes(GIF)
       const end = await send(setImage(A1, GIF_HASH))
-      expect(end).toEqual({ written: [], removed: [], held: false })
+      expect(end).toEqual({ written: [], removed: [], bytesWritten: [], bytesRemoved: [], held: false })
       expect(lines).toContain(
         `wishem: the hidden store has no bytes for ${GIF_HASH}, so assets/image-5f0e1d2c.gif is not written`,
       )
@@ -443,7 +462,7 @@ describe('the storage subsystem and the asset files', () => {
         assets: [asset(A1, RING2_HASH)],
       }
       const end = await send(inputs.replaceModel(model))
-      expect(end).toEqual({ written: [PATH1], removed: [], held: false })
+      expect(end).toEqual({ written: [PATH1], removed: [], bytesWritten: [], bytesRemoved: [], held: false })
       expect(order).toEqual([`definitions/${CT_FLICKER}.json`, PATH1, 'state.json'])
       expect(folders.map((item) => item.ok)).toEqual([true, true, true])
     })
@@ -457,7 +476,7 @@ describe('the storage subsystem and the asset files', () => {
         assets: [],
       } as unknown as Model
       const end = await send(inputs.replaceModel(model))
-      expect(end).toEqual({ written: [], removed: [PATH1], held: false })
+      expect(end).toEqual({ written: [], removed: [PATH1], bytesWritten: [], bytesRemoved: [], held: false })
       expect(order).toEqual(['asset-files.json', 'state.json', `definitions/${CT_LBL}.json`, `rm ${PATH1}`])
       expect(folders.every((item) => item.ok)).toBe(true)
     })
@@ -546,10 +565,10 @@ describe('the storage subsystem and the asset files', () => {
         const renamed = { ...labelType(), label: 'Caption' }
         const model = { ...store(), definitions: [imageType, renamed] } as unknown as Model
         const first = await send(inputs.replaceModel(model))
-        expect(first).toEqual({ written: [], removed: [], held: true })
+        expect(first).toEqual({ written: [], removed: [], bytesWritten: [], bytesRemoved: [], held: true })
 
         const second = await send(setImage(A1, RING2_HASH))
-        expect(second).toEqual({ written: [], removed: [], held: true })
+        expect(second).toEqual({ written: [], removed: [], bytesWritten: [], bytesRemoved: [], held: true })
         expect(await bytes(PATH1)).toEqual(RING)
         expect(await text('state.json')).toBe(stateBefore)
         expect(lines.filter((line) => line.includes('state.json is not written'))).toHaveLength(1)
@@ -565,7 +584,7 @@ describe('the storage subsystem and the asset files', () => {
       holdHook = (paths) =>
         paths.some((item) => item.startsWith('assets/')) ? Promise.reject(new Error('disk full')) : Promise.resolve()
       const end = await send(setImage(A1, RING2_HASH))
-      expect(end).toEqual({ written: [], removed: [], held: false })
+      expect(end).toEqual({ written: [], removed: [], bytesWritten: [], bytesRemoved: [], held: false })
       expect(lines).toContain(`wishem: cannot write ${PATH1}: disk full`)
       expect(await text('state.json')).toBe(stateBefore)
       expect(await bytes(PATH1)).toEqual(RING)
@@ -582,7 +601,7 @@ describe('the storage subsystem and the asset files', () => {
         }
       }
       const end = await send(setImage(A1, RING2_HASH))
-      expect(end).toEqual({ written: [], removed: [], held: false })
+      expect(end).toEqual({ written: [], removed: [], bytesWritten: [], bytesRemoved: [], held: false })
       expect(lines.some((line) => line.startsWith(`wishem: cannot write ${PATH1}: `))).toBe(true)
       expect(await text('state.json')).toBe(stateBefore)
       expect(await bytes(PATH1)).toEqual(RING)
