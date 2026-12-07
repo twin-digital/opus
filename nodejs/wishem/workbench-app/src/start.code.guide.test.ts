@@ -74,7 +74,9 @@ describe('the code in the state: the guide steps 1 to 6', () => {
       : changed
   }
 
-  /** Waits until the write of `state.json` of the workbench with this title ends. */
+  /**
+   * Waits until the write of `state.json` of the workbench with this title ends.
+   */
   const untilStateWritten = (guide: Guide, title: string) =>
     guide.until(
       () => read(join(folders.wb, 'state.json')).includes(`"${title}"`) && leftovers(folders.wb).length === 0,
