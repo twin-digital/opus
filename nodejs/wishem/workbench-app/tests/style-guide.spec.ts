@@ -622,7 +622,7 @@ test.describe('components section', () => {
       await expect(list.locator('li')).toHaveCount(3)
       await expect(list.locator('[data-asset-uses]')).toHaveText(['1 use', '0 uses', '2 uses'])
       await expect(list.getByText('Disabled', { exact: true })).toHaveCount(1)
-      await expect(list.locator('button, a, input, select, [tabindex]')).toHaveCount(0)
+      await expect(list.locator('button, a, input, select, [tabindex]:not([tabindex="-1"])')).toHaveCount(0)
       await expect(specimen(page, id, 'Asset list, empty')).toHaveText('Asset list, emptyAssetsNo assets yet.')
     })
 
@@ -672,19 +672,30 @@ test.describe('components section', () => {
       ).toBeEnabled()
       const start = await list('Field row, image list, long').locator('ol').getAttribute('start')
       expect(start).toBe('13')
+      for (const [label, name, expanded, count, items] of [
+        ['Asset list, long', 'Show all 20 assets', 'false', '8 of 20 shown', 8],
+        ['Asset list, long, all shown', 'Show the last 8 assets', 'true', '10 of 10 shown', 10],
+        ['Asset list, long, narrow', 'Show all 20 assets', 'false', '8 of 20 shown', 8],
+      ] as const) {
+        const button = list(label).getByRole('button', { name, exact: true })
+        await expect(button, label).toHaveAttribute('aria-expanded', expanded)
+        await expect(list(label).getByText(count, { exact: true }), label).toBeVisible()
+        await expect(list(label).locator('li'), label).toHaveCount(items)
+      }
     })
 
     test(`${id}: at 390 pixels the narrow specimens of a long list need no horizontal scroll`, async ({ page }) => {
       await page.setViewportSize({ width: 390, height: 844 })
-      for (const [testId, label, name] of [
-        ['image-list-long-narrow', 'Field row, image list, long, narrow', 'Show all 20 images'],
-        ['asset-list-long-narrow', 'Field row, asset list, long, narrow', 'Show all 20 outputs'],
+      for (const [testId, label, names] of [
+        ['image-list-long-narrow', 'Field row, image list, long, narrow', ['Show all 20 images', /^Clear /]],
+        ['asset-list-long-narrow', 'Field row, asset list, long, narrow', ['Show all 20 outputs', /^Clear /]],
+        ['asset-section-long-narrow', 'Asset list, long, narrow', ['Show all 20 assets']],
       ] as const) {
         const box = specimen(page, id, label).getByTestId(testId)
         await expect(box).toBeVisible()
         expect(await box.evaluate((e) => e.scrollWidth > e.clientWidth), testId).toBe(false)
         const bounds = await box.boundingBox()
-        for (const button of [box.getByRole('button', { name }), box.getByRole('button', { name: /^Clear / })]) {
+        for (const button of names.map((name) => box.getByRole('button', { name }))) {
           await expect(button).toBeVisible()
           const at = await button.boundingBox()
           expect(at?.x ?? 0).toBeGreaterThanOrEqual(bounds?.x ?? 0)

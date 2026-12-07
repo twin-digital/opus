@@ -726,6 +726,22 @@ describe('ProductPanel', () => {
       draw({ model: withAsset, bytesUrl: (value) => `/probe/${value}` })
       expect(container.querySelector('section[aria-label="Assets"] img')?.getAttribute('src')).toBe(`/probe/${hash}`)
     })
+
+    it('shows the last 8 assets again after a change of source and back', () => {
+      const long: Model = {
+        ...model,
+        assets: Array.from({ length: 10 }, (_, index) => ({ id: `a_${index}`, enabled: true, components: [] })),
+      }
+      const shown = () => container.querySelectorAll('section[aria-label="Assets"] li').length
+      draw({ model: long, source: 'workbench' })
+      pressElement(container.querySelector('button[aria-label="Show all 10 assets"]') as Element)
+      expect(shown()).toBe(10)
+
+      draw({ model: long, source: 'product' })
+      expect(shown()).toBe(8)
+      draw({ model: long, source: 'workbench' })
+      expect(shown()).toBe(8)
+    })
   })
 
   describe('an image-list field', () => {
