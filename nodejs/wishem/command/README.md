@@ -39,16 +39,34 @@ A `component` value that names no component, or a component that does not meet t
 
 ## The folders of a model folder
 
-A model folder can hold these folders and files for the bytes of its assets:
+A model folder can hold these folders and files for its bytes:
 
 - `assets/` holds one asset file for each hash of a `bytes` value of an asset, with a name that a person can read, for example `assets/image-5f0e1d2c.png`. A person can edit an asset file. The command sends the new bytes as a new version. The command also sends the new bytes of a file that a person saved while the command did not run.
 - `asset-files.json` ties each asset file to the asset, the component, and the field of its values. Git holds it.
+- `bytes/` holds one byte file, `<hash><extension>`, for each item image and for each `bytes` value of an entity, and the file `.gitattributes` with the line `* -text`. The command writes and removes the byte files. Git holds them. Commit `bytes/` after one start of a project that has no `bytes/`.
 - `.wishem/blobs/<hash>` is a cache. It holds the bytes of each hash, also of earlier versions. `.wishem/replaced/` is no cache: it holds the files that a rewind of the workbench replaced. A person who removes `.wishem/` removes these files. The `.gitignore` of a project of `wishem new` has the line `.wishem/`.
 
-A start with a hash that has no bytes in `assets/` and in `.wishem/blobs/` fails. The command prints the problem and stops with exit code 1:
+A start with a hash of a `bytes` value that has no bytes in `assets/`, in `bytes/`, and in `.wishem/blobs/` fails. The command prints the problem and stops with exit code 1. An item image with no bytes gives a warning, and the command starts.
 
 ```
-wishem: problem in /path/to/product/state.json: Asset a_5f0e1d2c-3b4a-4c5d-9e8f-7a6b5c4d3e2f has the value "sha256-e10544b4…" in the component c_9d8c7b6a-5f4e-4d3c-8b2a-1f0e9d8c7b6a for the field "bytes" of "Image", and no asset file and no file of the hidden store holds bytes with that hash
+wishem: problem in /path/to/product/state.json: Asset a_5f0e1d2c-3b4a-4c5d-9e8f-7a6b5c4d3e2f has the value "sha256-e10544b4…" in the component c_9d8c7b6a-5f4e-4d3c-8b2a-1f0e9d8c7b6a for the field "bytes" of "Image", and no asset file, no byte file, and no file of the hidden store holds bytes with that hash
+```
+
+A clone of a project from git has `bytes/` and no `.wishem/`. The command reads the byte files, writes them to `.wishem/blobs/`, and starts with no warning:
+
+```
+wishem: model /path/to/clone/model
+wishem: 4 component types, 4 entities, 2 assets
+wishem: link at ws://127.0.0.1:4747/link
+```
+
+A byte file with bytes that do not agree with its name gives one warning line. The command ignores the file, reads `.wishem/blobs/`, and writes the byte file again:
+
+```
+wishem: model /path/to/model
+wishem: warning in bytes/sha256-f76ca92dfb683026e4f4c55c05368debc9ebb5bf8e87ccaa5ec9f47143b50ac8.png: the bytes do not agree with the hash, so they are ignored
+wishem: 4 component types, 4 entities, 2 assets
+wishem: link at ws://127.0.0.1:4747/link
 ```
 
 When an asset file does not exist and `.wishem/blobs/` holds its bytes, the command prints one line and writes the file again. When an asset file changed while the command did not run, the command prints one line and sends the new bytes.
