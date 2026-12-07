@@ -11,6 +11,20 @@ import type { ProductSources } from './product-sources.js'
 const REPO = '/work/opus/nodejs/wishem'
 const THIS_WISHEM_ROOT = wishemRoot()
 
+describe('wishemRoot', () => {
+  it('gives the folder of the Wishem package for a global install', () => {
+    const dir = '/usr/lib/node_modules/@thrashplay/wishem/dist'
+
+    expect(wishemRoot(dir)).toBe('/usr/lib/node_modules/@thrashplay/wishem')
+  })
+
+  it('gives the folder of the Wishem package for a local install in the home folder', () => {
+    const dir = '/home/u/node_modules/@thrashplay/wishem/dist/build'
+
+    expect(wishemRoot(dir)).toBe('/home/u/node_modules/@thrashplay/wishem')
+  })
+})
+
 describe('findWorkbenchModule', () => {
   it.each(['workbench', 'workbench-app', 'command'])('finds a module of %s', (name) => {
     const id = `${REPO}/${name}/src/index.ts`
