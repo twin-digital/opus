@@ -116,7 +116,7 @@ test('step 11: a product view on the stage that sets a field gets a visible mess
     const setCount = stage.getByRole('button', { name: 'Set count', exact: true })
     await setCount.click()
     await expect(message).toHaveText(
-      'The stage takes only custom events. Ask the agent to use a custom event for this input.',
+      'The stage takes only custom events and the stop of a task. Ask the agent to use a custom event for this input.',
       { timeout: WAIT_MS },
     )
     await setCount.click()

@@ -61,7 +61,7 @@ Three limits can stop you on this path.
 
 - A wish that ends as `Stopped` with the line `No change was made.` changed nothing, so there is nothing to undo. Send the wish again, or send a changed wish.
 - A second build to the same `--out` stops. Add `--replace`, or select another `--out` (see "Build again").
-- The stage takes only input that a view sends with `wishem.send`. The message `The stage takes only custom events. Ask the agent to use a custom event for this input.` shows below the stage for each other input (see "A click in the stage does nothing").
+- The stage takes only input that a view sends with `wishem.send` or `wishem.stopTask()`. The message `The stage takes only custom events and the stop of a task. Ask the agent to use a custom event for this input.` shows below the stage for each other input (see "A click in the stage does nothing").
 
 ## Make a project
 
@@ -295,9 +295,9 @@ If the workbench refuses the event, a line shows below the bar. Example: `The ti
 
 ### A click in the stage does nothing
 
-A view of your product in the stage takes only custom events. A custom event is `wishem.send(name)` with a handler of the same name in the script of the component type. The stage refuses each other input of a view, so the click does nothing.
+A view of your product in the stage takes only custom events and the stop of a task. A custom event is `wishem.send(name)` with a handler of the same name in the script of the component type. The stop of a task is `wishem.stopTask()`. The stage refuses each other input of a view, so the click does nothing.
 
-When the stage refuses an input, a message shows below the stage: `The stage takes only custom events. Ask the agent to use a custom event for this input.` The message stays until the next refusal or until the product stops. It does not take the focus from the game.
+When the stage refuses an input, a message shows below the stage: `The stage takes only custom events and the stop of a task. Ask the agent to use a custom event for this input.` The message stays until the next refusal or until the product stops. It does not take the focus from the game.
 
 When a click does nothing, send this wish: `Use a custom event for the click.` The agent then changes the view to send a custom event and writes the handler. The game works in the stage and in a build.
 

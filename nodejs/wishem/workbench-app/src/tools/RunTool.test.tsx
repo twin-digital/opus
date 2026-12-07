@@ -453,6 +453,25 @@ describe('RunTool', () => {
       await expect(outcome).resolves.toEqual({ ok: false, reason: 'invalid', problems })
     })
 
+    it('sends wishem.stopTask as constructs/send with tasks/stop, and shows no message', async () => {
+      await stageWith()
+      const outcome = captured.tools?.stopTask()
+      await settle()
+      const sent = lastInputs().at(-1)
+      expect(sent).toMatchObject({
+        type: 'constructs/send',
+        payload: { construct: 'play', input: { type: 'tasks/stop' } },
+      })
+      await report({
+        status: 'running',
+        link: LINK,
+        time: 'paused',
+        lastSend: { seq: sent?.seq ?? 0, result: { ok: true, seq: 12 } },
+      })
+      await expect(outcome).resolves.toEqual({ ok: true, seq: 12 })
+      expect(container.querySelector('[role="status"][aria-label="Stage message"]')?.textContent).toBe('')
+    })
+
     it('rejects a field input from the stage with not-permitted and records nothing', async () => {
       await stageWith()
       const before = lastInputs().length
@@ -463,7 +482,8 @@ describe('RunTool', () => {
       expect(lastInputs()).toHaveLength(before)
     })
 
-    const NOTICE = 'The stage takes only custom events. Ask the agent to use a custom event for this input.'
+    const NOTICE =
+      'The stage takes only custom events and the stop of a task. Ask the agent to use a custom event for this input.'
     const notice = () => container.querySelector('[role="status"][aria-label="Stage message"]')
 
     it('shows no message before a refusal, in a polite live region next to the stage', async () => {

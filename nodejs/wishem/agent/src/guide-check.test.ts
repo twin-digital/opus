@@ -93,6 +93,7 @@ const GUIDES: readonly GuideCase[] = [
       fixtureOf('2', [['title', 'string']]),
       fixtureOf('3', [['image', 'asset']]),
       fixtureOf('6', [['mark', 'string']]),
+      fixtureOf('7', [['source', 'component']]),
       fixtureOf('4', [['items', 'reference-list']]),
     ],
   },
@@ -251,7 +252,16 @@ describe('the text of the guide', () => {
     const prompt = await readSystemPrompt()
     expect(prompt).toContain('A player input of a view of the product')
     expect(prompt).toContain('uses `wishem.send(name)` and a handler with the same name')
-    expect(prompt).toContain('the stage takes only custom events')
+    expect(prompt).toContain('the stage takes only custom events and the stop of a task')
+    expect(text).toContain('The stage takes only `update/send` and `tasks/stop`.')
+  })
+
+  it('view-api gives the status of a task in a view', async () => {
+    const text = await guideText('view-api.md')
+    const words = ['wishem.task', 'wishem.stopTask()', 'wishem.taskOf(component)', 'IDLE_TASK', 'outOfDate']
+    for (const word of [...words, "'idle'", "'working'", "'failed'", "'interrupted'"]) {
+      expect(text).toContain(word)
+    }
   })
 
   it('sidecars says that a write always writes a prop map', async () => {

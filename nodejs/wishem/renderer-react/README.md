@@ -4,14 +4,14 @@ The React renderer of Wishem. It draws React views from the joined state of a po
 
 The root entry uses no Node.js API, so it runs in a web browser. The generator is the separate entry `@thrashplay/wishem-renderer-react/view-types`. It runs in Node.js.
 
-The package is private. React is a peer dependency. The package uses `@thrashplay/wishem-core` for types only. It uses `LinkClosedError` of `@thrashplay/wishem-hub` at run time.
+The package is private. React is a peer dependency. The package uses `assetComponent`, `taskView`, and `IDLE_TASK` of `@thrashplay/wishem-core` at run time. It uses `LinkClosedError` of `@thrashplay/wishem-hub` at run time.
 
 ## What the package does
 
-- `Renderer` gets a port, a table of views, and an optional input port `input`. It reads the part `store` of the joined state, and it draws one picture for each enabled component that has a view. The order is the order of the entities, and for one entity the order of its components. Two components of one type in one entity get two pictures. Each picture uses the view and the prop map of the component type, and the field values of its own component.
+- `Renderer` gets a port, a table of views, and an optional input port `input`. It reads the parts `store` and `tasks` of the joined state, and it draws one picture for each enabled component that has a view. The order is the order of the entities, and for one entity the order of its components. Two components of one type in one entity get two pictures. Each picture uses the view and the prop map of the component type, and the field values of its own component.
 - `Renderer` draws nothing for a component with `enabled: false`, and nothing for each component of an entity with `enabled: false`. A held entity with `enabled: false` is drawn nowhere. A holder holds its entities also when the holder is disabled, so a disabled holder does not move its held entities to the top level.
 - `Renderer` calls only `read` and `subscribe` of `port`. It calls `submit` of `input` only when a view calls its tools. It sends no input when it draws. It attaches no subsystem. It does not close a port.
-- `Renderer` draws again only when the part `store` is a different object.
+- `Renderer` draws again only when the part `store` or the part `tasks` is a different object.
 - `Renderer` wraps each picture in an element with the attributes `data-wishem-entity`, `data-wishem-component` (the ID of the component), and `data-wishem-component-type`. A view does not add them. The key of the element is the ID of the component.
 - `Renderer` gives each view the prop `wishem` (see "The prop wishem").
 - `Renderer` draws a held entity in the picture of its holder (see "Nested views").
@@ -77,13 +77,17 @@ A cycle of references draws each entity one time on its path. When a reference o
 
 ## The prop wishem
 
-Each view gets the prop `wishem` with five functions. The functions `setField`, `send`, and `submit` send:
+Each view gets the prop `wishem` with seven functions and the value `task`. The functions `setField`, `send`, `submit`, and `stopTask` send:
 
 - `wishem.setField(name, value)` sends one `store/set-field` input for the field that the prop map gives for that name, in the component of the view (the ID of that component). The view states no ID. A name that the map does not have, a reserved name, and a name whose field the definition does not have give the outcome `invalid`, and send no input.
 - `wishem.send(name)` sends one `update/send` input with the ID of the component of the view and the name. The view states no ID. A name that is not a custom name (`isCustomEventName` of `@thrashplay/wishem-scripts`) gives the outcome `invalid` with a problem that names the name, and sends no input.
 - `wishem.submit(input)` sends the input as it is.
+- `wishem.stopTask()` sends one `tasks/stop` input with the ID of the component of the view. A task that does not work gives the refusal of the task subsystem.
 
-The functions `assetComponent` and `bytesUrl` read. They send no input and no request:
+The value `task` and the functions `assetComponent`, `bytesUrl`, and `taskOf` read. They send no input and no request:
+
+- `wishem.task` is the `TaskView` of the component of the view, from the part `tasks` (`taskView` of `@thrashplay/wishem-core`). A component with no entry, and a construct with no part `tasks`, give `IDLE_TASK`.
+- `wishem.taskOf(component)` gives the `TaskView` of the component with that ID. It gives no value when the argument is not a string. It throws no error.
 
 - `wishem.assetComponent(asset, componentType)` gives the first enabled component of that type in the enabled asset with that ID, from the assets of the part that the renderer draws. It gives no value when the argument is not a string, when no asset has the ID, when the asset is disabled, or when it has no enabled component of the type. It throws no error.
 - `wishem.bytesUrl(hash)` gives the URL that `bytesUrl` of the port gives for the hash. The port is `PortReader`: `read`, `subscribe`, and the optional `bytesUrl` (a remote port of a link has it). It gives no value when the argument is not `sha256-` and 64 lowercase hexadecimal digits, when the port has no `bytesUrl`, when the port throws, or when the result is not a string. The renderer makes one function for each port. A new port gives a new function.
@@ -95,7 +99,7 @@ Each call gives a promise that never rejects. The promise resolves to an `InputO
 - `reason: 'unknown'`: the link ended before the result. The hub can have accepted the input or not. The renderer does not send the input again.
 - `reason: 'failed'`: the hub failed to apply the input.
 
-`wishem` is the same object while the component, the definition, the prop map, the input port, the read port, and the list of assets do not change. A new list of assets gives a new object with the same `bytesUrl`. Two components of one type get two different objects. A call goes to the input port of the time when the view got `wishem`. The renderer keeps no state of an input.
+`wishem` is the same object while the component, the definition, the prop map, the input port, the read port, the list of assets, and the part `tasks` do not change. A new list of assets or a new part `tasks` gives a new object with the same `bytesUrl`. Two components of one type get two different objects. A call goes to the input port of the time when the view got `wishem`. The renderer keeps no state of an input.
 
 ```tsx
 const AppBarView = ({ title, wishem }: Props) => (
@@ -114,7 +118,7 @@ render(<AppBarView title='Wishem' wishem={tools} />)
 expect(calls).toEqual([{ kind: 'setField', name: 'title', value: 'Wishem studio' }])
 ```
 
-A call of `wishem.send('reset-title')` records `{ kind: 'send', name: 'reset-title' }`.
+A call of `wishem.send('reset-title')` records `{ kind: 'send', name: 'reset-title' }`. A call of `wishem.stopTask()` records `{ kind: 'stopTask' }`.
 
 The argument of `stubViewTools` is an outcome, or a function that gives an outcome or a promise for a call. With no argument, the outcome is `{ ok: true, seq: <number of the call> }`.
 
@@ -125,6 +129,12 @@ const { tools } = stubViewTools(undefined, {
   assetComponent: () => component,
   bytesUrl: (hash) => `/bytes/${String(hash)}`,
 })
+```
+
+The third argument `tasks` (`StubTasks`) gives `task` (default: `IDLE_TASK`) and `taskOf` (default: no value). The package exports `IDLE_TASK` and the type `TaskView`.
+
+```ts
+const { tools } = stubViewTools(undefined, undefined, { task: { ...IDLE_TASK, status: 'working' } })
 ```
 
 `sendInput(input, message)` gives the same outcome rule to code that is not a view. It sends the input to an input port and gives an `InputOutcome`. The promise never rejects. When `input` is `undefined`, the outcome is `not-permitted`.

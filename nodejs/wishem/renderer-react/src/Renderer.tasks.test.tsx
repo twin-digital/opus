@@ -60,7 +60,7 @@ const tasks: ModelSubsystem<Readonly<Record<string, Entry>>> = {
   },
   apply: (part, input) => {
     const { component, message } = input.payload as { component: string; message?: string }
-    const entry = part[component]
+    const entry = part[component] as Entry | undefined
     if (entry?.status !== 'working') {
       throw new InputRefusedError([{ message: `The component ${component} has no working task.` }])
     }

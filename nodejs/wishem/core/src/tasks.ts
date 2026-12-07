@@ -47,7 +47,7 @@ const isObject = (value: unknown): value is Readonly<Record<string, unknown>> =>
 const text = (value: unknown): string | null => (typeof value === 'string' ? value : null)
 
 const ids = (value: unknown): readonly Id[] | null =>
-  Array.isArray(value) && value.every((id) => typeof id === 'string') ? Object.freeze([...(value as Id[])]) : null
+  Array.isArray(value) && value.every((id) => typeof id === 'string') ? Object.freeze([...value]) : null
 
 /**
  * Reads the status of the task of a component from the part `tasks`.
