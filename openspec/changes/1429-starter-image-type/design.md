@@ -104,8 +104,8 @@ R=$PWD
 G=$(mktemp -d); W=nodejs/wishem
 node $W/docs/flow-scripts/heavy.mjs pnpm build --filter "@thrashplay/wishem..."
 node $W/workbench-archive/scripts/write-archive.ts --out "$G"
-npm install --prefix "$G/install" "$G"/wishem-workbench-*.tgz
-export PATH="$G/install/node_modules/.bin:$PATH"
+npm install --global --prefix "$G/install" "$G"/wishem-workbench-*.tgz
+export PATH="$G/install/bin:$PATH"
 ```
 
 Use no port from 4771 to 4773.
