@@ -601,7 +601,7 @@ describe('the storage subsystem and the asset files', () => {
         }
       }
       const end = await send(setImage(A1, RING2_HASH))
-      expect(end).toEqual({ written: [], removed: [], held: false })
+      expect(end).toEqual({ written: [], removed: [], bytesWritten: [], bytesRemoved: [], held: false })
       expect(lines.some((line) => line.startsWith(`wishem: cannot write ${PATH1}: `))).toBe(true)
       expect(await text('state.json')).toBe(stateBefore)
       expect(await bytes(PATH1)).toEqual(RING)

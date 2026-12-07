@@ -1,0 +1,27 @@
+# Ledger of #1271 (apply 1)
+
+Branch `1271-image-list-files`. Start head 0303f1bc. Merge of `origin/main` 1dc95f4d: 3c3a1287 (no conflict; it changes only two guide tests of `workbench-app` and a changeset; no fact of the plan becomes false).
+
+## Pre-flight scan
+
+| Pair or task | Shared file or interface | Result |
+| --- | --- | --- |
+| T1 to T2 | `readByteFile` through `host-nodejs/model-files` (the `./*` export) | agrees |
+| T1 to T3 | the byte files that the workbench writes; the old message text | agrees; `command/README.md` holds the old text, T3 changes it |
+| T1 | 1.3 holds `holdWrite(['state.json'])`; `holdWrite` and `onAssetWrite` exist on main | agrees |
+| T2 | `asset-product.ts` only when needed | agrees |
+| T3 | step 6 of `start.image-list.guide.test.ts` against D5 (one line for each session) | agrees |
+
+Ruling: Task 1 runs as two sequential implementers (1a: 1.1 to 1.3, code; 1b: 1.4, docs, diagrams, samples) with one review — the task is large for one child context — cost if wrong: one extra child start.
+
+## Tasks
+
+- Task 1a: 27cb3f27 (steps 1.1 to 1.3). `putImage` keeps the CRLF bytes of an SVG (`checkSvg` returns `Buffer.from(svg, 'utf8')`).
+- Ruling: 2 of the 17 expected `AssetWrite` objects (an entity `bytes` value, an asset `image-list` value) hold `bytesWritten: ['bytes/<hash>.png']`, not `[]` — the spec "Each value with no asset file has a byte file" requires the write — cost if wrong: two test lines.
+- Task 1b: started (step 1.4).
+
+# Apply 2
+
+- Merge of `origin/main` (a0d975d2): 0d47ab82, no conflict. Two #1296 tests got `bytesWritten`, `bytesRemoved`, and `byteFiles` (type and expectation only; no requirement changes).
+- Task 1b: e8fc9925 complete. `render.mjs --check` pass; build, typecheck, lint, test of host-nodejs, three-renderers, pixi-page, docs-check pass (Node.js 26; Node.js 24 not run: not installed).
+- The triage lines T1-I1, T1-I2, T1-M1 of apply 1 have no commit that fixes them and no review file. The Task 1 review checks them.
