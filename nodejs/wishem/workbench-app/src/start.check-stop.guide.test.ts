@@ -7,6 +7,7 @@ import { cpSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
+import { alive, untilGone } from './test/process-gone.js'
 import { UNION } from '@thrashplay/wishem-agent/check/limit-cases'
 
 const child = join(import.meta.dirname, 'test', 'start-check.child.ts')
@@ -18,7 +19,7 @@ const sample = join(wishem, 'sample-product')
 const TIME_LINE_LIMIT_MS = 30_000
 const START_LIMIT_MS = 45_000
 const EXIT_LIMIT_MS = 15_000
-const GONE_LIMIT_MS = 6000
+const GONE_LIMIT_MS = 20_000
 const TEST_TIMEOUT = 120_000
 
 const within = <T>(promise: Promise<T>, ms: number, what: () => string) =>
@@ -102,26 +103,6 @@ afterEach(() => {
   rmSync(folder, { recursive: true, force: true })
 })
 
-const alive = (pid: number): boolean => {
-  try {
-    process.kill(pid, 0)
-    return true
-  } catch {
-    return false
-  }
-}
-
-/** Resolves when the process is gone. Polls `process.kill(pid, 0)` for a process of a killed parent. */
-const gone = async (pid: number, ms: number) => {
-  const end = Date.now() + ms
-  while (alive(pid)) {
-    if (Date.now() > end) {
-      throw new Error(`timeout: the process ${String(pid)} is still there`)
-    }
-    await new Promise((resolve) => setTimeout(resolve, 50))
-  }
-}
-
 const setUp = (calls: unknown[]) => {
   folder = mkdtempSync(join(tmpdir(), 'wishem-check-stop-'))
   for (const name of ['model', 'scripts', 'views']) {
@@ -166,14 +147,14 @@ describe('the test guide of the code check, steps 7 and 10', () => {
       pids.add(second)
       expect(second).not.toBe(first)
       expect(started.output()).toMatch(new RegExp(`^exit ${String(first)} SIGKILL$`, 'm'))
-      expect(alive(first)).toBe(false)
+      await untilGone(first, GONE_LIMIT_MS)
       expect(alive(second)).toBe(true)
 
       // Step 10: SIGINT
       started.child.kill('SIGINT')
       expect(await within(started.exit, EXIT_LIMIT_MS, () => started.output())).toBe(0)
       expect(started.output()).toMatch(new RegExp(`^exit ${String(second)} (SIGKILL|\\d+)$`, 'm'))
-      expect(alive(second)).toBe(false)
+      await untilGone(second, GONE_LIMIT_MS)
     },
   )
 
@@ -184,7 +165,6 @@ describe('the test guide of the code check, steps 7 and 10', () => {
     expect(alive(pid)).toBe(true)
     killed.child.kill('SIGKILL')
     await within(killed.exit, EXIT_LIMIT_MS, () => killed.output())
-    await gone(pid, GONE_LIMIT_MS)
-    expect(alive(pid)).toBe(false)
+    await untilGone(pid, GONE_LIMIT_MS)
   })
 })

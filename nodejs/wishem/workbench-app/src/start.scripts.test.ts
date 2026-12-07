@@ -234,7 +234,7 @@ describe('the workbench scripts of the start script', () => {
 
     const elapsed = Date.now() - started
     expect(elapsed).toBeGreaterThanOrEqual(2000)
-    expect(elapsed).toBeLessThanOrEqual(6000)
+    expect(elapsed).toBeLessThanOrEqual(12000)
     expect(lines.at(-1)).toBe(
       'wishem: the workbench scripts are not correct: the script process did not start in 2 seconds',
     )

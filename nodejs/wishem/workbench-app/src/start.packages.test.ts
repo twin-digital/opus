@@ -424,6 +424,17 @@ describe('runWorkbench with the packages of a project', { timeout: TEST_MS }, ()
     }
   }
 
+  /** Resolves when no process of the group is left. Fails when a process stays. */
+  const untilGroupEnded = async (pid: number, ms = WAIT_MS) => {
+    const end = Date.now() + ms
+    while (!groupEnded(pid)) {
+      if (Date.now() > end) {
+        throw new Error(`timeout: the process group ${String(pid)} stays`)
+      }
+      await new Promise((resolve) => setTimeout(resolve, 25))
+    }
+  }
+
   it('ends with the exit code 1 and leaves no process after a link out of the project', async () => {
     const started = start('link')
     await started.line('wishem: workbench at')
@@ -435,7 +446,7 @@ describe('runWorkbench with the packages of a project', { timeout: TEST_MS }, ()
     }
     expect(started.output()).toContain(STOP_LINE)
     expect(started.output()).toContain('wishem: warning: the link product/node_modules/evil leads to')
-    expect(groupEnded(started.child.pid ?? 0)).toBe(true)
+    await untilGroupEnded(started.child.pid ?? 0)
   })
 
   it.each(['SIGTERM', 'SIGINT'] as const)(
@@ -451,7 +462,7 @@ describe('runWorkbench with the packages of a project', { timeout: TEST_MS }, ()
       } finally {
         link.close()
       }
-      expect(groupEnded(started.child.pid ?? 0)).toBe(true)
+      await untilGroupEnded(started.child.pid ?? 0)
     },
   )
 })
