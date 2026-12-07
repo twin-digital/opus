@@ -101,5 +101,7 @@ export const createModelBytesReader = async ({
   }
 }
 
-/** Reads the first byte file of a hash whose bytes agree with it. */
+/**
+ * Reads the first byte file of a hash whose bytes agree with it.
+ */
 export { readByteFile } from './byte-files.js'

@@ -376,7 +376,9 @@ describe('startConstruct gives each store a byte index', () => {
   })
 
   describe('the byte files at the start', () => {
-    /** Writes the model folder with an item image `RING2` and an entity value `RING`. */
+    /**
+     * Writes the model folder with an item image `RING2` and an entity value `RING`.
+     */
     const makeBase = async (value: string | undefined, images: string[]) => {
       const dir = (name: string) => path.join(base, name)
       await writeFile(dir(`definitions/${CT_IMG}.json`), JSON.stringify(imageType))
