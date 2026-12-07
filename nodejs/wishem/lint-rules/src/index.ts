@@ -10,14 +10,16 @@ interface Located {
 const located = (comment: Comment): Located | undefined =>
   comment.loc && comment.range ? { loc: comment.loc, range: comment.range } : undefined
 
+const ONLY_TAG = /^@\w+(\s+\{.*\})?$/
+
 const DIRECTIVE =
   /^\s*(eslint-|@ts-|prettier-|@vitest-|@jest-|v8 ignore|c8 ignore|istanbul ignore|#region|#endregion|cspell:)/
 
 /**
  * Reports a doc comment that starts and ends on one line.
  *
- * A doc comment that holds only a tag, for example `@type`, is permitted. The fix writes the comment on three lines
- * when no code is on the line of the comment.
+ * A doc comment that holds only a tag and its type, for example `@type {number}`, is permitted. The fix writes the
+ * comment on three lines when no code is on the line of the comment and the comment starts with `/**`, not `/***`.
  */
 const multilineDocComment: Rule.RuleModule = {
   meta: {
@@ -36,16 +38,18 @@ const multilineDocComment: Rule.RuleModule = {
           continue
         }
         const text = comment.value.slice(1).trim()
-        if (place.loc.start.line !== place.loc.end.line || text.startsWith('@') || text === '') {
+        if (place.loc.start.line !== place.loc.end.line || ONLY_TAG.test(text) || text === '') {
           continue
         }
         const line = source.lines[place.loc.start.line - 1] ?? ''
         const before = line.slice(0, place.loc.start.column)
         const alone = before.trim() === '' && line.slice(place.loc.end.column).trim() === ''
+        const fixable = alone && !comment.value.startsWith('**')
         context.report({
           loc: place.loc,
           messageId: 'oneLine',
-          fix: alone ? (fixer) => fixer.replaceTextRange(place.range, `/**\n${before} * ${text}\n${before} */`) : null,
+          fix:
+            fixable ? (fixer) => fixer.replaceTextRange(place.range, `/**\n${before} * ${text}\n${before} */`) : null,
         })
       }
     },
@@ -173,8 +177,9 @@ const isPromiseRace = (node: Node): boolean =>
  * Reports a wait of a fixed time in a test.
  *
  * The rule finds three forms: a call of `waitForTimeout`, a promise that only a `setTimeout` resolves, and a call of
- * `setTimeout` or `scheduler.wait` of `node:timers/promises`. A delay of `0` is permitted, because it gives one turn to
- * the event loop. A promise in the list of `Promise.race` is permitted, because it is a time limit.
+ * `setTimeout` or `scheduler.wait` of `node:timers/promises`, also through a default import or a namespace import. A
+ * delay of `0` is permitted, because it gives one turn to the event loop. A promise in the list of `Promise.race` is
+ * permitted, because it is a time limit.
  */
 const noFixedWait: Rule.RuleModule = {
   meta: {
@@ -188,13 +193,18 @@ const noFixedWait: Rule.RuleModule = {
   create: (context) => {
     const timers = new Set<string>()
     const schedulers = new Set<string>()
+    const namespaces = new Set<string>()
     return {
       ImportDeclaration: (node) => {
         if (typeof node.source.value !== 'string' || !TIMER_MODULES.has(node.source.value)) {
           return
         }
         for (const specifier of node.specifiers) {
-          if (specifier.type !== 'ImportSpecifier' || specifier.imported.type !== 'Identifier') {
+          if (specifier.type !== 'ImportSpecifier') {
+            namespaces.add(specifier.local.name)
+            continue
+          }
+          if (specifier.imported.type !== 'Identifier') {
             continue
           }
           if (specifier.imported.name === 'setTimeout') {
@@ -217,8 +227,18 @@ const noFixedWait: Rule.RuleModule = {
           return
         }
         const name = callee.property.name
-        const scheduler = name === 'wait' && callee.object.type === 'Identifier' && schedulers.has(callee.object.name)
-        if (name === 'waitForTimeout' || (scheduler && !isZero(node.arguments.at(0)))) {
+        const object = callee.object
+        const inNamespace = (entry: typeof object): boolean => entry.type === 'Identifier' && namespaces.has(entry.name)
+        const ofNamespace =
+          object.type === 'MemberExpression' &&
+          !object.computed &&
+          object.property.type === 'Identifier' &&
+          object.property.name === 'scheduler' &&
+          inNamespace(object.object)
+        const ofImport = object.type === 'Identifier' && schedulers.has(object.name)
+        const scheduler = name === 'wait' && (ofImport || ofNamespace)
+        const timer = name === 'setTimeout' && inNamespace(object)
+        if (name === 'waitForTimeout' || ((scheduler || timer) && !isZero(node.arguments.at(0)))) {
           context.report({ node, messageId: 'fixedWait' })
         }
       },
@@ -278,6 +298,8 @@ const strict = (node: Loose): Rule.Node => node as unknown as Rule.Node
 const LIMIT_NAME = /(MS|Ms|TIMEOUT|Timeout|LIMIT|Limit|WAIT|Wait)$/
 const TEST_NAMES = new Set(['it', 'test'])
 const TEST_MODIFIERS = new Set(['concurrent', 'fails', 'only', 'sequential', 'skip'])
+const TABLE_NAMES = new Set(['each', 'for'])
+const CASTS = new Set(['TSAsExpression', 'TSSatisfiesExpression'])
 const HOOK_NAMES = new Set(['afterAll', 'afterEach', 'beforeAll', 'beforeEach'])
 const CONVERSIONS = new Set(['Number', 'String'])
 const MATCHER = /^to[A-Z]/
@@ -304,10 +326,18 @@ const propertyOf = (node: Loose | undefined, names: string[]): Loose | undefined
   return found?.value as Loose | undefined
 }
 
+const isDescribe = (node: Loose | undefined): boolean =>
+  node?.type === 'Identifier' ? node.name === 'describe' : isMember(node, 'test', 'describe')
+
 /**
- * Gives the name of the function of a call, without a modifier such as `only`.
+ * Gives the name of the function of a call, without a modifier such as `only` and without a table such as `each`.
  */
 const testName = (call: Loose): string | undefined => {
+  const table = call.callee?.type === 'CallExpression' ? call.callee.callee : undefined
+  if (table) {
+    const named = table.type === 'MemberExpression' && TABLE_NAMES.has(table.property?.name ?? '')
+    return named && table.object ? testName({ type: 'CallExpression', callee: table.object }) : undefined
+  }
   const callee = call.callee
   if (callee?.type === 'Identifier') {
     return callee.name
@@ -320,7 +350,8 @@ const testName = (call: Loose): string | undefined => {
  * Reports a test whose waits can take longer than the timeout of the test.
  *
  * The rule reads the timeout of a test from its arguments, from `test.setTimeout`, from
- * `vi.setConfig({ testTimeout })`, or from the options of a `describe` around it. It reads the timeout of a hook only
+ * `vi.setConfig({ testTimeout })`, from `test.describe.configure({ timeout })`, or from the options of a `describe`
+ * around it. It reads the timeout of a hook only
  * from its arguments. A test or a hook with no such timeout has no check.
  *
  * A time limit of a wait is an argument of a call in the test: a constant whose name ends with `MS`, `TIMEOUT`,
@@ -353,6 +384,9 @@ const limitsFitTimeout: Rule.RuleModule = {
       if (node.type === 'Identifier') {
         return evaluate(constants.get(node.name ?? ''), depth + 1)
       }
+      if (CASTS.has(node.type)) {
+        return evaluate(node.expression, depth + 1)
+      }
       const operation = node.type === 'BinaryExpression' ? OPERATIONS[node.operator ?? ''] : undefined
       const left = operation ? evaluate(node.left, depth + 1) : undefined
       const right = operation ? evaluate(node.right, depth + 1) : undefined
@@ -370,7 +404,8 @@ const limitsFitTimeout: Rule.RuleModule = {
       if (isMember(call.callee, 'vi', 'setConfig')) {
         return evaluate(propertyOf(first, ['testTimeout']))
       }
-      return call.callee?.property?.name === 'configure' ? evaluate(propertyOf(first, ['timeout'])) : undefined
+      const configure = call.callee?.property?.name === 'configure' && isDescribe(call.callee.object)
+      return configure ? evaluate(propertyOf(first, ['timeout'])) : undefined
     }
 
     const timeoutIn = (statements: Loose | Loose[] | undefined): number | undefined => {
@@ -491,7 +526,11 @@ export const plugin: ESLint.Plugin = {
 }
 
 const SOURCES = ['**/*.{js,mjs,cjs,ts,mts,jsx,tsx}']
-const TESTS = ['**/*.{test,spec}.{js,mjs,cjs,ts,mts,jsx,tsx}', '**/tests/**/*.{js,mjs,cjs,ts,mts,jsx,tsx}']
+const TESTS = [
+  '**/*.{test,spec}.{js,mjs,cjs,ts,mts,jsx,tsx}',
+  '**/{test,tests,test-support}/**/*.{js,mjs,cjs,ts,mts,jsx,tsx}',
+  '**/*test-support.{js,mjs,cjs,ts,mts,jsx,tsx}',
+]
 const GENERATED = ['**/*.gen.{ts,tsx}']
 const SYNCED = ['eslint.config.js', 'tsdown.config.ts', 'vite.config.ts', 'vitest.config.ts']
 
@@ -499,7 +538,8 @@ const SYNCED = ['eslint.config.js', 'tsdown.config.ts', 'vite.config.ts', 'vites
  * The flat-config fragment that turns the rules on for a Wishem package.
  *
  * The comment rules do not run on a generated file (`*.gen.ts`). The rule `one-line-comment` does not run on the
- * config files that `pnpm sync` writes. The rules `no-fixed-wait` and `limits-fit-timeout` run only on test files.
+ * config files that `pnpm sync` writes. The rules `no-fixed-wait` and `limits-fit-timeout` run only on test files and
+ * test helpers.
  */
 const config: Linter.Config[] = [
   {

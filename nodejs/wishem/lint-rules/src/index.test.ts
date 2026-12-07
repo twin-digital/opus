@@ -28,6 +28,7 @@ tester.run('multiline-doc-comment', rule('multiline-doc-comment'), {
     '/* A block comment. */\nconst count = 1',
     '// A line comment.\nconst count = 1',
     '/***/\nconst count = 1',
+    '/** @internal */\nconst count = 1',
   ],
   invalid: [
     {
@@ -51,6 +52,16 @@ tester.run('multiline-doc-comment', rule('multiline-doc-comment'), {
       errors: oneLine,
     },
     {
+      code: '/** @deprecated Use the size. */\nconst count = 1',
+      output: '/**\n * @deprecated Use the size.\n */\nconst count = 1',
+      errors: oneLine,
+    },
+    {
+      code: '/*** Gives the count. */\nconst count = 1',
+      output: null,
+      errors: oneLine,
+    },
+    {
       code: '/** One. */\nconst one = 1\n/** Two. */\nconst two = 2',
       output: '/**\n * One.\n */\nconst one = 1\n/**\n * Two.\n */\nconst two = 2',
       errors: [...oneLine, ...oneLine],
@@ -67,6 +78,7 @@ tester.run('one-line-comment', rule('one-line-comment'), {
     '// One line.\nconst count = 1 // at the end of a line',
     '// @vitest-environment node\n// One line.\nconst count = 1',
     '// One line.\n// eslint-disable-next-line no-console\nconsole.log(1)',
+    '// The reason.\n// @ts-expect-error the type is wrong\nconst count: number = "x"',
     '/// <reference types="node" />\n/// <reference types="vite" />\nconst count = 1',
     '/**\n * A doc comment\n * of two lines.\n */\nconst count = 1',
     '/* A block comment on one line. */\nconst count = 1',
@@ -98,6 +110,8 @@ tester.run('no-fixed-wait', rule('no-fixed-wait'), {
     'import { setTimeout as pause } from "node:timers/promises"\nawait pause(0)',
     'import { setInterval } from "node:timers/promises"\nsetTimeout(() => stop(), 100)',
     'await scheduler.wait(100)',
+    'import * as timers from "node:timers/promises"\nawait timers.setTimeout(0)',
+    'import * as timers from "node:timers/promises"\nawait other.setTimeout(100)',
     'await page.waitForSelector("#start", { timeout: 5000 })',
     'test.setTimeout(90_000)',
   ],
@@ -114,6 +128,9 @@ tester.run('no-fixed-wait', rule('no-fixed-wait'), {
     { code: 'import { setTimeout as pause } from "node:timers/promises"\nawait pause(100)', errors: fixedWait },
     { code: 'import { setTimeout } from "timers/promises"\nawait setTimeout(100)', errors: fixedWait },
     { code: 'import { scheduler } from "node:timers/promises"\nawait scheduler.wait(100)', errors: fixedWait },
+    { code: 'import * as timers from "node:timers/promises"\nawait timers.setTimeout(100)', errors: fixedWait },
+    { code: 'import timers from "timers/promises"\nawait timers.setTimeout(100)', errors: fixedWait },
+    { code: 'import * as timers from "node:timers/promises"\nawait timers.scheduler.wait(100)', errors: fixedWait },
   ],
 })
 
@@ -137,6 +154,8 @@ tester.run('limits-fit-timeout', rule('limits-fit-timeout'), {
     `${CONSTANTS}it('starts', async () => { await fetch(url, { signal: AbortSignal.timeout(2000) }) }, 5000)`,
     `${CONSTANTS}it('gives a limit to the product', async () => { run({ LIMIT: String(START_MS) }); expect(limit).toBe(START_MS) }, 5000)`,
     `${CONSTANTS}it('gives an option to the product', async () => { start({ timeoutMs: 60_000 }) }, 5000)`,
+    `${CONSTANTS}it('sets an option of the product', async () => { product.configure({ timeout: 10 }); await within(start(), WAIT_MS) })`,
+    `${CONSTANTS}it.each([1, 2])('starts %i', async () => { await within(start(), START_MS) }, 60_000)`,
   ],
   invalid: [
     {
@@ -188,6 +207,22 @@ tester.run('limits-fit-timeout', rule('limits-fit-timeout'), {
       errors: [{ messageId: 'limit' }],
     },
     {
+      code: `const LIMIT_MS = 6000 as const\nconst LATE_MS = 7000 satisfies number\nit('starts', async () => { await within(start(), LIMIT_MS) }, 6000)\nit('stops', async () => { await within(stop(), LATE_MS) }, 6000)`,
+      errors: [{ messageId: 'limit' }, { messageId: 'limit' }],
+    },
+    {
+      code: `${CONSTANTS}const PART_MS = START_MS - WAIT_MS\nit('takes a part of the time', async () => { await within(start(), PART_MS) }, 25_000)`,
+      errors: [{ messageId: 'limit', data: { name: 'PART_MS', value: '25000', timeout: '25000' } }],
+    },
+    {
+      code: `${CONSTANTS}it.each([1, 2])('starts %i', async () => { await within(start(), START_MS) }, 20_000)`,
+      errors: [{ messageId: 'limit' }],
+    },
+    {
+      code: `${CONSTANTS}test.describe.configure({ timeout: 20_000 })\ntest('opens', async ({ page }) => { await page.goto(url, { timeout: START_MS }) })`,
+      errors: [{ messageId: 'limit' }],
+    },
+    {
       code: `${CONSTANTS}it('waits in a callback', async () => { await step(async () => { await within(start(), START_MS) }) }, 10_000)`,
       errors: [{ messageId: 'limit' }],
     },
@@ -223,6 +258,22 @@ describe('the config', () => {
     expect(await lint('src/count.spec.tsx', WAIT)).toEqual(['wishem/no-fixed-wait'])
     expect(await lint('tests/support.ts', WAIT)).toEqual(['wishem/no-fixed-wait'])
     expect(await lint('src/count.ts', WAIT)).toEqual([])
+    expect(await lint('src/fixtures/count.ts', WAIT)).toEqual([])
+    expect(await lint('src/latest.ts', WAIT)).toEqual([])
+  })
+
+  it('reports a fixed wait and a time limit in a test helper', async () => {
+    const helpers = [
+      'src/test/guide.ts',
+      'src/test/deep/guide.tsx',
+      'test-support/guide.ts',
+      'src/test-support.ts',
+      'src/check/host-test-support.ts',
+    ]
+    for (const file of helpers) {
+      expect(await lint(file, WAIT), file).toEqual(['wishem/no-fixed-wait'])
+      expect(await lint(file, LIMIT), file).toEqual(['wishem/limits-fit-timeout'])
+    }
   })
 
   it('reports a time limit that is not less than the test timeout only in a test file', async () => {
