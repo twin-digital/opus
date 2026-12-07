@@ -1,0 +1,163 @@
+// Usage: node review-gate.mjs <change> --receipt <receipt file> [--guide <result file>]
+// The mechanical gate before the final review of a change. Run it from the root of the worktree of the change.
+// It prints PASS, FAIL, or SKIP for each check, and `GATE pass` (exit 0) or `GATE fail: <n> checks` (exit 1) last.
+// tasks: each box of tasks.md is checked.
+// changesets: the new changesets name each package with a changed file that is not `.md`, and each package that depends on one.
+// receipt: `check-change.mjs verify <receipt> --need build,typecheck,lint,test,ui` gives a valid receipt for the whole change.
+// guide: the result file (default .superpowers/guide-run.txt) has `Commit: <sha>` and one line `Step <n>: pass|changed|fail [| <note>]`
+//   for each numbered step of "The test guide" of design.md. No step failed. The commit is HEAD, or an ancestor with only
+//   changes in openspec/ and .changeset/ after it.
+// git status: the worktree is clean.
+import { execFileSync, spawnSync } from 'node:child_process'
+import { existsSync, readFileSync } from 'node:fs'
+import { join } from 'node:path'
+import { pathToFileURL } from 'node:url'
+import { changedPackages, discoverPackages, withDependents } from './check-change.mjs'
+
+const NEED = 'build,typecheck,lint,test,ui'
+const DEFAULT_GUIDE = '.superpowers/guide-run.txt'
+const USAGE = 'usage: node review-gate.mjs <change> --receipt <receipt file> [--guide <result file>]'
+const TEXT_ONLY = [/^openspec\//, /^\.changeset\//]
+const lines = (text) => text.split('\n').filter((line) => line !== '')
+
+const git = (...args) => execFileSync('git', args, { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] })
+const defaults = () => ({
+  read: (path) => (existsSync(path) ? readFileSync(path, 'utf8') : undefined),
+  head: () => git('rev-parse', 'HEAD').trim(),
+  status: () => git('status', '--porcelain'),
+  changed: () => lines(git('diff', '--name-only', 'origin/main...HEAD')),
+  added: () => lines(git('diff', '--name-only', '--diff-filter=A', 'origin/main...HEAD', '--', '.changeset')),
+  changedSince: (commit) => lines(git('diff', '--name-only', commit, 'HEAD')),
+  isAncestor: (commit) => spawnSync('git', ['merge-base', '--is-ancestor', commit, 'HEAD']).status === 0,
+  packages: () => discoverPackages(process.cwd()),
+  verify: (receipt, need) => {
+    const result = spawnSync(
+      process.execPath,
+      [join(import.meta.dirname, 'check-change.mjs'), 'verify', receipt, '--need', need],
+      { encoding: 'utf8' },
+    )
+    return { code: result.status ?? 1, out: `${result.stdout ?? ''}${result.stderr ?? ''}`.trim() }
+  },
+})
+
+const checkTasks = (io, change) => {
+  const path = `openspec/changes/${change}/tasks.md`
+  const text = io.read(path)
+  if (text === undefined) return `no ${path}`
+  const open = text.split('\n').filter((line) => /^\s*- \[ \]/.test(line))
+  if (open.length === 0) return undefined
+  const first = open[0].replace(/^\s*- \[ \]\s*/, '').slice(0, 80)
+  return `${open.length} ${open.length === 1 ? 'box' : 'boxes'} not checked, first: ${first}`
+}
+
+/** Returns the package names in the front matter of a changeset. */
+const namesOf = (text) => {
+  const front = /^---\n([\s\S]*?)\n---/.exec(text)?.[1] ?? ''
+  return lines(front)
+    .map((line) => /^\s*['"]?([^'":\s]+)['"]?\s*:/.exec(line)?.[1])
+    .filter((name) => name !== undefined)
+}
+
+const checkChangesets = (io) => {
+  const packages = io.packages()
+  const touched = changedPackages(
+    packages,
+    io.changed().filter((file) => !file.endsWith('.md')),
+  )
+  const named = new Set(
+    io
+      .added()
+      .filter((file) => file.endsWith('.md') && !file.endsWith('README.md'))
+      .flatMap((file) => namesOf(io.read(file) ?? '')),
+  )
+  const missing = withDependents(packages, touched)
+    .filter((name) => !named.has(name))
+    .map((name) => `${name} (${touched.includes(name) ? 'touched' : 'dependent'})`)
+  return missing.length === 0 ? undefined : `no changeset names ${missing.join(', ')}`
+}
+
+const checkReceipt = (io, receipt) => {
+  const { code, out } = io.verify(receipt, NEED)
+  if (code === 3) return { note: 'not needed' }
+  const narrowed = lines(out).find((line) => line.startsWith('NARROWED') && /--packages|--base/.test(line))
+  if (code !== 0 || narrowed)
+    return { problem: narrowed ?? lines(out)[0] ?? `check-change verify gave exit code ${code}` }
+  return {}
+}
+
+/** Returns the numbers of the numbered steps of the section "The test guide". */
+const guideSteps = (design) => {
+  const all = design.split('\n')
+  const start = all.findIndex((line) => /^#{1,6}\s+The test guide\s*$/i.test(line))
+  if (start === -1) return []
+  const level = /^#+/.exec(all[start])[0].length
+  const steps = []
+  for (const line of all.slice(start + 1)) {
+    const heading = /^(#+)\s/.exec(line)
+    if (heading && heading[1].length <= level) break
+    const step = /^(\d+)\.\s/.exec(line)?.[1]
+    if (step !== undefined && !steps.includes(Number(step))) steps.push(Number(step))
+  }
+  return steps
+}
+
+const checkGuide = (io, change, path) => {
+  const steps = guideSteps(io.read(`openspec/changes/${change}/design.md`) ?? '')
+  if (steps.length === 0) return { skip: 'design.md has no numbered step in "The test guide"' }
+  const text = io.read(path)
+  if (text === undefined) return { problem: `no ${path}` }
+  const commit = /^Commit:\s*([0-9a-f]{40})\s*$/m.exec(text)?.[1]
+  if (commit === undefined) return { problem: 'no line "Commit: <sha>"' }
+  if (commit !== io.head()) {
+    const short = commit.slice(0, 8)
+    if (!io.isAncestor(commit)) return { problem: `the run is of ${short}, which is not an ancestor of HEAD` }
+    const code = io.changedSince(commit).filter((file) => !TEXT_ONLY.some((pattern) => pattern.test(file)))
+    if (code.length > 0) return { problem: `the run is of ${short}, and ${code[0]} changed after it` }
+  }
+  const results = new Map()
+  for (const line of text.split('\n')) {
+    const found = /^Step (\d+):\s*(pass|changed|fail)\b\s*(.*)$/.exec(line)
+    if (found) results.set(Number(found[1]), { result: found[2], note: found[3] })
+  }
+  for (const step of steps) {
+    const entry = results.get(step)
+    if (entry === undefined) return { problem: `no result line for step ${step}` }
+    if (entry.result === 'fail') return { problem: `step ${step} failed ${entry.note}`.trim() }
+  }
+  const changed = steps.filter((step) => results.get(step).result === 'changed').length
+  return { note: `${steps.length} steps, ${changed} changed` }
+}
+
+/** Returns `{ output, code }`. The overrides replace the file reads, git, the packages, and the verify call. */
+export const gate = (argv, overrides = {}) => {
+  const [change, ...rest] = argv
+  const option = (name) => (rest.includes(name) ? rest[rest.indexOf(name) + 1] : undefined)
+  const receipt = option('--receipt')
+  const known = rest.every((arg, index) => ['--receipt', '--guide'].includes(index % 2 === 0 ? arg : rest[index - 1]))
+  if (!change || change.startsWith('--') || !receipt || !known || rest.length % 2 !== 0)
+    return { output: USAGE, code: 2 }
+  const io = { ...defaults(), ...overrides }
+  const out = []
+  let failed = 0
+  const report = (name, { problem, skip, note } = {}) => {
+    if (problem !== undefined) {
+      failed += 1
+      out.push(`FAIL ${name}: ${problem}`)
+    } else if (skip !== undefined) out.push(`SKIP ${name}: ${skip}`)
+    else out.push(note === undefined ? `PASS ${name}` : `PASS ${name}: ${note}`)
+  }
+  report('tasks', { problem: checkTasks(io, change) })
+  report('changesets', { problem: checkChangesets(io) })
+  report('receipt', checkReceipt(io, receipt))
+  report('guide', checkGuide(io, change, option('--guide') ?? DEFAULT_GUIDE))
+  const dirty = lines(io.status())
+  report('git status', { problem: dirty.length === 0 ? undefined : `${dirty.length} files not committed` })
+  out.push(failed === 0 ? 'GATE pass' : `GATE fail: ${failed} ${failed === 1 ? 'check' : 'checks'}`)
+  return { output: out.join('\n'), code: failed === 0 ? 0 : 1 }
+}
+
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  const { output, code } = gate(process.argv.slice(2))
+  console[code === 2 ? 'error' : 'log'](output)
+  process.exit(code)
+}

@@ -77,6 +77,7 @@
 .e2e-agent-packages-project-*/
 .e2e-agent-packages-wb-views/
 .e2e-*-secrets-*/
+.e2e-*-vite-cache-*/
 .e2e-secrets-model/
 .e2e-secrets-scripts/
 .e2e-secrets-product/

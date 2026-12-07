@@ -81,8 +81,9 @@ export const freePort = () =>
     })
   })
 
-export const spawnNode = (args: string[], cwd = PACKAGE_DIR): Child => {
-  const child = spawn('node', args, { cwd, stdio: ['ignore', 'pipe', 'pipe'] })
+/** Starts `node` with the arguments. `env` adds variables to the environment of the test. */
+export const spawnNode = (args: string[], cwd = PACKAGE_DIR, env: NodeJS.ProcessEnv = {}): Child => {
+  const child = spawn('node', args, { cwd, env: { ...process.env, ...env }, stdio: ['ignore', 'pipe', 'pipe'] })
   const lines: string[] = []
   for (const input of [child.stdout, child.stderr]) {
     createInterface({ input }).on('line', (line) => lines.push(line))

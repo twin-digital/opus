@@ -54,6 +54,11 @@ test('the description of a nested agent comes from its meta file', () =>
   assert.ok(run('--by', 'agent').lines.some((l) => l.includes('bbb #9 T1 implementer'))))
 test('other groupings keep their columns', () =>
   assert.equal(run('--by', 'model').lines[1], 'calls\tinput\tcache_write\tcache_read\toutput\tweighted\tkey'))
+test('json rows give the time of the first call and of the last call', () => {
+  const row = JSON.parse(run('--by', 'agent', '--json').out).rows.find((r) => r.key.includes('bbb'))
+  assert.equal(row.first, '2026-11-30T10:00:00.000Z')
+  assert.equal(row.last, '2026-11-30T10:00:00.000Z')
+})
 test('json rows of by agent have a parent field', () => {
   const rows = JSON.parse(run('--by', 'agent', '--json').out).rows
   assert.equal(rows.find((r) => r.key.includes('bbb')).parent, 'aaa')
