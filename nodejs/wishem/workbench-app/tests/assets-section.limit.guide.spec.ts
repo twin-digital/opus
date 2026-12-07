@@ -15,7 +15,9 @@ const RING_HASH = 'sha256-e10544b438d900eec0fafef3aac64a68857cd189e4ba24d0a84985
 const WAIT = 4_000
 test.setTimeout(292_800)
 
-/** Rejects when `promise` does not settle in `WAIT` ms. */
+/**
+ * Rejects when `promise` does not settle in `WAIT` ms.
+ */
 const within = async <T>(name: string, promise: Promise<T>): Promise<T> => {
   let timer: NodeJS.Timeout | undefined
   try {
@@ -39,7 +41,9 @@ interface Client {
   close: () => void
 }
 
-/** Opens a link client and keeps each applied input. */
+/**
+ * Opens a link client and keeps each applied input.
+ */
 const connect = async (): Promise<Client> => {
   const socket = new WebSocket(LINK)
   const link = await within(
@@ -63,7 +67,9 @@ const connect = async (): Promise<Client> => {
   }
 }
 
-/** The ID of the added asset `k` (1 to 21) and the ID of its component. */
+/**
+ * The ID of the added asset `k` (1 to 21) and the ID of its component.
+ */
 const assetId = (k: number) =>
   `a_${(0x200 + k).toString(16).padStart(8, '0')}-0000-4000-8000-${k.toString(16).padStart(12, '0')}`
 const componentId = (k: number) =>

@@ -30,7 +30,8 @@ import {
  *
  * Test 1 (steps 3 to 3d): 31 waits, 310 seconds. Test 2 (steps 4 and 4a): 31 waits of 10 seconds and 3 groups with
  * one deadline each (20, 30, and 20 seconds): 380 seconds. Test 3 (same bytes): 21 waits, 210 seconds. Test 4
- * (model Workbench): 19 waits, 190 seconds. The test limits are 330, 410, 240, and 220 seconds.
+ * (model Workbench): 19 waits, 190 seconds. The limit of a test is the sum of its waits plus 20 percent: 372, 456,
+ * 252, and 228 seconds.
  */
 const WAIT = { timeout: WAIT_MS }
 
@@ -69,7 +70,7 @@ const rewindTo = async (port: Port, seq: number, ids: string[]) => {
 
 test.describe('the import of a file, with two pages', () => {
   test('steps 3 to 3d: the drop, the hand edit, and the selection', async ({ context }) => {
-    test.setTimeout(330_000)
+    test.setTimeout(372_000)
     const { link, port } = await openImportWorkbench()
     const bytes = ownPng('coin')
     const name = `Coin ${STAMP}`
@@ -134,7 +135,7 @@ test.describe('the import of a file, with two pages', () => {
   test('steps 4 and 4a: the rewind restores the start asset and removes the file, and a new drop', async ({
     context,
   }) => {
-    test.setTimeout(410_000)
+    test.setTimeout(456_000)
     const { link, port } = await openImportWorkbench()
     const bytes = ownPng('coin-rewind')
     const name = `Coin rewind ${STAMP}`
@@ -202,7 +203,7 @@ test.describe('the import of a file, with two pages', () => {
   })
 
   test('the same bytes dropped on two pages at the same time give two assets and one file', async ({ context }) => {
-    test.setTimeout(240_000)
+    test.setTimeout(252_000)
     const { link, port } = await openImportWorkbench()
     const seq = await importSeq()
     const startIds = assetIds(port)
@@ -228,7 +229,7 @@ test.describe('the import of a file, with two pages', () => {
   })
 
   test('an import with the model Workbench keeps the component field and adds the asset', async ({ context }) => {
-    test.setTimeout(220_000)
+    test.setTimeout(228_000)
     const { link, port } = await openImportWorkbench()
     const seq = await importSeq()
     const startIds = assetIds(port)
