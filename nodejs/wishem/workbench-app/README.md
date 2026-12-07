@@ -464,7 +464,7 @@ The e2e mode `--project-views` (port 4207) starts the workbench with a project v
 
 The fixture `tests/fixtures/tasks/` has a workbench script `Generator` and a product script `Shot`. Each script has a task `generate` that posts a request to the fake image service and puts the PNG of the answer. `Generator` also has a task `start`. Each of the two components has a view with a button `generate`, a button `stop`, and an image of the field `image`. The field `image` starts with the hash `H1`. The first task writes the hash `H2`, the hash of the PNG of the service.
 
-The automated test `src/start.tasks.guide.test.ts` does steps 1 to 9 through the link. It sends the inputs `update/send` and `tasks/stop` in place of the clicks. Steps 4 to 7 need the page that draws the views of the project (`--views` and `--product-views`). That work is #1275. Do these steps by hand when the page of #1275 is in the workbench.
+The automated test `src/start.tasks.guide.test.ts` does steps 1 to 9 through the link. It sends the inputs `update/send` and `tasks/stop` in place of the clicks. In steps 4 to 7, a person clicks the buttons that the page draws for the views of the project (`--views` and `--product-views`).
 
 Run each command from the root of the repository. Use Node.js 26. Copy the fixture first, because the workbench writes in the model folders: `cp -r nodejs/wishem/workbench-app/tests/fixtures/tasks /tmp/tasks-guide`. In the steps below, `<F>` is `/tmp/tasks-guide`, and `<C>` is the ID of the component.
 
