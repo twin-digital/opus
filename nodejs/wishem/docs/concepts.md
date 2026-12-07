@@ -455,6 +455,14 @@ Decision on the progress (question 3): a task can report progress with a short m
 
 A task puts bytes with `bytes.put(data, mediaType)`. The data is at most 32 MiB. The put resolves after the byte index of the construct holds the entry, so the result can refer to the hash.
 
+A task result can write into the target of a `component` field with the key `through`. A write that changes a field of the target sends `changed` to the target, in the input of the task result. The task handler of the target gets a mark. Thus tasks form a chain: the result of one task starts the task of its target.
+
+Each mark has a path. The path is the list of the components of the chain, from the first task to the component of the mark. A mark that no task result made has the path of its own component. The mark of a target has the path of the task result and then the target. The runner copies the path of the entry into `tasks/result`, so the record holds the path of each result.
+
+A path holds a component one time. When a task result changes a field of a component on its own path, the input applies no write of the result. The entry of the task component becomes `failed` with the error `The write through the reference "<prop>" enters a cycle: <cycle>.` The entry of the target gets `cycle`, the path and then the target. The part `update` holds no fault. A write that sets the value that the field already holds is not a cycle. The validation of the model also gives a warning for a cycle of component references. The warning does not stop the model.
+
+When the target already has a working task, the mark of a chain waits in `pending` of its entry. The mark starts when the working task ends. A stop or an interrupt of the task removes the pending marks. Each chain has its own path, so a target can run one time for each chain that reaches it.
+
 ### Decision: interpolation in a renderer (**Agreed**)
 
 The direction is interpolation in a renderer. A renderer keeps the state of the last two ticks. At each frame of its own, it draws a value between them from its own real time. A user sees smooth motion at each frame rate, one tick late.
