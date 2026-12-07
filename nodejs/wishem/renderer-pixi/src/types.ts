@@ -1,6 +1,6 @@
 import type { Container, Texture } from 'pixi.js'
-import type { Component, FieldValue, Id } from '@thrashplay/wishem-core'
-import type { Port } from '@thrashplay/wishem-hub'
+import type { Component, FieldValue, Id, TaskView } from '@thrashplay/wishem-core'
+import type { InputProblem, Port, RejectionReason } from '@thrashplay/wishem-hub'
 
 /**
  * The operations of a port that a renderer uses. `bytesUrl` gives the URL of the bytes of a content hash.
@@ -23,6 +23,21 @@ export interface Viewport {
 export type ViewProps = Readonly<Record<string, FieldValue | undefined>>
 
 /**
+ * The outcome of an input that a view sends.
+ */
+export type PixiInputOutcome =
+  | { readonly ok: true; readonly seq: number }
+  | {
+      readonly ok: false
+      /**
+       * `unknown`: the link ended before the result.
+       * `failed`: the hub failed to apply the input.
+       */
+      readonly reason: RejectionReason | 'unknown' | 'failed'
+      readonly problems: readonly InputProblem[]
+    }
+
+/**
  * The tools that `update` gets as its fourth argument.
  */
 export interface PixiViewTools {
@@ -35,6 +50,20 @@ export interface PixiViewTools {
    * Only valid in the `update` that got the tools: a later call throws.
    */
   texture(hash: FieldValue | undefined): TextureState
+  /**
+   * The status of the task of the component of the view.
+   */
+  readonly task: TaskView
+  /**
+   * Sends `tasks/stop` for the component of the view. The promise never rejects.
+   * Valid also after the `update` that got the tools.
+   */
+  stopTask(): Promise<PixiInputOutcome>
+  /**
+   * The status of the task of a component, read at the call.
+   * Gives no value for an argument that is not a string.
+   */
+  taskOf(component: FieldValue | undefined): TaskView | undefined
 }
 
 /** The default export of a PixiJS view file. */
@@ -67,6 +96,10 @@ export interface RendererOptions {
   viewport: Viewport
   /** Gets each error of a view. Default: `console.error`. */
   onError?: (error: unknown) => void
+  /**
+   * Gets the inputs of the views. With no value, each input has the outcome `not-permitted`.
+   */
+  input?: Pick<Port, 'submit'>
 }
 
 export interface DrawnComponent {
