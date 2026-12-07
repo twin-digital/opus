@@ -1,0 +1,187 @@
+// Usage: node --test review-gate.test.mjs
+import assert from 'node:assert/strict'
+import { test } from 'node:test'
+import { gate } from './review-gate.mjs'
+
+const HEAD = 'a'.repeat(40)
+const OLD = 'b'.repeat(40)
+const pkg = (name, dir, dependencies = []) => [name, { name, dir, scripts: {}, dependencies }]
+const PACKAGES = new Map([
+  pkg('@t/core', 'nodejs/wishem/core'),
+  pkg('@t/update', 'nodejs/wishem/update', ['@t/core']),
+  pkg('@t/app', 'nodejs/wishem/app', ['@t/update']),
+  pkg('@t/other', 'nodejs/wishem/other'),
+])
+const DESIGN = [
+  '# Design',
+  '## The test guide',
+  'Intro.',
+  '1. Run the service.',
+  '2. Open the page.',
+  '3. Click.',
+  '',
+  'The automated test does steps 1 to 3.',
+  '## Risks',
+  '1. Not a step.',
+].join('\n')
+const GUIDE = [`Commit: ${HEAD}`, 'Step 1: pass', 'Step 2: changed | the command needs --port 0', 'Step 3: pass'].join(
+  '\n',
+)
+const changeset = (...names) => `---\n${names.map((name) => `'${name}': patch`).join('\n')}\n---\n\nText.\n`
+
+const make = (over = {}) => {
+  const files = {
+    'openspec/changes/9-x/tasks.md': '## Task 1: a\n- [x] 1.1 Do it\n- [x] 1.2 Check it\n',
+    'openspec/changes/9-x/design.md': DESIGN,
+    '.changeset/9-01-core.md': changeset('@t/core'),
+    '.changeset/9-02-dependents.md': changeset('@t/update', '@t/app'),
+    '.superpowers/guide-run.txt': GUIDE,
+    ...over.files,
+  }
+  const io = {
+    read: (path) => files[path],
+    head: () => HEAD,
+    status: () => '',
+    changed: () => ['nodejs/wishem/core/src/a.ts', 'openspec/changes/9-x/design.md', ...Object.keys(files)],
+    added: () => Object.keys(files).filter((path) => path.startsWith('.changeset/')),
+    changedSince: () => [],
+    isAncestor: () => true,
+    packages: () => PACKAGES,
+    verify: () => ({ code: 0, out: 'RECEIPT valid: 9 parts\nNARROWED by --need build,typecheck,lint,test,ui' }),
+    ...over.io,
+  }
+  return gate(['9-x', '--receipt', '/r/abc.json', ...(over.args ?? [])], io)
+}
+const line = (result, name) => result.output.split('\n').find((entry) => entry.includes(` ${name}`))
+
+test('passes when each check passes', () => {
+  const result = make()
+  assert.equal(result.code, 0)
+  assert.deepEqual(result.output.split('\n'), [
+    'PASS tasks',
+    'PASS changesets',
+    'PASS receipt',
+    'PASS guide: 3 steps, 1 changed',
+    'PASS git status',
+    'GATE pass',
+  ])
+})
+
+test('fails for a task box that is not checked', () => {
+  const tasks = '- [x] 1.1 Do it\n- [ ] 1.2 Check it\n  - [ ] 1.3 More\n'
+  const result = make({ files: { 'openspec/changes/9-x/tasks.md': tasks } })
+  assert.equal(result.code, 1)
+  assert.equal(line(result, 'tasks'), 'FAIL tasks: 2 boxes not checked, first: 1.2 Check it')
+  assert.equal(result.output.split('\n').at(-1), 'GATE fail: 1 check')
+})
+
+test('fails when tasks.md does not exist', () => {
+  const result = make({ files: { 'openspec/changes/9-x/tasks.md': undefined } })
+  assert.match(line(result, 'tasks'), /^FAIL tasks: no openspec\/changes\/9-x\/tasks\.md/)
+})
+
+test('fails when no changeset names a touched package or a dependent', () => {
+  const result = make({ files: { '.changeset/9-02-dependents.md': changeset('@t/update') } })
+  assert.equal(line(result, 'changesets'), 'FAIL changesets: no changeset names @t/app (dependent)')
+  const none = make({ files: { '.changeset/9-01-core.md': changeset('@t/other') } })
+  assert.equal(line(none, 'changesets'), 'FAIL changesets: no changeset names @t/core (touched)')
+})
+
+test('a change of only .md files of a package needs no changeset for it', () => {
+  const result = make({
+    files: { '.changeset/9-01-core.md': undefined, '.changeset/9-02-dependents.md': undefined },
+    io: { changed: () => ['nodejs/wishem/core/README.md', 'openspec/changes/9-x/tasks.md'], added: () => [] },
+  })
+  assert.equal(line(result, 'changesets'), 'PASS changesets')
+})
+
+test('reads a changeset with double quotes and no quotes', () => {
+  const text = '---\n"@t/core": minor\n@t/update: patch\n\'@t/app\': patch\n---\n'
+  const result = make({ files: { '.changeset/9-01-core.md': text, '.changeset/9-02-dependents.md': undefined } })
+  assert.equal(line(result, 'changesets'), 'PASS changesets')
+})
+
+test('fails without a receipt, and for a receipt that is not valid', () => {
+  assert.match(gate(['9-x'], {}).output, /usage/)
+  const result = make({ io: { verify: () => ({ code: 1, out: 'RECEIPT not valid: the part test of @t/app failed' }) } })
+  assert.equal(line(result, 'receipt'), 'FAIL receipt: RECEIPT not valid: the part test of @t/app failed')
+})
+
+test('fails for a receipt that is narrowed by packages or by a base', () => {
+  const out = 'RECEIPT valid: 2 parts\nNARROWED by --need build,typecheck,lint,test,ui --packages @t/core'
+  assert.match(line(make({ io: { verify: () => ({ code: 0, out }) } }), 'receipt'), /^FAIL receipt: .*--packages/)
+})
+
+test('a receipt that is not needed passes', () => {
+  const result = make({ io: { verify: () => ({ code: 3, out: 'RECEIPT not needed: only documents' }) } })
+  assert.equal(line(result, 'receipt'), 'PASS receipt: not needed')
+})
+
+test('asks the receipt for build, typecheck, lint, test, and ui', () => {
+  let seen
+  make({
+    io: {
+      verify: (receipt, need) => {
+        seen = [receipt, need]
+        return { code: 0, out: 'RECEIPT valid' }
+      },
+    },
+  })
+  assert.deepEqual(seen, ['/r/abc.json', 'build,typecheck,lint,test,ui'])
+})
+
+test('fails for a guide step with no result line, and for a failed step', () => {
+  const missing = make({ files: { '.superpowers/guide-run.txt': `Commit: ${HEAD}\nStep 1: pass\nStep 3: pass` } })
+  assert.equal(line(missing, 'guide'), 'FAIL guide: no result line for step 2')
+  const failed = GUIDE.replace('Step 3: pass', 'Step 3: fail | the page stays empty')
+  const result = make({ files: { '.superpowers/guide-run.txt': failed } })
+  assert.equal(line(result, 'guide'), 'FAIL guide: step 3 failed | the page stays empty')
+  const none = make({ files: { '.superpowers/guide-run.txt': undefined } })
+  assert.equal(line(none, 'guide'), 'FAIL guide: no .superpowers/guide-run.txt')
+})
+
+test('--guide sets another result file', () => {
+  const result = make({
+    files: { '.superpowers/guide-run.txt': undefined, '/x/g.txt': GUIDE },
+    args: ['--guide', '/x/g.txt'],
+  })
+  assert.match(line(result, 'guide'), /^PASS guide/)
+})
+
+test('a guide run of an older commit counts only when the later commits change no code', () => {
+  const files = { '.superpowers/guide-run.txt': GUIDE.replace(HEAD, OLD) }
+  const docs = make({
+    files,
+    io: { changedSince: () => ['openspec/changes/9-x/design.md', '.changeset/9-01-core.md'] },
+  })
+  assert.match(line(docs, 'guide'), /^PASS guide/)
+  const code = make({ files, io: { changedSince: () => ['nodejs/wishem/core/src/a.ts'] } })
+  assert.equal(
+    line(code, 'guide'),
+    `FAIL guide: the run is of ${OLD.slice(0, 8)}, and nodejs/wishem/core/src/a.ts changed after it`,
+  )
+  const other = make({ files, io: { isAncestor: () => false } })
+  assert.equal(line(other, 'guide'), `FAIL guide: the run is of ${OLD.slice(0, 8)}, which is not an ancestor of HEAD`)
+  const bad = make({ files: { '.superpowers/guide-run.txt': 'Step 1: pass\nStep 2: pass\nStep 3: pass' } })
+  assert.equal(line(bad, 'guide'), 'FAIL guide: no line "Commit: <sha>"')
+})
+
+test('a design with no test guide skips the guide check', () => {
+  const result = make({
+    files: {
+      'openspec/changes/9-x/design.md': '# Design\n## Risks\n1. One.\n',
+      '.superpowers/guide-run.txt': undefined,
+    },
+  })
+  assert.equal(line(result, 'guide'), 'SKIP guide: design.md has no numbered step in "The test guide"')
+  assert.equal(result.code, 0)
+})
+
+test('fails for a worktree that is not clean, and counts the failed checks', () => {
+  const result = make({
+    files: { 'openspec/changes/9-x/tasks.md': '- [ ] 1.1 x\n' },
+    io: { status: () => ' M a.ts\n?? b.ts\n' },
+  })
+  assert.equal(line(result, 'git status'), 'FAIL git status: 2 files not committed')
+  assert.equal(result.output.split('\n').at(-1), 'GATE fail: 2 checks')
+})
