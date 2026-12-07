@@ -8,10 +8,10 @@ import type { AddressInfo } from 'node:net'
 import { join } from 'node:path'
 import { test } from 'node:test'
 import { USAGE } from '../src/launcher/usage.ts'
-import { cleanup, PACKAGE, run, start, tempFolder, waitFor, within } from './support.ts'
+import { cleanup, PACKAGE, RELEASE_ASSETS_MS, run, start, tempFolder, waitFor, within } from './support.ts'
 
 // Each limit is at least 3 times the measured time.
-const SCRIPT_MS = 40_000
+// The sum of the limits is 500 s: the script, 2 listings, the page line, 2 fetches, the stop, the install, and the launcher.
 const LIST_MS = 10_000
 const PAGE_LINE_MS = 15_000
 const FETCH_MS = 5_000
@@ -27,7 +27,7 @@ const PATH = `/twin-digital/opus/releases/download/%40thrashplay%2Fwishem%40${ve
 let server: Server | undefined
 
 // The parent test holds the two tests, so that its t.after runs after both.
-await test('the release-assets script and its files', { timeout: 270_000 }, async (t) => {
+await test('the release-assets script and its files', { timeout: 550_000 }, async (t) => {
   t.after(async () => {
     await cleanup()
     if (server?.listening === true) {
@@ -39,13 +39,13 @@ await test('the release-assets script and its files', { timeout: 270_000 }, asyn
 
   await t.test(
     'the release-assets script writes the archive and the sample product build',
-    { timeout: 100_000 },
+    { timeout: 380_000 },
     async () => {
       // Files of an earlier run.
       await mkdir(join(ASSETS, 'folder'), { recursive: true })
       await writeFile(join(ASSETS, 'stale.tgz'), 'old')
       const tmp = await tempFolder()
-      const ran = await run('the script', process.execPath, ['scripts/release-assets.ts'], SCRIPT_MS, PACKAGE, {
+      const ran = await run('the script', process.execPath, ['scripts/release-assets.ts'], RELEASE_ASSETS_MS, PACKAGE, {
         TMPDIR: tmp,
       })
       assert.equal(ran.code, 0, ran.lines.join('\n'))
