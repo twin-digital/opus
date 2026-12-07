@@ -37,3 +37,4 @@ Ruling: Task 1 runs as two sequential implementers (1a: 1.1 to 1.3, code; 1b: 1.
 - Ruling: R1 (lead). The clone of the SVG test uses `core.autocrlf=false`; the add keeps `true`. Spec, design, and 3.1 are changed. The host-nodejs test gets a Task 1 fixer.
 - Ruling: R2 (lead). "A write loses no save of a person" names the byte files: no check, no copy in `.wishem/replaced/`.
 - Ruling: R3 (lead). Task 2 corrects the README failure list and `nodejs/wishem/CLAUDE.md`. The lead has the follow-up issue of the asset file removal test.
+- Task 1, R1 step 5: 50551cc6, re-review 0 findings. The `it` fails with no `bytes/.gitattributes`.
