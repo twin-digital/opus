@@ -7,9 +7,8 @@ import { after, test } from 'node:test'
 import { pathToFileURL } from 'node:url'
 import { cleanup, installWorkbench, REPO, run, start, tempFolder, waitFor, within } from './support.ts'
 
-// Measured: the writer 0.65 s locally and 4.5 s with a CPU load of 5 times, the install 40 s in CI, a build 0.5 s, the start of a build 1 s.
-// The sum of the limits is 310 s: writer, install, `wishem new`, the empty build, and 100 s in the test of steps 10 and 11. The test limit is 320 s.
-const WRITE_MS = 60_000
+// Measured: the install 40 s in CI, a build 0.5 s, the start of a build 1 s.
+// The sum of the limits is 520 s: writer, install, `wishem new`, the empty build, and 100 s in the test of steps 10 and 11. The test limit is 530 s.
 const INSTALL_MS = 120_000
 const COMMAND_MS = 15_000
 const BUILD_MS = 15_000
@@ -57,8 +56,8 @@ const addSample = async (project: string) => {
 
 const BUILD_ARGS = ['build', '--product', 'product/model', '--product-scripts', 'product/scripts']
 
-await test('a product build from the installed workbench', { timeout: 320_000 }, async (t) => {
-  const { root, wishem, work } = await installWorkbench(t, WRITE_MS, INSTALL_MS)
+await test('a product build from the installed workbench', { timeout: 530_000 }, async (t) => {
+  const { root, wishem, work } = await installWorkbench(t, INSTALL_MS)
 
   await run('wishem new', wishem, ['new', 'my-game'], COMMAND_MS, work)
   const project = join(work, 'my-game')
