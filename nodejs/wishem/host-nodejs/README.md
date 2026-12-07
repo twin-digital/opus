@@ -245,7 +245,7 @@ A write job handles a failure in this way:
 - A value of an asset has no bytes in the hidden store: the job prints `wishem: the hidden store has no bytes for <hash>, so <path> is not written`. The job continues, and it removes no asset file.
 - A needed byte file has no bytes in the hidden store: the job prints `wishem: the hidden store has no bytes for <hash>, so its byte file is not written`, one time for each session. The job continues.
 - A write of a definition file of step 1 fails: the job writes no asset file and no byte file, and it removes none.
-- A write of an asset file, of a byte file, or of `bytes/.gitattributes` fails: the job prints `wishem: cannot write <path>: <error>` and stops before `state.json`. The next change writes again.
+- A write of an asset file, of `asset-files.json`, of a byte file, or of `bytes/.gitattributes` fails: the job prints `wishem: cannot write <path>: <error>` and stops before `state.json`. The next change writes again.
 - A removal of an asset file or of a byte file fails: the job prints `wishem: cannot remove <path>: <error>` and continues. A later job removes the file.
 
 A rewind is an input, so a rewind writes the bytes of the restored hash to the file.
