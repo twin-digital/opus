@@ -1,4 +1,4 @@
-import { mkdir, readFile, rename, stat, writeFile } from 'node:fs/promises'
+import { mkdir, readFile, rename, rm, stat, writeFile } from 'node:fs/promises'
 import path from 'node:path'
 import type { Hub } from '@thrashplay/wishem-hub'
 import { TASKS_ID, TASKS_RESTORE, TASK_STORAGE_ID, type TaskMade, type TasksPart } from '@thrashplay/wishem-update'
@@ -140,7 +140,9 @@ export const attachTaskStorage = async (
   const write = async (text: string): Promise<void> => {
     try {
       await mkdir(path.dirname(file), { recursive: true })
-      await writeFile(`${file}.tmp`, text)
+      // The removal and the flag `wx` keep the write from following a link.
+      await rm(`${file}.tmp`, { force: true })
+      await writeFile(`${file}.tmp`, text, { flag: 'wx' })
       await rename(`${file}.tmp`, file)
       kept = text
       await options.onWrite?.(text)

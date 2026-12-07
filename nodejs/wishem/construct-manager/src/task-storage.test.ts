@@ -1,8 +1,8 @@
-import { link, mkdir, mkdtemp, readFile, rm, rmdir, stat, writeFile } from 'node:fs/promises'
+import { link, lstat, mkdir, mkdtemp, readFile, rm, rmdir, stat, symlink, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { createStore, storeInputs, type Model } from '@thrashplay/wishem-core'
-import { createHub, hubInputs, type ModelSubsystem } from '@thrashplay/wishem-hub'
+import { createHub, hubInputs, InputRefusedError, type ModelSubsystem } from '@thrashplay/wishem-hub'
 import { task, type Handler, type LoadedScript, type PropValue } from '@thrashplay/wishem-scripts'
 import {
   createScriptLibrary,
@@ -17,8 +17,13 @@ import {
   UPDATE_START,
   type TasksPart,
 } from '@thrashplay/wishem-update'
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { attachTaskStorage, type TaskStorage } from './task-storage.js'
+
+vi.mock('node:fs/promises', async (importActual) => {
+  const actual = await importActual<typeof import('node:fs/promises')>()
+  return { ...actual, readFile: vi.fn(actual.readFile) }
+})
 
 /**
  * `LoadedScript.handlers` has no type for a task, so a test casts it.
@@ -223,9 +228,11 @@ describe('attachTaskStorage', { timeout: 30_000 }, () => {
   })
 
   it('writes the facts in the order of the component IDs', async () => {
-    await put(textOf({ [C2]: madeOf('a tin ring'), [C1]: madeOf('a red ring') }))
-    await start()
+    const o = await start()
+    await o.run(C2)
     await writes.count(1)
+    await o.run(C1)
+    await writes.count(2)
     expect(await readFile(file, 'utf8')).toBe(textOf({ [C1]: madeOf('a red ring'), [C2]: madeOf('a tin ring') }))
   })
 
@@ -248,6 +255,13 @@ describe('attachTaskStorage', { timeout: 30_000 }, () => {
     expect(await readFile(file, 'utf8')).toBe(writes.items[0])
   })
 
+  it('does not read a file above 4 MiB', async () => {
+    await put(textOf({ [C1]: madeOf('a red ring') }).padEnd(4_194_305, ' '))
+    vi.mocked(readFile).mockClear()
+    await start()
+    expect(vi.mocked(readFile).mock.calls).toEqual([])
+  })
+
   it('reads a file of exactly 4 MiB', async () => {
     await put(textOf({ [C1]: madeOf('a red ring') }).padEnd(4_194_304, ' '))
     const o = await start()
@@ -256,6 +270,24 @@ describe('attachTaskStorage', { timeout: 30_000 }, () => {
   })
 
   it('prints one line with the problems of a refused restore', async () => {
+    await put(textOf({ [C1]: madeOf('a red ring') }))
+    const refusing: ModelSubsystem = {
+      id: TASKS_ID,
+      inputs: [TASKS_RESTORE],
+      initial: {},
+      apply: () => {
+        throw new InputRefusedError([{ message: 'The first problem.' }, { message: 'The second problem.' }])
+      },
+    }
+    const hub = createHub({ subsystems: [refusing] })
+    hub.start()
+    await attach(hub)
+    expect(lines.items).toEqual([
+      'wishem: the restore of .wishem/tasks.json is refused: The first problem. The second problem.',
+    ])
+  })
+
+  it('prints one line with the reason of a refused restore with no problem', async () => {
     await put(textOf({ [C1]: madeOf('a red ring') }))
     const { hub } = openHub()
     await attach(hub)
@@ -278,6 +310,24 @@ describe('attachTaskStorage', { timeout: 30_000 }, () => {
     await writes.count(2)
     expect(await readFile(old, 'utf8')).toBe(textOf({ [C1]: madeOf('a red ring') }))
     expect(await readFile(file, 'utf8')).toBe(textOf({ [C1]: madeOf('a blue ring') }))
+  })
+
+  it('writes no file through a symbolic link at tasks.json.tmp', async () => {
+    const outside = await mkdtemp(join(tmpdir(), 'task-storage-outside-'))
+    try {
+      const target = join(outside, 'target.txt')
+      await writeFile(target, 'the content of the target')
+      const o = await start()
+      await mkdir(join(folder, '.wishem'), { recursive: true })
+      await symlink(target, temporary)
+      await o.run()
+      await writes.count(1)
+      expect(await readFile(target, 'utf8')).toBe('the content of the target')
+      expect((await lstat(file)).isFile()).toBe(true)
+      expect(await readFile(file, 'utf8')).toBe(writes.items[0])
+    } finally {
+      await rm(outside, { recursive: true, force: true })
+    }
   })
 
   it('writes nothing for a failed run', async () => {
@@ -347,7 +397,19 @@ describe('attachTaskStorage', { timeout: 30_000 }, () => {
     )
     await o.prompt('a green ring')
     await o.run()
+    // A second close waits for each write that a kept listener starts.
+    await within(o.storage.close(), 'the second close')
     expect(writes.items).toHaveLength(2)
+  })
+
+  it('does not write again for an input that changes no fact after a failed write', async () => {
+    const o = await start()
+    await mkdir(temporary, { recursive: true })
+    await o.run()
+    await lines.count(1)
+    await o.prompt('a blue ring')
+    await o.storage.close()
+    expect(lines.items).toHaveLength(1)
   })
 
   it('prints the line of a failed write, keeps the part, and writes again at the next change', async () => {
@@ -357,7 +419,6 @@ describe('attachTaskStorage', { timeout: 30_000 }, () => {
     await lines.count(1)
     expect(lines.items[0]).toMatch(CANNOT_WRITE)
     expect(o.tasks()[C1].made).toEqual(madeOf('a red ring'))
-    // An input that changes no fact gives no write and no second line.
     await o.prompt('a blue ring')
     await rmdir(temporary)
     await o.run()

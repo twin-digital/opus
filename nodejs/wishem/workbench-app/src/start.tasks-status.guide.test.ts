@@ -2,7 +2,8 @@
 // Runs steps 4 to 8 of the test guide of the change 951-task-status at the data level: real processes, through the link.
 // The clicks of the guide are link inputs. Each stop is a SIGTERM to the process group of the workbench.
 // Limits: 3 starts of 30 s (expected 8 s), 3 task waits of 10 s (2 s), 2 file waits of 10 s (1 s), the client check
-// 10 s (1 s), 2 stops of 15 s (3 s), and 8 inputs of 5 s (under 1 s). The sum is 220 s; the test timeout is 240 s.
+// 10 s (1 s), 2 stops of 15 s (3 s), 10 inputs of 5 s (under 1 s), and the start of the fake service 5 s (under 1 s).
+// The sum is 235 s; the test timeout is 240 s.
 import { spawn, type ChildProcess } from 'node:child_process'
 import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, watch, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -31,6 +32,7 @@ const FILE_MS = 10_000
 const CLIENT_MS = 10_000
 const STOP_MS = 15_000
 const INPUT_MS = 5000
+const SERVICE_MS = 5000
 const TEST_MS = 240_000
 
 const within = <T>(promise: Promise<T>, what: string, ms: number) =>
@@ -241,7 +243,7 @@ describe('the test guide: the status of a task after a restart of the workbench'
     'keeps the facts in the file, restores them, and ignores a file that is not valid',
     { timeout: TEST_MS },
     async () => {
-      service = await startFakeImageService({ key: 'test-key' })
+      service = await within(startFakeImageService({ key: 'test-key' }), 'the start of the service', SERVICE_MS)
       const url = `${service.url}${FAKE_IMAGE_PATH}`
 
       // Step 4: a successful result. The file holds one fact for the component.

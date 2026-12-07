@@ -31,6 +31,7 @@ import {
   type ConstructManager,
   type ScriptHost,
   type TaskStorage,
+  type TaskStorageOptions,
 } from '@thrashplay/wishem-construct-manager/node'
 import { createConstructList } from '@thrashplay/wishem-construct-manager'
 import {
@@ -168,6 +169,8 @@ export interface WorkbenchOptions {
   onAssetWrite?: (store: string, write: AssetWrite) => void
   /** For tests: the options of the code checker of the tool server. */
   checker?: CodeCheckerOptions
+  /** For tests: `onWrite` of the task storage. The next write and the close of the storage wait for the result. */
+  onTaskWrite?: TaskStorageOptions['onWrite']
   /**
    * Default `true`. With `false`, the code storage only reads the views folder of the workbench: a rewind or an input
    * writes no view file.
@@ -977,7 +980,11 @@ export const startWorkbench = async (options: WorkbenchOptions = {}): Promise<Wo
           wrapProduct: (store) => createWritesStore(store, { owner: 'store', inputs: scriptHost.update.inputs }),
           onStart: async (hub: Hub) => {
             // The restore of the facts comes before `update/start`.
-            taskStorage = await attachTaskStorage(hub, { folder: model, onLine: log })
+            taskStorage = await attachTaskStorage(hub, {
+              folder: model,
+              onLine: log,
+              ...(options.onTaskWrite === undefined ? {} : { onWrite: options.onTaskWrite }),
+            })
             attached = await attachScriptHost(hub, scriptHost, {
               onLine: log,
               ...(scripts === undefined ? {} : { codeDigest: digestOf(hub) }),
