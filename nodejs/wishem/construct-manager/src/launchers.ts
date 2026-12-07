@@ -12,6 +12,8 @@ import { loadScriptSet } from '@thrashplay/wishem-scripts/node'
 import type { PackageLink } from '@thrashplay/wishem-scripts/node'
 import { createScriptLibrary } from '@thrashplay/wishem-update'
 import { CONSTRUCT_MANAGER_ID, CONSTRUCT_MANAGER_READER_ID } from './ids.js'
+import { relayTasks } from './launcher-tasks.js'
+import type { TaskRelay } from './launcher-tasks.js'
 import { ipcChannel } from './ipc-channel.js'
 import type { IpcEndpoint } from './ipc-channel.js'
 import { startProductConstruct } from './product-construct.js'
@@ -73,6 +75,12 @@ export interface ChildProcessLauncherOptions {
   answerMs?: number
   /** Reads the bytes of a hash of the product for the child. Default: the construct serves no bytes. */
   readBytes?: ReadBytes
+  /**
+   * Writes the bytes of a put of a task to the hidden store of the product model folder, and gives the hash.
+   * With `productScripts`, the launcher runs the tasks of each construct in one task process.
+   * Default: a put of a task rejects.
+   */
+  writeBytes?: (data: Uint8Array) => Promise<string>
 }
 
 export type ProductScriptsCheck =
@@ -312,6 +320,18 @@ export const childProcessLauncher =
       }
     }
     const answerMs = options.answerMs ?? DEFAULT_ANSWER_MS
+    const relay: TaskRelay | undefined =
+      options.productScripts === undefined ?
+        undefined
+      : relayTasks(child, {
+          folder: options.productScripts,
+          ...(options.links === undefined ? {} : { links: options.links }),
+          ...(options.writeBytes === undefined ? {} : { writeBytes: options.writeBytes }),
+          ...(options.readBytes === undefined ? {} : { readBytes: options.readBytes }),
+          answerMs,
+          ...(hooks.onLine === undefined ? {} : { onLine: hooks.onLine }),
+        })
+    void closed.then(() => relay?.close())
     const answerText = `The construct did not answer in ${secondsText(answerMs)}.`
     const startText = `The construct did not start in ${secondsText(options.startMs ?? DEFAULT_START_MS)}.`
     if (options.readBytes !== undefined) {
@@ -327,6 +347,7 @@ export const childProcessLauncher =
         child.kill('SIGKILL')
       }
       await closed
+      await relay?.close()
     }
 
     let link: RemoteLink | undefined
@@ -346,6 +367,7 @@ export const childProcessLauncher =
         ...(options.stepMs === undefined ? {} : { stepMs: options.stepMs }),
         ...(options.productScripts === undefined ? {} : { productScripts: options.productScripts }),
         ...(options.readBytes === undefined ? {} : { readsBytes: true, answerMs }),
+        ...(relay === undefined ? {} : { tasks: true }),
       })
       await ready
       link = await Promise.race([
@@ -435,6 +457,7 @@ export const childProcessLauncher =
           reader.close()
           openedLink.close()
           if (finished) {
+            await relay?.close()
             return
           }
           try {
@@ -447,6 +470,7 @@ export const childProcessLauncher =
           }, stopMs)
           try {
             await closed
+            await relay?.close()
           } finally {
             clearTimeout(timer)
           }

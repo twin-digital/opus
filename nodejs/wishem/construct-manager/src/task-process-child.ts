@@ -1,0 +1,120 @@
+import { errorText, type ScriptSet, type TaskBytes } from '@thrashplay/wishem-scripts'
+import { inLoadedScript } from '@thrashplay/wishem-scripts/script-errors'
+import { runTask } from '@thrashplay/wishem-update/run-task'
+import type { TaskOutcome, TaskRequest } from '@thrashplay/wishem-update'
+import type { FromTaskProcess, ToTaskProcess } from './task-process.js'
+
+interface Pending {
+  resolve: (answer: Extract<ToTaskProcess, { t: 'bytes-answer' }>) => void
+}
+
+const send = (message: FromTaskProcess): void => {
+  if (process.send !== undefined && process.connected) {
+    process.send(message, () => undefined)
+  }
+}
+
+/**
+ * Serves the tasks of a task process over `process.send` and `process.on('message')`. The process keeps each loaded set
+ * by its digest. For a digest that it does not hold, it calls `load`. When the set that `load` gives has another digest,
+ * the task fails with `The code of the script <name> changed before the task ran.`
+ */
+export const serveTasks = (load: (digest: string) => Promise<ScriptSet>): void => {
+  if (process.send === undefined) {
+    process.stderr.write('This file runs as a child process with an IPC channel.\n')
+    process.exit(1)
+  }
+  const sets = new Map<string, ScriptSet>()
+  const controllers = new Map<number, AbortController>()
+  const pending = new Map<number, Pending>()
+  let targets: readonly string[] = []
+  let counter = 0
+
+  type Question =
+    { t: 'bytes-put'; task: number; base64: string; mediaType: string } | { t: 'bytes-get'; task: number; hash: string }
+  const ask = (message: Question) =>
+    new Promise<Extract<ToTaskProcess, { t: 'bytes-answer' }>>((resolve) => {
+      const request = ++counter
+      pending.set(request, { resolve })
+      send({ ...message, request })
+    })
+
+  const bytesOf = (task: number): TaskBytes => ({
+    put: async (data, mediaType) => {
+      if (!(data instanceof Uint8Array)) {
+        throw new Error('The bytes are not a Uint8Array.')
+      }
+      const answer = await ask({ t: 'bytes-put', task, base64: Buffer.from(data).toString('base64'), mediaType })
+      if (answer.error !== undefined || answer.hash === undefined) {
+        throw new Error(answer.error ?? 'The put gave no hash.')
+      }
+      return answer.hash
+    },
+    get: async (hash) => {
+      const answer = await ask({ t: 'bytes-get', task, hash })
+      if (answer.error !== undefined) {
+        throw new Error(answer.error)
+      }
+      return answer.base64 === undefined ? undefined : new Uint8Array(Buffer.from(answer.base64, 'base64'))
+    },
+  })
+
+  const outcomeOf = async (task: number, request: TaskRequest, controller: AbortController): Promise<TaskOutcome> => {
+    const { digest, script: name } = request.mark
+    let set = sets.get(digest)
+    if (set === undefined) {
+      set = await load(digest)
+      sets.set(set.digest, set)
+    }
+    const script = set.digest === digest ? set.scripts.find((candidate) => candidate.name === name) : undefined
+    if (script === undefined) {
+      return { error: `The code of the script ${name} changed before the task ran.` }
+    }
+    return runTask(
+      script,
+      request,
+      {
+        bytes: bytesOf(task),
+        signal: controller.signal,
+        progress: (message) => {
+          send({ t: 'progress', task, message })
+        },
+      },
+      { inScript: inLoadedScript, targets },
+    )
+  }
+
+  const onRun = async (task: number, request: TaskRequest): Promise<void> => {
+    const controller = new AbortController()
+    controllers.set(task, controller)
+    let outcome: TaskOutcome
+    try {
+      outcome = await outcomeOf(task, request, controller)
+    } catch (error) {
+      outcome = { error: errorText(error) }
+    }
+    controllers.delete(task)
+    send({ t: 'done', task, outcome })
+  }
+
+  process.on('message', (message: ToTaskProcess) => {
+    switch (message.t) {
+      case 'init':
+        targets = message.targets
+        break
+      case 'run':
+        void onRun(message.task, message.request)
+        break
+      case 'stop':
+        controllers.get(message.task)?.abort()
+        break
+      case 'bytes-answer':
+        pending.get(message.request)?.resolve(message)
+        pending.delete(message.request)
+        break
+    }
+  })
+  process.on('disconnect', () => {
+    process.exit(0)
+  })
+}

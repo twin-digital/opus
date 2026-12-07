@@ -1,8 +1,8 @@
 import type { Input, RewindPayload } from './types.js'
 
-const NAME = '[a-z][a-z0-9]*(?:-[a-z0-9]+)*'
-const ID = new RegExp(`^${NAME}$`)
-const INPUT_TYPE = new RegExp(`^${NAME}/${NAME}$`)
+// Literals, so that a bundle with no use of the checks holds no code of this module.
+const ID = /^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/
+const INPUT_TYPE = /^[a-z][a-z0-9]*(?:-[a-z0-9]+)*\/[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/
 
 /** The reserved ID of the hub. */
 export const HUB_ID = 'hub'

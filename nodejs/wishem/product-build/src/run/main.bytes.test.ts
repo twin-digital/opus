@@ -55,7 +55,7 @@ describe('run.mjs of a build with an asset', () => {
     })
 
     const parts = link.ports.viewer.read()
-    expect(Object.keys(parts).sort()).toEqual(['bytes', 'store', 'time', 'update'])
+    expect(Object.keys(parts).sort()).toEqual(['bytes', 'store', 'tasks', 'time', 'update'])
     expect(parts.bytes).toEqual({ [RING_HASH]: { mediaType: 'image/png', size: RING.length, width: 2, height: 2 } })
     expect(JSON.stringify(parts.store)).toContain(RING_HASH)
     const pid = constructPid(product)

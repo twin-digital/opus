@@ -1,20 +1,12 @@
 import { TIME_ID } from '@thrashplay/wishem-clock'
-import {
-  isEqual,
-  type ByteIndexPart,
-  type Component,
-  type FieldValue,
-  type Id,
-  type Model,
-  type PropMap,
-  type ReferenceScope,
-} from '@thrashplay/wishem-core'
+import { isEqual, type ByteIndexPart, type Id, type Model, type PropMap } from '@thrashplay/wishem-core'
 import { InputRefusedError, type ApplyContext, type ModelSubsystem, type RecordedInput } from '@thrashplay/wishem-hub'
 import {
   createLookups,
   createRandom,
   errorText,
   changedScripts,
+  taskOptions,
   type LoadedScript,
   type Lookups,
   type ScriptContext,
@@ -25,6 +17,8 @@ import { changedProps, eventsOf, liveComponents, retypedComponents, type Compone
 import { createScriptLibrary, type ScriptLibrary } from './library.js'
 import {
   SET_RUNNING,
+  TASKS_ID,
+  TASKS_RESULT,
   TICK,
   UPDATE_ID,
   UPDATE_RELOAD,
@@ -35,9 +29,10 @@ import {
   updateInputTypes,
 } from './names.js'
 import { sendEvent } from './send.js'
-import { ReferenceWriteError, createRef, throughWrites } from './through.js'
-import { createWritesStore, writeInput as makeWriteInput } from './write-store.js'
-import type { MissedEvents, ScriptFault, StoreWrite, UpdatePart } from './part.js'
+import { ReferenceWriteError, createRef } from './through.js'
+import { createWritesStore } from './write-store.js'
+import { componentOf, createWriteSession, writeResult } from './task-result.js'
+import type { MissedEvents, ScriptFault, StoreWrite, TaskEntry, TaskMark, TasksPart, UpdatePart } from './part.js'
 
 export { UPDATE_ID, UPDATE_RELOAD, UPDATE_RELOAD_FAILED, UPDATE_RESUME, UPDATE_SEND, UPDATE_START } from './names.js'
 export { createWritesStore } from './write-store.js'
@@ -74,6 +69,8 @@ export interface ReloadFailedPayload {
 
 /** The scripts of one version, by the type of their component. */
 interface View {
+  readonly version: number
+  readonly digest: string
   readonly scripts: ReadonlyMap<Id, LoadedScript>
   readonly propMapOf: (componentType: Id) => PropMap | undefined
 }
@@ -95,6 +92,8 @@ const isThenable = (value: unknown): boolean =>
   ((typeof value === 'object' || typeof value === 'function') &&
     value !== null &&
     typeof (value as { then?: unknown }).then === 'function')
+
+const NO_MARKS: readonly TaskMark[] = []
 
 const NativePromise = Promise
 // eslint-disable-next-line @typescript-eslint/unbound-method
@@ -183,12 +182,6 @@ const readTick = (input: RecordedInput, context: ApplyContext): Tick => {
   return { ms: typeof ms === 'number' ? ms : 0, ticks, now }
 }
 
-const componentOf = (model: Model, id: Id): Component | undefined =>
-  model.entities.flatMap((entity) => entity.components).find((candidate) => candidate.id === id)
-
-const isFieldValue = (value: unknown): value is FieldValue | undefined =>
-  value === undefined || ['string', 'number', 'boolean'].includes(typeof value) || Array.isArray(value)
-
 const sameList = (a: readonly string[], b: readonly string[]) =>
   a.length === b.length && a.every((value, index) => value === b[index])
 
@@ -227,7 +220,7 @@ export const createUpdateSubsystem = (options: UpdateOptions): ModelSubsystem<Up
     let view = views.get(version)
     if (view === undefined) {
       const scripts = new Map(set.scripts.map((script) => [script.componentType, script]))
-      view = { scripts, propMapOf: (componentType) => scripts.get(componentType)?.props }
+      view = { version, digest: set.digest, scripts, propMapOf: (componentType) => scripts.get(componentType)?.props }
       views.set(version, view)
     }
     return view
@@ -238,7 +231,9 @@ export const createUpdateSubsystem = (options: UpdateOptions): ModelSubsystem<Up
   const targets = options.targets ?? []
   const stores = new Map<string, ModelSubsystem<Model>>([[store.id, store], ...targets.map((t) => [t.id, t] as const)])
 
-  /** Runs the handlers of the events of one input. Gives the model and the writes, or the first fault. */
+  const tasksOf = (context: ApplyContext): TasksPart => (context.read()[TASKS_ID] ?? {}) as TasksPart
+
+  /** Runs the handlers of the events of one input. Gives the model, the writes, and the marks, or the first fault. */
   const runHandlers = (
     events: readonly ComponentEvent[],
     start: Model,
@@ -246,37 +241,56 @@ export const createUpdateSubsystem = (options: UpdateOptions): ModelSubsystem<Up
     context: ApplyContext,
     tick: Tick | undefined,
     view: View,
-  ): { model: Model; writes: StoreWrite[]; fault?: Omit<ScriptFault, 'seq'> } => {
+  ): { model: Model; writes: StoreWrite[]; marks: TaskMark[]; fault?: Omit<ScriptFault, 'seq'> } => {
     const { scripts, propMapOf } = view
-    let model = start
-    const writes: StoreWrite[] = []
+    const marks: TaskMark[] = []
+    const working = tasksOf(context)
     const byteEntries =
       options.byteIndex === undefined ? undefined : (context.read()[options.byteIndex] as ByteIndexPart)
-    const others = new Map<string, Model>()
-    for (const target of targets) {
-      const part = context.read()[target.id] as Model | undefined
-      if (part !== undefined) {
-        others.set(target.id, part)
-      }
-    }
-    const scopeOf = (): ReferenceScope => [
-      { store: store.id, model },
-      ...[...others].map(([id, other]) => ({ store: id, model: other })),
-    ]
     let lookups: Lookups | undefined
+    const session = createWriteSession({
+      store,
+      stores,
+      targets,
+      start,
+      input,
+      context,
+      onWrite: () => {
+        lookups = undefined
+      },
+    })
     for (const event of events) {
       const script = scripts.get(event.componentType)
       const handler = script?.handlers[event.event]
       if (script === undefined || handler === undefined) {
         continue
       }
-      lookups ??= createLookups(model, propMapOf, byteEntries)
-      const scope = scopeOf()
-      const current = componentOf(model, event.component)
+      lookups ??= createLookups(session.model, propMapOf, byteEntries)
+      const current = componentOf(session.model, event.component)
       if (current === undefined) {
         continue
       }
-      const definition = model.definitions.find((candidate) => candidate.id === event.componentType) ?? {
+      const timeLimit = taskOptions(handler)?.timeLimit
+      if (timeLimit !== undefined) {
+        if (
+          (working[event.component] as TaskEntry | undefined)?.status !== 'working' &&
+          !marks.some((mark) => mark.component === event.component)
+        ) {
+          marks.push({
+            component: event.component,
+            entity: event.entity,
+            script: script.name,
+            event: eventOf(event, tick),
+            props: { ...lookups.component(event.component)?.props },
+            version: view.version,
+            digest: view.digest,
+            timeLimit,
+            seq: input.seq,
+          })
+        }
+        continue
+      }
+      const definition = session.model.definitions.find((candidate) => candidate.id === event.componentType) ?? {
         id: event.componentType,
         label: event.componentType,
         fields: [],
@@ -290,7 +304,7 @@ export const createUpdateSubsystem = (options: UpdateOptions): ModelSubsystem<Up
           componentType: event.componentType,
         }),
         random: createRandom(input.seq, event.component),
-        ref: createRef(scope, script, definition, current),
+        ref: createRef(session.scope(), script, definition, current),
       })
       const props = lookups.component(event.component)?.props ?? Object.freeze({})
       const fault = inScript(script, (): Omit<ScriptFault, 'seq'> | undefined => {
@@ -306,49 +320,7 @@ export const createUpdateSubsystem = (options: UpdateOptions): ModelSubsystem<Up
           if (!isObjectResult(result)) {
             throw new TypeError('The handler gives no object.')
           }
-          const apply = (write: StoreWrite) => {
-            const id = write.store ?? store.id
-            const owner = stores.get(id) as ModelSubsystem<Model>
-            const written = owner.apply(
-              id === store.id ? model : (others.get(id) as Model),
-              makeWriteInput(owner, input, write),
-              context,
-            )
-            if (id === store.id) {
-              model = written
-            } else {
-              others.set(id, written)
-            }
-            writes.push(write)
-            lookups = undefined
-          }
-          for (const [name, value] of Object.entries(result)) {
-            if (name === 'through') {
-              continue
-            }
-            const field = Object.hasOwn(script.props, name) ? script.props[name] : undefined
-            if (field === undefined) {
-              throw new TypeError(`The prop "${name}" is not in the prop map.`)
-            }
-            if (!isFieldValue(value)) {
-              throw new TypeError(`The value of the prop "${name}" is not a prop value.`)
-            }
-            const own = componentOf(model, event.component)?.fields[field]
-            if (value === undefined ? own === undefined : isEqual(own, value)) {
-              continue
-            }
-            apply(
-              value === undefined ?
-                { type: 'clear-field', payload: { component: event.component, field }, script: script.name }
-              : { type: 'set-field', payload: { component: event.component, field, value }, script: script.name },
-            )
-          }
-          if (Object.hasOwn(result, 'through')) {
-            const after = componentOf(model, event.component) ?? current
-            for (const write of throughWrites(scopeOf(), script, definition, after, result.through)) {
-              apply(write)
-            }
-          }
+          writeResult(session, result, script, event.component, current, definition)
           return undefined
         } catch (error) {
           const write = referenceWriteOf(error)
@@ -371,13 +343,14 @@ export const createUpdateSubsystem = (options: UpdateOptions): ModelSubsystem<Up
         }
       })
       if (fault !== undefined) {
-        return { model: start, writes: [], fault }
+        return { model: start, writes: [], marks: [], fault }
       }
     }
-    return { model, writes }
+    return { model: session.model, writes: session.writes, marks }
   }
 
-  const refusal = (message: string) => new InputRefusedError([{ message }])
+  const refusal = (message: string, path?: readonly string[]) =>
+    new InputRefusedError([path === undefined ? { message } : { message, path: [...path] }])
   const notLoaded = (version: number) => `The version ${version} of the scripts is not loaded in this process.`
   const otherCode = (version: number) =>
     `The version ${version} of the scripts in this process is not the version of the record.`
@@ -451,13 +424,13 @@ export const createUpdateSubsystem = (options: UpdateOptions): ModelSubsystem<Up
       }
     }
     const started = sameList(result.started, part.started) ? part.started : result.started
-    return { ...part, started, fault: null, missed: null, writes: handled.writes }
+    return { ...part, started, fault: null, missed: null, writes: handled.writes, marks: handled.marks }
   }
 
-  /** `update/send`: runs the handler of a custom name for one component. */
+  /** `update/send`: runs the handler of a custom name for one component, or marks it as a task. */
   const send = (part: UpdatePart, input: RecordedInput, context: ApplyContext, view: View): UpdatePart => {
     const model = context.read()[store.id] as Model
-    const event = sendEvent(input.payload, model, part.begun, view.scripts)
+    const event = sendEvent(input.payload, model, part.begun, view.scripts, tasksOf(context))
     const handled = runHandlers([event], model, input, context, undefined, view)
     if (handled.fault) {
       const live = liveComponents(model)
@@ -468,7 +441,70 @@ export const createUpdateSubsystem = (options: UpdateOptions): ModelSubsystem<Up
         writes: [],
       }
     }
-    return part.writes.length === 0 && handled.writes.length === 0 ? part : { ...part, writes: handled.writes }
+    if (part.writes.length === 0 && handled.writes.length === 0 && handled.marks.length === 0) {
+      return part
+    }
+    return { ...part, writes: handled.writes, marks: handled.marks }
+  }
+
+  /** `tasks/result`: applies the result of a task as the writes of one input. Gives the outcome in `taskResult`. */
+  const taskResult = (part: UpdatePart, input: RecordedInput, context: ApplyContext, view: View): UpdatePart => {
+    const payload = input.payload
+    if (!isRecord(payload) || typeof payload.component !== 'string') {
+      throw refusal('The payload of tasks/result has no string component.', ['payload', 'component'])
+    }
+    if (typeof payload.seq !== 'number') {
+      throw refusal('The payload of tasks/result has no number seq.', ['payload', 'seq'])
+    }
+    const { component, seq } = payload as { component: Id; seq: number }
+    const { result, error } = payload as { result?: unknown; error?: unknown }
+    if (error !== undefined && typeof error !== 'string') {
+      throw refusal('The payload of tasks/result has an error that is not a string.', ['payload', 'error'])
+    }
+    if (result !== undefined && (!isRecord(result) || Array.isArray(result))) {
+      throw refusal('The payload of tasks/result has a result that is not an object.', ['payload', 'result'])
+    }
+    const entry = tasksOf(context)[component] as TaskEntry | undefined
+    if (entry?.status !== 'working' || entry.seq !== seq) {
+      throw refusal(`The component ${component} has no working task with the sequence number ${seq}.`, ['payload'])
+    }
+    const done = (outcome: string | null, writes: StoreWrite[] = []): UpdatePart => ({
+      ...part,
+      writes,
+      marks: NO_MARKS,
+      taskResult: { seq, component, error: outcome },
+    })
+    if (part.fault !== null) {
+      return done(holdMessage(part.fault))
+    }
+    if (error !== undefined) {
+      return done(error)
+    }
+    if (result === undefined) {
+      return done(null)
+    }
+    const model = context.read()[store.id] as Model
+    const current = componentOf(model, component)
+    const script = current === undefined ? undefined : view.scripts.get(current.type)
+    if (current === undefined || script === undefined) {
+      return done(
+        current === undefined ?
+          `The component ${component} is not in the model.`
+        : `The component type ${current.type} has no script.`,
+      )
+    }
+    const definition = model.definitions.find((candidate) => candidate.id === current.type) ?? {
+      id: current.type,
+      label: current.type,
+      fields: [],
+    }
+    const session = createWriteSession({ store, stores, targets, start: model, input, context })
+    try {
+      writeResult(session, result, script, component, current, definition)
+    } catch (problem) {
+      return done(errorText(problem))
+    }
+    return done(null, session.writes)
   }
 
   /** Checks the payload of `update/reload`. Gives the new set and the names of the changed scripts. */
@@ -573,7 +609,7 @@ export const createUpdateSubsystem = (options: UpdateOptions): ModelSubsystem<Up
         writes: [],
       }
     }
-    return { ...base, writes: handled.writes }
+    return { ...base, writes: handled.writes, marks: handled.marks }
   }
 
   /** `update/reload-failed`: no handler runs, and the code stays. */
@@ -583,6 +619,91 @@ export const createUpdateSubsystem = (options: UpdateOptions): ModelSubsystem<Up
       throw refusal('The payload of update/reload-failed has no string message.')
     }
     return { ...part, reloadError: { message: payload.message, seq: input.seq }, writes: [] }
+  }
+
+  const applyInput = (part: UpdatePart, input: RecordedInput, context: ApplyContext): UpdatePart => {
+    const current = library.get(part.version)
+    if (current === undefined) {
+      throw refusal(notLoaded(part.version))
+    }
+    if (current.digest !== part.digest) {
+      throw refusal(otherCode(part.version))
+    }
+    const view = viewOf(part.version, current)
+    const { propMapOf } = view
+    const held = part.fault
+    if (input.type === TASKS_RESULT) {
+      return taskResult(part, input, context, view)
+    }
+    if (input.type === SET_RUNNING || input.type === UPDATE_RESUME) {
+      const resumes = input.type === UPDATE_RESUME || (isRecord(input.payload) && input.payload.running === true)
+      if (held !== null && resumes) {
+        return clear(part, input, context, view)
+      }
+      return part.writes.length === 0 ? part : { ...part, writes: [] }
+    }
+    if (held !== null) {
+      if (input.type === UPDATE_RELOAD) {
+        return holdReload(part, current, input, context)
+      }
+      if (input.type === UPDATE_RELOAD_FAILED) {
+        return reloadFailed(part, input)
+      }
+      return hold(part, held, input, context, view)
+    }
+    if (input.type === UPDATE_RELOAD) {
+      return reload(part, current, input, context)
+    }
+    if (input.type === UPDATE_RELOAD_FAILED) {
+      return reloadFailed(part, input)
+    }
+    if (input.type === UPDATE_SEND) {
+      return send(part, input, context, view)
+    }
+    const tick = input.type === TICK ? readTick(input, context) : undefined
+    const before = context.read()[store.id] as Model
+    const isStoreInput = storeTypes.has(input.type)
+    const after = isStoreInput ? store.apply(before, input, context) : before
+    const begun = part.begun || input.type === UPDATE_START
+    const retyped = retypedComponents(before, after)
+    const live = liveComponents(before)
+    const changed = isStoreInput ? changedProps(before, after, propMapOf) : {}
+    const result = eventsOf({
+      begun,
+      started: part.started,
+      live,
+      model: after,
+      changed,
+      tick: tick !== undefined,
+      retyped,
+    })
+    const handled = runHandlers(result.events, after, input, context, tick, view)
+    if (handled.fault) {
+      const liveIds = after.entities
+        .flatMap((entity) => entity.components)
+        .map((component) => component.id)
+        .filter((id) => part.started.includes(id) && live.has(id) && !retyped.has(id))
+      const missedChanged: Record<Id, readonly string[]> = {}
+      for (const id of liveIds) {
+        const names = changed[id] as readonly string[] | undefined
+        if (names !== undefined) {
+          missedChanged[id] = names
+        }
+      }
+      return {
+        ...part,
+        started: part.started.filter((id) => !retyped.has(id)),
+        fault: { ...handled.fault, seq: input.seq },
+        missed: { live: liveIds, changed: missedChanged, reloaded: [], corrected: [] },
+        writes: [],
+      }
+    }
+    const { writes } = handled
+    const started = sameList(result.started, part.started) ? part.started : result.started
+    if (begun === part.begun && started === part.started && writes.length === 0 && handled.marks.length === 0) {
+      return part.writes.length === 0 ? part : { ...part, writes: [] }
+    }
+    return { ...part, begun, started, writes, marks: handled.marks }
   }
 
   const update: ModelSubsystem<UpdatePart> = {
@@ -597,87 +718,17 @@ export const createUpdateSubsystem = (options: UpdateOptions): ModelSubsystem<Up
       version: 1,
       digest: (library.get(1) as ScriptSet).digest,
       reloadError: null,
+      marks: NO_MARKS,
+      taskResult: null,
     },
     apply: (part, input, context) => {
-      const current = library.get(part.version)
-      if (current === undefined) {
-        throw refusal(notLoaded(part.version))
+      const next = applyInput(part, input, context)
+      const staleMarks = next.marks === part.marks && part.marks.length > 0
+      const staleResult = next.taskResult !== null && next.taskResult === part.taskResult
+      if (!staleMarks && !staleResult) {
+        return next
       }
-      if (current.digest !== part.digest) {
-        throw refusal(otherCode(part.version))
-      }
-      const view = viewOf(part.version, current)
-      const { propMapOf } = view
-      const held = part.fault
-      if (input.type === SET_RUNNING || input.type === UPDATE_RESUME) {
-        const resumes = input.type === UPDATE_RESUME || (isRecord(input.payload) && input.payload.running === true)
-        if (held !== null && resumes) {
-          return clear(part, input, context, view)
-        }
-        return part.writes.length === 0 ? part : { ...part, writes: [] }
-      }
-      if (held !== null) {
-        if (input.type === UPDATE_RELOAD) {
-          return holdReload(part, current, input, context)
-        }
-        if (input.type === UPDATE_RELOAD_FAILED) {
-          return reloadFailed(part, input)
-        }
-        return hold(part, held, input, context, view)
-      }
-      if (input.type === UPDATE_RELOAD) {
-        return reload(part, current, input, context)
-      }
-      if (input.type === UPDATE_RELOAD_FAILED) {
-        return reloadFailed(part, input)
-      }
-      if (input.type === UPDATE_SEND) {
-        return send(part, input, context, view)
-      }
-      const tick = input.type === TICK ? readTick(input, context) : undefined
-      const before = context.read()[store.id] as Model
-      const isStoreInput = storeTypes.has(input.type)
-      const after = isStoreInput ? store.apply(before, input, context) : before
-      const begun = part.begun || input.type === UPDATE_START
-      const retyped = retypedComponents(before, after)
-      const live = liveComponents(before)
-      const changed = isStoreInput ? changedProps(before, after, propMapOf) : {}
-      const result = eventsOf({
-        begun,
-        started: part.started,
-        live,
-        model: after,
-        changed,
-        tick: tick !== undefined,
-        retyped,
-      })
-      const handled = runHandlers(result.events, after, input, context, tick, view)
-      if (handled.fault) {
-        const liveIds = after.entities
-          .flatMap((entity) => entity.components)
-          .map((component) => component.id)
-          .filter((id) => part.started.includes(id) && live.has(id) && !retyped.has(id))
-        const missedChanged: Record<Id, readonly string[]> = {}
-        for (const id of liveIds) {
-          const names = changed[id] as readonly string[] | undefined
-          if (names !== undefined) {
-            missedChanged[id] = names
-          }
-        }
-        return {
-          ...part,
-          started: part.started.filter((id) => !retyped.has(id)),
-          fault: { ...handled.fault, seq: input.seq },
-          missed: { live: liveIds, changed: missedChanged, reloaded: [], corrected: [] },
-          writes: [],
-        }
-      }
-      const { writes } = handled
-      const started = sameList(result.started, part.started) ? part.started : result.started
-      if (begun === part.begun && started === part.started && writes.length === 0) {
-        return part.writes.length === 0 ? part : { ...part, writes: [] }
-      }
-      return { ...part, begun, started, writes }
+      return { ...next, marks: staleMarks ? NO_MARKS : next.marks, taskResult: staleResult ? null : next.taskResult }
     },
   }
 

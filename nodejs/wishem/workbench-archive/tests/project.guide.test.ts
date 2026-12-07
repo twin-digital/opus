@@ -447,6 +447,7 @@ await test('the project of the installed workbench', async (t) => {
         'product-bytes',
         'product-code',
         'store',
+        'tasks',
         'update',
       ])
       assert.match(JSON.stringify(reader.read().store), /"Wishem"/)

@@ -1,4 +1,4 @@
-import { existsSync, realpathSync } from 'node:fs'
+import { existsSync, readFileSync, realpathSync } from 'node:fs'
 import { dirname, isAbsolute, join, sep } from 'node:path'
 import { isBelow } from './product-sources.js'
 import type { ProductSources } from './product-sources.js'
@@ -6,7 +6,8 @@ import type { ProductSources } from './product-sources.js'
 const WORKBENCH = /\/(?:nodejs\/wishem\/|node_modules\/@thrashplay\/wishem-)(?:workbench|workbench-app|command)\//
 const CONSTRUCT_MANAGER =
   /\/(?:nodejs\/wishem\/|node_modules\/@thrashplay\/wishem-)construct-manager\/(?:src|dist)\/(.+)$/
-const ALLOWED_CONSTRUCT_MANAGER = /^(?:product-construct|ids|reaper)\.(?:ts|js)$/
+const ALLOWED_CONSTRUCT_MANAGER =
+  /^(?:product-construct|ids|reaper|task-process|task-process-child|script-process|process-bytes)\.(?:ts|js)$/
 
 /** Removes the plugin mark of a module ID: a leading NUL and a query. */
 export const cleanModuleId = (id: string): string => id.replace(/^\0/, '').replace(/\?.*$/, '')
@@ -30,6 +31,32 @@ const real = (path: string): string => {
   } catch {
     return path
   }
+}
+
+const SCRIPTS_PACKAGE = /^(.*\/node_modules\/@thrashplay\/wishem-scripts)\/(.+)$/
+
+const rootEntry = (folder: string): string | undefined => {
+  try {
+    const manifest = JSON.parse(readFileSync(join(folder, 'package.json'), 'utf8')) as {
+      exports?: Record<string, { import?: { import?: unknown } } | null>
+    }
+    const entry = manifest.exports?.['.']?.import?.import
+    return typeof entry === 'string' ? entry.replace(/^\.\//, '') : undefined
+  } catch {
+    return undefined
+  }
+}
+
+/**
+ * True for the root entry of the scripts package of the builder, below the `node_modules` of the project root.
+ * A copy of the package in another `node_modules` folder is not the package of the builder.
+ */
+const isScriptsRootEntry = (path: string, root: string): boolean => {
+  const match = SCRIPTS_PACKAGE.exec(path)
+  if (match === null || !isBelow(match[1], join(root, 'node_modules'))) {
+    return false
+  }
+  return rootEntry(match[1]) === match[2]
 }
 
 /**
@@ -62,7 +89,7 @@ export interface ProjectModuleOptions {
 
 /**
  * Gives the first module ID whose real path is below `<root>/product`, `<root>/workbench`, or `<root>/node_modules/.pnpm`
- * and that is not a script, a file of the views folder, or (not for the page bundle) a file of a product package.
+ * and that is not a script, the root entry of `@thrashplay/wishem-scripts`, a file of the views folder, or (not for the page bundle) a file of a product package.
  * For the page bundle, also gives an absolute ID that is below neither the project nor Wishem.
  */
 export const findProjectModule = (
@@ -84,6 +111,9 @@ export const findProjectModule = (
       return true
     }
     if (!guarded.some((folder) => isBelow(path, folder))) {
+      return false
+    }
+    if (isScriptsRootEntry(path, sources.root)) {
       return false
     }
     if (isBelow(path, sources.scripts) || (views !== undefined && isBelow(path, views))) {

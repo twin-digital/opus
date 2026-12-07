@@ -1,6 +1,6 @@
 import type { ByteIndexPart, Model } from '@thrashplay/wishem-core'
 import type { InputProblem, RecordedInput, SubmitResult } from '@thrashplay/wishem-hub'
-import type { ReloadResult, UpdatePart } from '@thrashplay/wishem-update'
+import type { ReloadResult, TasksPart, UpdatePart } from '@thrashplay/wishem-update'
 
 /** One scan of the scripts folder. */
 export interface HostScan {
@@ -16,6 +16,8 @@ export interface HostScan {
 export interface HostState {
   store: Model
   time?: unknown
+  /** The part `tasks`, when the hub has it. */
+  tasks?: TasksPart
   /** The part of the byte index, when the update subsystem has `byteIndex`. */
   bytes?: ByteIndexPart
   /** The model of the store `product`, when the host has the target `product` and the hub has the part. */

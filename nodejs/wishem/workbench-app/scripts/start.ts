@@ -62,7 +62,10 @@ import {
   type PnpmRun,
 } from '@thrashplay/wishem-host-nodejs'
 import { createSecretStore, SecretStoreError, secretStoreFile } from '@thrashplay/wishem-host-nodejs/secret-store'
-import { createWritesStore } from '@thrashplay/wishem-update'
+import { createByteStore } from '@thrashplay/wishem-host-nodejs/byte-store'
+import type { StoredBytes } from '@thrashplay/wishem-host-nodejs'
+import type { TaskBytes } from '@thrashplay/wishem-scripts'
+import { createTasks, createWritesStore } from '@thrashplay/wishem-update'
 import { describeCounts, formatProblem } from '@thrashplay/wishem-host-nodejs/format'
 import type { ByteIndexPart } from '@thrashplay/wishem-core'
 import type { Hub } from '@thrashplay/wishem-hub'
@@ -483,6 +486,30 @@ const digestOf = (hub: Hub) => {
 
 const errorMessage = (error: unknown) => (error instanceof Error ? error.message : String(error))
 
+/** The byte services of a task: a put goes to each store of the construct, and a get reads the stores in order. */
+const taskBytesOf = (stores: readonly StoredBytes[]): TaskBytes => ({
+  put: async (data, mediaType) => {
+    let hash = ''
+    for (const store of stores) {
+      const result = await store.put(data, { mediaType })
+      if (!result.ok) {
+        throw new Error(result.problems.map((problem) => problem.message).join(' ') || result.reason)
+      }
+      hash = result.hash
+    }
+    return hash
+  },
+  get: async (hash) => {
+    for (const store of stores) {
+      const bytes = await store.read(hash)
+      if (bytes !== undefined) {
+        return bytes
+      }
+    }
+    return undefined
+  },
+})
+
 const isPortInUse = (error: unknown) =>
   error instanceof Error &&
   ((error as { code?: string }).code === 'EADDRINUSE' || error.message.includes('already in use'))
@@ -814,6 +841,7 @@ export const startWorkbench = async (options: WorkbenchOptions = {}): Promise<Wo
         folder: resolve(scripts),
         ...(hostLinks === undefined ? {} : { links: hostLinks }),
         byteIndex: 'bytes',
+        taskBytes: () => taskBytes,
         ...(product === undefined ? {} : { targets: [PRODUCT_ID] }),
         ...(callTimeoutMs === undefined ? {} : { callTimeoutMs }),
         ...(startTimeoutMs === undefined ? {} : { startTimeoutMs }),
@@ -829,6 +857,10 @@ export const startWorkbench = async (options: WorkbenchOptions = {}): Promise<Wo
     log(`wishem: workbench scripts run in the process ${String(host.pid)}`)
   }
   const scriptHost = host
+  let resolveTaskBytes: (bytes: TaskBytes) => void = () => undefined
+  const taskBytes = new Promise<TaskBytes>((resolve) => {
+    resolveTaskBytes = resolve
+  })
   let attached: AttachedScriptHost | undefined
   const closeScripts = async () => {
     attached?.close()
@@ -881,7 +913,11 @@ export const startWorkbench = async (options: WorkbenchOptions = {}): Promise<Wo
       code: { store: storeCode, ...(productCode === undefined ? {} : { product: productCode }) },
       ...(options.onCodeSync === undefined ? {} : { onCodeSync: options.onCodeSync }),
       ...(options.holdCodeWrite === undefined ? {} : { holdCodeWrite: options.holdCodeWrite }),
-      subsystems: product === undefined ? [createWishList()] : [createConstructList(), createWishList()],
+      subsystems: [
+        ...(product === undefined ? [] : [createConstructList()]),
+        createWishList(),
+        ...(scriptHost === undefined ? [] : [createTasks({ inputs: scriptHost.update.inputs })]),
+      ],
       ...(options.onStorageIdle === undefined ? {} : { onStorageIdle: options.onStorageIdle }),
       ...(options.onAssetScan === undefined ? {} : { onAssetScan: options.onAssetScan }),
       ...(options.onAssetWrite === undefined ? {} : { onAssetWrite: options.onAssetWrite }),
@@ -915,6 +951,8 @@ export const startWorkbench = async (options: WorkbenchOptions = {}): Promise<Wo
     throw error
   }
 
+  resolveTaskBytes(taskBytesOf(Object.values(construct.bytes)))
+
   if (product !== undefined) {
     log(`wishem: product: ${describeCounts(construct.hub.read()[PRODUCT_ID] as Model)}`)
   }
@@ -930,6 +968,7 @@ export const startWorkbench = async (options: WorkbenchOptions = {}): Promise<Wo
             productScripts,
             ...(productLinks === undefined ? {} : { links: productLinks }),
             readBytes: (hash) => construct.bytes.product.read(hash),
+            writeBytes: (data) => createByteStore({ folder: product }).write(data),
           }),
           log,
         })

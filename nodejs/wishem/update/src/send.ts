@@ -1,7 +1,8 @@
 import { enabledComponents, type Id, type Model } from '@thrashplay/wishem-core'
 import { InputRefusedError } from '@thrashplay/wishem-hub'
-import { isCustomEventName, type LoadedScript, type SendPayload } from '@thrashplay/wishem-scripts'
+import { isCustomEventName, isTask, type LoadedScript, type SendPayload } from '@thrashplay/wishem-scripts'
 import type { ComponentEvent } from './events.js'
+import type { TaskEntry, TasksPart } from './part.js'
 
 const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null
 
@@ -14,6 +15,7 @@ export const sendEvent = (
   model: Model,
   begun: boolean,
   scripts: ReadonlyMap<Id, LoadedScript>,
+  tasks: TasksPart = {},
 ): ComponentEvent => {
   if (!isRecord(payload)) {
     throw refuse('The payload of update/send has no object.', ['payload'])
@@ -45,6 +47,9 @@ export const sendEvent = (
   }
   if (!Object.hasOwn(script.handlers, name)) {
     throw refuse(`The script ${script.name} has no handler "${name}".`, ['payload', 'name'])
+  }
+  if (isTask(script.handlers[name]) && (tasks[id] as TaskEntry | undefined)?.status === 'working') {
+    throw refuse(`The task of the component ${id} is working.`, ['payload', 'component'])
   }
   // The runner reads the handler by this key.
   return { event: name as ComponentEvent['event'], entity: entity.id, component: id, componentType: component.type }

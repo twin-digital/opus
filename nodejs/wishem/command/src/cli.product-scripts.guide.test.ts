@@ -1,6 +1,6 @@
 // Runs the scenarios of the product scripts of `wishem start` with the command as a child process.
 import { spawn, type ChildProcess } from 'node:child_process'
-import { cpSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs'
+import { cpSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
@@ -307,6 +307,37 @@ describe('the command loads the product scripts', () => {
     expect(countAndTicks(play2).count).toBe(base)
     await advance(command, play2, base)
     expect(countAndTicks(play2).count).toBe(base + 10)
+  })
+
+  it('lets a product task put bytes into the folder of the product', { timeout: 60000 }, async () => {
+    writeCount(
+      [
+        "'time/advance': Object.assign(",
+        '  async (_props, { bytes }) => {',
+        '    try {',
+        "      await bytes.put(new Uint8Array([1, 2, 3]), 'application/octet-stream')",
+        '      return { count: 100 }',
+        '    } catch {',
+        '      return { count: 7 }',
+        '    }',
+        '  },',
+        "  { [Symbol.for('wishem.task')]: { timeLimit: 30 } },",
+        ')',
+      ].join('\n'),
+    )
+    const { run, address } = await started()
+    const command = await connect(address, 'guide-command')
+    const first = await startPlay(run, command, false)
+    const play = await connect(first.address, 'guide-play')
+    const input = { type: 'time/advance', payload: { ms: 50 } }
+    expect(await command.port.submit(constructInputs.send('play', input as never))).toMatchObject({ ok: true })
+    await until(
+      () => [7, 100].includes(countAndTicks(play).count),
+      () => JSON.stringify(play.port.read().store) + run.output(),
+      30000,
+    )
+    expect(countAndTicks(play).count).toBe(100)
+    expect(readdirSync(path.join(product, '.wishem', 'blobs'))).toHaveLength(1)
   })
 
   it('runs no script when no product scripts are given', { timeout: 60000 }, async () => {

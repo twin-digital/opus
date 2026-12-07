@@ -1,0 +1,15 @@
+{
+  "id": "ct_5a1d3c70-8b2e-4f49-a6d1-0e7c9b2f4a18",
+  "label": "Image",
+  "fields": [
+    { "id": "fld_1b2c3d4e-5f60-4718-8293-a4b5c6d7e8f9", "label": "url", "type": "string" },
+    { "id": "fld_2c3d4e5f-6071-4829-93a4-b5c6d7e8f9a0", "label": "key", "type": "string" },
+    {
+      "id": "fld_3d4e5f60-7182-493a-a4b5-c6d7e8f9a0b1",
+      "label": "picture",
+      "type": "bytes",
+      "accept": ["application/octet-stream", "image/png"]
+    },
+    { "id": "fld_4e5f6071-8293-4a4b-85c6-d7e8f9a0b1c2", "label": "note", "type": "string" }
+  ]
+}

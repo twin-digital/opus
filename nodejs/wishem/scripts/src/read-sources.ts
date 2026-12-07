@@ -10,6 +10,7 @@ import { packageFolderOf, sidePackageFolders } from './packages.js'
 import { inScript } from './script-errors.js'
 import { SIDECAR_SUFFIX } from './suffixes.js'
 import { ScriptError, type ScriptScope, type ScriptSource } from './types.js'
+import { registerScriptsImportHook } from './scripts-import-hook.js'
 import { registerVersionHook } from './version-hook.js'
 
 const readSidecar = async (folder: string, file: string): Promise<unknown> => {
@@ -99,6 +100,7 @@ export const readScriptSources = async (
 ): Promise<ScriptSource[]> => {
   const token = options.token ?? nextLoadToken()
   registerVersionHook()
+  registerScriptsImportHook()
   let names: string[]
   try {
     names = await readdir(folder)
