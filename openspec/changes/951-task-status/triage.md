@@ -2,3 +2,14 @@ T1-M1 | M | held-fault and pending-promotion scenarios have no running test | fi
 T1-M2 | M | update README omits empty script of restored entry | fixed | text-only fix, README line 191
 T1-M3 | M | no test of outOfDate of existing target at cycle | fixed | test added, fails on the mutant (integration review M1)
 T1-M4 | M | doc comment of TaskEntry.event omits restored entry | fixed | text-only fix (integration review M2)
+T2-I1 | I | no test of the storage close in stop and failed starts | fixed | new test file, re-reviewed
+T2-M1 | M | no test fails when close keeps the listener | fixed | test changed, re-reviewed
+T2-M2 | M | no test that a large file is not read | fixed | test added, re-reviewed
+T2-M3 | M | no test of the order of the component IDs | fixed | test added, re-reviewed
+T2-M4 | M | no test of the problems in the refusal line | fixed | test added, re-reviewed
+T2-M5 | M | unreadable tasks.json is ignored and later replaced | escalated | design choice for the lead
+T2-M6 | M | write follows a symbolic link at tasks.json.tmp | fixed | rm and flag wx, test added
+T2-M7 | M | README wrong for a file that is not valid | fixed | text corrected
+T2-M8 | M | guide test limit comment counts too few inputs | fixed | comment, tasks.md, and a limit corrected
+T2-M9 | M | close test comment false and no margin | fixed | limits corrected, re-reviewed
+T2-M10 | M | three one-line doc comments | fixed | multi-line comments

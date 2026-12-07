@@ -52,3 +52,7 @@ Sublead apply1. Branch 951-task-status. Plan head 6ef93b01; merge of origin/main
 - Ruling: R1 (T2): in the running workbench a hello with `task-storage` gets `id-in-use`; tasks.md 2.3 and the design say so. No code change.
 - Ruling: R2 (T2): the fixture `tasks-status/` has the field `prompt` that `generate` sends; the design says so.
 - Ruling: R3 (T2): `onWrite` can return a promise, and the limits of the guide test are 220 s (timeout 240 s).
+- T2: review (0 C, 1 I, 8 M), fix 77de7752, re-review (2 new M), fix a3faeb71, re-review (0). T2 done (triage.md).
+- T2-M8: the guide test has 10 inputs and a limit of 5 s for the fake service; the sum is 235 s (timeout 240 s). tasks.md 2.3 says so (R3 gave 8 inputs and 220 s).
+- STOP after T2 (design choice, T2-M5): a read error of `.wishem/tasks.json` other than "no file" gives the "is not valid" line, and the next change replaces the file. D7 names no such case. The lead decides.
+- Next: T3. `origin/main` has a0d975d2 (#1394), not merged.
