@@ -35,7 +35,7 @@ State of `main` (b3266374):
 ### D2: The line, the text, and the header
 
 - The line is `LongListLine` with `id` from `useId()`, `count={items.length}`, `shown={shown.length}`, `open={showAll}`, and `label='assets'`. Names: `Show all 23 assets`, `Show the last 8 assets`.
-- Place: after `controls` and directly above the `<ul>`, so the line is where the hidden assets would be. The button does not move when it is activated.
+- Place: The line is in a `<div className='px-4 py-1'>` after `controls` and directly above the `<ul>`. The line is where the hidden assets would be. The button does not move when it is activated.
 - The `<ul>` gets `id={`${id}-items`}`, and `aria-describedby={`${id}-shown`}` when the line shows.
 - The header keeps `items.length`, the number of all assets. Alternative: the number of shown items. Rejected: the header is the size of the model, and the count text gives the shown number.
 
@@ -49,7 +49,7 @@ The section has no button `Clear`. When `onFocusLost` of the line runs, the list
 
 ### D5: The test of the import counts by the header
 
-`tests/import-support.ts` gets `assetCount(page)`: the number in the second `span` of `[data-assets-header]`, or 0 when the header is absent. `import.guide.spec.ts` and `import-files.guide.spec.ts` use it in place of the count of `[data-asset-uses]`. `itemOf` of `import.guide.spec.ts` stays: a new asset is last, so it shows. `asset-list.limit.guide.spec.ts` scopes `countText` to the row `outputs`, because the assets section also shows a count text while that test runs (`8 of 23 shown`).
+`tests/import-support.ts` gets `assetCount(page)`: the number in the second `span` of `[data-assets-header]`, or 0 when the header is absent. `import.guide.spec.ts` and `import-files.guide.spec.ts` use it in place of the count of `[data-asset-uses]`. `tests/import-support.ts` also gets `showAllAssets(page)`: it clicks `Show all <n> assets` when the button is present, with its own `WAIT` limit. `import.guide.spec.ts` calls it after each `openPage` and before each `itemOf` of the start asset. `itemOf` of a new asset needs nothing; `itemOf` of the start asset calls `showAllAssets` first, because `import-files.guide.spec.ts` leaves more than 8 assets. `asset-list.limit.guide.spec.ts` scopes `countText` to the row `outputs`, because the assets section also shows a count text while that test runs (`8 of 23 shown`).
 
 ### D6: The specimens
 
@@ -116,6 +116,7 @@ No change is breaking. No package, process, relationship, or import between pack
 
 - Unit tests (`AssetList.test.tsx`, new `describe('a long list')`): 0, 8, 9, and 20 items; the header number; the order of the shown items (the last 8); `aria-expanded`, `aria-controls`, `aria-describedby`, and the names `Show all 20 assets` and `Show the last 8 assets`; `initialShowAll`; the state kept at 20 to 21 items; the reset at 3 then 20 items; the focus after Enter; the focus to the first enabled button of `controls` when the button goes away (rerender with 3 items); the focus to the root with no `controls` and with a disabled button only. `ProductPanel.test.tsx`: a change of `source` and back shows the last 8 again.
 - Playwright: the new file `tests/assets-section.limit.guide.spec.ts` (project `asset-list`, server `--asset-list`, port 4202). Add it to the `testMatch` list of the project. No new port and no new e2e mode. The test rewinds, in a `finally`, to the sequence number before its first input, and closes its link client in the same `finally`. The asset IDs of the test differ from the IDs of `asset-list.limit.guide.spec.ts`.
+- Import tests: `tests/import-support.ts` gets `showAllAssets(page)` (D5). It clicks `Show all <n> assets` when the button is present, with its own `WAIT` limit. `import.guide.spec.ts` calls it after each `openPage` and before each `itemOf` of the start asset.
 - Limits: the file uses `WAIT = 4_000` as `asset-list.limit.guide.spec.ts` (at least 3 times the expected 1 s), each wait has its own limit, and `test.setTimeout` is the sum of the limits plus 20 %, written in a comment. The rewind targets a state with 3 assets against 24 at the time of the rewind. No test sends an event during a start, so no hold point is necessary.
 - Five runs: the implementer runs the new file and each changed import file 5 times, 3 plain and 2 with `under-load.mjs`, and reports each result line. Run with Node.js 24 (`/usr/bin/env node`). Break the code once (for example `LIST_LIMIT = 9`), show the failing run of the new file, and restore it.
 
