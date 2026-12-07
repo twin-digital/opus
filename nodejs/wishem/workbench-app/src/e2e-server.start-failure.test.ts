@@ -22,7 +22,7 @@ const run = (args: string[]) =>
   })
 
 describe('e2e-server with a start that fails', () => {
-  it.each(['list', 'write-tools', 'agent-ring', 'packages', 'agent-packages', 'asset-list'])(
+  it.each(['list', 'write-tools', 'agent-ring', 'packages', 'agent-packages', 'asset-list', 'tasks'])(
     'leaves no new folder of --%s when the workbench does not start',
     { timeout: TEST_MS },
     (mode) => {

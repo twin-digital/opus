@@ -63,6 +63,7 @@ const Generator = ({ prompt, image, wishem }: GeneratorProps) => (
     >
       Generate
     </Button>
+    {/* eslint-disable-next-line @typescript-eslint/unbound-method -- a tool is a plain function */}
     <TaskStatus task={wishem.task} onStop={wishem.stopTask} />
   </div>
 )

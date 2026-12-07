@@ -62,6 +62,9 @@ const SECRETS_URL = 'http://127.0.0.1:4206'
 // The workbench with the fixture of project views (`--project-views`).
 const PROJECT_VIEWS_URL = 'http://127.0.0.1:4207'
 
+// The workbench with the fixture of the status of a task (`--tasks`). Each spec of the project starts its own server.
+const TASKS_URL = 'http://127.0.0.1:4208'
+
 const server = (command: string, url: string, timeout?: number) => ({
   name: command.replace(/^node scripts\/e2e-server\.ts\s*(--)?/, '') || 'workbench',
   command,
@@ -342,6 +345,15 @@ export default defineConfig({
       use: {
         ...devices['Desktop Chrome'],
         baseURL: PROJECT_VIEWS_URL,
+        connectOptions: { wsEndpoint, exposeNetwork: '<loopback>' },
+      },
+    },
+    {
+      name: 'tasks',
+      testMatch: 'tasks.*.guide.spec.ts',
+      use: {
+        ...devices['Desktop Chrome'],
+        baseURL: TASKS_URL,
         connectOptions: { wsEndpoint, exposeNetwork: '<loopback>' },
       },
     },

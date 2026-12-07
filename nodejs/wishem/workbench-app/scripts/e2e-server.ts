@@ -1,5 +1,5 @@
 // Starts the workbench for the browser tests, on a copy of the model folder in `.e2e-model/`.
-// Usage: node e2e-server.ts [--product | --run | --list | --refs | --refs-write | --scripts | --stage-send | --bytes | --import | --agent-ring | --write-tools | --wish-box | --type-panel | --asset-list | --image-list | --stage-fit | --packages | --agent-packages | --secrets | --project-views] [--port <number>] [--model-copy <folder>]
+// Usage: node e2e-server.ts [--product | --run | --list | --refs | --refs-write | --scripts | --stage-send | --bytes | --import | --agent-ring | --write-tools | --wish-box | --type-panel | --asset-list | --image-list | --stage-fit | --packages | --agent-packages | --secrets | --project-views | --tasks] [--port <number>] [--model-copy <folder>] [--tasks-root <folder>]
 // With `--product`, the workbench mounts a copy of the sample product from `.e2e-product/`, and its model is in
 // `.e2e-product-model/`.
 // With `--list`, the workbench mounts a copy of the fixture product `tests/fixtures/list-product` (a deck of cards) from
@@ -69,6 +69,11 @@
 // With `--project-views`, the workbench model is the fixture `tests/fixtures/project-views/model` in
 // `.e2e-project-views-model/`, and the project views are the fixture `views` in `.e2e-project-views-views/`. Each start
 // removes both folders and makes them again. No scripts run. `.e2e-project-views-wb-views/` stays empty. Port 4207.
+// With `--tasks`, the workbench runs the project of the fixture `tests/fixtures/tasks-status` (a workbench and a product
+// with their models, scripts, and views) in the folder of `--tasks-root`, or in a new folder `.e2e-tasks-<id>/`. The
+// server copies each file of the fixture that the folder does not have, so a start with the same folder keeps its state.
+// The server does not remove the folder of `--tasks-root`. `playwright.config.ts` starts no server of this mode: each
+// spec starts its own. Port 4208.
 // Each mode has its own secret store in a new folder `.e2e-<mode>-secrets-<id>/`.
 // Each mode has its own Vite cache in a new folder `.e2e-<mode>-vite-cache-<id>/`.
 // A folder with `<id>` in its name is new for each start. The server removes it when it ends, also when the start fails
@@ -80,7 +85,7 @@
 // in `.e2e-scripts-model/`.
 // Each server has its own empty folder of workbench views in `.e2e-<mode>-wb-views/` (the page draws the built-in views
 // of `src/views/` itself), made new at each start, with the mode `base`,
-// `product`, `list`, `refs`, `refs-write`, `scripts`, `stage`, `bytes`, `import`, `agent-ring`, `write-tools`, `wish-box`, `type-panel`, `stage-fit`, `asset-list`, `image-list`, `packages`, `agent-packages`, `secrets`, `project-views`, or `run`.
+// `product`, `list`, `refs`, `refs-write`, `scripts`, `stage`, `bytes`, `import`, `agent-ring`, `write-tools`, `wish-box`, `type-panel`, `stage-fit`, `asset-list`, `image-list`, `packages`, `agent-packages`, `secrets`, `project-views`, `tasks`, or `run`.
 // With `--stage-send`, the workbench mounts a copy of the sample product from `.e2e-stage-product/`, with the scripts
 // and the views of the sample product copied to `.e2e-stage-scripts/` and `.e2e-stage-views/`, and the fixture files of
 // `tests/fixtures/stage-send/` (a handler `reset` and a view with a button) copied over `Count.ts` and `Count.tsx`. Its
@@ -118,6 +123,8 @@ const { values } = parseArgs({
     'agent-packages': { type: 'boolean' },
     secrets: { type: 'boolean' },
     'project-views': { type: 'boolean' },
+    tasks: { type: 'boolean' },
+    'tasks-root': { type: 'string' },
     port: { type: 'string' },
     'model-copy': { type: 'string' },
   },
@@ -137,6 +144,7 @@ const withPackages = values.packages === true
 const withAgentPackages = values['agent-packages'] === true
 const withSecrets = values.secrets === true
 const withProjectViews = values['project-views'] === true
+const withTasks = values.tasks === true
 /** The modes with the fake install of the packages. */
 const withPackageProject = withPackages || withAgentPackages
 /** The modes that run the adapter of the wish box with its routes. */
@@ -165,6 +173,7 @@ const withProduct =
 /** The port of the page. `playwright.config.ts` uses the same numbers. */
 const PAGE_PORT =
   values.port !== undefined ? Number(values.port)
+  : withTasks ? 4208
   : withProjectViews ? 4207
   : withSecrets ? 4206
   : withImageList ? 4205
@@ -209,6 +218,19 @@ process.on('exit', () => {
 const owned = (folder: string) => {
   newFolders.push(folder)
   return folder
+}
+// The folder of the project of `--tasks`, with the folders of its two sides.
+const tasksRoot =
+  !withTasks ? ''
+  : values['tasks-root'] !== undefined ? resolve(values['tasks-root'])
+  : owned(await mkdtemp(resolve(root, '.e2e-tasks-')))
+const tasksFolders = {
+  model: resolve(tasksRoot, 'workbench', 'model'),
+  scripts: resolve(tasksRoot, 'workbench', 'scripts'),
+  views: resolve(tasksRoot, 'workbench', 'views'),
+  product: resolve(tasksRoot, 'product', 'model'),
+  productScripts: resolve(tasksRoot, 'product', 'scripts'),
+  productViews: resolve(tasksRoot, 'product', 'views'),
 }
 const wishBoxFolders = {
   model: withWishBox ? owned(await mkdtemp(resolve(root, '.e2e-wish-box-model-'))) : '',
@@ -259,6 +281,7 @@ const adapterFolders =
 const copy = resolve(
   root,
   values['model-copy'] !== undefined ? resolve(values['model-copy'])
+  : withTasks ? tasksFolders.model
   : withPackageProject ? projectFolders.model
   : withProjectViews ? '.e2e-project-views-model'
   : withSecrets ? '.e2e-secrets-model'
@@ -328,7 +351,8 @@ const scriptsCopy = resolve(
 )
 // The views of the workbench: an empty folder for each mode, so that no rewind writes a file of `src/views/`.
 const modeName =
-  withAgentPackages ? 'agent-packages'
+  withTasks ? 'tasks'
+  : withAgentPackages ? 'agent-packages'
   : withProjectViews ? 'project-views'
   : withSecrets ? 'secrets'
   : withAssetList ? 'asset-list'
@@ -368,7 +392,12 @@ if (withProjectViews) {
   await rm(projectModelCopy, { recursive: true, force: true })
   await rm(projectViewsCopy, { recursive: true, force: true })
 }
-await cp(modelFolder, copy, { recursive: true })
+if (withTasks) {
+  // Keeps each file that the folder has.
+  await cp(resolve(root, 'tests', 'fixtures', 'tasks-status'), tasksRoot, { recursive: true, force: false })
+} else {
+  await cp(modelFolder, copy, { recursive: true })
+}
 await rm(workbenchViewsCopy, { recursive: true, force: true })
 await mkdir(workbenchViewsCopy, { recursive: true })
 if (withProjectViews) {
@@ -708,6 +737,15 @@ const workbench = await startWorkbench({
   product: withProduct ? productCopy : undefined,
   productScripts: withProductCode ? scriptsCopy : undefined,
   productViews: withProductCode ? viewsCopy : undefined,
+  ...(withTasks ?
+    {
+      views: tasksFolders.views,
+      scripts: tasksFolders.scripts,
+      product: tasksFolders.product,
+      productScripts: tasksFolders.productScripts,
+      productViews: tasksFolders.productViews,
+    }
+  : {}),
   port: PAGE_PORT,
   hubPort: 0,
   viewTypes: false,

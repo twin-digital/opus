@@ -13,7 +13,9 @@ export default {
     timeLimit: 20,
   }),
   generate: task<Props>(
-    async ({ service, prompt }, { signal, bytes }) => {
+    async ({ service, prompt }, context) => {
+      const { signal, bytes } = context
+      context.progress('Asking the service')
       const response = await fetch(service ?? '', {
         method: 'POST',
         signal,

@@ -4,6 +4,7 @@
 // Limits: 3 starts of 30 s (expected 8 s), 3 task waits of 10 s (2 s), 2 file waits of 10 s (1 s), the client check
 // 10 s (1 s), 2 stops of 15 s (3 s), 10 inputs of 5 s (under 1 s), and the start of the fake service 5 s (under 1 s).
 // The sum is 235 s; the test timeout is 240 s.
+// The check call: the calls 30 s (expected 8 s) and the stop 15 s (3 s). The sum is 45 s; the test timeout is 60 s.
 import { spawn, type ChildProcess } from 'node:child_process'
 import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, watch, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -18,6 +19,7 @@ import type { TasksPart, UpdatePart } from '@thrashplay/wishem-update'
 
 const fixture = join(import.meta.dirname, '..', 'tests', 'fixtures', 'tasks-status')
 const start = join(import.meta.dirname, '..', 'scripts', 'start.ts')
+const callTools = join(import.meta.dirname, '..', 'scripts', 'call-tools.ts')
 
 const C = 'c_5e6f7a8b-9c0d-4e1f-8a2b-4c5d6e7f8a9b'
 const F_SERVICE = 'fld_1a2b3c4d-5e6f-4a7b-8c9d-0e1f2a3b4c5d'
@@ -34,6 +36,8 @@ const STOP_MS = 15_000
 const INPUT_MS = 5000
 const SERVICE_MS = 5000
 const TEST_MS = 240_000
+const CALLS_MS = 30_000
+const CHECK_TEST_MS = 60_000
 
 const within = <T>(promise: Promise<T>, what: string, ms: number) =>
   new Promise<T>((resolve, reject) => {
@@ -238,6 +242,58 @@ describe('the test guide: the status of a task after a restart of the workbench'
     const sent = await hub.submit({ type: 'tasks/restore', payload: { facts: {} } })
     return { taken, sent }
   }
+
+  it(
+    'passes the code check of the view of Generator, which imports TaskStatus',
+    { timeout: CHECK_TEST_MS },
+    async () => {
+      const workbenchFolder = join(folder, 'workbench')
+      const calls = join(workbenchFolder, '..', 'calls', 'check-generator.json')
+      const [call] = JSON.parse(readFileSync(calls, 'utf8')) as { arguments: { code: string } }[]
+      expect(call.arguments.code).toBe(readFileSync(join(workbenchFolder, 'views', 'Generator.tsx'), 'utf8'))
+      const child = spawn(
+        'node',
+        [
+          callTools,
+          '--calls',
+          calls,
+          '--model',
+          join(workbenchFolder, 'model'),
+          '--no-scripts',
+          '--views',
+          join(workbenchFolder, 'views'),
+          '--no-view-types',
+          '--port',
+          '0',
+          '--hub-port',
+          '0',
+        ],
+        { stdio: ['ignore', 'pipe', 'pipe'], detached: true },
+      )
+      children.push(child)
+      let text = ''
+      const exit = new Promise<number | null>((resolve) => child.once('close', resolve))
+      const done = new Promise<void>((resolve, reject) => {
+        const onData = (chunk: Buffer) => {
+          text += chunk.toString()
+          if (text.includes('wishem: the calls are done\n')) {
+            resolve()
+          }
+        }
+        child.stdout.on('data', onData)
+        child.stderr.on('data', onData)
+        void exit.then(() => {
+          reject(new Error(`the workbench ended:\n${text}`))
+        })
+      })
+      await within(done, 'the check call', CALLS_MS)
+      expect(text.split('\n').find((line) => line.startsWith('wishem: call 1 '))).toContain(
+        'wishem: call 1 checkView: ok {"passes":true,"problems":[]',
+      )
+      process.kill(-(child.pid as number), 'SIGTERM')
+      expect(await within(exit, 'the stop of the workbench', STOP_MS)).toBe(0)
+    },
+  )
 
   it(
     'keeps the facts in the file, restores them, and ignores a file that is not valid',
