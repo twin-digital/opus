@@ -293,6 +293,31 @@ A view calls `wishem.send(name)` to send a custom event. The name has lowercase 
 
 If the workbench refuses the event, a line shows below the bar. Example: `The title is not reset. A fault of the script AppBar holds the construct.`
 
+### The status of a task
+
+A script can have a task: a handler that can take a long time, for example a request to an image service. A view reads the status of the task of its component in `wishem.task`, and it stops the task with `wishem.stopTask()`.
+
+A view of the workbench can show the status with the component `TaskStatus` of `@thrashplay/wishem-ui`:
+
+```tsx
+import { TaskStatus } from '@thrashplay/wishem-ui'
+
+;<TaskStatus task={wishem.task} onStop={wishem.stopTask} />
+```
+
+A view of your product cannot import `@thrashplay/wishem-ui`. It shows the values of `wishem.task` itself.
+
+`TaskStatus` shows one of these badges:
+
+- `Idle`: no task runs.
+- `Working`: the task runs. The text beside the badge gives the event and the progress of the task.
+- `Failed`: the task failed. The text below gives the reason. A task that you stop shows `The task was stopped.`
+- `Interrupted`: a rewind or a restart ended the task. The task does not start again by itself.
+
+The badge `Out of date` shows when a value that the last result was made from is now different. Run the task again to get a new result. When you put the old value back, the badge goes. The workbench keeps this mark after a restart, in `.wishem/tasks.json` of `workbench/model/`. A product in the stage or in a build starts with no mark.
+
+While the task works, `TaskStatus` shows `Stop`. If the workbench refuses the stop, the text `The task is not stopped.` shows with the reason.
+
 ### A click in the stage does nothing
 
 A view of your product in the stage takes only custom events and the stop of a task. A custom event is `wishem.send(name)` with a handler of the same name in the script of the component type. The stop of a task is `wishem.stopTask()`. The stage refuses each other input of a view, so the click does nothing.
