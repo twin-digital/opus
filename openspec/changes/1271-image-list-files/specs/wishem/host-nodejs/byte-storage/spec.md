@@ -26,7 +26,7 @@ For each hash of an item image of an `image-list` value (of an entity or of an a
 
 ### Requirement: The write job keeps the byte files
 
-The write job SHALL write each missing byte file from the hidden store, in one step, before `state.json`. It SHALL remove each file of `bytes/` whose name is a hash that no value of the store needs, after `state.json`. It SHALL NOT remove a file whose hash a value needs. A rewind SHALL be such an input. A file whose name is not a hash SHALL stay. A job SHALL compare its plan with the files that `bytes/` holds at that time.
+The write job SHALL write each missing byte file from the hidden store, in one step, before `state.json`. It SHALL remove each file of `bytes/` whose name before its first `.` is a hash that no value of the store needs, after `state.json`. It SHALL NOT remove a file whose hash a value needs. A rewind SHALL be such an input. A file whose name is not a hash SHALL stay, with the file `.gitattributes`. A job SHALL compare its plan with the files that `bytes/` holds at that time.
 
 #### Scenario: A value changes its hash
 
@@ -45,8 +45,17 @@ The write job SHALL write each missing byte file from the hidden store, in one s
 
 #### Scenario: A file that no value names
 
-- **WHEN** `bytes/` holds `H9.png`, which no value names, and `notes.txt`
-- **THEN** the first write job removes `H9.png`, and `notes.txt` stays
+- **WHEN** `bytes/` holds `H9.png`, which no value names, `notes.txt`, and `.gitattributes`
+- **THEN** the first write job removes `H9.png`, and `notes.txt` and `.gitattributes` stay
+
+### Requirement: The first write job removes the temporary files
+
+The first write job of a session SHALL remove each temporary file of a stopped write in `bytes/`: a name that starts with `.` and ends with `.tmp`.
+
+#### Scenario: A temporary file of a stopped write
+
+- **WHEN** `bytes/` holds `.H3.png.1a2b3c4d.tmp` when the construct starts
+- **THEN** the first write job removes it
 
 ### Requirement: A byte file with no bytes in the hidden store is not written
 
@@ -59,16 +68,55 @@ When the hidden store has no bytes for the hash of a missing byte file, the writ
 
 ### Requirement: The first write job writes the missing byte files
 
-After the start, the first write job SHALL run also when no input came, and SHALL write each missing byte file. A project whose byte files do not exist, and whose hidden store holds the bytes, SHALL get them with no input.
+After the start, the first write job SHALL run also when no input came, and SHALL write each missing byte file. A project whose byte files do not exist, and whose hidden store holds the bytes, SHALL get them with no input. The job SHALL check the bytes of each listed byte file that the start did not read, and SHALL write the file again when its bytes do not agree with its name.
 
 #### Scenario: A project with the bytes only in the hidden store
 
 - **WHEN** the model folder holds an item image `H3` and a `bytes` value of an entity `H4`, `.wishem/blobs/` holds both, `bytes/` does not exist, and the construct starts
 - **THEN** after the first write job, `bytes/H3.png` and `bytes/H4.png` hold the bytes, and `state.json` does not change
 
+#### Scenario: A byte file next to an asset file
+
+- **WHEN** `bytes/H1.png` holds the bytes of `H1`, an asset file also holds `H1`, and the construct starts
+- **THEN** the first write job writes no byte file, and `onAssetWrite` gives `bytesWritten` `[]`
+
+#### Scenario: A changed byte file next to an asset file
+
+- **WHEN** `bytes/H1.png` holds other bytes, an asset file holds `H1`, `.wishem/blobs/H1` holds its bytes, and the construct starts
+- **THEN** the first write job writes `bytes/H1.png` again with the bytes of `H1`
+
+### Requirement: The byte files keep their bytes in git
+
+When the write job makes `bytes/` or finds it, and `bytes/.gitattributes` does not exist, the job SHALL write `bytes/.gitattributes` with the line `* -text` before it writes a byte file. It SHALL NOT change an existing `.gitattributes`. It SHALL NOT make `bytes/` for a model with no needed hash.
+
+#### Scenario: A new byte file
+
+- **WHEN** an input sets an item image to `H3`, and `bytes/` does not exist
+- **THEN** `bytes/.gitattributes` holds the line `* -text`, and `bytes/H3.png` exists
+
+#### Scenario: An existing project
+
+- **WHEN** `bytes/` holds the byte files and no `.gitattributes`, and the construct starts
+- **THEN** the first write job writes `bytes/.gitattributes`
+
+#### Scenario: A file of a person
+
+- **WHEN** `bytes/.gitattributes` holds other text, and a job runs
+- **THEN** the file does not change
+
+#### Scenario: A clone keeps the bytes of an SVG
+
+- **WHEN** an item image is an SVG whose bytes have `\r\n` line ends, a person commits the project with `core.autocrlf=true`, and clones it
+- **THEN** the byte file of the clone has the same bytes as the byte file of the project
+
+#### Scenario: A model with no needed hash
+
+- **WHEN** a job runs for a model with no item image and no `bytes` value of an entity
+- **THEN** the model folder has no `bytes/`
+
 ### Requirement: The start reads the byte files
 
-For a hash of the first model that no asset file holds, the start SHALL read its byte file before `.wishem/blobs/<hash>`. A file of `bytes/` whose name without its extension is the hash is its byte file. The start SHALL write to the hidden store the bytes of each byte file that it reads. A byte file whose bytes do not agree with its name SHALL give the warning `the bytes do not agree with the hash, so they are ignored` with its path, and SHALL be ignored.
+For a hash of the first model that no asset file holds, the start SHALL read its byte file before `.wishem/blobs/<hash>`. A file of `bytes/` whose name before its first `.` is the hash is its byte file. The start SHALL write to the hidden store the bytes of each byte file that it reads. A byte file whose bytes do not agree with its name SHALL give the warning `the bytes do not agree with the hash, so they are ignored` with its path, and SHALL be ignored.
 
 #### Scenario: A clone with byte files
 
