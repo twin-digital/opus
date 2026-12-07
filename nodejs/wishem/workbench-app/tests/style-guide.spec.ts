@@ -622,7 +622,9 @@ test.describe('components section', () => {
       await expect(list.locator('li')).toHaveCount(3)
       await expect(list.locator('[data-asset-uses]')).toHaveText(['1 use', '0 uses', '2 uses'])
       await expect(list.getByText('Disabled', { exact: true })).toHaveCount(1)
-      await expect(list.locator('button, a, input, select, [tabindex]:not([tabindex="-1"])')).toHaveCount(0)
+      await expect(
+        list.locator('button, a, input, select, li[tabindex], li [tabindex], [tabindex]:not([tabindex="-1"])'),
+      ).toHaveCount(0)
       await expect(specimen(page, id, 'Asset list, empty')).toHaveText('Asset list, emptyAssetsNo assets yet.')
     })
 

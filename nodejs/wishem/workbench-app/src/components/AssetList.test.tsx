@@ -102,6 +102,7 @@ describe('AssetList', () => {
     expect(container.querySelector('ul')).not.toBeNull()
     for (const item of entries()) {
       expect(item.querySelectorAll('button, a, input, select, textarea, [tabindex]')).toHaveLength(0)
+      expect(item.hasAttribute('tabindex')).toBe(false)
     }
   })
 
@@ -155,9 +156,11 @@ describe('AssetList', () => {
     it.each([0, 8])('shows each item and no line with %i items', (count) => {
       draw({ items: numbered(count) })
       expect(shownIds()).toEqual(count === 0 ? [] : range(1, count))
-      expect(toggle()).toBeNull()
+      expect(container.querySelector('button')).toBeNull()
       expect(container.textContent).not.toContain(' shown')
-      expect(description()).toBeUndefined()
+      expect(container.querySelector('[aria-describedby]')).toBeNull()
+      const above = container.querySelector('ul')?.previousElementSibling
+      expect(above?.hasAttribute('data-assets-header') ?? count === 0).toBe(true)
     })
 
     it.each([
@@ -206,18 +209,26 @@ describe('AssetList', () => {
       expect(description()).toBe('10 of 10 shown')
     })
 
-    it('keeps all items shown when a long list grows', () => {
-      draw({ items: numbered(20) })
+    it('applies initialShowAll at the first draw only', () => {
+      draw({ items: numbered(10), initialShowAll: true })
       activate()
-      draw({ items: numbered(21) })
-      expect(shownIds()).toEqual(range(1, 21))
-      expect(description()).toBe('21 of 21 shown')
+      draw({ items: numbered(10), initialShowAll: true })
+      expect(shownIds()).toEqual(range(3, 10))
     })
 
-    it('shows the last 8 again after the list falls to the limit or below', () => {
+    it.each([21, 9])('keeps all items shown and the focus when a long list changes to %i items', (count) => {
+      draw({ items: numbered(20), controls: importButton() })
+      activate()
+      draw({ items: numbered(count), controls: importButton() })
+      expect(shownIds()).toEqual(range(1, count))
+      expect(description()).toBe(`${count} of ${count} shown`)
+      expect(document.activeElement).toBe(toggle())
+    })
+
+    it.each([8, 3, 0])('shows the last 8 again after the list falls to %i items', (count) => {
       draw({ items: numbered(20) })
       activate()
-      draw({ items: numbered(3) })
+      draw({ items: numbered(count) })
       draw({ items: numbered(20) })
       expect(shownIds()).toEqual(range(13, 20))
       expect(toggle()?.getAttribute('aria-expanded')).toBe('false')
@@ -230,12 +241,26 @@ describe('AssetList', () => {
       expect(document.activeElement).toBe(toggle())
     })
 
-    it.each([3, 0])('moves the focus to the first enabled button of the controls at %i items', (count) => {
+    it.each([8, 3, 0])('moves the focus to the first enabled button of the controls at %i items', (count) => {
       draw({ items: numbered(20), controls: importButton() })
       activate()
       draw({ items: numbered(count), controls: importButton() })
-      expect(toggle()).toBeNull()
+      const buttons = Array.from(container.querySelectorAll('button')).map((node) => node.textContent)
+      expect(buttons).toEqual(['Off', 'Import PNG'])
       expect(document.activeElement).toBe(container.querySelector('[data-import]'))
+    })
+
+    it('moves the focus one time only', () => {
+      draw({ items: numbered(20), controls: importButton() })
+      activate()
+      draw({ items: numbered(3), controls: importButton() })
+      const target = container.querySelector<HTMLElement>('[data-import]')
+      expect(document.activeElement).toBe(target)
+      act(() => {
+        target?.blur()
+      })
+      draw({ items: numbered(3), controls: importButton() })
+      expect(document.activeElement).toBe(document.body)
     })
 
     it.each([
