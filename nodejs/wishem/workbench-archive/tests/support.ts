@@ -334,6 +334,19 @@ export interface Installed {
 }
 
 /**
+ * The limit of one run of the archive writer: 3 times the estimate of the longest write on CI (86 s).
+ * A write usually takes 2 s to 16 s on CI. The pull and the build of Docker images by other
+ * `test:ui` tasks make the runner disk busy, and a write then waits for the disk.
+ */
+export const WRITE_MS = 270_000
+
+/**
+ * The limit of one run of `scripts/release-assets.ts` that reaches the writer: one write, plus 45 s for
+ * the rest of the script (up to 13.2 s on CI).
+ */
+export const RELEASE_ASSETS_MS = WRITE_MS + 45_000
+
+/**
  * Runs `scripts/write-archive.ts` with `args`. The test shows the time of the writer as a diagnostic line,
  * also when the writer fails or reaches the limit.
  */
@@ -341,26 +354,21 @@ export const writeArchive = async (
   t: Pick<TestContext, 'diagnostic'>,
   what: string,
   args: string[],
-  ms: number,
 ): Promise<Finished> => {
   const started = Date.now()
   try {
-    return await run(what, process.execPath, [join(PACKAGE, 'scripts', 'write-archive.ts'), ...args], ms)
+    return await run(what, process.execPath, [join(PACKAGE, 'scripts', 'write-archive.ts'), ...args], WRITE_MS)
   } finally {
-    t.diagnostic(`${what}: ${String(Date.now() - started)} ms (limit ${String(ms)} ms)`)
+    t.diagnostic(`${what}: ${String(Date.now() - started)} ms (limit ${String(WRITE_MS)} ms)`)
   }
 }
 
 /** Writes the archive and installs it with npm in a new prefix, outside the repository. */
-export const installWorkbench = async (
-  t: Pick<TestContext, 'diagnostic'>,
-  writeMs: number,
-  installMs: number,
-): Promise<Installed> => {
+export const installWorkbench = async (t: Pick<TestContext, 'diagnostic'>, installMs: number): Promise<Installed> => {
   const out = await tempFolder()
   const prefix = await tempFolder()
   const work = await tempFolder()
-  const written = await writeArchive(t, 'the writer', ['--version', '0.1.0-test', '--out', out], writeMs)
+  const written = await writeArchive(t, 'the writer', ['--version', '0.1.0-test', '--out', out])
   if (written.code !== 0) {
     throw new Error(`The writer failed:\n${written.lines.join('\n')}`)
   }

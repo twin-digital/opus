@@ -653,3 +653,111 @@ describe('checkScript and checkView against the code part', () => {
     })
   })
 })
+
+describe('checkScript with sidecar.secrets', () => {
+  const FETCHER =
+    "import { task } from '@thrashplay/wishem-scripts'\nimport type { Handlers } from './Fetcher.script.gen.js'\n\nexport default {\n  'time/advance': task(async (props) => ({ color: props.color })),\n} satisfies Handlers\n"
+
+  interface Value {
+    passes: boolean
+    problems: { file: string; message: string }[]
+    types: string
+  }
+
+  const checkFetcher = async (secrets: unknown): Promise<Value> => {
+    const dir = await mkdtemp(join(tmpdir(), 'wishem-check-code-'))
+    dirs.push(dir)
+    const f = await start({ folders: { product: { scripts: dir } } })
+    const { connection } = await open(f)
+    const result = await call(connection, 'checkScript', {
+      target: 'product',
+      name: 'Fetcher',
+      code: FETCHER,
+      sidecar: { componentType: COLOR, secrets },
+    })
+    return result.structuredContent as Value
+  }
+
+  it(
+    'passes a new script with a secret, and its types export Secrets',
+    async () => {
+      const value = await checkFetcher(['fake-image'])
+      expect(value.passes).toBe(true)
+      expect(value.types).toContain("export type Secrets = 'fake-image'")
+    },
+    TEST_TIMEOUT,
+  )
+
+  it.each([
+    ['a name with a bad form', ['Fake_Image'], 'Fetcher.script.json: the secret name "Fake_Image" is not correct.'],
+    [
+      'a name two times',
+      ['fake-image', 'fake-image'],
+      'Fetcher.script.json: the secret "fake-image" is in the list two times',
+    ],
+    [
+      '17 names',
+      Array.from({ length: 17 }, (_, index) => `fake-key-${String(index)}`),
+      'Fetcher.script.json: the entry "secrets" is not a list of 1 to 16 secret names',
+    ],
+  ])(
+    'gives the problem of the load for Fetcher.script.json for %s',
+    async (_label, secrets, text) => {
+      const value = await checkFetcher(secrets)
+      expect(value.passes).toBe(false)
+      expect(value.problems.map((problem) => problem.file)).toContain('Fetcher.script.json')
+      expect(value.problems.map((problem) => problem.message).join('\n')).toContain(text)
+    },
+    TEST_TIMEOUT,
+  )
+
+  const recordingChecker = () => {
+    const calls: Parameters<CodeChecker['checkCode']>[] = []
+    const checker: CodeChecker = {
+      checkCode: (...args) => {
+        calls.push(args)
+        return Promise.resolve({ problems: [], more: 0, warnings: [] })
+      },
+      resolvePackage: () => Promise.resolve([]),
+      close: () => Promise.resolve(),
+    }
+    return { checker, calls }
+  }
+
+  const partContext = async (files: Record<string, string>, checker: CodeChecker) => {
+    const hub = createHub({
+      subsystems: [
+        createStore({ model: await workbenchModel() }),
+        createStore({ id: 'product', model: await sampleProductModel() }),
+        createCode({ id: 'code', files: {} }),
+        createCode({ id: 'product-code', files }),
+      ],
+    })
+    hub.start()
+    hubs.push(hub)
+    return { ...toolContext(hub, FOLDERS), checker }
+  }
+
+  describe('against the sidecar of the state', () => {
+    const state = JSON.stringify({ componentType: COLOR, props: { color: COLOR_FIELD }, secrets: ['fake-image'] })
+    const files = { 'scripts/Hold.script.json': state, 'scripts/Hold.ts': 'export {}\n' }
+    const sent = async (sidecar: { componentType: string; secrets?: string[] }) => {
+      const { checker, calls } = recordingChecker()
+      const context = await partContext(files, checker)
+      await checkScript(context, { target: 'product', name: 'Hold', code: 'export {}\n', sidecar })
+      return JSON.parse(calls[0]?.[3] ?? '') as Record<string, unknown>
+    }
+
+    it('keeps the secrets of the state when the argument has none', async () => {
+      expect((await sent({ componentType: COLOR })).secrets).toEqual(['fake-image'])
+    })
+
+    it('sets the secrets of the argument in their order', async () => {
+      expect((await sent({ componentType: COLOR, secrets: ['b-key', 'a-key'] })).secrets).toEqual(['b-key', 'a-key'])
+    })
+
+    it('declares no secret for []', async () => {
+      expect(await sent({ componentType: COLOR, secrets: [] })).not.toHaveProperty('secrets')
+    })
+  })
+})

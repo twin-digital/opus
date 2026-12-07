@@ -7,9 +7,8 @@ import { pathToFileURL } from 'node:url'
 import { cleanup, installWorkbench, launcherEnv, run, start, waitFor, within } from './support.ts'
 import type { Proc } from './support.ts'
 
-// Measured: the writer 0.65 s locally and 4.5 s with a CPU load of 5 times, the install 40 s in CI, `wishem new` 0.3 s, the start of the workbench 3 s, the fault 0.1 s.
-// The sum of the limits is 250 s. The test timeout is 270 s.
-const WRITE_MS = 60_000
+// Measured: the install 40 s in CI, `wishem new` 0.3 s, the start of the workbench 3 s, the fault 0.1 s.
+// The sum of the limits is 460 s. The test timeout is 480 s.
 const INSTALL_MS = 120_000
 const NEW_MS = 10_000
 const START_MS = 15_000
@@ -62,10 +61,10 @@ const stop = async (proc: Proc) => {
 await test(
   'wishem new and wishem workbench give the scripts to the workbench of an installed layout',
   {
-    timeout: 270_000,
+    timeout: 480_000,
   },
   async (t) => {
-    const { root, wishem, work } = await installWorkbench(t, WRITE_MS, INSTALL_MS)
+    const { root, wishem, work } = await installWorkbench(t, INSTALL_MS)
     const packages = join(root, 'node_modules', '@thrashplay')
     const project = join(work, 'my-game')
     const scripts = join(project, 'workbench', 'scripts')

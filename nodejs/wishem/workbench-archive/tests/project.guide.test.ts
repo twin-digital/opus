@@ -22,8 +22,7 @@ import {
 } from './support.ts'
 import type { Proc } from './support.ts'
 
-// Measured: the writer 0.65 s locally and 4.5 s with a CPU load of 5 times, the install 40 s in CI, the start of the workbench 2 s, the crawl 1 s.
-const WRITE_MS = 60_000
+// Measured: the install 40 s in CI, the start of the workbench 2 s, the crawl 1 s.
 const INSTALL_MS = 120_000
 const COMMAND_MS = 15_000
 const START_MS = 30_000
@@ -116,7 +115,7 @@ const setup = async (t: Pick<TestContext, 'diagnostic'>) => {
   project = join(work, 'my-game')
   root = join(prefix, 'lib', 'node_modules', '@thrashplay', 'wishem')
   wishem = join(prefix, 'bin', 'wishem')
-  const written = await writeArchive(t, 'the writer', ['--version', '0.1.0-test', '--out', out], WRITE_MS)
+  const written = await writeArchive(t, 'the writer', ['--version', '0.1.0-test', '--out', out])
   assert.equal(written.code, 0, written.lines.join('\n'))
   const installStarted = Date.now()
   const install = await run(

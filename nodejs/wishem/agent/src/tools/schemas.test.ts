@@ -6,6 +6,9 @@ import {
   addComponentTypeSchema,
   addEntitySchema,
   addFieldSchema,
+  checkScriptSchema,
+  checkViewSchema,
+  writeViewSchema,
   writeScriptSchema,
 } from './schemas.js'
 
@@ -72,5 +75,31 @@ describe('the schemas of the change tools and image-list', () => {
     expect(parse([]).success).toBe(true)
     expect(parse([{ ...item, extra: 1 }]).success).toBe(false)
     expect(parse([{ image: HASH }]).success).toBe(false)
+  })
+})
+
+describe('the schemas of the script tools and the sidecar secrets', () => {
+  const sidecar = { componentType: 'ct_x', secrets: ['fake-key-5f2c'] }
+  const withSecrets = (secrets: unknown) => ({ ...base, sidecar: { componentType: 'ct_x', secrets } })
+
+  it('checkScript and writeScript take sidecar.secrets', () => {
+    expect(checkScriptSchema.parse({ ...base, sidecar }).sidecar?.secrets).toEqual(['fake-key-5f2c'])
+    expect(writeScriptSchema.parse({ ...base, sidecar }).sidecar?.secrets).toEqual(['fake-key-5f2c'])
+  })
+
+  it('takes [], no secrets, and any list of strings', () => {
+    expect(checkScriptSchema.safeParse(withSecrets([])).success).toBe(true)
+    expect(checkScriptSchema.safeParse({ ...base, sidecar: { componentType: 'ct_x' } }).success).toBe(true)
+    expect(checkScriptSchema.safeParse(withSecrets(['Bad_Name'])).success).toBe(true)
+  })
+
+  it('refuses secrets that are not a list of strings', () => {
+    expect(checkScriptSchema.safeParse(withSecrets('a')).success).toBe(false)
+    expect(checkScriptSchema.safeParse(withSecrets([1])).success).toBe(false)
+  })
+
+  it('checkView and writeView drop the key secrets', () => {
+    expect(checkViewSchema.parse({ ...base, sidecar }).sidecar).toEqual({ componentType: 'ct_x' })
+    expect(writeViewSchema.parse({ ...base, sidecar }).sidecar).toEqual({ componentType: 'ct_x' })
   })
 })
