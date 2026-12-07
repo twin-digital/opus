@@ -27,12 +27,26 @@ const make = (over = {}) => {
   }
   return { deps, calls }
 }
-const who = ['--role', 'implementer', '--model', 'sonnet', '--stability-running', '1', '--stability-ready', '0']
+const who = [
+  '--role',
+  'implementer',
+  '--model',
+  'sonnet',
+  '--stability-running',
+  '1',
+  '--stability-ready',
+  '0',
+  '--issue-number',
+  '51',
+]
 const base = ['--implementers', '0', '--total', '3']
-// Adds the role and the model when the arguments name no role.
+// Adds the role and the model when the arguments name no role, and an issue number when they have none.
 const run = (args = base, over) => {
   const { deps, calls } = make(over)
-  return { ...dispatch(args.includes('--role') ? args : [...args, ...who], deps), calls }
+  const named = args.includes('--role') ? args : [...args, ...who]
+  const numbered =
+    named.includes('--issue-number') || named.includes('fable-slot') ? named : [...named, '--issue-number', '51']
+  return { ...dispatch(numbered, deps), calls }
 }
 
 test('says yes when each check passes', () => {
@@ -198,7 +212,7 @@ test('needs --issue and --row together', () => {
   assert.equal(run([...base, '--row', 'x']).code, 2)
 })
 
-const counts = ['--stability-running', '1', '--stability-ready', '0']
+const counts = ['--stability-running', '1', '--stability-ready', '0', '--issue-number', '51']
 const as = (role, model, ...more) => run([...base, '--role', role, '--model', model, ...counts, ...more])
 test('needs --role and --model', () => {
   const { deps } = make()
@@ -417,12 +431,12 @@ test('a Fable slot needs the issue number, the count, and the total', () => {
 })
 test('a normal role refuses an issue with the label agent:fable', () => {
   const labels = { labels: (issue) => (issue === '50' ? ['agent:fable'] : []) }
-  const result = run([...base, '--issue-number', '50'], labels)
+  const result = run([...base, ...who.slice(0, 8), '--issue-number', '50'], labels)
   assert.equal(
     result.output,
     'DISPATCH no: #50 has the label agent:fable: only a Fable slot (--role fable-slot) takes it',
   )
-  assert.equal(run([...base, '--issue-number', '51'], labels).code, 0)
+  assert.equal(run([...base, ...who.slice(0, 8), '--issue-number', '51'], labels).code, 0)
 })
 test('fails closed when the labels of the issue are not readable', () => {
   const never = {
@@ -430,6 +444,105 @@ test('fails closed when the labels of the issue are not readable', () => {
       throw new Error('read')
     },
   }
-  assert.match(run([...base, '--issue-number', '50'], never).output, /^DISPATCH no: the labels of #50 are not readable/)
-  assert.equal(run(base, never).code, 0)
+  assert.match(
+    run([...base, ...who.slice(0, 8), '--issue-number', '50'], never).output,
+    /^DISPATCH no: the labels of #50 are not readable/,
+  )
+  assert.equal(run(['--delegation', '--total', '1', '--role', 'diagnosis', '--model', 'sonnet'], never).code, 0)
+})
+
+// Re-review findings I-a, I-b, and M-a.
+test('a role that takes a slot, a planner, a sublead, --near-merge, and --issue need --issue-number', () => {
+  const { deps } = make()
+  const split = ['--stability-running', '1', '--stability-ready', '0']
+  const slot = (role, model, ...more) => dispatch([...base, '--role', role, '--model', model, ...more], deps).code
+  for (const [role, model] of [
+    ['implementer', 'sonnet'],
+    ['fixer', 'sonnet'],
+    ['sublead', 'sonnet'],
+    ['task-review', 'sonnet'],
+    ['finisher', 'sonnet'],
+    ['final-review', 'opus'],
+  ]) {
+    assert.equal(slot(role, model, ...split), 2, role)
+    assert.equal(slot(role, model, ...split, '--issue-number', '51'), 0, role)
+  }
+  assert.equal(slot('fixer', 'sonnet', '--near-merge'), 2)
+  assert.equal(slot('sublead', 'sonnet', '--stability'), 2)
+  const delegated = ['--delegation', '--total', '1']
+  assert.equal(dispatch([...delegated, '--role', 'planner', '--model', 'opus', ...split], deps).code, 2)
+  assert.equal(
+    dispatch([...delegated, '--role', 'planner', '--model', 'opus', ...split, '--issue-number', '51'], deps).code,
+    0,
+  )
+  assert.equal(dispatch([...delegated, '--role', 'sublead', '--model', 'sonnet'], deps).code, 2)
+  assert.equal(dispatch([...delegated, '--role', 'fixer', '--model', 'sonnet', '--near-merge'], deps).code, 2)
+  const row = ['--issue', 'PVTI_1', '--row', 'a1 | run']
+  assert.equal(dispatch([...delegated, '--role', 'diagnosis', '--model', 'sonnet', ...row], deps).code, 2)
+  assert.equal(
+    dispatch([...delegated, '--role', 'diagnosis', '--model', 'sonnet', ...row, '--issue-number', '51'], deps).code,
+    0,
+  )
+  for (const role of ['diagnosis', 'scout-runner', 'break-test']) {
+    assert.equal(dispatch([...delegated, '--role', role, '--model', 'sonnet'], deps).code, 0, role)
+  }
+})
+test('only the work roles refuse an issue with the label agent:fable', () => {
+  const labels = { labels: () => ['agent:fable'] }
+  const on = (role, model, ...mode) =>
+    run(
+      [
+        ...(mode.length > 0 ? mode : base),
+        '--role',
+        role,
+        '--model',
+        model,
+        ...counts.slice(0, 4),
+        '--issue-number',
+        '50',
+      ],
+      labels,
+    )
+  for (const [role, model] of [
+    ['planner', 'opus'],
+    ['sublead', 'sonnet'],
+    ['implementer', 'sonnet'],
+    ['fixer', 'sonnet'],
+    ['plan-fix', 'sonnet'],
+    ['finisher', 'sonnet'],
+  ]) {
+    assert.match(on(role, model).output, /^DISPATCH no: #50 has the label agent:fable/, role)
+  }
+  for (const [role, model] of [
+    ['final-review', 'opus'],
+    ['gate-runner', 'sonnet'],
+    ['task-review', 'sonnet'],
+    ['plan-review', 'opus'],
+    ['ci-fix-review', 'opus'],
+    ['flow-review', 'opus'],
+  ]) {
+    assert.equal(on(role, model).code, 0, role)
+  }
+  assert.equal(on('ruling', 'opus', '--delegation', '--total', '1').code, 0)
+})
+test('a role that the label does not stop does not read the labels', () => {
+  const never = {
+    labels: () => {
+      throw new Error('read')
+    },
+  }
+  assert.equal(run([...base, '--role', 'final-review', '--model', 'opus', '--issue-number', '50'], never).code, 0)
+})
+test('an owner rule permits only its roles and its models', () => {
+  assert.equal(as('diagnosis', 'fable', '--owner-rule', '2026-12-07').code, 0)
+  assert.equal(as('audit', 'claude-fable-5-2', '--owner-rule', '2026-12-07').code, 0)
+  const role = as('sublead', 'opus', '--owner-rule', '2026-12-07')
+  assert.equal(role.code, 1)
+  assert.equal(
+    role.output,
+    'DISPATCH no: the owner rule 2026-12-07 does not permit the model opus for the role sublead (roles: diagnosis, audit, other; models: fable)',
+  )
+  assert.equal(as('diagnosis', 'opus', '--owner-rule', '2026-12-07').code, 1)
+  assert.equal(as('sublead', 'fable', '--owner-rule', '2026-12-07').code, 1)
+  assert.equal(as('sublead', 'sonnet', '--owner-rule', '2026-12-07').code, 0)
 })

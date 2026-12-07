@@ -13,7 +13,9 @@
 // and the CI Stability issues that are open and can start now. The roles gate-runner, final-review, and finisher are exempt,
 // and --near-merge exempts each other agent of a change that is in the final review or later (a fixer of the final fix wave).
 // --role fable-slot: one of the 2 Fable slots. It needs --total, --fable-running <n>, and --issue-number <n>, and takes only an issue
-// with the label agent:fable. With --issue-number, each other role refuses such an issue.
+// with the label agent:fable. --issue-number is needed for each role that takes an implementer slot, for a planner, for a sublead,
+// with --near-merge, and with --issue. The work roles (planner, sublead, implementer, fixer, plan-fix, finisher) refuse an issue
+// with that label. The review, gate, and ruling roles do not read the labels. Labels that GitHub does not give refuse the dispatch.
 import { execFileSync, spawnSync } from 'node:child_process'
 import { existsSync, readFileSync, statfsSync } from 'node:fs'
 import { join } from 'node:path'
@@ -23,8 +25,10 @@ import { readMainHealth, slotRule } from './main-health.mjs'
 import { STATE_DIR } from './state-dir.mjs'
 
 export const CAPS = { implementers: 4, total: 10, milestoneSlot: 1, fableSlots: 2 }
-/** The dates of the owner rules that permit a model outside ROLE_MODELS. */
-export const OWNER_MODEL_RULES = ['2026-12-07']
+/** The owner rules that permit a model outside ROLE_MODELS, each for its roles and its models only. */
+export const OWNER_MODEL_RULES = [{ date: '2026-12-07', roles: ['diagnosis', 'audit', 'other'], models: ['fable'] }]
+// The roles that do the work of an issue. Only a Fable slot does it for an issue with the label agent:fable.
+const WORK_ROLES = new Set(['planner', 'sublead', 'implementer', 'fixer', 'plan-fix', 'finisher'])
 const FABLE_LABEL = 'agent:fable'
 const FABLE_ROLE = 'fable-slot'
 export const LIMITS = {
@@ -181,12 +185,20 @@ export const dispatch = (argv, overrides = {}) => {
   const checks = []
   let bad = (issue === undefined) !== (row === undefined) || (forTokenUse && delegation)
   if (model === undefined || !Object.hasOwn(ROLE_MODELS, role ?? '')) bad = true
-  if (ownerRule !== undefined && !OWNER_MODEL_RULES.includes(ownerRule)) bad = true
+  const rule = OWNER_MODEL_RULES.find((entry) => entry.date === ownerRule)
+  if (ownerRule !== undefined && rule === undefined) bad = true
   const fableSlot = role === FABLE_ROLE
   const issueNumber = option('--issue-number')
   const fableRunning = count('--fable-running')
   if (issueNumber !== undefined && !/^\d+$/.test(issueNumber)) bad = true
-  if (fableSlot && (issueNumber === undefined || fableRunning === undefined || forTokenUse || delegation)) bad = true
+  if (fableSlot && (fableRunning === undefined || forTokenUse || delegation)) bad = true
+  const takesIssue =
+    fableSlot ||
+    (!forTokenUse && !delegation) ||
+    ['planner', 'sublead'].includes(role) ||
+    argv.includes('--near-merge') ||
+    issue !== undefined
+  if (takesIssue && issueNumber === undefined) bad = true
   for (const [flag, name, cap, needed] of [
     ['--implementers', 'implementers', CAPS.implementers, !forTokenUse && !delegation && !fableSlot],
     ['--total', 'total', CAPS.total, !forTokenUse],
@@ -205,11 +217,19 @@ export const dispatch = (argv, overrides = {}) => {
   if (split && (running === undefined || ready === undefined)) bad = true
   if (bad) return { output: USAGE, code: 2 }
   const family = FAMILIES.find((name) => model.includes(name))
-  if (ownerRule === undefined && !ROLE_MODELS[role].includes(family)) {
-    const permitted = ROLE_MODELS[role].join(', ')
-    return {
-      output: `DISPATCH no: model ${model} is not permitted for the role ${role} (permitted: ${permitted})`,
-      code: 1,
+  if (!ROLE_MODELS[role].includes(family)) {
+    if (rule === undefined) {
+      const permitted = ROLE_MODELS[role].join(', ')
+      return {
+        output: `DISPATCH no: model ${model} is not permitted for the role ${role} (permitted: ${permitted})`,
+        code: 1,
+      }
+    }
+    if (!rule.roles.includes(role) || !rule.models.includes(family)) {
+      return {
+        output: `DISPATCH no: the owner rule ${rule.date} does not permit the model ${model} for the role ${role} (roles: ${rule.roles.join(', ')}; models: ${rule.models.join(', ')})`,
+        code: 1,
+      }
     }
   }
   const reasons = logReasons(deps.readLog(), deps.now())
@@ -217,7 +237,7 @@ export const dispatch = (argv, overrides = {}) => {
     if (value >= cap) reasons.push(`${name} ${value} (cap ${cap})`)
   }
   if (deps.freeBytes() < LIMITS.minFreeBytes) reasons.push('less than 10 GB free in /tmp')
-  if (issueNumber !== undefined) {
+  if (issueNumber !== undefined && (fableSlot || WORK_ROLES.has(role))) {
     try {
       const labelled = deps.labels(issueNumber).includes(FABLE_LABEL)
       if (labelled && !fableSlot) {

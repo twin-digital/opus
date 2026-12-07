@@ -5,7 +5,7 @@
 // The places are scout-ab/<issue>/places.txt, else scout/<issue>-plan/places.txt. `cancel` removes a run that is not recorded.
 // The key of X and Y is in scout-ab/keys/<issue>.json until `reveal`. `reveal` needs the blind judgement and writes its hash
 // to keys/<issue>.blind.sha256 one time. `reveal` and `record` refuse a blind judgement that changed later.
-// `blind` refuses a plan that holds places.txt or the word "scout".
+// `blind` refuses a plan that holds a file places.txt, or the text "places.txt", "scout run", or "scout list".
 // `record` reads the units and the times from token-log.mjs, writes comment.md, and posts it on #1082 (REST).
 // Exit codes: 0 done, 1 refused, 2 usage error, 3 `status` when the trial is complete.
 import { execFileSync } from 'node:child_process'
@@ -62,7 +62,7 @@ const filesUnder = (folder) =>
 const leak = (folder) => {
   const files = filesUnder(folder)
   if (files.some((file) => file.endsWith('places.txt'))) return 'holds places.txt'
-  const named = files.find((file) => /scout/i.test(readFileSync(join(folder, file), 'utf8')))
+  const named = files.find((file) => /places\.txt|scout (run|list)/i.test(readFileSync(join(folder, file), 'utf8')))
   return named === undefined ? undefined : `names the scout (${named})`
 }
 

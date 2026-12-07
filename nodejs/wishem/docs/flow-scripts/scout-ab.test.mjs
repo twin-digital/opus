@@ -238,9 +238,13 @@ test('blind refuses a plan that holds places.txt or names the scout', () => {
   assert.ok(!existsSync(join(made.root, 'keys', '1400.json')))
   const second = make()
   second.run('start', '1400', '--base', 'abc1234')
-  put(join(second.root, '1400', 'a', 'specs', 'x', 'spec.md'), 'The Scout gave this place.')
-  put(join(second.root, '1400', 'b', 'design.md'), 'plan b')
+  put(join(second.root, '1400', 'a', 'specs', 'x', 'spec.md'), 'The Scout list gave this place.')
+  put(join(second.root, '1400', 'b', 'design.md'), 'A plan about the scout and its runner.')
   assert.match(second.run('blind', '1400').output, /the plan of planner A names the scout \(specs\/x\/spec\.md\)/)
+  put(join(second.root, '1400', 'a', 'specs', 'x', 'spec.md'), 'See places.txt.')
+  assert.match(second.run('blind', '1400').output, /the plan of planner A names the scout/)
+  put(join(second.root, '1400', 'a', 'specs', 'x', 'spec.md'), 'A plan about the scout.')
+  assert.equal(second.run('blind', '1400').code, 0)
 })
 
 test('a second reveal does not replace the hash of the blind judgement', () => {
