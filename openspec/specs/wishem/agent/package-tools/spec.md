@@ -17,7 +17,7 @@ Defines the tools `addPackage` and `removePackage` of the agent: the check of th
 
 ### Requirement: addPackage reads the metadata of the package first
 
-After the checks, `addPackage` SHALL get the metadata of the package from the pinned pnpm (`pnpm view <name>@<range> --json` in the root of the project): the version, `dist.unpackedSize`, the number of `dependencies`, and the install script. The version SHALL be the highest version of the range that is at least 24 hours old. A version that the `time` map of the package does not name is not at least 24 hours old. A package has an install script when the version has a `preinstall`, `install`, or `postinstall` script, `gypfile: true`, or `hasInstallScript: true`.
+After the checks, `addPackage` SHALL get the metadata of the package from the pinned pnpm (`pnpm view <name>@<range> --json` in the root of the project): the version, `dist.unpackedSize`, the number of `dependencies`, and the install script. The version SHALL be the highest version of the range that is at least 24 hours old. A package has an install script when the version has a `preinstall`, `install`, or `postinstall` script, `gypfile: true`, or `hasInstallScript: true`.
 
 #### Scenario: The metadata of noise
 
