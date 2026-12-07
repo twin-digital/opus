@@ -2,7 +2,7 @@
 
 ### Requirement: The diagrams show the secret store
 
-The container diagram SHALL show the container "Secret store [file]" outside each project, with a relationship from the workbench process "Reads and writes the secrets [file system]" and a relationship from the designer "Edits [text editor]". The component diagram of the workbench process SHALL show the secret store outside the boundary and a relationship from the Vite development server to it with the same label.
+The container diagram SHALL show the container "Secret store [file]" outside each project, with relationships from the workbench process "Reads and writes the secrets [file system]", from the designer "Edits [text editor]", and from the product process and the Wishem command process "Reads the secrets of a task [file system]". The component diagram of the workbench process SHALL show the store, with relationships from the Vite development server, the script host, and the launcher.
 
 #### Scenario: The container diagram
 

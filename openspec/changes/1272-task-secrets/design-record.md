@@ -25,7 +25,7 @@ The planner decided each item alone, as the brief says. No item passes the test 
 - `scripts/src/task.ts` holds the task types; `types.ts` holds `Script`; `script-types.ts` writes `Handlers` and `Secrets`.
 - `workbench-app/scripts/start.ts` makes `secretStore` (about line 736), starts the script host (about line 840) and the launcher (about line 967). `command/src/cli.ts` makes the launcher (about line 298).
 - `workbench-app/src/test-setup/secrets-file.ts` and `vitest.config.d/20-secrets-file.ts` give each test file its own store.
-- On Node.js 24 a task process has no network; the tests of #949 that fetch skip there.
+- On Node.js 24 the permission model does not limit the network, so a task process has the full network; on Node.js 26 it has `--allow-net`. The tests of #949 that fetch skip on Node.js 24.
 
 ## Other work and open bugs (full)
 
@@ -37,3 +37,126 @@ The planner decided each item alone, as the brief says. No item passes the test 
 - #961 (PR, `911-script-isolation`): changes the diagrams spec and the script processes; no shared source file today.
 - CI Stability PRs: #1352 (`scripts/src/task.types.test.ts`), #1326 (`workbench-app/scripts/start.ts`), #1349 (`workbench-app` start tests and `src/test/process-gone.ts`), #1312 (`workbench-app` test setup and `vitest.config.d`), #1343 (`construct-manager` host and launcher tests), #1344 and #1335 (`product-build` run tests), #1314 (`vitest-config` default limits), #1311 (`heavy.mjs`).
 - Open bugs on the same files or behavior: #1350, #1351, #1174, #1303, #1304, #1188, #1222, #1063, #1039, #1300, #1308, #1309, #1317, #1058, #941. The change fixes none; its new tests follow the rules that these bugs gave (an own limit for each wait, events and not fixed waits, the end of each process checked until it is gone).
+
+## Diagrams and examples moved from design.md
+
+### Class diagram
+
+```mermaid
+classDiagram
+  class LoadedScript { name; secrets?: string[] }
+  class TaskMark { component; script; event; props; seq; secrets?: string[] }
+  class SecretReader { (names) values }
+  class SecretGuard { add(values); found(text); mask(text); resultHolds(result); bytesHold(data) }
+  class TaskContext { event; self; bytes; signal; progress; secrets }
+  LoadedScript ..> TaskMark : update subsystem copies the names
+  TaskMark ..> SecretReader : parent reads the names at each run
+  SecretReader ..> SecretGuard : values of the child
+  SecretGuard ..> TaskContext : run message gives the values
+```
+
+### IPC `run`
+
+```json
+{
+  "t": "run",
+  "task": 3,
+  "request": {
+    "component": "c_5e6f…",
+    "mark": { "script": "Keyed", "secrets": ["fake-image"], "…": "…" },
+    "state": {}
+  },
+  "secrets": { "fake-image": "fake-key-5f2c" }
+}
+```
+
+### Sequence
+
+```mermaid
+sequenceDiagram
+  participant H as Hub and runner (or construct process)
+  participant P as Parent (script host, launcher, run.mjs)
+  participant S as Secret store (file of the user)
+  participant T as Task process
+  H->>P: execute(request with mark.secrets ["fake-image"]) (IPC task-run in a product place)
+  P->>S: get(["fake-image"])
+  alt missing or store error
+    P-->>H: { error: The secret "fake-image" is not in the secret store. }
+  else values
+    P->>T: run { task, request, secrets }
+    T-->>P: progress "Using fake-key-5f2c"
+    P-->>H: progress "Using [secret fake-image]"
+    T-->>P: stdout line with the key
+    P->>P: mask, then onLine
+    T-->>P: done { result: { note: "fake-key-5f2c" } }
+    P-->>H: { error: The task result holds the value of the secret "fake-image". The result is refused. }
+  end
+  H->>H: tasks/result with the error, entry failed
+```
+
+### C4 diagram
+
+Container level, the changed part. New: two relationships to the existing container "Secret store". The rest stays as in `docs/architecture/README.md`.
+
+```mermaid
+flowchart TB
+  designer["Designer [Person]"]
+  subgraph boundary["Wishem"]
+    wp["Workbench process [Node.js]"]
+    cmd["Wishem command process [Node.js]"]
+    pp["Product process [Node.js]"]
+    tp["Task process [Node.js]"]
+    tpb["Task process of a build [Node.js]"]
+    ss["Secret store [file of the user, outside each project]"]
+  end
+  wp -->|"Reads and writes the secrets [file system]"| ss
+  cmd -->|"Reads the secrets of a task [file system]"| ss
+  pp -->|"Reads the secrets of a task [file system]"| ss
+  designer -->|"Edits [text editor]"| ss
+  wp -->|"Starts, stops, and sends the tasks and bytes [child process, IPC]"| tp
+  cmd -->|"Starts, stops, and sends the tasks and bytes [child process, IPC]"| tp
+  pp -->|"Starts, stops, and sends the tasks and bytes [child process, IPC]"| tpb
+```
+
+New: the relationships from `cmd` and `pp` to `ss`, and in the component diagram of the workbench process the relationships from the script host and the launcher to the secret store, each "Reads the secrets of a task [file system]". The rows of the product process, the command process, the task processes, the script host, and the launcher say that only the parent reads the store and applies the secret guard. The package view does not change.
+
+### Examples
+
+The terminal of the workbench (test guide):
+
+```text
+wishem: secret store at /tmp/w1272/store/secrets.json
+wishem: the task shout of c_7a1b… failed: The secret "fake-image" is not in the secret store.
+wishem: the task shout of c_7a1b… started
+wishem: the task shout of c_7a1b… ended
+wishem: the task leak of c_7a1b… failed: The task result holds the value of the secret "fake-image". The result is refused.
+wishem: scripts: key [secret fake-image]
+wishem: the task noisy of c_7a1b… failed: The service refused [secret fake-image].
+```
+
+design-record.md has the records of `tasks/result` and `tasks/progress` for `leak` and `noisy`.
+
+A product build on a computer whose store has no key:
+
+```text
+$ node run.mjs
+wishem: product fixture
+wishem: page at http://127.0.0.1:4770/
+wishem: link at ws://127.0.0.1:4770/link
+wishem: the task shout of c_8b9c… failed: The secret "fake-image" is not in the secret store.
+```
+
+The record after `leak` and `noisy`:
+
+```json
+{ "seq": 31, "source": "task-runner", "type": "tasks/result", "payload": { "component": "c_7a1b…", "seq": 30, "error": "The task result holds the value of the secret \"fake-image\". The result is refused." } }
+{ "seq": 33, "source": "task-runner", "type": "tasks/progress", "payload": { "component": "c_7a1b…", "seq": 32, "message": "Using [secret fake-image]" } }
+{ "seq": 34, "source": "task-runner", "type": "tasks/result", "payload": { "component": "c_7a1b…", "seq": 32, "error": "The service refused [secret fake-image]." } }
+```
+
+## Plan review corrections (2026-12-07)
+
+- Follow-up #1356 holds paths N and M of the Security table. #1016 and #911 hold the isolation.
+- The guard fails closed: a reader value that is not a string of at least 8 characters fails the task, and a throw of the guard refuses the message.
+- IPC uses JSON serialization, so a cycle cannot arrive from a child. The unit test of the guard gives the cycle.
+- A reviewer proved that the permission model of Node.js 24 does not limit the network (a child with `--permission` fetched from a local server), and that Node.js 26 with no `--allow-net` gives `ERR_ACCESS_DENIED`.

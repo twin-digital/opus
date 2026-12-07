@@ -24,13 +24,22 @@ The context of a task SHALL hold `secrets`: a frozen object with one key for eac
 
 #### Scenario: A task reads its secret
 
-- **WHEN** the store holds `fake-image` with `fake-key-5f2c` and `other` with `other-key-1b7e`, and a task of a script that declares only `fake-image` reads `Object.keys(context.secrets)` and `context.secrets['fake-image']`
+- **WHEN** the store holds `fake-image` with `fake-key-5f2c` and `other` with `fake-key-9b03`, and a task of a script that declares only `fake-image` reads `Object.keys(context.secrets)` and `context.secrets['fake-image']`
 - **THEN** it gets `['fake-image']` and `fake-key-5f2c`
 
 #### Scenario: A task with no secret
 
 - **WHEN** a task of a script that declares no secret reads `context.secrets`
 - **THEN** it gets a frozen object with no key
+
+### Requirement: The limit of the context does not cover code that attacks
+
+The limit of the context of a task SHALL hold for code that follows the contract. It SHALL NOT hold for a forged `task-run` message from a process that runs designer code (a product construct process, `construct.mjs`) or for a read of a raw `run` message by a script in the task process. The parent SHALL NOT check the names of a `task-run` message.
+
+#### Scenario: A forged task name
+
+- **WHEN** a script of a product construct process sends `task-run` with a mark that names a secret that its sidecar does not declare
+- **THEN** the parent reads the name as the mark gives it, and the limit of this requirement does not apply (follow-up #1356)
 
 ### Requirement: The parent reads the store at each run
 
@@ -43,7 +52,7 @@ Before it sends a task to the task process, the parent of the task process SHALL
 
 ### Requirement: A missing secret fails the task
 
-When the store does not hold a declared name, the parent SHALL end the task with the error `The secret "<name>" is not in the secret store.` for the first missing name in the order of the sidecar, and SHALL send no run to the task process. When the store cannot be read or is not correct, the task SHALL fail with the text of the error of the store, which holds no value.
+When the store does not hold a declared name, the parent SHALL end the task with the error `The secret "<name>" is not in the secret store.` for the first missing name in the order of the sidecar, and SHALL send no run to the task process. When the store cannot be read or is not correct, the task SHALL fail with the text of the error of the store, which holds no value and holds the path of the store file.
 
 #### Scenario: No key
 
@@ -54,6 +63,15 @@ When the store does not hold a declared name, the parent SHALL end the task with
 
 - **WHEN** the file of the store holds `not json fake-key-9b03`, and a task that declares `fake-image` starts
 - **THEN** the entry is `failed` with `The secret store <file> is not correct: the text is not valid JSON.`, and no text holds `fake-key`
+
+### Requirement: A value that is not usable fails the task
+
+When a value that the reader gives is not a string of at least 8 characters, the parent SHALL end the task with `The secret "<name>" has no usable value.`, SHALL send no run, and SHALL keep that value out of the guard.
+
+#### Scenario: A value that is empty or too short
+
+- **WHEN** a reader gives the value `` (empty) or `short` for `fake-image`, and a task that declares `fake-image` starts
+- **THEN** the entry is `failed` with `The secret "fake-image" has no usable value.`, no `run` is sent, and the guard masks no text of a later task
 
 ### Requirement: Only the task process gets a value
 
@@ -66,7 +84,7 @@ The parent SHALL send a value only in the message `run` to the task process. No 
 
 ### Requirement: The guard refuses a task result that holds a value
 
-Before a result becomes an input, the parent SHALL check each key, each string, and the decimal text of each number of the result, also under `through`, for the exact text of each value that the task process got. A result that holds one SHALL become the error `The task result holds the value of the secret "<name>". The result is refused.` with no writes.
+Before a result becomes an input, the parent SHALL check each key, each string, and the decimal text of each number of the result, also under `through`, for each value that the task process got, as the exact text, as `encodeURIComponent(value)`, and as `JSON.stringify(value).slice(1, -1)`. The check SHALL walk the result without recursion. A result that holds one SHALL become the error `The task result holds the value of the secret "<name>". The result is refused.` with no writes.
 
 #### Scenario: A task writes its key into a field
 
@@ -78,6 +96,11 @@ Before a result becomes an input, the parent SHALL check each key, each string, 
 - **WHEN** a task returns `{ note: 'key=fake-key-5f2c;' }`, or `{ through: { next: { 'fake-key-5f2c': 1 } } }`, or `{ through: { next: { note: 'fake-key-5f2c' } } }`
 - **THEN** each result is refused with the same error
 
+#### Scenario: A URL-encoded or JSON-escaped copy of a value
+
+- **WHEN** the value of `fake-image` is `fake-key/5f2c+9b=` and a task returns `{ note: 'GET /v1?key=' + encodeURIComponent(value) }`, or the value is a text with a double quote and a backslash and a task returns `{ note: JSON.stringify({ key: value }) }`
+- **THEN** each result is refused with the name `fake-image`
+
 #### Scenario: A changed copy of a value
 
 - **WHEN** a task returns `{ note: context.secrets['fake-image'].toUpperCase() }`
@@ -85,7 +108,12 @@ Before a result becomes an input, the parent SHALL check each key, each string, 
 
 ### Requirement: The guard checks against each value of the task process
 
-The guard SHALL check a result, an error, a progress message, a put, a get, and a line against each value that the task process got since it started, also a value of a different task and a value that the store no longer holds. When it finds more than one value, it SHALL name the secret that comes first in the order of the names.
+The guard SHALL check a result, an error, a progress message, a put, a get, and a line against each value that the task process got since it started, also a value of a different task and a value that the store no longer holds. When it finds more than one value, or when two names have the same value, it SHALL name the secret that comes first in the sorted order of the names.
+
+#### Scenario: Two names with one value
+
+- **WHEN** the store holds `fake-image` and `fake-zeta` with the same value, and a task returns that value
+- **THEN** the result is refused with the name `fake-image`
 
 #### Scenario: A value of an earlier task
 
@@ -94,12 +122,17 @@ The guard SHALL check a result, an error, a progress message, a put, a get, and 
 
 ### Requirement: The guard replaces a value in the error and the progress of a task
 
-The parent SHALL make the text of the error of a task outcome and of each progress message, and SHALL replace each value in that text with `[secret <name>]` before it passes the text on. A longer value SHALL be replaced before a shorter value.
+The parent SHALL make the text of the error of a task outcome and of each progress message, and SHALL replace each value in that text with `[secret <name>]` before it passes the text on. The parent SHALL replace the exact text, the URL-encoded text, and the JSON-escaped text of a value. A longer text SHALL be replaced before a shorter text.
 
 #### Scenario: An error that holds the key
 
 - **WHEN** a task throws `new Error('The service refused fake-key-5f2c.')`
 - **THEN** the entry is `failed` with `The service refused [secret fake-image].`, and the record and the terminal hold no `fake-key-5f2c`
+
+#### Scenario: An error that holds the URL-encoded key
+
+- **WHEN** the value of `fake-image` is `fake-key/5f2c+9b=` and a task throws `new Error('fetch failed: /v1?key=fake-key%2F5f2c%2B9b%3D')`
+- **THEN** the entry is `failed` with `fetch failed: /v1?key=[secret fake-image]`
 
 #### Scenario: A progress message that holds the key
 
@@ -117,12 +150,36 @@ The parent SHALL replace each value in each line that the task process writes on
 
 ### Requirement: The guard refuses a put or a get of bytes that holds a value
 
-The parent SHALL refuse a put whose bytes or media type hold the UTF-8 bytes of a value, with `The put holds the value of the secret "<name>". The put is refused.`, and a get whose hash holds a value, with `The get holds the value of the secret "<name>". The get is refused.` A refused put SHALL write no file and send no input.
+The parent SHALL refuse a put whose bytes or media type hold the UTF-8 bytes of a value or of its encoded forms, with `The put holds the value of the secret "<name>". The put is refused.`, and a get whose hash holds a value, with `The get holds the value of the secret "<name>". The get is refused.` A refused put SHALL write no file and send no input.
 
 #### Scenario: A put of the key
 
 - **WHEN** a task calls `bytes.put(new TextEncoder().encode('fake-key-5f2c'), 'text/plain')`
 - **THEN** the put rejects with `The put holds the value of the secret "fake-image". The put is refused.`, no file is written under `.wishem/blobs/`, and the record holds no `bytes/add` of the task
+
+### Requirement: A message of the task process cannot make the parent throw
+
+Each handler of a message of the task process SHALL be total: it SHALL never throw out of the listener of the parent. A message that is not a plain object, a `done` with an outcome that is not a plain object, and a message of an unknown type or of a task that is not open SHALL be dropped or SHALL give `{ error }`. When the guard throws, the parent SHALL refuse the message with a fixed text that holds no value. The guard SHALL walk a result without recursion.
+
+#### Scenario: A forged done
+
+- **WHEN** the task process sends `{ t: 'done', task, outcome: null }` with `process.send`
+- **THEN** the task ends with an `error` outcome, the parent does not throw, and the parent keeps the next task
+
+#### Scenario: A deeply nested result
+
+- **WHEN** a task returns a result nested 100000 levels
+- **THEN** the guard checks the result without a stack overflow, and the parent gives the outcome or the refusal and does not throw
+
+#### Scenario: A cycle
+
+- **WHEN** the guard checks an object with a cycle (the IPC of JSON cannot carry one, so the unit test of the guard gives it)
+- **THEN** the walk ends and does not throw
+
+#### Scenario: A progress message that is an object
+
+- **WHEN** the task process sends a progress message that is an object that holds a value
+- **THEN** the parent masks `String(message)` and passes the text on
 
 ### Requirement: The record, the joined state, and the project hold no value
 
