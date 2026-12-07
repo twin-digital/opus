@@ -103,7 +103,9 @@ describe('the workbench runs wishes: the test guide', () => {
       .find((component) => component.id === COLOR_COMPONENT)?.fields[COLOR_FIELD]
   const wroteAfter = (guide: Guide, from: number, ...paths: string[]) =>
     paths.every((path) => guide.syncs.slice(from).some((sync) => [...sync.written, ...sync.removed].includes(path)))
-  /** Waits until the write of `state.json` of the product with this color ends. */
+  /**
+   * Waits until the write of `state.json` of the product with this color ends.
+   */
   const untilStateWritten = (guide: Guide, color: string) =>
     guide.until(
       () => read(join(folders.model, 'state.json')).includes(color) && leftovers(folders.model).length === 0,
