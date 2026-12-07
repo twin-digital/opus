@@ -38,3 +38,7 @@ Ruling: R1 (.agent/wishem/reports/952/952-gate-rulings.txt): step 7 of the test 
 Ruling R1 (952-gate2): gate passed in a lighter form; workbench-app test:ui done in parts at 2d794d5e, see reports/952/gate3/ui-summary.txt.
 Ruling: R1 (.agent/wishem/reports/952/952-final-rulings.txt): F-I1 is fixed in this change with the exception of `changed`, the cycle text, and test lines. The rest of the chain text stays with #1358.
 Ruling: R2 (.agent/wishem/reports/952/952-final-rulings.txt): F-M1 (three facts of a chain), F-M2, and F-M3 are fixed in the final fix wave. No follow-up issue.
+
+- Final fix wave: 54cc0058. Scoped re-review: READY, 3 Minor wording findings, recorded in a comment on #1358.
+  Ruling: R3 (.agent/wishem/reports/952/952-final-rulings.txt): one scoped re-review and the CI of the pull request cover the fix wave. No new receipt, unless `main` is merged into the branch.
+- Finish: `origin/main` is not merged. The state of `finish-change.mjs` marks the step `merge` as done.
