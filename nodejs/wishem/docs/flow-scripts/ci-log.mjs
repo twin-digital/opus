@@ -38,7 +38,11 @@ const ghJson = (...ghArgs) => JSON.parse(gh(...ghArgs))
 
 try {
   if (pr !== undefined) {
-    const head = ghJson('pr', 'view', pr, '--json', 'headRefOid').headRefOid
+    const head = execFileSync('gh', ['api', `repos/${REPO}/pulls/${pr}`, '--jq', '.head.sha'], {
+      env,
+      encoding: 'utf8',
+      stdio: ['ignore', 'pipe', 'pipe'],
+    }).trim()
     const runs = ghJson(
       'run',
       'list',
