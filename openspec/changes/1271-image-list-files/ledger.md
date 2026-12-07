@@ -4,13 +4,13 @@ Branch `1271-image-list-files`. Start head 0303f1bc. Merge of `origin/main` 1dc9
 
 ## Pre-flight scan
 
-| Pair or task | Shared file or interface | Result |
-| --- | --- | --- |
-| T1 to T2 | `readByteFile` through `host-nodejs/model-files` (the `./*` export) | agrees |
-| T1 to T3 | the byte files that the workbench writes; the old message text | agrees; `command/README.md` holds the old text, T3 changes it |
-| T1 | 1.3 holds `holdWrite(['state.json'])`; `holdWrite` and `onAssetWrite` exist on main | agrees |
-| T2 | `asset-product.ts` only when needed | agrees |
-| T3 | step 6 of `start.image-list.guide.test.ts` against D5 (one line for each session) | agrees |
+| Pair or task | Shared file or interface                                                            | Result                                                        |
+| ------------ | ----------------------------------------------------------------------------------- | ------------------------------------------------------------- |
+| T1 to T2     | `readByteFile` through `host-nodejs/model-files` (the `./*` export)                 | agrees                                                        |
+| T1 to T3     | the byte files that the workbench writes; the old message text                      | agrees; `command/README.md` holds the old text, T3 changes it |
+| T1           | 1.3 holds `holdWrite(['state.json'])`; `holdWrite` and `onAssetWrite` exist on main | agrees                                                        |
+| T2           | `asset-product.ts` only when needed                                                 | agrees                                                        |
+| T3           | step 6 of `start.image-list.guide.test.ts` against D5 (one line for each session)   | agrees                                                        |
 
 Ruling: Task 1 runs as two sequential implementers (1a: 1.1 to 1.3, code; 1b: 1.4, docs, diagrams, samples) with one review — the task is large for one child context — cost if wrong: one extra child start.
 
@@ -25,3 +25,4 @@ Ruling: Task 1 runs as two sequential implementers (1a: 1.1 to 1.3, code; 1b: 1.
 - Merge of `origin/main` (a0d975d2): 0d47ab82, no conflict. Two #1296 tests got `bytesWritten`, `bytesRemoved`, and `byteFiles` (type and expectation only; no requirement changes).
 - Task 1b: e8fc9925 complete. `render.mjs --check` pass; build, typecheck, lint, test of host-nodejs, three-renderers, pixi-page, docs-check pass (Node.js 26; Node.js 24 not run: not installed).
 - The triage lines T1-I1, T1-I2, T1-M1 of apply 1 have no commit that fixes them and no review file. The Task 1 review checks them.
+- Ruling (merge resolution): the delta of "A write loses no save of a person" takes the text and the scenarios of main (#1296), and its scenario "The asset files" becomes "A byte file". The earlier block removed the protection of the asset files. Cost if wrong: one spec block.

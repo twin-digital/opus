@@ -2,7 +2,7 @@
 
 ### Requirement: A write loses no save of a person
 
-The storage subsystem SHALL write or remove `state.json` and each definition file only when the file holds the text that the storage subsystem last read from or wrote to it. Otherwise it SHALL leave the file, print one line, and read the model folder again, so that the saved version becomes an input.
+The storage subsystem SHALL write or remove `state.json` and each definition file, and SHALL write `asset-files.json` and each asset file, only when the file holds the text or the bytes that the storage subsystem last read from or wrote to it. Otherwise it SHALL leave the file, print one line, and read the model folder again, so that the saved version becomes an input.
 
 #### Scenario: A save between the plan and the write of state.json
 
@@ -16,12 +16,17 @@ The storage subsystem SHALL write or remove `state.json` and each definition fil
 
 #### Scenario: The commit step
 
-- **WHEN** the storage subsystem writes a model file
-- **THEN** it uses the commit step of the code storage (`wishem/host-nodejs/code-storage`): it keeps a second name of the file with a hard link, compares that file with the last text, and renames the new file over the path; the path always has a whole file; when the path has a newer file than the kept file, the kept file goes to `.wishem/replaced/` with one line that names it
+- **WHEN** the storage subsystem writes a model file, an asset file, or `asset-files.json`, or removes a model file
+- **THEN** it uses the commit step of the code storage (`wishem/host-nodejs/code-storage`): it keeps a second name of the file with a hard link, compares that file with the last text or hash, and renames the new file over the path; the path always has a whole file; when the path has a newer file than the kept file, the kept file goes to `.wishem/replaced/` with one line that names it
 
-#### Scenario: The asset files
+#### Scenario: A save of an asset file between the plan and the write
 
-- **WHEN** the storage subsystem writes an asset file, a byte file, or `asset-files.json`
+- **WHEN** a person saves an asset file after the storage subsystem plans its write and before the write replaces the file
+- **THEN** the file holds the version of the person, the storage subsystem reads the file again, and the store holds the bytes of the person; later write jobs go on
+
+#### Scenario: A byte file
+
+- **WHEN** the storage subsystem writes a byte file (`wishem/host-nodejs/byte-storage`)
 - **THEN** this requirement does not apply
 
 ### Requirement: The asset files and the hidden store are not model data
