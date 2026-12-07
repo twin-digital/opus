@@ -22,3 +22,15 @@ Sublead apply 2 (2026-12-07). Node.js 26.13.1 only (Node.js 24 is not installed)
 - Stop: T2-I1 needs a design choice. D5 does not cover the 500 character cut of `safeText` (`scripts/src/script-errors.ts`) in the task process, which runs before the mask. Options: mask in the task process before the cut, or mask in the parent a prefix of a form before the `...` of a cut line.
 - Open design texts (D5 does not name them): "The put message is not valid. The put is refused.", the same for a get, and `SECRET_GUARD_FAILED` when the guard cannot take the values.
 - Resume point: the decision of the lead on T2-I1 (and M2, M9), its fix and re-review, then Task 3.
+
+Sublead apply 3 (2026-12-07). Node.js 26.13.1 only. `origin/main` d7e2d382 has no new commit.
+
+- Ruling: R1 the task process masks the text of an asynchronous error before the cut to 500 characters (closes T2-I1) — the parent cannot tell a cut from a line that ends with `...` — if wrong, a cut can show part of a value.
+- Ruling: R2 the reader step refuses a value with a control, a line separator, or a lone surrogate (closes T2-M2, T2-M9) — the guard cannot mask such a value; store rule is #1389 — if wrong, a user sees "no usable value" for a real key.
+- Ruling: R3 D5 and the spec name the three fail-closed texts of the code — no code change — if wrong, a text edit.
+- T2 fix round 2 (rulings): 2a95b01c. Re-review: T2-M2, M9 fixed; T2-I1 fixed in construct-manager; new T2-I4, I5, M10.
+- Ruling (application of R1 and D5, no new choice): T2-I5 gives the task process of a build (`product-build/src/run/construct.ts --tasks`) the same child guard — D5 says "The task process masks" — if wrong, revert one fix commit. Fix round 3 started (T2-I4, I5).
+- T2 fix round 3: f73ea9fc. Re-review 3: T2-I4, I5 fixed; new T2-I6 (escalated).
+- Task 2: complete except T2-I6 (escalated); T2-M10 deferred.
+- Stop: T2-I6. `src/build/build-product.test.ts` "holds no module of a script and no module of the hub in run.mjs" fails on this branch: `run.mjs` holds `update/src/run-task.ts` for `SECRET_MISSING` (D1). Options: A, the test allows that one module; B, move `SECRET_MISSING` (changes D1 and Task 1).
+- Resume point: the decision of the lead on T2-I6, its fix, then Task 3.
