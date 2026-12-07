@@ -259,3 +259,4 @@ export default List
 - A view draws from its props. The model holds the data of the product, not the view.
 - The names `wishem` and `key` are reserved. A prop map cannot use them.
 - The generator writes the type of each view prop. Read views with `readView`, check them with `checkView`, and write them with `writeView`.
+- A view of the target `workbench` that shows the items of an `image-list` or `asset-list` prop shows at most the last 8 items, the newest last, as the product panel does. Above 8 items, it shows the text `8 of <count> shown` and a button `Show all <count>`. When all items show, the button is `Show the last 8`.

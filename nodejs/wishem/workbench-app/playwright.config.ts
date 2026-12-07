@@ -284,7 +284,7 @@ export default defineConfig({
     },
     {
       name: 'asset-list',
-      testMatch: 'asset-list.guide.spec.ts',
+      testMatch: ['asset-list.guide.spec.ts', 'asset-list.limit.guide.spec.ts'],
       use: {
         ...devices['Desktop Chrome'],
         baseURL: ASSET_LIST_URL,
@@ -293,7 +293,7 @@ export default defineConfig({
     },
     {
       name: 'image-list',
-      testMatch: 'image-list.guide.spec.ts',
+      testMatch: ['image-list.guide.spec.ts', 'image-list.limit.guide.spec.ts'],
       use: {
         ...devices['Desktop Chrome'],
         baseURL: IMAGE_LIST_URL,

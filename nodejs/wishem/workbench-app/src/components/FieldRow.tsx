@@ -2,6 +2,8 @@ import { Fragment, useEffect, useId, useLayoutEffect, useRef, useState, type Key
 import { Button, Thumbnail } from '@thrashplay/wishem-ui'
 import type { AssetOption } from './asset-list-field.js'
 import { shortId } from './entity-name.js'
+import { LIST_LIMIT, shownItems } from './list-limit.js'
+import { LongListLine } from './LongListLine.js'
 import type { FieldDefinition, FieldValue, Id, ImageItem } from '@thrashplay/wishem-core'
 
 export type ChangeOutcome = { saved: true } | { saved: false; reason: string }
@@ -67,6 +69,8 @@ export interface FieldRowProps {
   onClear?: () => Promise<ChangeOutcome>
   /** The first state, for the style guide and the tests. */
   initial?: { state: 'saving' | 'not-saved' | 'not-cleared'; draft?: string | boolean; reason?: string }
+  /** The first state of the control of a long list: all items shown. For the style guide and the tests. */
+  initialShowAll?: boolean
 }
 
 type Phase = 'idle' | 'saving' | 'not-saved'
@@ -95,6 +99,13 @@ const splitText = (text: string) => {
   return cut < 0 ? { name: text, short: '' } : { name: text.slice(0, cut), short: text.slice(cut + 3) }
 }
 
+/** The key of an item of an `asset-list`: its ID, and the count of earlier equal IDs for a repeated ID. */
+const itemKey = (items: readonly Id[], index: number) => {
+  const item = items[index]
+  const earlier = items.slice(0, index).filter((other) => other === item).length
+  return earlier === 0 ? item : `${item}#${earlier}`
+}
+
 /** One field of a component: its label, its type, and the control that changes its value. */
 export const FieldRow = ({
   field,
@@ -109,6 +120,7 @@ export const FieldRow = ({
   onListChange,
   onClear,
   initial,
+  initialShowAll,
 }: FieldRowProps) => {
   const id = useId()
   const [phase, setPhase] = useState<Phase>(
@@ -126,6 +138,9 @@ export const FieldRow = ({
   const group = useRef<HTMLDivElement>(null)
   const addSelect = useRef<HTMLSelectElement>(null)
   const plan = useRef<FocusPlan>(undefined)
+  const clearButton = useRef<HTMLButtonElement>(null)
+  const [showAll, setShowAll] = useState(initialShowAll ?? false)
+  const clearFocus = useRef(false)
 
   useEffect(() => {
     mounted.current = true
@@ -242,9 +257,24 @@ export const FieldRow = ({
   const isAssets = field.type === 'asset-list'
   const isImages = field.type === 'image-list'
   const isList = isAssets || field.type === 'reference-list'
+  const pictures = isImages && Array.isArray(value) ? (value as readonly ImageItem[]) : []
+  const imageWindow = shownItems(pictures, showAll)
+  const listWindow = isAssets ? shownItems(items, showAll) : { shown: items, first: 0, long: false }
+  const longCount =
+    isImages ? pictures.length
+    : isAssets ? items.length
+    : 0
+  // A list that falls to the limit or below shows the last items when it grows again.
+  if (showAll && longCount <= LIST_LIMIT) {
+    setShowAll(false)
+  }
   const choices: readonly ReferenceOption[] = isAssets ? assets : options
   const available = choices.filter((option) => !items.includes(option.id))
   const picked = available.some((option) => option.id === pick) ? pick : (available[0]?.id ?? '')
+
+  const focusClear = () => {
+    clearFocus.current = true
+  }
 
   const changeList = (change: ListChange, next: FocusPlan) => {
     if (!onListChange || !canCommit()) {
@@ -271,6 +301,10 @@ export const FieldRow = ({
 
   // After an accepted change that the part shows, the focus follows the rules of the list.
   useLayoutEffect(() => {
+    if (clearFocus.current) {
+      clearFocus.current = false
+      clearButton.current?.focus()
+    }
     const current = plan.current
     if (!current?.accepted || phaseRef.current === 'saving') {
       return
@@ -281,8 +315,9 @@ export const FieldRow = ({
         return
       }
       plan.current = undefined
-      const target =
-        (removes[Math.min(current.index, removes.length - 1)] as HTMLElement | undefined) ?? addSelect.current
+      // The item that now has the whole index of the removed item, or the last shown Remove.
+      const position = Math.max(0, current.index - listWindow.first)
+      const target = (removes[Math.min(position, removes.length - 1)] as HTMLElement | undefined) ?? addSelect.current
       target?.focus()
     } else {
       if (!items.includes(current.id)) {
@@ -334,7 +369,6 @@ export const FieldRow = ({
       />
     )
   } else if (isImages) {
-    const pictures = Array.isArray(value) ? (value as readonly ImageItem[]) : []
     control = (
       <div className='min-w-0 flex-1'>
         {value === undefined && (
@@ -343,9 +377,30 @@ export const FieldRow = ({
         {value !== undefined && pictures.length === 0 && (
           <span className='font-mono text-label font-medium whitespace-nowrap text-fg-muted uppercase'>empty list</span>
         )}
+        {imageWindow.long && (
+          <LongListLine
+            id={id}
+            count={pictures.length}
+            shown={imageWindow.shown.length}
+            open={showAll}
+            label={field.label}
+            onToggle={() => {
+              setShowAll(!showAll)
+            }}
+            onFocusLost={focusClear}
+          />
+        )}
         {pictures.length > 0 && (
-          <ol aria-labelledby={`${id}-label`} aria-busy={busy} className='grid list-decimal gap-2 pl-6'>
-            {pictures.map((picture, index) => {
+          <ol
+            id={`${id}-items`}
+            start={imageWindow.first + 1}
+            aria-labelledby={`${id}-label`}
+            aria-describedby={imageWindow.long ? `${id}-shown` : undefined}
+            aria-busy={busy}
+            className='grid list-decimal gap-2 pl-6'
+          >
+            {imageWindow.shown.map((picture, position) => {
+              const index = imageWindow.first + position
               const candidate =
                 picture.candidate === undefined ?
                   undefined
@@ -411,15 +466,37 @@ export const FieldRow = ({
         {value !== undefined && items.length === 0 && (
           <span className='font-mono text-label font-medium whitespace-nowrap text-fg-muted uppercase'>empty list</span>
         )}
+        {isAssets && listWindow.long && (
+          <LongListLine
+            id={id}
+            count={items.length}
+            shown={listWindow.shown.length}
+            open={showAll}
+            label={field.label}
+            onToggle={() => {
+              setShowAll(!showAll)
+            }}
+            onFocusLost={focusClear}
+          />
+        )}
         {items.length > 0 && (
-          <ul className='grid gap-1'>
-            {items.map((item, index) => {
+          <ul
+            id={`${id}-items`}
+            aria-describedby={isAssets && listWindow.long ? `${id}-shown` : undefined}
+            className='grid gap-1'
+          >
+            {listWindow.shown.map((item, position) => {
+              const index = listWindow.first + position
               const option = choices.find((candidate) => candidate.id === item)
               const known = assets.find((candidate) => candidate.id === item)
               const label = option?.text ?? (isAssets ? shortId(item) : item)
               const { name, short } = splitText(label)
               return (
-                <li key={`${index}:${item}`} data-item className='flex items-center justify-between gap-3'>
+                <li
+                  key={isAssets ? itemKey(items, index) : `${index}:${item}`}
+                  data-item
+                  className='flex items-center justify-between gap-3'
+                >
                   <span className={`flex min-w-0 gap-2 ${isAssets ? 'items-center' : 'items-baseline'}`}>
                     {isAssets && (
                       <Thumbnail hash={known?.hash} bytesUrl={bytesUrl ?? noBytes} initial={known?.initial} />
@@ -609,6 +686,7 @@ export const FieldRow = ({
           {control}
           <span className='shrink-0'>
             <Button
+              ref={clearButton}
               accessibleName={`Clear ${field.label}`}
               disabled={!onClear || saving || value === undefined}
               focusableWhenDisabled
