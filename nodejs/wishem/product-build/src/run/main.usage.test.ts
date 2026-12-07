@@ -12,6 +12,9 @@ const USAGE = 'usage: node run.mjs [--port <number>] [--paused] [--godot <path> 
 const FAST_MS = 5_000
 const RUN_MS = 20_000
 const START_MS = 10_000
+// More than 3 times the start time of a construct process on a loaded CI runner.
+const START_LIMIT_MS = 5_000
+const AFTER_LIMIT_MS = 500
 
 let build: RunBuild
 
@@ -109,13 +112,18 @@ describe('run.mjs of a real build: the options and the start', () => {
   })
 
   it('keeps a construct process that listens in the start limit', { timeout: RUN_MS }, async () => {
-    const started = runProduct(build.folder, ['--port', '0'], { env: { WISHEM_TEST_START_LIMIT_MS: '1000' } })
+    const spawnedAt = Date.now()
+    const started = runProduct(build.folder, ['--port', '0'], {
+      env: { WISHEM_TEST_START_LIMIT_MS: String(START_LIMIT_MS) },
+    })
     await until(
       () => linkOf(started.output()) !== undefined,
       () => started.output(),
+      START_LIMIT_MS,
     )
 
-    await new Promise((resolve) => setTimeout(resolve, 1800))
+    const passedAt = spawnedAt + START_LIMIT_MS + AFTER_LIMIT_MS
+    await new Promise((resolve) => setTimeout(resolve, Math.max(0, passedAt - Date.now())))
 
     expect(started.output()).not.toContain('did not start')
     expect(started.child.exitCode).toBeNull()
