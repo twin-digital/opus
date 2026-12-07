@@ -1,0 +1,24 @@
+# Ledger of #952 (apply)
+
+Plan: `openspec/changes/952-task-guide/tasks.md`. Branch `952-task-guide`. Start c1361133. The merge of `origin/main` (1dc95f4d) is a no-op.
+
+## Pre-flight scan
+
+| Tasks | Shared file or interface | Result |
+| --- | --- | --- |
+| T1 / T2 | the rule of D1; T2 fixtures use `import { task }` | Order T1 then T2. OK. |
+| T1 / T3 | the rule and the globals; the `ts` example of `tasks` | Order T1 then T3. OK. |
+| T2 / T3 | `sidecar.secrets`; `guide/sidecars.md` (T2), `src/guide-topics.test.ts` (T3) | Sequential. OK. |
+| T1 / T2 / T3 | `agent/README.md`, one changeset each | Sequential edits. OK. |
+| T1 | limits 20 + 10 + 10 s < 60 s | OK. |
+| T2 | spec scenario "The secrets of a sidecar" has no test in 2.1 | Ruling R1. |
+| T3 | limits sum 290 s < 360 s; hook 75 s > 50 s | OK. |
+
+- Ruling R1: T2 adds a test of the scenario "The secrets of a sidecar" in `src/guide-topics.test.ts`. Reason: each spec scenario needs a test. Cost if wrong: one small test to move.
+- Note: `read-pack.mjs --task <n>` cannot place the parts of the `Read:` lines of this plan (exit 1). The briefs give an explicit `read-many.mjs` line.
+
+## Tasks
+- T1: BASE c1361133. Implementer started.
+- T1: implementer bfd735d3 DONE_WITH_CONCERNS (report .superpowers/T1-report.txt). Review started.
+- T1: review .superpowers/T1-review.txt: spec PASS, quality PASS, 2 Minor (triage). Note for T3: a block-bodied task with a wrong prop gives TS2345, an expression body TS2322.
+Task 1: complete (commits c136113..bfd735d, review clean, 2 Minor triaged)
