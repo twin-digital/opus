@@ -16,3 +16,4 @@ Merge of origin/main (#1284: tmp guard, strict mode in workbench-app) at Task 3 
 PLAN FAULT for Task 5 (lead): Tailwind scans tests/fixtures/project-views/views/Note.tsx inside workbench-app, so tracking-[0.37em] is in the page CSS with no D9 code; the Playwright check of 0.37em proves nothing unless Task 5 uses a class that no scanned file holds or a folder that Tailwind skips. Design Interfaces lists 2 parameters for viewPackagesPlugin; the code has 3.
 
 Sublead apply 3: P1 to P6 recorded in triage.md. The negative CSS check needs WISHEM_E2E_SERVERS=project-views,workbench. Flake P6: start.scripts.child.test.ts not seen again yet.
+Test:ui of workbench-app (Node 26): all 30 projects pass in groups (style-guide 316 in 6 groups); no baseline changed. A first run with every server listed ended at the 150 s limit (WISHEM_E2E_SERVERS must reach the script: use pnpm --dir, not turbo).
