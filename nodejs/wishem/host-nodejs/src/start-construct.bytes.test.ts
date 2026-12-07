@@ -296,7 +296,7 @@ describe('startConstruct gives each store a byte index', () => {
           severity: 'error',
           message:
             `Asset ${A1} has the value "${RING_HASH}" in the component ${cid(A1, CT_IMG)} ` +
-            'for the field "bytes" of "Image", and no asset file and no file of the hidden store holds bytes with that hash',
+            'for the field "bytes" of "Image", and no asset file, no byte file, and no file of the hidden store holds bytes with that hash',
           path: ['assets', 0, 'components', 0, 'fields', FLD_BYTES],
           source: path.resolve(product, 'state.json'),
         },
@@ -371,6 +371,82 @@ describe('startConstruct gives each store a byte index', () => {
     })
   })
 
+  describe('the byte files at the start', () => {
+    /** Writes the model folder with an item image `RING2` and an entity value `RING`. */
+    const makeBase = async (value: string | undefined, images: string[]) => {
+      const dir = (name: string) => path.join(base, name)
+      await writeFile(dir(`definitions/${CT_IMG}.json`), JSON.stringify(imageType))
+      await writeFile(dir(`definitions/${CT_STEP}.json`), JSON.stringify(stepType))
+      const components = [
+        comp(E1, CT_STEP, { [FLD_IMAGES]: images.map((hash) => ({ image: hash, notes: {} })) }),
+        ...(value === undefined ? [] : [image(E1, value)]),
+      ]
+      await writeFile(dir('state.json'), JSON.stringify({ entities: [{ id: E1, enabled: true, components }] }))
+    }
+    const putBase = async (name: string, data: Uint8Array) => {
+      await mkdir(path.dirname(path.join(base, name)), { recursive: true })
+      await writeFile(path.join(base, name), data)
+    }
+    const get = (target: Construct, rawPath: string) =>
+      fetch(`${target.url}${rawPath}`, { signal: AbortSignal.timeout(LIMIT_MS) })
+
+    it('starts a clone with byte files and no hidden store, and keeps their bytes in the hidden store', async () => {
+      await makeBase(RING_HASH, [RING2_HASH])
+      await putBase(`bytes/${RING_HASH}.png`, RING)
+      await putBase(`bytes/${RING2_HASH}.png`, RING2)
+
+      const started = await start({ product: undefined })
+
+      expect(lines.filter((line) => line.includes('warning') || line.includes('problem'))).toEqual([])
+      expect(started.hub.read().bytes).toEqual({
+        [RING_HASH]: describeBytes(RING),
+        [RING2_HASH]: describeBytes(RING2),
+      })
+      expect(new Uint8Array(await readFile(path.join(base, `.wishem/blobs/${RING_HASH}`)))).toEqual(RING)
+      expect(new Uint8Array(await readFile(path.join(base, `.wishem/blobs/${RING2_HASH}`)))).toEqual(RING2)
+      const response = await get(started, `/bytes/${RING2_HASH}`)
+      expect(response.status).toBe(200)
+      expect(new Uint8Array(await response.arrayBuffer())).toEqual(RING2)
+    })
+
+    it('warns for a byte file with wrong bytes, starts, and writes the file again from the hidden store', async () => {
+      await makeBase(RING_HASH, [])
+      await putBase(`bytes/${RING_HASH}.png`, RING2)
+      await putBase(`.wishem/blobs/${RING_HASH}`, RING)
+
+      await start({ product: undefined })
+      const end = await writeAfter(0, 'store')
+
+      expect(lines).toContain(
+        `wishem: warning in bytes/${RING_HASH}.png: the bytes do not agree with the hash, so they are ignored`,
+      )
+      expect(end.bytesWritten).toEqual([`bytes/${RING_HASH}.png`])
+      expect(new Uint8Array(await readFile(path.join(base, `bytes/${RING_HASH}.png`)))).toEqual(RING)
+    })
+
+    it('rejects a clone with no byte files and no hidden store for an entity value', async () => {
+      await makeBase(RING_HASH, [])
+
+      const problems = await expectModelError(start({ product: undefined }))
+
+      expect(problems).toHaveLength(1)
+      expect(problems[0].message).toContain(`Entity ${E1} has the value "${RING_HASH}"`)
+      expect(problems[0].message).toContain(`in the component ${cid(E1, CT_IMG)} for the field "bytes" of "Image"`)
+      expect(problems[0].message).toContain('no asset file, no byte file, and no file of the hidden store')
+    })
+
+    it('starts with one warning for an item image with no bytes anywhere, and no entry for it', async () => {
+      await makeBase(undefined, [H4])
+
+      const started = await start({ product: undefined })
+
+      const warnings = lines.filter((line) => line.includes(H4))
+      expect(warnings).toHaveLength(1)
+      expect(warnings[0]).toContain('and no asset file, no byte file, and no file of the hidden store holds bytes')
+      expect(started.hub.read().bytes).toEqual({})
+    })
+  })
+
   describe('at the start, state.json is the truth', () => {
     it('starts a clone with the map and no hidden store, and writes the bytes to the hidden store', async () => {
       await makeProduct([[A1, RING_HASH]], [mapEntry(A1, 'assets/ring.png')])
@@ -384,7 +460,13 @@ describe('startConstruct gives each store a byte index', () => {
       expect(lines.filter((line) => line.includes('changed while no construct ran'))).toEqual([])
       expect(new Uint8Array(await readFile(p(`.wishem/blobs/${RING_HASH}`)))).toEqual(RING)
       expect(await readdir(p('assets'))).toEqual(['ring.png'])
-      expect(writesOf('product')[0]).toEqual({ written: [], removed: [], held: false })
+      expect(writesOf('product')[0]).toEqual({
+        written: [],
+        removed: [],
+        bytesWritten: [],
+        bytesRemoved: [],
+        held: false,
+      })
     })
 
     it('sends the new bytes of a file that changed while no construct ran', async () => {
