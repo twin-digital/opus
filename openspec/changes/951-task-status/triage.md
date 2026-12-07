@@ -20,3 +20,14 @@ T4-M1 | M | README says tasks retries a failed create | fixed | text corrected
 T4-M2 | M | no test of one event that changes both parts | fixed | test added, re-reviewed
 T4-M3 | M | no test of the guide topic renderers | fixed | two tests added, re-reviewed
 T4-M4 | M | test limit comment counts too few waits | fixed | text-only fix by the sublead
+T5-I1 | I | no test that a restart keeps the state | fixed | spec check added, re-reviewed
+T5-I2 | I | spec wait limits exceed the test timeout | fixed | limits and sums corrected, re-reviewed
+T5-I3 | I | package view alt text counts 61 arrows | fixed | text corrected, re-reviewed
+T5-M1 | M | page component diagram text names only store | fixed | text and SVG corrected, re-reviewed
+T5-M2 | M | wishem CLAUDE.md ui list omits TaskStatus | escalated | the lead decides a CLAUDE.md edit
+T5-M3 | M | spec says idle shows event, design does not | escalated | spec text for the lead before the archive
+T5-M4 | M | design says break-words, code needs wrap-anywhere | escalated | design text for the lead
+T5-M5 | M | README hand step 9 cannot be done | escalated | same fault as test guide P2
+T5-M6 | M | designer guide example starts with a semicolon | fixed | example changed, re-reviewed
+T5-M7 | M | false comment in start-failure test | fixed | comment corrected
+T5-M8 | M | packages diagram card is clipped, also on main | deferred | follow-up issue for the lead

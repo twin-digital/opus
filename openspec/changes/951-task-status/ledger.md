@@ -75,3 +75,5 @@ Sublead apply1. Branch 951-task-status. Plan head 6ef93b01; merge of origin/main
 - T4: implemented (0d3691ee), review (0 C, 0 I, 3 M), fix cb4c4997, re-review (T4-M4, text fix). T4 done. The test of the guide scenario is in `agent/src/guide-topics.test.ts` (not in the Files line).
 - Merge of origin/main (b3266374, #1395): no conflict. It rewrites the start and cleanup of `scripts/e2e-server.ts` (T5 follows the new form).
 - T5: implemented (bd076d4b, c8a0bd90, 043de526, 7628e826, edc2698b). Report .superpowers/5-implementer.txt. Two plan faults in the test guide (P1: the service URL has no path; P2: step 10 cannot be done as written). Review next.
+- T5: review (0 C, 3 I, 8 M), fix e3354997, re-review (0). T5 done. Tasks 1 to 5 are done.
+- Open for the lead: P1 and P2 (test guide steps 4 and 10), T5-M2 to T5-M5, T5-M8; choices that the spec does not state: a new status or press removes the refusal text (C2), `display: contents` on the live region (C5).
