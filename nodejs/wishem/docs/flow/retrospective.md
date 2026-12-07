@@ -12,7 +12,7 @@ Reason: a session loses the details of an event when its context is summarized. 
 
 ## When to do a retrospective
 
-- After each 8 hours of work since the last retrospective. The lead sheet records the time of the last retrospective in one row: `sheet.mjs row "Last retrospective" "| Last retrospective | <UTC time> |"` (use `add` if the row does not exist). The owner decided this on 2026-12-07, because milestones close too rarely.
+- After each 8 hours of wall-clock time since the end of the period of the last retrospective, while the lead agent runs. The lead sheet records the time of the last retrospective in one row: `sheet.mjs row "Last retrospective" "| Last retrospective | <UTC time> |"` (use `add` if the row does not exist). The owner decided this on 2026-12-07, because milestones close too rarely.
 - Immediately after each stop that [When to stop](../autonomous-flow.md#when-to-stop) names.
 
 The period of a retrospective starts at the end of the period of the last retrospective. When a milestone is complete, its review issue links the retrospective comments of its period. The milestone gets no separate retrospective, because the 8-hour retrospectives already examined each part of its period.

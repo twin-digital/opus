@@ -1,18 +1,43 @@
-// Usage: import { checkState } from './check-runs.mjs'
+// Usage: import { checkState, mergeArguments } from './check-runs.mjs'
 // Gives the state of the check runs of one commit, from the REST list `commits/<ref>/check-runs`.
 
-export const REQUIRED_CHECK = 'lint-build-test'
+// The checks that the ruleset of `main` requires (`GET repos/twin-digital/opus/rules/branches/main`).
+// Keep this list equal to the ruleset.
+export const REQUIRED_CHECKS = [
+  'lint-build-test',
+  'ui-tests',
+  'merge-checks',
+  'renovate-changeset-present',
+  'Socket Security: Pull Request Alerts',
+]
 const FAILED = new Set(['failure', 'timed_out', 'cancelled', 'action_required', 'startup_failure', 'stale'])
 
 /**
- * Returns `pending` while the required check is missing or a run is not complete, `fail` when a
- * complete run failed, else `pass`. `failed` holds one `<name>\t<conclusion>` line for each failed run.
+ * Returns `pending` while a required check is missing, a run is not complete, or the list has fewer
+ * runs than `total` (`total_count` of the REST answer), `fail` when a complete run failed, else `pass`.
+ * `failed` holds one `<name>\t<conclusion>` line for each failed run. `headSha` is the commit of the runs.
  */
-export const checkState = (runs) => {
+export const checkState = (runs, total = runs.length) => {
   const failed = runs
     .filter((run) => run.status === 'completed' && FAILED.has(run.conclusion))
     .map((run) => `${run.name}\t${run.conclusion}`)
-  const done = runs.some((run) => run.name.includes(REQUIRED_CHECK)) && runs.every((run) => run.status === 'completed')
-  if (!done) return { state: 'pending', failed }
-  return { state: failed.length > 0 ? 'fail' : 'pass', failed }
+  const headSha = runs[0]?.head_sha ?? null
+  const done =
+    total <= runs.length &&
+    REQUIRED_CHECKS.every((name) => runs.some((run) => run.name.includes(name))) &&
+    runs.every((run) => run.status === 'completed')
+  if (!done) return { state: 'pending', failed, headSha }
+  return { state: failed.length > 0 ? 'fail' : 'pass', failed, headSha }
 }
+
+/** Gives the `gh` arguments of the squash merge. GitHub answers 409 when the head is not `headSha`. */
+export const mergeArguments = (repo, pr, headSha) => [
+  'api',
+  '--method',
+  'PUT',
+  `${repo}/pulls/${pr}/merge`,
+  '-f',
+  'merge_method=squash',
+  '-f',
+  `sha=${headSha}`,
+]
