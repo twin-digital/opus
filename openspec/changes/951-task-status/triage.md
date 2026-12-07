@@ -7,9 +7,10 @@ T2-M1 | M | no test fails when close keeps the listener | fixed | test changed, 
 T2-M2 | M | no test that a large file is not read | fixed | test added, re-reviewed
 T2-M3 | M | no test of the order of the component IDs | fixed | test added, re-reviewed
 T2-M4 | M | no test of the problems in the refusal line | fixed | test added, re-reviewed
-T2-M5 | M | unreadable tasks.json is ignored and later replaced | escalated | design choice for the lead
+T2-M5 | M | unreadable tasks.json is ignored and later replaced | fixed | ruling T2-M5, item 2.5 (3905d022), re-reviewed
 T2-M6 | M | write follows a symbolic link at tasks.json.tmp | fixed | rm and flag wx, test added
 T2-M7 | M | README wrong for a file that is not valid | fixed | text corrected
 T2-M8 | M | guide test limit comment counts too few inputs | fixed | comment, tasks.md, and a limit corrected
 T2-M9 | M | close test comment false and no margin | fixed | limits corrected, re-reviewed
 T2-M10 | M | three one-line doc comments | fixed | multi-line comments
+T2-M11 | M | text omits that a missing file is no read failure | fixed | text-only fix by the sublead

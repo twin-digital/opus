@@ -101,7 +101,7 @@ const readFacts = async (
 /**
  * Keeps the facts of the task results in `.wishem/tasks.json` of the model folder. Sends `tasks/restore` with the facts
  * of the file, and resolves after the hub applies it. After each applied input, writes the file when the facts changed.
- * When the file cannot be read, sends no input and writes no file.
+ * When the read of an existing file fails, sends no input and writes no file.
  *
  * Attaches the input subsystem `task-storage`, which stays attached until the hub stops, and the output subsystem
  * `task-storage-reader`.

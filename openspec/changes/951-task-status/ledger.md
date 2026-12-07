@@ -60,3 +60,4 @@ Sublead apply1. Branch 951-task-status. Plan head 6ef93b01; merge of origin/main
 ## Sublead apply4
 
 - Ruling: T2-M5: a read error of `.wishem/tasks.json` other than ENOENT keeps the file: one line, no input, no write. Item 2.5 of Task 2 (spec, design, tasks).
+- T2: item 2.5 done (3905d022), re-review (T2-M11, text fix). T2 done.
