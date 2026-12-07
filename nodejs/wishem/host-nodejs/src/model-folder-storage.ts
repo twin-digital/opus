@@ -1,7 +1,6 @@
 import { existsSync, mkdirSync, readdirSync, readFileSync, unlinkSync, watch, writeFileSync } from 'node:fs'
 import type { FSWatcher } from 'node:fs'
-import { mkdir, readdir, readFile, rename, rm, writeFile } from 'node:fs/promises'
-import { randomBytes } from 'node:crypto'
+import { lstat, mkdir, readdir, readFile, rm } from 'node:fs/promises'
 import path from 'node:path'
 import { byteIndexInputs, isEqual, modelHashes, storeInputs, validateModel } from '@thrashplay/wishem-core'
 import type { Asset, ByteIndexPart, Entity, Model, Problem } from '@thrashplay/wishem-core'
@@ -29,6 +28,8 @@ const DEFINITIONS_FOLDER = 'definitions'
 const SETTLE_MS = 50
 const OCTET_STREAM = 'application/octet-stream'
 const HIDDEN_FOLDER = '.wishem'
+// The prefix of the files that the probe for hard links makes.
+const HIDDEN_PROBE = `${HIDDEN_FOLDER}.`
 const ASSET_MAP_TEMPORARY = `.${ASSET_MAP_FILE}.`
 
 export interface ModelFolderStorageOptions {
@@ -57,8 +58,8 @@ export interface ModelFolderStorageOptions {
   /** For tests: called each time the queue of reads and writes becomes empty. */
   onIdle?: () => void
   /**
-   * For tests: awaited after a write of a model file is prepared and before it is committed. `paths` are relative to the
-   * model folder.
+   * For tests: awaited after a write of a model file or an asset file is prepared and before it is committed. `paths`
+   * are relative to the model folder.
    */
   holdWrite?: (paths: readonly string[], change: 'write' | 'remove') => Promise<void>
   /** For tests: a synchronous call between two steps of a commit. */
@@ -171,18 +172,6 @@ const orderSteps = (start: Snapshot, steps: Step[], target: Snapshot): Step[] =>
 
 const toJson = (value: unknown) => `${JSON.stringify(value, null, 2)}\n`
 
-/** Writes a file in one step: a temporary file in the same folder, and a rename. */
-const writeAtomic = async (target: string, text: string | Uint8Array) => {
-  const temporary = path.join(path.dirname(target), `.${path.basename(target)}.${randomBytes(4).toString('hex')}.tmp`)
-  try {
-    await writeFile(temporary, text)
-    await rename(temporary, target)
-  } catch (error) {
-    await rm(temporary, { force: true }).catch(() => undefined)
-    throw error
-  }
-}
-
 /** The hashes of each `bytes` value and of each item image of the entities and the assets of a model. */
 const bytesHashes = (model: Model): string[] => modelHashes(model).map(({ hash }) => hash)
 
@@ -238,6 +227,10 @@ export const attachModelFolderStorage = (options: ModelFolderStorageOptions): Mo
     )
   // The content of `asset-files.json` that the storage subsystem last read or wrote. `null`: not read yet.
   let mapText: string | undefined | null = null
+  // Whether the text of `asset-files.json` came from a read of a file that a person saved.
+  let mapHand = false
+  // The asset files whose content on the disk came from a save of a person, not from a write.
+  const handFiles = new Set<string>()
   // The asset files that got the line for a hash with no bytes.
   const noBytes = new Set<string>()
   // The hash of each asset file whose save the store refused.
@@ -541,27 +534,36 @@ export const attachModelFolderStorage = (options: ModelFolderStorageOptions): Mo
   }
 
   /**
-   * Writes or removes one model file with the commit step. A write keeps a second name of the file, compares it with
-   * the last text, and renames the new file over the path. A removal moves the file aside and compares it.
-   * Gives `edit` when the disk holds a version that the storage did not write.
+   * Writes or removes one file of the model folder with the commit step. A write keeps a second name of the file,
+   * compares it with the last content, and renames the new file over the path. A removal moves the file aside and
+   * compares it. `hashed`: the content is bytes, and `expected` is their hash. `hand`: the file on the disk came from a
+   * person. Gives `edit` when the disk holds a version that the storage did not write.
    */
-  const commitFile = async (file: string, text: string | null, role: string): Promise<'done' | 'edit'> => {
+  const commitChange = async (change: {
+    file: string
+    content: string | Uint8Array | null
+    expected: string | undefined
+    hashed?: boolean
+    hand: boolean
+    role: string
+  }): Promise<'done' | 'edit'> => {
+    const { file, content, expected, hashed, hand, role } = change
     if (hardLinks === undefined) {
       hardLinks = await hasHardLinks(folder)
       if (hardLinks === false) {
         log(`wishem: the folder ${folder} has no hard links, so a save at the moment of a write can be lost`)
       }
     }
-    const known = texts.get(file)
     const prepared = await prepareChange({
       target: path.join(folder, file),
-      text,
-      expected: known?.text,
+      text: content,
+      expected,
+      hashed,
       hardLinks: hardLinks !== false,
       onStep: options.onCommitStep,
     })
     try {
-      await options.holdWrite?.([file], text === null ? 'remove' : 'write')
+      await options.holdWrite?.([file], content === null ? 'remove' : 'write')
     } catch (error) {
       prepared.discard()
       throw error
@@ -594,13 +596,8 @@ export const attachModelFolderStorage = (options: ModelFolderStorageOptions): Mo
       }
       return 'edit'
     }
-    if (text === null) {
-      texts.delete(file)
-    } else {
-      texts.set(file, { text, hand: false })
-    }
     if (result.moved !== undefined) {
-      if (known?.hand === true) {
+      if (hand) {
         const place = keepMovedFile(
           result.moved,
           file,
@@ -620,6 +617,20 @@ export const attachModelFolderStorage = (options: ModelFolderStorageOptions): Mo
       }
     }
     return 'done'
+  }
+
+  /** Writes or removes one model file (`state.json` or a file of `definitions`) with the commit step. */
+  const commitFile = async (file: string, text: string | null, role: string): Promise<'done' | 'edit'> => {
+    const known = texts.get(file)
+    const result = await commitChange({ file, content: text, expected: known?.text, hand: known?.hand === true, role })
+    if (result === 'done') {
+      if (text === null) {
+        texts.delete(file)
+      } else {
+        texts.set(file, { text, hand: false })
+      }
+    }
+    return result
   }
 
   /** Does one step of a write job. Prints a line and gives `false` when the step fails. */
@@ -695,6 +706,43 @@ export const attachModelFolderStorage = (options: ModelFolderStorageOptions): Mo
     return plan.entries.length > 0 || mapText !== undefined ? plan.text !== mapText : false
   }
 
+  const present = (file: string) =>
+    lstat(file).then(
+      () => true,
+      () => false,
+    )
+
+  /** Writes `asset-files.json` when it differs from the plan. Gives `false` when a write fails or does not end. */
+  const writeMap = async (plan: AssetPlan): Promise<boolean> => {
+    for (let attempt = 0; attempt < 3; attempt += 1) {
+      if (!(await mapDiffers(plan))) {
+        return true
+      }
+      try {
+        const result = await commitChange({
+          file: ASSET_MAP_FILE,
+          content: plan.text,
+          expected: (await present(mapFile)) ? (mapText ?? undefined) : undefined,
+          hand: mapHand,
+          role: 'model',
+        })
+        if (result === 'done') {
+          mapText = plan.text
+          mapHand = false
+          return true
+        }
+      } catch (error) {
+        log(`wishem: cannot write ${displayName(ASSET_MAP_FILE)}: ${describeError(error)}`)
+        return false
+      }
+      // A person saved the map. The next compare reads it.
+      mapText = null
+      mapHand = true
+    }
+    log(`wishem: ${displayName(ASSET_MAP_FILE)} was edited by hand at the same time, so it is not written`)
+    return false
+  }
+
   /** Steps 2 to 4 of the write job (D7). Prints a line and gives `false` when a write fails. */
   const writeAssets = async (plan: AssetPlan, written: string[], skipped: string[]): Promise<boolean> => {
     if (table === undefined || hidden === undefined) {
@@ -717,7 +765,23 @@ export const attachModelFolderStorage = (options: ModelFolderStorageOptions): Mo
           await mkdir(assetsFolder, { recursive: true })
           made = true
         }
-        await writeAtomic(path.join(folder, target), data)
+        const known = table.files.get(target)
+        const result = await commitChange({
+          file: target,
+          content: data,
+          expected: known !== undefined && (await present(path.join(folder, target))) ? known : undefined,
+          hashed: true,
+          hand: handFiles.has(target),
+          role: 'assets',
+        })
+        if (result === 'edit') {
+          log(`wishem: ${displayName(target)} was edited by hand at the same time, so the edit stays`)
+          // The store holds `hash`, so the scan finds the holders of the save.
+          table.files.set(target, hash)
+          scheduleScan(path.posix.basename(target))
+          return false
+        }
+        handFiles.delete(target)
         table.files.set(target, hash)
         written.push(target)
       } catch (error) {
@@ -725,16 +789,7 @@ export const attachModelFolderStorage = (options: ModelFolderStorageOptions): Mo
         return false
       }
     }
-    if (await mapDiffers(plan)) {
-      try {
-        await writeAtomic(mapFile, plan.text)
-        mapText = plan.text
-      } catch (error) {
-        log(`wishem: cannot write ${displayName(ASSET_MAP_FILE)}: ${describeError(error)}`)
-        return false
-      }
-    }
-    return true
+    return writeMap(plan)
   }
 
   /** Step 7 of the write job (D7). */
@@ -743,6 +798,7 @@ export const attachModelFolderStorage = (options: ModelFolderStorageOptions): Mo
       try {
         await rm(path.join(folder, target), { force: true })
         table?.files.delete(target)
+        handFiles.delete(target)
         removed.push(target)
       } catch (error) {
         log(`wishem: cannot remove ${displayName(target)}: ${describeError(error)}`)
@@ -944,6 +1000,7 @@ export const attachModelFolderStorage = (options: ModelFolderStorageOptions): Mo
     }
     refused.delete(file)
     table.files.set(file, hash)
+    handFiles.add(file)
   }
 
   /** Reads the asset files of the pending names, and sends the inputs of the files that changed (D8). */
@@ -1131,7 +1188,10 @@ export const attachModelFolderStorage = (options: ModelFolderStorageOptions): Mo
           }
           if (
             name !== null &&
-            (name === HIDDEN_FOLDER || name === ASSET_MAP_FILE || name.startsWith(ASSET_MAP_TEMPORARY))
+            (name === HIDDEN_FOLDER ||
+              name.startsWith(HIDDEN_PROBE) ||
+              name === ASSET_MAP_FILE ||
+              name.startsWith(ASSET_MAP_TEMPORARY))
           ) {
             return false
           }
