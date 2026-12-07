@@ -3,7 +3,7 @@ import { join } from 'node:path'
 
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
-import { createFakeServer } from '../docker/fake-server.test.helpers.js'
+import { createFakeServer, untilWorldLoaded } from '../docker/fake-server.test.helpers.js'
 import { EulaNotAcceptedError } from '../docker/compose-file.js'
 import { attachLockPath } from './attach-lock.js'
 import { AlreadyAttachedError } from './attach-lock.js'
@@ -235,7 +235,7 @@ describe('start', () => {
   it('attaches to a matching running server without bringing anything up', async () => {
     const pack = scratchPack(1)
     const { context, server, lines, detach } = await stand([pack], { running: true })
-    await new Promise((resolve) => setTimeout(resolve, 20))
+    await untilWorldLoaded(server)
     // the server already holds exactly what this run hosts, so the reconcile has nothing to do
     server.put(`${POOL}/${pack.uuid}/manifest.json`, '{}')
     server.put(`${POOL}/${pack.uuid}/scripts/main.js`, 'export {}')

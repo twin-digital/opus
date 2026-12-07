@@ -10,6 +10,8 @@
 import { readdir, readFile, stat } from 'node:fs/promises'
 import { join, relative, sep } from 'node:path'
 
+import { expect, vi } from 'vitest'
+
 import { parseActivation } from '../server/state.js'
 import { SERVICE_NAME } from '../server/layout.js'
 
@@ -139,6 +141,15 @@ export const packStackLineFor = (activation: readonly { pack_id: string }[]): st
     .map((entry, index) => `[0${String(index)}] pack (id: ${entry.pack_id}, version: 1.0.0)`)
     .join(' ')}`
 }
+
+/** Waits until the fake server has loaded its world, with a limit far above the CI time. */
+export const untilWorldLoaded = (server: FakeServer): Promise<void> =>
+  vi.waitFor(
+    async () => {
+      expect(await server.logs()).toContain('Pack Stack')
+    },
+    { timeout: 20_000 },
+  )
 
 /** A fake server for one generated project. */
 export const createFakeServer = (spec: { image: string; port: number; level: string }): FakeServer => {
