@@ -364,25 +364,22 @@ describe('the limits of a check', () => {
     )
   }, 60_000)
 
-  it(
-    'takes a SIGABRT of the process as the memory limit',
-    async () => {
-      let isFirst = true
-      const probe = start({
-        onStarted: (pid) => {
-          if (isFirst) {
-            isFirst = false
-            process.kill(pid, 'SIGABRT')
-          }
-        },
-      })
-      const caught = await error(script(probe, GOOD))
-      expect(caught.reason).toBe('memory')
-      expect(caught.message.startsWith('The check needed more than 512 MB of JavaScript heap')).toBe(true)
-      expect(probe.exits[0]?.signal).toBe('SIGABRT')
-    },
-    TEST_TIMEOUT,
-  )
+  it('takes a SIGABRT of the process as the memory limit', async () => {
+    let isFirst = true
+    const probe = start({
+      timeoutMs: 60_000,
+      onStarted: (pid) => {
+        if (isFirst) {
+          isFirst = false
+          process.kill(pid, 'SIGABRT')
+        }
+      },
+    })
+    const caught = await error(script(probe, GOOD))
+    expect(caught.reason).toBe('memory')
+    expect(caught.message.startsWith('The check needed more than 512 MB of JavaScript heap')).toBe(true)
+    expect(probe.exits[0]?.signal).toBe('SIGABRT')
+  }, 90_000)
 
   it('ends the check in the process with no timer of the parent, and the process ends at disconnect', async () => {
     const child = fork(PROCESS_FILE, processArguments(512, 5000), processForkOptions())
