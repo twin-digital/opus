@@ -42,7 +42,7 @@ The product build SHALL hold `run.mjs` (the product process), `construct.mjs` (t
 
 ### Requirement: A product build holds the entries of its hashes
 
-When the model has a `bytes` value or an `image-list` item, the product build SHALL hold `bytes.json`, with the entry of each hash of the model that has bytes, the image of each item included, and no other entry. The bundles of `run.mjs` and `construct.mjs` SHALL hold no module of `image-size`. An asset file that differs from `state.json` or that does not exist SHALL stop the build with a problem that names the file.
+When one or more hashes of the model have bytes, the product build SHALL hold `bytes.json`, with the entry of each hash of the model that has bytes, the image of each item included, and no other entry. The bundles of `run.mjs` and `construct.mjs` SHALL hold no module of `image-size`. An asset file that differs from `state.json` or that does not exist SHALL stop the build with a problem that names the file.
 
 #### Scenario: A product with an asset
 
