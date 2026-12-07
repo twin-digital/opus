@@ -18,7 +18,7 @@ The folder [`flow`](flow/) holds the rules for events. Read the file for an even
 - [milestone-complete](flow/milestone-complete.md): the last change of a milestone is merged, or you write a test guide
 - [ports](flow/ports.md): you add or move a port of a test server, or test Docker containers
 - [release](flow/release.md): you merge the Version Packages pull request, or make a release
-- [retrospective](flow/retrospective.md): you do a retrospective, change a procedure of this file, or add a note to Process notes
+- [retrospective](flow/retrospective.md): 8 hours of work passed since the last retrospective (the lead sheet gives its time), you do a retrospective, change a procedure of this file, or add a note to Process notes
 
 ## The aim
 
@@ -150,7 +150,8 @@ Each feature has an OpenSpec change and a specification. The `CLAUDE.md` of the 
 - **Receipt of the checks.** `check-change.mjs run` runs the checks of a change and writes a receipt (see [`flow/scripts.md`](flow/scripts.md#check-changemjs)). A reviewer may use a valid receipt in place of its own run of the same checks. The reviewer runs `check-change.mjs verify <receipt>` itself, in its own worktree, and uses the receipt only when the output is `RECEIPT valid`. The reviewer still does the test guide, its own probes, its break checks, and each check that the receipt does not hold. A receipt for another commit does not count. The owner permitted this on 2026-12-01 (#1073).
 - Do not run the pre-commit hook or the pre-push hook. Commit and push with `--no-verify`. The hooks check each package of the repository.
 - Open one pull request for each change. The checks of the pull request are the check of the other packages.
-- The rules of `main` require that the branch is up to date. When `main` has a new commit, run `gh pr update-branch <number>` and wait for the checks again.
+- The rules of `main` do not require that the branch is up to date, until the milestone `[WSH] CI Stability` is done (the owner chose option A of #1348 on 2026-12-07). The CI run of `main` tests each commit since the last green run. When the rule is on, `merge-when-green.mjs` updates the branch and waits for the checks again.
+- Use the REST API (`gh api repos/...`) for each read and write of GitHub that it can do. Do not poll with `gh pr checks`, `gh pr view`, or `gh issue view` (GraphQL). Use GraphQL only where REST cannot do the step (`gh project`, `gh pr create`). Reason: GraphQL has one limit of 5000 points an hour for all agents, and the board writes need it.
 - To push, run `node nodejs/wishem/docs/flow-scripts/ship.mjs "<message>" [--all | <path>...] [--no-push]` from the root of the worktree. It pushes only when `finish-check.mjs` prints no FAIL line, and it refuses `main` and a detached HEAD. After a failed CI run, run `ci-log.mjs --pr <number>` and read only its output.
 - A planner runs `pnpm exec prettier --write` on the folder of the change before its commit. The check `merge-checks` of a pull request fails for one file that is not in the format.
 - **A sublead runs the task loop.** The lead agent plans the change, reviews the plan, enters the worktree of the change, and starts one sonnet sublead. The sublead runs the tasks and ends after 4 tasks or at a stop. The lead agent keeps the owner messages, the opus escalation, the break-tests, the final review, the merge, and the board of other work. The procedure is in [`flow/sublead.md`](flow/sublead.md).

@@ -7,6 +7,7 @@ A **sublead** is a sonnet subagent. It runs the tasks of one change in the workt
 ## The split of the work
 
 1. The lead agent plans the change and reviews the plan. It enters the worktree of the change with `EnterWorktree`. It starts one sonnet sublead.
+   - Start the sublead only when each change that the plan depends on is merged, and no open pull request of other work changes a file that the plan changes (`gh api repos/twin-digital/opus/pulls/<number>/files --jq '.[].filename'` for each open Wishem pull request). Else the planned change waits, and the lead sheet records the pull request that it waits for. Merge `main` into the branch of the change before the sublead starts. Reason: on 2026-12-07 the first sublead of #1272 stopped, because its plan needed #1347, an open pull request that changed the same files.
 2. The lead agent keeps these steps: the owner messages, the opus escalation, the break-tests, the final review, the merge, and the board of other work.
 3. The sublead runs the task loop. The ledger of the change is the only resume point.
 

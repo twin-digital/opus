@@ -12,10 +12,10 @@ Reason: a session loses the details of an event when its context is summarized. 
 
 ## When to do a retrospective
 
-- When a milestone is complete, before you create its review issue.
+- After each 8 hours of work since the last retrospective. The lead sheet records the time of the last retrospective in one row: `sheet.mjs row "Last retrospective" "| Last retrospective | <UTC time> |"` (use `add` if the row does not exist). The owner decided this on 2026-12-07, because milestones close too rarely.
 - Immediately after each stop that [When to stop](../autonomous-flow.md#when-to-stop) names.
 
-Do not do a retrospective for each pull request or at fixed times. One pull request gives too little data, and the quantity of work in a period of time is not constant.
+The period of a retrospective starts at the end of the period of the last retrospective. When a milestone is complete, its review issue links the retrospective comments of its period. The milestone gets no separate retrospective, because the 8-hour retrospectives already examined each part of its period.
 
 ## How to do a retrospective
 
@@ -23,8 +23,8 @@ Do not do a retrospective for each pull request or at fixed times. One pull requ
 2. For each note and each fact that is not usual, find the cause. Ask which rule, which brief, or which missing rule permitted it.
 3. Select at most three improvements. Prefer an improvement that removes a cause to one that adds a check.
 4. Make the improvements in one pull request that changes `autonomous-flow.md`, `flow/`, or the briefs. See "Changes to this process".
-5. Write the result in the review issue of the milestone: the facts, the causes, the improvements that were made, and the improvements that wait for the owner. After a stop, write the result in the message to the owner.
-6. Add a comment to **Process notes** that says which notes the retrospective used.
+5. Write the result in one comment on **Process notes**: the period, the notes that the retrospective used, the facts, the causes, the improvements that were made, and the improvements that wait for the owner. After a stop, also write the result in the message to the owner.
+6. Record the end of the period in the lead sheet.
 
 ## Changes to this process
 

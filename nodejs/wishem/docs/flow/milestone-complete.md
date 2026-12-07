@@ -21,7 +21,7 @@ The milestone is not complete until each issue of the type `Bug` of the mileston
    - What was built, how it was built, and the reason.
    - Each important decision that the lead agent made alone.
    - Each change to blueprint text that had the label **Agreed**.
-   - The result of the retrospective. Do the retrospective before you create this issue. See [Retrospective](retrospective.md#retrospective).
+   - A link to each retrospective comment on Process notes (#521) from the period of the milestone. Do no separate retrospective for the milestone. See [Retrospective](retrospective.md#when-to-do-a-retrospective).
    - Each library package that the milestone changed and that has an open break-test issue (see [Break-tests](break-tests.md#the-issues)).
    - If the milestone published a build that a person can install, and where it is.
 5. Merge the Version Packages pull request with `merge-when-green.mjs`, and check the release `@thrashplay/wishem@<version>` and its files (see [Where a change is permitted](../autonomous-flow.md#where-a-change-is-permitted)). Put the link of the release in the review issue.

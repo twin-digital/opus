@@ -2,11 +2,14 @@
 // Waits for the checks, merges with a squash, and updates the branch and waits again when main moved.
 // The step "merge, or update the branch and wait for the checks" holds the lock `/tmp/wishem-merge.lock`,
 // so that one pull request at a time is in that step. The wait for the first checks is outside the lock.
+// Each GitHub call uses REST and one poll is one call each 60 seconds, so many runs keep the GraphQL limit free.
 // Exit code: 0 when merged, 1 when not merged.
 import { execFileSync } from 'node:child_process'
+import { checkState } from './check-runs.mjs'
 import { withMergeLock } from './merge-lock.mjs'
 
 const pr = process.argv[2]
+const repo = 'repos/twin-digital/opus'
 const env = { ...process.env, GH_ORG: 'twin-digital' }
 const gh = (...args) => {
   try {
@@ -16,35 +19,35 @@ const gh = (...args) => {
   }
 }
 const sleep = (ms) => new Promise((done) => setTimeout(done, ms))
-const merged = () => gh('api', `repos/twin-digital/opus/pulls/${pr}`, '--jq', '.merged') === 'true'
-const checks = () => gh('pr', 'checks', pr, '-R', 'twin-digital/opus')
+const merged = () => gh('api', `${repo}/pulls/${pr}`, '--jq', '.merged') === 'true'
+const branch = encodeURIComponent(gh('api', `${repo}/pulls/${pr}`, '--jq', '.head.ref'))
+const runs = () => {
+  try {
+    return JSON.parse(gh('api', `${repo}/commits/${branch}/check-runs?per_page=100`, '--jq', '.check_runs'))
+  } catch {
+    return []
+  }
+}
 
 // Waits until the checks end. Returns false, and prints the failed checks, when one check fails.
 const waitForChecks = async () => {
-  for (let i = 0; i < 120; i += 1) {
-    const now = checks()
-    if (now.includes('lint-build-test') && !/\bpending\b/.test(now)) break
-    await sleep(15000)
+  let result = checkState(runs())
+  for (let i = 0; i < 40 && result.state === 'pending'; i += 1) {
+    await sleep(60000)
+    result = checkState(runs())
   }
-  const result = checks()
-  if (!/\bfail\b/.test(result)) return true
-  console.log(
-    result
-      .split('\n')
-      .filter((line) => !line.includes('skipping'))
-      .map((line) => line.split('\t').slice(0, 2).join('\t'))
-      .join('\n'),
-  )
+  if (result.state === 'pass') return true
+  console.log(result.state === 'fail' ? result.failed.join('\n') : 'checks still pending after 40 minutes')
   return false
 }
 
 const mergeOrUpdate = (round) =>
   withMergeLock(async () => {
-    gh('pr', 'merge', pr, '-R', 'twin-digital/opus', '--squash')
+    gh('api', '--method', 'PUT', `${repo}/pulls/${pr}/merge`, '-f', 'merge_method=squash')
     await sleep(4000)
     if (merged()) return 'merged'
     console.log(
-      `round ${round}: not merged, update of the branch: ${gh('pr', 'update-branch', pr, '-R', 'twin-digital/opus')}`,
+      `round ${round}: not merged, update of the branch: ${gh('api', '--method', 'PUT', `${repo}/pulls/${pr}/update-branch`, '--jq', '.message')}`,
     )
     await sleep(40000)
     return (await waitForChecks()) ? 'updated' : 'failed'
