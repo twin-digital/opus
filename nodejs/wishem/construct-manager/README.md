@@ -254,6 +254,17 @@ A new process loads the current product scripts. A running process loads them ag
 
 `inProcessLauncher(options)` runs the construct in this process with `startProductConstruct`, for tests with a fake clock. Its `LaunchedConstruct` also has `hub`.
 
+### The play-test launch
+
+`ProductConstructStart.playTest` (`{ input }`) starts a product construct that moves only at the inputs of its caller. It applies to `childProcessLauncher` and to `inProcessLauncher`:
+
+- The input port has the ID `playTest.input` in place of `construct-manager`, so the record names that ID as the source. The output port stays `construct-manager-reader`. The port cannot send `hub/rewind`.
+- No clock starts. A tick is the input `time/advance`. `startProductConstruct` has the same effect on the clock with `clock: false`.
+- No watch of the product scripts folder. The construct runs the code of its start.
+- No task runner and no task process. The entry of a task in the part `tasks` stays `working`, and `writeBytes` gets no call.
+
+The process, the permission model, `update/start`, the byte index, the bytes, the link, and the reaper are the same as for each other launch.
+
 ## The script host
 
 `startScriptHost({ folder, callTimeoutMs, startTimeoutMs, onLine, byteIndex, targets, taskBytes })` (entry `node`) runs the scripts of a workbench in a script process. It gives a `ScriptHost`: the process ID (`pid`), the model subsystem `update` (the update proxy), the task process `tasks` (see "The workbench tasks"), the `state` (`running` or `down`), the message of the failure (`failure`), the listeners `onScan`, `onWatchLine`, `onDown`, and `onRefused`, `scanned(scan, result)`, and `close()`. The start rejects with a `ScriptError` when the folder cannot be loaded, and with an `Error` when the process does not start in `startTimeoutMs` (default 20000). No process stays after a rejected start.

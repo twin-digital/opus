@@ -11,6 +11,7 @@ import type { LoadedScript } from '@thrashplay/wishem-scripts'
 import { loadScriptSet } from '@thrashplay/wishem-scripts/node'
 import type { PackageLink } from '@thrashplay/wishem-scripts/node'
 import { createScriptLibrary } from '@thrashplay/wishem-update'
+import type { ScriptsPort } from '@thrashplay/wishem-update'
 import { CONSTRUCT_MANAGER_ID, CONSTRUCT_MANAGER_READER_ID } from './ids.js'
 import { relayTasks } from './launcher-tasks.js'
 import type { TaskRelay } from './launcher-tasks.js'
@@ -31,6 +32,10 @@ export interface ProductConstructStart {
   running: boolean
   /** The entries of the part `bytes`. Default: the construct has no byte index. */
   bytes?: ByteIndexPart
+  /**
+   * A play-test launch: no clock, no watch, no task runner, and the input port has the ID `input`.
+   */
+  playTest?: { input: string }
 }
 
 export interface LaunchedConstruct {
@@ -39,7 +44,9 @@ export interface LaunchedConstruct {
   readonly linkUrl: string
   /** The process ID of the product construct process, or of this process for `inProcessLauncher`. */
   readonly pid: number
-  /** The input port `construct-manager` on the hub of the product construct. */
+  /**
+   * The input port on the hub of the product construct. Its ID is `construct-manager`, or `playTest.input`.
+   */
   readonly input: Port
   /** The output port `construct-manager-reader` on the hub of the product construct. */
   readonly reader: Port
@@ -321,7 +328,7 @@ export const childProcessLauncher =
     }
     const answerMs = options.answerMs ?? DEFAULT_ANSWER_MS
     const relay: TaskRelay | undefined =
-      options.productScripts === undefined ?
+      options.productScripts === undefined || start.playTest !== undefined ?
         undefined
       : relayTasks(child, {
           folder: options.productScripts,
@@ -350,6 +357,7 @@ export const childProcessLauncher =
       await relay?.close()
     }
 
+    const inputId = start.playTest?.input ?? CONSTRUCT_MANAGER_ID
     let link: RemoteLink | undefined
     let linkUrl: string
     try {
@@ -368,11 +376,12 @@ export const childProcessLauncher =
         ...(options.productScripts === undefined ? {} : { productScripts: options.productScripts }),
         ...(options.readBytes === undefined ? {} : { readsBytes: true, answerMs }),
         ...(relay === undefined ? {} : { tasks: true }),
+        ...(start.playTest === undefined ? {} : { playTest: true }),
       })
       await ready
       link = await Promise.race([
         openLink(ipcChannel(child as unknown as IpcEndpoint), [
-          { id: CONSTRUCT_MANAGER_ID, kind: 'input' },
+          { id: inputId, kind: 'input' },
           { id: CONSTRUCT_MANAGER_READER_ID, kind: 'output' },
         ]),
         stopped.then((text): never => {
@@ -391,7 +400,7 @@ export const childProcessLauncher =
     }
 
     const { pid } = child
-    const linkInput = link.ports[CONSTRUCT_MANAGER_ID]
+    const linkInput = link.ports[inputId]
     const reader = link.ports[CONSTRUCT_MANAGER_READER_ID]
     // Each submit has a limit. A construct that does not answer gets killed.
     const input: Port = {
@@ -498,14 +507,19 @@ export const inProcessLauncher =
         {}
       : {
           library: createScriptLibrary(set),
-          startWatch: (port) =>
-            watchProductScripts(productScripts, port, set, {
-              onLine: (line) => {
-                hooks.onLine?.(line)
-              },
-              ...(options.onScriptsScan === undefined ? {} : { onScan: options.onScriptsScan }),
-            }),
+          ...(start.playTest === undefined ?
+            {
+              startWatch: (port: ScriptsPort) =>
+                watchProductScripts(productScripts, port, set, {
+                  onLine: (line) => {
+                    hooks.onLine?.(line)
+                  },
+                  ...(options.onScriptsScan === undefined ? {} : { onScan: options.onScriptsScan }),
+                }),
+            }
+          : {}),
         }),
+      ...(start.playTest === undefined ? {} : { clock: false }),
       ...(options.stepMs === undefined ? {} : { stepMs: options.stepMs }),
       ...(options.timer === undefined ? {} : { timer: options.timer }),
       ...(options.now === undefined ? {} : { now: options.now }),
@@ -519,7 +533,7 @@ export const inProcessLauncher =
     let input: Port
     let reader: Port
     try {
-      input = construct.hub.attach({ id: CONSTRUCT_MANAGER_ID, kind: 'input' })
+      input = construct.hub.attach({ id: start.playTest?.input ?? CONSTRUCT_MANAGER_ID, kind: 'input' })
       reader = construct.hub.attach({ id: CONSTRUCT_MANAGER_READER_ID, kind: 'output' })
     } catch (error) {
       await construct.close()
