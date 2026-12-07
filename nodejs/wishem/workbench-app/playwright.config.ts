@@ -67,6 +67,9 @@ const server = (command: string, url: string, timeout?: number) => ({
   command,
   url,
   reuseExistingServer: false,
+  // The output of each server goes to the log of the run, with the name of the server as prefix.
+  stdout: 'pipe' as const,
+  stderr: 'pipe' as const,
   ...(timeout === undefined ? {} : { timeout }),
   gracefulShutdown: { signal: 'SIGTERM' as const, timeout: 10_000 },
 })
@@ -86,6 +89,11 @@ export default defineConfig({
   workers: 1,
   // A test.only that stays in a file fails the job.
   forbidOnly: !!process.env.CI,
+  // A failed test keeps a screenshot and a trace of the console and the page errors in `test-results/`.
+  use: {
+    screenshot: 'only-on-failure',
+    trace: { mode: 'retain-on-failure', snapshots: false, screenshots: false, sources: false },
+  },
   // The job uploads the HTML report when a test fails.
   reporter: process.env.CI ? [['list'], ['html', { open: 'never' }]] : 'list',
   // The workbenches run on the computer of the test runner, from the real start script.
