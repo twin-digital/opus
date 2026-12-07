@@ -1,14 +1,14 @@
-import type { FieldValue } from '@thrashplay/wishem-core'
 import type { ViewTools } from '@thrashplay/wishem-renderer-react'
-import { FALLBACK_COLOR } from '@thrashplay/wishem-sample-product/color-cases'
+
+/** The color that the view draws for no value and for a value that is not `#rrggbb`. */
+const FALLBACK_COLOR = '#ff00ff'
 
 interface Props {
-  color: FieldValue | undefined
+  color: unknown
   wishem: ViewTools
 }
 
-const isColor = (value: FieldValue | undefined): value is string =>
-  typeof value === 'string' && /^#[0-9a-f]{6}$/i.test(value)
+const isColor = (value: unknown): value is string => typeof value === 'string' && /^#[0-9a-f]{6}$/i.test(value)
 
 /**
  * Draws the color in a box.

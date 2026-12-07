@@ -3,7 +3,7 @@ import { createRoot } from 'react-dom/client'
 import { afterEach, describe, expect, it } from 'vitest'
 import type { FieldValue } from '@thrashplay/wishem-core'
 import type { ViewTools } from '@thrashplay/wishem-renderer-react'
-import { COLOR_CASES } from '@thrashplay/wishem-sample-product/color-cases'
+import { COLOR_CASES, FALLBACK_COLOR } from '@thrashplay/wishem-sample-product/color-cases'
 import ClearColor from './ClearColor.js'
 
 const wishem = {} as ViewTools
@@ -38,5 +38,10 @@ describe('the ClearColor view', () => {
     const box = draw(value).querySelector('[role="img"]') as HTMLElement
     expect(box.getAttribute('aria-label')).toBe(`Color ${color}`)
     expect(box.style.backgroundColor).toBe(rgb(color))
+  })
+
+  it('draws the FALLBACK_COLOR of the color cases when it has no value', () => {
+    const box = draw(undefined).querySelector('[role="img"]') as HTMLElement
+    expect(box.getAttribute('aria-label')).toBe(`Color ${FALLBACK_COLOR}`)
   })
 })
