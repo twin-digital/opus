@@ -34,3 +34,10 @@ Sublead apply 3 (2026-12-07). Node.js 26.13.1 only. `origin/main` d7e2d382 has n
 - Task 2: complete except T2-I6 (escalated); T2-M10 deferred.
 - Stop: T2-I6. `src/build/build-product.test.ts` "holds no module of a script and no module of the hub in run.mjs" fails on this branch: `run.mjs` holds `update/src/run-task.ts` for `SECRET_MISSING` (D1). Options: A, the test allows that one module; B, move `SECRET_MISSING` (changes D1 and Task 1).
 - Resume point: the decision of the lead on T2-I6, its fix, then Task 3.
+
+Sublead apply 4 (2026-12-07). Node.js 26.13.1 only. Merge of `origin/main` a0d975d2 (2663e044): no conflict.
+
+- Ruling: T2-I6 the test of run.mjs allows exactly `update/src/run-task.ts` and checks that run.mjs holds no `runTask` — D2 already needs the module for `SECRET_MISSING` — if wrong, a test and one D2 sentence.
+- Ruling: the child guard of `construct.mjs --tasks` (T2-I5) is a correct application of D5 — D5 says "The task process masks" — if wrong, revert one fix commit.
+- T2-M10 is #1396. T2 fix round 4 (T2-I6, D texts) started.
+- T2 fix round 4: 0dfa26b6. Re-review 4: Findings: 0. Task 2: complete (T2-M10 is #1396).
