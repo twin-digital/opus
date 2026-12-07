@@ -8,6 +8,7 @@ import { constructInputs } from '@thrashplay/wishem-construct-manager'
 import type { ConstructEntry, ConstructList } from '@thrashplay/wishem-construct-manager'
 import { openLink, webSocketChannel, type Port } from '@thrashplay/wishem-hub'
 import { COUNT_FIELD } from '@thrashplay/wishem-sample-product'
+import { alive, untilGone } from './test/bytes-guide.js'
 
 const packageRoot = path.resolve(import.meta.dirname, '..')
 const cli = path.join(packageRoot, 'dist', 'cli.js')
@@ -39,21 +40,8 @@ const until = async (check: () => boolean, describeState: () => string, ms = 150
   }
 }
 
-/** True when the process exists and is not a zombie. */
+/** The pids that the text names. */
 const pidsIn = (text: string): number[] => [...text.matchAll(/: pid (\d+)/g)].map((match) => Number(match[1]))
-
-const alive = (pid: number) => {
-  try {
-    process.kill(pid, 0)
-  } catch {
-    return false
-  }
-  try {
-    return !/^\d+ \(.*\) Z /.test(readFileSync(`/proc/${String(pid)}/stat`, 'utf8'))
-  } catch {
-    return false
-  }
-}
 
 /** Waits for the end of the command; fails with the output after the limit. */
 const ended = async (run: Run, ms = 30000) => {
@@ -376,7 +364,7 @@ describe('the command loads the product scripts', () => {
     expect(JSON.stringify(entryOf(command))).toContain(EXIT_3)
     const again = await connect(address, 'guide-command-2')
     expect(Object.keys(again.port.read())).toContain('constructs')
-    expect(alive(first.pid)).toBe(false)
+    await untilGone(first.pid)
     expect(run.child.exitCode).toBeNull()
 
     writeStep(1)

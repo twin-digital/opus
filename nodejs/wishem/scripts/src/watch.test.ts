@@ -2,7 +2,7 @@ import { mkdirSync, renameSync, rmSync, writeFileSync } from 'node:fs'
 import { mkdir, mkdtemp, rename, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { watchScripts, type ScriptsWatch } from './watch.js'
 
 const WAIT_MS = 5000
@@ -180,6 +180,10 @@ describe('watchScripts', () => {
     writeSync('Count.ts')
     writeSync('Other.ts')
     rmSync(folder, { recursive: true })
+    await vi.waitFor(() => {
+      expect(count).toBeGreaterThan(0)
+    }, WAIT_MS)
+    // The wait is bounded: a second call has no event to wait for.
     await delay(300)
     expect(count).toBe(1)
   })

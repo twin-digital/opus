@@ -1,7 +1,8 @@
 import { isBytesHash, isMediaTypePattern } from './media-types.js'
 import { FIELD_TYPES } from './model.js'
 import { isPropName } from './prop-names.js'
-import { describeRequirementItem, findComponent, isFieldRequirementList, meetsRequirement } from './references.js'
+import { describeComponentCycle, findComponentCycles } from './component-cycles.js'
+import { describeRequirementItem, indexComponents, isFieldRequirementList, meetsRequirement } from './references.js'
 import type { ReferenceScope } from './references.js'
 import type {
   Asset,
@@ -362,7 +363,7 @@ export const validateModel = (data: unknown, options: ValidateOptions = {}): Val
   }
 
   const references: { id: string; path: Path; thing: string }[] = []
-  const componentUses: { id: Id; path: Path; thing: string; field: FieldDefinition }[] = []
+  const componentUses: { id: Id; owner: Id; path: Path; thing: string; field: FieldDefinition }[] = []
   const entityIds = new Set<Id>()
   const assetIds = new Set<Id>()
   const componentIds = new Set<Id>()
@@ -510,7 +511,7 @@ export const validateModel = (data: unknown, options: ValidateOptions = {}): Val
             const valueThing = `${thing} has the field "${field.label}" of "${type.label}", which`
             if (checkId(value, 'c', valueThing, fieldPath)) {
               fields[fieldId] = value
-              componentUses.push({ id: value, path: fieldPath, thing: valueThing, field })
+              componentUses.push({ id: value, owner: rawComponent.id as Id, path: fieldPath, thing: valueThing, field })
             }
           } else if (field.type === 'asset') {
             const valueThing = `${thing} has the field "${field.label}" of "${type.label}", which`
@@ -579,8 +580,9 @@ export const validateModel = (data: unknown, options: ValidateOptions = {}): Val
     { store: '', model },
     ...(options.targets ?? []).map((target) => ({ store: '', model: target })),
   ]
+  const componentIndex = indexComponents(scope)
   for (const { id, path, thing, field } of componentUses) {
-    const target = findComponent(scope, id)
+    const target = componentIndex.get(id)
     if (target === undefined) {
       warnings.push({
         severity: 'warning',
@@ -595,6 +597,30 @@ export const validateModel = (data: unknown, options: ValidateOptions = {}): Val
         severity: 'warning',
         message: `${thing} refers to the component "${id}" of the type "${target.definition.label}", which has no field ${describeRequirementItem(result.unmet)}`,
         path,
+      })
+    }
+  }
+
+  const usesByOwner = new Map<Id, typeof componentUses>()
+  for (const use of componentUses) {
+    const uses = usesByOwner.get(use.owner)
+    if (uses === undefined) {
+      usesByOwner.set(use.owner, [use])
+    } else {
+      uses.push(use)
+    }
+  }
+  const nodes = [...indexComponents([{ store: '', model }]).keys()].map((id) => ({
+    id,
+    refs: (usesByOwner.get(id) ?? []).map((use) => use.id),
+  }))
+  for (const { start, via, ids } of findComponentCycles(nodes)) {
+    const use = usesByOwner.get(start)?.find((candidate) => candidate.id === via)
+    if (use !== undefined) {
+      warnings.push({
+        severity: 'warning',
+        message: `${use.thing} refers to the component "${via}", and the component references make a cycle: ${describeComponentCycle(ids)}`,
+        path: use.path,
       })
     }
   }

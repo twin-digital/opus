@@ -132,6 +132,40 @@ describe('EntityInspector', () => {
       ])
     })
 
+    it('gives each inspector its own description ids for the same component', () => {
+      const other = document.createElement('div')
+      document.body.append(other)
+      const otherRoot = createRoot(other)
+      draw({ onOpenType: vi.fn() })
+      act(() => {
+        otherRoot.render(<EntityInspector entity={entity} options={[]} onOpenType={vi.fn()} />)
+      })
+      const ids = [container, other].flatMap((box) =>
+        Array.from(box.querySelectorAll('legend button')).map((b) => b.getAttribute('aria-describedby')),
+      )
+      expect(new Set(ids).size).toBe(ids.length)
+      for (const id of ids) {
+        expect(document.querySelectorAll(`[id="${id}"]`)).toHaveLength(1)
+      }
+      act(() => {
+        otherRoot.unmount()
+      })
+      other.remove()
+    })
+
+    it('shows a label with markup as plain text in the type button', () => {
+      const html = '<img src=x onerror="window.injected=1"><b>bold</b>'
+      draw({
+        onOpenType: vi.fn(),
+        entity: {
+          ...entity,
+          components: [{ ...entity.components[0], definition: { ...color, label: html } }],
+        },
+      })
+      expect(typeButtons()[0].textContent).toBe(html)
+      expect(container.querySelectorAll('legend img, legend b')).toHaveLength(0)
+    })
+
     it('calls onOpenType with the component and its type', () => {
       const onOpenType = vi.fn()
       draw({ onOpenType })

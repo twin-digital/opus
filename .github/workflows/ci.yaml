@@ -51,7 +51,7 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: read
-    timeout-minutes: 20
+    timeout-minutes: 30
     steps:
       # Full history so the pinned TURBO_SCM_BASE commit and its merge-base with HEAD are present.
       # The default shallow checkout (fetch-depth 1) fetches only the PR merge commit — not the
@@ -92,7 +92,11 @@ jobs:
       - run: node --test .github/scripts/affected-base.test.mjs
       - run: pnpm exec turbo run build --affected
       - run: pnpm exec turbo run lint --affected
+      # Two test tasks at a time: each Vitest run has several workers, measures coverage, and starts
+      # real processes. Four at a time on the 4-core runner makes tests with real-time limits fail.
       - run: pnpm exec turbo run test --affected
+        env:
+          TURBO_CONCURRENCY: 2
 
   # Screenshot and accessibility tests. browser-server.ts starts the pinned Playwright image with
   # Docker, as on a development computer.

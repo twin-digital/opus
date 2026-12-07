@@ -1,6 +1,6 @@
 // Runs the steps 2, 3, 4, 5, 8, 9, and 12 of the test guide of the change 629 with the command as a child process.
 import { spawn, type ChildProcess } from 'node:child_process'
-import { cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { cpSync, mkdtempSync, readdirSync, readFileSync, readlinkSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
@@ -51,6 +51,34 @@ const alive = (pid: number) => {
     return false
   }
 }
+
+/** The inodes of the sockets that listen on the loopback port. */
+const listenInodes = (port: number): string[] =>
+  readFileSync('/proc/net/tcp', 'utf8')
+    .split('\n')
+    .slice(1)
+    .map((line) => line.trim().split(/\s+/))
+    .filter((cells) => cells[1] === `0100007F:${port.toString(16).toUpperCase().padStart(4, '0')}` && cells[3] === '0A')
+    .map((cells) => cells[9])
+
+/** The pids of the processes that hold the socket with the inode. */
+const holdersOf = (inode: string): number[] =>
+  readdirSync('/proc')
+    .filter((name) => /^\d+$/.test(name))
+    .filter((name) => {
+      try {
+        return readdirSync(`/proc/${name}/fd`).some((fd) => {
+          try {
+            return readlinkSync(`/proc/${name}/fd/${fd}`) === `socket:[${inode}]`
+          } catch {
+            return false
+          }
+        })
+      } catch {
+        return false
+      }
+    })
+    .map(Number)
 
 const countOf = (client: Client) =>
   Number(new RegExp(`"${COUNT_FIELD}":(\\d+)`).exec(JSON.stringify(client.port.read().store))?.[1])
@@ -234,6 +262,10 @@ describe('the test guide: the command runs the product constructs', () => {
     const command = await connect(address, 'guide-command')
     const { pid, address: playAddress } = await startPlay(run, command)
     expect(alive(pid)).toBe(true)
+    const port = Number(new URL(playAddress).port)
+    const inodes = listenInodes(port)
+    expect(inodes).toHaveLength(1)
+    expect(holdersOf(inodes[0])).toEqual([pid])
 
     run.child.kill('SIGKILL')
     await run.exit
@@ -245,17 +277,9 @@ describe('the test guide: the command runs the product constructs', () => {
     )
 
     expect(alive(pid)).toBe(false)
-    const refused = await new Promise<boolean>((resolve) => {
-      const socket = new WebSocket(playAddress)
-      socket.addEventListener('open', () => {
-        socket.close()
-        resolve(false)
-      })
-      socket.addEventListener('error', () => {
-        resolve(true)
-      })
-    })
-    expect(refused).toBe(true)
+    // Another process can take the freed port, so the test checks the socket of the construct.
+    expect(listenInodes(port)).not.toContain(inodes[0])
+    expect(holdersOf(inodes[0])).toEqual([])
   })
 
   it('does the step 12: with no product, the command has no construct list', { timeout: 30000 }, async () => {

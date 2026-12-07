@@ -205,7 +205,7 @@ The package SHALL hold a document of the protocol. The document SHALL give each 
 
 ### Requirement: A client connects again after a link ends
 
-The package `@thrashplay/wishem-hub` SHALL give a client that opens a link with a list of subsystems and, after each end of a link, opens a new link until the client is closed. Each subsystem SHALL keep one ID for the life of the client. The client SHALL make new IDs only after the hub side refuses a `hello` with `id-in-use`. The client SHALL wait 500 milliseconds before the first new attempt, double the wait after each failed attempt up to 5 seconds, and wait 500 milliseconds again after a `welcome`. It SHALL send no input again after a link ends.
+The package `@thrashplay/wishem-hub` SHALL give a client that opens a link with a list of subsystems and, after each end of a link, opens a new link until the client is closed. Each subsystem SHALL keep one ID for the life of the client. The client SHALL make new IDs only after the hub side refuses a `hello` with `id-in-use`. The client SHALL wait 500 milliseconds before the first new attempt, double the wait after each failed attempt up to 5 seconds, and wait 500 milliseconds again after a `welcome`. It SHALL send no input again after a link ends. The client SHALL give each attempt 10 seconds to open the socket and to receive the `welcome`. When the limit ends, the client SHALL close the socket and treat the attempt as failed.
 
 #### Scenario: The hub side stops and starts
 
@@ -226,6 +226,11 @@ The package `@thrashplay/wishem-hub` SHALL give a client that opens a link with 
 
 - **WHEN** the hub side is not reachable
 - **THEN** the client tries again after 500 milliseconds, 1 second, 2 seconds, 4 seconds, and then each 5 seconds
+
+#### Scenario: The handshake stalls
+
+- **WHEN** a socket does not open, or opens and gets no `welcome`, for 10 seconds
+- **THEN** the client closes the socket, reports the loss, and tries again after the normal wait
 
 #### Scenario: One report for each loss
 

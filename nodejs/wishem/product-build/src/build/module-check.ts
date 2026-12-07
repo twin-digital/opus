@@ -60,15 +60,17 @@ const isScriptsRootEntry = (path: string, root: string): boolean => {
 }
 
 /**
- * The root of Wishem: the folder above the first `node_modules` segment of the real path of this package,
+ * The root of Wishem: the `node_modules` folder that holds the `@thrashplay/wishem` package of the real path of this package.
+ * This folder holds the dependencies that npm hoists next to the package.
+ * Else the folder above the first `node_modules` segment,
  * else the folder with `pnpm-workspace.yaml` above it.
  */
-export const wishemRoot = (): string => {
-  const here = real(import.meta.dirname)
+export const wishemRoot = (here: string = real(import.meta.dirname)): string => {
   const segments = here.split(sep)
   const at = segments.indexOf('node_modules')
   if (at > 0) {
-    return segments.slice(0, at).join(sep)
+    const scoped = segments[at + 1] === '@thrashplay' && segments[at + 2] === 'wishem'
+    return segments.slice(0, scoped ? at + 1 : at).join(sep)
   }
   for (let folder = here; dirname(folder) !== folder; folder = dirname(folder)) {
     if (existsSync(join(folder, 'pnpm-workspace.yaml'))) {

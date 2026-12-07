@@ -148,7 +148,7 @@ describe('a task result', () => {
       { type: 'set-field', payload: { component: C1, field: IMAGE, value: H2 }, script: 'Generator' },
     ])
     expect(o.part().marks).toEqual([])
-    expect(o.part().taskResult).toEqual({ seq, component: C1, error: null })
+    expect(o.part().taskResult).toEqual({ seq, component: C1, error: null, cycle: null })
     expect(o.tasks()[C1]).toMatchObject({ status: 'idle', error: null, seq })
     expect(o.own(PROMPT)).toBe('cat')
   })

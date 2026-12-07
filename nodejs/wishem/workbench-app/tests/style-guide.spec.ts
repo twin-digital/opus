@@ -8,6 +8,7 @@ const groups = [
   'panels',
   'product',
   'assets',
+  'long-lists',
   'run',
   'tabs',
   'type-panel',
@@ -641,6 +642,58 @@ test.describe('components section', () => {
       const label = specimen(page, id, 'Asset list, narrow').locator('[data-asset-label]').last()
       const lineHeight = await label.evaluate((e) => parseFloat(getComputedStyle(e).lineHeight))
       expect((await label.boundingBox())?.height ?? 0).toBeGreaterThan(lineHeight * 1.5)
+    })
+
+    test(`${id}: the specimens of a long list show the count text, the button, and the numbers`, async ({ page }) => {
+      const list = (label: string) => specimen(page, id, label)
+      const eight = list('Field row, image list, eight')
+      await expect(eight.getByRole('button', { name: /^Show / })).toHaveCount(0)
+      await expect(eight.getByText(/ shown$/)).toHaveCount(0)
+      await expect(eight.locator('[data-item]')).toHaveCount(8)
+      const cases = [
+        ['Field row, image list, nine', 'Show all 9 images', 'false', '8 of 9 shown', 8],
+        ['Field row, image list, long', 'Show all 20 images', 'false', '8 of 20 shown', 8],
+        ['Field row, image list, long, all shown', 'Show the last 8 images', 'true', '10 of 10 shown', 10],
+        ['Field row, asset list, long', 'Show all 20 outputs', 'false', '8 of 20 shown', 8],
+        ['Field row, asset list, long, all shown', 'Show the last 8 outputs', 'true', '10 of 10 shown', 10],
+        ['Field row, asset list, long, disabled', 'Show all 20 outputs', 'false', '8 of 20 shown', 8],
+        ['Field row, asset list, long, saving', 'Show all 20 outputs', 'false', '8 of 20 shown', 8],
+        ['Field row, image list, long, narrow', 'Show all 20 images', 'false', '8 of 20 shown', 8],
+        ['Field row, asset list, long, narrow', 'Show all 20 outputs', 'false', '8 of 20 shown', 8],
+      ] as const
+      for (const [label, name, expanded, count, items] of cases) {
+        const button = list(label).getByRole('button', { name, exact: true })
+        await expect(button, label).toHaveAttribute('aria-expanded', expanded)
+        await expect(list(label).getByText(count, { exact: true }), label).toBeVisible()
+        await expect(list(label).locator('[data-item]'), label).toHaveCount(items)
+      }
+      await expect(
+        list('Field row, asset list, long, disabled').getByRole('button', { name: /^Show all/ }),
+      ).toBeEnabled()
+      const start = await list('Field row, image list, long').locator('ol').getAttribute('start')
+      expect(start).toBe('13')
+    })
+
+    test(`${id}: at 390 pixels the narrow specimens of a long list need no horizontal scroll`, async ({ page }) => {
+      await page.setViewportSize({ width: 390, height: 844 })
+      for (const [testId, label, name] of [
+        ['image-list-long-narrow', 'Field row, image list, long, narrow', 'Show all 20 images'],
+        ['asset-list-long-narrow', 'Field row, asset list, long, narrow', 'Show all 20 outputs'],
+      ] as const) {
+        const box = specimen(page, id, label).getByTestId(testId)
+        await expect(box).toBeVisible()
+        expect(await box.evaluate((e) => e.scrollWidth > e.clientWidth), testId).toBe(false)
+        const bounds = await box.boundingBox()
+        for (const button of [box.getByRole('button', { name }), box.getByRole('button', { name: /^Clear / })]) {
+          await expect(button).toBeVisible()
+          const at = await button.boundingBox()
+          expect(at?.x ?? 0).toBeGreaterThanOrEqual(bounds?.x ?? 0)
+          expect((at?.x ?? 0) + (at?.width ?? 0)).toBeLessThanOrEqual((bounds?.x ?? 0) + (bounds?.width ?? 0))
+        }
+      }
+      expect(
+        await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth),
+      ).toBe(0)
     })
 
     test(`${id}: at 390 pixels the select Model is above the list and the panel needs no horizontal scroll`, async ({
@@ -1558,6 +1611,13 @@ test.describe('tabs specimens', () => {
       const real = specimen(page, 'Tabs').getByRole('tab').nth(1)
       await real.hover()
       expect(await lookOf(real)).toEqual(forced)
+    })
+
+    test(`${theme}: a disabled tab shows no hover colour`, async ({ page }) => {
+      const disabled = specimen(page, 'Tabs, disabled tab').getByRole('tab').nth(1)
+      const before = await lookOf(disabled)
+      await disabled.hover({ force: true })
+      expect(await lookOf(disabled)).toEqual(before)
     })
 
     test(`${theme}: the real focus has the style of the forced focus`, async ({ page }) => {

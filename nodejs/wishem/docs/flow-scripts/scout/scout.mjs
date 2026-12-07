@@ -1,4 +1,5 @@
-// Usage: node scout.mjs prepare <run folder> --commit <sha> | search <run folder> | merge <run folder> | briefs <run folder> [--commit <sha>] [--subject <text>]
+// Usage: node scout.mjs runner <run folder> --commit <sha> --subject <issue> | prepare <run folder> --commit <sha> | search <run folder> | merge <run folder> | briefs <run folder> [--commit <sha>] [--subject <text>]
+// `runner` prints the prompt of the one agent that the lead agent starts. That agent does each other step.
 // A run folder is a path, or a name under /workspace/.agent/wishem/scout/.
 import { execFileSync, spawnSync } from 'node:child_process'
 import fs from 'node:fs'
@@ -402,18 +403,28 @@ const briefLines = (run, { commit, subject }) => {
   return lines
 }
 
+/** Returns the one-line prompt of the scout runner: `[sonnet] #<subject> scout runner: <prompt>`. */
+export const runnerLine = (run, { commit, subject } = {}) => {
+  if (!commit || !subject) throw new Error('runner needs --commit and --subject')
+  const brief = path.join(HERE, 'briefs', 'runner.txt')
+  return `[sonnet] #${subject} scout runner: Follow ${brief}. Run folder: ${run}. Commit: ${commit}. Subject: ${subject}.`
+}
+
+const USAGE =
+  'usage: node scout.mjs runner <run folder> --commit <sha> --subject <issue> | prepare <run folder> --commit <sha> | search <run folder> | merge <run folder> | briefs <run folder> [--commit <sha>] [--subject <text>]'
+
 const main = (argv) => {
   const [cmd, runArg, ...rest] = argv
   const opt = (name) => (rest.includes(name) ? rest[rest.indexOf(name) + 1] : undefined)
-  if (!runArg || !['prepare', 'search', 'merge', 'briefs'].includes(cmd)) {
-    console.error(
-      'usage: node scout.mjs prepare <run folder> --commit <sha> | search <run folder> | merge <run folder> | briefs <run folder> [--commit <sha>] [--subject <text>]',
-    )
+  if (!runArg || !['runner', 'prepare', 'search', 'merge', 'briefs'].includes(cmd)) {
+    console.error(USAGE)
     return 2
   }
   const run = resolveRun(runArg)
   try {
-    if (cmd === 'prepare') {
+    if (cmd === 'runner') {
+      console.log(runnerLine(run, { commit: opt('--commit'), subject: opt('--subject') }))
+    } else if (cmd === 'prepare') {
       const r = prepareRun(run, { commit: opt('--commit') })
       console.log(`prepared ${r.questions} questions, snapshot ${r.snapshot}`)
     } else if (cmd === 'search') {

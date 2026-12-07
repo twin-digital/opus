@@ -209,10 +209,10 @@ describe('the limit of a package request', () => {
     'starts the time limit of the wish again with the time that is left after an answer',
     async () => {
       const gate = deferred()
-      const h = start({ timeoutMs: 1_800, approvalLimitMs: 5_000 }, undefined, gate.promise)
+      const h = start({ timeoutMs: 6_000, approvalLimitMs: 5_000 }, undefined, gate.promise)
       const sent = await h.page.submit(agentInputs.wish({ wish: newWishId(), text: 'add noise' }))
       expect(sent.ok).toBe(true)
-      await quiet(1_200)
+      await quiet(4_000)
       gate.resolve()
       const wish = (h.part().wishes.at(-1) as { wish: string }).wish
       const request = await within(
@@ -227,8 +227,8 @@ describe('the limit of a package request', () => {
         code: 'time',
         message: TIME_PROBLEM,
       })
-      // The wish used 1200 ms of 1800 ms: about 600 ms are left, not the full 1800 ms.
-      expect(elapsed).toBeLessThan(1_200)
+      // The wish used 4000 ms of 6000 ms: about 2000 ms are left. A timer that starts again with 6000 ms ends later.
+      expect(elapsed).toBeLessThan(4_500)
     },
     TEST_TIMEOUT,
   )
