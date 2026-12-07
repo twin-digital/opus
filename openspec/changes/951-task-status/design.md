@@ -136,7 +136,7 @@ export const propsHash: (fields: readonly string[], values: readonly (FieldValue
 export interface TaskStorageOptions {
   folder: string // the model folder of the workbench
   onLine?: (line: string) => void
-  onWrite?: (text: string) => void // for tests
+  onWrite?: (text: string) => void | Promise<void> // for tests; the storage awaits it
 }
 export interface TaskStorage {
   close(): Promise<void>
@@ -313,18 +313,18 @@ A view of a task (specimen and fixture): the prompt, a 64×64 thumbnail, `Genera
 
 ## Failure Modes
 
-| Failure                              | Behavior                                              | Recovery                |
-| ------------------------------------ | ----------------------------------------------------- | ----------------------- |
-| No file                              | no restore; no `made`                                 | the next result writes  |
-| File not JSON, not valid, or > 4 MiB | one line; no restore                                  | the next change writes  |
-| A write fails                        | one line; the part keeps its state                    | the next change writes  |
-| The process stops during a write     | `.wishem/tasks.json.tmp` stays; the old file is whole | the next write replaces |
-| A rewind to before a result          | `made` of that state; the file gets that state        | none needed             |
-| A rewind to before `tasks/restore`   | the file gets no fact; a restart there loses all      | none (accepted)         |
-| `tasks/restore` from a link client   | `not-permitted`, also with the ID `task-storage`      | none needed             |
-| `stopTask()`, component not working  | refused by #949; the view shows the text              | none needed             |
-| The link ends during `stopTask()`    | `unknown`; no new send                                | press `Stop` again      |
-| A hash collision of `propsHash`      | no out of date mark (one in 2^64)                     | run the task again      |
+| Failure                              | Behavior                                                                              | Recovery                |
+| ------------------------------------ | ------------------------------------------------------------------------------------- | ----------------------- |
+| No file                              | no restore; no `made`                                                                 | the next result writes  |
+| File not JSON, not valid, or > 4 MiB | one line; no restore                                                                  | the next change writes  |
+| A write fails                        | one line; the part keeps its state                                                    | the next change writes  |
+| The process stops during a write     | `.wishem/tasks.json.tmp` stays; the old file is whole                                 | the next write replaces |
+| A rewind to before a result          | `made` of that state; the file gets that state                                        | none needed             |
+| A rewind to before `tasks/restore`   | the file gets no fact; a restart there loses all                                      | none (accepted)         |
+| `tasks/restore` from a link client   | `not-permitted`; the ID `task-storage` is in use while the storage runs (`id-in-use`) | none needed             |
+| `stopTask()`, component not working  | refused by #949; the view shows the text                                              | none needed             |
+| The link ends during `stopTask()`    | `unknown`; no new send                                                                | press `Stop` again      |
+| A hash collision of `propsHash`      | no out of date mark (one in 2^64)                                                     | run the task again      |
 
 The storage sends the restore one time for each start. A write of the file is idempotent.
 
@@ -348,7 +348,7 @@ No published package changes. `pixi-page`, `three-renderers`, and `product-build
 
 ## The test guide
 
-The expected results are the results after the change. Steps 2 to 8 need #1275. The fixture is `workbench-app/tests/fixtures/tasks-status/`: a copy of `tasks/` of #949 in which `Generator` has the task `generate` and no task `start` (a task `start` would replace `made` at each start). Task 5 gives the React views: `Generator` imports `TaskStatus` from `@thrashplay/wishem-ui` and shows it with `wishem.task` and `onStop={wishem.stopTask}`, and its task calls `progress('Asking the service')` before the request; `Shot` shows `wishem.task.status`, `error`, and `outOfDate` as text, and has a button `Stop` that calls `wishem.stopTask()`. `<C>` is the component of `Generator`.
+The expected results are the results after the change. Steps 2 to 8 need #1275. The fixture is `workbench-app/tests/fixtures/tasks-status/`: a copy of `tasks/` of #949 in which `Generator` has the string field `prompt` (value `a slime`), the task `generate` sends `prompt` as `description`, and there is no task `start` (a task `start` would replace `made` at each start). Task 5 gives the React views: `Generator` imports `TaskStatus` from `@thrashplay/wishem-ui` and shows it with `wishem.task` and `onStop={wishem.stopTask}`, and its task calls `progress('Asking the service')` before the request; `Shot` shows `wishem.task.status`, `error`, and `outOfDate` as text, and has a button `Stop` that calls `wishem.stopTask()`. `<C>` is the component of `Generator`.
 
 1. Run `node nodejs/wishem/docs/flow-scripts/heavy.mjs pnpm exec turbo run build --filter @thrashplay/wishem-fake-image-service`. Run `WISHEM_FAKE_IMAGE_KEY=test-key node nodejs/wishem/fake-image-service/bin/wishem-fake-image-service.js --log /tmp/fake.log`. It prints `fake-image-service: listening at http://127.0.0.1:<port>`. Run `node -e "const s=require('net').createServer(()=>{}).listen(0,'127.0.0.1',()=>console.log(s.address().port))"`. It prints the port of a service that never answers.
 2. Copy the fixture to `/tmp/t951/`. Run `node nodejs/wishem/workbench-app/scripts/start.ts --model /tmp/t951/workbench/model --scripts /tmp/t951/workbench/scripts --views /tmp/t951/workbench/views --product /tmp/t951/product/model --product-scripts /tmp/t951/product/scripts --product-views /tmp/t951/product/views`. Open the page. The view of `Generator` shows the badge `IDLE` and no `Stop`.
@@ -364,5 +364,5 @@ The expected results are the results after the change. Steps 2 to 8 need #1275. 
 Automated tests (the limits and the sums are in `tasks.md`, Tasks 2 and 5):
 
 - Five Playwright specs with the e2e mode `--tasks` (port 4208) in `workbench-app/tests/`: `tasks.status.guide.spec.ts` (steps 2 to 5), `tasks.restart.guide.spec.ts` (steps 4 to 6), `tasks.failed.guide.spec.ts` (step 7), `tasks.invalid.guide.spec.ts` (step 8), and `tasks.stage.guide.spec.ts` (steps 9 and 10). The mode has no route for a test. A spec starts the server itself in its own process group, reads the lines of its output, restarts it with the same `--tasks-root` folder, runs the fake service in its own process, and reads and writes `.wishem/tasks.json` with `node:fs`.
-- `workbench-app/src/start.tasks-status.guide.test.ts` (real processes, through the link) does steps 4 to 8 at the data level: the part `tasks`, the file, the record of the restart, and the line of the file that is not valid. A client of the link with the subsystem ID `task-storage` sends `tasks/restore` and gets `not-permitted`. It runs on Node.js 24 and 26.
+- `workbench-app/src/start.tasks-status.guide.test.ts` (real processes, through the link) does steps 4 to 8 at the data level: the part `tasks`, the file, the record of the restart, and the line of the file that is not valid. Through the link, a client that selects the ID `task-storage` gets `id-in-use`, and another client that sends `tasks/restore` gets `not-permitted`. It runs on Node.js 24 and 26.
 - The tests of `update`, `host-nodejs`, `construct-manager`, `renderer-react`, and `renderer-pixi` cover each scenario of the specs, also the rewind and the replay.

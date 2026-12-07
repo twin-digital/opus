@@ -45,3 +45,10 @@ Sublead apply1. Branch 951-task-status. Plan head 6ef93b01; merge of origin/main
 - Plan fault 2: the test guide and 2.3 use a field `prompt` of `Generator`, and the fixture `tasks/` has no such field. `tasks-status/` has the added field, which `generate` sends as `description`.
 - T2 deviations, open for the review: `onWrite` can return a promise; the timeout of the guide test is 240 s (plan: 180 s).
 - `workbench-app` full test: 2119 tests pass, exit 1 by temporary folders (#1374). Node.js 24: not run: not installed.
+
+## Sublead apply3
+
+- Merge ae525d5f: `origin/main` (316d75c3, #1387). No conflict; `workbench-app/scripts/start.ts` merged by git.
+- Ruling: R1 (T2): in the running workbench a hello with `task-storage` gets `id-in-use`; tasks.md 2.3 and the design say so. No code change.
+- Ruling: R2 (T2): the fixture `tasks-status/` has the field `prompt` that `generate` sends; the design says so.
+- Ruling: R3 (T2): `onWrite` can return a promise, and the limits of the guide test are 220 s (timeout 240 s).
