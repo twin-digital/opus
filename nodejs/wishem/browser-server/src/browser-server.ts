@@ -4,8 +4,13 @@ import { readFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { hostname } from 'node:os'
 import { join } from 'node:path'
+import { endMarkedProcesses } from './marked-processes.js'
 
 const BROWSER_PORT = 3300
+/** The variable that marks each process of the command. */
+const RUN_MARK = 'WISHEM_BROWSER_SERVER_RUN'
+/** Milliseconds between the signal to the command and SIGKILL. */
+const CHILD_GRACE_MS = 15_000
 
 /** What a hook of `BrowserServerOptions` can use. */
 export interface BrowserServerContext {
@@ -81,6 +86,7 @@ export const runBrowserServer = async (options: BrowserServerOptions): Promise<v
   // Removes the browser container. Runs on every exit path.
   let cleanup: (() => void) | undefined = undefined
   let child: ChildProcess | undefined
+  let killTimer: NodeJS.Timeout | undefined
   process.on('exit', () => {
     cleanup?.()
   })
@@ -92,6 +98,7 @@ export const runBrowserServer = async (options: BrowserServerOptions): Promise<v
     process.on(signal, () => {
       if (child) {
         child.kill(signal)
+        killTimer ??= setTimeout(() => child?.kill('SIGKILL'), CHILD_GRACE_MS)
       } else {
         process.exit(code)
       }
@@ -102,12 +109,20 @@ export const runBrowserServer = async (options: BrowserServerOptions): Promise<v
 
   /** Runs the command and exits with its exit code. */
   const run = (env: Record<string, string>) => {
-    child = spawn(command, commandArgs, { cwd: packageDir, stdio: 'inherit', env: { ...process.env, ...env } })
+    const markValue = randomBytes(8).toString('hex')
+    const mark = `${RUN_MARK}=${markValue}`
+    child = spawn(command, commandArgs, {
+      cwd: packageDir,
+      stdio: 'inherit',
+      env: { ...process.env, ...env, [RUN_MARK]: markValue },
+    })
     child.on('error', (error) => {
       fail(`cannot run "${command}": ${error.message}`)
     })
     child.on('exit', (code) => {
-      process.exit(code ?? 1)
+      clearTimeout(killTimer)
+      // A process of the command that stays (a server) would hold its port.
+      void endMarkedProcesses(mark).then(() => process.exit(code ?? 1))
     })
   }
 
