@@ -163,9 +163,9 @@ describe('buildProduct', () => {
     const held = (pattern: RegExp) =>
       build.modules.run
         .filter((id) => pattern.test(id))
-        .map((id) => id.replace(/^.*\/(?:hub|construct-manager)\/(?:src|dist)\//, ''))
+        .map((id) => id.replace(/^.*\/(?:hub|construct-manager|update)\/(?:src|dist)\//, ''))
         .sort()
-    // The task process of run.mjs (`task-process`) holds these modules of construct-manager and no module of the hub itself.
+    // The task process of run.mjs holds these modules of construct-manager, the module of `SECRET_MISSING` of update, and no module of the hub.
     expect(held(/\/construct-manager\//)).toEqual([
       'reaper.ts',
       'script-process.ts',
@@ -173,7 +173,9 @@ describe('buildProduct', () => {
       'task-process.ts',
     ])
     expect(held(/\/hub\//)).toEqual([])
-    expect(held(/\/(?:update|sample-product)\/|\/node_modules\/ws\/|\/sample-scripts\//)).toEqual([])
+    expect(held(/\/update\//)).toEqual(['run-task.ts'])
+    expect(held(/\/sample-product\/|\/node_modules\/ws\/|\/sample-scripts\//)).toEqual([])
+    expect(run).not.toMatch(/\brunTask\b/)
     expect(run).not.toContain('time/advance')
   })
 

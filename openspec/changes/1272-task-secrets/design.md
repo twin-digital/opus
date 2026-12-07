@@ -25,7 +25,7 @@ The update subsystem copies `script.secrets` into the mark when the script decla
 
 ### D2. The context and the types
 
-`TaskServices` gets `secrets?: Readonly<Record<string, string>>` (default `{}`). `runTask` makes `context.secrets` a frozen object with exactly the names of `script.secrets` of the loaded script. When a declared name has no value in the services, `runTask` gives `{ error: SECRET_MISSING(name) }` and calls no handler. `update` defines and exports `SECRET_MISSING` (no Node.js API), and `construct-manager` imports it, so the text has one source. `serveTasks` passes `secrets` of the message `run` to the services.
+`TaskServices` gets `secrets?: Readonly<Record<string, string>>` (default `{}`). `runTask` makes `context.secrets` a frozen object with exactly the names of `script.secrets` of the loaded script. When a declared name has no value in the services, `runTask` gives `{ error: SECRET_MISSING(name) }` and calls no handler. `update` defines and exports `SECRET_MISSING` (no Node.js API), and `construct-manager` imports it, so the text has one source. Thus `run.mjs` holds `update/src/run-task.ts`, and of it only `SECRET_MISSING`. `serveTasks` passes `secrets` of the message `run` to the services.
 
 Types (`scripts`, signatures in Interfaces): `S extends string = never` is the last parameter of `TaskContext`, `TaskHandler`, `Task`, `task`, and `Script`. `Task` keeps the call signature of #949, and `S` goes into the type of the mark (`secrets?: readonly S[]`), so a `satisfies Handlers<...>` infers `S` from the contextual type. The runtime mark stays `{ timeLimit }`. For a sidecar with secrets, the generator writes `export type Handlers<Custom extends string = never> = Script<Props, Custom, Refs, Secrets>`; a sidecar with no secret gives the text of `main`. The fixture `workbench-app/tests/fixtures/secrets/workbench/scripts/Generator.script.gen.ts` is written again.
 
@@ -69,7 +69,7 @@ A new module `construct-manager/src/secret-guard.ts` (no export from the entries
 - `bytes-get`: the hash holds a value: answer `error` `The get holds the value of the secret "<name>". The get is refused.`
 - each line: `mask(line)` before the warning filter passes it to `onLine`.
 
-The reader step refuses a value with a line break or a line separator (D3), so a value is inside one line. The runner cuts a progress message to 200 characters after the mask, so a cut never leaves part of a value. The task process masks the text of an asynchronous error with a guard of its own before it cuts the text to 500 characters (`TEXT_LIMIT`), so a cut never leaves part of a value. A value has at least 8 characters, so a guard can refuse common text only for a short value; the store rule (#950 D4) is the mitigation. A JSON-escaped form differs from the value only for a value with `"` or `\`; an encoded form differs for a value with a character such as `+`, `/`, `=`, or a space.
+The reader step refuses a value with a line break or a line separator (D3), so a value is inside one line. The runner cuts a progress message to 200 characters after the mask, so a cut never leaves part of a value. The task process (`task-process-entry.ts`, and `construct.mjs --tasks` of a build) masks the text of an asynchronous error with a guard of its own before it cuts the text to 500 characters (`TEXT_LIMIT`), so a cut never leaves part of a value. A value has at least 8 characters, so a guard can refuse common text only for a short value; the store rule (#950 D4) is the mitigation. A JSON-escaped form differs from the value only for a value with `"` or `\`; an encoded form differs for a value with a character such as `+`, `/`, `=`, or a space.
 
 ### D6. A refused result in the record
 
@@ -143,6 +143,8 @@ export type SecretReader = (names: readonly string[]) => Promise<Readonly<Record
 export const SECRET_REFUSAL: (name: string) => string // 'The task result holds the value of the secret "<name>". The result is refused.'
 export const SECRET_GUARD_FAILED: string // 'The guard cannot check the task result. The result is refused.'; also when the guard cannot take the values (no run)
 // SECRET_MISSING is imported from @thrashplay/wishem-update (one source)
+// `guard` gets the `secrets` of each `run`
+export const serveTasks: (load: (digest: string) => Promise<ScriptSet>, guard?: Pick<SecretGuard, 'add'>) => void
 ```
 
 `@thrashplay/wishem-host-nodejs/secret-store`:
