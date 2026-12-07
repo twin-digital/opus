@@ -588,11 +588,11 @@
 <rect x="170.6" y="5714" width="158.8" height="40" rx="12" fill="#1b1b30" stroke="#f2a93b"/>
 <text x="250" y="5731" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif" font-weight="500" font-size="12" fill="#f2a93b" text-anchor="middle">Connects to the hub</text>
 <text x="250" y="5746" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif" font-weight="400" font-size="12" fill="#f2a93b" text-anchor="middle">[WebSocket link]</text>
-<path d="M100 6238 L100 6138" fill="none" stroke="#6b6b88" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
-<polygon points="100,6128 105.5,6139 94.5,6139" fill="#6b6b88" stroke="#6b6b88" stroke-width="1" stroke-linejoin="round"/>
-<rect x="9.8" y="6162" width="180.4" height="40" rx="12" fill="#1b1b30" stroke="#6b6b88"/>
-<text x="100" y="6179" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif" font-weight="500" font-size="12" fill="#a3a3b8" text-anchor="middle">Starts [child process,</text>
-<text x="100" y="6194" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif" font-weight="400" font-size="12" fill="#a3a3b8" text-anchor="middle">detached]</text>
+<path d="M120 6238 L120 6138" fill="none" stroke="#6b6b88" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+<polygon points="120,6128 125.5,6139 114.5,6139" fill="#6b6b88" stroke="#6b6b88" stroke-width="1" stroke-linejoin="round"/>
+<rect x="44.2" y="6162" width="151.6" height="40" rx="12" fill="#1b1b30" stroke="#6b6b88"/>
+<text x="120" y="6179" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif" font-weight="500" font-size="12" fill="#a3a3b8" text-anchor="middle">Starts [child</text>
+<text x="120" y="6194" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif" font-weight="400" font-size="12" fill="#a3a3b8" text-anchor="middle">process, detached]</text>
 <path d="M100 6024 L100 5924" fill="none" stroke="#6b6b88" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
 <polygon points="100,5914 105.5,5925 94.5,5925" fill="#6b6b88" stroke="#6b6b88" stroke-width="1" stroke-linejoin="round"/>
 <rect x="56.6" y="5948" width="86.8" height="40" rx="12" fill="#1b1b30" stroke="#6b6b88"/>
