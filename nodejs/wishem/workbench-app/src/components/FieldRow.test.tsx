@@ -1526,6 +1526,23 @@ describe('FieldRow', () => {
       expect(selectedText()).toBe(OTHER_TEXT)
     })
 
+    it('shows a disabled option for a refused selection whose component is then removed', async () => {
+      const props = {
+        field: component,
+        value: OTHER,
+        reference: { text: OTHER_TEXT },
+        onChange: () => Promise.resolve(rejected('The workbench does not run.')),
+      }
+      draw({ ...props, groups })
+      choose(SPRITE)
+      await flush()
+      draw({ ...props, groups: [groups[0]] })
+      expect(selectedText()).not.toBe(OTHER_TEXT)
+      expect(selectedText()).toBe('c_9d8c7b6a')
+      expect(select()?.selectedOptions[0]?.disabled).toBe(true)
+      expect(select()?.value).toBe(SPRITE)
+    })
+
     it('commits one value for a selection, also from the error state', async () => {
       const onChange = vi.fn(accept)
       draw({ field: component, value: OTHER, groups, reference: { text: OTHER_TEXT, problem: REASON }, onChange })
