@@ -134,3 +134,51 @@ test('readMainHealth reads the runs of ci.yaml, the jobs of each failed run, and
   }
   assert.equal(readMainHealth(three).state, 'broken')
 })
+
+// Review findings C1 and I1.
+const LIST = [
+  '2026-12-08T10:00:00.1Z   ✓  14 [chromium] › tests/b.spec.ts:5:3 › passes (5ms)',
+  '2026-12-08T10:00:00.1Z   -  15 [chromium] › tests/a.spec.ts:9:3 › skipped test',
+  '2026-12-08T10:00:00.1Z   ✘  16 [chromium] › tests/c.spec.ts:7:3 › fails (1.2s)',
+  '2026-12-08T10:00:00.1Z   ✘  17 [chromium] › tests/c.spec.ts:7:3 › fails (retry #1) (1.1s)',
+  '2026-12-08T10:00:00.1Z   1) [chromium] › tests/c.spec.ts:7:3 › fails ──────────────────',
+  '2026-12-08T10:00:00.1Z     Retry #1 ───────────',
+].join('\n')
+test('failedTests takes only the numbered failure headers of the Playwright list reporter', () => {
+  assert.deepEqual([...failedTests(LIST)], ['tests/c.spec.ts › fails'])
+})
+test('a passed or skipped Playwright test in 3 failed runs is not the same failed test', () => {
+  const passedOnly = LIST.split('\n').slice(0, 2).join('\n')
+  const runs = [run(1, 'failure'), run(2, 'failure'), run(3, 'failure')]
+  assert.equal(health(runs, [1, 2, 3], { 1: passedOnly, 2: passedOnly, 3: passedOnly }).state, 'unstable')
+  assert.equal(health(runs, [1, 2, 3], { 1: LIST, 2: LIST, 3: LIST }).sameTest, 'tests/c.spec.ts › fails')
+})
+test('a run whose first attempt failed a check job counts as failed, also when the rerun passed', () => {
+  const rerun = { ...run(1, 'success'), run_attempt: 2 }
+  const calls = []
+  const jobsOf = (id, attempt) => {
+    calls.push([id, attempt])
+    return attempt === 1 ? CHECK_FAIL : PUBLISH_FAIL
+  }
+  const result = mainHealth([rerun, run(2, 'success')], jobsOf, () => '')
+  assert.deepEqual([result.failed, result.total], [1, 2])
+  assert.deepEqual(calls, [[1, 1]])
+  const clean = mainHealth(
+    [{ ...run(1, 'success'), run_attempt: 2 }],
+    () => PUBLISH_FAIL,
+    () => '',
+  )
+  assert.equal(clean.failed, 0)
+})
+test('readMainHealth reads the jobs of attempt 1 of a run that has a rerun', () => {
+  const calls = []
+  const gh = (path) => {
+    calls.push(path)
+    if (path.includes('/workflows/ci.yaml/runs'))
+      return JSON.stringify({ workflow_runs: [{ ...run(5, 'success'), run_attempt: 3 }, run(6, 'failure')] })
+    return JSON.stringify({ jobs: CHECK_FAIL })
+  }
+  assert.equal(readMainHealth(gh).failed, 2)
+  assert.ok(calls.includes('repos/twin-digital/opus/actions/runs/5/attempts/1/jobs?per_page=100'))
+  assert.ok(calls.includes('repos/twin-digital/opus/actions/runs/6/jobs?per_page=100'))
+})

@@ -88,3 +88,25 @@ test('needs a number and one issue or --no-issue', async () => {
   assert.deepEqual(result, { output: 'LAND 7 merged; no issue: after-merge not run; log /state/land/7.log', code: 0 })
   assert.deepEqual(calls, [['merge', '7']])
 })
+
+test('the line names a rerun of a failed check', async () => {
+  const { deps } = make({
+    merge: async (pr, { log }) => {
+      log('rerun of the failed jobs of run 55: ui-tests, lint-build-test')
+      return true
+    },
+  })
+  const result = await land(ARGS, deps)
+  assert.equal(
+    result.output,
+    'LAND 7 merged; rerun 1: ui-tests, lint-build-test; after-merge ok; run 555; log /state/land/7.log',
+  )
+  const failed = make({
+    merge: async (pr, { log }) => {
+      log('rerun of the failed jobs of run 55: ui-tests')
+      log('ui-tests\tfailure')
+      return false
+    },
+  })
+  assert.match((await land(ARGS, failed.deps)).output, /^LAND 7 NOT merged; rerun 1: ui-tests: /)
+})

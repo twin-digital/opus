@@ -1,6 +1,6 @@
 // Usage: node --test scout-ab.test.mjs
 import assert from 'node:assert/strict'
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { test } from 'node:test'
 import { CRITERIA, RUNS, decide, metricsOf, scoutAb } from './scout-ab.mjs'
@@ -16,6 +16,7 @@ const ROWS = (issue) => [
   row('#99 AB planner A', 50, '2026-12-08T10:00:00.000Z', '2026-12-08T10:01:00.000Z'),
 ]
 
+let ids = 0
 const make = (over = {}) => {
   mkdirSync('.superpowers', { recursive: true })
   const root = mkdtempSync(join('.superpowers', 'scout-ab-test-'))
@@ -25,6 +26,7 @@ const make = (over = {}) => {
     scoutRoot: join(root, 'scout'),
     now: () => Date.parse('2026-12-08T10:00:00Z'),
     pickX: () => 'b',
+    pickId: () => `id${(ids += 1)}`,
     tokenRows: () => ROWS('1400'),
     post: (body) => posted.push(body),
     ...over,
@@ -32,6 +34,8 @@ const make = (over = {}) => {
   const run = (...argv) => scoutAb(argv, deps)
   return { root, run, posted }
 }
+const judgeOf = (root, issue) =>
+  join(root, 'judge', JSON.parse(readFileSync(join(root, 'keys', `${issue}.json`), 'utf8')).id)
 const put = (file, value) => {
   mkdirSync(join(file, '..'), { recursive: true })
   writeFileSync(file, typeof value === 'string' ? value : JSON.stringify(value))
@@ -43,9 +47,9 @@ const fullRun = ({ root, run }, issue, winner = 'Y', a = 4, b = 3) => {
   put(join(root, issue, 'b', 'design.md'), 'plan b')
   put(join(root, issue, 'places.txt'), 'src/a.ts:1')
   assert.equal(run('blind', issue).code, 0)
-  put(join(root, issue, 'judge', 'blind.json'), { scores: { X: scores(b), Y: scores(a) }, winner, reasons: 'r' })
+  put(join(judgeOf(root, issue), 'blind.json'), { scores: { X: scores(b), Y: scores(a) }, winner, reasons: 'r' })
   assert.equal(run('reveal', issue).code, 0)
-  put(join(root, issue, 'judge', 'scout.json'), { effect: 1, used: 3, missed: 1, noise: 0, reasons: 's' })
+  put(join(judgeOf(root, issue), 'scout.json'), { effect: 1, used: 3, missed: 1, noise: 0, reasons: 's' })
   return run('record', issue)
 }
 
@@ -72,15 +76,19 @@ test('blind copies the plans as X and Y, and keeps the key out of the folder of 
   const made = make()
   made.run('start', '1400', '--base', 'abc1234')
   assert.match(made.run('blind', '1400').output, /no plan in .*1400\/a/)
+  assert.match(made.run('reveal', '1400').output, /has no key: run blind first/)
   put(join(made.root, '1400', 'a', 'design.md'), 'plan a')
   put(join(made.root, '1400', 'b', 'design.md'), 'plan b')
   const result = made.run('blind', '1400')
   assert.equal(result.code, 0)
-  assert.equal(readFileSync(join(made.root, '1400', 'judge', 'X', 'design.md'), 'utf8'), 'plan b')
-  assert.equal(readFileSync(join(made.root, '1400', 'judge', 'Y', 'design.md'), 'utf8'), 'plan a')
-  assert.deepEqual(JSON.parse(readFileSync(join(made.root, 'keys', '1400.json'), 'utf8')), { X: 'b', Y: 'a' })
-  assert.doesNotMatch(result.output, /keys|X is|Y is/)
-  assert.ok(!existsSync(join(made.root, '1400', 'judge', 'reveal')))
+  assert.equal(readFileSync(join(judgeOf(made.root, '1400'), 'X', 'design.md'), 'utf8'), 'plan b')
+  assert.equal(readFileSync(join(judgeOf(made.root, '1400'), 'Y', 'design.md'), 'utf8'), 'plan a')
+  const key = JSON.parse(readFileSync(join(made.root, 'keys', '1400.json'), 'utf8'))
+  assert.deepEqual([key.X, key.Y], ['b', 'a'])
+  assert.doesNotMatch(result.output, /keys|X is|Y is|1400/)
+  assert.ok(result.output.includes(join(made.root, 'judge', key.id)))
+  assert.deepEqual(readdirSync(join(made.root, 'judge', key.id)).sort(), ['X', 'Y'])
+  assert.ok(!existsSync(join(made.root, '1400', 'judge')))
 })
 
 test('reveal needs a valid blind judgement, and then gives the key and the places', () => {
@@ -91,15 +99,16 @@ test('reveal needs a valid blind judgement, and then gives the key and the place
   put(join(made.root, '1400', 'places.txt'), 'src/a.ts:1')
   made.run('blind', '1400')
   assert.match(made.run('reveal', '1400').output, /no blind judgement/)
-  const blind = join(made.root, '1400', 'judge', 'blind.json')
+  const blind = join(judgeOf(made.root, '1400'), 'blind.json')
   put(blind, { scores: { X: scores(3), Y: { ...scores(4), issue: 6 } }, winner: 'Y', reasons: 'r' })
   assert.match(made.run('reveal', '1400').output, /blind judgement not valid/)
   put(blind, { scores: { X: scores(3), Y: scores(4) }, winner: 'both', reasons: 'r' })
   assert.equal(made.run('reveal', '1400').code, 1)
   put(blind, { scores: { X: scores(3), Y: scores(4) }, winner: 'Y', reasons: 'r' })
   assert.equal(made.run('reveal', '1400').code, 0)
-  const reveal = join(made.root, '1400', 'judge', 'reveal')
+  const reveal = join(judgeOf(made.root, '1400'), 'reveal')
   assert.deepEqual(JSON.parse(readFileSync(join(reveal, 'key.json'), 'utf8')), { X: 'b', Y: 'a' })
+  assert.ok(existsSync(join(made.root, 'keys', '1400.blind.sha256')))
   assert.equal(readFileSync(join(reveal, 'places.txt'), 'utf8'), 'src/a.ts:1')
 })
 
@@ -112,11 +121,11 @@ test('record refuses a blind judgement that changed after the reveal', () => {
   put(join(second.root, '1400', 'b', 'design.md'), 'plan b')
   put(join(second.root, '1400', 'places.txt'), 'p')
   second.run('blind', '1400')
-  const blind = join(second.root, '1400', 'judge', 'blind.json')
+  const blind = join(judgeOf(second.root, '1400'), 'blind.json')
   put(blind, { scores: { X: scores(3), Y: scores(4) }, winner: 'Y', reasons: 'r' })
   second.run('reveal', '1400')
   put(blind, { scores: { X: scores(3), Y: scores(5) }, winner: 'Y', reasons: 'r' })
-  put(join(second.root, '1400', 'judge', 'scout.json'), { effect: 1, used: 3, missed: 1, noise: 0, reasons: 's' })
+  put(join(judgeOf(second.root, '1400'), 'scout.json'), { effect: 1, used: 3, missed: 1, noise: 0, reasons: 's' })
   const result = second.run('record', '1400')
   assert.equal(result.code, 1)
   assert.match(result.output, /blind judgement changed after the reveal/)
@@ -197,7 +206,7 @@ test('reveal takes the places of the scout run <issue>-plan', () => {
   put(join(made.root, '1400', 'a', 'design.md'), 'plan a')
   put(join(made.root, '1400', 'b', 'design.md'), 'plan b')
   made.run('blind', '1400')
-  put(join(made.root, '1400', 'judge', 'blind.json'), {
+  put(join(judgeOf(made.root, '1400'), 'blind.json'), {
     scores: { X: scores(3), Y: scores(4) },
     winner: 'Y',
     reasons: 'r',
@@ -205,7 +214,7 @@ test('reveal takes the places of the scout run <issue>-plan', () => {
   assert.match(made.run('reveal', '1400').output, /no places\.txt in /)
   put(join(made.root, 'scout', '1400-plan', 'places.txt'), 'src/b.ts:2')
   assert.equal(made.run('reveal', '1400').code, 0)
-  assert.equal(readFileSync(join(made.root, '1400', 'judge', 'reveal', 'places.txt'), 'utf8'), 'src/b.ts:2')
+  assert.equal(readFileSync(join(judgeOf(made.root, '1400'), 'reveal', 'places.txt'), 'utf8'), 'src/b.ts:2')
 })
 
 test('cancel removes a run that is not recorded, and refuses a recorded run', () => {
@@ -217,4 +226,48 @@ test('cancel removes a run that is not recorded, and refuses a recorded run', ()
   assert.equal(fullRun(made, '1401').code, 0)
   assert.equal(made.run('cancel', '1401').code, 1)
   assert.equal(made.run('cancel', '1402').code, 1)
+})
+
+test('blind refuses a plan that holds places.txt or names the scout', () => {
+  const made = make()
+  made.run('start', '1400', '--base', 'abc1234')
+  put(join(made.root, '1400', 'a', 'design.md'), 'plan a')
+  put(join(made.root, '1400', 'b', 'design.md'), 'plan b')
+  put(join(made.root, '1400', 'a', 'places.txt'), 'src/a.ts:1')
+  assert.match(made.run('blind', '1400').output, /the plan of planner A holds places\.txt/)
+  assert.ok(!existsSync(join(made.root, 'keys', '1400.json')))
+  const second = make()
+  second.run('start', '1400', '--base', 'abc1234')
+  put(join(second.root, '1400', 'a', 'specs', 'x', 'spec.md'), 'The Scout gave this place.')
+  put(join(second.root, '1400', 'b', 'design.md'), 'plan b')
+  assert.match(second.run('blind', '1400').output, /the plan of planner A names the scout \(specs\/x\/spec\.md\)/)
+})
+
+test('a second reveal does not replace the hash of the blind judgement', () => {
+  const made = make()
+  made.run('start', '1400', '--base', 'abc1234')
+  put(join(made.root, '1400', 'a', 'design.md'), 'plan a')
+  put(join(made.root, '1400', 'b', 'design.md'), 'plan b')
+  put(join(made.root, '1400', 'places.txt'), 'p')
+  made.run('blind', '1400')
+  const blind = join(judgeOf(made.root, '1400'), 'blind.json')
+  put(blind, { scores: { X: scores(3), Y: scores(4) }, winner: 'Y', reasons: 'r' })
+  made.run('reveal', '1400')
+  put(blind, { scores: { X: scores(3), Y: scores(5) }, winner: 'Y', reasons: 'r' })
+  assert.equal(made.run('reveal', '1400').code, 1)
+  put(join(judgeOf(made.root, '1400'), 'scout.json'), { effect: 1, used: 3, missed: 1, noise: 0, reasons: 's' })
+  assert.match(made.run('record', '1400').output, /blind judgement changed after the reveal/)
+})
+
+test('after a cancel the same issue can start and blind again', () => {
+  const made = make()
+  made.run('start', '1400', '--base', 'abc1234')
+  put(join(made.root, '1400', 'a', 'design.md'), 'plan a')
+  put(join(made.root, '1400', 'b', 'design.md'), 'plan b')
+  made.run('blind', '1400')
+  assert.equal(made.run('cancel', '1400').code, 0)
+  assert.ok(!existsSync(join(made.root, 'keys', '1400.json')))
+  assert.ok(readdirSync(join(made.root, 'keys')).some((name) => name.startsWith('1400.cancelled-')))
+  assert.equal(made.run('start', '1400', '--base', 'abc1234').code, 0)
+  assert.equal(made.run('blind', '1400').code, 0)
 })

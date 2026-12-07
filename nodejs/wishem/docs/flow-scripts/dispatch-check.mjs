@@ -10,8 +10,11 @@
 // --role and --model: the model must be in ROLE_MODELS for the role. --owner-rule gives the date of an owner rule that permits another model.
 // The slot split of the owner rule of 2026-12-07 (main-health.mjs): an agent that takes an implementer slot, and a planner,
 // give --stability (the work is a fix of the milestone CI Stability), or the two counts: the CI Stability agents that run,
-// and the CI Stability issues that are open and can start now. The roles gate-runner, final-review, and finisher are exempt.
-import { spawnSync } from 'node:child_process'
+// and the CI Stability issues that are open and can start now. The roles gate-runner, final-review, and finisher are exempt,
+// and --near-merge exempts each other agent of a change that is in the final review or later (a fixer of the final fix wave).
+// --role fable-slot: one of the 2 Fable slots. It needs --total, --fable-running <n>, and --issue-number <n>, and takes only an issue
+// with the label agent:fable. With --issue-number, each other role refuses such an issue.
+import { execFileSync, spawnSync } from 'node:child_process'
 import { existsSync, readFileSync, statfsSync } from 'node:fs'
 import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
@@ -19,7 +22,11 @@ import { setStatus } from './board.mjs'
 import { readMainHealth, slotRule } from './main-health.mjs'
 import { STATE_DIR } from './state-dir.mjs'
 
-export const CAPS = { implementers: 4, total: 7, milestoneSlot: 1 }
+export const CAPS = { implementers: 4, total: 10, milestoneSlot: 1, fableSlots: 2 }
+/** The dates of the owner rules that permit a model outside ROLE_MODELS. */
+export const OWNER_MODEL_RULES = ['2026-12-07']
+const FABLE_LABEL = 'agent:fable'
+const FABLE_ROLE = 'fable-slot'
 export const LIMITS = {
   maxLogAgeMs: 3 * 60_000,
   anonPct: 80,
@@ -52,6 +59,7 @@ export const ROLE_MODELS = {
   'scout-runner': ['sonnet'],
   scout: ['haiku', 'sonnet'],
   'ab-judge': ['fable'],
+  'fable-slot': ['fable'],
   other: ['sonnet', 'haiku'],
 }
 const FAMILIES = ['opus', 'sonnet', 'haiku', 'fable']
@@ -99,9 +107,17 @@ const defaults = () => ({
     if (result.status !== 0) throw new Error(result.stderr.trim())
   },
   mainHealth: readMainHealth,
+  labels: (issue) =>
+    JSON.parse(
+      execFileSync('gh', ['api', `repos/twin-digital/opus/issues/${issue}`, '--jq', '[.labels[].name]'], {
+        env: { ...process.env, GH_ORG: 'twin-digital' },
+        encoding: 'utf8',
+        stdio: ['ignore', 'pipe', 'pipe'],
+      }),
+    ),
 })
 
-const USAGE = `usage: node dispatch-check.mjs --role <role> --model <model> [--owner-rule <YYYY-MM-DD>] [--for-token-use --milestone-slot <n> | --delegation --total <n> | --implementers <n> --total <n>] [--stability | --stability-running <n> --stability-ready <n>] [--issue <item id> --row "<row>"]
+const USAGE = `usage: node dispatch-check.mjs --role <role> --model <model> [--owner-rule <YYYY-MM-DD>] [--for-token-use --milestone-slot <n> | --delegation --total <n> | --implementers <n> --total <n>] [--stability | --near-merge | --stability-running <n> --stability-ready <n>] [--fable-running <n>] [--issue-number <n>] [--issue <item id> --row "<row>"]
 roles: ${Object.keys(ROLE_MODELS).join(', ')}`
 
 /** Returns the reasons of the slot split. `split` is `{ planner, implementers, running, ready }`. */
@@ -116,6 +132,7 @@ const splitReasons = (deps, { planner, implementers, running, ready }) => {
   const open = Math.max(0, Math.min(reserved, running + ready) - running)
   const main = `main is ${health.state} (${health.failed} of the last ${health.total} runs failed)`
   if (planner) {
+    if (health.state === 'broken' && ready > 0) return [`${main}: no new planner while CI Stability work is ready`]
     return health.state !== 'stable' && open > 0 ?
         [`${main}: no new planner while a reserved slot has no CI Stability work`]
       : []
@@ -141,6 +158,8 @@ export const dispatch = (argv, overrides = {}) => {
     '--owner-rule',
     '--stability-running',
     '--stability-ready',
+    '--fable-running',
+    '--issue-number',
   ]
   const badValue = valueOptions.some((name) => {
     const index = argv.indexOf(name)
@@ -162,9 +181,14 @@ export const dispatch = (argv, overrides = {}) => {
   const checks = []
   let bad = (issue === undefined) !== (row === undefined) || (forTokenUse && delegation)
   if (model === undefined || !Object.hasOwn(ROLE_MODELS, role ?? '')) bad = true
-  if (ownerRule !== undefined && !/^\d{4}-\d{2}-\d{2}$/.test(ownerRule)) bad = true
+  if (ownerRule !== undefined && !OWNER_MODEL_RULES.includes(ownerRule)) bad = true
+  const fableSlot = role === FABLE_ROLE
+  const issueNumber = option('--issue-number')
+  const fableRunning = count('--fable-running')
+  if (issueNumber !== undefined && !/^\d+$/.test(issueNumber)) bad = true
+  if (fableSlot && (issueNumber === undefined || fableRunning === undefined || forTokenUse || delegation)) bad = true
   for (const [flag, name, cap, needed] of [
-    ['--implementers', 'implementers', CAPS.implementers, !forTokenUse && !delegation],
+    ['--implementers', 'implementers', CAPS.implementers, !forTokenUse && !delegation && !fableSlot],
     ['--total', 'total', CAPS.total, !forTokenUse],
     ['--milestone-slot', 'milestone slot', CAPS.milestoneSlot, forTokenUse],
   ]) {
@@ -172,7 +196,9 @@ export const dispatch = (argv, overrides = {}) => {
     if ((needed || option(flag) !== undefined) && value === undefined) bad = true
     if (needed && value !== undefined) checks.push([name, value, cap])
   }
-  const takesSlot = !forTokenUse && !delegation && !NEAR_MERGE.has(role)
+  if (fableSlot && fableRunning !== undefined) checks.push(['fable slots', fableRunning, CAPS.fableSlots])
+  const nearMerge = NEAR_MERGE.has(role) || argv.includes('--near-merge')
+  const takesSlot = !forTokenUse && !delegation && !fableSlot && !nearMerge
   const split = !argv.includes('--stability') && (takesSlot || role === 'planner')
   const running = count('--stability-running')
   const ready = count('--stability-ready')
@@ -191,6 +217,19 @@ export const dispatch = (argv, overrides = {}) => {
     if (value >= cap) reasons.push(`${name} ${value} (cap ${cap})`)
   }
   if (deps.freeBytes() < LIMITS.minFreeBytes) reasons.push('less than 10 GB free in /tmp')
+  if (issueNumber !== undefined) {
+    try {
+      const labelled = deps.labels(issueNumber).includes(FABLE_LABEL)
+      if (labelled && !fableSlot) {
+        reasons.push(`#${issueNumber} has the label ${FABLE_LABEL}: only a Fable slot (--role ${FABLE_ROLE}) takes it`)
+      }
+      if (!labelled && fableSlot) {
+        reasons.push(`#${issueNumber} has no label ${FABLE_LABEL}: a Fable slot takes only such an issue`)
+      }
+    } catch {
+      reasons.push(`the labels of #${issueNumber} are not readable`)
+    }
+  }
   if (split) {
     reasons.push(
       ...splitReasons(deps, {

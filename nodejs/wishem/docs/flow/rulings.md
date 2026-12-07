@@ -26,7 +26,7 @@ When the lead agent is not sure that a decision is a ruling, it is a ruling.
 
 1. Collect the questions of one event (one review, one diagnosis, one escalation) in one brief. One ruling agent answers all of them. Do not start one agent for each question.
 2. Run `dispatch-check.mjs --delegation --total <n> --role ruling --model opus`.
-3. Start one subagent with the model opus and the description `#<change> ruling <step>`, for example `#1272 ruling final`. For a ruling that has no change, use the issue number. At most one ruling agent runs at one time.
+3. Start one subagent with `model` opus on the Agent call (a call with no model runs on sonnet) and the description `#<change> ruling <step>`, for example `#1272 ruling final`. For a ruling that has no change, use the issue number. At most one ruling agent runs at one time.
 4. On its return, write each ruling as a `Ruling:` line in the ledger of the change, and apply it. The lead agent does not change a ruling. When a ruling cannot be applied, ask for a new ruling with the reason.
 
 ## The brief of the ruling agent

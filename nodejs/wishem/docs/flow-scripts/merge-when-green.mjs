@@ -2,14 +2,18 @@
 // Turns on the auto-merge of GitHub (squash) and waits until the pull request is merged.
 // The auto-merge has no REST call, so this is one GraphQL call. When GraphQL refuses it, the script
 // merges through REST when the checks pass. Each poll is REST, one each 60 seconds.
-// A failed check of GitHub Actions gets a rerun of its failed jobs, at most 2 times. Then the script
-// prints the failed checks, turns the auto-merge off, and stops.
+// A failed check of GitHub Actions gets one rerun of its failed jobs. When a check fails again, the script
+// prints the failed checks, turns the auto-merge off, and stops. Each rerun adds one line to
+// /workspace/.agent/wishem/flakes.csv (time, pull request, run, checks, result) for the CI Stability triage.
 // A branch that is behind `main` gets an update in the lock `/tmp/wishem-merge.lock`, at most 3 times.
 // Last line: `<number> merged=<true|false>`. Exit code: 0 when merged, 1 when not merged.
 import { execFileSync } from 'node:child_process'
+import { appendFileSync, existsSync } from 'node:fs'
+import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { checkState, mergeArguments, rerunTargets } from './check-runs.mjs'
 import { withMergeLock } from './merge-lock.mjs'
+import { STATE_DIR } from './state-dir.mjs'
 
 const REPO = 'repos/twin-digital/opus'
 const POLL_MS = 60_000
@@ -35,8 +39,13 @@ const defaults = () => ({
   sleep: (ms) => new Promise((done) => setTimeout(done, ms)),
   log: (line) => console.log(line),
   withLock: withMergeLock,
+  flake: ({ pr, run, checks, result }) => {
+    const file = join(STATE_DIR, 'flakes.csv')
+    if (!existsSync(file)) appendFileSync(file, 'time,pr,run,checks,result\n')
+    appendFileSync(file, `${new Date().toISOString()},${pr},${run},${checks.replaceAll(',', ' ')},${result}\n`)
+  },
   maxPolls: 90,
-  reruns: 2,
+  reruns: 1,
   updates: 3,
 })
 
@@ -74,6 +83,7 @@ export const mergeWhenGreen = async (pr, overrides = {}) => {
 
   let polls = 0
   let reruns = deps.reruns
+  const rerunsDone = []
   // Returns `merged`, `failed`, or `behind`.
   const settle = async () => {
     for (; polls < deps.maxPolls; polls += 1) {
@@ -101,7 +111,9 @@ export const mergeWhenGreen = async (pr, overrides = {}) => {
             log(`${checks.failed.join('\n')}\nrerun of run ${id} refused: ${oneLine(rerun.out)}`)
             return 'failed'
           }
-          log(`rerun of the failed jobs of run ${id}: ${checks.failed.map((line) => line.split('\t')[0]).join(', ')}`)
+          const names = checks.failed.map((line) => line.split('\t')[0]).join(', ')
+          rerunsDone.push({ pr, run: id, checks: names })
+          log(`rerun of the failed jobs of run ${id}: ${names}`)
         }
         await sleep(POLL_MS)
         continue
@@ -130,9 +142,16 @@ export const mergeWhenGreen = async (pr, overrides = {}) => {
       return settle()
     })
   }
-  if (result === 'merged') return true
   pull = readPull() ?? pull
-  if (pull.merged === true) return true
+  const merged = result === 'merged' || pull.merged === true
+  for (const entry of rerunsDone) {
+    try {
+      deps.flake({ ...entry, result: merged ? 'merged' : 'failed again' })
+    } catch (error) {
+      log(`flake not recorded: ${oneLine(String(error.message))}`)
+    }
+  }
+  if (merged) return true
   if (pull.auto_merge !== null && pull.auto_merge !== undefined) {
     const disabled = graphql(DISABLE, pull.node_id)
     log(disabled.ok ? 'auto-merge off' : `auto-merge is STILL ON (${oneLine(disabled.out)})`)

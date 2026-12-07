@@ -29,6 +29,7 @@ const fake = (over = {}) => {
     autoMergesAtGreen: false,
     calls: [],
     logs: [],
+    flakes: [],
     ...over,
   }
   const gh = (args) => {
@@ -72,6 +73,7 @@ const fake = (over = {}) => {
     gh,
     sleep: async () => {},
     log: (line) => state.logs.push(line),
+    flake: (entry) => state.flakes.push(entry),
     withLock: async (run) => {
       state.calls.push('lock')
       return run()
@@ -123,12 +125,14 @@ test('a failed check gets a rerun of the failed jobs, then the merge', async () 
   const { state, deps } = fake({ checks: [withFailed('ui-tests', 55), pending, green] })
   assert.equal(await mergeWhenGreen('7', deps), true)
   assert.equal(count(state, 'POST repos/twin-digital/opus/actions/runs/55/rerun-failed-jobs'), 1)
+  assert.deepEqual(state.flakes, [{ pr: '7', run: '55', checks: 'ui-tests', result: 'merged' }])
 })
 
-test('stops after 2 reruns, prints the failed checks, and turns the auto-merge off', async () => {
+test('stops after 1 rerun, prints the failed checks, records it, and turns the auto-merge off', async () => {
   const { state, deps } = fake({ checks: [withFailed('ui-tests', 55)] })
   assert.equal(await mergeWhenGreen('7', deps), false)
-  assert.equal(count(state, 'rerun-failed-jobs'), 2)
+  assert.equal(count(state, 'rerun-failed-jobs'), 1)
+  assert.deepEqual(state.flakes, [{ pr: '7', run: '55', checks: 'ui-tests', result: 'failed again' }])
   assert.match(state.logs.join('\n'), /ui-tests\tfailure/)
   assert.equal(state.autoMerge, null)
   assert.equal(count(state, 'graphql'), 2)
@@ -168,4 +172,10 @@ test('stops at the limit of polls while the checks are pending', async () => {
   assert.equal(await mergeWhenGreen('7', { ...deps, maxPolls: 5 }), false)
   assert.equal(count(state, 'check-runs'), 5)
   assert.match(state.logs.join('\n'), /checks still pending after 5 polls/)
+})
+
+test('a pull request with no rerun records no flake', async () => {
+  const { state, deps } = fake()
+  assert.equal(await mergeWhenGreen('7', deps), true)
+  assert.deepEqual(state.flakes, [])
 })

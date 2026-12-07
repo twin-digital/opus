@@ -22,6 +22,7 @@ const make = (over = {}) => {
     setBoard: (id, status) => calls.push(['board', id, status]),
     addRow: (row) => calls.push(['row', row]),
     mainHealth: () => MAIN('stable'),
+    labels: () => [],
     ...over,
   }
   return { deps, calls }
@@ -87,10 +88,10 @@ test('refuses at the cap of implementers', () => {
   assert.equal(run(['--implementers', '3', '--total', '3']).code, 0)
 })
 test('refuses at the cap in total', () => {
-  assert.equal(CAPS.total, 7)
-  const result = run(['--implementers', '0', '--total', '7'])
-  assert.match(result.output, /total 7/)
-  assert.equal(run(['--implementers', '0', '--total', '6']).code, 0)
+  assert.equal(CAPS.total, 10)
+  const result = run(['--implementers', '0', '--total', '10'])
+  assert.match(result.output, /total 10 \(cap 10\)/)
+  assert.equal(run(['--implementers', '0', '--total', '9']).code, 0)
 })
 test('the slot of the milestone has the cap 1', () => {
   assert.equal(CAPS.milestoneSlot, 1)
@@ -121,7 +122,7 @@ test('without the flag the slot count does not count', () => {
 test('--delegation checks only the total', () => {
   const other = ['--role', 'other', '--model', 'sonnet']
   assert.equal(run(['--delegation', '--total', '3', ...other]).code, 0)
-  assert.equal(run(['--delegation', '--total', '7', ...other]).code, 1)
+  assert.equal(run(['--delegation', '--total', '10', ...other]).code, 1)
   assert.equal(run(['--delegation', '--total', '3', '--implementers', '9', ...other]).code, 0)
 })
 test('a count that the mode needs is a usage error', () => {
@@ -176,9 +177,9 @@ test('reads the cells by the names of the header', () => {
   assert.match(run(base, { readLog: () => log }).output, /anon memory 90 %/)
 })
 test('lists each reason on one line', () => {
-  const result = run(['--implementers', '5', '--total', '9'], { freeBytes: () => 0 })
+  const result = run(['--implementers', '5', '--total', '12'], { freeBytes: () => 0 })
   assert.equal(result.output.split('\n').length, 1)
-  assert.match(result.output, /implementers 5.*total 9.*\/tmp/)
+  assert.match(result.output, /implementers 5.*total 12.*\/tmp/)
 })
 test('writes the board and the sheet only on yes', () => {
   const args = [...base, '--issue', 'PVTI_1', '--row', 'a1 | run']
@@ -229,6 +230,7 @@ test('accepts the model of the role, as a short name or a full name', () => {
   assert.equal(as('ab-judge', 'claude-fable-5-2').code, 0)
 })
 test('--owner-rule with a date permits another model, and the row records it', () => {
+  assert.equal(as('sublead', 'opus', '--owner-rule', '2026-12-06').code, 2)
   const args = ['--owner-rule', '2026-12-07', '--issue', 'PVTI_1', '--row', '| a1 | run |']
   const result = as('diagnosis', 'fable', ...args)
   assert.equal(result.code, 0)
@@ -337,6 +339,7 @@ test('a planner of a feature does not start while a reserved slot has no CI Stab
   )
   assert.equal(planner('broken', 2, 1).code, 1)
   assert.equal(planner('broken', 2, 0).code, 0)
+  assert.equal(planner('broken', 4, 3).code, 1)
 })
 test('feature work and a planner need the two counts of CI Stability work', () => {
   const { deps } = make()
@@ -356,4 +359,77 @@ test('fails closed when the state of main is not readable', () => {
     run(['--delegation', '--total', '1', '--role', 'ruling', '--model', 'opus'], { mainHealth: never }).code,
     0,
   )
+})
+
+test('--near-merge starts the work of a final fix wave in the state broken', () => {
+  const args = ['--total', '3', '--implementers', '3', '--role', 'fixer', '--model', 'sonnet']
+  const broken = { mainHealth: () => MAIN('broken', 7) }
+  assert.equal(run([...args, '--stability-running', '3', '--stability-ready', '1'], broken).code, 1)
+  assert.equal(run([...args, '--near-merge'], broken).code, 0)
+  const never = () => {
+    throw new Error('read')
+  }
+  assert.equal(run([...args, '--near-merge'], { mainHealth: never }).code, 0)
+  const full = ['--total', '3', '--implementers', '4', '--role', 'fixer', '--model', 'sonnet', '--near-merge']
+  assert.equal(run(full, broken).code, 1)
+})
+
+// The Fable slots of the owner rule of 2026-12-07 16:05 UTC.
+const fable = (running, ...more) =>
+  run(['--total', '3', '--role', 'fable-slot', '--model', 'fable', '--fable-running', String(running), ...more], {
+    labels: (issue) => (issue === '50' ? ['app:wishem', 'agent:fable'] : ['app:wishem']),
+    mainHealth: () => MAIN('broken', 7),
+  })
+test('a Fable slot takes an issue with the label agent:fable, at most 2 at one time', () => {
+  assert.equal(CAPS.fableSlots, 2)
+  assert.equal(fable(0, '--issue-number', '50').code, 0)
+  assert.equal(fable(1, '--issue-number', '50').code, 0)
+  assert.equal(fable(2, '--issue-number', '50').output, 'DISPATCH no: fable slots 2 (cap 2)')
+  assert.equal(fable(0, '--issue-number', '50', '--implementers', '9').code, 0)
+})
+test('a Fable slot refuses an issue with no label agent:fable, and another model', () => {
+  assert.equal(
+    fable(0, '--issue-number', '51').output,
+    'DISPATCH no: #51 has no label agent:fable: a Fable slot takes only such an issue',
+  )
+  const sonnet = run([
+    '--total',
+    '3',
+    '--role',
+    'fable-slot',
+    '--model',
+    'sonnet',
+    '--fable-running',
+    '0',
+    '--issue-number',
+    '50',
+  ])
+  assert.match(sonnet.output, /model sonnet is not permitted for the role fable-slot \(permitted: fable\)/)
+})
+test('a Fable slot needs the issue number, the count, and the total', () => {
+  assert.equal(fable(0).code, 2)
+  assert.equal(run(['--total', '3', '--role', 'fable-slot', '--model', 'fable', '--issue-number', '50']).code, 2)
+  assert.equal(
+    run(['--role', 'fable-slot', '--model', 'fable', '--fable-running', '0', '--issue-number', '50']).code,
+    2,
+  )
+  assert.equal(fable(0, '--issue-number', 'x').code, 2)
+})
+test('a normal role refuses an issue with the label agent:fable', () => {
+  const labels = { labels: (issue) => (issue === '50' ? ['agent:fable'] : []) }
+  const result = run([...base, '--issue-number', '50'], labels)
+  assert.equal(
+    result.output,
+    'DISPATCH no: #50 has the label agent:fable: only a Fable slot (--role fable-slot) takes it',
+  )
+  assert.equal(run([...base, '--issue-number', '51'], labels).code, 0)
+})
+test('fails closed when the labels of the issue are not readable', () => {
+  const never = {
+    labels: () => {
+      throw new Error('read')
+    },
+  }
+  assert.match(run([...base, '--issue-number', '50'], never).output, /^DISPATCH no: the labels of #50 are not readable/)
+  assert.equal(run(base, never).code, 0)
 })

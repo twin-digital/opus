@@ -1,16 +1,25 @@
 // Usage: node under-load.mjs [--workers <n>] <command> [<argument>...]
-// Runs the command while <n> processes use the CPU (default: one for each CPU), then ends them.
+// Runs the command while <n> processes use the CPU at the lowest priority (default: one for each 4 CPUs), then ends them.
 // The exit code is the exit code of the command. Use it inside heavy.mjs for the runs of a test under load.
 import { spawn } from 'node:child_process'
-import { availableParallelism } from 'node:os'
+import { availableParallelism, setPriority } from 'node:os'
 import { pathToFileURL } from 'node:url'
 
 const BURN = 'for (;;) Math.sqrt(Math.random())'
 
+export const defaultWorkers = (cpus = availableParallelism()) => Math.max(1, Math.floor(cpus / 4))
+
 /** Returns `{ code, pids }`: the exit code of the command and the process ids of the workers. */
-export const underLoad = async (command, args, { workers = availableParallelism() } = {}) => {
+export const underLoad = async (command, args, { workers = defaultWorkers() } = {}) => {
   const burners = Array.from({ length: workers }, () => spawn(process.execPath, ['-e', BURN], { stdio: 'ignore' }))
   const pids = burners.map((burner) => burner.pid)
+  for (const pid of pids) {
+    try {
+      setPriority(pid, 19)
+    } catch {
+      // The worker ended already.
+    }
+  }
   try {
     const code = await new Promise((done) => {
       const child = spawn(command, args, { stdio: 'inherit', env: { ...process.env, LOAD_PIDS: pids.join(',') } })

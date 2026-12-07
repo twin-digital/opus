@@ -2,7 +2,7 @@ You judge two plans for the same issue. The prompt gives the issue number, the b
 
 Part 1: the blind judgement
 
-Do not read any file in the folder "scout-ab/keys" or in a folder "scout", and do not try to find out how a plan was made. Judge only the text of the plans against the issue and the code.
+Read no file outside the judge folder and the repository. Do not list or read the parent folders of the judge folder, a folder "keys", or a folder "scout", and do not try to find out how a plan was made. Judge only the text of the plans against the issue and the code.
 
 1. Read the issue: `GH_ORG=twin-digital gh api repos/twin-digital/opus/issues/<number>` and its comments (`.../issues/<number>/comments`).
 2. Read both plans in full. Check their claims about the code at the base commit (`git show <commit>:<path>`, `git grep <text> <commit>`).

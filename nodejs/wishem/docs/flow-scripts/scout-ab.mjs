@@ -1,14 +1,17 @@
 // Usage: node scout-ab.mjs status | start <issue> --base <sha> | blind <issue> | reveal <issue> | record <issue> | cancel <issue> | summary [--post]
 // Holds the state of the paired trial of the scout (#1082): 8 changes, each with planner A (with places) and planner B (no places).
-// State: /workspace/.agent/wishem/scout-ab/state.json. Folder of a run: scout-ab/<issue>/ with a/, b/, judge/.
+// State: /workspace/.agent/wishem/scout-ab/state.json. Folder of a run: scout-ab/<issue>/ with a/ and b/.
+// The folder of the judge is scout-ab/judge/<random id>/ and holds only X/ and Y/, then blind.json, reveal/, and scout.json.
 // The places are scout-ab/<issue>/places.txt, else scout/<issue>-plan/places.txt. `cancel` removes a run that is not recorded.
-// The key of X and Y is in scout-ab/keys/<issue>.json until `reveal`. `reveal` needs the blind judgement, and `record` refuses one that changed later.
+// The key of X and Y is in scout-ab/keys/<issue>.json until `reveal`. `reveal` needs the blind judgement and writes its hash
+// to keys/<issue>.blind.sha256 one time. `reveal` and `record` refuse a blind judgement that changed later.
+// `blind` refuses a plan that holds places.txt or the word "scout".
 // `record` reads the units and the times from token-log.mjs, writes comment.md, and posts it on #1082 (REST).
 // Exit codes: 0 done, 1 refused, 2 usage error, 3 `status` when the trial is complete.
 import { execFileSync } from 'node:child_process'
-import { createHash, randomInt } from 'node:crypto'
-import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs'
-import { join } from 'node:path'
+import { createHash, randomBytes, randomInt } from 'node:crypto'
+import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, renameSync, writeFileSync } from 'node:fs'
+import { join, relative } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { STATE_DIR } from './state-dir.mjs'
 
@@ -25,6 +28,7 @@ const defaults = () => ({
   scoutRoot: join(STATE_DIR, 'scout'),
   now: () => Date.now(),
   pickX: () => (randomInt(2) === 0 ? 'a' : 'b'),
+  pickId: () => randomBytes(6).toString('hex'),
   tokenRows: (since) =>
     JSON.parse(
       execFileSync(
@@ -48,6 +52,20 @@ const hashOf = (file) => createHash('sha256').update(readFileSync(file)).digest(
 const mean = (values) => (values.length === 0 ? 0 : values.reduce((sum, value) => sum + value, 0) / values.length)
 const signed = (value, digits = 0) => `${value > 0 ? '+' : ''}${value.toFixed(digits)}`
 const total = (scores) => CRITERIA.reduce((sum, name) => sum + scores[name], 0)
+// Returns the files under a folder, as paths from the folder.
+const filesUnder = (folder) =>
+  readdirSync(folder, { withFileTypes: true, recursive: true })
+    .filter((entry) => entry.isFile())
+    .map((entry) => relative(folder, join(entry.parentPath, entry.name)))
+
+/** Returns the reason why a plan shows how it was made, or undefined. */
+const leak = (folder) => {
+  const files = filesUnder(folder)
+  if (files.some((file) => file.endsWith('places.txt'))) return 'holds places.txt'
+  const named = files.find((file) => /scout/i.test(readFileSync(join(folder, file), 'utf8')))
+  return named === undefined ? undefined : `names the scout (${named})`
+}
+
 const isScore = (value) => Number.isInteger(value) && value >= 1 && value <= 5
 
 /** Returns the reason why a blind judgement is not valid, or undefined. */
@@ -114,7 +132,7 @@ const metricRows = (metrics) =>
     ['Planner A', metrics.plannerA],
     ['Planner B', metrics.plannerB],
     ['Scout (all agents)', metrics.scout],
-    ['Judge', metrics.judge],
+    ['Judge (fable, counted at the weight 1)', metrics.judge],
     ['A + scout', metrics.withScout],
     ['B', metrics.without],
   ].map(([name, value]) => `| ${name} | ${value.units.toFixed(1)} | ${value.minutes} |`)
@@ -163,7 +181,7 @@ const summaryOf = (runs) => {
       1,
     )} |`,
     '',
-    `Mean units of the scout: ${of((run) => run.metrics.scout.units).toFixed(1)}. Mean units of the judge: ${of((run) => run.metrics.judge.units).toFixed(1)} (not in the comparison).`,
+    `Mean units of the scout: ${of((run) => run.metrics.scout.units).toFixed(1)}. Mean units of the judge: ${of((run) => run.metrics.judge.units).toFixed(1)} (fable, counted at the weight 1; not in the comparison).`,
     '',
     `The rule (set before the first run): keep the scout for planners when the mean score of A is at least ${RULE.minGain} point of 25 above B, A wins more runs than B, and "A + scout" costs at most ${RULE.maxExtraPct} % more units and at most ${RULE.maxExtraMinutes} more minutes than B; or when "A + scout" costs no more units and no more minutes than B and the mean score of A is not below B.`,
     '',
@@ -179,9 +197,11 @@ export const scoutAb = (argv, overrides = {}) => {
   const [command, ...rest] = argv
   const stateFile = join(deps.root, 'state.json')
   const state = existsSync(stateFile) ? readJson(stateFile) : { runs: [] }
+  // A rename puts the new state in place in one step.
   const save = () => {
     mkdirSync(deps.root, { recursive: true })
-    writeJson(stateFile, state)
+    writeJson(`${stateFile}.tmp`, state)
+    renameSync(`${stateFile}.tmp`, stateFile)
   }
   const recorded = state.runs.filter((run) => run.recorded)
   const no = (output) => ({ output: `scout-ab: ${output}`, code: 1 })
@@ -204,8 +224,9 @@ export const scoutAb = (argv, overrides = {}) => {
     return { output: USAGE, code: 2 }
   }
   const folder = join(deps.root, issue)
-  const judge = join(folder, 'judge')
   const keyFile = join(deps.root, 'keys', `${issue}.json`)
+  const hashFile = join(deps.root, 'keys', `${issue}.blind.sha256`)
+  const judge = existsSync(keyFile) ? join(deps.root, 'judge', readJson(keyFile).id) : undefined
   const run = state.runs.find((entry) => entry.issue === issue)
 
   if (command === 'start') {
@@ -233,6 +254,10 @@ export const scoutAb = (argv, overrides = {}) => {
     if (run.recorded) return no(`#${issue} is recorded already`)
     state.runs.splice(state.runs.indexOf(run), 1)
     save()
+    const stamp = new Date(deps.now()).toISOString().replaceAll(/[:.]/g, '-')
+    for (const file of [keyFile, hashFile]) {
+      if (existsSync(file)) renameSync(file, file.replace(`${issue}.`, `${issue}.cancelled-${stamp}.`))
+    }
     return { output: `AB run of #${issue} cancelled; the folder ${folder} stays`, code: 0 }
   }
 
@@ -240,18 +265,19 @@ export const scoutAb = (argv, overrides = {}) => {
     if (existsSync(keyFile)) return no(`#${issue} has a key already`)
     for (const name of ['a', 'b']) {
       if (readdirSync(join(folder, name)).length === 0) return no(`no plan in ${join(folder, name)}`)
+      const shown = leak(join(folder, name))
+      if (shown) return no(`the plan of planner ${name.toUpperCase()} ${shown}: remove it, then run blind again`)
     }
     const x = deps.pickX()
-    const key = { X: x, Y: x === 'a' ? 'b' : 'a' }
-    for (const label of ['X', 'Y']) cpSync(join(folder, key[label]), join(judge, label), { recursive: true })
+    const key = { X: x, Y: x === 'a' ? 'b' : 'a', id: deps.pickId() }
+    const target = join(deps.root, 'judge', key.id)
+    for (const label of ['X', 'Y']) cpSync(join(folder, key[label]), join(target, label), { recursive: true })
     mkdirSync(join(deps.root, 'keys'), { recursive: true })
     writeJson(keyFile, key)
-    return {
-      output: `plans for the judge: ${join(judge, 'X')} and ${join(judge, 'Y')}; the judge writes ${join(judge, 'blind.json')}`,
-      code: 0,
-    }
+    return { output: `judge folder: ${target} (plans X and Y); the judge writes blind.json there`, code: 0 }
   }
 
+  if (!existsSync(keyFile)) return no(`#${issue} has no key: run blind first`)
   const blindFile = join(judge, 'blind.json')
   const readBlind = () => {
     try {
@@ -261,7 +287,6 @@ export const scoutAb = (argv, overrides = {}) => {
       return { problem: 'the file is not JSON' }
     }
   }
-  if (!existsSync(keyFile)) return no(`#${issue} has no key: run blind first`)
   if (!existsSync(blindFile)) return no(`no blind judgement at ${blindFile}`)
 
   if (command === 'reveal') {
@@ -271,10 +296,11 @@ export const scoutAb = (argv, overrides = {}) => {
       existsSync(file),
     )
     if (places === undefined) return no(`no places.txt in ${folder} or in ${join(deps.scoutRoot, `${issue}-plan`)}`)
-    run.blindHash ??= hashOf(blindFile)
-    save()
+    if (!existsSync(hashFile)) writeFileSync(hashFile, hashOf(blindFile), { flag: 'wx' })
+    if (readFileSync(hashFile, 'utf8') !== hashOf(blindFile)) return no('the blind judgement changed after the reveal')
     mkdirSync(join(judge, 'reveal'), { recursive: true })
-    cpSync(keyFile, join(judge, 'reveal', 'key.json'))
+    const { X, Y } = readJson(keyFile)
+    writeJson(join(judge, 'reveal', 'key.json'), { X, Y })
     cpSync(places, join(judge, 'reveal', 'places.txt'))
     return {
       output: `key and places for the judge: ${join(judge, 'reveal')}; the judge writes ${join(judge, 'scout.json')}`,
@@ -284,8 +310,8 @@ export const scoutAb = (argv, overrides = {}) => {
 
   // record
   if (run.recorded) return no(`#${issue} is recorded already`)
-  if (run.blindHash === undefined) return no('run reveal first')
-  if (hashOf(blindFile) !== run.blindHash) return no('the blind judgement changed after the reveal')
+  if (!existsSync(hashFile)) return no('run reveal first')
+  if (hashOf(blindFile) !== readFileSync(hashFile, 'utf8')) return no('the blind judgement changed after the reveal')
   const { blind } = readBlind()
   let scout
   try {
