@@ -133,7 +133,7 @@ describe('run.mjs of a real build: the options and the start', () => {
   it(
     'names the port 4770 and ends with exit code 1 when it gets no port and 4770 is in use',
     { timeout: START_MS },
-    async () => {
+    async (context) => {
       const blocker = createServer()
       const held = await new Promise<boolean>((resolve) => {
         blocker.once('error', () => {
@@ -143,15 +143,17 @@ describe('run.mjs of a real build: the options and the start', () => {
           resolve(true)
         })
       })
+      // Another run holds 4770 and can free it before the start: the test needs the hold.
+      if (!held) {
+        context.skip()
+      }
       try {
         const started = runProduct(build.folder, [], { exitMs: START_MS })
 
         expect(await started.exit).toBe(1)
         expect(started.output()).toContain('wishem: port 4770 is in use')
       } finally {
-        if (held) {
-          await new Promise((resolve) => blocker.close(resolve))
-        }
+        await new Promise((resolve) => blocker.close(resolve))
       }
     },
   )
