@@ -70,6 +70,7 @@
 // `.e2e-project-views-model/`, and the project views are the fixture `views` in `.e2e-project-views-views/`. Each start
 // removes both folders and makes them again. No scripts run. `.e2e-project-views-wb-views/` stays empty. Port 4207.
 // Each mode has its own secret store in a new folder `.e2e-<mode>-secrets-<id>/`. The server removes it when it stops.
+// Each mode has its own Vite cache in a new folder `.e2e-<mode>-vite-cache-<id>/`. The server removes it when it stops.
 // With `--run`, the workbench mounts a copy of the sample product from `.e2e-run-product/`, with the scripts of the
 // sample product copied to `.e2e-run-scripts/` and its view files (no test file) copied to `.e2e-run-views/`, which
 // ESLint ignores, and its model is in `.e2e-run-model/`.
@@ -335,6 +336,8 @@ const projectViewsCopy = resolve(root, '.e2e-project-views-views')
 // The secret store of the mode: a new folder for each start, so no test reads or writes the store of the user.
 const secretsFolder = await mkdtemp(resolve(root, `.e2e-${modeName}-secrets-`))
 const secretsFile = resolve(secretsFolder, 'secrets.json')
+// Each server has its own Vite cache folder. Servers and test tasks that run at the same time do not share `node_modules/.vite`.
+const viteCacheFolder = await mkdtemp(resolve(root, `.e2e-${modeName}-vite-cache-`))
 const secretsScriptsCopy = resolve(root, '.e2e-secrets-scripts')
 const refsWriteScriptsCopy = resolve(root, '.e2e-refs-write-scripts')
 const workbenchScriptsCopy = resolve(root, '.e2e-scripts')
@@ -693,6 +696,7 @@ const workbench = await startWorkbench({
   ...(withScripts ? { scripts: workbenchScriptsCopy } : {}),
   ...(withSecrets ? { scripts: secretsScriptsCopy, plugins: [secretsInfo] } : {}),
   secretsFile,
+  cacheDir: viteCacheFolder,
   ...(withRefsWrite ? { scripts: refsWriteScriptsCopy } : {}),
   product: withProduct ? productCopy : undefined,
   productScripts: withProductCode ? scriptsCopy : undefined,
@@ -742,6 +746,7 @@ const removeWishBoxFolders = async () => {
     await Promise.all(Object.values(folders).map((folder) => rm(folder, { recursive: true, force: true })))
   }
   await rm(secretsFolder, { recursive: true, force: true })
+  await rm(viteCacheFolder, { recursive: true, force: true })
 }
 state.run = () => {
   workbench
