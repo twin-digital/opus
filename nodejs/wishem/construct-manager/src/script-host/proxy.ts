@@ -114,6 +114,14 @@ export const createUpdateProxy = (options: UpdateProxyOptions): UpdateProxy => {
     return message
   }
 
+  /**
+   * Goes down. Gives the kept answer of the input, or keeps and gives a faulted part for an input with none.
+   */
+  const failed = (part: UpdatePart, input: RecordedInput, message: string): UpdatePart => {
+    const first = goDown(message)
+    return answers.get(input) ?? keep(input, faulted(part, input, first))
+  }
+
   const update: ModelSubsystem<UpdatePart> = {
     id: UPDATE_ID,
     inputs: options.inputs,
@@ -139,7 +147,7 @@ export const createUpdateProxy = (options: UpdateProxyOptions): UpdateProxy => {
             `The workbench script process did not answer in ${seconds(options.callTimeoutMs)}.`
           : result.kind === 'ended' ? endText(result.code, result.signal)
           : 'The workbench script process is closed.'
-        return keep(input, faulted(part, input, goDown(message)))
+        return failed(part, input, message)
       }
       const reply = result.reply
       switch (reply.type) {
@@ -151,12 +159,9 @@ export const createUpdateProxy = (options: UpdateProxyOptions): UpdateProxy => {
           options.onRefused?.(input, reply.problems)
           throw new InputRefusedError(reply.problems)
         case 'error':
-          return keep(input, faulted(part, input, goDown(reply.message)))
+          return failed(part, input, reply.message)
         default:
-          return keep(
-            input,
-            faulted(part, input, goDown(`The workbench script process gave the answer ${reply.type}.`)),
-          )
+          return failed(part, input, `The workbench script process gave the answer ${reply.type}.`)
       }
     },
   }
