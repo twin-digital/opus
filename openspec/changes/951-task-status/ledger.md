@@ -73,3 +73,4 @@ Sublead apply1. Branch 951-task-status. Plan head 6ef93b01; merge of origin/main
 - Ruling: R1 (baselines): update `components-run-{light,dark}.png` in this change with a Task 3 fixer; the style guide sample and the D8 message stay. tasks.md Task 3 says so. Task 5.2 does not change `components-run-*` again.
 - T3: the two baselines are taken (afac4586, 4 passed). T3 done.
 - T4: implemented (0d3691ee), review (0 C, 0 I, 3 M), fix cb4c4997, re-review (T4-M4, text fix). T4 done. The test of the guide scenario is in `agent/src/guide-topics.test.ts` (not in the Files line).
+- Merge of origin/main (b3266374, #1395): no conflict. It rewrites the start and cleanup of `scripts/e2e-server.ts` (T5 follows the new form).
