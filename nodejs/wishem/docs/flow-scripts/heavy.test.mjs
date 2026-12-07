@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { spawn } from 'node:child_process'
 import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { connect } from 'node:net'
-import { tmpdir } from 'node:os'
+import { availableParallelism, tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { after, test } from 'node:test'
 
@@ -81,10 +81,10 @@ const portOpen = (port) =>
   })
 
 /** Runs heavy.mjs with its own lock and state folders. Gives the exit code and the output. */
-const runHeavy = (command, env = {}, onStart = () => {}) =>
+const runHeavy = (command, env = {}, onStart = () => {}, [file, ...lead] = [process.execPath]) =>
   new Promise((resolve) => {
     const folder = mkdtempSync(join(base, 'run-'))
-    const child = spawn(process.execPath, [heavy, ...command], {
+    const child = spawn(file, [...lead, heavy, ...command], {
       env: {
         ...process.env,
         WISHEM_LOCK_DIR: folder,
@@ -343,4 +343,51 @@ ${waitRelease}
   }
   assert.equal((await outerRun).code, 0)
   assert.equal((await otherRun).code, 0)
+})
+
+/** Gives the worker limit that a command gets, with the given content of the heavy-slots file. */
+const workerLimit = async (slots, { env = {}, args = [], prefix = [], strip = [] } = {}) => {
+  const state = mkdtempSync(join(base, 'state-'))
+  writeFileSync(join(state, 'heavy-slots'), `${slots}\n`)
+  const print = 'console.log("limit=" + process.env.VITEST_MAX_WORKERS)'
+  const result = await runHeavy(
+    [...strip, process.execPath, '-e', print, '--', ...args],
+    {
+      WISHEM_STATE_DIR: state,
+      WISHEM_HEAVY_TIMEOUT_MS: '20000',
+      VITEST_MAX_WORKERS: undefined,
+      NODE_OPTIONS: '',
+      ...env,
+    },
+    () => {},
+    [...prefix, process.execPath],
+  )
+  assert.equal(result.code, 0, result.output)
+  return /limit=(\S+)/.exec(result.output)[1]
+}
+
+test('the worker limit is the CPU count divided by the number of heavy slots, rounded down', async () => {
+  for (const slots of [1, 3, 4]) {
+    assert.equal(await workerLimit(slots), String(Math.max(1, Math.floor(availableParallelism() / slots))))
+  }
+})
+
+test('the worker limit is at least 1', async () => {
+  const cpu = /Cpus_allowed_list:\s*(\d+)/.exec(readFileSync('/proc/self/status', 'utf8'))[1]
+  assert.equal(await workerLimit(3, { prefix: ['taskset', '-c', cpu] }), '1')
+})
+
+test('a node process that loses the variable gets the limit again, as under the strict mode of turbo', async () => {
+  const limit = String(Math.max(1, Math.floor(availableParallelism() / 3)))
+  const strip = ['env', '-u', 'VITEST_MAX_WORKERS']
+  assert.equal(await workerLimit(3, { strip }), limit)
+  assert.equal(await workerLimit(3, { strip, env: { VITEST_MAX_WORKERS: '2' } }), '2')
+  assert.equal(await workerLimit(3, { strip, args: ['--maxWorkers=1'] }), 'undefined')
+})
+
+test('a worker limit of the caller stays', async () => {
+  assert.equal(await workerLimit(3, { env: { VITEST_MAX_WORKERS: '2' } }), '2')
+  for (const args of [['--maxWorkers=1'], ['--maxWorkers', '1'], ['--no-file-parallelism']]) {
+    assert.equal(await workerLimit(3, { args }), 'undefined', args.join(' '))
+  }
 })

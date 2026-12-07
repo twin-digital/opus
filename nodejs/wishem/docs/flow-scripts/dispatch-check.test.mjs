@@ -72,10 +72,10 @@ test('refuses when the log is missing or empty', () => {
   assert.equal(run(base, { readLog: () => undefined }).code, 1)
   assert.equal(run(base, { readLog: () => `${HEADER}\n` }).code, 1)
 })
-test('refuses anon memory at 80 % of the limit', () => {
-  const result = run(base, { readLog: () => csv(line('2026-12-01T09:59:00Z', 80, 5)) })
-  assert.match(result.output, /anon memory 80 %/)
-  assert.equal(run(base, { readLog: () => csv(line('2026-12-01T09:59:00Z', 79, 5)) }).code, 0)
+test('refuses anon memory at 87 % of the limit', () => {
+  const result = run(base, { readLog: () => csv(line('2026-12-01T09:59:00Z', 87, 5)) })
+  assert.match(result.output, /anon memory 87 %/)
+  assert.equal(run(base, { readLog: () => csv(line('2026-12-01T09:59:00Z', 86, 5)) }).code, 0)
 })
 test('refuses a memory pressure of 10', () => {
   const result = run(base, { readLog: () => csv(line('2026-12-01T09:59:00Z', 50, 5, 10)) })
@@ -86,9 +86,10 @@ test('does not read mem_pct', () => {
   const log = `time,mem_pct,anon_mb,mem_max_mb,throttled_pct,mem_psi_some10\n2026-12-01T09:59:00Z,100,10,100,5,0\n`
   assert.equal(run(base, { readLog: () => log }).code, 0)
 })
-test('refuses throttling at 20 %', () => {
-  const result = run(base, { readLog: () => csv(line('2026-12-01T09:59:00Z', 50, 20)) })
-  assert.match(result.output, /throttling 20/)
+test('does not stop on CPU throttling and does not need its column', () => {
+  assert.equal(run(base, { readLog: () => csv(line('2026-12-01T09:59:00Z', 50, 100)) }).code, 0)
+  const log = 'time,anon_mb,mem_max_mb,mem_psi_some10\n2026-12-01T09:59:00Z,10,100,0\n'
+  assert.equal(run(base, { readLog: () => log }).code, 0)
 })
 test('refuses less than 10 GB free in /tmp', () => {
   const result = run(base, { freeBytes: () => 10 * GB - 1 })
@@ -102,10 +103,10 @@ test('refuses at the cap of implementers', () => {
   assert.equal(run(['--implementers', '3', '--total', '3']).code, 0)
 })
 test('refuses at the cap in total', () => {
-  assert.equal(CAPS.total, 10)
-  const result = run(['--implementers', '0', '--total', '10'])
-  assert.match(result.output, /total 10 \(cap 10\)/)
-  assert.equal(run(['--implementers', '0', '--total', '9']).code, 0)
+  assert.equal(CAPS.total, 14)
+  const result = run(['--implementers', '0', '--total', '14'])
+  assert.match(result.output, /total 14 \(cap 14\)/)
+  assert.equal(run(['--implementers', '0', '--total', '13']).code, 0)
 })
 test('the slot of the milestone has the cap 1', () => {
   assert.equal(CAPS.milestoneSlot, 1)
@@ -136,7 +137,7 @@ test('without the flag the slot count does not count', () => {
 test('--delegation checks only the total', () => {
   const other = ['--role', 'other', '--model', 'sonnet']
   assert.equal(run(['--delegation', '--total', '3', ...other]).code, 0)
-  assert.equal(run(['--delegation', '--total', '10', ...other]).code, 1)
+  assert.equal(run(['--delegation', '--total', '14', ...other]).code, 1)
   assert.equal(run(['--delegation', '--total', '3', '--implementers', '9', ...other]).code, 0)
 })
 test('a count that the mode needs is a usage error', () => {
@@ -172,10 +173,9 @@ const bad = (name, log, now) => {
 bad('too few cells', csv('2026-12-01T09:59:00Z,1,100,99,50,0,0,1,4,25,5'))
 bad('too many cells', csv(`${line('2026-12-01T09:59:00Z', 50, 5)},7`))
 bad('empty memory', csv(line('2026-12-01T09:59:00Z', '', 5)))
-bad('empty throttling', csv(line('2026-12-01T09:59:00Z', 50, '')))
 bad('empty pressure', csv(line('2026-12-01T09:59:00Z', 50, 5, '')))
 bad('memory not a number', csv(line('2026-12-01T09:59:00Z', 'abc', 5)))
-bad('throttling is NaN', csv(line('2026-12-01T09:59:00Z', 50, 'NaN')))
+bad('pressure is NaN', csv(line('2026-12-01T09:59:00Z', 50, 5, 'NaN')))
 bad('memory is Infinity', csv(line('2026-12-01T09:59:00Z', 'Infinity', 5)))
 bad('memory limit is 0', csv('2026-12-01T09:59:00Z,1,0,99,50,0,0,1,4,25,5,0'))
 bad('memory limit is NaN', csv('2026-12-01T09:59:00Z,1,NaN,99,50,0,0,1,4,25,5,0'))
@@ -191,9 +191,9 @@ test('reads the cells by the names of the header', () => {
   assert.match(run(base, { readLog: () => log }).output, /anon memory 90 %/)
 })
 test('lists each reason on one line', () => {
-  const result = run(['--implementers', '5', '--total', '12'], { freeBytes: () => 0 })
+  const result = run(['--implementers', '5', '--total', '15'], { freeBytes: () => 0 })
   assert.equal(result.output.split('\n').length, 1)
-  assert.match(result.output, /implementers 5.*total 12.*\/tmp/)
+  assert.match(result.output, /implementers 5.*total 15.*\/tmp/)
 })
 test('writes the board and the sheet only on yes', () => {
   const args = [...base, '--issue', 'PVTI_1', '--row', 'a1 | run']
@@ -545,4 +545,39 @@ test('an owner rule permits only its roles and its models', () => {
   assert.equal(as('diagnosis', 'opus', '--owner-rule', '2026-12-07').code, 1)
   assert.equal(as('sublead', 'fable', '--owner-rule', '2026-12-07').code, 1)
   assert.equal(as('sublead', 'sonnet', '--owner-rule', '2026-12-07').code, 0)
+})
+
+test('each work role needs --issue-number, also with --delegation and --for-token-use', () => {
+  const { deps } = make()
+  const split = ['--stability-running', '1', '--stability-ready', '0']
+  for (const [role, model] of [
+    ['planner', 'opus'],
+    ['sublead', 'sonnet'],
+    ['implementer', 'sonnet'],
+    ['fixer', 'sonnet'],
+    ['plan-fix', 'sonnet'],
+    ['finisher', 'sonnet'],
+  ]) {
+    for (const mode of [
+      ['--delegation', '--total', '1'],
+      ['--for-token-use', '--milestone-slot', '0'],
+    ]) {
+      const args = [...mode, '--role', role, '--model', model, ...split]
+      assert.equal(dispatch(args, deps).code, 2, role)
+      assert.equal(dispatch([...args, '--issue-number', '51'], deps).code, 0, role)
+    }
+  }
+})
+test('the gate runner and the reviews of a Fable ticket take a place of the total only', () => {
+  const labels = { labels: () => ['agent:fable'] }
+  for (const [role, model] of [
+    ['gate-runner', 'sonnet'],
+    ['final-review', 'opus'],
+    ['flow-review', 'opus'],
+    ['plan-review', 'opus'],
+    ['re-review', 'sonnet'],
+  ]) {
+    const args = ['--delegation', '--total', '13', '--implementers', '4', '--role', role, '--model', model]
+    assert.equal(run([...args, '--issue-number', '50'], labels).code, 0, role)
+  }
 })
