@@ -66,3 +66,8 @@ Sublead apply1. Branch 951-task-status. Plan head 6ef93b01; merge of origin/main
 - STOP after T3 (changed baseline): `components-run-light` and `components-run-dark` fail, because the style guide draws the longer stage message of D8. Not updated. Diffs: reports/951/apply4/components-run-{light,dark}-diff.png. The lead decides.
 - Open for T5 (T3 fixer): `docs/architecture/README.md` lines 175, 217, 225 name only the part `store`, not `tasks`; lines 200 and 217 omit `task`, `taskOf`, `stopTask` of the prop `wishem`.
 - Next: T4.
+
+## Sublead apply5
+
+- Merge of origin/main (cfb391ef, #1400, CI time limit only): no conflict.
+- Ruling: R1 (baselines): update `components-run-{light,dark}.png` in this change with a Task 3 fixer; the style guide sample and the D8 message stay. tasks.md Task 3 says so. Task 5.2 does not change `components-run-*` again.
