@@ -92,11 +92,16 @@ The row SHALL keep the state "all shown" or "last 8 shown" while the value chang
 - **WHEN** the row of `images` shows all 20 items, and a client of the link sends `hub/rewind` to the sequence number before the `set-field` that gave the 20 items, and the earlier value has 2 items
 - **THEN** the row shows the 2 items, and no count text and no button `Show all`
 
-### Requirement: A remove in a long list keeps the focus at its position
+### Requirement: A remove in a long list keeps the focus on the next item
 
-In the list control of assets, after an accepted `Remove` of a shown item, the focus SHALL go to the button `Remove` at the same position of the shown items, or to the last one when that position is gone.
+In the list control of assets, after an accepted `Remove` of an item, the focus SHALL go to the button `Remove` of the item that now has the whole index of the removed item. When that item is not shown or is absent, the focus SHALL go to the last shown `Remove`, and with no `Remove` to the select.
 
 #### Scenario: Remove of the first shown item
 
 - **WHEN** the list control of `outputs` holds 20 IDs and shows the last 8, and the designer activates `Remove` of the first shown item
-- **THEN** the hub applies one `store/remove-reference`, the row shows `8 of 19 shown`, and the focus is on the first `Remove` of the shown items
+- **THEN** the hub applies one `store/remove-reference`, the row shows `8 of 19 shown`, and the focus is on the second `Remove` of the shown items, which belongs to the item that followed the removed item
+
+#### Scenario: Remove of the last item
+
+- **WHEN** the list control of `outputs` holds 20 IDs and shows the last 8, and the designer activates `Remove` of the last item
+- **THEN** the row shows `8 of 19 shown`, and the focus is on the last `Remove` of the shown items

@@ -9,6 +9,25 @@ The control of an `image-list` field SHALL be an ordered list in the third colum
 - **WHEN** the row of the field `images` shows two items
 - **THEN** the list has the accessible name `images`, each thumbnail is decorative, and the only control of the row is the button `Clear images`
 
+### Requirement: The text of an item of a list of images
+
+The candidate text SHALL be the labels of the components of the asset in `fg` and the short ID in the mono label style, or `no candidate` in `fg-muted`. The notes SHALL be a description list below the candidate text: each name in the mono label style and each value in `fg`, or `no notes` in `fg-muted`.
+
+#### Scenario: An item with two notes
+
+- **WHEN** an item has no candidate and the notes `{ "changed": 12, "dropped": "fills 40 %" }`
+- **THEN** the item shows `no candidate` in `fg-muted`, and a description list with the names `changed` and `dropped` in the mono label style and the values `12` and `fills 40 %` in `fg`
+
+#### Scenario: A narrow column
+
+- **WHEN** the row is shown in the specimen "Field row, image list, narrow" of `Narrow.tsx`, a container 320 pixels wide, with a note whose value is longer than the column
+- **THEN** the value wraps beside the thumbnail, the item number stays beside the thumbnail, the button `Clear` stays in view, and no part needs a horizontal scroll
+
+#### Scenario: The keyboard
+
+- **WHEN** the designer moves the focus with Tab through a row of 8 items or fewer
+- **THEN** the focus goes to the button `Clear` and to no item
+
 ## ADDED Requirements
 
 ### Requirement: The control of a long list
@@ -46,12 +65,12 @@ The button SHALL be a native button with `aria-expanded` (`false` for the last 8
 
 ### Requirement: The style guide shows the control of a long list
 
-The components section SHALL have the group `long-lists`, in light mode and in dark mode, with the specimens "Field row, image list, eight", "Field row, image list, nine", "Field row, image list, long", "Field row, image list, long, all shown", "Field row, asset list, long", "Field row, asset list, long, all shown", "Field row, asset list, long, disabled", "Field row, image list, long, narrow", and "Field row, asset list, long, narrow". The specimens SHALL use images of `data:` URLs.
+The components section SHALL have the group `long-lists`, in light mode and in dark mode, with ten specimens of the control of a long list. The specimens SHALL use images of `data:` URLs.
 
 #### Scenario: The specimens of a long list
 
 - **WHEN** a person opens the components section
-- **THEN** the screenshot of the group `long-lists` holds the nine specimens, axe finds no violation in light mode and in dark mode, and the page requests nothing from a different host
+- **THEN** the screenshot of the group `long-lists` holds the ten specimens "Field row, image list, eight", "Field row, image list, nine", "Field row, image list, long", "Field row, image list, long, all shown" (10 items), "Field row, asset list, long", "Field row, asset list, long, all shown" (10 items), "Field row, asset list, long, disabled", "Field row, asset list, long, saving", "Field row, image list, long, narrow", and "Field row, asset list, long, narrow", axe finds no violation in light mode and in dark mode, and the page requests nothing from a different host
 
 #### Scenario: The narrow specimens
 
