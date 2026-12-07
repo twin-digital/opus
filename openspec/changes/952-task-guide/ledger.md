@@ -23,3 +23,7 @@ Plan: `openspec/changes/952-task-guide/tasks.md`. Branch `952-task-guide`. Start
 - T1: implementer bfd735d3 DONE_WITH_CONCERNS (report .superpowers/T1-report.txt). Review started.
 - T1: review .superpowers/T1-review.txt: spec PASS, quality PASS, 2 Minor (triage). Note for T3: a block-bodied task with a wrong prop gives TS2345, an expression body TS2322.
   Task 1: complete (commits c136113..bfd735d, review clean, 2 Minor triaged)
+- T2: BASE dabf7545. Implementer ddd5fff4 DONE (report .superpowers/T2-report.txt). Review waits for the resource check.
+- T2: review .superpowers/T2-review.txt: spec PASS, T2-I1 + 2 Minor. Fix round 1 started (all three).
+- T2: fixer 3295454a (report .superpowers/T2-fix-report.txt); re-review .superpowers/T2-re-review.txt: all fixed, Findings: 0.
+  Task 2: complete (commits dabf754..3295454, review clean after 1 fix round)
