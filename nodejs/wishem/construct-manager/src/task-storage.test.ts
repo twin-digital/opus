@@ -22,7 +22,7 @@ import { attachTaskStorage, type TaskStorage } from './task-storage.js'
 
 vi.mock('node:fs/promises', async (importActual) => {
   const actual = await importActual<typeof import('node:fs/promises')>()
-  return { ...actual, readFile: vi.fn(actual.readFile) }
+  return { ...actual, readFile: vi.fn(actual.readFile), stat: vi.fn(actual.stat) }
 })
 
 /**
@@ -36,6 +36,7 @@ const C1 = 'c_11111111-1111-4111-8111-111111111111'
 const C2 = 'c_22222222-2222-4222-8222-222222222222'
 
 const INVALID = 'wishem: .wishem/tasks.json is not valid, so it is ignored'
+const CANNOT_READ = 'wishem: .wishem/tasks.json cannot be read, so it is not kept: '
 const CANNOT_WRITE = /^wishem: \.wishem\/tasks\.json cannot be written: .*EISDIR/
 // The longest test has 5 waits: the sum is 25 s, and the timeout is 30 s.
 const WAIT_MS = 5000
@@ -267,6 +268,49 @@ describe('attachTaskStorage', { timeout: 30_000 }, () => {
     const o = await start()
     expect(lines.items).toEqual([])
     expect(o.hub.record()[0].type).toBe(TASKS_RESTORE)
+  })
+
+  /**
+   * Starts, makes a successful result, and checks that the storage restored and wrote nothing.
+   */
+  const startUnreadable = async (message: string | RegExp) => {
+    const o = await start()
+    await o.run()
+    await o.storage.close()
+    expect(lines.items).toHaveLength(1)
+    expect(lines.items[0].startsWith(CANNOT_READ)).toBe(true)
+    expect(lines.items[0].slice(CANNOT_READ.length)).toMatch(message)
+    expect(o.hub.record().map((input) => input.type)).not.toContain(TASKS_RESTORE)
+    expect(o.tasks()[C1].made).toEqual(madeOf('a red ring'))
+    expect(writes.items).toEqual([])
+    expect(await exists(temporary)).toBe(false)
+    expect(() => o.hub.attach({ id: TASK_STORAGE_ID, kind: 'input' })).toThrow(
+      `The subsystem ID "${TASK_STORAGE_ID}" is in use.`,
+    )
+  }
+
+  it('keeps a folder at the path of the file', async () => {
+    await mkdir(file, { recursive: true })
+    await startUnreadable(/EISDIR/)
+    expect((await lstat(file)).isDirectory()).toBe(true)
+  })
+
+  it('keeps a link loop at the path of the file', async () => {
+    await mkdir(join(folder, '.wishem'), { recursive: true })
+    await symlink(file, file)
+    await startUnreadable(/ELOOP/)
+    expect((await lstat(file)).isSymbolicLink()).toBe(true)
+  })
+
+  it.each([
+    ['stat', stat],
+    ['readFile', readFile],
+  ])('keeps a valid file when %s fails', async (_name, operation) => {
+    const text = textOf({ [C2]: madeOf('a tin ring') })
+    await put(text)
+    vi.mocked(operation).mockRejectedValueOnce(Object.assign(new Error('EIO: i/o error'), { code: 'EIO' }))
+    await startUnreadable('EIO: i/o error')
+    expect(await readFile(file, 'utf8')).toBe(text)
   })
 
   it('prints one line with the problems of a refused restore', async () => {

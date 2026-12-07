@@ -356,7 +356,8 @@ await storage.close() // before the hub stops
 
 - The storage attaches the input subsystem `task-storage` and the output subsystem `task-storage-reader` to a running hub. Call it before `attachScriptHost`, so that `tasks/restore` comes before `update/start`.
 - At the start, it sends `tasks/restore` with the facts of the file, and resolves after the hub applies it. A file that does not exist gives no input. A refusal gives the line `wishem: the restore of .wishem/tasks.json is refused: <problems>`.
-- A file that is larger than 4 MiB, cannot be read, or does not have the form above gives the line `wishem: .wishem/tasks.json is not valid, so it is ignored` and no input. The next change of the facts replaces it.
+- A file that is larger than 4 MiB or does not have the form above gives the line `wishem: .wishem/tasks.json is not valid, so it is ignored` and no input. The next change of the facts replaces it.
+- A read that fails for a reason other than a file that does not exist gives the line `wishem: .wishem/tasks.json cannot be read, so it is not kept: <message>` and no input. The storage writes no file until the process stops.
 - After each applied input, also a rewind, the storage writes the file when the facts of the part `tasks` change. Each write replaces `.wishem/tasks.json.tmp` and renames it. One write runs at a time, and the changes during a write give one more write.
 - A failed write gives the line `wishem: .wishem/tasks.json cannot be written: <message>`. The next change writes again.
 - `close()` resolves after the write in flight and the one write that waits. The ID `task-storage` stays in use until the hub stops.
