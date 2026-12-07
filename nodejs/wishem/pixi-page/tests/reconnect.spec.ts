@@ -1,8 +1,7 @@
 import { expect, test } from '@playwright/test'
 import type { ProductConstruct } from '@thrashplay/wishem-construct-manager/node'
 import { startSampleConstruct } from './sample-construct.js'
-
-const HUB_PORT = 4183
+import { HUB_PORT } from './hub-port.js'
 
 let construct: ProductConstruct | undefined
 

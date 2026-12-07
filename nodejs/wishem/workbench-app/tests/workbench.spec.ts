@@ -6,6 +6,7 @@ import { join } from 'node:path'
 import { storeInputs } from '@thrashplay/wishem-core'
 import { hubInputs, openLink, webSocketChannel, type RecordedInput } from '@thrashplay/wishem-hub'
 import { modelFolder } from '@thrashplay/wishem-workbench'
+import { e2eLink } from './e2e-urls.js'
 
 const ENTITY = 'e_c0d5e6f1-7a82-4b93-a104-5d6e7f8091a2'
 const SECOND_ENTITY = 'e_5a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d'
@@ -49,7 +50,7 @@ const theme = ['light', 'dark'] as const
 
 /** Opens a link whose input port records each input that the hub applies. */
 const watchLink = async () => {
-  const link = await openLink(await webSocketChannel(new WebSocket('ws://127.0.0.1:4180/link')), [
+  const link = await openLink(await webSocketChannel(new WebSocket(e2eLink('workbench'))), [
     { id: 'e2e-watch', kind: 'input' },
   ])
   const port = link.ports['e2e-watch']
@@ -207,7 +208,7 @@ test('two pages each show the app bar and each follow a change of state.json', a
 })
 
 test('an input through the link shows on the page and in state.json', async ({ page }) => {
-  const link = await openLink(await webSocketChannel(new WebSocket('ws://127.0.0.1:4180/link')), [
+  const link = await openLink(await webSocketChannel(new WebSocket(e2eLink('workbench'))), [
     { id: 'e2e-input', kind: 'input' },
   ])
   try {

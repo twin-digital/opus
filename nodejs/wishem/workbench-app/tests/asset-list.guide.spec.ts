@@ -1,12 +1,13 @@
-// Runs the steps 8 to 11 of the test guide of the change 955-asset-list-field on the server `--asset-list` (port 4202).
+// Runs the steps 8 to 11 of the test guide of the change 955-asset-list-field on the server `--asset-list`.
 import { expect, test, type Page } from '@playwright/test'
 import { readdirSync, statSync } from 'node:fs'
 import { join } from 'node:path'
 import type { Model } from '@thrashplay/wishem-core'
 import { hubInputs, openLink, webSocketChannel, type Port, type RecordedInput } from '@thrashplay/wishem-hub'
 import { readLive } from './read-live.js'
+import { e2eLink } from './e2e-urls.js'
 
-const LINK = 'ws://127.0.0.1:4202/link'
+const LINK = e2eLink('asset-list')
 const ROOT = join(import.meta.dirname, '..')
 const OUTPUTS = 'fld_d4e5f6a7-b8c9-4d0e-9f1a-2b3c4d5e6f7a'
 const FIRST = 'a_1fffffff-0000-4000-8000-000000000001'

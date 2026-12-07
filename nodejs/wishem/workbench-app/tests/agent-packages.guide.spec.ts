@@ -1,6 +1,7 @@
 import { expect as baseExpect, test, type Locator, type Page } from '@playwright/test'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
+import { e2eUrl } from './e2e-urls.js'
 
 // Steps 1 to 4 and 7 of "The test guide" of the change 971 (package tools of the agent). The server `--agent-packages`
 // runs a scripted adapter, a fake registry, and the fake install of `--packages`. The tests use the page for each
@@ -13,7 +14,7 @@ test.setTimeout(300_000)
 test.use({ actionTimeout: WAIT_MS, navigationTimeout: WAIT_MS })
 const expect = baseExpect.configure({ timeout: WAIT_MS })
 
-const BASE = 'http://127.0.0.1:4204'
+const BASE = e2eUrl('agent-packages')
 const TAB_LIMIT = 12
 
 interface Info {

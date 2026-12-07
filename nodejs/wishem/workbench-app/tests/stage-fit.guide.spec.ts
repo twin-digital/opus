@@ -1,6 +1,7 @@
 import { expect, test, type Locator, type Page } from '@playwright/test'
 import { readFile, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
+import { e2eUrl } from './e2e-urls.js'
 
 // A game in the stage, in a window of 1500 by 950 pixels: taller than the stage after long replies, short, and with no focus.
 // The server `--stage-fit` runs a scripted adapter. Each test writes a view over the view `Count`, and restores it.
@@ -10,7 +11,7 @@ const WAIT_MS = 20_000
 const READY_MS = 40_000
 test.use({ actionTimeout: WAIT_MS, navigationTimeout: WAIT_MS, viewport: { width: 1500, height: 950 } })
 
-const BASE = 'http://127.0.0.1:4201'
+const BASE = e2eUrl('stage-fit')
 const GAME_HEIGHT = 480
 const GAME_WIDTH = 900
 const SHORT_HEIGHT = 150

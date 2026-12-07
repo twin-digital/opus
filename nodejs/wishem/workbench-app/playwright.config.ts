@@ -1,4 +1,6 @@
 import { defineConfig, devices } from '@playwright/test'
+import { runPorts } from '@thrashplay/wishem-browser-server/run-ports'
+import { E2E_SERVERS, e2eUrl, type E2eServer } from './tests/e2e-urls.ts'
 
 const wsEndpoint = process.env.WISHEM_BROWSER_WS_ENDPOINT
 if (!wsEndpoint) {
@@ -6,73 +8,24 @@ if (!wsEndpoint) {
 }
 
 // The pages of the workbench. `scripts/e2e-server.ts` serves them on the computer of the test runner.
-const WORKBENCH_URL = 'http://127.0.0.1:4180'
-// The workbench with the sample product mounted (`--product`).
-const PRODUCT_URL = 'http://127.0.0.1:4184'
-// The workbench with the sample product, its code, and its views (`--run`).
-const RUN_URL = 'http://127.0.0.1:4186'
-// The workbench with the fixture product of a deck (`--list`).
-const LIST_URL = 'http://127.0.0.1:4188'
-// The workbench with the scripts of the base workbench (`--scripts`).
-const SCRIPTS_URL = 'http://127.0.0.1:4189'
-// The workbench with the sample product and the fixture files of the stage send (`--stage-send`).
-const STAGE_SEND_URL = 'http://127.0.0.1:4191'
+// Each run gets its own ports.
+await runPorts(E2E_SERVERS)
 
-// The workbench with the fixture of component fields (`--refs`).
-const REFS_URL = 'http://127.0.0.1:4192'
-
-// The workbench with the fixture of writes through a reference (`--refs-write`).
-const REFS_WRITE_URL = 'http://127.0.0.1:4193'
-
-// The workbench with the fixture product of images (`--bytes`).
-const BYTES_URL = 'http://127.0.0.1:4194'
-
-// The workbench with the fixture product of imports (`--import`).
-const IMPORT_URL = 'http://127.0.0.1:4195'
-
-// The workbench with the fixture product of the asset tools (`--agent-ring`).
-const AGENT_RING_URL = 'http://127.0.0.1:4196'
-
-// The workbench with the sample product and the writes of the code tools (`--write-tools`).
-const WRITE_TOOLS_URL = 'http://127.0.0.1:4197'
-
-// The workbench with the sample product and the wish box adapter (`--wish-box`).
-const WISH_BOX_URL = 'http://127.0.0.1:4198'
-
-// The workbench with the sample product and the fake install of the packages (`--packages`).
-const PACKAGES_URL = 'http://127.0.0.1:4199'
-
-// The workbench with the sample product, the entity with a Sprite component, and the wish box adapter (`--type-panel`).
-const TYPE_PANEL_URL = 'http://127.0.0.1:4200'
-
-// The workbench with the fixture of a list of assets (`--asset-list`).
-const ASSET_LIST_URL = 'http://127.0.0.1:4202'
-
-// The workbench with the fixture of a list of images (`--image-list`).
-const IMAGE_LIST_URL = 'http://127.0.0.1:4205'
-// The workbench with the sample product and the wish box adapter, for the test of the stage fit (`--stage-fit`).
-const STAGE_FIT_URL = 'http://127.0.0.1:4201'
-
-// The workbench with the sample product, the fake install, the fake registry, and the wish box adapter (`--agent-packages`).
-const AGENT_PACKAGES_URL = 'http://127.0.0.1:4204'
-
-// The workbench with the fixture of a script that declares a secret, and its own secret store (`--secrets`).
-const SECRETS_URL = 'http://127.0.0.1:4206'
-
-// The workbench with the fixture of project views (`--project-views`).
-const PROJECT_VIEWS_URL = 'http://127.0.0.1:4207'
-
-const server = (command: string, url: string, timeout?: number) => ({
-  name: command.replace(/^node scripts\/e2e-server\.ts\s*(--)?/, '') || 'workbench',
-  command,
-  url,
-  reuseExistingServer: false,
-  // The output of each server goes to the log of the run, with the name of the server as prefix.
-  stdout: 'pipe' as const,
-  stderr: 'pipe' as const,
-  ...(timeout === undefined ? {} : { timeout }),
-  gracefulShutdown: { signal: 'SIGTERM' as const, timeout: 10_000 },
-})
+const server = (name: E2eServer, timeout?: number) => {
+  const url = e2eUrl(name)
+  const mode = name === 'workbench' ? '' : ` --${name}`
+  return {
+    name,
+    command: `node scripts/e2e-server.ts${mode} --port ${new URL(url).port}`,
+    url,
+    reuseExistingServer: false,
+    // The output of each server goes to the log of the run, with the name of the server as prefix.
+    stdout: 'pipe' as const,
+    stderr: 'pipe' as const,
+    ...(timeout === undefined ? {} : { timeout }),
+    gracefulShutdown: { signal: 'SIGTERM' as const, timeout: 10_000 },
+  }
+}
 
 /** The names of the servers of a run: `WISHEM_E2E_SERVERS` (names separated by commas), or each server. */
 const wanted = (process.env.WISHEM_E2E_SERVERS ?? '')
@@ -98,27 +51,27 @@ export default defineConfig({
   reporter: process.env.CI ? [['list'], ['html', { open: 'never' }]] : 'list',
   // The workbenches run on the computer of the test runner, from the real start script.
   webServer: [
-    server('node scripts/e2e-server.ts', WORKBENCH_URL),
-    server('node scripts/e2e-server.ts --product', PRODUCT_URL),
-    server('node scripts/e2e-server.ts --run', RUN_URL),
-    server('node scripts/e2e-server.ts --list', LIST_URL),
-    server('node scripts/e2e-server.ts --scripts', SCRIPTS_URL),
-    server('node scripts/e2e-server.ts --stage-send', STAGE_SEND_URL),
-    server('node scripts/e2e-server.ts --refs', REFS_URL),
-    server('node scripts/e2e-server.ts --refs-write', REFS_WRITE_URL, 20_000),
-    server('node scripts/e2e-server.ts --bytes', BYTES_URL),
-    server('node scripts/e2e-server.ts --import', IMPORT_URL),
-    server('node scripts/e2e-server.ts --agent-ring', AGENT_RING_URL),
-    server('node scripts/e2e-server.ts --write-tools', WRITE_TOOLS_URL),
-    server('node scripts/e2e-server.ts --wish-box', WISH_BOX_URL),
-    server('node scripts/e2e-server.ts --type-panel', TYPE_PANEL_URL),
-    server('node scripts/e2e-server.ts --asset-list', ASSET_LIST_URL),
-    server('node scripts/e2e-server.ts --image-list', IMAGE_LIST_URL),
-    server('node scripts/e2e-server.ts --stage-fit', STAGE_FIT_URL),
-    server('node scripts/e2e-server.ts --packages', PACKAGES_URL),
-    server('node scripts/e2e-server.ts --agent-packages', AGENT_PACKAGES_URL),
-    server('node scripts/e2e-server.ts --secrets', SECRETS_URL),
-    server('node scripts/e2e-server.ts --project-views', PROJECT_VIEWS_URL),
+    server('workbench'),
+    server('product'),
+    server('run'),
+    server('list'),
+    server('scripts'),
+    server('stage-send'),
+    server('refs'),
+    server('refs-write', 20_000),
+    server('bytes'),
+    server('import'),
+    server('agent-ring'),
+    server('write-tools'),
+    server('wish-box'),
+    server('type-panel'),
+    server('asset-list'),
+    server('image-list'),
+    server('stage-fit'),
+    server('packages'),
+    server('agent-packages'),
+    server('secrets'),
+    server('project-views'),
   ].filter((entry) => wanted.length === 0 || wanted.includes(entry.name)),
   expect: {
     // The default of Playwright, stated because the design requires it.
@@ -142,7 +95,7 @@ export default defineConfig({
       testMatch: 'workbench.spec.ts',
       use: {
         ...devices['Desktop Chrome'],
-        baseURL: WORKBENCH_URL,
+        baseURL: e2eUrl('workbench'),
         // The browser sends its requests to loopback addresses through this connection to the test runner.
         connectOptions: { wsEndpoint, exposeNetwork: '<loopback>' },
       },
@@ -152,7 +105,7 @@ export default defineConfig({
       testMatch: ['workbench-scripts.spec.ts', 'workbench-scripts.guide.spec.ts'],
       use: {
         ...devices['Desktop Chrome'],
-        baseURL: SCRIPTS_URL,
+        baseURL: e2eUrl('scripts'),
         connectOptions: { wsEndpoint, exposeNetwork: '<loopback>' },
       },
     },
@@ -161,7 +114,7 @@ export default defineConfig({
       testMatch: 'stage-send.guide.spec.ts',
       use: {
         ...devices['Desktop Chrome'],
-        baseURL: STAGE_SEND_URL,
+        baseURL: e2eUrl('stage-send'),
         connectOptions: { wsEndpoint, exposeNetwork: '<loopback>' },
       },
     },
@@ -170,7 +123,7 @@ export default defineConfig({
       testMatch: 'product.spec.ts',
       use: {
         ...devices['Desktop Chrome'],
-        baseURL: PRODUCT_URL,
+        baseURL: e2eUrl('product'),
         connectOptions: { wsEndpoint, exposeNetwork: '<loopback>' },
       },
     },
@@ -179,7 +132,7 @@ export default defineConfig({
       testMatch: 'product-list.spec.ts',
       use: {
         ...devices['Desktop Chrome'],
-        baseURL: LIST_URL,
+        baseURL: e2eUrl('list'),
         connectOptions: { wsEndpoint, exposeNetwork: '<loopback>' },
       },
     },
@@ -188,7 +141,7 @@ export default defineConfig({
       testMatch: 'refs.guide.spec.ts',
       use: {
         ...devices['Desktop Chrome'],
-        baseURL: REFS_URL,
+        baseURL: e2eUrl('refs'),
         connectOptions: { wsEndpoint, exposeNetwork: '<loopback>' },
       },
     },
@@ -197,7 +150,7 @@ export default defineConfig({
       testMatch: 'refs-write.guide.spec.ts',
       use: {
         ...devices['Desktop Chrome'],
-        baseURL: REFS_WRITE_URL,
+        baseURL: e2eUrl('refs-write'),
         connectOptions: { wsEndpoint, exposeNetwork: '<loopback>' },
       },
     },
@@ -206,7 +159,7 @@ export default defineConfig({
       testMatch: 'refs-play.guide.spec.ts',
       use: {
         ...devices['Desktop Chrome'],
-        baseURL: REFS_WRITE_URL,
+        baseURL: e2eUrl('refs-write'),
         connectOptions: { wsEndpoint, exposeNetwork: '<loopback>' },
       },
     },
@@ -215,7 +168,7 @@ export default defineConfig({
       testMatch: 'refs-fault.guide.spec.ts',
       use: {
         ...devices['Desktop Chrome'],
-        baseURL: REFS_WRITE_URL,
+        baseURL: e2eUrl('refs-write'),
         connectOptions: { wsEndpoint, exposeNetwork: '<loopback>' },
       },
     },
@@ -224,7 +177,7 @@ export default defineConfig({
       testMatch: ['bytes.guide.spec.ts', 'images.guide.spec.ts', 'assets.spec.ts'],
       use: {
         ...devices['Desktop Chrome'],
-        baseURL: BYTES_URL,
+        baseURL: e2eUrl('bytes'),
         connectOptions: { wsEndpoint, exposeNetwork: '<loopback>' },
       },
     },
@@ -233,7 +186,7 @@ export default defineConfig({
       testMatch: ['import-files.guide.spec.ts', 'import.guide.spec.ts'],
       use: {
         ...devices['Desktop Chrome'],
-        baseURL: IMPORT_URL,
+        baseURL: e2eUrl('import'),
         connectOptions: { wsEndpoint, exposeNetwork: '<loopback>' },
       },
     },
@@ -242,7 +195,7 @@ export default defineConfig({
       testMatch: 'agent-ring.guide.spec.ts',
       use: {
         ...devices['Desktop Chrome'],
-        baseURL: AGENT_RING_URL,
+        baseURL: e2eUrl('agent-ring'),
         connectOptions: { wsEndpoint, exposeNetwork: '<loopback>' },
       },
     },
@@ -251,7 +204,7 @@ export default defineConfig({
       testMatch: 'write-tools.guide.spec.ts',
       use: {
         ...devices['Desktop Chrome'],
-        baseURL: WRITE_TOOLS_URL,
+        baseURL: e2eUrl('write-tools'),
         connectOptions: { wsEndpoint, exposeNetwork: '<loopback>' },
       },
     },
@@ -260,7 +213,7 @@ export default defineConfig({
       testMatch: 'wish-box.guide.spec.ts',
       use: {
         ...devices['Desktop Chrome'],
-        baseURL: WISH_BOX_URL,
+        baseURL: e2eUrl('wish-box'),
         connectOptions: { wsEndpoint, exposeNetwork: '<loopback>' },
       },
     },
@@ -269,7 +222,7 @@ export default defineConfig({
       testMatch: 'stage-fit.guide.spec.ts',
       use: {
         ...devices['Desktop Chrome'],
-        baseURL: STAGE_FIT_URL,
+        baseURL: e2eUrl('stage-fit'),
         connectOptions: { wsEndpoint, exposeNetwork: '<loopback>' },
       },
     },
@@ -278,7 +231,7 @@ export default defineConfig({
       testMatch: 'type-panel.guide.spec.ts',
       use: {
         ...devices['Desktop Chrome'],
-        baseURL: TYPE_PANEL_URL,
+        baseURL: e2eUrl('type-panel'),
         connectOptions: { wsEndpoint, exposeNetwork: '<loopback>' },
       },
     },
@@ -287,7 +240,7 @@ export default defineConfig({
       testMatch: ['asset-list.guide.spec.ts', 'asset-list.limit.guide.spec.ts'],
       use: {
         ...devices['Desktop Chrome'],
-        baseURL: ASSET_LIST_URL,
+        baseURL: e2eUrl('asset-list'),
         connectOptions: { wsEndpoint, exposeNetwork: '<loopback>' },
       },
     },
@@ -296,7 +249,7 @@ export default defineConfig({
       testMatch: ['image-list.guide.spec.ts', 'image-list.limit.guide.spec.ts'],
       use: {
         ...devices['Desktop Chrome'],
-        baseURL: IMAGE_LIST_URL,
+        baseURL: e2eUrl('image-list'),
         connectOptions: { wsEndpoint, exposeNetwork: '<loopback>' },
       },
     },
@@ -305,7 +258,7 @@ export default defineConfig({
       testMatch: 'packages.guide.spec.ts',
       use: {
         ...devices['Desktop Chrome'],
-        baseURL: PACKAGES_URL,
+        baseURL: e2eUrl('packages'),
         connectOptions: { wsEndpoint, exposeNetwork: '<loopback>' },
       },
     },
@@ -314,7 +267,7 @@ export default defineConfig({
       testMatch: ['secrets.guide.spec.ts', 'link-retry.spec.ts'],
       use: {
         ...devices['Desktop Chrome'],
-        baseURL: SECRETS_URL,
+        baseURL: e2eUrl('secrets'),
         connectOptions: { wsEndpoint, exposeNetwork: '<loopback>' },
       },
     },
@@ -323,7 +276,7 @@ export default defineConfig({
       testMatch: 'agent-packages.guide.spec.ts',
       use: {
         ...devices['Desktop Chrome'],
-        baseURL: AGENT_PACKAGES_URL,
+        baseURL: e2eUrl('agent-packages'),
         connectOptions: { wsEndpoint, exposeNetwork: '<loopback>' },
       },
     },
@@ -332,7 +285,7 @@ export default defineConfig({
       testMatch: 'project-views.guide.spec.ts',
       use: {
         ...devices['Desktop Chrome'],
-        baseURL: PROJECT_VIEWS_URL,
+        baseURL: e2eUrl('project-views'),
         connectOptions: { wsEndpoint, exposeNetwork: '<loopback>' },
       },
     },
@@ -341,7 +294,7 @@ export default defineConfig({
       testMatch: 'project-views-files.guide.spec.ts',
       use: {
         ...devices['Desktop Chrome'],
-        baseURL: PROJECT_VIEWS_URL,
+        baseURL: e2eUrl('project-views'),
         connectOptions: { wsEndpoint, exposeNetwork: '<loopback>' },
       },
     },
@@ -350,7 +303,7 @@ export default defineConfig({
       testMatch: 'run.guide.spec.ts',
       use: {
         ...devices['Desktop Chrome'],
-        baseURL: RUN_URL,
+        baseURL: e2eUrl('run'),
         connectOptions: { wsEndpoint, exposeNetwork: '<loopback>' },
       },
     },
@@ -359,7 +312,7 @@ export default defineConfig({
       testMatch: 'scripts.guide.spec.ts',
       use: {
         ...devices['Desktop Chrome'],
-        baseURL: RUN_URL,
+        baseURL: e2eUrl('run'),
         connectOptions: { wsEndpoint, exposeNetwork: '<loopback>' },
       },
     },
@@ -368,7 +321,7 @@ export default defineConfig({
       testMatch: 'reload.guide.spec.ts',
       use: {
         ...devices['Desktop Chrome'],
-        baseURL: RUN_URL,
+        baseURL: e2eUrl('run'),
         connectOptions: { wsEndpoint, exposeNetwork: '<loopback>' },
       },
     },
@@ -377,7 +330,7 @@ export default defineConfig({
       testMatch: 'reload-faults.guide.spec.ts',
       use: {
         ...devices['Desktop Chrome'],
-        baseURL: RUN_URL,
+        baseURL: e2eUrl('run'),
         connectOptions: { wsEndpoint, exposeNetwork: '<loopback>' },
       },
     },
@@ -386,7 +339,7 @@ export default defineConfig({
       testMatch: 'code.guide.spec.ts',
       use: {
         ...devices['Desktop Chrome'],
-        baseURL: RUN_URL,
+        baseURL: e2eUrl('run'),
         connectOptions: { wsEndpoint, exposeNetwork: '<loopback>' },
       },
     },
@@ -395,7 +348,7 @@ export default defineConfig({
       testMatch: 'order-enabled.guide.spec.ts',
       use: {
         ...devices['Desktop Chrome'],
-        baseURL: RUN_URL,
+        baseURL: e2eUrl('run'),
         connectOptions: { wsEndpoint, exposeNetwork: '<loopback>' },
       },
     },

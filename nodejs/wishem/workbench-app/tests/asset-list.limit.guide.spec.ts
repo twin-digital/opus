@@ -1,9 +1,10 @@
-// Runs the steps 5 to 7 of the test guide of the change 1354-image-list-limit on the server `--asset-list` (port 4202).
+// Runs the steps 5 to 7 of the test guide of the change 1354-image-list-limit on the server `--asset-list`.
 import { expect, test, type Page } from '@playwright/test'
 import type { Model } from '@thrashplay/wishem-core'
 import { hubInputs, openLink, webSocketChannel, type Port, type RecordedInput } from '@thrashplay/wishem-hub'
+import { e2eLink } from './e2e-urls.js'
 
-const LINK = 'ws://127.0.0.1:4202/link'
+const LINK = e2eLink('asset-list')
 const OUTPUTS = 'fld_d4e5f6a7-b8c9-4d0e-9f1a-2b3c4d5e6f7a'
 const GENERATOR_COMPONENT = 'c_f6a7b8c9-d0e1-4f2a-9b3c-4d5e6f7a8b9c'
 const IMAGE_TYPE = 'ct_a1b2c3d4-e5f6-4a7b-8c9d-0e1f2a3b4c5d'

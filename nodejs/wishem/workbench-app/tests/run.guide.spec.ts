@@ -6,13 +6,14 @@ import { join } from 'node:path'
 import { constructInputs, type ConstructEntry, type ConstructList } from '@thrashplay/wishem-construct-manager'
 import { hubInputs, openLink, webSocketChannel, type Port, type RecordedInput } from '@thrashplay/wishem-hub'
 import { COLOR_FIELD, COLOR_TYPE, COUNT_FIELD, COUNTER_TYPE } from '@thrashplay/wishem-sample-product'
+import { e2eLink, e2eUrl } from './e2e-urls.js'
 
 const productFolder = join(import.meta.dirname, '..', '.e2e-run-product')
 const statePath = join(productFolder, 'state.json')
 const originalPath = join(import.meta.dirname, '..', '..', 'sample-product', 'model', 'state.json')
 const countViewPath = join(import.meta.dirname, '..', '.e2e-run-views', 'Count.tsx')
-const LINK = 'ws://127.0.0.1:4186/link'
-const NO_PRODUCT_PAGE = 'http://127.0.0.1:4180/'
+const LINK = e2eLink('run')
+const NO_PRODUCT_PAGE = `${e2eUrl('workbench')}/`
 const CONTROLS = ['Run', 'Stop', 'Pause', 'Resume', 'Step', 'Step back']
 
 const theme = ['light', 'dark'] as const

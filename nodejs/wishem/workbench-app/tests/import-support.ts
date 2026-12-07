@@ -4,6 +4,7 @@ import type { Model } from '@thrashplay/wishem-core'
 import { openLink, webSocketChannel } from '@thrashplay/wishem-hub'
 import type { Page } from '@playwright/test'
 import { RING2, within } from './bytes-support.js'
+import { e2eLink, e2eUrl } from './e2e-urls.js'
 
 export { H1, H2, RING, RING2, WAIT_MS, until, within } from './bytes-support.js'
 
@@ -19,8 +20,8 @@ export const STAMP = String(Date.now())
 export const ownPng = (tag: string) => Buffer.concat([RING2, Buffer.from(`${tag}-${STAMP}`)])
 
 // The helpers of the specs that share the server `--import`.
-export const IMPORT_BASE = 'http://127.0.0.1:4195'
-export const IMPORT_LINK = 'ws://127.0.0.1:4195/link'
+export const IMPORT_BASE = e2eUrl('import')
+export const IMPORT_LINK = e2eLink('import')
 export const IMPORT_ASSETS = resolve(import.meta.dirname, '..', '.e2e-import-product', 'assets')
 
 /**

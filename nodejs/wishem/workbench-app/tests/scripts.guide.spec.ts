@@ -8,13 +8,14 @@ import type { Model } from '@thrashplay/wishem-core'
 import { COLOR_FIELD, COLOR_TYPE } from '@thrashplay/wishem-sample-product'
 import type { UpdatePart } from '@thrashplay/wishem-update'
 import { copyOnce, writeOnce } from './write-script.js'
+import { e2eLink } from './e2e-urls.js'
 
 const scriptsFolder = join(import.meta.dirname, '..', '.e2e-run-scripts')
 const colorPath = join(scriptsFolder, 'Color.ts')
 const originalColor = join(import.meta.dirname, '..', '..', 'sample-product', 'scripts', 'Color.ts')
 const statePath = join(import.meta.dirname, '..', '.e2e-run-product', 'state.json')
 const originalState = join(import.meta.dirname, '..', '..', 'sample-product', 'model', 'state.json')
-const LINK = 'ws://127.0.0.1:4186/link'
+const LINK = e2eLink('run')
 const COLOR_BOX = 'Color c_8e2a5c71 enabled'
 const FAULT_LINE = 'The script Color failed at the event time/advance: boom. Correct the script, then press Resume.'
 

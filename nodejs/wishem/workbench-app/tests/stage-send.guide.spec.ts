@@ -3,10 +3,11 @@ import type { Model } from '@thrashplay/wishem-core'
 import { constructInputs, type ConstructEntry, type ConstructList } from '@thrashplay/wishem-construct-manager'
 import { openLink, webSocketChannel, type Port } from '@thrashplay/wishem-hub'
 import { COUNT_FIELD } from '@thrashplay/wishem-sample-product'
+import { e2eLink } from './e2e-urls.js'
 
 // Step 11 of "The test guide": a product view on the stage sends a custom event to the product construct.
 // 5 waits of 10 seconds (the start of `play` takes about 1 second) and the actions: the timeout is 90 seconds.
-const LINK = 'ws://127.0.0.1:4191/link'
+const LINK = e2eLink('stage-send')
 const WAIT_MS = 10_000
 
 test.setTimeout(90_000)
