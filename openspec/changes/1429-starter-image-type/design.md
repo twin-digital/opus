@@ -100,6 +100,7 @@ The changeset `.changeset/1429-png-import-message.md` of the branch stays. Add o
 Each expected result is the result after the change. Setup, from the root of the worktree:
 
 ```bash
+R=$PWD
 G=$(mktemp -d); W=nodejs/wishem
 node $W/docs/flow-scripts/heavy.mjs pnpm build --filter "@thrashplay/wishem..."
 node $W/workbench-archive/scripts/write-archive.ts --out "$G"
@@ -109,25 +110,26 @@ export PATH="$G/install/node_modules/.bin:$PATH"
 
 Use no port from 4771 to 4773.
 
-1. `cd $G && wishem new my-game`. Expected: exit code 0. `ls my-game/product/model/definitions` prints `ct_2835dcbe-2648-4881-90d5-75a8893d41c2.json`, and `diff` with the sample file prints nothing.
+1. `cd $G && wishem new my-game`. Expected: exit code 0. `ls my-game/product/model/definitions` prints `ct_2835dcbe-2648-4881-90d5-75a8893d41c2.json`, and `diff my-game/product/model/definitions/ct_2835dcbe-2648-4881-90d5-75a8893d41c2.json "$R"/nodejs/wishem/sample-product/model/definitions/ct_2835dcbe-2648-4881-90d5-75a8893d41c2.json` prints nothing and ends with exit code 0.
 2. `cd my-game && wishem workbench --port 0 --hub-port 0`. Expected: the line `wishem: product: 1 component type, 0 entities`.
 3. Open the page. Press `Import PNG` and select 9 PNG files. Expected: 9 results `Imported`, and the assets section shows 9 items with the label `Image`. `product/model/state.json` holds 9 assets.
-4. Stop the workbench with Ctrl+C. Remove the file of the type `Image`, and the 9 assets from `state.json`. Start the workbench again. Expected: `wishem: product: 0 component types, 0 entities`. Import one PNG file. Expected: the result is the refusal text, and `.wishem/blobs/` has no new file.
-5. **Real model** (the owner decision; a later step does it, with the Claude adapter): in the wish box, send the wish `Add an image type for PNG files`. Expected: the wish ends, and the product has one type with a `bytes` field that accepts `image/png` or `image/*`. Import the 9 PNG files again. Expected: 9 results `Imported`.
-6. Stop with Ctrl+C. Expected: exit code 0.
+4. Stop the workbench with Ctrl+C. `cd $G && wishem new plain-game && rm plain-game/product/model/definitions/ct_2835dcbe-2648-4881-90d5-75a8893d41c2.json && cd plain-game && wishem workbench --port 0 --hub-port 0`. Expected: `wishem: product: 0 component types, 0 entities`. Import one PNG file. Expected: the result is `The product has no component type for PNG images. Make the wish "Add an image type for PNG files", and then import the file again.`, and `ls .wishem/blobs 2>/dev/null | wc -l` prints `0`. Stop with Ctrl+C, and start again. Expected: `wishem: product: 0 component types, 0 entities` (the workbench does not write the type again).
+5. Stop with Ctrl+C. Expected: exit code 0.
+
+Before the merge (owner decision on #1429). Not a gate step. The lead agent does it after GATE pass, in the project of step 4, with the real `claude` command: in the wish box, send `Add an image type for PNG files`. Expected: the wish ends, and the product has one type with a `bytes` field that accepts `image/png` or `image/*`. Import the PNG file of step 4 again. Expected: `Imported`. The lead agent writes the result (the wish reply, the new definition file, and the import result) in a comment on PR #1462. A failure stops the merge.
 
 Automated tests:
 
 - `new-project.test.ts` (unit): step 1. The definitions folder holds exactly the one file. Its text is equal to the sample file. `validateModel` of `wishem-core` gives no problem for a model with this definition and no entity.
 - `tests/project.guide.test.ts` (real processes): step 2. Step 5 of that test expects `wishem: product: 1 component type, 0 entities`, and the part `product` holds the definition `ct_2835dcbe-2648-4881-90d5-75a8893d41c2`. The change of this test keeps its limits, which have the margin of 3 times. The implementer runs it 5 times: 3 plain runs and 2 runs with `under-load.mjs`.
-- Step 3: the browser import tests of `workbench-app` import into the same definition (D2). Step 4: `ProductTool.import.test.tsx` "tells the next step for each file of a product with no component type" (commit `1c73d22a`).
-- Step 5 needs the real model, so no automated test does it.
+- Step 3: the browser import tests of `workbench-app` import into the same definition (D2). Step 4: `ProductTool.import.test.tsx` "tells the next step for each file of a product with no component type" (commit `1c73d22a`). Step 7 of `tests/project.guide.test.ts` checks that `wishem workbench` does not write the type again.
+- The real-model step needs the real model, so no automated test does it.
 
 ## Risks / Trade-offs
 
 - [A designer does not want images] → the designer or the agent removes the file. `wishem workbench` does not write it again.
 - [The sample type `Image` changes later] → the unit test of D1 fails, and the author changes both files.
-- [The wish of the refusal text gives a type that does not accept PNG] → step 5 of the test guide checks it with the real model before the merge.
+- [The wish of the refusal text gives a type that does not accept PNG] → the real-model step of the test guide checks it with the real model before the merge.
 
 ## Migration Plan
 
@@ -135,5 +137,5 @@ No migration. A project that exists keeps its definitions. When it has no image 
 
 ## Blueprint changes
 
-- `docs/concepts.md` or the text of #492 has no change: D3 records why one data type is not a kit.
+- The finisher adds one line to #492 under the kit line: ``Exception (owner, 2026-12-07, #1429): `wishem new` writes one editable component type Image. It is data, not a kit.`` docs/concepts.md has no change.
 - The finisher adds one line to #488: "When audio import exists, `wishem new` adds a starter type Sound, as #1429 did for Image."
