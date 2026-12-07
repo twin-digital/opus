@@ -145,7 +145,9 @@ export interface WorkbenchOptions {
   views?: string
   /** Default `true`. */
   viewTypes?: boolean
-  /** The cache folder of the page server. No write occurs in it after `close()`. Default: the default of Vite. */
+  /**
+   * The cache folder of the page server. `close()` waits up to 15 s for writes in it. Default: the default of Vite.
+   */
   cacheDir?: string
   /** More folders that the page server can serve. Default: none. */
   serveFolders?: readonly string[]
