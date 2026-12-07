@@ -4,5 +4,5 @@
 - Task 2: done, commit 09b45b8d. Text only: the sublead read the diff (1 Minor).
 - Reports and reviews: `/workspace/.agent/wishem/reports/1429/` (`task-<n>-report.txt`, `task-<n>-review.txt`).
 - Triage: `triage.md`.
-- Open: T2-M1 (plan gap of D4) for the lead agent.
+- Ruling: T2-M1: the guide and D4 test for a `bytes` field that accepts the image. Fixed in 1f928e6e.
 - Next (lead agent): gate, final review, real-model step, finish.
