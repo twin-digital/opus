@@ -27,6 +27,10 @@ An image has three layers. Each layer holds different data.
 
 The bytes hold only the data. The asset holds the settings of each use. A component of an entity holds the settings of one use. An entity that draws an image has a component with an `asset` field. The value is the ID of the asset.
 
+## Files of the designer
+
+The import of the workbench accepts only PNG files. No tool reads a file of the designer. An audio file cannot be imported. When a wish needs a file of the designer that is not a PNG, say in the reply that it cannot be imported. Do not tell the designer to import it, and do not add a component type for it.
+
 ## The tool putImage
 
 `putImage` keeps an image in the byte storage of the target and gives its hash. It changes no model. Use the hash as the value of a `bytes` field.
