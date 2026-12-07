@@ -231,19 +231,30 @@ The file `asset-files.json` is the map of the asset files. It is next to `state.
 The storage subsystem writes the files of one change in this order. The folder gives a correct model after each write.
 
 1. Each added definition, and each changed definition that removes no field.
-2. Each asset file whose hash differs from the file, or whose file does not exist. The storage subsystem reads the bytes from the hidden store. It makes `assets/` when it does not exist. Then `bytes/.gitattributes` when it does not exist, and each byte file that does not exist or whose bytes do not agree with its name. A byte file uses a temporary file and a rename.
+2. Each asset file whose hash differs from the file, or whose file does not exist. The storage subsystem reads the bytes from the hidden store. It makes `assets/` when it does not exist.
 3. `asset-files.json`, when its content differs.
-4. `state.json`, when the entities or the assets differ.
-5. Each changed definition that removes a field, and the removal of each removed definition file.
-6. Each asset file whose hash no value holds, each old file of a changed extension, and each byte file whose hash the model does not need.
+4. `bytes/.gitattributes`, when it does not exist and the model has a byte file to write or `bytes/` exists. Then each needed byte file that does not exist or whose bytes do not agree with its name. A byte file uses a temporary file and a rename.
+5. `state.json`, when the entities or the assets differ.
+6. Each changed definition that removes a field, and the removal of each removed definition file.
+7. Each asset file whose hash no value holds, and each old file of a changed extension. Then each byte file whose hash the model does not need.
 
-The first job of a session also removes each temporary file of a stopped write in `bytes/`. It also runs when no input came, and writes each missing byte file. A value whose bytes are not in the hidden store gets the line `wishem: the hidden store has no bytes for <hash>, so <path> is not written`. A hash whose byte file has no bytes in the hidden store gets the line `wishem: the hidden store has no bytes for <hash>, so its byte file is not written`, one time for each session. The job continues, and it removes no asset file. While a write of a definition file fails, the job writes and removes no asset file. A failed write of an asset file stops the job before `state.json`, and the next change writes again. A rewind is an input, so a rewind writes the bytes of the restored hash to the file.
+The first write job of a session also runs when no input came. It writes each missing byte file, and it removes each temporary file of a stopped write in `bytes/`.
+
+A write job handles a failure in this way:
+
+- A value of an asset has no bytes in the hidden store: the job prints `wishem: the hidden store has no bytes for <hash>, so <path> is not written`. The job continues, and it removes no asset file.
+- A needed byte file has no bytes in the hidden store: the job prints `wishem: the hidden store has no bytes for <hash>, so its byte file is not written`, one time for each session. The job continues.
+- A write of a definition file of step 1 fails: the job writes no asset file and no byte file, and it removes none.
+- A write of an asset file, of a byte file, or of `bytes/.gitattributes` fails: the job prints `wishem: cannot write <path>: <error>` and stops before `state.json`. The next change writes again.
+- A removal of an asset file or of a byte file fails: the job prints `wishem: cannot remove <path>: <error>` and continues. A later job removes the file.
+
+A rewind is an input, so a rewind writes the bytes of the restored hash to the file.
 
 The option `onAssetWrite(write)` is for tests. The storage subsystem calls it at the end of each run of the write job, also when the job wrote nothing. `write` has `written` and `removed` (the asset file paths), `bytesWritten` and `bytesRemoved` (the byte file paths, relative to the model folder), and `held` (`true` when a failed write of a definition file stopped the job).
 
 ### The watch of the asset files
 
-The storage subsystem watches `assets/` by name, with no recursion. It does not watch `bytes/`: a hand edit of a byte file starts no scan, and the next write job for the hash writes the file again. When `assets/` appears after the start, the watch of the model folder attaches it. An event for `assets`, `.wishem`, `asset-files.json`, or a temporary file of the map starts no read of `state.json`. A name that starts with `.` in `assets/` starts no scan.
+The storage subsystem watches `assets/` by name, with no recursion. It does not watch `bytes/`: a change of a byte file starts no scan and no read. The next write job writes a removed byte file again. A write job does not read again a byte file that it wrote or checked in the session, so a hand edit of its bytes stays. Do not commit such a file. After the next start, the first write job writes the file again from the hidden store. When `assets/` appears after the start, the watch of the model folder attaches it. An event for `assets`, `bytes`, `.wishem`, `asset-files.json`, or a temporary file of the map starts no read of `state.json`. A name that starts with `.` in `assets/` starts no scan.
 
 After 50 milliseconds with no event, a scan reads the asset files of the events. For each file of a value of the store:
 
@@ -254,7 +265,7 @@ After 50 milliseconds with no event, a scan reads the asset files of the events.
 
 A file that no value holds, and that is not the asset file of a value, gets one warning for its name: `no asset has this file, so it is ignored`. The first scan after the start reads each file of `assets/`, so it sends the bytes of a file that changed while no construct ran.
 
-When a read of `state.json` gives a hash that the byte index does not have, the storage subsystem looks for its bytes in the hidden store and then in the files of `assets/`. It writes the bytes to the hidden store when necessary, and sends `add` before `replace-model`.
+When a read of `state.json` gives a hash that the byte index does not have, the storage subsystem looks for its bytes in the hidden store, then in the files of `assets/`, and then in the byte files of the hash. It writes the bytes to the hidden store when necessary, and sends `add` before `replace-model`.
 
 The option `onAssetScan(scan)` is for tests. The storage subsystem calls it at the end of each scan. `scan` has `read` (the asset file paths) and `submitted` (the inputs).
 
@@ -264,9 +275,9 @@ For each model folder, `startConstruct` calls `readModelBytes(folder, model)` of
 
 1. It reads `asset-files.json`. It reads the file of each entry. A file with the hash of its value is the file of the value. A file with a different hash is an edit: the start prints `wishem: <path> changed while no construct ran, so its new bytes are sent`, and the first scan sends the new bytes. A file that does not exist and whose hash another asset file holds uses that file. A file that does not exist and whose bytes are in the hidden store is a restore: the start prints `wishem: <path> does not exist, so it is written again from the hidden store`, and the first write job writes the file at the path of the entry. A file that does not exist and whose bytes are nowhere is a problem with the source `asset-files.json`. A map that is not valid gives the warning `the map of the asset files is not valid, so it is ignored`.
 2. For each asset value with no entry in the map, it hashes each file of `assets/` that is not the file of an entry and whose name does not start with `.`. The file whose hash the value holds is its file. For two files with the same hash, the first name is the file.
-   3a. For each other hash that needs a byte file (an item image, or a `bytes` value of an entity), it reads its byte file in `bytes/`. A byte file whose bytes do not agree with its name gives the warning `the bytes do not agree with the hash, so they are ignored` with its path, and the start reads the next file of the hash.
-3. For each other hash, including each item image of an `image-list` value, it reads `.wishem/blobs/<hash>`. It reads no other file of the hidden store. An unmapped file of `assets/` with the bytes of an item image is not the file of a value.
-4. It finds the entry of each hash that has bytes. A hash with no bytes is a problem with the source `state.json`. A value whose file is an edit gives no such problem. An item image with no bytes gives one warning, with the source `state.json`, that names the entity or the asset, the component, the field, the index, and the hash. The byte index holds no entry for it, and the start does not fail.
+3. For each other hash that needs a byte file (an item image, or a `bytes` value of an entity), it reads its byte file in `bytes/`. A byte file whose bytes do not agree with its name gives the warning `the bytes do not agree with the hash, so they are ignored` with its path, and the start reads the next file of the hash.
+4. For each other hash, including each item image of an `image-list` value, it reads `.wishem/blobs/<hash>`. It reads no other file of the hidden store. An unmapped file of `assets/` with the bytes of an item image is not the file of a value.
+5. It finds the entry of each hash that has bytes. A hash with no bytes is a problem with the source `state.json`. A value whose file is an edit gives no such problem. An item image with no bytes gives one warning, with the source `state.json`, that names the entity or the asset, the component, the field, the index, and the hash. The byte index holds no entry for it, and the start does not fail.
 
 When a step gives a problem, `startConstruct` rejects with a `ModelError`. Else `keepFiles` writes to the hidden store the bytes of each asset file and of each byte file that it found, and the start makes the byte indexes. The first part of a byte index holds the entry of each hash of the first model that has bytes, and no other entry. A clone of a project, with `state.json`, `assets/`, `asset-files.json`, and `bytes/` and with no `.wishem/`, starts with the same model. A project with no map starts through step 2, and the first write job writes the map. An edit of an asset file while no construct runs is a new version at the next start.
 

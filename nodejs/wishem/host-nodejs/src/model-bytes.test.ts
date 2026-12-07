@@ -11,7 +11,7 @@ import { cid, comp } from './test/components.js'
 
 vi.mock('node:fs/promises', async (importOriginal) => {
   const actual = await importOriginal<typeof import('node:fs/promises')>()
-  return { ...actual, readFile: vi.fn(actual.readFile) }
+  return { ...actual, readdir: vi.fn(actual.readdir), readFile: vi.fn(actual.readFile) }
 })
 
 const CT_IMG = 'ct_8a1c2d3e-4b5f-4a6b-8c7d-9e0f1a2b3c4d'
@@ -727,13 +727,38 @@ describe('readModelBytes', () => {
       expect(result.warnings.map((warning) => warning.source)).toEqual([`bytes/${RING2_HASH}.bin`])
     })
 
-    it('does not read a byte file for a hash that no value needs, or that an asset file holds', async () => {
+    it('lists bytes/ one time for two needed hashes', async () => {
       await put(`bytes/${RING2_HASH}.png`, RING2)
       await put(`bytes/${RING_HASH}.png`, RING)
+      vi.mocked(readdir).mockClear()
+
+      await readModelBytes(folder, listModel([RING2_HASH], RING_HASH))
+
+      const listings = vi.mocked(readdir).mock.calls.filter(([target]) => target === path.join(folder, 'bytes'))
+      expect(listings).toHaveLength(1)
+    })
+
+    it('does not read a byte file for a hash that no value needs, or that an asset file holds', async () => {
+      await put(`bytes/${RING_HASH}.png`, RING)
+      await put(`bytes/${RING2_HASH}.png`, RING2)
       await put('assets/ring.png', RING)
+      await put(`.wishem/blobs/${RING2_HASH}`, RING2)
+      // `RING_HASH` is needed and has an asset file. `RING2_HASH` is a value of an asset only.
+      const model = {
+        definitions: [imageType, stepType],
+        entities: [{ id: E1, enabled: true, components: [comp(E1, CT_STEP, { [FLD_IMAGES]: items(RING_HASH) })] }],
+        assets: [
+          { id: A1, enabled: true, components: [image(A1, RING_HASH)] },
+          { id: A2, enabled: true, components: [image(A2, RING2_HASH)] },
+        ],
+      } as unknown as Model
 
-      const result = await readModelBytes(folder, modelOf([[A1, RING_HASH]]))
+      const result = await readModelBytes(folder, model)
 
+      const byteReads = readFileSpy.mock.calls.filter(([file]) =>
+        (file as string).startsWith(path.join(folder, 'bytes')),
+      )
+      expect(byteReads).toEqual([])
       expect(result.byteFiles.size).toBe(0)
       expect(result.files).toEqual(new Map([['assets/ring.png', RING_HASH]]))
     })

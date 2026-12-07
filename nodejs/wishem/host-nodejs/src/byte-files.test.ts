@@ -1,8 +1,8 @@
-import { mkdir, mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises'
+import { mkdir, mkdtemp, readdir, readFile, rename, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import type { Component, Model, Problem } from '@thrashplay/wishem-core'
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import {
   BYTE_FILES_FOLDER,
   byteFileHashes,
@@ -13,6 +13,11 @@ import {
 } from './byte-files.js'
 import { RING, RING2, RING2_HASH, RING_HASH } from './test/bytes.js'
 import { comp } from './test/components.js'
+
+vi.mock('node:fs/promises', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('node:fs/promises')>()
+  return { ...actual, rename: vi.fn(actual.rename), writeFile: vi.fn(actual.writeFile) }
+})
 
 const CT_IMG = 'ct_8a1c2d3e-4b5f-4a6b-8c7d-9e0f1a2b3c4d'
 const FLD_BYTES = 'fld_1a2b3c4d-5e6f-4a7b-8c9d-0e1f2a3b4c5d'
@@ -145,8 +150,14 @@ describe('the files of bytes/', () => {
 
   describe('writeByteFile', () => {
     it('makes bytes/ and writes the bytes with a temporary file and a rename', async () => {
+      vi.mocked(rename).mockClear()
+      vi.mocked(writeFile).mockClear()
+      const target = path.join(folder, 'bytes', `${RING_HASH}.png`)
       await writeByteFile(folder, `bytes/${RING_HASH}.png`, RING)
-      expect(new Uint8Array(await readFile(path.join(folder, 'bytes', `${RING_HASH}.png`)))).toEqual(RING)
+      const temporary = vi.mocked(writeFile).mock.calls[0]?.[0]
+      expect(temporary).toMatch(new RegExp(`/bytes/\\.${RING_HASH}\\.png\\.[0-9a-f]{8}\\.tmp$`))
+      expect(vi.mocked(rename).mock.calls).toEqual([[temporary, target]])
+      expect(new Uint8Array(await readFile(target))).toEqual(RING)
       expect(await readdir(path.join(folder, 'bytes'))).toEqual([`${RING_HASH}.png`])
     })
 

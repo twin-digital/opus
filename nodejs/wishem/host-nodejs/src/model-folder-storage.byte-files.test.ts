@@ -1,21 +1,42 @@
-import { execFileSync } from 'node:child_process'
-import { existsSync } from 'node:fs'
+import { execFile } from 'node:child_process'
+import { EventEmitter } from 'node:events'
+import { existsSync, watch } from 'node:fs'
 import { mkdir, mkdtemp, readdir, readFile, rename, rm, stat, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
+import { promisify } from 'node:util'
 import { byteIndexInputs, createByteIndex, createStore, storeInputs, validateModel } from '@thrashplay/wishem-core'
 import type { ByteIndexPart, Component, Model } from '@thrashplay/wishem-core'
 import { createHub, hubInputs } from '@thrashplay/wishem-hub'
 import type { Hub, Port } from '@thrashplay/wishem-hub'
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createByteStore } from './byte-store.js'
 import { contentHash } from './content-hash.js'
 import { describeBytes } from './describe-bytes.js'
 import { readModelBytes } from './model-bytes.js'
 import { attachModelFolderStorage } from './model-folder-storage.js'
 import type { AssetWrite, ModelFolderStorage } from './model-folder-storage.js'
+import { readModelFolder } from './read-model-folder.js'
 import { gif, RING, RING2 } from './test/bytes.js'
 import { cid, comp } from './test/components.js'
+
+vi.mock('node:fs', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('node:fs')>()
+  return { ...actual, watch: vi.fn(actual.watch) }
+})
+
+vi.mock('node:fs/promises', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('node:fs/promises')>()
+  return { ...actual, rename: vi.fn(actual.rename), rm: vi.fn(actual.rm) }
+})
+
+vi.mock('./read-model-folder.js', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('./read-model-folder.js')>()
+  return { ...actual, readModelFolder: vi.fn(actual.readModelFolder) }
+})
+
+const actualFs = await vi.importActual<typeof import('node:fs/promises')>('node:fs/promises')
+const actualWatch = (await vi.importActual<typeof import('node:fs')>('node:fs')).watch
 
 const CT_IMG = 'ct_8a1c2d3e-4b5f-4a6b-8c7d-9e0f1a2b3c4d'
 const FLD_BYTES = 'fld_1a2b3c4d-5e6f-4a7b-8c9d-0e1f2a3b4c5d'
@@ -27,6 +48,7 @@ const E1 = 'e_c0d5e6f1-7a82-4b93-a104-5d6e7f8091a2'
 const E2 = 'e_d1e2f3a4-b5c6-4d7e-8f90-a1b2c3d4e5f6'
 const A1 = 'a_5f0e1d2c-3b4a-4c5d-9e8f-7a6b5c4d3e2f'
 const LIMIT_MS = 4000
+const GIT_LIMIT_MS = 10_000
 
 /** The first image of the fixture `image-list`. */
 const B1 = RING
@@ -88,7 +110,7 @@ describe('the storage subsystem and the byte files', () => {
   const bytesInputs = byteIndexInputs('bytes')
   const writes: AssetWrite[] = []
   let waiters: ((write: AssetWrite) => void)[] = []
-  let polls: (() => void)[] = []
+  let idlers: (() => void)[] = []
 
   const at = (name: string) => path.join(folder, name)
   const exists = (name: string) =>
@@ -106,23 +128,45 @@ describe('the storage subsystem and the byte files', () => {
     await writeFile(at(name), data)
   }
 
-  /** Resolves when `done` is true. Rejects at the limit. */
-  const until = (done: () => boolean, what: string) =>
+  const reads = () => vi.mocked(readModelFolder).mock.calls.length
+
+  /** Resolves at the first idle of the storage subsystem where `done` is true. */
+  const nextIdle = (done: () => boolean = () => true) =>
     new Promise<void>((resolve, reject) => {
       const timer = setTimeout(() => {
-        reject(new Error(`no ${what}`))
+        reject(new Error('no idle storage subsystem'))
       }, LIMIT_MS)
       const check = () => {
         if (done()) {
           clearTimeout(timer)
           resolve()
         } else {
-          polls.push(check)
+          idlers.push(check)
         }
       }
-      check()
+      idlers.push(check)
     })
-  let poll: NodeJS.Timeout
+
+  /** Resolves when the hub applies an input of the type. */
+  const applied = (type: string) =>
+    new Promise<void>((resolve, reject) => {
+      const timer = setTimeout(() => {
+        reject(new Error(`no input ${type}`))
+      }, LIMIT_MS)
+      hub.attach({ id: 'observer', kind: 'output' }).subscribe((event) => {
+        if (event.type === 'applied' && event.input.type === type) {
+          clearTimeout(timer)
+          resolve()
+        }
+      })
+    })
+
+  /** Makes each rename onto the file fail. */
+  const failRename = (name: string) => {
+    vi.mocked(rename).mockImplementation((from, to) =>
+      String(to) === at(name) ? Promise.reject(new Error('disk full')) : actualFs.rename(from, to),
+    )
+  }
 
   /** Resolves with the next end of a write job. */
   const nextWrite = () =>
@@ -207,6 +251,11 @@ describe('the storage subsystem and the byte files', () => {
             return Promise.resolve()
           },
         }),
+      onIdle: () => {
+        idlers.splice(0).forEach((check) => {
+          check()
+        })
+      },
       onAssetWrite: (write) => {
         writes.push(write)
         waiters.splice(0).forEach((waiter) => {
@@ -228,25 +277,26 @@ describe('the storage subsystem and the byte files', () => {
     lines = []
     writes.length = 0
     waiters = []
-    polls = []
-    poll = setInterval(() => {
-      polls.splice(0).forEach((check) => {
-        check()
-      })
-    }, 20)
+    idlers = []
+    vi.mocked(watch).mockReset()
+    vi.mocked(watch).mockImplementation(actualWatch)
+    vi.mocked(rename).mockReset()
+    vi.mocked(rename).mockImplementation(actualFs.rename)
+    vi.mocked(rm).mockReset()
+    vi.mocked(rm).mockImplementation(actualFs.rm)
+    vi.mocked(readModelFolder).mockClear()
     folder = await mkdtemp(path.join(tmpdir(), 'wishem-byte-files-'))
   })
 
   afterEach(async () => {
+    vi.useRealTimers()
+    vi.mocked(rename).mockImplementation(actualFs.rename)
+    vi.mocked(rm).mockImplementation(actualFs.rm)
     await storage.close()
     if (hub.status === 'running') {
       hub.stop()
     }
     await rm(folder, { recursive: true, force: true })
-  })
-
-  afterEach(() => {
-    clearInterval(poll)
   })
 
   describe('Each value with no asset file has a byte file', () => {
@@ -339,6 +389,44 @@ describe('the storage subsystem and the byte files', () => {
       expect(await read(`.wishem/blobs/${H1}`)).toEqual(B1)
     })
 
+    it('removes the asset files before the byte files', async () => {
+      await start({
+        asset: H1,
+        list: [H2],
+        files: { 'assets/ring.png': B1, [`bytes/${H2}.png`]: B2 },
+        hidden: [B1, B2],
+      })
+      const order: string[] = []
+      vi.mocked(rm).mockImplementation(async (target, options) => {
+        await actualFs.rm(target, options)
+        const name = path.relative(folder, String(target))
+        if (name.startsWith('assets/') || name.startsWith('bytes/')) {
+          order.push(name)
+        }
+      })
+      const entity = { id: E1, enabled: true, components: [title(E1, 'Hi'), steps(E1)] }
+      await send(inputs.replaceModel({ ...store(), entities: [entity], assets: [] }))
+      expect(order).toEqual(['assets/ring.png', `bytes/${H2}.png`])
+    })
+
+    it('does not read again a byte file that it knows as correct', async () => {
+      await start({ list: [H3], files: { [`bytes/${H3}.gif`]: B3 }, hidden: [B3] })
+      await put(`bytes/${H3}.gif`, B4)
+      const end = await send(inputs.setField({ component: cid(E1, CT_LBL), field: FLD_TITLE, value: 'Other' }))
+      expect(end.bytesWritten).toEqual([])
+      expect(await read(`bytes/${H3}.gif`)).toEqual(B4)
+    })
+
+    it('reads again a file at the path of a byte file that it removed', async () => {
+      await start({ list: [H3], files: { [`bytes/${H3}.gif`]: B3 }, hidden: [B3] })
+      const removal = await send(setList(E1))
+      expect(removal.bytesRemoved).toEqual([`bytes/${H3}.gif`])
+      await put(`bytes/${H3}.gif`, B4)
+      const end = await send(setList(E1, H3))
+      expect(end.bytesWritten).toEqual([`bytes/${H3}.gif`])
+      expect(await read(`bytes/${H3}.gif`)).toEqual(B3)
+    })
+
     it('restores the files of an earlier list after a rewind', async () => {
       await start({
         list: [H1, H2],
@@ -386,6 +474,49 @@ describe('the storage subsystem and the byte files', () => {
     })
   })
 
+  describe('A failed write of a byte file stops the job', () => {
+    it.each([
+      ['a byte file', `bytes/${H3}.gif`, { 'bytes/.gitattributes': GITATTRIBUTES }],
+      ['bytes/.gitattributes', 'bytes/.gitattributes', {}],
+    ])('does not write state.json after a failed write of %s', async (_what, target, files) => {
+      await start({ files })
+      await addBytes(B3)
+      const state = await read('state.json')
+      failRename(target)
+      const end = await send(setList(E1, H3))
+      expect(lines).toContain(`wishem: cannot write ${target}: disk full`)
+      expect(end.bytesWritten).toEqual([])
+      expect(await exists(`bytes/${H3}.gif`)).toBe(false)
+      expect(await read('state.json')).toEqual(state)
+    })
+
+    it('removes no byte file after a failed write in a job that does not write state.json', async () => {
+      await start({
+        watch: false,
+        list: [H3],
+        files: { [`bytes/${H4}.gif`]: B4, 'bytes/.gitattributes': GITATTRIBUTES },
+        hidden: [B3],
+      })
+      failRename(`bytes/${H3}.gif`)
+      const first = nextWrite()
+      storage.watch()
+      expect((await first).bytesRemoved).toEqual([])
+      expect(await exists(`bytes/${H4}.gif`)).toBe(true)
+    })
+  })
+
+  describe('A failed removal of a byte file does not stop the job', () => {
+    it('prints a line, and removes the next byte file', async () => {
+      const [folderHash, fileHash] = [H3, H4].sort()
+      const first = await start({
+        files: { [`bytes/${folderHash}.gif/keep`]: 'x', [`bytes/${fileHash}.gif`]: 'y' },
+      })
+      expect(lines.some((line) => line.startsWith(`wishem: cannot remove bytes/${folderHash}.gif: `))).toBe(true)
+      expect(first?.bytesRemoved).toEqual([`bytes/${fileHash}.gif`])
+      expect(await exists(`bytes/${fileHash}.gif`)).toBe(false)
+    })
+  })
+
   describe('The first write job removes the temporary files', () => {
     it('removes a temporary file of a stopped write', async () => {
       const first = await start({
@@ -408,7 +539,7 @@ describe('the storage subsystem and the byte files', () => {
       await start({ hidden: [B3] })
       await addBytes(B3)
       expect(part()[H4]).toBeUndefined()
-      await client.submit(bytesInputs.add({ hash: H4, ...describeBytes(B4) }))
+      await send(bytesInputs.add({ hash: H4, ...describeBytes(B4) }))
       await send(setList(E1, H4, H3))
       await send(inputs.setField({ component: cid(E1, CT_LBL), field: FLD_TITLE, value: 'Other' }))
       const line = `wishem: the hidden store has no bytes for ${H4}, so its byte file is not written`
@@ -420,7 +551,7 @@ describe('the storage subsystem and the byte files', () => {
   })
 
   describe('The first write job writes the missing byte files', () => {
-    it('writes the files of a project with the bytes only in the hidden store, and not state.json', async () => {
+    it('writes the files of a project with the bytes only in the hidden store, and no asset file', async () => {
       const first = await start({ list: [H3], value: H4, hidden: [B3, B4] })
       expect([...(first?.bytesWritten ?? [])].sort()).toEqual([`bytes/${H3}.gif`, `bytes/${H4}.gif`].sort())
       expect(await read(`bytes/${H3}.gif`)).toEqual(B3)
@@ -470,6 +601,13 @@ describe('the storage subsystem and the byte files', () => {
       expect(await read(`bytes/${H1}.png`)).toEqual(B1)
       expect(lines).toContain(`warning bytes/${H1}.png`)
     })
+
+    it('writes to the listed file of the hash, also with an extension of another media type', async () => {
+      const first = await start({ value: H1, files: { [`bytes/${H1}.bin`]: B2 }, hidden: [B1] })
+      expect(first?.bytesWritten).toEqual([`bytes/${H1}.bin`])
+      expect(await names('bytes')).toEqual(['.gitattributes', `${H1}.bin`])
+      expect(await read(`bytes/${H1}.bin`)).toEqual(B1)
+    })
   })
 
   describe('The byte files keep their bytes in git', () => {
@@ -477,18 +615,16 @@ describe('the storage subsystem and the byte files', () => {
       await start()
       await addBytes(B3)
       const order: string[] = []
-      const watcher = setInterval(() => {
-        for (const name of ['.gitattributes', `${H3}.gif`]) {
-          if (existsSync(at(`bytes/${name}`)) && !order.includes(name)) {
-            order.push(name)
-          }
+      vi.mocked(rename).mockImplementation(async (from, to) => {
+        await actualFs.rename(from, to)
+        const name = path.relative(folder, String(to))
+        if (name.startsWith('bytes/')) {
+          order.push(name)
         }
-      }, 0)
+      })
       await send(setList(E1, H3))
-      clearInterval(watcher)
+      expect(order).toEqual(['bytes/.gitattributes', `bytes/${H3}.gif`])
       expect(await read('bytes/.gitattributes')).toEqual(new TextEncoder().encode(GITATTRIBUTES))
-      expect(order[0] ?? '.gitattributes').toBe('.gitattributes')
-      expect(await exists(`bytes/${H3}.gif`)).toBe(true)
     })
 
     it('writes bytes/.gitattributes for an existing project with byte files', async () => {
@@ -522,7 +658,7 @@ describe('the storage subsystem and the byte files', () => {
         HOME: folder,
       }
       const git = (cwd: string, ...args: string[]) =>
-        execFileSync(
+        promisify(execFile)(
           'git',
           [
             '-c',
@@ -537,27 +673,42 @@ describe('the storage subsystem and the byte files', () => {
             'core.autocrlf=true',
             ...args,
           ],
-          { cwd, env, stdio: 'pipe' },
+          { cwd, env, timeout: GIT_LIMIT_MS, killSignal: 'SIGKILL' },
         )
-      git(folder, 'init', '-q')
+      await git(folder, 'init', '-q')
       await writeFile(at('.gitignore'), '.wishem/\nclone/\n')
-      git(folder, 'add', '.')
-      git(folder, 'commit', '-q', '-m', 'project')
-      git(folder, 'clone', '-q', folder, clone)
+      await git(folder, 'add', '.')
+      await git(folder, 'commit', '-q', '-m', 'project')
+      await git(folder, 'clone', '-q', folder, clone)
       expect(await read(`clone/bytes/${H5}.svg`)).toEqual(B5)
+      // An all-CRLF file survives the clone with no `-text`, so the test also reads the blob.
+      const blob = await git(folder, 'cat-file', 'blob', `HEAD:bytes/${H5}.svg`)
+      expect(blob.stdout).toBe(new TextDecoder().decode(B5))
     })
   })
 
   describe('The storage subsystem does not watch the byte files', () => {
-    it('sends no input for the write of a byte file or for a file that a person adds', async () => {
-      await start()
-      await addBytes(B3)
-      await send(setList(E1, H3))
-      const count = filesInputs().length
-      await put('bytes/notes.txt', 'hand')
-      await new Promise((resolve) => setTimeout(resolve, 400))
-      expect(filesInputs()).toHaveLength(count)
-      expect(lines.filter((line) => line.includes('wishem: warning'))).toEqual([])
+    it('starts no read of state.json for an event of the name bytes', async () => {
+      const listeners = new Map<string, (event: string, name: string) => void>()
+      vi.mocked(watch).mockImplementation(((target: string, _options: unknown, listener: () => void) => {
+        listeners.set(target, listener)
+        return Object.assign(new EventEmitter(), { close: () => undefined })
+      }) as unknown as typeof watch)
+      await start({ watch: false })
+      const ready = nextIdle(() => reads() === 1)
+      storage.watch()
+      await ready
+
+      const settled = nextIdle()
+      vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+      listeners.get(folder)?.('rename', 'bytes')
+      vi.advanceTimersByTime(LIMIT_MS)
+      listeners.get(folder)?.('change', 'state.json')
+      vi.advanceTimersByTime(LIMIT_MS)
+      vi.useRealTimers()
+      await settled
+
+      expect(reads()).toBe(2)
     })
   })
 
@@ -572,8 +723,9 @@ describe('the storage subsystem and the byte files', () => {
         components: [title(E1, 'Hi'), steps(E1, H4)],
       }
       await put('.state.json.part', JSON.stringify({ entities: [entity] }))
+      const replaced = applied('store/replace-model')
       await rename(at('.state.json.part'), at('state.json'))
-      await until(() => filesInputs().length >= 2, 'inputs of the read')
+      await replaced
       expect(filesInputs().map((input) => input.type)).toEqual(['bytes/add', 'store/replace-model'])
       expect(filesInputs()[0].payload).toMatchObject({ hash: H4, mediaType: 'image/gif' })
       expect(await read(`.wishem/blobs/${H4}`)).toEqual(B4)
@@ -583,8 +735,9 @@ describe('the storage subsystem and the byte files', () => {
   describe('A storage subsystem with no byte index keeps no bytes', () => {
     it('writes no byte file', async () => {
       await start({ byteIndex: false, watch: false, list: [H3], hidden: [B3] })
+      const settled = nextIdle(() => reads() >= 1)
       storage.watch()
-      await new Promise((resolve) => setTimeout(resolve, 400))
+      await settled
       expect(await exists('bytes')).toBe(false)
       expect(await exists('assets')).toBe(false)
       expect(writes).toEqual([])
