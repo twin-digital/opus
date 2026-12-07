@@ -601,6 +601,69 @@ describe('connectLink', () => {
     })
   })
 
+  describe('the handshake limit', () => {
+    it('closes a socket that never opens after 10 s, and connects again', async () => {
+      env.plan = ['manual']
+      connect()
+      await flush(9999)
+      expect(env.sockets).toHaveLength(1)
+      expect(env.last().closeCalls).toBe(0)
+      await flush(1)
+      expect(env.sockets[0]?.closeCalls).toBe(1)
+      expect(downs).toBe(1)
+      await flush(500)
+      expect(env.sockets).toHaveLength(2)
+      await waitForLinks(1)
+    })
+
+    it('closes a socket that opens but gets no welcome after 10 s, and connects again', async () => {
+      env.plan = ['manual']
+      connect()
+      const first = env.last()
+      first.held = true
+      first.open()
+      await flush(9999)
+      expect(first.closeCalls).toBe(0)
+      await flush(1)
+      expect(first.closeCalls).toBe(1)
+      expect(downs).toBe(1)
+      await flush(500)
+      expect(env.sockets).toHaveLength(2)
+      await waitForLinks(1)
+    })
+
+    it('uses the limit of the options', async () => {
+      env.plan = ['manual']
+      connect({ handshakeMs: 200 })
+      await flush(200)
+      expect(env.sockets[0]?.closeCalls).toBe(1)
+    })
+
+    it('does not close a socket whose welcome comes in time', async () => {
+      connect()
+      await waitForLinks(1)
+      await flush(20_000)
+      expect(env.sockets).toHaveLength(1)
+      expect(env.last().closeCalls).toBe(0)
+    })
+
+    it('closes a link whose welcome comes after the limit, and calls no onLink for it', async () => {
+      env.plan = ['manual']
+      connect()
+      const first = env.last()
+      first.held = true
+      first.open()
+      await flush(10_000)
+      first.lazy = true
+      first.release()
+      await flush(1)
+      expect(links).toHaveLength(0)
+      await flush(500)
+      await waitForLinks(1)
+      expect(env.sockets).toHaveLength(2)
+    })
+  })
+
   describe('close', () => {
     it('closes the link and calls no onDown', async () => {
       const client = connect()

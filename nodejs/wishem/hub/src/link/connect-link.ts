@@ -35,6 +35,8 @@ export interface ConnectLinkOptions {
   firstDelayMs?: number
   /** Default 5000. */
   maxDelayMs?: number
+  /** The longest time for the open of the socket and the `welcome`. After it, the client closes the socket and tries again. Default 10000. */
+  handshakeMs?: number
 }
 
 export interface LinkClient {
@@ -57,6 +59,7 @@ export const connectLink = (options: ConnectLinkOptions): LinkClient => {
     onError,
     firstDelayMs = 500,
     maxDelayMs = 5000,
+    handshakeMs = 10_000,
   } = options
   if (subsystems.length === 0) {
     throw new Error('The list of subsystems is empty.')
@@ -109,14 +112,38 @@ export const connectLink = (options: ConnectLinkOptions): LinkClient => {
     try {
       const current = createSocket(url)
       socket = current
-      const channel = await webSocketChannel(current)
-      if (isClosed()) {
-        channel.close()
-        return
+      const stalled = { value: false }
+      const isStalled = () => stalled.value
+      let handle: unknown
+      const limit = new Promise<never>((_resolve, reject) => {
+        handle = setTimeout(() => {
+          stalled.value = true
+          current.close()
+          reject(new Error('The link handshake did not end in time.'))
+        }, handshakeMs)
+      })
+      const handshake = async () => {
+        const channel = await webSocketChannel(current)
+        if (isClosed() || isStalled()) {
+          channel.close()
+          return undefined
+        }
+        const opened = await openLink(channel, attempted, { onError: report, url })
+        if (isClosed() || isStalled()) {
+          opened.close()
+          return undefined
+        }
+        return opened
       }
-      const next = await openLink(channel, attempted, { onError: report, url })
-      if (isClosed()) {
-        next.close()
+      const pending = handshake()
+      pending.catch(() => undefined)
+      let next: RemoteLink | undefined
+      try {
+        next = await Promise.race([pending, limit])
+      } finally {
+        clearTimeout(handle)
+      }
+      if (next === undefined) {
         return
       }
       const ports = attempted.map(({ id }) => next.ports[id])
