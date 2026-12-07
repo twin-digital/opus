@@ -72,7 +72,9 @@ These GitHub milestones hold the first platform work that the game needs. They a
 | `[WSH] Player input` ([#1445](https://github.com/twin-digital/opus/issues/1445))    | The keys and the controller of the player are values that a script reads.          |
 | `Wishem: Sound and music` ([#488](https://github.com/twin-digital/opus/issues/488)) | A game plays music and sound effects from files that the designer imports.         |
 
-The order of the first issues is **Agreed**:
+The GitHub milestone `[WSH] Sneak Quest` ([#1451](https://github.com/twin-digital/opus/issues/1451)) holds the slices of the game. Each slice is built by wishes in the repository of the game, and each problem that a slice finds becomes an issue of a platform milestone.
+
+The order of the first platform issues is **Agreed**:
 
 1. The agent runs a play-test of the product ([#1439](https://github.com/twin-digital/opus/issues/1439)).
 2. The link sends only what changed in a part ([#1447](https://github.com/twin-digital/opus/issues/1447)).
