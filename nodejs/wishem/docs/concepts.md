@@ -153,7 +153,7 @@ The writes of one input apply in the order in which the handlers run. In one res
 
 A write through a reference that is not valid is an error of the handler: the field has no value, no component has the ID, or the target does not meet the requirement. In a product construct, the error is a fault with `reference`, the name of the prop. The scripts port pauses the time.
 
-In the workbench construct, the hub refuses the input. The problem is `The script <name> cannot write through the reference "<prop>" of the component <ID>: <reason>.`, with the path `["through", <ID>, <prop>]`. The workbench shows the error on the component. The refusal applies to a hand edit, `update/send`, `update/resume`, and `update/reload`. The last model stays.
+In the workbench construct, the hub refuses the input. The problem is `The script <name> cannot write through the reference "<prop>" of the component <ID>: <reason>.`, with the path `["through", <ID>, <prop>]`. The workbench shows the error on the component. The refusal applies to a hand edit, `update/send`, `update/resume`, and `update/reload`. The last model stays. A task result is not refused: the task fails and no write applies.
 
 The exception: `update/start` of the workbench gives a fault with `reference`, and no refusal. The owner accepted this exception in #934 (option A). The page cannot continue from a refused start, and the callout `Script error` with `Resume` can continue from a fault.
 

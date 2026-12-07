@@ -1,7 +1,7 @@
 // @vitest-environment node
 // Runs steps 1 to 6 of the test guide of the change 1264-task-chains with real processes and the in-process fake service.
 // The clicks and the panel edits are link inputs, because the test has no browser.
-// Limits: each start 30 s (expected 8 s), each of 5 task waits 10 s (2 s), each stop 10 s (1 s).
+// Limits: each start 25 s (expected 8 s), the link 10 s, each of 12 task or state waits 8 s (2 s), each stop wait 5 s (1 s). Sum 201 s, test timeout 240 s.
 import { spawn, type ChildProcess } from 'node:child_process'
 import { cpSync, mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'

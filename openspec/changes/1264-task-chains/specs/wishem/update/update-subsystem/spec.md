@@ -30,3 +30,32 @@ When an input other than `time/advance` changes a field of a started, enabled co
 
 - **WHEN** the task result of `Generator` writes `image` through `target`, and the target has a script with a handler of `changed` that maps `image`
 - **THEN** the handler of `changed` of the target runs in the input of the task result, with the event `{ type: 'changed', props: ['image'] }`
+
+### Requirement: The update subsystem can refuse an input for a write through a reference that is not valid
+
+With the mode `refuse`, an error of a write through a reference SHALL refuse the input with one problem: `The script <name> cannot write through the reference "<prop>" of the component <ID>: <reason>.`, with the path `["through", <ID>, <prop>]`. This SHALL apply to each input, also `update/reload`, `update/send`, and `update/resume`. For `tasks/result`, the error SHALL fail the task with no write (see `wishem/update/tasks`). For `update/start`, the error SHALL be a fault with `reference`, as in the default mode.
+
+#### Scenario: A refused change
+
+- **WHEN** the mode is `refuse`, the target of `target` is gone, and an input `store/set-field` makes the handler of `changed` of `Generator` write through `target`
+- **THEN** the hub refuses the input with the reason `invalid` and the problem, records nothing, and no part changes
+
+#### Scenario: The start
+
+- **WHEN** the mode is `refuse`, the target of `target` is gone, and the handler of `start` of `Generator` writes through `target`
+- **THEN** the hub accepts `update/start`, and the part `update` holds the fault with `reference: 'target'`
+
+#### Scenario: A reload
+
+- **WHEN** the mode is `refuse`, the target of `target` is gone, and an input `update/reload` gives a version whose handler of `reload` of `Generator` writes through `target`
+- **THEN** the hub refuses `update/reload` with the reason `invalid` and the problem, records nothing, and `version` and `digest` of the part `update` keep their values
+
+#### Scenario: A resume
+
+- **WHEN** the mode is `refuse`, the part `update` holds a fault, `missed` holds `changed` of `prompt` for `Generator`, the target of `target` is gone, and an input `update/resume` comes
+- **THEN** the hub refuses `update/resume` with the problem, and the part `update` keeps the fault
+
+#### Scenario: A different fault
+
+- **WHEN** the mode is `refuse`, and a handler of `changed` throws `Error('boom')`
+- **THEN** the hub accepts the input, and the part `update` holds the fault, as in the default mode

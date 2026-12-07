@@ -293,7 +293,7 @@ Use it as the option `onStart` of `startConstruct`, with `wrapStore: (store) => 
 
 A handler of a workbench script can write through a reference into the product (`{ through: { target: { image: hash } } }`). The write has `store: 'product'`. It changes the part `product` in the input of its event, and the wrapped store of the product (`createWritesStore(product, { owner: 'store', inputs: host.update.inputs })`) applies it. A write of a hash that `product-bytes` does not hold is a fault of the handler. The call carries the whole model of the product, so a script reads the product model only through `ref`. The lookups of the context read the model of the store.
 
-A write through a reference that is not valid refuses the input with `InputRefusedError`. The problem has the path `["through", <component ID of the script>, <prop>]`. The proxy calls each `onRefused` listener with the input and the problems before it throws. An error in `update/start` is a fault with `reference` and not a refusal.
+A write through a reference that is not valid refuses the input with `InputRefusedError`. The problem has the path `["through", <component ID of the script>, <prop>]`. The proxy calls each `onRefused` listener with the input and the problems before it throws. A `tasks/result` is not refused: the task fails and no write applies. An error in `update/start` is a fault with `reference` and not a refusal.
 
 The terminal lines:
 

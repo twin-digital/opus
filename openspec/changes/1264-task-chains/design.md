@@ -188,14 +188,15 @@ No data migration. A record of #949 has no `path` in `tasks/result`; the entry g
 
 ## Package Impact
 
-| Package                            | Published or private | Bump  | Why                                                                                 |
-| ---------------------------------- | -------------------- | ----- | ----------------------------------------------------------------------------------- |
-| `@thrashplay/wishem-core`          | private              | minor | the cycle warning, `describeComponentCycle`                                         |
-| `@thrashplay/wishem-update`        | private              | minor | `changed` from a task result, the path, the pending mark, the refusal of a cycle    |
-| `@thrashplay/wishem-agent`         | private              | patch | `guide/script-api.md`: a write through a reference in a task result sends `changed` |
-| `@thrashplay/wishem-workbench-app` | private              | none  | a test and a fixture only                                                           |
+| Package                                | Published or private | Bump  | Why                                                                                 |
+| -------------------------------------- | -------------------- | ----- | ----------------------------------------------------------------------------------- |
+| `@thrashplay/wishem-core`              | private              | minor | the cycle warning, `describeComponentCycle`                                         |
+| `@thrashplay/wishem-update`            | private              | minor | `changed` from a task result, the path, the pending mark, the refusal of a cycle    |
+| `@thrashplay/wishem-agent`             | private              | patch | `guide/script-api.md`: a write through a reference in a task result sends `changed` |
+| `@thrashplay/wishem-construct-manager` | private              | patch | the field `cycle` of the task outcome of the proxy                                  |
+| `@thrashplay/wishem-workbench-app`     | private              | none  | a test and a fixture only                                                           |
 
-No published package changes. The dependents of `core` and `update` change no code. The architecture document does not change.
+No published package changes. The dependents of these packages get a patch bump through a dependents changeset. The architecture document does not change.
 
 ## The test guide
 
@@ -205,8 +206,8 @@ The expected results are the results after the change. The fixture `workbench-ap
 - `changed: task(...)`: returns nothing when `event.props` has no `round`; otherwise `{ seen: round }` and, when `next` has a value, `through: { next: { round: round + 1 } }`.
 - A React view with a button that calls `wishem.send('generate')`, and the fields `round` and `seen`.
 
-1. Run `WISHEM_FAKE_IMAGE_KEY=test-key pnpm --filter @thrashplay/wishem-fake-image-service exec wishem-fake-image-service --log /tmp/fake.log`. It prints `fake-image-service: listening at http://127.0.0.1:<port>`.
-2. Copy the fixture to `/tmp/chains`. Run `node nodejs/wishem/workbench-app/scripts/start.ts --model /tmp/chains/model --scripts /tmp/chains/scripts --views /tmp/chains/views`. Open the page. Set `service` of `A` to the URL of step 1.
+1. Run `WISHEM_FAKE_IMAGE_KEY=test-key pnpm --filter @thrashplay/wishem-workbench-app exec wishem-fake-image-service --log /tmp/fake.log`. It prints `fake-image-service: listening at http://127.0.0.1:<port>`. The URL of the service is `http://127.0.0.1:<port>/v2/create-image-pixen`.
+2. Copy the fixture to `/tmp/chains`. Run `node nodejs/wishem/workbench-app/scripts/start.ts --model /tmp/chains/model --scripts /tmp/chains/scripts --views /tmp/chains/views`. Open the page. Set `service` of `A` to the URL of the service of step 1. The terminal shows `the task changed of <A> started` and `... ended` (no `round` in the event, no write).
 3. Click `generate` of `A`. The terminal shows `the task generate of <A> started`, `... ended`, then `the task changed of <B> started` and `... ended`. `round` of `A` and of `B` is `1`, `seen` of `B` is `1`, and `/tmp/fake.log` has one line.
 4. Set `next` of `B` to `A` in the panel. The terminal shows `the task changed of <B> started` and `... ended` (no `round` in the event, no write). The terminal also shows the cycle warning `wishem: warning in state.json: ...` after the change that sets `next` of `B` (the test does not check in which step), because the storage subsystem prints the warnings after each change of the folder.
 5. Click `generate` of `A`. The terminal shows `the task changed of <B> failed: The write through the reference "next" enters a cycle: <A> -> <B> -> <A>.` `round` of `A` and of `B` is `2`, `seen` of `B` stays `1`, and `fault` of the part `update` is `null`. If the terminal did not show the cycle warning in step 4, it shows it now.
