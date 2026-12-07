@@ -13,3 +13,12 @@ Deviation: the brief of the lead gives Tasks 1 to 5; `sublead.md` ends a sublead
 - Merge of origin/main 51ad81af (#1366, flow-scripts only): no conflict; construct-manager tests pass. T2 implementer started, base 646babb1.
 - Stop (Docker host restart) during the T2 implementer. Resume point: Task 2 from base 646babb1; check the worktree for uncommitted T2 work and .superpowers/T2-implementer.txt before a new start.
 - T2 implementer done after the stop: e523e307 (DONE_WITH_CONCERNS, see .superpowers/T2-implementer.txt). Resume point: the T2 review, base 646babb1, head e523e307.
+
+Sublead apply 2 (2026-12-07). Node.js 26.13.1 only (Node.js 24 is not installed). Merge of `origin/main` 0a005204 (d7e2d382): no conflict; construct-manager tests pass (993).
+
+- T2 review (646babb1..e523e307): T2-I1 to I3, T2-M1 to M8.
+- T2 fix round 1: 185ec237. Re-review: T2-I2, I3, M1, M3 to M8 fixed; new T2-M9.
+- Task 2: complete except T2-I1, T2-M2, and T2-M9 (escalated; see triage.md).
+- Stop: T2-I1 needs a design choice. D5 does not cover the 500 character cut of `safeText` (`scripts/src/script-errors.ts`) in the task process, which runs before the mask. Options: mask in the task process before the cut, or mask in the parent a prefix of a form before the `...` of a cut line.
+- Open design texts (D5 does not name them): "The put message is not valid. The put is refused.", the same for a get, and `SECRET_GUARD_FAILED` when the guard cannot take the values.
+- Resume point: the decision of the lead on T2-I1 (and M2, M9), its fix and re-review, then Task 3.
