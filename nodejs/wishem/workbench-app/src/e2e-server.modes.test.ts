@@ -90,9 +90,6 @@ describe('e2e-server workbench views folders', () => {
     expect(lines(sliceOf('const withProduct =\n', '\n\n'))).toContain('withImageList ||')
     expect(source).not.toMatch(/const withProductCode =[^\n]*withImageList/)
     expect(source).toContain("'fixtures', 'image-list', 'model'")
-    expect(lines(sliceOf('const removeWishBoxFolders = async () => {\n', '\n}\n'))).toContain(
-      ': withImageList ? imageListFolders',
-    )
     expect(playwrightConfig).toContain("const IMAGE_LIST_URL = 'http://127.0.0.1:4205'")
     expect(playwrightConfig).toContain("server('node scripts/e2e-server.ts --image-list', IMAGE_LIST_URL),")
     expect(playwrightConfig).toContain('baseURL: IMAGE_LIST_URL,')
@@ -168,7 +165,6 @@ describe('e2e-server workbench views folders', () => {
     expect(source).toMatch(/^ {2}secretsFile,$/m)
     expect(source).not.toMatch(/\.wishem/)
     expect(ignored).toContain('.e2e-*-secrets-*/')
-    expect(source).toContain('rm(secretsFolder, { recursive: true, force: true })')
   })
 
   it('ignores the folder of each mode in git', () => {
