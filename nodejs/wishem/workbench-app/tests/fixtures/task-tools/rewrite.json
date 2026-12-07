@@ -1,0 +1,27 @@
+[
+  {
+    "tool": "writeScript",
+    "arguments": {
+      "target": "workbench",
+      "name": "Keyed",
+      "code": "import type { Script } from '@thrashplay/wishem-scripts'\n\ninterface Props {\n  readonly note: string | undefined\n}\n\nconst script: Script<Props> = {\n  start: () => ({ note: 'again' }),\n}\n\nexport default script\n",
+      "sidecar": {
+        "componentType": "<KEYED>"
+      },
+      "wish": "The component keeps a note."
+    }
+  },
+  {
+    "tool": "writeScript",
+    "arguments": {
+      "target": "workbench",
+      "name": "Keyed",
+      "code": "import type { Script } from '@thrashplay/wishem-scripts'\n\ninterface Props {\n  readonly note: string | undefined\n}\n\nconst script: Script<Props> = {\n  start: () => ({ note: 'again' }),\n}\n\nexport default script\n",
+      "sidecar": {
+        "componentType": "<KEYED>",
+        "secrets": []
+      },
+      "wish": "The component keeps a note."
+    }
+  }
+]
