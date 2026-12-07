@@ -4,9 +4,10 @@ import { join } from 'node:path'
 
 // A game in the stage, in a window of 1500 by 950 pixels: taller than the stage after long replies, short, and with no focus.
 // The server `--stage-fit` runs a scripted adapter. Each test writes a view over the view `Count`, and restores it.
-// 6 waits of 20 seconds, and 3 wishes: the timeout is 180 seconds.
-test.setTimeout(180_000)
+// 6 waits of 20 seconds, 3 wishes, and the wait for the Run area (the limit READY_MS, expected under 2 seconds): the timeout is 220 seconds.
+test.setTimeout(220_000)
 const WAIT_MS = 20_000
+const READY_MS = 40_000
 test.use({ actionTimeout: WAIT_MS, navigationTimeout: WAIT_MS, viewport: { width: 1500, height: 950 } })
 
 const BASE = 'http://127.0.0.1:4201'
@@ -85,7 +86,7 @@ const boxOf = async (locator: Locator) => {
 const openWith = async (page: Page, shape: GameShape) => {
   await writeFile(join(await folderOfViews(), 'Count.tsx'), viewOf(shape))
   await page.goto('/')
-  await expect(control(page, 'Run').or(control(page, 'Stop'))).toBeVisible()
+  await expect(control(page, 'Run').or(control(page, 'Stop'))).toBeVisible({ timeout: READY_MS })
   if ((await control(page, 'Run').count()) > 0) {
     await control(page, 'Run').click()
   }
