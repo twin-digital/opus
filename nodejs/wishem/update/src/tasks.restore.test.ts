@@ -127,6 +127,20 @@ describe('the input tasks/restore', () => {
     expect(o.tasks()[C1]).toEqual({ ...before, made: { fields: [PROMPT], hash: BLUE }, outOfDate: true })
   })
 
+  it('sets script from the event of a later mark and keeps made and outOfDate', async () => {
+    const o = open()
+    await o.restore({ [C1]: { fields: [PROMPT], hash: BLUE } })
+    expect(o.tasks()[C1]).toMatchObject({ script: '', made: { hash: BLUE }, outOfDate: true })
+    await o.input.submit({ type: UPDATE_START })
+    await o.input.submit({ type: UPDATE_SEND, payload: { component: C1, name: 'generate' } })
+    expect(o.tasks()[C1]).toMatchObject({
+      script: 'Generator',
+      status: 'working',
+      made: { fields: [PROMPT], hash: BLUE },
+      outOfDate: true,
+    })
+  })
+
   it('makes an entry for each fact of a component in the store', async () => {
     const o = open()
     await o.restore({

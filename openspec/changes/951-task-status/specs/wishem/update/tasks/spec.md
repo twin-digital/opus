@@ -133,7 +133,7 @@ The model subsystem `tasks` SHALL apply `tasks/restore` with `{ facts }`, a map 
 #### Scenario: A restore at the start
 
 - **WHEN** the part `tasks` is empty, the store holds `C`, and `task-storage` sends `tasks/restore` with a fact for `C` whose hash differs from the current values
-- **THEN** the entry of `C` is `idle`, `event` is `null`, `script` is the name of the script of the type of `C` (or an empty text), `made` is the fact, and `outOfDate` is `true`
+- **THEN** the entry of `C` is `idle`, `event` is `null`, `script` is an empty text (a later mark sets it from the script of its event), `made` is the fact, and `outOfDate` is `true`
 
 #### Scenario: A restore from another subsystem of the hub
 
