@@ -16,7 +16,7 @@ import {
   type InstallResult,
 } from './pnpm.js'
 import { startRegistry, type Registry } from '../../tests/local-registry.ts'
-import { isRunning, untilGone } from './process-gone-support.js'
+import { isRunning, killTrees, untilGone } from './process-gone-support.js'
 import { WORKSPACE_FILES, writeWorkspace } from './workspace.js'
 
 const spawned = vi.hoisted((): { children: ChildProcess[]; failSpawn: boolean } => ({ children: [], failSpawn: false }))
@@ -51,16 +51,9 @@ const servers: Server[] = []
 const holdPids: number[] = []
 
 afterEach(async () => {
-  for (const child of spawned.children.splice(0)) {
-    child.kill('SIGKILL')
-  }
-  for (const pid of holdPids.splice(0)) {
-    try {
-      process.kill(pid, 'SIGKILL')
-    } catch {
-      // The process has ended.
-    }
-  }
+  // A child that ended has no tree, and its pid can belong to a different process.
+  const children = spawned.children.splice(0).filter((child) => child.exitCode === null && child.signalCode === null)
+  await killTrees([...children.flatMap((child) => child.pid ?? []), ...holdPids.splice(0)])
   for (const server of servers.splice(0)) {
     server.close()
   }
@@ -722,6 +715,19 @@ describe('viewPackage', { timeout: 60_000 }, () => {
   it('gives young for a tag that points to a version that is too young', async () => {
     await serve(['mixed/old', 'mixed/young'])
     expect(await view('mixed', 'latest')).toMatchObject({ ok: false, young: true })
+  })
+
+  it('counts a version that the time map does not name as old', async () => {
+    await fakePnpm(
+      [
+        "const time = { '1.0.0': '2020-01-01T00:00:00.000Z' }",
+        "const asked = process.argv[3].split('@')[1]",
+        "const version = asked === '1.0.0' ? asked : '1.1.0'",
+        "console.log(JSON.stringify({ version, versions: ['1.0.0', '1.1.0'], time }))",
+        '',
+      ].join('\n'),
+    )
+    expect(await view('any', '^1.0.0')).toMatchObject({ ok: true, version: '1.1.0' })
   })
 
   it('gives a null size for a version that has no unpacked size', async () => {
