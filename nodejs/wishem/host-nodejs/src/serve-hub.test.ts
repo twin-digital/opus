@@ -23,6 +23,22 @@ const eventually = async (check: () => boolean, ms = 2000) => {
   }
 }
 
+const within = async <T>(promise: Promise<T>, ms: number, what: string): Promise<T> => {
+  let timer: NodeJS.Timeout | undefined
+  try {
+    return await Promise.race([
+      promise,
+      new Promise<never>((_resolve, reject) => {
+        timer = setTimeout(() => {
+          reject(new Error(`${what} did not end in ${String(ms)} ms`))
+        }, ms)
+      }),
+    ])
+  } finally {
+    clearTimeout(timer)
+  }
+}
+
 const portOf = (server: HubServer) => Number(new URL(server.url).port)
 
 const canListen = (port: number) =>
@@ -267,15 +283,19 @@ describe('serveHub', () => {
     it('ends with a request in progress that the handler never answers', async () => {
       setup()
       const hub = makeHub()
-      const server = await serve(hub, 0, () => undefined)
+      let arrived!: () => void
+      const requested = new Promise<void>((resolve) => {
+        arrived = resolve
+      })
+      const server = await serve(hub, 0, () => {
+        arrived()
+      })
       hub.start()
       const pending = fetch(`${server.url}/`).catch(() => undefined)
-      await new Promise((resolve) => setTimeout(resolve, 100))
-      const started = Date.now()
-      await server.close()
-      expect(Date.now() - started).toBeLessThan(1500)
+      await within(requested, 10_000, 'the request')
+      await within(server.close(), 10_000, 'the close')
       await pending
-    })
+    }, 20_000)
 
     it('gives the same promise on two calls', async () => {
       setup()

@@ -149,11 +149,11 @@ A handler writes into the target with the key `through` of its result: `{ throug
 
 A script uses the names of the requirement and never the IDs of the fields of the target. The map `props` of `checkComponentReference` gives the field ID of each name.
 
-The writes of one input apply in the order in which the handlers run. In one result, the own props come first, and then `through`. When two writes change one field, the last write gives the value. A handler reads the writes of the handlers before it. A write through a reference sends no `changed` to its target.
+The writes of one input apply in the order in which the handlers run. In one result, the own props come first, and then `through`. When two writes change one field, the last write gives the value. A handler reads the writes of the handlers before it. A write through a reference in the result of a handler sends no `changed` to its target. A write through a reference in the result of a task sends `changed` to its target. The `changed` comes in the input of the task result. A task handler of the target gets a mark, and the mark holds the path of the chain: the path of the task result and then the target.
 
 A write through a reference that is not valid is an error of the handler: the field has no value, no component has the ID, or the target does not meet the requirement. In a product construct, the error is a fault with `reference`, the name of the prop. The scripts port pauses the time.
 
-In the workbench construct, the hub refuses the input. The problem is `The script <name> cannot write through the reference "<prop>" of the component <ID>: <reason>.`, with the path `["through", <ID>, <prop>]`. The workbench shows the error on the component. The refusal applies to a hand edit, `update/send`, `update/resume`, and `update/reload`. The last model stays.
+In the workbench construct, the hub refuses the input. The problem is `The script <name> cannot write through the reference "<prop>" of the component <ID>: <reason>.`, with the path `["through", <ID>, <prop>]`. The workbench shows the error on the component. The refusal applies to a hand edit, `update/send`, `update/resume`, and `update/reload`. The last model stays. A task result is not refused: the task fails and no write applies.
 
 The exception: `update/start` of the workbench gives a fault with `reference`, and no refusal. The owner accepted this exception in #934 (option A). The page cannot continue from a refused start, and the callout `Script error` with `Resume` can continue from a fault.
 
@@ -454,6 +454,14 @@ Decision on the time limit (question 1): the default time limit of a task is 120
 Decision on the progress (question 3): a task can report progress with a short message. Each message is the input `tasks/progress`, so the record holds it and a replay shows the same status. The runner sends the first message at once, and then at most one message in each second for each task. A new message replaces a message that waits. The runner cuts a message to 200 characters. The runner sends no message after the task ends.
 
 A task puts bytes with `bytes.put(data, mediaType)`. The data is at most 32 MiB. The put resolves after the byte index of the construct holds the entry, so the result can refer to the hash.
+
+A task result can write into the target of a `component` field with the key `through`. A write that changes a field of the target sends `changed` to the target, in the input of the task result. The task handler of the target gets a mark. Thus tasks form a chain: the result of one task starts the task of its target.
+
+Each mark has a path. The path is the list of the components of the chain, from the first task to the component of the mark. A mark that no task result made has the path of its own component. The mark of a target has the path of the task result and then the target. The runner copies the path of the entry into `tasks/result`, so the record holds the path of each result.
+
+A path holds a component one time. When a task result changes a field of a component on its own path, the input applies no write of the result. The entry of the task component becomes `failed` with the error `The write through the reference "<prop>" enters a cycle: <cycle>.` The entry of the target gets `cycle`, the path and then the target. The part `update` holds no fault. A write that sets the value that the field already holds is not a cycle. The validation of the model also gives a warning for a cycle of component references. The warning does not stop the model.
+
+When the target already has a working task, the mark of a chain waits in `pending` of its entry. The mark starts when the working task ends. A stop or an interrupt of the task removes the pending marks. Each chain has its own path, so a target can run one time for each chain that reaches it.
 
 ### Decision: interpolation in a renderer (**Agreed**)
 

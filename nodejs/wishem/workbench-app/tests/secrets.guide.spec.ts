@@ -5,13 +5,16 @@ import { readFileSync, writeFileSync } from 'node:fs'
 // Steps 2 to 8 of "The test guide" of the change 950 (secrets), with the server `--secrets` (its own secret store),
 // the axe check, and a check of both panels and of the type panel with a missing key at 320 by 720 pixels. The hand edits write the file of the store from the
 // test and then send the `focus` event. The values are fake keys.
-// The load of the page has the limit LOAD_MS (30 s, expected 5 s). Each of the fourteen waits for a state has the
-// limit STATE_MS (10 s, expected under 1 s). The sum is 30 + 14 x 10 = 170 s, and the limit of the test is 240 s. A
+// The load of the page has the limit LOAD_MS (30 s, expected 5 s). The panel Settings needs the link to the hub, and
+// the wait for it has the limit READY_MS (40 s, expected under 2 s). Each of the fourteen waits for a state has the
+// limit STATE_MS (10 s, expected under 1 s). The sum is 30 + 40 + 14 x 10 = 210 s, and the limit of the test is 240 s. A
 // check of a state that the last wait already shows has the limit NOW_MS.
 const LOAD_MS = 30_000
+const READY_MS = 40_000
 const STATE_MS = 10_000
 const NOW_MS = 2_000
 const TEST_MS = 240_000
+const SHORT_TEST_MS = 120_000
 test.describe.configure({ mode: 'serial' })
 test.use({ actionTimeout: STATE_MS, navigationTimeout: LOAD_MS })
 const expect = baseExpect.configure({ timeout: STATE_MS })
@@ -59,6 +62,12 @@ const openTypePanel = async (page: Page) => {
   await page.locator('[data-type-button]').first().click()
 }
 
+/** Opens the page and waits for the panel Settings, which draws after the link to the hub is up. */
+const openPage = async (page: Page) => {
+  await page.goto('/', { timeout: LOAD_MS })
+  await expect(settings(page).getByRole('heading', { name: 'Settings', level: 2 })).toBeVisible({ timeout: READY_MS })
+}
+
 const focusWindow = (page: Page) => page.evaluate(() => window.dispatchEvent(new Event('focus')))
 
 test('steps 2 to 8: Needs a key, the panel Settings, and the hand edits of the store', async ({ page }) => {
@@ -66,7 +75,7 @@ test('steps 2 to 8: Needs a key, the panel Settings, and the hand edits of the s
   const file = await fileOfStore()
 
   // Step 2: the panel Settings is empty, and the panel of Generator needs a key.
-  await page.goto('/', { timeout: LOAD_MS })
+  await openPage(page)
   await expect(settings(page)).toContainText('No secrets yet.') // wait 1
   await openTypePanel(page)
   await expect(secretsRow(page)).toContainText('Needs a key') // wait 2
@@ -138,11 +147,11 @@ test('steps 2 to 8: Needs a key, the panel Settings, and the hand edits of the s
 })
 
 test('both panels need no horizontal scroll at 320 by 720 pixels', async ({ page }) => {
-  test.setTimeout(60_000)
+  test.setTimeout(SHORT_TEST_MS)
   const file = await fileOfStore()
   writeFileSync(file, JSON.stringify({ version: 1, secrets: { 'fake-image': THIRD, 'retro-diffusion': SECOND } }))
   await page.setViewportSize({ width: 320, height: 720 })
-  await page.goto('/', { timeout: LOAD_MS })
+  await openPage(page)
   await settings(page).getByRole('button', { name: 'Replace fake-image' }).click()
   await now(settings(page).getByLabel('New value of fake-image', { exact: true })).toBeVisible()
   const panelBox = (await settings(page).boundingBox())!
@@ -170,11 +179,11 @@ test('both panels need no horizontal scroll at 320 by 720 pixels', async ({ page
 })
 
 test('the type panel with a missing key needs no horizontal scroll at 320 by 720 pixels', async ({ page }) => {
-  test.setTimeout(60_000)
+  test.setTimeout(SHORT_TEST_MS)
   const file = await fileOfStore()
   writeFileSync(file, JSON.stringify({ version: 1, secrets: {} }))
   await page.setViewportSize({ width: 320, height: 720 })
-  await page.goto('/', { timeout: LOAD_MS })
+  await openPage(page)
   await openTypePanel(page)
   await expect(secretsRow(page)).toContainText('Needs a key')
   const field = typePanel(page).getByLabel('Key of fake-image', { exact: true })

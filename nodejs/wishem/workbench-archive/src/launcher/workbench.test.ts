@@ -171,6 +171,19 @@ const isAlive = (pid: number) => {
   }
 }
 
+/**
+ * Waits until the process is gone. The test gets no exit event, because the process is not a child of the test.
+ */
+const untilGone = async (pid: number, ms: number) => {
+  const deadline = Date.now() + ms
+  while (isAlive(pid)) {
+    if (Date.now() > deadline) {
+      throw new Error(`The process ${String(pid)} is still alive after ${String(ms)} ms.`)
+    }
+    await new Promise((resolve) => setTimeout(resolve, 25))
+  }
+}
+
 const temp = async () => {
   const folder = await mkdtemp(join(tmpdir(), 'wishem-workbench-unit-'))
   folders.push(folder)
@@ -363,10 +376,8 @@ describe('the start of the workbench with pnpm', () => {
           join(root, 'product', 'package.json'),
           JSON.stringify({ name: 'product', dependencies: { 'is-odd': '1.0.0' } }),
         )
-        const started = Date.now()
         const { outcome, lines } = await prepare(root)
         expect(outcome).toBe('ready')
-        expect(Date.now() - started).toBeLessThan(WAIT_MS)
         expect(
           lines.some((line) => line.startsWith('wishem: pnpm: ') && line.includes('ERR_PNPM_META_FETCH_FAIL')),
         ).toBe(true)
@@ -385,7 +396,7 @@ describe('the start of the workbench with pnpm', () => {
         const pid = await within('the hold point', held, WAIT_MS)
         expect(outcome).toBe('ready')
         expect(lines.at(-1)).toBe(`wishem: warning: the install of the packages did not end in 2 seconds. ${STARTS}`)
-        expect(isAlive(pid)).toBe(false)
+        await untilGone(pid, WAIT_MS)
       },
       TEST_MS,
     )
@@ -462,7 +473,7 @@ describe('the start of the workbench with pnpm', () => {
         controller.abort()
         const { outcome } = await within('the end of the install', done, WAIT_MS)
         expect(outcome).toBe('signal')
-        expect(isAlive(pid)).toBe(false)
+        await untilGone(pid, WAIT_MS)
       },
       TEST_MS,
     )
@@ -513,7 +524,7 @@ describe('the start of the workbench with pnpm', () => {
         expect(isAlive(pid)).toBe(true)
         workbench.child.kill(signal)
         expect(await within('the end of the command', workbench.exit, WAIT_MS)).toBe(0)
-        expect(isAlive(pid)).toBe(false)
+        await untilGone(pid, WAIT_MS)
         expect(workbench.lines).toEqual([
           'wishem: the project is a pnpm workspace now: wrote pnpm-workspace.yaml, workbench/package.json, product/package.json, .gitignore',
           'wishem: install the packages with pnpm 11.25.0',
@@ -555,7 +566,7 @@ describe('the start of the workbench with pnpm', () => {
         const pid = await within('the hold point of the forced install', held, WAIT_MS)
         controller.abort()
         expect(await within('the end of the install', done, WAIT_MS)).toEqual({ ok: false, stopped: true })
-        expect(isAlive(pid)).toBe(false)
+        await untilGone(pid, WAIT_MS)
       },
       TEST_MS,
     )

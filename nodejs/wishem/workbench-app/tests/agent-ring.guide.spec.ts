@@ -9,8 +9,10 @@ import { FETCH_MS, WAIT_MS, until, within } from './bytes-support.js'
 // Steps 3 and 4 of "The test guide" of the change 901: the stage draws the SVG ring and, after a rewind, the PNG ring.
 // The server `--agent-ring` sends the calls of `fixtures/asset-calls.json` after its start. The expected time of a wait is less than 1 second.
 // Each wait has its own limit of WAIT_MS (10 seconds) or FETCH_MS (5 seconds). The test has 5 waits of the link and the route (30 seconds),
-// 18 waits of the page (180 seconds), and 6 waits of the files (60 seconds), so the limit of the test is 300 seconds.
-test.setTimeout(300_000)
+// 18 waits of the page (180 seconds), and 6 waits of the files (60 seconds). The panel Run needs the link to the hub, and
+// the wait for it has the limit READY_MS (40 seconds, expected under 2 seconds). The sum is 310 seconds, so the limit of the test is 360 seconds.
+test.setTimeout(360_000)
+const READY_MS = 40_000
 
 const BASE = 'http://127.0.0.1:4196'
 const LINK = 'ws://127.0.0.1:4196/link'
@@ -120,6 +122,7 @@ test('steps 3 and 4: the stage draws the SVG ring, and a rewind gives the PNG ri
   try {
     // Step 3: run and pause. The stage draws the SVG ring (call 10).
     await page.goto('/', { timeout: WAIT_MS })
+    await expect(control(page, 'Run')).toBeVisible({ timeout: READY_MS })
     await runAndPause(page)
     await expectRing(page, ring.svg)
     expect(assetHash(port)).toBe(ring.svg)

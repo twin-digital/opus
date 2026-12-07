@@ -133,7 +133,13 @@ describe('made of a successful result', () => {
     const o = open()
     const seq = await o.begin()
     expect((await o.result(seq, { result: { image: H2 } })).ok).toBe(true)
-    expect(o.part().taskResult).toEqual({ seq, component: C1, error: null, made: { fields: FIELDS, hash: RED } })
+    expect(o.part().taskResult).toEqual({
+      seq,
+      component: C1,
+      error: null,
+      cycle: null,
+      made: { fields: FIELDS, hash: RED },
+    })
     expect(o.tasks()[C1]).toMatchObject({
       status: 'idle',
       made: { fields: FIELDS, hash: RED },
@@ -287,24 +293,5 @@ describe('outOfDate', () => {
       hash: propsHash([IMAGE, PROMPT], [H2, 'a red ring']),
     })
     expect(o.tasks()[C1].outOfDate).toBe(false)
-  })
-})
-
-describe('the order of #1264 (runs only when TaskEntry has pending)', () => {
-  it('keeps made and outOfDate when a result promotes a pending mark', async (context) => {
-    const o = open()
-    await o.result(await o.begin(), { result: { image: H2 } })
-    await o.set(PROMPT, 'a blue ring')
-    const first = await o.send('refine')
-    await o.send('generate')
-    if (!('pending' in o.tasks()[C1])) {
-      context.skip()
-      return
-    }
-    await o.result(first, { result: { image: H1 } })
-    const entry = o.tasks()[C1]
-    expect(entry.status).toBe('working')
-    expect(entry.made).toEqual({ fields: FIELDS, hash: propsHash(FIELDS, ['a blue ring', 'svc']) })
-    expect(entry.outOfDate).toBe(false)
   })
 })

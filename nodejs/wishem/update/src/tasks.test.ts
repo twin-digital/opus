@@ -125,6 +125,7 @@ describe('the marks of the update subsystem', () => {
         digest: 'd1',
         timeLimit: 120,
         seq,
+        path: [C1],
       },
     ])
     expect(o.tasks()[C1]).toEqual({
@@ -137,6 +138,9 @@ describe('the marks of the update subsystem', () => {
       digest: 'd1',
       timeLimit: 120,
       seq,
+      path: [C1],
+      pending: [],
+      cycle: null,
       error: null,
       progress: null,
       made: null,
@@ -256,6 +260,7 @@ describe('the part tasks', () => {
     digest: 'd1',
     timeLimit: 120,
     seq,
+    path: [C1],
   })
   const withMarks = (marks: readonly TaskMark[]): ApplyContext => ({ read: () => ({ [UPDATE_ID]: { marks } }) })
   const recorded = (seq: number, type = 'store/set-field'): RecordedInput => ({
@@ -280,24 +285,29 @@ describe('the part tasks', () => {
 
   describe('a result of the update part for an entry that it does not match', () => {
     const held: TasksPart = createTasks({ inputs: ['store/set-field'] }).apply({}, recorded(5), withMarks([mark(5)]))
-    const withOutcome = (taskResult: { seq: number; component: string; error: string | null }): ApplyContext => ({
-      read: () => ({ [UPDATE_ID]: { marks: [], taskResult } }),
+    const withOutcome = (taskResult: {
+      seq: number
+      component: string
+      error: string | null
+      cycle: null
+    }): ApplyContext => ({
+      read: () => ({ [UPDATE_ID]: { marks: [], fault: null, taskResult } }),
     })
 
     it('leaves the working entry as it is for a result of another component', () => {
       const tasks = createTasks({ inputs: [] })
 
-      expect(tasks.apply(held, recorded(6, TASKS_RESULT), withOutcome({ seq: 5, component: C2, error: 'bad' }))).toBe(
-        held,
-      )
+      expect(
+        tasks.apply(held, recorded(6, TASKS_RESULT), withOutcome({ seq: 5, component: C2, error: 'bad', cycle: null })),
+      ).toBe(held)
     })
 
     it('leaves the working entry as it is for a result of another seq', () => {
       const tasks = createTasks({ inputs: [] })
 
-      expect(tasks.apply(held, recorded(6, TASKS_RESULT), withOutcome({ seq: 4, component: C1, error: 'bad' }))).toBe(
-        held,
-      )
+      expect(
+        tasks.apply(held, recorded(6, TASKS_RESULT), withOutcome({ seq: 4, component: C1, error: 'bad', cycle: null })),
+      ).toBe(held)
     })
 
     it.each(['idle', 'failed', 'interrupted'] as const)(
@@ -306,9 +316,13 @@ describe('the part tasks', () => {
         const tasks = createTasks({ inputs: [] })
         const part: TasksPart = { [C1]: { ...held[C1], status } }
 
-        expect(tasks.apply(part, recorded(6, TASKS_RESULT), withOutcome({ seq: 5, component: C1, error: 'bad' }))).toBe(
-          part,
-        )
+        expect(
+          tasks.apply(
+            part,
+            recorded(6, TASKS_RESULT),
+            withOutcome({ seq: 5, component: C1, error: 'bad', cycle: null }),
+          ),
+        ).toBe(part)
       },
     )
 
@@ -316,7 +330,9 @@ describe('the part tasks', () => {
       const tasks = createTasks({ inputs: [] })
 
       expect(
-        tasks.apply(held, recorded(6, TASKS_RESULT), withOutcome({ seq: 5, component: C1, error: 'bad' }))[C1],
+        tasks.apply(held, recorded(6, TASKS_RESULT), withOutcome({ seq: 5, component: C1, error: 'bad', cycle: null }))[
+          C1
+        ],
       ).toMatchObject({ status: 'failed', error: 'bad' })
     })
   })

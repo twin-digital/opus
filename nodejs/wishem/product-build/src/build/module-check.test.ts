@@ -4,12 +4,26 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { makeLayout, NOISE, PNG } from '@thrashplay/wishem-construct-manager/script-packages-support'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
-import { findProjectModule, findWorkbenchModule, wishemRoot, workbenchModuleLine } from './module-check.js'
+import { findProjectModule, findWorkbenchModule, wishemRoot as rootOf, workbenchModuleLine } from './module-check.js'
 import { productSources } from './product-sources.js'
 import type { ProductSources } from './product-sources.js'
 
 const REPO = '/work/opus/nodejs/wishem'
-const THIS_WISHEM_ROOT = wishemRoot()
+const THIS_WISHEM_ROOT = rootOf()
+
+describe('wishemRoot', () => {
+  it('gives the node_modules folder that holds the Wishem package for a global install', () => {
+    const dir = '/usr/lib/node_modules/@thrashplay/wishem/dist'
+
+    expect(rootOf(dir)).toBe('/usr/lib/node_modules')
+  })
+
+  it('gives the node_modules folder that holds the Wishem package for a local install in the home folder', () => {
+    const dir = '/home/u/node_modules/@thrashplay/wishem/dist/build'
+
+    expect(rootOf(dir)).toBe('/home/u/node_modules')
+  })
+})
 
 describe('findWorkbenchModule', () => {
   it.each(['workbench', 'workbench-app', 'command'])('finds a module of %s', (name) => {
@@ -157,6 +171,15 @@ describe('findProjectModule', () => {
 
   afterAll(async () => {
     await rm(base, { recursive: true, force: true })
+  })
+
+  it('allows a hoisted dependency of Wishem and finds a file of the person in the home folder', () => {
+    const installed = rootOf(join(outside, 'node_modules', '@thrashplay', 'wishem', 'dist'))
+    const hoisted = join(outside, 'node_modules', 'react', 'index.js')
+    const person = join(outside, 'views', 'x.ts')
+
+    expect(findProjectModule([hoisted], sources, { page: true, wishemRoot: installed })).toBeUndefined()
+    expect(findProjectModule([person], sources, { page: true, wishemRoot: installed })).toBe(person)
   })
 
   it('finds a module of a package of the workbench side only', () => {
@@ -410,7 +433,7 @@ describe('findProjectModule', () => {
 
 describe('wishemRoot', () => {
   it('gives a folder above this package that holds the workspace file', () => {
-    const root = wishemRoot()
+    const root = rootOf()
 
     expect(import.meta.dirname.startsWith(root + '/')).toBe(true)
     expect(existsSync(join(root, 'pnpm-workspace.yaml'))).toBe(true)

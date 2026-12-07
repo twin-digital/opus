@@ -8,6 +8,7 @@ export {
   createUpdate,
   createUpdateSubsystem,
   ReferenceWriteError,
+  TaskCycleError,
   createWritesStore,
 } from './update.js'
 export { scriptWrites } from './script-writes.js'
@@ -21,7 +22,6 @@ export type {
   ReloadError,
   ScriptFault,
   StoreWrite,
-  MarkedTaskEntry,
   TaskEntry,
   TaskMade,
   TaskMark,

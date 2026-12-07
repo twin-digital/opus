@@ -52,13 +52,15 @@ export const repairCodeFolders = (options: {
 
 /**
  * Handles the files that a write of the model folder storage left in the model folder when its process stopped. It
- * covers `state.json` and the files of `definitions`, with the rules of `repairCodeFolders`.
+ * covers `state.json`, `asset-files.json`, the files of `definitions`, and the asset files, with the rules of
+ * `repairCodeFolders`.
  */
 export const repairModelFolder = (options: { modelFolder: string; log: (line: string) => void }): Promise<void> => {
   const { modelFolder, log } = options
   const repairFolder = createRepair(modelFolder, log)
-  repairFolder('model', modelFolder, (name) => name === 'state.json')
+  repairFolder('model', modelFolder, (name) => name === 'state.json' || name === 'asset-files.json')
   repairFolder('definitions', path.join(modelFolder, 'definitions'), (name) => name.endsWith('.json'))
+  repairFolder('assets', path.join(modelFolder, 'assets'), () => true)
   return Promise.resolve()
 }
 

@@ -37,7 +37,8 @@ env:
   # base by branch *name* (GITHUB_BASE_REF="main"), which fails here: the checkout is a detached
   # merge commit with no local `main` branch, so `git` can't resolve a bare `main` (turbo #9320,
   # unaffected by fetch-depth). Feeding a SHA sidesteps name resolution entirely. PRs use the PR
-  # base SHA; pushes to main use the pre-push SHA. If it's empty/unresolvable turbo runs everything.
+  # base SHA. Pushes to main start with the pre-push SHA; the step `Select the affected base`
+  # replaces it with the last commit whose tests passed. If it's empty/unresolvable turbo runs everything.
   TURBO_SCM_BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
   # Block dependency install scripts (pnpm `onlyBuiltDependencies`: esbuild/hnswlib-node/serverless).
   # They run arbitrary code, and this job is ungated and holds no deploy creds. The native artifacts
@@ -50,7 +51,7 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: read
-    timeout-minutes: 20
+    timeout-minutes: 30
     steps:
       # Full history so the pinned TURBO_SCM_BASE commit and its merge-base with HEAD are present.
       # The default shallow checkout (fetch-depth 1) fetches only the PR merge commit — not the
@@ -64,6 +65,13 @@ jobs:
       # setup tools and install dependencies
       - name: Setup dependencies
         uses: ./.github/actions/setup
+
+      # On main: base = newest earlier run whose test jobs passed, so a failed or cancelled run is tested again.
+      - name: Select the affected base
+        run: node .github/scripts/affected-base.mjs
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          FALLBACK_BASE: ${{ github.event.before }}
 
       # Persist turbo's local cache (.turbo/cache) across runs. GitHub scopes caches so a PR
       # restores main's cache, replaying unchanged packages' task outputs instead of rerunning
@@ -81,9 +89,14 @@ jobs:
       # replaying the rest from cache; turbo runs everything if it can't resolve the range.
       # turbo is invoked directly (not via `pnpm run <task> -- --affected`) because pnpm forwards
       # past a `--`, so turbo would hand `--affected` to each package script instead of consuming it.
+      - run: node --test .github/scripts/affected-base.test.mjs
       - run: pnpm exec turbo run build --affected
       - run: pnpm exec turbo run lint --affected
+      # Two test tasks at a time: each Vitest run has several workers, measures coverage, and starts
+      # real processes. Four at a time on the 4-core runner makes tests with real-time limits fail.
       - run: pnpm exec turbo run test --affected
+        env:
+          TURBO_CONCURRENCY: 2
 
   # Screenshot and accessibility tests. browser-server.ts starts the pinned Playwright image with
   # Docker, as on a development computer.
@@ -99,6 +112,13 @@ jobs:
 
       - name: Setup dependencies
         uses: ./.github/actions/setup
+
+      # On main: base = newest earlier run whose test jobs passed, so a failed or cancelled run is tested again.
+      - name: Select the affected base
+        run: node .github/scripts/affected-base.mjs
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          FALLBACK_BASE: ${{ github.event.before }}
 
       - run: pnpm exec turbo run test:ui --affected --continue
 

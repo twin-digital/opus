@@ -1,8 +1,8 @@
 import type { Id } from '@thrashplay/wishem-core'
 import type { Hub, HubEvent, Port } from '@thrashplay/wishem-hub'
 import { errorText, type TaskSignal } from '@thrashplay/wishem-scripts'
-import { TASKS_ID, TASKS_INTERRUPT, TASKS_PROGRESS, TASKS_RESULT } from './names.js'
-import type { MarkedTaskEntry, TaskEntry, TasksPart } from './part.js'
+import { TASKS_ID, TASKS_INTERRUPT, TASKS_PROGRESS, TASKS_RESULT, UPDATE_ID } from './names.js'
+import type { TaskEntry, TasksPart, UpdatePart } from './part.js'
 import type { TaskOutcome, TaskRequest } from './run-task.js'
 
 export type { TaskOutcome, TaskRequest } from './run-task.js'
@@ -28,7 +28,10 @@ export type TaskExecutor = (
 
 export interface TaskRunnerOptions {
   execute: TaskExecutor
-  /** Gets the lines `the task <event> of <component> started`, `... ended`, and `... failed: <error>`. */
+  /**
+   * Gets the lines `the task <event> of <component> started`, `... ended`, and `... failed: <error>`.
+   * Each run gets one of the last two lines. It shows the outcome that the hub applied for the result of the run.
+   */
   onLine?: (line: string) => void
   /** The period of the progress throttle in milliseconds. Default 1000. */
   progressMs?: number
@@ -77,14 +80,17 @@ const defaultTimer = (ms: number, run: () => void): (() => void) => {
 
 const none = (): void => undefined
 
+const reportKey = (component: Id, seq: number) => `${component}:${String(seq)}`
+
 /**
  * Attaches the input subsystem `task-runner` and the output subsystem `task-runner-reader`. Attach it before
  * `attachScripts`, so it sees the `applied` event of `update/start`.
  *
  * For each applied input that is not a rewind, the runner starts each `working` entry whose `seq` is the sequence
- * number of that input, and sends `tasks/result` for its outcome. After a rewind, it aborts each task whose entry is
- * not `working` with its `seq`, and sends `tasks/interrupt` for each `working` entry that it does not run. At the
- * attach, it sends `tasks/interrupt` for each `working` entry of the state. Such an entry comes from a record.
+ * number of that input, and sends `tasks/result` for its outcome, with the `path` of the entry. After a rewind, it
+ * aborts each task whose entry is not `working` with its `seq`, and sends `tasks/interrupt` for each `working` entry
+ * that it does not run. At the attach, it sends `tasks/interrupt` for each `working` entry of the state. Such an entry
+ * comes from a record.
  */
 export const attachTaskRunner = (hub: Pick<Hub, 'attach'>, options: TaskRunnerOptions): TaskRunner => {
   const input: Port = hub.attach({ id: TASK_RUNNER_ID, kind: 'input' })
@@ -95,6 +101,8 @@ export const attachTaskRunner = (hub: Pick<Hub, 'attach'>, options: TaskRunnerOp
   const setTimer = options.setTimer ?? defaultTimer
   const runs = new Map<Id, Run>()
   const interrupting = new Set<string>()
+  /** The label of each run that waits for the applied outcome of its result. */
+  const reports = new Map<string, string>()
   let closed = false
 
   const entries = (): TasksPart => (reader.read()[TASKS_ID] ?? {}) as TasksPart
@@ -116,23 +124,48 @@ export const attachTaskRunner = (hub: Pick<Hub, 'attach'>, options: TaskRunnerOp
     run.controller.abort()
   }
 
-  const end = (run: Run, outcome: TaskOutcome, entry: MarkedTaskEntry) => {
+  const end = (run: Run, outcome: TaskOutcome, entry: TaskEntry) => {
     if (!run.live) {
       return
     }
     finish(run)
-    const label = `the task ${entry.event.type} of ${run.component}`
-    if ('error' in outcome) {
-      print(`${label} failed: ${outcome.error}`)
-      void send(TASKS_RESULT, { component: run.component, seq: run.seq, error: outcome.error })
-    } else {
-      print(`${label} ended`)
-      void send(TASKS_RESULT, {
-        component: run.component,
-        seq: run.seq,
-        ...(outcome.result === undefined ? {} : { result: outcome.result }),
+    const key = reportKey(run.component, run.seq)
+    reports.set(key, `the task ${entry.event?.type ?? ''} of ${run.component}`)
+    void input
+      .submit({
+        type: TASKS_RESULT,
+        payload: {
+          component: run.component,
+          seq: run.seq,
+          path: entry.path,
+          ...('error' in outcome ? { error: outcome.error } : {}),
+          ...('result' in outcome && outcome.result !== undefined ? { result: outcome.result } : {}),
+        },
       })
+      .then((sent) => {
+        const label = reports.get(key)
+        if (label !== undefined) {
+          reports.delete(key)
+          const reason = sent.ok ? '' : sent.problems.map((problem) => problem.message).join('; ') || sent.reason
+          print(`${label} failed: ${reason}`)
+        }
+      }, none)
+  }
+
+  /** Prints the one line of a run from the outcome that the hub applied. */
+  const report = (state: Record<string, unknown>, payload: unknown) => {
+    const { component, seq } = (payload ?? {}) as { component?: Id; seq?: number }
+    if (component === undefined || seq === undefined) {
+      return
     }
+    const key = reportKey(component, seq)
+    const label = reports.get(key)
+    const outcome = (state[UPDATE_ID] as UpdatePart | undefined)?.taskResult
+    if (label === undefined || outcome?.component !== component || outcome.seq !== seq) {
+      return
+    }
+    reports.delete(key)
+    print(outcome.error === null ? `${label} ended` : `${label} failed: ${outcome.error}`)
   }
 
   const flush = (run: Run) => {
@@ -152,7 +185,7 @@ export const attachTaskRunner = (hub: Pick<Hub, 'attach'>, options: TaskRunnerOp
     })
   }
 
-  const start = (component: Id, entry: MarkedTaskEntry) => {
+  const start = (component: Id, entry: TaskEntry) => {
     const run: Run = {
       component,
       seq: entry.seq,
@@ -165,7 +198,7 @@ export const attachTaskRunner = (hub: Pick<Hub, 'attach'>, options: TaskRunnerOp
       sent: entry.progress,
     }
     runs.set(component, run)
-    const label = `the task ${entry.event.type} of ${component}`
+    const label = `the task ${entry.event?.type ?? ''} of ${component}`
     print(`${label} started`)
     run.cancelLimit = setTimer(entry.timeLimit * 1000, () => {
       if (run.live) {
@@ -243,6 +276,9 @@ export const attachTaskRunner = (hub: Pick<Hub, 'attach'>, options: TaskRunnerOp
         abort(run)
       }
     } else {
+      if (event.input.type === TASKS_RESULT) {
+        report(reader.read(), event.input.payload)
+      }
       const state = entries()
       abortStale(state)
       if (event.input.type === REWIND) {
@@ -250,13 +286,8 @@ export const attachTaskRunner = (hub: Pick<Hub, 'attach'>, options: TaskRunnerOp
         return
       }
       for (const [component, entry] of Object.entries(state)) {
-        if (
-          entry.status === 'working' &&
-          entry.event !== null &&
-          entry.seq === event.input.seq &&
-          !runs.has(component)
-        ) {
-          start(component, entry as MarkedTaskEntry)
+        if (entry.status === 'working' && entry.seq === event.input.seq && !runs.has(component)) {
+          start(component, entry)
         }
       }
     }

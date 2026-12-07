@@ -254,6 +254,8 @@ Terms in each group are in alphabetical order.
 
 **Package storage**: The input subsystem `packages-files` that keeps the part `packages` and the package files of a project in agreement. It sends each hand edit of a package file, the lockfile of an install, and the install state and installed versions as inputs. Only it can send `packages/set-files`, `packages/lock`, and `packages/report`.
 
+**Path of a task** (**Proposed**, #1264): The list of the components of a chain of tasks, from the first task to the component of a task mark. The mark of a target that a **task result** wrote into has the path of that result and then the target. A mark of a different kind has its own component as its path. A path holds a component one time. A write into a component of the path is a cycle, and the entry of the task becomes `failed`.
+
 **PixiJS view** (**Proposed**): The kind of view that the PixiJS renderer runs: a file with a default export of `create` and `update`, and a sidecar of the kind `pixi`. A PixiJS view makes one display object for each component of its component type.
 
 **Port** (**Proposed**): The interface that an I/O subsystem uses to communicate with the hub. A port has three operations: `submit(input)` sends an input, `read()` gets the joined state, and `subscribe(listener)` gets the hub events. Only an input subsystem can use `submit`. A model subsystem gets no port. In the process of the hub, a port is direct calls.

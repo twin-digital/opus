@@ -11,7 +11,7 @@ import {
   type TaskContext,
   type TaskSignal,
 } from '@thrashplay/wishem-scripts'
-import type { MarkedTaskEntry } from './part.js'
+import type { TaskEntry } from './part.js'
 import { createRef } from './through.js'
 
 /** What a task gives: the result (no value for a task with no writes), or the text of an error. */
@@ -20,7 +20,7 @@ export type TaskOutcome = { result: Record<string, unknown> | undefined } | { er
 /** One task to run: the component, its mark, and the joined state after the input of the mark. */
 export interface TaskRequest {
   component: Id
-  mark: MarkedTaskEntry
+  mark: TaskEntry
   state: JoinedState
 }
 
@@ -97,9 +97,13 @@ export const runTask = async (
 ): Promise<TaskOutcome> => {
   const inScript = options.inScript ?? (<T>(_script: LoadedScript, body: () => T): T => body())
   const { component, mark, state } = request
-  const handler = Object.hasOwn(script.handlers, mark.event.type) ? script.handlers[mark.event.type] : undefined
+  const { event } = mark
+  if (event === null) {
+    return { error: 'The entry has no event.' }
+  }
+  const handler = Object.hasOwn(script.handlers, event.type) ? script.handlers[event.type] : undefined
   if (typeof handler !== 'function') {
-    return { error: `The script ${script.name} has no handler for the event "${mark.event.type}".` }
+    return { error: `The script ${script.name} has no handler for the event "${event.type}".` }
   }
 
   const targets = options.targets ?? []
@@ -128,7 +132,7 @@ export const runTask = async (
     component: (id: Id) => lookups.component(id),
     components: (entity: Id, componentType: Id) => lookups.components(entity, componentType),
     entitiesWith: (componentType: Id) => lookups.entitiesWith(componentType),
-    event: mark.event,
+    event,
     self,
     ref: current === undefined ? () => undefined : createRef(scope, script, definition, current),
     bytes: services.bytes,

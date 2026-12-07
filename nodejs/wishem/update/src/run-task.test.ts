@@ -1,7 +1,7 @@
 import type { Model } from '@thrashplay/wishem-core'
 import { task, type Handler, type LoadedScript, type PropValue } from '@thrashplay/wishem-scripts'
 import { describe, expect, it, vi } from 'vitest'
-import type { MarkedTaskEntry } from './part.js'
+import type { TaskEntry } from './part.js'
 import { runTask, type TaskRequest, type TaskServices } from './run-task.js'
 
 /** `LoadedScript.handlers` has no type for a task, so a test casts it. */
@@ -55,7 +55,7 @@ const product: Model = {
   ],
 }
 
-const entry: MarkedTaskEntry = {
+const entry: TaskEntry = {
   entity: E1,
   script: 'Generator',
   event: { type: 'generate' },
@@ -64,6 +64,9 @@ const entry: MarkedTaskEntry = {
   digest: 'd1',
   timeLimit: 120,
   seq: 41,
+  path: [C1],
+  pending: [],
+  cycle: null,
   status: 'working',
   error: null,
   progress: null,

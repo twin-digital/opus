@@ -1859,7 +1859,7 @@ const containers = {
     ),
     stacked('quiet', cProductPage, cConstructProcess, 100, 'Gets page code\nand bytes\n[HTTP]'),
     stacked('flow', cProductPage, cConstructProcess, 250, 'Connects to the hub [WebSocket link]'),
-    stacked('quiet', cProductProcess, cReaperRun, 100, 'Starts [child process,\ndetached]'),
+    stacked('quiet', cProductProcess, cReaperRun, 120, 'Starts [child\nprocess, detached]'),
     stacked('quiet', cReaperRun, cConstructProcess, 100, 'Kills [SIGKILL]'),
     rel(
       'quiet',

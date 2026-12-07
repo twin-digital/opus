@@ -939,6 +939,7 @@ describe('the exports of the package', () => {
       'TASKS_RESULT',
       'TASKS_STOP',
       'TASK_STORAGE_ID',
+      'TaskCycleError',
       'UPDATE_ID',
       'UPDATE_RELOAD',
       'UPDATE_RELOAD_FAILED',

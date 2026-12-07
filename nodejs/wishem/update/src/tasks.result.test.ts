@@ -152,6 +152,7 @@ describe('a task result', () => {
       seq,
       component: C1,
       error: null,
+      cycle: null,
       made: expect.objectContaining({ fields: [PROMPT, TARGET] }),
     })
     expect(o.tasks()[C1]).toMatchObject({ status: 'idle', error: null, seq })

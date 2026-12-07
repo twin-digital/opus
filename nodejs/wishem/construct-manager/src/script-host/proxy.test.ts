@@ -189,7 +189,7 @@ describe('the proxy of the update subsystem', () => {
 
   it('gives made of the taskResult of the answer part, and sends made of an entry in the part tasks', () => {
     const made = { fields: ['fld_22222222-2222-4222-8222-222222222222'], hash: 'fnv1a64-0123456789abcdef' }
-    const next: UpdatePart = { ...initial, taskResult: { seq: 1, component: C1, error: null, made } }
+    const next: UpdatePart = { ...initial, taskResult: { seq: 1, component: C1, error: null, cycle: null, made } }
     const { proxy, requests } = make((request) => ({
       kind: 'reply',
       reply: { id: request.id, type: 'part', part: next },
@@ -251,6 +251,7 @@ describe('the proxy of the update subsystem', () => {
           digest: '',
           timeLimit: 120,
           seq: 1,
+          path: [C1],
         },
       ],
     }
@@ -306,7 +307,7 @@ describe('the proxy of the update subsystem', () => {
     const part = proxy.update.apply(initial, result, context({ store: model }))
     const message = 'The workbench script process ended with the signal SIGKILL.'
     expect(part.fault).toMatchObject({ event: 'tasks/result', message })
-    expect(part.taskResult).toEqual({ seq: 1, component: C1, error: message, made: null })
+    expect(part.taskResult).toEqual({ seq: 1, component: C1, error: message, cycle: null, made: null })
     expect(part.writes).toEqual([])
   })
 

@@ -29,9 +29,9 @@ import {
   updateInputTypes,
 } from './names.js'
 import { sendEvent } from './send.js'
-import { ReferenceWriteError, createRef } from './through.js'
+import { ReferenceWriteError, TaskCycleError, createRef } from './through.js'
 import { createWritesStore } from './write-store.js'
-import { componentOf, createWriteSession, madeOf, writeResult } from './task-result.js'
+import { componentOf, createWriteSession, madeOf, writeResult, type WriteSession } from './task-result.js'
 import type {
   MissedEvents,
   ScriptFault,
@@ -39,6 +39,7 @@ import type {
   TaskEntry,
   TaskMade,
   TaskMark,
+  TaskOutcomeRecord,
   TasksPart,
   UpdatePart,
 } from './part.js'
@@ -46,7 +47,7 @@ import type {
 export { UPDATE_ID, UPDATE_RELOAD, UPDATE_RELOAD_FAILED, UPDATE_RESUME, UPDATE_SEND, UPDATE_START } from './names.js'
 export { createWritesStore } from './write-store.js'
 export type { WritesStoreOptions } from './write-store.js'
-export { ReferenceWriteError } from './through.js'
+export { ReferenceWriteError, TaskCycleError } from './through.js'
 
 export interface UpdateOptions {
   store: ModelSubsystem<Model>
@@ -250,6 +251,7 @@ export const createUpdateSubsystem = (options: UpdateOptions): ModelSubsystem<Up
     context: ApplyContext,
     tick: Tick | undefined,
     view: View,
+    chain?: { readonly session: WriteSession; readonly path: readonly Id[] },
   ): { model: Model; writes: StoreWrite[]; marks: TaskMark[]; fault?: Omit<ScriptFault, 'seq'> } => {
     const { scripts, propMapOf } = view
     const marks: TaskMark[] = []
@@ -257,18 +259,22 @@ export const createUpdateSubsystem = (options: UpdateOptions): ModelSubsystem<Up
     const byteEntries =
       options.byteIndex === undefined ? undefined : (context.read()[options.byteIndex] as ByteIndexPart)
     let lookups: Lookups | undefined
-    const session = createWriteSession({
-      store,
-      stores,
-      targets,
-      start,
-      input,
-      context,
-      onWrite: () => {
-        lookups = undefined
-      },
-    })
+    const session =
+      chain?.session ??
+      createWriteSession({
+        store,
+        stores,
+        targets,
+        start,
+        input,
+        context,
+      })
+    let counted = session.writes.length
     for (const event of events) {
+      if (session.writes.length !== counted) {
+        counted = session.writes.length
+        lookups = undefined
+      }
       const script = scripts.get(event.componentType)
       const handler = script?.handlers[event.event]
       if (script === undefined || handler === undefined) {
@@ -282,7 +288,7 @@ export const createUpdateSubsystem = (options: UpdateOptions): ModelSubsystem<Up
       const timeLimit = taskOptions(handler)?.timeLimit
       if (timeLimit !== undefined) {
         if (
-          (working[event.component] as TaskEntry | undefined)?.status !== 'working' &&
+          (chain !== undefined || (working[event.component] as TaskEntry | undefined)?.status !== 'working') &&
           !marks.some((mark) => mark.component === event.component)
         ) {
           marks.push({
@@ -295,6 +301,7 @@ export const createUpdateSubsystem = (options: UpdateOptions): ModelSubsystem<Up
             digest: view.digest,
             timeLimit,
             seq: input.seq,
+            path: [...(chain?.path ?? []), event.component],
           })
         }
         continue
@@ -477,11 +484,24 @@ export const createUpdateSubsystem = (options: UpdateOptions): ModelSubsystem<Up
     if (entry?.status !== 'working' || entry.seq !== seq) {
       throw refusal(`The component ${component} has no working task with the sequence number ${seq}.`, ['payload'])
     }
-    const done = (outcome: string | null, writes: StoreWrite[] = [], made: TaskMade | null = null): UpdatePart => ({
+    const { path } = payload as { path?: unknown }
+    if (path !== undefined && !(Array.isArray(path) && sameList(path as string[], entry.path))) {
+      throw refusal(`The path of the task result of the component ${component} is not the path of its task.`, [
+        'payload',
+        'path',
+      ])
+    }
+    const done = (
+      outcome: string | null,
+      writes: readonly StoreWrite[] = [],
+      marks: readonly TaskMark[] = NO_MARKS,
+      cycle: TaskOutcomeRecord['cycle'] = null,
+      made: TaskMade | null = null,
+    ): UpdatePart => ({
       ...part,
-      writes,
-      marks: NO_MARKS,
-      taskResult: { seq, component, error: outcome, made },
+      writes: [...writes],
+      marks: marks.length === 0 ? NO_MARKS : marks,
+      taskResult: { seq, component, error: outcome, cycle, made },
     })
     if (part.fault !== null) {
       return done(holdMessage(part.fault))
@@ -493,7 +513,7 @@ export const createUpdateSubsystem = (options: UpdateOptions): ModelSubsystem<Up
     const current = componentOf(model, component)
     const script = current === undefined ? undefined : view.scripts.get(current.type)
     if (result === undefined) {
-      return done(null, [], madeOf(entry, script, result))
+      return done(null, [], NO_MARKS, null, madeOf(entry, script, result))
     }
     if (current === undefined || script === undefined) {
       return done(
@@ -509,11 +529,61 @@ export const createUpdateSubsystem = (options: UpdateOptions): ModelSubsystem<Up
     }
     const session = createWriteSession({ store, stores, targets, start: model, input, context })
     try {
-      writeResult(session, result, script, component, current, definition)
+      writeResult(session, result, script, component, current, definition, entry.path)
     } catch (problem) {
+      if (problem instanceof TaskCycleError) {
+        return done(problem.message, [], NO_MARKS, problem.cycle)
+      }
       return done(errorText(problem))
     }
-    return done(null, session.writes, madeOf(entry, script, result))
+    const made = madeOf(entry, script, result)
+    const written = new Set(
+      session.writes
+        .filter((write) => write.store === undefined && write.payload.component !== component)
+        .map((write) => write.payload.component),
+    )
+    const changed = Object.fromEntries(
+      Object.entries(changedProps(model, session.model, view.propMapOf)).filter(([id]) => written.has(id)),
+    )
+    const events = eventsOf({
+      begun: part.begun,
+      started: part.started,
+      live: liveComponents(model),
+      model: session.model,
+      changed,
+      tick: false,
+    }).events.filter((event) => event.event === 'changed')
+    if (events.length === 0) {
+      return done(null, session.writes, NO_MARKS, null, made)
+    }
+    const resultWrites = [...session.writes]
+    let handled: ReturnType<typeof runHandlers>
+    try {
+      handled = runHandlers(events, session.model, input, context, undefined, view, { session, path: entry.path })
+    } catch (problem) {
+      if (problem instanceof InputRefusedError) {
+        return done(problem.message)
+      }
+      throw problem
+    }
+    if (handled.fault) {
+      const live = liveComponents(model)
+      const liveIds = session.model.entities
+        .flatMap((entity) => entity.components)
+        .map((candidate) => candidate.id)
+        .filter((id) => part.started.includes(id) && live.has(id))
+      return {
+        ...done(null, resultWrites, NO_MARKS, null, made),
+        fault: { ...handled.fault, seq: input.seq },
+        missed: {
+          live: liveIds,
+          changed: Object.fromEntries(Object.entries(changed).filter(([id]) => liveIds.includes(id))),
+          reloaded: [],
+          corrected: [],
+        },
+      }
+    }
+    return done(null, handled.writes, handled.marks, null, made)
   }
 
   /** Checks the payload of `update/reload`. Gives the new set and the names of the changed scripts. */

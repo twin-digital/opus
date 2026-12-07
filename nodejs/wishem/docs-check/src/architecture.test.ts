@@ -131,6 +131,24 @@ describe('the container diagram', () => {
     expect(svg).not.toContain('TypeScript package')
   })
 
+  it.each(['light', 'dark'])('keeps each label chip clear of the group boundary in the %s theme', (theme) => {
+    const themed = readFileSync(join(architectureFolder, `containers-${theme}.svg`), 'utf8')
+    const group = /<rect x="([\d.]+)" y="([\d.]+)" width="([\d.]+)" height="([\d.]+)"[^>]*stroke-dasharray="7 5"/.exec(
+      themed,
+    )
+    expect(group).not.toBeNull()
+    const [gx, gy, gw, gh] = (group ?? []).slice(1).map(Number) as [number, number, number, number]
+    const crossing = [...themed.matchAll(/<rect x="([\d.]+)" y="([\d.]+)" width="([\d.]+)" height="([\d.]+)" rx="12"/g)]
+      .map((match) => ({ x: Number(match[1]), y: Number(match[2]), w: Number(match[3]), h: Number(match[4]) }))
+      .filter(
+        (chip) =>
+          chip.y < gy + gh &&
+          chip.y + chip.h > gy &&
+          [gx, gx + gw].some((edge) => chip.x < edge && chip.x + chip.w > edge),
+      )
+    expect(crossing).toEqual([])
+  })
+
   it('shows no import', () => {
     expect(svg).not.toContain('[import]')
   })

@@ -26,6 +26,12 @@ const json = (command, args) => {
     return undefined
   }
 }
+// Reads each page of a REST list. Returns undefined when the call fails.
+const jsonList = (path) => {
+  const out = run('gh', ['api', '--paginate', path, '--jq', '.[] | @json'])
+  if (out.startsWith('error:')) return undefined
+  return out === '' ? [] : out.split('\n').map((line) => JSON.parse(line))
+}
 const section = (title) => console.log(`\n## ${title}\n`)
 const REPO = 'twin-digital/opus'
 
@@ -112,7 +118,7 @@ const MILESTONE_ISSUES = {
   'M7 Other engines': 485,
   'A1-A6 Architecture': 522,
 }
-const milestones = json('gh', ['api', `repos/${REPO}/milestones?state=open&per_page=100`]) ?? []
+const milestones = jsonList(`repos/${REPO}/milestones?state=open&per_page=100`) ?? []
 for (const milestone of milestones) {
   const marker = /Marker issue: #(\d+)/.exec(milestone.description ?? '')
   if (marker) MILESTONE_ISSUES[milestone.title] = Number(marker[1])
@@ -127,8 +133,7 @@ for (const [name, number] of Object.entries(MILESTONE_ISSUES)) {
 }
 
 section('Issues that wait for the owner')
-const waiting =
-  json('gh', ['api', `repos/${REPO}/issues?state=open&assignee=skleinjung&labels=app:wishem&per_page=50`]) ?? []
+const waiting = jsonList(`repos/${REPO}/issues?state=open&assignee=skleinjung&labels=app:wishem&per_page=100`) ?? []
 for (const issue of waiting) {
   console.log(`- #${issue.number} [${issue.type?.name ?? 'no type'}] ${issue.title}`)
 }

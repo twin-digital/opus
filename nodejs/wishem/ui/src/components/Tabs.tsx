@@ -92,7 +92,9 @@ export const Tabs = ({ label, items, selected, onSelect, children }: TabsProps) 
                 move(event, item.id)
               }}
               className={`${tabClass} ${
-                isSelected ? 'border-accent-text text-fg' : 'border-transparent text-fg-muted st-hover:text-fg'
+                isSelected ? 'border-accent-text text-fg'
+                : item.disabled ? 'border-transparent text-fg-muted'
+                : 'border-transparent text-fg-muted st-hover:text-fg'
               } ${item.disabled ? 'cursor-not-allowed opacity-50' : 'cursor-pointer'}`}
             >
               {item.label}

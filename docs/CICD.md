@@ -16,6 +16,13 @@ images publish to **GHCR**.
   `turbo run deploy|destroy -- --stage <stage> --region <region>`. Driving deploys through turbo
   means dependencies build (tsdown → `dist/`) before Serverless packages them.
 
+## Job limits and concurrency
+
+- `lint-build-test` has a limit of 30 minutes. The jobs of the last runs took 1 to 19 minutes.
+- The jobs `build` and `lint` run 4 turbo tasks at a time (`TURBO_CONCURRENCY: 4` in `ci.yaml`).
+- The step `turbo run test` runs 2 tasks at a time. Each test task uses many workers and starts real
+  processes. A higher value gives a load that fails tests with real-time limits.
+
 ## Workflows
 
 | Workflow              | Trigger                         | Purpose                                                                                                                       |
@@ -31,6 +38,17 @@ images publish to **GHCR**.
 invokes from its own `main` run, with `needs: lint-build-test`, so **releases and production
 deploys only proceed after CI succeeds** on exactly the commit being released. `deploy-preview.yaml`
 still chains off CI via `workflow_run`, because it serves pull requests (see below).
+
+### Affected base on `main`
+
+Each job of `ci.yaml` runs turbo with `--affected`. A PR run uses the base commit of the PR. A push run
+uses the step `Select the affected base` (`.github/scripts/affected-base.mjs`). The step sets
+`TURBO_SCM_BASE` to the head commit of the newest earlier run on `main` where the jobs `lint-build-test`
+and `ui-tests` passed. A failed or cancelled run on `main` has no such result, so the next run tests the
+packages of its commits again. The step reads the run list through the API with the token of the workflow
+(`contents: read` is enough, because the repository is public). It checks at most 15 runs. When it finds
+no run, or the API fails, the base is `github.event.before`. Run the test of the script with
+`node --test .github/scripts/affected-base.test.mjs`; `lint-build-test` runs it.
 
 ### Fork pull requests and credentials
 
