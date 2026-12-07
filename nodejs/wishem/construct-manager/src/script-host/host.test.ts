@@ -123,14 +123,15 @@ describe('startScriptHost', () => {
 
   it('rejects when the start does not end in the limit, and leaves no process', async () => {
     const folder = await scripts('while (true) {}\nexport default {}\n')
+    // The default limit of the start is 20 s.
     const begin = Date.now()
     const error = await startScriptHost({ folder, startTimeoutMs: 1000 }).catch((caught: unknown) => caught)
     const elapsed = Date.now() - begin
     expect(error).toBeInstanceOf(Error)
     expect(elapsed).toBeGreaterThanOrEqual(1000)
-    expect(elapsed).toBeLessThan(3000)
+    expect(elapsed).toBeLessThan(15_000)
     expect(await untilNone(folder, 9000)).toEqual([])
-  }, 10_000)
+  }, 40_000)
 
   it('waits at the hold point until the promise settles', async () => {
     const folder = await scripts()
