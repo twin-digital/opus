@@ -717,6 +717,19 @@ describe('viewPackage', { timeout: 60_000 }, () => {
     expect(await view('mixed', 'latest')).toMatchObject({ ok: false, young: true })
   })
 
+  it('counts a version that the time map does not name as old', async () => {
+    await fakePnpm(
+      [
+        "const time = { '1.0.0': '2020-01-01T00:00:00.000Z' }",
+        "const asked = process.argv[3].split('@')[1]",
+        "const version = asked === '1.0.0' ? asked : '1.1.0'",
+        "console.log(JSON.stringify({ version, versions: ['1.0.0', '1.1.0'], time }))",
+        '',
+      ].join('\n'),
+    )
+    expect(await view('any', '^1.0.0')).toMatchObject({ ok: true, version: '1.1.0' })
+  })
+
   it('gives a null size for a version that has no unpacked size', async () => {
     const folder = await temp()
     await writeFile(join(folder, 'package.json'), '{"name":"no-size","version":"1.0.0","noSize":true}')
