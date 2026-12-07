@@ -190,6 +190,8 @@ Terms in each group are in alphabetical order.
 
 **Adapter (of the agent)**: The code that runs one wish with an AI program and gives the result of the run. It has a name and one function, `run`. The Claude adapter and the scripted adapter are two adapters.
 
+**Byte file**: The file `bytes/<hash><extension>` of a model folder, of the workbench or of the product, that holds the bytes of one content hash. Each item image and each `bytes` value of an entity has one. The storage subsystem writes and removes it. Git holds it, and `bytes/.gitattributes` stops git from changing its bytes.
+
 **Byte index**: The model subsystem that holds, for each content hash, the media type, the size, and, for an image, the width and the height of the bytes. It holds no address and no path. A handler reads it with `context.bytes(hash)`.
 
 **Texture cache**: The part of the PixiJS renderer that loads, checks, and keeps one texture for each content hash that a view asks for. It releases a texture that no view asks for, and it never destroys it.
@@ -226,7 +228,7 @@ Terms in each group are in alphabetical order.
 
 **Godot view** (**Proposed**): The kind of view that the Godot renderer runs, with a sidecar of the kind `godot`. A Godot view makes one node for each component of its component type. Rule R17 gives each renderer its own kind of view, as for the PixiJS view.
 
-**Hidden store**: The folder `.wishem/blobs/` of a model folder, of the workbench or of the product, in the cache of the workbench: the bytes of each hash in `blobs/<hash>`. Only the storage subsystem reads and writes it. An import puts the bytes of a file in it. It is a local cache: a start needs only `state.json`, `definitions/`, and `assets/`, and it needs the hidden store for the bytes of a `bytes` value of an entity. It reads the hidden store for the bytes of an item image.
+**Hidden store**: The folder `.wishem/blobs/` of a model folder, of the workbench or of the product, in the cache of the workbench: the bytes of each hash in `blobs/<hash>`. Only the storage subsystem reads and writes it. An import puts the bytes of a file in it. It is a local cache: a start needs no file of it for a hash that an asset file or a byte file holds.
 
 **Hub**: The part of a construct that connects the subsystems. Each subsystem communicates only with the hub. The hub joins the model data that the model subsystems hold, and gives that data to each subsystem that asks. The hub carries hub events, and it keeps the ordered record of inputs that rewind and replay use. A job belongs in the hub only if a subsystem cannot do it.
 
