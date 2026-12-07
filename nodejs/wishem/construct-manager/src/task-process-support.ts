@@ -48,6 +48,23 @@ export const product: Model = {
   ],
 }
 
+/** Rejects when `promise` is not settled in `ms` milliseconds. */
+export const within = async <T>(promise: Promise<T>, ms = 10_000): Promise<T> => {
+  let timer: NodeJS.Timeout | undefined
+  try {
+    return await Promise.race([
+      promise,
+      new Promise<never>((_resolve, reject) => {
+        timer = setTimeout(() => {
+          reject(new Error(`no result in ${ms} ms`))
+        }, ms)
+      }),
+    ])
+  } finally {
+    clearTimeout(timer)
+  }
+}
+
 /** Copies the fixture folder of the task scripts to a new temporary folder. */
 export const copyTaskScripts = (): string => {
   const folder = realpathSync(mkdtempSync(join(tmpdir(), 'wishem-task-process-')))

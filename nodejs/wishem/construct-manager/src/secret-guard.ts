@@ -18,10 +18,19 @@ export interface SecretGuard {
   bytesHold(data: Uint8Array): string | undefined
 }
 
+/** The URL-encoded form of the value. A value with a lone surrogate has none. */
+const urlFormsOf = (value: string): string[] => {
+  try {
+    return [encodeURIComponent(value)]
+  } catch {
+    return []
+  }
+}
+
 /** The value, its URL-encoded form, and its JSON-escaped form, with no copy of a form. */
 const formsOf = (value: string): string[] => {
   const forms = [value]
-  for (const form of [encodeURIComponent(value), JSON.stringify(value).slice(1, -1)]) {
+  for (const form of [...urlFormsOf(value), JSON.stringify(value).slice(1, -1)]) {
     if (!forms.includes(form)) {
       forms.push(form)
     }

@@ -25,7 +25,7 @@ const INVALID_OUTCOME = 'The task process sent an outcome that is not valid.'
 export const SECRET_REFUSAL = (name: string): string =>
   `The task result holds the value of the secret "${name}". The result is refused.`
 
-/** The text of the outcome of a task whose result the guard cannot check. */
+/** The text of the outcome of a task whose result or values the guard cannot check. */
 export const SECRET_GUARD_FAILED = 'The guard cannot check the task result. The result is refused.'
 
 /** Reads the values of the secrets by name. It has the shape of `SecretStore.get`. */
@@ -171,18 +171,10 @@ export const startTaskProcess = (options: TaskProcessOptions): TaskProcess => {
     return guard
   }
 
-  /** The text of the refusal when the put or the get holds a value, or `undefined`. A throw of the guard refuses. */
-  const refusalOfBytes = (
-    guard: SecretGuard,
-    message: Record<string, unknown>,
-    data?: Uint8Array,
-  ): string | undefined => {
-    const verb = message.t === 'bytes-put' ? 'put' : 'get'
+  /** The text of the refusal when `find` gives the name of a secret, or `undefined`. A throw of `find` refuses. */
+  const refusalOfBytes = (verb: 'put' | 'get', find: () => string | undefined): string | undefined => {
     try {
-      const name =
-        data === undefined ?
-          guard.found(String(message.hash))
-        : (guard.bytesHold(data) ?? guard.found(String(message.mediaType)))
+      const name = find()
       return name === undefined ? undefined : (
           `The ${verb} holds the value of the secret "${name}". The ${verb} is refused.`
         )
@@ -199,26 +191,34 @@ export const startTaskProcess = (options: TaskProcessOptions): TaskProcess => {
   ): Promise<void> => {
     try {
       if (message.t === 'bytes-put') {
-        const data = new Uint8Array(Buffer.from(String(message.base64), 'base64'))
+        const { base64, mediaType } = message
+        if (typeof base64 !== 'string' || typeof mediaType !== 'string') {
+          throw new Error('The put message is not valid. The put is refused.')
+        }
+        const data = new Uint8Array(Buffer.from(base64, 'base64'))
         if (data.byteLength > MAX_BYTES) {
           throw new Error('The bytes are larger than 32 MiB.')
         }
-        const refusal = refusalOfBytes(guard, message, data)
+        const refusal = refusalOfBytes('put', () => guard.bytesHold(data) ?? guard.found(mediaType))
         if (refusal !== undefined) {
           send(target, { t: 'bytes-answer', request, error: refusal })
           return
         }
         const bytes = await options.bytes()
-        const hash = await bytes.put(data, String(message.mediaType))
+        const hash = await bytes.put(data, mediaType)
         send(target, { t: 'bytes-answer', request, hash })
       } else {
-        const refusal = refusalOfBytes(guard, message)
+        const { hash } = message
+        if (typeof hash !== 'string') {
+          throw new Error('The get message is not valid. The get is refused.')
+        }
+        const refusal = refusalOfBytes('get', () => guard.found(hash))
         if (refusal !== undefined) {
           send(target, { t: 'bytes-answer', request, error: refusal })
           return
         }
         const bytes = await options.bytes()
-        const data = await bytes.get(String(message.hash))
+        const data = await bytes.get(hash)
         send(target, {
           t: 'bytes-answer',
           request,
@@ -402,7 +402,11 @@ export const startTaskProcess = (options: TaskProcessOptions): TaskProcess => {
     } catch (error) {
       return { error: errorText(error) }
     }
-    guardOf(target).add(secrets)
+    try {
+      guardOf(target).add(secrets)
+    } catch {
+      return { error: SECRET_GUARD_FAILED }
+    }
     const id = ++counter
     return new Promise<TaskOutcome>((resolve) => {
       const open: OpenTask = { resolve, progress, stopTimer: undefined }

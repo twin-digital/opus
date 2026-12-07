@@ -366,18 +366,18 @@ await tasks.close()
   - A name has no value: `The secret "<name>" is not in the secret store.`
   - A value is not a string of 8 or more characters: `The secret "<name>" has no usable value.`
   - The reader rejects: the text of the error. A `SecretStoreError` holds the path of the store file and no value.
-- The parent makes one guard for each process that it starts. The guard holds each value that the process got, also a value of an earlier task and an old value. For each value it checks the exact text, the URL-encoded text, and the JSON-escaped text. When two names have one value, a hit names the first name in the sorted order.
+- The parent makes one guard for each process that it starts. The guard holds each value that the process got, also a value of an earlier task and an old value. For each value it checks the exact text, the URL-encoded text, and the JSON-escaped text. A value with a lone surrogate has no URL-encoded text. When two names have one value, a hit names the first name in the sorted order.
 - The guard checks each message of the process before anything else:
   - `done` with `result`: a key, a string, or the decimal text of a number that holds a value gives the outcome `{ error: SECRET_REFUSAL(name) }`. The text is `The task result holds the value of the secret "<name>". The result is refused.` The check does not recurse.
   - `done` with `error`, and `progress`: the parent replaces each value with `[secret <name>]`. A progress message that is not a string goes through `String`.
   - `bytes-put`: bytes or media type that hold a value get the answer `The put holds the value of the secret "<name>". The put is refused.` The parent calls no `bytes.put`.
   - `bytes-get`: a hash that holds a value gets the answer `The get holds the value of the secret "<name>". The get is refused.`
   - Each line of the standard output and the standard error: the parent replaces each value before `onLine`.
-- When the guard throws, it fails closed: a result gives `{ error: SECRET_GUARD_FAILED }` (`The guard cannot check the task result. The result is refused.`), a put or a get gets `The guard cannot check the bytes. The put is refused.` or `... The get is refused.`, and a progress message or a line becomes `[the guard failed]`.
-- Each handler of a message of the process is total. The parent drops a message that is not a plain object, a message of an unknown type, and a message of a task that is not open. A `done` with an outcome that is not a plain object ends the task with `The task process sent an outcome that is not valid.`
+- When the guard throws, it fails closed: a result gives `{ error: SECRET_GUARD_FAILED }` (`The guard cannot check the task result. The result is refused.`), a put or a get gets `The guard cannot check the bytes. The put is refused.` or `... The get is refused.`, and a progress message or a line becomes `[the guard failed]`. When the guard cannot take the values of a task, the task gives `{ error: SECRET_GUARD_FAILED }` with no `run`.
+- Each handler of a message of the process is total. The parent drops a message that is not a plain object, a message of an unknown type, and a message of a task that is not open. A `done` with an outcome that is not a plain object ends the task with `The task process sent an outcome that is not valid.` A put whose `base64` or `mediaType` is not a string, or a get whose `hash` is not a string, gets the answer `The put message is not valid. The put is refused.` or `The get message is not valid. The get is refused.` The parent calls no byte service for it.
 - The guard does not cover the network of a task, a forged `task-run` name, or a read of the raw `run` message by a script.
 
-`secret-guard.test.ts` and `task-process.secrets.test.ts` test these. `SECRET_REFUSAL`, `SECRET_GUARD_FAILED`, and `SecretReader` come from the entry `node`.
+`secret-guard.test.ts`, `task-process.secrets.test.ts`, and `task-process.guard-failure.test.ts` test these. `SECRET_REFUSAL`, `SECRET_GUARD_FAILED`, and `SecretReader` come from the entry `node`.
 
 `task-process.test.ts` and `task-process.permissions.test.ts` test these with real processes and the fake image service. The test of the network grant skips on Node.js 24 with the reason `Node.js 24 has no network permission.`
 

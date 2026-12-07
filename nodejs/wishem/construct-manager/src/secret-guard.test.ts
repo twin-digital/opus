@@ -174,6 +174,17 @@ describe('the secret guard', () => {
   })
 
   describe('add', () => {
+    it('takes a value with a lone surrogate, with no URL form, and takes a later value', () => {
+      const guard = createSecretGuard()
+      const lone = 'fake-key-5f2c\ud800'
+      guard.add({ 'fake-image': lone })
+      expect(guard.found(`a ${lone}`)).toBe('fake-image')
+      expect(guard.mask(JSON.stringify(lone))).toBe('"[secret fake-image]"')
+      guard.add({})
+      guard.add({ other: 'fake-key-9b03' })
+      expect(guard.mask(`${lone} fake-key-9b03`)).toBe('[secret fake-image] [secret other]')
+    })
+
     it('ignores an empty value, so that mask does not change a text', () => {
       const guard = createSecretGuard()
       guard.add({ empty: '' })
