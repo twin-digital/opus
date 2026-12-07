@@ -6,7 +6,7 @@ Resume point of the sublead. Branch `1264-task-chains`. Base: merge of `origin/m
 | ---- | ------- | ------------------ | ----------------------------------------------------------- |
 | 1    | done    | 7bdb266f           | T1-M1 rejected (equivalent mutant)                          |
 | 2    | done    | e6e0aeb8, 3c2bc8a3 | T2-I1 fixed per R12                                         |
-| 3    | done    | see ledger commit  | T3-I2, I3, I4 escalated to the lead; the sublead stops here |
+| 3    | done    | e3c0643e           | T3-I2, I3, I4 escalated to the lead; the sublead stops here |
 | 4    | pending |                    |                                                             |
 
 - R12 (lead): under `refuse`, a bad reference in a handler that a `tasks/result` input runs fails the task (no write, entry `failed`, no fault). Fixed in Task 2.
