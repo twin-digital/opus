@@ -19,11 +19,12 @@ const options: AssetOption[] = Array.from({ length: 20 }, (_, index) => assetOf(
 const idsOf = (count: number) => options.slice(0, count).map((option) => option.id)
 
 const imagesOf = (count: number): ImageItem[] =>
-  Array.from({ length: count }, (_, index) => ({
-    image: index % 2 === 0 ? RING_HASH : WIDE_HASH,
-    ...(index % 3 === 0 ? { candidate: assetOf(index).id } : {}),
-    notes: index % 3 === 0 ? {} : { changed: index + 1 },
-  }))
+  Array.from({ length: count }, (_, index): ImageItem => {
+    const image = index % 2 === 0 ? RING_HASH : WIDE_HASH
+    return index % 3 === 0 ?
+        { image, candidate: assetOf(index).id, notes: {} }
+      : { image, notes: { changed: index + 1 } }
+  })
 
 const narrowImages: ImageItem[] = imagesOf(20).map((item, index) =>
   index === 19 ?

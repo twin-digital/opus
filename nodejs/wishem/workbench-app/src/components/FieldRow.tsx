@@ -100,7 +100,7 @@ const splitText = (text: string) => {
 
 /** The key of an item of an `asset-list`: its ID, and the count of earlier equal IDs for a repeated ID. */
 const itemKey = (items: readonly Id[], index: number) => {
-  const item = items[index] as Id
+  const item = items[index]
   const earlier = items.slice(0, index).filter((other) => other === item).length
   return earlier === 0 ? item : `${item}#${earlier}`
 }
@@ -259,7 +259,10 @@ export const FieldRow = ({
   const pictures = isImages && Array.isArray(value) ? (value as readonly ImageItem[]) : []
   const imageWindow = shownItems(pictures, showAll)
   const listWindow = isAssets ? shownItems(items, showAll) : { shown: items, first: 0, long: false }
-  const longCount = isImages ? pictures.length : isAssets ? items.length : 0
+  const longCount =
+    isImages ? pictures.length
+    : isAssets ? items.length
+    : 0
   // A list that falls to the limit or below shows the last items when it grows again.
   if (showAll && longCount <= LIST_LIMIT) {
     setShowAll(false)
@@ -488,7 +491,11 @@ export const FieldRow = ({
               const label = option?.text ?? (isAssets ? shortId(item) : item)
               const { name, short } = splitText(label)
               return (
-                <li key={isAssets ? itemKey(items, index) : `${index}:${item}`} data-item className='flex items-center justify-between gap-3'>
+                <li
+                  key={isAssets ? itemKey(items, index) : `${index}:${item}`}
+                  data-item
+                  className='flex items-center justify-between gap-3'
+                >
                   <span className={`flex min-w-0 gap-2 ${isAssets ? 'items-center' : 'items-baseline'}`}>
                     {isAssets && (
                       <Thumbnail hash={known?.hash} bytesUrl={bytesUrl ?? noBytes} initial={known?.initial} />
