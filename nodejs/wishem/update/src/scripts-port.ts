@@ -56,7 +56,8 @@ interface Code {
 
 /**
  * Attaches the input subsystem `scripts` to a running hub and sends `update/start`.
- * While the part `update` holds a fault, it pauses a running part `time`. After a rewind or a resume that leaves
+ * While the part `update` holds a fault, it pauses a running part `time`. When a rewind removes the fault before
+ * that pause applies, it resumes the part `time`. After a rewind or a resume that leaves
  * `begun` `false` and no fault, it sends `update/start` again. When the hub refuses or rejects `update/start`, and a
  * rewind or a resume applied before the port saw that result, it sends `update/start` again after that result.
  * Throws when the hub is not running or has no update subsystem.
@@ -78,6 +79,8 @@ export const attachScripts = (hub: Hub, options: AttachScriptsOptions = {}): Scr
   let closed = false
   /** True from the submit of a pause until the hub applies, refuses, or rejects it. */
   let pausing = false
+  /** The value of `running` of the part `time` after the last `applied` event. */
+  let wasRunning = false
   /** True from the submit of `update/start` until the hub applies, refuses, or rejects it. */
   let starting = false
   /** True when a rewind or a resume needed `update/start` while `starting` was true. */
@@ -212,16 +215,22 @@ export const attachScripts = (hub: Hub, options: AttachScriptsOptions = {}): Scr
       accepted = { load: accepted.load, failure: part.reloadError?.message ?? null }
     }
     const paused = input.type === 'time/set-running' && isRecord(input.payload) && input.payload.running === false
+    const { fault } = part
+    const time = state[TIME_ID]
+    const running = isRecord(time) && time.running === true
     if (input.source === SCRIPTS_ID && paused) {
       pausing = false
+      // A rewind applied before this pause and removed the fault: undo the pause.
+      if (fault === null && wasRunning && !running) {
+        void port.submit(timeInputs.setRunning(true)).then(ignore, ignore)
+      }
     }
-    const { fault } = part
+    wasRunning = running
     if (fault !== null && !seen.has(fault.seq)) {
       seen.add(fault.seq)
       notify(fault)
     }
-    const time = state[TIME_ID]
-    if (fault !== null && isRecord(time) && time.running === true && !pausing) {
+    if (fault !== null && running && !pausing) {
       pause()
     }
     const rewound = input.type === 'hub/rewind'
