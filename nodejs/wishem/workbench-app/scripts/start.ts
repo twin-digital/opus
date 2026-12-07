@@ -1,7 +1,7 @@
 // Starts the construct of the workbench, the tool server of the agent, and the page server in one Node.js process.
 // Usage: node start.ts [--model <folder>] [--product <folder>] [--product-scripts <folder>] [--port <number>] [--hub-port <number>]
 //   [--product-views <folder>] [--views <folder>] [--no-view-types] [--scripts <folder> | --no-scripts]
-import { existsSync, readFileSync, realpathSync, statSync, watch, type FSWatcher } from 'node:fs'
+import { existsSync, readdirSync, readFileSync, realpathSync, statSync, watch, type FSWatcher } from 'node:fs'
 import type { IncomingMessage } from 'node:http'
 import { createRequire } from 'node:module'
 import { connect, type AddressInfo, type Socket } from 'node:net'
@@ -197,6 +197,26 @@ export interface Workbench {
 export class StartError extends Error {}
 
 const DEFAULT_PAGE_PORT = 5173
+const OPTIMIZER_WAIT_MS = 15_000
+const OPTIMIZER_POLL_MS = 25
+
+/**
+ * Waits until no dependency optimizer run of the server is in progress. A run writes to a `deps_temp_*` folder of the
+ * cache folder, and `server.close()` does not wait for the end of the bundle: the run can write after the close.
+ */
+const waitForOptimizer = async (server: ViteDevServer) => {
+  const running = () => {
+    try {
+      return readdirSync(server.config.cacheDir).some((name) => name.startsWith('deps_temp'))
+    } catch {
+      return false
+    }
+  }
+  const end = Date.now() + OPTIMIZER_WAIT_MS
+  while (running() && Date.now() < end) {
+    await new Promise((resolvePromise) => setTimeout(resolvePromise, OPTIMIZER_POLL_MS))
+  }
+}
 const DEFAULT_HUB_PORT = 4747
 const PAGE_ADDRESS = '127.0.0.1'
 const packageRoot = resolve(import.meta.dirname, '..')
@@ -1126,6 +1146,7 @@ export const startWorkbench = async (options: WorkbenchOptions = {}): Promise<Wo
     links = passProductLinks(server, manager)
   } catch (error) {
     // Each part closes. The start error below is the one to report.
+    await (server === undefined ? undefined : waitForOptimizer(server)).catch(() => undefined)
     await server?.close().catch(() => undefined)
     await agent.close().catch(() => undefined)
     await tools.close().catch(() => undefined)
@@ -1170,6 +1191,7 @@ export const startWorkbench = async (options: WorkbenchOptions = {}): Promise<Wo
       } finally {
         try {
           links.close()
+          await waitForOptimizer(server)
           await server.close()
         } finally {
           try {
