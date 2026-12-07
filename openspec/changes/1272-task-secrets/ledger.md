@@ -46,3 +46,10 @@ Sublead apply 4 (2026-12-07). Node.js 26.13.1 only. Merge of `origin/main` a0d97
 - T3 review: T3-I1, M1, M2, M3. Fix round 1 started. Task 4 note: the row "Secret store" of the architecture document must name the product process.
 - T3 fix round 1: 36f22960. Re-review started.
 - Task 3: complete (ad3ee166, 36f22960; re-review Findings: 0). T4 is next.
+- Merge of origin/main cfb391ef (96f71fb0, CI only): product-build (690) and docs-check (51) tests pass. T4 implementer started, base 96f71fb0.
+- T4 implementer done: ab22b396 (DONE_WITH_CONCERNS, see .superpowers/T4-implementer.txt). T4 review started.
+- T4 review: T4-M1 to M4. Fix round 1 started.
+- T4 fix round 1: 610d0168. Re-review started.
+- T4 re-review: M1 to M4 fixed; new T4-M5. Fix round 2 started.
+- T4 fix round 2: 485b1842. Re-review 2 started.
+- Task 4: complete (ab22b396, 610d0168, 485b1842; re-review 2 Findings: 0). T5 is next.

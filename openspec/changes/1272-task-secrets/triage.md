@@ -23,3 +23,8 @@ T3-I1 | I | no test of an early store read by wishem start | fixed | 36f22960; r
 T3-M1 | M | README misses readSecrets of host and launcher | fixed | 36f22960 names the option
 T3-M2 | M | no test fails when the reader gives all values | fixed | 36f22960 adds other names to the fixtures
 T3-M3 | M | diagram label lies across the process boundary | fixed | 36f22960; re-review looked at both themes
+T4-M1 | M | no test of an early kept read by run.mjs | fixed | 610d0168; re-review broke it
+T4-M2 | M | garbled sentence about the secret store | fixed | 610d0168 corrects the sentences
+T4-M3 | M | secrets arrow runs along a label border | fixed | 610d0168; re-review looked at both themes
+T4-M4 | M | README misses secret-guard in allowed modules | fixed | 610d0168 adds it
+T4-M5 | M | no test of a value kept for a later task | fixed | 485b1842; re-review 2 broke each place
