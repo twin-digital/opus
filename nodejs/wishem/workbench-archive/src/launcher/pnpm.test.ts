@@ -16,6 +16,7 @@ import {
   type InstallResult,
 } from './pnpm.js'
 import { startRegistry, type Registry } from '../../tests/local-registry.ts'
+import { isRunning, untilGone } from './process-gone-support.js'
 import { WORKSPACE_FILES, writeWorkspace } from './workspace.js'
 
 const spawned = vi.hoisted((): { children: ChildProcess[]; failSpawn: boolean } => ({ children: [], failSpawn: false }))
@@ -521,15 +522,6 @@ describe('installPackages with the test pnpm', () => {
       }),
     ])
 
-  const isAlive = (pid: number) => {
-    try {
-      process.kill(pid, 0)
-      return true
-    } catch {
-      return false
-    }
-  }
-
   it(
     'stops pnpm at the limit and prints the warning with the seconds',
     async () => {
@@ -555,7 +547,7 @@ describe('installPackages with the test pnpm', () => {
         `wishem: install the packages with pnpm ${PNPM_VERSION}`,
         `wishem: warning: the install of the packages did not end in 2 seconds. ${WORKBENCH_STARTS}`,
       ])
-      expect(isAlive(pid)).toBe(false)
+      await untilGone(pid)
     },
     TEST_MS,
   )
@@ -582,7 +574,7 @@ describe('installPackages with the test pnpm', () => {
         lines: expect.any(Array) as string[],
       })
       expect(lines).toEqual([`wishem: install the packages with pnpm ${PNPM_VERSION}`])
-      expect(isAlive(pid)).toBe(false)
+      await untilGone(pid)
     },
     TEST_MS,
   )
@@ -686,18 +678,6 @@ describe('viewPackage', { timeout: 60_000 }, () => {
     const script = join(await temp(), 'fake-pnpm.mjs')
     await writeFile(script, source)
     vi.stubEnv('WISHEM_TEST_PNPM', script)
-  }
-
-  /**
-   * A process that is a zombie is gone.
-   */
-  const isAlive = async (pid: number) => {
-    try {
-      const stat = await readFile(`/proc/${String(pid)}/stat`, 'utf8')
-      return !stat.slice(stat.lastIndexOf(')') + 2).startsWith('Z')
-    } catch {
-      return false
-    }
   }
 
   const sizeOf = (name: string) => {
@@ -852,7 +832,7 @@ describe('viewPackage', { timeout: 60_000 }, () => {
     const result = await within('the end of the view', view('any', '1.0.0', { limitMs: 5000 }), 20_000)
     expect(result).toMatchObject({ ok: false })
     expect(result.ok ? '' : result.reason).toContain('did not end')
-    expect(await isAlive(await within('the hold point', held, 15_000))).toBe(false)
+    await untilGone(await within('the hold point', held, 15_000))
   })
 
   it('stops a pnpm at the abort while it runs, and its process group with it', async () => {
@@ -860,13 +840,13 @@ describe('viewPackage', { timeout: 60_000 }, () => {
     const controller = new AbortController()
     const done = view('any', '1.0.0', { signal: controller.signal })
     const pid = await within('the hold point', held, 15_000)
-    expect(await isAlive(pid)).toBe(true)
+    expect(await isRunning(pid)).toBe(true)
     controller.abort()
     expect(await within('the end of the view', done, 15_000)).toMatchObject({
       ok: false,
       reason: 'The view was stopped.',
     })
-    expect(await isAlive(pid)).toBe(false)
+    await untilGone(pid)
   })
 
   it('starts no shell: metacharacters reach pnpm as one argument and run nothing', async () => {
