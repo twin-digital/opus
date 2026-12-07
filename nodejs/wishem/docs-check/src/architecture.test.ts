@@ -116,6 +116,12 @@ describe('the system context diagram', () => {
     expect(svg).toContain('>Claude command</text>')
     expect(svg).toContain('>Anthropic</text>')
   })
+
+  it('shows the network service with its relationship', () => {
+    const svg = readFileSync(join(architectureFolder, 'context-light.svg'), 'utf8')
+    expect(svg).toContain('>Network service</text>')
+    expect(svg).toContain('>[HTTP, HTTPS]</text>')
+  })
 })
 
 describe('the container diagram', () => {
@@ -159,14 +165,22 @@ describe('the container diagram', () => {
 
   it('shows that the archive writer starts the Wishem command process', () => {
     expect(svg).toContain('starts the Wishem command process as a child process')
-    expect(svg.match(/>\[child process\]<\/text>/g)).toHaveLength(6)
+    expect(svg.match(/>\[child process\]<\/text>/g)).toHaveLength(5)
+  })
+
+  it('shows the task processes and the network service', () => {
+    for (const name of ['Task process', 'Task process of a build', 'Network service']) {
+      expect(svg).toContain(`>${name}</text>`)
+    }
+    expect(svg.match(/>Calls the service<\/text>/g)).toHaveLength(2)
+    expect(svg).toContain('with the network.')
   })
 
   it('shows the agent process and its reaper', () => {
     for (const name of ['Agent process', 'Agent reaper']) {
       expect(svg).toContain(`>${name}</text>`)
     }
-    expect(svg).toContain('Wishem has thirty-four containers.')
+    expect(svg).toContain('Wishem has thirty-six containers.')
   })
 
   it('shows the secret store and its two relationships', () => {
@@ -199,12 +213,14 @@ describe('the container diagram', () => {
       'Package: construct-manager',
       'Package: construct-manager',
       'Package: construct-manager',
+      'Package: construct-manager',
       'Package: host-nodejs',
       'Package: host-nodejs',
       'Package: pixi-page',
       'Package: pixi-page',
       'Package: pnpm',
       'Package: pnpm',
+      'Package: product-build',
       'Package: product-build',
       'Package: product-build',
       'Package: product-build',
@@ -252,6 +268,14 @@ describe('the component diagram of the workbench process', () => {
     expect(svg).toContain('Product construct process')
     expect(svg).toContain('Workbench script process')
     expect(svg).toContain('Code check process')
+  })
+
+  it('shows the task process and its relationships', () => {
+    const svg = readFileSync(join(architectureFolder, 'components-workbench-process-light.svg'), 'utf8')
+    expect(svg).toContain('>Task process</text>')
+    expect(svg).toContain('>of a task</text>')
+    expect(svg).toContain('>product task [file system]</text>')
+    expect(svg.match(/>tasks \[child<\/text>/g)).toHaveLength(2)
   })
 })
 
@@ -307,7 +331,7 @@ describe('the arrows of the package dependency view, with the real document', ()
       }
       expect(tested).toBeGreaterThan(0)
       expect(cardText(svg, 'host-nodejs')).toContain('Tests with: clock')
-      expect(cardText(svg, 'construct-manager')).toContain('Tests with: sample-product')
+      expect(cardText(svg, 'construct-manager')).toContain('Tests with: fake-image-service, sample-product')
       expect(cardText(svg, 'docs-check')).toContain('Tests with: each other')
     })
 

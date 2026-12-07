@@ -1,9 +1,12 @@
 import { fileURLToPath } from 'node:url'
 import type { InputProblem, ModelSubsystem, RecordedInput, SubmitResult } from '@thrashplay/wishem-hub'
 import { ScriptError } from '@thrashplay/wishem-scripts'
+import type { TaskBytes } from '@thrashplay/wishem-scripts'
 import type { PackageLink } from '@thrashplay/wishem-scripts/node'
 import type { ReloadResult, UpdatePart } from '@thrashplay/wishem-update'
 import { scriptProcessOptions } from '../script-process.js'
+import { startTaskProcess } from '../task-process.js'
+import type { TaskProcess } from '../task-process.js'
 import { startBridge } from './call-sync.js'
 import type { HostReply, HostRequest, HostScan } from './protocol.js'
 import { createUpdateProxy } from './proxy.js'
@@ -29,6 +32,11 @@ export interface ScriptHostOptions {
   byteIndex?: string
   /** The IDs of the other stores that a workbench script can name, for example `['product']`. Default: none. */
   targets?: readonly string[]
+  /**
+   * The byte services of the tasks. A task process calls it at each put and get, so it can resolve after the start
+   * of the host. Default: a put or a get of a task rejects.
+   */
+  taskBytes?: () => Promise<TaskBytes>
   /** The options of `watchProductScripts`. */
   quietMs?: number
   warnEvery?: number
@@ -46,6 +54,8 @@ export interface ScriptHost {
   readonly pid: number
   /** The proxy: a model subsystem with the ID `update`. */
   readonly update: ModelSubsystem<UpdatePart>
+  /** The task process of the host. It starts at the first task and runs each workbench task. */
+  readonly tasks: TaskProcess
   readonly state: 'running' | 'down'
   /** The message of the failure, when `state` is `down`. */
   readonly failure: string | undefined
@@ -60,6 +70,8 @@ export interface ScriptHost {
   /** Sends `close`, then `SIGKILL` after 5 seconds, and ends the worker thread. Gives the same promise on each call. */
   close(): Promise<void>
 }
+
+const NO_TASK_BYTES = 'The workbench gives no byte services to a task.'
 
 const kill = (pid: number): void => {
   try {
@@ -156,6 +168,14 @@ export const startScriptHost = async (options: ScriptHostOptions): Promise<Scrip
 
   const { pid } = first
   let closed = false
+  let closing: Promise<void> | undefined
+  const tasks = startTaskProcess({
+    folder: options.folder,
+    ...(options.links === undefined ? {} : { links: options.links }),
+    targets: options.targets ?? [],
+    bytes: options.taskBytes ?? (() => Promise.reject(new Error(NO_TASK_BYTES))),
+    onLine,
+  })
   const downListeners = new Set<(message: string) => void>()
   const refusedListeners = new Set<(input: RecordedInput, problems: readonly InputProblem[]) => void>()
   const proxy = createUpdateProxy({
@@ -187,6 +207,7 @@ export const startScriptHost = async (options: ScriptHostOptions): Promise<Scrip
   return {
     pid,
     update: proxy.update,
+    tasks,
     get state() {
       return proxy.state
     },
@@ -225,7 +246,8 @@ export const startScriptHost = async (options: ScriptHostOptions): Promise<Scrip
     },
     close: () => {
       closed = true
-      return bridge.close()
+      closing ??= Promise.all([bridge.close(), tasks.close()]).then(() => undefined)
+      return closing
     },
   }
 }

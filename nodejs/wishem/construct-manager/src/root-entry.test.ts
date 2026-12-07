@@ -61,9 +61,11 @@ it('exports these names from the node entry', () => {
     'projectLinks',
     'recordedLibrary',
     'scriptProcessOptions',
+    'serveTasks',
     'startProductConstruct',
     'startReaper',
     'startScriptHost',
+    'startTaskProcess',
     'watchProductScripts',
   ])
 })

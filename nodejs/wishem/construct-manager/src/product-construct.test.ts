@@ -141,7 +141,7 @@ describe('startProductConstruct', () => {
 
   it('joins the parts time and store, in this order, and the store holds the model', async () => {
     const construct = await start(await setup())
-    expect(Object.keys(construct.hub.read())).toEqual(['time', 'update', 'store'])
+    expect(Object.keys(construct.hub.read())).toEqual(['time', 'update', 'store', 'tasks'])
     expect(construct.hub.read().store).toEqual({ ...model, assets: [] })
     expect(construct.hub.status).toBe('running')
     expect(construct.id).toBe('play')
@@ -457,10 +457,10 @@ describe('a product construct with a byte index', () => {
 
   const setHash = (hash: string) => storeInputs().setField({ component: COMPONENT, field: BYTES, value: hash })
 
-  it('gives the parts time, bytes, update, and store, and the part bytes holds the entries', async () => {
+  it('gives the parts time, bytes, update, store, and tasks, and the part bytes holds the entries', async () => {
     const construct = await begin({ bytes: { [H1]: RING }, scripts: [] })
     const port = await connect(construct)
-    expect(Object.keys(port.read())).toEqual(['time', 'bytes', 'update', 'store'])
+    expect(Object.keys(port.read())).toEqual(['time', 'bytes', 'update', 'store', 'tasks'])
     expect(port.read().bytes).toEqual({ [H1]: RING })
   })
 
@@ -474,7 +474,7 @@ describe('a product construct with a byte index', () => {
   it('has no part bytes, and its store does not check a hash, with no bytes option', async () => {
     const construct = await begin({ scripts: [] })
     const port = await connect(construct)
-    expect(Object.keys(port.read())).toEqual(['time', 'update', 'store'])
+    expect(Object.keys(port.read())).toEqual(['time', 'update', 'store', 'tasks'])
     expect(await port.submit(setHash(H2))).toMatchObject({ ok: true })
   })
 
@@ -534,7 +534,7 @@ describe('a product construct with a byte index', () => {
   it('makes the same parts with createProductHub', () => {
     const hub = createProductHub({ model: assetModel, running: false, bytes: { [H1]: RING } })
     hub.start()
-    expect(Object.keys(hub.read())).toEqual(['time', 'bytes', 'update', 'store'])
+    expect(Object.keys(hub.read())).toEqual(['time', 'bytes', 'update', 'store', 'tasks'])
     hub.stop()
   })
 })

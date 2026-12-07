@@ -282,6 +282,14 @@ Terms in each group are in alphabetical order.
 
 **Subsystem**: A part of a construct that has one job. Wishem provides it, or a library provides it through an adapter. A subsystem has one kind, and the hub knows the kind (**Proposed**).
 
+**Task** (**Proposed**, #949): A handler that `task()` of `@thrashplay/wishem-scripts` marks. It can be asynchronous, and it can use the network. The update subsystem does not call it. It puts a **task mark** for the event, and a **task process** runs the handler. A task gives a **task result**. One task runs for each component at a time. The part `tasks` holds its status: `working`, `idle`, `failed`, or `interrupted`.
+
+**Task process** (**Proposed**, #949): The Node.js child process that runs the tasks. The workbench process starts one for the workbench scripts and one for each product construct process. The product process of a build starts one for the build. It runs with the permission model of Node.js and `--allow-net`. It serves no link and has no connection to the hub. Only a task process runs task code with network access. The workbench script process has no network.
+
+**Task result** (**Proposed**, #949): The outcome of a task: the writes that the handler returns, or an error. The **task runner** sends it as the input `tasks/result`. The update subsystem applies the writes with the usual checks. A result for a task that is not working is refused.
+
+**Task runner** (**Proposed**, #949): The input and output subsystems that attach to a hub (`attachTaskRunner` of `update`). The runner starts each new task in a **task process**, passes the progress, enforces the time limit, and sends the **task result**. Each place attaches it before `update/start`: the script host in the workbench, `startProductConstruct` in a product construct, and `construct.mjs` in a build.
+
 **Update subsystem** (**Agreed**): The model subsystem that runs the handlers of the scripts of a product. A construct has one update subsystem. The package `update` (**Proposed** name) provides it. For one input, it gives each started component at most one event, in the order of the model (a clear that holds a reload gives `reload` and then `changed` to one component), and runs the handler of the script of its component type. Each write goes through the store ([#843](https://github.com/twin-digital/opus/issues/843)).
 
 **View** (**Agreed**): Code that a renderer runs to draw a component type. A view is content of the product, and it is not part of the renderer. Each renderer has its own kind of view. A view is a pure function of its props. A sidecar attaches a view to its component type.

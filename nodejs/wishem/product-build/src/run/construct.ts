@@ -1,9 +1,12 @@
 // The entry of construct.mjs, the construct process. `run.mjs` starts it with the flags of the permission model.
 // It runs the hub, the subsystems, the clock, and the scripts, serves the page and the link, and sends `listening`.
 // The first lines register the signal listeners and load only `script-errors`, so that a signal during the start is not lost.
+// `--tasks` runs the task process of the build: it loads the scripts and runs their tasks for `run.mjs`.
 import { parseArgs } from 'node:util'
 import { handleScriptErrors, inScript } from '@thrashplay/wishem-scripts/script-errors'
+import type { TaskExecutor } from '@thrashplay/wishem-update'
 import type { ProductProcess } from './product-process.js'
+import type { TaskBytesStore } from './task-bytes.js'
 
 const say = (line: string) => {
   console.log(line)
@@ -17,6 +20,7 @@ handleScriptErrors((line) => {
   complain(`wishem: ${line}`)
 })
 
+const tasksMode = process.argv.includes('--tasks')
 let product: ProductProcess | undefined
 let stopRequested = false
 let ending = false
@@ -38,6 +42,9 @@ const finish = (code: number) => {
 
 const stop = () => {
   stopRequested = true
+  if (tasksMode) {
+    process.exit(0)
+  }
   if (product !== undefined) {
     finish(0)
   }
@@ -95,6 +102,21 @@ const checkLoad = async (): Promise<never> => {
   return process.exit(0)
 }
 
+/**
+ * `--tasks`: serves the tasks of the scripts of the build over the IPC channel of `run.mjs`. It starts no product construct
+ * and listens on no port.
+ */
+const serveTaskProcess = async (): Promise<void> => {
+  const { load } = await import('./product-scripts.js')
+  const { checkScripts } = await import('@thrashplay/wishem-scripts')
+  const { serveTasks } = await import('@thrashplay/wishem-construct-manager/task-process')
+  serveTasks(async () => ({
+    scripts: checkScripts(await load(inScript), { inScript: (source, body) => inScript(source.scope ?? source, body) }),
+    digests: {},
+    digest: '',
+  }))
+}
+
 const main = async () => {
   const { values } = parseArgs({
     args: process.argv.slice(2),
@@ -103,6 +125,7 @@ const main = async () => {
       paused: { type: 'boolean' },
       godot: { type: 'boolean' },
       check: { type: 'boolean' },
+      tasks: { type: 'boolean' },
     },
   })
   const port = values.port === undefined ? undefined : Number(values.port)
@@ -110,11 +133,14 @@ const main = async () => {
   if (values.check === true) {
     return checkLoad()
   }
+  if (values.tasks === true) {
+    return serveTaskProcess()
+  }
 
   const { startProductProcess } = await import('./product-process.js')
   const { load } = await import('./product-scripts.js')
   const sources = await load(inScript)
-  const { checkScripts, ScriptError } = await import('@thrashplay/wishem-scripts')
+  const { checkScripts, ScriptError, taskNames } = await import('@thrashplay/wishem-scripts')
   const { ModelError } = await import('@thrashplay/wishem-core')
   const { formatProblem } = await import('@thrashplay/wishem-host-nodejs/format')
 
@@ -129,6 +155,20 @@ const main = async () => {
     return process.exit(1)
   }
 
+  // A build with a task sends the tasks to `run.mjs`, which runs them in the task process.
+  let tasks: { execute: TaskExecutor; taskBytes: TaskBytesStore } | undefined
+  if (scripts.some((script) => taskNames(script).length > 0)) {
+    const { createTaskCalls } = await import('@thrashplay/wishem-construct-manager/process-bytes')
+    const { createTaskBytes } = await import('./task-bytes.js')
+    const calls = createTaskCalls({ send: sendMessage })
+    const taskBytes = createTaskBytes()
+    process.on('message', (message: unknown) => {
+      calls.message(message)
+      void taskBytes.answer(message).then((answer) => (answer === undefined ? undefined : sendMessage(answer)))
+    })
+    tasks = { execute: calls.execute, taskBytes }
+  }
+
   try {
     const started = await startProductProcess({
       root: import.meta.dirname,
@@ -136,6 +176,7 @@ const main = async () => {
       paused: values.paused === true,
       godot: values.godot === true,
       scripts,
+      ...tasks,
       log: say,
     })
     product = started

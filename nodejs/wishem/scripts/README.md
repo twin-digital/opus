@@ -118,6 +118,38 @@ const script: Script<{ title: string | undefined }, 'reset-title'> = {
 }
 ```
 
+## The tasks
+
+A task is an asynchronous handler. `task(handler, options?)` marks it. The update subsystem never calls a task. A task runner runs it and writes its result.
+
+```ts
+import { task } from '@thrashplay/wishem-scripts'
+import type { Handlers } from './Generator.script.gen.ts'
+
+export default {
+  generate: task(
+    async (props, { bytes, signal, progress }) => {
+      progress('Start')
+      const data = new Uint8Array(await (await fetch('https://example.com/a.png', { signal })).arrayBuffer())
+      return { image: await bytes.put(data, 'image/png') }
+    },
+    { timeLimit: 300 },
+  ),
+} satisfies Handlers<'generate'>
+```
+
+- `timeLimit`: the seconds that a run can last. An integer from 1 to 3600. The default is 120. Another value throws a `TypeError` (`The time limit of a task is an integer from 1 to 3600 seconds.`) when the code file loads.
+- `TASK_MARK`: `Symbol.for('wishem.task')`. The mark of a task is a property with this key. It holds the frozen options `{ timeLimit }`. A copy of the package that a bundle holds makes the same mark as the copy of the loader.
+- `isTask(value)`: `true` for a function with a correct mark. `taskOptions(value)` gives the options, or `undefined`.
+- `taskNames(script)`: the names of the task handlers of a loaded script.
+- `taskWarnings(scripts)`: one line for each script with a task on `time/advance`: `the script <name> runs a task at each tick of time/advance`.
+- `Task`, `TaskHandler`, `TaskContext`, `TaskBytes`, `TaskOptions`, and `TaskSignal`: the types. The context of a task has the lookups (but `bytes` is `TaskBytes`), `event`, `self`, `ref`, `signal`, and `progress(message)`. `TaskSignal` is the global `AbortSignal` in a project that declares it (the library `DOM`, or `@types/node`). Else it is `{ readonly aborted: boolean }`.
+- `Script` and the generated `Handlers` accept `Handler | Task` for each key.
+
+`checkScripts` keeps the task as the handler of its key. `LoadedScript` has no new field.
+
+A script file, or a helper file of the same load, that imports `@thrashplay/wishem-scripts` gets the root entry of the loader. A resolve hook does this when `readScriptSources` runs. The folder of the project needs no `node_modules` and no dependency on the package for this import.
+
 ## The context
 
 The context holds `event`, `self`, `random`, `ref`, and five lookups.
@@ -198,6 +230,8 @@ The root entry gives `packageImports(code)`: the sorted package names that a scr
 `changedScripts(previous, next)` (root entry) gives the names of the scripts of `next` that are new or whose digest differs from `previous`, and the names of the scripts of `previous` that `next` lacks, in the order of the names. A set with no digests (`digests` is `{}`) has each script changed.
 
 Each load takes the next number of a load counter of the process, also a load that fails. The load imports each code file at the address `<file URL>?load=<number>`. A resolve hook, which the first load registers with `module.registerHooks`, gives the same query to each file that a code file imports from its own folder. Thus a load runs the files as they are at the time of the load, and never gives a module or an error of an earlier load. The scripts of an earlier load keep their code. Node.js cannot unload a module, so each load stays in memory until the process ends.
+
+A second resolve hook, which the first load also registers, gives the exact specifier `@thrashplay/wishem-scripts` the root entry of the copy of the package that the loader belongs to. This applies to a code file and to a helper file of a load. A script can import `task` from the package, also when the project has no dependency on it. A package of the project that imports the specifier gets no such answer.
 
 ```ts
 import { changedScripts } from '@thrashplay/wishem-scripts'

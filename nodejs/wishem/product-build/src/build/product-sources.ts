@@ -1,6 +1,7 @@
 import { readFileSync, realpathSync } from 'node:fs'
 import { isBuiltin } from 'node:module'
 import { join, relative, sep } from 'node:path'
+import { fileURLToPath } from 'node:url'
 import { packageFolderOf, scriptPackages, sidePackageFolders } from '@thrashplay/wishem-scripts/node'
 import type { Plugin } from 'vite'
 import { folderName } from './notices.js'
@@ -19,6 +20,9 @@ export interface ImportRefusal {
   specifier: string
   packageFolder: string | undefined
 }
+
+const SCRIPTS_PACKAGE = '@thrashplay/wishem-scripts'
+const BUILDER_FILE = fileURLToPath(import.meta.url)
 
 const real = (path: string): string => {
   try {
@@ -99,7 +103,8 @@ export const viewRefusalLine = (refusal: ImportRefusal, views: string): string =
 /**
  * The guard of `construct.mjs`. An import of a product script or of a file of a product package resolves only to a
  * Node.js module, a virtual module, a file of a product package, or (for a script) a file of the scripts folder.
- * Any other import gives an entry in `refusals` and stops the bundle.
+ * The exact specifier `@thrashplay/wishem-scripts` resolves for a script to the root entry of the builder. A package
+ * gets no such resolution. Any other import gives an entry in `refusals` and stops the bundle.
  */
 export const productImportsPlugin = (sources: ProductSources, refusals: ImportRefusal[]): Plugin => ({
   name: 'wishem-product-imports',
@@ -116,6 +121,9 @@ export const productImportsPlugin = (sources: ProductSources, refusals: ImportRe
     const refuse = (): never => {
       refusals.push({ importer: importerPath, specifier: source, packageFolder: packageFolderOf(importerPath) })
       return this.error(`wishem: the import ${source} of ${importerPath} is not a file of a product package`)
+    }
+    if (source === SCRIPTS_PACKAGE) {
+      return fromScript ? this.resolve(source, BUILDER_FILE, { ...options, skipSelf: true }) : refuse()
     }
     if (source.includes('?')) {
       return refuse()

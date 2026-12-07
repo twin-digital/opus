@@ -6,7 +6,7 @@ import { format } from 'node:util'
 import { createStore } from '@thrashplay/wishem-core'
 import { InputRefusedError } from '@thrashplay/wishem-hub'
 import type { SubmitResult } from '@thrashplay/wishem-hub'
-import { changedScripts, errorText } from '@thrashplay/wishem-scripts'
+import { changedScripts, errorText, taskWarnings } from '@thrashplay/wishem-scripts'
 import type { ScriptSet } from '@thrashplay/wishem-scripts'
 import { loadScriptSet } from '@thrashplay/wishem-scripts/node'
 import { handleScriptErrors, inLoadedScript, outOfScript } from '@thrashplay/wishem-scripts/script-errors'
@@ -64,6 +64,7 @@ const makePort = (library: ReturnType<typeof createScriptLibrary>): ScriptsPort 
     const changed = changedScripts(library.get(library.latest) as ScriptSet, set)
     const version = changed.length === 0 ? library.latest : library.add(set)
     const digest = (library.get(version) as ScriptSet).digest
+    sendTaskWarnings(set)
     return (await ask({ version, digest, changed })) as ReloadResult
   },
   reloaded: () => Promise.resolve(refusedReload('The script process cannot send a reloaded version.')),
@@ -71,10 +72,18 @@ const makePort = (library: ReturnType<typeof createScriptLibrary>): ScriptsPort 
   close: () => undefined,
 })
 
+/** One `line` message for each script that runs a task at each tick of `time/advance`. */
+const sendTaskWarnings = (set: ScriptSet): void => {
+  for (const text of taskWarnings(set.scripts)) {
+    send({ type: 'line', text })
+  }
+}
+
 const onStart = async (message: Extract<HostRequest, { type: 'start' }>): Promise<void> => {
   try {
     const set = await loadScriptSet(message.folder)
     const library = createScriptLibrary(set)
+    sendTaskWarnings(set)
     byteIndex = message.byteIndex
     targets = message.targets
     update = createUpdateSubsystem({
@@ -108,6 +117,7 @@ const onApply = (request: ApplyRequest): void => {
   const joined: Record<string, unknown> = {
     store: request.state.store,
     ...('time' in request.state ? { time: request.state.time } : {}),
+    ...('tasks' in request.state ? { tasks: request.state.tasks } : {}),
     ...(byteIndex !== undefined && request.state.bytes !== undefined ? { [byteIndex]: request.state.bytes } : {}),
     ...Object.fromEntries(
       targets.flatMap((id) =>
