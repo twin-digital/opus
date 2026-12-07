@@ -139,6 +139,11 @@
       "count": 1
     }
   },
+  "src/start.optimizer-close.test.ts": {
+    "wishem/no-fixed-wait": {
+      "count": 4
+    }
+  },
   "src/start.packages.test.ts": {
     "wishem/no-fixed-wait": {
       "count": 1
@@ -184,6 +189,11 @@
     }
   },
   "src/start.stored-wish-status.guide.test.ts": {
+    "wishem/one-line-comment": {
+      "count": 1
+    }
+  },
+  "src/start.task-tools.guide.test.ts": {
     "wishem/one-line-comment": {
       "count": 1
     }
@@ -242,12 +252,22 @@
       "count": 1
     }
   },
+  "src/test/code-guide.ts": {
+    "wishem/no-fixed-wait": {
+      "count": 1
+    }
+  },
   "src/test/eventsource-types.d.ts": {
     "wishem/one-line-comment": {
       "count": 1
     }
   },
   "src/test/process-gone.test.ts": {
+    "wishem/no-fixed-wait": {
+      "count": 1
+    }
+  },
+  "src/test/process-gone.ts": {
     "wishem/no-fixed-wait": {
       "count": 1
     }

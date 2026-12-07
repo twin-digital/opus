@@ -19,7 +19,7 @@
       "count": 1
     },
     "wishem/limits-fit-timeout": {
-      "count": 3
+      "count": 4
     }
   },
   "tests/agent-packages.guide.test.ts": {
@@ -38,9 +38,6 @@
   "tests/build.guide.test.ts": {
     "wishem/one-line-comment": {
       "count": 1
-    },
-    "wishem/limits-fit-timeout": {
-      "count": 1
     }
   },
   "tests/godot.ui.test.ts": {
@@ -58,12 +55,10 @@
       "count": 1
     }
   },
-  "tests/release-assets-failure.guide.test.ts": {
-    "wishem/limits-fit-timeout": {
-      "count": 1
-    }
-  },
   "tests/release-assets.guide.test.ts": {
+    "wishem/one-line-comment": {
+      "count": 1
+    },
     "wishem/limits-fit-timeout": {
       "count": 1
     }

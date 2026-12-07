@@ -54,6 +54,11 @@
       "count": 1
     }
   },
+  "src/test/bytes-guide.ts": {
+    "wishem/no-fixed-wait": {
+      "count": 1
+    }
+  },
   "src/test/process-gone.test.ts": {
     "wishem/no-fixed-wait": {
       "count": 1

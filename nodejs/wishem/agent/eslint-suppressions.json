@@ -25,6 +25,11 @@
       "count": 1
     }
   },
+  "src/check/task-globals.process.test.ts": {
+    "wishem/no-fixed-wait": {
+      "count": 1
+    }
+  },
   "src/runner/attach.requests.test.ts": {
     "wishem/no-fixed-wait": {
       "count": 1

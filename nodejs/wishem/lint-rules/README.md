@@ -11,7 +11,7 @@ The ESLint rules of Wishem. Each rule finds a fault that the reviews found again
 | `wishem/no-fixed-wait`         | Each test file and each test helper (see below)   | A wait of a fixed time: `waitForTimeout`, a promise that only `setTimeout` resolves, and the timers of `node:timers/promises`.    |
 | `wishem/limits-fit-timeout`    | The same test files                               | A time limit of a wait that is not less than the timeout of its test, and a test whose time limits add up to its timeout or more. |
 
-`wishem/multiline-doc-comment` has a fix. `pnpm lint:fix` in a package writes each doc comment of each source file on three lines. The fix does not change a doc comment that has code on its line, or a comment that starts with `/***`. When lint stops with exit code 2 for unused suppressions, run `pnpm exec eslint --prune-suppressions .` in the package and commit `eslint-suppressions.json`.
+`wishem/multiline-doc-comment` has a fix. `pnpm lint:fix` in a package writes each doc comment of `src/` on three lines. For a file in a different folder, run `pnpm exec eslint --fix <file>` in the package. The fix does not change a doc comment that has code on its line, or a comment that starts with `/***`. When lint stops with exit code 2 for unused suppressions, run `pnpm exec eslint --prune-suppressions .` in the package and commit `eslint-suppressions.json`.
 
 A test file is a `*.test.*` file, a `*.spec.*` file, or a file in a folder `tests/`. A test helper is a file in a folder `test/` or `test-support/`, or a file whose name ends with `test-support` (for example `host-test-support.ts`). A folder `fixtures/` holds product code and is not a test folder.
 
