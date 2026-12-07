@@ -124,7 +124,7 @@ await test('a build of a product with packages, with the pinned pnpm and the com
   }
 
   await t.test('step 1: the install links the packages of the product', { timeout: INSTALL_STEP_MS }, async () => {
-    // `wishem new` writes the same files: the empty product and the workspace files.
+    // The folders of `wishem new` with no definition, and the workspace files.
     await mkdir(join(product, 'model'), { recursive: true })
     await mkdir(join(product, 'views', 'react'), { recursive: true })
     await mkdir(scripts, { recursive: true })
