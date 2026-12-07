@@ -44,6 +44,11 @@ The context SHALL hold `event`, `self`, `entity`, `component`, `components`, `en
 
 While the part `update` holds a fault, a task result SHALL be accepted with no write, the entry SHALL become `failed` with the error `A fault of the script <name> holds the construct.`, and `pending` of the entry SHALL become empty.
 
+#### Scenario: The script process ends while a task works
+
+- **WHEN** the workbench script process ends while the task of `C` works, and the result of the task arrives at the update proxy that is down
+- **THEN** the entry of `C` is `failed` with the text of the fault, `fault` of the part `update` holds that fault, and the entry does not stay `working`
+
 #### Scenario: A fault of a different script
 
 - **WHEN** the script `Count` holds a fault, and the result of the task of `C` arrives
@@ -56,12 +61,17 @@ While the part `update` holds a fault, a task result SHALL be accepted with no w
 
 ### Requirement: One task runs for each component at a time
 
-While the entry of a component has the status `working`, the update subsystem SHALL refuse an input `update/send` whose handler is a task of that component, with the reason `invalid` and the message `The task of the component <ID> is working.` For a `changed` from a task result to a task handler of that component, it SHALL put a mark, and the mark SHALL wait as a pending mark. For each other event of a task handler of that component, it SHALL put no mark and SHALL NOT refuse the input.
+While the entry of a component has the status `working`, the update subsystem SHALL refuse an input `update/send` whose handler is a task of that component, with the reason `invalid` and the message `The task of the component <ID> is working.` For a `changed` from a task result to a task handler of that component, it SHALL put a mark, and the mark SHALL wait as a pending mark. For each other event of a task handler of that component, it SHALL put no mark and SHALL NOT refuse the input. When one input gives events to more than one task handler of one component, it SHALL put one mark for that component, for the first event.
 
 #### Scenario: A second custom event
 
 - **WHEN** the task of `C` is working, and an input subsystem sends `update/send` with `generate` for `C`
 - **THEN** the hub refuses the input with the message `The task of the component C is working.`, and the record does not hold it
+
+#### Scenario: Two task handlers in one input
+
+- **WHEN** one input gives events to two task handlers of the component `C`
+- **THEN** `marks` holds one mark for `C`, for the first event
 
 #### Scenario: A change while the task works
 

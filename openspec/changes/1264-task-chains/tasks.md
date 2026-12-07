@@ -1,6 +1,6 @@
 # Tasks
 
-This change merges after #949. Start Task 2 only when #949 is on `main`; rebase onto `main` first. Task 1 does not need #949.
+This change merges after #949. #949 is on `main` (PR #1288).
 
 Each implementer follows the margin rule: each wait has its own limit of at least 3 times the expected time, and the sum is less than the test timeout; each test with real processes kills each process that it started, also on a failure. A test of a rewind uses a history in which each restored value differs from the current value. A test written after its code is broken on purpose once, and the report gives the failing run. Heavy commands run through `node nodejs/wishem/docs/flow-scripts/heavy.mjs`. No test uses a fixed port.
 

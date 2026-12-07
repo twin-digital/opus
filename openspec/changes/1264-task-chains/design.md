@@ -7,7 +7,7 @@ See proposal.md for the reason. The brief of the milestone is issue #948, sectio
 This change builds on the plan of #949 (branch `949-task-runner`, reviewed, apply in progress) and **merges after #949**. The delta of `wishem/update/tasks` modifies requirements that #949 adds, so the archive of #949 comes first. The interfaces of #949 that this change uses (design of #949, section Interfaces):
 
 - `@thrashplay/wishem-update`: `TaskMark`, `TaskEntry`, `TasksPart`, `createTasks`, `TaskResultPayload`, the input names `TASKS_*`, `UpdatePart.marks`, `UpdatePart.taskResult`, `attachTaskRunner`, `TaskRunner`, `TaskExecutor`, `runTask`.
-- The result conversion of #949 D4 (`update/src/task-result.ts`, the result code of `runHandlers` in one function) and the mark of #949 D3 (`marks` with `seq`, read by `createTasks`).
+- The result conversion of #949 D4 (`writeResult` and `createWriteSession` in `update/src/task-result.ts`, called by `taskResult` in `update/src/update.ts`; the outcome has the named type `TaskOutcomeRecord`) and the mark of #949 D3 (`marks` with `seq`, read by `createTasks`).
 - The fixture `workbench-app/tests/fixtures/tasks/`, the guide test `workbench-app/src/start.tasks.guide.test.ts` (for its helpers), and the dev dependency of `workbench-app` on `@thrashplay/wishem-fake-image-service` (#956).
 
 The current state on `main` that shapes the design:
@@ -55,8 +55,6 @@ Before the conversion applies a write `through`, it checks the target component 
 - the entry of the target: `cycle`, with no change of status. When the target has no entry, a new entry: `status: 'idle'`, `entity` (the entity of the target), `event: null`, `path: [target]`, `pending: []`, `cycle`, the script name of the type of the target (or `''`), `version` and `digest` of the part `update`, `timeLimit: 0`, `seq` of the input, `props: {}`, `error: null`, `progress: null`.
 
 Each new mark of a component that is not a promotion (D4) sets its `cycle` to `null`. A write that sets the value that the field holds is not refused. This changes the Agreed item of #948 ("a write through a reference whose target is already on the path is refused"): such a write changes nothing and sends no `changed`, so no loop comes from it, and a later check is easy to add. The path includes the task component, so a write into its own component through a reference is a cycle `[A, A]` (the literal rule of #948; the validation warns about the same self-reference).
-
-The secret guard of #950 is also a check of the result conversion. Order: the guard first, then the cycle check. Reason: a refusal for a secret must never depend on a different check.
 
 ### D4. Two paths and the pending mark (ruling O2)
 
@@ -228,7 +226,7 @@ The test runs on Node.js 24 and 26. The rewind and the replay of a chain and of 
 
 - #973 (`973-image-list-field`, plan): it changes `core/src/validate-model.ts`, `update/src/through.ts`, the spec `wishem/core/model`, and `agent/guide/script-api.md`, as this change does. Both ADD requirements, so no requirement is shared. The change that merges second rebases, and keeps the map of D5 if #973 changes the reference loop.
 - #949 (`949-task-runner`, apply): this change merges after it and its archive. Each task rebases onto `main` after #949 merges. The delta of `wishem/update/tasks` needs the main spec of #949 at the archive.
-- #950 (secrets, no plan): its guard is a check in the same result conversion (`update/src/task-result.ts`). Whichever merges second keeps both checks in the order of D3.
+- #950 (secrets, on `main`): the result conversion has no guard of #950. A later guard goes before the cycle check.
 - #951 (the status in views, no plan): `wishem.task` and `taskOf` give the entry of this change, with `path`, `pending`, `cycle`, and an `event` that can be `null`. #1268 shows the cycle in the views.
 - #952 (the guide topic of tasks): whichever merges second writes the chains (`changed` from a task result, the path, the cycle) in the topic. This change updates `agent/guide/script-api.md`.
 - #956 (`956-generator-guide`, finish): the fake service; it merges before #949 Task 4, so it is on `main` here.
