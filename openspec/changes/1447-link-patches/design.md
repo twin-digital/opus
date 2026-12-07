@@ -119,6 +119,8 @@ The new private package `@thrashplay/wishem-bench` (`nodejs/wishem/bench`) holds
 
 Reason: the issue asks for the model in this change (acceptance tests 1 and 2), and #1441 asks for the same model. One model in one place gives numbers that a person can compare. No existing package depends on all of `core`, `hub`, `clock`, and `update` and is the right owner of a measurement.
 
+The position of a mover is a function of the time (a triangle wave of `now` with a phase for each mover), so a mover turns at a side of the room and the script writes only `x` and `y`. Each room has the field `shown`, and only the largest room has `true`: #1441 draws the shown room and the 9 movers in it.
+
 The IDs of the model come from a counter in the form of a UUID (for example `e_00000003-0000-4000-8000-000000000007`), because the size of a message depends on the length of the IDs.
 
 ## The plan set

@@ -6,12 +6,16 @@ Defines the model of the full size of the first game, which the measurements of 
 
 ### Requirement: The package bench gives the model of the full size
 
-The private package `@thrashplay/wishem-bench` SHALL give a function that makes the model of the full size. The model SHALL have 95 entities: 19 rooms, 9 entities that move (1 hero and 8 creatures), and 67 other things. Each room SHALL hold its tiles as one text field. The largest room SHALL have 40 × 20 tiles, and the rooms SHALL hold from 6,500 to 6,700 tiles in all. The function SHALL give an equal model at each call. The model SHALL pass the validation of `@thrashplay/wishem-core`.
+The private package `@thrashplay/wishem-bench` SHALL give a function that makes the model of the full size. The model SHALL have 95 entities: 19 rooms, 9 entities that move (1 hero and 8 creatures), and 67 other things. Each room SHALL hold its tiles as one text field. The largest room SHALL have 40 × 20 tiles, and only that room SHALL have the field `shown` with `true`. The rooms SHALL hold from 6,500 to 6,700 tiles in all. The model SHALL pass the validation of `@thrashplay/wishem-core`.
 
 #### Scenario: The counts
 
 - **WHEN** a test makes the model
-- **THEN** the model has 95 entities, 19 components of the type `Room`, 9 components of the type `Mover`, a largest room of 800 tiles, and from 6,500 to 6,700 tiles in all, and the validation gives no problem
+- **THEN** the model has 95 entities, 19 components of the type `Room`, 9 components of the type `Mover`, a largest room of 800 tiles that is the only room with `shown` `true`, and from 6,500 to 6,700 tiles in all, and the validation gives no problem
+
+### Requirement: The model of the full size is the same at each call
+
+The function of the model SHALL give an equal model at each call, with the same IDs, so two measurements use the same data.
 
 #### Scenario: Two calls
 
@@ -29,12 +33,21 @@ The model, its scripts, and its other files SHALL be new content that a program 
 
 ### Requirement: The script Mover moves each mover at each tick
 
-The package SHALL give the script `Mover` as a loaded script. At each `time/advance`, the script SHALL change the props `x` and `y` of each live component of the type `Mover` whose prop `active` is `true`, at the speed of its prop `speed` (70 logical pixels each second in the model). With the option `frame`, it SHALL also change the prop `frame`. A second function SHALL give the model with only the first mover active.
+The package SHALL give the script `Mover` as a loaded script. At each `time/advance`, it SHALL change the props `x` and `y` of each live component of the type `Mover` whose prop `active` is `true`, at the speed of its prop `speed` (70 logical pixels each second), and SHALL write no other prop. The position SHALL be a function of the time `now` of the event and of the constant props of the mover. It SHALL stay in the shown room (640 × 320 logical pixels) and SHALL turn at each side.
 
 #### Scenario: A tick of 50 ms
 
 - **WHEN** a construct with the model and the script applies `time/advance` with 50 ms
 - **THEN** the part `update` holds 18 writes, and `x` of each mover is 3.5 more than before
+
+#### Scenario: A mover turns at a side
+
+- **WHEN** a construct applies 400 ticks of 50 ms
+- **THEN** `x` of each mover is from 0 to 640 and `y` is from 0 to 320 after each tick, each mover turned one time or more, and each tick wrote exactly 18 fields
+
+### Requirement: A tick of the model can change exactly three fields
+
+With the option `frame`, the script `Mover` SHALL also change the prop `frame` at each tick. A second function SHALL give the model with only the first mover active.
 
 #### Scenario: One mover with a frame
 
