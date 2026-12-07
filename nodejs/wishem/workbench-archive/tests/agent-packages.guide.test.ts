@@ -765,6 +765,13 @@ await test('the package tools of the agent, with bin/wishem.js, a local registry
         )
         assert.equal(typesOf(bench, 'agent/ask', wish).length, 1)
         assert.equal(packageAdds(bench, wish).length, 1)
+        // The wish can end while the install still runs, so wait for the end of the install.
+        await until(
+          bench,
+          () => packageStatus(bench) === 'installed' && packagesOf(bench).installed.product.noise === '1.0.0',
+          'the end of the install of noise',
+          INSTALL_MS,
+        )
         const installs = installedLines(bench)
 
         // A call after the end of the install finds the package in package.json and gives an unchanged result.
