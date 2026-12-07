@@ -53,3 +53,11 @@ Sublead apply 4 (2026-12-07). Node.js 26.13.1 only. Merge of `origin/main` a0d97
 - T4 re-review: M1 to M4 fixed; new T4-M5. Fix round 2 started.
 - T4 fix round 2: 485b1842. Re-review 2 started.
 - Task 4: complete (ab22b396, 610d0168, 485b1842; re-review 2 Findings: 0). T5 is next.
+- Merge of origin/main 2aec38a0 (eafcc7ec, e2e server of workbench-app): no conflict; T5.4 runs its tests. T5 implementer started, base eafcc7ec.
+- T5 implementer done: 5df31891, 12adf86b (DONE_WITH_CONCERNS, guide step 11 fails as written; see .superpowers/T5-implementer.txt). T5 review started.
+- T5 review: T5-I1 (guide step 11, escalated: a fault of the fixture and the guide text), T5-M1 to M3. Fix round 1 (M1 to M3) started.
+- T5 fix round 1: a64b27f6. Re-review started.
+- Task 5: complete except T5-I1 (escalated) (5df31891, 12adf86b, a64b27f6; re-review Findings: 0).
+- Stop: T5-I1. Guide step 11 fails: the fixture copy has no `pnpm-workspace.yaml` and no `product/package.json`, so `wishem build` cannot resolve `@thrashplay/wishem-scripts`. Options: add the two files to the fixture, or let step 11 write them into the copy.
+- Deviation: the T3 and T4 implementer briefs missed the five runs; T5 ran them for those test files (5 of 5 passed).
+- Resume point: the decision of the lead on T5-I1, then the final review (the apply has no break-test).

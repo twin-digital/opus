@@ -28,3 +28,7 @@ T4-M2 | M | garbled sentence about the secret store | fixed | 610d0168 corrects 
 T4-M3 | M | secrets arrow runs along a label border | fixed | 610d0168; re-review looked at both themes
 T4-M4 | M | README misses secret-guard in allowed modules | fixed | 610d0168 adds it
 T4-M5 | M | no test of a value kept for a later task | fixed | 485b1842; re-review 2 broke each place
+T5-I1 | I | guide step 11 cannot build the fixture copy | escalated | fault of fixture and guide text; lead decides
+T5-M1 | M | designer guide asks for a step with no way | fixed | a64b27f6; re-review checked the claims
+T5-M2 | M | boxes done with no Node.js 24 run | fixed | a64b27f6 marks each box as not run
+T5-M3 | M | guide test misses the wishem line prefix | fixed | a64b27f6; re-review broke the prefix
