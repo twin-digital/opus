@@ -86,7 +86,7 @@ describe('startCheck', () => {
   )
 
   it(
-    'gives console and no other global of Node.js or the browser',
+    'gives console and the web globals of a task, and no other global of Node.js or the browser',
     () => {
       expect(check(`console.log('a')\n${GOOD}`).problems).toEqual([])
       const unknown = `process.exit(1)\nsetTimeout(() => undefined, 1)\nwindow.alert('a')\n${GOOD}`
@@ -428,7 +428,7 @@ describe('the packages of the side of a script', () => {
       const code = `import { secret } from '${specifier}'\n${HEAD}secret\nexport default {} satisfies Handlers\n`
       const { problems } = checkIn(root, code, start)
       expect(problems.map((problem) => problem.message)).toEqual([
-        `The module "${specifier}" cannot be imported. A script imports only files of its folder, types of @thrashplay/wishem-scripts, and the packages of product/package.json.`,
+        `The module "${specifier}" cannot be imported. A script imports only files of its folder, the types and the value "task" of @thrashplay/wishem-scripts, and the packages of product/package.json.`,
       ])
       expect(reads.filter((path) => path.includes('png'))).toEqual([])
     },
