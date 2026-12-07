@@ -14,3 +14,6 @@ T1-M6 | M | README write order and 3a text are wrong | fixed | 51097306 corrects
 T2-M1 | M | no test of a wrong byte file with a hidden store | fixed | 90e7d958 adds the test
 T2-M2 | M | no test of the order of the three byte sources | rejected | each source is hash checked, so the build output is the same
 T2-M3 | M | build README is wrong for item images | fixed | 90e7d958 corrects the README
+T3-M1 | M | three-renderers README omits the byte files | fixed | 05b54ec7, text only
+T3-M2 | M | glossary storage subsystem entry omits the byte files | fixed | 05b54ec7, text only
+T3-M3 | M | designer guide says bytes/ holds only images | fixed | 05b54ec7, text only

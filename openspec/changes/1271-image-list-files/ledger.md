@@ -40,3 +40,8 @@ Ruling: Task 1 runs as two sequential implementers (1a: 1.1 to 1.3, code; 1b: 1.
 - Task 1, R1 step 5: 50551cc6, re-review 0 findings. The `it` fails with no `bytes/.gitattributes`.
 - Task 2: done. 8f63a907, fix 90e7d958. Review 3 Minor, re-review 0. product-build build, typecheck, lint, test pass (Node.js 26; 24 not run). The test of step 7 calls `buildProduct`, not `wishem build`. R3 a and b are in 8f63a907.
 - For the lead (older than this change): the requirement "A product build holds the entries of its hashes" wants `bytes.json` also when no hash has bytes, and the code writes none; `src/build/readme.txt` `bytes/` line; the doc comment of `CheckedBytes.entries`; line 10 of the product-build README leaves out `tasks`.
+- Merge of `origin/main` (cfb391ef, CI time limit only) before Task 3, no conflict.
+- Task 3: done. bfe2b99d, text fix 05b54ec7 (no re-review; the lead reads the diff). Review 3 Minor. workbench-app typecheck, lint, 42 `start.*` test files, command (129), `@thrashplay/wishem` (170), docs-check (49), `render.mjs --check` pass (Node.js 26; 24 not run). The changed diagrams were looked at in each theme.
+- Step 6 of `start.image-list.guide.test.ts` has two added waits and a timeout of 180 s.
+- For the lead (not corrected): glossary "Hidden store" says that only the storage subsystem reads and writes it; the container diagrams show no read of the hidden store by the sample construct; the `host-nodejs` entry of `nodejs/wishem/CLAUDE.md` (text of R3 b) does not name the entity `bytes` values.
+- All 3 tasks are done. `test:ui` was not run in apply 3 (no task changed the storage or the start code).
