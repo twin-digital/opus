@@ -2813,7 +2813,8 @@ const componentsWorkbenchProcess = {
         bottom(wSecrets, WP_SECRETS_MID_X),
       ],
       'Reads the secrets\nof a task\n[file system]',
-      [1060, WP_GROUP_BOTTOM - 16],
+      // The label is right of the group, clear of its border.
+      [WP_SECRETS_MID_X, 1370],
     ),
     wPkgs,
 
@@ -2842,7 +2843,7 @@ const componentsWorkbenchProcess = {
     rel(
       'quiet',
       [bottom(wPage, 806), top(wVite, 806)],
-      'Gets page code and bytes,\nsends imported files [HTTP]',
+      'Gets page code and\nbytes, sends\nimported files [HTTP]',
       [806, 320],
     ),
     rel(

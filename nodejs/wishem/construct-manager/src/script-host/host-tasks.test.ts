@@ -242,6 +242,7 @@ describe('the workbench tasks of the script host', () => {
       const store = createSecretStore({ file: join(storeFolder, 'secrets.json') })
       await store.set('fake-image', STORED_KEY)
       const lines: string[] = []
+      const reads: (readonly string[])[] = []
       const { hub, client } = await open(
         () => SECRET_SCRIPTS,
         () => Promise.resolve(fakeBytes()),
@@ -250,15 +251,22 @@ describe('the workbench tasks of the script host', () => {
           sidecar: SECRET_SIDECAR,
           host: {
             startTimeoutMs: SECRET_START_MS,
-            readSecrets: (names) => store.get(names),
+            readSecrets: (names) => {
+              reads.push(names)
+              return store.get(names)
+            },
             onLine: (line) => lines.push(line),
           },
         },
       )
       const submit = (name: string) => client.submit({ type: 'update/send', payload: { component: C1, name } })
 
+      // The start reads no secret.
+      expect(reads).toEqual([])
+
       expect((await submit('shout')).ok).toBe(true)
       await untilApplied(hub, (recorded) => recorded.type === 'tasks/result', SECRET_WAIT_MS)
+      expect(reads).toEqual([['fake-image']])
       expect(entryOf(hub)).toMatchObject({ status: 'idle', error: null })
       expect(fieldOf(hub, TITLE)).toBe(STORED_KEY.toUpperCase())
 

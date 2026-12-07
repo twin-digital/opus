@@ -238,10 +238,12 @@ describe('the tasks of a product construct process', () => {
         await secrets.set('fake-image', STORED_KEY)
         ipc.sent.length = 0
         const lines: string[] = []
-        const { construct, inputs, send } = await open({
-          lines,
-          shot: { startMs: SHOT_START_MS, readSecrets: (names) => secrets.get(names) },
-        })
+        const reads: (readonly string[])[] = []
+        const readSecrets = (names: readonly string[]) => {
+          reads.push(names)
+          return secrets.get(names)
+        }
+        const { construct, inputs, send } = await open({ lines, shot: { startMs: SHOT_START_MS, readSecrets } })
         const entry = () => (construct.reader.read().tasks as TasksPart)[C1]
         const result = (after?: RecordedInput) =>
           within(
@@ -249,8 +251,12 @@ describe('the tasks of a product construct process', () => {
             SHOT_WAIT_MS,
           )
 
+        // The launch reads no secret.
+        expect(reads).toEqual([])
+
         expect((await send('shout')).ok).toBe(true)
         const first = await result()
+        expect(reads).toEqual([['fake-image']])
         expect(entry()).toMatchObject({ status: 'idle', error: null })
         expect(fieldOf(construct, SHOT_NOTE)).toBe(STORED_KEY.toUpperCase())
 

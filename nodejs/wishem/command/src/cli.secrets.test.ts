@@ -122,70 +122,102 @@ describe('wishem start with a secret store', () => {
     return { input: link.ports['secrets-input'], reader: link.ports['secrets-reader'] }
   }
 
+  /** Starts the command and a product construct. `variable` gets the store file and gives `WISHEM_SECRETS_FILE`. */
+  const start = async (variable: (file: string) => string) => {
+    folder = mkdtempSync(path.join(tmpdir(), 'wishem-command-secrets-'))
+    const model = path.join(folder, 'model')
+    const product = path.join(folder, 'product')
+    const scripts = path.join(folder, 'scripts')
+    const secrets = path.join(folder, 'secrets.json')
+    cpSync(workbenchModel, model, { recursive: true })
+    cpSync(path.join(fixture, 'product'), product, { recursive: true })
+    cpSync(path.join(fixture, 'scripts'), scripts, { recursive: true })
+    writeFileSync(secrets, JSON.stringify({ version: 1, secrets: { 'fake-image': KEY } }))
+
+    const started = AbortSignal.timeout(START_MS)
+    const child = spawn(
+      process.execPath,
+      [cli, 'start', model, '--product', product, '--product-scripts', scripts, '--port', '0'],
+      {
+        cwd: folder,
+        detached: true,
+        stdio: ['ignore', 'pipe', 'pipe'],
+        env: { ...process.env, WISHEM_SECRETS_FILE: variable(secrets) },
+      },
+    )
+    reapWhenParentDies(child.pid ?? 0)
+    let text = ''
+    child.stdout.on('data', (chunk: Buffer) => (text += chunk.toString()))
+    child.stderr.on('data', (chunk: Buffer) => (text += chunk.toString()))
+    const command: Run = {
+      child,
+      output: () => text,
+      exit: new Promise((resolve) => child.once('close', resolve)),
+    }
+    run = command
+
+    const [, address] = await before(
+      line(command, /wishem: link at (ws:\/\/127\.0\.0\.1:\d+\/link)/),
+      started,
+      command.output,
+    )
+    const workbench = await before(connect(address), started, command.output)
+    const play = (): ConstructEntry | undefined => (workbench.reader.read().constructs as ConstructList).constructs.play
+    expect(await workbench.input.submit(constructInputs.start('play', { running: false }))).toMatchObject({
+      ok: true,
+    })
+    await before(
+      state(workbench.reader, () => play()?.status === 'running' && play()?.link !== undefined),
+      started,
+      command.output,
+    )
+    const construct = await before(connect(play()?.link ?? ''), started, command.output)
+    return { command, construct }
+  }
+
+  /** Sends `shout`, waits for its result, and gives the state of the product construct. */
+  const shout = async ({ command, construct }: Awaited<ReturnType<typeof start>>) => {
+    const result = new Promise<void>((resolve) => {
+      const off = construct.reader.subscribe((event) => {
+        if (event.type === 'applied' && event.input.type === 'tasks/result') {
+          off()
+          resolve()
+        }
+      })
+    })
+    const send = { type: 'update/send', payload: { component: COMPONENT, name: 'shout' } }
+    expect(await construct.input.submit(send)).toMatchObject({ ok: true })
+    await before(result, AbortSignal.timeout(TASK_MS), command.output)
+    return construct.reader.read()
+  }
+
   it(
     'gives the value of WISHEM_SECRETS_FILE to a task of a product construct',
     async () => {
-      folder = mkdtempSync(path.join(tmpdir(), 'wishem-command-secrets-'))
-      const model = path.join(folder, 'model')
-      const product = path.join(folder, 'product')
-      const scripts = path.join(folder, 'scripts')
-      const secrets = path.join(folder, 'secrets.json')
-      cpSync(workbenchModel, model, { recursive: true })
-      cpSync(path.join(fixture, 'product'), product, { recursive: true })
-      cpSync(path.join(fixture, 'scripts'), scripts, { recursive: true })
-      writeFileSync(secrets, JSON.stringify({ version: 1, secrets: { 'fake-image': KEY } }))
-
-      const started = AbortSignal.timeout(START_MS)
-      const child = spawn(
-        process.execPath,
-        [cli, 'start', model, '--product', product, '--product-scripts', scripts, '--port', '0'],
-        { detached: true, stdio: ['ignore', 'pipe', 'pipe'], env: { ...process.env, WISHEM_SECRETS_FILE: secrets } },
-      )
-      reapWhenParentDies(child.pid ?? 0)
-      let text = ''
-      child.stdout.on('data', (chunk: Buffer) => (text += chunk.toString()))
-      child.stderr.on('data', (chunk: Buffer) => (text += chunk.toString()))
-      const command: Run = {
-        child,
-        output: () => text,
-        exit: new Promise((resolve) => child.once('close', resolve)),
-      }
-      run = command
-
-      const [, address] = await before(
-        line(command, /wishem: link at (ws:\/\/127\.0\.0\.1:\d+\/link)/),
-        started,
-        command.output,
-      )
-      const workbench = await before(connect(address), started, command.output)
-      const play = (): ConstructEntry | undefined =>
-        (workbench.reader.read().constructs as ConstructList).constructs.play
-      expect(await workbench.input.submit(constructInputs.start('play', { running: false }))).toMatchObject({
-        ok: true,
-      })
-      await before(
-        state(workbench.reader, () => play()?.status === 'running' && play()?.link !== undefined),
-        started,
-        command.output,
-      )
-      const construct = await before(connect(play()?.link ?? ''), started, command.output)
-
-      const result = new Promise<void>((resolve) => {
-        const off = construct.reader.subscribe((event) => {
-          if (event.type === 'applied' && event.input.type === 'tasks/result') {
-            off()
-            resolve()
-          }
-        })
-      })
-      const send = { type: 'update/send', payload: { component: COMPONENT, name: 'shout' } }
-      expect(await construct.input.submit(send)).toMatchObject({ ok: true })
-      await before(result, AbortSignal.timeout(TASK_MS), command.output)
-
-      const read = construct.reader.read()
+      const started = await start((file) => file)
+      const read = await shout(started)
+      const { command } = started
       expect((read.tasks as Record<string, unknown>)[COMPONENT]).toMatchObject({ status: 'idle', error: null })
       expect(JSON.stringify(read.store)).toContain(`"${NOTE}":"${KEY.toUpperCase()}"`)
       expect(JSON.stringify([read, command.output()]).includes(KEY)).toBe(false)
+    },
+    TEST_MS,
+  )
+
+  it(
+    'starts with a relative WISHEM_SECRETS_FILE, and fails a task that declares a secret with the text',
+    async () => {
+      // The command runs in the folder of the store file, so only the rule of an absolute path fails the task.
+      const started = await start((file) => path.basename(file))
+      expect(started.command.output()).not.toContain('WISHEM_SECRETS_FILE')
+
+      const read = await shout(started)
+      expect((read.tasks as Record<string, unknown>)[COMPONENT]).toMatchObject({
+        status: 'failed',
+        error: 'WISHEM_SECRETS_FILE must be an absolute path.',
+      })
+      expect(JSON.stringify(read.store)).toContain(`"${NOTE}":"none"`)
+      expect(JSON.stringify([read, started.command.output()]).includes(KEY)).toBe(false)
     },
     TEST_MS,
   )

@@ -211,6 +211,15 @@ A product construct has the part `tasks` (`createTasks` after the update subsyst
 
 The option `writeBytes` of `childProcessLauncher` (`(data) => Promise<string>`) writes the bytes of a put to the hidden store of the product model folder and gives the hash, for example `createByteStore({ folder }).write`. The launcher then sends `task-bytes-add` with the entry of `describeBytes`. It sends no input to a workbench construct. The page reads the bytes through `readBytes`. With no `writeBytes`, a put rejects with `The construct gives no byte services to a task.` A put over 32 MiB rejects with `The bytes are larger than 32 MiB.`, and the launcher writes no file. A get reads with `readBytes`.
 
+The option `readSecrets` (`SecretReader`) of `childProcessLauncher` reads the values of the declared secrets of a task of a product script. The launcher gives it to the task process (see "The secrets of a task and the secret guard"). The product construct process gets no value. With no option, a task that declares a secret fails as missing.
+
+```ts
+import { childProcessLauncher } from '@thrashplay/wishem-construct-manager/node'
+import { userSecretReader } from '@thrashplay/wishem-host-nodejs/secret-store'
+
+const launch = childProcessLauncher({ productScripts: '/path/to/scripts', readSecrets: userSecretReader() })
+```
+
 The product construct process writes one line for each script that has a task on `time/advance` at its start and at each load of the scripts. The process ends the task process when the product construct process ends. `product-construct.tasks.test.ts` and `launchers.tasks.test.ts` test these. The test of the network grant skips on Node.js 24 with the reason `Node.js 24 has no network permission.`
 
 ### The trust model of a process that loads product scripts
@@ -256,7 +265,7 @@ A new process loads the current product scripts. A running process loads them ag
 
 ## The script host
 
-`startScriptHost({ folder, callTimeoutMs, startTimeoutMs, onLine, byteIndex, targets, taskBytes })` (entry `node`) runs the scripts of a workbench in a script process. It gives a `ScriptHost`: the process ID (`pid`), the model subsystem `update` (the update proxy), the task process `tasks` (see "The workbench tasks"), the `state` (`running` or `down`), the message of the failure (`failure`), the listeners `onScan`, `onWatchLine`, `onDown`, and `onRefused`, `scanned(scan, result)`, and `close()`. The start rejects with a `ScriptError` when the folder cannot be loaded, and with an `Error` when the process does not start in `startTimeoutMs` (default 20000). No process stays after a rejected start.
+`startScriptHost({ folder, callTimeoutMs, startTimeoutMs, onLine, byteIndex, targets, taskBytes, readSecrets })` (entry `node`) runs the scripts of a workbench in a script process. It gives a `ScriptHost`: the process ID (`pid`), the model subsystem `update` (the update proxy), the task process `tasks` (see "The workbench tasks"), the `state` (`running` or `down`), the message of the failure (`failure`), the listeners `onScan`, `onWatchLine`, `onDown`, and `onRefused`, `scanned(scan, result)`, and `close()`. The start rejects with a `ScriptError` when the folder cannot be loaded, and with an `Error` when the process does not start in `startTimeoutMs` (default 20000). No process stays after a rejected start.
 
 The parts:
 
@@ -265,6 +274,8 @@ The parts:
 - The update proxy is the model subsystem `update` that the hub runs. For each input it sends one synchronous call through the bridge: the thread blocks with `Atomics.wait` until the answer arrives or `callTimeoutMs` (default 5000) ends. The link, the page server, and the construct manager of the process wait for the call. The request holds the part `update`, the recorded input, and the parts `store`, `bytes`, `product`, `product-bytes`, and `time` of the joined state when they exist, and no other part. The part `bytes` needs the option `byteIndex`. The parts `product` and `product-bytes` need the option `targets`.
 
 The option `targets` lists the IDs of the other stores that a script can name (`['product']` when a workbench has a product). The script process makes a store for each ID with the byte index `<ID>-bytes`, and runs the update subsystem in the mode `refuse` (`invalidReference: 'refuse'`).
+
+The option `readSecrets` (`SecretReader`) reads the values of the declared secrets of a workbench task. The host gives it to its task process (see "The secrets of a task and the secret guard"). With no option, a task that declares a secret fails as missing.
 
 The lines that the scripts write and the lines of the watch go to `onLine` (default: `console.log`).
 
@@ -360,7 +371,7 @@ await tasks.close()
 
 ### The secrets of a task and the secret guard
 
-- The option `readSecrets` (`SecretReader`, `(names) => Promise<Record<string, string>>`) reads the values of the secrets. The parent calls it at each run of a task whose mark has `secrets`, before it starts a process and before it sends `run`. A task with no declared secret calls no reader. With no option, the reader gives no value, so a task that declares a secret fails as missing. A stop during the read ends the task with `The task was stopped.` and sends no `run`.
+- The option `readSecrets` of `startTaskProcess` (`SecretReader`, `(names) => Promise<Record<string, string>>`) reads the values of the secrets. The parent calls it at each run of a task whose mark has `secrets`, before it starts a process and before it sends `run`. A task with no declared secret calls no reader. With no option, the reader gives no value, so a task that declares a secret fails as missing. A stop during the read ends the task with `The task was stopped.` and sends no `run`.
 - The parent sends the values only in the message `run`, as `secrets`. The message holds only the declared names.
 - A task fails with no `run` in these cases:
   - A name has no value: `The secret "<name>" is not in the secret store.`

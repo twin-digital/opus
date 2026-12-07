@@ -274,7 +274,9 @@ describe('userSecretReader', () => {
     vi.unstubAllEnvs()
   })
 
-  const storeText = (value: string) => JSON.stringify({ version: 1, secrets: { 'fake-image': value } })
+  // Each store also holds a secret that no call asks for.
+  const storeText = (value: string) =>
+    JSON.stringify({ version: 1, secrets: { 'fake-image': value, 'retro-diffusion': KEY_C } })
 
   it('finds the file of WISHEM_SECRETS_FILE at its first call only, and gives the values of that file', async () => {
     const other = path.join(folder, 'other.json')
