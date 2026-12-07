@@ -1,4 +1,5 @@
 ---
+'@thrashplay/wishem-pixi-page': patch
 '@thrashplay/wishem-three-renderers': patch
 ---
 
