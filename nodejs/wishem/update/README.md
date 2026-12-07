@@ -219,7 +219,7 @@ await runner.addBytes({ hash, mediaType: 'image/png', size: 75, width: 2, height
 - After `hub/rewind`, the runner sends `tasks/interrupt` for each `working` entry that it does not run. At the attach, it sends `tasks/interrupt` for each `working` entry of the state. Such an entry comes from a record.
 - A rewind and a replay start no task.
 - `progress(message)` sends `tasks/progress` with `String(message)` cut to 200 characters. The first message goes at once. Then at most one goes in each `progressMs` (default 1000), and the last message wins. A message equal to the last sent message is not sent. No waiting message goes after the end of the task.
-- `onLine` gets `the task <event> of <component> started`, `... ended`, and `... failed: <error>`.
+- `onLine` gets `the task <event> of <component> started`, and then one line for the outcome that the hub applied for the result of the run: `... ended` when the entry becomes `idle`, or `... failed: <error>` with the `error` of the entry when it becomes `failed`. A write problem or a cycle gives `... failed: <error>`, and never `... ended`. When the hub refuses the `tasks/result`, the line is `... failed: <reason>`.
 - `setTimer(ms, run)` starts a timer and gives the function that cancels it. The default is `setTimeout`. A test gives its own.
 - `addBytes(payload)` submits `bytes/add` from the port `task-runner`. It resolves after the hub applies it. When the hub refuses it, it rejects with the text of the problems.
 - `close()` aborts each running task and closes the ports.

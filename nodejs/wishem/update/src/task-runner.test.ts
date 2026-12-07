@@ -251,6 +251,36 @@ describe('the task runner', () => {
     ])
   })
 
+  it('prints one ended line for an outcome that the hub applies, and no other line after it', async () => {
+    const o = open()
+    await o.input.submit({ type: UPDATE_START })
+    await o.send()
+    await o.calls[0].end({ result: { image: H2 } })
+    expect(o.lines).toEqual([`the task generate of ${C1} started`, `the task generate of ${C1} ended`])
+  })
+
+  it('prints one failed line for a hash that the byte index does not hold, and no ended line', async () => {
+    const o = open()
+    await o.input.submit({ type: UPDATE_START })
+    await o.send()
+    await o.calls[0].end({ result: { image: H3 } })
+    const entry = o.tasks()[C1]
+    expect(entry.status).toBe('failed')
+    expect(entry.error).toContain(H3)
+    expect(o.lines).toEqual([`the task generate of ${C1} started`, `the task generate of ${C1} failed: ${entry.error}`])
+  })
+
+  it('prints one failed line for a prop that is not in the prop map, and no ended line', async () => {
+    const o = open()
+    await o.input.submit({ type: UPDATE_START })
+    await o.send()
+    await o.calls[0].end({ result: { colour: 'red' } })
+    expect(o.lines).toEqual([
+      `the task generate of ${C1} started`,
+      `the task generate of ${C1} failed: The prop "colour" is not in the prop map.`,
+    ])
+  })
+
   it('aborts the signal and sends the time limit error, and drops the later outcome', async () => {
     const o = open({ timeLimit: 1 })
     await o.input.submit({ type: UPDATE_START })
