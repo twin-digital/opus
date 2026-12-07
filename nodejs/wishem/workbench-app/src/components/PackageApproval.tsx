@@ -1,7 +1,5 @@
 import type { PackageRequest } from '@thrashplay/wishem-agent/wishes'
-import { Badge } from './Badge.js'
-import { Button } from './Button.js'
-import { Callout } from './Callout.js'
+import { Badge, Button, Callout } from '@thrashplay/wishem-ui'
 
 export interface PackageApprovalProps {
   request: PackageRequest

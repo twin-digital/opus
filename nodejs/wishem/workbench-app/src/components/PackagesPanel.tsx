@@ -1,10 +1,9 @@
 import { useLayoutEffect, useRef } from 'react'
 import { manifestEntries, type PackageRef, type PackageSide, type PackagesPart } from '@thrashplay/wishem-core'
 import { AddPackageForm, type AddPackageFormValues } from './AddPackageForm.js'
-import { Button } from './Button.js'
+import { Button, Panel } from '@thrashplay/wishem-ui'
 import { InstallBadge, InstallStatus } from './InstallStatus.js'
 import { PackageList, type PackageRow } from './PackageList.js'
-import { Panel } from './Panel.js'
 import { RemovePackageCheck } from './RemovePackageCheck.js'
 
 export interface PackagesPanelProps {

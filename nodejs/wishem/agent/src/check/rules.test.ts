@@ -19,6 +19,7 @@ const rulesOf = (
     others?: { name: string; componentType: string }[]
     componentType?: string
     packages?: ScriptPackages
+    viewPackages?: readonly string[]
   } = {},
 ) =>
   checkRules({
@@ -34,6 +35,7 @@ const rulesOf = (
     componentType: extra.componentType,
     others: extra.others ?? [],
     packages: extra.packages,
+    viewPackages: extra.viewPackages,
   })
 
 const messagesOf = (code: string, files: Record<string, string> = {}) =>
@@ -530,5 +532,43 @@ describe('the name of a Node.js module', () => {
     expect(projectMessages("import x from 'http/agent'", packages)).toEqual([
       `The module "http/agent" cannot be imported. ${allowed}`,
     ])
+  })
+})
+
+describe('the toolkit of a workbench view', () => {
+  const UI = '@thrashplay/wishem-ui'
+  const withMap = { kind: 'view', viewPackages: [UI] } as const
+  const MESSAGE = `The module "${UI}/src/index.ts" cannot be imported. A view imports only react, react-dom, files of its folder, types of @thrashplay/wishem-renderer-react, and the components of ${UI}.`
+
+  it('permits a value import of the name of the map', () => {
+    expect(rulesOf(`import { Badge } from '${UI}'`, {}, withMap).problems).toEqual([])
+    expect(rulesOf(`import type { BadgeProps } from '${UI}'`, {}, withMap).problems).toEqual([])
+  })
+
+  it('refuses a subpath of the name and names the permitted imports', () => {
+    const { problems } = rulesOf(`import { Badge } from '${UI}/src/index.ts'`, {}, withMap)
+    expect(problems).toEqual([{ file: 'A.ts', message: MESSAGE, line: 1, column: 23 }])
+  })
+
+  it('refuses another name with the same message form', () => {
+    const { problems } = rulesOf("import x from 'other-ui'", {}, withMap)
+    expect(problems[0]?.message).toBe(MESSAGE.replace(`${UI}/src/index.ts`, 'other-ui'))
+  })
+
+  it('refuses the name with no map (a product view)', () => {
+    const { problems } = rulesOf(`import { Badge } from '${UI}'`, {}, { kind: 'view' })
+    expect(problems).toEqual([
+      {
+        file: 'A.ts',
+        message: `The module "${UI}" cannot be imported. A view imports only react, react-dom, files of its folder, and types of @thrashplay/wishem-renderer-react.`,
+        line: 1,
+        column: 23,
+      },
+    ])
+  })
+
+  it('gives the map to no script', () => {
+    const { problems } = rulesOf(`import { Badge } from '${UI}'`, {}, { viewPackages: [UI] })
+    expect(problems[0]?.message).toContain('A script imports only')
   })
 })

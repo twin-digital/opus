@@ -63,6 +63,42 @@ export const productViewPairs = async (folder: string): Promise<ProductViewPair[
     }))
 }
 
+export interface WorkbenchViewEntry {
+  /** The address `/@fs/<absolute path>` of the sidecar. */
+  sidecar: string
+  /** The address of the view file, or `null` when the file is missing or refused. */
+  view: string | null
+  /** The reason that `view` is `null`. */
+  problem?: string
+}
+
+/**
+ * The entries of the workbench views in the folder, ordered by name: one for each sidecar that the code part holds.
+ * An entry has `view: null` and a `problem` when the view file is missing or refused.
+ */
+export const workbenchViewList = async (folder: string): Promise<WorkbenchViewEntry[]> => {
+  const entries: WorkbenchViewEntry[] = []
+  for (const name of readdirSync(folder).sort()) {
+    if (!name.endsWith(SIDECAR_SUFFIX) || (await viewFileProblem(folder, name)) !== undefined) {
+      continue
+    }
+    const base = name.slice(0, -SIDECAR_SUFFIX.length)
+    const viewName = `${base}${VIEW_SUFFIX}`
+    const sidecar = `${FS_PREFIX}${resolve(folder, name)}`
+    if (!existsSync(resolve(folder, viewName))) {
+      entries.push({ sidecar, view: null, problem: `${viewName} does not exist.` })
+      continue
+    }
+    const problem = await viewFileProblem(folder, viewName)
+    entries.push(
+      problem === undefined ?
+        { sidecar, view: `${FS_PREFIX}${resolve(folder, viewName)}` }
+      : { sidecar, view: null, problem },
+    )
+  }
+  return entries
+}
+
 const pathOf = (source: string, importer: string | undefined) => {
   const clean = source.split('?')[0]
   if (clean.startsWith(`${FS_PREFIX}/`)) {

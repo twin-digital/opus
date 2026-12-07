@@ -1,11 +1,12 @@
 import { readFileSync } from 'node:fs'
-import { join } from 'node:path'
+import { createRequire } from 'node:module'
+import { dirname, join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { color, contrast, declarations, themes } from './test/token-colors.js'
 import { tokenGroups } from './tokens.js'
 
-const srcDir = import.meta.dirname
-const themeCss = readFileSync(join(srcDir, 'styles', 'theme.css'), 'utf8')
+const stylesDir = dirname(createRequire(import.meta.url).resolve('@thrashplay/wishem-ui/theme.css'))
+const themeCss = readFileSync(join(stylesDir, 'theme.css'), 'utf8')
 
 const tokensOf = (group: string) => {
   const found = tokenGroups.find((g) => g.name === group)
@@ -100,7 +101,7 @@ describe('scales', () => {
 })
 
 describe('size', () => {
-  const css = readFileSync(join(srcDir, 'styles', 'tokens.css'), 'utf8')
+  const css = readFileSync(join(stylesDir, 'tokens.css'), 'utf8')
 
   it('has the group Size with the token dock-max-height', () => {
     expect(tokensOf('Size')).toEqual(['dock-max-height'])

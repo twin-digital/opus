@@ -55,6 +55,11 @@ packages:
     # so there is no static Vite application to build, serve or preview.
     rules:
       vite: false
+  '@thrashplay/wishem-ui':
+    # One public entry point by design: the barrel exports only the top-level components, so the
+    # generated `./*` subpath exports would offer each helper and hook as an import.
+    rules:
+      package-manifest: false
   '@thrashplay/wishem-workbench-app':
     # Nothing imports a browser application: what it publishes is a built asset tree, so the
     # generated exports would offer its internals to a consumer that does not exist.

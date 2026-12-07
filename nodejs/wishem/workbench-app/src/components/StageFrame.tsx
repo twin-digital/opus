@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
-import { ZeroState } from './ZeroState.js'
+import { ZeroState } from '@thrashplay/wishem-ui'
 
 export interface StageFrameProps {
   /** With a value, the zero state with this text, and no picture. */

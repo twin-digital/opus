@@ -178,7 +178,7 @@ The check of a view SHALL check the JSX and the default export of the code as a 
 
 ### Requirement: Code reaches only its folder and the type packages
 
-A script SHALL import only files of its folder, types of `@thrashplay/wishem-scripts`, and the packages of its side. A view SHALL import only `react`, `react-dom`, files of its folder, and types of `@thrashplay/wishem-renderer-react`. A view of the workbench page SHALL also import files of the source folder of the page. Each other import, a reference directive, and `// @ts-nocheck` SHALL be a problem. The check SHALL read no other file because of the code.
+A script SHALL import only files of its folder, types of `@thrashplay/wishem-scripts`, and the packages of its side. A view SHALL import only `react`, `react-dom`, files of its folder, and types of `@thrashplay/wishem-renderer-react`. A view of the workbench page SHALL also import files of the source folder of the page and `@thrashplay/wishem-ui`. Each other import, a reference directive, and `// @ts-nocheck` SHALL be a problem. The check SHALL read no other file because of the code.
 
 #### Scenario: A Node.js module
 
@@ -204,6 +204,16 @@ A script SHALL import only files of its folder, types of `@thrashplay/wishem-scr
 
 - **WHEN** the code of a script has a value import of `@thrashplay/wishem-scripts`, or the code of a view has `import x = require('@thrashplay/wishem-renderer-react')`
 - **THEN** the result holds a problem that says to import only types
+
+#### Scenario: A workbench view imports the toolkit
+
+- **WHEN** a client calls `checkView` for the target `workbench` with the name `Note` and code that imports `Badge` from `@thrashplay/wishem-ui` and draws it, and the views folder is the folder of a project
+- **THEN** the result passes with no problem
+
+#### Scenario: A subpath of the toolkit or a product view
+
+- **WHEN** a workbench view imports `@thrashplay/wishem-ui/src/index.ts`, or a view of the target `product` imports `@thrashplay/wishem-ui`
+- **THEN** the result holds a problem that names the module and what a view of that target can import
 
 ### Requirement: The limits of a check end it
 

@@ -2,7 +2,7 @@ import { DropOverlay } from '../../../components/DropOverlay.js'
 import { ImportControls, type ImportControlsProps, type ImportResult } from '../../../components/ImportControls.js'
 import { AssetList } from '../../../components/AssetList.js'
 import type { AssetItem } from '../../../components/assets.js'
-import { Thumbnail } from '../../../components/Thumbnail.js'
+import { Thumbnail } from '@thrashplay/wishem-ui'
 import { Specimen } from '../../Specimen.js'
 
 export const RING_HASH = `sha256-${'1'.repeat(64)}`

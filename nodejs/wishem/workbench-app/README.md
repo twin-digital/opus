@@ -1,6 +1,6 @@
 # @thrashplay/wishem-workbench-app
 
-The Wishem workbench application. The package holds the workbench page, the views, the `start` script, and the style guide. The page gives the port of each link to the renderer of `@thrashplay/wishem-renderer-react`. The generator of the types of the props is also in that package. The design tokens, the components, and the screenshot tests of the style guide are also here.
+The Wishem workbench application. The package holds the workbench page, the views, the `start` script, and the style guide. The page gives the port of each link to the renderer of `@thrashplay/wishem-renderer-react`. The generator of the types of the props is also in that package. The general components, the design tokens, and the CSS are in `@thrashplay/wishem-ui` (the folder `ui`). The page, the parts of the page, and the style guide with its screenshot tests are here.
 
 ## Start the workbench
 
@@ -27,6 +27,16 @@ The page server listens on `127.0.0.1` only. The Vite proxy passes the WebSocket
 | `--no-view-types`   | off                                                | Do not keep the generated files current.        |
 | `--scripts`         | `scripts/` of the base workbench (see below)       | The folder of the scripts of the workbench.     |
 | `--no-scripts`      | off                                                | Run no script of the workbench.                 |
+
+The page draws the views of `--views` when that folder is not `src/views/` of the package (a project folder). A project view replaces the built-in view of its component type. The script prints `wishem: workbench views <absolute path>` after the line of the scripts, or after the line of the model when no workbench scripts run. When the folder does not exist, the script prints `wishem: the workbench views folder <path> does not exist` and the list is empty. The page server serves the files of a project folder, and it turns off the error overlay of Vite so that the page shows the error state of a view.
+
+The list of the project views is `GET /@wishem/workbench-views.json`. It answers `{ "views": [...] }` with one entry for each usable sidecar of the folder, ordered by name: `sidecar` and `view` are `/@fs/<path>` addresses. An entry has `view: null` and a `problem` when the view file is missing or refused. A refused sidecar has no entry. The list is empty with no project folder.
+
+A saved change of a view file shows with no reload. A sidecar that changes, and a view file or sidecar that is added or removed, reload the page. A view file that the page server cannot transform reloads the page, and so does the next correct save of that file. This check also runs for the product views.
+
+A project view imports the components from `@thrashplay/wishem-ui`. The page server gives that import the module of the page (`resolveViewPackages` and `viewPackagesPlugin` in `scripts/start.ts`), so that the view and the page share one React and one copy of the styles. Only a file in the project folder or in `src/views/` gets the map. A product view, a subpath of the name, and each other bare name get no map.
+
+The CSS of the page holds each class that a project view uses. With a project folder, `projectStylesPlugin` adds `@source "<real path of the folder>"` to `theme.css`, also for a git-ignored folder or a folder outside the workspace. A saved view updates the CSS with no reload. A view file that is added or removed drops the module of `theme.css` and reloads the page.
 
 For example: `pnpm --filter @thrashplay/wishem-workbench-app start --model ./my-model --port 0`. A relative `--model` or `--product` path starts from the folder where you run the command, not from the package folder.
 
@@ -206,7 +216,7 @@ wishem: secret store at /home/ada/.config/wishem/secrets.json
 wishem: workbench at http://127.0.0.1:42379/
 ```
 
-The tool server reads the folders `--views` and `--scripts` for the target `workbench`, and checks the code of a workbench view with the source folder of the page as its import root. With `--product`, it reads `--product-views` and `--product-scripts` for the target `product`. The tools `checkScript` and `checkView` check code in a child process of the tool server. They write no file. The script prints no token: only the code that opens a wish session gets a token. `startWorkbench` gives that code `Workbench.tools`, a `ToolServer`. The option `toolPort` of `WorkbenchOptions` selects the port, for a test only. The stop of the script stops the tool server before the construct manager. When the tool server cannot listen, the script prints `wishem: the tool server cannot start on 127.0.0.1:<port>: <reason>`, stops each part that it started, and ends with exit code 1.
+The tool server reads the folders `--views` and `--scripts` for the target `workbench`, and checks the code of a workbench view with the source folder of the page as its import root, and with the map of `@thrashplay/wishem-ui` (`folders.workbench.viewPackages`), so that a workbench view can import the toolkit. With `--product`, it reads `--product-views` and `--product-scripts` for the target `product`. The tools `checkScript` and `checkView` check code in a child process of the tool server. They write no file. The script prints no token: only the code that opens a wish session gets a token. `startWorkbench` gives that code `Workbench.tools`, a `ToolServer`. The option `toolPort` of `WorkbenchOptions` selects the port, for a test only. The stop of the script stops the tool server before the construct manager. When the tool server cannot listen, the script prints `wishem: the tool server cannot start on 127.0.0.1:<port>: <reason>`, stops each part that it started, and ends with exit code 1.
 
 ### The secret store
 
@@ -301,6 +311,16 @@ A view has three files in `src/views/`. The files have one base name, for exampl
 - `AppBar.view.gen.ts`: the generated types. It exports the type `Values`, with one member for each name of the prop map whose field the definition has, and the type `Props`. `Props` has one read-only member for each name of the prop map, and the member `wishem` that sends inputs.
 
 The prop map maps the name of each prop to the ID of a field. A view uses only the names of the map. The generator writes the map of a new sidecar from the labels of the fields, and never changes a map that exists. A new label changes no name. The rule for a new name divides the label into words at each run of characters that are not ASCII letters or digits. The first word starts with a lower case letter. Each other word starts with an upper case letter. For example, the label `Max health` gives the prop `maxHealth`. To add a prop for a new field, add a name and the field ID to `props`.
+
+### The guard and the error state of a view
+
+`src/view-guard.tsx` wraps each view of the page in an error boundary (`guardViews`). The wrapper covers the built-in views and the project views. A view that throws while it draws shows `ViewError` in its own place, and the other pictures draw. The wrapper writes one console line `wishem: the view <file> failed: <message>` for each pair of view file and message. The boundary draws the view again when a field prop of the component changes or the view changes. The guard compares the field props by content, also the pictures of `reference` and `reference-list` fields, which the renderer makes new at each draw. A change of the store for a different component does not reset the boundary. A change of a referenced entity that the failed view draws resets it. An entry that did not change keeps its wrapper and its state when the page draws a new table.
+
+`src/tools/project-views.ts` loads each project view alone (`loadProjectViews`). A pair that fails to load (an import that fails, a view file with no default export, a missing or refused view file, a sidecar with no prop map, or two sidecars for one component type) gives a failed entry for its component type, and the view of that entry throws the reason (`failedView`). A sidecar with no `componentType` gives one console error and no entry. `ProjectViews.failed` holds the `/@fs/` paths of the files of the failed entries. `mergeViews` gives the table of the page: a project view replaces the built-in view of its component type.
+
+`src/main.tsx` draws the built-in views at once, and draws the merged table after the load. It passes `onCaughtError` to `createRoot`, which drops the errors that the guard reported (`isGuardedError`) and logs each other error. It draws one hidden element with `role="status"` (class `sr-only`). That element says `The view <file> cannot be drawn.` once for each new failure. `src/hot.ts` wraps `import.meta.hot`: the page reloads on `vite:afterUpdate` for the path of a failed entry, because a hot update of a file that failed to load changes nothing on the page.
+
+`ViewError` (`file`, `message`) is a `Callout` of the variant `danger` with the title `The view <file> cannot be drawn.` and the first line of the message (at most 300 characters, then `…`). Its root has `role="group"` with the title as its name. It has no live region and no control.
 
 ### Write the generated types
 
@@ -438,6 +458,8 @@ Each password field has `type="password"`, `autocomplete="new-password"`, `spell
 
 The e2e mode `--secrets` (port 4206) has the fixture `tests/fixtures/secrets/workbench` and the sample product. Each e2e mode has its own secret store file in `.e2e-<mode>-secrets-<id>/`.
 
+The e2e mode `--project-views` (port 4207) starts the workbench with a project views folder and no scripts. The model is a copy of `tests/fixtures/project-views/model` in `.e2e-project-views-model/`, and the project views are a copy of `tests/fixtures/project-views/views` in `.e2e-project-views-views/`. The server removes both folders and makes them again at each start. `.e2e-project-views-wb-views/` stays empty. The folder `tests/fixtures/project-views/extra/` holds the files that a test copies into the views folder (`Lamp` and `AppBar`), and `tests/fixtures/project-views/calls/check-note.json` holds the calls of `call-tools.ts` for the check of a view. `tests/project-views-link.ts` is a client of the link with `mark()` and `rewind(seq)`. It also has a command line: `node tests/project-views-link.ts <link> mark` prints the sequence number, and `... rewind <seq>` rewinds.
+
 ## Test the tasks by hand
 
 The fixture `tests/fixtures/tasks/` has a workbench script `Generator` and a product script `Shot`. Each script has a task `generate` that posts a request to the fake image service and puts the PNG of the answer. `Generator` also has a task `start`. Each of the two components has a view with a button `generate`, a button `stop`, and an image of the field `image`. The field `image` starts with the hash `H1`. The first task writes the hash `H2`, the hash of the PNG of the service.
@@ -514,6 +536,8 @@ When the host is a loopback name (`localhost`, `127.x.x.x`, or `::1`), the scrip
 - `asset-list` runs `tests/asset-list.guide.spec.ts` on the server `scripts/e2e-server.ts --asset-list` (`127.0.0.1:4202`). The file runs one test: the steps 8 to 11 (the row of a list of assets, `Add`, `Remove` and a rewind, a refused removal of an asset, and a page 320 pixels wide).
 - `packages` runs `tests/packages.guide.spec.ts` on the server `scripts/e2e-server.ts --packages` (`127.0.0.1:4199`). The file runs nine tests in serial mode: the steps 1, 2, 6, 7, and 14 of the test guide of the change `969-package-inputs`, the callout of a failed install, `Reinstall all`, a page of 800 pixels, and the axe check with an open check. Each wait is for a visible state or for an event of the server.
 - `agent-packages` runs `tests/agent-packages.guide.spec.ts` on the server `scripts/e2e-server.ts --agent-packages` (`127.0.0.1:4204`). The file runs one test with the steps 1 to 4 and 7 of the test guide of the change `971-agent-package-tools`: the empty panel, the request with its metadata, Allow with the keys Tab and Enter (focus goes back to the prompt box), the badge `Install script` and Deny, and Stop during the wait. Each wait has its own limit of 20 seconds.
+- `project-views` runs `tests/project-views.guide.spec.ts` on the server `scripts/e2e-server.ts --project-views` (`127.0.0.1:4207`). The file runs one test with the steps 2 to 5 and 8 of the test guide of the change `1275-project-views`: a project view with the badge of `@thrashplay/wishem-ui` and a class that only the project folder gives, a hot update with no page load, the error state of a view that throws, and the replacement of the app bar. It checks with axe the error state in light mode and in dark mode. The class is built from parts in code, so no file of the repository holds it. The test also fetches the CSS of the server `workbench`, so the run needs that server too (`WISHEM_E2E_SERVERS=project-views,workbench`).
+- `project-views-files` runs `tests/project-views-files.guide.spec.ts` on the same server `--project-views`. The file runs one test with the steps 6, 7, and 9: a view with an import that does not resolve, the add and the removal of a view file and of a sidecar, and a rewind to a `MARK`. A mark on `window` shows that a page load happens or does not happen. Each test restores the files of the views folder.
 - `run` runs `tests/run.guide.spec.ts`. The browser opens the page of the workbench with the sample product, its scripts, and its views at `127.0.0.1:4186` (`scripts/e2e-server.ts --run`, with the folders `.e2e-run-model/`, `.e2e-run-product/`, `.e2e-run-scripts/`, and `.e2e-run-views/`; `.e2e-run-scripts/` holds the scripts of the sample product, `.e2e-run-views/` holds the view files of the sample product with no test file, and ESLint ignores each `.e2e-*` folder). The tests run, pause, step, and step back `play`.
 - `scripts` runs `tests/scripts.guide.spec.ts` on the same server `--run` (`127.0.0.1:4186`). The test runs `play`, writes a `Color.ts` that throws from the third tick into `.e2e-run-scripts/`, and checks the line of the fault, the badge, and the callout. Then it presses `Resume` (the fault comes again), restores the script, and presses `Stop` and `Run`. At last it disables the `Color` component, steps two times, enables it again, and checks that the script got no tick in between. The test writes each script in one step (a temporary file in `.e2e-run-write/`, then a rename), and waits for each reload with `data-scripts-version` before it presses `Stop` and `Run`. The test restores the original `Color.ts` in a `finally` block and after each test.
 - `reload` runs `tests/reload.guide.spec.ts` on the same server `--run`. It has the steps 2 and 3 of the test guide of the change `844-script-reload`: a changed `Count.ts` runs in the running construct with the count kept, and a `Step back` and a `Step` run the code of the version at the tick.
@@ -521,9 +545,9 @@ When the host is a loopback name (`localhost`, `127.x.x.x`, or `::1`), the scrip
 - `code` runs `tests/code.guide.spec.ts` on the same server `--run` (`127.0.0.1:4186`, no new server). The test runs `play` and takes a `MARK` through a client of the link. It then edits `Count.ts` and the text of `Count.tsx`, removes the view `ClearColor`, and adds the view `Swatch` with its sidecar for the type that has no view. The page shows each edit. A rewind to the first `MARK` gives the first views and the first code with no reload by the test, and the count does not go back and advances by 1. A rewind forward gives the edited views and code. The test restores the view files in a `finally` block.
 - `order` runs `tests/order-enabled.guide.spec.ts` on the same server `--run` (`127.0.0.1:4186`). The tests write a `state.json` with a second `Color` component, and check the order of the pictures of the stage (`data-wishem-component`), a disabled component, a disabled entity, a hand edit of the flag of the entity, a stop and a start of `play`, and a rewind of the workbench before the change of a flag. Each test restores the original `state.json` and stops `play`.
 
-Each server of `scripts/e2e-server.ts` gives the workbench its own copy of `src/views/` with no test file, in `.e2e-<mode>-wb-views/`. So a rewind in a browser test never writes a file of `src/views/`, and no page test shows a rewind of a view of the workbench. The test guide of the code in the state is in `src/start.code.guide.test.ts`, `src/start.code-faults.guide.test.ts`, and `src/start.code-child.guide.test.ts`. They use the folder `.e2e-code-guide/`. The test `src/start.live-values.guide.test.ts` also uses that folder. It runs the wish of the fixture `tests/fixtures/agent/live-values.json` and an undo, and checks that the count of `play` stays.
+Each server of `scripts/e2e-server.ts` gives the workbench its own empty folder of views in `.e2e-<mode>-wb-views/`. The server removes the folder and makes it again at each start. So a rewind in a browser test never writes a file of `src/views/`, and no page test shows a rewind of a view of the workbench. The test guide of the code in the state is in `src/start.code.guide.test.ts`, `src/start.code-faults.guide.test.ts`, and `src/start.code-child.guide.test.ts`. They use the folder `.e2e-code-guide/`. The test `src/start.live-values.guide.test.ts` also uses that folder. It runs the wish of the fixture `tests/fixtures/agent/live-values.json` and an undo, and checks that the count of `play` stays.
 
-The environment variable `WISHEM_E2E_SERVERS` is a list of server names, separated by commas (`workbench`, `product`, `run`, `list`, `refs`, `refs-write`, `scripts`, `stage-send`). With a value, `playwright.config.ts` starts only the named servers. With no value, it starts each server. A command for one project names the servers of that project, for example `WISHEM_E2E_SERVERS=refs-write pnpm test:ui --project=refs-write`. The project `run` also needs the server `workbench` (`WISHEM_E2E_SERVERS=workbench,run`).
+The environment variable `WISHEM_E2E_SERVERS` is a list of server names, separated by commas (`workbench`, `product`, `run`, `list`, `scripts`, `stage-send`, `refs`, `refs-write`, `bytes`, `import`, `agent-ring`, `write-tools`, `wish-box`, `type-panel`, `asset-list`, `image-list`, `stage-fit`, `packages`, `agent-packages`, `secrets`, `project-views`). With a value, `playwright.config.ts` starts only the named servers. With no value, it starts each server. A command for one project names the servers of that project, for example `WISHEM_E2E_SERVERS=refs-write pnpm test:ui --project=refs-write`. The project `run` also needs the server `workbench` (`WISHEM_E2E_SERVERS=workbench,run`). Turbo does not pass `WISHEM_E2E_SERVERS` to the script. To run a group of projects from the root of the repository, use `WISHEM_E2E_SERVERS=<names> pnpm --dir nodejs/wishem/workbench-app run test:ui --project=<project>`.
 
 The `webServer` option of the config runs `scripts/e2e-server.ts` (and `scripts/e2e-server.ts --product`) on the computer of the test runner. The script copies the model folder of the base workbench to `.e2e-model/` (git-ignored). It overwrites files and deletes nothing. Then it calls `startWorkbench`, the function of the `start` script, with that folder, hub port 0, page port 4180, and the generator off. The tests then change no file in `src/views/`.
 
@@ -561,7 +585,7 @@ node scripts/browser-server.ts <command> [args...]
 
 ## Design tokens
 
-`src/styles/tokens.css` holds the value of each token. It is the only place for a value. A role that changes with the theme uses `light-dark()`.
+`../ui/src/styles/tokens.css` holds the value of each token. It is the only place for a value. A role that changes with the theme uses `light-dark()`.
 
 The theme follows the color scheme of the system. The workbench has no control that changes the theme. The component `ThemeScope` forces a theme on its content. The style guide and the tests use it.
 
@@ -575,7 +599,7 @@ Text and marks on a bright fill use the role `on-fill` (`text-on-fill`, `border-
 
 The style guide shows the hover, active, and focus look of a component with no pointer and no key. The attribute `data-force` on a wrapper element forces the state. Its values are `hover`, `active`, `focus`, and `focus-within`. The helper `Forced` in `src/style-guide/Forced.tsx` draws the wrapper.
 
-A component does not use the Tailwind variants `hover:`, `active:`, `focus:`, `focus-visible:`, and `focus-within:`. It uses the variants of `src/styles/theme.css`: `st-hover`, `st-active`, `st-focus`, `st-focus-visible`, and `st-focus-within`. Each variant matches the real state, a forced state, and the content of a forced element. `st-focus-within` matches the force value `focus-within` and not `focus`, so a specimen can show the focus look of a box with no key ring on the controls in it. Thus the real state and the forced state use one style rule.
+A component does not use the Tailwind variants `hover:`, `active:`, `focus:`, `focus-visible:`, and `focus-within:`. It uses the variants of `../ui/src/styles/theme.css`: `st-hover`, `st-active`, `st-focus`, `st-focus-visible`, and `st-focus-within`. Each variant matches the real state, a forced state, and the content of a forced element. `st-focus-within` matches the force value `focus-within` and not `focus`, so a specimen can show the focus look of a box with no key ring on the controls in it. Thus the real state and the forced state use one style rule.
 
 To keep a disabled control from reacting, write `enabled:st-hover:`, as the select does.
 
@@ -583,7 +607,7 @@ The browser tests compare the computed style of a forced specimen with the compu
 
 ## Components
 
-`src/components/` holds the components. Each component takes all its content as props.
+`src/components/` holds the parts of the page. The general components (`Badge`, `Button`, `Callout`, `Checkbox`, `Divider`, `Field`, `Panel`, `Quote`, `Select`, `Spinner`, `Tabs`, `TextArea`, `TextInput`, `ThemeScope`, `Thumbnail`, and `ZeroState`) come from `@thrashplay/wishem-ui`, and the style guide shows them. Each component takes all its content as props.
 
 - `AppBar` (`title`, `onRename`, `onResetTitle`, `initialReset`, `initial`): the night bar, 48 pixels high. It shows the title in lowercase in the display typeface, with a full stop in the `maker` color. A title that is too long ends with an ellipsis. With `onRename`, the title is a button. `initial` sets the first state of the edit, for the style guide and the tests. With `onResetTitle`, the bar shows the `night` button `Reset title` at its end (see "The button Reset title"). `initialReset` sets the first state of that button (`saving` or `not-reset`), for the style guide.
 - `ZeroState` (`label`, `message`): a mono label and one line of text in the center of the space that it gets. Both texts use `fg-muted`.
@@ -600,6 +624,7 @@ The browser tests compare the computed style of a forced specimen with the compu
 - `PromptBox` (`label`, `onSend`, `onStop`, `defaultValue`, `working`, `disabled`, `disabledReason`, `placeholder`, `minLines`, `maxLines`): a text area with a hint line and one button. It holds its text from `defaultValue`. Enter or `Make a wish` reports `onSend` with the text. Shift+Enter makes a new line. The text area grows from `minLines` (3) to `maxLines` (8) lines. While `working` is true, the text is read-only, `Stop` reports `onStop`, and focus moves between the text and `Stop`. `disabled` wins over `working` and shows `disabledReason` in the hint line. At the end of the work, the box becomes empty only when it reported `onSend` for this work and did not report `onStop` after it. In each other case, the text stays. A change of the text while `working` is false clears the record of the send.
 - `Panel` (`title`, `headerEnd`, `footer`, `children`): a `surface` box with a body. The header shows when the panel has a `title` (a heading 2, cut with an ellipsis) or `headerEnd`. The footer puts its content at the end of the line and wraps it.
 - `Quote` (`cite`, `children`): italic text with an `accent` bar. `cite` is the optional source below the text.
+- `ViewError` (`file`, `message`): the error state of one view that cannot be drawn. A group with the title `The view <file> cannot be drawn.` as its name, around a `Callout` of the variant `danger`. It shows the first line of `message`, cut at 300 characters with `…`, in the mono typeface. It has no live region and no control.
 - `SpiritAside` (`children`): a remark of Wishem with a `spirit` bar and tint. It starts with `Wishem:`.
 - `MakerLine` (`children`): one text of the designer in the mono typeface. The component draws `> ` before it.
 - `SpiritLine` (`children`): one text of Wishem in `spirit-text`.
@@ -617,7 +642,7 @@ The browser tests compare the computed style of a forced specimen with the compu
 
 ### Rules for the props of a component
 
-- A component does not accept `className` or `style`. `Native<'button'>` in `src/components/native.ts` gives the native props of an element with no `className` and no `style`.
+- A component does not accept `className` or `style`. `Native<'button'>` in `../ui/src/components/native.ts` gives the native props of an element with no `className` and no `style`.
 - A component with variants selects the variant with a `variant` prop that has a fixed set of names.
 - A control and a button pass each other native attribute to their element.
 - A control that holds no value reports a change to its caller and shows the value that the caller gives.
@@ -634,12 +659,12 @@ The components section holds `SpecimenGroup` elements. Each group has the test i
 
 ### Add a token
 
-1. Add the custom property to `src/styles/tokens.css`. Write the value one time.
+1. Add the custom property to `../ui/src/styles/tokens.css`. Write the value one time.
 2. Add the name to a group in `src/tokens.ts`.
-3. For a color role, add `--color-<name>: var(--<name>);` to `src/styles/theme.css`.
+3. For a color role, add `--color-<name>: var(--<name>);` to `../ui/src/styles/theme.css`.
 4. Run `pnpm test --filter @thrashplay/wishem-workbench-app`. The tests check that the two files have the same names. They also check the contrast rules of the specification.
 5. Run `test:ui:update` and commit the new baselines. The style guide shows the new token with no other change.
 
 ## Fonts
 
-The fonts come from the `@fontsource` packages, Latin subset only: Bricolage Grotesque (variable), Inter (variable, normal and italic), and JetBrains Mono (weights 400 and 500). `src/styles/theme.css` declares them.
+The fonts come from the `@fontsource` packages, Latin subset only: Bricolage Grotesque (variable), Inter (variable, normal and italic), and JetBrains Mono (weights 400 and 500). `../ui/src/styles/theme.css` declares them.
