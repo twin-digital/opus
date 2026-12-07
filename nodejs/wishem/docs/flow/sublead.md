@@ -7,7 +7,7 @@ A **sublead** is a sonnet subagent. It runs the tasks of one change in the workt
 ## The split of the work
 
 1. The lead agent plans the change and reviews the plan. It enters the worktree of the change with `EnterWorktree`. It starts one sonnet sublead.
-   - Run `dispatch-check.mjs --role sublead --model sonnet ...` before the start. It refuses another model, and it refuses the sublead of a feature change while `main` is not stable. A sublead on another model needs an owner rule (`--owner-rule <YYYY-MM-DD>`). Reason: five subleads ran on opus from 2026-12-05 to 2026-12-07 with no owner rule, for 44 weighted units.
+   - Run `dispatch-check.mjs --role sublead --model sonnet ...` before the start. It refuses another model, and it refuses a sublead that would take a slot that the state of `main` reserves for CI Stability work (see [The slots and the state of `main`](../autonomous-flow.md#the-slots-and-the-state-of-main)). A sublead on another model needs an owner rule (`--owner-rule <YYYY-MM-DD>`). Reason: five subleads ran on opus from 2026-12-05 to 2026-12-07 with no owner rule, for 44 weighted units.
    - Start the sublead only when each change that the plan depends on is merged, and no open pull request of other work changes a file that the plan changes (`gh api --paginate 'repos/twin-digital/opus/pulls/<number>/files?per_page=100' --jq '.[].filename'` for each open Wishem pull request). Else the planned change waits, and the lead sheet records the pull request that it waits for. Merge `main` into the branch of the change before the sublead starts. Reason: on 2026-12-07 the first sublead of #1272 stopped, because its plan needed #1347, an open pull request that changed the same files.
 2. The lead agent keeps these steps: the owner messages, the rulings (see [rulings](rulings.md)), the opus escalation, the break-tests, the gate runner and the final review, the merge, and the board of other work.
 3. The sublead runs the task loop. The ledger of the change is the only resume point.
@@ -48,7 +48,7 @@ The report of the sublead has at most 15 lines, plus the triage lines of the tas
 - One implementer slot is one sublead. The sublead holds the slot until it ends. It holds the slot also while a review runs. It runs one implementer or fixer at a time.
 - An implementer or a fixer that the lead agent starts also counts against the cap (see [Limits on agents](../autonomous-flow.md#limits-on-agents)).
 - Each sublead takes two places of the overall 7: itself and its current child.
-- [Limits on agents](../autonomous-flow.md#limits-on-agents) gives the present cap. With a cap of 1, one sublead runs at one time.
+- [Limits on agents](../autonomous-flow.md#limits-on-agents) gives the present cap. With a cap of 4, at most 4 subleads run at one time, within the total of 7.
 - While a sublead runs, the lead agent stays in the worktree of that change. For other work, it starts only agents with their own isolated worktree. It enters a different worktree only after the sublead ends.
 - Subleads do not coordinate with each other. There is no lease script.
 - Before the lead agent starts a second sublead, it tests that each sublead stays in its own worktree while the lead agent enters a different one. A sublead that wakes gets the worktree in which the lead agent is at that time (see [subagents](subagents.md)).

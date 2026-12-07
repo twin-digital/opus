@@ -1,6 +1,6 @@
-// Usage: node dispatch-check.mjs --role <role> --model <model> [--owner-rule <YYYY-MM-DD>] [--not-feature]
+// Usage: node dispatch-check.mjs --role <role> --model <model> [--owner-rule <YYYY-MM-DD>]
 //   [--for-token-use --milestone-slot <n> | --delegation --total <n> | --implementers <n> --total <n>]
-//   [--issue <item id> --row "<row>"]
+//   [--stability | --stability-running <n> --stability-ready <n>] [--issue <item id> --row "<row>"]
 // Prints `DISPATCH yes` (exit 0) or `DISPATCH no: <reasons>` (exit 1). Only on yes, --issue and --row
 // set the board item to progress and add the row, with the role and the model, to the lead sheet.
 // The counts are of the agents that run BEFORE the new one. --implementers and --total do not include
@@ -8,16 +8,18 @@
 // --for-token-use: the new agent works on #1072; only the slot count (cap 1) and the resources count.
 // --delegation: the new agent takes no implementer slot; only the total counts.
 // --role and --model: the model must be in ROLE_MODELS for the role. --owner-rule gives the date of an owner rule that permits another model.
-// A planner and a sublead start only while `main` is stable (main-health.mjs). --not-feature skips that check for a change that is not a feature.
+// The slot split of the owner rule of 2026-12-07 (main-health.mjs): an agent that takes an implementer slot, and a planner,
+// give --stability (the work is a fix of the milestone CI Stability), or the two counts: the CI Stability agents that run,
+// and the CI Stability issues that are open and can start now. The roles gate-runner, final-review, and finisher are exempt.
 import { spawnSync } from 'node:child_process'
 import { existsSync, readFileSync, statfsSync } from 'node:fs'
 import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { setStatus } from './board.mjs'
-import { mainHealth, readMainRuns } from './main-health.mjs'
+import { readMainHealth, slotRule } from './main-health.mjs'
 import { STATE_DIR } from './state-dir.mjs'
 
-export const CAPS = { implementers: 1, total: 7, milestoneSlot: 1 }
+export const CAPS = { implementers: 4, total: 7, milestoneSlot: 1 }
 export const LIMITS = {
   maxLogAgeMs: 3 * 60_000,
   anonPct: 80,
@@ -53,7 +55,7 @@ export const ROLE_MODELS = {
   other: ['sonnet', 'haiku'],
 }
 const FAMILIES = ['opus', 'sonnet', 'haiku', 'fable']
-const NEEDS_STABLE_MAIN = new Set(['planner', 'sublead'])
+const NEAR_MERGE = new Set(['gate-runner', 'final-review', 'finisher'])
 
 const INVALID = 'resource log line not valid'
 const MAX_FUTURE_MS = 5000
@@ -96,24 +98,36 @@ const defaults = () => ({
     })
     if (result.status !== 0) throw new Error(result.stderr.trim())
   },
-  mainRuns: readMainRuns,
+  mainHealth: readMainHealth,
 })
 
-const USAGE = `usage: node dispatch-check.mjs --role <role> --model <model> [--owner-rule <YYYY-MM-DD>] [--not-feature] [--for-token-use --milestone-slot <n> | --delegation --total <n> | --implementers <n> --total <n>] [--issue <item id> --row "<row>"]
+const USAGE = `usage: node dispatch-check.mjs --role <role> --model <model> [--owner-rule <YYYY-MM-DD>] [--for-token-use --milestone-slot <n> | --delegation --total <n> | --implementers <n> --total <n>] [--stability | --stability-running <n> --stability-ready <n>] [--issue <item id> --row "<row>"]
 roles: ${Object.keys(ROLE_MODELS).join(', ')}`
 
-const mainReasons = (deps) => {
-  let runs
+/** Returns the reasons of the slot split. `split` is `{ planner, implementers, running, ready }`. */
+const splitReasons = (deps, { planner, implementers, running, ready }) => {
+  let health
   try {
-    runs = deps.mainRuns()
+    health = deps.mainHealth()
   } catch {
-    return ['the runs of main are not readable']
+    return ['the state of main is not readable']
   }
-  const { stable, failed, total } = mainHealth(runs)
-  return stable ? [] : [`main is not stable: ${failed} of the last ${total} runs failed (use the slot for the cause)`]
+  const { reserved } = slotRule(health.state, CAPS.implementers)
+  const open = Math.max(0, Math.min(reserved, running + ready) - running)
+  const main = `main is ${health.state} (${health.failed} of the last ${health.total} runs failed)`
+  if (planner) {
+    return health.state !== 'stable' && open > 0 ?
+        [`${main}: no new planner while a reserved slot has no CI Stability work`]
+      : []
+  }
+  if (health.state === 'broken' && ready > 0) return [`${main}: no new feature work while CI Stability work is ready`]
+  if (open > 0 && implementers + 1 + open > CAPS.implementers) {
+    return [`${main}: ${open} ${open === 1 ? 'slot is' : 'slots are'} reserved for CI Stability work that is ready`]
+  }
+  return []
 }
 
-/** Returns `{ output, code }`. The overrides replace the clock, the log, the disk, the board, the sheet, and the runs of main. */
+/** Returns `{ output, code }`. The overrides replace the clock, the log, the disk, the board, the sheet, and the state of main. */
 export const dispatch = (argv, overrides = {}) => {
   const deps = { ...defaults(), ...overrides }
   const valueOptions = [
@@ -125,6 +139,8 @@ export const dispatch = (argv, overrides = {}) => {
     '--role',
     '--model',
     '--owner-rule',
+    '--stability-running',
+    '--stability-ready',
   ]
   const badValue = valueOptions.some((name) => {
     const index = argv.indexOf(name)
@@ -156,6 +172,11 @@ export const dispatch = (argv, overrides = {}) => {
     if ((needed || option(flag) !== undefined) && value === undefined) bad = true
     if (needed && value !== undefined) checks.push([name, value, cap])
   }
+  const takesSlot = !forTokenUse && !delegation && !NEAR_MERGE.has(role)
+  const split = !argv.includes('--stability') && (takesSlot || role === 'planner')
+  const running = count('--stability-running')
+  const ready = count('--stability-ready')
+  if (split && (running === undefined || ready === undefined)) bad = true
   if (bad) return { output: USAGE, code: 2 }
   const family = FAMILIES.find((name) => model.includes(name))
   if (ownerRule === undefined && !ROLE_MODELS[role].includes(family)) {
@@ -170,7 +191,16 @@ export const dispatch = (argv, overrides = {}) => {
     if (value >= cap) reasons.push(`${name} ${value} (cap ${cap})`)
   }
   if (deps.freeBytes() < LIMITS.minFreeBytes) reasons.push('less than 10 GB free in /tmp')
-  if (NEEDS_STABLE_MAIN.has(role) && !argv.includes('--not-feature')) reasons.push(...mainReasons(deps))
+  if (split) {
+    reasons.push(
+      ...splitReasons(deps, {
+        planner: role === 'planner',
+        implementers: count('--implementers') ?? 0,
+        running,
+        ready,
+      }),
+    )
+  }
   if (reasons.length > 0) return { output: `DISPATCH no: ${reasons.join('; ')}`, code: 1 }
   if (issue !== undefined) {
     deps.setBoard(issue, 'progress')

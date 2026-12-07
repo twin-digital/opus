@@ -60,15 +60,15 @@ A question that only the owner can answer gets `Ruling R1: ask the owner`, with 
 
 At the end, the lead agent starts one sonnet subagent that collects these numbers for the 24 hours of the trial, and for the 24 hours of work before 2026-12-07 15:00 UTC as the base:
 
-| Measure                                                                | Source                                                                           |
-| ---------------------------------------------------------------------- | -------------------------------------------------------------------------------- |
-| Weighted units of the lead session, and its number of calls            | `token-log.mjs --by session --since <start> --until <end>`                       |
-| Weighted units of the ruling agents, and their number                  | `token-log.mjs --by agent --json`, rows with `ruling` in the key                 |
-| All weighted units, and merged pull requests                           | `token-log.mjs --by model`; REST search `is:pr is:merged merged:<range>`         |
-| Lead units and lead calls for each merged pull request                 | the rows above                                                                   |
-| Corrections of the owner, rule faults, and decisions that were rulings | the comments of the trial on Process notes                                       |
-| `Bug` issues that name a change that merged in the trial               | REST search of the issues                                                        |
-| Fail rate of `main`                                                    | `main-health.mjs`, and REST `actions/runs?branch=main&event=push` for the period |
+| Measure                                                                | Source                                                                                             |
+| ---------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------- |
+| Weighted units of the lead session, and its number of calls            | `token-log.mjs --by session --since <start> --until <end>`                                         |
+| Weighted units of the ruling agents, and their number                  | `token-log.mjs --by agent --json`, rows with `ruling` in the key                                   |
+| All weighted units, and merged pull requests                           | `token-log.mjs --by model`; REST search `is:pr is:merged merged:<range>`                           |
+| Lead units and lead calls for each merged pull request                 | the rows above                                                                                     |
+| Corrections of the owner, rule faults, and decisions that were rulings | the comments of the trial on Process notes                                                         |
+| `Bug` issues that name a change that merged in the trial               | REST search of the issues                                                                          |
+| Fail rate of `main`                                                    | `main-health.mjs`, and REST `actions/workflows/ci.yaml/runs?branch=main&event=push` for the period |
 
 The base of the review: the lead agent used 0.101 units for each call, 35 calls and 3.5 units for each merged pull request, and 27.6 % of all units.
 
