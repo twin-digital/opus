@@ -51,23 +51,36 @@ interface ViewHostProps {
   input: InputPort | undefined
   assets: readonly Asset[]
   bytesUrl: ViewTools['bytesUrl']
+  /** The part `tasks`. */
+  tasks: unknown
 }
 
 /**
  * Gives a view its fields and its tools.
  * The tools stay the same until the input port, the component, the definition,
- * the prop map, the list of assets, or the function `bytesUrl` changes.
+ * the prop map, the list of assets, the function `bytesUrl`, or the part `tasks` changes.
  */
-const ViewHost = ({ view: View, component, definition, propMap, fields, input, assets, bytesUrl }: ViewHostProps) => {
+const ViewHost = ({
+  view: View,
+  component,
+  definition,
+  propMap,
+  fields,
+  input,
+  assets,
+  bytesUrl,
+  tasks,
+}: ViewHostProps) => {
   const wishem = useMemo(
-    () => createViewTools({ input, component, definition, props: propMap, assets, bytesUrl }),
-    [input, component, definition, propMap, assets, bytesUrl],
+    () => createViewTools({ input, component, definition, props: propMap, assets, bytesUrl, tasks }),
+    [input, component, definition, propMap, assets, bytesUrl, tasks],
   )
   return createElement(View, Object.assign({}, fields, { wishem }))
 }
 
 /**
  * Draws each enabled component that has a view, in the order of the entities and of their components, from the part `store` of the joined state of a port.
+ * A view reads the status of a task from the part `tasks`.
  * Each picture is in a wrapper that gives its entity, its component, and its component type.
  * A held entity is drawn only in the picture of its holder, as the prop of a `reference` field.
  * A disabled entity, a disabled component, and a disabled held entity are drawn nowhere. A holder holds its entities whether or not it is enabled.
@@ -78,6 +91,8 @@ export const Renderer = ({ port, views, input }: RendererProps) => {
   const subscribe = useCallback((listener: () => void) => port.subscribe(listener), [port])
   const getStore = useCallback(() => port.read().store as Model | undefined, [port])
   const model = useSyncExternalStore(subscribe, getStore)
+  const getTasks = useCallback(() => port.read().tasks, [port])
+  const tasks = useSyncExternalStore(subscribe, getTasks)
   const bytesUrl = useMemo(() => bytesUrlOf(port), [port])
 
   const holds = useMemo(() => (model ? findHolds(views, model) : undefined), [views, model])
@@ -160,6 +175,7 @@ export const Renderer = ({ port, views, input }: RendererProps) => {
             input={input}
             assets={model.assets}
             bytesUrl={bytesUrl}
+            tasks={tasks}
           />
         </div>,
       ]

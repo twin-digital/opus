@@ -96,4 +96,5 @@ export type {
   PackagesInputs,
   PackagesPart,
 } from './packages.js'
-export { TASKS_ID, TASKS_RESTORE, TASKS_STOP } from './tasks.js'
+export { IDLE_TASK, TASKS_ID, TASKS_RESTORE, TASKS_STOP, taskView } from './tasks.js'
+export type { TaskView, TaskViewStatus } from './tasks.js'
