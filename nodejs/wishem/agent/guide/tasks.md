@@ -1,0 +1,121 @@
+# Tasks
+
+A task is an asynchronous handler of a script. A task can call a service on the network, and it returns its writes when it ends. This topic gives `task()`, the context of a task, the run and the end of a task, the network, and the secrets that a script declares.
+
+## The handler
+
+Mark an asynchronous handler with `task(handler, options?)`. `task` is the one value that a script imports from `@thrashplay/wishem-scripts`:
+
+```text
+import { task } from '@thrashplay/wishem-scripts'
+```
+
+- A task is the value of a key of the default export, as a handler is. The key is an event of the topic `script-api` or the name of a custom event.
+- The update subsystem never calls a task. It marks the task, and a task runner outside the hub runs it. The input that has the mark applies no write of that handler.
+- `timeLimit` of `options` is the time that a run can last: an integer of 1 to 3600 seconds. The default is 120 seconds. A value that is not valid throws a `TypeError` when the script loads.
+- The `props` are the props of the component as they were at the event. They do not change while the task runs.
+
+## The context of a task
+
+The context of a task has these members:
+
+- `event`, `self`, and the lookups `entity`, `component`, `components`, and `entitiesWith`. They read the model after the input of the mark.
+- `ref(name)`: the props of the target of the `component` prop `name`. See the topic `script-api`.
+- `bytes.put`: `bytes.put(data, mediaType)` stores the bytes, and gives the content hash. The hash is valid in a `bytes` field when the promise resolves.
+- `bytes.get`: `bytes.get(hash)` gives the bytes of a hash, or no value.
+- `signal`: an `AbortSignal`. It aborts when the task is stopped, when the time limit ends, and after a rewind to before the mark. Give it to `fetch`.
+- `progress`: `progress(message)` shows a message of at most 200 characters in the entry of the task. A task sends at most one message each second.
+
+The context has no `random`, and no handle on the hub. A task can read the clock and use `Math.random`, because the record holds its result and a replay does not run it again.
+
+## The writes of a task
+
+A task returns its writes as a handler of `script-api` does: the own props, and `through` for a write through a reference. The writes apply as one recorded input, with the rules of the result of a handler, except one: a write `through` of a task result sends `changed` to its target (see "A write through a reference" in the topic `script-api`). A task has no other way to change the model.
+
+A write `through` into a component that is on the path of the task result enters a cycle. The path is the chain of tasks that led to this task, and it holds the task component. No write applies, and the task is `failed` with the text `The write through the reference "<prop>" enters a cycle: <cycle>.` The full text of a chain of tasks comes with #1358.
+
+When a write breaks a rule, no write applies and the task is `failed` with the text of the problem. A task that returns no value, or `undefined`, writes nothing.
+
+## The run of a task
+
+The part `tasks` of the model holds one entry for each component that had a task. The `status` of an entry is one of these:
+
+- `working`: the task runs.
+- `idle`: the task ended and its writes applied.
+- `failed`: the task ended with an error. The entry holds the text as `error`. An error that the handler throws, a stop, and the time limit end a task with no writes. The texts of a stop and of the time limit are `The task was stopped.` and `The task did not end in <n> seconds.`
+- `interrupted`: a rewind or a restart left a task that no runner runs. The text is `The task was interrupted.`
+
+With a chain of tasks (#1358), three facts differ. A target of a refused write gets an entry with the status `idle` and the event `null`. When a task ends and its entry has a pending mark, the pending mark starts at once, so the entry stays `working` with `error` `null`. A task that starts from a pending mark reads the model after the input that starts it.
+
+The rules of a run:
+
+- One task runs for each component at a time. While the entry is `working`, an `update/send` for a task of that component gets the refusal `The task of the component <ID> is working.`
+- A task on `start` runs at each start of the workbench and at each start of a product construct.
+- A task on `time/advance` runs at each tick. The host prints the warning `the script <name> runs a task at each tick of time/advance`. Use a task on `time/advance` only with a good reason.
+- A rewind and a replay run no task again. The record holds the result of each task, so a replay applies it and sends no request.
+- The log of the workbench has the lines `wishem: the task <event> of <component> started`, `ended`, and `failed: <error>`.
+
+## The network
+
+A task uses the network with `fetch`. The check knows these web globals, and no others: `fetch`, `Response`, `Headers`, `AbortSignal`, `AbortController`, `URL`, `URLSearchParams`, `TextEncoder`, `TextDecoder`, `atob`, and `btoa`. `Response` has `ok`, `status`, `statusText`, `headers`, `url`, `arrayBuffer()`, `json()`, and `text()`. There is no `Buffer`, no `Blob`, no `FormData`, and no `ReadableStream`.
+
+Decode base64 with `atob`. Do not use `Uint8Array.fromBase64`, `toBase64`, or `Temporal` while Node.js 24 is supported. Node.js 24 does not have them.
+
+The check does not refuse a call of `fetch` in code that is not a task. What happens at run time depends on the host:
+
+- In the script process of the workbench on Node.js 26, the call fails with `ERR_ACCESS_DENIED`. The workbench shows only the line `the script <name> has an asynchronous error: <message>`.
+- In a product construct on Node.js 25 or later, and in each process on Node.js 24, the request goes out, the record does not hold it, and a replay sends it again.
+- A top-level `await fetch(...)` runs at each load of the script.
+
+Call `fetch` only in a task.
+
+## Example
+
+This task asks a service for an image and stores it. The service answers with a base64 string:
+
+```ts
+import { task } from '@thrashplay/wishem-scripts'
+import type { Script } from '@thrashplay/wishem-scripts'
+
+interface Props {
+  readonly service: string | undefined
+  readonly image: string | undefined
+}
+
+const script: Script<Props, 'generate'> = {
+  generate: task(
+    async ({ service }, { signal, bytes, progress }) => {
+      progress('Asking the service')
+      const response = await fetch(service ?? '', {
+        method: 'POST',
+        signal,
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ description: 'a slime' }),
+      })
+      if (!response.ok) {
+        throw new Error(`The service answered ${String(response.status)}.`)
+      }
+      const { base64 } = (await response.json()) as { base64: string }
+      const binary = atob(base64)
+      const data = new Uint8Array(binary.length)
+      for (let index = 0; index < binary.length; index += 1) {
+        data[index] = binary.charCodeAt(index)
+      }
+      return { image: await bytes.put(data, 'image/png') }
+    },
+    { timeLimit: 30 },
+  ),
+}
+
+export default script
+```
+
+The check gives a wrong prop of a task the error TS2322 for an expression body and TS2345 for a block body. Correct it as any other problem of a check.
+
+## The secrets of a script
+
+A script declares the names of its secrets in its sidecar, in `secrets`. Declare them with `sidecar.secrets` of `writeScript`. `[]` removes them, and a write with no `secrets` keeps them. See the topic `sidecars`. A name is never a value.
+
+- The workbench shows `Needs a key` in the panel of the component type for each declared secret that the secret store does not hold.
+- The designer adds the key in the field `Key of <name>` of that panel. Never ask for the value of a key, and never write one into code, a field, a sidecar, or a reply.
+- The text of how a task reads a declared secret comes with #1272 and #1358. Until then, this topic does not say how a task reads a key.

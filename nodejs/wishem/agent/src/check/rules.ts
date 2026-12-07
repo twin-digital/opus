@@ -36,12 +36,29 @@ interface Site {
   specifier: string
   literal: ts.Node
   statement: ts.Node
+  /** The import declaration, for a site that is one. */
+  declaration?: ts.ImportDeclaration
   /** False for a type-only form, which Node.js strips. */
   isValue: boolean
   hasJsonAttribute: boolean
 }
 
 const TYPE_PACKAGES = ['@thrashplay/wishem-scripts', '@thrashplay/wishem-renderer-react']
+const SCRIPTS_PACKAGE = '@thrashplay/wishem-scripts'
+
+/** True for a declaration with only named items that are type-only or the value `task`. */
+const importsOnlyTask = (declaration: ts.ImportDeclaration | undefined): boolean => {
+  const clause = declaration?.importClause
+  const bindings = clause?.namedBindings
+  return (
+    clause !== undefined &&
+    clause.name === undefined &&
+    bindings !== undefined &&
+    ts.isNamedImports(bindings) &&
+    bindings.elements.length > 0 &&
+    bindings.elements.every((item) => item.isTypeOnly || (item.propertyName ?? item.name).text === 'task')
+  )
+}
 
 /** True when the subpath of a bare specifier can leave its package folder. */
 const leavesPackage = (specifier: string, name: string): boolean => {
@@ -103,6 +120,7 @@ const sitesOf = (file: ts.SourceFile): Site[] => {
         specifier: node.moduleSpecifier.text,
         literal: node.moduleSpecifier,
         statement: node,
+        declaration: node,
         isValue: node.importClause?.phaseModifier !== ts.SyntaxKind.TypeKeyword,
         hasJsonAttribute: hasJsonType(node.attributes),
       })
@@ -187,8 +205,8 @@ export const checkRules = (input: RulesInput): RulesResult => {
   const allowed =
     kind === 'script' ?
       packages ?
-        `A script imports only files of its folder, types of @thrashplay/wishem-scripts, and the packages of ${sideFile}.`
-      : 'A script imports only files of its folder and types of @thrashplay/wishem-scripts.'
+        `A script imports only files of its folder, the types and the value "task" of @thrashplay/wishem-scripts, and the packages of ${sideFile}.`
+      : 'A script imports only files of its folder, and the types and the value "task" of @thrashplay/wishem-scripts.'
     : toolkit.length > 0 ?
       `A view imports only react, react-dom, files of its folder, types of @thrashplay/wishem-renderer-react, and the components of ${toolkit.join(', ')}.`
     : 'A view imports only react, react-dom, files of its folder, and types of @thrashplay/wishem-renderer-react.'
@@ -214,7 +232,11 @@ export const checkRules = (input: RulesInput): RulesResult => {
         }
       }
     } else if (permitted.includes(specifier)) {
-      if (site.isValue && TYPE_PACKAGES.includes(specifier)) {
+      if (kind === 'script' && specifier === SCRIPTS_PACKAGE) {
+        if (site.isValue && !importsOnlyTask(site.declaration)) {
+          valueProblems.push(at(position, `Import only types and the value "task" of "${SCRIPTS_PACKAGE}".`))
+        }
+      } else if (site.isValue && TYPE_PACKAGES.includes(specifier)) {
         valueProblems.push(at(position, `Import only types of "${specifier}": use import type.`))
       }
     } else {

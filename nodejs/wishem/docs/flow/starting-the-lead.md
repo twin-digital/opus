@@ -5,7 +5,7 @@ This file is for the owner. It gives the command that starts the lead session fo
 ## The start
 
 1. Make sure that no other lead session runs: `pgrep -af 'claude .*lead-settings.json'` prints nothing.
-2. Make sure that Node.js 26 is at the path of the command below: `/usr/local/share/nvm/versions/node/v26.13.1/bin/node --version` prints `v26.13.1`. The Dockerfile installs it there. The default Node.js of the container is 24. Before the rebuild of the container, the path is `/home/sean/.nvm/versions/node/v26.13.1/bin`.
+2. Make sure that Node.js 26 is at the path of the command below: `/usr/local/share/nvm/versions/node/v26.13.1/bin/node --version` prints `v26.13.1`. The Dockerfile installs it there. Node.js 24 is not installed in the container. Before the rebuild of the container, the path is `/home/sean/.nvm/versions/node/v26.13.1/bin`.
 3. Make sure that the pull request of #1376 is merged: the hook and the lead agent read the flow files of `origin/main`.
 4. Run these commands in a terminal of the devcontainer. The two `cp` commands put the settings and the hook of the trial in place. They are necessary one time only. The files of the opus lead stay as `lead-settings.json.bak-1207` and `resume-hook.mjs.bak-1207`.
 

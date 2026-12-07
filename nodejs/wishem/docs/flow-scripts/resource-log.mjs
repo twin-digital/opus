@@ -1,10 +1,22 @@
 // Samples the resources of this container (cgroup v2) once a minute and appends one CSV line to resources.csv.
-import { appendFileSync, existsSync, mkdirSync, readFileSync, readdirSync, statSync } from 'node:fs'
+// A log whose header is the start of HEADER gets the added columns when the logger starts, with empty cells in its rows.
+// Stop a running logger before you start one with more columns: its lines do not fit the new header.
+import {
+  appendFileSync,
+  existsSync,
+  mkdirSync,
+  readFileSync,
+  readdirSync,
+  renameSync,
+  statSync,
+  writeFileSync,
+} from 'node:fs'
 import { dirname, join } from 'node:path'
 import { STATE_DIR as dir } from './state-dir.mjs'
 
 const out = join(dir, 'resources.csv')
-const CG = '/sys/fs/cgroup'
+// WISHEM_CGROUP_DIR sets the cgroup folder. Only a test sets it.
+const CG = process.env.WISHEM_CGROUP_DIR || '/sys/fs/cgroup'
 const LOCKS = [
   '/tmp/wishem-heavy.lock',
   '/tmp/wishem-heavy-2.lock',
@@ -14,6 +26,9 @@ const LOCKS = [
 const HEAVY = /vitest|tsc|eslint|turbo|tsdown|playwright|godot|docker/
 const intervalMs = Number(process.argv[2] ?? 60000)
 const MB = 1024 * 1024
+// Add a column only at the end: readers use the names or the positions of the columns.
+const HEADER =
+  'time,mem_mb,mem_max_mb,mem_pct,anon_mb,file_mb,swap_mb,cpu_cores_used,cpu_quota_cores,cpu_pct,throttled_pct,mem_psi_some10,cpu_psi_some10,mem_max_events,oom_kills,heavy_lock_held,heavy_procs,node_procs,cpu_psi_some60,cpu_psi_full60,mem_psi_some60,mem_psi_full60'
 
 if (!existsSync(out)) {
   if (!existsSync(dir) && !existsSync(dirname(dir))) {
@@ -21,10 +36,16 @@ if (!existsSync(out)) {
     process.exit(1)
   }
   mkdirSync(dir, { recursive: true })
-  appendFileSync(
-    out,
-    'time,mem_mb,mem_max_mb,mem_pct,anon_mb,file_mb,swap_mb,cpu_cores_used,cpu_quota_cores,cpu_pct,throttled_pct,mem_psi_some10,cpu_psi_some10,mem_max_events,oom_kills,heavy_lock_held,heavy_procs,node_procs\n',
-  )
+  appendFileSync(out, `${HEADER}\n`)
+}
+
+const [oldHeader, ...oldRows] = readFileSync(out, 'utf8').split('\n').filter(Boolean)
+if (HEADER.startsWith(`${oldHeader},`)) {
+  const width = oldHeader.split(',').length
+  const added = ','.repeat(HEADER.split(',').length - width)
+  const rows = oldRows.map((row) => (row.split(',').length === width ? `${row}${added}` : row))
+  writeFileSync(`${out}.tmp`, [HEADER, ...rows, ''].join('\n'))
+  renameSync(`${out}.tmp`, out)
 }
 
 const read = (name) => readFileSync(join(CG, name), 'utf8').trim()
@@ -35,7 +56,12 @@ const keyed = (name) =>
       .map((line) => line.split(' '))
       .map(([k, v]) => [k, Number(v)]),
   )
-const psiSome10 = (name) => /avg10=([\d.]+)/.exec(read(name).split('\n')[0])?.[1] ?? ''
+const psi = (name, kind, window) => {
+  const line = read(name)
+    .split('\n')
+    .find((entry) => entry.startsWith(`${kind} `))
+  return new RegExp(`${window}=([\\d.]+)`).exec(line ?? '')?.[1] ?? ''
+}
 const limit = (value) => (value === 'max' ? Number.NaN : Number(value))
 
 // Number of heavy slots in use.
@@ -100,13 +126,17 @@ const sample = () => {
       quotaCores.toFixed(1),
       ((100 * coresUsed) / quotaCores).toFixed(1),
       throttled.toFixed(1),
-      psiSome10('memory.pressure'),
-      psiSome10('cpu.pressure'),
+      psi('memory.pressure', 'some', 'avg10'),
+      psi('cpu.pressure', 'some', 'avg10'),
       events - lastMaxEvents,
       keyed('memory.events').oom_kill,
       lockHeld(),
       heavy,
       node,
+      psi('cpu.pressure', 'some', 'avg60'),
+      psi('cpu.pressure', 'full', 'avg60'),
+      psi('memory.pressure', 'some', 'avg60'),
+      psi('memory.pressure', 'full', 'avg60'),
     ].join(',') + '\n',
   )
   lastMaxEvents = events

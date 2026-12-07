@@ -1,11 +1,23 @@
-// Usage: node heavy-stats.mjs [<since, ISO time>]
-// Summarizes /workspace/.agent/wishem/heavy-log.csv: calls, busy share, waits, and the use of each slot.
+// Usage: node heavy-stats.mjs [<since, ISO time>] [--until <ISO time>]
+// Summarizes /workspace/.agent/wishem/heavy-log.csv: calls, busy share, waits, time-limit failures, and the use of each slot.
 import { existsSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { STATE_DIR } from './state-dir.mjs'
 
 const LOG = join(STATE_DIR, 'heavy-log.csv')
-const since = process.argv[2] ? Date.parse(process.argv[2]) : 0
+const TIME_LIMIT = 124
+// A browser/UI run: the command runs a `test:ui` task or Playwright.
+const BROWSER = /test:ui|playwright/i
+
+const args = process.argv.slice(2)
+const untilAt = args.indexOf('--until')
+const until = untilAt === -1 ? Infinity : Date.parse(args[untilAt + 1] ?? '')
+if (untilAt !== -1) args.splice(untilAt, 2)
+const since = args[0] ? Date.parse(args[0]) : 0
+if (Number.isNaN(since) || Number.isNaN(until)) {
+  console.error('usage: node heavy-stats.mjs [<since, ISO time>] [--until <ISO time>]')
+  process.exit(2)
+}
 
 if (!existsSync(LOG)) {
   console.log('no heavy log yet')
@@ -17,7 +29,7 @@ const rows = readFileSync(LOG, 'utf8')
   .slice(1)
   .filter(Boolean)
   .map((line) => {
-    const [time, slot, wait, run, exit, slots] = line.split(',')
+    const [time, slot, wait, run, exit, slots, ...command] = line.split(',')
     return {
       at: Date.parse(time),
       slot,
@@ -25,9 +37,10 @@ const rows = readFileSync(LOG, 'utf8')
       run: Number(run),
       exit: Number(exit),
       slots: Number(slots),
+      command: command.join(','),
     }
   })
-  .filter((row) => row.at >= since)
+  .filter((row) => row.at >= since && row.at < until)
 
 if (rows.length === 0) {
   console.log('no heavy calls in the period')
@@ -38,15 +51,27 @@ const quantile = (values, q) => {
   const sorted = [...values].sort((a, b) => a - b)
   return sorted[Math.min(sorted.length - 1, Math.floor(q * sorted.length))] ?? 0
 }
+const sum = (list, key) => list.reduce((total, row) => total + row[key], 0)
+const minutes = (ms) => (ms / 60000).toFixed(1)
+const share = (part, all) => (all === 0 ? '-' : ((100 * part) / all).toFixed(1))
+const limited = (list) => {
+  const failed = list.filter((row) => row.exit === TIME_LIMIT).length
+  return `${failed} of ${list.length} (${share(failed, list.length)} %)`
+}
+
 const ran = rows.filter((row) => row.slot !== 'busy')
-const busy = rows.length - ran.length
+const busy = rows.filter((row) => row.slot === 'busy')
 const first = Math.min(...rows.map((row) => row.at))
 const last = Math.max(...rows.map((row) => row.at + row.run))
 const span = Math.max(last - first, 1)
+const waited = sum(rows, 'wait')
+const runTime = sum(ran, 'run')
+const browser = ran.filter((row) => BROWSER.test(row.command))
+const other = ran.filter((row) => !BROWSER.test(row.command))
 
 console.log(`period: ${new Date(first).toISOString()} to ${new Date(last).toISOString()}`)
 console.log(
-  `calls: ${rows.length}, ran: ${ran.length}, busy (exit 75): ${busy} (${((100 * busy) / rows.length).toFixed(1)} %)`,
+  `calls: ${rows.length}, ran: ${ran.length}, busy (exit 75): ${busy.length} (${share(busy.length, rows.length)} %)`,
 )
 console.log(`slots now: ${rows.at(-1).slots}`)
 console.log(
@@ -62,6 +87,10 @@ console.log(
     ) / 1000
   ).toFixed(1)}`,
 )
+// A busy call waited and ran nothing. Its wait is a part of the wait for a slot.
+console.log(
+  `wait of all calls, minutes: ${minutes(waited)} (busy calls ${minutes(sum(busy, 'wait'))}), run: ${minutes(runTime)}, wait/run: ${runTime === 0 ? '-' : (waited / runTime).toFixed(2)}`,
+)
 console.log(
   `run time, seconds: median ${(
     quantile(
@@ -75,7 +104,10 @@ console.log(
     ) / 1000
   ).toFixed(1)}`,
 )
+console.log(
+  `exit 124 (time limit): ${limited(ran)} of the runs; browser/UI: ${limited(browser)}; other: ${limited(other)}`,
+)
 for (const slot of [...new Set(ran.map((row) => row.slot))].sort()) {
-  const used = ran.filter((row) => row.slot === slot).reduce((sum, row) => sum + row.run, 0)
-  console.log(`slot ${slot}: in use ${((100 * used) / span).toFixed(1)} % of the period`)
+  const used = ran.filter((row) => row.slot === slot).reduce((total, row) => total + row.run, 0)
+  console.log(`slot ${slot}: in use ${share(used, span)} % of the period`)
 }
