@@ -9,71 +9,81 @@ import { STATE_DIR, requireStateDir } from './state-dir.mjs'
 if (!process.env.WISHEM_LEAD_SHEET) requireStateDir('state')
 
 const env = { ...process.env, GH_ORG: 'twin-digital' }
-const run = (command, args, { keepStdout = false } = {}) => {
+const run = (command, args) => {
   try {
-    return execFileSync(command, args, { env, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim()
+    const options = { env, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024, stdio: ['ignore', 'pipe', 'pipe'] }
+    return execFileSync(command, args, options).trim()
   } catch (error) {
-    // `gh pr checks` exits 1 for a failed check and 8 for a pending check, and still prints the checks
-    if (keepStdout && String(error.stdout ?? '').trim() !== '') return String(error.stdout).trim()
-    return `error: ${String(error.stderr ?? error.message).split('\n')[0]}`
+    return `error: ${String(error.stderr || error.message).split('\n')[0]}`
   }
 }
+// Returns `{ value }`, or `{ error }` when the call fails.
 const json = (command, args) => {
   const out = run(command, args)
   try {
-    return JSON.parse(out)
+    return { value: JSON.parse(out) }
   } catch {
-    return undefined
+    return { error: out }
   }
 }
-// Reads each page of a REST list. Returns undefined when the call fails.
-const jsonList = (path) => {
-  const out = run('gh', ['api', '--paginate', path, '--jq', '.[] | @json'])
-  if (out.startsWith('error:')) return undefined
-  return out === '' ? [] : out.split('\n').map((line) => JSON.parse(line))
+// Reads each page of a REST list. Returns `{ items }`, with an `error` when the call fails.
+const jsonList = (path, jq = '.[] | @json') => {
+  const out = run('gh', ['api', '--paginate', path, '--jq', jq])
+  if (out.startsWith('error:')) return { items: [], error: out }
+  return { items: out === '' ? [] : out.split('\n').map((line) => JSON.parse(line)) }
+}
+const unknown = (what, error) => console.log(`unknown: the ${what} failed (${error})`)
+const readList = (what, path) => {
+  const { items, error } = jsonList(path)
+  if (error) unknown(`read of the ${what}`, error)
+  return items
 }
 const section = (title) => console.log(`\n## ${title}\n`)
 const REPO = 'twin-digital/opus'
 
+// The project board has no REST API.
 section('Project items that are not Todo and not Done')
-const items =
-  json('gh', ['project', 'item-list', '6', '--owner', 'twin-digital', '--format', 'json', '--limit', '2000'])?.items ??
-  []
+const board = json('gh', [
+  'project',
+  'item-list',
+  '6',
+  '--owner',
+  'twin-digital',
+  '--format',
+  'json',
+  '--limit',
+  '2000',
+])
+if (board.error !== undefined) unknown('GraphQL read of the project board', board.error)
+const items = board.value?.items ?? []
 for (const status of ['In Progress', 'Blocked']) {
   for (const item of items.filter((entry) => entry.status === status)) {
     console.log(`- ${status}: #${item.content?.number} ${item.title}`)
   }
 }
 
+const FAILED = new Set(['failure', 'error', 'timed_out', 'cancelled', 'action_required', 'startup_failure', 'stale'])
+// Gives the state of the check runs and the commit statuses of one commit.
+const checkText = (sha) => {
+  const runs = jsonList(`repos/${REPO}/commits/${sha}/check-runs?per_page=100`, '.check_runs[] | @json')
+  const statuses = jsonList(`repos/${REPO}/commits/${sha}/status?per_page=100`, '.statuses[] | @json')
+  const error = runs.error ?? statuses.error
+  if (error) return `checks unknown (${error})`
+  const checks = [
+    ...runs.items.map((entry) => ({ name: entry.name, result: entry.conclusion ?? 'pending' })),
+    ...statuses.items.map((entry) => ({ name: entry.context, result: entry.state })),
+  ]
+  if (checks.length === 0) return 'no checks'
+  const failed = checks.filter((entry) => FAILED.has(entry.result)).map((entry) => entry.name)
+  if (failed.length > 0) return `checks failed: ${failed.join(', ')}`
+  return checks.some((entry) => entry.result === 'pending') ? 'checks run' : 'checks passed'
+}
+
 section('Open pull requests of Wishem')
-const pulls =
-  json('gh', [
-    'pr',
-    'list',
-    '-R',
-    REPO,
-    '--state',
-    'open',
-    '--json',
-    'number,title,headRefName,isDraft',
-    '--limit',
-    '50',
-  ]) ?? []
-for (const pull of pulls.filter(
-  (entry) => /wishem/i.test(entry.title) || /^worktree-|^\d{3}-/.test(entry.headRefName),
-)) {
-  const checks = run('gh', ['pr', 'checks', String(pull.number), '-R', REPO], { keepStdout: true })
-  const failed = checks
-    .split('\n')
-    .filter((line) => /\tfail\t/.test(line))
-    .map((line) => line.split('\t')[0])
-  const pending = /\tpending\t/.test(checks)
-  const state =
-    checks === '' || checks.startsWith('error:') ? 'checks unknown'
-    : failed.length > 0 ? `checks failed: ${failed.join(', ')}`
-    : pending ? 'checks run'
-    : 'checks passed'
-  console.log(`- #${pull.number}${pull.isDraft ? ' (draft)' : ''} ${pull.title} [${pull.headRefName}] ${state}`)
+const pulls = readList('open pull requests', `repos/${REPO}/pulls?state=open&per_page=100`)
+for (const pull of pulls.filter((entry) => /wishem/i.test(entry.title) || /^worktree-|^\d{3}-/.test(entry.head.ref))) {
+  const draft = pull.draft ? ' (draft)' : ''
+  console.log(`- #${pull.number}${draft} ${pull.title} [${pull.head.ref}] ${checkText(pull.head.sha)}`)
 }
 
 section(
@@ -118,13 +128,13 @@ const MILESTONE_ISSUES = {
   'M7 Other engines': 485,
   'A1-A6 Architecture': 522,
 }
-const milestones = jsonList(`repos/${REPO}/milestones?state=open&per_page=100`) ?? []
+const milestones = readList('milestones', `repos/${REPO}/milestones?state=open&per_page=100`)
 for (const milestone of milestones) {
   const marker = /Marker issue: #(\d+)/.exec(milestone.description ?? '')
   if (marker) MILESTONE_ISSUES[milestone.title] = Number(marker[1])
 }
 for (const [name, number] of Object.entries(MILESTONE_ISSUES)) {
-  const labels = json('gh', ['api', `repos/${REPO}/issues/${number}`, '--jq', '[.labels[].name]'])
+  const labels = json('gh', ['api', `repos/${REPO}/issues/${number}`, '--jq', '[.labels[].name]']).value
   const state =
     !Array.isArray(labels) ? 'unknown'
     : labels.includes('autonomous:ready') ? 'released'
@@ -133,7 +143,10 @@ for (const [name, number] of Object.entries(MILESTONE_ISSUES)) {
 }
 
 section('Issues that wait for the owner')
-const waiting = jsonList(`repos/${REPO}/issues?state=open&assignee=skleinjung&labels=app:wishem&per_page=100`) ?? []
+const waiting = readList(
+  'issues that wait for the owner',
+  `repos/${REPO}/issues?state=open&assignee=skleinjung&labels=app:wishem&per_page=100`,
+)
 for (const issue of waiting) {
   console.log(`- #${issue.number} [${issue.type?.name ?? 'no type'}] ${issue.title}`)
 }
@@ -146,7 +159,8 @@ const open = run('gh', [
   '--jq',
   '.[] | select(.pull_request == null) | "- #\\(.number) \\(.title)"',
 ])
-console.log(open === '' ? 'none' : open)
+if (open.startsWith('error:')) unknown('read of the break-test issues', open)
+else console.log(open === '' ? 'none' : open)
 
 section('Processes that can hold the lock or that stayed alive')
 const alive = run('pgrep', ['-af', 'vitest|playwright|wishem.js start'])
