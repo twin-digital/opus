@@ -32,7 +32,9 @@ const EXTRA = ['AppBar.view.json', 'AppBar.tsx', 'Lamp.view.json', 'Lamp.tsx']
 const noteText = () => readFile(join(fixture, 'views', 'Note.tsx'), 'utf8')
 const heading = (page: Page, title: string) => page.getByRole('heading', { name: title })
 
-type Marked = { __wishemMark?: boolean }
+interface Marked {
+  __wishemMark?: boolean
+}
 const setMark = (page: Page) =>
   page.evaluate(() => {
     ;(window as unknown as Marked).__wishemMark = true

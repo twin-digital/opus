@@ -54,7 +54,7 @@ export const openProjectViewsLink = async (url: string) => {
 }
 
 /** The command line: `<link> mark` prints the `seq`, and `<link> rewind <seq>` rewinds. */
-const main = async (args: string[]) => {
+const main = async (args: (string | undefined)[]) => {
   const [url, command, argument] = args
   const valid = command === 'mark' || (command === 'rewind' && /^[0-9]+$/.test(argument ?? ''))
   if (url === undefined || !valid) {

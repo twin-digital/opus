@@ -9,14 +9,15 @@ import { writeOnce } from './write-script.js'
 // so no file of the repository holds it.
 // Limits: the load of the page LOAD_MS (15 s, expected 3 s); each wait for a text or an error state TEXT_MS (10 s,
 // expected 2 s); a check of a state that the last wait already shows NOW_MS (2 s); each wait for a new page load
-// RELOAD_MS (15 s, expected 3 s); each request FETCH_MS (5 s, expected 1 s); each axe check AXE_MS (5 s).
-// The sum of the waits is 15 + 10 + 4 x 2 + 2 x 5 (step 2) + 10 (step 3) + 10 + 2 + 10 + 2 x 5 (step 4) + 10 (step 5) +
-// 2 x 15 (step 8) = 133 s. The timeout of the test is 240 s.
+// RELOAD_MS (15 s, expected 3 s); each request FETCH_MS (5 s, expected 1 s); each axe check AXE_MS (15 s, expected 2 s).
+// The sum of the waits is 15 + 10 + 4 x 2 + 2 x 5 (step 2) + 10 (step 3) + 10 + 2 + 10 + 2 x 15 (step 4) + 10 (step 5) +
+// 2 x 15 (step 8) = 145 s. The timeout of the test is 240 s.
 const LOAD_MS = 15_000
 const TEXT_MS = 10_000
 const NOW_MS = 2_000
 const RELOAD_MS = 15_000
 const FETCH_MS = 5_000
+const AXE_MS = 15_000
 const TEST_MS = 240_000
 test.use({ actionTimeout: TEXT_MS, navigationTimeout: LOAD_MS })
 const expect = baseExpect.configure({ timeout: TEXT_MS })
@@ -41,10 +42,34 @@ const withClass = (text: string) => text.replace('<p>', `<p className='${CLASS_N
 
 const heading = (page: Page, title: string) => page.getByRole('heading', { name: title })
 
+/** An axe check of the page that fails after AXE_MS. */
+const analyzeWithin = async (page: Page) => {
+  let timer: NodeJS.Timeout | undefined
+  const limit = new Promise<never>((_resolve, reject) => {
+    timer = setTimeout(() => {
+      reject(new Error(`The axe check did not end in ${String(AXE_MS)} ms`))
+    }, AXE_MS)
+  })
+  try {
+    return await Promise.race([
+      new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa']).analyze(),
+      limit,
+    ])
+  } finally {
+    clearTimeout(timer)
+  }
+}
+
 /** The CSS rules of the page that a server gives: the module of `theme.css` that `/src/main.tsx` imports. */
 const pageCss = async (base: string) => {
   const get = async (path: string) => {
-    const response = await fetch(new URL(path, base), { signal: AbortSignal.timeout(FETCH_MS) })
+    const response = await fetch(new URL(path, base), { signal: AbortSignal.timeout(FETCH_MS) }).catch(
+      (cause: unknown) => {
+        throw new Error(`${base} does not answer. Start the server with WISHEM_E2E_SERVERS=project-views,workbench.`, {
+          cause,
+        })
+      },
+    )
     if (!response.ok) {
       throw new Error(`${path} gave ${String(response.status)}`)
     }
@@ -148,7 +173,7 @@ test('steps 2 to 5 and 8: the page draws the views of the project and follows th
       await expect(heading(page, 'Bench')).toBeVisible()
       for (const colorScheme of ['light', 'dark'] as const) {
         await page.emulateMedia({ colorScheme })
-        const results = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa']).analyze()
+        const results = await analyzeWithin(page)
         expect(results.violations).toEqual([])
       }
       await page.emulateMedia({ colorScheme: null })

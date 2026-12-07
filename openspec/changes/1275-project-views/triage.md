@@ -23,3 +23,7 @@ Rulings of the lead (apply 3, 2026-12-06):
 - P4: T3-M4 and T4-M3 rejections accepted; the 1.5 s wait of the `start.project-views` tests accepted.
 - P5: changesets come in the finish.
 - P6: `start.scripts.child.test.ts` is flaky (SIGTERM, one temp entry); report it if it fails again in Task 5.
+  T5-I1 | I | lint of workbench-app fails with 3 errors in new test files | fixed | code fixed; lint and typecheck clean; re-reviewed
+  T5-M1 | M | axe limit in the header has no bound in code | fixed | analyzeWithin races a 15 s timer; re-reviewed
+  T5-M2 | M | the spec needs the workbench server with no clear message | fixed | pageCss fails with a message that names the servers
+  T5-M4 | M | the header sum of waits is 153 s but the terms add to 145 s | fixed | header says 145 s
