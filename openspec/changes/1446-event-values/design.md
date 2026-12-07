@@ -35,9 +35,13 @@ export type EventValues = Readonly<Partial<Record<string, EventValue>>>
 
 export interface SendPayload {
   readonly component: Id
-  /** A custom name. */
+  /**
+   * A custom name.
+   */
   readonly name: string
-  /** No value: the event has no values. */
+  /**
+   * No value: the event has no values.
+   */
   readonly values?: EventValues
 }
 
@@ -54,13 +58,15 @@ Rejected: positional values (`send(name, 1, 0)`): names are clearer for the agen
 ### D2: One check of the values, in `scripts`
 
 ```ts
-export const EVENT_VALUE_LIMITS = { keys: 16, keyLength: 32, textLength: 256 } as const
+export const EVENT_VALUE_LIMITS = { keys: 16, keyLength: 32, textLength: 256, maxBytes: 2048 } as const
 
-/** No value: the values are correct. The path starts with `values`. */
+/**
+ * No value: the values are correct. The path starts with `values`.
+ */
 export const eventValuesProblem = (values: unknown): { message: string; path: string[] } | undefined
 ```
 
-The rules are in the requirement "The values of a custom event have a fixed form". A key has the form of a prop name (`isPropName` of `@thrashplay/wishem-core`). The largest payload of values is about 4.7 KB (16 keys of 32 characters and 16 texts of 256 characters). The messages:
+The rules are in the requirement "The values of a custom event have a fixed form". A key has the form of a prop name (`isPropName` of `@thrashplay/wishem-core`). The unit of the limit of a text is `text.length` (UTF-16 code units). `maxBytes` limits the UTF-8 bytes of `JSON.stringify(values)`, measured with `TextEncoder`, so the root entry of `scripts` stays free of Node.js APIs. The check of the bytes runs after the other checks. The largest values are 2,048 bytes for each text form. The update subsystem and the view use the same function, so they agree. The messages:
 
 - `The values of the event are not an object.`
 - `The event has <n> values. The limit is 16.`
@@ -68,16 +74,18 @@ The rules are in the requirement "The values of a custom event have a fixed form
 - `The value "<key>" of the event is not a number, a text, or a boolean.`
 - `The value "<key>" of the event is not a finite number.`
 - `The text "<key>" of the event has <n> characters. The limit is 256.`
+- `The values of the event have <n> bytes. The limit is 2048.`
+- `The values of the event cannot be read.`
 
-The function checks the first 17 keys only, so a hostile object costs a fixed time. It reads own keys (`Object.keys`) and accepts only an object whose prototype is `Object.prototype` or `null`.
+The function reads at most 17 values. It catches a throw of the object and gives the problem `The values of the event cannot be read.` It reads own keys (`Object.keys`) and accepts only an object whose prototype is `Object.prototype` or `null`.
 
 The update subsystem and `wishem.send` both call it. Reason for the two places: the update subsystem is the rule (an input can come from each input subsystem), and the view gets a fast answer with no input.
 
 ### D3: The update subsystem
 
 - `sendEvent` checks `values` after the check of the name, when the payload has the key: `eventValuesProblem(payload.values)`. For a problem it throws `InputRefusedError` with the message and the path `['payload', ...problem.path]`. A payload with `values: undefined` cannot arrive, because the hub copies the payload as JSON.
-- `ComponentEvent` gets `readonly values?: EventValues`. `sendEvent` sets it to a frozen copy of the values, or to no value.
-- `eventOf` gives `Object.freeze({ type, values: event.values ?? EMPTY })` for a custom name, where `EMPTY` is one frozen empty object. The events of a construct do not change.
+- `ComponentEvent` gets `readonly values?: EventValues`. `sendEvent` sets it to a frozen copy of the values with a null prototype (`Object.freeze(Object.assign(Object.create(null), values))`), or to no value.
+- `eventOf` gives `Object.freeze({ type, values: event.values ?? EMPTY })` for a custom name, where `EMPTY` is one frozen empty object with a null prototype. The events of a construct do not change.
 - The mark of a task holds the result of `eventOf`, so the entry of the part `tasks` and the context of the task have the values with no other change.
 
 ### D4: The view tools
@@ -91,7 +99,7 @@ export type ViewToolsCall =
   | { readonly kind: 'submit'; readonly input: Input }
 ```
 
-`send` checks the name, then the values (when `values !== undefined`). For a problem it gives `{ ok: false, reason: 'invalid', problems: [{ message, path }] }` and sends nothing. The payload is `{ component, name }` with no values, and `{ component, name, values }` with values. The stub records `values` only for a call with values.
+`send` checks the name, then the values (when `values !== undefined`). For a problem it gives `{ ok: false, reason: 'invalid', problems: [{ message, path }] }` and sends nothing. `eventValuesProblem` reads at most 17 values, and an object that throws gives `invalid`. The payload is `{ component, name }` with no values, and `{ component, name, values }` with values. The stub records `values` only for a call with values.
 
 ### D5: The stage and the product page change no code
 
@@ -99,7 +107,7 @@ The two pass the input as it is. This change adds tests that prove it: the fixtu
 
 ### D6: The guide and the system prompt
 
-- `view-api.md`, section "The prop wishem": the line of `wishem.send` becomes `wishem.send(name, values)` with the form and the limits (the numbers of `EVENT_VALUE_LIMITS`). Section "A player input": a second example, a view that sends `move` with `{ x, y }` from key events, and these rules: send one event with values and not one name for each value; send an event only when a value changes (not at each frame); the handler writes the values to fields, and the handler of `time/advance` moves the thing.
+- `view-api.md`, section "The prop wishem": the line of `wishem.send` becomes `wishem.send(name, values)` with the form and the limits (the numbers of `EVENT_VALUE_LIMITS`: 16, 32, 256, and 2048). Section "A player input": a second example, a view that sends `move` with `{ x, y }` from key events, and these rules: send one event with values and not one name for each value; send an event only when a value changes (not at each frame); the handler writes the values to fields, and the handler of `time/advance` moves the thing.
 - `script-api.md`: a section "The values of a custom event" with a handler `move` that narrows `x` and `y` with `typeof` and returns `{ moveX, moveY }`.
 - `prompt/system.md`: the line of the player input says that an input with a value uses `wishem.send(name, values)` and `context.event.values`.
 - A test ties the numbers of the topic to `EVENT_VALUE_LIMITS`.
@@ -116,9 +124,9 @@ The two pass the input as it is. This change adds tests that prove it: the fixtu
 The planner of #1380 planned #1447, #1441, and #1446 at one time. These decisions are the same in the three changes.
 
 - **Order.** #1447 is first, and #1441 starts after #1447 is merged. This change does not depend on the two others and can run at the same time.
-- **The link and the custom event.** #1447 changes the form of the `applied` message of the link. An input goes through the link as it is, in version 1 and in version 2. This change and #1447 share no source file. Both change `docs/concepts.md` in different sections.
-- **The size of a message.** A custom event with the largest values is a payload of about 4.7 KB. The `applied` message holds the input, so the limit of 8 KB of #1440 holds for an input with values.
-- **The play-test (#1439).** The step `send` of the tool `playTest` is `{ send: { component, name } }`. This change does not change `playTest`, because #1439 is not on `main`. After the two changes are merged, a follow-up issue in the milestone `[WSH] Play-test` adds `values` to the step. The lead agent creates it.
+- **The link and the custom event.** #1447 changes the form of the `applied` message of the link. An input goes through the link as it is, in version 1 and in version 2. This change and #1447 share no source file. Both change `docs/concepts.md` in different sections. Both change `product-build/src/page/ProductPage.test.tsx` and tests of `update` and `construct-manager`. The new test of `ProductPage.test.tsx` uses the helpers of the file and no raw link message, so it follows the protocol that `main` has at the merge.
+- **The size of a message.** The largest values are 2,048 bytes. The `applied` message of a task event holds them two times (the mark and the entry of `tasks`), so about 4.1 KB plus the message. This is below the 8,000 bytes of #1440.
+- **The play-test (#1439).** The step `send` of the tool `playTest` is `{ send: { component, name } }`. This change does not change `playTest`, because #1439 is not on `main`. After the two changes are merged, a follow-up issue in the milestone `[WSH] Play-test` adds `values` to the step. The lead agent creates it. The two changes also change `agent/prompt/system.md` and `docs/glossary.md`: the second change to merge resolves them. A test of #1439 that compares a whole mark event expects `values: {}`.
 
 ## Examples
 
@@ -192,8 +200,8 @@ No published package changes.
 
 ## Tests and fixtures
 
-- `scripts/src/custom-event.test.ts`: each scenario of "The values of a custom event have a fixed form", and an object with 10,000 keys that returns in a fixed time (it gives the problem of the limit). A type test (`*.test-d.ts` or the form that the package uses): `context.event.values.x` has the type `string | number | boolean | undefined`.
-- `update/src/send.test.ts` and the tests of `update.ts`: the new scenarios of the two modified requirements, the mark of a task with values, and the replay. The replay test uses three different values, so each restored value differs from the one before.
+- `scripts/src/custom-event.test.ts`: each scenario of "The values of a custom event have a fixed form", and an object with 10,000 getters, where the test counts the reads (at most 17, with no time assertion). A type test (`*.test-d.ts` or the form that the package uses): `context.event.values.x` has the type `string | number | boolean | undefined`.
+- `update/src/send.test.ts` and the tests of `update.ts`: the scenarios of "update/send gives the values to the handler" and of "The update subsystem refuses values that are not correct", the test "values.toString is undefined", the mark of a task with values, and the replay. The replay test uses three different values, so each restored value differs from the one before.
 - `construct-manager/src/script-host/host.test.ts`: one test: an `update/send` with values reaches a handler of the workbench script process, and the handler writes the value.
 - `renderer-react/src/view-tools.test.ts` (or the file that tests `createViewTools`): the new scenarios of `send` and of the stub. `product-build/src/page/ProductPage.test.tsx`: the scenario "A direction in a build".
 - `workbench-app/tests/stage-send.guide.spec.ts`: one new test, "a product view on the stage sends add with a value". It follows the two tests of the file: each wait has its own limit of 10 seconds (expected: 1 second), the test timeout is 90 seconds, and the `finally` block stops `play` and closes the links. The count before the press differs from the count after it. The implementer runs it 5 times (3 plain, 2 with `under-load.mjs`) and reports the 5 result lines.

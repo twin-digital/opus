@@ -6,7 +6,7 @@ The payload of `update/send` (`SendPayload`) SHALL have the optional key `values
 
 #### Scenario: A handler reads a value
 
-- **WHEN** the handler `move` of a script is `(props, context) => ({ moveX: context.event.values.x })`, and the event is `{ type: 'move', values: { x: 1, y: 0 } }`
+- **WHEN** the handler `move` of a script is `(props, context) => { const { x } = context.event.values; return typeof x === 'number' ? { moveX: x } : undefined }`, and the event is `{ type: 'move', values: { x: 1, y: 0 } }`
 - **THEN** the handler returns `{ moveX: 1 }`
 
 #### Scenario: An event with no values
@@ -21,7 +21,7 @@ The payload of `update/send` (`SendPayload`) SHALL have the optional key `values
 
 ### Requirement: The values of a custom event have a fixed form
 
-`values` SHALL be an object that is not an array and not `null`. It SHALL have at most 16 keys. A key SHALL have the form `^[A-Za-z][A-Za-z0-9]*$` and at most 32 characters. A value SHALL be a finite number, a boolean, or a text of at most 256 characters. `eventValuesProblem(values)` of `@thrashplay/wishem-scripts` SHALL give no value for correct values, and a problem with a message and a path for each other value. `EVENT_VALUE_LIMITS` SHALL hold the three numbers.
+`values` SHALL be a plain object with at most 16 keys. A key SHALL match `^[A-Za-z][A-Za-z0-9]*$` and have at most 32 characters. A value SHALL be a finite number, a boolean, or a text with a `text.length` (UTF-16 code units) of at most 256. The UTF-8 bytes of `JSON.stringify(values)` SHALL be at most 2,048. `eventValuesProblem(values)` of `@thrashplay/wishem-scripts` SHALL give no value for correct values, else a problem. `EVENT_VALUE_LIMITS` SHALL hold the four numbers.
 
 #### Scenario: Correct values
 
@@ -50,10 +50,35 @@ The payload of `update/send` (`SendPayload`) SHALL have the optional key `values
 
 #### Scenario: At the limits
 
-- **WHEN** `eventValuesProblem` gets an object with 16 keys of 32 characters, each with a text of 256 characters
-- **THEN** it gives no value
+- **WHEN** `eventValuesProblem` gets an object with 16 keys of 32 characters, each with a text of 89 characters (2,033 bytes), and an object with one text of 256 characters
+- **THEN** it gives no value for each one
 
 #### Scenario: A value that is null
 
 - **WHEN** `eventValuesProblem` gets `{ x: null }`
 - **THEN** it gives a problem with the path `['values', 'x']`
+
+#### Scenario: Values of 2,048 bytes
+
+- **WHEN** `eventValuesProblem` gets the keys `a` to `h`, where `a` to `g` each hold 256 ASCII characters and `h` holds 199, so `JSON.stringify(values)` has 2,048 bytes of UTF-8
+- **THEN** it gives no value
+
+#### Scenario: Values of 2,049 bytes
+
+- **WHEN** the same object has 200 characters in `h`
+- **THEN** it gives a problem with the path `['values']` and the message `The values of the event have 2049 bytes. The limit is 2048.`
+
+#### Scenario: An astral character
+
+- **WHEN** `eventValuesProblem` gets `{ t: '😀'.repeat(128) }` and `{ t: '😀'.repeat(129) }`
+- **THEN** it gives no value for the first (256 code units), and a problem for the second (258 code units)
+
+#### Scenario: Multi-byte text
+
+- **WHEN** `eventValuesProblem` gets `{ a: s, b: s, c: s }`, where `s` is `'漢'.repeat(256)`
+- **THEN** each text passes the limit of 256, and the function gives the problem of the limit of 2048 bytes
+
+#### Scenario: An object that throws
+
+- **WHEN** `eventValuesProblem` gets a `Proxy` whose `getPrototypeOf` throws
+- **THEN** it does not throw, and gives a problem with the path `['values']` and the message `The values of the event cannot be read.`

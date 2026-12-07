@@ -26,7 +26,7 @@ The renderer SHALL give each view the prop `wishem`. The names `wishem` and `key
 
 ### Requirement: send sends an update/send input for the component of the view
 
-`wishem.send(name, values)` SHALL send one `update/send` input with the ID of the component of the view, the name, and the values, through the input port of the renderer. `values` is optional. With no `values`, the payload SHALL have no key `values`. The view SHALL state no ID. When the name is not a custom name (`isCustomEventName` of `@thrashplay/wishem-scripts`), or the values are not correct (`eventValuesProblem` of the same package), `send` SHALL send no input and SHALL give a rejection with the reason `invalid` and a problem that names the name or the value. The outcome SHALL follow "Each input of a view has one outcome".
+`wishem.send(name)` SHALL send one `update/send` input with the ID of the component of the view and the name, through the input port of the renderer. The view SHALL state no ID. When the name is not a custom name (`isCustomEventName` of `@thrashplay/wishem-scripts`), `send` SHALL send no input and SHALL give a rejection with the reason `invalid` and a problem that names the name. The outcome SHALL follow "Each input of a view has one outcome".
 
 #### Scenario: A button
 
@@ -53,16 +53,6 @@ The renderer SHALL give each view the prop `wishem`. The names `wishem` and `key
 - **WHEN** the update subsystem refuses the input with a problem
 - **THEN** the outcome has the reason `invalid` and that problem
 
-#### Scenario: A direction
-
-- **WHEN** the view of the hero calls `wishem.send('move', { x: 1, y: 0 })`
-- **THEN** the hub gets `update/send` with the payload `{ component: <ID of the component of the hero>, name: 'move', values: { x: 1, y: 0 } }`
-
-#### Scenario: A value that is an object
-
-- **WHEN** a view calls `wishem.send('move', { position: { x: 1 } })` through a cast of the type
-- **THEN** the outcome is a rejection with the reason `invalid` and a problem that names `position`, and the record holds no input
-
 ### Requirement: The stub of the prop wishem records send
 
 The stub of the prop `wishem` SHALL record each call of `send` as `{ kind: 'send', name }`, and as `{ kind: 'send', name, values }` for a call with values, in the order of all calls, and SHALL give the outcome that the test selects.
@@ -76,3 +66,19 @@ The stub of the prop `wishem` SHALL record each call of `send` as `{ kind: 'send
 
 - **WHEN** a test draws a view with the stub, and the view calls `wishem.send('move', { x: 1, y: 0 })`
 - **THEN** the stub records one call `{ kind: 'send', name: 'move', values: { x: 1, y: 0 } }`
+
+## ADDED Requirements
+
+### Requirement: send checks the values
+
+`wishem.send(name, values)` SHALL send the values in the payload of `update/send`. `values` is optional, and with no `values` the payload SHALL have no key `values`. When the values are not correct (`eventValuesProblem` of `@thrashplay/wishem-scripts`), `send` SHALL send no input and SHALL give a rejection with the reason `invalid` and the problem of the check.
+
+#### Scenario: A direction
+
+- **WHEN** the view of the hero calls `wishem.send('move', { x: 1, y: 0 })`
+- **THEN** the hub gets `update/send` with the payload `{ component: <ID of the component of the hero>, name: 'move', values: { x: 1, y: 0 } }`
+
+#### Scenario: A value that is an object
+
+- **WHEN** a view calls `wishem.send('move', { position: { x: 1 } })` through a cast of the type
+- **THEN** the outcome is a rejection with the reason `invalid` and a problem that names `position`, and the record holds no input

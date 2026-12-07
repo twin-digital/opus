@@ -2,7 +2,7 @@
 
 ### Requirement: The input update/send runs the handler of a custom name for one component
 
-The update subsystem and the wrapped store SHALL declare the input type `update/send`, with the payload `{ component, name, values? }`. The update subsystem SHALL run the handler `name` (or mark it as a task) of the script of the component type, for that component only, with the event `{ type: name, values }`, and SHALL write the changed props as for each other handler. It SHALL send no `changed` and no other event to a different component. `random()` SHALL give the values of the sequence number of the input.
+The update subsystem and the wrapped store SHALL declare the input type `update/send`, with the payload `{ component, name }`. The update subsystem SHALL run the handler `name` (or mark it as a task) of the script of the component type, for that component only, with the event `{ type: name }`, and SHALL write the changed props as for each other handler. It SHALL send no `changed` and no other event to a different component. `random()` SHALL give the values of the sequence number of the input.
 
 #### Scenario: A handler of a custom name
 
@@ -29,24 +29,9 @@ The update subsystem and the wrapped store SHALL declare the input type `update/
 - **WHEN** the handler `generate` of `Generator` is a task, and an input `update/send` names its component and `generate`
 - **THEN** the handler does not run, `writes` is empty, and `marks` holds one mark for the component with the sequence number of the input
 
-#### Scenario: A handler sets a field from a value
-
-- **WHEN** the script `Hero` has the handler `move` that returns `{ moveX: context.event.values.x, moveY: context.event.values.y }`, and an input `update/send` has the component of the hero, the name `move`, and the values `{ x: 1, y: 0 }`
-- **THEN** the field `moveX` is 1, the field `moveY` is 0, and the part `update` holds two writes with the script `Hero`
-
-#### Scenario: A replay with values
-
-- **WHEN** a hub accepts three inputs `update/send` with the name `move` and the values `{ x: 1, y: 0 }`, `{ x: 0, y: -1 }`, and `{ x: 0.5, y: 0.5 }`, and a new hub replays the record
-- **THEN** the record holds each payload with its values, and the fields `moveX` and `moveY` of the new hub are equal to the fields of the first hub after each input
-
-#### Scenario: An input with no values
-
-- **WHEN** an input `update/send` has the payload `{ component, name }` and no `values`
-- **THEN** the handler runs with an event whose `values` is an empty object, and the record holds the payload with no key `values`
-
 ### Requirement: The update subsystem refuses an update/send that cannot run
 
-The update subsystem SHALL refuse `update/send` with the reason `invalid`, and the record SHALL hold no input, when the payload is not correct, the name is not a custom name, the values are not correct, the component is not a component of an entity (for example, of an asset), the component or its entity is disabled, `begun` is `false`, the part `update` holds a fault, the script has no handler of that name, or its task is working. Each problem SHALL name the cause, with the path `['payload', <field>]` for a payload field.
+The update subsystem SHALL refuse `update/send` with the reason `invalid`, and the record SHALL hold no input, when the payload is not correct, the name is not a custom name, the component is not a component of an entity (for example, of an asset), the component or its entity is disabled, `begun` is `false`, the part `update` holds a fault, the script has no handler of that name, or its task is working. Each problem SHALL name the cause, with the path `['payload', <field>]` for a payload field.
 
 #### Scenario: A name that is an event
 
@@ -97,6 +82,36 @@ The update subsystem SHALL refuse `update/send` with the reason `invalid`, and t
 
 - **WHEN** the entry of the component `C` in the part `tasks` is `working`, and an input `update/send` names `C` and its task handler
 - **THEN** the result is `invalid`, and the problem says `The task of the component C is working.`
+
+## ADDED Requirements
+
+### Requirement: update/send gives the values to the handler
+
+The payload of `update/send` SHALL have the optional key `values`. The update subsystem SHALL run the handler (or mark the task) with the event `{ type: name, values }`. When the payload has no `values`, the event SHALL hold an empty object. The object of the values SHALL be a frozen copy with a null prototype.
+
+#### Scenario: A handler sets a field from a value
+
+- **WHEN** the script `Hero` has the handler `move` that reads `x` and `y` of `context.event.values`, and returns `{ moveX: x, moveY: y }` only when `typeof x === 'number' && typeof y === 'number'`, and an input `update/send` has the component of the hero, the name `move`, and the values `{ x: 1, y: 0 }`
+- **THEN** the field `moveX` is 1, the field `moveY` is 0, and the part `update` holds two writes with the script `Hero`
+
+#### Scenario: A replay with values
+
+- **WHEN** a hub accepts three inputs `update/send` with the name `move` and the values `{ x: 1, y: 0 }`, `{ x: 0, y: -1 }`, and `{ x: 0.5, y: 0.5 }`, and a new hub replays the record
+- **THEN** the record holds each payload with its values, and the fields `moveX` and `moveY` of the new hub are equal to the fields of the first hub after each input
+
+#### Scenario: An input with no values
+
+- **WHEN** an input `update/send` has the payload `{ component, name }` and no `values`
+- **THEN** the handler runs with an event whose `values` is an empty object, and the record holds the payload with no key `values`
+
+#### Scenario: A name of Object.prototype
+
+- **WHEN** a handler of a custom name runs for an input with no value `toString`
+- **THEN** `context.event.values.toString` is `undefined`
+
+### Requirement: The update subsystem refuses values that are not correct
+
+The update subsystem SHALL refuse an `update/send` whose values are not correct (`eventValuesProblem` of `@thrashplay/wishem-scripts`) with the reason `invalid`, and the record SHALL hold no input. The problem SHALL have the message of the check and the path `['payload', ...path]`.
 
 #### Scenario: A value that is an object
 
