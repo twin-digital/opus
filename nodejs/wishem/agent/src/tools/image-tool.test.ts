@@ -12,10 +12,13 @@ const HASH = `sha256-${'ab'.repeat(32)}`
 const PIXELS = { palette: { '.': 'transparent', a: '#5b6068' }, rows: ['.a', 'a.'], scale: 2 }
 
 let fixture: Fixture | undefined
+const started: Fixture[] = []
 
 afterEach(async () => {
-  await fixture?.stop()
   fixture = undefined
+  for (const each of started.splice(0)) {
+    await each.stop()
+  }
 })
 
 // The same test as describeBytes of host-nodejs: image-size, then its SVG check.
@@ -61,6 +64,7 @@ const fakeWriter = (override?: () => Promise<PutBytesResult>) => {
 
 const start = async () => {
   fixture = await startFixture({ product: { assets: [], definitions: [], entities: [] } })
+  started.push(fixture)
   return fixture
 }
 
@@ -252,6 +256,7 @@ describe('putImage refusals before put', () => {
   it('refuses a target that has no model, and calls no put', async () => {
     const { calls, writer } = fakeWriter()
     fixture = await startFixture()
+    started.push(fixture)
     const context: ToolContext = { ...toolContext(fixture.hub), bytes: { product: writer } }
     expect(refusal(await putImage(context, { target: 'product', pixels: PIXELS }))).toBe(
       'The workbench has no product.',

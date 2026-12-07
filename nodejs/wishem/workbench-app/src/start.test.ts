@@ -1,17 +1,7 @@
 // @vitest-environment node
 import { spawn, spawnSync, type ChildProcess } from 'node:child_process'
 import { request as httpRequest } from 'node:http'
-import {
-  cpSync,
-  existsSync,
-  mkdirSync,
-  mkdtempSync,
-  readdirSync,
-  readFileSync,
-  rmSync,
-  symlinkSync,
-  writeFileSync,
-} from 'node:fs'
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
 import { createServer, connect, type Server } from 'node:net'
 import { networkInterfaces, tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -1906,9 +1896,10 @@ describe('the start script of the workbench', () => {
         expect(entry).toBeDefined()
         expect((await fetch(new URL(entry as string, workbench.pageUrl))).status).toBe(200)
 
+        // the dependency optimizer writes into cacheDir until its metadata exists
         await until(
-          () => existsSync(cacheDir) && readdirSync(cacheDir).length > 0,
-          () => `no file in ${cacheDir}`,
+          () => existsSync(join(cacheDir, 'deps', '_metadata.json')),
+          () => `no optimized dependencies in ${cacheDir}`,
         )
         const server = (await vite.createServer.mock.results[0]?.value) as { config: { cacheDir: string } }
         expect(server.config.cacheDir).toBe(cacheDir)

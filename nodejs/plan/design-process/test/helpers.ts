@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 
 import { stringify } from 'yaml'
+import { afterEach } from 'vitest'
 
 import { DirTree } from '../src/tree.js'
 
@@ -28,8 +29,19 @@ export const writeFiles = (root: string, files: Files): void => {
   }
 }
 
+const madeRoots = new Set<string>()
+
+// every repo that a helper made is removed after each test, also when the test fails
+afterEach(() => {
+  for (const root of madeRoots) {
+    rmSync(root, { recursive: true, force: true })
+  }
+  madeRoots.clear()
+})
+
 export const makeRepo = (files: Files): { root: string; tree: DirTree } => {
   const root = mkdtempSync(join(tmpdir(), 'design-process-'))
+  madeRoots.add(root)
   writeFiles(root, files)
   return { root, tree: new DirTree(root) }
 }
