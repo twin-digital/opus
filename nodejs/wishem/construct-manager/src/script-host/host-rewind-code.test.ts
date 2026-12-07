@@ -1,3 +1,6 @@
+import { createHash } from 'node:crypto'
+import { watch } from 'node:fs'
+import type { FSWatcher } from 'node:fs'
 import { readFile, rm } from 'node:fs/promises'
 import { join } from 'node:path'
 import { codeInputs, createCode, createStore, storeInputs } from '@thrashplay/wishem-core'
@@ -48,8 +51,14 @@ describe('a rewind with the part code and a script process', () => {
   let scripts = ''
   const folders: string[] = []
   const scans = collector<Scan>(WAIT_LIMIT_MS)
+  /** The events that the file system gives for the scripts folder, as a test-side record for a failed wait. */
+  const events: string[] = []
+  let spy: FSWatcher | undefined
 
   afterEach(async () => {
+    spy?.close()
+    spy = undefined
+    events.splice(0)
     if (bench !== undefined) {
       await bench.construct.close()
       await bench.host.close()
@@ -67,6 +76,10 @@ describe('a rewind with the part code and a script process', () => {
     scripts = await makeScripts(first)
     const model = await makeModel()
     folders.push(scripts, model)
+    const opened = Date.now()
+    spy = watch(scripts, (type, name) => {
+      events.push(`+${String(Date.now() - opened)}ms ${type} ${name ?? ''}`)
+    })
     let writing: Promise<void> = Promise.resolve()
     const written = new Map(Object.entries(filesOf(first)))
     const states = new Map<number, UpdatePart>()
@@ -115,9 +128,27 @@ describe('a rewind with the part code and a script process', () => {
 
   /** Waits for the scan that comes after the `index` scans before it, and for its submit. */
   const nextScan = async (index: number, predicate: (scan: Scan) => boolean = () => true) => {
-    const scan = await scans.until((candidate) => scans.items.indexOf(candidate) >= index && predicate(candidate))
+    const scan = await scans
+      .until((candidate) => scans.items.indexOf(candidate) >= index && predicate(candidate))
+      .catch(async (error: unknown) => {
+        throw new Error(await describeWait(error), { cause: error })
+      })
     await scan.submitted
     return scan
+  }
+
+  /** The message of a failed wait, with the state of the script process, the lines of the workbench, and the file. */
+  const describeWait = async (error: unknown): Promise<string> => {
+    const text = await readFile(join(scripts, 'AppBar.ts'), 'utf8').catch(() => '')
+    const hash = createHash('sha256').update(text).digest('hex').slice(0, 12)
+    const host = bench?.host
+    return [
+      error instanceof Error ? error.message : String(error),
+      `The script process: ${host?.state ?? 'none'}${host?.failure === undefined ? '' : ` (${host.failure})`}.`,
+      `The file AppBar.ts: ${String(text.length)} characters, sha256 ${hash}.`,
+      `The events of the scripts folder: ${JSON.stringify(events)}`,
+      `The lines of the workbench: ${JSON.stringify(bench?.lines ?? [])}`,
+    ].join('\n')
   }
 
   it(
