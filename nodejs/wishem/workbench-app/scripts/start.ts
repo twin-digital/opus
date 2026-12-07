@@ -1,7 +1,7 @@
 // Starts the construct of the workbench, the tool server of the agent, and the page server in one Node.js process.
 // Usage: node start.ts [--model <folder>] [--product <folder>] [--product-scripts <folder>] [--port <number>] [--hub-port <number>]
 //   [--product-views <folder>] [--views <folder>] [--no-view-types] [--scripts <folder> | --no-scripts]
-import { existsSync, readFileSync, realpathSync, statSync, watch, type FSWatcher } from 'node:fs'
+import { existsSync, readdirSync, readFileSync, realpathSync, statSync, watch, type FSWatcher } from 'node:fs'
 import type { IncomingMessage } from 'node:http'
 import { createRequire } from 'node:module'
 import { connect, type AddressInfo, type Socket } from 'node:net'
@@ -145,7 +145,9 @@ export interface WorkbenchOptions {
   views?: string
   /** Default `true`. */
   viewTypes?: boolean
-  /** The cache folder of the page server. Default: the default of Vite. */
+  /**
+   * The cache folder of the page server. `close()` waits up to 15 s for writes in it. Default: the default of Vite.
+   */
   cacheDir?: string
   /** More folders that the page server can serve. Default: none. */
   serveFolders?: readonly string[]
@@ -197,6 +199,31 @@ export interface Workbench {
 export class StartError extends Error {}
 
 const DEFAULT_PAGE_PORT = 5173
+const OPTIMIZER_WAIT_MS = 15_000
+const OPTIMIZER_POLL_MS = 25
+
+/** The folders of the dependency optimizer runs that are not complete. */
+const optimizerFolders = (server: ViteDevServer) => {
+  try {
+    return readdirSync(server.config.cacheDir).filter((name) => name.startsWith('deps_temp'))
+  } catch {
+    return []
+  }
+}
+
+/**
+ * Waits until the dependency optimizer of the server is idle, because `server.close()` does not wait for its bundle.
+ * `leftovers` are the folders that an earlier process left in the cache folder.
+ */
+const waitForOptimizer = async (server: ViteDevServer, leftovers: ReadonlySet<string>) => {
+  // The scan starts the bundle.
+  await server.environments.client.depsOptimizer?.scanProcessing
+  const running = () => optimizerFolders(server).some((name) => !leftovers.has(name))
+  const end = Date.now() + OPTIMIZER_WAIT_MS
+  while (running() && Date.now() < end) {
+    await new Promise((resolvePromise) => setTimeout(resolvePromise, OPTIMIZER_POLL_MS))
+  }
+}
 const DEFAULT_HUB_PORT = 4747
 const PAGE_ADDRESS = '127.0.0.1'
 const packageRoot = resolve(import.meta.dirname, '..')
@@ -1073,6 +1100,7 @@ export const startWorkbench = async (options: WorkbenchOptions = {}): Promise<Wo
   const proxy = { target: construct.url, ws: true, changeOrigin: false }
   let server: ViteDevServer | undefined
   let links: { close: () => void } | undefined
+  let leftovers: ReadonlySet<string> = new Set()
   try {
     server = await withoutAddedExitHandlers(() =>
       createServer({
@@ -1121,11 +1149,15 @@ export const startWorkbench = async (options: WorkbenchOptions = {}): Promise<Wo
         },
       }),
     )
+    leftovers = new Set(optimizerFolders(server))
     await holdForTest(log)
     await listenOnFreePort(server, port)
     links = passProductLinks(server, manager)
   } catch (error) {
     // Each part closes. The start error below is the one to report.
+    if (server !== undefined && cacheDir !== undefined) {
+      await waitForOptimizer(server, leftovers).catch(() => undefined)
+    }
     await server?.close().catch(() => undefined)
     await agent.close().catch(() => undefined)
     await tools.close().catch(() => undefined)
@@ -1170,6 +1202,9 @@ export const startWorkbench = async (options: WorkbenchOptions = {}): Promise<Wo
       } finally {
         try {
           links.close()
+          if (cacheDir !== undefined) {
+            await waitForOptimizer(server, leftovers)
+          }
           await server.close()
         } finally {
           try {
