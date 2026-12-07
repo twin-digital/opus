@@ -2,7 +2,7 @@
 
 ### Requirement: The topic pixellab gives the API of PixelLab
 
-The guide SHALL hold the topic `pixellab`. It SHALL give the endpoint, the header of the key, the request keys with their limits, the form of the response, the error statuses, the time of a call, and the price of one image. It SHALL say that the call runs in a task whose script declares the secret `pixellab`.
+The guide SHALL hold the topic `pixellab`. It SHALL give the endpoint `POST https://api.pixellab.ai/v2/create-image-pixen`, the header `Authorization: Bearer <key>`, the request keys with their limits, the form of the response with the PNG as a `data:` URL in `image.base64`, the statuses 401, 402, 422, 429, and 529 (a 422 gives `detail` as a list), the time of a call (from some seconds to some minutes, so a time limit of some minutes), and the price of one image.
 
 #### Scenario: The parts of the API
 
@@ -30,7 +30,7 @@ The guide SHALL hold the topic `tasks`. It SHALL give `task(handler, options?)` 
 
 #### Scenario: The example of a task
 
-- **WHEN** a test gives the `ts` example of `tasks` to the check, with a sidecar that declares the secret `pixellab` and a definition with the fields `description`, `service`, and `image`
+- **WHEN** a test gives the `ts` example of `tasks` to the check, with the script name `Picture`, a sidecar that declares the secret `pixellab` and a definition with the fields `description`, `service`, and `image`
 - **THEN** the check gives no problem, and the example calls the `fetch` of the context with the header `Authorization: Bearer` and the value of `secrets.pixellab`, decodes `image.base64` with `atob`, and returns a write of `image`
 
 ### Requirement: The topic tasks gives the network behavior and the declared secrets
@@ -52,6 +52,15 @@ The system prompt SHALL tell the agent to read the topic `tasks` before it write
 - **THEN** it names the topic `tasks`, `sidecar.secrets`, `context.secrets`, and `Key of <name>`, holds a rule that the agent never asks for the value of a secret and never writes one, and holds no rule that tells the agent to say that the use of a key is not documented
 
 ## ADDED Requirements
+
+### Requirement: The topic pixellab places the call in a task
+
+The topic `pixellab` SHALL say that the call runs in a task whose script declares the secret `pixellab`.
+
+#### Scenario: The task and the secret
+
+- **WHEN** an agent reads the topic `pixellab`
+- **THEN** the topic names a task and the secret `pixellab`
 
 ### Requirement: The topic tasks gives the status of a task in a view
 
@@ -79,7 +88,7 @@ The topic `tasks` SHALL give the chain of tasks of the spec `wishem/update/tasks
 #### Scenario: The rules of a chain
 
 - **WHEN** an agent reads `tasks`
-- **THEN** the topic says that the component of the task gets no `changed` from its own result, that a write `through` of a pure handler sends no `changed`, that only a write that changes a field of a component on the path enters a cycle, that a pending mark starts when the task ends with a result, an error, a write problem, or a cycle, that a stop, an interrupt, and a held fault drop the pending marks, that two paths run a component two times, and that a chain has no depth limit
+- **THEN** the topic says that the component of the task gets no `changed` from its own result, that a write `through` of a pure handler sends no `changed`, that only a write that changes a field of a component on the path enters a cycle, that a pending mark starts when the task ends with a result, an error, a write problem, or a cycle, that a promotion keeps `cycle`, that a stop, an interrupt, a rewind that ends the run, and a held fault drop the pending marks, that a fault that a handler of a target makes in the same input empties `pending` and leaves the entry `idle`, not `failed`, that two paths run a component two times, and that a chain has no depth limit
 
 ### Requirement: The example of the topic tasks runs in the workbench
 
