@@ -56,7 +56,7 @@ The #492 line "Wishem ships with no sprite tool, no kit, and no default plugin" 
 
 ### D4. The agent and the designer find the type
 
-- Step 1 of "Make an image and use it" in `agent/guide/assets.md`: use the type `Image` when the product has it. When no type has a `bytes` field, add a type like `Image` (one field `bytes` of the type `bytes` that accepts `["image/*"]`) before `putImage`.
+- Step 1 of "Make an image and use it" in `agent/guide/assets.md`: use the type `Image` when the product has it. When no type has a `bytes` field that accepts the image, add a type like `Image` (one field `bytes` of the type `bytes` that accepts `["image/*"]`) before `putImage`.
 - `designer-guide.md`: the layout line of `product/model/definitions/`, the start lines (`1 component type`), and the import text. The import text says that a new project has the type `Image`, and gives the refusal text for a product without it.
 - `workbench-archive/README.md`: the row `new`, the sample session, and the paragraph of the layout.
 - `docs/architecture/README.md`: the row "Wishem command process" says "a product model folder with the component type `Image`" in place of "an empty product model folder". No diagram changes.
