@@ -16,6 +16,13 @@ images publish to **GHCR**.
   `turbo run deploy|destroy -- --stage <stage> --region <region>`. Driving deploys through turbo
   means dependencies build (tsdown → `dist/`) before Serverless packages them.
 
+## Job limits and concurrency
+
+- `lint-build-test` has a limit of 30 minutes. The jobs of the last runs took 1 to 19 minutes.
+- The jobs `build` and `lint` run 4 turbo tasks at a time (`TURBO_CONCURRENCY: 4` in `ci.yaml`).
+- The step `turbo run test` runs 2 tasks at a time. Each test task uses many workers and starts real
+  processes. A higher value gives a load that fails tests with real-time limits.
+
 ## Workflows
 
 | Workflow              | Trigger                         | Purpose                                                                                                                       |
