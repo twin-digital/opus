@@ -21,9 +21,9 @@ Read: design.md D3, D4, "Package Impact"; spec `wishem/workbench/import` "The ty
 Files: `nodejs/wishem/agent/guide/assets.md`, `nodejs/wishem/docs/designer-guide.md`, `.changeset/1429-guide-image-type.md` (new)
 Interfaces: consumes the type `Image` of Task 1
 
-- [ ] 2.1 Change step 1 of "Make an image and use it" in `agent/guide/assets.md` as D4 says. Write it in the style of the guide (ASD-STE100, short sentences). Verify: `pnpm test --filter @thrashplay/wishem-agent` passes.
-- [ ] 2.2 In `docs/designer-guide.md`, change the layout line `product/model/definitions/` to name the type `Image`, the start line to `wishem: product: 1 component type, 0 entities`, and the import text: a new project has the type `Image`; a product without a type for PNG images shows the refusal text (keep the code block of the text). Verify: the refusal text in the guide is equal to `NO_TARGET` in `workbench-app/src/tools/use-import.ts`.
-- [ ] 2.3 Add the changeset `.changeset/1429-guide-image-type.md`: `@thrashplay/wishem-agent` patch and `@thrashplay/wishem` patch, "The guide topic `assets` tells the agent to reuse the type `Image`, or to add one like it." Run Prettier on the changed files; `pnpm lint --filter @thrashplay/wishem-agent` passes.
+- [x] 2.1 Change step 1 of "Make an image and use it" in `agent/guide/assets.md` as D4 says. Write it in the style of the guide (ASD-STE100, short sentences). Verify: `pnpm test --filter @thrashplay/wishem-agent` passes.
+- [x] 2.2 In `docs/designer-guide.md`, change the layout line `product/model/definitions/` to name the type `Image`, the start line to `wishem: product: 1 component type, 0 entities`, and the import text: a new project has the type `Image`; a product without a type for PNG images shows the refusal text (keep the code block of the text). Verify: the refusal text in the guide is equal to `NO_TARGET` in `workbench-app/src/tools/use-import.ts`.
+- [x] 2.3 Add the changeset `.changeset/1429-guide-image-type.md`: `@thrashplay/wishem-agent` patch and `@thrashplay/wishem` patch, "The guide topic `assets` tells the agent to reuse the type `Image`, or to add one like it." Run Prettier on the changed files; `pnpm lint --filter @thrashplay/wishem-agent` passes.
 
 ## Workflow follow-up
 
