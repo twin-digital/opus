@@ -1998,6 +1998,17 @@ describe('FieldRow', () => {
         })
       })
 
+      it('keeps the element of a kept item when an earlier item is removed', () => {
+        draw(assetProps(ids(1, 20)))
+        const before = items()
+        draw(assetProps(ids(1, 20).filter((_, index) => index !== 12)))
+        const after = items()
+        expect(after).toHaveLength(8)
+        before.slice(1).forEach((element, position) => {
+          expect(after[position + 1]).toBe(element)
+        })
+      })
+
       it('shows the items 13 to 20 of 20 items, the count text, and the button', () => {
         draw(assetProps(ids(1, 20)))
         expect(items().map((item) => item.textContent)).toEqual(

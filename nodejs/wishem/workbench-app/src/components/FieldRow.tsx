@@ -78,6 +78,7 @@ type Act = 'save' | 'clear'
 /** Where the focus goes after an accepted change of the list. */
 type FocusPlan =
   { kind: 'remove'; id: Id; index: number; accepted: boolean } | { kind: 'add'; id: Id; accepted: boolean }
+
 const FAILED = 'The workbench failed to apply the change.'
 const NOT_A_NUMBER = 'Type a number.'
 
