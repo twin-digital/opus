@@ -11,7 +11,7 @@ The fixture `workbench-app/tests/fixtures/tasks-milestone/` SHALL hold a workben
 #### Scenario: A chain of two tasks
 
 - **WHEN** the key `fake-image` is in the store, `service` of `Generator` is the URL of the fake image service, and a person clicks `Generate` in the view of `Generator`
-- **THEN** the task `generate` sends the key as `Authorization: Bearer <key>`, writes the PNG and `round` + 1 into `Generator` and through `target` into `Trim`, and the task `changed` of `Trim` writes `size`, the byte count of the PNG that it reads with `bytes.get`
+- **THEN** the task `generate` sends the key as `Authorization: Bearer <key>`, writes the PNG and `round` + 1 into `Generator` and through `target` into `Trim`, and the task `changed` of `Trim` writes `size`, the byte count of the PNG that it reads with `bytes.get`, and `seen` equals `round`
 
 #### Scenario: A task that writes the key
 
@@ -29,12 +29,17 @@ The view of `Generator` and the view of `Trim` SHALL each show `TaskStatus` of t
 
 ### Requirement: The e2e mode selects the fixture of the tasks
 
-The mode `--tasks` of `scripts/e2e-server.ts` SHALL take the option `--tasks-fixture <name>`, with the values `tasks-status` (the default) and `tasks-milestone`. It SHALL copy the workbench folders of that fixture to the tasks root, and the product folders of `tasks-status` when the fixture has no product folder. The port SHALL stay 4208.
+The mode `--tasks` of `scripts/e2e-server.ts` SHALL take the option `--tasks-fixture <name>`, with the values `tasks-status` (the default) and `tasks-milestone`. It SHALL copy the workbench folders of that fixture to the tasks root, and the product folders of `tasks-status` when the fixture has no product folder. It SHALL copy the fixture only when `<tasks root>/model` does not exist, and SHALL NOT remove or overwrite `<tasks root>/store/`. The port SHALL stay 4208.
 
 #### Scenario: The fixture of the milestone
 
 - **WHEN** a test runs `node scripts/e2e-server.ts --tasks --tasks-fixture tasks-milestone --tasks-root <folder>`
 - **THEN** the workbench model in `<folder>` holds `Generator` and `Trim`, and the page is at `http://127.0.0.1:4208`
+
+#### Scenario: A start with an existing root
+
+- **WHEN** the mode starts with a `--tasks-root` that holds a changed model and a store file
+- **THEN** the model and the store file do not change
 
 #### Scenario: A name that is not known
 

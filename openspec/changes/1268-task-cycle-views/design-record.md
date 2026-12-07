@@ -37,3 +37,18 @@ Ruling R1 of the lead: one change with three tasks (rule 3 of "The size of a pla
 - `workbench-app/scripts/start.ts:1175`: `wishem: link at <url>`. `e2e-server.ts:712`: `hubPort: 0`. `e2e-server.ts:356`: a new store folder for each mode.
 - `update/src/run-task.ts` of #1272: `SECRET_MISSING` gives `The secret "<name>" is not in the secret store.`.
 - `FAKE_PNG` has 105 bytes.
+
+## Other facts and reasons
+
+- #1264, #950, #949, and #1275 are on `main`.
+- The step "milestone complete" writes the test guide of the milestone in `docs/milestones/`.
+- The validation warning of a reference cycle is a terminal line of the storage subsystem: `wishem: warning in state.json: Entity <e> has the field "next" of "<Type>", which refers to the component "<c>", and the component references make a cycle: <ids>` (#1264).
+- `hub/rewind` restores the state after the input `seq`, stays in the record, and removes no input. A rewind to a later `seq` restores the later state. The workbench link has no `rewindSources`, so each input subsystem of a link client can send it.
+
+## Open bugs and branches with no fix in this change
+
+- #1353 (fake service batch, branch only): the fixture uses `FAKE_PNG` only. #1365 (PR #1414, network outside a task): the fixture fetches only in a task.
+- Bug #1374 (Vite cache folders): the specs use the mode, which removes its cache folder; no fix here.
+- Bug #1304 (rewind scan wait of the script host): the rewind of step 6 has no wait on a scan; this change does not fix it.
+- Bug #941 (the update state after a failure of the script process during a replay): step 6 has no failure of the script process. No fix.
+- Bug #1058 (a list value with `toJSON` in a result): the fixture returns plain values. Bug #1364 (APIs that Node.js 24 does not have): the fixture uses only `fetch`, `Buffer`, and the context.
