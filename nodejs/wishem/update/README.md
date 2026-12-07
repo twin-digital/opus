@@ -9,7 +9,7 @@ The update subsystem of a Wishem construct. It runs the handlers of the scripts 
 - The update subsystem has the ID `update`. It holds the state of the scripts (the part `update`) and runs the handlers.
 - The wrapped store has the ID and the first part of `store`. It applies each input type of the store as the store does, and then the writes of the handlers of that input.
 
-Put them in this order after the `time` subsystem of `@thrashplay/wishem-clock`: `[time, ...createUpdate(...)]`. A construct has one update subsystem. The two subsystems declare the same input types: each input type of the store, `time/advance`, `time/set-running`, `update/start`, `update/reload`, `update/reload-failed`, `update/send`, `update/resume`, and `tasks/result`.
+Put them in this order after the `time` subsystem of `@thrashplay/wishem-clock`: `[time, ...createUpdate(...)]`. A construct has one update subsystem. The two subsystems declare the same input types: each input type of the store, `time/advance`, `time/set-running`, `update/start`, `update/reload`, `update/reload-failed`, `update/send`, `update/resume`, and `tasks/result`. The subsystem `tasks` also applies `tasks/restore`.
 
 `scripts` is the list of checked scripts (`LoadedScript` of `@thrashplay/wishem-scripts`). The default is an empty list. It makes a library with one version and the digest `""`. See that package for the files and the handlers of a script. `library` is a script library (see "The library and the reload"). Give `scripts` or `library`, not both.
 
@@ -108,7 +108,7 @@ The wrapped store of the target declares the input types of the update subsystem
 - `fault` is the fault of a handler, or `null`. `missed` is the state of the held events while a fault is held, or `null`. See "The fault of a handler".
 - `writes` holds the writes of the handlers of the last input.
 - `version` is the version of the code of the scripts. It is 1 at the start. `digest` is the digest of the set of that version. `reloadError` is the last failed reload (`{ message, seq }`), or `null`.
-- `marks` holds the marks of the task handlers of the last input (see "The tasks"). `taskResult` holds the outcome of the last `tasks/result` (`{ seq, component, error }`), or `null` for each other input.
+- `marks` holds the marks of the task handlers of the last input (see "The tasks"). `taskResult` holds the outcome of the last `tasks/result` (`{ seq, component, error, made }`; `made` is `null` unless the result succeeded), or `null` for each other input.
 
 ## The library and the reload
 
@@ -161,7 +161,7 @@ The update subsystem refuses `update/send` with the reason `invalid` and no reco
 
 A handler that `task()` of `@thrashplay/wishem-scripts` marks is a task. The update subsystem never calls it. For each event of a task handler, it puts a `TaskMark` in `marks` of the part `update`: `component`, `entity`, `script`, `event`, a copy of the `props`, `version` and `digest` of the scripts, `timeLimit`, and `seq` (the sequence number of the input). The input applies no write of that handler. A component gets at most one mark in one input.
 
-The model subsystem `tasks` (`createTasks({ inputs: update.inputs })`, ID `tasks`) holds the part `tasks`: one `TaskEntry` for each component that had a task, by the ID of the component. An entry has `status` (`working`, `idle`, `failed`, or `interrupted`), `script`, `entity`, `event`, `props`, `version`, `digest`, `timeLimit`, `seq`, `error`, and `progress`. A component with no entry is idle. Only an input changes the part. The part is empty at the start.
+The model subsystem `tasks` (`createTasks({ inputs: update.inputs, store? })`, ID `tasks`) holds the part `tasks`: one `TaskEntry` for each component that had a task, by the ID of the component. An entry has `status` (`working`, `idle`, `failed`, or `interrupted`), `script`, `entity`, `event`, `props`, `version`, `digest`, `timeLimit`, `seq`, `error`, `progress`, `made`, and `outOfDate`. A component with no entry is idle. Only an input changes the part. The part is empty at the start.
 
 The order of the hub is `[time, bytes?, update, store, product?, ..., tasks]`. The subsystem `tasks` comes after the update subsystem and the wrapped stores.
 
@@ -172,12 +172,23 @@ The order of the hub is `[time, bytes?, update, store, product?, ..., tasks]`. T
 | `tasks/progress` `{ component, seq, message }`       | `tasks`                           | `progress` of the working entry                  |
 | `tasks/stop` `{ component }`                         | `tasks`                           | entry `failed`, `The task was stopped.`          |
 | `tasks/interrupt` `{ component, seq }`               | `tasks`                           | entry `interrupted`, `The task was interrupted.` |
+| `tasks/restore` `{ facts }`                          | `tasks`                           | `made` of the entries, new `idle` entries        |
 
 A mark with a `seq` that differs from the sequence number of the input is stale and sets nothing.
 
 The construct refuses (reason `invalid`) `tasks/result`, `tasks/progress`, and `tasks/interrupt` when the entry of the component is not `working` or its `seq` differs. It refuses `tasks/stop` when the entry is not `working`. It refuses `update/send` for a task handler of a component whose task is working (`The task of the component <ID> is working.`). Each other event of a working task handler gives no mark.
 
 `tasks/result` applies `result` with the rules of the result of a pure handler (see "The writes" and "Reads and writes through a reference"), with the prop map of the version that the part `update` holds. The writes apply as the writes of one input, and the entry becomes `idle`. A task result sends no event to a handler, and `invalidReference: 'refuse'` does not apply to it. When a write breaks a rule, the input applies no write, the part `update` holds no fault, and the entry becomes `failed` with the text of the problem. `taskResult` of the part `update` holds the outcome. A result with `error` applies no write, and the entry becomes `failed` with that error. While the part `update` holds a fault, a task result applies no write, and the entry becomes `failed` with `A fault of the script <name> holds the construct.`
+
+### Made and out of date
+
+A successful `tasks/result` puts `made` in `taskResult` of the part `update`. `made` is `{ fields, hash }`. `fields` holds the field IDs of the props of the mark, sorted. It leaves out a prop that the prop map of the version does not hold, and a prop that the result writes on its own component (a key of `result` other than `through`). `hash` is `propsHash(fields, values)` with the values of these props in the mark. The subsystem `tasks` sets `made` of the entry that the result ends. A result of each event replaces it. An error, a stop, an interrupt, a write problem, and a new mark keep `made`.
+
+`propsHash(fields, values)` gives `fnv1a64-` and 16 lowercase hexadecimal digits: FNV-1a with 64 bits over the UTF-16 code units of the `JSON.stringify` text of `[[fieldId, value ?? null], ...]`. It uses no Node.js API.
+
+After each input, the subsystem `tasks` sets `outOfDate` of each entry with `made`. `outOfDate` is `true` when the component is in the part `store` (the option `store` of `createTasks` names another part) and `propsHash` of its current values of `made.fields` differs from `made.hash`. A component that is gone gives `false`. An entry with no `made` has `outOfDate` `false`. The subsystem reads no component when the part is the same object as at its last check and no entry got a new `made` (a tick). The subsystem gives the same part object when no entry changes. `made` and `outOfDate` are functions of the record, so a replay and a rewind give the same values.
+
+`tasks/restore` `{ facts: Record<ComponentId, { fields, hash }> }` sets `made` from facts of an earlier start. Only the source `task-storage` (`TASK_STORAGE_ID`) can send it. The subsystem refuses it (reason `invalid`) from another source with `The input tasks/restore comes only from the task storage.`, and when a fact is not `{ fields: string[], hash: string }`. A fact for a component that is not in the store is ignored. A component with no entry gets an `idle` entry with `event` `null`, `props` `{}`, `timeLimit` `0`, and `seq` of the input.
 
 ### The task runner
 

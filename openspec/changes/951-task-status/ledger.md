@@ -1,0 +1,19 @@
+# Ledger
+
+Sublead apply1. Branch 951-task-status. Plan head 6ef93b01; merge of origin/main at bbf6b393 (95a77023: #949, #1275, #1284, #1290).
+
+## Merge facts (plan facts that the merge makes false)
+
+- #949 and #1275 are on main. Task 5 start condition holds. `@thrashplay/wishem-ui` exists with 16 components and `src/test/render.ts`.
+- `TASKS_ID` and `TASKS_STOP` are defined in `update/src/names.ts` (not in `core`). `core/src/tasks.ts` does not exist. Task 1 creates it and `update` re-exports.
+- `serveHub` refuses `tasks/result`, `tasks/progress`, `tasks/interrupt` by default (`TASK_RUNNER_INPUTS`); its option `refusedInputs` adds more. The plan text still holds.
+- #1264 is not on main: `TaskEntry` has no `path`, `pending`, `cycle`. The conditional tests do not run.
+- #1284: strict temp mode. Each test removes its temporary folders (no rule in tasks.md).
+- Moved lines: README of `workbench-app` 196 to 206; `concepts.md` 503 to 521; `guide-check.test.ts` 243 to 254; the stage text also in `docs/architecture/README.md:212`.
+- Port 4208 is free; 4206 and 4207 are in use (`--secrets`, `--project-views`). #1275 is archived. The delta of "The toolkit package" equals main plus `TaskStatus`.
+- `read-pack.mjs` cannot place the Read: parts Context, Interfaces, Data Model, Examples, Failure Modes (exit 1). Children use `read-many.mjs` for them.
+
+## Tasks
+
+
+- T1: implementer done (report .superpowers/1-implementer.txt); NOT reviewed. STOP (plan fault): D6 `tasks/restore` needs the script name of the type for a new entry; `createTasks({ inputs, store })` has no source for it, and the part `update` holds no script list. Implemented `script: ""`, no test for a type with a script. The lead decides. Node 26 run of real-process tests is unconfirmed (shell printed v24).

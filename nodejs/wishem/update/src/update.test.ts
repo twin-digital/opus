@@ -935,8 +935,10 @@ describe('the exports of the package', () => {
       'TASKS_ID',
       'TASKS_INTERRUPT',
       'TASKS_PROGRESS',
+      'TASKS_RESTORE',
       'TASKS_RESULT',
       'TASKS_STOP',
+      'TASK_STORAGE_ID',
       'UPDATE_ID',
       'UPDATE_RELOAD',
       'UPDATE_RELOAD_FAILED',
@@ -951,6 +953,7 @@ describe('the exports of the package', () => {
       'createUpdateSubsystem',
       'createVersionLibrary',
       'createWritesStore',
+      'propsHash',
       'runTask',
       'scriptWrites',
     ])

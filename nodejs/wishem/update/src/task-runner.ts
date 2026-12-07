@@ -2,7 +2,7 @@ import type { Id } from '@thrashplay/wishem-core'
 import type { Hub, HubEvent, Port } from '@thrashplay/wishem-hub'
 import { errorText, type TaskSignal } from '@thrashplay/wishem-scripts'
 import { TASKS_ID, TASKS_INTERRUPT, TASKS_PROGRESS, TASKS_RESULT } from './names.js'
-import type { TaskEntry, TasksPart } from './part.js'
+import type { MarkedTaskEntry, TaskEntry, TasksPart } from './part.js'
 import type { TaskOutcome, TaskRequest } from './run-task.js'
 
 export type { TaskOutcome, TaskRequest } from './run-task.js'
@@ -116,7 +116,7 @@ export const attachTaskRunner = (hub: Pick<Hub, 'attach'>, options: TaskRunnerOp
     run.controller.abort()
   }
 
-  const end = (run: Run, outcome: TaskOutcome, entry: TaskEntry) => {
+  const end = (run: Run, outcome: TaskOutcome, entry: MarkedTaskEntry) => {
     if (!run.live) {
       return
     }
@@ -152,7 +152,7 @@ export const attachTaskRunner = (hub: Pick<Hub, 'attach'>, options: TaskRunnerOp
     })
   }
 
-  const start = (component: Id, entry: TaskEntry) => {
+  const start = (component: Id, entry: MarkedTaskEntry) => {
     const run: Run = {
       component,
       seq: entry.seq,
@@ -250,8 +250,13 @@ export const attachTaskRunner = (hub: Pick<Hub, 'attach'>, options: TaskRunnerOp
         return
       }
       for (const [component, entry] of Object.entries(state)) {
-        if (entry.status === 'working' && entry.seq === event.input.seq && !runs.has(component)) {
-          start(component, entry)
+        if (
+          entry.status === 'working' &&
+          entry.event !== null &&
+          entry.seq === event.input.seq &&
+          !runs.has(component)
+        ) {
+          start(component, entry as MarkedTaskEntry)
         }
       }
     }

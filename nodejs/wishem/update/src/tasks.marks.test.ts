@@ -65,6 +65,6 @@ describe('one mark for each component in one input', () => {
       [B, 'reload'],
     ])
     const tasks = hub.read()[TASKS_ID] as TasksPart
-    expect(tasks[A].event.type).toBe('reload')
+    expect(tasks[A].event?.type).toBe('reload')
   })
 })

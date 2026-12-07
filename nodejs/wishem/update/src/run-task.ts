@@ -11,7 +11,7 @@ import {
   type TaskContext,
   type TaskSignal,
 } from '@thrashplay/wishem-scripts'
-import type { TaskEntry } from './part.js'
+import type { MarkedTaskEntry } from './part.js'
 import { createRef } from './through.js'
 
 /** What a task gives: the result (no value for a task with no writes), or the text of an error. */
@@ -20,7 +20,7 @@ export type TaskOutcome = { result: Record<string, unknown> | undefined } | { er
 /** One task to run: the component, its mark, and the joined state after the input of the mark. */
 export interface TaskRequest {
   component: Id
-  mark: TaskEntry
+  mark: MarkedTaskEntry
   state: JoinedState
 }
 

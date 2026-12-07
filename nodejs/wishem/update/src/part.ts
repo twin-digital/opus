@@ -73,6 +73,21 @@ export interface TaskOutcomeRecord {
   readonly seq: number
   readonly component: Id
   readonly error: string | null
+  /** What a successful result was made from. `null` for a result that did not succeed. */
+  readonly made: TaskMade | null
+}
+
+/** What a successful task result was made from: the props of the mark that the result did not write. */
+export interface TaskMade {
+  /** The field IDs of the props, sorted. */
+  readonly fields: readonly string[]
+  /** `propsHash` of the values of `fields` in the mark. */
+  readonly hash: string
+}
+
+/** The payload of `tasks/restore`: the facts of the last results, by the ID of the component. */
+export interface TaskRestorePayload {
+  facts: Record<Id, TaskMade>
 }
 
 /** The mark of one task handler: the update subsystem puts it in `marks` and does not call the handler. */
@@ -96,11 +111,20 @@ export interface TaskMark {
 export type TaskStatus = 'working' | 'idle' | 'failed' | 'interrupted'
 
 /** The state of the task of one component. */
-export interface TaskEntry extends Omit<TaskMark, 'component'> {
+export interface TaskEntry extends Omit<TaskMark, 'component' | 'event'> {
+  /** `null` for an entry that no task made (a restore). */
+  readonly event: ScriptEvent | CustomEvent | null
   readonly status: TaskStatus
   readonly error: string | null
   readonly progress: string | null
+  /** What the last successful result was made from, or `null`. */
+  readonly made: TaskMade | null
+  /** `true` when a prop of `made.fields` of the component differs from the value at the mark. */
+  readonly outOfDate: boolean
 }
+
+/** An entry of a task that a mark made: `event` is set. */
+export type MarkedTaskEntry = TaskEntry & { readonly event: ScriptEvent | CustomEvent }
 
 /** The part `tasks`: one entry for each component that had a task. */
 export type TasksPart = Readonly<Record<Id, TaskEntry>>

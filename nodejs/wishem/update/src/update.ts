@@ -31,8 +31,17 @@ import {
 import { sendEvent } from './send.js'
 import { ReferenceWriteError, createRef } from './through.js'
 import { createWritesStore } from './write-store.js'
-import { componentOf, createWriteSession, writeResult } from './task-result.js'
-import type { MissedEvents, ScriptFault, StoreWrite, TaskEntry, TaskMark, TasksPart, UpdatePart } from './part.js'
+import { componentOf, createWriteSession, madeOf, writeResult } from './task-result.js'
+import type {
+  MissedEvents,
+  ScriptFault,
+  StoreWrite,
+  TaskEntry,
+  TaskMade,
+  TaskMark,
+  TasksPart,
+  UpdatePart,
+} from './part.js'
 
 export { UPDATE_ID, UPDATE_RELOAD, UPDATE_RELOAD_FAILED, UPDATE_RESUME, UPDATE_SEND, UPDATE_START } from './names.js'
 export { createWritesStore } from './write-store.js'
@@ -468,11 +477,11 @@ export const createUpdateSubsystem = (options: UpdateOptions): ModelSubsystem<Up
     if (entry?.status !== 'working' || entry.seq !== seq) {
       throw refusal(`The component ${component} has no working task with the sequence number ${seq}.`, ['payload'])
     }
-    const done = (outcome: string | null, writes: StoreWrite[] = []): UpdatePart => ({
+    const done = (outcome: string | null, writes: StoreWrite[] = [], made: TaskMade | null = null): UpdatePart => ({
       ...part,
       writes,
       marks: NO_MARKS,
-      taskResult: { seq, component, error: outcome },
+      taskResult: { seq, component, error: outcome, made },
     })
     if (part.fault !== null) {
       return done(holdMessage(part.fault))
@@ -480,12 +489,12 @@ export const createUpdateSubsystem = (options: UpdateOptions): ModelSubsystem<Up
     if (error !== undefined) {
       return done(error)
     }
-    if (result === undefined) {
-      return done(null)
-    }
     const model = context.read()[store.id] as Model
     const current = componentOf(model, component)
     const script = current === undefined ? undefined : view.scripts.get(current.type)
+    if (result === undefined) {
+      return done(null, [], madeOf(entry, script, result))
+    }
     if (current === undefined || script === undefined) {
       return done(
         current === undefined ?
@@ -504,7 +513,7 @@ export const createUpdateSubsystem = (options: UpdateOptions): ModelSubsystem<Up
     } catch (problem) {
       return done(errorText(problem))
     }
-    return done(null, session.writes)
+    return done(null, session.writes, madeOf(entry, script, result))
   }
 
   /** Checks the payload of `update/reload`. Gives the new set and the names of the changed scripts. */

@@ -71,7 +71,7 @@ describe('the part tasks in the workbench script process', () => {
     const [mark] = marked.marks
     expect(mark).toMatchObject({ component: C1, entity: E1 })
     const { component: _component, ...rest } = mark
-    const entry: TaskEntry = { ...rest, status: 'working', error: null, progress: null }
+    const entry: TaskEntry = { ...rest, status: 'working', error: null, progress: null, made: null, outOfDate: false }
     const tasks: TasksPart = { [C1]: entry }
 
     let refused: unknown
@@ -91,7 +91,15 @@ describe('the part tasks in the workbench script process', () => {
       read(tasks),
     )
     expect(applied.fault).toBeNull()
-    expect(applied.taskResult).toEqual({ seq: entry.seq, component: C1, error: null })
+    expect(applied.taskResult).toEqual({
+      seq: entry.seq,
+      component: C1,
+      error: null,
+      made: {
+        fields: ['fld_22222222-2222-4222-8222-222222222222'],
+        hash: expect.stringMatching(/^fnv1a64-[0-9a-f]{16}$/) as unknown,
+      },
+    })
     expect(applied.writes).toMatchObject([{ type: 'set-field', payload: { component: C1, value: 'made' } }])
   }, 60_000)
 })

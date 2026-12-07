@@ -4,7 +4,7 @@ import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { loadScriptSet } from '@thrashplay/wishem-scripts/node'
 import type { Model } from '@thrashplay/wishem-core'
-import type { TaskEntry, TaskRequest } from '@thrashplay/wishem-update'
+import type { MarkedTaskEntry, TaskRequest } from '@thrashplay/wishem-update'
 
 const FIXTURE = fileURLToPath(new URL('./fixtures/tasks', import.meta.url))
 
@@ -63,7 +63,7 @@ export const requestOf = async (
   seq = 1,
 ): Promise<TaskRequest> => {
   const { digest } = await loadScriptSet(folder)
-  const mark: TaskEntry = {
+  const mark: MarkedTaskEntry = {
     entity: ENTITY,
     script: 'Widget',
     event: { type },
@@ -75,6 +75,8 @@ export const requestOf = async (
     status: 'working',
     error: null,
     progress: null,
+    made: null,
+    outOfDate: false,
   }
   return { component: COMPONENT, mark, state: {} }
 }
