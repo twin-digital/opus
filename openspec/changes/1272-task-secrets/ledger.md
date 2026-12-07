@@ -12,3 +12,4 @@ Deviation: the brief of the lead gives Tasks 1 to 5; `sublead.md` ends a sublead
 - Task 1: complete (commits 53536598..4f1cf26f, review clean after fix round 1; re-review Findings: 0).
 - Merge of origin/main 51ad81af (#1366, flow-scripts only): no conflict; construct-manager tests pass. T2 implementer started, base 646babb1.
 - Stop (Docker host restart) during the T2 implementer. Resume point: Task 2 from base 646babb1; check the worktree for uncommitted T2 work and .superpowers/T2-implementer.txt before a new start.
+- T2 implementer done after the stop: e523e307 (DONE_WITH_CONCERNS, see .superpowers/T2-implementer.txt). Resume point: the T2 review, base 646babb1, head e523e307.
