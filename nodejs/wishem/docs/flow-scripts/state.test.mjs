@@ -1,0 +1,116 @@
+// Usage: node --test state.test.mjs
+import assert from 'node:assert/strict'
+import { spawnSync } from 'node:child_process'
+import { chmodSync, mkdirSync, mkdtempSync, writeFileSync } from 'node:fs'
+import { join, resolve } from 'node:path'
+import { test } from 'node:test'
+
+mkdirSync('.superpowers', { recursive: true })
+const base = resolve(mkdtempSync(join('.superpowers', 'state-test-')))
+
+// A fake `gh`. `pages` maps a part of a REST path to its pages. Without `--paginate`, it gives page 1 only.
+const fakeGh = ({ pages, board }) => `#!/usr/bin/env node
+const args = process.argv.slice(2)
+const pages = ${JSON.stringify(pages)}
+const board = ${JSON.stringify(board)}
+const fail = (text) => { process.stderr.write(text + '\\n'); process.exit(1) }
+if (args[0] === 'project') {
+  if (typeof board === 'string') fail(board)
+  console.log(JSON.stringify(board))
+} else if (args[0] === 'api') {
+  const path = args.find((arg) => arg.startsWith('repos/'))
+  const jq = args[args.indexOf('--jq') + 1]
+  const key = Object.keys(pages).find((part) => path.includes(part))
+  if (key === undefined) {
+    if (jq === '[.labels[].name]') console.log('[]')
+    else fail('gh: no fake for ' + path)
+  } else if (typeof pages[key] === 'string') fail(pages[key])
+  else {
+    for (const page of args.includes('--paginate') ? pages[key] : pages[key].slice(0, 1)) {
+      const field = /^\\.(\\w*)\\[\\]/.exec(jq)[1]
+      for (const item of field === '' ? page : page[field]) {
+        console.log(jq.endsWith('@json') ? JSON.stringify(item) : '- #' + item.number + ' ' + item.title)
+      }
+    }
+  }
+} else fail('GraphQL: API rate limit already exceeded')
+`
+
+const pull = (number, sha) => ({
+  number,
+  title: `feat(wishem): change ${number}`,
+  draft: false,
+  head: { ref: 'x', sha },
+})
+const check = (name, conclusion) => ({ name, status: conclusion === null ? 'in_progress' : 'completed', conclusion })
+const checks = (...pagesOfRuns) => pagesOfRuns.map((runs) => ({ check_runs: runs }))
+const noStatus = [{ statuses: [] }]
+const defaults = { 'milestones?': [[]], 'assignee=': [[]], 'milestone=33': [[]], 'pulls?': [[]] }
+
+const state = ({ pages = {}, board = { items: [] } } = {}) => {
+  const bin = mkdtempSync(join(base, 'bin-'))
+  const files = { gh: fakeGh({ pages: { ...defaults, ...pages }, board }), git: '#!/bin/sh\n', pgrep: '#!/bin/sh\n' }
+  for (const [name, text] of Object.entries(files)) {
+    writeFileSync(join(bin, name), text)
+    chmodSync(join(bin, name), 0o755)
+  }
+  const env = { ...process.env, PATH: `${bin}:${process.env.PATH}`, WISHEM_STATE_DIR: bin }
+  delete env.WISHEM_LEAD_SHEET
+  const result = spawnSync(process.execPath, [join(import.meta.dirname, 'state.mjs')], { encoding: 'utf8', env })
+  assert.equal(result.status, 0, result.stderr)
+  return result.stdout
+}
+
+test('reads each page of each REST list', () => {
+  const out = state({
+    pages: {
+      'milestones?': [[], [{ title: 'Page two milestone', description: 'Marker issue: #901' }]],
+      'assignee=': [[], [{ number: 902, title: 'Page two question' }]],
+      'milestone=33': [[], [{ number: 903, title: 'Page two break-test' }]],
+      'pulls?': [[], [pull(904, 'aaa')]],
+      'commits/aaa/check-runs': checks([check('one', 'success')], [check('two', 'failure')]),
+      'commits/aaa/status': [{ statuses: [] }, { statuses: [{ context: 'three', state: 'error' }] }],
+    },
+  })
+  assert.match(out, /held: #901 Page two milestone/)
+  assert.match(out, /- #902 \[no type\] Page two question/)
+  assert.match(out, /- #903 Page two break-test/)
+  assert.match(out, /- #904 .* checks failed: two, three$/m)
+})
+
+test('gives the state of the checks of each pull request', () => {
+  const draft = { ...pull(5, 'pass'), draft: true }
+  const out = state({
+    pages: {
+      'pulls?': [[pull(1, 'pass'), pull(2, 'run'), pull(3, 'none'), pull(4, 'refused'), draft]],
+      'commits/pass/check-runs': checks([check('one', 'success'), check('two', 'skipped')]),
+      'commits/pass/status': noStatus,
+      'commits/run/check-runs': checks([check('one', 'success')]),
+      'commits/run/status': [{ statuses: [{ context: 'two', state: 'pending' }] }],
+      'commits/none/check-runs': checks([]),
+      'commits/none/status': noStatus,
+      'commits/refused/check-runs': 'gh: Server Error (HTTP 502)',
+      'commits/refused/status': noStatus,
+    },
+  })
+  assert.match(out, /- #1 .* checks passed$/m)
+  assert.match(out, /- #2 .* checks run$/m)
+  assert.match(out, /- #3 .* no checks$/m)
+  assert.match(out, /- #4 .* checks unknown \(error: gh: Server Error \(HTTP 502\)\)$/m)
+  assert.match(out, /- #5 \(draft\) .* checks passed$/m)
+})
+
+test('prints a line when the GraphQL read of the board fails', () => {
+  const out = state({ board: 'unknown owner type' })
+  assert.match(out, /^unknown: the GraphQL read of the project board failed \(error: unknown owner type\)$/m)
+})
+
+test('prints a line in place of an empty section when a REST read fails', () => {
+  const refused = 'gh: API rate limit exceeded (HTTP 403)'
+  const out = state({
+    pages: { 'milestones?': refused, 'assignee=': refused, 'milestone=33': refused, 'pulls?': refused },
+  })
+  for (const what of ['open pull requests', 'milestones', 'issues that wait for the owner', 'break-test issues']) {
+    assert.ok(out.includes(`unknown: the read of the ${what} failed (error: ${refused})`), what)
+  }
+})
