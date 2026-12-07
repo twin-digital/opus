@@ -1,7 +1,7 @@
 // @vitest-environment node
 // Real `run.mjs` of builds with a secret. Each `it` makes its own build and starts it.
 // Limits: build 30 s (expected 8 s), start 15 s (expected 3 s), each task wait 10 s (expected 2 s), stop of each run.mjs
-// 20 s (expected 3 s). The largest sum of an `it` is 85 s. The test timeout is 120 s.
+// 20 s (expected 3 s). The largest sum of an `it` is 95 s. The test timeout is 130 s.
 import { once } from 'node:events'
 import { mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
@@ -19,7 +19,7 @@ const BUILD_MS = 30_000
 const START_MS = 15_000
 const TASK_MS = 10_000
 const STOP_MS = 20_000
-const TEST_MS = 120_000
+const TEST_MS = 130_000
 const KEY = 'fake-key-5f2c'
 // The value of 'fake-image' at the start of `run.mjs`, before a change of the store.
 const EARLY = 'fake-key-7a91'
@@ -189,6 +189,11 @@ describe('run.mjs of a build with a secret', () => {
       expect(await run('leak')).toMatchObject({ error: refusal })
       expect(product.output()).toContain(failedLine('leak', refusal))
       expect(note()).toBe(KEY.toUpperCase())
+
+      // A change after a task: the next task must get the new value.
+      await writeStore(store, { 'fake-image': OTHER, other: OTHER })
+      expect(await run('shout')).not.toHaveProperty('error')
+      expect(note()).toBe(OTHER.toUpperCase())
 
       const seen = JSON.stringify([applied, link.ports.viewer.read()])
       expect(await stop(product)).toBe(0)

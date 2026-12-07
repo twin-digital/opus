@@ -18,15 +18,17 @@ const fixture = path.join(import.meta.dirname, 'test', 'fixtures', 'task-secrets
 const KEY = 'fake-key-9b03'
 // The value of 'fake-image' at the start of the command, before a change of the store.
 const EARLY = 'fake-key-7a91'
+// The value of 'fake-image' after the first task.
+const LATER = 'fake-key-5f2c'
 const COMPONENT = 'c_11111111-1111-4111-8111-111111111111'
 const NOTE = 'fld_55555555-5555-4555-8555-555555555555'
 
-// Limits: start 30 s (expected 8 s), 1 task wait of 10 s (expected 2 s), stop 20 s (expected 3 s).
-// The sum is 60 s. The test timeout is 90 s.
+// Limits: start 30 s (expected 8 s), 2 task waits of 10 s (expected 2 s), stop 20 s (expected 3 s).
+// The sum is 70 s. The test timeout is 100 s.
 const START_MS = 30_000
 const TASK_MS = 10_000
 const STOP_MS = 20_000
-const TEST_MS = 90_000
+const TEST_MS = 100_000
 
 interface Run {
   child: ChildProcess
@@ -209,6 +211,13 @@ describe('wishem start with a secret store', () => {
       expect(JSON.stringify(read.store)).toContain(`"${NOTE}":"${KEY.toUpperCase()}"`)
       expect(JSON.stringify([read, command.output()]).includes(KEY)).toBe(false)
       expect(JSON.stringify([read, command.output()]).includes(EARLY)).toBe(false)
+
+      // A change after a task: the next task must get the new value.
+      writeStore(started.secrets, LATER)
+      const next = await shout(started)
+      expect((next.tasks as Record<string, unknown>)[COMPONENT]).toMatchObject({ status: 'idle', error: null })
+      expect(JSON.stringify(next.store)).toContain(`"${NOTE}":"${LATER.toUpperCase()}"`)
+      expect(JSON.stringify([next, command.output()]).includes(LATER)).toBe(false)
     },
     TEST_MS,
   )

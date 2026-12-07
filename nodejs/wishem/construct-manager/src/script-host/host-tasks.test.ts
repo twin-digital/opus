@@ -163,11 +163,12 @@ const SECRET_SIDECAR = JSON.stringify({
   secrets: ['fake-image'],
 })
 const STORED_KEY = 'fake-key-7a91'
-// Limits: start 30 s (expected 8 s), 2 task waits of 10 s (expected 2 s), stop 20 s (expected 3 s).
-// The sum is 70 s. The test timeout is 90 s.
+const CHANGED_KEY = 'fake-key-9b03'
+// Limits: start 30 s (expected 8 s), 3 task waits of 10 s (expected 2 s), stop 20 s (expected 3 s).
+// The sum is 80 s. The test timeout is 100 s.
 const SECRET_START_MS = 30_000
 const SECRET_WAIT_MS = 10_000
-const SECRET_TEST_MS = 90_000
+const SECRET_TEST_MS = 100_000
 
 describe('the workbench tasks of the script host', () => {
   const benches: Workbench[] = []
@@ -274,7 +275,16 @@ describe('the workbench tasks of the script host', () => {
       await untilApplied(hub, () => results(hub).length === 2, SECRET_WAIT_MS)
       expect(entryOf(hub)).toMatchObject({ status: 'failed', error: SECRET_REFUSAL('fake-image') })
       expect(fieldOf(hub, TITLE)).toBe(STORED_KEY.toUpperCase())
-      expect(JSON.stringify([hub.record(), hub.read(), lines]).includes(STORED_KEY)).toBe(false)
+
+      // A change after a task: the next task must get the new value.
+      await store.set('fake-image', CHANGED_KEY)
+      expect((await submit('shout')).ok).toBe(true)
+      await untilApplied(hub, () => results(hub).length === 3, SECRET_WAIT_MS)
+      expect(entryOf(hub)).toMatchObject({ status: 'idle', error: null })
+      expect(fieldOf(hub, TITLE)).toBe(CHANGED_KEY.toUpperCase())
+      for (const value of [STORED_KEY, CHANGED_KEY]) {
+        expect(JSON.stringify([hub.record(), hub.read(), lines]).includes(value)).toBe(false)
+      }
     },
     SECRET_TEST_MS,
   )

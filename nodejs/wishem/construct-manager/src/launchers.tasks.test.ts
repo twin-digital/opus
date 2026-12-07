@@ -74,11 +74,12 @@ const model: Model = {
 const SHOT = 'ct_33333333-3333-4333-8333-333333333333'
 const SHOT_NOTE = 'fld_55555555-5555-4555-8555-555555555555'
 const STORED_KEY = 'fake-key-7a91'
-// Limits: start 30 s (expected 8 s), 2 task waits of 10 s (expected 2 s), stop 20 s (expected 3 s).
-// The sum is 70 s. The test timeout is 90 s.
+const CHANGED_KEY = 'fake-key-9b03'
+// Limits: start 30 s (expected 8 s), 3 task waits of 10 s (expected 2 s), stop 20 s (expected 3 s).
+// The sum is 80 s. The test timeout is 100 s.
 const SHOT_START_MS = 30_000
 const SHOT_WAIT_MS = 10_000
-const SHOT_TEST_MS = 90_000
+const SHOT_TEST_MS = 100_000
 
 const shotModel: Model = {
   assets: [],
@@ -245,9 +246,9 @@ describe('the tasks of a product construct process', () => {
         }
         const { construct, inputs, send } = await open({ lines, shot: { startMs: SHOT_START_MS, readSecrets } })
         const entry = () => (construct.reader.read().tasks as TasksPart)[C1]
-        const result = (after?: RecordedInput) =>
+        const result = (...earlier: RecordedInput[]) =>
           within(
-            inputs.until((input) => input.type === 'tasks/result' && input !== after),
+            inputs.until((input) => input.type === 'tasks/result' && !earlier.includes(input)),
             SHOT_WAIT_MS,
           )
 
@@ -261,17 +262,24 @@ describe('the tasks of a product construct process', () => {
         expect(fieldOf(construct, SHOT_NOTE)).toBe(STORED_KEY.toUpperCase())
 
         expect((await send('leak')).ok).toBe(true)
-        await result(first)
+        const second = await result(first)
         expect(entry()).toMatchObject({ status: 'failed', error: SECRET_REFUSAL('fake-image') })
         expect(fieldOf(construct, SHOT_NOTE)).toBe(STORED_KEY.toUpperCase())
 
-        const holds = (value: unknown) => JSON.stringify(value).includes(STORED_KEY)
+        // A change after a task: the next task must get the new value.
+        await secrets.set('fake-image', CHANGED_KEY)
+        expect((await send('shout')).ok).toBe(true)
+        await result(first, second)
+        expect(entry()).toMatchObject({ status: 'idle', error: null })
+        expect(fieldOf(construct, SHOT_NOTE)).toBe(CHANGED_KEY.toUpperCase())
+
+        const holds = (value: unknown) => [STORED_KEY, CHANGED_KEY].some((key) => JSON.stringify(value).includes(key))
         const sentTo = (file: string) => ipc.sent.filter((item) => item.file.endsWith(file))
         const toConstruct = sentTo('product-construct-process.js')
         expect(toConstruct.map((item) => (item.message as { t?: string }).t)).toContain('task-done')
         expect(toConstruct.filter(holds).length).toBe(0)
         // Control: the spy sees the value in each `run` message to the task process.
-        expect(sentTo('task-process-entry.js').filter(holds).length).toBe(2)
+        expect(sentTo('task-process-entry.js').filter(holds).length).toBe(3)
         expect(holds([inputs.items, construct.reader.read(), lines])).toBe(false)
       } finally {
         await rm(storeFolder, { recursive: true, force: true })
