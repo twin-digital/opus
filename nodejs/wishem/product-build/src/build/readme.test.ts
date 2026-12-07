@@ -69,4 +69,20 @@ describe('the readme of a product build', () => {
       expect(text).toContain(phrase)
     }
   })
+
+  it('says where a task of the build reads its secrets', () => {
+    for (const phrase of [
+      'Secrets:',
+      '~/.config/wishem/secrets.json',
+      '$XDG_CONFIG_HOME/wishem/secrets.json',
+      '%APPDATA%\\wishem\\secrets.json',
+      'WISHEM_SECRETS_FILE',
+      'absolute path',
+      'the store of the user who runs it',
+      'The secret "<name>" is not in the secret store.',
+      'the path of the store file in the task status',
+    ]) {
+      expect(text).toContain(phrase)
+    }
+  })
 })

@@ -63,6 +63,17 @@ A task is a handler that a product script marks with `task` of `@thrashplay/wish
 - A build with a task and no `bytes.json` starts its construct with an empty byte index, so a put can add its entry. A build with no task and no `bytes.json` has no part `bytes`.
 - The construct process prints a line `wishem: the script <name> runs a task at each tick of time/advance` at the start for each script that has a task on `time/advance`.
 
+### Secrets
+
+A task of a script that declares `secrets` in its sidecar reads the values in `context.secrets`. `run.mjs` reads the secret store of the user who runs it: `main.ts` gives `userSecretReader()` of `@thrashplay/wishem-host-nodejs/secret-store` to `relayTasks` as the option `readSecrets`. `relayTasks` with no `readSecrets` fails each task that declares a secret.
+
+- The store is the file that `WISHEM_SECRETS_FILE` names (an absolute path). With no value, it is `%APPDATA%\wishem\secrets.json` on Windows, else `$XDG_CONFIG_HOME/wishem/secrets.json` or `~/.config/wishem/secrets.json`.
+- `run.mjs` reads the store at each run of a task that declares a secret. It prints no line of the store at the start. The build holds no value.
+- A missing secret fails the task with `The secret "<name>" is not in the secret store.`
+- A relative `WISHEM_SECRETS_FILE` and a store that is not correct fail the task with the text of the error. The text of a store error holds the path of the store file, and the task status shows it.
+- The parent of the task process applies the secret guard to each result, error, progress message, line, put, and get of the task process.
+- A script of a build can get each secret of the store by its name. Run only builds that you trust.
+
 ### What a script can reach
 
 A script is trusted code. `run.mjs` starts `construct.mjs` with `constructProcessOptions(buildFolder)` (`src/run/construct-options.ts`):
@@ -152,18 +163,19 @@ In a project, the bundles hold only the files of the product. `productSources(sc
 
 ## Tests of the processes
 
-The construct process cannot run from source under the permission model. Each test file of `run.mjs` makes its real builds in `beforeAll` with `makeRunBuild` (`src/run/run-build.ts`: `buildProduct` with the scripts of the test, no page, and a fake `exportPack` that writes `godot/product.pck`, so no Docker starts). One build takes about 0.2 seconds. Each test runs `node run.mjs` of a build with `runProduct` (`src/run/run-process.ts`) in its own process group, and `afterEach` ends each group.
+The construct process cannot run from source under the permission model. Each test file of `run.mjs` makes its real builds in `beforeAll` (`main.secrets.test.ts`: in each test) with `makeRunBuild` (`src/run/run-build.ts`: `buildProduct` with the scripts of the test, no page, and a fake `exportPack` that writes `godot/product.pck`, so no Docker starts). One build takes about 0.2 seconds. Each test runs `node run.mjs` of a build with `runProduct` (`src/run/run-process.ts`) in its own process group, and `afterEach` ends each group.
 
-| File                            | Builds | Content                                                                                                                         |
-| ------------------------------- | ------ | ------------------------------------------------------------------------------------------------------------------------------- |
-| `main.usage.test.ts`            | 1      | The options, the usage errors, the refusal of Godot, the ports                                                                  |
-| `main.test.ts`                  | 3      | The lines of the product, the two processes, the fault line, `--paused`, a bad model                                            |
-| `main.stop.test.ts`             | 1      | The stop on a signal, the hold points, the kill of a construct process that does not stop                                       |
-| `main.end.test.ts`              | 3      | `SIGKILL` of `run.mjs`, the start limit, the port in use, the end of the construct process, Godot                               |
-| `main.godot.test.ts`            | 1      | The arguments of Godot, a Godot that does not start, the stop of Godot, a Godot that ignores `SIGTERM`                          |
-| `construct-send.test.ts`        | 2      | `update/send` of a custom name through the link, and its refusal while a fault is held                                          |
-| `construct-permissions.test.ts` | 4      | A read, a write, a child process, and an environment variable of a script; the flags                                            |
-| `main.tasks.test.ts`            | 3      | The task process of a build: no process before the first task, a task against the fake service, the bytes in memory, the reaper |
+| File                            | Builds | Content                                                                                                                                           |
+| ------------------------------- | ------ | ------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `main.usage.test.ts`            | 1      | The options, the usage errors, the refusal of Godot, the ports                                                                                    |
+| `main.test.ts`                  | 3      | The lines of the product, the two processes, the fault line, `--paused`, a bad model                                                              |
+| `main.stop.test.ts`             | 1      | The stop on a signal, the hold points, the kill of a construct process that does not stop                                                         |
+| `main.end.test.ts`              | 3      | `SIGKILL` of `run.mjs`, the start limit, the port in use, the end of the construct process, Godot                                                 |
+| `main.godot.test.ts`            | 1      | The arguments of Godot, a Godot that does not start, the stop of Godot, a Godot that ignores `SIGTERM`                                            |
+| `construct-send.test.ts`        | 2      | `update/send` of a custom name through the link, and its refusal while a fault is held                                                            |
+| `construct-permissions.test.ts` | 4      | A read, a write, a child process, and an environment variable of a script; the flags                                                              |
+| `main.tasks.test.ts`            | 3      | The task process of a build: no process before the first task, a task against the fake service, the bytes in memory, the reaper                   |
+| `main.secrets.test.ts`          | 4      | The secret store of a build: a task with its secret, a refused result, a missing secret, a relative `WISHEM_SECRETS_FILE`, a build with no secret |
 
 ## Release steps
 
@@ -183,7 +195,8 @@ Each archive has the notice "All rights reserved." Wishem has no licence. Each n
 - `src/run/task-bytes.ts`: `createTaskBytes`, the memory store of the bytes that tasks put.
 - `src/run/godot.ts`: `startGodot`, the start and the stop of the Godot application.
 - `src/run/hold-listen.ts`, `hold-early.ts`, `block-stop.ts`, `end-at-listening.ts`: the test preloads.
-- `src/run/task-build.ts` and `src/run/fixtures/`: test support. A real build of the fixture products with a task (with an asset and with no asset).
+- `src/run/task-build.ts` and `src/run/fixtures/`: test support. A real build of the fixture products with a task (with an asset, with no asset, and `task-secrets` with a declared secret).
+- `src/test-setup/secrets-file.ts`: test support. Each test file gets its own secret store file.
 - `src/run/run-build.ts`, `src/run/run-process.ts`, and `src/run/stop-support.ts`: test support. A real build with the scripts of a test, and `node run.mjs` in its own process group.
 - `src/page/`: the product page (`ProductPage`, `main.tsx`, `index.html`).
 - `src/build/page-config.ts`: `pageConfig`.

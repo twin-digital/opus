@@ -207,9 +207,10 @@ describe('the container diagram', () => {
     expect(svg).toContain('Edits')
   })
 
-  it('shows that the Wishem command process reads the secrets of a task', () => {
-    expect(svg.match(/>Reads the secrets<\/text>/g)).toHaveLength(1)
+  it('shows that the Wishem command process and the product process read the secrets of a task', () => {
+    expect(svg.match(/>Reads the secrets<\/text>/g)).toHaveLength(2)
     expect(svg).toContain('The Wishem command process reads the secrets of a task from the secret store.')
+    expect(svg).toContain('The product process reads the secrets of a task from the secret store.')
   })
 
   it('has an entity diagram of the secret store', () => {

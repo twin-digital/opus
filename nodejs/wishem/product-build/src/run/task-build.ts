@@ -19,20 +19,28 @@ export const TASK_NOTE = 'fld_4e5f6071-8293-4a4b-85c6-d7e8f9a0b1c2'
  */
 export const TASK_ASSET_HASH = 'sha256-e10544b438d900eec0fafef3aac64a68857cd189e4ba24d0a84985931bcdd228'
 
-export interface TaskBuildOptions {
-  /**
-   * The fixture product `task-asset` (an asset, so the build holds `bytes.json`) or `task-no-asset`.
-   */
-  asset: boolean
-  /**
-   * The URL and the key that the model gives to the task `fetch`.
-   */
-  url?: string
-  key?: string
-}
+export type TaskBuildOptions =
+  | {
+      /**
+       * The fixture product `task-secrets`, with the script `Shot`, which declares the secret `fake-image`.
+       */
+      fixture: 'task-secrets'
+    }
+  | {
+      fixture?: undefined
+      /**
+       * The fixture product `task-asset` (an asset, so the build holds `bytes.json`) or `task-no-asset`.
+       */
+      asset: boolean
+      /**
+       * The URL and the key that the model gives to the task `fetch`.
+       */
+      url?: string
+      key?: string
+    }
 
 /**
- * Builds the fixture product with the scripts of `fixtures/task-scripts`. No Docker starts.
+ * Builds a fixture product with its scripts. No Docker starts.
  */
 export const makeTaskBuild = async (options: TaskBuildOptions): Promise<RunBuild> => {
   const root = await realpath(await mkdtemp(join(tmpdir(), 'wishem-task-build-')))
@@ -40,14 +48,19 @@ export const makeTaskBuild = async (options: TaskBuildOptions): Promise<RunBuild
     await makeLayout(root, [])
     const model = join(root, 'product', 'model')
     await rm(model, { recursive: true })
-    await cp(join(FIXTURES, options.asset ? 'task-asset' : 'task-no-asset', 'model'), model, { recursive: true })
-    const state = join(model, 'state.json')
-    await writeFile(
-      state,
-      (await readFile(state, 'utf8')).replace('URL', options.url ?? '').replace('KEY', options.key ?? ''),
-    )
     const scripts = join(root, 'product', 'scripts')
-    await cp(join(FIXTURES, 'task-scripts'), scripts, { recursive: true })
+    if (options.fixture === 'task-secrets') {
+      await cp(join(FIXTURES, options.fixture, 'model'), model, { recursive: true })
+      await cp(join(FIXTURES, options.fixture, 'scripts'), scripts, { recursive: true })
+    } else {
+      await cp(join(FIXTURES, options.asset ? 'task-asset' : 'task-no-asset', 'model'), model, { recursive: true })
+      const state = join(model, 'state.json')
+      await writeFile(
+        state,
+        (await readFile(state, 'utf8')).replace('URL', options.url ?? '').replace('KEY', options.key ?? ''),
+      )
+      await cp(join(FIXTURES, 'task-scripts'), scripts, { recursive: true })
+    }
     const folder = join(root, 'out')
     await buildProduct({ product: model, productScripts: scripts, name: 'fixture', stepMs: 50, out: folder })
     return { folder, dispose: () => rm(root, { recursive: true, force: true }) }
