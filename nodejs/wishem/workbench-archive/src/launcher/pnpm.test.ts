@@ -717,6 +717,30 @@ describe('viewPackage', { timeout: 60_000 }, () => {
     expect(await view('mixed', 'latest')).toMatchObject({ ok: false, young: true })
   })
 
+  /** A pnpm whose `time` map holds only the versions of `timed`, each with an old time. */
+  const partialTime = (timed: readonly string[]) => {
+    const time = Object.fromEntries(timed.map((version) => [version, '2020-01-01T00:00:00.000Z']))
+    return fakePnpm(
+      [
+        `const time = ${JSON.stringify(time)}`,
+        "const asked = process.argv[3].split('@')[1]",
+        "const version = asked === '1.0.0' ? asked : '1.1.0'",
+        "console.log(JSON.stringify({ version, versions: ['1.0.0', '1.1.0'], time }))",
+        '',
+      ].join('\n'),
+    )
+  }
+
+  it('selects the next version when the time map does not name the highest version', async () => {
+    await partialTime(['1.0.0'])
+    expect(await view('any', '^1.0.0')).toMatchObject({ ok: true, version: '1.0.0' })
+  })
+
+  it('gives young when the time map names no version of the range', async () => {
+    await partialTime([])
+    expect(await view('any', '^1.0.0')).toMatchObject({ ok: false, young: true })
+  })
+
   it('gives a null size for a version that has no unpacked size', async () => {
     const folder = await temp()
     await writeFile(join(folder, 'package.json'), '{"name":"no-size","version":"1.0.0","noSize":true}')

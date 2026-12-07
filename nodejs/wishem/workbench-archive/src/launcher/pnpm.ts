@@ -293,8 +293,11 @@ const hasInstallScript = (manifest: Manifest): boolean =>
  */
 const pickVersion = (manifest: Manifest, range: string): string | undefined => {
   const oldEnough = (version: string) => {
-    const published = property(manifest.time, version)
-    return typeof published !== 'string' || Date.now() - Date.parse(published) >= MINIMUM_RELEASE_AGE_MS
+    if (!isRecord(manifest.time)) {
+      return true
+    }
+    const published = manifest.time[version]
+    return typeof published === 'string' && Date.now() - Date.parse(published) >= MINIMUM_RELEASE_AGE_MS
   }
   if (semver.validRange(range) === null) {
     const tagged = property(manifest['dist-tags'], range)
