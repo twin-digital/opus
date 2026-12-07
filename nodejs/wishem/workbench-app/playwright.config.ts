@@ -303,7 +303,7 @@ export default defineConfig({
     },
     {
       name: 'secrets',
-      testMatch: 'secrets.guide.spec.ts',
+      testMatch: ['secrets.guide.spec.ts', 'link-retry.spec.ts'],
       use: {
         ...devices['Desktop Chrome'],
         baseURL: SECRETS_URL,
