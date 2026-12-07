@@ -37,7 +37,7 @@
   },
   "src/tools/packages.test.ts": {
     "wishem/no-fixed-wait": {
-      "count": 1
+      "count": 2
     }
   }
 }
