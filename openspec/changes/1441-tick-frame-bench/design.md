@@ -32,28 +32,25 @@
 
 The bench sends each tick itself: with `running: false`, it attaches one input subsystem to `construct.hub`, sends `time/advance` with `ms` set to the step, and waits for the result before the next one. The time of a tick is `performance.now()` after the result minus `performance.now()` before the send.
 
-Rejected: a product build made by `wishem build` and run with `node run.mjs`. It adds a second process and a build to each case, and a tick in it cannot be measured with no change of `product-build`.
-
 ### D2: The tick time with one link client decides the limit 1
 
-A game always has one page on its link, and the hub side makes the link message in the same turn as the tick. So the case measures two constructs: one with one client of the link (a WebSocket of the bench process that reads no message), and one with no client. The limit 1 uses the first number. The report shows the two.
+A game always has one page on its link, and the hub side makes the link message in the same turn as the tick. So the case measures two constructs: one with one client of the link, and one with no client. The client is in the bench process and completes the link (`connectLink` with one output subsystem). The case checks that the client got `welcome` before the first measured tick. The limit 1 uses the first number, because each real construct has a page on its link. The report shows the two, and the difference of their 95th percentiles as "the link part of a tick". This is a decision of the planner that the owner can change: only the limit line of the report changes.
 
 ### D3: The page measures a frame with a stamp on the socket and a probe component
 
 The page (`index.html`, `src/page/main.tsx`, `src/page/BenchPage.tsx`) follows `ReactPage.tsx`. It gets the address of the link from the query (`?link=ws://127.0.0.1:<port>/link`).
 
-- **The arrival.** `createSocket` gives a socket whose first `message` listener stores `performance.now()` for the sequence number of each message that holds `"type":"time/advance"`. It reads the number with a regular expression and does not parse the message. The listener is added before `connectLink` adds its own.
-- **The end of the commit.** The component `CommitProbe` wraps `Renderer`. It subscribes to the same port. For each `applied` event of a tick it sets a state with the sequence number. Its `useLayoutEffect` with no list of dependencies runs in each commit, after the layout effects of the views. It stores `performance.now()` for the sequence number of its state, one time for each number.
-- **The check.** In the same effect, the probe reads the position of the element of the first mover (`data-x`) and compares it with `x` of that mover in `port.read()`. A tick with no stored commit, or with a different position, counts as not valid. Reason: the measurement is correct only if React draws the update of the renderer and the update of the probe in one commit. The count proves it for each run.
+- **The arrival.** The arrival is the dispatch of the `message` event, not the arrival of the bytes. `createSocket` gives a socket whose first `message` listener stores `performance.now()` for the sequence number of each tick. The listener is added before `connectLink` adds its own. A regular expression, anchored at the start of the message, matches `seq` and the type `time/advance` inside the `input` object. The listener also records `x` of the first mover for that number, which a regular expression reads at the path of that mover in `patches.store`. It does not parse the message.
+- **The first mover.** The check uses one mover of the model whose `x` changes at each tick of the run, at each of the three steps. A unit test proves this with `moverScript`. If no mover of the model does this, the implementer stops and reports it.
+- **The end of the commit.** The component `CommitProbe` wraps `Renderer`. It reads its tick number with `useSyncExternalStore` on the same port as `Renderer`. The snapshot is the `seq` of the last `applied` input. The probe sets no state from `port.subscribe`. Its `useLayoutEffect` with no list of dependencies runs in each commit of the probe, after the layout effects of the views. It stores `performance.now()` for the number of its snapshot, one time for each number.
+- **The check.** A `MutationObserver` watches the attributes of the element of the first mover (`attributeFilter: ['data-x']`). The probe starts it when the element exists. The callback of the observer takes the records and counts them as "drawn before the probe". In the layout effect of the probe, `observer.takeRecords()` gives the records of the current commit only. The pure function `checkCommit({ pending, domX, tickX })` (`src/page/check-commit.ts`) gives valid only when `pending` holds a `data-x` record and `domX` (the `data-x` of the element) equals `tickX` (the recorded `x` of that number). An empty list means that the renderer drew in an earlier commit. A tick with no stored commit, or that is not valid, counts as not valid.
 - The page puts the samples in `window.__wishemBench`. The script of the case reads them with Playwright when the page holds 1,100 ticks.
-
-Rejected: the `Profiler` of React: its `commitTime` is the start of the commit, and a production build needs the profiling build of React. Rejected: a layout effect in a view: a view is a pure function of its props.
 
 ### D4: The production page decides the limit 2, and the development page is also measured
 
 The frame case runs two modes. `production`: the bench builds the page with the `build` function of Vite and serves it with `preview`. `development`: the bench serves the page with `createServer` of Vite. The limit 2 uses the production page, because a player gets a build. The report shows the development page as "the stage", because the stage of the workbench is a development page. When the development page is above 8 ms and the production page is below, the report says so in one line under the limit 2.
 
-This is a decision of the planner. The issue does not name the mode. See "Questions for the owner".
+This is a decision of the planner that the owner can change: the issue does not name the mode. A fail of the limit 2 leads to #832 and #945, which are about the product build. If the owner wants the stage to decide, only the limit line of the report changes. The report holds the two numbers.
 
 ### D5: The views
 
@@ -88,7 +85,7 @@ The frame case runs the construct and the page server in the process of the benc
 
 ### D7: The report
 
-`scripts/report.ts` is the package script `bench:report`. It reads the 9 result files of `--in <folder>` and writes the Markdown file of `--out <file>`. `src/report.ts` holds the pure functions: `stats(samples)`, `limits(results)`, and `reportText(results)`. The report file of this change is `nodejs/wishem/docs/milestones/smooth-motion-measurement.md`. Its sections: the computer and the versions; the table of the tick time; the table of the frame time; the three limit lines; the three lines of the held work; how to run the bench again.
+`scripts/report.ts` is the package script `bench:report`. It reads the 9 result files of `--in <folder>` and writes the Markdown file of `--out <file>`. `src/report.ts` holds the pure functions: `stats(samples)`, `limits(results)`, and `reportText(results)`. The report file of this change is `nodejs/wishem/docs/milestones/smooth-motion-measurement.md`. Its sections: the computer and the versions; the table of the tick time; the table of the frame time; the three limit lines; the three lines of the held work; how to run the bench again. The table of the tick time also gives the link part of a tick (D2). The report says that the arrival of a tick is the dispatch of the message event. When the limit 2 is `not valid`, `bench:report` writes the report, gives `not decided (limit 2 not valid)` as the spec says, and ends with exit code 1.
 
 The model of the processor comes from `os.cpus()[0].model`, and the number of cores from `os.availableParallelism()`. The report takes no value from `os.hostname()`, `process.cwd()`, or a path.
 
@@ -142,11 +139,15 @@ No other package changes.
 
 ## Tests and fixtures
 
-- `src/report.test.ts`: `stats` (the known list), each scenario of the limits and of the held work with fixture results, a missing case, and the scenario of the host name and the home folder (the test gives fixture values for the environment, and checks the text).
+- `src/report.test.ts`: `stats` (the known list), each scenario of the limits and of the held work with fixture results, a missing case, the case of a limit 2 that is `not valid` (the text and the exit code 1), and the scenario of the host name and the home folder (the test gives fixture values for the environment, and checks the text).
 - `src/views/Room.test.tsx` and `Mover.test.tsx`: 800 tile elements for the shown room, nothing for another room, and the position of a mover.
-- `src/tick-case.test.ts`: the tick case with `--ticks 20 --discard 5`: 20 samples for each of the two constructs, exactly 18 fields for each tick, the counts, and equal counts for two runs. It closes each construct in a `finally` block. Its waits have a limit of 30 seconds (expected: 2 seconds).
+- `src/page/check-commit.test.ts`: `checkCommit` with no pending record, with the `x` of the number N-1, and with a valid tick. It also proves that `x` of the first mover changes at each tick (D3).
+- `src/page/stamp-socket.test.ts`: a tick message, a different message, and a message with the text `time/advance` inside `patches` whose input is not a tick.
+- `src/tick-case.test.ts`: the tick case with `--ticks 20 --discard 5`: 20 samples for each of the two constructs, exactly 18 fields for each tick, the counts, equal counts for two runs, and the `welcome` of the link client before the first measured tick. It closes each construct in a `finally` block. Its waits have a limit of 30 seconds (expected: 2 seconds).
 - `tests/frame-case.ui.test.ts` (the script `test:ui`, with the pinned browser): the frame case with `--ticks 30 --discard 5` at 50 ms in the two modes: 30 samples, `notValid` 0, 800 tile elements, and 9 mover elements. The implementer runs it 5 times (3 plain, 2 with `under-load.mjs`) and reports the 5 result lines.
-- The break check of the frame case: the implementer makes `CommitProbe` set its state in a `setTimeout` for a moment, shows that `notValid` is greater than 0 and that the test fails, and restores the code.
+- The break checks of the frame case. The implementer restores the code after each run and reports the failing line of each.
+  1. The probe is later: the subscribe callback of the probe runs in a `setTimeout`. The UI test gives `notValid` greater than 0 and fails.
+  2. The probe is earlier: the unit case of `checkCommit` with the `x` of the number N-1.
 - No test compares a measured time with a limit. Reason: the time depends on the load of the computer.
 
 ## The test guide
@@ -160,15 +161,14 @@ Each result is the result after the change. Run each command from the root of th
 5. Run the 7 other cases (tick at 33 and 16 ms; frame at 33 and 16 ms in production; frame at 50, 33, and 16 ms in development), one command for each case.
 6. `pnpm --filter @thrashplay/wishem-bench bench:report --in .results --out ../docs/milestones/smooth-motion-measurement.md`. Result: three lines `bench: limit <n> ...` with `pass` or `fail`, and the report file. The report has the two tables, the three limit lines, and the three lines of the held work. `grep -c "$(hostname)" nodejs/wishem/docs/milestones/smooth-motion-measurement.md` gives 0.
 7. Delete `frame-production-33.json` from the folder of the results, and run the command of step 6 again. Result: a line that names the missing case `frame production 33`, exit code 1, and the report file does not change. Run the case again to restore the file.
+8. Set `notValid` to 1 in `frame-production-33.json`, and run the command of step 6 again. Result: the line of the PixiJS stage and the line of the limit 3 say `not decided (limit 2 not valid)`, and the exit code is 1. Run the case and the command of step 6 again to restore the file and the report.
 
-The steps 1 to 3 are `src/tick-case.test.ts` as a program (with fewer ticks). Step 4 is `tests/frame-case.ui.test.ts`. The steps 6 and 7 are `src/report.test.ts`.
+The steps 1 to 3 are `src/tick-case.test.ts` as a program (with fewer ticks). Step 4 is `tests/frame-case.ui.test.ts`. The steps 6, 7, and 8 are `src/report.test.ts`.
 
-## Questions for the owner
+## Decisions that the owner can change
 
-Each question has a decision of the planner, so the work does not wait.
-
-1. **Which page decides the limit 2?** Decision: the production page (D4). If the owner wants the stage (a development page) to decide, only the limit line of the report changes. The report holds the two numbers.
-2. **Which tick time decides the limit 1?** Decision: the construct with one link client (D2). The report holds the two numbers.
+- D2: the construct with one link client decides the limit 1.
+- D4: the production page decides the limit 2.
 
 ## Open work in the same files
 
@@ -180,6 +180,7 @@ Each question has a decision of the planner, so the work does not wait.
 
 - The numbers depend on the load of the computer. Mitigation: D8, the load average in the report, and the commit and the date.
 - The browser runs in Docker with no GPU. A frame time in the browser of a player can be lower. The report says that the browser has no window and no GPU.
+- The arrival of a tick is the dispatch of the message event. The time that the main thread is busy before the dispatch is not in the sample. The report says so.
 - The frame time is the time to the end of the commit. It does not hold the style, the layout, and the paint of the browser after the commit. The issue defines it this way. The report says so.
 - At 16 ms, a tick that takes longer than the step makes the construct late. The frame case then takes longer than 18 seconds. Its limit of the wait (D6) allows 3 times the expected time.
 

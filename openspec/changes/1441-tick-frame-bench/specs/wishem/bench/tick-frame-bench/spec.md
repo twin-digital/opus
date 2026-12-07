@@ -39,12 +39,13 @@ The tick case SHALL start a product construct of `@thrashplay/wishem-construct-m
 
 ### Requirement: The frame time is the time from a link message to the end of the commit
 
-The frame case SHALL draw the model with the React renderer in the pinned browser of `@thrashplay/wishem-browser-server`: the view of the shown room with 800 tiles, and a view for each of the 9 movers. The construct SHALL run its clock at the step. For each tick, the page SHALL measure the time from the arrival of the `applied` message of the tick to the end of the React commit that draws that tick.
+The frame case SHALL draw the model with the React renderer in the pinned browser of `@thrashplay/wishem-browser-server`: the view of the shown room with 800 tiles, and a view for each of the 9 movers. The construct SHALL run its clock at the step. For each tick, the page SHALL measure the time from the arrival of the `applied` message of the tick to the end of the React commit that draws that tick. The check of the commit SHALL use a first mover whose `x` changes at each tick of the run.
 
 #### Scenario: The commit holds the tick
 
 - **WHEN** the page measures the end of the commit of a tick
-- **THEN** the element of the first mover shows the position of that tick, and the page counts each tick whose commit does not show its position
+- **THEN** the element of the first mover shows the position of that tick, and the check catches a probe commit that is earlier than the commit that draws the tick, and one that is later
+- **AND** the page counts each tick that the check does not accept as not valid
 
 #### Scenario: A sample that is not valid
 
@@ -119,7 +120,7 @@ The report of `bench:report` SHALL hold one line for each limit with the limit, 
 
 ### Requirement: The report holds the numbers of each step
 
-The report SHALL hold, for each step, the median, the 95th percentile, and the maximum of the tick time (with one link client, and with no client) and of the frame time (production, and development), the load average of each case, and the number of ticks that are not valid.
+The report SHALL hold, for each step, the median, the 95th percentile, and the maximum of the tick time (with one link client, and with no client) and of the frame time (production, and development), the load average of each case, and the number of ticks that are not valid. It SHALL give, for each step, the link part of a tick: the 95th percentile with one link client minus the 95th percentile with no client.
 
 #### Scenario: The tables
 
@@ -134,6 +135,11 @@ The report SHALL hold one line for each of these items, with `needed` or `not ne
 
 - **WHEN** the limit 1 fails and the limit 2 passes
 - **THEN** the report has `needed` for #676, `not needed` for the PixiJS stage, and `needed` for the draw between two ticks, because the limit 3 fails when the limit 1 fails at 16 ms
+
+#### Scenario: The limit 2 is not valid
+
+- **WHEN** the limit 2 is `not valid`
+- **THEN** the line of the PixiJS stage, the line of the limit 3, and the line of the draw between two ticks say `not decided (limit 2 not valid)`, and `bench:report` ends with exit code 1
 
 ### Requirement: The report names the computer and holds no private text
 
