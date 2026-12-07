@@ -6,6 +6,7 @@ import { describe, expect, it } from 'vitest'
 import { createScriptLibrary } from './library.js'
 import { TASKS_ID, TASKS_RESULT } from './names.js'
 import type { TasksPart, UpdatePart } from './part.js'
+import { attachTaskRunner } from './task-runner.js'
 import { createTasks } from './tasks.js'
 import { UPDATE_ID, UPDATE_SEND, UPDATE_START, createUpdate } from './update.js'
 
@@ -39,17 +40,16 @@ const model: Model = {
   ],
 }
 
-const open = (ran: string[], record?: HubRecord) => {
-  const generate = asTask(() => {
-    ran.push('generate')
-    return Promise.resolve({ note: 'FAKE-KEY-5F2C' })
-  })
+const open = (record?: HubRecord) => {
+  const calls: string[] = []
+  const declared = ['fake-image', 'other']
+  const generate = asTask(() => Promise.resolve({ note: 'FAKE-KEY-5F2C' }))
   const scripts: LoadedScript[] = [
     {
       name: 'Generator',
       componentType: GEN,
       props: { note: NOTE },
-      secrets: ['fake-image', 'other'],
+      secrets: declared,
       handlers: { generate },
     },
     { name: 'Shot', componentType: SHOT, props: { note: NOTE }, handlers: { generate } },
@@ -61,9 +61,16 @@ const open = (ran: string[], record?: HubRecord) => {
   })
   const subsystems: ModelSubsystem[] = [createTime(), update, wrapped, createTasks({ inputs: update.inputs })]
   const hub = createHub({ subsystems, checkpointInterval: 1000, ...(record === undefined ? {} : { record }) })
+  attachTaskRunner(hub, {
+    execute: (request) => {
+      calls.push(request.mark.event?.type ?? '')
+      return new Promise(() => undefined)
+    },
+    setTimer: () => () => undefined,
+  })
   const input = hub.attach({ id: 'input', kind: 'input' })
   hub.start()
-  return { hub, input }
+  return { hub, input, calls, declared }
 }
 
 type Open = ReturnType<typeof open>
@@ -79,7 +86,7 @@ const send = async (o: Open, component: string): Promise<number> => {
 
 describe('the mark of a task and the declared secrets', () => {
   it('holds the declared names in the mark and the entry, in the order of the sidecar', async () => {
-    const o = open([])
+    const o = open()
     await o.input.submit({ type: UPDATE_START })
     await send(o, C1)
     const marks = (o.hub.read()[UPDATE_ID] as UpdatePart).marks
@@ -88,8 +95,19 @@ describe('the mark of a task and the declared secrets', () => {
     expect(tasksOf(o.hub)[C1].secrets).toEqual(['fake-image', 'other'])
   })
 
+  it('holds a copy of the names: a change of the array of the script leaves the mark', async () => {
+    const o = open()
+    await o.input.submit({ type: UPDATE_START })
+    await send(o, C1)
+    const mark = (o.hub.read()[UPDATE_ID] as UpdatePart).marks[0]
+    expect(mark.secrets).not.toBe(o.declared)
+    o.declared.push('late-name')
+    expect(mark.secrets).toEqual(['fake-image', 'other'])
+    expect(tasksOf(o.hub)[C1].secrets).toEqual(['fake-image', 'other'])
+  })
+
   it('holds no key secrets for a script with no secret', async () => {
-    const o = open([])
+    const o = open()
     await o.input.submit({ type: UPDATE_START })
     await send(o, C3)
     const marks = (o.hub.read()[UPDATE_ID] as UpdatePart).marks
@@ -101,8 +119,7 @@ describe('the mark of a task and the declared secrets', () => {
 
 describe('a refused result of a task', () => {
   it('replays to the failed entry, and a rewind restores the field', async () => {
-    const ran: string[] = []
-    const first = open(ran)
+    const first = open()
     await first.input.submit({ type: UPDATE_START })
     const seq1 = await send(first, C1)
     const seq2 = await send(first, C2)
@@ -114,15 +131,15 @@ describe('a refused result of a task', () => {
     expect(note(first.hub)).toBe('FAKE-KEY-5F2C')
     expect(tasksOf(first.hub)[C2]).toMatchObject({ status: 'failed', error: REFUSAL })
 
-    const replayRan: string[] = []
-    const replay = open(replayRan, recordOf(first.hub))
+    expect(first.calls).toEqual(['generate', 'generate'])
+    const replay = open(recordOf(first.hub))
     expect(tasksOf(replay.hub)).toEqual(tasksOf(first.hub))
     expect(tasksOf(replay.hub)[C2]).toMatchObject({ status: 'failed', error: REFUSAL })
     expect(note(replay.hub)).toBe('FAKE-KEY-5F2C')
 
     expect(await first.input.submit(hubInputs.rewind(seq1 - 1))).toMatchObject({ ok: true })
     expect(note(first.hub)).toBe('none')
-    expect(ran).toEqual([])
-    expect(replayRan).toEqual([])
+    expect(first.calls).toEqual(['generate', 'generate'])
+    expect(replay.calls).toEqual([])
   })
 })
