@@ -66,6 +66,8 @@ When the side already has the package in `dependencies` with the same range, `ad
 
 `addPackage` SHALL send `agent/ask` with the metadata through the port of the wish, and SHALL wait until the request is not `waiting`. When the request is `allowed`, it SHALL send `packages/add { name, range, side }` through the same port. When it is `denied`, `expired`, or `stopped`, it SHALL send no `packages/add`.
 
+When the hub refuses `agent/ask`, the error SHALL be `The workbench refused the request. <problems>`. When the hub refuses `packages/add` or `packages/remove`, the error SHALL be `The store refused the change.` for an invalid input, or `The hub refused the change.` for a different reason, with one line `- <problem>` for each problem. For each of these inputs, a hub that does not run SHALL give `The workbench is stopping, so the change was not made.`, and a source that is not permitted SHALL give `The wish session is closed.`
+
 #### Scenario: Allow
 
 - **WHEN** the agent calls `addPackage` for `noise` `^1.0.0` on the product, and the designer selects **Allow**
@@ -126,7 +128,7 @@ The result of a request that is not allowed SHALL be an error with `answer` and 
 
 ### Requirement: addPackage waits for the install
 
-After `packages/add`, `addPackage` SHALL wait until the part `packages` holds `installed` or `failed` from a report after the add, at most 360 seconds. `failed` SHALL give an error with the message and the lines of the install, and the add stays. The state `needed` from an input after the add (a hand edit) SHALL end the wait with an error. A package with an install script SHALL give the warning `The install script of <name> did not run. The package can fail.`
+After `packages/add`, `addPackage` SHALL wait until the part `packages` holds `installed` or `failed` from a report after the add, at most 360 seconds. `failed` SHALL give an error with the message and the lines of the install, and the add stays. The state `needed` from an input after the add (a hand edit) SHALL end the wait with an error. A package with an install script SHALL give the warning `The install script of <name> did not run. The package can fail.` An install that does not end in 360 seconds SHALL give the error `The install did not end in 360 seconds. The package stays in <side>/package.json.`
 
 #### Scenario: A hand edit during the install
 
@@ -163,7 +165,7 @@ When the first entry point has a types file, the result SHALL hold `typesText`, 
 
 ### Requirement: removePackage removes a package with no approval
 
-`removePackage` SHALL take `name` and `side`, check them as `addPackage` does, and send `packages/remove` through the port of the wish with no request. It SHALL give the error `The <side> has no package <name>.` when neither `dependencies` nor `devDependencies` of the side names it. It SHALL wait for the install as `addPackage` does.
+`removePackage` SHALL take `name` and `side`, check them as `addPackage` does, and send `packages/remove` through the port of the wish with no request. It SHALL give the error `The <side> has no package <name>.` when neither `dependencies` nor `devDependencies` of the side names it. It SHALL wait for the install at most 360 seconds, and SHALL give no `pending` result. A second call cannot join the wait, because the side no longer names the package. An install that does not end in 360 seconds SHALL give the error `The install did not end in 360 seconds. <name> is removed from <side>/package.json.` A hand edit during the install SHALL give the error `A person changed the package files during the install, so the install of <name> did not end for this removal. Check the Packages panel.`
 
 #### Scenario: A removal
 

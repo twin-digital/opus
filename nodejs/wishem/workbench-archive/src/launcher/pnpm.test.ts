@@ -16,7 +16,7 @@ import {
   type InstallResult,
 } from './pnpm.js'
 import { startRegistry, type Registry } from '../../tests/local-registry.ts'
-import { isRunning, untilGone } from './process-gone-support.js'
+import { isRunning, killTrees, untilGone } from './process-gone-support.js'
 import { WORKSPACE_FILES, writeWorkspace } from './workspace.js'
 
 const spawned = vi.hoisted((): { children: ChildProcess[]; failSpawn: boolean } => ({ children: [], failSpawn: false }))
@@ -51,16 +51,9 @@ const servers: Server[] = []
 const holdPids: number[] = []
 
 afterEach(async () => {
-  for (const child of spawned.children.splice(0)) {
-    child.kill('SIGKILL')
-  }
-  for (const pid of holdPids.splice(0)) {
-    try {
-      process.kill(pid, 'SIGKILL')
-    } catch {
-      // The process has ended.
-    }
-  }
+  // A child that ended has no tree, and its pid can belong to a different process.
+  const children = spawned.children.splice(0).filter((child) => child.exitCode === null && child.signalCode === null)
+  await killTrees([...children.flatMap((child) => child.pid ?? []), ...holdPids.splice(0)])
   for (const server of servers.splice(0)) {
     server.close()
   }
