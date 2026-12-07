@@ -711,7 +711,7 @@ await test('the package tools of the agent, with bin/wishem.js, a local registry
 
   await t.test(
     'step 12: a call ends with pending, joins the request, and joins the install',
-    { skip, timeout: budget(NEW_MS, START_MS, REQUEST_MS, RECORD_MS, INSTALL_MS, WISH_MS, STOP_MS) },
+    { skip, timeout: budget(NEW_MS, START_MS, REQUEST_MS, RECORD_MS, INSTALL_MS, WISH_MS, WISH_MS, STOP_MS) },
     async () => {
       await makeProject('long-game')
       const hold = await holdInstallPoint()
@@ -720,7 +720,7 @@ await test('the package tools of the agent, with bin/wishem.js, a local registry
         await hold.arm()
         await hold.armView()
         const same = add('noise', '^1.0.0')
-        const read = await fake(bench, [same, same, same, same])
+        const read = await fake(bench, [same, same, same])
         const wish = await sendWish(bench, 'count with noise')
         // The view ends after the call limit of 1000 ms, so the first result is pending, not an error.
         const viewPid = await within('the hold point of the view', hold.heldView, INSTALL_MS)
@@ -754,22 +754,31 @@ await test('the package tools of the agent, with bin/wishem.js, a local registry
 
         hold.release(pid)
         await untilEnded(bench, wish, 'done')
-        const results = await untilResults(read, 4, 'the results of the four calls')
+        const results = await untilResults(read, 3, 'the results of the three calls')
         const stages = results.map((result) =>
           result.structuredContent?.pending === true ? String(result.structuredContent.stage) : 'end',
         )
         assert.match(
           stages.join(',') + ',',
-          /^(waiting,)+(installing,)+(end,)+$/,
+          /^(waiting,)+(installing,)+(end,)*$/,
           JSON.stringify(results.map((r) => r.text)),
         )
-        // A call after the end of the install finds the package in package.json and gives an unchanged result.
-        const ended = results[stages.indexOf('end')]
-        assert.equal(ended.isError, false)
-        assert.equal(ended.structuredContent?.version, '1.0.0')
-        assert.equal(ended.structuredContent.install, 'installed')
         assert.equal(typesOf(bench, 'agent/ask', wish).length, 1)
         assert.equal(packageAdds(bench, wish).length, 1)
+        const installs = installedLines(bench)
+
+        // A call after the end of the install finds the package in package.json and gives an unchanged result.
+        const readLater = await fake(bench, [same])
+        const later = await sendWish(bench, 'count with noise again')
+        const [ended] = await untilResults(readLater, 1, 'the result after the install')
+        await untilEnded(bench, later, 'done')
+        assert.equal(ended.isError, false)
+        assert.equal(ended.structuredContent?.pending, undefined)
+        assert.equal(ended.structuredContent?.version, '1.0.0')
+        assert.equal(ended.structuredContent.unchanged, true)
+        assert.equal(typesOf(bench, 'agent/ask', later).length, 0)
+        assert.equal(packageAdds(bench, later).length, 0)
+        assert.equal(installedLines(bench), installs)
       } finally {
         await stopBench(bench)
       }
