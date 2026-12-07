@@ -52,19 +52,27 @@ The owner did not confirm this order.
 
 ## The first game
 
+- The first game is Sneak Quest. (**Agreed**)
 - A top-down adventure in a 3/4 perspective and a 16-bit console style. (**Agreed**)
 - The owner builds it with a young collaborator. (**Agreed**)
 - The game is a consumer of Wishem and is separate from Wishem. Wishem is the thing that this blueprint describes. (**Agreed**)
-- The game has its own folder in this repository. It is not inside `nodejs/wishem/`. (**Agreed**)
-- The game is built from scratch on Wishem. (**Agreed**)
+- The game has its own repository. No file of the game is in this repository: no art, no music, no story text, and no screenshot. (**Agreed**)
+- A test fixture of Wishem is a new file that has the same form as a file of the game. It is not a copy of a file of the game. (**Agreed**)
+- The game is built from scratch on Wishem, by wishes. (**Agreed**)
 - The game's world, characters, and art are original. It uses the mechanics of its genre only. (From the notes that started the brainstorm.)
 
-### Relation to the earlier prototype
+The owner agreed to the items of this section that name Sneak Quest and its repository in the review [#1409](https://github.com/twin-digital/opus/issues/1409).
 
-An earlier prototype of a game of the same kind exists in a separate repository. It is a throwaway.
+The GitHub milestones `[WSH] Play-test` ([#1438](https://github.com/twin-digital/opus/issues/1438)) and `[WSH] Smooth motion` ([#1440](https://github.com/twin-digital/opus/issues/1440)) hold the first platform work that the game needs. They are not rows of the roadmap.
 
+### Relation to the prototype
+
+Sneak Quest exists as a prototype that does not use Wishem. The prototype is the design of the game: the owner made it with the young collaborator. The work on the game continues in Wishem.
+
+- Its design is the design of the first game: the rules, the rooms, and the creatures. (**Agreed**)
 - Its art assets are likely to move to the first game. (**Agreed**)
 - Its code and workflows do not move. (**Agreed**)
+- Its tests give the acceptance tests of the game on Wishem.
 
 Things in the prototype that agree with this blueprint, as evidence and not as a base to build on:
 
