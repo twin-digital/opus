@@ -450,8 +450,11 @@ export const createUpdateSubsystem = (options: UpdateOptions): ModelSubsystem<Up
   /** `tasks/result`: applies the result of a task as the writes of one input. Gives the outcome in `taskResult`. */
   const taskResult = (part: UpdatePart, input: RecordedInput, context: ApplyContext, view: View): UpdatePart => {
     const payload = input.payload
-    if (!isRecord(payload) || typeof payload.component !== 'string' || typeof payload.seq !== 'number') {
-      throw refusal('The payload of tasks/result has no string component and no number seq.', ['payload'])
+    if (!isRecord(payload) || typeof payload.component !== 'string') {
+      throw refusal('The payload of tasks/result has no string component.', ['payload', 'component'])
+    }
+    if (typeof payload.seq !== 'number') {
+      throw refusal('The payload of tasks/result has no number seq.', ['payload', 'seq'])
     }
     const { component, seq } = payload as { component: Id; seq: number }
     const { result, error } = payload as { result?: unknown; error?: unknown }

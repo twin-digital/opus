@@ -454,4 +454,61 @@ describe('the inputs progress, stop, and interrupt', () => {
       ok: false,
     })
   })
+
+  describe('the text of a refusal', () => {
+    const withSeq = [TASKS_RESULT, TASKS_PROGRESS, TASKS_INTERRUPT]
+
+    it.each(withSeq)(
+      'names the component and the sequence number of %s for an entry that is not working',
+      async (type) => {
+        const o = open({ generator: { generate: asTask(() => Promise.resolve(undefined)) } })
+        await o.start()
+        expect(problems(await o.input.submit({ type, payload: { component: C1, seq: 41, message: 'x' } }))).toBe(
+          `The component ${C1} has no working task with the sequence number 41.`,
+        )
+      },
+    )
+
+    it.each(withSeq)('names the sequence number of %s that differs from the working entry', async (type) => {
+      const { o, seq } = await working()
+      expect(problems(await o.input.submit({ type, payload: { component: C1, seq: seq + 1, message: 'x' } }))).toBe(
+        `The component ${C1} has no working task with the sequence number ${String(seq + 1)}.`,
+      )
+    })
+
+    it('gives the text with no sequence number for tasks/stop', async () => {
+      const o = open({ generator: { generate: asTask(() => Promise.resolve(undefined)) } })
+      await o.start()
+      expect(problems(await o.input.submit({ type: TASKS_STOP, payload: { component: C1 } }))).toBe(
+        `The component ${C1} has no working task.`,
+      )
+    })
+
+    it.each([...withSeq, TASKS_STOP])('gives the text of a payload with no string component for %s', async (type) => {
+      const { o, seq } = await working()
+      expect(problems(await o.input.submit({ type, payload: { seq, message: 'x' } }))).toBe(
+        `The payload of ${type} has no string component.`,
+      )
+      expect(problems(await o.input.submit({ type, payload: { component: 5, seq, message: 'x' } }))).toBe(
+        `The payload of ${type} has no string component.`,
+      )
+    })
+
+    it.each(withSeq)('gives the text of a payload with no number seq for %s', async (type) => {
+      const { o } = await working()
+      expect(problems(await o.input.submit({ type, payload: { component: C1, message: 'x' } }))).toBe(
+        `The payload of ${type} has no number seq.`,
+      )
+      expect(problems(await o.input.submit({ type, payload: { component: C1, seq: '1', message: 'x' } }))).toBe(
+        `The payload of ${type} has no number seq.`,
+      )
+    })
+
+    it('gives the text of a tasks/progress payload with no string message', async () => {
+      const { o, seq } = await working()
+      expect(problems(await o.input.submit({ type: TASKS_PROGRESS, payload: { component: C1, seq } }))).toBe(
+        'The payload of tasks/progress has no string message.',
+      )
+    })
+  })
 })
