@@ -1,7 +1,8 @@
 // @vitest-environment node
 // The stop and each failed start of the workbench close the task storage and wait for its writes.
-// Limits: the longest test has a start of 30 s, a first write of 10 s, an input of 5 s, and 2 stop waits of 15 s.
-// The sum is 75 s; the test timeout is 90 s.
+// Limits (expected): start 30 s (8 s), first write 10 s (2 s), input 5 s (1 s), stop wait 15 s (3 s), listen 5 s (1 s).
+// Test sums (timeout 90 s): stop 30+10+5+15+15 = 75 s; failed start with a port 5+30+15 = 50 s, with no port 45 s.
+// Hook sum (timeout 75 s): afterEach 30+15+15 = 60 s.
 import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { createServer, type AddressInfo, type Server } from 'node:net'
 import { tmpdir } from 'node:os'
@@ -14,10 +15,14 @@ import { startWorkbench, type Workbench, type WorkbenchOptions } from '../script
 const seen = vi.hoisted(() => ({
   hub: undefined as Hub | undefined,
   storage: undefined as TaskStorage | undefined,
-  /** The end of the close of the storage, and the start of the close of the script host. */
+  /**
+   * The end of the close of the storage, and the start of the close of the script host.
+   */
   events: [] as string[],
   closeCalled: (): void => undefined,
-  /** The part whose attach throws. */
+  /**
+   * The part whose attach throws.
+   */
   fail: undefined as 'manager' | 'agent' | undefined,
 }))
 
@@ -80,6 +85,7 @@ const START_MS = 30_000
 const WRITE_MS = 10_000
 const INPUT_MS = 5000
 const STOP_MS = 15_000
+const LISTEN_MS = 5000
 
 const within = <T>(promise: Promise<T>, what: string, ms: number) =>
   new Promise<T>((resolve, reject) => {
@@ -140,7 +146,7 @@ describe('the close of the task storage by the workbench', { timeout: 90_000 }, 
       blocker = undefined
       rmSync(folder, { recursive: true, force: true })
     }
-  }, 60_000)
+  }, 75_000)
 
   const options = (more: WorkbenchOptions): WorkbenchOptions => ({
     model: join(folder, 'workbench', 'model'),
@@ -162,14 +168,18 @@ describe('the close of the task storage by the workbench', { timeout: 90_000 }, 
   const portInUse = async () => {
     const server = createServer()
     blocker = server
-    await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve))
+    await within(
+      new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve)),
+      'the listen of the blocker',
+      LISTEN_MS,
+    )
     return (server.address() as AddressInfo).port
   }
 
   /**
    * Waits for the close of the storage, and gives the state at a time when the held write blocks that close.
    */
-  const atClose = async (end: Promise<unknown>) => {
+  const atClose = async (end: Promise<unknown>, ms: number) => {
     await within(
       Promise.race([
         closeCalled.promise,
@@ -178,7 +188,7 @@ describe('the close of the task storage by the workbench', { timeout: 90_000 }, 
         }),
       ]),
       'the close of the storage',
-      START_MS,
+      ms,
     )
     const hub = seen.hub?.status
     // Each step that does not wait for the storage runs before this resolves.
@@ -199,7 +209,7 @@ describe('the close of the task storage by the workbench', { timeout: 90_000 }, 
     const closing = (workbench as Workbench).close()
     workbench = undefined
     starting = closing
-    expect(await atClose(closing)).toEqual({ hub: 'running', laterHub: 'running', events: [] })
+    expect(await atClose(closing, STOP_MS)).toEqual({ hub: 'running', laterHub: 'running', events: [] })
     held.resolve()
     await within(closing, 'the close', STOP_MS)
     expect(seen.events).toEqual(['storage closed', 'script host close'])
@@ -237,7 +247,7 @@ describe('the close of the task storage by the workbench', { timeout: 90_000 }, 
       () => 'failed',
     )
     starting = end
-    expect(await atClose(end)).toEqual({ hub: status, laterHub: status, events: [] })
+    expect(await atClose(end, START_MS)).toEqual({ hub: status, laterHub: status, events: [] })
     held.resolve()
     expect(await within(end, 'the failed start', STOP_MS)).toBe('failed')
     expect(seen.events).toEqual(['storage closed', 'script host close'])

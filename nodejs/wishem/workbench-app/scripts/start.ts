@@ -169,7 +169,9 @@ export interface WorkbenchOptions {
   onAssetWrite?: (store: string, write: AssetWrite) => void
   /** For tests: the options of the code checker of the tool server. */
   checker?: CodeCheckerOptions
-  /** For tests: `onWrite` of the task storage. The next write and the close of the storage wait for the result. */
+  /**
+   * For tests: `onWrite` of the task storage. The next write and the close of the storage wait for the result.
+   */
   onTaskWrite?: TaskStorageOptions['onWrite']
   /**
    * Default `true`. With `false`, the code storage only reads the views folder of the workbench: a rewind or an input
