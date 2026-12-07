@@ -1596,7 +1596,9 @@ describe('FieldRow', () => {
       )
     const tokens = (element: Element | undefined) => Array.from(element?.classList ?? [])
     const MONO = ['font-mono', 'text-label', 'font-medium', 'uppercase']
-    /** A class of an arbitrary colour or of a colour of the default palette. */
+    /**
+     * A class of an arbitrary colour or of a colour of the default palette.
+     */
     const RAW_COLOUR =
       /(?:^|:)(?:text|bg|border(?:-[trblxy])?|ring|outline|fill|stroke|decoration|shadow|accent|caret)-(?:\[(?:#|rgb|hsl|hwb|lab|lch|oklab|oklch|color:)|(?:white|black)(?:$|\/)|(?:slate|gray|zinc|neutral|stone|red|orange|amber|yellow|lime|green|emerald|teal|cyan|sky|blue|indigo|violet|purple|fuchsia|pink|rose)-\d)/
 

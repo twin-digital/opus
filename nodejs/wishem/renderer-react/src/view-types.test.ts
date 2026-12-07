@@ -22,7 +22,9 @@ const COMMAND = 'pnpm --filter my-product generate'
 
 const SOURCE_FOLDER = fileURLToPath(new URL('./', import.meta.url))
 
-/** The errors of a type check of files that exist only in memory, in the folder of the source files. */
+/**
+ * The errors of a type check of files that exist only in memory, in the folder of the source files.
+ */
 const typeErrors = (files: Record<string, string>): string[] => {
   const config = ts.getParsedCommandLineOfConfigFile(join(SOURCE_FOLDER, '..', 'tsconfig.json'), undefined, {
     ...ts.sys,

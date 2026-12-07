@@ -48,7 +48,9 @@ describe('the load of a folder with a version of each load', () => {
     rmSync(folder, { recursive: true, force: true })
   })
 
-  /** A `Color.ts` that saves a file when it runs: after the digest read, and before the load reads `Count`. */
+  /**
+   * A `Color.ts` that saves a file when it runs: after the digest read, and before the load reads `Count`.
+   */
   const saveDuringLoad = (file: string, text: string) =>
     `import { writeFileSync } from 'node:fs'\nwriteFileSync(${JSON.stringify(join(folder, file))}, ${JSON.stringify(text)})\nexport default {}\n`
 
