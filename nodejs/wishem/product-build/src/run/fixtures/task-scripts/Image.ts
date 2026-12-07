@@ -20,6 +20,13 @@ export default {
   put: task<Props>(async (_props, { bytes }) => ({
     picture: await bytes.put(new Uint8Array([1, 2, 3]), 'application/octet-stream'),
   })),
+  // Throws an asynchronous error with the key near the cut of the error line.
+  late: task<Props>((props) => {
+    setTimeout(() => {
+      throw new Error('x'.repeat(492) + props.key)
+    }, 10)
+    return Promise.resolve({})
+  }),
   pid: task<Props>(() => Promise.resolve({ note: String(process.pid) })),
   // Sends a progress line, then blocks the event loop.
   block: task<Props>((_props, context) => {

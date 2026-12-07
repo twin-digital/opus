@@ -149,6 +149,7 @@ describe('buildProduct', () => {
       'product-construct.ts',
       'reaper.ts',
       'script-process.ts',
+      'secret-guard.ts',
       'task-process-child.ts',
       'task-process.ts',
     ])
@@ -165,7 +166,12 @@ describe('buildProduct', () => {
         .map((id) => id.replace(/^.*\/(?:hub|construct-manager)\/(?:src|dist)\//, ''))
         .sort()
     // The task process of run.mjs (`task-process`) holds these modules of construct-manager and no module of the hub itself.
-    expect(held(/\/construct-manager\//)).toEqual(['reaper.ts', 'script-process.ts', 'task-process.ts'])
+    expect(held(/\/construct-manager\//)).toEqual([
+      'reaper.ts',
+      'script-process.ts',
+      'secret-guard.ts',
+      'task-process.ts',
+    ])
     expect(held(/\/hub\//)).toEqual([])
     expect(held(/\/(?:update|sample-product)\/|\/node_modules\/ws\/|\/sample-scripts\//)).toEqual([])
     expect(run).not.toContain('time/advance')
