@@ -71,7 +71,8 @@
 // removes both folders and makes them again. No scripts run. `.e2e-project-views-wb-views/` stays empty. Port 4207.
 // Each mode has its own secret store in a new folder `.e2e-<mode>-secrets-<id>/`.
 // Each mode has its own Vite cache in a new folder `.e2e-<mode>-vite-cache-<id>/`.
-// A folder with `<id>` in its name is new for each start. The server removes it when it ends, also when the start fails.
+// A folder with `<id>` in its name is new for each start. The server removes it when it ends, also when the start fails
+// or SIGINT or SIGTERM arrives during the start.
 // With `--run`, the workbench mounts a copy of the sample product from `.e2e-run-product/`, with the scripts of the
 // sample product copied to `.e2e-run-scripts/` and its view files (no test file) copied to `.e2e-run-views/`, which
 // ESLint ignores, and its model is in `.e2e-run-model/`.
@@ -186,6 +187,18 @@ const PAGE_PORT =
   : withProduct ? 4184
   : 4180
 const root = resolve(import.meta.dirname, '..')
+// A signal during the setup or the start stops the workbench when the start ends.
+const state: { requested: boolean; run?: () => void } = { requested: false }
+const stop = () => {
+  if (state.requested) {
+    return
+  }
+  process.exitCode = 0 // Vite keeps an exit code that is set
+  state.requested = true
+  state.run?.()
+}
+process.on('SIGINT', stop)
+process.on('SIGTERM', stop)
 // The new folders of this start. The server removes them when it ends, also when the start fails.
 const newFolders: string[] = []
 process.on('exit', () => {
@@ -431,19 +444,6 @@ if (withStageSend) {
 // Node.js needs the `.ts` extension. TypeScript reads the types through `.js`.
 const startModule = './start.ts'
 const { startWorkbench } = (await import(startModule)) as typeof import('./start.js')
-
-// The handlers are in place before the start. A signal during the start stops the workbench when the start ends.
-const state: { requested: boolean; run?: () => void } = { requested: false }
-const stop = () => {
-  if (state.requested) {
-    return
-  }
-  process.exitCode = 0 // Vite keeps an exit code that is set
-  state.requested = true
-  state.run?.()
-}
-process.on('SIGINT', stop)
-process.on('SIGTERM', stop)
 
 // Counts the requests for bytes, and answers the count.
 const bytesRequests = { count: 0 }

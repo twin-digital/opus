@@ -229,3 +229,14 @@ describe('e2e-server workbench views folders', () => {
     }
   })
 })
+
+describe('e2e-server signal handlers', () => {
+  it('are in place before the first new folder', () => {
+    const firstFolder = source.indexOf('await mkdtemp(')
+    for (const signal of ['SIGINT', 'SIGTERM']) {
+      const handler = source.indexOf(`process.on('${signal}', stop)`)
+      expect(handler).toBeGreaterThan(-1)
+      expect(handler).toBeLessThan(firstFolder)
+    }
+  })
+})

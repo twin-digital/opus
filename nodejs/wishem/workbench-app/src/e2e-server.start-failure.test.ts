@@ -6,7 +6,8 @@ import { join, resolve } from 'node:path'
 import { describe, expect, it } from 'vitest'
 
 const root = resolve(import.meta.dirname, '..')
-const RUN_MS = 120_000
+const RUN_MS = 60_000
+const TEST_MS = 90_000
 
 // No other test file starts these modes, so each new folder is from this run.
 const newFolders = (mode: string) =>
@@ -23,7 +24,7 @@ const run = (args: string[]) =>
 describe('e2e-server with a start that fails', () => {
   it.each(['list', 'write-tools', 'agent-ring', 'packages', 'agent-packages', 'asset-list'])(
     'leaves no new folder of --%s when the workbench does not start',
-    { timeout: RUN_MS },
+    { timeout: TEST_MS },
     (mode) => {
       const before = newFolders(mode)
 
@@ -35,7 +36,7 @@ describe('e2e-server with a start that fails', () => {
     },
   )
 
-  it('leaves no new folder when a copy fails before the start of the workbench', { timeout: RUN_MS }, () => {
+  it('leaves no new folder when a copy fails before the start of the workbench', { timeout: TEST_MS }, () => {
     const temporary = mkdtempSync(join(tmpdir(), 'wishem-e2e-start-failure-'))
     const file = join(temporary, 'not-a-folder')
     writeFileSync(file, '')
@@ -45,6 +46,7 @@ describe('e2e-server with a start that fails', () => {
     rmSync(temporary, { recursive: true, force: true })
 
     expect(result.status).toBe(1)
+    expect(result.stderr).toContain('ERR_FS_CP_DIR_TO_NON_DIR')
     expect(newFolders('image-list')).toEqual(before)
   })
 })
