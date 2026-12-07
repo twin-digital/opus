@@ -21,7 +21,7 @@ The list of milestones is **Agreed**. The order after milestone 0 is **Open**.
 
 Each milestone has a GitHub issue and a GitHub milestone. The issue holds what is known about the milestone, its open questions, and its notes. The name of an OpenSpec change starts with the number of its GitHub issue.
 
-Two topics have an issue and are not milestones: the in-game user interface ([#487](https://github.com/twin-digital/opus/issues/487)), and sound and music ([#488](https://github.com/twin-digital/opus/issues/488)).
+Two topics have an issue and are not milestones of the roadmap: the in-game user interface ([#487](https://github.com/twin-digital/opus/issues/487)), and sound and music ([#488](https://github.com/twin-digital/opus/issues/488)).
 
 The first work is the GitHub milestone "Bootstrap workbench UI". It is not a row of the roadmap. It builds thin parts of milestones 1, 2, and 6 for the first slices of the workbench: [#476](https://github.com/twin-digital/opus/issues/476), [#477](https://github.com/twin-digital/opus/issues/477), and [#478](https://github.com/twin-digital/opus/issues/478).
 
@@ -63,7 +63,23 @@ The owner did not confirm this order.
 
 The owner agreed to the items of this section that name Sneak Quest and its repository in the review [#1409](https://github.com/twin-digital/opus/issues/1409).
 
-The GitHub milestones `[WSH] Play-test` ([#1438](https://github.com/twin-digital/opus/issues/1438)) and `[WSH] Smooth motion` ([#1440](https://github.com/twin-digital/opus/issues/1440)) hold the first platform work that the game needs. They are not rows of the roadmap.
+These GitHub milestones hold the first platform work that the game needs. They are not rows of the roadmap. The number in a row is the marker issue of the milestone.
+
+| GitHub milestone                                                                    | Result                                                                             |
+| ----------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------- |
+| `[WSH] Play-test` ([#1438](https://github.com/twin-digital/opus/issues/1438))       | The agent runs the game with no window, steps the time, and reads the live values. |
+| `[WSH] Smooth motion` ([#1440](https://github.com/twin-digital/opus/issues/1440))   | A room with 8 creatures moves smoothly, and the cost of a tick is a known number.  |
+| `[WSH] Player input` ([#1445](https://github.com/twin-digital/opus/issues/1445))    | The keys and the controller of the player are values that a script reads.          |
+| `Wishem: Sound and music` ([#488](https://github.com/twin-digital/opus/issues/488)) | A game plays music and sound effects from files that the designer imports.         |
+
+The order of the first issues is **Agreed**:
+
+1. The agent runs a play-test of the product ([#1439](https://github.com/twin-digital/opus/issues/1439)).
+2. The link sends only what changed in a part ([#1447](https://github.com/twin-digital/opus/issues/1447)).
+3. Measure the tick time and the frame time ([#1441](https://github.com/twin-digital/opus/issues/1441)).
+4. A custom event carries values ([#1446](https://github.com/twin-digital/opus/issues/1446)).
+5. Import an audio file as an asset ([#1448](https://github.com/twin-digital/opus/issues/1448)).
+6. The findings [#1428](https://github.com/twin-digital/opus/issues/1428), [#1429](https://github.com/twin-digital/opus/issues/1429), [#1430](https://github.com/twin-digital/opus/issues/1430), and [#1431](https://github.com/twin-digital/opus/issues/1431) of the hands-on test [#1382](https://github.com/twin-digital/opus/issues/1382).
 
 ### Relation to the prototype
 
