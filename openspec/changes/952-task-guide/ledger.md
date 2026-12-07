@@ -33,3 +33,5 @@ Plan: `openspec/changes/952-task-guide/tasks.md`. Branch `952-task-guide`. Start
 - T3: fixer 342d85d9 (report .superpowers/T3-fix-report.txt); re-review .superpowers/T3-re-review.txt: M2-M5 fixed, Findings: 0.
   Task 3: complete (commits f768d07..342d85d, review clean after 1 fix round; T3-M1 escalated)
 - After T3: `test:ui` of `workbench-archive` on Node.js 26, by file (godot.ui.test.ts not run: no Godot work): 13 files pass, 0 fail. origin/main moved to 38d984a0 after Task 3; not merged (no task left).
+
+Ruling: R1 (.agent/wishem/reports/952/952-gate-rulings.txt): step 7 of the test guide is an unnumbered owner paragraph. No agent runs it. The pull request body states that.

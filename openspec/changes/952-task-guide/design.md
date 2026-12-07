@@ -215,9 +215,9 @@ The expected results are the results after the change. On `main`, step 2 gives t
 4. `cat "$W/wbs/Keyed.script.json"` shows `"secrets": ["fake-image"]` after `props`. Open the page. Select the Model `Workbench`, open the entity `Keyed` in Entities, and open the type button `Keyed`. The panel of the component type `Keyed` shows `Needs a key`.
 5. Stop with Ctrl+C. Add `"retro-diffusion"` to `secrets` of `Keyed.script.json` by hand. Put the ID of `Keyed` (call 3 of step 2) in place of `<KEYED>` in `$W/calls/rewrite.json`. Run the command of step 2 with `--calls "$W/calls/rewrite.json"`. Wait until the terminal shows `wishem: the calls are done` and two lines that start with `wishem: wrote $W/wbs/Keyed.script.json`. The results are: call 1 `writeScript` of `Keyed` with new code and no `secrets`; the sidecar holds `["fake-image", "retro-diffusion"]` (call 2 follows immediately, so read this sidecar in the file that the second of these lines names after `the file before it:`). Call 2 `writeScript` with `sidecar.secrets: []`; the sidecar has no key `secrets`. Open the panel of the component type `Keyed` as in step 4: it shows no `Needs a key`.
 6. Stop the workbench and the service. `grep -r fake-key "$W/wbs" "$W/wb"` prints nothing.
-7. Manual, with the real model: in the wish box, wish "read the topic tasks and tell me what a task can do". The reply names `task()`, the returned writes, and the panel field `Key of <name>`, and asks for no key value.
+   Automated tests: `workbench-app/src/start.task-tools.guide.test.ts` does steps 1 to 6, except the page, with the same calls files (Task 3.3). The globals test of D3 and the tests of Tasks 1 and 2 cover the rest.
 
-Automated tests: `workbench-app/src/start.task-tools.guide.test.ts` does steps 1 to 6, except the page, with the same calls files (Task 3.3). The globals test of D3 and the tests of Tasks 1 and 2 cover the rest.
+For the owner (no agent runs this step; it needs the real model): in the wish box, wish "read the topic tasks and tell me what a task can do". The reply names `task()`, the returned writes, and the panel field `Key of <name>`, and asks for no key value.
 
 ## Other work and open bugs
 
