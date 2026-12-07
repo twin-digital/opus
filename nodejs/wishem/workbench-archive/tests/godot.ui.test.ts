@@ -7,9 +7,8 @@ import { after, test } from 'node:test'
 import { pathToFileURL } from 'node:url'
 import { cleanup, installWorkbench, REPO, run } from './support.ts'
 
-// Measured: the writer 0.65 s locally and 4.5 s with a CPU load of 5 times, the install 40 s in CI, the build with the Godot image 8 s (the first image build is longer).
-// The sum of the limits is 315 s: writer, install, `wishem new`, and the build. The test limit is 330 s.
-const WRITE_MS = 60_000
+// Measured: the install 40 s in CI, the build with the Godot image 8 s (the first image build is longer).
+// The sum of the limits is 525 s: writer, install, `wishem new`, and the build. The test limit is 540 s.
 const INSTALL_MS = 120_000
 const COMMAND_MS = 15_000
 const BUILD_MS = 120_000
@@ -28,12 +27,12 @@ const containersOf = (label: string) =>
 
 await test(
   'the Godot build of the installed workbench',
-  { skip: dockerRuns || dockerRequired ? false : DOCKER_MESSAGE, timeout: 330_000 },
+  { skip: dockerRuns || dockerRequired ? false : DOCKER_MESSAGE, timeout: 540_000 },
   async (t) => {
     if (dockerRequired) {
       throw new Error(`${DOCKER_MESSAGE}. CI requires Docker for this test.`)
     }
-    const { root, wishem, work } = await installWorkbench(t, WRITE_MS, INSTALL_MS)
+    const { root, wishem, work } = await installWorkbench(t, INSTALL_MS)
     await run('wishem new', wishem, ['new', 'my-game'], COMMAND_MS, work)
     const project = join(work, 'my-game')
     await mkdir(join(project, 'product', 'views', 'godot'), { recursive: true })

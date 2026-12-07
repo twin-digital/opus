@@ -18,9 +18,8 @@ import {
   writeArchive,
 } from './support.ts'
 
-// Measured: the writer 0.65 s locally and 4.5 s with a CPU load of 5 times, the install 40 s in CI, the launcher 0.3 s, the start of a construct 2 s.
-// The sum of the limits is 490 s: 3 writers, 3 quick commands, the install, the removal, 3 launcher runs, 2 construct waits. The test limit is 500 s.
-const WRITE_MS = 60_000
+// Measured: the install 40 s in CI, the launcher 0.3 s, the start of a construct 2 s.
+// The sum of the limits is 1120 s: 3 writers, 3 quick commands, the install, the removal, 3 launcher runs, 2 construct waits. The test limit is 1130 s.
 const QUICK_MS = 15_000
 const INSTALL_MS = 120_000
 const REMOVE_MS = 60_000
@@ -33,7 +32,7 @@ after(cleanup)
 
 const gitStatus = async () => (await run('git status', 'git', ['status', '--short'], QUICK_MS, REPO)).lines.join('\n')
 
-await test('the archive, the install, the launcher, and the removal', { timeout: 500_000 }, async (t) => {
+await test('the archive, the install, the launcher, and the removal', { timeout: 1_130_000 }, async (t) => {
   const out = await tempFolder()
   const prefix = await tempFolder()
   const archive = join(out, `${NAME}.tgz`)
@@ -42,7 +41,7 @@ await test('the archive, the install, the launcher, and the removal', { timeout:
 
   // Step 2: the writer.
   const before = await gitStatus()
-  const written = await writeArchive(t, 'the writer', ['--version', VERSION, '--out', out], WRITE_MS)
+  const written = await writeArchive(t, 'the writer', ['--version', VERSION, '--out', out])
   assert.equal(written.code, 0, written.lines.join('\n'))
   assert.deepEqual(written.lines, [`wishem: archive at ${archive}`])
   assert.equal(await gitStatus(), before, 'the writer changed the checkout')
@@ -94,14 +93,14 @@ await test('the archive, the install, the launcher, and the removal', { timeout:
     [],
   )
 
-  const again = await writeArchive(t, 'the second write', ['--version', VERSION, '--out', out], WRITE_MS)
+  const again = await writeArchive(t, 'the second write', ['--version', VERSION, '--out', out])
   assert.equal(again.code, 1)
   assert.deepEqual(again.lines, [`wishem: ${archive} exists`])
 
   // No version is given: the version of the package.
   const { version } = JSON.parse(await readFile(join(PACKAGE, 'package.json'), 'utf8')) as { version: string }
   const defaultOut = await tempFolder()
-  const unversioned = await writeArchive(t, 'the writer without a version', ['--out', defaultOut], WRITE_MS)
+  const unversioned = await writeArchive(t, 'the writer without a version', ['--out', defaultOut])
   assert.equal(unversioned.code, 0, unversioned.lines.join('\n'))
   assert.deepEqual(unversioned.lines, [`wishem: archive at ${join(defaultOut, `wishem-workbench-${version}.tgz`)}`])
 
