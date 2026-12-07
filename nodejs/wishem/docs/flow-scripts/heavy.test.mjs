@@ -10,28 +10,45 @@ import { after, test } from 'node:test'
 const heavy = join(import.meta.dirname, 'heavy.mjs')
 const base = mkdtempSync(join(tmpdir(), 'heavy-test-'))
 const started = []
+const pidFile = join(base, 'pids.txt')
+// Each helper process appends its pid, so the cleanup ends it also when heavy.mjs fails.
+const trackPid = `import { appendFileSync } from 'node:fs'
+appendFileSync(${JSON.stringify(pidFile)}, process.pid + '\\n')
+`
 
 // The leader and its detached holder ignore SIGTERM. The holder opens a port and writes its pid and port.
 const leaderFile = join(base, 'leader.mjs')
 writeFileSync(
   leaderFile,
-  `import { spawn } from 'node:child_process'
-const [, , holderFile, infoFile] = process.argv
+  `${trackPid}import { spawn } from 'node:child_process'
+const [, , holderFile, infoFile, strayFile] = process.argv
 process.on('SIGTERM', () => {})
 spawn(process.execPath, [holderFile, infoFile], { detached: true, stdio: 'ignore' }).unref()
+// A process of the group without the mark of the run.
+if (strayFile) spawn(process.execPath, [strayFile, infoFile + '.stray'], { env: { PATH: process.env.PATH }, stdio: 'ignore' }).unref()
 setInterval(() => {}, 1000)
 `,
 )
 const holderFile = join(base, 'holder.mjs')
 writeFileSync(
   holderFile,
-  `import { createServer } from 'node:net'
+  `${trackPid}import { createServer } from 'node:net'
 import { writeFileSync } from 'node:fs'
 process.on('SIGTERM', () => {})
 const server = createServer()
 server.listen(0, '127.0.0.1', () => {
   writeFileSync(process.argv[2], JSON.stringify({ pid: process.pid, port: server.address().port }))
 })
+`,
+)
+
+const strayFile = join(base, 'stray.mjs')
+writeFileSync(
+  strayFile,
+  `${trackPid}import { writeFileSync } from 'node:fs'
+process.on('SIGTERM', () => {})
+writeFileSync(process.argv[2], String(process.pid))
+setInterval(() => {}, 1000)
 `,
 )
 
@@ -81,6 +98,7 @@ const runHeavy = (command, env = {}, onStart = () => {}) =>
     let output = ''
     child.stdout.on('data', (data) => (output += data))
     child.stderr.on('data', (data) => (output += data))
+    started.push(child.pid)
     onStart(child)
     child.on('exit', (code) => resolve({ code, output }))
   })
@@ -92,7 +110,8 @@ const readInfo = (file) => {
 }
 
 after(() => {
-  for (const pid of started) {
+  const tracked = existsSync(pidFile) ? readFileSync(pidFile, 'utf8').split('\n').filter(Boolean).map(Number) : []
+  for (const pid of [...started, ...tracked]) {
     try {
       process.kill(pid, 'SIGKILL')
     } catch {
@@ -150,4 +169,123 @@ test('SIGTERM to heavy.mjs ends the run and its processes', async () => {
 test('the exit code of the command is the exit code of heavy.mjs', async () => {
   const result = await runHeavy([process.execPath, '-e', 'process.exit(7)'])
   assert.equal(result.code, 7)
+})
+
+/** Writes a command script that tracks its pid, runs `body`, and writes `ready`. */
+const writeCommand = (name, body) => {
+  const file = join(base, name)
+  writeFileSync(
+    file,
+    `${trackPid}import { writeFileSync } from 'node:fs'
+const [, , readyFile, markerFile] = process.argv
+const t0 = Date.now()
+${body}
+writeFileSync(readyFile, 'ready')
+setInterval(() => {}, 1000)
+`,
+  )
+  return file
+}
+
+test('a command gets the full grace window after SIGTERM for its own cleanup', async () => {
+  const readyFile = join(base, 'grace-ready')
+  const markerFile = join(base, 'grace-marker')
+  const script = writeCommand(
+    'grace.mjs',
+    `let ended = false
+process.on('SIGTERM', () => {
+  if (ended) return
+  ended = true
+  setTimeout(() => {
+    writeFileSync(markerFile, 'cleaned after ' + (Date.now() - t0))
+    process.exit(0)
+  }, 6000)
+})`,
+  )
+  const result = await runHeavy([process.execPath, script, readyFile, markerFile], {
+    WISHEM_HEAVY_TIMEOUT_MS: '1000',
+    WISHEM_HEAVY_KILL_MS: '10000',
+  })
+  assert.equal(result.code, 124)
+  assert.ok(existsSync(markerFile), 'the command ended its cleanup before SIGKILL')
+})
+
+for (const [signal, code] of [
+  ['SIGHUP', 129],
+  ['SIGINT', 130],
+  ['SIGTERM', 143],
+]) {
+  test(`${signal} to heavy.mjs reaches the command and gives exit code ${code}`, async () => {
+    const readyFile = join(base, `${signal}-ready`)
+    const markerFile = join(base, `${signal}-marker`)
+    const script = writeCommand(
+      `${signal}.mjs`,
+      `for (const signal of ['SIGHUP', 'SIGINT', 'SIGTERM']) {
+  process.on(signal, () => {
+    writeFileSync(markerFile, signal)
+    process.exit(0)
+  })
+}`,
+    )
+    const result = await runHeavy(
+      [process.execPath, script, readyFile, markerFile],
+      { WISHEM_HEAVY_TIMEOUT_MS: '20000' },
+      (child) => {
+        waitFor(() => existsSync(readyFile)).then(() => child.kill(signal))
+      },
+    )
+    assert.equal(result.code, code)
+    assert.equal(readFileSync(markerFile, 'utf8'), signal)
+  })
+}
+
+/** Runs the leader with a holder and a stray. The stray is in the group, has no mark, and ignores SIGTERM. */
+const runWithStray = async (name, env, onReady) => {
+  const infoFile = join(base, `${name}-info.json`)
+  const result = await runHeavy(
+    [process.execPath, leaderFile, holderFile, infoFile, strayFile],
+    env,
+    onReady &&
+      ((child) => {
+        waitFor(() => existsSync(infoFile) && existsSync(`${infoFile}.stray`)).then(() => onReady(child))
+      }),
+  )
+  assert.ok(existsSync(`${infoFile}.stray`), 'the stray started')
+  const stray = Number(readFileSync(`${infoFile}.stray`, 'utf8'))
+  started.push(stray)
+  readInfo(infoFile)
+  return { result, stray }
+}
+
+test('the SIGKILL timer of the time limit ends a process of the group that has no mark', async () => {
+  const { result, stray } = await runWithStray('stray-timeout', {})
+  assert.equal(result.code, 124)
+  assert.ok(await waitFor(() => !alive(stray), 3000), 'the stray ended')
+})
+
+test('the SIGKILL timer of a received signal ends a process of the group that has no mark', async () => {
+  const { result, stray } = await runWithStray('stray-signal', { WISHEM_HEAVY_TIMEOUT_MS: '20000' }, (child) =>
+    child.kill('SIGTERM'),
+  )
+  assert.equal(result.code, 143)
+  assert.ok(await waitFor(() => !alive(stray), 3000), 'the stray ended')
+})
+
+test('the sweep of an outer run ends the leftovers of an inner run that cannot sweep', async () => {
+  const infoFile = join(base, 'nested-info.json')
+  const outer = join(base, 'nested-outer.mjs')
+  writeFileSync(
+    outer,
+    `import { spawn } from 'node:child_process'
+import { existsSync } from 'node:fs'
+const inner = spawn(process.execPath, [${JSON.stringify(heavy)}, process.execPath, ${JSON.stringify(leaderFile)}, ${JSON.stringify(holderFile)}, ${JSON.stringify(infoFile)}], { stdio: 'ignore' })
+while (!existsSync(${JSON.stringify(infoFile)})) await new Promise((resolve) => setTimeout(resolve, 20))
+inner.kill('SIGKILL')
+`,
+  )
+  const result = await runHeavy([process.execPath, outer], { WISHEM_HEAVY_TIMEOUT_MS: '20000' })
+  assert.equal(result.code, 0)
+  const { pid, port } = readInfo(infoFile)
+  assert.ok(await waitFor(() => !alive(pid), 3000), 'the holder of the inner run ended')
+  assert.equal(await portOpen(port), false)
 })

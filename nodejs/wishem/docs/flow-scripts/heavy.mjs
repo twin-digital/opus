@@ -1,9 +1,10 @@
 // Usage: node heavy.mjs <command> [<argument>...]
-// Runs a heavy command (lint, type check, test, build) in a free slot. After 140 seconds it sends SIGTERM to the command,
-// and after 10 more seconds SIGKILL. A run that the time limit ends exits 124.
+// Runs a heavy command (lint, type check, test, build) in a free slot. After 140 seconds it sends SIGTERM to the process
+// group of the command, and after 10 more seconds SIGKILL. A run that the time limit ends exits 124.
 // When the command ends, each process that the run started and that is still alive (also a process that left the
-// process group) gets SIGTERM, and SIGKILL after a short wait. Such a process holds a port or the lock of the slot.
-// The run marks its processes with the variable WISHEM_HEAVY_RUN, which a child process inherits.
+// process group) gets SIGTERM, and after the same wait of 10 seconds SIGKILL. Such a process holds a port or the lock.
+// The run adds its ID to the list in the variable WISHEM_HEAVY_RUN, which a child process inherits. A nested run keeps
+// the IDs of the outer runs, so the sweep of an outer run also ends the leftovers of an inner run.
 // The number of slots is in /workspace/.agent/wishem/heavy-slots (default 2, at most 4).
 // Sets TURBO_CONCURRENCY from /workspace/.agent/wishem/turbo-concurrency (default 4, at most 8), if it is not set.
 // Waits at most 15 seconds for a free slot. Exits 75 with no run when each slot stays busy; then try again.
@@ -59,7 +60,9 @@ const log = (slot, waitMs, runMs, exit, slots) => {
 const TIMEOUT_MS = Number.parseInt(process.env.WISHEM_HEAVY_TIMEOUT_MS ?? '', 10) || 140_000
 const KILL_MS = Number.parseInt(process.env.WISHEM_HEAVY_KILL_MS ?? '', 10) || 10_000
 const RUN_ID = randomBytes(8).toString('hex')
-const MARK = `WISHEM_HEAVY_RUN=${RUN_ID}`
+const MARK_NAME = 'WISHEM_HEAVY_RUN'
+const OUTER_IDS = (process.env[MARK_NAME] ?? '').split(',').filter(Boolean)
+const MARK_VALUE = [...OUTER_IDS, RUN_ID].join(',')
 const SIGNALS = { SIGHUP: 1, SIGINT: 2, SIGTERM: 15 }
 
 /** The process IDs of the processes that carry the mark of this run, not this process. */
@@ -69,7 +72,16 @@ const markedProcesses = () => {
     const pid = Number(name)
     if (!Number.isInteger(pid) || pid === process.pid) continue
     try {
-      if (readFileSync(`/proc/${name}/environ`, 'latin1').split('\0').includes(MARK)) found.push(pid)
+      const entry = readFileSync(`/proc/${name}/environ`, 'latin1')
+        .split('\0')
+        .find((item) => item.startsWith(`${MARK_NAME}=`))
+      if (
+        entry
+          ?.slice(MARK_NAME.length + 1)
+          .split(',')
+          .includes(RUN_ID)
+      )
+        found.push(pid)
     } catch {
       // The process ended, or it is not ours.
     }
@@ -87,15 +99,28 @@ const signalAll = (pids, signal) => {
   }
 }
 
-/** Ends each process of the run: SIGTERM, then SIGKILL after the wait. */
-const endLeftovers = async () => {
+/** The process group ID of a process, or undefined when the process ended. */
+const groupOf = (pid) => {
+  try {
+    return Number(
+      readFileSync(`/proc/${pid}/stat`, 'utf8')
+        .replace(/^.*\) /, '')
+        .split(' ')[2],
+    )
+  } catch {
+    return undefined
+  }
+}
+
+/** Ends each process of the run: SIGTERM, then SIGKILL after the wait. Skips the SIGTERM for a group that has it. */
+const endLeftovers = async (groupSignaled, group) => {
   for (const [signal, waitMs] of [
-    ['SIGTERM', Math.min(KILL_MS, 3000)],
-    ['SIGKILL', 3000],
+    ['SIGTERM', KILL_MS],
+    ['SIGKILL', Math.min(KILL_MS, 1000)],
   ]) {
     const pids = markedProcesses()
     if (pids.length === 0) return
-    signalAll(pids, signal)
+    signalAll(signal === 'SIGTERM' && groupSignaled ? pids.filter((pid) => groupOf(pid) !== group) : pids, signal)
     const end = Date.now() + waitMs
     while (Date.now() < end && markedProcesses().length > 0) await delay(50)
   }
@@ -108,7 +133,7 @@ const runInSlot = (slot, env) =>
   new Promise((resolve) => {
     const child = spawn('flock', ['-n', '-E', String(BUSY), slot, ...command], {
       stdio: 'inherit',
-      env: { ...env, WISHEM_HEAVY_RUN: RUN_ID },
+      env: { ...env, [MARK_NAME]: MARK_VALUE },
       detached: true,
     })
     const signalGroup = (signal) => {
@@ -137,8 +162,8 @@ const runInSlot = (slot, env) =>
     })
     const finish = async (code) => {
       clearTimeout(timer)
+      if (code !== BUSY) await endLeftovers(timedOut || received !== undefined, child.pid)
       clearTimeout(killTimer)
-      if (code !== BUSY) await endLeftovers()
       for (const [signal, forward] of forwards) process.off(signal, forward)
       if (timedOut) resolve(124)
       else if (received) resolve(128 + SIGNALS[received])

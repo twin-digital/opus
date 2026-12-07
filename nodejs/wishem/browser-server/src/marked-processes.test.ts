@@ -53,6 +53,15 @@ describe('marked processes', () => {
     expect(findMarkedProcesses(other)).toEqual([unmarked.pid])
   })
 
+  it('matches the whole entry, not a part of it', async () => {
+    const value = randomBytes(6).toString('hex')
+    const marked = await start(`MARKED_TEST_RUN=${value}`, false)
+    expect(findMarkedProcesses(`MARKED_TEST_RUN=${value.slice(0, 8)}`)).toEqual([])
+    expect(findMarkedProcesses(`MARKED_TEST_RUN=${value.slice(4)}`)).toEqual([])
+    expect(findMarkedProcesses(`ARKED_TEST_RUN=${value}`)).toEqual([])
+    expect(findMarkedProcesses(`MARKED_TEST_RUN=${value}`)).toEqual([marked.pid])
+  })
+
   it('ends a process that exits on SIGTERM, with no SIGKILL', async () => {
     const entry = `MARKED_TEST_RUN=${randomBytes(6).toString('hex')}`
     const child = await start(entry, false)
