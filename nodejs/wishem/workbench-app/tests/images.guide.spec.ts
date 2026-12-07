@@ -3,6 +3,7 @@ import { resolve } from 'node:path'
 import { expect, test, type BrowserContext, type Page } from '@playwright/test'
 import { constructInputs, type ConstructEntry, type ConstructList } from '@thrashplay/wishem-construct-manager'
 import { hubInputs, openLink, webSocketChannel, type Port } from '@thrashplay/wishem-hub'
+import { surviveReload } from './survive-reload.js'
 import { ASSETS, H1, H2, LINK, RING, RING2, assetHash, putRing, until as untilIn } from './bytes-support.js'
 
 // Steps 2 to 6 and 8 of "The test guide": the stage draws the image of an asset.
@@ -159,8 +160,8 @@ const expectImage = async (page: Page, hash: string) => {
   await expect
     .poll(
       async () => {
-        const shown = await picture(page)
-        return shown === null ? null : [shown.width, shown.height]
+        const shown = await surviveReload(() => picture(page))
+        return shown == null ? null : [shown.width, shown.height]
       },
       { timeout: WAIT_MS, message: `the image of ${hash} is ${size.join(' by ')}` },
     )

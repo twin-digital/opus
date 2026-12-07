@@ -9,6 +9,8 @@ import type { GodotRun } from './godot.js'
 
 const TEST_MS = 30_000
 const WAIT_MS = 10_000
+// The fake program that ignores SIGTERM ends by itself after 60 s. A stop must end well before.
+const BEFORE_SELF_END_MS = 20_000
 const LINK = 'ws://127.0.0.1:1/link'
 
 const runs: GodotRun[] = []
@@ -117,7 +119,8 @@ describe('startGodot', () => {
 
     expect(lines).toContain('got SIGTERM')
     expect(Date.now() - began).toBeGreaterThanOrEqual(250)
-    expect(Date.now() - began).toBeLessThan(3000)
+    expect(Date.now() - began).toBeLessThan(BEFORE_SELF_END_MS)
+    expect(await run.ended).toBe(1)
   })
 
   it('shows the lines of the standard error of the program', { timeout: TEST_MS }, async () => {
@@ -160,7 +163,8 @@ describe('startGodot', () => {
     await run.stop()
 
     expect(Date.now() - began).toBeGreaterThanOrEqual(4500)
-    expect(Date.now() - began).toBeLessThan(9000)
+    expect(Date.now() - began).toBeLessThan(BEFORE_SELF_END_MS)
+    expect(await run.ended).toBe(1)
   })
 
   it('keeps no timer after it stopped a program that ended at once', { timeout: TEST_MS }, async () => {

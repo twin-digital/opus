@@ -62,7 +62,11 @@ export const ComponentTypeTool = ({ port, input, stage, target, type, selection,
   const definition = model?.definitions.find((candidate) => candidate.id === type)
   const stored = info.stored?.text
 
-  const own = part.wishes.find((entry) => entry.wish === ownWish)
+  const here = (entry: WishEntry): boolean =>
+    entry.place.kind === 'component-type' && entry.place.target === target && entry.place.componentType === type
+  // After the panel opens again, a running wish of this panel is the own wish.
+  const own =
+    part.wishes.find((entry) => entry.wish === ownWish) ?? part.wishes.find((entry) => isRunning(entry) && here(entry))
   const sentInPart = sending !== undefined && part.wishes.some((entry) => entry.wish === sending)
   const inFlight = sending !== undefined && !sentInPart
   const working = inFlight || (own !== undefined && isRunning(own))
@@ -120,8 +124,8 @@ export const ComponentTypeTool = ({ port, input, stage, target, type, selection,
   }
 
   const stop = () => {
-    if (ownWish !== undefined) {
-      void sendInput(input, agentInputs.stop(ownWish))
+    if (own !== undefined) {
+      void sendInput(input, agentInputs.stop(own.wish))
     }
   }
 

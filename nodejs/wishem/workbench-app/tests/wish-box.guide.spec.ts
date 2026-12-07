@@ -2,6 +2,7 @@ import { expect as baseExpect, test, type Page } from '@playwright/test'
 import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { SAMPLE_ENTITY } from '@thrashplay/wishem-sample-product'
+import { surviveReload } from './survive-reload.js'
 
 // Steps 1 to 7 and 9 of "The test guide" of the change 877 (the wish box), and the dock height at 1280 by 720 pixels.
 // The server `--wish-box` runs a scripted adapter. The tests use the page for each action and for each result, and read
@@ -189,11 +190,16 @@ test('steps 1 to 7 and 9: the wish box through the page', async ({ page }) => {
   await expect(lastTurn(page)).toContainText('Undone')
   await expect.poll(() => read(folders.scripts, 'Count.ts'), { timeout: WAIT_MS }).toBe(countFirst)
   const replaced = join(folders.product, '.wishem', 'replaced')
-  await expect.poll(() => existsSync(replaced) && readdirSync(replaced, { recursive: true }).length > 0).toBe(true)
-  const held = readdirSync(replaced, { recursive: true, withFileTypes: true }).filter((entry) => entry.isFile())
-  const copies = held.map((entry) => readFileSync(join(entry.parentPath, entry.name), 'utf8'))
+  // The folder shows before its files do, so the poll reads the copies.
+  const handCopies = () =>
+    existsSync(replaced) ?
+      readdirSync(replaced, { recursive: true, withFileTypes: true })
+        .filter((entry) => entry.isFile())
+        .map((entry) => readFileSync(join(entry.parentPath, entry.name), 'utf8'))
+        .filter((text) => text.startsWith('// hand edit'))
+    : []
   // Of the hand edits, the copies hold edit 2 only: the person overwrote edit 1.
-  expect(copies.filter((text) => text.startsWith('// hand edit'))).toEqual(['// hand edit 2\n'])
+  await expect.poll(handCopies, { timeout: WAIT_MS }).toEqual(['// hand edit 2\n'])
 
   // Step 6: a reply with HTML shows the HTML as text and the Markdown as formatted text.
   const images = await page.locator('img').count()
@@ -226,7 +232,7 @@ test('steps 1 to 7 and 9: the wish box through the page', async ({ page }) => {
   await expect.poll(() => existsSync(assets) && readdirSync(assets).length, { timeout: WAIT_MS }).toBeGreaterThan(0)
   const ring = page.locator(`${STAGE} img`)
   await expect(ring).toBeVisible()
-  await expect.poll(() => ring.evaluate((image: HTMLImageElement) => image.naturalWidth)).toBe(64)
+  await expect.poll(() => surviveReload(() => ring.evaluate((image: HTMLImageElement) => image.naturalWidth))).toBe(64)
   await send(page, 'show html')
   await expect(lastTurn(page)).toContainText(SHOWN)
   await undoLast(page).click()

@@ -259,7 +259,7 @@ When a different hash has the name, the storage subsystem SHALL add `-2`, `-3`, 
 
 ### Requirement: A change of a value writes its asset file
 
-When the hub applies an input after which a `bytes` value of an asset differs from the bytes that were last read from or written to its asset file, the storage subsystem SHALL write the asset file from the hidden store, in one step, in the write job of that input. A rewind SHALL be such an input. In one session, a rewind that restores a removed value SHALL give its file the same name again.
+When the hub applies an input after which a `bytes` value of an asset differs from the bytes that were last read from or written to its asset file, the storage subsystem SHALL write the asset file from the hidden store, with the commit step of the model folder (`wishem/host-nodejs/model-folder`), in the write job of that input. A rewind SHALL be such an input. In one session, a rewind that restores a removed value SHALL give its file the same name again.
 
 #### Scenario: An undo of a new version
 

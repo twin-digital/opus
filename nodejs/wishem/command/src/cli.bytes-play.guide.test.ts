@@ -14,7 +14,7 @@ import {
   HOOK_TIMEOUT_MS,
   RING,
   RING2,
-  alive,
+  untilGone,
   bytesOf,
   connect,
   endRuns,
@@ -95,6 +95,6 @@ describe('the test guide: the command with the bytes of an asset file and a prod
     command.close()
     expect(await stopped(run)).toBe(0)
     expect(run.output()).toContain('wishem: construct play stopped')
-    expect(alive(pid)).toBe(false)
+    await untilGone(pid)
   })
 })

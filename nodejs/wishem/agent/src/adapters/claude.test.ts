@@ -228,17 +228,42 @@ const groupExists = (pgid: number): boolean => {
   }
 }
 
-/**
- * A zombie or an exiting process counts as ended.
- */
-const expectEnded = (pgid: number): void => {
-  expect(groupExists(pgid) ? liveMembers(pgid) : []).toEqual([])
-}
-
 const isAlive = (pid: number): boolean => {
   const stat = procStat(pid)
   return stat !== undefined && !processEnded(stat.text)
 }
+
+const untilTrue = async (done: () => boolean, ms: number, what: string): Promise<void> => {
+  const end = Date.now() + ms
+  while (!done()) {
+    if (Date.now() > end) {
+      throw new Error(`${what} stays after ${String(ms)} ms`)
+    }
+    await new Promise((resolve) => setTimeout(resolve, 20))
+  }
+}
+
+/**
+ * Waits until the process is gone. The test gets no exit event of a process that is not its child, so the wait
+ * polls. It fails after `ms` when the process stays. A zombie counts as gone.
+ */
+const untilGone = (pid: number, ms = WAIT): Promise<void> =>
+  untilTrue(() => !isAlive(pid), ms, `the process ${String(pid)}`)
+
+/**
+ * Waits until no live process is in the group. A zombie or an exiting process counts as ended.
+ */
+const untilGroupGone = (pgid: number, ms = WAIT): Promise<void> =>
+  untilTrue(() => !groupExists(pgid), ms, `the group ${String(pgid)}`)
+
+const untilEnded = (pgid: number, ms = WAIT): Promise<void> =>
+  untilTrue(() => !groupExists(pgid) || liveMembers(pgid).length === 0, ms, `the group ${String(pgid)}`)
+
+describe('untilGone', () => {
+  it('fails when the process stays', async () => {
+    await expect(untilGone(process.pid, 100)).rejects.toThrow('stays after 100 ms')
+  })
+})
 
 describe('createClaudeAdapter: the command', () => {
   it(
@@ -607,9 +632,9 @@ describe('createClaudeAdapter: a stop', () => {
       run.controller.abort()
       expect(await within(run.done, WAIT)).toEqual({ ok: false, stopped: true })
       await within(fifo.ended, WAIT)
-      expect(groupExists(record.pid)).toBe(false)
-      expectEnded(record.pid)
-      expect(isAlive(record.childPid ?? 0)).toBe(false)
+      await untilGroupGone(record.pid)
+      await untilEnded(record.pid)
+      await untilGone(record.childPid ?? 0)
       expect(claudeFolders()).toEqual([])
     },
     TEST_TIMEOUT,
@@ -628,8 +653,8 @@ describe('createClaudeAdapter: a stop', () => {
       run.controller.abort()
       expect(await within(run.done, WAIT)).toEqual({ ok: false, stopped: true })
       await within(fifo.ended, WAIT)
-      expect(groupExists(record.pid)).toBe(false)
-      expect(isAlive(record.childPid ?? 0)).toBe(false)
+      await untilGroupGone(record.pid)
+      await untilGone(record.childPid ?? 0)
     },
     TEST_TIMEOUT,
   )
@@ -649,7 +674,7 @@ describe('createClaudeAdapter: a stop', () => {
       expect(await within(run.done, WAIT)).toEqual({ ok: false, stopped: true })
       await within(fifo.ended, WAIT)
       expect(readFileSync(marker, 'utf8')).toBe('SIGTERM')
-      expect(isAlive(record.childPid ?? 0)).toBe(false)
+      await untilGone(record.childPid ?? 0)
     },
     TEST_TIMEOUT,
   )
@@ -674,8 +699,8 @@ describe('createClaudeAdapter: a stop', () => {
       expect(outcome).toEqual({ ok: true, reply: 'The script Count adds 10 to the count at each tick.' })
       await within(fifo.ended, WAIT)
       const record = run.record()
-      expect(groupExists(record.pid)).toBe(false)
-      expect(isAlive(record.childPid ?? 0)).toBe(false)
+      await untilGroupGone(record.pid)
+      await untilGone(record.childPid ?? 0)
       expect(claudeFolders()).toEqual([])
     },
     TEST_TIMEOUT,
@@ -785,8 +810,8 @@ describe('createClaudeAdapter: the reaper', () => {
       harness.kill('SIGKILL')
       await within(harnessEnded, WAIT)
       await within(fifo.ended, 15_000)
-      expectEnded(pid)
-      expect(isAlive(childPid ?? 0)).toBe(false)
+      await untilEnded(pid)
+      await untilGone(childPid ?? 0)
     },
     TEST_TIMEOUT,
   )

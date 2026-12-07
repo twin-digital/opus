@@ -1613,6 +1613,13 @@ test.describe('tabs specimens', () => {
       expect(await lookOf(real)).toEqual(forced)
     })
 
+    test(`${theme}: a disabled tab shows no hover colour`, async ({ page }) => {
+      const disabled = specimen(page, 'Tabs, disabled tab').getByRole('tab').nth(1)
+      const before = await lookOf(disabled)
+      await disabled.hover({ force: true })
+      expect(await lookOf(disabled)).toEqual(before)
+    })
+
     test(`${theme}: the real focus has the style of the forced focus`, async ({ page }) => {
       const forced = await lookOf(specimen(page, 'Tabs, focus').getByRole('tab').nth(0))
       const real = specimen(page, 'Tabs').getByRole('tab').nth(0)

@@ -77,6 +77,20 @@ const alive = (pid: number): boolean => {
   }
 }
 
+/**
+ * Waits until the process is gone. The test gets no exit event of a process that is not its child, so the wait polls.
+ * Rejects after `ms`.
+ */
+const untilGone = async (pid: number, ms = 4000): Promise<void> => {
+  const end = Date.now() + ms
+  while (alive(pid)) {
+    if (Date.now() > end) {
+      throw new Error(`The process ${String(pid)} was not gone in ${String(ms)} ms.`)
+    }
+    await new Promise<void>((resolve) => setTimeout(resolve, 20))
+  }
+}
+
 const H1 = 'sha256-e10544b438d900eec0fafef3aac64a68857cd189e4ba24d0a84985931bcdd228'
 
 const portOf = (linkUrl: string) => Number(new URL(linkUrl).port)
@@ -317,8 +331,8 @@ describe('the product construct process', () => {
       expect(Object.keys(without.reader.read())).toEqual(['time', 'update', 'store', 'tasks'])
       await withBytes.close()
       await without.close()
-      expect(alive(withBytes.pid)).toBe(false)
-      expect(alive(without.pid)).toBe(false)
+      await untilGone(withBytes.pid)
+      await untilGone(without.pid)
     },
   )
 
@@ -487,6 +501,13 @@ describe('the product construct process', () => {
         },
         { timeout: WAIT_LIMIT_MS },
       )
+      await vi.waitFor(
+        () => {
+          expect(lines.filter((line) => line.includes('failed at the event'))).toHaveLength(1)
+        },
+        { timeout: WAIT_LIMIT_MS },
+      )
+      // A second fault line, if any, comes within a few steps of 50 ms.
       await new Promise((resolve) => setTimeout(resolve, 300))
       expect(lines.filter((line) => line.includes('failed at the event'))).toEqual([
         'the script Counter failed at the event time/advance: boom',
@@ -503,7 +524,7 @@ describe('the product construct process', () => {
           { onProcess: (pid) => pids.push(pid) },
         ),
       ).rejects.toThrow('Counter.ts')
-      expect(alive(pids[0])).toBe(false)
+      await untilGone(pids[0])
     })
 
     it('runs the code of a script in the process of the construct', async () => {
@@ -537,7 +558,7 @@ describe('the product construct process', () => {
         { timeout: 10000 },
       )
       await construct.close()
-      expect(alive(construct.pid)).toBe(false)
+      await untilGone(construct.pid)
     }, 40000)
   })
 
@@ -553,7 +574,7 @@ describe('the product construct process', () => {
     await first
     expect(events).toContain('stopping')
     expect(await canListen(portOf(construct.linkUrl))).toBe(true)
-    expect(alive(construct.pid)).toBe(false)
+    await untilGone(construct.pid)
   })
 
   /** Starts a parent script that launches one product construct, and gives the process IDs and the link URL. */
@@ -589,17 +610,9 @@ setInterval(() => {}, 1000)
     return { parent, ...info }
   }
 
-  const waitDead = (pid: number, timeout: number) =>
-    vi.waitFor(
-      () => {
-        expect(alive(pid)).toBe(false)
-      },
-      { timeout, interval: 50 },
-    )
-
   it(
     'gives stopping to a client and ends each process when the process group gets SIGINT',
-    { timeout: 20000 },
+    { timeout: 40000 },
     async () => {
       await setup()
       const { parent, pid, linkUrl } = await startParent(SAMPLE_SCRIPTS, '', true)
@@ -632,75 +645,74 @@ setInterval(() => {}, 1000)
       await seen('applied', 5000)
       const stopping = seen('stopping', 5000)
       process.kill(-parentPid, 'SIGINT')
-      await waitDead(pid, 5000)
+      await untilGone(pid, 10000)
       await stopping
-      await waitDead(parentPid, 2000)
+      await untilGone(parentPid, 10000)
     },
   )
 
   it(
     'kills a child under the permission model whose event loop is blocked when it fails a ping',
-    { timeout: 10000 },
+    { timeout: 20000 },
     async () => {
       await setup()
       const productScripts = await writeScripts("export default { 'time/advance': () => { for (;;) {} } }\n")
       const { pid } = await startParent(productScripts, 'stepMs: 10, pingMs: 100, answerMs: 500, startMs: 60000', false)
       expect(alive(pid)).toBe(true)
-      await waitDead(pid, 5000)
+      await untilGone(pid, 10000)
     },
   )
 
-  it('leaves no child when the parent gets SIGKILL, and the link refuses a connection', async () => {
-    await setup()
-    const modelFile = join(folder, 'model.json')
-    await writeFile(modelFile, JSON.stringify(model))
-    const script = join(folder, 'parent.mjs')
-    await writeFile(
-      script,
-      `import { readFileSync } from 'node:fs'
+  it(
+    'leaves no child when the parent gets SIGKILL, and the link refuses a connection',
+    { timeout: 30000 },
+    async () => {
+      await setup()
+      const modelFile = join(folder, 'model.json')
+      await writeFile(modelFile, JSON.stringify(model))
+      const script = join(folder, 'parent.mjs')
+      await writeFile(
+        script,
+        `import { readFileSync } from 'node:fs'
 import { childProcessLauncher } from ${JSON.stringify(NODE_ENTRY)}
 const model = JSON.parse(readFileSync(${JSON.stringify(modelFile)}, 'utf8'))
 const construct = await childProcessLauncher({ productScripts: ${JSON.stringify(SAMPLE_SCRIPTS)} })({ id: 'play', model, running: true })
 console.log(JSON.stringify({ pid: construct.pid, linkUrl: construct.linkUrl }))
 setInterval(() => {}, 1000)
 `,
-    )
-    const parent = spawn(process.execPath, [script], { stdio: ['ignore', 'pipe', 'inherit'] })
-    spawned.push(parent)
-    const info = await new Promise<{ pid: number; linkUrl: string }>((resolve, reject) => {
-      let text = ''
-      parent.stdout.on('data', (chunk: Buffer) => {
-        text += chunk.toString()
-        const line = text.split('\n')[0]
-        if (text.includes('\n')) {
-          resolve(JSON.parse(line) as { pid: number; linkUrl: string })
-        }
+      )
+      const parent = spawn(process.execPath, [script], { stdio: ['ignore', 'pipe', 'inherit'] })
+      spawned.push(parent)
+      const info = await new Promise<{ pid: number; linkUrl: string }>((resolve, reject) => {
+        let text = ''
+        parent.stdout.on('data', (chunk: Buffer) => {
+          text += chunk.toString()
+          const line = text.split('\n')[0]
+          if (text.includes('\n')) {
+            resolve(JSON.parse(line) as { pid: number; linkUrl: string })
+          }
+        })
+        parent.once('exit', () => {
+          reject(new Error('The parent script ended.'))
+        })
       })
-      parent.once('exit', () => {
-        reject(new Error('The parent script ended.'))
+      grandchildren.push(info.pid)
+      expect(alive(info.pid)).toBe(true)
+      parent.kill('SIGKILL')
+      await untilGone(info.pid, 10000)
+      const refused = await new Promise<boolean>((resolve) => {
+        const socket = new WebSocket(info.linkUrl)
+        socket.addEventListener('error', () => {
+          resolve(true)
+        })
+        socket.addEventListener('open', () => {
+          socket.close()
+          resolve(false)
+        })
       })
-    })
-    grandchildren.push(info.pid)
-    expect(alive(info.pid)).toBe(true)
-    parent.kill('SIGKILL')
-    await vi.waitFor(
-      () => {
-        expect(alive(info.pid)).toBe(false)
-      },
-      { timeout: 2000, interval: 50 },
-    )
-    const refused = await new Promise<boolean>((resolve) => {
-      const socket = new WebSocket(info.linkUrl)
-      socket.addEventListener('error', () => {
-        resolve(true)
-      })
-      socket.addEventListener('open', () => {
-        socket.close()
-        resolve(false)
-      })
-    })
-    expect(refused).toBe(true)
-  })
+      expect(refused).toBe(true)
+    },
+  )
 })
 
 describe('the output streams of the product construct process', () => {

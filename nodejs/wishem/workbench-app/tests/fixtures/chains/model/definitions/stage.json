@@ -1,0 +1,19 @@
+{
+  "id": "ct_7c2e1a90-4b3d-4e5f-8a6b-1c2d3e4f5a6b",
+  "label": "Stage",
+  "fields": [
+    { "id": "fld_a1000000-0000-4000-8000-000000000001", "label": "service", "type": "string" },
+    { "id": "fld_a1000000-0000-4000-8000-000000000002", "label": "image", "type": "bytes", "accept": ["image/png"] },
+    { "id": "fld_a1000000-0000-4000-8000-000000000003", "label": "round", "type": "number" },
+    { "id": "fld_a1000000-0000-4000-8000-000000000004", "label": "seen", "type": "number" },
+    {
+      "id": "fld_a1000000-0000-4000-8000-000000000005",
+      "label": "next",
+      "type": "component",
+      "requires": [
+        { "name": "image", "type": "bytes", "accept": "image/png" },
+        { "name": "round", "type": "number" }
+      ]
+    }
+  ]
+}

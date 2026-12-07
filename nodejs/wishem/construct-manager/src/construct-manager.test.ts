@@ -518,6 +518,7 @@ describe('attachConstructManager', () => {
     expect(hub.status).toBe('running')
     const result = await tester.submit(setColor('#b91c1c'))
     expect(result.ok).toBe(true)
+    await eventually(() => reports().length >= 1)
     await settle()
     expect(reports()).toHaveLength(1)
   })
@@ -754,6 +755,11 @@ describe('attachConstructManager', () => {
       color.fields = rest
     }
     await tester.submit({ type: 'product/replace-model', payload: { model: edited } })
+    await eventually(() =>
+      construct('play')
+        .hub.record()
+        .some((input) => input.source === CONSTRUCT_MANAGER_ID),
+    )
     await settle()
     const record = construct('play').hub.record()
     const fromManager = record.filter((input) => input.source === CONSTRUCT_MANAGER_ID)
@@ -2199,6 +2205,7 @@ describe('attachConstructManager', () => {
       })
       const from = construct('play').hub.record().length
       await back(1)
+      await eventually(() => construct('play').hub.record().length - from >= 4)
       await settle()
       const types = construct('play')
         .hub.record()

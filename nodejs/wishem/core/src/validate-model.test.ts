@@ -2440,3 +2440,163 @@ describe('validateModel: the time grows with the size of the model', () => {
     })
   })
 })
+
+describe('validateModel: a cycle of component references', () => {
+  const STAGE = 'ct_aaaaaaaa-0000-4000-8000-000000000001'
+  const NEXT = 'fld_aaaaaaaa-0000-4000-8000-000000000002'
+  const SIDE = 'fld_aaaaaaaa-0000-4000-8000-000000000003'
+  const idOf = (name: string): string => `c_cccccccc-0000-4000-8000-${name.padStart(12, '0')}`
+  const entityOf = (index: number): string => `e_eeeeeeee-0000-4000-8000-${String(index).padStart(12, '0')}`
+  const assetOf = (index: number): string => `a_aaaaaaaa-0000-4000-8000-${String(index).padStart(12, '0')}`
+  const stage = {
+    id: STAGE,
+    label: 'Stage',
+    fields: [
+      { id: NEXT, label: 'next', type: 'component' },
+      { id: SIDE, label: 'side', type: 'component' },
+    ],
+  }
+  type Refs = Record<string, Record<string, string>>
+  const stageComponent = (name: string, refs: Refs) => ({
+    id: idOf(name),
+    type: STAGE,
+    fields: Object.fromEntries(Object.entries(refs[name] ?? {}).map(([key, target]) => [key, idOf(target)])),
+  })
+  /** One entity for each name, in the order of the list. `refs` maps a name to its fields. */
+  const modelOf = (names: string[], refs: Refs, assetNames: string[] = []) => ({
+    definitions: [stage],
+    entities: names.map((name, index) => ({ id: entityOf(index + 1), components: [stageComponent(name, refs)] })),
+    assets: assetNames.map((name, index) => ({ id: assetOf(index + 1), components: [stageComponent(name, refs)] })),
+  })
+  const cycleWarnings = (data: unknown, targets?: Model[]) => {
+    const result = validateModel(data, { targets })
+    if (!result.ok) {
+      throw new Error(`expected a correct model: ${JSON.stringify(result.problems)}`)
+    }
+    return result.warnings.filter((warning) => warning.message.includes('make a cycle'))
+  }
+  const text = (...names: string[]): string => names.map(idOf).join(' -> ')
+
+  it('warns for two components that refer to each other', () => {
+    const data = modelOf(['1', '2'], { '1': { [NEXT]: '2' }, '2': { [NEXT]: '1' } })
+    expect(cycleWarnings(data)).toEqual([
+      {
+        severity: 'warning',
+        message: `Entity ${entityOf(1)} has the field "next" of "Stage", which refers to the component "${idOf('2')}", and the component references make a cycle: ${text('1', '2', '1')}`,
+        path: ['entities', 0, 'components', 0, 'fields', NEXT],
+      },
+    ])
+    expect(validateModel(data).ok).toBe(true)
+  })
+
+  it('warns for a component that refers to itself', () => {
+    const list = cycleWarnings(modelOf(['1'], { '1': { [NEXT]: '1' } }))
+    expect(list).toHaveLength(1)
+    expect(list[0]?.message.endsWith(`make a cycle: ${text('1', '1')}`)).toBe(true)
+  })
+
+  it('gives no warning for a chain', () => {
+    expect(cycleWarnings(modelOf(['1', '2', '3'], { '1': { [NEXT]: '2' }, '2': { [NEXT]: '3' } }))).toEqual([])
+  })
+
+  it('warns two times for two cycles', () => {
+    const data = modelOf(['1', '2', '3', '4'], {
+      '1': { [NEXT]: '2' },
+      '2': { [NEXT]: '1' },
+      '3': { [NEXT]: '4' },
+      '4': { [NEXT]: '3' },
+    })
+    expect(cycleWarnings(data).map((warning) => warning.path[1])).toEqual([0, 2])
+  })
+
+  it('warns for a cycle with a component of an asset', () => {
+    const data = modelOf(['1'], { '1': { [NEXT]: '2' }, '2': { [NEXT]: '1' } }, ['2'])
+    const list = cycleWarnings(data)
+    expect(list).toHaveLength(1)
+    expect(list[0]?.path).toEqual(['entities', 0, 'components', 0, 'fields', NEXT])
+    expect(list[0]?.message.endsWith(`make a cycle: ${text('1', '2', '1')}`)).toBe(true)
+  })
+
+  it('warns with the path and the text of an asset when the first component is in an asset', () => {
+    const data = modelOf([], { '1': { [NEXT]: '2' }, '2': { [NEXT]: '1' } }, ['1', '2'])
+    const list = cycleWarnings(data)
+    expect(list[0]?.path).toEqual(['assets', 0, 'components', 0, 'fields', NEXT])
+    expect(list[0]?.message.startsWith(`Asset ${assetOf(1)} has the field "next"`)).toBe(true)
+  })
+
+  it('gives the shortest cycle for a group of three with a shortcut, from the first component', () => {
+    const data = modelOf(['1', '2', '3'], {
+      '1': { [NEXT]: '2' },
+      '2': { [NEXT]: '3', [SIDE]: '1' },
+      '3': { [NEXT]: '1' },
+    })
+    const list = cycleWarnings(data)
+    expect(list).toHaveLength(1)
+    expect(list[0]?.message.endsWith(`make a cycle: ${text('1', '2', '1')}`)).toBe(true)
+  })
+
+  it('names the first field whose target is in the group', () => {
+    const data = modelOf(['1', '2', '3'], {
+      '1': { [NEXT]: '3', [SIDE]: '2' },
+      '2': { [NEXT]: '1' },
+      '3': {},
+    })
+    const list = cycleWarnings(data)
+    expect(list[0]?.path).toEqual(['entities', 0, 'components', 0, 'fields', SIDE])
+    expect(list[0]?.message).toContain('the field "side"')
+  })
+
+  it('makes no edge for a reference to a component that does not exist', () => {
+    const data = modelOf(['1', '2'], { '1': { [NEXT]: '9' }, '2': { [NEXT]: '1' } })
+    expect(cycleWarnings(data)).toEqual([])
+  })
+
+  it('makes no edge for a reference to a model of the targets', () => {
+    const product = validateModel(modelOf(['7'], { '7': { [NEXT]: '1' } }))
+    if (!product.ok) {
+      throw new Error('the product is not correct')
+    }
+    expect(cycleWarnings(modelOf(['1'], { '1': { [NEXT]: '7' } }), [product.model])).toEqual([])
+  })
+
+  it('gives the cycle warnings after the reference warnings and before the label warnings', () => {
+    const data = modelOf(['1', '2'], { '1': { [NEXT]: '2', [SIDE]: '9' }, '2': { [NEXT]: '1' } })
+    const result = validateModel({ ...data, definitions: [stage, { ...stage, id: CT3 }] })
+    if (!result.ok) {
+      throw new Error('expected a correct model')
+    }
+    expect(
+      result.warnings.map((warning) => (warning.message.includes('make a cycle') ? 'cycle' : warning.path[0])),
+    ).toEqual(['entities', 'cycle', 'definitions'])
+  })
+
+  describe('a large model', () => {
+    const ring = (size: number, close = true) => {
+      const names = Array.from({ length: size }, (_, index) => String(index + 1))
+      const refs: Refs = {}
+      names.forEach((name, index) => {
+        refs[name] = index + 1 < size || close ? { [NEXT]: names[(index + 1) % size] } : {}
+      })
+      return modelOf(names, refs)
+    }
+    const time = (data: unknown) => {
+      const start = performance.now()
+      const warnings = cycleWarnings(data)
+      return { ms: performance.now() - start, warnings }
+    }
+
+    it('gives one warning for a ring of 5000 and one for a ring of 20000, in linear time', () => {
+      const small = time(ring(5000))
+      const large = time(ring(20000))
+      expect(small.warnings).toHaveLength(1)
+      expect(large.warnings).toHaveLength(1)
+      expect(large.warnings[0]?.message.endsWith(`-> ... (20000 components) -> ${idOf('1')}`)).toBe(true)
+      expect(large.ms).toBeLessThan(2000)
+      expect(large.ms).toBeLessThanOrEqual(12 * Math.max(small.ms, 50))
+    }, 120000)
+
+    it('gives no cycle warning for a chain of 20000', () => {
+      expect(time(ring(20000, false)).warnings).toEqual([])
+    }, 120000)
+  })
+})

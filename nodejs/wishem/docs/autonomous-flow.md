@@ -84,7 +84,7 @@ Lint, type checks, tests, and builds use much memory. They can stop the containe
   node nodejs/wishem/docs/flow-scripts/heavy.mjs <command>
   ```
 
-  The script takes the lock of a free slot and runs `timeout 140 <command>`. It holds one lock only. The system releases a lock when the command ends or its agent stops.
+  The script takes the lock of a free slot and runs `<command>` with a time limit of 140 seconds. It holds one lock only. The system releases a lock when the command ends or its agent stops. When the command ends, the script ends each process that the run started and that stays (SIGTERM, then SIGKILL after 10 seconds).
 
 - If `heavy.mjs` gives exit code 75 (each slot is busy), try the same command again, at most 40 times. Each other exit code is the exit code of the command. On exit code 124, or when you get no slot in 40 tries, stop and report the output of `lslocks`.
 - Each command, with its wait for the lock, ends in less than 150 seconds. Divide a longer job into parts, for example one package for each command.

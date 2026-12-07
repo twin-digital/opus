@@ -3,6 +3,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 
 import { readCodeFileSync } from './code-folders.js'
+import { contentHash } from './content-hash.js'
 
 /**
  * `start`: before the first change. `moved`: after the moved file exists. A replace gives it as a second name or a copy
@@ -96,17 +97,39 @@ export const putBack = (
 }
 
 /**
+ * Reads the file as the compare sees it: the content hash of a regular file, or `undefined` for another kind of file.
+ */
+const hashFileSync = (file: string): string | undefined => {
+  try {
+    if (lookup(file)?.isFile() !== true) {
+      return undefined
+    }
+    return contentHash(fs.readFileSync(file))
+  } catch {
+    return undefined
+  }
+}
+
+/**
  * Prepares one write or removal of a file. `text`: `null` removes the file. `expected`: `S`, the text of the last sync.
- * `commit` is synchronous.
+ * `hashed`: the compare uses the content hash of the bytes, and `expected` is that hash. `commit` is synchronous.
  */
 export const prepareChange = async (change: {
   target: string
-  text: string | null
+  text: string | Uint8Array | null
   expected: string | undefined
+  hashed?: boolean
   hardLinks: boolean
   onStep?: OnCommitStep
 }): Promise<PreparedChange> => {
-  const { target, text, expected, hardLinks, onStep } = change
+  const { target, text, expected, hardLinks, onStep, hashed = false } = change
+  const fingerprint = (file: string): string | undefined => {
+    if (hashed) {
+      return hashFileSync(file)
+    }
+    const read = readCodeFileSync(file)
+    return read.kind === 'text' ? read.text : undefined
+  }
   const folder = path.dirname(target)
   const name = path.basename(target)
   const hex = freeHex(folder, name)
@@ -176,8 +199,7 @@ export const prepareChange = async (change: {
       const second = identity(target)
       return second !== undefined && first?.dev === second.dev && first.ino === second.ino
     }
-    const now = readCodeFileSync(target)
-    return now.kind === 'text' ? now.text === text : text === undefined
+    return fingerprint(target) === text
   }
 
   // Ends with `edit`. The replaced copy is kept when a person changed the path after the link.
@@ -205,9 +227,8 @@ export const prepareChange = async (change: {
     }
     const linked = identity(old)
     step('moved')
-    const current = readCodeFileSync(old)
+    const text = fingerprint(old)
     step('compared')
-    const text = current.kind === 'text' ? current.text : undefined
     if (text !== expected || !unchanged(linked, text)) {
       return edit(linked, text)
     }
@@ -243,9 +264,9 @@ export const prepareChange = async (change: {
       return codeOf(error) === 'ENOENT' ? { result: 'edit' } : { result: 'failed', error: toError(error) }
     }
     step('moved')
-    const current = readCodeFileSync(old)
+    const current = fingerprint(old)
     step('compared')
-    if (current.kind !== 'text' || current.text !== expected) {
+    if (current === undefined || current !== expected) {
       return back('edit')
     }
     step('placed')

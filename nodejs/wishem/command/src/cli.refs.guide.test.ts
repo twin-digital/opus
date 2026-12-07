@@ -5,6 +5,7 @@ import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { hubInputs, openLink, webSocketChannel, type Port } from '@thrashplay/wishem-hub'
+import { untilGone } from './test/bytes-guide.js'
 
 const packageRoot = path.resolve(import.meta.dirname, '..')
 const cli = path.join(packageRoot, 'dist', 'cli.js')
@@ -60,20 +61,6 @@ const within = async <T>(name: string, promise: Promise<T>, ms = STEP_LIMIT): Pr
     return await Promise.race([promise, limit])
   } finally {
     clearTimeout(timer)
-  }
-}
-
-/** True when the process exists and is not a zombie. */
-const alive = (pid: number) => {
-  try {
-    process.kill(pid, 0)
-  } catch {
-    return false
-  }
-  try {
-    return !/^\d+ \(.*\) Z /.test(readFileSync(`/proc/${String(pid)}/stat`, 'utf8'))
-  } catch {
-    return false
   }
 }
 
@@ -165,7 +152,7 @@ describe('the test guide: a component field in the command', () => {
       pids.push(run.child.pid ?? 0)
     }
     for (const pid of pids) {
-      expect(alive(pid)).toBe(false)
+      await untilGone(pid)
     }
     rmSync(folder, { recursive: true, force: true })
   })
