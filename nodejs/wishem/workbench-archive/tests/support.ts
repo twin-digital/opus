@@ -341,6 +341,12 @@ export interface Installed {
 export const WRITE_MS = 270_000
 
 /**
+ * The limit of one run of `scripts/release-assets.ts` that reaches the writer: one write, plus 45 s for
+ * the rest of the script (up to 13.2 s on CI).
+ */
+export const RELEASE_ASSETS_MS = WRITE_MS + 45_000
+
+/**
  * Runs `scripts/write-archive.ts` with `args`. The test shows the time of the writer as a diagnostic line,
  * also when the writer fails or reaches the limit.
  */

@@ -1,9 +1,23 @@
 /// <reference types="node" />
 import { registerHooks } from 'node:module'
-import { dirname } from 'node:path'
+import { basename, dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 let registered = false
+
+type OnRead = (file: string, content: string | Uint8Array) => void
+
+/** The listener of each load, by the query of its addresses. */
+const listeners = new Map<string, OnRead>()
+
+/** Gives `onRead` the content of each file that the load of `token` reads, until the call of the result. */
+export const onLoadRead = (token: number, onRead: OnRead): (() => void) => {
+  const query = `?load=${String(token)}`
+  listeners.set(query, onRead)
+  return () => {
+    listeners.delete(query)
+  }
+}
 
 const folderOf = (url: string): string | undefined => {
   try {
@@ -16,6 +30,7 @@ const folderOf = (url: string): string | undefined => {
 /**
  * Registers, once for the process, a resolve hook that gives a file in the folder of its parent the query `load`
  * of the parent. Thus the helper files of a code file that a load imports are new modules for that load.
+ * Its load hook serves `onLoadRead`.
  */
 export const registerVersionHook = (): void => {
   if (registered) {
@@ -34,6 +49,17 @@ export const registerVersionHook = (): void => {
         return resolved
       }
       return { ...resolved, url: `${resolved.url}${query}` }
+    },
+    load: (url, context, next) => {
+      const loaded = next(url, context)
+      const query = url.indexOf('?')
+      const onRead = query === -1 ? undefined : listeners.get(url.slice(query))
+      const { source } = loaded
+      if (onRead !== undefined && source != null && url.startsWith('file:')) {
+        const content = typeof source === 'string' || ArrayBuffer.isView(source) ? source : new Uint8Array(source)
+        onRead(basename(fileURLToPath(url)), content as string | Uint8Array)
+      }
+      return loaded
     },
   })
 }

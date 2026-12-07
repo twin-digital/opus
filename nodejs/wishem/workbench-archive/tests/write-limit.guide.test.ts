@@ -23,3 +23,14 @@ await test('no test file sets its own writer limit', async () => {
   }
   assert.deepEqual(own, [])
 })
+
+// The longest run of release-assets on CI without a busy disk.
+const CI_RELEASE_ASSETS_MS = 13_200
+
+await test('the release-assets limit covers one write and 3 times a run of the script', () => {
+  const { WRITE_MS, RELEASE_ASSETS_MS } = support as { WRITE_MS: number; RELEASE_ASSETS_MS?: number }
+  assert.ok(
+    RELEASE_ASSETS_MS !== undefined && RELEASE_ASSETS_MS >= WRITE_MS + 3 * CI_RELEASE_ASSETS_MS,
+    `RELEASE_ASSETS_MS is ${String(RELEASE_ASSETS_MS)}`,
+  )
+})

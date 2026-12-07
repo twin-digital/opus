@@ -22,7 +22,7 @@ The command `wishem build --product <folder> --out <folder>` SHALL read and chec
 
 ### Requirement: The product build holds the parts of a product
 
-The product build SHALL hold `run.mjs` (the product process), `construct.mjs` (the construct process, with the hub, the subsystems, the clock, and the scripts), `model/` (a copy of the model folder of the product with no `.wishem/` folder), `product.json` (the name and the step of the clock), `README.txt` (how to run it), `NOTICE.txt`, and `THIRD-PARTY-NOTICES.txt`. With `--product-views`, it SHALL hold `page/`. With `--godot-views`, it SHALL hold `godot/product.pck`.
+The product build SHALL hold `run.mjs` (the product process), `construct.mjs` (the construct process, with the hub, the subsystems, the clock, and the scripts), `model/` (a copy of the model folder of the product with no `.wishem/` folder and no `bytes/` folder), `product.json` (the name and the step of the clock), `README.txt` (how to run it), `NOTICE.txt`, and `THIRD-PARTY-NOTICES.txt`. With `--product-views`, it SHALL hold `page/`. With `--godot-views`, it SHALL hold `godot/product.pck`.
 
 #### Scenario: A build with a page
 
@@ -228,7 +228,7 @@ The `wishem build` of an installed workbench SHALL build a product of a project 
 
 ### Requirement: A product build holds the entries of its hashes
 
-When the model has a `bytes` value or an `image-list` item, the product build SHALL hold `bytes.json`, with the entry of each hash of the model that has bytes, the image of each item included, and no other entry. The bundles of `run.mjs` and `construct.mjs` SHALL hold no module of `image-size`. An asset file that differs from `state.json` or that does not exist SHALL stop the build with a problem that names the file.
+When one or more hashes of the model have bytes, the product build SHALL hold `bytes.json`, with the entry of each hash of the model that has bytes, the image of each item included, and no other entry. The bundles of `run.mjs` and `construct.mjs` SHALL hold no module of `image-size`. An asset file that differs from `state.json` or that does not exist SHALL stop the build with a problem that names the file.
 
 #### Scenario: A product with an asset
 
@@ -237,7 +237,7 @@ When the model has a `bytes` value or an `image-list` item, the product build SH
 
 #### Scenario: A hash with no bytes
 
-- **WHEN** the designer builds a product folder whose `state.json` names a hash that no file of `assets/` and no file of `.wishem/blobs/` holds
+- **WHEN** the designer builds a product folder whose `state.json` names a hash that no file of `assets/`, no file of `bytes/`, and no file of `.wishem/blobs/` holds
 - **THEN** the command prints the problem that names the asset, the component, the field, and the hash, writes no build, and ends with exit code 1
 
 #### Scenario: An asset file that changed while no construct ran
@@ -252,7 +252,7 @@ When the model has a `bytes` value or an `image-list` item, the product build SH
 
 #### Scenario: An item image with no bytes
 
-- **WHEN** the designer builds a product folder whose `state.json` has an item image that no file of `assets/` and no file of `.wishem/blobs/` holds
+- **WHEN** the designer builds a product folder whose `state.json` has an item image that no file of `assets/`, no file of `bytes/`, and no file of `.wishem/blobs/` holds
 - **THEN** the command prints the warning line that names the entity, the component, the field, the index, and the hash, writes the build, and `bytes.json` holds no entry for that hash
 
 ### Requirement: A product build holds the bytes of each of its hashes
@@ -497,3 +497,17 @@ When the load check does not end with `loaded` in 20 seconds (only a test sets a
 
 - **WHEN** a test preload holds `construct.mjs --check` before it loads the scripts, and the limit is 2 seconds
 - **THEN** the terminal shows the line of the limit, the command ends with exit code 1, and no process of the check stays; the reaper ends up to about 500 ms later, so the test waits for its end (at least 1500 ms) before it checks the processes
+
+### Requirement: A product build takes bytes from the byte files
+
+For each hash of `bytes.json` that no asset file of `model/assets/` holds, the build SHALL take the bytes of `bytes/<hash>` from a byte file of the product, or else from its hidden store. The copy `model/` SHALL hold no `bytes/`. A byte file whose bytes do not agree with its name SHALL NOT be used.
+
+#### Scenario: A clone with byte files
+
+- **WHEN** an entity of the product has a `bytes` value with `H2` and an `image-list` value with the image `H3`, the product folder holds `bytes/<H2>.png` and `bytes/<H3>.png`, it has no `.wishem/`, the designer builds it, and an end user runs `node run.mjs --port 0` in the build
+- **THEN** the build holds `bytes/<H2>` and `bytes/<H3>` with their bytes, `model/` holds no `bytes/`, `bytes.json` holds the entries of `H2` and `H3`, and `GET /bytes/<H3>` at the address of the product gives the bytes of `H3`
+
+#### Scenario: A byte file with wrong bytes
+
+- **WHEN** an entity of the product has a `bytes` value with `H2`, `bytes/<H2>.png` holds other bytes, and the product folder has no `.wishem/`
+- **THEN** the command prints the problem that names `H2`, writes no build, and ends with exit code 1

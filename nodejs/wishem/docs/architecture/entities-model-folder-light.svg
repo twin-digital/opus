@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 792" width="960" height="792" role="img" aria-labelledby="title desc">
 <title id="title">Entity diagram: the model folder</title>
-<desc id="desc">The model folder has eight entities. A component type has zero or more fields. An entity or an asset has zero or more components in a list, and each component has one component type. A component has zero or more field values, and each field value has one field. A field value of the type reference or reference-list refers to zero or more entities. A field value of the type asset, asset-list, or image-list uses zero or more assets. The candidate of an item of an image-list value is one use. A field value of the type component names zero or one component. An asset file holds the bytes of one or more field values, and each field value has zero or one asset file. A replaced file has the primary key path, which is the path under .wishem/replaced/, and has no relationship. No program reads or removes it.</desc>
+<desc id="desc">The model folder has nine entities. A component type has zero or more fields. An entity or an asset has zero or more components in a list, and each component has one component type. A component has zero or more field values, and each field value has one field. A field value of the type reference or reference-list refers to zero or more entities. A field value of the type asset, asset-list, or image-list uses zero or more assets. The candidate of an item of an image-list value is one use. A field value of the type component names zero or one component. An asset file holds the bytes of one or more field values, and each field value has zero or one asset file. A byte file holds the bytes of one or more field values that have no asset file, and each of these field values has zero or one byte file. A replaced file has the primary key path, which is the path under .wishem/replaced/, and has no relationship. No program reads or removes it.</desc>
 <defs><filter id="shadow" x="-10%" y="-10%" width="120%" height="130%"><feDropShadow dx="0" dy="1" stdDeviation="2" flood-color="#17172a" flood-opacity="0.12"/></filter></defs>
 <rect width="960" height="792" fill="#f7f7fa"/>
 <text x="24" y="36" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif" font-weight="600" font-size="18" fill="#1c1c2e" text-anchor="start">Entity diagram: the model folder</text>
@@ -39,13 +39,18 @@
 <path d="M48 508 h290" stroke="#c4c4cf"/>
 <text x="60" y="524" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif" font-weight="600" font-size="12" fill="#3f5682" text-anchor="start">PK</text>
 <text x="112" y="524" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif" font-weight="400" font-size="12" fill="#1c1c2e" text-anchor="start">id</text>
-<rect x="542" y="472" width="200" height="84" rx="12" fill="#ffffff" stroke="#c4c4cf" filter="url(#shadow)"/>
+<rect x="542" y="472" width="150" height="84" rx="12" fill="#ffffff" stroke="#c4c4cf" filter="url(#shadow)"/>
 <text x="554" y="496" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif" font-weight="600" font-size="15" fill="#1c1c2e" text-anchor="start">AssetFile</text>
-<path d="M542 508 h200" stroke="#c4c4cf"/>
+<path d="M542 508 h150" stroke="#c4c4cf"/>
 <text x="554" y="524" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif" font-weight="600" font-size="12" fill="#3f5682" text-anchor="start">PK</text>
 <text x="606" y="524" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif" font-weight="400" font-size="12" fill="#1c1c2e" text-anchor="start">path</text>
 <text x="554" y="544" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif" font-weight="600" font-size="12" fill="#3f5682" text-anchor="start">FK</text>
 <text x="606" y="544" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif" font-weight="400" font-size="12" fill="#1c1c2e" text-anchor="start">hash</text>
+<rect x="770" y="472" width="142" height="64" rx="12" fill="#ffffff" stroke="#c4c4cf" filter="url(#shadow)"/>
+<text x="782" y="496" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif" font-weight="600" font-size="15" fill="#1c1c2e" text-anchor="start">ByteFile</text>
+<path d="M770 508 h142" stroke="#c4c4cf"/>
+<text x="782" y="524" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif" font-weight="600" font-size="12" fill="#3f5682" text-anchor="start">PK</text>
+<text x="834" y="524" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif" font-weight="400" font-size="12" fill="#1c1c2e" text-anchor="start">hash</text>
 <rect x="542" y="612" width="290" height="64" rx="12" fill="#ffffff" stroke="#c4c4cf" filter="url(#shadow)"/>
 <text x="554" y="636" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif" font-weight="600" font-size="15" fill="#1c1c2e" text-anchor="start">Asset</text>
 <path d="M542 648 h290" stroke="#c4c4cf"/>
@@ -96,19 +101,25 @@
 <circle cx="356.31" cy="491.8" r="4.5" fill="#f7f7fa" stroke="#85859a" stroke-width="2" stroke-linecap="round"/>
 <rect x="483.6" y="366" width="86.8" height="24" rx="12" fill="#ffffff" stroke="#85859a"/>
 <text x="527" y="382.5" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif" font-weight="500" font-size="12" fill="#5b5b70" text-anchor="middle">Refers to</text>
-<path d="M790 336 L790 612" fill="none" stroke="#85859a" stroke-width="2"/>
-<path d="M790 350 L797 336 M790 350 L790 336 M790 350 L783 336" fill="none" stroke="#85859a" stroke-width="2" stroke-linecap="round"/>
-<circle cx="790" cy="358" r="4.5" fill="#f7f7fa" stroke="#85859a" stroke-width="2" stroke-linecap="round"/>
-<path d="M790 598 L783 612 M790 598 L790 612 M790 598 L797 612" fill="none" stroke="#85859a" stroke-width="2" stroke-linecap="round"/>
-<circle cx="790" cy="590" r="4.5" fill="#f7f7fa" stroke="#85859a" stroke-width="2" stroke-linecap="round"/>
-<rect x="764.6" y="458" width="50.8" height="24" rx="12" fill="#ffffff" stroke="#85859a"/>
-<text x="790" y="474.5" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif" font-weight="500" font-size="12" fill="#5b5b70" text-anchor="middle">Uses</text>
-<path d="M690 336 L690 472" fill="none" stroke="#85859a" stroke-width="2"/>
-<path d="M690 350 L697 336 M690 350 L690 336 M690 350 L683 336 M697 354 L683 354" fill="none" stroke="#85859a" stroke-width="2" stroke-linecap="round"/>
-<path d="M683 462 L697 462" fill="none" stroke="#85859a" stroke-width="2" stroke-linecap="round"/>
-<circle cx="690" cy="452" r="4.5" fill="#f7f7fa" stroke="#85859a" stroke-width="2" stroke-linecap="round"/>
-<rect x="614.2" y="392" width="151.6" height="24" rx="12" fill="#ffffff" stroke="#85859a"/>
-<text x="690" y="408.5" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif" font-weight="500" font-size="12" fill="#5b5b70" text-anchor="middle">Holds the bytes of</text>
+<path d="M735 336 L735 612" fill="none" stroke="#85859a" stroke-width="2"/>
+<path d="M735 350 L742 336 M735 350 L735 336 M735 350 L728 336" fill="none" stroke="#85859a" stroke-width="2" stroke-linecap="round"/>
+<circle cx="735" cy="358" r="4.5" fill="#f7f7fa" stroke="#85859a" stroke-width="2" stroke-linecap="round"/>
+<path d="M735 598 L728 612 M735 598 L735 612 M735 598 L742 612" fill="none" stroke="#85859a" stroke-width="2" stroke-linecap="round"/>
+<circle cx="735" cy="590" r="4.5" fill="#f7f7fa" stroke="#85859a" stroke-width="2" stroke-linecap="round"/>
+<rect x="709.6" y="458" width="50.8" height="24" rx="12" fill="#ffffff" stroke="#85859a"/>
+<text x="735" y="474.5" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif" font-weight="500" font-size="12" fill="#5b5b70" text-anchor="middle">Uses</text>
+<path d="M617 336 L617 472" fill="none" stroke="#85859a" stroke-width="2"/>
+<path d="M617 350 L624 336 M617 350 L617 336 M617 350 L610 336 M624 354 L610 354" fill="none" stroke="#85859a" stroke-width="2" stroke-linecap="round"/>
+<path d="M610 462 L624 462" fill="none" stroke="#85859a" stroke-width="2" stroke-linecap="round"/>
+<circle cx="617" cy="452" r="4.5" fill="#f7f7fa" stroke="#85859a" stroke-width="2" stroke-linecap="round"/>
+<rect x="541.2" y="392" width="151.6" height="24" rx="12" fill="#ffffff" stroke="#85859a"/>
+<text x="617" y="408.5" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif" font-weight="500" font-size="12" fill="#5b5b70" text-anchor="middle">Holds the bytes of</text>
+<path d="M815 336 L815 472" fill="none" stroke="#85859a" stroke-width="2"/>
+<path d="M815 350 L822 336 M815 350 L815 336 M815 350 L808 336 M822 354 L808 354" fill="none" stroke="#85859a" stroke-width="2" stroke-linecap="round"/>
+<path d="M808 462 L822 462" fill="none" stroke="#85859a" stroke-width="2" stroke-linecap="round"/>
+<circle cx="815" cy="452" r="4.5" fill="#f7f7fa" stroke="#85859a" stroke-width="2" stroke-linecap="round"/>
+<rect x="739.2" y="392" width="151.6" height="24" rx="12" fill="#ffffff" stroke="#85859a"/>
+<text x="815" y="408.5" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif" font-weight="500" font-size="12" fill="#5b5b70" text-anchor="middle">Holds the bytes of</text>
 <rect x="24" y="724" width="912" height="44" rx="12" fill="#ffffff" stroke="#c4c4cf"/>
 <text x="40" y="750.5" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif" font-weight="600" font-size="12" fill="#3f5682" text-anchor="start">Legend</text>
 <rect x="100.64" y="738" width="26" height="16" rx="5" fill="#ffffff" stroke="#c4c4cf"/>

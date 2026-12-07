@@ -181,7 +181,7 @@ When the hub applies an input after which the entities of the store differ from 
 
 ### Requirement: A write loses no save of a person
 
-The storage subsystem SHALL write or remove `state.json` and each definition file, and SHALL write `asset-files.json` and each asset file, only when the file holds the text or the bytes that the storage subsystem last read from or wrote to it. Otherwise it SHALL leave the file, print one line, and read the model folder again, so that the saved version becomes an input.
+The storage subsystem SHALL write or remove `state.json` and each definition file, and SHALL write `asset-files.json` and each asset file, only when the file holds the text or the bytes that the storage subsystem last read from or wrote to it. Otherwise it SHALL leave the file, print one line, and read the model folder again, so that the saved version becomes an input. The storage subsystem SHALL write and remove a byte file with no such check (`wishem/host-nodejs/byte-storage`).
 
 #### Scenario: A save between the plan and the write of state.json
 
@@ -202,6 +202,11 @@ The storage subsystem SHALL write or remove `state.json` and each definition fil
 
 - **WHEN** a person saves an asset file after the storage subsystem plans its write and before the write replaces the file
 - **THEN** the file holds the version of the person, the storage subsystem reads the file again, and the store holds the bytes of the person; later write jobs go on
+
+#### Scenario: A byte file
+
+- **WHEN** the storage subsystem writes or removes a byte file (`wishem/host-nodejs/byte-storage`)
+- **THEN** it does not compare the file with the bytes that it last read from or wrote to it, and it keeps no copy in `.wishem/replaced/`
 
 ### Requirement: A write waits for a file that is not valid
 
@@ -565,12 +570,12 @@ The storage subsystem SHALL take the test option `onIdle`, and SHALL call it eac
 
 ### Requirement: The asset files and the hidden store are not model data
 
-A model folder MAY hold the folder `assets`, with the asset files, the file `asset-files.json`, the map of the asset files, and the folder `.wishem`, with the hidden store (a cache, `wishem/host-nodejs/byte-storage`) and the replaced files of the code storages (no cache, `wishem/host-nodejs/code-storage`). The model data SHALL come only from `definitions` and `state.json`.
+A model folder MAY hold the folder `assets`, with the asset files, the file `asset-files.json`, the map of the asset files, the folder `bytes`, with the byte files and the file `.gitattributes` (`wishem/host-nodejs/byte-storage`), and the folder `.wishem`, with the hidden store (a cache, `wishem/host-nodejs/byte-storage`) and the replaced files of the code storages (no cache, `wishem/host-nodejs/code-storage`). The model data SHALL come only from `definitions` and `state.json`.
 
 #### Scenario: A folder with asset files
 
-- **WHEN** a model folder holds `assets/iron-ring.png`, `asset-files.json`, `.wishem/blobs/<hash>`, and `.wishem/replaced/<time>/scripts/Color.ts`
-- **THEN** the model data is the model data of `definitions` and `state.json`, and `readModelFolder` gives no problem for the two folders and the map
+- **WHEN** a model folder holds `assets/iron-ring.png`, `asset-files.json`, `bytes/<hash>.png`, `.wishem/blobs/<hash>`, and `.wishem/replaced/<time>/scripts/Color.ts`
+- **THEN** the model data is the model data of `definitions` and `state.json`, and `readModelFolder` gives no problem for the three folders and the map
 
 ### Requirement: The warnings of the workbench model use the product model
 

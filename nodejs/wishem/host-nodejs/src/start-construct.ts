@@ -121,13 +121,19 @@ const bytesSource = (hub: Hub, partId: string, stored: StoredBytes): BytesSource
 /** The path of an asset file for a line: absolute for a product, else relative to the model folder. */
 const displayPath = (folder: string, file: string, absolute: boolean) => (absolute ? path.resolve(folder, file) : file)
 
-/** Writes to the hidden store the bytes of each asset file that is the file of a value, and that it does not have. */
+/** Writes to the hidden store the bytes of each asset file and of each byte file that it does not have. */
 const keepFiles = async (folder: string, bytes: ModelBytes) => {
   const hidden = createByteStore({ folder })
   for (const [file, hash] of bytes.files) {
     if (bytes.edits.some((edit) => edit.path === file)) {
       continue
     }
+    const data = new Uint8Array(await readFile(path.join(folder, file)))
+    if (contentHash(data) === hash) {
+      await hidden.write(data)
+    }
+  }
+  for (const [file, hash] of bytes.byteFiles) {
     const data = new Uint8Array(await readFile(path.join(folder, file)))
     if (contentHash(data) === hash) {
       await hidden.write(data)
