@@ -1363,7 +1363,7 @@ describe('writeScript with sidecar.secrets', () => {
   )
 
   it(
-    'keeps the secrets of the state, also after a hand edit, with no secrets in the argument',
+    'keeps the secrets of the state with no secrets in the argument',
     async () => {
       const r = await rig({ productFiles: stateFiles(['fake-image', 'retro-diffusion']) })
       const result = await writeScript(r.context, { ...call(), code: FETCHER_TWO })
@@ -1374,20 +1374,62 @@ describe('writeScript with sidecar.secrets', () => {
   )
 
   it(
-    'gives unchanged for the same secrets as the state',
+    'keeps a third secret that a hand edit added before props, with no secrets in the argument',
     async () => {
-      const r = await rig()
-      expect((await writeScript(r.context, call(['fake-image']))).ok).toBe(true)
-      const { props } = writtenSidecar(r) as { props: Record<string, string> }
-      const again = await writeScript(r.context, {
-        ...call(),
-        sidecar: { componentType: SPRITE, props, secrets: ['fake-image'] },
+      const handEdit = JSON.stringify({
+        secrets: ['fake-image', 'retro-diffusion', 'hand-added'],
+        componentType: SPRITE,
+        props: { image: IMAGE_FIELD },
       })
-      expect(again).toMatchObject({ ok: true, value: { unchanged: true } })
-      expect(r.hub.record()).toHaveLength(1)
+      const r = await rig({
+        productFiles: { 'scripts/Fetcher.script.json': handEdit, 'scripts/Fetcher.ts': FETCHER },
+      })
+      const result = await writeScript(r.context, { ...call(), code: FETCHER_TWO })
+      expect(result.ok).toBe(true)
+      expect(writtenSidecar(r).secrets).toEqual(['fake-image', 'retro-diffusion', 'hand-added'])
     },
     TEST_TIMEOUT,
   )
+
+  describe('against a state text that the tool did not write', () => {
+    const handState = JSON.stringify({
+      componentType: SPRITE,
+      props: { image: IMAGE_FIELD },
+      secrets: ['fake-image'],
+      wish: { text: 'Fetch an image.', by: 'agent' },
+      wishCode: wishCodeMark('Fetch an image.', FETCHER),
+    })
+    const files = { 'scripts/Fetcher.script.json': handState, 'scripts/Fetcher.ts': FETCHER }
+    const sidecarOf = (secrets: string[]) => ({
+      componentType: SPRITE,
+      props: { image: IMAGE_FIELD },
+      secrets,
+    })
+
+    it(
+      'gives unchanged for the same secrets as the state',
+      async () => {
+        const r = await rig({ productFiles: files })
+        const result = await writeScript(r.context, { ...call(), sidecar: sidecarOf(['fake-image']) })
+        expect(result).toMatchObject({ ok: true, value: { unchanged: true } })
+        expect(r.hub.record()).toEqual([])
+        expect(r.productCode()['scripts/Fetcher.script.json']).toBe(handState)
+      },
+      TEST_TIMEOUT,
+    )
+
+    it(
+      'writes only the sidecar when only the secrets change',
+      async () => {
+        const r = await rig({ productFiles: files })
+        const result = await writeScript(r.context, { ...call(), sidecar: sidecarOf(['fake-image', 'other-key']) })
+        expect(result).toMatchObject({ ok: true, value: { files: ['scripts/Fetcher.script.json'] } })
+        expect(r.hub.record()).toHaveLength(1)
+        expect(writtenSidecar(r).secrets).toEqual(['fake-image', 'other-key'])
+      },
+      TEST_TIMEOUT,
+    )
+  })
 
   it.each([
     [
@@ -1395,7 +1437,12 @@ describe('writeScript with sidecar.secrets', () => {
       ['fake-image', 'fake-image'],
       'Fetcher.script.json: the secret "fake-image" is in the list two times',
     ],
-    ['a bad name', ['Fake_Image'], 'Fetcher.script.json'],
+    ['a bad name', ['Fake_Image'], 'Fetcher.script.json: the secret name "Fake_Image" is not correct.'],
+    [
+      '17 names',
+      Array.from({ length: 17 }, (_, index) => `fake-key-${String(index)}`),
+      'Fetcher.script.json: the entry "secrets" is not a list of 1 to 16 secret names',
+    ],
   ])(
     'refuses %s and sends no input',
     async (_label, secrets, text) => {

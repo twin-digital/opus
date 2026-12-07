@@ -693,15 +693,24 @@ describe('checkScript with sidecar.secrets', () => {
   )
 
   it.each([
-    ['a name with a bad form', ['Fake_Image']],
-    ['a name two times', ['fake-image', 'fake-image']],
-    ['17 names', Array.from({ length: 17 }, (_, index) => `fake-key-${String(index)}`)],
+    ['a name with a bad form', ['Fake_Image'], 'Fetcher.script.json: the secret name "Fake_Image" is not correct.'],
+    [
+      'a name two times',
+      ['fake-image', 'fake-image'],
+      'Fetcher.script.json: the secret "fake-image" is in the list two times',
+    ],
+    [
+      '17 names',
+      Array.from({ length: 17 }, (_, index) => `fake-key-${String(index)}`),
+      'Fetcher.script.json: the entry "secrets" is not a list of 1 to 16 secret names',
+    ],
   ])(
     'gives the problem of the load for Fetcher.script.json for %s',
-    async (_label, secrets) => {
+    async (_label, secrets, text) => {
       const value = await checkFetcher(secrets)
       expect(value.passes).toBe(false)
       expect(value.problems.map((problem) => problem.file)).toContain('Fetcher.script.json')
+      expect(value.problems.map((problem) => problem.message).join('\n')).toContain(text)
     },
     TEST_TIMEOUT,
   )
