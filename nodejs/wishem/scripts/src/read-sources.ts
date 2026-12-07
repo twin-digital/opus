@@ -11,13 +11,14 @@ import { inScript } from './script-errors.js'
 import { SIDECAR_SUFFIX } from './suffixes.js'
 import { ScriptError, type ScriptScope, type ScriptSource } from './types.js'
 import { registerScriptsImportHook } from './scripts-import-hook.js'
-import { registerVersionHook } from './version-hook.js'
+import { onLoadRead, registerVersionHook } from './version-hook.js'
 
-const readSidecar = async (folder: string, file: string): Promise<unknown> => {
+const readSidecar = async (folder: string, file: string, onRead: OnRead): Promise<unknown> => {
   const text = await readCodeFile(folder, file)
   if (text === undefined) {
     throw new ScriptError(`${file}: the file cannot be read: the file does not exist`)
   }
+  onRead(file, text)
   try {
     return JSON.parse(text) as unknown
   } catch {
@@ -91,7 +92,11 @@ export interface ReadScriptSourcesOptions {
    * The query `load` of the import URLs. Default: the next number of the load counter of the process.
    */
   token?: number
+  /** Gets the content of each file of the folder that the call reads as a sidecar or loads as a module. */
+  onRead?: (file: string, content: string | Uint8Array) => void
 }
+
+type OnRead = NonNullable<ReadScriptSourcesOptions['onRead']>
 
 /**
  * Reads the sidecars and imports the code files of the folder, in the order of the names.
@@ -105,6 +110,7 @@ export const readScriptSources = async (
   const token = options.token ?? nextLoadToken()
   registerVersionHook()
   registerScriptsImportHook()
+  const onRead = options.onRead ?? (() => undefined)
   let names: string[]
   try {
     names = await readdir(folder)
@@ -123,9 +129,10 @@ export const readScriptSources = async (
     if (!names.includes(codeFile)) {
       throw new ScriptError(`${file}: the script has no code file ${codeFile}`)
     }
-    const sidecar = await readSidecar(folder, file)
+    const sidecar = await readSidecar(folder, file, onRead)
     const scope: ScriptScope = { name }
     let code: unknown
+    const stop = onLoadRead(token, onRead)
     try {
       const url = `${pathToFileURL(join(folder, codeFile)).href}?load=${token}`
       code = await inScript(scope, () => import(/* @vite-ignore */ url) as Promise<unknown>)
@@ -133,6 +140,8 @@ export const readScriptSources = async (
       const text = inScript(scope, () => errorText(error))
       const packageFolder = inScript(scope, () => failedPackage(folder, error))
       throw new ScriptError(`${codeFile}: the code file cannot be loaded: ${text}`, { packageFolder })
+    } finally {
+      stop()
     }
     sources.push({ name, scope, sidecar, code })
   }

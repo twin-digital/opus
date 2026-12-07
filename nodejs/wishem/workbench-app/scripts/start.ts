@@ -1,7 +1,7 @@
 // Starts the construct of the workbench, the tool server of the agent, and the page server in one Node.js process.
 // Usage: node start.ts [--model <folder>] [--product <folder>] [--product-scripts <folder>] [--port <number>] [--hub-port <number>]
 //   [--product-views <folder>] [--views <folder>] [--no-view-types] [--scripts <folder> | --no-scripts]
-import { existsSync, readFileSync, realpathSync, statSync, watch, type FSWatcher } from 'node:fs'
+import { existsSync, readdirSync, readFileSync, realpathSync, statSync, watch, type FSWatcher } from 'node:fs'
 import type { IncomingMessage } from 'node:http'
 import { createRequire } from 'node:module'
 import { connect, type AddressInfo, type Socket } from 'node:net'
@@ -77,22 +77,14 @@ import { decodeConstructId, productBytesPlugin } from './product-bytes.ts'
 import { viewTypesLines } from './view-types-report.ts'
 import { logRefusedViewFiles, productViewPairs, viewFilesPlugin, workbenchViewList } from './view-files.ts'
 
-/**
- * The packages of a project: the start install, and the install that the package storage runs.
- */
+/** The packages of a project: the start install, and the install that the package storage runs. */
 export interface ProjectPackages {
   root: string
-  /**
-   * The text of `pnpm-workspace.yaml` that the workbench writes.
-   */
+  /** The text of `pnpm-workspace.yaml` that the workbench writes. */
   workspaceText: string
-  /**
-   * The result of the start install.
-   */
+  /** The result of the start install. */
   first: PnpmRun
-  /**
-   * Runs one install.
-   */
+  /** Runs one install. */
   install: (options: { force: boolean; signal: AbortSignal }) => Promise<PnpmRun>
   /**
    * Reads the metadata of a package.
@@ -103,17 +95,13 @@ export interface ProjectPackages {
 const LINK_STOP =
   'wishem: a package links out of the project after the install. The workbench stops. Remove the package, then start the workbench again.'
 
-/**
- * The first install state of the part `packages`.
- */
+/** The first install state of the part `packages`. */
 const firstInstall = (first: PnpmRun): InstallState =>
   first.ok ? { status: 'installed' }
   : 'stopped' in first ? { status: 'failed', message: 'The install was stopped.', lines: [] }
   : { status: 'failed', message: first.message, lines: first.lines }
 
-/**
- * The packages whose version is in both maps and differs.
- */
+/** The packages whose version is in both maps and differs. */
 const changedVersions = (before: InstalledVersions, after: InstalledVersions): PackageRef[] =>
   (['workbench', 'product'] as const).flatMap((side) =>
     Object.entries(after[side])
@@ -122,157 +110,120 @@ const changedVersions = (before: InstalledVersions, after: InstalledVersions): P
   )
 
 export interface WorkbenchOptions {
-  /**
-   * Default: the model folder of the base workbench.
-   */
+  /** Default: the model folder of the base workbench. */
   model?: string
-  /**
-   * The folder of a product model to mount as the store `product`. Default: no product.
-   */
+  /** The folder of a product model to mount as the store `product`. Default: no product. */
   product?: string
-  /**
-   * The folder of the scripts of the product. Needs `product`. Default: no script.
-   */
+  /** The folder of the scripts of the product. Needs `product`. Default: no script. */
   productScripts?: string
   /**
    * The folder of the scripts of the workbench construct. Default: the scripts of the base workbench when `model` is
    * not given, and no script when it is.
    */
   scripts?: string
-  /**
-   * Runs no workbench script. Cannot be used with `scripts`.
-   */
+  /** Runs no workbench script. Cannot be used with `scripts`. */
   noScripts?: boolean
-  /**
-   * The limit of a call to the script process. Default 5000. Only a test sets it.
-   */
+  /** The limit of a call to the script process. Default 5000. Only a test sets it. */
   callTimeoutMs?: number
-  /**
-   * The limit of the start of the script process. Default 20000. Only a test sets it.
-   */
+  /** The limit of the start of the script process. Default 20000. Only a test sets it. */
   startTimeoutMs?: number
-  /**
-   * The start of the first script input waits for this promise. Only a test sets it.
-   */
+  /** The start of the first script input waits for this promise. Only a test sets it. */
   holdScriptsStart?: Promise<void>
-  /**
-   * The result of `outsideLinks` for the project of the scripts folders. Default: the start walks the folders once for each project.
-   */
+  /** The result of `outsideLinks` for the project of the scripts folders. Default: the start walks the folders once for each project. */
   links?: readonly PackageLink[]
-  /**
-   * The packages of the project. The workbench keeps the part `packages` with them. Default: no part `packages`.
-   */
+  /** The packages of the project. The workbench keeps the part `packages` with them. Default: no part `packages`. */
   packages?: ProjectPackages
-  /**
-   * The folder of the React views and sidecars of the product. Needs `product`. Default: no views.
-   */
+  /** The folder of the React views and sidecars of the product. Needs `product`. Default: no views. */
   productViews?: string
-  /**
-   * Default 5173. Use 0 to let the system select a port.
-   */
+  /** Default 5173. Use 0 to let the system select a port. */
   port?: number
-  /**
-   * Default 4747. Use 0 to let the system select a port.
-   */
+  /** Default 4747. Use 0 to let the system select a port. */
   hubPort?: number
-  /**
-   * The port of the tool server. Default 0: the system selects a port. Only a test sets it.
-   */
+  /** The port of the tool server. Default 0: the system selects a port. Only a test sets it. */
   toolPort?: number
-  /**
-   * The folder whose generated files follow the model. Default: `src/views` of the package.
-   */
+  /** The folder whose generated files follow the model. Default: `src/views` of the package. */
   views?: string
-  /**
-   * Default `true`.
-   */
+  /** Default `true`. */
   viewTypes?: boolean
   /**
-   * The cache folder of the page server. Default: the default of Vite.
+   * The cache folder of the page server. `close()` waits up to 15 s for writes in it. Default: the default of Vite.
    */
   cacheDir?: string
-  /**
-   * More folders that the page server can serve. Default: none.
-   */
+  /** More folders that the page server can serve. Default: none. */
   serveFolders?: readonly string[]
-  /**
-   * For tests: called when the queue of writes of a `state.json` is empty. `store` is `store` or `product`.
-   */
+  /** For tests: called when the queue of writes of a `state.json` is empty. `store` is `store` or `product`. */
   onStorageIdle?: (store: 'store' | 'product') => void
   /**
    * The absolute path of the secret store file. Default: `WISHEM_SECRETS_FILE`, else the file of the user.
    * With `VITEST` set, the start needs this option or `WISHEM_SECRETS_FILE`.
    */
   secretsFile?: string
-  /**
-   * More plugins of the page server. Only a test sets it.
-   */
+  /** More plugins of the page server. Only a test sets it. */
   plugins?: readonly Plugin[]
-  /**
-   * For tests: called after each scan of the asset files. `store` is `store` or `product`.
-   */
+  /** For tests: called after each scan of the asset files. `store` is `store` or `product`. */
   onAssetScan?: (store: string, scan: AssetScan) => void
-  /**
-   * For tests: called after each write of the asset files. `store` is `store` or `product`.
-   */
+  /** For tests: called after each write of the asset files. `store` is `store` or `product`. */
   onAssetWrite?: (store: string, write: AssetWrite) => void
-  /**
-   * For tests: the options of the code checker of the tool server.
-   */
+  /** For tests: the options of the code checker of the tool server. */
   checker?: CodeCheckerOptions
   /**
    * Default `true`. With `false`, the code storage only reads the views folder of the workbench: a rewind or an input
    * writes no view file.
    */
   writeViews?: boolean
-  /**
-   * For tests: called when each job of a code storage ends. `store` is `store` or `product`.
-   */
+  /** For tests: called when each job of a code storage ends. `store` is `store` or `product`. */
   onCodeSync?: (store: 'store' | 'product', sync: CodeSync) => void
-  /**
-   * For tests: a job of a code storage waits for it one time, after it prepared its writes and before it writes.
-   */
+  /** For tests: a job of a code storage waits for it one time, after it prepared its writes and before it writes. */
   holdCodeWrite?: (store: 'store' | 'product', paths: readonly string[]) => Promise<void>
-  /**
-   * The adapter of the agent subsystem. Default: the Claude adapter. Only a test sets it.
-   */
+  /** The adapter of the agent subsystem. Default: the Claude adapter. Only a test sets it. */
   agent?: AgentAdapter
-  /**
-   * Replaces `claude`: the program and its first arguments. Only a test sets it.
-   */
+  /** Replaces `claude`: the program and its first arguments. Only a test sets it. */
   claudeCommand?: readonly string[]
-  /**
-   * Default: write to the terminal.
-   */
+  /** Default: write to the terminal. */
   log?: (line: string) => void
 }
 
 export interface Workbench {
-  /**
-   * For example `http://127.0.0.1:5173/`.
-   */
+  /** For example `http://127.0.0.1:5173/`. */
   pageUrl: string
-  /**
-   * For example `ws://127.0.0.1:4747/link`.
-   */
+  /** For example `ws://127.0.0.1:4747/link`. */
   linkUrl: string
-  /**
-   * The tool server of the agent.
-   */
+  /** The tool server of the agent. */
   tools: ToolServer
-  /**
-   * Resolves with the stop line when an install made a link out of the project. Never resolves otherwise.
-   */
+  /** Resolves with the stop line when an install made a link out of the project. Never resolves otherwise. */
   fatal: Promise<string>
   close(): Promise<void>
 }
 
-/**
- * The start failed and the script already wrote the reason.
- */
+/** The start failed and the script already wrote the reason. */
 export class StartError extends Error {}
 
 const DEFAULT_PAGE_PORT = 5173
+const OPTIMIZER_WAIT_MS = 15_000
+const OPTIMIZER_POLL_MS = 25
+
+/** The folders of the dependency optimizer runs that are not complete. */
+const optimizerFolders = (server: ViteDevServer) => {
+  try {
+    return readdirSync(server.config.cacheDir).filter((name) => name.startsWith('deps_temp'))
+  } catch {
+    return []
+  }
+}
+
+/**
+ * Waits until the dependency optimizer of the server is idle, because `server.close()` does not wait for its bundle.
+ * `leftovers` are the folders that an earlier process left in the cache folder.
+ */
+const waitForOptimizer = async (server: ViteDevServer, leftovers: ReadonlySet<string>) => {
+  // The scan starts the bundle.
+  await server.environments.client.depsOptimizer?.scanProcessing
+  const running = () => optimizerFolders(server).some((name) => !leftovers.has(name))
+  const end = Date.now() + OPTIMIZER_WAIT_MS
+  while (running() && Date.now() < end) {
+    await new Promise((resolvePromise) => setTimeout(resolvePromise, OPTIMIZER_POLL_MS))
+  }
+}
 const DEFAULT_HUB_PORT = 4747
 const PAGE_ADDRESS = '127.0.0.1'
 const packageRoot = resolve(import.meta.dirname, '..')
@@ -281,9 +232,7 @@ const VIEW_SUFFIX = '.tsx'
 const TEST_VIEW_SUFFIX = '.test.tsx'
 const PRODUCT_LINK_PATH = /^\/constructs\/([^/]+)\/link$/
 
-/**
- * Checks the product scripts in a child process. Logs the reason and throws a `StartError` when they cannot be used.
- */
+/** Checks the product scripts in a child process. Logs the reason and throws a `StartError` when they cannot be used. */
 const checkScripts = async (folder: string, log: (line: string) => void, links?: readonly PackageLink[]) => {
   const check = await checkProductScripts(folder, {
     ...(links === undefined ? {} : { links }),
@@ -305,9 +254,7 @@ const checkScripts = async (folder: string, log: (line: string) => void, links?:
 const isProductViewFile = (path: string) =>
   path.endsWith(SIDECAR_SUFFIX) || (path.endsWith(VIEW_SUFFIX) && !path.endsWith(TEST_VIEW_SUFFIX))
 
-/**
- * Drops the cached transforms of the files in the folder, because the watcher can miss a quick change.
- */
+/** Drops the cached transforms of the files in the folder, because the watcher can miss a quick change. */
 const invalidateFolder = (server: ViteDevServer, folders: string[]) => {
   for (const module of server.environments.client.moduleGraph.idToModuleMap.values()) {
     if (module.file !== null && folders.includes(dirname(module.file))) {
@@ -318,9 +265,7 @@ const invalidateFolder = (server: ViteDevServer, folders: string[]) => {
 
 const VIEW_PACKAGE = '@thrashplay/wishem-ui'
 
-/**
- * The real folder of each package that a workbench view imports, as `workbench-app` resolves it.
- */
+/** The real folder of each package that a workbench view imports, as `workbench-app` resolves it. */
 const resolveViewPackages = (root: string): Record<string, string> => {
   const require = createRequire(join(root, 'package.json'))
   return { [VIEW_PACKAGE]: realpathSync(dirname(require.resolve(`${VIEW_PACKAGE}/package.json`))) }
@@ -364,9 +309,7 @@ export const viewPackagesPlugin = (
 const themeFileOf = (root: string) =>
   realOf(createRequire(join(root, 'package.json')).resolve(`${VIEW_PACKAGE}/theme.css`))
 
-/**
- * Adds the project views folder to the sources of `theme.css`, so that the CSS holds each class of a project view.
- */
+/** Adds the project views folder to the sources of `theme.css`, so that the CSS holds each class of a project view. */
 const projectStylesPlugin = (folder: string | undefined): Plugin => {
   const theme = themeFileOf(packageRoot)
   return {
@@ -381,9 +324,7 @@ const projectStylesPlugin = (folder: string | undefined): Plugin => {
   }
 }
 
-/**
- * Drops the cached modules of `theme.css` and of the files that import it, so that Tailwind scans the sources again.
- */
+/** Drops the cached modules of `theme.css` and of the files that import it, so that Tailwind scans the sources again. */
 const invalidateTheme = (server: ViteDevServer) => {
   const graph = server.environments.client.moduleGraph
   const theme = themeFileOf(packageRoot)
@@ -399,13 +340,9 @@ interface ViewsListOptions {
   path: '/@wishem/product-views.json' | '/@wishem/workbench-views.json'
   folder: string | undefined
   list: (folder: string) => Promise<unknown[]>
-  /**
-   * Checks that each saved view file of the folder can be transformed.
-   */
+  /** Checks that each saved view file of the folder can be transformed. */
   checkTransform: boolean
-  /**
-   * Called before the reload for an added or a removed file of the folder; the reload then covers each file.
-   */
+  /** Called before the reload for an added or a removed file of the folder; the reload then covers each file. */
   beforeReload?: (server: ViteDevServer) => void
 }
 
@@ -514,9 +451,7 @@ const viewsListPlugin = ({ path, folder, list, checkTransform, beforeReload }: V
 
 const NOT_FOUND = 'HTTP/1.1 404 Not Found\r\nConnection: close\r\nContent-Length: 0\r\n\r\n'
 
-/**
- * Passes the WebSocket at `/constructs/<id>/link` to the link of the running product construct `<id>`.
- */
+/** Passes the WebSocket at `/constructs/<id>/link` to the link of the running product construct `<id>`. */
 const passProductLinks = (server: ViteDevServer, manager: ConstructManager | undefined) => {
   const open = new Set<Socket>()
   const idOf = (request: IncomingMessage) => {
@@ -561,9 +496,7 @@ const passProductLinks = (server: ViteDevServer, manager: ConstructManager | und
   }
 }
 
-/**
- * The digest of the scripts of the part `code`. It is computed again only when the part object changes.
- */
+/** The digest of the scripts of the part `code`. It is computed again only when the part object changes. */
 const digestOf = (hub: Hub) => {
   let last: { part: CodePart; digest: string } | undefined
   return () => {
@@ -580,9 +513,7 @@ const digestOf = (hub: Hub) => {
 
 const errorMessage = (error: unknown) => (error instanceof Error ? error.message : String(error))
 
-/**
- * The byte services of a task: a put goes to each store of the construct, and a get reads the stores in order.
- */
+/** The byte services of a task: a put goes to each store of the construct, and a get reads the stores in order. */
 const taskBytesOf = (stores: readonly StoredBytes[]): TaskBytes => ({
   put: async (data, mediaType) => {
     let hash = ''
@@ -730,9 +661,7 @@ const keepViewTypesCurrent = ({ hub, server, views, log }: KeeperOptions) => {
 const HELD_LINE = 'wishem: the start is held'
 const SCRIPT_HOST_HELD_LINE = 'wishem: the script host start is held'
 
-/**
- * With `WISHEM_TEST_HOLD_START=1`, holds the start until SIGINT or SIGTERM arrives. Only the tests set it.
- */
+/** With `WISHEM_TEST_HOLD_START=1`, holds the start until SIGINT or SIGTERM arrives. Only the tests set it. */
 const holdForTest = async (log: (line: string) => void) => {
   if (process.env.WISHEM_TEST_HOLD_START !== '1') {
     return
@@ -748,9 +677,7 @@ const holdForTest = async (log: (line: string) => void) => {
   await arrived
 }
 
-/**
- * With `WISHEM_TEST_HOLD_SCRIPT_HOST=1`, gives a promise that settles at SIGINT or SIGTERM. Only the tests set it.
- */
+/** With `WISHEM_TEST_HOLD_SCRIPT_HOST=1`, gives a promise that settles at SIGINT or SIGTERM. Only the tests set it. */
 const scriptHostHold = (log: (line: string) => void): Promise<void> | undefined => {
   if (process.env.WISHEM_TEST_HOLD_SCRIPT_HOST !== '1') {
     return undefined
@@ -766,17 +693,13 @@ const scriptHostHold = (log: (line: string) => void): Promise<void> | undefined 
   return arrived
 }
 
-/**
- * The limit of the start of the script process, from `WISHEM_TEST_SCRIPT_HOST_START_LIMIT_MS`. Only the tests set it.
- */
+/** The limit of the start of the script process, from `WISHEM_TEST_SCRIPT_HOST_START_LIMIT_MS`. Only the tests set it. */
 const scriptHostStartLimit = (): number | undefined => {
   const value = Number(process.env.WISHEM_TEST_SCRIPT_HOST_START_LIMIT_MS)
   return Number.isInteger(value) && value > 0 ? value : undefined
 }
 
-/**
- * The call limit of the script host, from `WISHEM_TEST_SCRIPT_HOST_CALL_LIMIT_MS`. Only the tests set it.
- */
+/** The call limit of the script host, from `WISHEM_TEST_SCRIPT_HOST_CALL_LIMIT_MS`. Only the tests set it. */
 const scriptHostCallLimit = (): number | undefined => {
   const value = Number(process.env.WISHEM_TEST_SCRIPT_HOST_CALL_LIMIT_MS)
   return Number.isInteger(value) && value > 0 ? value : undefined
@@ -798,9 +721,7 @@ const agentApprovalLimit = (): number | undefined => {
   return Number.isInteger(value) && value > 0 ? value : undefined
 }
 
-/**
- * Runs the callback and removes the SIGTERM listeners that it adds, so that a signal does not end the process at once.
- */
+/** Runs the callback and removes the SIGTERM listeners that it adds, so that a signal does not end the process at once. */
 const withoutAddedExitHandlers = async <T>(create: () => Promise<T>): Promise<T> => {
   const before = new Set(process.listeners('SIGTERM'))
   const result = await create()
@@ -860,9 +781,7 @@ export const startWorkbench = async (options: WorkbenchOptions = {}): Promise<Wo
     })
   const secretStore = createSecretStore({ file: secretsFileOf(options.secretsFile, log) })
   const walks = new Map<string, readonly PackageLink[]>()
-  /**
-   * The links of the project of a scripts folder: one walk for each start and project.
-   */
+  /** The links of the project of a scripts folder: one walk for each start and project. */
   const linksOf = (folder: string | undefined): readonly PackageLink[] | undefined => {
     const packages = folder === undefined ? undefined : scriptPackages(folder)
     if (packages === undefined) {
@@ -1181,6 +1100,7 @@ export const startWorkbench = async (options: WorkbenchOptions = {}): Promise<Wo
   const proxy = { target: construct.url, ws: true, changeOrigin: false }
   let server: ViteDevServer | undefined
   let links: { close: () => void } | undefined
+  let leftovers: ReadonlySet<string> = new Set()
   try {
     server = await withoutAddedExitHandlers(() =>
       createServer({
@@ -1229,11 +1149,15 @@ export const startWorkbench = async (options: WorkbenchOptions = {}): Promise<Wo
         },
       }),
     )
+    leftovers = new Set(optimizerFolders(server))
     await holdForTest(log)
     await listenOnFreePort(server, port)
     links = passProductLinks(server, manager)
   } catch (error) {
     // Each part closes. The start error below is the one to report.
+    if (server !== undefined && cacheDir !== undefined) {
+      await waitForOptimizer(server, leftovers).catch(() => undefined)
+    }
     await server?.close().catch(() => undefined)
     await agent.close().catch(() => undefined)
     await tools.close().catch(() => undefined)
@@ -1278,6 +1202,9 @@ export const startWorkbench = async (options: WorkbenchOptions = {}): Promise<Wo
       } finally {
         try {
           links.close()
+          if (cacheDir !== undefined) {
+            await waitForOptimizer(server, leftovers)
+          }
           await server.close()
         } finally {
           try {
@@ -1365,9 +1292,7 @@ export const runWorkbench = async (
   }
 }
 
-/**
- * The command-line options of the workbench, for `parseArgs`.
- */
+/** The command-line options of the workbench, for `parseArgs`. */
 export const OPTION_SPEC = {
   model: { type: 'string' },
   product: { type: 'string' },
@@ -1383,9 +1308,7 @@ export const OPTION_SPEC = {
 
 type OptionValues = Partial<Record<keyof typeof OPTION_SPEC, string | boolean>>
 
-/**
- * Turns parsed command-line values into options. Throws an `Error` for a value that is not correct.
- */
+/** Turns parsed command-line values into options. Throws an `Error` for a value that is not correct. */
 export const optionsFromValues = (values: OptionValues): WorkbenchOptions => {
   const text = (name: 'model' | 'product' | 'product-scripts' | 'product-views' | 'views' | 'scripts') => {
     const value = values[name]

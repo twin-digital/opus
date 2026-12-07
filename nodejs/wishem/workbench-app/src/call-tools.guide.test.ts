@@ -162,7 +162,7 @@ describe('the test guide of the tool server', () => {
     expect(results[7]).toContain('has the value "ten" for the field "count" of "Counter"')
     expect(results[9]).toContain('The name "../secret" is not correct.')
     expect(results[10]).toContain(
-      'No guide topic has the name "physics". The topics are: assets, model-contract, packages, pixellab, renderers, script-api, sidecars, view-api, workbench-and-product.',
+      'No guide topic has the name "physics". The topics are: assets, model-contract, packages, pixellab, renderers, script-api, sidecars, tasks, view-api, workbench-and-product.',
     )
 
     // No line holds a token: a token is 43 base64url characters after "Bearer".

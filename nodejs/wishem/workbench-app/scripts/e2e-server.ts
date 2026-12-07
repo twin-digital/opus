@@ -36,18 +36,18 @@
 // copied to `.e2e-wish-box-scripts-<id>/` and `.e2e-wish-box-views-<id>/`. The agent is `createWishBoxAdapter` with the
 // scripts of `tests/fixtures/wish-box/scripts.json`. The path `/__wish-requests` answers `{ folders, requests }`: the four
 // folders and each request that the adapter got, with no `tools` field. The path `/__wish-box-syncs?path=<path>&count=<n>`
-// answers when `n` code syncs took the path. When the server stops, it removes these four folders and no other. Port 4198.
+// answers when `n` code syncs took the path. Port 4198.
 // With `--type-panel`, the server is `--wish-box` with its own folders `.e2e-type-panel-{model,product,scripts,views}-<id>/`
 // and the scripts of `tests/fixtures/type-panel/scripts.json`. The model of the product gets the entity of
 // `tests/fixtures/type-panel/entity.json` (a Sprite component with no value). It has the same two routes. Port 4200.
 // With `--asset-list`, the workbench model is the base model with the fixture `tests/fixtures/asset-list/model` (the types
 // `Image` and `Generator`, a `Generator` entity whose `outputs` holds `first` and `second`, and three image assets with
 // their asset files) in a new folder `.e2e-asset-list-model-<id>/`. The product is a copy of the sample product in a new
-// folder `.e2e-asset-list-product-<id>/`. The server removes both folders when it stops. Port 4202.
+// folder `.e2e-asset-list-product-<id>/`. Port 4202.
 // With `--image-list`, the workbench model is the base model with the fixture `tests/fixtures/image-list/model` (the types
 // `Image`, `Still`, and `Step`, the entities `still`, `snap`, and `select`, and two image assets with their asset files)
 // in a new folder `.e2e-image-list-model-<id>/`. The product is a copy of the sample product in a new folder
-// `.e2e-image-list-product-<id>/`. The server removes both folders when it stops. Port 4205.
+// `.e2e-image-list-product-<id>/`. Port 4205.
 // With `--stage-fit`, the server is `--wish-box` with its own folders `.e2e-stage-fit-{model,product,scripts,views}-<id>/`
 // and the scripts of `tests/fixtures/wish-box/scripts.json`. It has the same two routes. Port 4201.
 // With `--packages`, the workbench is the base model in a new folder `.e2e-packages-model-<id>/`, and the product is a copy of
@@ -57,7 +57,7 @@
 // reads the two `package.json` files, links each package that they list in `node_modules` with the version of the range
 // (`latest` gives 1.0.0), writes `pnpm-lock.yaml`, and fails for the name `missing`. The path `/__packages-hold` makes each
 // next install wait, and `/__packages-release` ends the wait. The path `/__packages-info` answers `{ folders, installs }`:
-// the folders and the `force` flag of each install. When the server stops, it removes these five folders. Port 4199.
+// the folders and the `force` flag of each install. Port 4199.
 // With `--agent-packages`, the server is `--packages` with its own folders `.e2e-agent-packages-{model,product,views,project}-<id>/`,
 // the product scripts in `product/scripts/` of the project folder, the scripted adapter of the wish box with the scripts of `tests/fixtures/agent-packages/scripts.json`, and a fake `view`
 // of the registry (`typed`, `with-script`, and `noise`; each other name gives a failed view). The fake install also writes
@@ -69,8 +69,10 @@
 // With `--project-views`, the workbench model is the fixture `tests/fixtures/project-views/model` in
 // `.e2e-project-views-model/`, and the project views are the fixture `views` in `.e2e-project-views-views/`. Each start
 // removes both folders and makes them again. No scripts run. `.e2e-project-views-wb-views/` stays empty. Port 4207.
-// Each mode has its own secret store in a new folder `.e2e-<mode>-secrets-<id>/`. The server removes it when it stops.
-// Each mode has its own Vite cache in a new folder `.e2e-<mode>-vite-cache-<id>/`. The server removes it when it stops.
+// Each mode has its own secret store in a new folder `.e2e-<mode>-secrets-<id>/`.
+// Each mode has its own Vite cache in a new folder `.e2e-<mode>-vite-cache-<id>/`.
+// A folder with `<id>` in its name is new for each start. The server removes it when it ends, also when the start fails
+// or SIGINT or SIGTERM arrives during the start.
 // With `--run`, the workbench mounts a copy of the sample product from `.e2e-run-product/`, with the scripts of the
 // sample product copied to `.e2e-run-scripts/` and its view files (no test file) copied to `.e2e-run-views/`, which
 // ESLint ignores, and its model is in `.e2e-run-model/`.
@@ -84,7 +86,7 @@
 // `tests/fixtures/stage-send/` (a handler `reset` and a view with a button) copied over `Count.ts` and `Count.tsx`. Its
 // model is in `.e2e-stage-model/`.
 import type { Plugin } from 'vite'
-import { readFileSync } from 'node:fs'
+import { readFileSync, rmSync } from 'node:fs'
 import { cp, mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { resolve } from 'node:path'
 import { parseArgs } from 'node:util'
@@ -191,49 +193,67 @@ const PAGE_PORT =
   : withProduct ? 4184
   : 4180
 const root = resolve(import.meta.dirname, '..')
-// The folders of `--wish-box`, `--type-panel`, and `--stage-fit` are new for each start. The server removes them when it stops.
+// A signal during the setup or the start stops the workbench when the start ends.
+const state: { requested: boolean; run?: () => void } = { requested: false }
+const stop = () => {
+  if (state.requested) {
+    return
+  }
+  process.exitCode = 0 // Vite keeps an exit code that is set
+  state.requested = true
+  state.run?.()
+}
+process.on('SIGINT', stop)
+process.on('SIGTERM', stop)
+// The new folders of this start. The server removes them when it ends, also when the start fails.
+const newFolders: string[] = []
+process.on('exit', () => {
+  for (const folder of newFolders) {
+    rmSync(folder, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 })
+  }
+})
+const owned = (folder: string) => {
+  newFolders.push(folder)
+  return folder
+}
 const wishBoxFolders = {
-  model: withWishBox ? await mkdtemp(resolve(root, '.e2e-wish-box-model-')) : '',
-  product: withWishBox ? await mkdtemp(resolve(root, '.e2e-wish-box-product-')) : '',
-  scripts: withWishBox ? await mkdtemp(resolve(root, '.e2e-wish-box-scripts-')) : '',
-  views: withWishBox ? await mkdtemp(resolve(root, '.e2e-wish-box-views-')) : '',
+  model: withWishBox ? owned(await mkdtemp(resolve(root, '.e2e-wish-box-model-'))) : '',
+  product: withWishBox ? owned(await mkdtemp(resolve(root, '.e2e-wish-box-product-'))) : '',
+  scripts: withWishBox ? owned(await mkdtemp(resolve(root, '.e2e-wish-box-scripts-'))) : '',
+  views: withWishBox ? owned(await mkdtemp(resolve(root, '.e2e-wish-box-views-'))) : '',
 }
 const typePanelFolders = {
-  model: withTypePanel ? await mkdtemp(resolve(root, '.e2e-type-panel-model-')) : '',
-  product: withTypePanel ? await mkdtemp(resolve(root, '.e2e-type-panel-product-')) : '',
-  scripts: withTypePanel ? await mkdtemp(resolve(root, '.e2e-type-panel-scripts-')) : '',
-  views: withTypePanel ? await mkdtemp(resolve(root, '.e2e-type-panel-views-')) : '',
+  model: withTypePanel ? owned(await mkdtemp(resolve(root, '.e2e-type-panel-model-'))) : '',
+  product: withTypePanel ? owned(await mkdtemp(resolve(root, '.e2e-type-panel-product-'))) : '',
+  scripts: withTypePanel ? owned(await mkdtemp(resolve(root, '.e2e-type-panel-scripts-'))) : '',
+  views: withTypePanel ? owned(await mkdtemp(resolve(root, '.e2e-type-panel-views-'))) : '',
 }
-// The folders of `--asset-list` are new for each start. The server removes them when it stops.
 const assetListFolders = {
-  model: withAssetList ? await mkdtemp(resolve(root, '.e2e-asset-list-model-')) : '',
-  product: withAssetList ? await mkdtemp(resolve(root, '.e2e-asset-list-product-')) : '',
+  model: withAssetList ? owned(await mkdtemp(resolve(root, '.e2e-asset-list-model-'))) : '',
+  product: withAssetList ? owned(await mkdtemp(resolve(root, '.e2e-asset-list-product-'))) : '',
 }
-// The folders of `--image-list` are new for each start. The server removes them when it stops.
 const imageListFolders = {
-  model: withImageList ? await mkdtemp(resolve(root, '.e2e-image-list-model-')) : '',
-  product: withImageList ? await mkdtemp(resolve(root, '.e2e-image-list-product-')) : '',
+  model: withImageList ? owned(await mkdtemp(resolve(root, '.e2e-image-list-model-'))) : '',
+  product: withImageList ? owned(await mkdtemp(resolve(root, '.e2e-image-list-product-'))) : '',
 }
 const stageFitFolders = {
-  model: withStageFit ? await mkdtemp(resolve(root, '.e2e-stage-fit-model-')) : '',
-  product: withStageFit ? await mkdtemp(resolve(root, '.e2e-stage-fit-product-')) : '',
-  scripts: withStageFit ? await mkdtemp(resolve(root, '.e2e-stage-fit-scripts-')) : '',
-  views: withStageFit ? await mkdtemp(resolve(root, '.e2e-stage-fit-views-')) : '',
+  model: withStageFit ? owned(await mkdtemp(resolve(root, '.e2e-stage-fit-model-'))) : '',
+  product: withStageFit ? owned(await mkdtemp(resolve(root, '.e2e-stage-fit-product-'))) : '',
+  scripts: withStageFit ? owned(await mkdtemp(resolve(root, '.e2e-stage-fit-scripts-'))) : '',
+  views: withStageFit ? owned(await mkdtemp(resolve(root, '.e2e-stage-fit-views-'))) : '',
 }
-// The folders of `--packages` are new for each start. The server removes them when it stops.
 const packagesFolders = {
-  model: withPackages ? await mkdtemp(resolve(root, '.e2e-packages-model-')) : '',
-  product: withPackages ? await mkdtemp(resolve(root, '.e2e-packages-product-')) : '',
-  scripts: withPackages ? await mkdtemp(resolve(root, '.e2e-packages-scripts-')) : '',
-  views: withPackages ? await mkdtemp(resolve(root, '.e2e-packages-views-')) : '',
-  project: withPackages ? await mkdtemp(resolve(root, '.e2e-packages-project-')) : '',
+  model: withPackages ? owned(await mkdtemp(resolve(root, '.e2e-packages-model-'))) : '',
+  product: withPackages ? owned(await mkdtemp(resolve(root, '.e2e-packages-product-'))) : '',
+  scripts: withPackages ? owned(await mkdtemp(resolve(root, '.e2e-packages-scripts-'))) : '',
+  views: withPackages ? owned(await mkdtemp(resolve(root, '.e2e-packages-views-'))) : '',
+  project: withPackages ? owned(await mkdtemp(resolve(root, '.e2e-packages-project-'))) : '',
 }
-// The folders of `--agent-packages` are new for each start. The server removes them when it stops.
 const agentPackagesFolders = {
-  model: withAgentPackages ? await mkdtemp(resolve(root, '.e2e-agent-packages-model-')) : '',
-  product: withAgentPackages ? await mkdtemp(resolve(root, '.e2e-agent-packages-product-')) : '',
-  views: withAgentPackages ? await mkdtemp(resolve(root, '.e2e-agent-packages-views-')) : '',
-  project: withAgentPackages ? await mkdtemp(resolve(root, '.e2e-agent-packages-project-')) : '',
+  model: withAgentPackages ? owned(await mkdtemp(resolve(root, '.e2e-agent-packages-model-'))) : '',
+  product: withAgentPackages ? owned(await mkdtemp(resolve(root, '.e2e-agent-packages-product-'))) : '',
+  views: withAgentPackages ? owned(await mkdtemp(resolve(root, '.e2e-agent-packages-views-'))) : '',
+  project: withAgentPackages ? owned(await mkdtemp(resolve(root, '.e2e-agent-packages-project-'))) : '',
 }
 /**
  * The folders of the mode with the fake install.
@@ -274,8 +294,8 @@ const productCopy =
   : withWishAdapter ? adapterFolders.product
   : withAssetList ? assetListFolders.product
   : withImageList ? imageListFolders.product
-  : withAgentRing ? await mkdtemp(resolve(root, '.e2e-agent-ring-product-'))
-  : withWriteTools ? await mkdtemp(resolve(root, '.e2e-write-tools-product-'))
+  : withAgentRing ? owned(await mkdtemp(resolve(root, '.e2e-agent-ring-product-')))
+  : withWriteTools ? owned(await mkdtemp(resolve(root, '.e2e-write-tools-product-')))
   : resolve(
       root,
       withSecrets ? '.e2e-secrets-product'
@@ -289,8 +309,8 @@ const productCopy =
       : '.e2e-product',
     )
 // The writes and the rewinds change the script and view files: a new folder for each start.
-const writeToolsViews = withWriteTools ? await mkdtemp(resolve(root, '.e2e-write-tools-views-')) : ''
-const writeToolsScripts = withWriteTools ? await mkdtemp(resolve(root, '.e2e-write-tools-scripts-')) : ''
+const writeToolsViews = withWriteTools ? owned(await mkdtemp(resolve(root, '.e2e-write-tools-views-'))) : ''
+const writeToolsScripts = withWriteTools ? owned(await mkdtemp(resolve(root, '.e2e-write-tools-scripts-'))) : ''
 const viewsCopy = resolve(
   root,
   withPackageProject ? projectFolders.views
@@ -344,10 +364,10 @@ const workbenchViewsCopy = resolve(root, `.e2e-${modeName}-wb-views`)
 const projectModelCopy = resolve(root, '.e2e-project-views-model')
 const projectViewsCopy = resolve(root, '.e2e-project-views-views')
 // The secret store of the mode: a new folder for each start, so no test reads or writes the store of the user.
-const secretsFolder = await mkdtemp(resolve(root, `.e2e-${modeName}-secrets-`))
+const secretsFolder = owned(await mkdtemp(resolve(root, `.e2e-${modeName}-secrets-`)))
 const secretsFile = resolve(secretsFolder, 'secrets.json')
 // Each server has its own Vite cache folder. Servers and test tasks that run at the same time do not share `node_modules/.vite`.
-const viteCacheFolder = await mkdtemp(resolve(root, `.e2e-${modeName}-vite-cache-`))
+const viteCacheFolder = owned(await mkdtemp(resolve(root, `.e2e-${modeName}-vite-cache-`)))
 const secretsScriptsCopy = resolve(root, '.e2e-secrets-scripts')
 const refsWriteScriptsCopy = resolve(root, '.e2e-refs-write-scripts')
 const workbenchScriptsCopy = resolve(root, '.e2e-scripts')
@@ -434,19 +454,6 @@ if (withStageSend) {
 // Node.js needs the `.ts` extension. TypeScript reads the types through `.js`.
 const startModule = './start.ts'
 const { startWorkbench } = (await import(startModule)) as typeof import('./start.js')
-
-// The handlers are in place before the start. A signal during the start stops the workbench when the start ends.
-const state: { requested: boolean; run?: () => void } = { requested: false }
-const stop = () => {
-  if (state.requested) {
-    return
-  }
-  process.exitCode = 0 // Vite keeps an exit code that is set
-  state.requested = true
-  state.run?.()
-}
-process.on('SIGINT', stop)
-process.on('SIGTERM', stop)
 
 // Counts the requests for bytes, and answers the count.
 const bytesRequests = { count: 0 }
@@ -744,34 +751,11 @@ const workbench = await startWorkbench({
   : {}),
 })
 
-/**
- * Removes the folders that this server made for the modes `--wish-box`, `--type-panel`, `--stage-fit`, `--asset-list`, `--image-list`, `--packages`, or `--agent-packages`, and the secret store of the mode.
- */
-const removeWishBoxFolders = async () => {
-  const folders =
-    withPackageProject ? projectFolders
-    : withAssetList ? assetListFolders
-    : withImageList ? imageListFolders
-    : withWishAdapter ? adapterFolders
-    : undefined
-  if (folders !== undefined) {
-    await Promise.all(Object.values(folders).map((folder) => rm(folder, { recursive: true, force: true })))
-  }
-  await rm(secretsFolder, { recursive: true, force: true })
-  await rm(viteCacheFolder, { recursive: true, force: true })
-}
 state.run = () => {
-  workbench
-    .close()
-    .then(
-      () => 0,
-      () => 1,
-    )
-    .then((code) => removeWishBoxFolders().then(() => code))
-    .then(
-      (code) => process.exit(code),
-      () => process.exit(1),
-    )
+  workbench.close().then(
+    () => process.exit(0),
+    () => process.exit(1),
+  )
 }
 if (state.requested) {
   state.run()

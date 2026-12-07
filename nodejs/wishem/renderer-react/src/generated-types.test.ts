@@ -2,22 +2,13 @@
 import { expect, it } from 'vitest'
 import { stubViewTools, type ViewTools } from './view-tools.js'
 
-interface ImageItem {
-  readonly image: string
-  readonly candidate?: string
-  readonly notes: Readonly<Record<string, string | number | boolean>>
-}
-
-/**
- * The form of a generated file for a component type with a string, a boolean, a number, a bytes, an asset, and a component field.
- */
+/** The form of a generated file for a component type with a string, a boolean, a number, a bytes, an asset, and a component field. */
 interface Values {
   readonly title: string
   readonly done: boolean
   readonly points: number
   readonly steps: readonly string[]
   readonly frames: readonly string[]
-  readonly images: readonly ImageItem[]
   readonly bytes: string
   readonly image: string
   readonly target: string
@@ -30,9 +21,7 @@ interface Props extends Readonly<Partial<Values>> {
 const takesText = (_text: string) => undefined
 const takesNumber = (_number: number) => undefined
 
-/**
- * Never called. The type check reads it.
- */
+/** Never called. The type check reads it. */
 export const typeChecks = (props: Props) => {
   void props.wishem.setField('title', 'a')
   void props.wishem.setField('done', true)
@@ -41,10 +30,6 @@ export const typeChecks = (props: Props) => {
   void props.wishem.setField('steps', ['e_00000000-0000-4000-8000-000000000000'])
 
   void props.wishem.setField('frames', ['a_00000000-0000-4000-8000-000000000000'])
-
-  void props.wishem.setField('images', [
-    { image: 'sha256-e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855', notes: {} },
-  ])
 
   void props.wishem.setField('bytes', 'sha256-e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855')
   void props.wishem.setField('image', 'a_5f0e1d2c-3b4a-4c5d-9e8f-7a6b5c4d3e2f')
@@ -68,9 +53,6 @@ export const typeChecks = (props: Props) => {
 
   // @ts-expect-error The field `frames` takes a list of IDs.
   void props.wishem.setField('frames', 'a_00000000-0000-4000-8000-000000000000')
-
-  // @ts-expect-error The field `images` takes a list of items.
-  void props.wishem.setField('images', 'sha256-e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855')
 
   // @ts-expect-error The field `done` takes a boolean.
   void props.wishem.setField('done', 'yes')

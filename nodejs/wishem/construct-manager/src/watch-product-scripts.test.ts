@@ -337,6 +337,43 @@ describe('watchProductScripts', () => {
     expect(lines).toEqual([`the scripts cannot be watched: ${message}`])
   })
 
+  it('loads a text again that was saved, replaced during its load, and saved back', async () => {
+    await rm(folder, { recursive: true, force: true })
+    // This prefix makes Node.js load the folder, not Vite.
+    folder = await mkdtemp(join(tmpdir(), 'wishem-scripts-load-watch-'))
+    const count = join(folder, 'Count.ts')
+    const flag = join(folder, 'save.flag')
+    // `Aaa.ts` runs before the import of `Count.ts`. With the flag, it saves `Count.ts` one time.
+    await writeFile(
+      join(folder, 'Aaa.ts'),
+      `import { existsSync, rmSync, writeFileSync } from 'node:fs'
+if (existsSync(${JSON.stringify(flag)})) {
+  rmSync(${JSON.stringify(flag)})
+  writeFileSync(${JSON.stringify(count)}, ${JSON.stringify(code(3))})
+}
+export default {}
+`,
+    )
+    await writeFile(
+      join(folder, 'Aaa.script.json'),
+      JSON.stringify({ componentType: 'ct_11111111-1111-4111-8111-111111111111', props: {} }),
+    )
+    await writeFile(count, code(1))
+    await writeFile(join(folder, 'Count.script.json'), SIDECAR)
+    current = await loadScriptSet(folder)
+    await start()
+
+    await writeFile(flag, '')
+    await (
+      await change(2)
+    ).submitted
+    await eventually(() => lines.length === 1, 'first reload')
+    const scan = await change(2)
+
+    expect(scan.changed).toContain('Count')
+    expect(reloads).toHaveLength(2)
+  })
+
   it('waits for the failure message before the next scan starts', { timeout: TEST_TIMEOUT }, async () => {
     const held = deferred<{ ok: true; seq: number }>()
     reloadFailed = () => held.promise

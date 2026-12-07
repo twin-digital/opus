@@ -1596,6 +1596,9 @@ describe('FieldRow', () => {
       )
     const tokens = (element: Element | undefined) => Array.from(element?.classList ?? [])
     const MONO = ['font-mono', 'text-label', 'font-medium', 'uppercase']
+    /** A class of an arbitrary colour or of a colour of the default palette. */
+    const RAW_COLOUR =
+      /(?:^|:)(?:text|bg|border(?:-[trblxy])?|ring|outline|fill|stroke|decoration|shadow|accent|caret)-(?:\[(?:#|rgb|hsl|hwb|lab|lch|oklab|oklch|color:)|(?:white|black)(?:$|\/)|(?:slate|gray|zinc|neutral|stone|red|orange|amber|yellow|lime|green|emerald|teal|cyan|sky|blue|indigo|violet|purple|fuchsia|pink|rose)-\d)/
 
     it('shows the type label and an item with a thumbnail for each image', () => {
       draw(props(two))
@@ -1693,6 +1696,36 @@ describe('FieldRow', () => {
       expect(clearButton()?.getAttribute('aria-label')).toBe('Clear images')
     })
 
+    it.each([
+      ['items', props(two)],
+      ['an empty list', props([])],
+      ['no value', props(undefined)],
+      ['a clear that is not saved', props(two, { initial: { state: 'not-cleared', reason: 'No.' } })],
+      ['images that are not shown', props(two, { bytesUrl: undefined })],
+    ])('has no raw colour with %s', (_name, drawn) => {
+      draw(drawn)
+      const classes = Array.from(container.querySelectorAll('*')).flatMap((element) => tokens(element))
+      expect(classes.filter((token) => RAW_COLOUR.test(token))).toEqual([])
+      expect(container.querySelector('[style*="color"], [style*="background"]')).toBeNull()
+    })
+
+    it('lets a long note value wrap beside the thumbnail in a narrow column', () => {
+      draw(props(two))
+      const item = items()[1]
+      const beside = item.querySelector('img')?.closest('.flex.items-start') ?? undefined
+      expect(beside).toBeDefined()
+      expect(tokens(beside)).not.toContain('flex-wrap')
+      expect(tokens(item)).toContain('min-w-0')
+      expect(tokens(beside?.lastElementChild ?? undefined)).toContain('min-w-0')
+      const columns = tokens(item.querySelector('dl') ?? undefined).filter((token) => token.includes('grid-cols'))
+      expect(columns).toEqual(['@lg:grid-cols-[auto_minmax(0,1fr)]'])
+      item.querySelectorAll('dd').forEach((value) => {
+        expect(tokens(value)).toEqual(expect.arrayContaining(['min-w-0', 'break-words']))
+      })
+      const control = list()?.parentElement?.parentElement ?? undefined
+      expect(tokens(control)).toEqual(expect.arrayContaining(['col-span-2', '@lg:col-span-1', 'min-w-0']))
+    })
+
     it('has the marker classes of an ordered list', () => {
       draw(props(two))
       expect(list()?.tagName).toBe('OL')
@@ -1758,6 +1791,429 @@ describe('FieldRow', () => {
       draw(props(two, { imageStates: { [H2]: 'held' } }))
       expect(items()[1]?.querySelector('img')?.className).toContain('invisible')
       expect(items()[0]?.textContent).not.toContain('not shown')
+    })
+  })
+
+  describe('a long list', () => {
+    const images: FieldDefinition = { id: 'f_images', label: 'images', type: 'image-list' }
+    const outputs: FieldDefinition = { id: 'f_outputs', label: 'outputs', type: 'asset-list' }
+    const refs: FieldDefinition = { id: 'f_refs', label: 'refs', type: 'reference-list' }
+    const H1 = `sha256-${'1'.repeat(64)}`
+    const bytesUrl = (hash: string) => `/bytes/${hash}`
+    const two = (value: number) => String(value).padStart(2, '0')
+    const assetId = (value: number) => `a_${two(value)}`
+    const assets = Array.from({ length: 30 }, (_, index) => ({
+      id: assetId(index + 1),
+      text: `Image ${two(index + 1)} · a_00${two(index + 1)}`,
+      hash: H1,
+    }))
+    const pictures = (count: number): ImageItem[] =>
+      Array.from({ length: count }, (_, index) => ({ image: H1, notes: { n: index + 1 } }))
+    const ids = (from: number, to: number) => Array.from({ length: to - from + 1 }, (_, index) => assetId(from + index))
+    const imageProps = (count: number, more: Partial<FieldRowProps> = {}): FieldRowProps => ({
+      field: images,
+      value: pictures(count),
+      assets,
+      bytesUrl,
+      onClear: accept,
+      ...more,
+    })
+    const assetProps = (value: readonly string[], more: Partial<FieldRowProps> = {}): FieldRowProps => ({
+      field: outputs,
+      value: [...value],
+      assets,
+      bytesUrl,
+      onClear: accept,
+      onListChange: accept,
+      ...more,
+    })
+    const toggle = () => container.querySelector<HTMLButtonElement>('button[aria-expanded]')
+    const list = () => container.querySelector('ol, ul')
+    const items = () => Array.from(container.querySelectorAll('[data-item]'))
+    const noteNumbers = () => items().map((item) => item.querySelector('dd')?.textContent)
+    const removes = () =>
+      Array.from(container.querySelectorAll<HTMLButtonElement>('button')).filter((button) =>
+        button.getAttribute('aria-label')?.startsWith('Remove '),
+      )
+    const shownText = () => {
+      const describedby = list()?.getAttribute('aria-describedby')
+      return describedby ? (container.querySelector(`[id="${describedby}"]`)?.textContent ?? null) : null
+    }
+    const click = (button: HTMLElement | null | undefined) => {
+      act(() => {
+        button?.click()
+      })
+    }
+    const numbers = (from: number, to: number) =>
+      Array.from({ length: to - from + 1 }, (_, index) => String(from + index))
+
+    describe('of images', () => {
+      it('keeps the element of a kept item when the window moves', () => {
+        draw(imageProps(20))
+        const before = items()
+        draw(imageProps(21))
+        const after = items()
+        expect(noteNumbers()).toEqual(numbers(14, 21))
+        before.slice(1).forEach((element, position) => {
+          expect(after[position]).toBe(element)
+        })
+      })
+
+      it('shows the items 13 to 20, their numbers, the count text, and the button of 20 items', () => {
+        draw(imageProps(20))
+        expect(noteNumbers()).toEqual(numbers(13, 20))
+        expect(list()?.tagName).toBe('OL')
+        expect(list()?.getAttribute('start')).toBe('13')
+        expect(shownText()).toBe('8 of 20 shown')
+        expect(toggle()?.textContent).toBe('Show all 20')
+        expect(toggle()?.getAttribute('aria-label')).toBe('Show all 20 images')
+      })
+
+      it('shows 8 items with no line and no button', () => {
+        draw(imageProps(8))
+        expect(items()).toHaveLength(8)
+        expect(toggle()).toBeNull()
+        expect(container.textContent).not.toContain('shown')
+        expect(list()?.getAttribute('aria-describedby')).toBeNull()
+        expect(list()?.getAttribute('start')).toBe('1')
+      })
+
+      it('shows the items 2 to 9 of 9 items', () => {
+        draw(imageProps(9))
+        expect(noteNumbers()).toEqual(numbers(2, 9))
+        expect(list()?.getAttribute('start')).toBe('2')
+        expect(shownText()).toBe('8 of 9 shown')
+        expect(toggle()?.textContent).toBe('Show all 9')
+      })
+
+      it('shows no line for an empty list and no value', () => {
+        draw(imageProps(0))
+        expect(toggle()).toBeNull()
+        draw({ ...imageProps(0), value: undefined })
+        expect(toggle()).toBeNull()
+      })
+
+      it('has aria-expanded, aria-controls, and the count text as the description of the list', () => {
+        draw(imageProps(20))
+        expect(toggle()?.getAttribute('aria-expanded')).toBe('false')
+        expect(list()?.id).not.toBe('')
+        expect(toggle()?.getAttribute('aria-controls')).toBe(list()?.id)
+        expect(list()?.getAttribute('aria-describedby')).not.toBeNull()
+      })
+
+      it('shows all items and goes back, and sends no input', () => {
+        const onClear = vi.fn(accept)
+        const onChange = vi.fn(accept)
+        draw(imageProps(20, { onClear, onChange }))
+        click(toggle())
+        expect(noteNumbers()).toEqual(numbers(1, 20))
+        expect(list()?.getAttribute('start')).toBe('1')
+        expect(shownText()).toBe('20 of 20 shown')
+        expect(toggle()?.textContent).toBe('Show the last 8')
+        expect(toggle()?.getAttribute('aria-label')).toBe('Show the last 8 images')
+        expect(toggle()?.getAttribute('aria-expanded')).toBe('true')
+        click(toggle())
+        expect(noteNumbers()).toEqual(numbers(13, 20))
+        expect(shownText()).toBe('8 of 20 shown')
+        expect(onClear).not.toHaveBeenCalled()
+        expect(onChange).not.toHaveBeenCalled()
+      })
+
+      it('keeps the focus on the button after an activation', () => {
+        draw(imageProps(20))
+        const button = toggle()
+        act(() => {
+          button?.focus()
+        })
+        click(button)
+        expect(toggle()).toBe(button)
+        expect(document.activeElement).toBe(button)
+        expect(button?.getAttribute('aria-label')).toBe('Show the last 8 images')
+      })
+
+      it('has the tab order of the button of the long list, then Clear, and no item', () => {
+        draw(imageProps(20))
+        const order = Array.from(container.querySelectorAll('button, a, input, select, [tabindex]')).map(
+          (element) => element.getAttribute('aria-label') ?? element.textContent,
+        )
+        expect(order).toEqual(['Show all 20 images', 'Clear images'])
+      })
+
+      it('works with no change function and with no clear function', () => {
+        draw({ ...imageProps(20), onClear: undefined })
+        click(toggle())
+        expect(items()).toHaveLength(20)
+      })
+
+      it('works while a change saves', () => {
+        draw(imageProps(20, { initial: { state: 'saving' } }))
+        expect(container.textContent).toContain('Saving')
+        expect(toggle()?.getAttribute('aria-disabled')).toBeNull()
+        expect(toggle()?.disabled).toBe(false)
+        click(toggle())
+        expect(items()).toHaveLength(20)
+      })
+
+      it('shows all items with initialShowAll', () => {
+        draw(imageProps(20, { initialShowAll: true }))
+        expect(items()).toHaveLength(20)
+        expect(shownText()).toBe('20 of 20 shown')
+        expect(toggle()?.textContent).toBe('Show the last 8')
+      })
+
+      it('keeps all items while the value grows from 20 to 21 items', () => {
+        draw(imageProps(20))
+        click(toggle())
+        draw(imageProps(21))
+        expect(items()).toHaveLength(21)
+        expect(shownText()).toBe('21 of 21 shown')
+        expect(toggle()?.textContent).toBe('Show the last 8')
+      })
+
+      it('keeps the last 8 items while the value grows from 20 to 21 items', () => {
+        draw(imageProps(20))
+        draw(imageProps(21))
+        expect(noteNumbers()).toEqual(numbers(14, 21))
+        expect(shownText()).toBe('8 of 21 shown')
+        expect(toggle()?.textContent).toBe('Show all 21')
+      })
+
+      it('returns to the last 8 items when the value falls to 8 items or fewer', () => {
+        draw(imageProps(20))
+        click(toggle())
+        draw(imageProps(8))
+        expect(toggle()).toBeNull()
+        draw(imageProps(20))
+        expect(items()).toHaveLength(8)
+        expect(shownText()).toBe('8 of 20 shown')
+      })
+
+      it('returns to the last 8 items when the value falls to 2 items and grows again', () => {
+        draw(imageProps(20))
+        click(toggle())
+        draw(imageProps(2))
+        expect(items()).toHaveLength(2)
+        expect(container.textContent).not.toContain('shown')
+        draw(imageProps(20))
+        expect(items()).toHaveLength(8)
+      })
+
+      it('moves the focus to Clear when the button goes away while it has the focus', () => {
+        draw(imageProps(20))
+        click(toggle())
+        act(() => {
+          toggle()?.focus()
+        })
+        draw(imageProps(3))
+        expect(toggle()).toBeNull()
+        expect(items()).toHaveLength(3)
+        expect(document.activeElement?.getAttribute('aria-label')).toBe('Clear images')
+      })
+
+      it('does not move the focus when the button goes away without the focus', () => {
+        draw(imageProps(20))
+        const outside = document.createElement('button')
+        document.body.append(outside)
+        outside.focus()
+        draw(imageProps(3))
+        expect(document.activeElement).toBe(outside)
+        outside.remove()
+      })
+    })
+
+    describe('of assets', () => {
+      it('keeps the element of a kept item when the window moves', () => {
+        draw(assetProps(ids(1, 20)))
+        const before = items()
+        draw(assetProps(ids(1, 21)))
+        const after = items()
+        expect(after).toHaveLength(8)
+        before.slice(1).forEach((element, position) => {
+          expect(after[position]).toBe(element)
+        })
+      })
+
+      it('keeps the element of a kept item when an earlier item is removed', () => {
+        draw(assetProps(ids(1, 20)))
+        const before = items()
+        draw(assetProps(ids(1, 20).filter((_, index) => index !== 12)))
+        const after = items()
+        expect(after).toHaveLength(8)
+        before.slice(1).forEach((element, position) => {
+          expect(after[position + 1]).toBe(element)
+        })
+      })
+
+      it('shows the items 13 to 20 of 20 items, the count text, and the button', () => {
+        draw(assetProps(ids(1, 20)))
+        expect(items().map((item) => item.textContent)).toEqual(
+          Array.from({ length: 8 }, (_, index) => `Image ${two(13 + index)}a_00${two(13 + index)}Remove`),
+        )
+        expect(list()?.tagName).toBe('UL')
+        expect(shownText()).toBe('8 of 20 shown')
+        expect(toggle()?.textContent).toBe('Show all 20')
+        expect(toggle()?.getAttribute('aria-label')).toBe('Show all 20 outputs')
+        expect(toggle()?.getAttribute('aria-expanded')).toBe('false')
+        expect(toggle()?.getAttribute('aria-controls')).toBe(list()?.id)
+      })
+
+      it('shows 8 items with no line and no button', () => {
+        draw(assetProps(ids(1, 8)))
+        expect(items()).toHaveLength(8)
+        expect(toggle()).toBeNull()
+        expect(container.textContent).not.toContain('shown')
+      })
+
+      it('shows the items 2 to 9 of 9 items', () => {
+        draw(assetProps(ids(1, 9)))
+        expect(items()[0]?.textContent).toContain('Image 02')
+        expect(items().at(-1)?.textContent).toContain('Image 09')
+        expect(shownText()).toBe('8 of 9 shown')
+        expect(toggle()?.textContent).toBe('Show all 9')
+      })
+
+      it('shows all items and goes back, and sends no input', () => {
+        const onListChange = vi.fn(accept)
+        draw(assetProps(ids(1, 20), { onListChange }))
+        click(toggle())
+        expect(items()).toHaveLength(20)
+        expect(shownText()).toBe('20 of 20 shown')
+        expect(toggle()?.getAttribute('aria-label')).toBe('Show the last 8 outputs')
+        expect(toggle()?.getAttribute('aria-expanded')).toBe('true')
+        click(toggle())
+        expect(items()).toHaveLength(8)
+        expect(onListChange).not.toHaveBeenCalled()
+      })
+
+      it('has the tab order of the button, each shown Remove, the select, and Add', () => {
+        draw(assetProps(ids(1, 20)))
+        const order = Array.from(
+          container.querySelector('[role="group"]')?.querySelectorAll('button, select') ?? [],
+        ).map((element) => element.getAttribute('aria-label') ?? element.textContent)
+        expect(order).toEqual([
+          'Show all 20 outputs',
+          ...Array.from({ length: 8 }, (_, index) => `Remove Image ${two(13 + index)} · a_00${two(13 + index)}`),
+          'Add to outputs',
+          'Add',
+        ])
+      })
+
+      it('works with no change function and while a change saves', async () => {
+        draw(assetProps(ids(1, 20), { onListChange: undefined }))
+        click(toggle())
+        expect(items()).toHaveLength(20)
+        const pending = defer()
+        draw(assetProps(ids(1, 20), { onListChange: () => pending.promise }))
+        click(toggle())
+        click(removes()[0])
+        expect(container.textContent).toContain('Saving')
+        click(toggle())
+        expect(items()).toHaveLength(20)
+        await act(async () => {
+          pending.resolve(saved)
+          await Promise.resolve()
+        })
+      })
+
+      it('shows all items with initialShowAll', () => {
+        draw(assetProps(ids(1, 20), { initialShowAll: true }))
+        expect(items()).toHaveLength(20)
+        expect(toggle()?.textContent).toBe('Show the last 8')
+      })
+
+      it('keeps the state while the value changes above 8 items, and resets it at 8 or fewer', () => {
+        draw(assetProps(ids(1, 20)))
+        click(toggle())
+        draw(assetProps(ids(1, 21)))
+        expect(items()).toHaveLength(21)
+        expect(shownText()).toBe('21 of 21 shown')
+        draw(assetProps(ids(1, 3)))
+        expect(toggle()).toBeNull()
+        draw(assetProps(ids(1, 20)))
+        expect(items()).toHaveLength(8)
+      })
+
+      it('moves the focus to Clear when the button goes away while it has the focus', () => {
+        draw(assetProps(ids(1, 20)))
+        act(() => {
+          toggle()?.focus()
+        })
+        draw(assetProps(ids(1, 3)))
+        expect(toggle()).toBeNull()
+        expect(document.activeElement?.getAttribute('aria-label')).toBe('Clear outputs')
+      })
+
+      it('moves the focus to the second Remove after a remove of the first shown item of 20', async () => {
+        draw(assetProps(ids(1, 20)))
+        act(() => {
+          removes()[0]?.focus()
+        })
+        click(removes()[0])
+        await flush()
+        draw(assetProps(ids(1, 12).concat(ids(14, 20))))
+        expect(shownText()).toBe('8 of 19 shown')
+        expect(document.activeElement).toBe(removes()[1])
+        expect(document.activeElement?.getAttribute('aria-label')).toBe('Remove Image 14 · a_0014')
+      })
+
+      it('moves the focus to the last Remove after a remove of the last item of 20', async () => {
+        draw(assetProps(ids(1, 20)))
+        act(() => {
+          removes()[7]?.focus()
+        })
+        click(removes()[7])
+        await flush()
+        draw(assetProps(ids(1, 19)))
+        expect(shownText()).toBe('8 of 19 shown')
+        expect(document.activeElement).toBe(removes()[7])
+        expect(document.activeElement?.getAttribute('aria-label')).toBe('Remove Image 19 · a_0019')
+      })
+
+      it('moves the focus by the whole index after a remove in an open list', async () => {
+        draw(assetProps(ids(1, 20), { initialShowAll: true }))
+        act(() => {
+          removes()[2]?.focus()
+        })
+        click(removes()[2])
+        await flush()
+        draw(assetProps(ids(1, 2).concat(ids(4, 20)), { initialShowAll: true }))
+        expect(document.activeElement?.getAttribute('aria-label')).toBe('Remove Image 04 · a_0004')
+      })
+
+      it('shows a new item as the last one after an add, and drops the first shown item', () => {
+        draw(assetProps(ids(1, 20)))
+        draw(assetProps(ids(1, 21)))
+        expect(items()[0]?.textContent).toContain('Image 14')
+        expect(items().at(-1)?.textContent).toContain('Image 21')
+      })
+
+      it('keeps the element of a repeated ID when an earlier equal item leaves the window', () => {
+        const value = ids(1, 20)
+        value[12] = 'a_05'
+        value[13] = 'a_05'
+        draw(assetProps(value))
+        const before = items()
+        draw(assetProps([...value, assetId(21)]))
+        const after = items()
+        expect(after).toHaveLength(8)
+        before.slice(1).forEach((element, position) => {
+          expect(after[position]).toBe(element)
+        })
+      })
+    })
+
+    describe('of references', () => {
+      it('shows each item of 20 items and no line', () => {
+        draw({
+          field: refs,
+          value: Array.from({ length: 20 }, (_, index) => `e_${two(index + 1)}`),
+          options: [],
+          onListChange: accept,
+        })
+        expect(items()).toHaveLength(20)
+        expect(toggle()).toBeNull()
+        expect(container.textContent).not.toContain('shown')
+      })
     })
   })
 })

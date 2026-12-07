@@ -2,51 +2,39 @@ import { Fragment, useEffect, useId, useLayoutEffect, useRef, useState, type Key
 import { Button, Thumbnail } from '@thrashplay/wishem-ui'
 import type { AssetOption } from './asset-list-field.js'
 import { shortId } from './entity-name.js'
+import { LIST_LIMIT, shownItems } from './list-limit.js'
+import { LongListLine } from './LongListLine.js'
 import type { FieldDefinition, FieldValue, Id, ImageItem } from '@thrashplay/wishem-core'
 
 export type ChangeOutcome = { saved: true } | { saved: false; reason: string }
 
 export interface ReferenceOption {
   id: Id
-  /**
-   * For example `Counter, Color · e_99969ed3`.
-   */
+  /** For example `Counter, Color · e_99969ed3`. */
   text: string
 }
 
 export interface ComponentOption {
   id: Id
-  /**
-   * For example `Sprite · c_9d8c7b6a in asset a_5f0e1d2c`.
-   */
+  /** For example `Sprite · c_9d8c7b6a in asset a_5f0e1d2c`. */
   text: string
 }
 
 export interface ComponentOptionGroup {
-  /**
-   * No label for a field of the product.
-   */
+  /** No label for a field of the product. */
   label?: 'Workbench' | 'Product'
   options: readonly ComponentOption[]
 }
 
-/**
- * The state of the value of a `component` field.
- */
+/** The state of the value of a `component` field. */
 export interface ReferenceState {
-  /**
-   * The text of the selected option.
-   */
+  /** The text of the selected option. */
   text: string
-  /**
-   * The reason line. No value: the reference is valid.
-   */
+  /** The reason line. No value: the reference is valid. */
   problem?: string
 }
 
-/**
- * A change of a `reference-list` field.
- */
+/** A change of a `reference-list` field. */
 export interface ListChange {
   operation: 'add-reference' | 'remove-reference'
   reference: Id
@@ -55,9 +43,7 @@ export interface ListChange {
 export interface FieldRowProps {
   field: FieldDefinition
   value: FieldValue | undefined
-  /**
-   * The options of a `reference` field, and the entities that a `reference-list` field can name.
-   */
+  /** The options of a `reference` field, and the entities that a `reference-list` field can name. */
   options?: readonly ReferenceOption[]
   /**
    * The options of a `component` field and of an `asset` field.
@@ -67,41 +53,29 @@ export interface FieldRowProps {
    * The state of the value of a `component` field and of an `asset` field.
    */
   reference?: ReferenceState
-  /**
-   * The assets that an `asset-list` field can name, and the text and the image of each item. For an `image-list` field, the assets that give the text of a candidate.
-   */
+  /** The assets that an `asset-list` field can name, and the text and the image of each item. For an `image-list` field, the assets that give the text of a candidate. */
   assets?: readonly AssetOption[]
-  /**
-   * The address of the bytes of a hash, for the thumbnails of an `asset-list` field and an `image-list` field.
-   */
+  /** The address of the bytes of a hash, for the thumbnails of an `asset-list` field and an `image-list` field. */
   bytesUrl?: (hash: string) => string
-  /**
-   * The first state of the thumbnail of each image of an `image-list` field, by hash. For a specimen only.
-   */
+  /** The first state of the thumbnail of each image of an `image-list` field, by hash. For a specimen only. */
   imageStates?: Readonly<Record<string, 'loading' | 'not-shown' | 'held'>>
-  /**
-   * With no value, the control is disabled.
-   */
+  /** With no value, the control is disabled. */
   onChange?: (value: FieldValue) => Promise<ChangeOutcome>
   /**
    * The changes of a `reference-list` field and of an `asset-list` field. With no value, the list control is disabled.
    */
   onListChange?: (change: ListChange) => Promise<ChangeOutcome>
-  /**
-   * With no value, the button Clear is disabled.
-   */
+  /** With no value, the button Clear is disabled. */
   onClear?: () => Promise<ChangeOutcome>
-  /**
-   * The first state, for the style guide and the tests.
-   */
+  /** The first state, for the style guide and the tests. */
   initial?: { state: 'saving' | 'not-saved' | 'not-cleared'; draft?: string | boolean; reason?: string }
+  /** The first state of the control of a long list: all items shown. For the style guide and the tests. */
+  initialShowAll?: boolean
 }
 
 type Phase = 'idle' | 'saving' | 'not-saved'
 type Act = 'save' | 'clear'
-/**
- * Where the focus goes after an accepted change of the list.
- */
+/** Where the focus goes after an accepted change of the list. */
 type FocusPlan =
   { kind: 'remove'; id: Id; index: number; accepted: boolean } | { kind: 'add'; id: Id; accepted: boolean }
 
@@ -111,29 +85,28 @@ const NOT_A_NUMBER = 'Type a number.'
 const controlClass =
   'min-w-0 rounded-sm border border-control-border bg-surface px-2 py-1 text-control text-fg focus-visible:outline-2 focus-visible:outline-accent disabled:text-fg-muted'
 
-/**
- * The address of a row with no `bytesUrl`: the thumbnail shows `not shown`.
- */
+/** The address of a row with no `bytesUrl`: the thumbnail shows `not shown`. */
 const noBytes = (): string => {
   throw new Error('No address for the bytes.')
 }
 
-/**
- * The text of a scalar value; a list has no text.
- */
+/** The text of a scalar value; a list has no text. */
 const textOf = (value: FieldValue): string => (typeof value === 'object' ? '' : String(value))
 
-/**
- * The name and the short ID of an option text such as `Card · e_2a3b4c5d`.
- */
+/** The name and the short ID of an option text such as `Card · e_2a3b4c5d`. */
 const splitText = (text: string) => {
   const cut = text.lastIndexOf(' · ')
   return cut < 0 ? { name: text, short: '' } : { name: text.slice(0, cut), short: text.slice(cut + 3) }
 }
 
-/**
- * One field of a component: its label, its type, and the control that changes its value.
- */
+/** The key of an item of an `asset-list`: its ID, and the count of earlier equal IDs for a repeated ID. */
+const itemKey = (items: readonly Id[], index: number) => {
+  const item = items[index]
+  const earlier = items.slice(0, index).filter((other) => other === item).length
+  return earlier === 0 ? item : `${item}#${earlier}`
+}
+
+/** One field of a component: its label, its type, and the control that changes its value. */
 export const FieldRow = ({
   field,
   value,
@@ -147,6 +120,7 @@ export const FieldRow = ({
   onListChange,
   onClear,
   initial,
+  initialShowAll,
 }: FieldRowProps) => {
   const id = useId()
   const [phase, setPhase] = useState<Phase>(
@@ -164,6 +138,9 @@ export const FieldRow = ({
   const group = useRef<HTMLDivElement>(null)
   const addSelect = useRef<HTMLSelectElement>(null)
   const plan = useRef<FocusPlan>(undefined)
+  const clearButton = useRef<HTMLButtonElement>(null)
+  const [showAll, setShowAll] = useState(initialShowAll ?? false)
+  const clearFocus = useRef(false)
 
   useEffect(() => {
     mounted.current = true
@@ -189,9 +166,7 @@ export const FieldRow = ({
     go('not-saved')
   }
 
-  /**
-   * Calls the change or the clear, and shows the outcome.
-   */
+  /** Calls the change or the clear, and shows the outcome. */
   const run = (act: Act, call: () => Promise<ChangeOutcome>) => {
     setReason('')
     go('saving')
@@ -282,9 +257,24 @@ export const FieldRow = ({
   const isAssets = field.type === 'asset-list'
   const isImages = field.type === 'image-list'
   const isList = isAssets || field.type === 'reference-list'
+  const pictures = isImages && Array.isArray(value) ? (value as readonly ImageItem[]) : []
+  const imageWindow = shownItems(pictures, showAll)
+  const listWindow = isAssets ? shownItems(items, showAll) : { shown: items, first: 0, long: false }
+  const longCount =
+    isImages ? pictures.length
+    : isAssets ? items.length
+    : 0
+  // A list that falls to the limit or below shows the last items when it grows again.
+  if (showAll && longCount <= LIST_LIMIT) {
+    setShowAll(false)
+  }
   const choices: readonly ReferenceOption[] = isAssets ? assets : options
   const available = choices.filter((option) => !items.includes(option.id))
   const picked = available.some((option) => option.id === pick) ? pick : (available[0]?.id ?? '')
+
+  const focusClear = () => {
+    clearFocus.current = true
+  }
 
   const changeList = (change: ListChange, next: FocusPlan) => {
     if (!onListChange || !canCommit()) {
@@ -311,6 +301,10 @@ export const FieldRow = ({
 
   // After an accepted change that the part shows, the focus follows the rules of the list.
   useLayoutEffect(() => {
+    if (clearFocus.current) {
+      clearFocus.current = false
+      clearButton.current?.focus()
+    }
     const current = plan.current
     if (!current?.accepted || phaseRef.current === 'saving') {
       return
@@ -321,8 +315,9 @@ export const FieldRow = ({
         return
       }
       plan.current = undefined
-      const target =
-        (removes[Math.min(current.index, removes.length - 1)] as HTMLElement | undefined) ?? addSelect.current
+      // The item that now has the whole index of the removed item, or the last shown Remove.
+      const position = Math.max(0, current.index - listWindow.first)
+      const target = (removes[Math.min(position, removes.length - 1)] as HTMLElement | undefined) ?? addSelect.current
       target?.focus()
     } else {
       if (!items.includes(current.id)) {
@@ -374,7 +369,6 @@ export const FieldRow = ({
       />
     )
   } else if (isImages) {
-    const pictures = Array.isArray(value) ? (value as readonly ImageItem[]) : []
     control = (
       <div className='min-w-0 flex-1'>
         {value === undefined && (
@@ -383,9 +377,30 @@ export const FieldRow = ({
         {value !== undefined && pictures.length === 0 && (
           <span className='font-mono text-label font-medium whitespace-nowrap text-fg-muted uppercase'>empty list</span>
         )}
+        {imageWindow.long && (
+          <LongListLine
+            id={id}
+            count={pictures.length}
+            shown={imageWindow.shown.length}
+            open={showAll}
+            label={field.label}
+            onToggle={() => {
+              setShowAll(!showAll)
+            }}
+            onFocusLost={focusClear}
+          />
+        )}
         {pictures.length > 0 && (
-          <ol aria-labelledby={`${id}-label`} aria-busy={busy} className='grid list-decimal gap-2 pl-6'>
-            {pictures.map((picture, index) => {
+          <ol
+            id={`${id}-items`}
+            start={imageWindow.first + 1}
+            aria-labelledby={`${id}-label`}
+            aria-describedby={imageWindow.long ? `${id}-shown` : undefined}
+            aria-busy={busy}
+            className='grid list-decimal gap-2 pl-6'
+          >
+            {imageWindow.shown.map((picture, position) => {
+              const index = imageWindow.first + position
               const candidate =
                 picture.candidate === undefined ?
                   undefined
@@ -451,15 +466,37 @@ export const FieldRow = ({
         {value !== undefined && items.length === 0 && (
           <span className='font-mono text-label font-medium whitespace-nowrap text-fg-muted uppercase'>empty list</span>
         )}
+        {isAssets && listWindow.long && (
+          <LongListLine
+            id={id}
+            count={items.length}
+            shown={listWindow.shown.length}
+            open={showAll}
+            label={field.label}
+            onToggle={() => {
+              setShowAll(!showAll)
+            }}
+            onFocusLost={focusClear}
+          />
+        )}
         {items.length > 0 && (
-          <ul className='grid gap-1'>
-            {items.map((item, index) => {
+          <ul
+            id={`${id}-items`}
+            aria-describedby={isAssets && listWindow.long ? `${id}-shown` : undefined}
+            className='grid gap-1'
+          >
+            {listWindow.shown.map((item, position) => {
+              const index = listWindow.first + position
               const option = choices.find((candidate) => candidate.id === item)
               const known = assets.find((candidate) => candidate.id === item)
               const label = option?.text ?? (isAssets ? shortId(item) : item)
               const { name, short } = splitText(label)
               return (
-                <li key={`${index}:${item}`} data-item className='flex items-center justify-between gap-3'>
+                <li
+                  key={isAssets ? itemKey(items, index) : `${index}:${item}`}
+                  data-item
+                  className='flex items-center justify-between gap-3'
+                >
                   <span className={`flex min-w-0 gap-2 ${isAssets ? 'items-center' : 'items-baseline'}`}>
                     {isAssets && (
                       <Thumbnail hash={known?.hash} bytesUrl={bytesUrl ?? noBytes} initial={known?.initial} />
@@ -649,6 +686,7 @@ export const FieldRow = ({
           {control}
           <span className='shrink-0'>
             <Button
+              ref={clearButton}
               accessibleName={`Clear ${field.label}`}
               disabled={!onClear || saving || value === undefined}
               focusableWhenDisabled

@@ -2,6 +2,8 @@
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, utimesSync, writeFileSync, existsSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { fileURLToPath } from 'node:url'
+import ts from 'typescript'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import type { ComponentTypeDefinition } from '@thrashplay/wishem-core'
 import {
@@ -17,6 +19,32 @@ const TITLE = 'fld_b81d04e7-2c6f-4a39-8d15-0e9a7f3c5b62'
 const FIELD_A = 'fld_b81d04e7-2c6f-4a39-8d15-0e9a7f3c5b62'
 const FIELD_B = 'fld_0c44a1d2-6e3b-4f70-9a18-2b5d7c9e1f03'
 const COMMAND = 'pnpm --filter my-product generate'
+
+const SOURCE_FOLDER = fileURLToPath(new URL('./', import.meta.url))
+
+/** The errors of a type check of files that exist only in memory, in the folder of the source files. */
+const typeErrors = (files: Record<string, string>): string[] => {
+  const config = ts.getParsedCommandLineOfConfigFile(join(SOURCE_FOLDER, '..', 'tsconfig.json'), undefined, {
+    ...ts.sys,
+    onUnRecoverableConfigFileDiagnostic: (diagnostic) => {
+      throw new Error(ts.flattenDiagnosticMessageText(diagnostic.messageText, '\n'))
+    },
+  })
+  if (!config) {
+    throw new Error('The config is not readable.')
+  }
+  const virtual = new Map(Object.entries(files).map(([name, text]) => [join(SOURCE_FOLDER, name), text]))
+  const host = ts.createCompilerHost(config.options)
+  const fileExists = host.fileExists.bind(host)
+  const readFile = host.readFile.bind(host)
+  host.fileExists = (file) => virtual.has(file) || fileExists(file)
+  host.readFile = (file) => virtual.get(file) ?? readFile(file)
+  const program = ts.createProgram([...virtual.keys()], { ...config.options, noEmit: true }, host)
+  return ts
+    .getPreEmitDiagnostics(program)
+    .filter((diagnostic) => !diagnostic.file || virtual.has(diagnostic.file.fileName))
+    .map((diagnostic) => ts.flattenDiagnosticMessageText(diagnostic.messageText, '\n'))
+}
 
 const definition = (id: string, label: string, ...fields: [string, string][]): ComponentTypeDefinition => ({
   id,
@@ -281,6 +309,19 @@ describe('renderViewTypes', () => {
           "import type { ViewTools } from '@thrashplay/wishem-renderer-react'",
         ])
       })
+
+      it('gives a setField that takes a list of items and refuses a hash', () => {
+        const check = `import type { Props } from './virtual.view.gen.js'
+
+export const check = ({ wishem }: Props) => {
+  void wishem.setField('images', [{ image: 'sha256-00', notes: {} }])
+  // @ts-expect-error The field takes a list of items.
+  void wishem.setField('images', 'sha256-00')
+}
+`
+        const generated = renderViewTypes('Gallery.view.json', APP_BAR, COMMAND, gallery())
+        expect(typeErrors({ 'virtual.view.gen.ts': generated, 'virtual-check.ts': check })).toEqual([])
+      }, 30_000) // A full program build is slow on a loaded CI runner.
     })
 
     it('names the field in the added props', async () => {
