@@ -7,6 +7,17 @@ import type { Asset, ByteIndexPart, Entity, Model, Problem } from '@thrashplay/w
 import { REWIND_INPUT_TYPE } from '@thrashplay/wishem-hub'
 import type { Hub, Input, Port } from '@thrashplay/wishem-hub'
 import { ASSETS_FOLDER, assetValues, createFileTable } from './asset-files.js'
+import {
+  BYTE_FILES_FOLDER,
+  byteFileHash,
+  byteFileHashes,
+  byteFileName,
+  groupByteFiles,
+  readByteFile,
+  readByteFolder,
+  readFirstByteFile,
+  writeByteFile,
+} from './byte-files.js'
 import type { AssetPlan, AssetValue } from './asset-files.js'
 import { createByteStore } from './byte-store.js'
 import type { PutBytesOptions, PutBytesResult, StoredBytes } from './byte-store.js'
@@ -31,6 +42,20 @@ const HIDDEN_FOLDER = '.wishem'
 // The prefix of the files that the probe for hard links makes.
 const HIDDEN_PROBE = `${HIDDEN_FOLDER}.`
 const ASSET_MAP_TEMPORARY = `.${ASSET_MAP_FILE}.`
+const BYTE_FILES_ATTRIBUTES = '.gitattributes'
+const BYTE_FILES_ATTRIBUTES_TEXT = '* -text\n'
+
+/** The plan of the byte files for one run of the write job. */
+interface BytePlan {
+  /** The files to write: the hash and the path. */
+  writes: { hash: string; path: string }[]
+  /** The files of a hash that no value needs. */
+  removes: string[]
+  /** The temporary files of a stopped write, for the first job of a session. */
+  temporaries: string[]
+  /** Whether `bytes/.gitattributes` is to be written. */
+  attributes: boolean
+}
 
 export interface ModelFolderStorageOptions {
   folder: string
@@ -78,6 +103,10 @@ export interface AssetWrite {
   written: string[]
   /** The asset files that the job removed. */
   removed: string[]
+  /** The byte files that the job wrote, for example `bytes/sha256-….png`. */
+  bytesWritten: string[]
+  /** The byte files that the job removed. */
+  bytesRemoved: string[]
   /** `true` when a failed write of a definition file stopped the job. */
   held: boolean
 }
@@ -175,6 +204,8 @@ const toJson = (value: unknown) => `${JSON.stringify(value, null, 2)}\n`
 /** The hashes of each `bytes` value and of each item image of the entities and the assets of a model. */
 const bytesHashes = (model: Model): string[] => modelHashes(model).map(({ hash }) => hash)
 
+const isTemporary = (name: string) => name.startsWith('.') && name.endsWith('.tmp')
+
 const describeError = (error: unknown) => (error instanceof Error ? error.message : String(error))
 
 /** Attaches an input subsystem and an output subsystem (default `files` and `files-writer`) to the hub. */
@@ -233,6 +264,15 @@ export const attachModelFolderStorage = (options: ModelFolderStorageOptions): Mo
   const handFiles = new Set<string>()
   // The asset files that got the line for a hash with no bytes.
   const noBytes = new Set<string>()
+  // The paths of the byte files whose bytes agree with their hash, by hash.
+  const knownGood = new Map<string, Set<string>>()
+  for (const [file, hash] of options.firstBytes?.byteFiles ?? []) {
+    knownGood.set(hash, new Set([file]))
+  }
+  // The hashes that got the line for a byte file with no bytes.
+  const noByteFileBytes = new Set<string>()
+  // Whether the first job of the session has seen the temporary files of `bytes/`.
+  let temporariesDone = false
   // The hash of each asset file whose save the store refused.
   const refused = new Map<string, string>()
   // The names in `assets/` that got the warning for a file that no asset has.
@@ -344,6 +384,16 @@ export const attachModelFolderStorage = (options: ModelFolderStorageOptions): Mo
             await hidden.write(candidate)
             break
           }
+        }
+      }
+      if (data === undefined) {
+        const byteFile = await readByteFile(folder, hash, (problem) => {
+          logProblems([problem])
+        })
+        if (byteFile !== undefined) {
+          data = byteFile.data
+          extension = path.extname(byteFile.path)
+          await hidden.write(data)
         }
       }
       if (data !== undefined) {
@@ -806,15 +856,108 @@ export const attachModelFolderStorage = (options: ModelFolderStorageOptions): Mo
     }
   }
 
+  /** The plan of the byte files for a store: each needed hash gets a file whose bytes agree with it (D5). */
+  const planBytes = async (store: Model): Promise<BytePlan | undefined> => {
+    if (hidden === undefined) {
+      return undefined
+    }
+    const needed = byteFileHashes(store)
+    const names = await readByteFolder(folder)
+    const listed = groupByteFiles(names ?? [])
+    const writes: BytePlan['writes'] = []
+    for (const hash of needed) {
+      const present = listed.get(hash) ?? []
+      const good = knownGood.get(hash)
+      if (present.some((file) => good?.has(file) === true)) {
+        continue
+      }
+      const agreed = await readFirstByteFile(folder, present, hash)
+      if (agreed === undefined) {
+        writes.push({ hash, path: present[0] ?? byteFileName(hash, mediaTypeOf(hash)) })
+      } else {
+        knownGood.set(hash, new Set([...(good ?? []), agreed.path]))
+      }
+    }
+    const removes = [...listed].flatMap(([hash, present]) => (needed.has(hash) ? [] : present))
+    const temporaries =
+      temporariesDone ? [] : (names ?? []).filter(isTemporary).map((name) => `${BYTE_FILES_FOLDER}/${name}`)
+    temporariesDone ||= temporaries.length === 0
+    const attributes = (names !== undefined || writes.length > 0) && !(names ?? []).includes(BYTE_FILES_ATTRIBUTES)
+    return { writes, removes, temporaries, attributes }
+  }
+
+  const hasByteWork = (plan: BytePlan | undefined) =>
+    plan !== undefined &&
+    (plan.writes.length > 0 || plan.removes.length > 0 || plan.temporaries.length > 0 || plan.attributes)
+
+  /** Writes `bytes/.gitattributes` and then each missing byte file. Prints a line and gives `false` when a write fails. */
+  const writeBytes = async (plan: BytePlan, written: string[]): Promise<boolean> => {
+    if (hidden === undefined) {
+      return true
+    }
+    if (plan.attributes) {
+      const target = `${BYTE_FILES_FOLDER}/${BYTE_FILES_ATTRIBUTES}`
+      try {
+        await writeByteFile(folder, target, new TextEncoder().encode(BYTE_FILES_ATTRIBUTES_TEXT))
+      } catch (error) {
+        log(`wishem: cannot write ${displayName(target)}: ${describeError(error)}`)
+        return false
+      }
+    }
+    for (const { hash, path: target } of plan.writes) {
+      const data = await hidden.read(hash)
+      if (data === undefined) {
+        if (!noByteFileBytes.has(hash)) {
+          noByteFileBytes.add(hash)
+          log(`wishem: the hidden store has no bytes for ${hash}, so its byte file is not written`)
+        }
+        continue
+      }
+      try {
+        await writeByteFile(folder, target, data)
+        knownGood.set(hash, new Set([...(knownGood.get(hash) ?? []), target]))
+        written.push(target)
+      } catch (error) {
+        log(`wishem: cannot write ${displayName(target)}: ${describeError(error)}`)
+        return false
+      }
+    }
+    return true
+  }
+
+  /** Removes the byte files of a hash that no value needs, and the temporary files of the first job. */
+  const removeBytes = async (plan: BytePlan, removed: string[]) => {
+    for (const target of [...plan.removes, ...plan.temporaries]) {
+      try {
+        await rm(path.join(folder, target), { force: true })
+        if (plan.removes.includes(target)) {
+          removed.push(target)
+          const hash = byteFileHash(path.basename(target))
+          if (hash !== undefined) {
+            knownGood.get(hash)?.delete(target)
+          }
+        }
+      } catch (error) {
+        log(`wishem: cannot remove ${displayName(target)}: ${describeError(error)}`)
+      }
+    }
+    temporariesDone = true
+  }
+
   const runJob = async (): Promise<AssetWrite> => {
     const written: string[] = []
     const removed: string[] = []
+    const bytesWritten: string[] = []
+    const bytesRemoved: string[] = []
     const skipped: string[] = []
-    const outcome = (): AssetWrite => ({ written, removed, held })
+    const outcome = (): AssetWrite => ({ written, removed, bytesWritten, bytesRemoved, held })
     const store = current()
     const plan = await planAssets(store)
+    const bytePlan = await planBytes(store)
+    const byteWork = hasByteWork(bytePlan)
     const assetWork =
-      plan !== undefined && (plan.writes.length > 0 || plan.removes.length > 0 || (await mapDiffers(plan)))
+      byteWork ||
+      (plan !== undefined && (plan.writes.length > 0 || plan.removes.length > 0 || (await mapDiffers(plan))))
     if (checked?.store === store && checked.disk === disk && !assetWork) {
       return outcome()
     }
@@ -868,11 +1011,14 @@ export const attachModelFolderStorage = (options: ModelFolderStorageOptions): Mo
     activeJob = job
     jobVersion += 1
     try {
-      let assetsDone = plan === undefined
+      const writeFiles = async () =>
+        (plan === undefined || (await writeAssets(plan, written, skipped))) &&
+        (bytePlan === undefined || (await writeBytes(bytePlan, bytesWritten)))
+      let assetsDone = plan === undefined && bytePlan === undefined
       for (const [index, step] of steps.entries()) {
         if (index === earlySteps.length && !assetsDone) {
           assetsDone = true
-          if (plan !== undefined && !(await writeAssets(plan, written, skipped))) {
+          if (!(await writeFiles())) {
             return outcome()
           }
         }
@@ -901,12 +1047,15 @@ export const attachModelFolderStorage = (options: ModelFolderStorageOptions): Mo
         job.done += 1
         jobVersion += 1
       }
-      if (!assetsDone && plan !== undefined && !(await writeAssets(plan, written, skipped))) {
+      if (!assetsDone && !(await writeFiles())) {
         return outcome()
       }
       // A file stays while the bytes of a value are not in the hidden store.
       if (plan !== undefined && skipped.length === 0) {
         await removeAssets(plan, removed)
+      }
+      if (bytePlan !== undefined) {
+        await removeBytes(bytePlan, bytesRemoved)
       }
       if (held) {
         log('wishem: the definitions of the store are equal to the files in definitions again')
@@ -1181,6 +1330,9 @@ export const attachModelFolderStorage = (options: ModelFolderStorageOptions): Mo
       // Watches by name, so a replaced `state.json` stays watched.
       folderWatcher = observe(folder, (name) => {
         if (byteIndex !== undefined) {
+          if (name === BYTE_FILES_FOLDER) {
+            return false
+          }
           if (name === ASSETS_FOLDER) {
             rewatchAssets()
             scheduleScan(null)

@@ -839,6 +839,29 @@ describe('WishTool', () => {
       expect(document.activeElement).toBe(area())
     })
 
+    it('keeps the focus on the button after a refused answer', async () => {
+      const s = setup()
+      draw(s, { input: refusing('Refused.') })
+      await asking(s)
+      button('Allow')?.focus()
+      await press('Allow')
+      expect(text()).toContain('Not answered. Refused.')
+      expect(document.activeElement).toBe(button('Allow'))
+    })
+
+    it('moves the focus to the prompt box when a second page answered first', async () => {
+      const s = setup()
+      const { input, open } = gated(s)
+      draw(s, { input })
+      const seq = await asking(s)
+      button('Allow')?.focus()
+      await press('Allow')
+      await submit(s.other, agentInputs.approve({ wish: id(1), seq, answer: 'deny' }))
+      open()
+      await flush()
+      expect(document.activeElement).toBe(area())
+    })
+
     it('does not move the focus after an answer when the focus was not on the request', async () => {
       const s = setup()
       draw(s)

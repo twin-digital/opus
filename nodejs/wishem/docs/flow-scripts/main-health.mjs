@@ -70,7 +70,7 @@ export const mainHealth = (runs, jobsOf, logsOf) => {
 /** Returns the slots that a state reserves for CI Stability work, of `slots` implementation slots, and the text of the split. */
 export const slotRule = (state, slots) =>
   state === 'broken' ? { reserved: slots, stability: 'all', features: 'none new' }
-  : state === 'unstable' ? { reserved: Math.min(2, slots), stability: 'at least 2', features: 'at most 2' }
+  : state === 'unstable' ? { reserved: Math.min(2, slots), stability: 'at least 2', features: 'the rest' }
   : { reserved: Math.min(1, slots), stability: 'at least 1', features: 'the rest' }
 
 export const healthLine = (health, slots) => {
