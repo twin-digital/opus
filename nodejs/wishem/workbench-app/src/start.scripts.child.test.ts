@@ -11,6 +11,7 @@ import { openLink, webSocketChannel } from '@thrashplay/wishem-hub'
 const script = join(import.meta.dirname, '..', 'scripts', 'start.ts')
 const baseModel = join(import.meta.dirname, '..', '..', 'workbench', 'model')
 const baseScripts = join(import.meta.dirname, '..', '..', 'workbench', 'scripts')
+const PORT_RACE_PRELOAD = join(import.meta.dirname, 'start.port-race.preload.ts')
 const TITLE = 'fld_b81d04e7-2c6f-4a39-8d15-0e9a7f3c5b62'
 const APP_BAR_COMPONENT = 'c_5d1f8a3e-2b7c-4d90-8e6a-9f4b3c2d1e05'
 
@@ -202,6 +203,29 @@ describe('the start script with the workbench scripts, as a process', () => {
       ])
       expect({ code, output: started.output() }).toMatchObject({ code: 0 })
       expect(await untilNone(folder, NONE_LIMIT_MS)).toEqual([])
+    },
+  )
+
+  it(
+    'starts when another server takes the port that the page probed, and stops on SIGTERM',
+    { timeout: 22_000 },
+    async () => {
+      const started = run([], { NODE_OPTIONS: `--import ${PORT_RACE_PRELOAD}` })
+      await until(
+        () => started.output().includes('wishem: workbench at') || started.child.exitCode !== null,
+        () => started.output(),
+        LINE_LIMIT_MS,
+      )
+      expect(started.output()).toContain('is taken')
+      expect(started.output()).toContain('wishem: workbench at')
+
+      started.child.kill('SIGTERM')
+
+      const code = await Promise.race([
+        started.exit,
+        new Promise((resolve) => setTimeout(resolve, EXIT_LIMIT_MS, 'late')),
+      ])
+      expect({ code, output: started.output() }).toMatchObject({ code: 0 })
     },
   )
 
