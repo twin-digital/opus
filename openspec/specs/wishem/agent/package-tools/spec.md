@@ -66,7 +66,7 @@ When the side already has the package in `dependencies` with the same range, `ad
 
 `addPackage` SHALL send `agent/ask` with the metadata through the port of the wish, and SHALL wait until the request is not `waiting`. When the request is `allowed`, it SHALL send `packages/add { name, range, side }` through the same port. When it is `denied`, `expired`, or `stopped`, it SHALL send no `packages/add`.
 
-When the hub refuses `agent/ask`, the error SHALL be `The workbench refused the request. <problems>`. When the hub refuses `packages/add` or `packages/remove`, the error SHALL be `The store refused the change.` for an invalid input, or `The hub refused the change.` for a different reason, with one line `- <problem>` for each problem. For each of these inputs, a hub that does not run SHALL give `The workbench is stopping, so the change was not made.`, and a source that is not permitted SHALL give `The wish session is closed.`
+When the hub refuses `agent/ask`, the error SHALL be `The workbench refused the request. <problems>`. When the hub refuses `packages/add` or `packages/remove`, the error SHALL be `The store refused the change.` for an invalid input, or `The hub refused the change.` for a different reason, with one line for each problem. In both errors, the line of a problem SHALL be `- <message>`, or `- <message> (at <path>)` when the problem has a path. For each of these inputs, a hub that does not run SHALL give `The workbench is stopping, so the change was not made.`, and a source that is not permitted SHALL give `The wish session is closed.`
 
 #### Scenario: Allow
 
@@ -165,7 +165,7 @@ When the first entry point has a types file, the result SHALL hold `typesText`, 
 
 ### Requirement: removePackage removes a package with no approval
 
-`removePackage` SHALL take `name` and `side`, check them as `addPackage` does, and send `packages/remove` through the port of the wish with no request. It SHALL give the error `The <side> has no package <name>.` when neither `dependencies` nor `devDependencies` of the side names it. It SHALL wait for the install at most 360 seconds, and SHALL give no `pending` result. A second call cannot join the wait, because the side no longer names the package. An install that does not end in 360 seconds SHALL give the error `The install did not end in 360 seconds. <name> is removed from <side>/package.json.` A hand edit during the install SHALL give the error `A person changed the package files during the install, so the install of <name> did not end for this removal. Check the Packages panel.`
+`removePackage` SHALL take `name` and `side`, check them as `addPackage` does, and send `packages/remove` through the port of the wish with no request. It SHALL give the error `The <side> has no package <name>.` when neither `dependencies` nor `devDependencies` of the side names it. It SHALL wait for the install at most 360 seconds, and SHALL give no `pending` result. `failed` SHALL give an error with the message and the lines of the install. A second call cannot join the wait, because the side no longer names the package. An install that does not end in 360 seconds SHALL give the error `The install did not end in 360 seconds. <name> is removed from <side>/package.json.` A hand edit during the install SHALL give the error `A person changed the package files during the install, so the install of <name> did not end for this removal. Check the Packages panel.`
 
 #### Scenario: A removal
 
