@@ -32,3 +32,4 @@ Plan: `openspec/changes/952-task-guide/tasks.md`. Branch `952-task-guide`. Start
 - T3: review .superpowers/T3-review.txt: spec PASS, quality PASS, 5 Minor. T3-M1 (plan and manual guide step 2 wait only for the Fetcher reload) escalated to the lead. Fix round 1 started for M2-M5.
 - T3: fixer 342d85d9 (report .superpowers/T3-fix-report.txt); re-review .superpowers/T3-re-review.txt: M2-M5 fixed, Findings: 0.
   Task 3: complete (commits f768d07..342d85d, review clean after 1 fix round; T3-M1 escalated)
+- After T3: `test:ui` of `workbench-archive` on Node.js 26, by file (godot.ui.test.ts not run: no Godot work): 13 files pass, 0 fail. origin/main still 1dc95f4d.
