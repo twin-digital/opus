@@ -385,7 +385,7 @@ A task is a handler that `task()` of `@thrashplay/wishem-scripts` marks. A scrip
 { "componentType": "ct_...", "props": { "note": "fld_..." }, "secrets": ["fake-image"] }
 ```
 
-The generated type `Handlers` knows the declared names. After you change `secrets`, write the generated file of the script again.
+The generated type `Handlers` knows the declared names. The generated file `<Name>.script.gen.ts` gives only types. After you change `secrets`, the script runs without a new file. The installed workbench has no command that writes the file. Only a checkout of the repository has one: `workbench-app/scripts/generate.ts`.
 
 ```ts
 import { task } from '@thrashplay/wishem-scripts'

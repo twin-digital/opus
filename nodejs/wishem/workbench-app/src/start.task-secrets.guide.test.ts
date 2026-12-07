@@ -116,10 +116,7 @@ const blobsOf = (model: string): string[] => {
 
 /** Fails when the text holds a value of the store. The failure shows the place and no value. */
 const noValue = (where: string, text: string) => {
-  expect(
-    [KEY_A, KEY_B, KEY_OTHER].filter((value) => text.includes(value)).length,
-    `${where} holds a value of the store`,
-  ).toBe(0)
+  expect(text.includes('fake-key'), `${where} holds a value of the store`).toBe(false)
 }
 
 const readProc = (pid: number, file: string): string => {
@@ -194,9 +191,10 @@ describe('the test guide: the secrets of the tasks of the workbench and of a pro
     })
   }
 
-  const countOf = (text: string) => lines.filter((line) => line.includes(text)).length
+  const countOf = (text: string) => lines.filter((line) => line === text).length
+  const startedCount = () => lines.filter((line) => line.endsWith(' started')).length
 
-  /** Resolves when `count` lines hold `text`: now, and after each new line. */
+  /** Resolves when `count` lines are `text`: now, and after each new line. */
   const lineWhen = (text: string, count = 1) =>
     new Promise<void>((resolve) => {
       const check = () => {
@@ -209,7 +207,11 @@ describe('the test guide: the secrets of the tasks of the workbench and of a pro
       check()
     })
 
-  const failed = (name: string, component: string, error: string) => `the task ${name} of ${component} failed: ${error}`
+  /** The terminal line of a task. The component of `Shot` is in the product construct `play`. */
+  const taskLine = (name: string, component: string, end: string) =>
+    `wishem: ${component === C_SHOT ? 'construct play: ' : ''}the task ${name} of ${component} ${end}`
+  const failed = (name: string, component: string, error: string) => taskLine(name, component, `failed: ${error}`)
+  const ended = (name: string, component: string) => taskLine(name, component, 'ended')
 
   const open = (url: string): Promise<Port> => {
     let first: ((port: Port) => void) | undefined
@@ -339,7 +341,6 @@ describe('the test guide: the secrets of the tasks of the workbench and of a pro
           `the task ${name} of ${component}`,
           TASK_MS,
         )
-      const ended = (name: string, component: string) => `the task ${name} of ${component} ended`
 
       // Step 3: the store has no `fake-image`. It has one more name, which no script declares.
       await run(hub, C_KEYED, 'shout', failed('shout', C_KEYED, MISSING), { key: ['other', KEY_OTHER] })
@@ -348,7 +349,7 @@ describe('the test guide: the secrets of the tasks of the workbench and of a pro
 
       // Step 4: save the key, then run the task again. The script host reads the store at this run.
       await run(hub, C_KEYED, 'shout', ended('shout', C_KEYED), { key: ['fake-image', KEY_A] })
-      expect(countOf(`the task shout of ${C_KEYED} started`)).toBe(2)
+      expect(countOf(taskLine('shout', C_KEYED, 'started'))).toBe(2)
       expect(fieldOf(hub, C_KEYED, F_NOTE)).toBe(KEY_A.toUpperCase())
       expect(tasksOf(hub)[C_KEYED]).toMatchObject({ status: 'idle', secrets: ['fake-image'] })
       if (CAN_FETCH) {
@@ -441,7 +442,7 @@ describe('the test guide: the secrets of the tasks of the workbench and of a pro
       )
       expect(firstShout).toBeDefined()
       expect(fieldOf(hub, C_KEYED, F_NOTE)).toBe(KEY_B.toUpperCase())
-      const startedBefore = countOf(' started')
+      const startedBefore = startedCount()
       await within(
         (async () => {
           expect(await hub.submit(hubInputs.rewind((firstShout?.seq ?? 0) - 1))).toMatchObject({ ok: true })
@@ -466,7 +467,7 @@ describe('the test guide: the secrets of the tasks of the workbench and of a pro
 
       // A probe task follows the step back. A task that the step back started would print its line before it.
       await run(hub, C_KEYED, 'stash', ended('stash', C_KEYED), { count: 2 })
-      expect(countOf(' started')).toBe(startedBefore + 1)
+      expect(startedCount()).toBe(startedBefore + 1)
 
       await within(started.close(), 'the stop of the workbench', STOP_MS)
       workbench = undefined
