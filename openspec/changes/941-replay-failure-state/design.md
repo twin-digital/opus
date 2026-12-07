@@ -27,7 +27,7 @@ Item 2 is fixed on `main` by #1070. The proof is in `design-record.md`.
 
 - A restart of the script process after a failure.
 - A change to the scripts port or to the reload (item 2 is fixed).
-- A change to a spec. The requirement "A rewind after a failure of the script process gives the kept answers" of `wishem/workbench/workbench-scripts` already gives the behavior.
+- A change to the text of a requirement. The requirement "A rewind after a failure of the script process gives the kept answers" of `wishem/workbench/workbench-scripts` gives the behavior. The delta spec adds one scenario.
 
 ## Decisions
 
@@ -48,7 +48,7 @@ The other paths do not change:
 - An answer `refused` keeps nothing and throws `InputRefusedError`.
 - The path for a down proxy (a kept answer, a refusal, or a fault part for a new input) does not change.
 
-Result: after a failure during a replay, each replayed input gets the answer of the first run. The rewind gives the state of the first run at its target. Each later rewind while down gives the same state. The next new input (its `seq` is higher than each answered input) gets the fault part, as now. The workbench prints `the workbench scripts stopped: ...` one time, as now.
+Result: after a failure during a replay, each replayed input gets the answer of the first run. The rewind gives the state of the first run at its target. Each later rewind while down gives the same state. The next new input (its `seq` is higher than each answered input) gets the fault part, as now. The workbench prints `the workbench scripts stopped: ...` one time, as now. After a failure during a replay, the target holds no fault, so `ScriptFault.tsx` of `workbench-app` shows no callout `The workbench scripts stopped` until the next new input. Only the terminal line shows.
 
 The alternatives are in `design-record.md`.
 
@@ -86,13 +86,13 @@ sequenceDiagram
 
 ## Failure Modes
 
-| Failure                                              | Behavior after the change                                                            | Recovery               |
-| ---------------------------------------------------- | ------------------------------------------------------------------------------------ | ---------------------- |
-| The process ends during the call of a replayed input | The proxy goes down. The input gets its kept answer. The rewind gives the first run. | Restart the workbench. |
-| The call of a replayed input times out               | The same. The message says that the process did not answer.                          | Restart the workbench. |
-| The process answers `error` or an unknown answer     | The same, with the message of the answer.                                            | Restart the workbench. |
-| The call of a new input fails                        | As now: the fault part, kept for that input.                                         | Restart the workbench. |
-| A replayed input with no kept answer, while down     | As now: `InputRefusedError`, and the hub rejects the rewind.                         | None needed.           |
+| Failure                                              | Behavior after the change                                                                                                                                                                                                                                                                         | Recovery               |
+| ---------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------- |
+| The process ends during the call of a replayed input | The proxy goes down. The input gets its kept answer. The rewind gives the first run. After a failure during a replay, the target holds no fault, so `ScriptFault.tsx` of `workbench-app` shows no callout `The workbench scripts stopped` until the next new input. Only the terminal line shows. | Restart the workbench. |
+| The call of a replayed input times out               | The same. The message says that the process did not answer.                                                                                                                                                                                                                                       | Restart the workbench. |
+| The process answers `error` or an unknown answer     | The same, with the message of the answer.                                                                                                                                                                                                                                                         | Restart the workbench. |
+| The call of a new input fails                        | As now: the fault part, kept for that input.                                                                                                                                                                                                                                                      | Restart the workbench. |
+| A replayed input with no kept answer, while down     | As now: `InputRefusedError`, and the hub rejects the rewind.                                                                                                                                                                                                                                      | None needed.           |
 
 Each operation is idempotent: a second rewind to the same target while down gives the same state and makes no call.
 
@@ -101,6 +101,15 @@ Each operation is idempotent: a second rewind to the same target while down give
 | Package                                | Published | Bump  | Why                                                              |
 | -------------------------------------- | --------- | ----- | ---------------------------------------------------------------- |
 | `@thrashplay/wishem-construct-manager` | private   | patch | The update proxy keeps the first-run answer after a failed call. |
+| `@thrashplay/wishem`                   | private   | patch | It uses the update proxy of construct-manager.                   |
+| `@thrashplay/wishem-command`           | private   | patch | It uses the update proxy of construct-manager.                   |
+| `@thrashplay/wishem-docs-check`        | private   | patch | It uses the update proxy of construct-manager.                   |
+| `@thrashplay/wishem-pixi-page`         | private   | patch | It uses the update proxy of construct-manager.                   |
+| `@thrashplay/wishem-product-build`     | private   | patch | It uses the update proxy of construct-manager.                   |
+| `@thrashplay/wishem-renderer-godot`    | private   | patch | It uses the update proxy of construct-manager.                   |
+| `@thrashplay/wishem-three-renderers`   | private   | patch | It uses the update proxy of construct-manager.                   |
+| `@thrashplay/wishem-workbench`         | private   | patch | It uses the update proxy of construct-manager.                   |
+| `@thrashplay/wishem-workbench-app`     | private   | patch | It uses the update proxy of construct-manager.                   |
 
 ## The test guide
 

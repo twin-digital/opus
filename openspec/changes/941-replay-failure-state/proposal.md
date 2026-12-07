@@ -23,9 +23,10 @@ None.
 
 ### Modified Capabilities
 
-None. The requirement "A rewind after a failure of the script process gives the kept answers" of `wishem/workbench/workbench-scripts` already gives the behavior: "so that a rewind gives the state of the first run at its target". The code does not obey it. The change sets `skip_specs: true`.
+- `wishem/workbench/workbench-scripts`: the requirement "A rewind after a failure of the script process gives the kept answers" gets the scenario "A failure during the replay of a rewind". The text of the requirement does not change: "so that a rewind gives the state of the first run at its target". The code does not obey it.
 
 ## Impact
 
 - `@thrashplay/wishem-construct-manager` (private): `src/script-host/proxy.ts` and its tests. Patch.
+- The private packages that depend on it get a patch. See "Package Impact" of the design.
 - No change to the protocol of the script process, to a public API, or to the architecture document.
