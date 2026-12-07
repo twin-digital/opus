@@ -27,6 +27,10 @@ export interface StoredBytes {
   put(data: Uint8Array, options?: PutBytesOptions): Promise<PutBytesResult>
   /** The bytes of a hash, or `undefined` when the hidden store does not have them. */
   read(hash: string): Promise<Uint8Array | undefined>
+  /**
+   * The asset file of a `bytes` value of an asset, for example `assets/iron-ring.png`. `undefined`: the value has none.
+   */
+  fileOf(asset: string, component: string, field: string): string | undefined
 }
 
 export interface ByteStoreOptions {

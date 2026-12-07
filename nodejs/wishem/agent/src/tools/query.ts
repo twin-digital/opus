@@ -99,7 +99,9 @@ const run = (context: ToolContext, args: QueryArgs): ToolResult => {
       components: counts.get(definition.id) ?? 0,
     }))
 
-  const owners = (list: readonly ComponentOwner[]) =>
+  const storage = context.bytes[args.target]
+
+  const owners = (list: readonly ComponentOwner[], isAsset = false) =>
     list
       .map((owner) => ({
         id: owner.id,
@@ -118,11 +120,14 @@ const run = (context: ToolContext, args: QueryArgs): ToolResult => {
                 .map((field) => {
                   const value = component.fields[field.id]
                   const entry = typeof value === 'string' ? (byteIndex[value] ?? null) : null
+                  const file =
+                    isAsset && field.type === 'bytes' ? storage?.fileOf(owner.id, component.id, field.id) : undefined
                   return {
                     id: field.id,
                     label: field.label,
                     value,
                     ...(field.type === 'bytes' ? { bytes: entry } : {}),
+                    ...(file === undefined ? {} : { file }),
                   }
                 }),
             }
@@ -131,7 +136,7 @@ const run = (context: ToolContext, args: QueryArgs): ToolResult => {
       .filter((owner) => componentType === undefined || owner.components.length > 0)
 
   const entities = owners(model.entities)
-  const assets = owners(model.assets).map((asset) => ({
+  const assets = owners(model.assets, true).map((asset) => ({
     id: asset.id,
     enabled: asset.enabled,
     uses: uses.get(asset.id) ?? 0,

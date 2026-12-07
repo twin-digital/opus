@@ -620,6 +620,16 @@ describe('the storage subsystem and the asset files', () => {
   describe('The put of bytes', () => {
     const data = new TextEncoder().encode('hello')
 
+    it('gives the asset file of a value, with the name of the put', async () => {
+      await start()
+      const kept = nextWrite()
+      await storage.bytes?.put(RING, { name: 'Hero' })
+      await kept
+      expect(storage.bytes?.fileOf(A1, cid(A1, CT_IMG), FLD_BYTES)).toBeUndefined()
+      await send(inputs.addAsset(asset(A1, RING_HASH)))
+      expect(storage.bytes?.fileOf(A1, cid(A1, CT_IMG), FLD_BYTES)).toBe('assets/hero.png')
+    })
+
     it('keeps the media type option and gives the same entry for a second put of the same bytes', async () => {
       await start()
       const first = await storage.bytes?.put(data, { mediaType: 'text/plain' })
