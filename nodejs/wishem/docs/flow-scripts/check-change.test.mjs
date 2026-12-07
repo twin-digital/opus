@@ -130,7 +130,7 @@ const makeWorld = (options = {}) => {
     const status = typeof next === 'number' ? next : (next?.status ?? 0)
     const output =
       status === 0 ?
-        `Tests  3 passed (3)\nℹ pass 3\nCached:    ${world.hits ?? 0} cached, 2 total\n`
+        `Tests  3 passed (3)\nℹ pass 3\n  3 passed (1.0s)\nCached:    ${world.hits ?? 0} cached, 2 total\n`
       : (next?.output ?? 'FAIL src/x.test.ts > boom\nAssertionError: expected 1 to be 2\n')
     return { status, output: next?.output ?? world.output ?? output, node: world.nodeDefault }
   }
@@ -1260,6 +1260,44 @@ test('a ui shard that is missing or has another command makes the receipt not va
   cleanup(world)
 })
 
+test('a ui shard that runs no test fails the part', async () => {
+  const none = { status: 0, output: '@t/w:test:ui: Running 0 tests using 1 worker\n@t/w:test:ui:   2 skipped\n' }
+  const world = makeWorld({ withWorkbench: true, script: [0, none] })
+  assert.equal(await main(UI_RUN, world.io), 1)
+  assert.match(world.out.join('\n'), /ui:g1of20 \(0 TESTS RAN/)
+  const { path, json } = lastReceipt(world)
+  assert.equal(json.parts.find((part) => part.id === 'ui:g1of20').result, 'zero')
+  assert.equal(verify(world, path, '--packages', APP, '--need', 'ui').code, 1)
+  cleanup(world)
+})
+
+test('the tests of a ui shard are counted in the colored output of turbo', async () => {
+  const output = '@t/w:test:ui: \x1b[32m  7 passed\x1b[39m (2.0s)\n@t/w:test:ui:   1 flaky\n'
+  const world = makeWorld({ withWorkbench: true, output })
+  await main(UI_RUN, world.io)
+  const { json } = lastReceipt(world)
+  assert.equal(json.parts.find((part) => part.id === 'ui:g1of20').tests, 8)
+  cleanup(world)
+})
+
+test('verify rejects one unsplit ui part for a package with a split', async () => {
+  const world = makeWorld({ withWorkbench: true })
+  await main(UI_RUN, world.io)
+  const { path, json } = lastReceipt(world)
+  const shard = json.parts.find((part) => part.kind === 'ui')
+  const { group: _group, ...rest } = shard
+  const whole = {
+    ...rest,
+    id: 'ui',
+    command: shard.command.slice(shard.command.indexOf('pnpm'), shard.command.indexOf('--env-mode=loose')),
+  }
+  writeFileSync(path, JSON.stringify({ ...json, parts: [...json.parts.filter((part) => part.kind !== 'ui'), whole] }))
+  const result = verify(world, path, '--packages', APP, '--need', 'ui')
+  assert.equal(result.code, 1)
+  assert.match(result.text, /part ui missing or not passed/)
+  cleanup(world)
+})
+
 // The runs below use the real script, heavy.mjs, and git. A fake pnpm is the command of each part.
 const SCRIPT = join(import.meta.dirname, 'check-change.mjs')
 const startedPids = []
@@ -1299,12 +1337,18 @@ const makeRealWorld = () => {
   const hold = join(dir, 'hold')
   const held = join(dir, 'held')
   const overlap = join(dir, 'overlap')
+  const got = join(dir, 'got')
   writeFileSync(hold, '')
   writeFileSync(
     join(dir, 'bin', 'pnpm'),
     `#!/usr/bin/env node
 const fs = require('node:fs')
 if (fs.existsSync(${JSON.stringify(hold)})) {
+  for (const signal of ['SIGHUP', 'SIGINT', 'SIGTERM'])
+    process.on(signal, () => {
+      fs.appendFileSync(${JSON.stringify(got)}, signal + '\\n')
+      process.exit(0)
+    })
   fs.writeFileSync(${JSON.stringify(held + '.tmp')}, String(process.pid))
   fs.renameSync(${JSON.stringify(held + '.tmp')}, ${JSON.stringify(held)})
   setInterval(() => {}, 1000)
@@ -1350,20 +1394,22 @@ if (fs.existsSync(${JSON.stringify(hold)})) {
     const name = readdirSync(join(dir, 'receipts')).find((file) => file.endsWith('.json'))
     return JSON.parse(readFileSync(join(dir, 'receipts', name), 'utf8'))
   }
-  return { dir, hold, overlap, start, holdPoint, receipt }
+  return { dir, hold, got, overlap, start, holdPoint, receipt }
 }
 
 for (const [signal, code] of [
+  ['SIGHUP', 129],
   ['SIGTERM', 143],
   ['SIGINT', 130],
 ]) {
-  test(`${signal} of run ends the command of the part, and the part is not run`, async () => {
+  test(`${signal} of run ends the part with SIGTERM, and the part is not run`, async () => {
     const world = makeRealWorld()
     const run = world.start()
     const pid = await world.holdPoint()
     run.child.kill(signal)
     assert.deepEqual(await run.ended, { code, signal: null })
     assert.equal(alive(pid), false)
+    assert.equal(readFileSync(world.got, 'utf8').split('\n')[0], 'SIGTERM')
     const output = await run.done
     assert.match(output, new RegExp(`CHECK STOPPED by ${signal}: the part build was not run`))
     assert.deepEqual(world.receipt().parts, [])

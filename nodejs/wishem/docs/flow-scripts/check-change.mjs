@@ -676,6 +676,13 @@ const summarize = (raw) => {
   }
 }
 
+/** Counts the tests that passed or failed from the summary of Playwright. */
+const countUiTests = (raw) =>
+  [...plain(raw).matchAll(/^(?:\S+:test:ui:)?\s+(\d+) (?:passed|failed|flaky)\b/gm)].reduce(
+    (sum, found) => sum + Number(found[1]),
+    0,
+  )
+
 /** Returns the packages of the names that have a turbo ERROR line. */
 const erroredPackages = (raw, names) => {
   const named = new Set([...plain(raw).matchAll(/^(\S+)#[^\s:]+:\s+ERROR\s/gm)].map((found) => found[1]))
@@ -770,8 +777,11 @@ const runParts = async ({ io, options, plan, found, packages, commit, tree, key,
     const output =
       badNode ? `${result.output}\nFAIL Node ${result.node}, the repo needs Node ${needed}\n` : result.output
     writeFileSync(logPath, output)
-    const { tests, skipped, cached } = summarize(result.output)
-    const counted = isTestKind(item.kind) || item.kind === 'scripts'
+    const summary = summarize(result.output)
+    const { skipped, cached } = summary
+    const shard = item.kind === 'ui' && item.group !== undefined
+    const tests = shard ? countUiTests(result.output) : summary.tests
+    const counted = isTestKind(item.kind) || item.kind === 'scripts' || shard
     let outcome =
       result.status === 75 ? 'noslot'
       : result.status === 124 ? 'cut'
@@ -780,7 +790,8 @@ const runParts = async ({ io, options, plan, found, packages, commit, tree, key,
       : 'dirty'
     if (outcome === 'passed' && badNode) outcome = 'wrongnode'
     if (outcome === 'passed' && counted && tests === 0)
-      outcome = item.kind === 'scripts' || hasTrackedTests(io, packages.get(item.package).dir) ? 'zero' : 'notests'
+      outcome =
+        shard || item.kind === 'scripts' || hasTrackedTests(io, packages.get(item.package).dir) ? 'zero' : 'notests'
     const named = outcome === 'failed' && item.packages ? erroredPackages(result.output, item.packages) : []
     const split =
       named.length > 0 && named.length < item.packages.length ?
@@ -926,7 +937,9 @@ const verifyReasons = (io, options) => {
 /** Returns a reason when the matching parts do not cover the kind, or undefined. */
 const checkKind = (io, pkg, item, matching, needed) => {
   const passed = matching.filter(isPassed)
-  const whole = passed.find((part) => part.group === undefined)
+  const split = item.kind === 'ui' ? uiCommands(pkg.name) : undefined
+  // A package with a split has no whole `ui` part.
+  const whole = split ? undefined : passed.find((part) => part.group === undefined)
   let used
   if (whole) used = [whole]
   else {
@@ -939,7 +952,6 @@ const checkKind = (io, pkg, item, matching, needed) => {
     }
   }
   if (used === undefined) return `part ${item.label} missing or not passed`
-  const split = item.kind === 'ui' ? uiCommands(pkg.name) : undefined
   for (const part of used) {
     if (needed !== undefined && major(part.node) !== needed)
       return `part ${item.label} ran on Node ${part.node}, the repo needs Node ${needed}`
@@ -1065,7 +1077,7 @@ const endOrphans = async (root) => {
   return true
 }
 
-/** Makes `exec` and `stopSignal`: a signal to this process goes to the heavy.mjs of the running part. */
+/** Makes `exec` and `stopSignal`: a signal to this process sends SIGTERM to the heavy.mjs of the running part. */
 const realRunner = (root) => {
   const mark = `${process.pid}:${root}`
   let child
@@ -1074,7 +1086,8 @@ const realRunner = (root) => {
   for (const signal of Object.keys(SIGNALS)) {
     process.on(signal, () => {
       received ??= signal
-      child?.kill(signal)
+      // On SIGINT, the browser server ends without the removal of its container.
+      child?.kill('SIGTERM')
       killTimer ??= setTimeout(
         () =>
           signalProcesses(
