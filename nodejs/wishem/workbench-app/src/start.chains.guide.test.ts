@@ -26,11 +26,11 @@ const F_ROUND = 'fld_a1000000-0000-4000-8000-000000000003'
 const F_SEEN = 'fld_a1000000-0000-4000-8000-000000000004'
 const F_NEXT = 'fld_a1000000-0000-4000-8000-000000000005'
 
-const START_MS = 30_000
-const TASK_MS = 10_000
-const STOP_MS = 10_000
+const START_MS = 25_000
+const TASK_MS = 8_000
+const STOP_MS = 5_000
 const LINK_MS = 10_000
-const TEST_MS = 180_000
+const TEST_MS = 240_000
 
 interface Run {
   child: ChildProcess

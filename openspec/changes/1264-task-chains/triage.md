@@ -20,3 +20,8 @@ T4-I2 | I | no test for the failed line of a held fault | fixed | fixed per R16:
 T4-M1 | M | a close race leaves an entry in reports and prints no line | rejected | a test cannot reach it; low risk
 T4-M2 | M | no test for the order of lines of a promoted pending mark | fixed | test added; mutation fails
 T4-M3 | M | the ledger text about the refusal line is stale | fixed | ledger line rewritten
+T4-I3 | I | the sum of the own limits of the waits is above the test timeout | fixed | limits and timeout set; numbers in the design; re-review closed it
+T4-M4 | M | the guide does not mention the cycle warning after the change of next | fixed | one sentence added to steps 4 and 5
+T4-M5 | M | two changesets join several changes | fixed | seven changesets, one change each
+T4-M6 | M | the expected time of the test disagrees with the expected times of its waits | fixed | text corrected to 25 s on CI
+T4-M7 | M | step 4 says the warning shows in step 4 or step 5, which no test pins | fixed | text says the test does not check the step
