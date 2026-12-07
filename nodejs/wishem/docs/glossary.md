@@ -284,7 +284,7 @@ Terms in each group are in alphabetical order.
 
 **Task** (**Proposed**, #949): A handler that `task()` of `@thrashplay/wishem-scripts` marks. It can be asynchronous, and it can use the network. The update subsystem does not call it. It puts a **task mark** for the event, and a **task process** runs the handler. A task gives a **task result**. One task runs for each component at a time. The part `tasks` holds its status: `working`, `idle`, `failed`, or `interrupted`.
 
-**Task process** (**Proposed**, #949): The Node.js child process that runs the tasks. The workbench process starts one for the workbench scripts and one for each product construct process. The product process of a build starts one for the build. It runs with the permission model of Node.js and `--allow-net`. It serves no link and has no connection to the hub. Only a task process has network access to run script code.
+**Task process** (**Proposed**, #949): The Node.js child process that runs the tasks. The workbench process starts one for the workbench scripts and one for each product construct process. The product process of a build starts one for the build. It runs with the permission model of Node.js and `--allow-net`. It serves no link and has no connection to the hub. Only a task process runs task code with network access. The workbench script process has no network.
 
 **Task result** (**Proposed**, #949): The outcome of a task: the writes that the handler returns, or an error. The **task runner** sends it as the input `tasks/result`. The update subsystem applies the writes with the usual checks. A result for a task that is not working is refused.
 

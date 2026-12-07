@@ -4,7 +4,7 @@
 
 ### Requirement: The product process gives the byte index of the build
 
-When the product build holds `bytes.json`, the construct process `construct.mjs` SHALL read it and SHALL give its entries to the product construct, so that the product construct has the byte index `bytes` and its store checks each hash. With no `bytes.json`, the construct process SHALL start the product construct with no byte index, except for a build whose scripts have a task: for that build it SHALL start the product construct with an empty byte index, so that a put can add its entry. No process of the build SHALL write a file of bytes.
+When the product build holds `bytes.json`, the construct process `construct.mjs` SHALL read it and SHALL give its entries to the product construct, so that the product construct has the byte index `bytes` and its store checks each hash. With no `bytes.json`, it SHALL start the product construct with no byte index, or with an empty byte index when the scripts of the build have a task. No process of the build SHALL write a file of bytes.
 
 #### Scenario: A build of a product with an asset
 

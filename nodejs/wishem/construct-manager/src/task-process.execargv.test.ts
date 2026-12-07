@@ -1,4 +1,4 @@
-import { mkdtempSync, writeFileSync } from 'node:fs'
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import type { TaskRequest } from '@thrashplay/wishem-update'
@@ -18,15 +18,21 @@ const TEST_MS = 30_000
 
 describe('a task process with execArgv', () => {
   const processes: TaskProcess[] = []
+  const folders: string[] = []
 
   afterEach(async () => {
     for (const task of processes.splice(0)) {
       await task.close()
     }
+    for (const folder of folders.splice(0)) {
+      rmSync(folder, { recursive: true, force: true })
+    }
   })
 
   const linesOf = async (entryBody: string): Promise<string[]> => {
-    const entry = join(mkdtempSync(join(tmpdir(), 'task-execargv-')), 'entry.mjs')
+    const folder = mkdtempSync(join(tmpdir(), 'task-execargv-'))
+    folders.push(folder)
+    const entry = join(folder, 'entry.mjs')
     writeFileSync(entry, entryBody)
     const lines: string[] = []
     const task = startTaskProcess({

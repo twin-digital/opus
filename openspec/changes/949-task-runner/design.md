@@ -242,7 +242,6 @@ export interface TaskServices {
   progress: (message: string) => void
 }
 export interface RunTaskOptions {
-  byteIndex?: string
   targets?: readonly string[]
   inScript?: <T>(script: LoadedScript, body: () => T) => T
 }
@@ -516,27 +515,30 @@ No data migration. The part `tasks` is new and starts empty. A record made befor
 | `@thrashplay/wishem-product-build`     | private              | minor | the import of `task`, `construct.mjs --tasks`, the bytes in memory, the empty index     |
 | `@thrashplay/wishem-workbench-app`     | private              | minor | the part `tasks` and the byte services in `start.ts`, the test guide test               |
 | `@thrashplay/wishem-docs-check`        | private              | patch | the architecture document                                                               |
+| `@thrashplay/wishem-host-nodejs`       | private              | minor | the link refuses `tasks/result`, `tasks/progress`, and `tasks/interrupt`                |
+| `@thrashplay/wishem-hub`               | private              | patch | the names module uses literal patterns                                                  |
+| `@thrashplay/wishem-command`           | private              | patch | `wishem start` gives `writeBytes` to the product construct                              |
 
-No published package changes. Each package that depends on these is private.
+No published package changes. Each package that depends on these is private. The changeset `949-09-dependents` lists each other dependent in the dependency graph.
 
 ## The test guide
 
 The expected results are the results after the change. The fixture project is `workbench-app/tests/fixtures/tasks/`: a workbench script `Generator` with `start: task(...)` that writes `startedAt`, and `generate: task(...)` that posts the body of #956 to the URL in the field `service` with the key `test-key`, throws `The service answered <status>.` for a status that is not 200, and puts the PNG; and the product script `Shot` with the same `generate` task. The fixture also holds `workbench/views/Generator.tsx` with `Generator.view.json`, and `product/views/Shot.tsx` with `Shot.view.json`; each imports only `react`. The field `image` of each starts with `H1`, the hash of an asset of the fixture, so the first task writes `H2` (the PNG of the service). A React view of each has a button that calls `wishem.send('generate')`, a button that calls `wishem.submit({ type: 'tasks/stop', payload: { component } })`, and an image of the field `image`.
 
-1. Run `WISHEM_FAKE_IMAGE_KEY=test-key pnpm --filter @thrashplay/wishem-fake-image-service exec wishem-fake-image-service --log /tmp/fake.log`. It prints `fake-image-service: listening at http://127.0.0.1:<port>`.
+1. Run `WISHEM_FAKE_IMAGE_KEY=test-key pnpm --filter @thrashplay/wishem-workbench-app exec wishem-fake-image-service --log /tmp/fake.log`. It prints `fake-image-service: listening at http://127.0.0.1:<port>`.
 2. Run `node -e "const s=require('net').createServer(()=>{}).listen(0,'127.0.0.1',()=>console.log(s.address().port))"`. It prints the port of a service that never answers.
 3. Run `node nodejs/wishem/workbench-app/scripts/start.ts --model <fixture>/workbench/model --scripts <fixture>/workbench/scripts --views <fixture>/workbench/views --product <fixture>/product/model --product-scripts <fixture>/product/scripts --product-views <fixture>/product/views`. The terminal shows `wishem: the task start of <C> started` and `... ended` one time each, and no `ExperimentalWarning` line. Open the page. Set the field `service` of `Generator` to the URL of step 1.
 4. Click the button `generate` of `Generator`. The terminal shows `wishem: the task generate of <C> started` and `... ended`. `/tmp/fake.log` holds one line with the status 200. The view shows the PNG (`H2`). `.wishem/blobs/<H2>` exists in the workbench model folder.
 5. Click `generate` two times fast. The terminal shows one `started` line and one `ended` line, and `/tmp/fake.log` holds one new line. The hub refuses the second click with `The task of the component <C> is working.`
-6. Set `service` to the URL of step 2. Click `generate`, and then `stop`. The terminal shows `... failed: The task was stopped.` The field `image` keeps its hash.
+6. Set `service` to the URL of step 2. Click `generate`, and then `stop`. The part `tasks` shows `failed` with the error `The task was stopped.` The terminal shows no line for a stop. The field `image` keeps its hash.
 7. Set `service` to the URL of step 1 with the path `/missing`. Click `generate`. The terminal shows `... failed: The service answered 404.` `fault` of the part `update` is `null`, and an edit of a field of `Generator` applies.
 8. Start the product construct in the stage, set `service` of `Shot` to the URL of step 1, and click its button. The stage shows the PNG, and `.wishem/blobs/<H2>` exists in the product model folder.
-9. Step back in the stage to the `bytes/add` input of the task of step 8 (after its mark, before its result), and run the time again. The field `image` of `Shot` is `H1`, the entry of `Shot` is `interrupted`, and `/tmp/fake.log` has no new line.
+9. Step back in the stage to the `bytes/add` input of the task of step 8 (after its mark, before its result). The rewind alone sends `tasks/interrupt`. The field `image` of `Shot` is `H1`, the entry of `Shot` is `interrupted`, and `/tmp/fake.log` has no new line.
 
 An automated test in `workbench-app` (`src/start.tasks.guide.test.ts`) does steps 1 to 9 through the link with real processes and the in-process fake service. It sends the inputs of the buttons and reads the parts `tasks`, `update`, and `store`.
 
 - Step 5: the test calls `hold()`, sends `generate`, waits for `nextRequest()`, sends `generate` again and expects the refusal, and then calls `release()`.
-- Step 6: the test holds the service in the same way, and sends `tasks/stop` after `nextRequest()`.
+- Step 6: the test holds the fake service in the same way (the hand run uses the service of step 2, which never answers), and sends `tasks/stop` after `nextRequest()`.
 - Step 9: the target of the step back is the sequence number of the `bytes/add` input in the record of `play`. The restored `image` (`H1`) differs from the current `image` (`H2`). The test expects the input `tasks/interrupt` in the record and the same log length.
 - Limits: the expected time is 25 s. The waits have their own limits: the start of the workbench 30 s (expected 8 s), the start of `play` 20 s (expected 5 s), each of the seven task waits 10 s (expected 2 s), and the step back 10 s (expected 1 s). The sum is 130 s. The test timeout is 180 s. The test kills each process that it starts, also on a failure.
 

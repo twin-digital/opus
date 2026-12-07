@@ -162,6 +162,7 @@ describe('a task process', () => {
     async () => {
       const folder = folderOf()
       const task = start(folder)
+      await new Promise((resolve) => setTimeout(resolve, 500))
       expect(processesOf(folder)).toEqual([])
       const outcome = await run(task, folder, 'pid')
       expect(outcome).toEqual({ result: { pid: expect.any(Number) as number } })

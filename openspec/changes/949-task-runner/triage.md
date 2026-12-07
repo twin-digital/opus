@@ -54,3 +54,17 @@ T8-M6 | M | guide step 6 expects a failed-stopped terminal line that is not prin
 T8-M7 | M | guide step 9 says run the time again; rewind alone gives interrupt | escalated | plan text; the lead decides
 T8-M8 | M | guide step 6 uses the never-answering port; the test holds the fake service | escalated | plan text; the lead decides
 T8-M9 | M | stray comment after release in step 6 | fixed | comment removed
+
+Rulings E15 to E17 and H1 to H4 (final review, finisher part 1).
+E15 (T8-M4) | fixed | the architecture document shows that the Wishem command process starts a task process: arrow, alt text, and table rows; `render.mjs --check` passes
+E16 (T8-M5 to T8-M8) | fixed | design.md test guide: step 1 uses the command of the README, step 6 says that the part `tasks` holds the failed entry and names the held fake service, step 9 says that the rewind alone gives `tasks/interrupt`
+E17 | deferred | the dead spec link resolves at the archive; check it after the archive
+H1 (F-I1) | fixed | changesets 949-07, 949-08, and 949-09; the Package Impact table of design.md has the rows of host-nodejs, hub, and command
+H2 (F-I2) | fixed | the texts for a tasks/result payload with no component or no seq follow the spec; `tasks.test.ts` tests each refusal text; breaks B03 to B08 fail
+H3 (F-M8) | fixed | `cli.ts` gives `writeBytes` to the product construct; the test in `cli.product-scripts.guide.test.ts` fails without it
+H4 (F-M1) | fixed | the requirement text of product-process is 440 characters; `openspec validate --strict` passes
+H4 (F-M2) | fixed | the first-execute test waits 500 ms; break B26 fails
+H4 (F-M3) | fixed | the done boxes of tasks.md are ticked; step 8.3 stays open for the hand guide
+H4 (F-M4) | fixed | `byteIndex` removed from `RunTaskOptions` in design.md
+H4 (F-M5, F-M6, F-M7) | fixed | construct-manager README, product-build README, and glossary text corrected
+H4 (F-M9) | fixed | the guide fixture scripts import `task`; the guide test fails when the import hook is off

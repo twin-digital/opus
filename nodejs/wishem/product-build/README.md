@@ -52,7 +52,7 @@ The limits of the two processes:
 
 ### Tasks
 
-A task is a handler that a product script marks with `task` of `@thrashplay/wishem-scripts`. A task runs in a task process, never in the construct process. The task process has the flags of the construct process: `--permission`, `--allow-fs-read` for the build folder, and `--allow-net` on Node.js 25 or later. On Node.js 24, a task has no network.
+A task is a handler that a product script marks with `task` of `@thrashplay/wishem-scripts`. A task runs in a task process, never in the construct process. The task process has the flags of the construct process: `--permission`, `--allow-fs-read` for the build folder, and `--allow-net` on Node.js 25 or later. On Node.js 24, the permission model does not limit the network.
 
 - `run.mjs` starts the task process (`node construct.mjs --tasks`) at the first task, and kills it when `run.mjs` ends. A build with no task starts no such process. The reaper of `startTaskProcess` kills it also when `run.mjs` is killed.
 - The construct process attaches the task runner before `update/start`, only when a script has a task. It sends `task-run` and `task-stop` to `run.mjs` over IPC, and `run.mjs` (`src/run/task-relay.ts`) passes them to the task process and passes `progress` and `done` back.

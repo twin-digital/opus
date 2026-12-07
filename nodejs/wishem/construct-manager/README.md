@@ -211,7 +211,7 @@ A product construct has the part `tasks` (`createTasks` after the update subsyst
 
 The option `writeBytes` of `childProcessLauncher` (`(data) => Promise<string>`) writes the bytes of a put to the hidden store of the product model folder and gives the hash, for example `createByteStore({ folder }).write`. The launcher then sends `task-bytes-add` with the entry of `describeBytes`. It sends no input to a workbench construct. The page reads the bytes through `readBytes`. With no `writeBytes`, a put rejects with `The construct gives no byte services to a task.` A put over 32 MiB rejects with `The bytes are larger than 32 MiB.`, and the launcher writes no file. A get reads with `readBytes`.
 
-The product construct process writes one line for each script that has a task on `time/advance` at its start. The process ends the task process when the product construct process ends. `product-construct.tasks.test.ts` and `launchers.tasks.test.ts` test these. The test of the network grant skips on Node.js 24 with the reason `Node.js 24 has no network permission.`
+The product construct process writes one line for each script that has a task on `time/advance` at its start and at each load of the scripts. The process ends the task process when the product construct process ends. `product-construct.tasks.test.ts` and `launchers.tasks.test.ts` test these. The test of the network grant skips on Node.js 24 with the reason `Node.js 24 has no network permission.`
 
 ### The trust model of a process that loads product scripts
 
