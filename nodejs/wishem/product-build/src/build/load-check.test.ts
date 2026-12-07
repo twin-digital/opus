@@ -14,6 +14,7 @@ const END_LIMIT_MS = 15_000
 const HELD_LIMIT_MS = 2000
 // The reaper ends up to 500 ms after the child. Each wait has its own limit of at least 3 times that time.
 const REAPER_WAIT_MS = 5000
+const GONE_WAIT_MS = 15_000
 const FIND_WAIT_MS = 5000
 const MIB = 1024 * 1024
 
@@ -223,7 +224,7 @@ describe('checkLoad', () => {
     expect(await result).toEqual({ ok: false, reason: 'limit', limitMs: HELD_LIMIT_MS })
 
     await waitFor(() => !reaperOf(pid), REAPER_WAIT_MS, 'the reaper did not end')
-    expect(alive(pid)).toBe(false)
+    await untilGone(pid)
   })
 
   it('kills with SIGKILL a check that ignores SIGTERM', { timeout: TEST_MS }, async () => {
@@ -237,7 +238,11 @@ describe('checkLoad', () => {
     expect(await result).toEqual({ ok: false, reason: 'limit', limitMs: HELD_LIMIT_MS })
 
     await waitFor(() => !reaperOf(pid), REAPER_WAIT_MS, 'the reaper did not end')
-    expect(alive(pid)).toBe(false)
+    await untilGone(pid)
+  })
+
+  it('fails the wait for the end of a process that stays', () => {
+    return expect(untilGone(process.pid, 100)).rejects.toThrow(`the process ${String(process.pid)} stays after 100 ms`)
   })
 
   describe('loadCheckLine', () => {
@@ -292,6 +297,13 @@ const alive = (pid: number): boolean => {
     return (error as NodeJS.ErrnoException).code === 'EPERM'
   }
 }
+
+/**
+ * Waits until the process is gone. The check can read "alive" for a short time after a kill, so it polls and fails
+ * after `ms` when the process stays.
+ */
+const untilGone = (pid: number, ms = GONE_WAIT_MS): Promise<void> =>
+  waitFor(() => !alive(pid), ms, `the process ${String(pid)} stays after ${String(ms)} ms`)
 
 /**
  * The lines that `pgrep -f` finds for `pattern`.
