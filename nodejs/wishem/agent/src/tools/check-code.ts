@@ -24,7 +24,11 @@ interface Args {
   readonly target: Target
   readonly name: string
   readonly code: string
-  readonly sidecar?: { readonly componentType: string; readonly props?: Readonly<Record<string, string>> }
+  readonly sidecar?: {
+    readonly componentType: string
+    readonly props?: Readonly<Record<string, string>>
+    readonly secrets?: readonly string[]
+  }
 }
 
 const check = async (context: ToolContext, args: Args, kind: Kind): Promise<ToolResult> => {

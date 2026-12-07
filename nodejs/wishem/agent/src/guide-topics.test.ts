@@ -410,6 +410,15 @@ describe('sidecars', () => {
     })
   })
 
+  it('says that the agent declares secrets with writeScript, that [] removes them, and that a write keeps them', () => {
+    const item = text('sidecars')
+      .split('\n')
+      .find((line) => line.startsWith('- `secrets`'))
+    expect(item).toContain('`sidecar.secrets` of `writeScript`')
+    expect(item).toContain('`[]`')
+    expect(item).toMatch(/with no `secrets` keeps the names/)
+  })
+
   it('says that a write sets wishCode, and that the agent never changes a wish of the designer', () => {
     const body = text('sidecars')
     expect(body).toMatch(/`wishCode`: .*A write sets it/)

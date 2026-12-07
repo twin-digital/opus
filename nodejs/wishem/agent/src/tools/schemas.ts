@@ -45,6 +45,15 @@ const sidecarSchema = z
   })
   .describe('The sidecar of the code. Leave it out to use the sidecar file of the name.')
 
+const scriptSidecarSchema = sidecarSchema.extend({
+  secrets: z
+    .array(z.string())
+    .optional()
+    .describe(
+      'The names of the secrets that the script needs. Leave it out to keep the secrets of the sidecar file. Use [] to remove them. A name is never a value.',
+    ),
+})
+
 const checkShape = {
   target: targetSchema,
   code: z.string().describe('The full text of the code to check.'),
@@ -53,6 +62,7 @@ const checkShape = {
 
 export const checkScriptSchema = z.object({
   ...checkShape,
+  sidecar: scriptSidecarSchema.optional(),
   name: z.string().describe('The name of a script, for example "Color".'),
 })
 

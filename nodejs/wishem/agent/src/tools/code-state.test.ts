@@ -1,6 +1,6 @@
 import type { RecordedInput } from '@thrashplay/wishem-hub'
 import { describe, expect, it } from 'vitest'
-import { lastCodeChange, readCodeSidecars } from './code-state.js'
+import { argumentSidecar, lastCodeChange, readCodeSidecars } from './code-state.js'
 
 const WISH = 'wish-3f2a9c1e-8b47-4d0a-9e51-6c2f7a1b0d34'
 
@@ -95,5 +95,31 @@ describe('readCodeSidecars', () => {
     expect(result.warnings).toHaveLength(2)
     expect(result.warnings[0]).toMatch(/^The sidecar A\.script\.json is skipped: /)
     expect(result.warnings[1]).toMatch(/^The sidecar Bad\.view\.json is skipped: /)
+  })
+})
+
+describe('argumentSidecar secrets', () => {
+  const state = JSON.stringify({ componentType: 'ct_a', props: { a: 'f' }, secrets: ['fake-key-5f2c', 'other-key'] })
+
+  it('keeps the secrets of the state with no secrets in the argument', () => {
+    expect(argumentSidecar('script', state, { componentType: 'ct_a' }).secrets).toEqual(['fake-key-5f2c', 'other-key'])
+  })
+
+  it('drops the key for an empty list', () => {
+    expect(argumentSidecar('script', state, { componentType: 'ct_a', secrets: [] })).not.toHaveProperty('secrets')
+  })
+
+  it('sets a copy of the names of the argument', () => {
+    const secrets = ['b-key', 'a-key']
+    const object = argumentSidecar('script', state, { componentType: 'ct_a', secrets })
+    expect(object.secrets).toEqual(['b-key', 'a-key'])
+    expect(object.secrets).not.toBe(secrets)
+  })
+
+  it('sets the names for a state with no sidecar', () => {
+    expect(argumentSidecar('script', undefined, { componentType: 'ct_a', secrets: ['fake-key-5f2c'] })).toEqual({
+      componentType: 'ct_a',
+      secrets: ['fake-key-5f2c'],
+    })
   })
 })
