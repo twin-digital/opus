@@ -241,6 +241,21 @@ describe.each([
     expect(calls.map((call) => call.component)).toEqual([D, D])
   })
 
+  it('makes a new display object when one event changes the part store and the part tasks', async () => {
+    const { output, input } = await make()
+    await submit(input, 'store/remove-entity', { entity: E2 })
+    await submit(input, 'tasks/progress', { component: C, message: 'Step 1' })
+    const { creates, last } = draw(output)
+    const before = output.read()
+
+    await submit(input, 'hub/rewind', { seq: 0 })
+
+    expect(output.read().store).not.toBe(before.store)
+    expect(output.read().tasks).not.toBe(before.tasks)
+    expect(creates()).toBe(2)
+    expect(last(D).display.destroyed).toBe(false)
+  })
+
   it('calls no update for an input that changes neither part', async () => {
     const { output, input } = await make()
     const { calls } = draw(output)

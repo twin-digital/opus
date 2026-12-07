@@ -150,7 +150,7 @@ The renderer writes no warning when the joined state has no part `store`.
 
 ## Errors of a view
 
-When `create` or `update` throws, the renderer hides the display object (or makes none), gives the error to `onError`, and continues with the other views. The default `onError` writes the error to `console.error`. The next different part `store` or part `tasks` calls `update` again.
+When `create` or `update` throws, the renderer hides the display object (or makes none), gives the error to `onError`, and continues with the other views. The default `onError` writes the error to `console.error`. The next different part `store` or part `tasks` calls `update` again. Only a different part `store` calls a failed `create` again.
 
 ## The stop
 
