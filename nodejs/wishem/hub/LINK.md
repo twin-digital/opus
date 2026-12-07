@@ -307,6 +307,663 @@ Each item of `problems` is an object with a `message` (text) and an optional `pa
 { "t": "result", "request": 3, "error": "The model subsystem failed." }
 ```
 
+## A patch
+
+A patch holds the changes of one part. The key `patches` of an `applied` message is an object. A key of it is the ID of a part, and the value is the patch of that part. A patch is a JSON object with one or more of these keys, and no other key. It applies to an object or to an array.
+
+| Key | JSON type | Applies to      | Meaning                                               |
+| --- | --------- | --------------- | ----------------------------------------------------- |
+| `n` | number    | an array        | The new length.                                       |
+| `d` | list      | an object       | The keys to remove. Each item is a text.              |
+| `p` | object    | object or array | A patch for each child that is an object or an array. |
+| `s` | object    | object or array | The new value of each key or index.                   |
+
+Apply `n`, then `d`, then `p`, then `s`.
+
+- An index is a text of decimal digits with no leading zero. It is less than the length of the array after `n`.
+- Add a key of `s` that the object does not have after the other keys, in the order of `s`.
+- Each new place of a longer array gets its value from `s`.
+- A JSON parser that gives each number as a floating-point number can give `3.0` for the `n` 3. Convert `n` to an integer.
+
+A client can rely on these rules of the hub side:
+
+- The hub side can send a whole part in `parts` at each time.
+- The hub side sends an object whole when the object adds a key of decimal digits. A client may close the connection for a patch whose `s` adds such a key.
+
+A patch changes only the values that it names. A client can keep each other object and array as it is.
+
+### A malformed patch
+
+Each of these cases is malformed. Do not change the joined state for the message. Close the connection and open a new link.
+
+- An `applied` message with no object `parts` or no object `patches`, or with one ID in the two.
+- A patch for a part that the client does not have.
+- A patch that is not an object, an empty patch `{}`, or an unknown key.
+- A target that is not an object or an array.
+- `n` on an object, or an `n` that is not an integer from 0 to 2^53 - 1.
+- `d` on an array, a `d` that is not a list of texts, or a repeated key in `d`.
+- A `p` or an `s` that is not an object.
+- A key in two of `d`, `p`, and `s`.
+- A key of `d` or `p` that the target does not have.
+- A child of `p` that is not an object or an array.
+- An index that is not a text of decimal digits (a leading zero or a sign), or that is not below the length after `n`.
+- A hole after a larger `n`.
+
+### The examples of a patch
+
+Each example gives the value before, the patch, and the value after.
+
+```json
+{
+  "name": "A field of a component",
+  "before": {
+    "entities": [
+      {
+        "id": "e1",
+        "fields": {
+          "x": 1,
+          "y": 2
+        }
+      }
+    ]
+  },
+  "patch": {
+    "p": {
+      "entities": {
+        "p": {
+          "0": {
+            "p": {
+              "fields": {
+                "s": {
+                  "x": 5
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "after": {
+    "entities": [
+      {
+        "id": "e1",
+        "fields": {
+          "x": 5,
+          "y": 2
+        }
+      }
+    ]
+  }
+}
+```
+
+```json
+{
+  "name": "A key is removed and a key is added",
+  "before": {
+    "a": 1,
+    "b": 2
+  },
+  "patch": {
+    "d": ["a"],
+    "s": {
+      "c": 3
+    }
+  },
+  "after": {
+    "b": 2,
+    "c": 3
+  }
+}
+```
+
+```json
+{
+  "name": "A list grows",
+  "before": {
+    "log": ["a", "b"]
+  },
+  "patch": {
+    "p": {
+      "log": {
+        "n": 3,
+        "s": {
+          "2": "c"
+        }
+      }
+    }
+  },
+  "after": {
+    "log": ["a", "b", "c"]
+  }
+}
+```
+
+```json
+{
+  "name": "A list gets shorter",
+  "before": {
+    "log": ["a", "b", "c"]
+  },
+  "patch": {
+    "p": {
+      "log": {
+        "n": 1
+      }
+    }
+  },
+  "after": {
+    "log": ["a"]
+  }
+}
+```
+
+```json
+{
+  "name": "Two new keys",
+  "before": {
+    "a": 1
+  },
+  "patch": {
+    "s": {
+      "c": 3,
+      "b": 2
+    }
+  },
+  "after": {
+    "a": 1,
+    "c": 3,
+    "b": 2
+  }
+}
+```
+
+```json
+{
+  "name": "A value of an existing key",
+  "before": {
+    "a": 1,
+    "b": 2
+  },
+  "patch": {
+    "s": {
+      "a": 9
+    }
+  },
+  "after": {
+    "a": 9,
+    "b": 2
+  }
+}
+```
+
+```json
+{
+  "name": "A list in a list",
+  "before": {
+    "grid": [
+      [1, 2],
+      [3, 4]
+    ]
+  },
+  "patch": {
+    "p": {
+      "grid": {
+        "p": {
+          "1": {
+            "s": {
+              "0": 7
+            }
+          }
+        }
+      }
+    }
+  },
+  "after": {
+    "grid": [
+      [1, 2],
+      [7, 4]
+    ]
+  }
+}
+```
+
+```json
+{
+  "name": "A list and an object become empty",
+  "before": {
+    "list": [1],
+    "map": {
+      "a": 1
+    }
+  },
+  "patch": {
+    "p": {
+      "list": {
+        "n": 0
+      },
+      "map": {
+        "d": ["a"]
+      }
+    }
+  },
+  "after": {
+    "list": [],
+    "map": {}
+  }
+}
+```
+
+```json
+{
+  "name": "An empty list and an empty object get a value",
+  "before": {
+    "list": [],
+    "map": {}
+  },
+  "patch": {
+    "p": {
+      "list": {
+        "n": 1,
+        "s": {
+          "0": []
+        }
+      },
+      "map": {
+        "s": {
+          "a": {}
+        }
+      }
+    }
+  },
+  "after": {
+    "list": [[]],
+    "map": {
+      "a": {}
+    }
+  }
+}
+```
+
+```json
+{
+  "name": "A key of an object that looks like an index",
+  "before": {
+    "1": "a",
+    "2": "b",
+    "name": "c"
+  },
+  "patch": {
+    "d": ["2"],
+    "s": {
+      "1": "d"
+    }
+  },
+  "after": {
+    "1": "d",
+    "name": "c"
+  }
+}
+```
+
+```json
+{
+  "name": "The key __proto__",
+  "before": {
+    "a": 1
+  },
+  "patch": {
+    "s": {
+      "__proto__": {
+        "x": 1
+      }
+    }
+  },
+  "after": {
+    "a": 1,
+    "__proto__": {
+      "x": 1
+    }
+  }
+}
+```
+
+### The examples of a malformed patch
+
+Each patch is malformed for its value before.
+
+```json
+{
+  "name": "A patch that is not an object",
+  "before": {
+    "a": 1
+  },
+  "patch": 1
+}
+```
+
+```json
+{
+  "name": "An empty patch",
+  "before": {
+    "a": 1
+  },
+  "patch": {}
+}
+```
+
+```json
+{
+  "name": "An unknown key of a patch",
+  "before": {
+    "a": 1
+  },
+  "patch": {
+    "x": 1
+  }
+}
+```
+
+```json
+{
+  "name": "A target that is not an object or an array",
+  "before": 1,
+  "patch": {
+    "s": {
+      "a": 2
+    }
+  }
+}
+```
+
+```json
+{
+  "name": "A length for an object",
+  "before": {
+    "a": 1
+  },
+  "patch": {
+    "n": 0
+  }
+}
+```
+
+```json
+{
+  "name": "A length that is negative",
+  "before": [1],
+  "patch": {
+    "n": -1
+  }
+}
+```
+
+```json
+{
+  "name": "A length that is not an integer",
+  "before": [1],
+  "patch": {
+    "n": 0.5
+  }
+}
+```
+
+```json
+{
+  "name": "A length above 2^53 - 1",
+  "before": [1],
+  "patch": {
+    "n": 9007199254740992
+  }
+}
+```
+
+```json
+{
+  "name": "A removed key of an array",
+  "before": [1],
+  "patch": {
+    "d": ["0"]
+  }
+}
+```
+
+```json
+{
+  "name": "A list of removed keys that is not a list",
+  "before": {
+    "a": 1
+  },
+  "patch": {
+    "d": "a"
+  }
+}
+```
+
+```json
+{
+  "name": "A removed key that is not a text",
+  "before": {
+    "1": 1
+  },
+  "patch": {
+    "d": [1]
+  }
+}
+```
+
+```json
+{
+  "name": "A repeated removed key",
+  "before": {
+    "a": 1
+  },
+  "patch": {
+    "d": ["a", "a"]
+  }
+}
+```
+
+```json
+{
+  "name": "A key p that is not an object",
+  "before": [[1]],
+  "patch": {
+    "p": [
+      {
+        "n": 0
+      }
+    ]
+  }
+}
+```
+
+```json
+{
+  "name": "A key s that is not an object",
+  "before": [1],
+  "patch": {
+    "s": [2]
+  }
+}
+```
+
+```json
+{
+  "name": "A key in d and s",
+  "before": {
+    "a": 1
+  },
+  "patch": {
+    "d": ["a"],
+    "s": {
+      "a": 2
+    }
+  }
+}
+```
+
+```json
+{
+  "name": "A key in d and p",
+  "before": {
+    "a": [1]
+  },
+  "patch": {
+    "d": ["a"],
+    "p": {
+      "a": {
+        "n": 0
+      }
+    }
+  }
+}
+```
+
+```json
+{
+  "name": "A key in p and s",
+  "before": {
+    "a": [1]
+  },
+  "patch": {
+    "p": {
+      "a": {
+        "n": 0
+      }
+    },
+    "s": {
+      "a": 2
+    }
+  }
+}
+```
+
+```json
+{
+  "name": "A removed key that does not exist",
+  "before": {
+    "a": 1
+  },
+  "patch": {
+    "d": ["b"]
+  }
+}
+```
+
+```json
+{
+  "name": "A patch for a key that does not exist",
+  "before": {
+    "a": {
+      "x": 1
+    }
+  },
+  "patch": {
+    "p": {
+      "b": {
+        "s": {
+          "x": 2
+        }
+      }
+    }
+  }
+}
+```
+
+```json
+{
+  "name": "A patch for a child that is not an object",
+  "before": {
+    "a": 1
+  },
+  "patch": {
+    "p": {
+      "a": {
+        "s": {
+          "x": 2
+        }
+      }
+    }
+  }
+}
+```
+
+```json
+{
+  "name": "An index with a leading zero",
+  "before": [1, 2],
+  "patch": {
+    "s": {
+      "01": 3
+    }
+  }
+}
+```
+
+```json
+{
+  "name": "An index with a sign",
+  "before": [1, 2],
+  "patch": {
+    "s": {
+      "+1": 3
+    }
+  }
+}
+```
+
+```json
+{
+  "name": "An index past the end",
+  "before": {
+    "list": [1, 2]
+  },
+  "patch": {
+    "p": {
+      "list": {
+        "s": {
+          "2": 3
+        }
+      }
+    }
+  }
+}
+```
+
+```json
+{
+  "name": "An index past the new length",
+  "before": [1, 2],
+  "patch": {
+    "n": 1,
+    "s": {
+      "1": 3
+    }
+  }
+}
+```
+
+```json
+{
+  "name": "A longer list with a hole",
+  "before": {
+    "list": [1]
+  },
+  "patch": {
+    "p": {
+      "list": {
+        "n": 3,
+        "s": {
+          "2": 3
+        }
+      }
+    }
+  }
+}
+```
+
 ## The reserved ID and the input `hub/rewind`
 
 The ID `hub` belongs to the hub. A subsystem of a client cannot use it. A `hello` with the ID `hub` gets `refused` with the reason `id-in-use`.

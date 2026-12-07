@@ -11,10 +11,10 @@ Read: design.md "Context", D2, D3, D4, D7, "Tests and fixtures"; spec `wishem/hu
 Files: `hub`: `src/link/patch.ts` (new), `src/link/patch.test.ts` (new), `src/link/examples.ts` (`patchExamples`, `malformedPatches`), `src/link/examples.test.ts`, `LINK.md` (the new section "A patch" with each example), `package.json` only through `pnpm sync` when the subpath `link/patch` needs it; `.changeset/1447-01-link-patch.md`
 Interfaces: produces `Patch`, `diffValue`, `applyPatch`, `PatchError`, `patchExamples`, and `malformedPatches` (Task 2 and Task 3 use them).
 
-- [ ] 1.1 Write `patch.test.ts` first: each scenario of "A patch holds the changes of one part" and of "The keys and the indexes of a patch", each malformed case of "A remote port closes the connection for a patch that it cannot apply" as a `PatchError`, the identity and the frozen values of "A remote port keeps each object that a message did not change", each rule of D3 for `diffValue`, the key `__proto__`, and the round trip of 2,000 seeded random pairs. Show the failing run.
-- [ ] 1.2 Write `patch.ts` (D2, D3, D4). Remove rule 3 of D3 for a moment, show that the test of the key order fails, and restore it.
-- [ ] 1.3 Add `patchExamples` and `malformedPatches` to `examples.ts` (D7), and the section "A patch" to `LINK.md`. Extend `examples.test.ts` so that each JSON block of the section is one of the examples, and the scenario "The examples of a patch" passes.
-- [ ] 1.4 Add the changeset (minor of `@thrashplay/wishem-hub`). Run build, typecheck, lint, and test of `@thrashplay/wishem-hub`. The test `no-node-types.test.ts` still passes.
+- [x] 1.1 Write `patch.test.ts` first: each scenario of "A patch holds the changes of one part" and of "The keys and the indexes of a patch", each malformed case of "A remote port closes the connection for a patch that it cannot apply" as a `PatchError`, the identity and the frozen values of "A remote port keeps each object that a message did not change", each rule of D3 for `diffValue`, the key `__proto__`, and the round trip of 2,000 seeded random pairs. Show the failing run.
+- [x] 1.2 Write `patch.ts` (D2, D3, D4). Remove rule 3 of D3 for a moment, show that the test of the key order fails, and restore it.
+- [x] 1.3 Add `patchExamples` and `malformedPatches` to `examples.ts` (D7), and the section "A patch" to `LINK.md`. Extend `examples.test.ts` so that each JSON block of the section is one of the examples, and the scenario "The examples of a patch" passes.
+- [x] 1.4 Add the changeset (minor of `@thrashplay/wishem-hub`). Run build, typecheck, lint, and test of `@thrashplay/wishem-hub`. The test `no-node-types.test.ts` still passes.
 
 ## Task 2: Version 2 in hub
 

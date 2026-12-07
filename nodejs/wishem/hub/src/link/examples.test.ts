@@ -4,14 +4,21 @@ import { createHub } from '../hub.js'
 import type { ModelSubsystem } from '../types.js'
 import { createChannelPair } from './channel.js'
 import type { Channel } from './channel.js'
-import { examples } from './examples.js'
+import { examples, malformedPatches, patchExamples } from './examples.js'
 import { parseClientMessage, parseHubMessage } from './messages.js'
 import { openLink } from './open-link.js'
+import { applyPatch, PatchError } from './patch.js'
 import { serveLink } from './serve-link.js'
 
 const document = readFileSync(new URL('../../LINK.md', import.meta.url), 'utf8')
 
-const jsonBlocks = [...document.matchAll(/```json\n([\s\S]*?)```/g)].map((match) => JSON.parse(match[1]) as unknown)
+const blocksOf = (text: string) =>
+  [...text.matchAll(/```json\n([\s\S]*?)```/g)].map((match) => JSON.parse(match[1]) as unknown)
+
+const sections = document.split(/^(?=## )/m)
+const patchSection = sections.filter((section) => section.startsWith('## A patch\n')).join('')
+const jsonBlocks = blocksOf(sections.filter((section) => !section.startsWith('## A patch\n')).join(''))
+const patchBlocks = blocksOf(patchSection) as { name: string; before: unknown; patch: unknown; after?: unknown }[]
 
 const counter: ModelSubsystem<{ count: number }> = {
   id: 'counter',
@@ -40,6 +47,46 @@ describe('LINK.md', () => {
     for (const [name, example] of Object.entries(examples)) {
       expect(jsonBlocks, `The example ${name} is not in LINK.md.`).toContainEqual(example)
     }
+  })
+})
+
+describe('the section A patch of LINK.md', () => {
+  const all = [...patchExamples, ...malformedPatches]
+
+  it('has only JSON blocks that equal a patch example', () => {
+    expect(patchBlocks.length).toBeGreaterThan(0)
+    for (const block of patchBlocks) {
+      expect(all).toContainEqual(block)
+    }
+  })
+
+  it('shows each patch example', () => {
+    for (const example of all) {
+      expect(patchBlocks, `The example "${example.name}" is not in LINK.md.`).toContainEqual(example)
+    }
+  })
+
+  it('The examples of a patch', () => {
+    const good = patchBlocks.filter((block) => 'after' in block)
+    expect(good).toHaveLength(patchExamples.length)
+    for (const { name, before, patch, after } of good) {
+      expect(JSON.stringify(applyPatch(before, patch)), name).toBe(JSON.stringify(after))
+    }
+  })
+
+  it('A malformed example', () => {
+    const bad = patchBlocks.filter((block) => !('after' in block))
+    expect(bad).toHaveLength(malformedPatches.length)
+    for (const { name, before, patch } of bad) {
+      const text = JSON.stringify(before)
+      expect(() => applyPatch(before, patch), name).toThrow(PatchError)
+      expect(JSON.stringify(before), name).toBe(text)
+    }
+  })
+
+  it('shows each key of a patch', () => {
+    const shown = new Set(patchExamples.flatMap((example) => JSON.stringify(example.patch).match(/"[ndps]":/g)))
+    expect([...shown].sort()).toEqual(['"d":', '"n":', '"p":', '"s":'])
   })
 })
 
