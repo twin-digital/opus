@@ -11,16 +11,14 @@
 
 ### The measurement before the change
 
-The planner measured on `main` (commit `a4727105`, 2026-12-07) with a model of the full size and a link of `serveLink` on a channel pair. The model: 19 rooms (one of 40 × 20, 11 of 20 × 10, 7 of 30 × 17: 6,570 tiles, one text field for each room), 9 movers with a script that changes `x` and `y` at each tick, 67 other things with 4 fields. The numbers are characters of the JSON text, which are bytes for this model.
+The sizes of the `applied` message of version 1 for the model of the full size, measured on `main` (commit `a4727105`, 2026-12-07):
 
-| Message                                            | Version 1                                               | Prototype of the patch   |
-| -------------------------------------------------- | ------------------------------------------------------- | ------------------------ |
-| `welcome`                                          | 51.6 KB                                                 | the same                 |
-| A tick that moves 9 movers (18 fields), step 50 ms | 54.7 KB (`store` 47.5 KB, `update` 7.0 KB, `time` 40 B) | 2.6 KB, largest 4.9 KB   |
-| The same, step 16 ms                               | 55.2 KB                                                 | 3.1 KB, largest 4.9 KB   |
-| A tick that changes 3 fields of one mover          | 52.2 KB                                                 | 0.58 KB, largest 0.96 KB |
-
-The largest value is the first tick: its list `writes` of the part `update` is new, so the message holds each write whole. The prototype used a list of paths. The patch of D2 is a tree, which holds each path one time, so it is smaller. The compare of the parts took 0.1 ms for each tick. Task 4 measures the real numbers and writes them in `bench/README.md`.
+| Message                                            | Version 1                                               |
+| -------------------------------------------------- | ------------------------------------------------------- |
+| `welcome`                                          | 51.6 KB                                                 |
+| A tick that moves 9 movers (18 fields), step 50 ms | 54.7 KB (`store` 47.5 KB, `update` 7.0 KB, `time` 40 B) |
+| The same, step 16 ms                               | 55.2 KB                                                 |
+| A tick that changes 3 fields of one mover          | 52.2 KB                                                 |
 
 ## Goals / Non-Goals
 
@@ -50,18 +48,26 @@ Rejected: a hub side that also serves version 1. It keeps the old cost for an ol
 
 ```ts
 export interface Patch {
-  /** Array only: the new length. */
+  /**
+   * Array only: the new length.
+   */
   n?: number
-  /** Object only: the keys to remove. */
+  /**
+   * Object only: the keys to remove.
+   */
   d?: string[]
-  /** A patch for each child that is an object or an array. */
+  /**
+   * A patch for each child that is an object or an array.
+   */
   p?: Record<string, Patch>
-  /** The new value of each key or index. */
+  /**
+   * The new value of each key or index.
+   */
   s?: Record<string, unknown>
 }
 ```
 
-A client applies `n`, then `d`, then `p`, then `s`. An index is a text of decimal digits (`0`, or no leading zero). A key of `s` that an object does not have is added at the end, in the order of `s`. A longer array gets each new place from `s`.
+A client applies `n`, then `d`, then `p`, then `s`. An index is a text of decimal digits (`0`, or no leading zero). A key of `s` that an object does not have is added at the end, in the order of `s`. A new key of decimal digits is the exception (D3). A longer array gets each new place from `s`.
 
 Reasons: a tree holds the path to a component one time for all its fields. One recursive function applies it, in TypeScript and in GDScript. `n` makes a list that grows (the conversation of the wish list, a list of writes) a small message.
 
@@ -73,7 +79,7 @@ Rejected: a list of paths with values (the prototype): larger, and a client walk
 
 1. The same object, or two equal primitives: `undefined`. Two numbers that are not finite are equal, because JSON holds each as `null`.
 2. Two arrays: `n` when the lengths differ. For each index that the two have: the result of the compare goes to `p` (a patch) or to `s` (`'whole'`). Each new index goes to `s`.
-3. Two objects that are not arrays: the keys are the own keys whose value is not `undefined`, as JSON sees them. When the keys of `after` are not "the kept keys in their old order, then the added keys", the result is `'whole'`. Else the removed keys go to `d`, the kept keys go to `p` or `s` as for an array, and the added keys go to `s` in the order of `after`.
+3. Two objects that are not arrays: the keys are the own keys whose value is not `undefined`, as JSON sees them. When the keys of `after` are not "the kept keys in their old order, then the added keys", the result is `'whole'`. The result is also `'whole'` when `after` adds a key of decimal digits, because a JavaScript object puts such a key first. A client may close the connection for a patch whose `s` adds such a key. Else the removed keys go to `d`, the kept keys go to `p` or `s` as for an array, and the added keys go to `s` in the order of `after`.
 4. Each other pair: `'whole'`.
 5. A patch with no key is `undefined`.
 
@@ -86,6 +92,19 @@ The compare reads only own keys (`Object.keys`). It makes no JSON text of a part
 ### D4: The remote port applies a patch with no change of an old object
 
 `applyPatch(value, patch)` gives a new frozen value, or throws `PatchError` for each case of the requirement "A remote port closes the connection for a patch that it cannot apply". It checks the full patch of a message before `openLink` changes its state: `onApplied` builds the next state in a local variable, and sets `state` only when each part and each patch applied. For an error it calls `end()`.
+
+The malformed cases. `LINK.md` gives the same list, and the two remote ports check each case:
+
+- an `applied` message with no object `parts` or no object `patches`, or with one ID in the two;
+- a patch for a part that the client does not have;
+- a patch that is not an object, an empty patch `{}`, or an unknown key;
+- `n` on an object, or an `n` that is not an integer from 0 to 2^53 - 1;
+- `d` on an array, `d` that is not a list of texts, or a repeated key in `d`;
+- a key in two of `d`, `p`, and `s`;
+- a key of `d` or `p` that the target does not have;
+- a `p` child that is not an object or an array;
+- an index that is not a text of decimal digits (a leading zero or a sign), or that is not below the length after `n`;
+- a hole after a larger `n`.
 
 - An object is built from its entries with `Object.fromEntries`, never with an assignment by key. Reason: an assignment to the key `__proto__` sets the prototype. An example of the document has the key `__proto__`.
 - Each object and array on the way to a changed value is new. Each other value stays the same object. A value of `s` and a part of `parts` are frozen with `deepFreeze`.
@@ -111,7 +130,7 @@ The compare reads only own keys (`Object.keys`). It makes no JSON text of a part
 
 ### D7: The document and the examples
 
-`hub/src/link/examples.ts` gets `patchExamples`: a list of `{ name, before, patch, after }`, and `malformedPatches`: a list of `{ name, before, patch }`. They hold one example for each key, the scenarios of the delta spec, an empty array and an empty object, a key that looks like an index in an object, the key `__proto__`, a nested array in an array, and each malformed case. `examples.applied` gets `patches`, and a second example `appliedPatch` holds a patch. `LINK.md` gets the section "A patch" with the keys, the order, the rules of D3 that a client can rely on (the hub side can send a whole part at each time), the malformed cases, and each example as a JSON block. The text "version 1" of the document becomes the text of version 2. `examples.test.ts` ties each block to `examples.ts`, as today.
+`hub/src/link/examples.ts` gets `patchExamples`: a list of `{ name, before, patch, after }`, and `malformedPatches`: a list of `{ name, before, patch }`. They hold one example for each key, the scenarios of the delta spec, an empty array and an empty object, a key that looks like an index in an object (the patch changes or removes an existing key of decimal digits, and adds none), the key `__proto__`, a nested array in an array, and each malformed case. `examples.applied` gets `patches`, and a second example `appliedPatch` holds a patch. `LINK.md` gets the section "A patch" with the keys, the order, the rules of D3 that a client can rely on (the hub side can send a whole part at each time; it sends an object whole when the object adds a key of decimal digits; a client may close the connection for a patch whose `s` adds such a key), the list of the malformed cases of D4, and each example as a JSON block. The text "version 1" of the document becomes the text of version 2. `examples.test.ts` ties each block to `examples.ts`, as today.
 
 ### D8: The model of the full size is one package
 
@@ -119,18 +138,16 @@ The new private package `@thrashplay/wishem-bench` (`nodejs/wishem/bench`) holds
 
 Reason: the issue asks for the model in this change (acceptance tests 1 and 2), and #1441 asks for the same model. One model in one place gives numbers that a person can compare. No existing package depends on all of `core`, `hub`, `clock`, and `update` and is the right owner of a measurement.
 
+`bench` is not in the release. `@thrashplay/wishem` does not depend on it, and `docs-check/src/wishem-dependencies.test.ts` has an exception for it.
+
 The position of a mover is a function of the time (a triangle wave of `now` with a phase for each mover), so a mover turns at a side of the room and the script writes only `x` and `y`. Each room has the field `shown`, and only the largest room has `true`: #1441 draws the shown room and the 9 movers in it.
 
 The IDs of the model come from a counter in the form of a UUID (for example `e_00000003-0000-4000-8000-000000000007`), because the size of a message depends on the length of the IDs.
 
 ## The plan set
 
-The planner of #1380 planned #1447, #1441, and #1446 at one time. These decisions are the same in the three changes.
-
-- **Order.** #1447 is first. #1441 starts after #1447 is merged: it uses the package `bench` of D8, and its frame time includes the read of a link message, which this change makes smaller. #1446 does not depend on the two others and can run at the same time.
-- **One model.** Only `bench/src/full-size.ts` defines the model of the full size. #1441 does not make a second one.
-- **The link and the custom event.** #1446 adds `values` to the payload of `update/send`. An input goes through the link as it is in version 1 and in version 2. The two changes share no source file. Both change `docs/concepts.md` in different sections.
-- **An early number.** In the probe of this plan, a tick with 9 movers took about 12 ms in one process (2.8 ms with one mover) on a computer under load. The tick limit of #1441 is 4 ms, so #1441 will probably propose #676.
+- **Order.** #1447 is first. #1441 starts after #1447 is merged and uses the package `bench` of D8. #1446 does not depend on the two others.
+- **One model.** Only `bench/src/full-size.ts` defines the model of the full size.
 
 ## Failure Modes
 
@@ -186,6 +203,7 @@ A client of version 1:
 | `@thrashplay/wishem-hub`                                                                                                                                                                                                                            | private              | minor | **Breaking** for a client of the link: version 2, `patches` in `applied`, the subpath `link/patch`. |
 | `@thrashplay/wishem-renderer-godot`                                                                                                                                                                                                                 | private              | minor | The remote port uses version 2.                                                                     |
 | `@thrashplay/wishem-bench`                                                                                                                                                                                                                          | private (new)        | minor | The model of the full size and the size tests.                                                      |
+| `@thrashplay/wishem`                                                                                                                                                                                                                                | private              | patch | The text of the README on the dependencies.                                                         |
 | `@thrashplay/wishem-three-renderers`                                                                                                                                                                                                                | private              | patch | A test of the guide with a raw client.                                                              |
 | `@thrashplay/wishem-workbench-app`, `@thrashplay/wishem-command`                                                                                                                                                                                    | private              | patch | Test helpers send version 2. Dependents of `hub`.                                                   |
 | Each other package that depends on `hub`: `agent`, `clock`, `construct-manager`, `core`, `host-nodejs`, `docs-check`, `product-build`, `pixi-page`, `renderer-pixi`, `renderer-react`, `sample-product`, `update`, `workbench`, `workbench-archive` | private              | patch | Dependents: they get the new protocol.                                                              |
@@ -197,9 +215,11 @@ No published package changes.
 - `hub/src/link/patch.test.ts`: each example of D7 through `applyPatch`; `diffValue` for each rule of D3; for each pair of 2,000 random JSON values (a seeded generator in the test, no new dependency): `applyPatch(before, diffValue(before, after))` has the JSON text of `after`, and `before` does not change. The seed is in the name of the test.
 - `hub/src/link/serve-link.patch.test.ts`: the scenarios of the delta spec with a channel pair. "1,000 random inputs": a hub with two model subsystems. The first one replaces its part with the payload (a new object for each value). The second one changes its part with shared objects. A seeded generator makes the inputs: set, add at the end, add in the middle, remove, grow and shorten a list, change the kind, and `hub/rewind` for about 5 % of the inputs. After each input the test compares `JSON.stringify` of each part of the two sides.
 - `bench/src/link-size.ts` measures the cases of the requirement "The link message of a tick of the full size is small" with `new TextEncoder().encode(text).length`, and gives the largest message of each case. `bench/src/link-size.test.ts` compares each number with its limit. The package script `link-size` (`scripts/link-size.ts`) prints one line for each case, and ends with exit code 1 when a number is not below its limit.
+- The script `Mover` has the handler `ping` of a custom name, which writes no prop. The size cases use it for the tick after an `update/send`.
 - `bench/src/link-state.test.ts`: 1,000 seeded inputs on the model of the full size with the real store and update subsystem (ticks, `store/set-field`, add and remove an entity, an enabled flag, `hub/rewind`), with the compare of the JSON text after each input. Its timeout is 60 seconds (expected: 15 seconds).
 - Break checks: the implementer of Task 4 makes `serveLink` send each part whole for a moment, and shows that the size tests fail (the scenario "A whole part"). The implementer of Task 1 removes rule 3 of D3 for a moment, and shows that the test "A key in the middle" fails.
 - The tests with real sockets and with Godot follow the margin rule: each wait has its own limit of at least 3 times the expected time, the limit is less than the test timeout, and no process is left on a pass or a failure. The implementer runs each new or changed test with real processes 5 times (3 plain, 2 with `under-load.mjs`) and reports the 5 result lines.
+- Lint (`@thrashplay/wishem-lint-rules`): no wait is a fixed timer, and the sum of the wait limits of one test is below its timeout. A task that removes a suppressed fault runs `pnpm exec eslint --prune-suppressions .` in that package.
 
 ## The test guide
 
@@ -217,8 +237,8 @@ Steps 2 and 3 are also the two new tests of `three-renderers/src/sample-construc
 
 ## Open work in the same files
 
-- #1426 (the unit test task of `renderer-godot` runs the Godot UI tests in Docker) and #1305 (the Godot build UI test fails when its build must also build the Godot image): Task 3 changes GDScript tests and does not correct them. The implementer reports a failure with their signature and does not correct it.
-- The lead sheet says that Godot work is paused (owner, 2026-12-06). Task 3 is necessary for this change: without it the Godot application gets `refused`. The lead agent asks the owner or starts Task 3 as the last task.
+- #1426 (the unit test task of `renderer-godot` runs the Godot UI tests in Docker) and #1305 (the Godot build UI test fails when its build must also build the Godot image): Task 5 changes GDScript tests and does not correct them. The implementer reports a failure with their signature and does not correct it.
+- The owner permits Godot in Docker for Task 5 only (#1478). Without Task 5 the Godot application gets `refused`.
 - #1439 (play-test) adds a launcher that links a construct over IPC. It uses `serveLink` and `openLink` and no raw message, so it gets version 2 with no change.
 - No open issue of the type `Bug` names `serve-link.ts`, `open-link.ts`, or `messages.ts`.
 
@@ -226,7 +246,7 @@ Steps 2 and 3 are also the two new tests of `three-renderers/src/sample-construc
 
 - The compare costs CPU on the hub side for each link. The probe measured 0.1 ms for each tick of the full size. A part that shares no object with its last value costs a full walk.
 - A fault of the compare or of a client gives a wrong state with no error. Mitigation: the property tests on the two levels, the examples that TypeScript and GDScript both run, and the order rule.
-- The 1,000 byte limit has a small margin for the first tick after a different input (0.96 KB in the prototype with paths). The spec measures the ticks after the first one, and says so.
+- The 1,000 byte limit has a small margin for a tick whose list `writes` is new: the first tick, and a tick after a different input. When a measured number is above 1,000 bytes, the implementer stops and reports the number, and the lead agent asks the owner.
 - A page in a browser cache with version 1 gets a refusal after an update of the workbench. The page logs the refusal. A reload corrects it.
 
 ## Migration Plan

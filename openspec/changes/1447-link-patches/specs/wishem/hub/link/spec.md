@@ -161,7 +161,7 @@ A patch SHALL be a JSON object with one or more of the keys `n`, `d`, `p`, and `
 
 ### Requirement: The keys and the indexes of a patch
 
-An index SHALL be a text of decimal digits with no leading zero, and SHALL be less than the length of the array after `n`. A key SHALL be in only one of `d`, `p`, and `s`. A key of `d` or `p` SHALL exist in the target. A key of `s` that an object does not have SHALL be added after the other keys, in the order of `s`. Each new place of a longer array SHALL get its value from `s`.
+An index SHALL be a text of decimal digits with no leading zero, and SHALL be less than the length of the array after `n`. A key SHALL be in only one of `d`, `p`, and `s`. A key of `d` or `p` SHALL exist in the target. A new key in `s` SHALL be added after the other keys, in the order of `s`. For a new key of decimal digits, the hub side SHALL instead send the object whole, and a client MAY close the connection. Each new place of a longer array SHALL get its value from `s`.
 
 #### Scenario: Two new keys
 
@@ -177,6 +177,11 @@ An index SHALL be a text of decimal digits with no leading zero, and SHALL be le
 
 - **WHEN** a client holds `{ "grid": [[1, 2], [3, 4]] }` and gets the patch `{ "p": { "grid": { "p": { "1": { "s": { "0": 7 } } } } } }`
 - **THEN** the part is `{ "grid": [[1, 2], [7, 4]] }`
+
+#### Scenario: A new key of decimal digits
+
+- **WHEN** an input changes a part from `{ "a": 1 }` to an object that also has the key `"1"`
+- **THEN** the `applied` message holds the part whole in `parts`, and `patches` does not hold it
 
 ### Requirement: The state of a remote port has the JSON text of the state of the hub
 

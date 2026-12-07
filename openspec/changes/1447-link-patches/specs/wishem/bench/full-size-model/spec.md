@@ -1,6 +1,6 @@
 ## Purpose
 
-Defines the model of the full size of the first game, which the measurements of Wishem use, and the size of the link message of a tick of that model. The measurement of the tick time and the frame time belongs to `wishem/bench/tick-frame-bench`.
+Defines the model of the full size of the first game, which the measurements of Wishem use, and the size of the link message of a tick of that model.
 
 ## ADDED Requirements
 
@@ -33,12 +33,12 @@ The model, its scripts, and its other files SHALL be new content that a program 
 
 ### Requirement: The script Mover moves each mover at each tick
 
-The package SHALL give the script `Mover` as a loaded script. At each `time/advance`, it SHALL change the props `x` and `y` of each live component of the type `Mover` whose prop `active` is `true`, at the speed of its prop `speed` (70 logical pixels each second), and SHALL write no other prop. The position SHALL be a function of the time `now` of the event and of the constant props of the mover. It SHALL stay in the shown room (640 × 320 logical pixels) and SHALL turn at each side.
+The package SHALL give the script `Mover` as a loaded script. At each `time/advance`, it SHALL change the props `x` and `y` of each live component of the type `Mover` whose prop `active` is `true`, at the speed of its prop `speed` (70 logical pixels each second on each axis), and SHALL write no other prop. The position SHALL be a function of the time `now` of the event and of the constant props of the mover. It SHALL stay in the shown room (640 × 320 logical pixels) and SHALL turn at each side.
 
 #### Scenario: A tick of 50 ms
 
 - **WHEN** a construct with the model and the script applies `time/advance` with 50 ms
-- **THEN** the part `update` holds 18 writes, and `x` of each mover is 3.5 more than before
+- **THEN** the part `update` holds 18 writes, and `x` of each mover changes by 3.5
 
 #### Scenario: A mover turns at a side
 
@@ -56,17 +56,22 @@ With the option `frame`, the script `Mover` SHALL also change the prop `frame` a
 
 ### Requirement: The link message of a tick of the full size is small
 
-With the model of the full size in a construct with the subsystems `time`, `update`, and `store`, the `applied` message of each `time/advance` SHALL be smaller than 8,000 bytes of UTF-8 when the 9 movers move, and smaller than 1,000 bytes when the tick changes 3 fields. The test SHALL measure each of 100 ticks that follow `update/start` and one first tick, at the steps 50 ms, 33 ms, and 16 ms, on a link of `serveLink`. The first tick is not measured, because its list of writes is new.
+In a construct with the model of the full size and the subsystems `time`, `update`, and `store`, the `applied` message of each `time/advance` SHALL be smaller than 8,000 bytes of UTF-8 when the 9 movers move, and than 1,000 bytes (1 KB) when 3 fields change. The test SHALL use a link of `serveLink` at the steps 50, 33, and 16 ms. It SHALL measure 101 ticks after `update/start`, and a tick after an `update/send` to the handler `ping` of `Mover`, which writes no prop.
 
 #### Scenario: Nine movers
 
-- **WHEN** a client has a link, and the construct applies one tick and then 100 ticks that move the 9 movers
-- **THEN** each of the 100 `applied` messages is smaller than 8,000 bytes, and the state of the remote port has the JSON text of the state of the hub
+- **WHEN** a client has a link, and the construct applies 101 ticks that move the 9 movers
+- **THEN** each of the 101 `applied` messages is smaller than 8,000 bytes, and the state of the remote port has the JSON text of the state of the hub
 
 #### Scenario: Three fields
 
-- **WHEN** a client has a link, and the construct applies one tick and then 100 ticks that change `x`, `y`, and `frame` of one mover
-- **THEN** each of the 100 `applied` messages is smaller than 1,000 bytes
+- **WHEN** a client has a link, and the construct applies 101 ticks that change `x`, `y`, and `frame` of one mover
+- **THEN** each of the 101 `applied` messages is smaller than 1,000 bytes
+
+#### Scenario: A tick after an update/send input
+
+- **WHEN** a client has a link, the construct applies an `update/send` with the name `ping`, and then one tick
+- **THEN** the `applied` message of the tick is smaller than 8,000 bytes when the 9 movers move, and smaller than 1,000 bytes when the tick changes 3 fields
 
 #### Scenario: A whole part
 
