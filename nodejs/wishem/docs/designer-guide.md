@@ -300,9 +300,12 @@ A script can have a task: a handler that can take a long time, for example a req
 A view of the workbench can show the status with the component `TaskStatus` of `@thrashplay/wishem-ui`:
 
 ```tsx
+import type { ViewTools } from '@thrashplay/wishem-renderer-react'
 import { TaskStatus } from '@thrashplay/wishem-ui'
 
-;<TaskStatus task={wishem.task} onStop={wishem.stopTask} />
+const Status = ({ wishem }: { wishem: ViewTools }) => <TaskStatus task={wishem.task} onStop={wishem.stopTask} />
+
+export default Status
 ```
 
 A view of your product cannot import `@thrashplay/wishem-ui`. It shows the values of `wishem.task` itself.

@@ -1,6 +1,6 @@
 // Steps 9 and 10 of "The test guide" of the change 951-task-status: a stop and a step back in the stage.
 // The step back goes back one tick, so the product is paused and one tick passes while the task works.
-// Limits (see `tasks-support.ts`): the sum of the waits is 165 s; the timeout of the test is 300 s.
+// Limits (see `tasks-support.ts`): the sum of the waits is 246 s; the timeout of the test is 300 s.
 import type { Page } from '@playwright/test'
 import {
   BACK_MS,
@@ -10,12 +10,13 @@ import {
   PLAY_MS,
   requestOf,
   setField,
-  STATUS_MS,
+  QUICK_MS,
+  quickExpect,
   TEST_MS,
   test,
 } from './tasks-support.js'
 
-test.use({ actionTimeout: STATUS_MS })
+test.use({ actionTimeout: QUICK_MS })
 
 const REFUSAL = 'The stage takes only custom events and the stop of a task.'
 
@@ -51,8 +52,8 @@ test('steps 9 and 10: the stage stops a task, and a step back shows it interrupt
   await expect(stage.getByText('working', { exact: true })).toBeVisible()
   await stage.getByRole('button', { name: 'Stop' }).click()
   await expect(stage.getByText('failed', { exact: true })).toBeVisible()
-  await expect(stage.getByText('The task was stopped.')).toBeVisible()
-  await expect(area.getByText(REFUSAL)).toHaveCount(0)
+  await quickExpect(stage.getByText('The task was stopped.')).toBeVisible()
+  await quickExpect(area.getByText(REFUSAL)).toHaveCount(0)
   service.release()
 
   // Step 10.
@@ -71,6 +72,6 @@ test('steps 9 and 10: the stage stops a task, and a step back shows it interrupt
   const requests = service.requests().length
   await control('Step back').click()
   await expect(stage.getByText('interrupted', { exact: true })).toBeVisible({ timeout: BACK_MS })
-  await expect(stage.getByText('The task was interrupted.')).toBeVisible()
+  await quickExpect(stage.getByText('The task was interrupted.')).toBeVisible()
   expect(service.requests()).toHaveLength(requests)
 })

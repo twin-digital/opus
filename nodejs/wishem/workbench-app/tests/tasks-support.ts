@@ -18,9 +18,12 @@ export const FILE_MS = 10_000
 export const LINE_MS = 10_000
 export const PLAY_MS = 20_000
 export const BACK_MS = 10_000
+// Each click, fill, read, and immediate expect (expected under 1 s).
+export const QUICK_MS = 3000
 export const TEST_MS = 300_000
 
 export const expect = baseExpect.configure({ timeout: STATUS_MS })
+export const quickExpect = baseExpect.configure({ timeout: QUICK_MS })
 
 const root = join(import.meta.dirname, '..')
 
@@ -204,5 +207,5 @@ export const setField = async (page: Page, type: 'Generator' | 'Shot', field: st
   const box: Locator = page.getByRole('group', { name: type }).getByRole('textbox', { name: field })
   await box.fill(value)
   await box.press('Enter')
-  await expect(box).toHaveValue(value)
+  await quickExpect(box).toHaveValue(value)
 }

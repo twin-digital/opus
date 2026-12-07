@@ -1,5 +1,5 @@
 // Steps 2 to 5 of "The test guide" of the change 951-task-status: the status of a task in a view of the workbench.
-// Limits (see `tasks-support.ts`): the sum of the waits is 175 s; the timeout of the test is 300 s.
+// Limits (see `tasks-support.ts`): the sum of the waits is 274 s; the timeout of the test is 300 s.
 import { FAKE_PNG_HASH } from '@thrashplay/wishem-fake-image-service'
 import {
   C,
@@ -13,12 +13,13 @@ import {
   requestOf,
   setField,
   status,
-  STATUS_MS,
+  QUICK_MS,
+  quickExpect,
   TEST_MS,
   test,
 } from './tasks-support.js'
 
-test.use({ actionTimeout: STATUS_MS })
+test.use({ actionTimeout: QUICK_MS })
 
 test('steps 2 to 5: idle, a stop with the keyboard, a result, and out of date', async ({ page, tasks }) => {
   test.setTimeout(TEST_MS)
@@ -29,7 +30,7 @@ test('steps 2 to 5: idle, a stop with the keyboard, a result, and out of date', 
   await open(page)
   await expect(status(page)).toHaveText('Idle')
   const stop = generator(page).getByRole('button', { name: 'Stop the task generate' })
-  await expect(stop).toHaveCount(0)
+  await quickExpect(stop).toHaveCount(0)
   const image = generator(page).getByRole('img', { name: 'image' })
   const before = (await image.getAttribute('src')) ?? ''
   expect(before).toContain('sha256-')
@@ -44,11 +45,11 @@ test('steps 2 to 5: idle, a stop with the keyboard, a result, and out of date', 
   await expect(status(page)).toHaveText('Working')
   await expect(generator(page)).toContainText('generate · Asking the service')
   await page.keyboard.press('Tab')
-  await expect(stop).toBeFocused()
+  await quickExpect(stop).toBeFocused()
   await page.keyboard.press('Enter')
   await expect(status(page)).toHaveText('FailedThe task was stopped.')
-  await expect(generator(page).locator('[data-task-status]')).toBeFocused()
-  await expect(image).toHaveAttribute('src', before)
+  await quickExpect(generator(page).locator('[data-task-status]')).toBeFocused()
+  await quickExpect(image).toHaveAttribute('src', before)
   service.release()
 
   // Step 4: a result.
@@ -59,7 +60,7 @@ test('steps 2 to 5: idle, a stop with the keyboard, a result, and out of date', 
   await expect(status(page)).toHaveText('Working')
   service.release()
   await expect(status(page)).toHaveText('Idle')
-  await expect(image).toHaveAttribute('src', new RegExp(FAKE_PNG_HASH))
+  await quickExpect(image).toHaveAttribute('src', new RegExp(FAKE_PNG_HASH))
   await factWritten(tasks.folder)
   expect(Object.keys(factsOf(tasks.folder) ?? {})).toEqual([C])
 
