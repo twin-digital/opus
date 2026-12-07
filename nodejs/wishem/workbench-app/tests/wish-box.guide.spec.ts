@@ -2,6 +2,7 @@ import { expect as baseExpect, test, type Page } from '@playwright/test'
 import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { SAMPLE_ENTITY } from '@thrashplay/wishem-sample-product'
+import { surviveReload } from './survive-reload.js'
 
 // Steps 1 to 7 and 9 of "The test guide" of the change 877 (the wish box), and the dock height at 1280 by 720 pixels.
 // The server `--wish-box` runs a scripted adapter. The tests use the page for each action and for each result, and read
@@ -226,7 +227,7 @@ test('steps 1 to 7 and 9: the wish box through the page', async ({ page }) => {
   await expect.poll(() => existsSync(assets) && readdirSync(assets).length, { timeout: WAIT_MS }).toBeGreaterThan(0)
   const ring = page.locator(`${STAGE} img`)
   await expect(ring).toBeVisible()
-  await expect.poll(() => ring.evaluate((image: HTMLImageElement) => image.naturalWidth)).toBe(64)
+  await expect.poll(() => surviveReload(() => ring.evaluate((image: HTMLImageElement) => image.naturalWidth))).toBe(64)
   await send(page, 'show html')
   await expect(lastTurn(page)).toContainText(SHOWN)
   await undoLast(page).click()
