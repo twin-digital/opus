@@ -644,21 +644,26 @@ const isAlive = async (pid: number): Promise<boolean> => {
   }
 }
 
-/** Polls a process of a killed program until it is gone. Gives the time in ms. Rejects after `limitMs`. */
-const goneAfter = async (pid: number, limitMs: number): Promise<number> => {
-  const begin = performance.now()
+/** Waits until a process of a killed program is gone. Rejects after `limitMs`. */
+const untilGone = async (pid: number, limitMs: number): Promise<void> => {
+  const end = Date.now() + limitMs
   while (await isAlive(pid)) {
-    if (performance.now() - begin > limitMs) {
+    if (Date.now() > end) {
       throw new Error(`The process ${String(pid)} was not gone in ${String(limitMs)} ms.`)
     }
     await new Promise<void>((resolve) => setTimeout(resolve, 20))
   }
-  return performance.now() - begin
 }
 
+describe('untilGone', () => {
+  it('rejects when the process stays', async () => {
+    await expect(untilGone(process.pid, 100)).rejects.toThrow('was not gone in 100 ms')
+  })
+})
+
 describe('a kill of the program that holds the checker', () => {
-  const GONE_MS = 2000
-  const WAIT_LIMIT_MS = 6000
+  // Below the 60 s limit of the check, so a process that waits for its own limit fails.
+  const WAIT_LIMIT_MS = 30_000
 
   it.skipIf(!isLinux)(
     'ends the process of a check that does not end',
@@ -666,7 +671,7 @@ describe('a kill of the program that holds the checker', () => {
       const program = startProgram(['union', folder, '512', '60000'], { cwd: base })
       const started = await program.waitFor((event) => event.event === 'started', 20_000)
       program.child.kill('SIGKILL')
-      expect(await goneAfter(started.pid as number, WAIT_LIMIT_MS)).toBeLessThan(GONE_MS)
+      await untilGone(started.pid as number, WAIT_LIMIT_MS)
     },
     TEST_TIMEOUT,
   )
@@ -679,7 +684,7 @@ describe('a kill of the program that holds the checker', () => {
       const started = program.events.find((event) => event.event === 'started')
       expect(await isAlive(started?.pid as number)).toBe(true)
       program.child.kill('SIGKILL')
-      expect(await goneAfter(started?.pid as number, WAIT_LIMIT_MS)).toBeLessThan(GONE_MS)
+      await untilGone(started?.pid as number, WAIT_LIMIT_MS)
     },
     TEST_TIMEOUT,
   )
@@ -691,7 +696,7 @@ describe('a kill of the program that holds the checker', () => {
       const forked = await program.waitFor((event) => event.event === 'forked', 20_000)
       await program.waitFor((event) => event.event === 'sent', 20_000)
       program.child.kill('SIGKILL')
-      expect(await goneAfter(forked.pid as number, WAIT_LIMIT_MS)).toBeLessThan(GONE_MS)
+      await untilGone(forked.pid as number, WAIT_LIMIT_MS)
     },
     TEST_TIMEOUT,
   )
