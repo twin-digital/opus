@@ -294,7 +294,7 @@ describe('changed from a task result', () => {
     })
   })
 
-  it('puts no mark and does not fail when the target task works', async () => {
+  it('holds the mark as a pending mark of the target when the target task works', async () => {
     const o = open({ changed: asTask(() => Promise.resolve(undefined)) })
     await o.begin()
     await o.generate(A)
@@ -303,8 +303,8 @@ describe('changed from a task result', () => {
     const sent = await o.result(A, o.tasks()[A].seq, through({ image: 'new' }))
     expect(sent.ok).toBe(true)
     expect(o.field(B, IMAGE)).toBe('new')
-    expect(o.tasks()[B]).toEqual(before)
-    expect(o.part().marks).toEqual([])
+    expect(o.part().marks).toMatchObject([{ component: B, path: [A, B] }])
+    expect(o.tasks()[B]).toEqual({ ...before, pending: o.part().marks })
   })
 })
 

@@ -81,7 +81,8 @@ export const createWriteSession = (options: WriteSessionOptions): WriteSession =
 /**
  * Converts the result of a handler or a task to writes and applies them to the session: the own props in the order of
  * the keys, and then `through`. Throws a `TypeError` for a prop that is not in the prop map or has a value that is not
- * a prop value, and `ReferenceWriteError` for a write through a reference that is not valid.
+ * a prop value, and `ReferenceWriteError` for a write through a reference that is not valid. With `path` (the path of
+ * a task result), it throws `TaskCycleError` for a write that changes a field of a component on the path.
  */
 export const writeResult = (
   session: WriteSession,
@@ -90,6 +91,7 @@ export const writeResult = (
   component: Id,
   current: Component,
   definition: ComponentTypeDefinition,
+  path?: readonly Id[],
 ): void => {
   for (const [name, value] of Object.entries(result)) {
     if (name === 'through') {
@@ -114,7 +116,7 @@ export const writeResult = (
   }
   if (Object.hasOwn(result, 'through')) {
     const after = componentOf(session.model, component) ?? current
-    for (const write of throughWrites(session.scope(), script, definition, after, result.through)) {
+    for (const write of throughWrites(session.scope(), script, definition, after, result.through, path)) {
       session.apply(write)
     }
   }

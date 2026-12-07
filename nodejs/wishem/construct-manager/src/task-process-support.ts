@@ -73,6 +73,8 @@ export const requestOf = async (
     timeLimit: 5,
     seq,
     path: [COMPONENT],
+    pending: [],
+    cycle: null,
     status: 'working',
     error: null,
     progress: null,

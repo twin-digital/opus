@@ -97,9 +97,13 @@ export const runTask = async (
 ): Promise<TaskOutcome> => {
   const inScript = options.inScript ?? (<T>(_script: LoadedScript, body: () => T): T => body())
   const { component, mark, state } = request
-  const handler = Object.hasOwn(script.handlers, mark.event.type) ? script.handlers[mark.event.type] : undefined
+  const { event } = mark
+  if (event === null) {
+    return { error: 'The entry has no event.' }
+  }
+  const handler = Object.hasOwn(script.handlers, event.type) ? script.handlers[event.type] : undefined
   if (typeof handler !== 'function') {
-    return { error: `The script ${script.name} has no handler for the event "${mark.event.type}".` }
+    return { error: `The script ${script.name} has no handler for the event "${event.type}".` }
   }
 
   const targets = options.targets ?? []
@@ -128,7 +132,7 @@ export const runTask = async (
     component: (id: Id) => lookups.component(id),
     components: (entity: Id, componentType: Id) => lookups.components(entity, componentType),
     entitiesWith: (componentType: Id) => lookups.entitiesWith(componentType),
-    event: mark.event,
+    event,
     self,
     ref: current === undefined ? () => undefined : createRef(scope, script, definition, current),
     bytes: services.bytes,

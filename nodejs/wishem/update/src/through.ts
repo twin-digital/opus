@@ -1,5 +1,6 @@
 import {
   checkComponentReference,
+  describeComponentCycle,
   describeRequirementItem,
   isEqual,
   isFieldRequirementList,
@@ -7,6 +8,7 @@ import {
   type ComponentTypeDefinition,
   type FieldDefinition,
   type FieldValue,
+  type Id,
   type ReferenceScope,
 } from '@thrashplay/wishem-core'
 import type { LoadedScript, RefProps } from '@thrashplay/wishem-scripts'
@@ -26,6 +28,22 @@ export class ReferenceWriteError extends Error {
     this.prop = prop
     this.reason = reason
     this.detail = detail
+  }
+}
+
+/**
+ * The error of a write through a reference into a component on the path of a task result. `cycle` is the path
+ * followed by the target.
+ */
+export class TaskCycleError extends Error {
+  override name = 'TaskCycleError' as const
+  readonly prop: string
+  readonly cycle: readonly Id[]
+
+  constructor(prop: string, cycle: readonly Id[]) {
+    super(`The write through the reference "${prop}" enters a cycle: ${describeComponentCycle(cycle)}.`)
+    this.prop = prop
+    this.cycle = cycle
   }
 }
 
@@ -71,13 +89,17 @@ export const createRef =
     )
   }
 
-/** The writes of `through`, in the order of its keys. Throws `TypeError` or `ReferenceWriteError`. */
+/**
+ * The writes of `through`, in the order of its keys. Throws `TypeError` or `ReferenceWriteError`. With `path`, a write
+ * that changes a field of a component of the own store on `path` throws `TaskCycleError`.
+ */
 export const throughWrites = (
   scope: ReferenceScope,
   script: LoadedScript,
   definition: ComponentTypeDefinition,
   component: Component,
   through: unknown,
+  path: readonly Id[] = [],
 ): StoreWrite[] => {
   if (!isRecord(through)) {
     throw new TypeError('The value of "through" is not an object.')
@@ -118,6 +140,9 @@ export const throughWrites = (
       }
       const payload = { component: check.target.component.id, field: fieldId }
       const own = check.target.store === scope[0]?.store ? {} : { store: check.target.store }
+      if (path.includes(payload.component) && check.target.store === scope[0]?.store) {
+        throw new TaskCycleError(prop, [...path, payload.component])
+      }
       writes.push(
         next === undefined ?
           { type: 'clear-field', payload, script: script.name, ...own }

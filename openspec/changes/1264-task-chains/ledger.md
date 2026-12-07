@@ -2,11 +2,11 @@
 
 Resume point of the sublead. Branch `1264-task-chains`. Base: merge of `origin/main` (95a77023) at 67a8de4b.
 
-| Task | Status  | Head                                 | Notes                                                                                                                                                                                                                                                                                                                    |
-| ---- | ------- | ------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| 1    | done    | (not pushed)                         | push blocked by openspec validate (delta of One task runs omits scenario Two task handlers in one input; also A task result while a fault omits The script process ends while a task works); review T1-M1 rejected (equivalent mutant); open choices: group order, own-model edges, cycle warnings before label warnings |
-| 2    | done    | e6e0aeb8, R12 fix in the next commit | T2-I1 fixed per R12                                                                                                                                                                                                                                                                                                      |
-| 3    | pending |                                      |                                                                                                                                                                                                                                                                                                                          |
-| 4    | pending |                                      |                                                                                                                                                                                                                                                                                                                          |
+| Task | Status  | Head               | Notes                                                       |
+| ---- | ------- | ------------------ | ----------------------------------------------------------- |
+| 1    | done    | 7bdb266f           | T1-M1 rejected (equivalent mutant)                          |
+| 2    | done    | e6e0aeb8, 3c2bc8a3 | T2-I1 fixed per R12                                         |
+| 3    | done    | see ledger commit  | T3-I2, I3, I4 escalated to the lead; the sublead stops here |
+| 4    | pending |                    |                                                             |
 
 - R12 (lead): under `refuse`, a bad reference in a handler that a `tasks/result` input runs fails the task (no write, entry `failed`, no fault). Fixed in Task 2.

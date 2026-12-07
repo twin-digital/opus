@@ -247,6 +247,8 @@ export default {
           timeLimit: 5,
           seq: 1,
           path: [C1],
+          pending: [],
+          cycle: null,
           status: 'working',
           error: null,
           progress: null,

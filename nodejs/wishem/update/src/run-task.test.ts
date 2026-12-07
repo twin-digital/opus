@@ -65,6 +65,8 @@ const entry: TaskEntry = {
   timeLimit: 120,
   seq: 41,
   path: [C1],
+  pending: [],
+  cycle: null,
   status: 'working',
   error: null,
   progress: null,

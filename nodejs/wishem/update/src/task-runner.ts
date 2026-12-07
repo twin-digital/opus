@@ -122,7 +122,7 @@ export const attachTaskRunner = (hub: Pick<Hub, 'attach'>, options: TaskRunnerOp
       return
     }
     finish(run)
-    const label = `the task ${entry.event.type} of ${run.component}`
+    const label = `the task ${entry.event?.type ?? ''} of ${run.component}`
     if ('error' in outcome) {
       print(`${label} failed: ${outcome.error}`)
       void send(TASKS_RESULT, { component: run.component, seq: run.seq, path: entry.path, error: outcome.error })
@@ -167,7 +167,7 @@ export const attachTaskRunner = (hub: Pick<Hub, 'attach'>, options: TaskRunnerOp
       sent: entry.progress,
     }
     runs.set(component, run)
-    const label = `the task ${entry.event.type} of ${component}`
+    const label = `the task ${entry.event?.type ?? ''} of ${component}`
     print(`${label} started`)
     run.cancelLimit = setTimer(entry.timeLimit * 1000, () => {
       if (run.live) {

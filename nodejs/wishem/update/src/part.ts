@@ -73,6 +73,10 @@ export interface TaskOutcomeRecord {
   readonly seq: number
   readonly component: Id
   readonly error: string | null
+  /** The components of a write that entered a cycle, followed by the target, or `null`. */
+  readonly cycle: readonly Id[] | null
+  /** The entity and the script name of the target of the cycle, for a target with no entry. Set with `cycle`. */
+  readonly target?: { readonly entity: Id; readonly script: string }
 }
 
 /** The mark of one task handler: the update subsystem puts it in `marks` and does not call the handler. */
@@ -101,8 +105,14 @@ export interface TaskMark {
 export type TaskStatus = 'working' | 'idle' | 'failed' | 'interrupted'
 
 /** The state of the task of one component. */
-export interface TaskEntry extends Omit<TaskMark, 'component'> {
+export interface TaskEntry extends Omit<TaskMark, 'component' | 'event'> {
   readonly status: TaskStatus
+  /** The event of the task. `null` for an entry that a refused write made for a target with no task. */
+  readonly event: TaskMark['event'] | null
+  /** The marks of other paths that wait for the end of the working task, in the order of their arrival. */
+  readonly pending: readonly TaskMark[]
+  /** The cycle of the last refused write that involved this component, or `null`. */
+  readonly cycle: readonly Id[] | null
   readonly error: string | null
   readonly progress: string | null
 }

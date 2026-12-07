@@ -29,15 +29,24 @@ import {
   updateInputTypes,
 } from './names.js'
 import { sendEvent } from './send.js'
-import { ReferenceWriteError, createRef } from './through.js'
+import { ReferenceWriteError, TaskCycleError, createRef } from './through.js'
 import { createWritesStore } from './write-store.js'
 import { componentOf, createWriteSession, writeResult, type WriteSession } from './task-result.js'
-import type { MissedEvents, ScriptFault, StoreWrite, TaskEntry, TaskMark, TasksPart, UpdatePart } from './part.js'
+import type {
+  MissedEvents,
+  ScriptFault,
+  StoreWrite,
+  TaskEntry,
+  TaskMark,
+  TaskOutcomeRecord,
+  TasksPart,
+  UpdatePart,
+} from './part.js'
 
 export { UPDATE_ID, UPDATE_RELOAD, UPDATE_RELOAD_FAILED, UPDATE_RESUME, UPDATE_SEND, UPDATE_START } from './names.js'
 export { createWritesStore } from './write-store.js'
 export type { WritesStoreOptions } from './write-store.js'
-export { ReferenceWriteError } from './through.js'
+export { ReferenceWriteError, TaskCycleError } from './through.js'
 
 export interface UpdateOptions {
   store: ModelSubsystem<Model>
@@ -278,7 +287,7 @@ export const createUpdateSubsystem = (options: UpdateOptions): ModelSubsystem<Up
       const timeLimit = taskOptions(handler)?.timeLimit
       if (timeLimit !== undefined) {
         if (
-          (working[event.component] as TaskEntry | undefined)?.status !== 'working' &&
+          (chain !== undefined || (working[event.component] as TaskEntry | undefined)?.status !== 'working') &&
           !marks.some((mark) => mark.component === event.component)
         ) {
           marks.push({
@@ -485,11 +494,12 @@ export const createUpdateSubsystem = (options: UpdateOptions): ModelSubsystem<Up
       outcome: string | null,
       writes: readonly StoreWrite[] = [],
       marks: readonly TaskMark[] = NO_MARKS,
+      cycle: Pick<TaskOutcomeRecord, 'cycle' | 'target'> = { cycle: null },
     ): UpdatePart => ({
       ...part,
       writes: [...writes],
       marks: marks.length === 0 ? NO_MARKS : marks,
-      taskResult: { seq, component, error: outcome },
+      taskResult: { seq, component, error: outcome, ...cycle },
     })
     if (part.fault !== null) {
       return done(holdMessage(part.fault))
@@ -517,8 +527,17 @@ export const createUpdateSubsystem = (options: UpdateOptions): ModelSubsystem<Up
     }
     const session = createWriteSession({ store, stores, targets, start: model, input, context })
     try {
-      writeResult(session, result, script, component, current, definition)
+      writeResult(session, result, script, component, current, definition, entry.path)
     } catch (problem) {
+      if (problem instanceof TaskCycleError) {
+        const target = problem.cycle[problem.cycle.length - 1]
+        const owner = model.entities.find((candidate) => candidate.components.some((item) => item.id === target))
+        const targetType = owner?.components.find((item) => item.id === target)?.type
+        return done(problem.message, [], NO_MARKS, {
+          cycle: problem.cycle,
+          target: { entity: owner?.id ?? '', script: view.scripts.get(targetType ?? '')?.name ?? '' },
+        })
+      }
       return done(errorText(problem))
     }
     const written = new Set(
