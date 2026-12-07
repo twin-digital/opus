@@ -149,17 +149,17 @@
 <text x="173" y="2378.5" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif" font-weight="400" font-size="12" fill="#a3a3b8" text-anchor="middle">sides.</text>
 <path d="M832 408 L980 408 Q990 408 990 398 L990 226 Q990 216 1000 216 L1600 216 Q1610 216 1610 226 L1610 1102" fill="none" stroke="#6b6b88" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
 <polygon points="1610,1112 1604.5,1101 1615.5,1101" fill="#6b6b88" stroke="#6b6b88" stroke-width="1" stroke-linejoin="round"/>
-<rect x="921.4" y="307.5" width="137.2" height="55" rx="12" fill="#1b1b30" stroke="#6b6b88"/>
-<text x="990" y="324.5" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif" font-weight="500" font-size="12" fill="#a3a3b8" text-anchor="middle">Reads and writes</text>
-<text x="990" y="339.5" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif" font-weight="400" font-size="12" fill="#a3a3b8" text-anchor="middle">the secrets</text>
-<text x="990" y="354.5" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif" font-weight="400" font-size="12" fill="#a3a3b8" text-anchor="middle">[file system]</text>
+<rect x="921.4" y="297.5" width="137.2" height="55" rx="12" fill="#1b1b30" stroke="#6b6b88"/>
+<text x="990" y="314.5" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif" font-weight="500" font-size="12" fill="#a3a3b8" text-anchor="middle">Reads and writes</text>
+<text x="990" y="329.5" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif" font-weight="400" font-size="12" fill="#a3a3b8" text-anchor="middle">the secrets</text>
+<text x="990" y="344.5" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif" font-weight="400" font-size="12" fill="#a3a3b8" text-anchor="middle">[file system]</text>
 <path d="M285 1108 L285 1130 Q285 1140 295 1140 L1490 1140" fill="none" stroke="#6b6b88" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
 <polygon points="1500,1140 1489,1145.5 1489,1134.5" fill="#6b6b88" stroke="#6b6b88" stroke-width="1" stroke-linejoin="round"/>
 <rect x="987.8" y="1112.5" width="144.4" height="55" rx="12" fill="#1b1b30" stroke="#6b6b88"/>
 <text x="1060" y="1129.5" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif" font-weight="500" font-size="12" fill="#a3a3b8" text-anchor="middle">Reads the secrets</text>
 <text x="1060" y="1144.5" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif" font-weight="400" font-size="12" fill="#a3a3b8" text-anchor="middle">of a task</text>
 <text x="1060" y="1159.5" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif" font-weight="400" font-size="12" fill="#a3a3b8" text-anchor="middle">[file system]</text>
-<path d="M530 1508 L530 1515 Q530 1522 537 1522 L1600 1522 Q1610 1522 1610 1512 L1610 1234" fill="none" stroke="#6b6b88" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M530 1508 L530 1518 Q530 1528 540 1528 L1600 1528 Q1610 1528 1610 1518 L1610 1234" fill="none" stroke="#6b6b88" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
 <polygon points="1610,1224 1615.5,1235 1604.5,1235" fill="#6b6b88" stroke="#6b6b88" stroke-width="1" stroke-linejoin="round"/>
 <rect x="1537.8" y="1342.5" width="144.4" height="55" rx="12" fill="#1b1b30" stroke="#6b6b88"/>
 <text x="1610" y="1359.5" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif" font-weight="500" font-size="12" fill="#a3a3b8" text-anchor="middle">Reads the secrets</text>
@@ -180,10 +180,10 @@
 <text x="1472" y="299.5" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif" font-weight="400" font-size="12" fill="#a3a3b8" text-anchor="middle">[child process]</text>
 <path d="M806 168 L806 374" fill="none" stroke="#6b6b88" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
 <polygon points="806,384 800.5,373 811.5,373" fill="#6b6b88" stroke="#6b6b88" stroke-width="1" stroke-linejoin="round"/>
-<rect x="719.4" y="292.5" width="173.2" height="55" rx="12" fill="#1b1b30" stroke="#6b6b88"/>
-<text x="806" y="309.5" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif" font-weight="500" font-size="12" fill="#a3a3b8" text-anchor="middle">Gets page code and</text>
-<text x="806" y="324.5" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif" font-weight="400" font-size="12" fill="#a3a3b8" text-anchor="middle">bytes, sends</text>
-<text x="806" y="339.5" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif" font-weight="400" font-size="12" fill="#a3a3b8" text-anchor="middle">imported files [HTTP]</text>
+<rect x="719.4" y="297.5" width="173.2" height="55" rx="12" fill="#1b1b30" stroke="#6b6b88"/>
+<text x="806" y="314.5" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif" font-weight="500" font-size="12" fill="#a3a3b8" text-anchor="middle">Gets page code and</text>
+<text x="806" y="329.5" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif" font-weight="400" font-size="12" fill="#a3a3b8" text-anchor="middle">bytes, sends</text>
+<text x="806" y="344.5" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif" font-weight="400" font-size="12" fill="#a3a3b8" text-anchor="middle">imported files [HTTP]</text>
 <path d="M600 168 L600 374" fill="none" stroke="#f2a93b" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
 <polygon points="600,384 594.5,373 605.5,373" fill="#f2a93b" stroke="#f2a93b" stroke-width="1" stroke-linejoin="round"/>
 <rect x="484.6" y="300" width="230.8" height="40" rx="12" fill="#1b1b30" stroke="#f2a93b"/>

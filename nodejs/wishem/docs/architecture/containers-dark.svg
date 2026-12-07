@@ -666,12 +666,12 @@
 <text x="716" y="7130" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif" font-weight="400" font-size="12" fill="#a3a3b8" text-anchor="middle">[npm]</text>
 <path d="M290 768 L1290 768 Q1300 768 1300 778 L1300 3030 Q1300 3040 1290 3040 L300 3040" fill="none" stroke="#6b6b88" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
 <polygon points="290,3040 301,3034.5 301,3045.5" fill="#6b6b88" stroke="#6b6b88" stroke-width="1" stroke-linejoin="round"/>
-<rect x="1235" y="1588.5" width="130" height="85" rx="12" fill="#1b1b30" stroke="#6b6b88"/>
-<text x="1300" y="1605.5" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif" font-weight="500" font-size="12" fill="#a3a3b8" text-anchor="middle">Starts, stops,</text>
-<text x="1300" y="1620.5" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif" font-weight="400" font-size="12" fill="#a3a3b8" text-anchor="middle">and sends the</text>
-<text x="1300" y="1635.5" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif" font-weight="400" font-size="12" fill="#a3a3b8" text-anchor="middle">tasks and bytes</text>
-<text x="1300" y="1650.5" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif" font-weight="400" font-size="12" fill="#a3a3b8" text-anchor="middle">[child process,</text>
-<text x="1300" y="1665.5" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif" font-weight="400" font-size="12" fill="#a3a3b8" text-anchor="middle">IPC]</text>
+<rect x="1235" y="1584.5" width="130" height="85" rx="12" fill="#1b1b30" stroke="#6b6b88"/>
+<text x="1300" y="1601.5" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif" font-weight="500" font-size="12" fill="#a3a3b8" text-anchor="middle">Starts, stops,</text>
+<text x="1300" y="1616.5" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif" font-weight="400" font-size="12" fill="#a3a3b8" text-anchor="middle">and sends the</text>
+<text x="1300" y="1631.5" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif" font-weight="400" font-size="12" fill="#a3a3b8" text-anchor="middle">tasks and bytes</text>
+<text x="1300" y="1646.5" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif" font-weight="400" font-size="12" fill="#a3a3b8" text-anchor="middle">[child process,</text>
+<text x="1300" y="1661.5" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif" font-weight="400" font-size="12" fill="#a3a3b8" text-anchor="middle">IPC]</text>
 <path d="M270 1720 L270 1706 Q270 1696 280 1696 L1250 1696 Q1260 1696 1260 1706 L1260 3150 Q1260 3160 1250 3160 L280 3160 Q270 3160 270 3150 L270 3134" fill="none" stroke="#6b6b88" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
 <polygon points="270,3124 275.5,3135 264.5,3135" fill="#6b6b88" stroke="#6b6b88" stroke-width="1" stroke-linejoin="round"/>
 <rect x="570.6" y="3125" width="86.8" height="70" rx="12" fill="#1b1b30" stroke="#6b6b88"/>

@@ -1962,16 +1962,19 @@ const containers = {
       [720, cArchive.y + 64],
     ),
     // The task process of the workbench
-    rel(
-      'quiet',
-      [
-        right(cProcess, cProcess.y + 170),
-        [TASK_LANE_X, cProcess.y + 170],
-        [TASK_LANE_X, cTask.y + 20],
-        right(cTask, cTask.y + 20),
-      ],
-      'Starts, stops,\nand sends the\ntasks and bytes\n[child process,\nIPC]',
-      [TASK_LANE_X, cTask.y - 300],
+    clearChip(
+      rel(
+        'quiet',
+        [
+          right(cProcess, cProcess.y + 170),
+          [TASK_LANE_X, cProcess.y + 170],
+          [TASK_LANE_X, cTask.y + 20],
+          right(cTask, cTask.y + 20),
+        ],
+        'Starts, stops,\nand sends the\ntasks and bytes\n[child process,\nIPC]',
+        [TASK_LANE_X, cTask.y - 300],
+      ),
+      false,
     ),
     rel(
       'quiet',
@@ -2811,7 +2814,7 @@ const componentsWorkbenchProcess = {
         top(wSecrets, WP_SECRETS_MID_X),
       ],
       'Reads and writes\nthe secrets\n[file system]',
-      [WP_SECRETS_LANE_X, 335],
+      [WP_SECRETS_LANE_X, 325],
     ),
     // The launcher reads below the storage subsystems, and the script host reads along the bottom of the group
     rel(
@@ -2824,8 +2827,8 @@ const componentsWorkbenchProcess = {
       'quiet',
       [
         bottom(wHost, 530),
-        [530, WP_GROUP_BOTTOM - 16],
-        [WP_SECRETS_MID_X, WP_GROUP_BOTTOM - 16],
+        [530, WP_GROUP_BOTTOM - 10],
+        [WP_SECRETS_MID_X, WP_GROUP_BOTTOM - 10],
         bottom(wSecrets, WP_SECRETS_MID_X),
       ],
       'Reads the secrets\nof a task\n[file system]',
@@ -2860,7 +2863,7 @@ const componentsWorkbenchProcess = {
       'quiet',
       [bottom(wPage, 806), top(wVite, 806)],
       'Gets page code and\nbytes, sends\nimported files [HTTP]',
-      [806, 320],
+      [806, 325],
     ),
     rel(
       'flow',

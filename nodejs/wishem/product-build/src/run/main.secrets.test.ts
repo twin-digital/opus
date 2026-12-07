@@ -21,6 +21,8 @@ const TASK_MS = 10_000
 const STOP_MS = 20_000
 const TEST_MS = 120_000
 const KEY = 'fake-key-5f2c'
+// The value of 'fake-image' at the start of `run.mjs`, before a change of the store.
+const EARLY = 'fake-key-7a91'
 // The value of a name that no script declares.
 const OTHER = 'fake-key-9b03'
 
@@ -56,11 +58,14 @@ const makeBuild = (options: TaskBuildOptions): Promise<RunBuild> => {
   return within(build, BUILD_MS)
 }
 
+const writeStore = (file: string, secrets: Record<string, string>): Promise<void> =>
+  writeFile(file, JSON.stringify({ version: 1, secrets }))
+
 const makeStore = async (secrets: Record<string, string>): Promise<string> => {
   const folder = await mkdtemp(join(tmpdir(), 'wishem-run-secrets-'))
   folders.push(folder)
   const file = join(folder, 'secrets.json')
-  await writeFile(file, JSON.stringify({ version: 1, secrets }))
+  await writeStore(file, secrets)
   return file
 }
 
@@ -172,8 +177,10 @@ describe('run.mjs of a build with a secret', () => {
     'gives a task only the declared value of the store of the user, and refuses a leak, with %s',
     async (node) => {
       const build = await makeBuild({ fixture: 'task-secrets' })
-      const store = await makeStore({ 'fake-image': KEY, other: OTHER })
+      const store = await makeStore({ 'fake-image': EARLY, other: OTHER })
       const { product, link, applied, run, note } = await open(node, build, store)
+      // A change after the start: the first task must get the new value.
+      await writeStore(store, { 'fake-image': KEY, other: OTHER })
 
       expect(await run('shout')).not.toHaveProperty('error')
       expect(note()).toBe(KEY.toUpperCase())
@@ -185,7 +192,7 @@ describe('run.mjs of a build with a secret', () => {
 
       const seen = JSON.stringify([applied, link.ports.viewer.read()])
       expect(await stop(product)).toBe(0)
-      for (const value of [KEY, OTHER]) {
+      for (const value of [KEY, EARLY, OTHER]) {
         expect(seen.includes(value)).toBe(false)
         expect(product.output().includes(value)).toBe(false)
         expect(await filesWith(build.folder, value)).toEqual([])

@@ -16,6 +16,8 @@ const workbenchModel = path.join(packageRoot, '..', 'workbench', 'model')
 const fixture = path.join(import.meta.dirname, 'test', 'fixtures', 'task-secrets')
 
 const KEY = 'fake-key-9b03'
+// The value of 'fake-image' at the start of the command, before a change of the store.
+const EARLY = 'fake-key-7a91'
 const COMPONENT = 'c_11111111-1111-4111-8111-111111111111'
 const NOTE = 'fld_55555555-5555-4555-8555-555555555555'
 
@@ -43,6 +45,10 @@ const before = <T>(promise: Promise<T>, signal: AbortSignal, what: () => string)
       signal.removeEventListener('abort', onAbort)
     })
   })
+
+const writeStore = (file: string, value: string): void => {
+  writeFileSync(file, JSON.stringify({ version: 1, secrets: { 'fake-image': value } }))
+}
 
 /** Waits for the end of each process of the group. The test gets no exit event of a grandchild, so the wait polls. */
 const groupGone = async (group: number, signal: AbortSignal): Promise<void> => {
@@ -123,7 +129,7 @@ describe('wishem start with a secret store', () => {
   }
 
   /** Starts the command and a product construct. `variable` gets the store file and gives `WISHEM_SECRETS_FILE`. */
-  const start = async (variable: (file: string) => string) => {
+  const start = async (variable: (file: string) => string, value = KEY) => {
     folder = mkdtempSync(path.join(tmpdir(), 'wishem-command-secrets-'))
     const model = path.join(folder, 'model')
     const product = path.join(folder, 'product')
@@ -132,7 +138,7 @@ describe('wishem start with a secret store', () => {
     cpSync(workbenchModel, model, { recursive: true })
     cpSync(path.join(fixture, 'product'), product, { recursive: true })
     cpSync(path.join(fixture, 'scripts'), scripts, { recursive: true })
-    writeFileSync(secrets, JSON.stringify({ version: 1, secrets: { 'fake-image': KEY } }))
+    writeStore(secrets, value)
 
     const started = AbortSignal.timeout(START_MS)
     const child = spawn(
@@ -172,7 +178,7 @@ describe('wishem start with a secret store', () => {
       command.output,
     )
     const construct = await before(connect(play()?.link ?? ''), started, command.output)
-    return { command, construct }
+    return { command, construct, secrets }
   }
 
   /** Sends `shout`, waits for its result, and gives the state of the product construct. */
@@ -194,12 +200,15 @@ describe('wishem start with a secret store', () => {
   it(
     'gives the value of WISHEM_SECRETS_FILE to a task of a product construct',
     async () => {
-      const started = await start((file) => file)
+      const started = await start((file) => file, EARLY)
+      // A change after the start: the first task must get the new value.
+      writeStore(started.secrets, KEY)
       const read = await shout(started)
       const { command } = started
       expect((read.tasks as Record<string, unknown>)[COMPONENT]).toMatchObject({ status: 'idle', error: null })
       expect(JSON.stringify(read.store)).toContain(`"${NOTE}":"${KEY.toUpperCase()}"`)
       expect(JSON.stringify([read, command.output()]).includes(KEY)).toBe(false)
+      expect(JSON.stringify([read, command.output()]).includes(EARLY)).toBe(false)
     },
     TEST_MS,
   )
