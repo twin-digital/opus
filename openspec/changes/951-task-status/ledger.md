@@ -15,5 +15,4 @@ Sublead apply1. Branch 951-task-status. Plan head 6ef93b01; merge of origin/main
 
 ## Tasks
 
-
 - T1: implementer done (report .superpowers/1-implementer.txt); NOT reviewed. STOP (plan fault): D6 `tasks/restore` needs the script name of the type for a new entry; `createTasks({ inputs, store })` has no source for it, and the part `update` holds no script list. Implemented `script: ""`, no test for a type with a script. The lead decides. Node 26 run of real-process tests is unconfirmed (shell printed v24).
