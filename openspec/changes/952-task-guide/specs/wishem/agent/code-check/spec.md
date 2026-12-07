@@ -7,7 +7,7 @@ A script SHALL import only files of its folder, types and `task` of `@thrashplay
 #### Scenario: A Node.js module
 
 - **WHEN** the code of a script imports `node:fs`
-- **THEN** the result holds a problem that names `node:fs` and what a script can import
+- **THEN** the result holds a problem that names `node:fs` and what a script can import, with the types and the value `task` of `@thrashplay/wishem-scripts`
 
 #### Scenario: A file out of the folder
 
@@ -48,12 +48,17 @@ A script SHALL import only files of its folder, types and `task` of `@thrashplay
 
 ### Requirement: A script imports the value task in one form only
 
-In the code of a script, an import declaration of `@thrashplay/wishem-scripts` SHALL pass the rule when it has no default name, no namespace, and only named items, and each item is a type-only item or has the imported name `task`. Each other value form (a default import, a namespace import, an import with no names, another name, `export ... from`, `require`, and a dynamic `import()`) SHALL be the problem `Import only types and the value "task" of "@thrashplay/wishem-scripts".`
+In the code of a script, an import declaration of `@thrashplay/wishem-scripts` SHALL pass the rule when it has no default name, no namespace, and only named items, and each item is a type-only item or has the imported name `task`. Each other value form (for example a namespace import, another name, `export ... from`, and a dynamic `import()`) SHALL be the problem `Import only types and the value "task" of "@thrashplay/wishem-scripts".`
 
 #### Scenario: A renamed task and an inline type
 
-- **WHEN** the code of a script has `import { task as background, type Script } from '@thrashplay/wishem-scripts'`
+- **WHEN** the code of a script has `import { task as background, type Script } from '@thrashplay/wishem-scripts'`, or `import { type Script } from '@thrashplay/wishem-scripts'` with only inline type items
 - **THEN** the result holds no problem for the import
+
+#### Scenario: The require form
+
+- **WHEN** the code of a script has `import x = require('@thrashplay/wishem-scripts')`
+- **THEN** the result holds the problem `Import only types and the value "task" of "@thrashplay/wishem-scripts".`
 
 #### Scenario: A namespace import
 
@@ -73,6 +78,16 @@ The check of a script SHALL declare the globals `fetch`, `Response`, `Headers`, 
 
 - **WHEN** a client calls `checkScript` with a task that calls `fetch` with the `signal` of its context, reads `response.ok` and `response.arrayBuffer()`, and puts the bytes with `bytes.put`
 - **THEN** the result holds `passes: true`
+
+#### Scenario: A handler that is not a task calls fetch
+
+- **WHEN** the code of a script has a synchronous handler that calls `fetch`
+- **THEN** the result holds no problem for the call, and the topics `tasks` and `script-api` say what happens in each host
+
+#### Scenario: Base64 with atob
+
+- **WHEN** the code of a task decodes a base64 text with `atob`
+- **THEN** the result holds no problem
 
 #### Scenario: Buffer
 

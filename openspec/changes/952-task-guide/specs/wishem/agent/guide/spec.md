@@ -82,14 +82,32 @@ The topic `tasks` SHALL give the statuses `working`, `idle`, `failed`, and `inte
 - **WHEN** an agent reads `tasks`
 - **THEN** the topic holds the four statuses, the texts `The task was stopped.` and `The task did not end in <n> seconds.`, `start`, `time/advance`, and the rule of a replay
 
-### Requirement: The topic tasks gives the network rule and the declared secrets
+### Requirement: The topic tasks gives the network behavior and the declared secrets
 
-The topic `tasks` SHALL say that only a task uses the network and the web globals that the check knows, that a task can read the clock and use `Math.random` because its result is recorded, and that a sidecar declares secrets with `sidecar.secrets` of `writeScript`. It SHALL say that the workbench shows `Needs a key` for a declared secret that the store does not hold, and that the context of a task has no group `secrets`.
+The topic `tasks` SHALL say that a task uses the network and the web globals that the check knows, that a task can read the clock and use `Math.random` because its result is recorded, and that a sidecar declares secrets with `sidecar.secrets` of `writeScript`. It SHALL say that the workbench shows `Needs a key` for a declared secret that the store does not hold, and that the text of how a task reads a secret comes with #1272 and #1358.
 
 #### Scenario: The secrets in the topic
 
 - **WHEN** an agent reads `tasks`
-- **THEN** the topic names `secrets`, `writeScript`, `Needs a key`, and the field `Key of <name>`, says that the context has no group `secrets`, and holds no example value of a secret
+- **THEN** the topic names `secrets`, `writeScript`, `Needs a key`, and the field `Key of <name>`, says that the text of how a task reads a secret comes with #1272 and #1358, does not say whether the context has a group `secrets`, and holds no example value of a secret
+
+### Requirement: The topic tasks gives the behavior of fetch outside a task
+
+The topics `tasks` and `script-api` SHALL say, for each host (the workbench, a product construct, the record and replay, and Node.js 24 and 26), what happens when code that is not a task calls `fetch`.
+
+#### Scenario: Code that is not a task calls fetch
+
+- **WHEN** an agent reads `tasks` and the paragraph of the synchronous handler in `script-api`
+- **THEN** the text says that such code passes the check; that in the workbench on Node.js 26 the call fails with `ERR_ACCESS_DENIED` and the workbench shows only the line `the script <name> has an asynchronous error`; that in a product construct on Node.js 25 or later and in each process on Node.js 24 the request goes out, the record does not hold it, and a replay sends it again; and that top-level `await fetch(...)` runs at each load
+
+### Requirement: The topic tasks decodes base64 with atob
+
+The topic `tasks` SHALL decode base64 with `atob` in its example and SHALL say not to use `Uint8Array.fromBase64`, `toBase64`, or `Temporal` while Node.js 24 is supported.
+
+#### Scenario: Base64 in a task
+
+- **WHEN** an agent reads `tasks`
+- **THEN** the example decodes base64 with `atob`, and the text says not to use `Uint8Array.fromBase64`, `toBase64`, or `Temporal`
 
 ### Requirement: script-api and sidecars point to the topic tasks
 
@@ -107,9 +125,9 @@ The topic `script-api` SHALL say that a task is the exception to the rule that a
 
 ### Requirement: The system prompt gives the rules of a task and a secret
 
-The system prompt SHALL tell the agent to read the topic `tasks` before it writes a task, to declare each secret of a task in `sidecar.secrets`, to tell the designer to add the key in the panel of the component type, and never to ask for the value of a secret or write one into code, a field, a sidecar, or a reply.
+The system prompt SHALL tell the agent to read the topic `tasks` before it writes a task, to declare each secret of a task in `sidecar.secrets`, to tell the designer to add the key in the panel of the component type, to say in its reply that the use of a key is not documented yet when the topic `tasks` does not say that a task can read a key, and never to ask for the value of a secret or write one into code, a field, a sidecar, or a reply.
 
 #### Scenario: The rules in the prompt
 
 - **WHEN** a test reads `prompt/system.md`
-- **THEN** it names the topic `tasks`, `sidecar.secrets`, and `Key of <name>`, and holds a rule that the agent never asks for the value of a secret and never writes one
+- **THEN** it names the topic `tasks`, `sidecar.secrets`, and `Key of <name>`, and holds the rule to tell the designer when the use of a key is not documented, and a rule that the agent never asks for the value of a secret and never writes one

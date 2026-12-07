@@ -14,12 +14,14 @@ The task runner of #949 and the declared secrets of #950 are on `main`, but the 
 - The code check of a script accepts the named value import `task` of `@thrashplay/wishem-scripts`. Each other value import of that package stays a problem, with a new text.
 - The code check of a script declares the web globals of a task process: `fetch`, `Response`, `Headers`, `AbortController`, `AbortSignal`, `URL`, `URLSearchParams`, `TextEncoder`, `TextDecoder`, `atob`, and `btoa`. A test checks each declared name and member in a real task process on Node.js 24 and 26.
 - `checkScript` and `writeScript` take `sidecar.secrets`. With the key, the sidecar declares exactly those names, and `[]` removes the key `secrets`. With no key, the names of the sidecar of the state stay.
-- The new guide topic `tasks` gives what `main` does: `task()` and `timeLimit`, the context, the returned writes as one recorded input, the status in the part `tasks`, the error, the stop, and the time limit, one task for each component, a task on `start`, the warning of `time/advance`, the replay, the network rule, and the declared secrets with `Needs a key`.
+- The new guide topic `tasks` gives what `main` does: `task()` and `timeLimit`, the context, the returned writes as one recorded input, the status in the part `tasks`, the error, the stop, and the time limit, one task for each component, a task on `start`, the warning of `time/advance`, the replay, the network behavior of code that is not a task for each host, `atob` for base64, and the declared secrets with `Needs a key`. The topic does not say how a task reads a secret: that text comes with #1272 and #1358.
 - The topics `script-api` and `sidecars` and the system prompt change: a task is the exception to "a handler is synchronous", the agent declares secrets with `writeScript`, and the agent tells the designer to add the key in the panel of the component type and never asks for a value or writes one.
 
 ## Split
 
 The lead split #952 at the outline (ruling of 2026-12-07). This change holds Tasks 1 to 3 of the outline. #1358 holds the parts that need #1272, #951, and #1264 (`context.secrets`, the guard, the status in a view, out of date, `changed` from a task result, `agent/guide/pixellab.md`) and the test guide in which the agent makes a task component from the wish box. No item of #952 is dropped.
+
+Two issues stay outside this change. Bug #1364: the check accepts APIs that Node.js 24 does not have (`Uint8Array.fromBase64`, `toBase64`, `Temporal`). #1365: the follow-up that decides a check problem or a host rule for a call of `fetch` by code that is not a task.
 
 ## Capabilities
 

@@ -26,3 +26,24 @@ The earlier planner of #952 ran the real check (`startCheck` of `agent/src/check
 ## The split
 
 The outline (`/workspace/.agent/wishem/reports/952/plan/952-outline.txt`) had an independent part. The lead accepted the split on 2026-12-07 and created #1358 for Part B. This plan holds Part A.
+
+## Shared files (plan review)
+
+- `agent/guide/script-api.md`: #1264 (PR #1347) edits the row `changed` and the paragraph of `through`. This change edits only the paragraph of the handlers and the rule of the imports.
+- `agent/prompt/system.md` (line 44) and `agent/src/guide-check.test.ts` (line 254): #951 Task 3 also edits both.
+- `construct-manager/src/task-process-support.ts`: #951 and #1264 change it. The test of D3 can use it. This change does not edit it.
+- `agent/src/check/checker.process.test.ts` (PRs #1341, #1318) and `scripts/src/task.types.test.ts` (PR #1352): not edited. `agent/src/tools/check-code.test.ts` (PR #1293): add new cases at the end.
+- The guide spec delta: #951 and #1354 add requirements; no shared requirement. #1271 and #1354 share no file of this change.
+- #1272 (Task 5.3) and #1358 both edit `guide/tasks.md`. The ruling gives the text of `context.secrets` to #1358.
+
+## Open bugs that the change does not fix
+
+- #1205 and #1298 (code check tests under CI load): the new check tests use the limits of `checker.process.test.ts`.
+- #1222 (Vite cache) and #1300 (default test limit): the new workbench-app test sets its own timeout.
+- #1308, #1309 (fixed waits and time bounds) and #1317 (a killed process checked once): the new tests wait for events and check the process list with `untilNoProcess`.
+- #1310 (the temporary folder guard `vitest.config.d/90-tmp-strict.ts`), #1356 (a task with network can send a secret), and #1364 (the check accepts APIs that Node.js 24 does not have).
+- #1365: the follow-up for a check problem or a host rule for a call of `fetch` outside a task.
+
+## Details moved from design.md
+
+- The Non-Goals of #1358: `context.secrets` and the guard text, the status in a view (`wishem.task`, `stopTask`, `taskOf`), out of date, `changed` from a task result and the path, `agent/guide/pixellab.md`, and the test guide in which the agent makes a task component from the wish box (Playwright, port, real-model step).
