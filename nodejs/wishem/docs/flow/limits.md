@@ -4,6 +4,8 @@ Read this file before you change the number of slots, or when you read the resou
 
 The caps of the section [Limits on agents](../autonomous-flow.md#limits-on-agents) in [`autonomous-flow.md`](../autonomous-flow.md) are the current ones: at most one subagent on the implementation of changes, and at most 7 subagents in total. The caps override the target of ten subagents and the steps for the limit of subagents in this file. The rules for the slots of heavy commands apply.
 
+In this file, "memory" is the anon memory of the container in percent of its limit (`anon_mb` and `mem_max_mb` of the resource log), not `mem_pct`. Reason: `mem_pct` counts the file cache, which the system can free. On 2026-12-06 it was at 95 to 100 % during `test:ui` while the anon memory was 6 to 10 GB of 26 GB and no process was stopped. `dispatch-check.mjs` refuses a dispatch at an anon memory of 80 % or more, or at a memory pressure (`mem_psi_some10`) of 10 or more.
+
 ## The caps
 
 - At most one subagent works at one time on the implementation of changes. The owner set the cap to 2 on 2026-11-29 at 03:50 UTC ([note](https://github.com/twin-digital/opus/issues/521#issuecomment-7250213359)) and to one on 2026-11-29 at 19:28 UTC ([note](https://github.com/twin-digital/opus/issues/521#issuecomment-7261305936)). It overrides the target and the steps of [Limits on agents](../autonomous-flow.md#limits-on-agents) until the owner changes it. Reason: with 4 to 5 subagents, the work used about 6 % of the weekly limit in one hour. The lead agent compares the spend rate with an even pace at each report of the owner.

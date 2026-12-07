@@ -1,68 +1,152 @@
 // Usage: node merge-when-green.mjs <pull request number>
-// Waits for the checks, merges with a squash, and updates the branch and waits again when main moved.
-// The step "merge, or update the branch and wait for the checks" holds the lock `/tmp/wishem-merge.lock`,
-// so that one pull request at a time is in that step. The wait for the first checks is outside the lock.
-// Each GitHub call uses REST and one poll is one call each 60 seconds, so many runs keep the GraphQL limit free.
-// Exit code: 0 when merged, 1 when not merged.
+// Turns on the auto-merge of GitHub (squash) and waits until the pull request is merged.
+// The auto-merge has no REST call, so this is one GraphQL call. When GraphQL refuses it, the script
+// merges through REST when the checks pass. Each poll is REST, one each 60 seconds.
+// A failed check of GitHub Actions gets a rerun of its failed jobs, at most 2 times. Then the script
+// prints the failed checks, turns the auto-merge off, and stops.
+// A branch that is behind `main` gets an update in the lock `/tmp/wishem-merge.lock`, at most 3 times.
+// Last line: `<number> merged=<true|false>`. Exit code: 0 when merged, 1 when not merged.
 import { execFileSync } from 'node:child_process'
-import { checkState, mergeArguments } from './check-runs.mjs'
+import { pathToFileURL } from 'node:url'
+import { checkState, mergeArguments, rerunTargets } from './check-runs.mjs'
 import { withMergeLock } from './merge-lock.mjs'
 
-const pr = process.argv[2]
-const repo = 'repos/twin-digital/opus'
-const env = { ...process.env, GH_ORG: 'twin-digital' }
-const gh = (...args) => {
-  try {
-    return execFileSync('gh', args, { env, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim()
-  } catch (error) {
-    return `${error.stdout ?? ''}${error.stderr ?? ''}`.trim()
-  }
-}
-const sleep = (ms) => new Promise((done) => setTimeout(done, ms))
-const merged = () => gh('api', `${repo}/pulls/${pr}`, '--jq', '.merged') === 'true'
-const branch = encodeURIComponent(gh('api', `${repo}/pulls/${pr}`, '--jq', '.head.ref'))
-const state = () => {
-  try {
-    const answer = JSON.parse(gh('api', `${repo}/commits/${branch}/check-runs?per_page=100`, '--jq', '.'))
-    return checkState(answer.check_runs, answer.total_count)
-  } catch {
-    return checkState([])
-  }
-}
-let headSha = null
+const REPO = 'repos/twin-digital/opus'
+const POLL_MS = 60_000
+const ENABLE =
+  'mutation($id: ID!) { enablePullRequestAutoMerge(input: { pullRequestId: $id, mergeMethod: SQUASH }) { clientMutationId } }'
+const DISABLE = 'mutation($id: ID!) { disablePullRequestAutoMerge(input: { pullRequestId: $id }) { clientMutationId } }'
+const oneLine = (text) => text.replaceAll(/\s+/g, ' ').trim().slice(0, 200)
 
-// Waits until the checks end. Returns false, and prints the failed checks, when one check fails.
-const waitForChecks = async () => {
-  let result = state()
-  for (let i = 0; i < 40 && result.state === 'pending'; i += 1) {
-    await sleep(60000)
-    result = state()
+const defaults = () => ({
+  gh: (args) => {
+    try {
+      const out = execFileSync('gh', args, {
+        env: { ...process.env, GH_ORG: 'twin-digital' },
+        encoding: 'utf8',
+        maxBuffer: 64 * 1024 * 1024,
+        stdio: ['ignore', 'pipe', 'pipe'],
+      })
+      return { ok: true, out: out.trim() }
+    } catch (error) {
+      return { ok: false, out: `${error.stdout ?? ''}${error.stderr ?? ''}`.trim() }
+    }
+  },
+  sleep: (ms) => new Promise((done) => setTimeout(done, ms)),
+  log: (line) => console.log(line),
+  withLock: withMergeLock,
+  maxPolls: 90,
+  reruns: 2,
+  updates: 3,
+})
+
+/** Returns true when the pull request is merged. The overrides replace gh, the sleep, the log, the lock, and the limits. */
+export const mergeWhenGreen = async (pr, overrides = {}) => {
+  const deps = { ...defaults(), ...overrides }
+  const { gh, sleep, log } = deps
+  const graphql = (query, id) => gh(['api', 'graphql', '-f', `query=${query}`, '-f', `id=${id}`])
+  const readPull = () => {
+    try {
+      return JSON.parse(gh(['api', `${REPO}/pulls/${pr}`]).out)
+    } catch {
+      return undefined
+    }
   }
-  if (result.state === 'pass') {
-    headSha = result.headSha
-    return true
+  const readChecks = (sha) => {
+    try {
+      const answer = JSON.parse(gh(['api', `${REPO}/commits/${sha}/check-runs?per_page=100`]).out)
+      return { runs: answer.check_runs, ...checkState(answer.check_runs, answer.total_count) }
+    } catch {
+      return { runs: [], ...checkState([]) }
+    }
   }
-  console.log(result.state === 'fail' ? result.failed.join('\n') : 'checks still pending after 40 minutes')
+
+  let pull = readPull()
+  if (pull === undefined) {
+    log(`pull request ${pr} is not readable`)
+    return false
+  }
+  if (pull.merged === true) return true
+  if (pull.auto_merge === null || pull.auto_merge === undefined) {
+    const enabled = graphql(ENABLE, pull.node_id)
+    log(enabled.ok ? 'auto-merge on' : `auto-merge not set (${oneLine(enabled.out)}); merge through REST`)
+  }
+
+  let polls = 0
+  let reruns = deps.reruns
+  // Returns `merged`, `failed`, or `behind`.
+  const settle = async () => {
+    for (; polls < deps.maxPolls; polls += 1) {
+      pull = readPull() ?? pull
+      if (pull.merged === true) return 'merged'
+      if (pull.state === 'closed') {
+        log(`pull request ${pr} is closed and not merged`)
+        return 'failed'
+      }
+      const checks = readChecks(pull.head.sha)
+      if (checks.state === 'pending') {
+        await sleep(POLL_MS)
+        continue
+      }
+      if (checks.state === 'fail') {
+        const targets = rerunTargets(checks.runs)
+        if (reruns === 0 || targets.length === 0) {
+          log(checks.failed.join('\n'))
+          return 'failed'
+        }
+        reruns -= 1
+        for (const id of targets) {
+          const rerun = gh(['api', '--method', 'POST', `${REPO}/actions/runs/${id}/rerun-failed-jobs`])
+          if (!rerun.ok) {
+            log(`${checks.failed.join('\n')}\nrerun of run ${id} refused: ${oneLine(rerun.out)}`)
+            return 'failed'
+          }
+          log(`rerun of the failed jobs of run ${id}: ${checks.failed.map((line) => line.split('\t')[0]).join(', ')}`)
+        }
+        await sleep(POLL_MS)
+        continue
+      }
+      // The auto-merge can merge between the two reads.
+      pull = readPull() ?? pull
+      if (pull.merged === true) return 'merged'
+      const merge = gh(mergeArguments(REPO, pr, checks.headSha))
+      await sleep(4000)
+      pull = readPull() ?? pull
+      if (pull.merged === true) return 'merged'
+      if (pull.mergeable_state === 'behind') return 'behind'
+      log(`not merged: ${oneLine(merge.out)}`)
+      await sleep(POLL_MS)
+    }
+    log(`checks still pending after ${deps.maxPolls} polls`)
+    return 'failed'
+  }
+
+  let result = await settle()
+  for (let update = 1; result === 'behind' && update <= deps.updates; update += 1) {
+    result = await deps.withLock(async () => {
+      const updated = gh(['api', '--method', 'PUT', `${REPO}/pulls/${pr}/update-branch`, '--jq', '.message'])
+      log(`update ${update} of the branch: ${oneLine(updated.out)}`)
+      await sleep(40_000)
+      return settle()
+    })
+  }
+  if (result === 'merged') return true
+  pull = readPull() ?? pull
+  if (pull.merged === true) return true
+  if (pull.auto_merge !== null && pull.auto_merge !== undefined) {
+    const disabled = graphql(DISABLE, pull.node_id)
+    log(disabled.ok ? 'auto-merge off' : `auto-merge is STILL ON (${oneLine(disabled.out)})`)
+  }
   return false
 }
 
-const mergeOrUpdate = (round) =>
-  withMergeLock(async () => {
-    gh(...mergeArguments(repo, pr, headSha))
-    await sleep(4000)
-    if (merged()) return 'merged'
-    console.log(
-      `round ${round}: not merged, update of the branch: ${gh('api', '--method', 'PUT', `${repo}/pulls/${pr}/update-branch`, '--jq', '.message')}`,
-    )
-    await sleep(40000)
-    return (await waitForChecks()) ? 'updated' : 'failed'
-  })
-
-for (let round = 1; round <= 4 && !merged(); round += 1) {
-  if (round === 1) await sleep(40000)
-  if (!(await waitForChecks())) break
-  if ((await mergeOrUpdate(round)) !== 'updated') break
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  const pr = process.argv[2]
+  if (!/^\d+$/.test(pr ?? '')) {
+    console.error('usage: node merge-when-green.mjs <pull request number>')
+    process.exit(2)
+  }
+  const done = await mergeWhenGreen(pr)
+  console.log(`${pr} merged=${done}`)
+  process.exit(done ? 0 : 1)
 }
-const done = merged()
-console.log(`${pr} merged=${done}`)
-process.exit(done ? 0 : 1)

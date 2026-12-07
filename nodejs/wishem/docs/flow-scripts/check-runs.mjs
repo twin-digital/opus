@@ -30,6 +30,16 @@ export const checkState = (runs, total = runs.length) => {
   return { state: failed.length > 0 ? 'fail' : 'pass', failed, headSha }
 }
 
+/** Gives the ids of the GitHub Actions runs that hold a failed check, each one time. */
+export const rerunTargets = (runs) => [
+  ...new Set(
+    runs
+      .filter((run) => run.status === 'completed' && FAILED.has(run.conclusion))
+      .map((run) => /\/actions\/runs\/(\d+)/.exec(run.details_url ?? '')?.[1])
+      .filter((id) => id !== undefined),
+  ),
+]
+
 /** Gives the `gh` arguments of the squash merge. GitHub answers 409 when the head is not `headSha`. */
 export const mergeArguments = (repo, pr, headSha) => [
   'api',

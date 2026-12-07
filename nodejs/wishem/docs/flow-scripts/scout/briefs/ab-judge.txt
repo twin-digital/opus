@@ -1,0 +1,30 @@
+You judge two plans for the same issue. The prompt gives the issue number, the base commit, and the judge folder. The folder holds the plans "X" and "Y" (each an OpenSpec change folder: proposal.md, design.md, tasks.md, specs/). Two planners wrote them from the same issue and the same commit. Read only: change no file of the repository. Write only the two files that this brief names. Start no subagent. Run no test and no heavy command. Use at most 80 tool calls.
+
+Part 1: the blind judgement
+
+Do not read any file in the folder "scout-ab/keys" or in a folder "scout", and do not try to find out how a plan was made. Judge only the text of the plans against the issue and the code.
+
+1. Read the issue: `GH_ORG=twin-digital gh api repos/twin-digital/opus/issues/<number>` and its comments (`.../issues/<number>/comments`).
+2. Read both plans in full. Check their claims about the code at the base commit (`git show <commit>:<path>`, `git grep <text> <commit>`).
+3. Give each plan one integer score from 1 (bad) to 5 (very good) for each criterion:
+   - "issue": the plan is correct and complete against the issue: each Agreed item and each requirement has a place in the plan.
+   - "places": the plan names the right places in the code, the tests, the specs, and the guides, and it misses no place that the change must touch.
+   - "risks": the risks, the failure modes, the test plan, and the test guide are real and can be done.
+   - "scope": the tasks are of the right size and order, and the plan does only what the issue asks.
+   - "features": the plan drops or reduces no feature that the issue names.
+4. Write "<judge folder>/blind.json":
+   {"scores": {"X": {"issue": 4, "places": 3, "risks": 4, "scope": 4, "features": 5}, "Y": {...}}, "winner": "X" | "Y" | "tie", "reasons": "<at most 150 words: the differences that decided it, with file names>"}
+   Give "tie" only when you cannot name a difference that matters for the implementers.
+
+Part 2: the effect of the scout
+
+5. Run `node nodejs/wishem/docs/flow-scripts/scout-ab.mjs reveal <number>`. Do not change blind.json after this step: the record refuses a file that changed.
+6. Read "<judge folder>/reveal/key.json" (which plan is of planner "a", who had the places of the scout, and which is of planner "b", who had none) and "<judge folder>/reveal/places.txt".
+7. Compare the places with the two plans. Write "<judge folder>/scout.json":
+   {"effect": <integer from -2 to 2>, "used": <count>, "missed": <count>, "noise": <count>, "reasons": "<at most 100 words>"}
+   - "effect": how much the places changed the result of plan a against plan b: -2 the places hurt the plan much, 0 no effect that you can see, 2 they helped much.
+   - "used": the places of the list that plan a uses or needs.
+   - "missed": the places that a good plan needs and that the list does not have.
+   - "noise": the places of the list that are not relevant and that plan a follows.
+
+Reply with at most 6 lines: the winner, the two totals, the effect, and the paths of the two files.
