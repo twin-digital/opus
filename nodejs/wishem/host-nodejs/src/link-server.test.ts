@@ -18,6 +18,25 @@ const E = 'e_c0d5e6f1-7a82-4b93-a104-5d6e7f8091a2'
 
 const pause = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))
 
+const realSetTimeout = setTimeout
+
+/** Gives the result of the promise, or fails after the limit. The limit uses the real timer, also when the test fakes timers. */
+const within = async <T>(promise: Promise<T>, ms: number, what: string): Promise<T> => {
+  let timer: NodeJS.Timeout | undefined
+  try {
+    return await Promise.race([
+      promise,
+      new Promise<never>((_resolve, reject) => {
+        timer = realSetTimeout(() => {
+          reject(new Error(`${what} did not end in ${String(ms)} ms`))
+        }, ms)
+      }),
+    ])
+  } finally {
+    clearTimeout(timer)
+  }
+}
+
 const eventually = async (check: () => boolean | Promise<boolean>, ms = 2000) => {
   const deadline = Date.now() + ms
   while (!(await check())) {
@@ -302,11 +321,15 @@ describe('the server of the link', () => {
 
     it('closes an open socket with a close frame, and does not wait for the grace time', async () => {
       const { closed } = await openRaw()
-      const begin = Date.now()
-      await linkServer.close()
-      expect(await closed).not.toBe(1006)
-      expect(Date.now() - begin).toBeLessThan(500)
-    })
+      vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+      try {
+        // The grace timer never fires: a close that waits for it does not end.
+        await within(linkServer.close(), 10_000, 'the close')
+        expect(await within(closed, 10_000, 'the close frame')).not.toBe(1006)
+      } finally {
+        vi.useRealTimers()
+      }
+    }, 20_000)
 
     it('leaves no timer after close', async () => {
       const { closed } = await openRaw()
@@ -324,20 +347,29 @@ describe('the server of the link', () => {
       const { socket, closed } = await openRaw()
       const raw = (socket as unknown as { _socket: Duplex })._socket
       raw.pause()
-      const begin = Date.now()
-      await linkServer.close()
-      const elapsed = Date.now() - begin
-      expect(elapsed).toBeGreaterThanOrEqual(900)
-      expect(elapsed).toBeLessThan(2500)
+      vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+      try {
+        let ended = false
+        const closing = linkServer.close().then(() => {
+          ended = true
+        })
+        await vi.advanceTimersByTimeAsync(900)
+        await new Promise((resolve) => setImmediate(resolve))
+        expect(ended).toBe(false)
+        await vi.advanceTimersByTimeAsync(100)
+        await within(closing, 10_000, 'the close')
+      } finally {
+        vi.useRealTimers()
+      }
       const open = () =>
         new Promise<number>((resolve) => {
           server.getConnections((_error, count) => {
             resolve(count)
           })
         })
-      await eventually(async () => (await open()) === 0, 500)
+      await eventually(async () => (await open()) === 0, 5000)
       raw.resume()
       await closed
-    })
+    }, 20_000)
   })
 })
