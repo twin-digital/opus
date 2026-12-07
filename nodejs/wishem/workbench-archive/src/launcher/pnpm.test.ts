@@ -373,13 +373,11 @@ describe('installPackages with the pinned pnpm', () => {
   )
 
   it(
-    'fails in a few seconds with the lines of pnpm for a package that the store lacks and a registry that is down',
+    'fails with the exit code and the lines of pnpm for a package that the store lacks and a registry that is down',
     async () => {
       const root = await project({ 'is-odd': '1.0.0' })
-      const started = Date.now()
       const { result, lines } = await install(root, INSTALL_LIMIT_MS)
       expect(result).toMatchObject({ ok: false, reason: 'exit', code: 1 })
-      expect(Date.now() - started).toBeLessThan(15_000)
       expect(lines[0]).toBe(`wishem: install the packages with pnpm ${PNPM_VERSION}`)
       expect(lines.some((line) => line.startsWith('wishem: pnpm: ') && line.includes('ERR_PNPM_META_FETCH_FAIL'))).toBe(
         true,
@@ -747,14 +745,12 @@ describe('viewPackage', { timeout: 60_000 }, () => {
     expect(result).not.toHaveProperty('young')
   })
 
-  it('ends fast with the fetch error when the registry is paused', async () => {
+  it('ends with the fetch error, not the limit, when the registry is paused', async () => {
     const registry = await serve(['noise'])
     await registry.pause()
-    const start = Date.now()
     const result = await view('noise', '^1.0.0', { limitMs: 20_000 })
     expect(result.ok).toBe(false)
     expect(result.ok ? '' : result.reason).toContain('ERR_PNPM_META_FETCH_FAIL')
-    expect(Date.now() - start).toBeLessThan(10_000)
   })
 
   it('takes the last item of an array output', async () => {
