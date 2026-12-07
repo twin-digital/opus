@@ -57,7 +57,7 @@ const taskOutcome = (input: RecordedInput, error: string): UpdatePart['taskResul
     return undefined
   }
   const { component, seq } = payload as { component?: unknown; seq?: unknown }
-  return typeof component === 'string' && typeof seq === 'number' ? { seq, component, error } : undefined
+  return typeof component === 'string' && typeof seq === 'number' ? { seq, component, error, cycle: null } : undefined
 }
 
 /** The proxy of the update subsystem: one synchronous call for each input, and the kept answers after a failure. */
