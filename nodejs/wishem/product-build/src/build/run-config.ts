@@ -38,7 +38,9 @@ const scriptSourcesModule = (folder: string): string => {
   return `export const load = async (run) => {\n  const sources = []\n${steps.join('\n')}\n  return sources\n}`
 }
 
-/** The module `virtual:wishem-product-scripts`: the sources of the product scripts. It replaces `product-scripts.ts`. */
+/**
+ * The module `virtual:wishem-product-scripts`: the sources of the product scripts. It replaces `product-scripts.ts`.
+ */
 const productScriptsPlugin = (productScripts: string | undefined): Plugin => ({
   name: 'wishem-product-scripts',
   enforce: 'pre',
@@ -55,19 +57,31 @@ const productScriptsPlugin = (productScripts: string | undefined): Plugin => ({
 })
 
 export interface RunConfigOptions {
-  /** `run` builds the product process `run.mjs`. `construct` builds the construct process `construct.mjs`. */
+  /**
+   * `run` builds the product process `run.mjs`. `construct` builds the construct process `construct.mjs`.
+   */
   entry: keyof typeof ENTRIES
-  /** The absolute path of the folder of the product scripts. */
+  /**
+   * The absolute path of the folder of the product scripts.
+   */
   productScripts?: string | undefined
-  /** The build folder. The build writes one file and keeps the other files. */
+  /**
+   * The build folder. The build writes one file and keeps the other files.
+   */
   outDir: string
-  /** The folders of the product of a project. With `sources`, the guard of `construct.mjs` refuses other files. */
+  /**
+   * The folders of the product of a project. With `sources`, the guard of `construct.mjs` refuses other files.
+   */
   sources?: ProductSources | undefined
-  /** Receives each import that the guard refuses. */
+  /**
+   * Receives each import that the guard refuses.
+   */
   refusals?: ImportRefusal[] | undefined
 }
 
-/** The Vite settings that build one process of the product into one file. Only `construct.mjs` holds the scripts. */
+/**
+ * The Vite settings that build one process of the product into one file. Only `construct.mjs` holds the scripts.
+ */
 export const runConfig = (options: RunConfigOptions): InlineConfig => ({
   root: PACKAGE_ROOT,
   configFile: false,

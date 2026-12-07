@@ -1587,7 +1587,9 @@ describe('FieldRow', () => {
     const list = () => container.querySelector('ol')
     const items = () => Array.from(container.querySelectorAll('[data-item]'))
     const clearButton = () => container.querySelector<HTMLButtonElement>('button')
-    /** The element of the item with this own text. */
+    /**
+     * The element of the item with this own text.
+     */
     const textOf = (item: Element | undefined, text: string) =>
       Array.from(item?.querySelectorAll('span, dt, dd') ?? []).find(
         (element) => element.children.length === 0 && element.textContent === text,

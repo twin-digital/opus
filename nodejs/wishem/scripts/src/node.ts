@@ -24,7 +24,9 @@ export type { PackageLink, ScriptPackages, ScriptSide } from './packages.js'
 export { watchScripts } from './watch.js'
 export type { ScriptsWatch, WatchScriptsOptions } from './watch.js'
 
-/** Takes the next token of the load counter, also when it fails. Rejects with a `ScriptError`. */
+/**
+ * Takes the next token of the load counter, also when it fails. Rejects with a `ScriptError`.
+ */
 export const loadScriptSet = async (folder: string): Promise<ScriptSet> => {
   const token = nextLoadToken()
   const { digests, digest } = await readScriptDigests(folder)
@@ -34,6 +36,8 @@ export const loadScriptSet = async (folder: string): Promise<ScriptSet> => {
   return { scripts, digests, digest }
 }
 
-/** `(await loadScriptSet(folder)).scripts`. Rejects with a `ScriptError`. */
+/**
+ * `(await loadScriptSet(folder)).scripts`. Rejects with a `ScriptError`.
+ */
 export const loadScripts = async (folder: string): Promise<readonly LoadedScript[]> =>
   (await loadScriptSet(folder)).scripts

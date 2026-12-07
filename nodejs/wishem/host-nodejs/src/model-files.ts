@@ -53,12 +53,18 @@ export const readVerified = async (file: string, hash: string): Promise<Uint8Arr
 }
 
 export interface ModelBytesReaderOptions {
-  /** The model folder. */
+  /**
+   * The model folder.
+   */
   folder: string
   model: Model
-  /** A folder with one file for each hash, named with the hash. Default: none. */
+  /**
+   * A folder with one file for each hash, named with the hash. Default: none.
+   */
   bytesFolder?: string
-  /** The hash of each asset file by path, as `readModelBytes` finds them, also with no map entry. Default: none. */
+  /**
+   * The hash of each asset file by path, as `readModelBytes` finds them, also with no map entry. Default: none.
+   */
   files?: ReadonlyMap<string, string>
 }
 

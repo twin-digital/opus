@@ -13,19 +13,29 @@ import type { FileReader } from './read-files.js'
 export type { CodeCheck, CodeKind, CodeProblem }
 
 export interface CodeFiles {
-  /** The absolute path of the scripts folder or the views folder. */
+  /**
+   * The absolute path of the scripts folder or the views folder.
+   */
   readonly folder: string
-  /** A folder around `folder` whose files a view can import. Default: `folder`. */
+  /**
+   * A folder around `folder` whose files a view can import. Default: `folder`.
+   */
   readonly importRoot?: string
-  /** Package name → real package folder that a view imports. */
+  /**
+   * Package name → real package folder that a view imports.
+   */
   readonly packages?: Readonly<Record<string, string>>
-  /** Texts that replace files, by the path in `folder` with `/`. `null`: the file does not exist. */
+  /**
+   * Texts that replace files, by the path in `folder` with `/`. `null`: the file does not exist.
+   */
   readonly texts?: Readonly<Record<string, string | null>>
 }
 
 export type CodeCheckReason = 'time' | 'memory' | 'size' | 'files' | 'busy' | 'closed' | 'failed'
 
-/** The error of a check that a limit or a fault ends. The message is for the designer. */
+/**
+ * The error of a check that a limit or a fault ends. The message is for the designer.
+ */
 export class CodeCheckError extends Error {
   readonly reason: CodeCheckReason
 
@@ -37,7 +47,9 @@ export class CodeCheckError extends Error {
 }
 
 export interface CodeChecker {
-  /** `sidecar` is the text of the sidecar file. Rejects with a `CodeCheckError`. */
+  /**
+   * `sidecar` is the text of the sidecar file. Rejects with a `CodeCheckError`.
+   */
   checkCode(
     kind: CodeKind,
     name: string,
@@ -45,7 +57,9 @@ export interface CodeChecker {
     sidecar: string,
     definitions: readonly ComponentTypeDefinition[],
     files: CodeFiles,
-    /** Called before a waiting check starts. `false`: the check rejects with `closed`. */
+    /**
+     * Called before a waiting check starts. `false`: the check rejects with `closed`.
+     */
     options?: { readonly isWanted?: () => boolean },
   ): Promise<CodeCheck>
   /**
@@ -53,20 +67,32 @@ export interface CodeChecker {
    * the absolute path of the types file of each specifier, or `null`. Rejects with a `CodeCheckError`.
    */
   resolvePackage(files: CodeFiles, specifiers: readonly string[]): Promise<(string | null)[]>
-  /** Ends the running and the waiting checks with `closed`, and ends each process. Gives the same promise on each call. */
+  /**
+   * Ends the running and the waiting checks with `closed`, and ends each process. Gives the same promise on each call.
+   */
   close(): Promise<void>
 }
 
 export interface CodeCheckerOptions {
-  /** Default 10000. */
+  /**
+   * Default 10000.
+   */
   timeoutMs?: number
-  /** The limit of the JavaScript heap of a check. Default 512. */
+  /**
+   * The limit of the JavaScript heap of a check. Default 512.
+   */
   memoryMb?: number
-  /** Default 60000. */
+  /**
+   * Default 60000.
+   */
   idleMs?: number
-  /** For tests: called with the process ID when the process starts a check. */
+  /**
+   * For tests: called with the process ID when the process starts a check.
+   */
   onStarted?: (pid: number) => void
-  /** For tests: called after the exit of a process. */
+  /**
+   * For tests: called after the exit of a process.
+   */
   onExit?: (pid: number, code: number | null, signal: string | null) => void
 }
 
@@ -85,7 +111,9 @@ interface Active {
   readonly id: number
   readonly proc: Proc
   isEnding: boolean
-  /** Ends the check with an error. A limit kills the process first, and the rejection comes after the exit. */
+  /**
+   * Ends the check with an error. A limit kills the process first, and the rejection comes after the exit.
+   */
   fail(reason: CodeCheckReason, message: string, kill: boolean): void
 }
 
@@ -99,7 +127,9 @@ const memoryText = (memoryMb: number): string =>
 
 const messageOf = (error: unknown): string => (error instanceof Error ? error.message : String(error))
 
-/** Throws a `CodeCheckError` with the reason `size` when the code or the sidecar is larger than its limit. */
+/**
+ * Throws a `CodeCheckError` with the reason `size` when the code or the sidecar is larger than its limit.
+ */
 export const checkSizes = (code: string, sidecar?: string): void => {
   const codeBytes = Buffer.byteLength(code)
   if (codeBytes > MAX_CODE_BYTES) {
@@ -117,7 +147,9 @@ export const checkSizes = (code: string, sidecar?: string): void => {
   }
 }
 
-/** Makes a checker. It starts the code check process at the first check and keeps it for the next checks. */
+/**
+ * Makes a checker. It starts the code check process at the first check and keeps it for the next checks.
+ */
 export const createCodeChecker = (options: CodeCheckerOptions = {}): CodeChecker => {
   const timeoutMs = options.timeoutMs ?? 10_000
   const memoryMb = options.memoryMb ?? 512

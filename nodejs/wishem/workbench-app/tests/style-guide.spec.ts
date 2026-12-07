@@ -2,7 +2,9 @@ import AxeBuilder from '@axe-core/playwright'
 import { expect, test, type Locator, type Page } from '@playwright/test'
 
 const sections = ['principles', 'tokens', 'typography'] as const
-/** The groups of specimens of the components section. Each has the test id `components-<group>-<theme>`. */
+/**
+ * The groups of specimens of the components section. Each has the test id `components-<group>-<theme>`.
+ */
 const groups = [
   'forms',
   'panels',
@@ -737,7 +739,9 @@ test.describe('components section', () => {
   }
 })
 
-/** The style properties that the states of a control change. */
+/**
+ * The style properties that the states of a control change.
+ */
 const lookOf = (locator: Locator) =>
   locator.evaluate((element) => {
     const {
@@ -1095,7 +1099,9 @@ test.describe('select', () => {
       expect(await page.locator(`[id="${(await button.getAttribute('aria-controls')) ?? ''}"]`).count()).toBe(0)
     })
 
-    /** Scrolls the page so that the trigger is `top` pixels from the top edge of the viewport. */
+    /**
+     * Scrolls the page so that the trigger is `top` pixels from the top edge of the viewport.
+     */
     const placeTrigger = async (page: Page, button: Locator, top: number) => {
       await button.evaluate((element, wanted) => {
         window.scrollBy(0, element.getBoundingClientRect().top - wanted)

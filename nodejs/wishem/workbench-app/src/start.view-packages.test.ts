@@ -47,10 +47,14 @@ const SAVE_ATTEMPTS = 3
 // Tailwind scans the source of the package, so no class of a test is written whole in this file.
 const spacing = (em: string) => `tracking-[${em}em]`
 let counter = 0
-/** The rule that Tailwind writes for a class with an arbitrary letter spacing. */
+/**
+ * The rule that Tailwind writes for a class with an arbitrary letter spacing.
+ */
 const ruleOf = (name: string) => `letter-spacing: ${/\[([\d.]+em)\]/.exec(name)?.[1] ?? ''}`
 
-/** Removes a folder until it stays gone; the dependency optimizer of the server can write after the close. */
+/**
+ * Removes a folder until it stays gone; the dependency optimizer of the server can write after the close.
+ */
 const removeFolder = async (folder: string) => {
   const deadline = Date.now() + REMOVE_MS
   let goneSince = Number.POSITIVE_INFINITY
@@ -68,7 +72,9 @@ const removeFolder = async (folder: string) => {
   rmSync(folder, { recursive: true, force: true })
 }
 
-/** A promise that rejects when the wait is longer than `ms`. */
+/**
+ * A promise that rejects when the wait is longer than `ms`.
+ */
 const within = <T>(what: string, promise: Promise<T>, ms: number) =>
   new Promise<T>((resolvePromise, reject) => {
     const timer = setTimeout(() => {
@@ -90,7 +96,9 @@ const ownClass = (views: string, className: string) => {
   writeFileSync(file, text.replace('<p>', `<p className='${className}'>`))
 }
 
-/** Ends a child process with SIGTERM, and with SIGKILL when it does not end in time. */
+/**
+ * Ends a child process with SIGTERM, and with SIGKILL when it does not end in time.
+ */
 const stopChild = async (child: ChildProcess) => {
   if (child.exitCode !== null || child.signalCode !== null) {
     return
@@ -109,10 +117,14 @@ const stopChild = async (child: ChildProcess) => {
   }
 }
 
-/** The module ids that a transformed module imports. */
+/**
+ * The module ids that a transformed module imports.
+ */
 const importsOf = (code: string) => [...code.matchAll(/from\s+["']([^"']+)["']/g)].map((match) => match[1])
 
-/** The CSS rules that the module of a style sheet holds, with no escape of the JavaScript string. */
+/**
+ * The CSS rules that the module of a style sheet holds, with no escape of the JavaScript string.
+ */
 const cssOf = (module: string) => module.replaceAll('\\\\', '\\').replaceAll('\\n', '\n')
 
 // Each test has the timeout of its task; the limits of its waits sum to less.
@@ -206,7 +218,9 @@ describe('the toolkit and the styles of a workbench view of a project', { timeou
     return within('start', pending, START_MS)
   }
 
-  /** Starts a workbench in a new process, with its own cache folder. */
+  /**
+   * Starts a workbench in a new process, with its own cache folder.
+   */
   const startInChild = async (extra: { views?: string } = {}) => {
     const started = spawn('node', ['--input-type=module', '-e', CHILD], {
       stdio: ['ignore', 'pipe', 'pipe'],
@@ -253,7 +267,9 @@ describe('the toolkit and the styles of a workbench view of a project', { timeou
     return response.text()
   }
 
-  /** The CSS of the page: the module of `theme.css` that `/src/main.tsx` imports. */
+  /**
+   * The CSS of the page: the module of `theme.css` that `/src/main.tsx` imports.
+   */
   const pageCss = async () => {
     const main = await text('/src/main.tsx')
     const theme = /import\s+["']([^"']+theme\.css(?:\?[^"']*)?)["']/.exec(main)?.[1] ?? ''
@@ -261,14 +277,18 @@ describe('the toolkit and the styles of a workbench view of a project', { timeou
     return { id: theme, css: cssOf(await text(theme)) }
   }
 
-  /** The id of the toolkit module in the transform of a file. */
+  /**
+   * The id of the toolkit module in the transform of a file.
+   */
   const toolkitIdOf = async (path: string) => {
     const ids = importsOf(await text(path)).filter((id) => /wishem[-_/]ui[-_/.]/.test(id) && !id.endsWith('theme.css'))
     expect(ids).toHaveLength(1)
     return ids[0]
   }
 
-  /** Opens the HMR socket and collects the messages that come after the connected message. */
+  /**
+   * Opens the HMR socket and collects the messages that come after the connected message.
+   */
   const openSocket = async () => {
     const socket = new WebSocket(pageUrl().replace('http:', 'ws:'), 'vite-hmr')
     sockets.push(socket)
@@ -463,7 +483,9 @@ describe('the map of the toolkit name for an importer of the package', () => {
   const entry = join(packageRoot, 'src', 'main.tsx')
   type Resolve = (this: unknown, source: string, importer: string | undefined, options: object) => Promise<unknown>
 
-  /** Calls `resolveId` of the plugin with a context that records each `this.resolve`. */
+  /**
+   * Calls `resolveId` of the plugin with a context that records each `this.resolve`.
+   */
   const resolveFor = async (importer: string) => {
     const seen: { source: string; importer: string | undefined }[] = []
     const context = {

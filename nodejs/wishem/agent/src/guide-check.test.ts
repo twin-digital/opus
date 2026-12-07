@@ -62,7 +62,9 @@ interface GuideCase {
   readonly kind: 'script' | 'view'
   readonly language: 'ts' | 'tsx'
   readonly fixtures: readonly Fixture[]
-  /** The check gets the map of the toolkit of a workbench view. */
+  /**
+   * The check gets the map of the toolkit of a workbench view.
+   */
   readonly toolkit?: boolean
 }
 

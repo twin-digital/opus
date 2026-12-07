@@ -18,7 +18,9 @@ describe('untilGone', () => {
     }
   })
 
-  /** Starts a process that the test gets no exit event for. */
+  /**
+   * Starts a process that the test gets no exit event for.
+   */
   const detached = (script: string) => {
     const child = spawn(process.execPath, ['-e', script], { detached: true, stdio: 'ignore' })
     child.unref()

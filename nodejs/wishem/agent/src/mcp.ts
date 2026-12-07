@@ -281,7 +281,9 @@ const register = (server: McpServer, context: ToolContext, tool: ToolDefinition<
   )
 }
 
-/** Registers each tool function on a new `McpServer`, with the context of one wish session. */
+/**
+ * Registers each tool function on a new `McpServer`, with the context of one wish session.
+ */
 export const createMcpServer = (context: ToolContext): McpServer => {
   const server = new McpServer({ name: 'wishem-tools', version: '0.0.0' })
   for (const tool of TOOLS) {

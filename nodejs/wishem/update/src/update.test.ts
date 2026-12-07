@@ -200,7 +200,9 @@ describe('createUpdate: scripts', () => {
     'time/advance': (props) => ({ count: (props.count as number) + 1 }),
   }
 
-  /** Entities with the counters: one array of `[component, count]` for each entity. */
+  /**
+   * Entities with the counters: one array of `[component, count]` for each entity.
+   */
   const counters = (...entities: [string, [string, number, { enabled?: boolean }?][], { enabled?: boolean }?][]) =>
     ({
       ...model(),

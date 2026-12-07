@@ -2,7 +2,9 @@ import { spawn } from 'node:child_process'
 import { describe, expect, it } from 'vitest'
 import { isRunning, untilGone } from './process-gone-support.js'
 
-/** Starts a process in its own group; the test gets no exit event for it. */
+/**
+ * Starts a process in its own group; the test gets no exit event for it.
+ */
 const startDetached = () => {
   const child = spawn(process.execPath, ['-e', 'setTimeout(() => {}, 60000)'], { detached: true, stdio: 'ignore' })
   child.unref()

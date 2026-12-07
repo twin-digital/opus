@@ -84,7 +84,9 @@ describe('the storage subsystem watches the asset files', () => {
   const bytes = async (name: string) => new Uint8Array(await readFile(assetPath(name)))
   const reads: unknown[] = []
 
-  /** Resolves when `done` is true. Rejects at the limit. */
+  /**
+   * Resolves when `done` is true. Rejects at the limit.
+   */
   const until = (done: () => boolean, what: string) =>
     new Promise<void>((resolve, reject) => {
       const timer = setTimeout(() => {
@@ -100,7 +102,9 @@ describe('the storage subsystem watches the asset files', () => {
       }
       check()
     })
-  /** Resolves when `list` is longer than `count`. */
+  /**
+   * Resolves when `list` is longer than `count`.
+   */
   const growth = (list: readonly unknown[], count: number) => until(() => list.length > count, 'end of a job')
   const notify = () => {
     waiters.splice(0).forEach((waiter) => {
@@ -108,16 +112,22 @@ describe('the storage subsystem watches the asset files', () => {
     })
   }
 
-  /** Runs the action, and waits for the end of the next scan after it. */
+  /**
+   * Runs the action, and waits for the end of the next scan after it.
+   */
   const scanAfter = async (action: () => Promise<unknown>) => {
     const count = scans.length
     await action()
     await growth(scans, count)
     return scans[count]
   }
-  /** Saves a stray file in assets/ and waits for its scan. Earlier jobs end before it. */
+  /**
+   * Saves a stray file in assets/ and waits for its scan. Earlier jobs end before it.
+   */
   const strayScan = (name: string) => scanAfter(() => save(`assets/${name}`, 'stray'))
-  /** Runs the action, and waits for the first write after it that `match` accepts. */
+  /**
+   * Runs the action, and waits for the first write after it that `match` accepts.
+   */
   const writeAfter = async (action: () => Promise<unknown>, match: (write: AssetWrite) => boolean) => {
     const count = writes.length
     await action()
@@ -125,7 +135,9 @@ describe('the storage subsystem watches the asset files', () => {
     return writes.slice(count).find(match) as AssetWrite
   }
 
-  /** Writes a file in one step: a temporary file and a rename. */
+  /**
+   * Writes a file in one step: a temporary file and a rename.
+   */
   const save = async (name: string, data: Uint8Array | string) => {
     const temporary = assetPath(`${path.dirname(name)}/.${path.basename(name)}.part`)
     await writeFile(temporary, data)
@@ -135,20 +147,32 @@ describe('the storage subsystem watches the asset files', () => {
   const bytesOf = (data: Uint8Array) => describeBytes(data)
 
   interface StartOptions {
-    /** The assets of the model, each with the hash. Their asset file is `PATH1`. */
+    /**
+     * The assets of the model, each with the hash. Their asset file is `PATH1`.
+     */
     assets?: [string, string][]
-    /** The model has no asset file and a map entry that `restores` holds. */
+    /**
+     * The model has no asset file and a map entry that `restores` holds.
+     */
     restore?: boolean
     edits?: AssetFileEdit[]
-    /** The files of `assets/`. Default: `PATH1` with `RING`. */
+    /**
+     * The files of `assets/`. Default: `PATH1` with `RING`.
+     */
     present?: Record<string, Uint8Array>
-    /** The byte index holds only these bytes. Default: the bytes of each asset. */
+    /**
+     * The byte index holds only these bytes. Default: the bytes of each asset.
+     */
     indexed?: Uint8Array[]
-    /** The bytes of the hidden store. */
+    /**
+     * The bytes of the hidden store.
+     */
     hidden?: Uint8Array[]
     warningInModel?: boolean
     watch?: boolean
-    /** The entity has a component with an `image-list` value of these hashes. */
+    /**
+     * The entity has a component with an `image-list` value of these hashes.
+     */
     list?: string[]
   }
 

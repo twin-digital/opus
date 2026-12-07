@@ -36,7 +36,9 @@ interface Run {
   child: ChildProcess
   output: () => string
   exit: Promise<number | null>
-  /** Resolves with the match of the first output that matches. */
+  /**
+   * Resolves with the match of the first output that matches.
+   */
   line: (pattern: RegExp, limit: number) => Promise<RegExpExecArray>
 }
 

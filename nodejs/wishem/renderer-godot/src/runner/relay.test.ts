@@ -74,7 +74,9 @@ describe('startRelay', () => {
     return { construct, relay, innerPort, hubPort, errors }
   }
 
-  /** Connects to the inner relay. Tries again until the relay listens. */
+  /**
+   * Connects to the inner relay. Tries again until the relay listens.
+   */
   const connectWhenReady = async (port: number) => {
     const deadline = Date.now() + 8000
     for (;;) {

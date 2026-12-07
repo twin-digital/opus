@@ -10,25 +10,39 @@ import { isAbsoluteSpecifier, isRelativeSpecifier, resolveRelative, type Answer 
 export interface RulesInput {
   kind: CodeKind
   name: string
-  /** The path of the checked code below the root. */
+  /**
+   * The path of the checked code below the root.
+   */
   fileName: string
   text: string
-  /** The answer for a path below the root. */
+  /**
+   * The answer for a path below the root.
+   */
   lookup: (path: string) => Answer
-  /** For example `Color.script.json`. */
+  /**
+   * For example `Color.script.json`.
+   */
   sidecarFile: string
-  /** The component type of the checked sidecar. No value: the sidecar gives none. */
+  /**
+   * The component type of the checked sidecar. No value: the sidecar gives none.
+   */
   componentType?: string
   others: readonly { name: string; componentType: string }[]
-  /** The packages of the side of a script in a project. No value: the code has no packages. */
+  /**
+   * The packages of the side of a script in a project. No value: the code has no packages.
+   */
   packages?: ScriptPackages
-  /** The names that a view imports as values from the folders of the map (a workbench view). */
+  /**
+   * The names that a view imports as values from the folders of the map (a workbench view).
+   */
   viewPackages?: readonly string[]
 }
 
 export interface RulesResult {
   problems: CodeProblem[]
-  /** The spans of the statements whose resolution diagnostics the check drops. */
+  /**
+   * The spans of the statements whose resolution diagnostics the check drops.
+   */
   dropped: { start: number; end: number }[]
 }
 
@@ -36,14 +50,18 @@ interface Site {
   specifier: string
   literal: ts.Node
   statement: ts.Node
-  /** False for a type-only form, which Node.js strips. */
+  /**
+   * False for a type-only form, which Node.js strips.
+   */
   isValue: boolean
   hasJsonAttribute: boolean
 }
 
 const TYPE_PACKAGES = ['@thrashplay/wishem-scripts', '@thrashplay/wishem-renderer-react']
 
-/** True when the subpath of a bare specifier can leave its package folder. */
+/**
+ * True when the subpath of a bare specifier can leave its package folder.
+ */
 const leavesPackage = (specifier: string, name: string): boolean => {
   if (specifier.includes('\\')) {
     return true
@@ -94,7 +112,9 @@ const dynamicJson = (call: ts.CallExpression): boolean => {
   })
 }
 
-/** Each import, export from, require, dynamic import, and import type of the file. */
+/**
+ * Each import, export from, require, dynamic import, and import type of the file.
+ */
 const sitesOf = (file: ts.SourceFile): Site[] => {
   const sites: Site[] = []
   const visit = (node: ts.Node): void => {
@@ -163,7 +183,9 @@ const relativeSpecifier = (from: string, path: string): string => {
   return relative.startsWith('.') ? relative : `./${relative}`
 }
 
-/** The rules of D6 for the checked code. Each problem has a position and no TypeScript code. */
+/**
+ * The rules of D6 for the checked code. Each problem has a position and no TypeScript code.
+ */
 export const checkRules = (input: RulesInput): RulesResult => {
   const { kind, fileName, text, lookup, sidecarFile, componentType, others } = input
   const packages = kind === 'script' ? input.packages : undefined
@@ -281,7 +303,9 @@ export const checkRules = (input: RulesInput): RulesResult => {
   }
 }
 
-/** The text of the load for a value import of a file of the folder. No value: Node.js loads the path. */
+/**
+ * The text of the load for a value import of a file of the folder. No value: Node.js loads the path.
+ */
 const loadMessage = (
   specifier: string,
   from: string,

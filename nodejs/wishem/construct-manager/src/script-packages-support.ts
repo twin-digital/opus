@@ -24,10 +24,14 @@ export interface LayoutPackage {
 
 const versionOf = (entry: { version?: string | null | undefined } | undefined) => entry?.version ?? '1.0.0'
 
-/** The folder name of the slot of a package in `node_modules/.pnpm`. */
+/**
+ * The folder name of the slot of a package in `node_modules/.pnpm`.
+ */
 const slotName = (name: string, version: string) => `${name.replace('/', '+')}@${version}`
 
-/** The text of a `package.json` of a side. */
+/**
+ * The text of a `package.json` of a side.
+ */
 const sideManifest = (side: Side, packages: readonly LayoutPackage[]) =>
   JSON.stringify({
     name: side,
@@ -36,11 +40,15 @@ const sideManifest = (side: Side, packages: readonly LayoutPackage[]) =>
     dependencies: Object.fromEntries(packages.filter((p) => p.side === side).map((p) => [p.name, '1.0.0'])),
   })
 
-/** The folder of a package inside its slot. */
+/**
+ * The folder of a package inside its slot.
+ */
 const slotFolder = (root: string, name: string, version: string) =>
   join(root, 'node_modules', '.pnpm', slotName(name, version), 'node_modules', name)
 
-/** Writes the relative link `link` to `target`, as pnpm does. */
+/**
+ * Writes the relative link `link` to `target`, as pnpm does.
+ */
 const relativeLink = async (link: string, target: string) => {
   await mkdir(dirname(link), { recursive: true })
   await symlink(relative(dirname(link), target), link)
@@ -100,6 +108,8 @@ export const makeLayout = async (
   }
 }
 
-/** The packages `noise` (product) and `png` (workbench). */
+/**
+ * The packages `noise` (product) and `png` (workbench).
+ */
 export const NOISE: LayoutPackage = { name: 'noise', side: 'product', code: 'export const noise = () => 42\n' }
 export const PNG: LayoutPackage = { name: 'png', side: 'workbench', code: 'export const bonus = () => 7\n' }

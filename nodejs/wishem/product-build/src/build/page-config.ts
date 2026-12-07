@@ -23,7 +23,9 @@ const isReactSidecar = async (file: string): Promise<boolean> => {
   }
 }
 
-/** Gives the base name of each sidecar of the kind react in a folder. Throws when there is none. */
+/**
+ * Gives the base name of each sidecar of the kind react in a folder. Throws when there is none.
+ */
 export const reactViewNames = async (views: string): Promise<string[]> => {
   const names = (await readdir(views)).filter((name) => name.endsWith(SIDECAR_SUFFIX)).sort()
   const sidecars: string[] = []
@@ -38,7 +40,9 @@ export const reactViewNames = async (views: string): Promise<string[]> => {
   return sidecars
 }
 
-/** The module `virtual:wishem-product-views`: the views table of the React views of a folder. */
+/**
+ * The module `virtual:wishem-product-views`: the views table of the React views of a folder.
+ */
 const viewsPlugin = (views: string): Plugin => ({
   name: 'wishem-product-views',
   resolveId: (id) => (id === VIEWS_MODULE_ID ? `\0${VIEWS_MODULE_ID}` : undefined),
@@ -63,14 +67,18 @@ const viewsPlugin = (views: string): Plugin => ({
   },
 })
 
-/** The guard of the page bundle: a view cannot import a module of a product package. */
+/**
+ * The guard of the page bundle: a view cannot import a module of a product package.
+ */
 export interface PageGuard {
   sources: ProductSources
   views: string
   refusals: ImportRefusal[]
 }
 
-/** The Vite settings that build the product page of a folder of React views into `outDir`. */
+/**
+ * The Vite settings that build the product page of a folder of React views into `outDir`.
+ */
 export const pageConfig = (views: string, outDir: string, guard?: PageGuard): InlineConfig => ({
   root: PAGE_ROOT,
   base: './',

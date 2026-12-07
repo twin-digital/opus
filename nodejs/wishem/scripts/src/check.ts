@@ -32,7 +32,9 @@ const readHandlers = (name: string, code: unknown): Record<string, AnyHandler> =
   return handlers
 }
 
-/** False for a value that throws at `instanceof`. */
+/**
+ * False for a value that throws at `instanceof`.
+ */
 const isScriptError = (error: unknown): error is ScriptError => {
   try {
     return error instanceof ScriptError
@@ -41,7 +43,9 @@ const isScriptError = (error: unknown): error is ScriptError => {
   }
 }
 
-/** Reads the default export in the scope of the script. A read that throws gives a `ScriptError`. */
+/**
+ * Reads the default export in the scope of the script. A read that throws gives a `ScriptError`.
+ */
 const handlersOf = (name: string, code: unknown): Record<string, AnyHandler> => {
   try {
     return readHandlers(name, code)
@@ -61,7 +65,9 @@ export interface CheckScriptsOptions {
   inScript?: <T>(source: ScriptSource, body: () => T) => T
 }
 
-/** Checks each source, in order. Throws a `ScriptError` for the first fault. */
+/**
+ * Checks each source, in order. Throws a `ScriptError` for the first fault.
+ */
 export const checkScripts = (
   sources: readonly ScriptSource[],
   options: CheckScriptsOptions = {},

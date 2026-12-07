@@ -20,7 +20,9 @@ import type { ChangeOutcome, ReferenceOption } from './FieldRow.js'
 import { Field, Select, type SelectOption } from '@thrashplay/wishem-ui'
 import { ImportControls, type ImportControlsProps } from './ImportControls.js'
 
-/** A change that the panel sends: the operation of the store input and its payload. */
+/**
+ * A change that the panel sends: the operation of the store input and its payload.
+ */
 export type ProductChange =
   | { operation: 'set-field'; payload: SetFieldPayload }
   | { operation: 'add-reference' | 'remove-reference'; payload: ReferencePayload }
@@ -29,7 +31,9 @@ export type ProductChange =
 
 type TargetField = NonNullable<InspectedComponent['targetFields']>[Id]
 
-/** The model that the panel shows: the product, or the workbench. */
+/**
+ * The model that the panel shows: the product, or the workbench.
+ */
 export type PanelModel = 'product' | 'workbench'
 
 const SOURCES: readonly SelectOption[] = [
@@ -38,9 +42,13 @@ const SOURCES: readonly SelectOption[] = [
 ]
 
 export interface ProductPanelProps {
-  /** The model of the panel. */
+  /**
+   * The model of the panel.
+   */
   model: Model
-  /** The models that the `component` fields of `model` can name, `model` first. */
+  /**
+   * The models that the `component` fields of `model` can name, `model` first.
+   */
   scope: ReferenceScope
   /**
    * The address of the bytes of a hash, for the thumbnails.
@@ -50,16 +58,22 @@ export interface ProductPanelProps {
    * The import controls of the assets section.
    */
   imports: ImportControlsProps
-  /** The value of the select Model. */
+  /**
+   * The value of the select Model.
+   */
   source: PanelModel
   onSource: (source: PanelModel) => void
   selected?: Id
   onSelect: (id: Id) => void
   onChange?: (change: ProductChange) => Promise<ChangeOutcome>
   onClear?: (change: ClearFieldPayload) => Promise<ChangeOutcome>
-  /** The fault of a script: its entity and component, and the text for the callout. */
+  /**
+   * The fault of a script: its entity and component, and the text for the callout.
+   */
   fault?: { entity: Id; component: Id; text: string }
-  /** With a value, the label of a component type in the inspector opens that type. */
+  /**
+   * With a value, the label of a component type in the inspector opens that type.
+   */
   onOpenType?: (component: Id, type: Id) => void
 }
 

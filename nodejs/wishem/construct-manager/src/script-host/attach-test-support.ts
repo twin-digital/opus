@@ -36,7 +36,9 @@ const STATE = {
 
 export const SIDECAR = JSON.stringify({ componentType: BAR, props: { title: TITLE, renames: RENAMES } })
 
-/** A script that adds `add` to `renames` at `changed` and writes a line. */
+/**
+ * A script that adds `add` to `renames` at `changed` and writes a line.
+ */
 export const handlers = (add = 1): string => `
 export default {
   changed: (props) => {
@@ -51,10 +53,14 @@ export default {
 }
 `
 
-/** Makes a new temporary folder. */
+/**
+ * Makes a new temporary folder.
+ */
 export const makeFolder = (): Promise<string> => mkdtemp(join(tmpdir(), 'wishem-attach-'))
 
-/** Writes a model folder with the component `AppBar` (title `T1`). */
+/**
+ * Writes a model folder with the component `AppBar` (title `T1`).
+ */
 export const makeModel = async (): Promise<string> => {
   const folder = await makeFolder()
   await mkdir(join(folder, 'definitions'))
@@ -63,7 +69,9 @@ export const makeModel = async (): Promise<string> => {
   return folder
 }
 
-/** Writes a file in one step: a temporary file next to the folder of `file` (same file system, not watched) and a rename. */
+/**
+ * Writes a file in one step: a temporary file next to the folder of `file` (same file system, not watched) and a rename.
+ */
 export const writeWhole = async (file: string, text: string): Promise<void> => {
   const folder = dirname(file)
   const temporary = join(dirname(folder), `${basename(folder)}.${basename(file)}.tmp`)
@@ -71,7 +79,9 @@ export const writeWhole = async (file: string, text: string): Promise<void> => {
   await rename(temporary, file)
 }
 
-/** Writes a scripts folder with the script `AppBar`. */
+/**
+ * Writes a scripts folder with the script `AppBar`.
+ */
 export const makeScripts = async (code = handlers(), sidecar = SIDECAR): Promise<string> => {
   const folder = await makeFolder()
   await writeFile(join(folder, 'AppBar.script.json'), sidecar)
@@ -79,7 +89,9 @@ export const makeScripts = async (code = handlers(), sidecar = SIDECAR): Promise
   return folder
 }
 
-/** Gives a port that no program uses now. */
+/**
+ * Gives a port that no program uses now.
+ */
 export const freePort = async (): Promise<number> => {
   const probe = createServer()
   await new Promise<void>((resolve) => probe.listen(0, '127.0.0.1', resolve))
@@ -96,9 +108,13 @@ export interface Workbench {
   construct: Construct
   host: ScriptHost
   attached: AttachedScriptHost
-  /** The lines of `attachScriptHost`. */
+  /**
+   * The lines of `attachScriptHost`.
+   */
   lines: string[]
-  /** The record at the end of the call of `attachScriptHost`, before its promise resolved. */
+  /**
+   * The record at the end of the call of `attachScriptHost`, before its promise resolved.
+   */
   recordAtCall: string[]
 }
 
@@ -108,19 +124,31 @@ export interface WorkbenchOptions {
   port?: number
   attach?: AttachScriptHostOptions
   host?: Partial<ScriptHostOptions>
-  /** Gets each line of `attachScriptHost`, also when the result has the line in `lines`. */
+  /**
+   * Gets each line of `attachScriptHost`, also when the result has the line in `lines`.
+   */
   onLine?: (line: string) => void
-  /** Gets the host, when the construct starts, before `attachScriptHost`. */
+  /**
+   * Gets the host, when the construct starts, before `attachScriptHost`.
+   */
   onHost?: (host: ScriptHost) => void
-  /** Gets the hub before `attachScriptHost`. */
+  /**
+   * Gets the hub before `attachScriptHost`.
+   */
   onHub?: (hub: Hub) => void
-  /** Adds the model subsystem `tasks` after the stores. */
+  /**
+   * Adds the model subsystem `tasks` after the stores.
+   */
   tasks?: boolean
-  /** The files of the part `code` (no storage). With it, the port gets the digest of that part. */
+  /**
+   * The files of the part `code` (no storage). With it, the port gets the digest of that part.
+   */
   code?: CodePart
 }
 
-/** Starts a script process and a construct of the workbench, as `startWorkbench` does. */
+/**
+ * Starts a script process and a construct of the workbench, as `startWorkbench` does.
+ */
 export const startWorkbench = async (options: WorkbenchOptions): Promise<Workbench> => {
   const lines: string[] = []
   const host = await startScriptHost({ folder: options.scripts, onLine: () => undefined, ...options.host })
@@ -161,14 +189,18 @@ export const startWorkbench = async (options: WorkbenchOptions): Promise<Workben
 
 const WAIT_LIMIT_MS = 10_000
 
-/** A list of items. `until` resolves with the first item that matches, a past item or a later one. */
+/**
+ * A list of items. `until` resolves with the first item that matches, a past item or a later one.
+ */
 export interface Collector<T> {
   readonly items: T[]
   push(item: T): void
   until(predicate: (item: T) => boolean): Promise<T>
 }
 
-/** Makes a collector. Each wait ends at the arrival of an item, or after `limitMs` (default 10 seconds) with an error. */
+/**
+ * Makes a collector. Each wait ends at the arrival of an item, or after `limitMs` (default 10 seconds) with an error.
+ */
 export const collector = <T>(limitMs = WAIT_LIMIT_MS): Collector<T> => {
   const items: T[] = []
   const waiting: { predicate: (item: T) => boolean; resolve: (item: T) => void }[] = []
@@ -202,7 +234,9 @@ export const collector = <T>(limitMs = WAIT_LIMIT_MS): Collector<T> => {
   }
 }
 
-/** Resolves when an input that matches `predicate` is in the record, or when it is applied later. */
+/**
+ * Resolves when an input that matches `predicate` is in the record, or when it is applied later.
+ */
 export const untilApplied = (
   hub: Hub,
   predicate: (input: RecordedInput) => boolean,

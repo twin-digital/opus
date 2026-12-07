@@ -340,7 +340,9 @@ describe('generateViewTypes', () => {
   const sidecar = (name: string, content: unknown = { kind: 'react', componentType: APP_BAR, props: MAP }) => {
     writeFileSync(join(views, `${name}.view.json`), typeof content === 'string' ? content : JSON.stringify(content))
   }
-  /** A sidecar with no prop map. */
+  /**
+   * A sidecar with no prop map.
+   */
   const bare = (name: string, kind = 'react', componentType = APP_BAR) => {
     sidecar(name, { kind, componentType })
   }

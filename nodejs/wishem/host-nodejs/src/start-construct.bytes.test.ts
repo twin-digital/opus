@@ -61,7 +61,9 @@ describe('startConstruct gives each store a byte index', () => {
       waiter()
     })
   }
-  /** Resolves when `done` is true. Rejects at the limit. */
+  /**
+   * Resolves when `done` is true. Rejects at the limit.
+   */
   const until = (done: () => boolean, what: string) =>
     new Promise<void>((resolve, reject) => {
       const timer = setTimeout(() => {
@@ -100,7 +102,9 @@ describe('startConstruct gives each store a byte index', () => {
   }
   const blob = (data: Uint8Array, as = contentHash(data)) => put(`.wishem/blobs/${as}`, data)
 
-  /** Writes the product folder: the definitions, `state.json`, and the map when given. */
+  /**
+   * Writes the product folder: the definitions, `state.json`, and the map when given.
+   */
   const makeProduct = async (assets: [string, string][], map?: unknown[]) => {
     await put(`definitions/${CT_IMG}.json`, JSON.stringify(imageType))
     await put(

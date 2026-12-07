@@ -9,17 +9,25 @@ const STOP_SIGNALS = ['SIGINT', 'SIGTERM'] as const
 const packageDir = join(import.meta.dirname, '..', '..')
 
 export interface ExportGodotPackOptions {
-  /** The folder of the Godot views of the product. The pack holds it as `res://views`. */
+  /**
+   * The folder of the Godot views of the product. The pack holds it as `res://views`.
+   */
   viewsDir: string
-  /** The path of the `.pck` file to write. */
+  /**
+   * The path of the `.pck` file to write.
+   */
   outFile: string
   log?: (line: string) => void
-  /** The time limit of the export in milliseconds. The default is 120000. */
+  /**
+   * The time limit of the export in milliseconds. The default is 120000.
+   */
   limitMs?: number
   docker?: DockerCli
 }
 
-/** The label (`key=value`) that `exportGodotPack` gives to the container of an export to this file. */
+/**
+ * The label (`key=value`) that `exportGodotPack` gives to the container of an export to this file.
+ */
 export const packLabel = (outFile: string): string =>
   `wishem-godot-pack=${createHash('sha1')
     .update(`${hostname()}\0${resolve(outFile)}`)
@@ -29,7 +37,9 @@ export const packLabel = (outFile: string): string =>
 const EXPORT =
   'mkdir -p /out; godot --headless --path /srv/godot --import >/dev/null 2>&1; godot --headless --path /srv/godot'
 
-/** Makes the copy of the Godot project: no tests, no import cache, and the views folder as `views/`. */
+/**
+ * Makes the copy of the Godot project: no tests, no import cache, and the views folder as `views/`.
+ */
 const stageProject = (stage: string, viewsDir: string) => {
   const source = join(packageDir, 'godot')
   cpSync(source, stage, {

@@ -95,8 +95,12 @@ const check = async (context: ToolContext, args: Args, kind: Kind): Promise<Tool
   }
 }
 
-/** Checks the code of the script `<name>.ts`. It writes nothing. */
+/**
+ * Checks the code of the script `<name>.ts`. It writes nothing.
+ */
 export const checkScript: Tool<CheckScriptArgs> = (context, args) => check(context, args, SCRIPT)
 
-/** Checks the code of the view `<name>.tsx`. It writes nothing. */
+/**
+ * Checks the code of the view `<name>.tsx`. It writes nothing.
+ */
 export const checkView: Tool<CheckViewArgs> = (context, args) => check(context, args, VIEW)

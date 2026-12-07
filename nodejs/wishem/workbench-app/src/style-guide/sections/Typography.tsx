@@ -6,7 +6,9 @@ const Label = ({ children }: { children: ReactNode }) => (
   <span className='font-mono text-label font-medium text-fg-muted uppercase'>{children}</span>
 )
 
-/** A row with a label. A `sized` row adds the computed font size of its specimen to the label. */
+/**
+ * A row with a label. A `sized` row adds the computed font size of its specimen to the label.
+ */
 const Row = ({ label, sized = false, children }: { label: string; sized?: boolean; children: ReactNode }) => {
   const { ref, value } = useComputedValue(sized ? 'fontSize' : undefined, true)
   const size = value ? ` · ${String(Math.round(parseFloat(value)))}` : ''
@@ -22,7 +24,9 @@ const Row = ({ label, sized = false, children }: { label: string; sized?: boolea
 
 const linkClass = 'underline decoration-accent decoration-2 underline-offset-[3px]'
 
-/** The type scale, the typefaces, and the prose elements. */
+/**
+ * The type scale, the typefaces, and the prose elements.
+ */
 export const Typography = () => (
   <Section id='typography' title='Typography'>
     <div className='grid grid-cols-[128px_1fr] items-baseline gap-x-4 gap-y-4'>

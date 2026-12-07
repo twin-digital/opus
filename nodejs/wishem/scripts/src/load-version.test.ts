@@ -6,7 +6,9 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { ScriptError, changedScripts } from './index.js'
 import { loadScriptSet } from './node.js'
 
-/** The source of `task`: a script in a temporary folder cannot resolve the package name. */
+/**
+ * The source of `task`: a script in a temporary folder cannot resolve the package name.
+ */
 const TASK_URL = new URL('./task.ts', import.meta.url).href
 
 const COLOR = 'ct_d85ac719-7dd0-45d8-bf98-0da9e6ab0512'

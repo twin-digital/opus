@@ -38,7 +38,9 @@ export interface ViewDefaultExportInput {
   probePath: string
 }
 
-/** Checks the default export of the code of a view with the checker, and then with the probe. */
+/**
+ * Checks the default export of the code of a view with the checker, and then with the probe.
+ */
 export const checkViewDefaultExport = (input: ViewDefaultExportInput): CodeProblem[] => {
   const { program, name, codePath, probePath } = input
   const checker = program.getTypeChecker()

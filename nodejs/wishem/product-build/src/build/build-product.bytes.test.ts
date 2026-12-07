@@ -29,14 +29,18 @@ describe('buildProduct with bytes', () => {
   let root: string
   let count = 0
 
-  /** A product with an asset of `H1`, and an entity with a `bytes` value when `entityHash` is set. */
+  /**
+   * A product with an asset of `H1`, and an entity with a `bytes` value when `entityHash` is set.
+   */
   const product = async (options: AssetProductOptions = {}) => {
     const folder = join(root, `product-${String(count++)}`)
     await writeAssetProduct(folder, options)
     return folder
   }
 
-  /** A product with an entity whose `image-list` value holds one item for each hash. */
+  /**
+   * A product with an entity whose `image-list` value holds one item for each hash.
+   */
   const listProduct = async (hashes: string[]) => {
     const folder = await product()
     const definition = { id: CT_STEP, label: 'Step', fields: [{ id: FLD_IMAGES, label: 'images', type: 'image-list' }] }

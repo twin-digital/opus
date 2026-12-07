@@ -20,7 +20,9 @@ const pause = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))
 
 const realSetTimeout = setTimeout
 
-/** Gives the result of the promise, or fails after the limit. The limit uses the real timer, also when the test fakes timers. */
+/**
+ * Gives the result of the promise, or fails after the limit. The limit uses the real timer, also when the test fakes timers.
+ */
 const within = async <T>(promise: Promise<T>, ms: number, what: string): Promise<T> => {
   let timer: NodeJS.Timeout | undefined
   try {
@@ -91,7 +93,9 @@ describe('the server of the link', () => {
     return link
   }
 
-  /** Gives the HTTP status of a refused upgrade. */
+  /**
+   * Gives the HTTP status of a refused upgrade.
+   */
   const refusedStatus = (path: string, origin?: string) =>
     new Promise<number>((resolve, reject) => {
       const socket = new WebSocket(`ws://127.0.0.1:${port}${path}`, origin === undefined ? {} : { origin })
@@ -105,7 +109,9 @@ describe('the server of the link', () => {
       socket.on('error', reject)
     })
 
-  /** The hub has no attached subsystem when a new subsystem can take each ID that a client used. */
+  /**
+   * The hub has no attached subsystem when a new subsystem can take each ID that a client used.
+   */
   const expectNothingAttached = (...ids: string[]) => {
     ids.forEach((id) => {
       expect(() => {
@@ -232,7 +238,9 @@ describe('the server of the link', () => {
       message: 'The message is binary. Send each message as a WebSocket text message.',
     }
 
-    /** Opens a raw WebSocket and records each message with its binary flag, and the close. */
+    /**
+     * Opens a raw WebSocket and records each message with its binary flag, and the close.
+     */
     const openRecording = async () => {
       const socket = new WebSocket(`ws://127.0.0.1:${port}/link`)
       sockets.push(socket)
@@ -292,7 +300,9 @@ describe('the server of the link', () => {
   })
 
   describe('close', () => {
-    /** Opens a raw WebSocket and gives its close code and the time of the close. */
+    /**
+     * Opens a raw WebSocket and gives its close code and the time of the close.
+     */
     const openRaw = async () => {
       const socket = new WebSocket(`ws://127.0.0.1:${port}/link`)
       sockets.push(socket)

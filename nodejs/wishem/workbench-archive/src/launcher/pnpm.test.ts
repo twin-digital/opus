@@ -42,7 +42,9 @@ const TEST_PNPM = join(import.meta.dirname, '..', '..', 'tests', 'fixtures', 'te
 const RECORD_PNPM = join(import.meta.dirname, '..', '..', 'tests', 'fixtures', 'record-pnpm.mjs')
 const PNPM_VERSION = '11.25.0'
 
-/** The time that a real install needs is about 2 seconds. Each wait is far longer, and shorter than the test timeout. */
+/**
+ * The time that a real install needs is about 2 seconds. Each wait is far longer, and shorter than the test timeout.
+ */
 const INSTALL_LIMIT_MS = 40_000
 const TEST_MS = 60_000
 
@@ -77,7 +79,9 @@ const temp = async () => {
   return folder
 }
 
-/** A port on which nothing listens. */
+/**
+ * A port on which nothing listens.
+ */
 const closedPort = (): Promise<number> =>
   new Promise((resolve, reject) => {
     const server = createServer()
@@ -91,7 +95,9 @@ const closedPort = (): Promise<number> =>
     server.on('error', reject)
   })
 
-/** No test calls the npm registry: the store is in a temporary folder and the registry is a closed port. */
+/**
+ * No test calls the npm registry: the store is in a temporary folder and the registry is a closed port.
+ */
 beforeEach(async () => {
   vi.stubEnv('pnpm_config_store_dir', await temp())
   vi.stubEnv('pnpm_config_registry', `http://127.0.0.1:${String(await closedPort())}/`)
@@ -482,7 +488,9 @@ describe('installPackages while the workbench runs', () => {
 })
 
 describe('installPackages with the test pnpm', () => {
-  /** Listens on a Unix socket. The test pnpm tells there that it holds. */
+  /**
+   * Listens on a Unix socket. The test pnpm tells there that it holds.
+   */
   const holds = async () => {
     const path = join(await temp(), 'events.sock')
     let resolveHold: (pid: number) => void = () => undefined
@@ -509,7 +517,9 @@ describe('installPackages with the test pnpm', () => {
     return { held }
   }
 
-  /** Rejects when the promise does not settle in `ms`. Each wait is shorter than the test timeout. */
+  /**
+   * Rejects when the promise does not settle in `ms`. Each wait is shorter than the test timeout.
+   */
   const within = <T>(what: string, promise: Promise<T>, ms: number) =>
     Promise.race([
       promise,

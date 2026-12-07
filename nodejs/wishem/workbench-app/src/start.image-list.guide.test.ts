@@ -35,7 +35,9 @@ const TARGET = 'fld_e5f6a7b8-c9d0-4e1f-8a2b-3c4d5e6f7a8b'
 const PIXELS = { palette: { a: '#336699', b: '#cc9933' }, rows: ['ab', 'ba'] }
 const NO_HASH = `sha256-${'0'.repeat(64)}`
 
-/** Rejects when the promise does not settle in `ms`. */
+/**
+ * Rejects when the promise does not settle in `ms`.
+ */
 const within = <T>(promise: Promise<T>, ms: number, what: string) => {
   let timer: NodeJS.Timeout | undefined
   const limit = new Promise<never>((_resolve, reject) => {
@@ -54,7 +56,9 @@ interface State {
   entities: { id: string; components: { id: string; fields: Fields }[] }[]
 }
 
-/** The IDs of the processes that hold `text` in their command line. */
+/**
+ * The IDs of the processes that hold `text` in their command line.
+ */
 const processesOf = (text: string): number[] =>
   spawnSync('pgrep', ['-f', text], { encoding: 'utf8' })
     .stdout.split('\n')
@@ -103,7 +107,9 @@ describe('the test guide of a list of images', () => {
     }
   }, HOOK_MS)
 
-  /** Resolves when `check` holds: now, after each write of the storage, and after each event of a link. */
+  /**
+   * Resolves when `check` holds: now, after each write of the storage, and after each event of a link.
+   */
   const eventually = (check: () => boolean, what: string, ms = STEP_LIMIT_MS) =>
     within(
       new Promise<void>((resolve) => {
@@ -222,7 +228,9 @@ describe('the test guide of a list of images', () => {
       .find((item) => item.id === component)?.fields[IMAGES] as ImageItem[] | undefined
   const blobOf = (hash: string) => join(model, '.wishem', 'blobs', hash)
   const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b)
-  /** Writes `state.json` with the image of the first item of `snap` set to `hash`. */
+  /**
+   * Writes `state.json` with the image of the first item of `snap` set to `hash`.
+   */
   const editImage = (hash: string) => {
     const state = stateOf()
     const items = state.entities.flatMap((entity) => entity.components).find((item) => item.id === SNAP)?.fields[IMAGES]
@@ -232,7 +240,9 @@ describe('the test guide of a list of images', () => {
   const setImages = (started: Started, value: unknown) =>
     started.call('setField', { target: 'workbench', component: SNAP, field: IMAGES, value })
 
-  /** Step 1 and step 2: the start, `putImage`, and a `setField` with one item. */
+  /**
+   * Step 1 and step 2: the start, `putImage`, and a `setField` with one item.
+   */
   const stepTwo = async (started: Started) => {
     const assetsBefore = readdirSync(join(model, 'assets')).sort()
     const filesBefore = readFileSync(join(model, 'asset-files.json'), 'utf8')
