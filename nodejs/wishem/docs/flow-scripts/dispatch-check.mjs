@@ -25,7 +25,7 @@ import { setStatus } from './board.mjs'
 import { readMainHealth, slotRule } from './main-health.mjs'
 import { STATE_DIR } from './state-dir.mjs'
 
-export const CAPS = { implementers: 4, total: 14, milestoneSlot: 1, fableSlots: 2 }
+export const CAPS = { implementers: 6, total: 18, milestoneSlot: 1, fableSlots: 2 }
 /** The owner rules that permit a model outside ROLE_MODELS, each for its roles and its models only. */
 export const OWNER_MODEL_RULES = [{ date: '2026-12-07', roles: ['diagnosis', 'audit', 'other'], models: ['fable'] }]
 // The roles that do the work of an issue. Only a Fable slot does it for an issue with the label agent:fable.
@@ -82,13 +82,13 @@ const logReasons = (csv, now) => {
   const field = (name) => (header.includes(name) ? cells[header.indexOf(name)] : undefined)
   const age = now - Date.parse(field('time') ?? '')
   if (!Number.isFinite(age) || age < -MAX_FUTURE_MS) return [INVALID]
-  const names = ['anon_mb', 'mem_max_mb', 'mem_psi_some10']
+  const names = ['anon_mb', 'mem_max_mb', 'mem_psi_some60']
   if (!names.every((name) => finiteCell(field(name))) || Number(field('mem_max_mb')) <= 0) return [INVALID]
   const anonPct = Math.round((1000 * Number(field('anon_mb'))) / Number(field('mem_max_mb'))) / 10
   const reasons = []
   if (age > LIMITS.maxLogAgeMs) reasons.push(`log is ${Math.floor(age / 60_000)} min old`)
   if (anonPct >= LIMITS.anonPct) reasons.push(`anon memory ${anonPct} %`)
-  if (Number(field('mem_psi_some10')) >= LIMITS.memoryPsi) reasons.push(`memory pressure ${field('mem_psi_some10')}`)
+  if (Number(field('mem_psi_some60')) >= LIMITS.memoryPsi) reasons.push(`memory pressure ${field('mem_psi_some60')}`)
   return reasons
 }
 

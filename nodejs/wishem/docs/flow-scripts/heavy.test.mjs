@@ -372,6 +372,16 @@ test('the worker limit is the CPU count divided by the number of heavy slots, ro
   }
 })
 
+test('a division with a remainder rounds the worker limit down', async (t) => {
+  const list = /Cpus_allowed_list:\s*(\S+)/.exec(readFileSync('/proc/self/status', 'utf8'))[1]
+  const cpus = list.split(',').flatMap((range) => {
+    const [from, to = from] = range.split('-').map(Number)
+    return Array.from({ length: to - from + 1 }, (_, index) => from + index)
+  })
+  if (cpus.length < 5) return t.skip('needs 5 CPUs')
+  assert.equal(await workerLimit(3, { prefix: ['taskset', '-c', cpus.slice(0, 5).join(',')] }), '1')
+})
+
 test('the worker limit is at least 1', async () => {
   const cpu = /Cpus_allowed_list:\s*(\d+)/.exec(readFileSync('/proc/self/status', 'utf8'))[1]
   assert.equal(await workerLimit(3, { prefix: ['taskset', '-c', cpu] }), '1')
@@ -383,6 +393,10 @@ test('a node process that loses the variable gets the limit again, as under the 
   assert.equal(await workerLimit(3, { strip }), limit)
   assert.equal(await workerLimit(3, { strip, env: { VITEST_MAX_WORKERS: '2' } }), '2')
   assert.equal(await workerLimit(3, { strip, args: ['--maxWorkers=1'] }), 'undefined')
+})
+
+test('a node process keeps a worker limit that is set below heavy.mjs', async () => {
+  assert.equal(await workerLimit(3, { strip: ['env', 'VITEST_MAX_WORKERS=97'] }), '97')
 })
 
 test('a worker limit of the caller stays', async () => {

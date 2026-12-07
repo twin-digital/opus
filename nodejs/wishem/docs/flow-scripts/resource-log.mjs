@@ -15,7 +15,8 @@ import { dirname, join } from 'node:path'
 import { STATE_DIR as dir } from './state-dir.mjs'
 
 const out = join(dir, 'resources.csv')
-const CG = '/sys/fs/cgroup'
+// WISHEM_CGROUP_DIR sets the cgroup folder. Only a test sets it.
+const CG = process.env.WISHEM_CGROUP_DIR || '/sys/fs/cgroup'
 const LOCKS = [
   '/tmp/wishem-heavy.lock',
   '/tmp/wishem-heavy-2.lock',

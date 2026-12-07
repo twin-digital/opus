@@ -20,12 +20,12 @@ const ADDED = ['cpu_psi_some60', 'cpu_psi_full60', 'mem_psi_some60', 'mem_psi_fu
 const OLD_ROW = '2026-11-28T03:33:02.646Z,10234,10240,99.9,8209,944,0,7.27,8.0,90.9,49.0,0.00,4.28,420,0,1,10,36'
 
 /** Runs the logger until its first sample, and gives the lines of the log. */
-const firstSample = async (before) => {
+const firstSample = async (before, env = {}) => {
   const state = mkdtempSync(join(base, 'state-'))
   const log = join(state, 'resources.csv')
   if (before !== undefined) writeFileSync(log, before)
   const child = spawn(process.execPath, [script], {
-    env: { ...process.env, WISHEM_STATE_DIR: state },
+    env: { ...process.env, WISHEM_STATE_DIR: state, ...env },
     stdio: 'inherit',
   })
   started.push(child)
@@ -58,4 +58,39 @@ test('a log with the header that has no avg60 columns gets them, and keeps its r
   assert.equal(header, `${OLD_HEADER},${ADDED.join(',')}`)
   assert.equal(old, `${OLD_ROW},,,,`)
   assert.equal(added.split(',').length, header.split(',').length)
+})
+
+test('each pressure column holds the value of its file, line, and window', async () => {
+  const cgroup = mkdtempSync(join(base, 'cgroup-'))
+  const pressure = (first) =>
+    [
+      `some avg10=${first}.10 avg60=${first}.60 avg300=0.00 total=0`,
+      `full avg10=${first + 1}.10 avg60=${first + 1}.60 avg300=0.00 total=0`,
+    ].join('\n')
+  for (const [name, text] of Object.entries({
+    'cpu.max': '100000 100000',
+    'cpu.stat': 'usage_usec 0\nnr_periods 0\nnr_throttled 0',
+    'cpu.pressure': pressure(1),
+    'memory.current': '0',
+    'memory.max': '1048576',
+    'memory.stat': 'anon 0\nfile 0',
+    'memory.swap.current': '0',
+    'memory.events': 'max 0\noom_kill 0',
+    'memory.pressure': pressure(3),
+  })) {
+    writeFileSync(join(cgroup, name), `${text}\n`)
+  }
+  const [header, row] = await firstSample(undefined, { WISHEM_CGROUP_DIR: cgroup })
+  const cells = row.split(',')
+  const pressureCells = header
+    .split(',')
+    .flatMap((name, index) => (name.includes('_psi_') ? [[name, cells[index]]] : []))
+  assert.deepEqual(Object.fromEntries(pressureCells), {
+    mem_psi_some10: '3.10',
+    cpu_psi_some10: '1.10',
+    cpu_psi_some60: '1.60',
+    cpu_psi_full60: '2.60',
+    mem_psi_some60: '3.60',
+    mem_psi_full60: '4.60',
+  })
 })
