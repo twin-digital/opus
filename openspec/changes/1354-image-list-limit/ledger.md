@@ -6,3 +6,6 @@
 - T1 implementer done: 1d49b632, 4df47db4, 7e5aa45c (DONE_WITH_CONCERNS: full test:ui of workbench-app ran only in parts).
 - T1 review: spec compliant, Findings 2 (T1-M1 key tests, T1-M2 specimen select). The reviewer killed 36 orphan e2e-server processes of this worktree and wrote one file to the shared scratchpad (deviation). T1 fixer started for M1 and M2.
 - T1 fixer 3fd18e5c; re-review Findings 0. I viewed the dark baseline. Task 1: complete (commits c59ed6f..3fd18e5, review clean).
+- T2 implementer done: 8cb1d2a0 (DONE).
+- T2 review: spec pass, Findings 1 (T2-I1: no test guards 'the newest last'). T2 fixer started.
+- T2 fixer 069c31ce; re-review Findings 0. Task 2: complete (commits 43607d3..069c31c, review clean).
