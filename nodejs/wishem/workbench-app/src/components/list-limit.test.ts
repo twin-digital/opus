@@ -1,3 +1,5 @@
+// @vitest-environment node
+import { readGuideTopic } from '@thrashplay/wishem-agent'
 import { describe, expect, it } from 'vitest'
 import { LIST_LIMIT, shownItems } from './list-limit.js'
 
@@ -37,5 +39,14 @@ describe('list-limit', () => {
     it('shows each item of a list of 20 items when open', () => {
       expect(shownItems(numbers(20), true)).toEqual({ shown: numbers(20), first: 0, long: true })
     })
+  })
+
+  it('has the limit in the line of the guide topic view-api', async () => {
+    const topic = await readGuideTopic('view-api')
+    const rules = topic.split(/^## /m).find((part) => part.startsWith('The rules of a view')) ?? ''
+    const line = rules.split('\n').find((text) => text.includes('`image-list`') && text.includes('`asset-list`'))
+    expect(line).toContain(`the last ${LIST_LIMIT} items`)
+    expect(line).toContain(`\`${LIST_LIMIT} of <count> shown\``)
+    expect(line).toContain(`\`Show the last ${LIST_LIMIT}\``)
   })
 })
