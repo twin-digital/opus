@@ -123,10 +123,10 @@ export const TaskStatus = ({ task, onStop }: TaskStatusProps) => {
           </Badge>
           {task.outOfDate && <Badge variant='warning'>Out of date</Badge>}
         </span>
-        {task.error !== null && <p className='order-4 m-0 basis-full break-words text-fg'>{task.error}</p>}
-        {refusal.text !== undefined && <p className='order-4 m-0 basis-full break-words text-fg'>{refusal.text}</p>}
+        {task.error !== null && <p className='order-4 m-0 basis-full wrap-anywhere text-fg'>{task.error}</p>}
+        {refusal.text !== undefined && <p className='order-4 m-0 basis-full wrap-anywhere text-fg'>{refusal.text}</p>}
       </div>
-      {detail !== '' && <span className='order-2 min-w-0 break-words text-fg-muted'>{detail}</span>}
+      {detail !== '' && <span className='order-2 min-w-0 wrap-anywhere text-fg-muted'>{detail}</span>}
       {working && onStop && <StopButton event={task.event} loading={stopping} onClick={() => void stop(onStop)} />}
     </div>
   )

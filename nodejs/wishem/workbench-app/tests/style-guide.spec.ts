@@ -16,6 +16,7 @@ const groups = [
   'secrets',
   'wish-box',
   'views',
+  'tasks',
 ] as const
 const themes = ['light', 'dark'] as const
 
@@ -109,6 +110,27 @@ for (const group of groups) {
     checkScreenshotAndAccessibility(`components-${group}-${theme}`)
   }
 }
+
+test('the narrow view of a task wraps, keeps Stop in view, and needs no horizontal scroll', async ({ page }) => {
+  const column = page.getByTestId('components-tasks-light').getByTestId('task-view-narrow')
+  const stop = column.getByRole('button', { name: 'Stop the task generate' })
+  const [outer, inner] = [await column.boundingBox(), await stop.boundingBox()]
+  expect(outer?.width).toBe(320)
+  expect((inner?.x ?? 0) + (inner?.width ?? 0)).toBeLessThanOrEqual((outer?.x ?? 0) + 320)
+  expect(await column.evaluate((e) => e.scrollWidth - e.clientWidth)).toBe(0)
+})
+
+test('the spinner of a working task does not turn with reduced motion', async ({ page }) => {
+  const spinner = page
+    .getByTestId('components-tasks-light')
+    .getByRole('region', { name: 'Task status, working', exact: true })
+    .locator('[data-spinner]')
+  const animation = () => spinner.evaluate((e) => getComputedStyle(e).animationName)
+  await page.emulateMedia({ reducedMotion: 'no-preference' })
+  expect(await animation()).toBe('spin')
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  expect(await animation()).toBe('none')
+})
 
 test('the page requests nothing from a different host', async ({ page, baseURL }) => {
   const hosts = new Set<string>()
