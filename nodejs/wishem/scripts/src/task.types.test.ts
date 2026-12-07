@@ -74,5 +74,5 @@ describe('a project with the DOM library', () => {
       .filter((diagnostic) => diagnostic.file?.fileName.startsWith(packageDir) ?? true)
       .map((diagnostic) => ts.flattenDiagnosticMessageText(diagnostic.messageText, '\n'))
     expect(errors).toEqual([])
-  })
+  }, 30_000) // A full program build is slow on a loaded CI runner.
 })

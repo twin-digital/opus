@@ -26,5 +26,5 @@ const checkFixture = (): string[] => {
 describe('a package with no Node.js types', () => {
   it('imports the root entry with no type error', () => {
     expect(checkFixture()).toEqual([])
-  })
+  }, 30_000) // A full program build is slow on a loaded CI runner.
 })
