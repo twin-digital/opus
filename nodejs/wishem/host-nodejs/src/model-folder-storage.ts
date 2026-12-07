@@ -58,8 +58,8 @@ export interface ModelFolderStorageOptions {
   /** For tests: called each time the queue of reads and writes becomes empty. */
   onIdle?: () => void
   /**
-   * For tests: awaited after a write of a model file is prepared and before it is committed. `paths` are relative to the
-   * model folder.
+   * For tests: awaited after a write of a model file or an asset file is prepared and before it is committed. `paths`
+   * are relative to the model folder.
    */
   holdWrite?: (paths: readonly string[], change: 'write' | 'remove') => Promise<void>
   /** For tests: a synchronous call between two steps of a commit. */
@@ -776,6 +776,8 @@ export const attachModelFolderStorage = (options: ModelFolderStorageOptions): Mo
         })
         if (result === 'edit') {
           log(`wishem: ${displayName(target)} was edited by hand at the same time, so the edit stays`)
+          // The store holds `hash`, so the scan finds the holders of the save.
+          table.files.set(target, hash)
           scheduleScan(path.posix.basename(target))
           return false
         }

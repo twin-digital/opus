@@ -181,7 +181,7 @@ When the hub applies an input after which the entities of the store differ from 
 
 ### Requirement: A write loses no save of a person
 
-The storage subsystem SHALL write or remove `state.json` and each definition file only when the file holds the text that the storage subsystem last read from or wrote to it. Otherwise it SHALL leave the file, print one line, and read the model folder again, so that the saved version becomes an input.
+The storage subsystem SHALL write or remove `state.json` and each definition file, and SHALL write `asset-files.json` and each asset file, only when the file holds the text or the bytes that the storage subsystem last read from or wrote to it. Otherwise it SHALL leave the file, print one line, and read the model folder again, so that the saved version becomes an input.
 
 #### Scenario: A save between the plan and the write of state.json
 
@@ -195,13 +195,13 @@ The storage subsystem SHALL write or remove `state.json` and each definition fil
 
 #### Scenario: The commit step
 
-- **WHEN** the storage subsystem writes a model file
-- **THEN** it uses the commit step of the code storage (`wishem/host-nodejs/code-storage`): it keeps a second name of the file with a hard link, compares that file with the last text, and renames the new file over the path; the path always has a whole file; when the path has a newer file than the kept file, the kept file goes to `.wishem/replaced/` with one line that names it
+- **WHEN** the storage subsystem writes a model file, an asset file, or `asset-files.json`, or removes a model file
+- **THEN** it uses the commit step of the code storage (`wishem/host-nodejs/code-storage`): it keeps a second name of the file with a hard link, compares that file with the last text or hash, and renames the new file over the path; the path always has a whole file; when the path has a newer file than the kept file, the kept file goes to `.wishem/replaced/` with one line that names it
 
-#### Scenario: The asset files
+#### Scenario: A save of an asset file between the plan and the write
 
-- **WHEN** the storage subsystem writes an asset file or `asset-files.json`
-- **THEN** this requirement does not apply
+- **WHEN** a person saves an asset file after the storage subsystem plans its write and before the write replaces the file
+- **THEN** the file holds the version of the person, the storage subsystem reads the file again, and the store holds the bytes of the person; later write jobs go on
 
 ### Requirement: A write waits for a file that is not valid
 
@@ -233,7 +233,7 @@ When a read of the model folder replaces a part of the store that the model file
 
 ### Requirement: A write keeps the hand edit that it replaces
 
-When a write replaces `state.json` or a definition file whose text came from a read of the folder (a hand edit), the storage subsystem SHALL keep the replaced file in a new folder `.wishem/replaced/<time>-<4 hex>/` and print one line that names the copy. A write that replaces a text that the storage subsystem wrote itself SHALL keep no copy.
+When a write replaces `state.json`, a definition file, `asset-files.json`, or an asset file whose content came from a read of the folder (a hand edit), the storage subsystem SHALL keep the replaced file in a new folder `.wishem/replaced/<time>-<4 hex>/` and print one line that names the copy. A write that replaces a text that the storage subsystem wrote itself SHALL keep no copy.
 
 #### Scenario: A rewind over a hand edit of state.json
 
@@ -247,7 +247,7 @@ When a write replaces `state.json` or a definition file whose text came from a r
 
 ### Requirement: The start repairs a write that did not end
 
-Before the first read, the process SHALL put back each `state.json` and each definition file that a stopped write left as `.<name>.<hex>.wishem-old`, with the rules for the code folders (`wishem/host-nodejs/code-storage`).
+Before the first read, the process SHALL put back each `state.json`, each definition file, `asset-files.json`, and each asset file that a stopped write left as `.<name>.<hex>.wishem-old`, with the rules for the code folders (`wishem/host-nodejs/code-storage`).
 
 #### Scenario: A stop between the link and the rename
 

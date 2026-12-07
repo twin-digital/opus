@@ -2,7 +2,7 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { byteIndexInputs, createByteIndex, createStore, storeInputs, validateModel } from '@thrashplay/wishem-core'
-import type { ByteIndexPart, Component, Model } from '@thrashplay/wishem-core'
+import type { Component, Model } from '@thrashplay/wishem-core'
 import { createHub, hubInputs } from '@thrashplay/wishem-hub'
 import type { Hub, Port } from '@thrashplay/wishem-hub'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
@@ -11,7 +11,7 @@ import { contentHash } from './content-hash.js'
 import { describeBytes } from './describe-bytes.js'
 import type { ModelBytes } from './model-bytes.js'
 import { attachModelFolderStorage } from './model-folder-storage.js'
-import type { AssetWrite, ModelFolderStorage } from './model-folder-storage.js'
+import type { AssetScan, AssetWrite, ModelFolderStorage } from './model-folder-storage.js'
 import { gif, RING, RING2, RING2_HASH, RING_HASH } from './test/bytes.js'
 import { cid, comp } from './test/components.js'
 
@@ -38,16 +38,6 @@ const mapEntry = (id: string, assetPath = PATH1) => ({
 })
 const mapText = (...entries: ReturnType<typeof mapEntry>[]) => `${JSON.stringify({ files: entries }, null, 2)}\n`
 
-const eventually = async (check: () => boolean, ms = 8000) => {
-  const deadline = Date.now() + ms
-  while (!check()) {
-    if (Date.now() > deadline) {
-      throw new Error('timeout')
-    }
-    await new Promise((resolve) => setTimeout(resolve, 10))
-  }
-}
-
 describe('the writes of the asset files with real files', () => {
   let folder: string
   let lines: string[]
@@ -55,6 +45,8 @@ describe('the writes of the asset files with real files', () => {
   let storage: ModelFolderStorage
   let client: Port
   let ends: AssetWrite[]
+  let scans: AssetScan[]
+  let checks: (() => boolean)[]
   const inputs = storeInputs()
   const bytesInputs = byteIndexInputs('bytes')
   const file = (name: string) => path.join(folder, name)
@@ -64,6 +56,24 @@ describe('the writes of the asset files with real files', () => {
     [folder, path.join(folder, 'assets')].flatMap((directory) =>
       fs.readdirSync(directory).filter((name) => name.endsWith('.wishem-old') || name.endsWith('.tmp')),
     )
+
+  // Resolves when `check` holds. Each end of a write, each end of a scan and each line run the checks again.
+  const until = (check: () => boolean) =>
+    new Promise<void>((resolve) => {
+      const run = () => {
+        if (check()) {
+          resolve()
+          return true
+        }
+        return false
+      }
+      if (!run()) {
+        checks.push(run)
+      }
+    })
+  const notify = () => {
+    checks = checks.filter((run) => !run())
+  }
 
   const start = async (extra: { holdWrite?: (paths: readonly string[]) => Promise<void>; watch?: boolean }) => {
     const definitions = [imageType]
@@ -101,11 +111,21 @@ describe('the writes of the asset files with real files', () => {
       folder,
       hub,
       first: checked.model,
-      log: (line) => lines.push(line),
+      log: (line) => {
+        lines.push(line)
+        notify()
+      },
       byteIndex: 'bytes',
       firstBytes,
       ...(extra.holdWrite === undefined ? {} : { holdWrite: extra.holdWrite }),
-      onAssetWrite: (write) => ends.push(write),
+      onAssetWrite: (write) => {
+        ends.push(write)
+        notify()
+      },
+      onAssetScan: (scan) => {
+        scans.push(scan)
+        notify()
+      },
     })
     hub.start()
     client = hub.attach({ id: 'client', kind: 'input' })
@@ -117,7 +137,7 @@ describe('the writes of the asset files with real files', () => {
   const submit = async (input: Parameters<Port['submit']>[0]) => {
     const before = ends.length
     expect((await client.submit(input)).ok).toBe(true)
-    await eventually(() => ends.length > before)
+    await until(() => ends.length > before)
   }
   const addBytes = (data: Uint8Array) => submit(bytesInputs.add({ hash: contentHash(data), ...describeBytes(data) }))
   const setImage = (hash: string) =>
@@ -126,6 +146,8 @@ describe('the writes of the asset files with real files', () => {
   beforeEach(() => {
     lines = []
     ends = []
+    scans = []
+    checks = []
     folder = fs.mkdtempSync(path.join(os.tmpdir(), 'wishem-asset-races-'))
   })
 
@@ -182,13 +204,12 @@ describe('the writes of the asset files with real files', () => {
     await start({ watch: true })
     const before = hub.seq
     fs.writeFileSync(file(PATH1), PERSON)
-    await eventually(() => Object.hasOwn(hub.read().bytes as ByteIndexPart, PERSON_HASH))
-    await eventually(() => JSON.stringify(hub.read().store).includes(PERSON_HASH))
+    await until(() => JSON.stringify(hub.read().store).includes(PERSON_HASH))
     const rewind = ends.length
     const after = hub.seq
     expect((await client.submit(hubInputs.rewind(before))).ok).toBe(true)
-    await eventually(() => ends.length > rewind)
-    await eventually(() => lines.some((line) => line.startsWith('wishem: the rewind replaced')))
+    await until(() => ends.length > rewind)
+    await until(() => lines.some((line) => line.startsWith('wishem: the rewind replaced')))
     expect(read(PATH1)).toEqual(RING)
     const [name] = fs.readdirSync(replaced())
     const kept = path.join(replaced(), name, 'assets', path.basename(PATH1))
@@ -196,5 +217,45 @@ describe('the writes of the asset files with real files', () => {
     expect(lines.filter((line) => line.startsWith('wishem: the rewind replaced'))).toEqual([
       `wishem: the rewind replaced hand edits of ${PATH1}. They are in ${path.dirname(path.dirname(kept))}. A rewind to ${String(after)} restores them.`,
     ])
+  })
+
+  it('writes a later change after a save of a person stopped an asset write', async () => {
+    let saved = false
+    await start({
+      holdWrite: (paths) => {
+        if (paths.includes(PATH1) && !saved) {
+          saved = true
+          fs.writeFileSync(file(PATH1), PERSON)
+        }
+        return Promise.resolve()
+      },
+      watch: true,
+    })
+    await addBytes(RING2)
+    await setImage(RING2_HASH)
+    await until(() => JSON.stringify(hub.read().store).includes(PERSON_HASH))
+    await submit(inputs.addAsset(asset(A2, RING2_HASH)))
+    expect(read(PATH1)).toEqual(PERSON)
+    expect(fs.readFileSync(file('state.json'), 'utf8')).toContain(A2)
+    expect(JSON.stringify(hub.read().store)).toContain(PERSON_HASH)
+    expect(lines.filter((line) => line.includes('edited by hand at the same time, so the edit stays'))).toHaveLength(1)
+  })
+
+  it('reads the saved asset file after an edit at the write, with no watch', async () => {
+    let saved = false
+    await start({
+      holdWrite: (paths) => {
+        if (paths.includes(PATH1) && !saved) {
+          saved = true
+          fs.writeFileSync(file(PATH1), PERSON)
+        }
+        return Promise.resolve()
+      },
+    })
+    await addBytes(RING2)
+    await setImage(RING2_HASH)
+    await until(() => scans.some((scan) => scan.read.includes(PATH1)))
+    expect(JSON.stringify(hub.read().store)).toContain(PERSON_HASH)
+    expect(read(PATH1)).toEqual(PERSON)
   })
 })

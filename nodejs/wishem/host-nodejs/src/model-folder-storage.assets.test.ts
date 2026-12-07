@@ -496,8 +496,43 @@ describe('the storage subsystem and the asset files', () => {
       expect(filesInputs()).toEqual([])
       expect(folders.every((item) => item.ok)).toBe(true)
     })
-  })
 
+    it('sends no input for a read of the folder between the asset file and state.json', async () => {
+      await start({ watch: true })
+      await addBytes(RING)
+      let read: Promise<void> | undefined
+      let resolveRead: () => void = () => undefined
+      vi.mocked(readModelFolder).mockImplementation(async (target) => {
+        const result = await actualRead(target)
+        resolveRead()
+        return result
+      })
+      recordOrder()
+      holdHook = async (paths) => {
+        if (paths.includes('state.json') && read === undefined) {
+          read = new Promise<void>((resolve) => {
+            resolveRead = resolve
+          })
+          await actualFs.writeFile(assetPath('notes.txt.part'), 'x')
+          await actualFs.rename(assetPath('notes.txt.part'), assetPath('notes.txt'))
+          await read
+        }
+      }
+      const flicker = { id: CT_FLICKER, label: 'Flicker', fields: [] }
+      const model = {
+        definitions: [...store().definitions, flicker],
+        entities: store().entities,
+        assets: [asset(A1, RING_HASH)],
+      }
+      const end = await send(inputs.replaceModel(model))
+      expect(end.written).toEqual([PATH1])
+      await storage.close()
+      expect(read).toBeDefined()
+      expect(order.indexOf(PATH1)).toBeLessThan(order.indexOf('state.json'))
+      expect(filesInputs()).toEqual([])
+      expect(folders.every((item) => item.ok)).toBe(true)
+    })
+  })
   describe('A failed write of a definition file holds the asset files', () => {
     it.skipIf(rootCannotLock)(
       'writes no asset file and no state.json while a definition cannot be written',
@@ -535,8 +570,24 @@ describe('the storage subsystem and the asset files', () => {
       expect(await text('state.json')).toBe(stateBefore)
       expect(await bytes(PATH1)).toEqual(RING)
     })
-  })
 
+    it.skipIf(rootCannotLock)('writes no state.json when the commit of an asset file fails', async () => {
+      await start({ withAsset: true })
+      await addBytes(RING2)
+      const stateBefore = await text('state.json')
+      holdHook = async (paths) => {
+        if (paths.some((item) => item.startsWith('assets/'))) {
+          await chmod(assetPath('assets'), 0o555)
+          locked.push(assetPath('assets'))
+        }
+      }
+      const end = await send(setImage(A1, RING2_HASH))
+      expect(end).toEqual({ written: [], removed: [], held: false })
+      expect(lines.some((line) => line.startsWith(`wishem: cannot write ${PATH1}: `))).toBe(true)
+      expect(await text('state.json')).toBe(stateBefore)
+      expect(await bytes(PATH1)).toEqual(RING)
+    })
+  })
   describe('The line for a hash with no bytes', () => {
     it('prints the line one time for two write jobs', async () => {
       await start({ withAsset: true, hidden: false })
