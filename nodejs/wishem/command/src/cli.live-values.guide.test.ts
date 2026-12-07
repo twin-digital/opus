@@ -129,9 +129,9 @@ describe('the test guide: the command keeps the live values of a product constru
     expect(problems).toEqual([])
   }, HOOK_TIMEOUT_MS)
 
-  // The limits sum to 105 seconds: 5 link, 15 start, 5 + 10 + 5 + 5 + 5 for the steps 2 to 6, 5 welcome, 10 file, 5 play,
-  // 10 for step 7, 5 + 5 + 5 for step 11, 5 exit. The writes and the cleanup add less than 10 seconds.
-  it('does the steps 1 to 7, 11, and 12', { timeout: 130000 }, async () => {
+  // The limits sum to 135 seconds: 5 link, 15 start, 5 + 10 + 5 + 5 + 5 for the steps 2 to 6, 5 welcome, 10 file, 5 play,
+  // 10 for step 7, 5 + 5 + 5 for step 11, 5 exit, and 5 for each of the 6 ends of a batch. The writes and the cleanup add less than 10 seconds.
+  it('does the steps 1 to 7, 11, and 12', { timeout: 150000 }, async () => {
     const { product } = folders
     const definitionFile = path.join(product, 'definitions', `${COUNTER_TYPE}.json`)
     const speedFile = path.join(product, 'definitions', `${SPEED_TYPE}.json`)
@@ -164,6 +164,13 @@ describe('the test guide: the command keeps the live values of a product constru
     play.port.subscribe((event) => applied.push(event))
     const types = () => applied.flatMap((event) => (event.type === 'applied' ? [event.input.type] : []))
     const model = () => play.port.read().store as Model
+    // A `send` that the manager passes on after the change that it applies now: its input ends the batch.
+    const batchEnd = async (what: string) => {
+      const count = () => types().filter((type) => type === 'time/set-running').length
+      const seen = count()
+      await submit(constructInputs.send('play', { type: 'time/set-running', payload: { running: false } }))
+      await partWhen(play.port, () => count() > seen, `no end of the batch of ${what} in play`, STEP_MS)
+    }
     expect(countOf(model())).toBe(AUTHORED_COUNT)
     await submit(
       constructInputs.send(
@@ -184,6 +191,7 @@ describe('the test guide: the command keeps the live values of a product constru
       'no new definition in play',
       FILE_MS,
     )
+    await batchEnd('step 3')
     expect(types().filter((type) => type === 'store/replace-definitions')).toHaveLength(1)
     expect(types()).not.toContain('store/replace-model')
     expect(countOf(model())).toBe(FIRST_COUNT)
@@ -192,6 +200,7 @@ describe('the test guide: the command keeps the live values of a product constru
     const afterThree = await welcome(address)
     await submit(products.addComponentType({ componentType: { id: SPEED_TYPE, label: 'Speed', fields: [] } }))
     await partWhen(play.port, () => typeOf(model(), SPEED_TYPE) !== undefined, 'no Speed in play', STEP_MS)
+    await batchEnd('step 4')
     expect(countOf(model())).toBe(FIRST_COUNT)
 
     // Step 5: a second Color component, and the removal of the first.
@@ -208,6 +217,7 @@ describe('the test guide: the command keeps the live values of a product constru
       'no new Color component in play',
       STEP_MS,
     )
+    await batchEnd('step 5')
     expect(countOf(model())).toBe(FIRST_COUNT)
     expect(types()).not.toContain('store/replace-model')
 
@@ -242,6 +252,7 @@ describe('the test guide: the command keeps the live values of a product constru
       'play does not hold the model of step 3',
       STEP_MS,
     )
+    await batchEnd('the undo')
     expect(countOf(model())).toBe(SECOND_COUNT)
     expect(types()).not.toContain('store/replace-model')
 
@@ -255,6 +266,7 @@ describe('the test guide: the command keeps the live values of a product constru
       'no removal of the field in play',
       FILE_MS,
     )
+    await batchEnd('step 7')
     expect(countOf(model())).toBe(SECOND_COUNT)
     expect(types()).not.toContain('store/replace-model')
 
