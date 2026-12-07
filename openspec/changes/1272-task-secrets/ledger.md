@@ -41,3 +41,8 @@ Sublead apply 4 (2026-12-07). Node.js 26.13.1 only. Merge of `origin/main` a0d97
 - Ruling: the child guard of `construct.mjs --tasks` (T2-I5) is a correct application of D5 — D5 says "The task process masks" — if wrong, revert one fix commit.
 - T2-M10 is #1396. T2 fix round 4 (T2-I6, D texts) started.
 - T2 fix round 4: 0dfa26b6. Re-review 4: Findings: 0. Task 2: complete (T2-M10 is #1396).
+- T3 implementer started, base 851f0ac4.
+- T3 implementer done: ad3ee166 (DONE_WITH_CONCERNS, see .superpowers/T3-implementer.txt). T3 review started.
+- T3 review: T3-I1, M1, M2, M3. Fix round 1 started. Task 4 note: the row "Secret store" of the architecture document must name the product process.
+- T3 fix round 1: 36f22960. Re-review started.
+- Task 3: complete (ad3ee166, 36f22960; re-review Findings: 0). T4 is next.

@@ -19,3 +19,7 @@ T2-I4 | I | each product build fails on the module secret-guard | fixed | f73ea9
 T2-I5 | I | task process of a build cuts before the mask | fixed | f73ea9fc; re-review 3 broke it
 T2-M10 | M | inspect cut of 10000 characters can show part of value | deferred | follow-up #1396
 T2-I6 | I | run.mjs holds update run-task, a product-build test fails | fixed | 0dfa26b6 per ruling; re-review 4 broke each check
+T3-I1 | I | no test of an early store read by wishem start | fixed | 36f22960; re-review broke it
+T3-M1 | M | README misses readSecrets of host and launcher | fixed | 36f22960 names the option
+T3-M2 | M | no test fails when the reader gives all values | fixed | 36f22960 adds other names to the fixtures
+T3-M3 | M | diagram label lies across the process boundary | fixed | 36f22960; re-review looked at both themes
