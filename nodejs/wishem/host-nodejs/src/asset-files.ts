@@ -35,7 +35,7 @@ const EXTENSIONS: Record<string, string> = {
 const RESERVED = /^(con|prn|aux|nul|com[1-9]|lpt[1-9])$/
 const MAX_NAME = 64
 
-const extensionOf = (mediaType: string) => EXTENSIONS[mediaType] ?? '.bin'
+export const extensionOf = (mediaType: string) => EXTENSIONS[mediaType] ?? '.bin'
 
 const slug = (text: string) =>
   text

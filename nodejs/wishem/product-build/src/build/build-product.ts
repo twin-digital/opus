@@ -7,7 +7,7 @@ import type { ByteIndexPart, Model } from '@thrashplay/wishem-core'
 import { readModelFolder, withSource } from '@thrashplay/wishem-host-nodejs'
 import { createByteStore } from '@thrashplay/wishem-host-nodejs/byte-store'
 import { describeCounts, formatProblem } from '@thrashplay/wishem-host-nodejs/format'
-import { createModelBytesReader, readVerified } from '@thrashplay/wishem-host-nodejs/model-files'
+import { createModelBytesReader, readByteFile, readVerified } from '@thrashplay/wishem-host-nodejs/model-files'
 import { readModelBytes } from '@thrashplay/wishem-host-nodejs/model-bytes'
 import { createDockerCli, DOCKER_REQUIRED_MESSAGE, exportGodotPack } from '@thrashplay/wishem-renderer-godot'
 import type { ExportGodotPackOptions } from '@thrashplay/wishem-renderer-godot'
@@ -32,21 +32,15 @@ export type { BuildErrorReason } from './build-error.js'
 const README_FILE = resolve(import.meta.dirname, '..', '..', 'src', 'build', 'readme.txt')
 
 export interface BuildProductOptions {
-  /**
-   * The model folder of the product.
-   */
+  /** The model folder of the product. */
   product: string
-  /**
-   * The absolute path of the folder of the product scripts.
-   */
+  /** The absolute path of the folder of the product scripts. */
   productScripts?: string | undefined
   productViews?: string | undefined
   godotViews?: string | undefined
   name: string
   stepMs: number
-  /**
-   * The folder to write. It must not exist or must be empty. `<out>.tar.gz` must not exist, unless `replace` is set.
-   */
+  /** The folder to write. It must not exist or must be empty. `<out>.tar.gz` must not exist, unless `replace` is set. */
   out: string
   /**
    * Replaces an earlier build: `<out>.tar.gz`, and the files of `out` when `out` is a Wishem build.
@@ -55,13 +49,9 @@ export interface BuildProductOptions {
    */
   replace?: boolean | undefined
   log?: ((line: string) => void) | undefined
-  /**
-   * The export of the Godot pack. Default: `exportGodotPack`.
-   */
+  /** The export of the Godot pack. Default: `exportGodotPack`. */
   exportPack?: ((options: ExportGodotPackOptions) => Promise<void>) | undefined
-  /**
-   * Tells if Docker works. Default: `docker info` when `exportPack` is not set, else always true.
-   */
+  /** Tells if Docker works. Default: `docker info` when `exportPack` is not set, else always true. */
   isDockerAvailable?: (() => boolean) | undefined
   /**
    * The limit of the load check in milliseconds. Default: 20 seconds. Only a test sets it.
@@ -80,9 +70,7 @@ export interface BuildProductOptions {
 export interface ProductBuild {
   folder: string
   archive: string
-  /**
-   * The module IDs of each bundle, for the check of the workbench and its tests.
-   */
+  /** The module IDs of each bundle, for the check of the workbench and its tests. */
   modules: { page: readonly string[]; run: readonly string[]; construct: readonly string[] }
 }
 
@@ -98,14 +86,10 @@ const missingInfo = (path: string) =>
     throw error
   })
 
-/**
- * Tells if a path is a regular file, and not a link.
- */
+/** Tells if a path is a regular file, and not a link. */
 const isFile = async (path: string): Promise<boolean> => (await missingInfo(path))?.isFile() === true
 
-/**
- * Tells if a folder is a Wishem product build. `checkOutput` has refused a link before this call.
- */
+/** Tells if a folder is a Wishem product build. `checkOutput` has refused a link before this call. */
 const isBuild = async (folder: string): Promise<boolean> =>
   (await isFile(join(folder, 'product.json'))) && (await isFile(join(folder, 'run.mjs')))
 
@@ -141,17 +125,13 @@ const checkOutput = async (folder: string, archive: string, replace: boolean): P
   return found
 }
 
-/**
- * Tells if `path` is `outer` or is in `outer`. Both are real paths.
- */
+/** Tells if `path` is `outer` or is in `outer`. Both are real paths. */
 const isWithin = (outer: string, path: string): boolean => {
   const way = relative(outer, path)
   return way === '' || (way !== '..' && !way.startsWith(`..${sep}`) && !isAbsolute(way))
 }
 
-/**
- * The real path of `path`. When `path` does not exist, the real path of its first folder that exists, and the rest.
- */
+/** The real path of `path`. When `path` does not exist, the real path of its first folder that exists, and the rest. */
 const realpathBelow = (path: string): string => {
   let current = path
   let rest = ''
@@ -197,9 +177,7 @@ const checkOutsideInputs = (folder: string, inputs: readonly (string | undefined
   }
 }
 
-/**
- * Refuses an input folder that is the output folder or is in it.
- */
+/** Refuses an input folder that is the output folder or is in it. */
 const checkInputsOutside = async (folder: string, inputs: readonly (string | undefined)[]): Promise<void> => {
   if ((await missingInfo(folder)) === undefined) {
     return
@@ -215,34 +193,24 @@ const checkInputsOutside = async (folder: string, inputs: readonly (string | und
   }
 }
 
-/**
- * The marker file in `<out>.building`. The build removes it from the build, and writes it in no archive.
- */
+/** The marker file in `<out>.building`. The build removes it from the build, and writes it in no archive. */
 const STAGING_MARKER = '.wishem-staging'
 
-/**
- * The paths of a build in progress, next to the final paths.
- */
+/** The paths of a build in progress, next to the final paths. */
 const stagingOf = (folder: string) => ({ folder: `${folder}.building`, archive: `${folder}.building.tar.gz` })
 const asideOf = (folder: string) => ({ folder: `${folder}.earlier`, archive: `${folder}.earlier.tar.gz` })
 
-/**
- * Removes the paths. `rm` does not follow a link.
- */
+/** Removes the paths. `rm` does not follow a link. */
 const removeAll = async (...paths: string[]): Promise<void> => {
   for (const path of paths) {
     await rm(path, { recursive: true, force: true })
   }
 }
 
-/**
- * Tells if a folder has no entry.
- */
+/** Tells if a folder has no entry. */
 const isEmptyFolder = async (path: string): Promise<boolean> => (await readdir(path)).length === 0
 
-/**
- * Tells if an archive holds only the folder `name`.
- */
+/** Tells if an archive holds only the folder `name`. */
 const isOwnArchive = async (path: string, name: string): Promise<boolean> => {
   const state = { count: 0, own: true }
   try {
@@ -292,9 +260,7 @@ const foreignPath = async (
   return own ? undefined : pair.archive
 }
 
-/**
- * Refuses a path of the build that the build did not make.
- */
+/** Refuses a path of the build that the build did not make. */
 const checkLeft = async (folder: string): Promise<void> => {
   const checks = [
     [stagingOf(folder), 'staging', folder],
@@ -404,13 +370,9 @@ const checkModel = async (folder: string, log: (line: string) => void): Promise<
 }
 
 interface CheckedBytes {
-  /**
-   * The entries of the hashes of the model. None when the model has no `bytes` value.
-   */
+  /** The entries of the hashes of the model. None when the model has no `bytes` value. */
   entries: ByteIndexPart
-  /**
-   * The hash of each asset file of the product, by path.
-   */
+  /** The hash of each asset file of the product, by path. */
   files: ReadonlyMap<string, string>
 }
 
@@ -488,9 +450,7 @@ const checkViews = async (folder: string, needsReact: boolean): Promise<void> =>
   }
 }
 
-/**
- * The IDs of the modules that put code into a chunk.
- */
+/** The IDs of the modules that put code into a chunk. */
 const renderedModules = (chunk: Rolldown.OutputChunk): string[] =>
   Object.entries(chunk.modules)
     .filter(([, module]) => module.renderedLength > 0)
@@ -503,9 +463,7 @@ const moduleIds = (output: Awaited<ReturnType<typeof build>>): string[] => {
   )
 }
 
-/**
- * Runs a bundle. When the guard refused an import, gives a `BuildError` with the line of the first refusal.
- */
+/** Runs a bundle. When the guard refused an import, gives a `BuildError` with the line of the first refusal. */
 const refusable = async <T>(
   refusals: readonly ImportRefusal[],
   line: (refusal: ImportRefusal) => string,
@@ -618,9 +576,10 @@ export const buildProduct = async (options: BuildProductOptions): Promise<Produc
   return { ...built, folder, archive }
 }
 
-/**
- * Writes `bytes/<hash>` for each hash that the asset files of the copied model do not give.
- */
+/** The folders at the top of the product that `model/` does not hold. */
+const LEFT_OUT: ReadonlySet<string> = new Set(['.wishem', 'bytes'])
+
+/** Writes `bytes/<hash>` for each hash that the asset files of the copied model do not give. */
 const writeByteFiles = async (product: string, folder: string, model: Model, bytes: CheckedBytes): Promise<void> => {
   const copy = join(folder, 'model')
   const read = await createModelBytesReader({ folder: copy, model })
@@ -632,7 +591,7 @@ const writeByteFiles = async (product: string, folder: string, model: Model, byt
         return data
       }
     }
-    return hidden.read(hash)
+    return (await readByteFile(product, hash))?.data ?? hidden.read(hash)
   }
   for (const hash of Object.keys(bytes.entries)) {
     const unreadable = () => new BuildError('model', `wishem: the bytes of ${hash} cannot be read`)
@@ -726,7 +685,7 @@ const writeBuild = async (
 
   await cp(options.product, join(folder, 'model'), {
     recursive: true,
-    filter: (source) => !(basename(source) === '.wishem' && dirname(resolve(source)) === resolve(options.product)),
+    filter: (source) => !(LEFT_OUT.has(basename(source)) && dirname(resolve(source)) === resolve(options.product)),
   })
   if (Object.keys(bytes.entries).length > 0) {
     await writeByteFiles(options.product, folder, model, bytes)

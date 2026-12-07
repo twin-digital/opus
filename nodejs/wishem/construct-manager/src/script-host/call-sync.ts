@@ -7,29 +7,21 @@ const CLOSE_LIMIT_MS = 7000
 export type CallResult<Reply> =
   | { readonly kind: 'reply'; readonly reply: Reply }
   | { readonly kind: 'timed-out' }
-  /**
-   * The bridge is closed or closing.
-   */
+  /** The bridge is closed or closing. */
   | { readonly kind: 'closed' }
   | { readonly kind: 'ended'; readonly code: number | null; readonly signal: string | null }
 
-/**
- * What the bridge worker sends to the thread that starts the bridge.
- */
+/** What the bridge worker sends to the thread that starts the bridge. */
 export type FromWorker =
   | { kind: 'reply'; reply: unknown }
   | { kind: 'message'; message: unknown }
   | { kind: 'ended'; code: number | null; signal: string | null }
 
-/**
- * What the thread that starts the bridge sends to the bridge worker.
- */
+/** What the thread that starts the bridge sends to the bridge worker. */
 export type ToWorker =
   { kind: 'call'; id: number; request: unknown } | { kind: 'post'; message: unknown } | { kind: 'close' }
 
-/**
- * The data that the bridge worker gets at its start.
- */
+/** The data that the bridge worker gets at its start. */
 export interface WorkerInput {
   port: MessagePort
   flag: Int32Array
@@ -45,20 +37,15 @@ export interface Bridge<Request, Reply> {
    * later call. After `close`, the call gives `closed` at once.
    */
   callSync: (request: Request & { id: number }, limitMs: number) => CallResult<Reply>
-  /**
-   * Gets each message of the child that is not the answer of a call. Messages wait in a backlog until a listener exists.
-   */
+  /** Gets each message of the child that is not the answer of a call. Messages wait in a backlog until a listener exists. */
   onMessage: (listener: (message: Reply) => void) => () => void
-  /**
-   * Gets the end of the child, once, as soon as the worker reports it.
-   */
+  /** Gets the end of the child, once. The code and the signal are `null` when the worker ends and reports no end. */
   onEnded: (listener: (ended: { code: number | null; signal: string | null }) => void) => () => void
-  /**
-   * Sends a message to the child that is not a call.
-   */
+  /** Sends a message to the child that is not a call. */
   post: (message: Request) => void
   /**
-   * Sends a `close` message to the child, then `SIGKILL` after 5 seconds, then ends the worker thread. Gives the same promise on each call.
+   * Sends a `close` message to the child, then `SIGKILL` after 5 seconds, then ends the worker thread. The bridge
+   * handles each message that the worker posted before the promise resolves. Gives the same promise on each call.
    */
   close: () => Promise<void>
 }
@@ -69,9 +56,7 @@ export interface BridgeOptions {
   env: NodeJS.ProcessEnv
 }
 
-/**
- * Starts the bridge worker thread, which forks `modulePath` with `execArgv` and `env`, and calls `startReaper` for the child.
- */
+/** Starts the bridge worker thread, which forks `modulePath` with `execArgv` and `env`, and calls `startReaper` for the child. */
 export const startBridge = <Request, Reply>(options: BridgeOptions): Bridge<Request, Reply> => {
   const { port1, port2 } = new MessageChannel()
   const flag = new Int32Array(new SharedArrayBuffer(4))
@@ -83,13 +68,8 @@ export const startBridge = <Request, Reply>(options: BridgeOptions): Bridge<Requ
     env: options.env,
   }
   const worker = new Worker(WORKER_FILE, { workerData: input, transferList: [port2], execArgv: [] })
-  const workerExit = new Promise<void>((resolve) => {
-    worker.once('exit', () => {
-      resolve()
-    })
-  })
-
   let ended: { code: number | null; signal: string | null } | undefined
+  let endTold = false
   let current: { id: number; reply?: Reply } | undefined
   const listeners = new Set<(message: Reply) => void>()
   const endListeners = new Set<(ended: { code: number | null; signal: string | null }) => void>()
@@ -111,9 +91,17 @@ export const startBridge = <Request, Reply>(options: BridgeOptions): Bridge<Requ
     })
   }
 
-  /**
-   * Handles one message of the worker.
-   */
+  const tellEnd = (value: { code: number | null; signal: string | null }): void => {
+    ended = value
+    if (!endTold) {
+      endTold = true
+      for (const listener of [...endListeners]) {
+        listener(value)
+      }
+    }
+  }
+
+  /** Handles one message of the worker. */
   const handle = (message: FromWorker): void => {
     switch (message.kind) {
       case 'reply': {
@@ -127,16 +115,16 @@ export const startBridge = <Request, Reply>(options: BridgeOptions): Bridge<Requ
         backlog.push(message.message as Reply)
         flush()
         break
-      case 'ended': {
-        const first = ended === undefined
-        ended = { code: message.code, signal: message.signal }
-        if (first) {
-          for (const listener of [...endListeners]) {
-            listener(ended)
-          }
-        }
+      case 'ended':
+        tellEnd({ code: message.code, signal: message.signal })
         break
-      }
+    }
+  }
+
+  /** Handles each message that waits in the port. */
+  const drain = (): void => {
+    for (let next = receiveMessageOnPort(port1); next !== undefined; next = receiveMessageOnPort(port1)) {
+      handle(next.message as FromWorker)
     }
   }
 
@@ -145,8 +133,13 @@ export const startBridge = <Request, Reply>(options: BridgeOptions): Bridge<Requ
   worker.on('error', () => {
     ended ??= { code: null, signal: null }
   })
-  worker.once('exit', () => {
-    ended ??= { code: null, signal: null }
+  const workerExit = new Promise<void>((resolve) => {
+    worker.once('exit', () => {
+      // The exit can come before the last messages of the worker.
+      drain()
+      tellEnd(ended ?? { code: null, signal: null })
+      resolve()
+    })
   })
 
   const endedState = (): typeof ended => ended
@@ -172,9 +165,7 @@ export const startBridge = <Request, Reply>(options: BridgeOptions): Bridge<Requ
     try {
       for (;;) {
         const seen = Atomics.load(flag, 0)
-        for (let next = receiveMessageOnPort(port1); next !== undefined; next = receiveMessageOnPort(port1)) {
-          handle(next.message as FromWorker)
-        }
+        drain()
         if (call.reply !== undefined) {
           return { kind: 'reply', reply: call.reply }
         }

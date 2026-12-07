@@ -120,6 +120,10 @@ jobs:
           GITHUB_TOKEN: ${{ github.token }}
           FALLBACK_BASE: ${{ github.event.before }}
 
+      # A pull during the tests can stall their file writes.
+      - name: Pull the Playwright image
+        run: node nodejs/wishem/docs/flow-scripts/pull-playwright-image.mjs
+
       - run: pnpm exec turbo run test:ui --affected --continue
 
       - name: Upload the Playwright report

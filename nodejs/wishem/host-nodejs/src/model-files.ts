@@ -100,3 +100,6 @@ export const createModelBytesReader = async ({
     return readVerified(path.join(bytesFolder, hash), hash)
   }
 }
+
+/** Reads the first byte file of a hash whose bytes agree with it. */
+export { readByteFile } from './byte-files.js'

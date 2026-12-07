@@ -1,6 +1,7 @@
 // Usage: node dispatch-check.mjs --role <role> --model <model> [--owner-rule <YYYY-MM-DD>]
 //   [--for-token-use --milestone-slot <n> | --delegation --total <n> | --implementers <n> --total <n>]
 //   [--stability | --stability-running <n> --stability-ready <n>] [--issue <item id> --row "<row>"]
+// The resource stop (the resource log and the free disk) does not apply to the roles of NO_HEAVY_ROLES.
 // Prints `DISPATCH yes` (exit 0) or `DISPATCH no: <reasons>` (exit 1). Only on yes, --issue and --row
 // set the board item to progress and add the row, with the role and the model, to the lead sheet.
 // The counts are of the agents that run BEFORE the new one. --implementers and --total do not include
@@ -30,6 +31,8 @@ export const CAPS = { implementers: 6, total: 18, milestoneSlot: 1, fableSlots: 
 export const OWNER_MODEL_RULES = [{ date: '2026-12-07', roles: ['diagnosis', 'audit', 'other'], models: ['fable'] }]
 // The roles that do the work of an issue. Only a Fable slot does it for an issue with the label agent:fable.
 const WORK_ROLES = new Set(['planner', 'sublead', 'implementer', 'fixer', 'plan-fix', 'finisher'])
+// The roles whose briefs permit no heavy command.
+const NO_HEAVY_ROLES = new Set(['ruling', 'ab-judge', 'scout-runner', 'scout'])
 const FABLE_LABEL = 'agent:fable'
 const FABLE_ROLE = 'fable-slot'
 export const LIMITS = {
@@ -231,11 +234,12 @@ export const dispatch = (argv, overrides = {}) => {
       }
     }
   }
-  const reasons = logReasons(deps.readLog(), deps.now())
+  const heavy = !NO_HEAVY_ROLES.has(role)
+  const reasons = heavy ? logReasons(deps.readLog(), deps.now()) : []
   for (const [name, value, cap] of checks) {
     if (value >= cap) reasons.push(`${name} ${value} (cap ${cap})`)
   }
-  if (deps.freeBytes() < LIMITS.minFreeBytes) reasons.push('less than 10 GB free in /tmp')
+  if (heavy && deps.freeBytes() < LIMITS.minFreeBytes) reasons.push('less than 10 GB free in /tmp')
   if (issueNumber !== undefined && (fableSlot || WORK_ROLES.has(role))) {
     try {
       const labelled = deps.labels(issueNumber).includes(FABLE_LABEL)

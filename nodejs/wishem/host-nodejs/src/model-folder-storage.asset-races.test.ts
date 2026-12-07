@@ -91,6 +91,7 @@ describe('the writes of the asset files with real files', () => {
     const firstBytes: ModelBytes = {
       entries: { [RING_HASH]: describeBytes(RING) },
       files: new Map([[PATH1, RING_HASH]]),
+      byteFiles: new Map(),
       map: [mapEntry(A1)],
       edits: [],
       restores: [],

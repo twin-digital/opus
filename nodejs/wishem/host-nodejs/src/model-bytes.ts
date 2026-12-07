@@ -3,13 +3,12 @@ import path from 'node:path'
 import { modelHashes } from '@thrashplay/wishem-core'
 import type { ByteEntry, ByteIndexPart, Model, ModelHash, Problem } from '@thrashplay/wishem-core'
 import { ASSETS_FOLDER, assetValues, parseAssetFileMap } from './asset-files.js'
+import { byteFileHashes, listByteFiles, readFirstByteFile } from './byte-files.js'
 import { createByteStore } from './byte-store.js'
 import { contentHash } from './content-hash.js'
 import { describeBytes } from './describe-bytes.js'
 
-/**
- * The entry of the map `asset-files.json` for one `bytes` value of an asset.
- */
+/** The entry of the map `asset-files.json` for one `bytes` value of an asset. */
 export interface AssetFileEntry {
   path: string
   asset: string
@@ -17,57 +16,37 @@ export interface AssetFileEntry {
   field: string
 }
 
-/**
- * An asset file that changed while no construct ran.
- */
+/** An asset file that changed while no construct ran. */
 export interface AssetFileEdit {
   path: string
-  /**
-   * The hash of the new bytes of the file.
-   */
+  /** The hash of the new bytes of the file. */
   hash: string
 }
 
-/**
- * The result of the read of the asset files for a first model.
- */
+/** The result of the read of the asset files for a first model. */
 export interface ModelBytes {
-  /**
-   * The entry of each hash of the model that has bytes.
-   */
+  /** The entry of each hash of the model that has bytes. */
   entries: ByteIndexPart
-  /**
-   * The hash of each path of `assets/` that is the file of a value. For an edit, the hash of `state.json`.
-   */
+  /** The hash of each path of `assets/` that is the file of a value. For an edit, the hash of `state.json`. */
   files: ReadonlyMap<string, string>
-  /**
-   * The entries of `asset-files.json` that name a `bytes` value of the model.
-   */
+  /** The path of each byte file whose bytes agree with its hash, and that hash. */
+  byteFiles: ReadonlyMap<string, string>
+  /** The entries of `asset-files.json` that name a `bytes` value of the model. */
   map: AssetFileEntry[]
-  /**
-   * The asset files that changed while no construct ran.
-   */
+  /** The asset files that changed while no construct ran. */
   edits: AssetFileEdit[]
-  /**
-   * The entries whose file does not exist and whose bytes are in the hidden store.
-   */
+  /** The entries whose file does not exist and whose bytes are in the hidden store. */
   restores: AssetFileEntry[]
-  /**
-   * The missing asset files whose bytes are nowhere, and the hashes with no bytes.
-   */
+  /** The missing asset files whose bytes are nowhere, and the hashes with no bytes. */
   problems: Problem[]
-  /**
-   * The files of the hidden store that do not agree with their name.
-   */
+  /** The files of the hidden store that do not agree with their name. */
   warnings: Problem[]
 }
 
 const STATE_FILE = 'state.json'
 const MAP_FILE = 'asset-files.json'
 
-/**
- * A `bytes` value, or an item image, of a component of an entity or an asset.
- */
+/** A `bytes` value, or an item image, of a component of an entity or an asset. */
 type Value = ModelHash
 
 const isValueOf = (value: Value, entry: AssetFileEntry) =>
@@ -76,9 +55,7 @@ const isValueOf = (value: Value, entry: AssetFileEntry) =>
   value.componentId === entry.component &&
   value.fieldId === entry.field
 
-/**
- * Bytes that a file holds.
- */
+/** Bytes that a file holds. */
 interface Source {
   data: Uint8Array
   extension: string
@@ -87,9 +64,7 @@ interface Source {
 interface MissingFile {
   entry: AssetFileEntry
   value: Value
-  /**
-   * The place of the entry in the list of the file.
-   */
+  /** The place of the entry in the list of the file. */
   index: number
 }
 
@@ -201,9 +176,7 @@ export const readModelBytes = async (folder: string, model: Model): Promise<Mode
     }
     return searched
   }
-  /**
-   * Finds the file of a hash, and keeps it as a file of a value.
-   */
+  /** Finds the file of a hash, and keeps it as a file of a value. */
   const findFile = async (hash: string) => {
     const known = [...files].find(([file, held]) => held === hash && !editPaths.has(file))
     const file = known?.[0] ?? (await search()).get(hash)
@@ -226,16 +199,32 @@ export const readModelBytes = async (folder: string, model: Model): Promise<Mode
     }
   }
 
-  // Step 3: the hidden store, for each other hash.
+  // Steps 3a and 3: the byte files, then the hidden store, for each other hash.
   const entries: Record<string, ByteEntry> = {}
+  const byteFiles = new Map<string, string>()
+  const needed = byteFileHashes(model)
+  let listed: ReadonlyMap<string, readonly string[]> | undefined
   for (const { hash } of values) {
     if (Object.hasOwn(entries, hash)) {
       continue
     }
     const found = sources.get(hash)
-    const data = found?.data ?? (await hiddenStore.read(hash))
+    let data = found?.data
+    let extension = found?.extension
+    if (data === undefined && needed.has(hash)) {
+      listed ??= await listByteFiles(folder)
+      const read = await readFirstByteFile(folder, listed.get(hash) ?? [], hash, (problem) => {
+        warnings.push(problem)
+      })
+      if (read !== undefined) {
+        byteFiles.set(read.path, hash)
+        data = read.data
+        extension = path.extname(read.path)
+      }
+    }
+    data ??= await hiddenStore.read(hash)
     if (data !== undefined) {
-      entries[hash] = describeBytes(data, { extension: found?.extension })
+      entries[hash] = describeBytes(data, { extension })
     }
   }
 
@@ -268,7 +257,7 @@ export const readModelBytes = async (folder: string, model: Model): Promise<Mode
         message:
           `${value.list === 'entities' ? 'Entity' : 'Asset'} ${value.ownerId} has the image "${value.hash}" ` +
           `at the index ${value.item} in the component ${value.componentId} for the field "${value.fieldLabel}" ` +
-          `of "${value.typeLabel}", and no asset file and no file of the hidden store holds bytes with that hash`,
+          `of "${value.typeLabel}", and no asset file, no byte file, and no file of the hidden store holds bytes with that hash`,
         path: [
           value.list,
           value.ownerIndex,
@@ -288,11 +277,11 @@ export const readModelBytes = async (folder: string, model: Model): Promise<Mode
       message:
         `${value.list === 'entities' ? 'Entity' : 'Asset'} ${value.ownerId} has the value "${value.hash}" ` +
         `in the component ${value.componentId} for the field "${value.fieldLabel}" of "${value.typeLabel}", ` +
-        'and no asset file and no file of the hidden store holds bytes with that hash',
+        'and no asset file, no byte file, and no file of the hidden store holds bytes with that hash',
       path: [value.list, value.ownerIndex, 'components', value.componentIndex, 'fields', value.fieldId],
       source: STATE_FILE,
     })
   }
 
-  return { entries, files, map, edits, restores, problems, warnings }
+  return { entries, files, byteFiles, map, edits, restores, problems, warnings }
 }
