@@ -2,7 +2,7 @@
 
 ### Requirement: A write loses no save of a person
 
-The storage subsystem SHALL write or remove `state.json` and each definition file, and SHALL write `asset-files.json` and each asset file, only when the file holds the text or the bytes that the storage subsystem last read from or wrote to it. Otherwise it SHALL leave the file, print one line, and read the model folder again, so that the saved version becomes an input.
+The storage subsystem SHALL write or remove `state.json` and each definition file, and SHALL write `asset-files.json` and each asset file, only when the file holds the text or the bytes that the storage subsystem last read from or wrote to it. Otherwise it SHALL leave the file, print one line, and read the model folder again, so that the saved version becomes an input. The storage subsystem SHALL write and remove a byte file with no such check (`wishem/host-nodejs/byte-storage`).
 
 #### Scenario: A save between the plan and the write of state.json
 
@@ -26,8 +26,8 @@ The storage subsystem SHALL write or remove `state.json` and each definition fil
 
 #### Scenario: A byte file
 
-- **WHEN** the storage subsystem writes a byte file (`wishem/host-nodejs/byte-storage`)
-- **THEN** this requirement does not apply
+- **WHEN** the storage subsystem writes or removes a byte file (`wishem/host-nodejs/byte-storage`)
+- **THEN** it does not compare the file with the bytes that it last read from or wrote to it, and it keeps no copy in `.wishem/replaced/`
 
 ### Requirement: The asset files and the hidden store are not model data
 

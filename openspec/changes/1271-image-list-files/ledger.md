@@ -31,3 +31,9 @@ Ruling: Task 1 runs as two sequential implementers (1a: 1.1 to 1.3, code; 1b: 1.
 - STOP (plan fault, for the lead): step 4 of the test guide and the scenario "A clone keeps the bytes of an SVG" use `core.autocrlf=true` on add and on clone. For an all-CRLF SVG the clone has the same bytes also with no `bytes/.gitattributes`, so the step cannot fail for that rule. The host-nodejs test also checks the blob that git stores.
 - Next: Task 2, then Task 3 (after the ruling on the stop).
 - After Task 1: `test:ui` of `@thrashplay/wishem` pass (93 pass, 2 skipped). Head of Task 1 code: 51097306.
+
+# Apply 3
+
+- Ruling: R1 (lead). The clone of the SVG test uses `core.autocrlf=false`; the add keeps `true`. Spec, design, and 3.1 are changed. The host-nodejs test gets a Task 1 fixer.
+- Ruling: R2 (lead). "A write loses no save of a person" names the byte files: no check, no copy in `.wishem/replaced/`.
+- Ruling: R3 (lead). Task 2 corrects the README failure list and `nodejs/wishem/CLAUDE.md`. The lead has the follow-up issue of the asset file removal test.

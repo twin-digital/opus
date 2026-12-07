@@ -106,7 +106,7 @@ When the write job makes `bytes/` or finds it, and `bytes/.gitattributes` does n
 
 #### Scenario: A clone keeps the bytes of an SVG
 
-- **WHEN** an item image is an SVG whose bytes have `\r\n` line ends, a person commits the project with `core.autocrlf=true`, and clones it
+- **WHEN** an item image is an SVG whose bytes have `\r\n` line ends, a person commits the project with `core.autocrlf=true`, and a second person clones it with `core.autocrlf=false`
 - **THEN** the byte file of the clone has the same bytes as the byte file of the project
 
 #### Scenario: A model with no needed hash
