@@ -8,7 +8,9 @@ import { FETCH_MS, WAIT_MS, until, within } from './bytes-support.js'
 // `fixtures/write-tools/write.json` after its start. The rewind also undoes the run of the product, so the test runs it again.
 // The expected time of a wait is less than 1 second. Each wait has its own limit of WAIT_MS (10 seconds) or FETCH_MS (5 seconds).
 // The test has 3 waits of the link and the route (25 seconds) and 8 waits of the page (80 seconds), so the limit of the test is 150 seconds.
-test.setTimeout(150_000)
+// The panel Run needs the link to the hub, and the wait for it has the limit READY_MS (40 seconds, expected under 2 seconds), so the limit of the test is 190 seconds.
+test.setTimeout(190_000)
+const READY_MS = 40_000
 
 const BASE = 'http://127.0.0.1:4197'
 const LINK = 'ws://127.0.0.1:4197/link'
@@ -68,6 +70,7 @@ test('steps 1 and 4: the page shows Total after the writes, and the first text a
   try {
     // Step 1: the view `Count` of the wish.
     await page.goto('/', { timeout: WAIT_MS })
+    await expect(control(page, 'Run')).toBeVisible({ timeout: READY_MS })
     await runAndPause(page)
     await expect(stage).toContainText(/Total \d/, { timeout: WAIT_MS })
 

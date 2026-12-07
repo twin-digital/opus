@@ -306,6 +306,19 @@ export const alive = (pid: number) => {
   }
 }
 
+/** The limit of the wait for the end of a process that the test killed. The expected time is less than 1 second. */
+const KILLED_GONE_MS = 20000
+
+/**
+ * Waits until the process is gone. The test gets no exit event of a process that is not its child, so the wait polls.
+ * It fails after `ms` when the process stays.
+ */
+export const untilGone = async (pid: number, ms = KILLED_GONE_MS) => {
+  if (!(await waitGone(() => !alive(pid), ms))) {
+    throw new Error(`the process ${String(pid)} stays`)
+  }
+}
+
 /** True when a process of the process group exists. */
 export const groupAlive = (pgid: number) => {
   try {

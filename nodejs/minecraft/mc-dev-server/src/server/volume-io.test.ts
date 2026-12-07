@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { createFakeServer } from '../docker/fake-server.test.helpers.js'
+import { createFakeServer, untilWorldLoaded } from '../docker/fake-server.test.helpers.js'
 import { StopTimeoutError, stopServer } from './console.js'
 import { readWorldsRecord, seedsOf, withWorld, writeWorldsRecord } from './seed-record.js'
 import { readRunningServer } from './state.js'
@@ -8,7 +8,7 @@ import { readRunningServer } from './state.js'
 const standing = async (): Promise<ReturnType<typeof createFakeServer>> => {
   const server = createFakeServer({ image: 'itzg/minecraft-bedrock-server:latest', port: 19140, level: 'dev' })
   await server.up()
-  await new Promise((resolve) => setTimeout(resolve, 20))
+  await untilWorldLoaded(server)
   return server
 }
 

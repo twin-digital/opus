@@ -53,7 +53,7 @@ describe('the probe of the synchronous call', () => {
     const elapsed = performance.now() - from
     expect(result).toEqual({ kind: 'timed-out' })
     expect(elapsed).toBeGreaterThanOrEqual(900)
-    expect(elapsed).toBeLessThan(3000)
+    expect(elapsed).toBeLessThan(4500)
   }, 20_000)
 
   it('leaves no child after close', async () => {

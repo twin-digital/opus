@@ -514,6 +514,25 @@ const isPortInUse = (error: unknown) =>
   error instanceof Error &&
   ((error as { code?: string }).code === 'EADDRINUSE' || error.message.includes('already in use'))
 
+const FREE_PORT_TRIES = 5
+
+/**
+ * Starts the listen of the page server. With port 0, Vite probes a free port and binds it in a second step, so another
+ * process can take the port between the steps. In that case the listen tries again with a new probe.
+ */
+const listenOnFreePort = async (server: ViteDevServer, port: number): Promise<void> => {
+  for (let attempt = 1; ; attempt++) {
+    try {
+      await server.listen()
+      return
+    } catch (error) {
+      if (port !== 0 || !isPortInUse(error) || attempt >= FREE_PORT_TRIES) {
+        throw error
+      }
+    }
+  }
+}
+
 interface KeeperOptions {
   hub: Hub
   server: ViteDevServer
@@ -1103,7 +1122,7 @@ export const startWorkbench = async (options: WorkbenchOptions = {}): Promise<Wo
       }),
     )
     await holdForTest(log)
-    await server.listen()
+    await listenOnFreePort(server, port)
     links = passProductLinks(server, manager)
   } catch (error) {
     // Each part closes. The start error below is the one to report.

@@ -188,7 +188,7 @@ A handler SHALL return an object of props or `undefined`. Each name SHALL be a n
 #### Scenario: A name that is not in the map
 
 - **WHEN** the handler of `Color` returns `{ colour: '#b91c1c' }`
-- **THEN** the handler fails with the message `The handler returned the prop "colour", which the prop map of Color.script.json does not hold.`
+- **THEN** the handler fails with the message `The prop "colour" is not in the prop map.`
 
 #### Scenario: A name that only Object.prototype holds
 

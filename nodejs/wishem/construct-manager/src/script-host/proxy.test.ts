@@ -238,6 +238,7 @@ describe('the proxy of the update subsystem', () => {
           digest: '',
           timeLimit: 120,
           seq: 1,
+          path: [C1],
         },
       ],
     }
@@ -293,7 +294,7 @@ describe('the proxy of the update subsystem', () => {
     const part = proxy.update.apply(initial, result, context({ store: model }))
     const message = 'The workbench script process ended with the signal SIGKILL.'
     expect(part.fault).toMatchObject({ event: 'tasks/result', message })
-    expect(part.taskResult).toEqual({ seq: 1, component: C1, error: message })
+    expect(part.taskResult).toEqual({ seq: 1, component: C1, error: message, cycle: null })
     expect(part.writes).toEqual([])
   })
 

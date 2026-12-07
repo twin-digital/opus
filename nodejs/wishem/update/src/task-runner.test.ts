@@ -216,6 +216,15 @@ describe('the task runner', () => {
     expect(o.tasks()[C1]).toMatchObject({ status: 'failed', error: 'The executor broke.' })
   })
 
+  it('sends the path of the entry in the result of an error outcome', async () => {
+    const o = open()
+    await o.input.submit({ type: UPDATE_START })
+    await o.send()
+    await o.calls[0].end({ error: 'The service answered 500.' })
+    const sent = o.hub.record().find((recorded) => recorded.type === 'tasks/result')
+    expect(sent?.payload).toMatchObject({ component: C1, path: [C1], error: 'The service answered 500.' })
+  })
+
   it('runs a task on start one time, with the runner attached before update/start, and sends no interrupt', async () => {
     const o = open({ startTask: true })
     await o.input.submit({ type: UPDATE_START })
@@ -239,6 +248,36 @@ describe('the task runner', () => {
     expect(o.lines.slice(2)).toEqual([
       `the task generate of ${C1} started`,
       `the task generate of ${C1} failed: The service answered 500.`,
+    ])
+  })
+
+  it('prints one ended line for an outcome that the hub applies, and no other line after it', async () => {
+    const o = open()
+    await o.input.submit({ type: UPDATE_START })
+    await o.send()
+    await o.calls[0].end({ result: { image: H2 } })
+    expect(o.lines).toEqual([`the task generate of ${C1} started`, `the task generate of ${C1} ended`])
+  })
+
+  it('prints one failed line for a hash that the byte index does not hold, and no ended line', async () => {
+    const o = open()
+    await o.input.submit({ type: UPDATE_START })
+    await o.send()
+    await o.calls[0].end({ result: { image: H3 } })
+    const entry = o.tasks()[C1]
+    expect(entry.status).toBe('failed')
+    expect(entry.error).toContain(H3)
+    expect(o.lines).toEqual([`the task generate of ${C1} started`, `the task generate of ${C1} failed: ${entry.error}`])
+  })
+
+  it('prints one failed line for a prop that is not in the prop map, and no ended line', async () => {
+    const o = open()
+    await o.input.submit({ type: UPDATE_START })
+    await o.send()
+    await o.calls[0].end({ result: { colour: 'red' } })
+    expect(o.lines).toEqual([
+      `the task generate of ${C1} started`,
+      `the task generate of ${C1} failed: The prop "colour" is not in the prop map.`,
     ])
   })
 
@@ -407,5 +446,93 @@ describe('the task runner', () => {
     await o.calls[0].end({ result: { image: H2 } })
     expect(o.types()).not.toContain('tasks/result')
     expect(o.image()).toBe(H1)
+  })
+})
+
+const STAGE = 'ct_44444444-4444-4444-8444-444444444444'
+const S_ROUND = 'fld_44444444-4444-4444-8444-444444444441'
+const S_SEEN = 'fld_44444444-4444-4444-8444-444444444442'
+const S_NEXT = 'fld_44444444-4444-4444-8444-444444444443'
+const SA = 'c_aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa'
+const SB = 'c_bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb'
+const SC = 'c_cccccccc-cccc-4ccc-8ccc-cccccccccccc'
+
+const stageModel = (): Model => {
+  const stage = (id: string, next?: string) => ({
+    id,
+    type: STAGE,
+    enabled: true,
+    fields: { [S_ROUND]: 0, [S_SEEN]: 0, ...(next === undefined ? {} : { [S_NEXT]: next }) },
+  })
+  return {
+    assets: [],
+    definitions: [
+      {
+        id: STAGE,
+        label: 'Stage',
+        fields: [
+          { id: S_ROUND, label: 'round', type: 'number' },
+          { id: S_SEEN, label: 'seen', type: 'number' },
+          { id: S_NEXT, label: 'next', type: 'component', requires: [{ name: 'round', type: 'number' }] },
+        ],
+      },
+    ],
+    entities: [
+      { id: 'e_aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', enabled: true, components: [stage(SA, SB)] },
+      { id: 'e_bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb', enabled: true, components: [stage(SB, SC)] },
+      { id: 'e_cccccccc-cccc-4ccc-8ccc-cccccccccccc', enabled: true, components: [stage(SC)] },
+    ],
+  }
+}
+
+describe('the path of a task result', () => {
+  it('holds the path of the entry in each result of a chain of three', async () => {
+    const outcomes: Record<string, TaskOutcome> = {
+      [SA]: { result: { through: { next: { round: 1 } } } },
+      [SB]: { result: { seen: 1, through: { next: { round: 2 } } } },
+      [SC]: { result: { seen: 2 } },
+    }
+    const execute: TaskExecutor = (request) => Promise.resolve(outcomes[request.component])
+    const scripts: LoadedScript[] = [
+      {
+        name: 'Stage',
+        componentType: STAGE,
+        props: { round: S_ROUND, seen: S_SEEN, next: S_NEXT },
+        handlers: {
+          generate: asTask(() => Promise.resolve(undefined)),
+          changed: asTask(() => Promise.resolve(undefined)),
+        },
+      },
+    ]
+    const [update, wrapped] = createUpdate({
+      store: createStore({ model: stageModel() }),
+      library: createScriptLibrary({ scripts, digests: {}, digest: 'd1' }),
+    })
+    const hub = createHub({
+      subsystems: [createTime(), update, wrapped, createTasks({ inputs: update.inputs })],
+      checkpointInterval: 1000,
+    })
+    const runner = attachTaskRunner(hub, { execute })
+    const input = hub.attach({ id: 'input', kind: 'input' })
+    hub.start()
+    const finished = new Promise<void>((resolve) => {
+      const probe = hub.attach({ id: 'chain-probe', kind: 'output' })
+      const stop = probe.subscribe(() => {
+        if ((hub.read()[TASKS_ID] as TasksPart)[SC].status === 'idle') {
+          stop()
+          resolve()
+        }
+      })
+    })
+    await input.submit({ type: UPDATE_START })
+    await input.submit({ type: UPDATE_SEND, payload: { component: SA, name: 'generate' } })
+    await finished
+    const results = hub.record().filter((recorded) => recorded.type === 'tasks/result')
+    expect(results.map((recorded) => (recorded.payload as { path: string[] }).path)).toEqual([
+      [SA],
+      [SA, SB],
+      [SA, SB, SC],
+    ])
+    runner.close()
   })
 })

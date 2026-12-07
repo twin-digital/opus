@@ -726,6 +726,33 @@ describe('repairModelFolder', () => {
     expect(fs.readFileSync(path.join(model, '.wishem', 'replaced', stamp, 'model', 'state.json'), 'utf8')).toBe(S)
   })
 
+  it('puts back an asset file when a crash left only the moved file', async () => {
+    const assets = path.join(model, 'assets')
+    fs.mkdirSync(assets)
+    fs.writeFileSync(path.join(assets, '.ring.png.1a2b3c4d.wishem-old'), S)
+    await repair()
+    expect(fs.readFileSync(path.join(assets, 'ring.png'), 'utf8')).toBe(S)
+    expect(fs.readdirSync(assets)).toEqual(['ring.png'])
+  })
+
+  it('keeps a moved asset file in the replaced folder when the asset file is a different file', async () => {
+    const assets = path.join(model, 'assets')
+    fs.mkdirSync(assets)
+    fs.writeFileSync(path.join(assets, '.ring.png.1a2b3c4d.wishem-old'), S)
+    fs.writeFileSync(path.join(assets, 'ring.png'), T3)
+    await repair()
+    expect(fs.readFileSync(path.join(assets, 'ring.png'), 'utf8')).toBe(T3)
+    const [stamp] = fs.readdirSync(path.join(model, '.wishem', 'replaced'))
+    expect(fs.readFileSync(path.join(model, '.wishem', 'replaced', stamp, 'assets', 'ring.png'), 'utf8')).toBe(S)
+  })
+
+  it('puts back asset-files.json when a crash left only the moved file', async () => {
+    fs.writeFileSync(path.join(model, '.asset-files.json.1a2b3c4d.wishem-old'), S)
+    await repair()
+    expect(fs.readFileSync(path.join(model, 'asset-files.json'), 'utf8')).toBe(S)
+    expect(fs.readdirSync(model).sort()).toEqual(['asset-files.json', 'definitions'])
+  })
+
   it('does nothing when the folders have no moved file', async () => {
     fs.writeFileSync(path.join(model, 'state.json'), S)
     await repair()

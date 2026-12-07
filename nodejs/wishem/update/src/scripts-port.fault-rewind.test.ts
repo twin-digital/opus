@@ -101,6 +101,47 @@ describe('a rewind to a held fault of a tick in the turn of the pause', () => {
   })
 })
 
+describe('a rewind to before the fault in the turn of the pause', () => {
+  /** Runs one tick that faults. The input `rewind` to before the tick queues before the pause of the port (the listener of `late` exists before the port). */
+  const run = async (sameTurn: boolean) => {
+    const { hub, controls, broken } = build()
+    const late = hub.attach({ id: 'late', kind: 'input' })
+    let rewound: Promise<unknown> = Promise.resolve()
+    let before = 0
+    const stop = late.subscribe((event) => {
+      if (event.type === 'applied' && event.input.type === 'time/advance') {
+        stop()
+        if (sameTurn) {
+          rewound = late.submit(hubInputs.rewind(before))
+        }
+      }
+    })
+    const port = attachScripts(hub)
+    await controls.submit(timeInputs.setRunning(true))
+    before = hub.seq
+    broken.tick = true
+    await controls.submit(timeInputs.advance(50))
+    if (!sameTurn) {
+      await nextTurn()
+      await controls.submit(hubInputs.rewind(before))
+    }
+    await rewound
+    await nextTurn()
+    await nextTurn()
+    port.close()
+    return hub
+  }
+
+  it('leaves the time running, as one rewind in its own turn does', async () => {
+    const own = await run(false)
+    const same = await run(true)
+    expect(update(own).fault).toBeNull()
+    expect(time(own).running).toBe(true)
+    expect(update(same).fault).toBeNull()
+    expect(time(same)).toEqual(time(own))
+  })
+})
+
 describe('a fault that the hub holds at the attach', () => {
   it('gives no call to the listener of the option', async () => {
     const { hub, controls, broken } = build()

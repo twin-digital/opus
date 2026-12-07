@@ -9,7 +9,7 @@ import {
   HOOK_TIMEOUT_MS,
   RING,
   RING2,
-  alive,
+  untilGone,
   baseOf,
   bytesHeaders,
   bytesOf,
@@ -118,7 +118,7 @@ describe('the bytes guide: the command serves the bytes at the link of play', ()
     command.close()
     expect(await stopped(run)).toBe(0)
     expect(await refuses(newBase)).toBe(true)
-    expect(alive(pid)).toBe(false)
-    expect(alive(newPid)).toBe(false)
+    await untilGone(pid)
+    await untilGone(newPid)
   })
 })
