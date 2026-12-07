@@ -1,4 +1,4 @@
-import { spawnSync } from 'node:child_process'
+import { spawn, spawnSync } from 'node:child_process'
 import {
   chmodSync,
   existsSync,
@@ -121,7 +121,7 @@ describe('tmp guard', () => {
 
   it('fails in strict mode with the list of the entries that the run left', () => {
     process.env.VITEST_TMP_STRICT = '1'
-    const teardown = setupTmpGuard()
+    const teardown = setupTmpGuard(undefined, { settleMs: 0 })
     const folder = guardFolder()
     mkdirSync(path.join(folder, 'b-entry'))
     writeFileSync(path.join(folder, 'a-entry'), 'x')
@@ -130,6 +130,35 @@ describe('tmp guard', () => {
       teardown()
     }).toThrow(/a-entry[\s\S]*b-entry/)
     expect(existsSync(folder)).toBe(false)
+  })
+
+  it('names the newest file of an entry and its age in the strict error', () => {
+    process.env.VITEST_TMP_STRICT = '1'
+    const teardown = setupTmpGuard(undefined, { settleMs: 0 })
+    const entry = path.join(guardFolder(), 'wishem-owner-ABC123')
+    mkdirSync(path.join(entry, 'cache'), { recursive: true })
+    writeFileSync(path.join(entry, 'cache', 'late.json'), '{}')
+
+    expect(() => {
+      teardown()
+    }).toThrow(/wishem-owner-ABC123\n\s+newest: wishem-owner-ABC123\/cache\/late\.json, changed \d+ s ago/)
+  })
+
+  it('does not fail in strict mode for an entry that a removal in progress deletes during the wait', () => {
+    process.env.VITEST_TMP_STRICT = '1'
+    const teardown = setupTmpGuard()
+    const entry = path.join(guardFolder(), 'wishem-slow-removal')
+    mkdirSync(entry)
+    const remover = spawn(
+      process.execPath,
+      ['-e', `setTimeout(() => require('node:fs').rmSync(${JSON.stringify(entry)}, { recursive: true }), 600)`],
+      { stdio: 'ignore', detached: true },
+    )
+    remover.unref()
+
+    expect(() => {
+      teardown()
+    }).not.toThrow()
   })
 
   it('does not report the compile cache of Node.js in strict mode', () => {
@@ -152,7 +181,7 @@ describe('tmp guard', () => {
   })
 
   it('reads the strict mode from the provided project value', () => {
-    const teardown = setupTmpGuard({ config: { provide: { tmpStrict: true } } })
+    const teardown = setupTmpGuard({ config: { provide: { tmpStrict: true } } }, { settleMs: 0 })
     mkdirSync(path.join(guardFolder(), 'leftover'))
 
     expect(() => {
