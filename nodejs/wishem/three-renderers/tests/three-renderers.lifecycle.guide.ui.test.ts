@@ -1,5 +1,7 @@
 import assert from 'node:assert/strict'
-import { readFileSync } from 'node:fs'
+import { mkdtempSync, readFileSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import { test } from 'node:test'
 import { chromium } from '@playwright/test'
 import type { Browser, Page } from '@playwright/test'
@@ -49,6 +51,7 @@ await test('the parts wait for the construct, survive its stop, and end on SIGIN
   let pixiPage: Child | undefined
   let godot: Child | undefined
   let workbench: Child | undefined
+  let workbenchCache: string | undefined
   let browser: Browser | undefined
   let link: RemoteLink | undefined
   let check: RemoteLink | undefined
@@ -170,7 +173,11 @@ await test('the parts wait for the construct, survive its stop, and end on SIGIN
     await colors(BLUE, POLL_MS)
 
     // Step 17: the workbench starts on other ports and changes no picture.
-    workbench = spawnNode(['scripts/start.ts', '--port', '0', '--hub-port', '0', '--no-view-types'], WORKBENCH_DIR)
+    // The workbench has its own Vite cache folder. Its start does not remove `node_modules/.vite/deps` of workbench-app.
+    workbenchCache = mkdtempSync(join(tmpdir(), 'three-renderers-vite-cache-'))
+    workbench = spawnNode(['scripts/start.ts', '--port', '0', '--hub-port', '0', '--no-view-types'], WORKBENCH_DIR, {
+      WISHEM_VITE_CACHE_DIR: workbenchCache,
+    })
     const [, workbenchLink] = await waitForLine(workbench, 'the link of the workbench', /^wishem: link at (ws:\S+)$/)
     assert.notEqual(new URL(workbenchLink).port, String(hubPort), 'the workbench uses its own port')
     const workbenchShots = shotCount()
@@ -199,6 +206,9 @@ await test('the parts wait for the construct, survive its stop, and end on SIGIN
     await browser?.close().catch(() => undefined)
     for (const child of [workbench, second, godot, construct, reactPage, pixiPage]) {
       await stopChild(child)
+    }
+    if (workbenchCache !== undefined) {
+      rmSync(workbenchCache, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 })
     }
   }
 })
