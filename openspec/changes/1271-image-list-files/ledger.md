@@ -30,3 +30,4 @@ Ruling: Task 1 runs as two sequential implementers (1a: 1.1 to 1.3, code; 1b: 1.
 - Deviation: the changeset of Task 1 is two files (one change for each file).
 - STOP (plan fault, for the lead): step 4 of the test guide and the scenario "A clone keeps the bytes of an SVG" use `core.autocrlf=true` on add and on clone. For an all-CRLF SVG the clone has the same bytes also with no `bytes/.gitattributes`, so the step cannot fail for that rule. The host-nodejs test also checks the blob that git stores.
 - Next: Task 2, then Task 3 (after the ruling on the stop).
+- After Task 1: `test:ui` of `@thrashplay/wishem` pass (93 pass, 2 skipped). Head of Task 1 code: 51097306.
