@@ -38,3 +38,5 @@ Ruling: Task 1 runs as two sequential implementers (1a: 1.1 to 1.3, code; 1b: 1.
 - Ruling: R2 (lead). "A write loses no save of a person" names the byte files: no check, no copy in `.wishem/replaced/`.
 - Ruling: R3 (lead). Task 2 corrects the README failure list and `nodejs/wishem/CLAUDE.md`. The lead has the follow-up issue of the asset file removal test.
 - Task 1, R1 step 5: 50551cc6, re-review 0 findings. The `it` fails with no `bytes/.gitattributes`.
+- Task 2: done. 8f63a907, fix 90e7d958. Review 3 Minor, re-review 0. product-build build, typecheck, lint, test pass (Node.js 26; 24 not run). The test of step 7 calls `buildProduct`, not `wishem build`. R3 a and b are in 8f63a907.
+- For the lead (older than this change): the requirement "A product build holds the entries of its hashes" wants `bytes.json` also when no hash has bytes, and the code writes none; `src/build/readme.txt` `bytes/` line; the doc comment of `CheckedBytes.entries`; line 10 of the product-build README leaves out `tasks`.

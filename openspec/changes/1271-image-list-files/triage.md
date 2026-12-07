@@ -11,3 +11,6 @@ T1-M3 | M | a poll and git commands with no limit | fixed | 51097306 uses events
 T1-M4 | M | no test of the listed name as write target | fixed | 51097306 adds the test
 T1-M5 | M | no test that step 3a reads needed hashes only | fixed | 51097306 changes the test
 T1-M6 | M | README write order and 3a text are wrong | fixed | 51097306 corrects the README
+T2-M1 | M | no test of a wrong byte file with a hidden store | fixed | 90e7d958 adds the test
+T2-M2 | M | no test of the order of the three byte sources | rejected | each source is hash checked, so the build output is the same
+T2-M3 | M | build README is wrong for item images | fixed | 90e7d958 corrects the README
