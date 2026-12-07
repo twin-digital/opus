@@ -63,9 +63,16 @@ export const PERMITTED_PACKAGES: Record<CodeKind, readonly string[]> = {
   view: ['react', 'react/jsx-runtime', 'react-dom', '@thrashplay/wishem-renderer-react'],
 }
 
+/** The libs of the APIs that Node.js 24 and 26 have. A script runs on both. */
+const SCRIPT_LIBS = ['es2025', 'esnext.array', 'esnext.disposable', 'esnext.error', 'esnext.sharedmemory'].map(
+  (name) => `lib.${name}.d.ts`,
+)
+
+const VIEW_LIBS = ['lib.esnext.d.ts', 'lib.dom.d.ts', 'lib.dom.iterable.d.ts']
+
 export const compilerOptions = (kind: CodeKind): ts.CompilerOptions => ({
   target: ts.ScriptTarget.ESNext,
-  lib: ['lib.esnext.d.ts', ...(kind === 'view' ? ['lib.dom.d.ts', 'lib.dom.iterable.d.ts'] : [])],
+  lib: kind === 'script' ? SCRIPT_LIBS : VIEW_LIBS,
   module: ts.ModuleKind.Preserve,
   moduleResolution: ts.ModuleResolutionKind.Bundler,
   strict: true,
