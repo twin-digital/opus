@@ -12,6 +12,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { Page, type PageProps } from './Page.js'
 import { collectAppViews } from './views.js'
 import { cid, comp } from './test/components.js'
+import { stubSecrets } from './test/fake-secrets.js'
+import { flush } from './test/secrets-dom.js'
 import { colorFault, fakeStagePort, updatePart } from './test/stage.js'
 
 const modelFolder = resolve(import.meta.dirname, '../../workbench/model')
@@ -39,6 +41,7 @@ describe('Page', () => {
   let root: Root
 
   beforeEach(() => {
+    stubSecrets({ 'fake-image': 'fake-key-5f2c' })
     ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
     container = document.createElement('div')
     document.body.append(container)
@@ -46,6 +49,7 @@ describe('Page', () => {
   })
 
   afterEach(() => {
+    vi.unstubAllGlobals()
     act(() => {
       root.unmount()
     })
@@ -522,6 +526,51 @@ describe('Page', () => {
         await new Promise((done) => setTimeout(done, 0))
       })
       expect(hub.record().map((entry) => entry.type)).toContain('packages/install')
+    })
+  })
+
+  describe('with the panel Settings', () => {
+    const settingsHub = (withRun: boolean): Hub => {
+      const hub = createHub({
+        subsystems: [
+          createStore({ model: { definitions: [definition], entities: state.entities } }),
+          createStore({ id: 'product', model: { definitions: [], entities: [] } }),
+          createPackages({
+            files: { 'workbench/package.json': null, 'product/package.json': null, 'pnpm-lock.yaml': null },
+            install: { status: 'installed' },
+            installed: { workbench: {}, product: {} },
+          }),
+          ...(withRun ? [createConstructList()] : []),
+        ],
+      })
+      hub.start()
+      return hub
+    }
+    const headings = () => Array.from(container.querySelectorAll('main h2')).map((h) => h.textContent)
+
+    it('shows the panel Settings after the panel Packages in the main element', async () => {
+      draw({ port: settingsHub(false).attach({ id: 'screen', kind: 'output' }), input: undefined, views })
+      await flush()
+      const names = headings()
+      expect(names.indexOf('Settings')).toBeGreaterThan(names.indexOf('Packages'))
+      expect(names).toContain('Settings')
+      expect(container.querySelector('main')?.textContent).toContain('fake-image')
+    })
+
+    it('shows the panel in the column of the product panel when the page has a run area', async () => {
+      draw({ port: settingsHub(true).attach({ id: 'screen', kind: 'output' }), input: undefined, views })
+      await flush()
+      const aside = container.querySelector('aside[aria-label="Run"]')
+      const panel = Array.from(container.querySelectorAll('main h2')).find((h) => h.textContent === 'Settings')
+      expect(panel).toBeDefined()
+      expect(aside?.contains(panel ?? null)).toBe(false)
+      expect(headings().indexOf('Settings')).toBeGreaterThan(headings().indexOf('Packages'))
+    })
+
+    it('shows the panel with no part packages', async () => {
+      draw({ port: basePort(), input: undefined, views })
+      await flush()
+      expect(headings()).toContain('Settings')
     })
   })
 

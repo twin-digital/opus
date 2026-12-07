@@ -5,10 +5,12 @@ describe('the root entry', () => {
   it('gives the values of the contract of a script', () => {
     expect(Object.keys(api).sort()).toEqual(
       [
+        'MAX_SECRETS',
         'SCRIPT_EVENTS',
         'SCRIPT_RESERVED_PROP_NAMES',
         'SEND_INPUT',
         'STORED_WISH_LIMIT',
+        'TASK_MARK',
         'ScriptError',
         'changedScripts',
         'checkScripts',
@@ -17,10 +19,16 @@ describe('the root entry', () => {
         'createRandom',
         'errorText',
         'isCustomEventName',
+        'isTask',
         'packageImports',
         'packageNameOf',
         'parseScriptSidecar',
+        'parseSecretNames',
         'parseStoredWish',
+        'task',
+        'taskNames',
+        'taskOptions',
+        'taskWarnings',
         'wishCodeMark',
       ].sort(),
     )

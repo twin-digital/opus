@@ -105,7 +105,7 @@ describe('run.mjs of a real build', () => {
     ])
     expect(started.output()).not.toContain('wishem: page at')
     const link = await connect(linkOf(started.output()) ?? '')
-    expect(Object.keys(link.ports.viewer.read()).sort()).toEqual(['store', 'time', 'update'])
+    expect(Object.keys(link.ports.viewer.read()).sort()).toEqual(['store', 'tasks', 'time', 'update'])
     await until(
       () => Number(fieldOf(link.ports.viewer.read().store, COUNT_FIELD)) > 0,
       () => JSON.stringify(link.ports.viewer.read().store),
@@ -147,7 +147,7 @@ describe('run.mjs of a real build', () => {
       () => !(link.ports.viewer.read().time as { running: boolean }).running,
       () => JSON.stringify(link.ports.viewer.read().time),
     )
-    expect(Object.keys(link.ports.viewer.read()).sort()).toEqual(['store', 'time', 'update'])
+    expect(Object.keys(link.ports.viewer.read()).sort()).toEqual(['store', 'tasks', 'time', 'update'])
     started.signalGroup('SIGINT')
     expect(await started.exit).toBe(0)
   })

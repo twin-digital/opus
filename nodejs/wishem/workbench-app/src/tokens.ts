@@ -8,7 +8,7 @@ export interface TokenGroup {
 }
 
 /**
- * The names and the groups of the design tokens. The values are in `styles/tokens.css`.
+ * The names and the groups of the design tokens. The values are in `tokens.css` of `@thrashplay/wishem-ui`.
  * A test keeps the names here and the custom properties of that file the same.
  */
 export const tokenGroups: readonly TokenGroup[] = [

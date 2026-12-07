@@ -1,8 +1,6 @@
 import type { ReactNode } from 'react'
-import { Badge } from './Badge.js'
+import { Badge, Thumbnail, ZeroState } from '@thrashplay/wishem-ui'
 import type { AssetItem } from './assets.js'
-import { Thumbnail } from './Thumbnail.js'
-import { ZeroState } from './ZeroState.js'
 
 export interface AssetListProps {
   items: readonly AssetItem[]

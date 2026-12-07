@@ -2,9 +2,20 @@
 import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { CODE_LIMITS } from '@thrashplay/wishem-core'
-import { logRefusedViewFiles, productViewPairs, viewFilesPlugin } from '../scripts/view-files.js'
+import { logRefusedViewFiles, productViewPairs, viewFilesPlugin, workbenchViewList } from '../scripts/view-files.js'
+
+const listing = vi.hoisted(() => ({ reverseFor: undefined as string | undefined }))
+
+vi.mock('node:fs', async (importActual) => {
+  const actual = await importActual<typeof import('node:fs')>()
+  const readdirSync = (path: string, options?: BufferEncoding) => {
+    const names = actual.readdirSync(path, options)
+    return path === listing.reverseFor ? names.reverse() : names
+  }
+  return { ...actual, readdirSync }
+})
 
 describe('the view files that the code part does not hold', () => {
   let folder = ''
@@ -38,6 +49,7 @@ describe('the view files that the code part does not hold', () => {
   })
 
   afterEach(() => {
+    listing.reverseFor = undefined
     rmSync(folder, { recursive: true, force: true })
   })
 
@@ -67,5 +79,63 @@ describe('the view files that the code part does not hold', () => {
   it('leaves a refused file out of the pairs of the product views', async () => {
     const pairs = await productViewPairs(productViews)
     expect(pairs.map((pair) => pair.view)).toEqual([`/@fs${join(productViews, 'Ok.tsx')}`])
+  })
+
+  describe('the list of the workbench views', () => {
+    let list = ''
+
+    beforeEach(() => {
+      list = join(folder, 'list')
+      mkdirSync(list)
+    })
+
+    it('gives one entry for a pair of a sidecar and a view file', async () => {
+      writeFileSync(join(list, 'Note.view.json'), '{}')
+      writeFileSync(join(list, 'Note.tsx'), 'export default 1\n')
+      expect(await workbenchViewList(list)).toEqual([
+        { sidecar: `/@fs${join(list, 'Note.view.json')}`, view: `/@fs${join(list, 'Note.tsx')}` },
+      ])
+    })
+
+    it('gives a null view and a reason that names the file for a sidecar with no view file', async () => {
+      writeFileSync(join(list, 'Lamp.view.json'), '{}')
+      expect(await workbenchViewList(list)).toEqual([
+        { sidecar: `/@fs${join(list, 'Lamp.view.json')}`, view: null, problem: 'Lamp.tsx does not exist.' },
+      ])
+    })
+
+    it('gives a null view and the reason for a refused view file', async () => {
+      writeFileSync(join(list, 'Big.view.json'), '{}')
+      writeFileSync(join(list, 'Big.tsx'), 'a'.repeat(CODE_LIMITS.fileBytes + 1))
+      const [entry] = await workbenchViewList(list)
+      expect(entry.view).toBeNull()
+      expect(entry.problem).toContain('more than 262144 bytes')
+    })
+
+    it('gives no entry for a refused sidecar', async () => {
+      symlinkSync(join(folder, 'real.view.json'), join(list, 'Leak.view.json'))
+      writeFileSync(join(list, 'Leak.tsx'), 'export default 1\n')
+      expect(await workbenchViewList(list)).toEqual([])
+    })
+
+    it('gives no entry for a file that is not a view code file', async () => {
+      writeFileSync(join(list, 'notes.txt'), 'x')
+      writeFileSync(join(list, 'Note.tsx'), 'export default 1\n')
+      writeFileSync(join(list, 'Note.test.tsx'), 'x')
+      expect(await workbenchViewList(list)).toEqual([])
+    })
+
+    it('orders the entries by name', async () => {
+      for (const name of ['Alpha', 'Mid', 'Zed']) {
+        writeFileSync(join(list, `${name}.view.json`), '{}')
+        writeFileSync(join(list, `${name}.tsx`), 'export default 1\n')
+      }
+      listing.reverseFor = list
+      const entries = await workbenchViewList(list)
+      listing.reverseFor = undefined
+      expect(entries.map((entry) => entry.sidecar)).toEqual(
+        ['Alpha', 'Mid', 'Zed'].map((name) => `/@fs${join(list, `${name}.view.json`)}`),
+      )
+    })
   })
 })

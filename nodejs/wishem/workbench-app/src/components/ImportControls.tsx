@@ -1,5 +1,5 @@
 import { useRef } from 'react'
-import { Button } from './Button.js'
+import { Button } from '@thrashplay/wishem-ui'
 
 export interface ImportResult {
   id: number

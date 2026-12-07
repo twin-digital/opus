@@ -441,6 +441,20 @@ The part `update` holds the version of the code of the scripts and the digest of
 
 The scripts `Count` and `Color` of the sample product are its first scripts. The changes are [#617](https://github.com/twin-digital/opus/issues/617) and [#843](https://github.com/twin-digital/opus/issues/843). The declaration of a behavior in the model, the prompt, the history, and the replacement of code while the product runs belong to the behavior feature ([#481](https://github.com/twin-digital/opus/issues/481)).
 
+### Tasks (**Proposed**)
+
+A task is a handler that `task()` marks. A script uses a task for work that takes time or needs the network, for example a call to an image service. The update subsystem does not call a task handler. It puts a mark in the part `update`. The subsystem `tasks` then sets the status of the component to `working`. A task runner starts the task and sends the result as an input. Because the result is an input, the record shows each task, and a rewind or a replay never runs a task again. A task that has no runner at the start becomes `interrupted`.
+
+One task runs for each component at a time. A second `update/send` for a working component is refused.
+
+A task runs only in a task process. A process that holds the hub or a link never runs task code. The task process is a child process with the permission model of Node.js and `--allow-net`. It serves no link and has no connection to the hub. It reads the scripts folder and sends its results, its progress, and its bytes to its parent. Each parent passes them on to the hub of its place. The workbench script process has no network and runs no task. The workbench process starts the task process of the workbench scripts and of each product construct. The product process of a build starts the task process of the build. The container diagram in `docs/architecture/README.md` shows them.
+
+Decision on the time limit (question 1): the default time limit of a task is 120 seconds. A script sets another limit with `task(handler, { timeLimit })`, an integer from 1 to 3600 seconds. The mark holds the limit. A change of the code changes only later tasks. When a task does not end in time, the runner ends it with an error and no writes.
+
+Decision on the progress (question 3): a task can report progress with a short message. Each message is the input `tasks/progress`, so the record holds it and a replay shows the same status. The runner sends the first message at once, and then at most one message in each second for each task. A new message replaces a message that waits. The runner cuts a message to 200 characters. The runner sends no message after the task ends.
+
+A task puts bytes with `bytes.put(data, mediaType)`. The data is at most 32 MiB. The put resolves after the byte index of the construct holds the entry, so the result can refer to the hash.
+
 ### Decision: interpolation in a renderer (**Agreed**)
 
 The direction is interpolation in a renderer. A renderer keeps the state of the last two ticks. At each frame of its own, it draws a value between them from its own real time. A user sees smooth motion at each frame rate, one tick late.
@@ -461,6 +475,10 @@ These items are **Proposed**:
 - The storage subsystem also keeps the bytes of the assets: the asset files in `assets/`, the map `asset-files.json`, and the hidden store `.wishem/blobs/`. A save of an asset file in an image editor is a new version of the asset.
 - The live state is the joined state of a product construct. The store of that construct starts from the authored model that the workbench gives to the construct.
 - The live state is in memory. Its durable form is a checkpoint and the record.
+
+### Secrets
+
+The **secret store** is one file of the user, outside each project. It holds the values of the secrets that scripts need. A script declares the names of its secrets in its sidecar. The store is not part of the model: no input, record, joined state, or file of a project holds a value. The workbench process serves only the names to the page, and the page sets and removes a value through routes of the workbench process.
 
 ## Processes and links
 

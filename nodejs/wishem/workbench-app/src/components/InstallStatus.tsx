@@ -1,8 +1,5 @@
 import type { InstallState, PackageRef } from '@thrashplay/wishem-core'
-import { Badge } from './Badge.js'
-import { Button } from './Button.js'
-import { Callout } from './Callout.js'
-import { Spinner } from './Spinner.js'
+import { Badge, Button, Callout, Spinner } from '@thrashplay/wishem-ui'
 
 export interface InstallBadgeProps {
   install: InstallState

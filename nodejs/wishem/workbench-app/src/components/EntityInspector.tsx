@@ -1,9 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import type { ComponentTypeDefinition, FieldValue, Id } from '@thrashplay/wishem-core'
-import { Button } from './Button.js'
+import { Button, Callout, Checkbox, ZeroState } from '@thrashplay/wishem-ui'
 import type { AssetOption } from './asset-list-field.js'
-import { Callout } from './Callout.js'
-import { Checkbox } from './Checkbox.js'
 import { shortId } from './entity-name.js'
 import {
   FieldRow,
@@ -13,7 +11,6 @@ import {
   type ReferenceOption,
   type ReferenceState,
 } from './FieldRow.js'
-import { ZeroState } from './ZeroState.js'
 
 export interface InspectedComponent {
   /** The ID of the component. */

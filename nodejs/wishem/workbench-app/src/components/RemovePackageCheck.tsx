@@ -1,6 +1,5 @@
 import type { PackageSide } from '@thrashplay/wishem-core'
-import { Button } from './Button.js'
-import { Callout } from './Callout.js'
+import { Button, Callout } from '@thrashplay/wishem-ui'
 
 export interface RemovePackageCheckProps {
   name: string

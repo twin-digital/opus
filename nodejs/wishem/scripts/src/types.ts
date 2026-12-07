@@ -1,4 +1,5 @@
 import type { ByteEntry, Id, ImageItem, PropMap } from '@thrashplay/wishem-core'
+import type { Task } from './task.js'
 
 export const SCRIPT_EVENTS = ['time/advance', 'start', 'enable', 'disable', 'changed', 'reload'] as const
 export type ScriptEventType = (typeof SCRIPT_EVENTS)[number]
@@ -89,17 +90,24 @@ export type Handler<P, E extends ScriptEvent | CustomEvent = ScriptEvent, R exte
 
 /** The handlers of a script. `Custom` lists the custom names. `R` types the references. */
 export type Script<P = Record<string, PropValue>, Custom extends string = never, R extends object = ScriptRefs> = {
-  readonly 'time/advance'?: Handler<P, Extract<ScriptEvent, { type: 'time/advance' }>, R>
-  readonly start?: Handler<P, { readonly type: 'start' }, R>
-  readonly enable?: Handler<P, { readonly type: 'enable' }, R>
-  readonly disable?: Handler<P, { readonly type: 'disable' }, R>
-  readonly changed?: Handler<P, Extract<ScriptEvent, { type: 'changed' }>, R>
-  readonly reload?: Handler<P, { readonly type: 'reload' }, R>
-} & { readonly [Name in Custom]?: Handler<P, CustomEvent<Name>, R> }
+  readonly 'time/advance'?:
+    | Handler<P, Extract<ScriptEvent, { type: 'time/advance' }>, R>
+    | Task<P, Extract<ScriptEvent, { type: 'time/advance' }>, R>
+  readonly start?: Handler<P, { readonly type: 'start' }, R> | Task<P, { readonly type: 'start' }, R>
+  readonly enable?: Handler<P, { readonly type: 'enable' }, R> | Task<P, { readonly type: 'enable' }, R>
+  readonly disable?: Handler<P, { readonly type: 'disable' }, R> | Task<P, { readonly type: 'disable' }, R>
+  readonly changed?:
+    Handler<P, Extract<ScriptEvent, { type: 'changed' }>, R> | Task<P, Extract<ScriptEvent, { type: 'changed' }>, R>
+  readonly reload?: Handler<P, { readonly type: 'reload' }, R> | Task<P, { readonly type: 'reload' }, R>
+} & {
+  readonly [Name in Custom]?: Handler<P, CustomEvent<Name>, R> | Task<P, CustomEvent<Name>, R>
+}
 
 export interface ScriptSidecar {
   readonly componentType: Id
   readonly props: PropMap
+  /** The names of the declared secrets. No value: none. */
+  readonly secrets?: readonly string[]
 }
 
 /** The object that keys the asynchronous errors of the code of one script and one load. */
@@ -125,6 +133,8 @@ export interface LoadedScript {
   readonly scope?: ScriptScope
   readonly componentType: Id
   readonly props: PropMap
+  /** The names of the declared secrets, in the order of the sidecar. No value: none. */
+  readonly secrets?: readonly string[]
   /** Each own key of the default export whose value is a function. */
   readonly handlers: Readonly<Record<string, Handler<Record<string, PropValue>>>>
 }

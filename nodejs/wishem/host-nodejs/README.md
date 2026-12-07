@@ -31,7 +31,7 @@ await server.close() // stops the hub, closes each link, releases the port
 - The server listens only on `127.0.0.1`. Use port 0 to let the system select a port. There is no default port.
 - The server obeys the rules of [The link](#the-link): the path `/link`, the `Origin` check, and status 404 for each other request.
 - The option `handleRequest(request, response)` gets each HTTP request that does not open a WebSocket. The default answers with status 404 and a JSON error. A WebSocket at a path other than `/link` still gets status 404, and the handler gets no request. When the handler throws or rejects, the server answers status 500 with a JSON error, or ends the response if the handler sent the headers. The link keeps running.
-- The option `refusedInputs` lists input types that a client of the link cannot send. A `submit` with such a type gets the rejection `not-permitted`, and the hub gets no input.
+- The option `refusedInputs` adds input types to the list that a client of the link cannot send. The list always holds `tasks/result`, `tasks/progress`, and `tasks/interrupt`, which only the task runner in the process of the hub sends. `tasks/stop` stays permitted. A `submit` with such a type gets the rejection `not-permitted`, and the hub gets no input.
 - `serveHub` does not start the hub. Start it after `serveHub` resolves.
 - If the listen fails (for example, `EADDRINUSE`), `serveHub` rejects with the error and holds no socket.
 - `close()` stops the hub when it runs. It gives the same promise on each call.
@@ -140,6 +140,27 @@ The product folder has the same form as the model folder. The construct mounts i
 - A hand edit of one folder changes only the store of that folder. A change of one store writes only the files of its own folder.
 - The product folder and the model folder must be different folders. A product folder inside the model folder is permitted.
 - Each problem and each warning of a file of the product folder names the absolute path of the file. Each other line about the product starts with `wishem: product: `, for example `wishem: product: the last correct model stays`.
+
+## The secret store
+
+The secret store is one file of the user, outside each project. It holds the values of the secrets by name. The subpath `@thrashplay/wishem-host-nodejs/secret-store` exports `createSecretStore`, `secretStoreFile`, `secretValueProblem`, `SecretStoreError`, and the types `SecretStore` and `SecretStoreOptions`.
+
+```ts
+import { createSecretStore, secretStoreFile } from '@thrashplay/wishem-host-nodejs/secret-store'
+
+const store = createSecretStore({ file: secretStoreFile() })
+await store.set('fake-image', 'fake-key-5f2c')
+await store.names() // ['fake-image']
+await store.get(['fake-image']) // { 'fake-image': 'fake-key-5f2c' }
+await store.remove('fake-image') // true
+```
+
+- `secretStoreFile` gives the file. The value of `WISHEM_SECRETS_FILE` wins when it is not empty, and it must be an absolute path. Else the file is `%APPDATA%\wishem\secrets.json` on Windows (`~/AppData/Roaming` with no `APPDATA`), `$XDG_CONFIG_HOME/wishem/secrets.json` when `XDG_CONFIG_HOME` is an absolute path, and `~/.config/wishem/secrets.json` in each other case.
+- The file is `{ "version": 1, "secrets": { "<name>": "<value>" } }`. A missing file is a store with no secret. A name follows `secretNameProblem` of `@thrashplay/wishem-core`. A value has 8 to 4096 characters, with no character below U+0020 and no U+007F, and the store does not trim it.
+- A change reads the file, changes one entry, writes a temporary file in the same folder, and renames it over the file. The file has the mode 0600 and a new folder has the mode 0700. The changes of one store run one at a time. On Windows the store sets no mode.
+- `get` is the only operation that gives values, and only for the names that the caller gives. `names` gives the names in sorted order.
+- A file that is not correct gives `SecretStoreError` with the text `The secret store <file> is not correct: <reason>.` The error text holds no value and no part of the text of the file.
+- The option `beforeRename` is for tests.
 
 ## The hidden store and the entry of bytes
 

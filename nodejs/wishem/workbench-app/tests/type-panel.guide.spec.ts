@@ -91,8 +91,11 @@ const codeRegion = (page: Page, label: string, path: string) =>
   panel(page, label).getByLabel(`Code of ${path}`, { exact: true })
 
 /** The value cells of the rows `Fields`, `Script`, `Views`, and `Used by`. */
-const rows = (page: Page, label: string) => panel(page, label).locator('dd')
-const scriptRow = (page: Page, label: string) => rows(page, label).nth(1)
+const rowOf = (page: Page, label: string, name: string) =>
+  panel(page, label)
+    .locator('dt', { hasText: new RegExp(`^${name}$`) })
+    .locator('xpath=following-sibling::dd[1]')
+const scriptRow = (page: Page, label: string) => rowOf(page, label, 'Script')
 
 const entityButton = (page: Page, name: RegExp) =>
   page.getByRole('navigation', { name: 'Entities' }).getByRole('button', { name })
@@ -136,10 +139,11 @@ test('steps 1 to 6: the stored wish of Color, a hand edit, and the undo', async 
   await openPanel(page, /Counter, Color/, 'Color')
   const color = panel(page, 'Color')
   await expect(color.getByRole('heading', { name: 'Color' })).toBeVisible()
-  await expect(rows(page, 'Color').nth(0)).toHaveText('color · string')
+  await expect(rowOf(page, 'Color', 'Fields')).toHaveText('color · string')
   await expect(scriptRow(page, 'Color')).toHaveText('scripts/Color.tsFrom wish')
-  await expect(rows(page, 'Color').nth(2)).toHaveText('ClearColor · react')
-  await expect(rows(page, 'Color').nth(3)).toHaveText('1 entity')
+  await expect(rowOf(page, 'Color', 'Secrets')).toHaveText('None')
+  await expect(rowOf(page, 'Color', 'Views')).toHaveText('ClearColor · react')
+  await expect(rowOf(page, 'Color', 'Used by')).toHaveText('1 entity')
   await expect(tab(page, 'Color', 'Wish')).toHaveAttribute('aria-selected', 'true')
   await expect(storedBox(page, 'Color')).toHaveValue(STORED_SAMPLE)
 

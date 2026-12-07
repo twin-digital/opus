@@ -81,6 +81,7 @@ const fakeHost = () => {
     onDown: keep(downs),
     onRefused: keep(refusals),
     scanned,
+    tasks: { execute: () => Promise.resolve({ result: undefined }) },
   } as unknown as ScriptHost
   return {
     host,
@@ -197,7 +198,7 @@ describe('attachScriptHost with a fake hub and a fake host', () => {
     expect(result.done).toBe(false)
     release()
     await settle()
-    expect(hub.attachedIds).toEqual(['script-host', 'scripts'])
+    expect(hub.attachedIds).toEqual(['script-host', 'task-runner', 'task-runner-reader', 'scripts'])
     expect(result.done).toBe(true)
   })
 
@@ -211,7 +212,7 @@ describe('attachScriptHost with a fake hub and a fake host', () => {
     release()
     await expect(attaching).rejects.toThrow('The hub is not running.')
     expect(host.sizes()).toEqual([0, 0, 0, 0])
-    expect(hub.closedIds).toEqual(['script-host'])
+    expect(hub.closedIds.toSorted()).toEqual(['script-host', 'task-runner', 'task-runner-reader'])
   })
 
   describe('after close', () => {
@@ -237,11 +238,11 @@ describe('attachScriptHost with a fake hub and a fake host', () => {
       expect(lines).toEqual([])
     })
 
-    it('closes the port of the observer and the scripts port', async () => {
+    it('closes the port of the observer, the ports of the task runner, and the scripts port', async () => {
       const { hub, attaching } = attach()
       const attached = await attaching
       attached.close()
-      expect(hub.closedIds.toSorted()).toEqual(['script-host', 'scripts'])
+      expect(hub.closedIds.toSorted()).toEqual(['script-host', 'scripts', 'task-runner', 'task-runner-reader'])
     })
   })
 })

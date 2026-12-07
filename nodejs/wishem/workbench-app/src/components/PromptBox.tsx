@@ -1,6 +1,5 @@
 import { useLayoutEffect, useRef, useState, type CSSProperties, type KeyboardEvent } from 'react'
-import { Button } from './Button.js'
-import { Spinner } from './Spinner.js'
+import { Button, Spinner } from '@thrashplay/wishem-ui'
 
 export interface PromptBoxProps {
   /**

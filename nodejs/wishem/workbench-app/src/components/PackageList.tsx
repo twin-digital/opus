@@ -1,8 +1,6 @@
 import type { PackageSide } from '@thrashplay/wishem-core'
 import { useLayoutEffect, useRef, type ReactNode } from 'react'
-import { Badge } from './Badge.js'
-import { Button } from './Button.js'
-import { Callout } from './Callout.js'
+import { Badge, Button, Callout } from '@thrashplay/wishem-ui'
 
 export interface PackageRow {
   name: string

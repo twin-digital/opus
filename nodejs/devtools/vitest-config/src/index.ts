@@ -3,6 +3,11 @@ import { fileURLToPath } from 'node:url'
 
 import { mergeConfig, type ViteUserConfig } from 'vitest/config'
 
+// The guard file sits next to this file, as `.ts` in source and `.js` in dist.
+const tmpGuardFile = fileURLToPath(
+  new URL(`./tmp-guard.${import.meta.url.endsWith('.ts') ? 'ts' : 'js'}`, import.meta.url),
+)
+
 /**
  * The shared base: resolve workspace dependencies straight to their `src/` (the
  * monorepo's source-first convention), plus the repo's coverage and exclude defaults.
@@ -19,6 +24,8 @@ export const sharedConfig = {
   },
   test: {
     globals: true,
+    // a fresh `TMPDIR` for each run, removed at the end; see `tmp-guard.ts`
+    globalSetup: [tmpGuardFile],
     exclude: [
       '**/node_modules/**',
       '**/dist/**',

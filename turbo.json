@@ -164,7 +164,7 @@
         "tsconfig.*.json",
         "$TURBO_ROOT$/nodejs/wishem/*/package.json",
         "$TURBO_ROOT$/nodejs/wishem/docs/architecture/**",
-        "$TURBO_ROOT$/nodejs/wishem/workbench-app/src/styles/tokens.css"
+        "$TURBO_ROOT$/nodejs/wishem/ui/src/styles/tokens.css"
       ],
       "outputs": ["coverage.json"]
     },

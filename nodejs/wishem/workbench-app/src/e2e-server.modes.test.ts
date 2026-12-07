@@ -1,4 +1,5 @@
-import { readFileSync } from 'node:fs'
+import { spawn } from 'node:child_process'
+import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { describe, expect, it } from 'vitest'
 
@@ -120,9 +121,115 @@ describe('e2e-server workbench views folders', () => {
     expect(source).toContain('createWishBoxAdapter(')
   })
 
+  it('has a mode for the secrets with its port, its fixture, and its route', () => {
+    expect(modes.find((mode) => mode.flag === 'withSecrets')?.name).toBe('secrets')
+    expect(source).toMatch(/withSecrets \? 4206/)
+    expect(source).toContain("'fixtures', 'secrets', 'workbench'")
+    expect(source.match(/'\/__secrets-info'/g)).toHaveLength(1)
+    expect(ignored).toContain('.e2e-secrets-model/')
+    expect(ignored).toContain('.e2e-secrets-scripts/')
+    expect(ignored).toContain('.e2e-secrets-product/')
+  })
+
+  it('has a mode for the project views with its port, its folders, and its two projects', () => {
+    expect(modes.find((mode) => mode.flag === 'withProjectViews')?.name).toBe('project-views')
+    expect(source).toMatch(/withProjectViews \? 4207/)
+    for (const folder of ['model', 'views', 'wb-views']) {
+      expect(ignored).toContain(`.e2e-project-views-${folder}/`)
+    }
+    for (const folder of ['model', 'views']) {
+      const removed = source.indexOf(
+        `await rm(project${folder === 'model' ? 'Model' : 'Views'}Copy, { recursive: true, force: true })`,
+      )
+      const made = source.indexOf(`resolve(fixture, '${folder}'), project${folder === 'model' ? 'Model' : 'Views'}Copy`)
+      expect(removed).toBeGreaterThan(0)
+      expect(made).toBeGreaterThan(removed)
+    }
+    expect(source).toContain("'fixtures', 'project-views'")
+    expect(source).toMatch(/views: withProjectViews \? projectViewsCopy : workbenchViewsCopy,/)
+    expect(playwrightConfig).toContain("const PROJECT_VIEWS_URL = 'http://127.0.0.1:4207'")
+    expect(playwrightConfig).toContain("server('node scripts/e2e-server.ts --project-views', PROJECT_VIEWS_URL),")
+    expect(playwrightConfig).toContain("testMatch: 'project-views.guide.spec.ts',")
+    expect(playwrightConfig).toContain("testMatch: 'project-views-files.guide.spec.ts',")
+    expect(playwrightConfig.match(/baseURL: PROJECT_VIEWS_URL,/g)).toHaveLength(2)
+  })
+
+  it('gives the check of the fixture the text of its view file', () => {
+    const fixture = resolve(root, 'tests', 'fixtures', 'project-views')
+    const calls = JSON.parse(readFileSync(resolve(fixture, 'calls', 'check-note.json'), 'utf8')) as {
+      arguments: { code: string }
+    }[]
+    expect(calls[0]?.arguments.code).toBe(readFileSync(resolve(fixture, 'views', 'Note.tsx'), 'utf8'))
+  })
+
+  it('gives each mode its own secret store file outside the default place', () => {
+    expect(source).toContain('mkdtemp(resolve(root, `.e2e-${modeName}-secrets-`))')
+    expect(source).toContain("resolve(secretsFolder, 'secrets.json')")
+    expect(source).toMatch(/^ {2}secretsFile,$/m)
+    expect(source).not.toMatch(/\.wishem/)
+    expect(ignored).toContain('.e2e-*-secrets-*/')
+    expect(source).toContain('rm(secretsFolder, { recursive: true, force: true })')
+  })
+
   it('ignores the folder of each mode in git', () => {
     for (const mode of modes) {
       expect(ignored).toContain(`.e2e-${mode.name}-wb-views/`)
+    }
+  })
+
+  it('removes the workbench views folder, makes it again, and copies no view file into it', () => {
+    const removed = source.indexOf('await rm(workbenchViewsCopy, { recursive: true, force: true })')
+    const made = source.indexOf('await mkdir(workbenchViewsCopy, { recursive: true })')
+    expect(removed).toBeGreaterThan(0)
+    expect(made).toBeGreaterThan(removed)
+    expect(source).not.toMatch(/cp\(resolve\(root, 'src', 'views'\), workbenchViewsCopy/)
+  })
+
+  it('leaves the workbench views folder empty after a start with a stale file in it', { timeout: 90_000 }, async () => {
+    const START_MS = 30_000
+    const CLOSE_MS = 15_000
+    const folder = resolve(root, '.e2e-base-wb-views')
+    mkdirSync(folder, { recursive: true })
+    writeFileSync(resolve(folder, 'Stale.tsx'), 'export default () => null\n')
+    const child = spawn('node', [resolve(root, 'scripts', 'e2e-server.ts'), '--port', '0'], {
+      cwd: root,
+      stdio: ['ignore', 'pipe', 'pipe'],
+    })
+    let output = ''
+    const exited = new Promise<void>((done) => {
+      child.once('exit', () => {
+        done()
+      })
+    })
+    const within = <T>(what: string, promise: Promise<T>, ms: number) =>
+      new Promise<T>((done, fail) => {
+        const timer = setTimeout(() => {
+          fail(new Error(`no ${what} in ${String(ms)} ms: ${output}`))
+        }, ms)
+        promise.then(done, fail).finally(() => {
+          clearTimeout(timer)
+        })
+      })
+    try {
+      const ready = new Promise<void>((done, fail) => {
+        const onData = (chunk: Buffer) => {
+          output += chunk.toString()
+          if (output.includes('wishem: workbench at')) {
+            done()
+          }
+        }
+        child.stdout.on('data', onData)
+        child.stderr.on('data', onData)
+        child.once('exit', () => {
+          fail(new Error(`the server stopped: ${output}`))
+        })
+      })
+      await within('start', ready, START_MS)
+      expect(existsSync(folder)).toBe(true)
+      expect(readdirSync(folder)).toEqual([])
+    } finally {
+      child.kill('SIGTERM')
+      await within('close', exited, CLOSE_MS).catch(() => child.kill('SIGKILL'))
     }
   })
 })

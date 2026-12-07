@@ -1,20 +1,10 @@
 // @vitest-environment node
 import { spawn, spawnSync, type ChildProcess } from 'node:child_process'
 import { request as httpRequest } from 'node:http'
-import {
-  cpSync,
-  existsSync,
-  mkdirSync,
-  mkdtempSync,
-  readdirSync,
-  readFileSync,
-  rmSync,
-  symlinkSync,
-  writeFileSync,
-} from 'node:fs'
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
 import { createServer, connect, type Server } from 'node:net'
 import { networkInterfaces, tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { join, resolve } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { constructInputs } from '@thrashplay/wishem-construct-manager'
 import { storeInputs } from '@thrashplay/wishem-core'
@@ -191,7 +181,7 @@ describe('the start script of the workbench', () => {
 
     expect(run.output()).toMatch(
       new RegExp(
-        `^wishem: model ${model.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\nwishem: link at ws://127\\.0\\.0\\.1:\\d+/link\\nwishem: tool server at http://127\\.0\\.0\\.1:\\d+/mcp\\nwishem: workbench at http://127\\.0\\.0\\.1:\\d+/\\n`,
+        `^wishem: model ${model.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\nwishem: workbench views \\S+\\nwishem: link at ws://127\\.0\\.0\\.1:\\d+/link\\nwishem: tool server at http://127\\.0\\.0\\.1:\\d+/mcp\\nwishem: secret store at \\S+\\nwishem: workbench at http://127\\.0\\.0\\.1:\\d+/\\n`,
       ),
     )
   })
@@ -469,7 +459,8 @@ describe('the start script of the workbench', () => {
 
     const workbench = await startWorkbench({
       model,
-      views,
+      views: resolve(import.meta.dirname, 'views'),
+      writeViews: false,
       viewTypes: false,
       port: 0,
       hubPort: 0,
@@ -710,10 +701,12 @@ describe('the start script of the workbench', () => {
 
     expect(workbench.pageUrl).toBe('http://127.0.0.1:5555/')
     expect(workbench.linkUrl).toBe(`ws://127.0.0.1:${String(hubPort)}/link`)
-    expect(lines.slice(0, 4)).toEqual([
+    expect(lines.slice(0, 6)).toEqual([
       `wishem: model ${model}`,
+      `wishem: workbench views ${views}`,
       `wishem: link at ${workbench.linkUrl}`,
       `wishem: tool server at ${workbench.tools.url}`,
+      `wishem: secret store at ${process.env.WISHEM_SECRETS_FILE ?? ''}`,
       `wishem: workbench at ${workbench.pageUrl}`,
     ])
 
@@ -780,7 +773,9 @@ describe('the start script of the workbench', () => {
 
         try {
           expect(run.output()).toMatch(
-            new RegExp(`^wishem: model ${escaped(model)}\\nwishem: product ${escaped(product)}\\n`),
+            new RegExp(
+              `^wishem: model ${escaped(model)}\\nwishem: workbench views \\S+\\nwishem: product ${escaped(product)}\\n`,
+            ),
           )
           expect(Object.keys(reader.read()).sort()).toEqual([
             'agent',
@@ -866,8 +861,9 @@ describe('the start script of the workbench', () => {
         log: (line) => lines.push(line),
       })
       try {
-        expect(lines.slice(0, 3)).toEqual([
+        expect(lines.slice(0, 4)).toEqual([
           `wishem: model ${model}`,
+          `wishem: workbench views ${views}`,
           `wishem: product ${sampleProduct}`,
           'wishem: product: 4 component types, 1 entity',
         ])
@@ -942,8 +938,9 @@ describe('the start script of the workbench', () => {
         })
         const { link: workbenchLink, tester, reader } = await openTestLink(workbench.linkUrl)
         try {
-          expect(lines.slice(0, 3)).toEqual([
+          expect(lines.slice(0, 4)).toEqual([
             `wishem: model ${model}`,
+            `wishem: workbench views ${views}`,
             `wishem: product ${product}`,
             `wishem: product scripts ${SAMPLE_SCRIPTS}`,
           ])
@@ -1611,7 +1608,7 @@ describe('the start script of the workbench', () => {
         const workbench = await startPlay(run, socketBase)
         const play = await openTestLink(`${socketBase}constructs/play/link`)
         try {
-          expect(Object.keys(play.reader.read()).sort()).toEqual(['bytes', 'store', 'time', 'update'])
+          expect(Object.keys(play.reader.read()).sort()).toEqual(['bytes', 'store', 'tasks', 'time', 'update'])
           expect(JSON.stringify(play.reader.read().time)).toContain('"stepMs":50')
         } finally {
           play.link.close()
@@ -1905,9 +1902,10 @@ describe('the start script of the workbench', () => {
         expect(entry).toBeDefined()
         expect((await fetch(new URL(entry as string, workbench.pageUrl))).status).toBe(200)
 
+        // the dependency optimizer writes into cacheDir until its metadata exists
         await until(
-          () => existsSync(cacheDir) && readdirSync(cacheDir).length > 0,
-          () => `no file in ${cacheDir}`,
+          () => existsSync(join(cacheDir, 'deps', '_metadata.json')),
+          () => `no optimized dependencies in ${cacheDir}`,
         )
         const server = (await vite.createServer.mock.results[0]?.value) as { config: { cacheDir: string } }
         expect(server.config.cacheDir).toBe(cacheDir)

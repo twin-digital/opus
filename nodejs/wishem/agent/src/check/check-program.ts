@@ -81,6 +81,7 @@ export const createCheckSession = (fs?: HostFs): CheckSession => {
 
   const startCheck = (request: CodeRequest): RunningCheck => {
     const { kind, name, code, sidecar, definitions, folder, root, others } = request
+    const viewPackages = kind === 'view' ? request.viewPackages : undefined
     const packages = kind === 'script' ? scriptPackages(folder) : undefined
     const session = sessionFor(packages)
     const isView = kind === 'view'
@@ -145,12 +146,13 @@ export const createCheckSession = (fs?: HostFs): CheckSession => {
           componentType: isReact ? types.componentType : undefined,
           others,
           packages,
+          viewPackages: Object.keys(viewPackages ?? {}),
         })
         const hasTypes = sidecarProblems.length === 0
         if (hasTypes) {
           memory.set(probePath, isView ? viewProbe(name) : scriptProbe(name))
         }
-        const host = createCheckHost({ kind, root, folder, memory, answers, session, packages })
+        const host = createCheckHost({ kind, root, folder, memory, answers, session, packages, viewPackages })
         host.hasInvalidatedResolutions = () => true
         const oldProgram = oldPrograms.get(kind)
         const program = ts.createProgram({

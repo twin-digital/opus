@@ -1,4 +1,5 @@
 import type { ClearFieldPayload, Id, SetFieldPayload } from '@thrashplay/wishem-core'
+import type { CustomEvent, PropValue, ScriptEvent } from '@thrashplay/wishem-scripts'
 
 /** A fault of a handler. */
 export interface ScriptFault {
@@ -61,4 +62,45 @@ export interface UpdatePart {
   readonly digest: string
   /** `null` when the last load succeeded. */
   readonly reloadError: ReloadError | null
+  /** The marks of the task handlers of the last input. */
+  readonly marks: readonly TaskMark[]
+  /** The outcome of the task result of the last input, or `null`. `error` is `null` when the result applied. */
+  readonly taskResult: TaskOutcomeRecord | null
 }
+
+/** The outcome that the update subsystem gives to the part `tasks` for a `tasks/result`. */
+export interface TaskOutcomeRecord {
+  readonly seq: number
+  readonly component: Id
+  readonly error: string | null
+}
+
+/** The mark of one task handler: the update subsystem puts it in `marks` and does not call the handler. */
+export interface TaskMark {
+  readonly component: Id
+  readonly entity: Id
+  /** The name of the script. */
+  readonly script: string
+  readonly event: ScriptEvent | CustomEvent
+  /** A copy of the props of the component. */
+  readonly props: Readonly<Record<string, PropValue>>
+  /** The version of the scripts and its digest. */
+  readonly version: number
+  readonly digest: string
+  /** The seconds that a run can last. */
+  readonly timeLimit: number
+  /** The sequence number of the input of the mark. */
+  readonly seq: number
+}
+
+export type TaskStatus = 'working' | 'idle' | 'failed' | 'interrupted'
+
+/** The state of the task of one component. */
+export interface TaskEntry extends Omit<TaskMark, 'component'> {
+  readonly status: TaskStatus
+  readonly error: string | null
+  readonly progress: string | null
+}
+
+/** The part `tasks`: one entry for each component that had a task. */
+export type TasksPart = Readonly<Record<Id, TaskEntry>>

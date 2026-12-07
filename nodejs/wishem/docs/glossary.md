@@ -134,6 +134,10 @@ Terms in each group are in alphabetical order.
 
 **Script** (**Agreed**, #839): The code part of a behavior: a code file and a sidecar, attached to a component type, with one handler for each event that it listens for. The prompt stays the source of a behavior that the agent writes. A handler also reads the target of a reference with `ref(name)`. The workbench construct also has scripts (the workbench scripts). They run in the workbench script process.
 
+**Secret** (**Proposed**, #950): A key that a script needs, for example the key of an image service. The sidecar of the script declares its name in the key `secrets`. The value is only in the secret store. No model, record, joined state, route answer, or file of a project holds it.
+
+**Secret store** (**Proposed**, #950): The file of a user that holds the values of the secrets, with the mode 0600; the store makes a missing folder with the mode 0700. It is outside each project. The package `host-nodejs` provides it (`createSecretStore`, `secretStoreFile`). The page gets only the names, through the routes `/@wishem/secrets`.
+
 **Snapshot**: The state of one model subsystem, saved as data. A model library that holds its own state makes a snapshot and restores it.
 
 **Step** (**Proposed**): One `time/advance` input that is sent while the clock is paused.
@@ -277,6 +281,14 @@ Terms in each group are in alphabetical order.
 **Store** (**Proposed**): The built-in model subsystem that holds the definitions and the entities. A write is an input to the store. The store holds the list of entities.
 
 **Subsystem**: A part of a construct that has one job. Wishem provides it, or a library provides it through an adapter. A subsystem has one kind, and the hub knows the kind (**Proposed**).
+
+**Task** (**Proposed**, #949): A handler that `task()` of `@thrashplay/wishem-scripts` marks. It can be asynchronous, and it can use the network. The update subsystem does not call it. It puts a **task mark** for the event, and a **task process** runs the handler. A task gives a **task result**. One task runs for each component at a time. The part `tasks` holds its status: `working`, `idle`, `failed`, or `interrupted`.
+
+**Task process** (**Proposed**, #949): The Node.js child process that runs the tasks. The workbench process starts one for the workbench scripts and one for each product construct process. The product process of a build starts one for the build. It runs with the permission model of Node.js and `--allow-net`. It serves no link and has no connection to the hub. Only a task process runs task code with network access. The workbench script process has no network.
+
+**Task result** (**Proposed**, #949): The outcome of a task: the writes that the handler returns, or an error. The **task runner** sends it as the input `tasks/result`. The update subsystem applies the writes with the usual checks. A result for a task that is not working is refused.
+
+**Task runner** (**Proposed**, #949): The input and output subsystems that attach to a hub (`attachTaskRunner` of `update`). The runner starts each new task in a **task process**, passes the progress, enforces the time limit, and sends the **task result**. Each place attaches it before `update/start`: the script host in the workbench, `startProductConstruct` in a product construct, and `construct.mjs` in a build.
 
 **Update subsystem** (**Agreed**): The model subsystem that runs the handlers of the scripts of a product. A construct has one update subsystem. The package `update` (**Proposed** name) provides it. For one input, it gives each started component at most one event, in the order of the model (a clear that holds a reload gives `reload` and then `changed` to one component), and runs the handler of the script of its component type. Each write goes through the store ([#843](https://github.com/twin-digital/opus/issues/843)).
 

@@ -14,6 +14,7 @@ import { ModelError } from '@thrashplay/wishem-core'
 import type { Model } from '@thrashplay/wishem-core'
 import { DEFAULT_PORT, PRODUCT_ID, startConstruct } from '@thrashplay/wishem-host-nodejs'
 import type { Construct } from '@thrashplay/wishem-host-nodejs'
+import { createByteStore } from '@thrashplay/wishem-host-nodejs/byte-store'
 import { describeCounts, formatProblem } from '@thrashplay/wishem-host-nodejs/format'
 
 const USAGE = [
@@ -298,6 +299,7 @@ const main = async () => {
             productScripts: scriptsFolder,
             ...(links === undefined ? {} : { links }),
             readBytes: (hash) => started.bytes.product.read(hash),
+            writeBytes: (data) => createByteStore({ folder: product }).write(data),
           }),
           log: say,
         })

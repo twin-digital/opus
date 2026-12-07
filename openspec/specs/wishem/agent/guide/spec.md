@@ -159,12 +159,17 @@ The topics `script-api`, `view-api`, and `sidecars` SHALL tell the agent to chec
 #### Scenario: What a view can import
 
 - **WHEN** an agent reads `view-api`
-- **THEN** the topic says that a view imports only `react`, `react-dom`, files of its folder, and types of `@thrashplay/wishem-renderer-react`
+- **THEN** the topic says that a view imports only `react`, `react-dom`, files of its folder, and types of `@thrashplay/wishem-renderer-react`, and that a view of the target `workbench` also imports the components of the toolkit from `@thrashplay/wishem-ui` and from no subpath of it
 
 #### Scenario: The examples pass the check
 
 - **WHEN** a test gives each `ts` example of `script-api` and each `tsx` example of `view-api` and `renderers` to the check, with a sidecar and definitions that fit the example
 - **THEN** the check gives no problem
+
+#### Scenario: A guide example imports the toolkit
+
+- **WHEN** an agent reads `view-api`
+- **THEN** the topic has a `tsx` example of a workbench view that imports `Badge` from `@thrashplay/wishem-ui`, and the check of the target `workbench` gives it no problem
 
 #### Scenario: No tool that writes code
 

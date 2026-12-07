@@ -1,6 +1,7 @@
+import { createRequire } from 'node:module'
 import { mkdir, mkdtemp, readFile, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { dirname, join } from 'node:path'
 import type { ComponentTypeDefinition } from '@thrashplay/wishem-core'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { blocksOf } from '../tests/markdown-blocks.js'
@@ -61,6 +62,8 @@ interface GuideCase {
   readonly kind: 'script' | 'view'
   readonly language: 'ts' | 'tsx'
   readonly fixtures: readonly Fixture[]
+  /** The check gets the map of the toolkit of a workbench view. */
+  readonly toolkit?: boolean
 }
 
 const GUIDES: readonly GuideCase[] = [
@@ -83,7 +86,9 @@ const GUIDES: readonly GuideCase[] = [
     file: 'view-api.md',
     kind: 'view',
     language: 'tsx',
+    toolkit: true,
     fixtures: [
+      fixtureOf('8', [['title', 'string']]),
       fixtureOf('1', [['title', 'string']]),
       fixtureOf('2', [['title', 'string']]),
       fixtureOf('3', [['image', 'asset']]),
@@ -94,6 +99,9 @@ const GUIDES: readonly GuideCase[] = [
   { file: 'view-api.md', kind: 'script', language: 'ts', fixtures: [fixtureOf('6', [['mark', 'string']])] },
   { file: 'renderers.md', kind: 'view', language: 'tsx', fixtures: [fixtureOf('5', [['color', 'string']])] },
 ]
+
+const UI = '@thrashplay/wishem-ui'
+const toolkitMap = { [UI]: dirname(createRequire(import.meta.url).resolve(`${UI}/package.json`)) }
 
 const guideText = (file: string): Promise<string> => readFile(new URL(`../guide/${file}`, import.meta.url), 'utf8')
 
@@ -112,7 +120,7 @@ afterAll(async () => {
   await rm(base, { recursive: true, force: true })
 })
 
-describe.each(GUIDES)('the $language examples of guide/$file', ({ file, kind, language, fixtures }) => {
+describe.each(GUIDES)('the $language examples of guide/$file', ({ file, kind, language, fixtures, toolkit }) => {
   it(
     'give no problem in the real check process',
     async () => {
@@ -123,6 +131,7 @@ describe.each(GUIDES)('the $language examples of guide/$file', ({ file, kind, la
         const full = kind === 'view' ? { ...sidecar, kind: 'react' } : sidecar
         const result = await checker.checkCode(kind, 'Example', example.text, JSON.stringify(full), [definition], {
           folder: join(base, kind === 'view' ? 'views' : 'scripts'),
+          ...(toolkit === true ? { packages: toolkitMap } : {}),
         })
         expect({ file, line: example.line, problems: result.problems }).toEqual({
           file,
@@ -199,6 +208,8 @@ describe('the text of the guide', () => {
     expect(text).toContain(
       'imports only `react`, `react-dom`, files of its folder, and types of `@thrashplay/wishem-renderer-react`',
     )
+    expect(text).toContain('the components of the toolkit from `@thrashplay/wishem-ui`')
+    expect(text).toContain('from no subpath of it')
   })
 
   it('sidecars says how the check makes a prop map from the labels', async () => {

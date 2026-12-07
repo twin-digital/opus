@@ -4,6 +4,11 @@ export const UPDATE_RELOAD = 'update/reload'
 export const UPDATE_RELOAD_FAILED = 'update/reload-failed'
 export const UPDATE_SEND = 'update/send'
 export const UPDATE_RESUME = 'update/resume'
+export const TASKS_ID = 'tasks'
+export const TASKS_RESULT = 'tasks/result'
+export const TASKS_PROGRESS = 'tasks/progress'
+export const TASKS_STOP = 'tasks/stop'
+export const TASKS_INTERRUPT = 'tasks/interrupt'
 export const TICK = 'time/advance'
 export const SET_RUNNING = 'time/set-running'
 
@@ -17,4 +22,5 @@ export const updateInputTypes = (storeTypes: readonly string[]): readonly string
   UPDATE_RELOAD_FAILED,
   UPDATE_SEND,
   UPDATE_RESUME,
+  TASKS_RESULT,
 ]

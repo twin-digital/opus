@@ -1,5 +1,6 @@
+import { createRequire } from 'node:module'
 import { readdir, readFile } from 'node:fs/promises'
-import { join } from 'node:path'
+import { dirname, join } from 'node:path'
 import type { ComponentTypeDefinition } from '@thrashplay/wishem-core'
 import { describe, expect, it } from 'vitest'
 import { blocksOf } from '../../tests/markdown-blocks.js'
@@ -108,10 +109,15 @@ const fixtureOf = (
   },
 })
 
-const guides: { file: string; fixtures: Fixture[] }[] = [
+const UI = '@thrashplay/wishem-ui'
+const toolkitMap = { [UI]: dirname(createRequire(import.meta.url).resolve(`${UI}/package.json`)) }
+
+const guides: { file: string; fixtures: Fixture[]; toolkit?: boolean }[] = [
   {
     file: 'view-api.md',
+    toolkit: true,
     fixtures: [
+      fixtureOf('8', 'title', 'string'),
       fixtureOf('1', 'title', 'string'),
       fixtureOf('2', 'title', 'string'),
       fixtureOf('3', 'image', 'asset'),
@@ -122,7 +128,7 @@ const guides: { file: string; fixtures: Fixture[] }[] = [
   { file: 'renderers.md', fixtures: [fixtureOf('5', 'color', 'string')] },
 ]
 
-describe.each(guides)('the tsx examples of guide/$file', ({ file, fixtures }) => {
+describe.each(guides)('the tsx examples of guide/$file', ({ file, fixtures, toolkit }) => {
   it(
     'give no problem',
     async () => {
@@ -140,6 +146,7 @@ describe.each(guides)('the tsx examples of guide/$file', ({ file, fixtures }) =>
           folder: '/virtual/guide',
           root: '/virtual/guide',
           others: [],
+          ...(toolkit === true ? { viewPackages: toolkitMap } : {}),
         })
         expect({ line: example.line, problems: result.problems }).toEqual({ line: example.line, problems: [] })
       }

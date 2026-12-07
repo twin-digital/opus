@@ -11,6 +11,8 @@ import { constructProcessOptions } from './construct-options.js'
 import { startGodot } from './godot.js'
 import type { GodotRun } from './godot.js'
 import { nodeVersionProblem } from './node-version.js'
+import { relayTasks } from './task-relay.js'
+import type { TaskRelay } from './task-relay.js'
 
 const START_LIMIT_MS = 20_000
 const STOP_LIMIT_MS = 5000
@@ -37,6 +39,7 @@ const usageError = (message?: string): never => {
 
 let construct: ChildProcess | undefined
 let godot: GodotRun | undefined
+let relay: TaskRelay | undefined
 let stopRequested = false
 let stopping = false
 let exitCode = 0
@@ -54,6 +57,7 @@ const beginStop = (code: number) => {
   stopping = true
   exitCode = code
   void godot?.stop()
+  void relay?.close()
   if (constructRuns()) {
     construct?.kill('SIGTERM')
     stopTimer = setTimeout(() => {
@@ -163,6 +167,7 @@ const main = async () => {
   )
   construct = child
   startReaper(child.pid)
+  relay = relayTasks(child, { root, execArgv: options.execArgv, onLine: complain })
 
   let listening = false
   const startTimer = setTimeout(() => {
@@ -210,7 +215,7 @@ const main = async () => {
       if (!stopping) {
         beginStop(code ?? 1)
       }
-      void (godot === undefined ? Promise.resolve() : godot.stop()).then(finish, finish)
+      void Promise.all([godot?.stop(), relay?.close()]).then(finish, finish)
     }
     if (!stopping && (signal === 'SIGINT' || signal === 'SIGTERM')) {
       setTimeout(end, SIGNAL_WAIT_MS)

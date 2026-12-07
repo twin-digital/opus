@@ -13,7 +13,7 @@ import type { CodeChecker } from '../check/checker.js'
 import { UNION } from '../check/limit-cases.js'
 import { agentInputs, createWishList } from '../wishes/wish-list.js'
 import type { WishPlace } from '../wishes/wish-list.js'
-import { MODEL, sampleProductModel, toolContext, wishemPath } from '../test-support.js'
+import { CT, MODEL, sampleProductModel, toolContext, wishemPath } from '../test-support.js'
 import { SESSION_CLOSED } from './change.js'
 import { FolderError } from './folders.js'
 import type { ToolContext, ToolResult } from './types.js'
@@ -443,6 +443,29 @@ describe('writeScript', () => {
           componentType: COUNTER,
           props: { count: COUNT_FIELD },
         })
+      },
+      TEST_TIMEOUT,
+    )
+
+    it.each([
+      ['no sidecar', undefined],
+      ['a sidecar with the component type', { componentType: COUNTER }],
+    ])(
+      'keeps the key secrets of the sidecar of the state, with its names in order, for a call with %s',
+      async (_label, sidecar) => {
+        const secrets = ['retro-diffusion', 'fake-image']
+        const stateSidecar = JSON.stringify({ componentType: COUNTER, props: { count: COUNT_FIELD }, secrets })
+        const r = await rig({ productFiles: { 'scripts/Count.script.json': stateSidecar } })
+        const result = await writeScript(r.context, {
+          target: 'product',
+          name: 'Count',
+          code: COUNT_TEN,
+          ...(sidecar === undefined ? {} : { sidecar }),
+          wish: 'Count by ten.',
+        })
+        expect(result.ok).toBe(true)
+        const written = JSON.parse(r.productCode()['scripts/Count.script.json'] ?? '') as { secrets?: string[] }
+        expect(written.secrets).toEqual(secrets)
       },
       TEST_TIMEOUT,
     )
@@ -1095,6 +1118,32 @@ describe('writeScript: the stored wish', () => {
       await writeScript(r.context, { target: 'product', name: 'Count', code: COUNT_TEN })
       expect(sidecarOf(r, 'Count').wish).toEqual({ text: 'Old.', by: 'agent' })
       expect(sidecarOf(r, 'Count').wishCode).toBeUndefined()
+    },
+    TEST_TIMEOUT,
+  )
+})
+
+describe('writeView with the toolkit', () => {
+  const UI = '@thrashplay/wishem-ui'
+  const BADGE =
+    `import { Badge } from '${UI}'\n\n` +
+    "const Bar = ({ title }: { title: string | undefined }) => <Badge variant='info'>{title}</Badge>\n\nexport default Bar\n"
+
+  it(
+    'writes a workbench view that imports Badge with the map, and refuses it with no map',
+    async () => {
+      const views = await tempDir()
+      const folders = {
+        workbench: { views, scripts: WB_SCRIPTS, viewPackages: { [UI]: wishemPath('ui') } },
+        product: { views: VIEWS, scripts: SCRIPTS },
+      }
+      const input = { target: 'workbench', name: 'AppBar', code: BADGE, sidecar: { componentType: CT } } as const
+      const mapped = await writeView((await rig({ folders })).context, input)
+      expect(mapped).toMatchObject({ ok: true })
+      const plain = { ...folders, workbench: { views, scripts: WB_SCRIPTS } }
+      const refused = await writeView((await rig({ folders: plain })).context, { ...input, name: 'AppBar' })
+      expect(refused).toMatchObject({ ok: false })
+      expect(JSON.stringify(refused)).toContain(`The module \\"${UI}\\" cannot be imported`)
     },
     TEST_TIMEOUT,
   )
