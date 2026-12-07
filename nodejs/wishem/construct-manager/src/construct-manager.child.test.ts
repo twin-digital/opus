@@ -415,10 +415,10 @@ describe('attachConstructManager with product construct processes', () => {
       expect(applied.some((input) => input.type === 'store/replace-model')).toBe(false)
     })
 
-    it('steps back n - 1 ticks to 1 tick after a run of 1 second', { timeout: 30000 }, async () => {
+    it('steps back n - 1 ticks to 1 tick after a run', { timeout: 30000 }, async () => {
       setup()
       await start('play')
-      await wait(1000)
+      await eventually(() => timeOf(stateOf('play')).ticks >= 3)
       await send(pause)
       await eventually(() => entry('play')?.time === 'paused')
       const ticks = timeOf(stateOf('play')).ticks

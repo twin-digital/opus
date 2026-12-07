@@ -329,17 +329,26 @@ describe('childProcessLauncher on the ping', () => {
   it('sends one ping while no pong comes, and kills the child with the text of the limit', async () => {
     const { child, sent } = makeLiveChild({ answerPing: false })
     const launched = await childProcessLauncher({ pingMs: 20, answerMs: 200 })(start)
-    await pause(120)
-    expect(countOf(sent, 'ping')).toBe(1)
+    await vi.waitFor(
+      () => {
+        expect(countOf(sent, 'ping')).toBe(1)
+      },
+      { timeout: 4000 },
+    )
     expect(await launched.ended).toBe('The construct did not answer in 0.2 seconds.')
+    expect(countOf(sent, 'ping')).toBe(1)
     expect(child.kill).toHaveBeenCalledWith('SIGKILL')
   })
 
   it('sends a ping after each pong, with the time of the option between them', async () => {
     const { child, sent } = makeLiveChild({ answerPing: true })
     const launched = await childProcessLauncher({ pingMs: 20, answerMs: 150 })(start)
-    await pause(450)
-    expect(countOf(sent, 'ping')).toBeGreaterThanOrEqual(3)
+    await vi.waitFor(
+      () => {
+        expect(countOf(sent, 'ping')).toBeGreaterThanOrEqual(3)
+      },
+      { timeout: 4000 },
+    )
     expect(child.kill).not.toHaveBeenCalled()
     await launched.close()
   })
