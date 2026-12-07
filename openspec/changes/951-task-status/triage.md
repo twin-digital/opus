@@ -16,3 +16,7 @@ T2-M10 | M | three one-line doc comments | fixed | multi-line comments
 T2-M11 | M | text omits that a missing file is no read failure | fixed | text-only fix by the sublead
 T3-M1 | M | renderer-react README list of core values is incomplete | fixed | text-only fix 024cbb7b
 T3-M2 | M | one-line doc comments | fixed | text-only fix 024cbb7b
+T4-M1 | M | README says tasks retries a failed create | fixed | text corrected
+T4-M2 | M | no test of one event that changes both parts | fixed | test added, re-reviewed
+T4-M3 | M | no test of the guide topic renderers | fixed | two tests added, re-reviewed
+T4-M4 | M | test limit comment counts too few waits | fixed | text-only fix by the sublead

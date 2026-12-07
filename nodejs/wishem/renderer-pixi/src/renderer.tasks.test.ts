@@ -26,7 +26,7 @@ const D = 'c_00000000-0000-4000-8000-000000000042'
  */
 const WAIT_MS = 1000
 /**
- * Above the sum of the limits of the waits of one test (at most 3).
+ * Above the sum of the limits of the waits of one test (at most 4).
  */
 const TEST_MS = 10_000
 
