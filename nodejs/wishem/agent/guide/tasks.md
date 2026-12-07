@@ -49,7 +49,7 @@ The rules of a run:
 - A task on `start` runs at each start of the workbench and at each start of a product construct.
 - A task on `time/advance` runs at each tick. The host prints the warning `the script <name> runs a task at each tick of time/advance`. Use a task on `time/advance` only with a good reason.
 - A rewind and a replay run no task again. The record holds the result of each task, so a replay applies it and sends no request.
-- The log of the workbench has the lines `wishem: the task <name> of <component> started`, `ended`, and `failed: <error>`.
+- The log of the workbench has the lines `wishem: the task <event> of <component> started`, `ended`, and `failed: <error>`.
 
 ## The network
 
@@ -59,7 +59,7 @@ Decode base64 with `atob`. Do not use `Uint8Array.fromBase64`, `toBase64`, or `T
 
 The check does not refuse a call of `fetch` in code that is not a task. What happens at run time depends on the host:
 
-- In the script process of the workbench on Node.js 26, the call fails with `ERR_ACCESS_DENIED`. The workbench shows only the line `the script <name> has an asynchronous error`.
+- In the script process of the workbench on Node.js 26, the call fails with `ERR_ACCESS_DENIED`. The workbench shows only the line `the script <name> has an asynchronous error: <message>`.
 - In a product construct on Node.js 25 or later, and in each process on Node.js 24, the request goes out, the record does not hold it, and a replay sends it again.
 - A top-level `await fetch(...)` runs at each load of the script.
 

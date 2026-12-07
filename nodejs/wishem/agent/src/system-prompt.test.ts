@@ -119,6 +119,16 @@ describe('the system prompt', () => {
     expect(prompt).not.toContain('fake-key')
   })
 
+  it('has no sentence that asks for or writes the value of a key, except the never rules', async () => {
+    const sentences = (await readSystemPrompt())
+      .split(/(?<=[.:])\s+|\n/)
+      .filter((sentence) => !/^\W*never\b/i.test(sentence))
+    const asksForValue = /\b(ask|request|send|paste|provide|enter)\b[^.]*\b(value|key|secret|token)\b/i
+    const writesValue = /\b(write|put|store|copy|save)\b[^.]*\b(value of|key value|the key\b|the secret\b)/i
+    expect(sentences.filter((sentence) => asksForValue.test(sentence) && /secret|key/i.test(sentence))).toEqual([])
+    expect(sentences.filter((sentence) => writesValue.test(sentence))).toEqual([])
+  })
+
   it('gives the rules of the package tools', async () => {
     const prompt = await readSystemPrompt()
     expect(prompt).toContain('`addPackage`')

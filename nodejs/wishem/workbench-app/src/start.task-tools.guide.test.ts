@@ -1,10 +1,10 @@
 // @vitest-environment node
-// Steps 1 to 6 of the test guide of the change 952-task-guide: the guide, the check, and the write of a task script and of
+// Steps 1 to 6 of the test guide of the task tools: the guide, the check, and the write of a task script and of
 // a script with a declared secret, through the tool server of the workbench, with real processes and the in-process fake
 // image service. Step 7 is manual.
 // Expected times (Node.js 24, local): start 8 s, each call under 1 s, reload 2 s, sync under 1 s, failed task 2 s.
-// Limits: start 30 s, call 10 s, reload 20 s (2 waits), code sync 15 s (4 waits), hand edit sync 15 s, failed task 10 s,
-// route 5 s (2 waits), close 20 s, no process 10 s. The sum of the waits of the test is 285 s, and its timeout is 360 s.
+// Limits: start 30 s, call 10 s (also each connect), reload 20 s (2 waits), code sync 15 s (4 waits), hand edit sync 15 s, failed task 10 s,
+// route 5 s (2 waits), close 20 s, no process 10 s. The sum of the waits of the test is 295 s, and its timeout is 360 s.
 import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync } from 'node:fs'
 import { request as httpRequest } from 'node:http'
 import { tmpdir } from 'node:os'
@@ -265,7 +265,7 @@ describe('the test guide of the task tools', () => {
 
       // Step 5: a hand edit adds a name. A write with no `secrets` keeps it, and `[]` removes the key.
       const edited = { ...sidecar, secrets: ['fake-image', 'retro-diffusion'] }
-      const connected = await guide.connect(guide.pageLink, 'guide')
+      const connected = await within(guide.connect(guide.pageLink, 'guide'), CALL_MS, 'the connect of the guide client')
       save(keyedFile, `${JSON.stringify(edited, null, 2)}\n`)
       await guide.until(
         () =>
