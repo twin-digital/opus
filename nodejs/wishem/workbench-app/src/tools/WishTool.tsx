@@ -143,7 +143,7 @@ export const WishTool = ({ port, input, selection }: WishToolProps) => {
       return
     }
     busy.current.approve = true
-    // The focus returns to the prompt box only when it was on a button of the request.
+    // The focus moves to the prompt box only when it was on a button of a request that no longer waits.
     const dock =
       document.activeElement?.closest('[data-package-request]') ? document.activeElement.closest('aside') : null
     setAnswering({ seq, answer })
@@ -153,6 +153,11 @@ export const WishTool = ({ port, input, selection }: WishToolProps) => {
     setAnswering(undefined)
     if (!outcome.ok) {
       setApproveLine({ seq, text: `Not answered. ${outcomeText(outcome, 'the wishes')}` })
+      const now = port.read().agent as AgentPart | undefined
+      const request = now?.wishes.find((entry) => entry.wish === wish)?.requests?.find((item) => item.seq === seq)
+      if (request?.status === 'waiting') {
+        return
+      }
     }
     dock?.querySelector('textarea')?.focus()
   }

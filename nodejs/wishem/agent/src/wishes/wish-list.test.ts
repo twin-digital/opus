@@ -823,6 +823,16 @@ describe('agent/ask', () => {
     expect(s.part()).toBe(before)
   })
 
+  it('refuses a request whose payload names another wish', async () => {
+    const s = setup()
+    const wish = await running(s)
+    const before = s.part()
+    expect(rejected(await wish.submit(agentInputs.ask({ wish: id(2), ...ASK }))).problems).toEqual([
+      { message: ONLY_RUNNING },
+    ])
+    expect(s.part()).toBe(before)
+  })
+
   it('refuses a request of another wish', async () => {
     const s = setup()
     await running(s)
