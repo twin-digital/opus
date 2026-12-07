@@ -284,6 +284,15 @@ describe('buildProduct with bytes', () => {
     expect(await outputs('wrong-bytes')).toEqual([])
   })
 
+  it('takes the bytes of the hidden store when the byte file has wrong bytes', { timeout: BUILD_MS }, async () => {
+    const folder = await product({ entityHash: RING2_HASH })
+    await writeBytesFolder(folder, { [`${RING2_HASH}.png`]: DOT })
+
+    const built = await run(folder, 'wrong-bytes-hidden')
+
+    expect(new Uint8Array(await readFile(join(built.folder, 'bytes', RING2_HASH)))).toEqual(RING2)
+  })
+
   it('logs the warning of a map of asset files that is not valid', { timeout: BUILD_MS }, async () => {
     const folder = await product()
     await writeFile(join(folder, 'asset-files.json'), '{}')
