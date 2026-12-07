@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
-import { STAMP, WAIT_MS, assetFiles, dragEventOf, dropFiles, ownPng } from './import-support.js'
+import { STAMP, WAIT_MS, assetCount, assetFiles, dragEventOf, dropFiles, ownPng } from './import-support.js'
 
 /**
  * Steps 5, 6, 6a, 6b, and 7 of "The test guide", and the drop with a closed link, on the server `--import`.
@@ -22,7 +22,6 @@ const WAIT = { timeout: WAIT_MS }
 const status = (page: Page) => page.locator('[data-assets] [role="status"]')
 const lines = (page: Page) => status(page).locator('li')
 const importButton = (page: Page) => page.getByRole('button', { name: 'Import PNG' })
-const items = (page: Page) => page.locator('[data-assets] [data-asset-uses]')
 
 /**
  * Opens the page and gives the number of assets that the server has now.
@@ -30,7 +29,7 @@ const items = (page: Page) => page.locator('[data-assets] [data-asset-uses]')
 const open = async (page: Page) => {
   await page.goto('/', { timeout: WAIT_MS })
   await expect(importButton(page)).toBeEnabled(WAIT)
-  return items(page).count()
+  return assetCount(page)
 }
 
 test('step 5: the button imports a selected file, and the same file again', async ({ page }) => {
@@ -47,7 +46,7 @@ test('step 5: the button imports a selected file, and the same file again', asyn
     await page.keyboard.press('Enter')
     await (await chooser).setFiles({ name: `Button ${STAMP}.png`, mimeType: 'image/png', buffer: bytes })
     await expect(lines(page)).toHaveText([`Button ${STAMP}.pngImported`], WAIT)
-    await expect(items(page)).toHaveCount(before + round, WAIT)
+    await expect.poll(() => assetCount(page), WAIT).toBe(before + round)
     await expect(importButton(page)).toBeFocused(WAIT)
     // The input forgets the file, so that a selection of the same file fires a change again.
     await expect(page.locator('input[type="file"]')).toHaveValue('', WAIT)
@@ -65,7 +64,7 @@ test('step 6: a drop of notes.txt and Gold Ring.png gives one refusal and one im
   ])
   expect(prevented).toEqual([true, true, true])
   await expect(lines(page)).toHaveText(['notes.txtOnly a PNG file can be imported.', 'Gold Ring.pngImported'], WAIT)
-  await expect(items(page)).toHaveCount(before + 1, WAIT)
+  await expect.poll(() => assetCount(page), WAIT).toBe(before + 1)
 })
 
 test('steps 6a and 6b: 21 files give 20 results, and Clear results moves the focus to Import PNG', async ({ page }) => {
@@ -76,7 +75,7 @@ test('steps 6a and 6b: 21 files give 20 results, and Clear results moves the foc
   await expect(status(page)).toContainText('1 file was not imported. At most 20 files at a time.', WAIT)
   await expect(lines(page)).toHaveCount(20, WAIT)
   await expect(status(page).getByText('Imported', { exact: true })).toHaveCount(20, { timeout: 30_000 })
-  await expect(items(page)).toHaveCount(before + 20, WAIT)
+  await expect.poll(() => assetCount(page), WAIT).toBe(before + 20)
   await page.getByRole('button', { name: 'Clear results' }).click()
   await expect(importButton(page)).toBeFocused(WAIT)
   await expect(lines(page)).toHaveCount(0, WAIT)
@@ -121,7 +120,7 @@ test('a trusted drop imports the file, and the browser opens no page', async ({ 
   const url = page.url()
   await trustedDrop(page)
   await expect(lines(page)).toHaveText(['Gold Ring.pngImported'], WAIT)
-  await expect(items(page)).toHaveCount(before + 1, WAIT)
+  await expect.poll(() => assetCount(page), WAIT).toBe(before + 1)
   expect(page.url()).toBe(url)
   expect(opened).toEqual([])
 })
