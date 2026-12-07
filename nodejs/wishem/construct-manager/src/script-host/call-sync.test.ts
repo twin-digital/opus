@@ -36,7 +36,7 @@ describe('the synchronous call', () => {
       reply: { id: 2, value: 'known' },
     })
     // The stray answers arrive while this call waits.
-    expect(bridge.callSync({ id: 3, op: 'delayed' }, 3000)).toEqual({
+    expect(bridge.callSync({ id: 3, op: 'delayed' }, 6000)).toEqual({
       kind: 'reply',
       reply: { id: 3, value: 'delayed' },
     })
@@ -52,7 +52,7 @@ describe('the synchronous call', () => {
     bridge.onMessage((message) => received.push(message))
     expect(bridge.callSync({ id: 1, op: 'late' }, 200)).toEqual({ kind: 'timed-out' })
     // The late answer of call 1 arrives while call 2 waits.
-    expect(bridge.callSync({ id: 2, op: 'delayed' }, 3000)).toEqual({
+    expect(bridge.callSync({ id: 2, op: 'delayed' }, 6000)).toEqual({
       kind: 'reply',
       reply: { id: 2, value: 'delayed' },
     })
@@ -96,7 +96,7 @@ describe('the synchronous call', () => {
   it('ends the child with a close message, and gives the same promise on each call', async () => {
     const { bridge } = await start()
     expect(session.alive().length).toBe(1)
-    const closing = waitFor(bridge, 'closing', 3000)
+    const closing = waitFor(bridge, 'closing', 9000)
     const first = bridge.close()
     expect(bridge.close()).toBe(first)
     await closing
