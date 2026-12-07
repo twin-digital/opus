@@ -52,6 +52,8 @@ it('exports these names from the root entry', () => {
 
 it('exports these names from the node entry', () => {
   expect(Object.keys(node).sort()).toEqual([
+    'SECRET_GUARD_FAILED',
+    'SECRET_REFUSAL',
     'attachConstructManager',
     'attachScriptHost',
     'checkProductScripts',

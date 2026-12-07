@@ -55,17 +55,19 @@ export const copyTaskScripts = (): string => {
   return folder
 }
 
-/** The request for the event `type` of the fixture script, with the digest of the scripts that `folder` holds now. */
+/** The request for the event `type` of the fixture script `script` (default `Widget`), with the digest of the scripts that `folder` holds now. */
 export const requestOf = async (
   folder: string,
   type: string,
   props: Record<string, string> = {},
   seq = 1,
+  script = 'Widget',
+  secrets?: readonly string[],
 ): Promise<TaskRequest> => {
   const { digest } = await loadScriptSet(folder)
   const mark: TaskEntry = {
     entity: ENTITY,
-    script: 'Widget',
+    script,
     event: { type },
     props,
     version: 1,
@@ -78,6 +80,7 @@ export const requestOf = async (
     status: 'working',
     error: null,
     progress: null,
+    ...(secrets === undefined ? {} : { secrets }),
   }
   return { component: COMPONENT, mark, state: {} }
 }

@@ -5,8 +5,11 @@ import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { SECRET_MISSING, type TaskOutcome } from '@thrashplay/wishem-update'
 import { afterEach, describe, expect, it } from 'vitest'
+import { processesOf, untilNone } from './script-host/host-test-support.js'
 import { scriptProcessOptions } from './script-process.js'
-import { requestOf } from './task-process-support.js'
+import { copyTaskScripts, requestOf } from './task-process-support.js'
+import { startTaskProcess } from './task-process.js'
+import type { SecretReader, TaskProcess } from './task-process.js'
 
 const ENTRY = fileURLToPath(new URL('../dist/task-process-entry.js', import.meta.url))
 const TEST_MS = 30_000
@@ -95,4 +98,352 @@ describe('the run message of a task process and the secrets', () => {
     },
     TEST_MS,
   )
+})
+
+const KEY = 'fake-key-5f2c'
+const NEXT_KEY = 'fake-key-7a91'
+const SLASH_KEY = 'fake-key/5f2c+9b='
+const WAIT = 10_000
+/** Above the sum of the waits of the test with the most runs (4 waits of 10 s). */
+const LONG_TEST_MS = 70_000
+
+const refusal = (name: string): string =>
+  `The task result holds the value of the secret "${name}". The result is refused.`
+
+/** A store error: its text holds the path of the store file and no value. */
+class SecretStoreError extends Error {}
+
+/** Rejects when `promise` is not settled in `ms` milliseconds. */
+const within = async <T>(promise: Promise<T>, ms = WAIT): Promise<T> => {
+  let timer: NodeJS.Timeout | undefined
+  try {
+    return await Promise.race([
+      promise,
+      new Promise<never>((_resolve, reject) => {
+        timer = setTimeout(() => {
+          reject(new Error(`no result in ${ms} ms`))
+        }, ms)
+      }),
+    ])
+  } finally {
+    clearTimeout(timer)
+  }
+}
+
+describe('the secret guard of a task process', () => {
+  const processes: TaskProcess[] = []
+  const folders: string[] = []
+
+  afterEach(async () => {
+    try {
+      for (const task of processes.splice(0)) {
+        await task.close()
+      }
+      for (const folder of folders) {
+        expect(await untilNone(folder, 9000)).toEqual([])
+      }
+    } finally {
+      for (const folder of folders.splice(0)) {
+        for (const pid of processesOf(folder)) {
+          try {
+            process.kill(pid, 'SIGKILL')
+          } catch {
+            // The process is gone.
+          }
+        }
+        rmSync(folder, { recursive: true, force: true })
+      }
+    }
+  }, TEST_MS)
+
+  /** A task process with a reader stub that counts its calls. The stub gives `current.value` for each name. */
+  const setup = (read?: SecretReader) => {
+    const folder = copyTaskScripts()
+    folders.push(folder)
+    const calls: (readonly string[])[] = []
+    const lines: string[] = []
+    const puts: Uint8Array[] = []
+    let gets = 0
+    const current = { value: KEY }
+    const waiters: (() => void)[] = []
+    const task = startTaskProcess({
+      folder,
+      readSecrets: (names) => {
+        calls.push(names)
+        return read === undefined ?
+            Promise.resolve(Object.fromEntries(names.map((name) => [name, current.value])))
+          : read(names)
+      },
+      bytes: () =>
+        Promise.resolve({
+          put: (data) => {
+            puts.push(data)
+            return Promise.resolve('sha256-fake-put')
+          },
+          get: () => {
+            gets += 1
+            return Promise.resolve(undefined)
+          },
+        }),
+      onLine: (line) => {
+        lines.push(line)
+        for (const waiter of waiters) {
+          waiter()
+        }
+      },
+    })
+    processes.push(task)
+    /** Resolves when a line that the process wrote has the text `text` (an event of `onLine`, no delay). */
+    const lineOf = async (text: string): Promise<void> =>
+      within(
+        new Promise<void>((resolve) => {
+          const check = (): void => {
+            if (lines.includes(text)) {
+              resolve()
+            }
+          }
+          waiters.push(check)
+          check()
+        }),
+      ).catch((error: unknown) => {
+        throw new Error(`${String(error)}; lines: ${JSON.stringify(lines)}`)
+      })
+    const run = async (
+      type: string,
+      script = 'Keyed',
+      progress: (message: string) => void = () => undefined,
+      signal: AbortSignal = new AbortController().signal,
+    ): Promise<TaskOutcome> =>
+      within(
+        task.execute(
+          await requestOf(folder, type, {}, 1, script, script === 'Keyed' ? ['fake-image'] : undefined),
+          signal,
+          progress,
+        ),
+      )
+    return { folder, calls, lines, lineOf, puts, gets: () => gets, current, run }
+  }
+
+  describe('the result (R)', () => {
+    it(
+      'refuses a result with the value in a field, a longer text, a key, and a write through a reference',
+      async () => {
+        const { run, calls } = setup()
+        for (const type of ['echo', 'in-text', 'in-key', 'in-through']) {
+          expect(await run(type)).toEqual({ error: refusal('fake-image') })
+        }
+        expect(calls).toHaveLength(4)
+      },
+      LONG_TEST_MS,
+    )
+
+    it(
+      'refuses a result with the URL-encoded copy of a value and gives a changed copy',
+      async () => {
+        const { run, current } = setup()
+        current.value = SLASH_KEY
+        expect(await run('encoded')).toEqual({ error: refusal('fake-image') })
+        current.value = KEY
+        expect(await run('upper')).toEqual({ result: { note: 'FAKE-KEY-5F2C' } })
+      },
+      LONG_TEST_MS,
+    )
+
+    it(
+      'gives a result nested 100000 levels as the outcome or the refusal and keeps the next task',
+      async () => {
+        const { run } = setup()
+        expect(await run('deep')).toBeDefined()
+        expect(await run('upper')).toEqual({ result: { note: 'FAKE-KEY-5F2C' } })
+      },
+      LONG_TEST_MS,
+    )
+  })
+
+  describe('the error and the progress (E, P)', () => {
+    it(
+      'masks the value in the error, also the URL-encoded copy',
+      async () => {
+        const { run, current } = setup()
+        expect(await run('throws')).toEqual({ error: 'The service refused [secret fake-image].' })
+        current.value = SLASH_KEY
+        expect(await run('throws-encoded')).toEqual({ error: 'fetch failed: /v1?key=[secret fake-image]' })
+      },
+      LONG_TEST_MS,
+    )
+
+    it(
+      'masks the value in a progress message, also a message that is an object',
+      async () => {
+        const messages: string[] = []
+        await setup().run('progress', 'Keyed', (message) => messages.push(message))
+        // The raw message of the script has the ID of the first task of a process.
+        await setup().run('progress-object', 'Keyed', (message) => messages.push(message))
+        expect(messages).toEqual(['Using [secret fake-image]', '[secret fake-image],tail'])
+      },
+      LONG_TEST_MS,
+    )
+  })
+
+  describe('the bytes (B, G)', () => {
+    it(
+      'refuses a put whose data or media type holds the value, and calls no put',
+      async () => {
+        const { run, puts } = setup()
+        const text = 'The put holds the value of the secret "fake-image". The put is refused.'
+        expect(await run('put')).toEqual({ result: { caught: text } })
+        expect(await run('put-type')).toEqual({ result: { caught: text } })
+        expect(puts).toEqual([])
+      },
+      LONG_TEST_MS,
+    )
+
+    it(
+      'refuses a get whose hash holds the value, and calls no get',
+      async () => {
+        const { run, gets } = setup()
+        expect(await run('get')).toEqual({
+          result: { caught: 'The get holds the value of the secret "fake-image". The get is refused.' },
+        })
+        expect(gets()).toBe(0)
+      },
+      TEST_MS,
+    )
+  })
+
+  describe('the lines (L)', () => {
+    it(
+      'masks the value in each line, also the URL-encoded copy',
+      async () => {
+        const { run, lines, lineOf, current } = setup()
+        current.value = SLASH_KEY
+        await run('log')
+        await lineOf('key [secret fake-image]')
+        await lineOf('encoded [secret fake-image]')
+        expect(lines.join('\n')).not.toContain(SLASH_KEY)
+      },
+      TEST_MS,
+    )
+
+    it(
+      'masks the value in the stack of an asynchronous error of a script',
+      async () => {
+        const { run, lines, lineOf } = setup()
+        expect(await run('late-error')).toEqual({ result: {} })
+        await lineOf('the script Keyed has an asynchronous error: late [secret fake-image]')
+        expect(lines.join('\n')).not.toContain(KEY)
+      },
+      TEST_MS,
+    )
+  })
+
+  describe('the values of the process (X)', () => {
+    it(
+      'refuses a value of an earlier task in a result of a task with no secret',
+      async () => {
+        const { run } = setup()
+        await run('keep')
+        expect(await run('recall', 'Plain')).toEqual({ error: refusal('fake-image') })
+      },
+      TEST_MS,
+    )
+
+    it(
+      'reads the store at each run and keeps the old value in the guard',
+      async () => {
+        const { run, calls, current } = setup()
+        await run('keep')
+        current.value = NEXT_KEY
+        expect(await run('upper')).toEqual({ result: { note: 'FAKE-KEY-7A91' } })
+        expect(calls).toEqual([['fake-image'], ['fake-image']])
+        expect(await run('recall', 'Plain')).toEqual({ error: refusal('fake-image') })
+      },
+      LONG_TEST_MS,
+    )
+
+    it(
+      'calls no reader for a task with no declared secret',
+      async () => {
+        const { run, calls } = setup()
+        expect(await run('recall', 'Plain')).toEqual({ result: { note: null } })
+        expect(calls).toEqual([])
+      },
+      TEST_MS,
+    )
+  })
+
+  describe('a message that is not valid (U)', () => {
+    it(
+      'ends the task for a done with an outcome that is null, and runs the next task',
+      async () => {
+        const { run } = setup()
+        expect(await run('forged-done')).toEqual({ error: 'The task process sent an outcome that is not valid.' })
+        expect(await run('upper')).toEqual({ result: { note: 'FAKE-KEY-5F2C' } })
+      },
+      TEST_MS,
+    )
+  })
+
+  describe('the read of the store', () => {
+    it(
+      'fails a task with a missing name, and starts no process',
+      async () => {
+        const { run, folder, puts } = setup(() => Promise.resolve({}))
+        expect(await run('echo')).toEqual({ error: 'The secret "fake-image" is not in the secret store.' })
+        expect(processesOf(folder)).toEqual([])
+        expect(puts).toEqual([])
+      },
+      TEST_MS,
+    )
+
+    it(
+      'fails a task with the text of a store error, which keeps the path of the store file',
+      async () => {
+        const text = 'The secret store /tmp/wishem/secrets.json is not correct: the text is not valid JSON.'
+        const { run, folder } = setup(() => Promise.reject(new SecretStoreError(text)))
+        expect(await run('echo')).toEqual({ error: text })
+        expect(processesOf(folder)).toEqual([])
+      },
+      TEST_MS,
+    )
+
+    it(
+      'fails a task with a value that is empty or shorter than 8 characters, and sends no run',
+      async () => {
+        for (const value of ['', 'short']) {
+          const { run, folder } = setup(() => Promise.resolve({ 'fake-image': value }))
+          expect(await run('echo')).toEqual({ error: 'The secret "fake-image" has no usable value.' })
+          expect(processesOf(folder)).toEqual([])
+        }
+      },
+      TEST_MS,
+    )
+
+    it(
+      'ends a task that stops during the read with the stop error and sends no run',
+      async () => {
+        let release: (values: Record<string, string>) => void = () => undefined
+        const held = new Promise<Record<string, string>>((resolve) => {
+          release = resolve
+        })
+        let entered: () => void = () => undefined
+        const reading = new Promise<void>((resolve) => {
+          entered = resolve
+        })
+        const { run, folder, calls } = setup(() => {
+          entered()
+          return held
+        })
+        const controller = new AbortController()
+        const outcome = run('echo', 'Keyed', undefined, controller.signal)
+        await within(reading)
+        controller.abort()
+        release({ 'fake-image': KEY })
+        expect(await outcome).toEqual({ error: 'The task was stopped.' })
+        expect(calls).toHaveLength(1)
+        expect(processesOf(folder)).toEqual([])
+      },
+      TEST_MS,
+    )
+  })
 })
