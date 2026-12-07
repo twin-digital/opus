@@ -351,7 +351,7 @@ The product packages SHALL be the real folders of the links in `product/node_mod
 
 ### Requirement: The bundle resolves an import of the product only to the product
 
-In a project, the bundle of `construct.mjs` SHALL resolve an import of a product script or of a file of a product package only to a Node.js module, to a virtual module of the bundler (an ID that starts with `\0`), to a file of a product package, or (for a product script) to a file of the product scripts folder. An import with a query (`?`), or that resolves to a file with a query or to a different file, SHALL stop the build.
+In a project, the bundle of `construct.mjs` SHALL resolve an import of a product script or of a file of a product package only to a Node.js module, to a virtual module of the bundler (an ID that starts with `\0`), to a file of a product package, or (for a product script) to a file of the product scripts folder or to the root entry of `@thrashplay/wishem-scripts` of the builder. An import with a query (`?`), or that resolves to a file with a query or to a different file, SHALL stop the build.
 
 #### Scenario: A package that imports the model as text
 
@@ -372,6 +372,16 @@ In a project, the bundle of `construct.mjs` SHALL resolve an import of a product
 
 - **WHEN** the project folder is reached through a link (for example `/home/ana` leads to `/data/ana`) and the views import their own files
 - **THEN** no view module is refused
+
+#### Scenario: A product script imports task
+
+- **WHEN** a product script imports `task` from `@thrashplay/wishem-scripts`, and `product/package.json` has no such dependency
+- **THEN** the build passes, and the bundle holds one copy of the root entry of `@thrashplay/wishem-scripts`
+
+#### Scenario: A product package imports the scripts package
+
+- **WHEN** a product package, not a product script, imports `@thrashplay/wishem-scripts`
+- **THEN** the build stops, as for each other import that is not of the product
 
 ### Requirement: The lines of a refused import
 
