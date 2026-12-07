@@ -112,6 +112,19 @@
     ],
     "reply": "A flame is in the product."
   },
+  "Hold the color.": {
+    "calls": [
+      {
+        "tool": "readScript",
+        "arguments": {
+          "target": "product",
+          "name": "Color"
+        }
+      }
+    ],
+    "reply": "never",
+    "waitAfter": 1
+  },
   "wait": {
     "calls": [
       {

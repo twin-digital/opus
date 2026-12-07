@@ -17,6 +17,7 @@ const expect = baseExpect.configure({ timeout: WISH_MS })
 
 const BASE = 'http://127.0.0.1:4200'
 const STORED_SAMPLE = 'Change the color at each tick: blue, red, green, then yellow.'
+const HOLD = 'Hold the color.'
 const WARM = 'Flicker between warm colors, two times a second.'
 const HTML =
   '<img src=x onerror="window.injected=1"><script>window.injected=2</script> **bold** <a href="https://example.com">link</a>'
@@ -212,6 +213,19 @@ test('steps 1 to 6: the stored wish of Color, a hand edit, and the undo', async 
   await tab(page, 'Color', 'Wish').click()
   await expect(storedBox(page, 'Color')).toHaveValue(STORED_SAMPLE)
   await expect(scriptRow(page, 'Color')).toContainText('From wish')
+
+  // Step 3, hold point: a wish that waits shows Stop and Hand-written, also after the panel opens again.
+  await storedBox(page, 'Color').fill(HOLD)
+  await makeWish(page, 'Color').click()
+  await expect(panel(page, 'Color').getByRole('button', { name: 'Stop' })).toBeVisible()
+  await expect(scriptRow(page, 'Color')).toContainText('Hand-written')
+  await backButton(page).click()
+  await openPanel(page, /Counter, Color/, 'Color')
+  await expect(panel(page, 'Color').getByRole('button', { name: 'Stop' })).toBeVisible()
+  await expect(scriptRow(page, 'Color')).toContainText('Hand-written')
+  await panel(page, 'Color').getByRole('button', { name: 'Stop' }).click()
+  await expect(makeWish(page, 'Color')).toBeVisible()
+  await expect(scriptRow(page, 'Color')).toContainText('Hand-written')
 
   expect(errors).toEqual([])
 })

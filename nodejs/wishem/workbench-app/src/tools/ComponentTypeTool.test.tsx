@@ -167,6 +167,20 @@ describe('ComponentTypeTool', () => {
     expect(submit.mock.calls[0]?.[0]).toEqual(agentInputs.stop(WISH))
   })
 
+  it('shows Stop for a running wish of this panel after the panel opens again', async () => {
+    set(parts({ agent: agent() }))
+    draw()
+    await press('Make a wish')
+    set(parts({ agent: agent(entry()) }))
+    view.draw(<div />)
+    draw()
+    expect(button('Stop')).toBeDefined()
+    expect(text()).not.toContain('A wish runs.')
+    submit.mockClear()
+    await press('Stop')
+    expect(submit.mock.calls[0]?.[0]).toEqual(agentInputs.stop(WISH))
+  })
+
   it('disables the box with `A wish runs.` for another wish', () => {
     set(
       parts({
@@ -247,6 +261,23 @@ describe('ComponentTypeTool', () => {
     set({ store: model, code: codePart(TEXT), agent: agent(), update: updatePart(colorFault()) })
     draw({ target: 'workbench' })
     expect(text()).toContain('The script Color failed at the event time/advance: boom')
+  })
+
+  it('shows the label, the stored wish, and the fault text of a type as plain text', () => {
+    const html = '<img src=x onerror="window.injected=1"><script>window.injected=2</script> <a href="/x">link</a>'
+    const stage = fakeStagePort({ update: updatePart(colorFault({ message: html })) })
+    const [definition] = model.definitions
+    set(
+      parts({
+        product: { ...model, definitions: [{ ...definition, label: html }] },
+        'product-code': codePart(html),
+      }),
+    )
+    draw({ stage: connected(stage) })
+    expect(text()).toContain(html)
+    expect(area().value).toBe(html)
+    expect(view.container.querySelectorAll('img, script, a')).toHaveLength(0)
+    expect((window as { injected?: number }).injected).toBeUndefined()
   })
 
   it('reads the product code for the product, and the code for the workbench', () => {
