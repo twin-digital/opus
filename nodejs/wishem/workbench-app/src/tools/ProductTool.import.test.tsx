@@ -316,9 +316,9 @@ describe('ProductTool, the import', () => {
       view.container.querySelector<HTMLButtonElement>('nav button')?.click()
     })
     const label = Array.from(view.container.querySelectorAll('label')).find((l) => l.textContent === 'color')
-    const field = label?.control as HTMLInputElement
+    const field = label?.control as HTMLTextAreaElement
     act(() => {
-      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set?.call(field, '#ff0000')
+      Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value')?.set?.call(field, '#ff0000')
       field.dispatchEvent(new Event('input', { bubbles: true }))
     })
     drop([png()])

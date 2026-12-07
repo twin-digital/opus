@@ -296,11 +296,15 @@ export const ProductPanelSpecimens = () => (
     </Specimen>
     <Specimen label='Field row, not saved'>
       <FieldRow
-        field={field('count', 'number')}
-        value={0}
+        field={field('color', 'string')}
+        value='#1d4ed8'
         onChange={keep}
         onClear={keep}
-        initial={{ state: 'not-saved', draft: 'ten', reason: 'Type a number.' }}
+        initial={{
+          state: 'not-saved',
+          draft: '#b91c1c',
+          reason: 'The workbench does not run. Start it, and try again.',
+        }}
       />
     </Specimen>
     <Specimen label='Field row, not cleared'>
@@ -313,7 +317,7 @@ export const ProductPanelSpecimens = () => (
       />
     </Specimen>
     <Specimen label='Field row, disabled'>
-      <FieldRow field={field('count', 'number')} value={0} />
+      <FieldRow field={field('color', 'string')} value='#1d4ed8' />
     </Specimen>
     <Specimen label='Field row, reference list'>
       <FieldRow
