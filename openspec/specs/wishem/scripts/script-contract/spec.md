@@ -29,7 +29,7 @@ A script SHALL be two files in one folder: the code file `<Name>.ts` and the sid
 
 ### Requirement: The sidecar of a script holds its component type and its prop map
 
-A script sidecar SHALL be a JSON object with the text `componentType` and the prop map `props`, in the form of the prop map of a view sidecar: each name matches `^[A-Za-z][A-Za-z0-9]*$`, and each value is the text of a field ID. A sidecar with no `props` SHALL be an error that tells the person to run the generator. Other keys SHALL be ignored. The name `through` SHALL be reserved: a prop map that holds it SHALL be an error.
+A script sidecar SHALL be a JSON object with the text `componentType` and the prop map `props`, in the form of the prop map of a view sidecar: each name matches `^[A-Za-z][A-Za-z0-9]*$`, and each value is the text of a field ID. A sidecar with no `props` SHALL be an error that tells the person to run the generator. Other keys, except `secrets`, SHALL be ignored. The name `through` SHALL be reserved: a prop map that holds it SHALL be an error.
 
 #### Scenario: A correct sidecar
 
@@ -227,6 +227,11 @@ A result of a handler with a function `then` SHALL fail the handler with the mes
 
 - **WHEN** a handler of `time/advance` is `async` and returns `{ count: 1 }`
 - **THEN** the handler fails with the message `The handler gives a promise.`, and the store gets no input from that handler
+
+#### Scenario: An async task
+
+- **WHEN** the handler of `generate` is `task(async () => ({ count: 1 }))`, so the update subsystem never calls it
+- **THEN** no handler fails, and the task result writes `count` `1`
 
 ### Requirement: An asynchronous error of a script does not end the process
 
@@ -875,3 +880,196 @@ The generated interface `Props` of a script SHALL give a member of an `asset-lis
 
 - **WHEN** a handler runs for a component whose `asset-list` field holds the IDs of two assets
 - **THEN** the prop of the field is the list of the two IDs in their order
+
+### Requirement: The type of an image-list field in a script is a list of items
+
+The generated interface `Props` of a script SHALL give a member of an `image-list` field the type of a read-only list of items, or `undefined`. The item type SHALL be written in the generated file: `{ readonly image: string; readonly candidate?: string; readonly notes: Readonly<Record<string, string | number | boolean>> }`. A member of a requirement item of the type `image-list` in `Refs` SHALL have the same type. The generated file SHALL import no new module for it.
+
+#### Scenario: A script with an image-list field
+
+- **WHEN** the generator runs for a script sidecar whose prop map names the field `images` of the type `image-list`
+- **THEN** the member `images` has the list type of the items or `undefined`, and the generated file imports only `Script` from `@thrashplay/wishem-scripts`
+
+#### Scenario: A requirement item of the type image-list
+
+- **WHEN** the prop map names a `component` field `target` with `requires: [{ "name": "images", "type": "image-list" }]`
+- **THEN** the member `target` in `Refs` has the member `images` with the list type of the items or `undefined`
+
+#### Scenario: A handler that writes a string for a list
+
+- **WHEN** a handler of a component type with the `image-list` prop `images` returns `{ images: 'H1' }`
+- **THEN** the type check of the script fails
+
+### Requirement: A handler gets a list of images as it is
+
+A handler SHALL get the value of an `image-list` field, and `ref` SHALL give the value of an `image-list` field of a target, as the list of items in its order, or no value. The list and each item SHALL be frozen. A handler SHALL NOT be able to change an item of the store.
+
+#### Scenario: The value in a handler
+
+- **WHEN** a handler runs in the script process of the workbench for a component whose `images` holds two items, and the state comes from an IPC message
+- **THEN** the prop `images` is the list of the two items in their order, and an assignment to `images[0].notes.x` fails in strict mode
+
+#### Scenario: The list of a target
+
+- **WHEN** `target` refers to a component whose `images` holds one item, and a handler calls `ref('target')`
+- **THEN** the result holds `images` with that one item, and the result, the list, and the item are frozen
+
+### Requirement: A write through a reference replaces a list of images
+
+A write through a reference to an `image-list` field SHALL be one `set-field` with the whole written list. After the write, the list of the target SHALL be the written list, with no item of the earlier list that the written list does not hold. A written list that is equal to the list of the target SHALL give no write.
+
+#### Scenario: A shorter list
+
+- **WHEN** `images` of the target holds `[A, B]`, and a handler returns `{ through: { target: { images: [C] } } }`
+- **THEN** the store of the target gets one `set-field` with `[C]`, and `images` of the target is `[C]`
+
+#### Scenario: An empty list
+
+- **WHEN** `images` of the target holds `[A]`, and a handler writes `[]` through `target`
+- **THEN** `images` of the target is `[]`, and it is different from no value
+
+#### Scenario: The same list
+
+- **WHEN** `images` of the target holds `[A]`, and a handler writes a list that is equal to `[A]` through `target`
+- **THEN** no write comes from that handler
+
+#### Scenario: An item that is not correct
+
+- **WHEN** a handler writes `[{ "image": "H1" }]` (no `notes`) through `target`
+- **THEN** the store of the target refuses the write with a problem that names the index `0` and `notes`
+
+### Requirement: A write of a list into one image is not valid
+
+A write through a reference SHALL NOT be valid when its requirement item has the type `image-list` and the field of the target with that name has a different type. It SHALL NOT be valid when its requirement item has the type `bytes` and the field of the target with that name has the type `image-list`.
+
+#### Scenario: A list into the image of an asset
+
+- **WHEN** `target` requires `[{ "name": "images", "type": "image-list" }]`, it names the `Image` component `c_9d8c7b6a-5f4e-4d3c-8b2a-1f0e9d8c7b6a` whose field `images` has the type `bytes`, and a handler writes through `target`
+- **THEN** the error has the message `The reference "target" is not valid: the component c_9d8c7b6a-5f4e-4d3c-8b2a-1f0e9d8c7b6a of the type "Image" has no field "images" of the type "image-list".`
+
+#### Scenario: One image into a list
+
+- **WHEN** `target` requires `[{ "name": "image", "type": "bytes", "accept": "image/*" }]`, it names the `Step` component `c_9d8c7b6a-5f4e-4d3c-8b2a-1f0e9d8c7b6a` whose field `image` has the type `image-list`, and a handler writes through `target`
+- **THEN** the error has the message `The reference "target" is not valid: the component c_9d8c7b6a-5f4e-4d3c-8b2a-1f0e9d8c7b6a of the type "Step" has no field "image" of the type "bytes" that accepts "image/*".`
+
+### Requirement: A script sidecar can declare its secrets
+
+A script sidecar SHALL be able to hold the key `secrets`: a list of 1 to 16 secret names, each name one time. A sidecar with no `secrets` SHALL declare no secret. The loaded script SHALL give the declared names in the order of the sidecar. A sidecar whose `secrets` breaks a rule SHALL fail the load with an error that names the sidecar file.
+
+#### Scenario: A declared secret
+
+- **WHEN** `Generator.script.json` holds `"secrets": ["retro-diffusion"]`
+- **THEN** the load succeeds, and the script `Generator` declares the secret `retro-diffusion`
+
+#### Scenario: No key secrets
+
+- **WHEN** `Color.script.json` of the sample product has no key `secrets`
+- **THEN** the script `Color` declares no secret
+
+#### Scenario: Not a list
+
+- **WHEN** `Generator.script.json` holds `"secrets": "retro-diffusion"`
+- **THEN** the load fails with the error `Generator.script.json: the entry "secrets" is not a list of 1 to 16 secret names`
+
+#### Scenario: A name two times
+
+- **WHEN** `Generator.script.json` holds `"secrets": ["retro-diffusion", "retro-diffusion"]`
+- **THEN** the load fails with the error `Generator.script.json: the secret "retro-diffusion" is in the list two times`
+
+### Requirement: A secret name has a fixed form
+
+A secret name SHALL match `^[a-z0-9][a-z0-9-]{0,63}$`: 1 to 64 characters, each a lowercase letter, a digit, or `-`, with no `-` first. The root entry of `@thrashplay/wishem-core` SHALL give the check of a name with no Node.js API. The script sidecar, the secret store, and the routes of the workbench SHALL use the same rule and the same problem text.
+
+#### Scenario: A name that is not correct
+
+- **WHEN** `Generator.script.json` holds `"secrets": ["Retro_Diffusion"]`
+- **THEN** the load fails with the error `Generator.script.json: the secret name "Retro_Diffusion" is not correct. Use 1 to 64 characters: a to z, 0 to 9, and "-", with no "-" first.`
+
+#### Scenario: A name that is not text
+
+- **WHEN** `Generator.script.json` holds `"secrets": [7]`
+- **THEN** the load fails with the error `Generator.script.json: a secret name is text. Use 1 to 64 characters: a to z, 0 to 9, and "-", with no "-" first.`
+
+#### Scenario: A correct name
+
+- **WHEN** the check gets `fake-image`
+- **THEN** it gives no problem
+
+### Requirement: A problem text of a secret name
+
+The text for a name that is not a string SHALL be `A secret name is text. Use 1 to 64 characters: a to z, 0 to 9, and "-", with no "-" first.` and SHALL NOT hold the entry. The error of a sidecar SHALL have the prefix `<file>: ` and a lowercase first letter.
+
+#### Scenario: The text of the core
+
+- **WHEN** the check of a name gets the number `7`
+- **THEN** it gives `A secret name is text. Use 1 to 64 characters: a to z, 0 to 9, and "-", with no "-" first.`
+
+### Requirement: The generator writes the type of the declared secrets
+
+For a sidecar that declares secrets, the generated file SHALL also export the type `Secrets`: the union of the declared names as string literal types, in the order of the sidecar. For a sidecar with no secrets, the generated file SHALL be the same text as before this change, so a check of a current file stays current.
+
+#### Scenario: Two secrets
+
+- **WHEN** the generator runs for a sidecar with `"secrets": ["fake-image", "retro-diffusion"]`
+- **THEN** the generated file exports `export type Secrets = 'fake-image' | 'retro-diffusion'`
+
+#### Scenario: A new sidecar with secrets and no props
+
+- **WHEN** `Generator.script.json` holds a component type and `"secrets": ["fake-image"]` and no `props`, and the generator runs
+- **THEN** the generated file exports `Secrets` with `fake-image`, and the sidecar of a bad name gives the error of the load
+
+#### Scenario: No secret
+
+- **WHEN** the generator runs with `check: true` for `Count.script.json` of the sample product
+- **THEN** the result gives no file with the status `not-current`, and `Count.script.gen.ts` exports no `Secrets`
+
+### Requirement: A write of a sidecar keeps its secrets
+
+The generator and the tool `writeScript` of the agent SHALL keep the key `secrets` of a sidecar that they write again, with its names in their order.
+
+#### Scenario: The agent writes a script
+
+- **WHEN** `Generator.script.json` holds `"secrets": ["fake-image"]`, and the agent writes new code for `Generator` with `writeScript`
+- **THEN** the written sidecar still holds `"secrets": ["fake-image"]`
+
+### Requirement: task marks a handler as a task
+
+`task(handler, options?)` of the root entry of `@thrashplay/wishem-scripts` SHALL give a handler that the check of a script accepts for each event name and each custom name, and that `isTask` finds. `taskNames(script)` SHALL give the names of the task handlers of a loaded script. The option `timeLimit` SHALL be an integer number of seconds from 1 to 3600, and the default SHALL be 120. A different `timeLimit` SHALL throw a `TypeError` when the code file loads.
+
+#### Scenario: A task of a custom name
+
+- **WHEN** the default export of `Generator.ts` is `{ generate: task(async () => undefined) }`
+- **THEN** the check accepts the script, and `taskNames` of the loaded script gives `['generate']`
+
+#### Scenario: A time limit that is not correct
+
+- **WHEN** a code file calls `task(handler, { timeLimit: 0 })`
+- **THEN** the load fails with an error that holds `The time limit of a task is an integer from 1 to 3600 seconds.`
+
+#### Scenario: Two copies of the package
+
+- **WHEN** a handler is marked with `task` of a bundled copy of the root entry, and the loader checks it with `isTask` of a different copy
+- **THEN** `isTask` gives `true`
+
+### Requirement: A task on time/advance gives a warning
+
+The load of a script that has a task on `time/advance` SHALL succeed and SHALL give the warning `the script <name> runs a task at each tick of time/advance`. The workbench and each product construct process SHALL print the warning as a line at each load.
+
+#### Scenario: A tick task
+
+- **WHEN** the workbench loads `Poll.ts` with `{ 'time/advance': task(async () => undefined) }`
+- **THEN** the terminal shows `wishem: scripts: the script Poll runs a task at each tick of time/advance`, and the script runs
+
+### Requirement: A script imports task as a value
+
+A script SHALL be able to import the value `task` from `@thrashplay/wishem-scripts`. In each process that loads scripts, that specifier SHALL resolve to the copy of the package of that process, also when the side of the project has no such package. The types of a task SHALL type the props, the event, the refs, and the context of a task, and the generated `Handlers` type SHALL accept a task.
+
+#### Scenario: A project with no package of Wishem
+
+- **WHEN** `workbench/package.json` of a project has no dependency on `@thrashplay/wishem-scripts`, and a workbench script imports `task` from it
+- **THEN** the script loads, and its task runs
+
+#### Scenario: The types of a task
+
+- **WHEN** a script has `generate: task(async (props, { bytes, signal }) => ({ image: await bytes.put(data, 'image/png') }))` with `satisfies Handlers<'generate'>`
+- **THEN** the type check passes, and a result with a prop that `Props` does not have is a type error

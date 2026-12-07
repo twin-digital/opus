@@ -46,8 +46,15 @@ const imageType = {
   fields: [{ id: FLD_BYTES, label: 'bytes', type: 'bytes', accept: ['image/*'] }],
 }
 const labelType = { id: CT_LBL, label: 'Label', fields: [{ id: FLD_TITLE, label: 'title', type: 'string' }] }
+const CT_STEP = 'ct_4b5c6d7e-8f90-4a1b-8c2d-3e4f5a6b7c8d'
+const FLD_IMAGES = 'fld_2b3c4d5e-6f70-4a81-9d0e-1f2a3b4c5d6e'
+const stepType = { id: CT_STEP, label: 'Step', fields: [{ id: FLD_IMAGES, label: 'images', type: 'image-list' }] }
 const dupType = { id: CT_DUP, label: 'Label', fields: [] }
 const image = (owner: string, hash: string): Component => comp(owner, CT_IMG, { [FLD_BYTES]: hash })
+const entityComponents = (list?: string[]): Component[] => [
+  comp(E1, CT_LBL, { [FLD_TITLE]: 'Hi' }),
+  ...(list ? [comp(E1, CT_STEP, { [FLD_IMAGES]: list.map((hash) => ({ image: hash, notes: {} })) })] : []),
+]
 const asset = (id: string, hash: string) => ({ id, enabled: true, components: [image(id, hash)] })
 const mapEntry = (id: string, assetPath = PATH1) => ({
   path: assetPath,
@@ -140,6 +147,8 @@ describe('the storage subsystem watches the asset files', () => {
     hidden?: Uint8Array[]
     warningInModel?: boolean
     watch?: boolean
+    /** The entity has a component with an `image-list` value of these hashes. */
+    list?: string[]
   }
 
   const start = async ({
@@ -151,15 +160,16 @@ describe('the storage subsystem watches the asset files', () => {
     hidden = [RING, RING2],
     warningInModel = false,
     watch = true,
+    list,
   }: StartOptions = {}) => {
-    const definitions = [imageType, labelType, ...(warningInModel ? [dupType] : [])]
+    const definitions = [imageType, labelType, ...(list ? [stepType] : []), ...(warningInModel ? [dupType] : [])]
     await mkdir(assetPath('definitions'), { recursive: true })
     for (const definition of definitions) {
       await writeFile(assetPath(`definitions/${definition.id}.json`), JSON.stringify(definition))
     }
     const model = {
       definitions,
-      entities: [{ id: E1, enabled: true, components: [comp(E1, CT_LBL, { [FLD_TITLE]: 'Hi' })] }],
+      entities: [{ id: E1, enabled: true, components: entityComponents(list) }],
       assets: assets.map(([id, hash]) => asset(id, hash)),
     } as unknown as Model
     await writeFile(
@@ -502,6 +512,17 @@ describe('the storage subsystem watches the asset files', () => {
       expect(filesInputs().map((input) => input.type)).toEqual(['bytes/add', 'store/replace-model'])
       expect(part()[GIF_HASH]).toMatchObject({ mediaType: 'image/gif', width: 2, height: 3 })
       expect(existsSync(assetPath(`.wishem/blobs/${GIF_HASH}`))).toBe(true)
+    })
+
+    it('adds the entry of the hash of a changed item, and then replaces the model', async () => {
+      await start({ list: [RING_HASH], indexed: [RING], hidden: [RING, GIF] })
+      expect(part()[GIF_HASH]).toBeUndefined()
+      const entity = { id: E1, enabled: true, components: entityComponents([GIF_HASH]) }
+      await save('state.json', JSON.stringify({ entities: [entity] }))
+      await until(() => filesInputs().length >= 2, 'inputs of the read')
+      expect(filesInputs().map((input) => input.type)).toEqual(['bytes/add', 'store/replace-model'])
+      expect(filesInputs()[0].payload).toMatchObject({ hash: GIF_HASH, mediaType: 'image/gif' })
+      expect(part()[GIF_HASH]).toMatchObject({ width: 2, height: 3 })
     })
 
     it('does not adopt the bytes of a file that starts with a dot', async () => {

@@ -166,16 +166,18 @@ describe('the test guide: run, pause, step, and step back through the page serve
   it('does the steps 1, 3, 4, 5, 6, 7, 9, 10, and 11', { timeout: 40000 }, async () => {
     // Step 1: the lines of the start, and a 404 for a construct that does not run.
     const lines = text.split('\n')
-    expect(lines.slice(0, 5)).toEqual([
+    expect(lines.slice(0, 6)).toEqual([
       `wishem: model ${model}`,
+      `wishem: workbench views ${join(folder, 'views')}`,
       `wishem: product ${product}`,
       `wishem: product scripts ${SAMPLE_SCRIPTS}`,
       `wishem: product views ${sampleViews}`,
       'wishem: product: 4 component types, 1 entity',
     ])
-    expect(lines[5]).toMatch(/^wishem: link at ws:\/\/127\.0\.0\.1:\d+\/link$/)
-    expect(lines[6]).toMatch(/^wishem: tool server at http:\/\/127\.0\.0\.1:\d+\/mcp$/)
-    expect(lines[7]).toBe(`wishem: workbench at ${page}`)
+    expect(lines[6]).toMatch(/^wishem: link at ws:\/\/127\.0\.0\.1:\d+\/link$/)
+    expect(lines[7]).toMatch(/^wishem: tool server at http:\/\/127\.0\.0\.1:\d+\/mcp$/)
+    expect(lines[8]).toBe(`wishem: secret store at ${process.env.WISHEM_SECRETS_FILE ?? ''}`)
+    expect(lines[9]).toBe(`wishem: workbench at ${page}`)
     const workbench = await connect('link')
     expect(Object.keys(workbench.port.read()).sort()).toEqual([
       'agent',
@@ -198,7 +200,7 @@ describe('the test guide: run, pause, step, and step back through the page serve
       () => text,
     )
     const play = await connect('constructs/play/link')
-    expect(Object.keys(play.port.read()).sort()).toEqual(['bytes', 'store', 'time', 'update'])
+    expect(Object.keys(play.port.read()).sort()).toEqual(['bytes', 'store', 'tasks', 'time', 'update'])
     await until(
       () => timeOf(play).ticks > 10 && countOf(play) > 10,
       () => JSON.stringify(timeOf(play)),

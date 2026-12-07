@@ -61,6 +61,7 @@ Repository of all public works developed by Twin Digital.
 - [@thrashplay/wishem-construct-manager](./nodejs/wishem/construct-manager): The construct manager of the Wishem workbench: the construct list, which holds each product construct that must run, and the changes of a product model. The root entry runs with no Node.js API.
 - [@thrashplay/wishem-core](./nodejs/wishem/core): The model, the validation, and the store of Wishem. Runs with no Node.js API.
 - [@thrashplay/wishem-docs-check](./nodejs/wishem/docs-check): Tests that the architecture document of Wishem agrees with the packages.
+- [@thrashplay/wishem-fake-image-service](./nodejs/wishem/fake-image-service): A local HTTP service that stands in for PixelLab in Wishem tests and test guides. Needs a key, gives one known PNG, and logs each request.
 - [@thrashplay/wishem-host-nodejs](./nodejs/wishem/host-nodejs): Runs a Wishem construct in a Node.js process. Reads and writes a model folder and serves the link of the hub over local WebSocket.
 - [@thrashplay/wishem-hub](./nodejs/wishem/hub): The hub of a Wishem construct. Joins the joined state, orders the inputs, and keeps the record. Runs with no Node.js API.
 - [@thrashplay/wishem-pixi-page](./nodejs/wishem/pixi-page): The PixiJS page of Wishem: a page that draws the sample construct through the link, and its page server.
@@ -71,9 +72,10 @@ Repository of all public works developed by Twin Digital.
 - [@thrashplay/wishem-sample-product](./nodejs/wishem/sample-product): The sample product of Wishem: a model with a color and a count, and the scripts that make the clock advance the count and change the color. Runs with no Node.js API.
 - [@thrashplay/wishem-scripts](./nodejs/wishem/scripts): The contract of a Wishem script: the types, the check, the lookups, and random. The root entry runs with no Node.js API.
 - [@thrashplay/wishem-three-renderers](./nodejs/wishem/three-renderers): The sample construct of Wishem and its command, which the React, PixiJS, and Godot renderers draw.
+- [@thrashplay/wishem-ui](./nodejs/wishem/ui): The general components of the Wishem catalog, with the design tokens and the CSS of the workbench.
 - [@thrashplay/wishem-update](./nodejs/wishem/update): The update subsystem of a Wishem construct: runs the handlers of the scripts. Runs with no Node.js API.
 - [@thrashplay/wishem-workbench](./nodejs/wishem/workbench): The base workbench of Wishem. Holds the first model and a command to start it.
-- [@thrashplay/wishem-workbench-app](./nodejs/wishem/workbench-app): The Wishem workbench application: design tokens, components, and the style guide.
+- [@thrashplay/wishem-workbench-app](./nodejs/wishem/workbench-app): The Wishem workbench application: the page and the style guide.
 - [@thrashplay/wishem](./nodejs/wishem/workbench-archive): The workbench archive of Wishem: the archive writer and the wishem launcher of an installed workbench.
 - [@twin-digital/renovate-tools](./tooling/renovate-tools): Reconciles Renovate dependency updates with changesets by generating one managed changeset per PR.
 - [@twin-digital/opus-scripts](./tooling/scripts): Scripts used to perform package-level operations in the Opus repository.

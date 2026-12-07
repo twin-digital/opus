@@ -36,6 +36,19 @@ export interface CodeRequest {
   folder: string
   root: string
   others: readonly { name: string; componentType: Id }[]
+  /** Package name → real package folder that a view imports. No value: a view imports no such package. */
+  viewPackages?: Readonly<Record<string, string>>
+}
+
+/**
+ * What the process gets to resolve the specifiers of a package from the scripts folder of a side.
+ */
+export interface ResolveRequest {
+  /**
+   * The absolute path of the scripts folder `<root>/<side>/scripts`.
+   */
+  folder: string
+  specifiers: readonly string[]
 }
 
 export const MAX_PROBLEMS = 50

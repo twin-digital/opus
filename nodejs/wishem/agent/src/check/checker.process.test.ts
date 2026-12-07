@@ -1,6 +1,7 @@
 import { execFile, fork, spawn } from 'node:child_process'
 import type { ChildProcess } from 'node:child_process'
 import { mkdir, mkdtemp, readFile, readdir, rm, stat, writeFile } from 'node:fs/promises'
+import { createRequire } from 'node:module'
 import { createServer } from 'node:net'
 import { tmpdir } from 'node:os'
 import { dirname, join, parse } from 'node:path'
@@ -152,6 +153,31 @@ describe('createCodeChecker with a real process', () => {
         probe.checker.checkCode('view', 'Count', code, COUNT_SIDECAR, [countDefinition], { folder: views })
       expect((await view(VIEW)).problems).toEqual([])
       expect((await view(WRONG_VIEW)).problems[0]).toMatchObject({ file: 'Count.tsx', code: 'TS2339' })
+    },
+    TEST_TIMEOUT,
+  )
+
+  it(
+    'gives the types of the toolkit to a view in the process, with the map only',
+    async () => {
+      const UI = '@thrashplay/wishem-ui'
+      const packages = { [UI]: dirname(createRequire(import.meta.url).resolve(`${UI}/package.json`)) }
+      const probe = start()
+      const views = join(base, 'views')
+      await mkdir(views)
+      const badge = (variant: string) =>
+        `${countHead('wishem: ViewTools')}import { Badge } from '${UI}'\n` +
+        `const V = ({ count }: P) => <Badge variant='${variant}'>{count}</Badge>\nexport default V\n`
+      const view = (code: string, withMap: boolean) =>
+        probe.checker.checkCode('view', 'Count', code, COUNT_SIDECAR, [countDefinition], {
+          folder: views,
+          ...(withMap ? { packages } : {}),
+        })
+      expect((await view(badge('info'), true)).problems).toEqual([])
+      expect((await view(badge('nonsense'), true)).problems[0]).toMatchObject({ file: 'Count.tsx', code: 'TS2322' })
+      expect((await view(badge('info'), false)).problems[0]?.message).toContain(
+        `The module "${UI}" cannot be imported.`,
+      )
     },
     TEST_TIMEOUT,
   )

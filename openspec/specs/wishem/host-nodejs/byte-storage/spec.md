@@ -8,7 +8,7 @@ Defines how a Node.js process keeps the bytes of the assets of a model folder: t
 
 ### Requirement: Each store of a construct has a byte index
 
-`startConstruct` SHALL give the store `store` the byte index `bytes`, and the store `product` the byte index `product-bytes`. Each byte index SHALL be directly before its store in the order of the hub, and each store SHALL check its hashes against it. The first part of each byte index SHALL hold one entry for each hash of a `bytes` value of the first model, and no other entry. The start SHALL NOT read a file of the hidden store whose hash no `bytes` value of the first model holds.
+`startConstruct` SHALL give the store `store` the byte index `bytes`, and the store `product` the byte index `product-bytes`. Each byte index SHALL be directly before its store in the order of the hub, and each store SHALL check its hashes against it. The first part of each byte index SHALL hold one entry for each hash of a `bytes` value and of an item image of the first model, and no other entry. The start SHALL NOT read a file of the hidden store for another hash.
 
 #### Scenario: A product with an asset
 
@@ -35,9 +35,14 @@ Defines how a Node.js process keeps the bytes of the assets of a model folder: t
 - **WHEN** `.wishem/blobs/H3` of the product folder holds bytes whose hash is not `H3`, and no value names `H3`
 - **THEN** the construct starts, the part `product-bytes` holds no entry for `H3`, and the terminal shows no line for that file
 
+#### Scenario: A restart with a list of images
+
+- **WHEN** the model of the workbench holds an entity whose `images` names `H2`, only `.wishem/blobs/H2` holds its bytes, and the workbench starts
+- **THEN** the part `bytes` holds the entry of `H2`, and `GET /bytes/H2` at the address of the page gives its bytes
+
 ### Requirement: A start with a hash that has no bytes fails
 
-For a hash of the first model that no asset file holds (by the map or by the search of the start), the start SHALL read only `.wishem/blobs/<hash>`. When neither holds bytes with the hash, `startConstruct` SHALL reject with a `ModelError` whose problem names the asset or the entity, the component, the field, and the hash, with the source `state.json`. A value whose asset file changed while no construct ran SHALL give no such problem.
+For a hash of the first model that no asset file holds (by the map or by the search of the start), the start SHALL read only `.wishem/blobs/<hash>`. When neither holds bytes with the hash, `startConstruct` SHALL reject with a `ModelError` whose problem names the asset or the entity, the component, the field, and the hash, with the source `state.json`. A value whose asset file changed while no construct ran SHALL give no such problem. An item image gives a warning, not a rejection.
 
 #### Scenario: No bytes for a hash
 
@@ -48,6 +53,11 @@ For a hash of the first model that no asset file holds (by the map or by the sea
 
 - **WHEN** `.wishem/blobs/H1` holds bytes whose hash is not `H1`, a value names `H1`, and no asset file holds the bytes of `H1`
 - **THEN** the command does not start, the terminal shows the warning of that file, and the problem names `H1`
+
+#### Scenario: No bytes for an item
+
+- **WHEN** an item of `state.json` names `H4`, and neither `.wishem/blobs/` nor `assets/` holds bytes with the hash `H4`
+- **THEN** the construct starts, the terminal shows one warning line that names the absolute path of `state.json`, the entity, the component, the field, the index of the item, and `H4`, and the part `bytes` holds no entry for `H4`
 
 ### Requirement: The map of the asset files ties each file to its values
 
@@ -121,7 +131,7 @@ For a `bytes` value of an asset with no entry in the map, the start SHALL hash e
 
 ### Requirement: The hidden store keeps the bytes of each hash
 
-The storage subsystem SHALL keep the bytes of each hash in the file `.wishem/blobs/<hash>` of its model folder. The hidden store SHALL be a local cache: no file that the start needs SHALL be in `.wishem/`. The storage subsystem SHALL write each file in one step, so that a reader never gets part of it. It SHALL write the bytes before the input that names the hash. It SHALL NOT change or remove a file of the hidden store.
+The storage subsystem SHALL keep the bytes of each hash in the file `.wishem/blobs/<hash>` of its model folder. The hidden store SHALL be a local cache: a start SHALL need no file of it for a hash that an asset file holds. The storage subsystem SHALL write each file in one step, so that a reader never gets part of it. It SHALL write the bytes before the input that names the hash. It SHALL NOT change or remove a file of the hidden store.
 
 #### Scenario: The bytes come before the input
 
@@ -353,9 +363,14 @@ When a read of `state.json` gives a hash that the byte index does not have, and 
 - **WHEN** the construct started with the hash `H2`, `.wishem/blobs/` also holds `H1`, and a person changes the hash in `state.json` to `H1`
 - **THEN** the record holds `bytes/add` for `H1` and then `store/replace-model`, and the asset file holds the bytes of `H1`
 
+#### Scenario: A hand edit of an item
+
+- **WHEN** a construct runs, `.wishem/blobs/` holds `H3`, the byte index has no entry for `H3`, and a person changes the image of an item in `state.json` to `H3`
+- **THEN** the record holds `bytes/add` for `H3` and then `store/replace-model`
+
 ### Requirement: A storage subsystem with no byte index keeps no bytes
 
-A storage subsystem that its options give no byte index SHALL write no asset file, no map, and no file of the hidden store, and SHALL NOT watch `assets/`. A storage subsystem with a byte index and a model with no `bytes` value SHALL write no `assets/`, no `asset-files.json`, and no `.wishem/`.
+A storage subsystem that its options give no byte index SHALL write no asset file, no map, and no file of the hidden store, and SHALL NOT watch `assets/`. A storage subsystem with a byte index and a model with no `bytes` value and no `image-list` item SHALL write no `assets/`, no `asset-files.json`, and no `.wishem/`.
 
 #### Scenario: A storage subsystem of a test
 
@@ -428,3 +443,12 @@ The storage subsystem of the store `store` SHALL keep the assets of the model of
 
 - **WHEN** a person saves the asset file of the workbench with the bytes of a second image
 - **THEN** the hub records one `store/set-field` with the new hash, and the part `bytes` holds the entry of the new hash
+
+### Requirement: An item image has no asset file
+
+The storage subsystem SHALL keep no asset file and no entry of `asset-files.json` for the image of an item of an `image-list` value, of an entity or of an asset. Its bytes SHALL be in the hidden store.
+
+#### Scenario: A list of images of an asset
+
+- **WHEN** an input sets an `image-list` field of a component of an asset to a list with the image `H2`, and no `bytes` value names `H2`
+- **THEN** no file in `assets/` holds the bytes of `H2`, `asset-files.json` names no value for `H2`, and `.wishem/blobs/H2` holds them

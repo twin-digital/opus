@@ -98,6 +98,11 @@ The architecture document SHALL hold a C4 component diagram of the page of the w
 - **WHEN** the Packages tool reads the parts `packages`, `code`, and `product-code` through the output port, and sends `packages/add`, `packages/remove`, and `packages/install` through the input port
 - **THEN** the component diagram shows the Packages panel as a component with its relationship to the client of the hub, which names the three inputs, and its relationship to the catalog, and the text of the page says that the page has eleven components
 
+#### Scenario: The Settings panel reads the secret routes
+
+- **WHEN** the Settings tool gets `GET /@wishem/secrets`, and sends `PUT` and `DELETE` for a secret
+- **THEN** the component diagram shows the Settings panel as a component with the relationship to the workbench process "Gets the names, sets and removes secrets [HTTP]" and the relationship to the catalog, the row of the Settings panel says that it never shows a value, the text of the page says that the page has twelve components, and the alt text names the Settings panel
+
 ### Requirement: The entity diagram of the model folder
 
 The architecture document SHALL hold an entity diagram of the model folder, in `nodejs/wishem/docs/architecture/entities-model-folder-light.svg` and `entities-model-folder-dark.svg`. The diagram SHALL show each entity of the model folder, its keys, and each relationship with its cardinality. The diagram SHALL apply to each model folder: the model folder of the workbench and the product folder have the same entities.
@@ -129,8 +134,8 @@ The architecture document SHALL hold an entity diagram of the model folder, in `
 
 #### Scenario: A field value refers to an asset
 
-- **WHEN** a field of the type `asset` holds the ID of an asset, or a field of the type `asset-list` holds a list of asset IDs
-- **THEN** the entity diagram shows a relationship from `FieldValue` to `Asset` with the label "Uses", with the mark "zero or more" at `Asset`, and the mark "zero or more" at `FieldValue`, and the text of the document says that a `bytes` value is a content hash, that a `bytes` value of an asset has an asset file, that the bytes of each hash are in the hidden byte store, and that the model folder of the workbench and the product folder each hold their own assets
+- **WHEN** a field of the type `asset` holds the ID of an asset, a field of the type `asset-list` holds a list of asset IDs, or a field of the type `image-list` holds items with a `candidate`
+- **THEN** the entity diagram shows a relationship from `FieldValue` to `Asset` with the label "Uses", with the mark "zero or more" at `Asset`, and the mark "zero or more" at `FieldValue`, and the text of the document says that the `candidate` of an item is a use, that a `bytes` value and the image of an item are each a content hash, that the image of an item has no asset file, that a `bytes` value of an asset has an asset file, that the bytes of each hash are in the hidden byte store, and that the model folder of the workbench and the product folder each hold their own assets
 
 #### Scenario: An asset file holds the current bytes of a value
 
@@ -557,7 +562,7 @@ The architecture document SHALL hold an entity diagram of the hidden byte store,
 #### Scenario: The bytes
 
 - **WHEN** the hidden byte store holds the files `blobs/<hash>`
-- **THEN** the entity diagram shows `Bytes` with the primary key `hash`, and the text of the document says that a `bytes` value names one `Bytes` record by its hash, that the hidden byte store is a local cache that the `.gitignore` of a project of `wishem new` ignores, and that a start needs no file of it
+- **THEN** the entity diagram shows `Bytes` with the primary key `hash`, and the text of the document says that a `bytes` value and the image of an item of an `image-list` value each name one `Bytes` record by its hash, that the hidden byte store is a local cache that the `.gitignore` of a project of `wishem new` ignores, and that a start needs no file of it for a hash that an asset file holds, and needs it for the bytes of a `bytes` value of an entity, which no asset file holds, and reads it for the bytes of an item image
 
 #### Scenario: A change adds an entity to the hidden byte store
 
@@ -648,3 +653,87 @@ The component diagram of the workbench process SHALL show the package storage. T
 
 - **WHEN** a person reads the architecture document
 - **THEN** it says that the part `packages` holds the two `package.json` files and the lockfile, that a rewind writes them and installs again, that an install is not an input, and that the link refuses the inputs of the package storage
+
+### Requirement: The diagrams show the package view of the agent
+
+The container diagram SHALL show that the workbench process starts the pnpm process to read the metadata of a package. The component diagram of the workbench process SHALL show that the tool server starts the pnpm process for it, and reads the project packages for the entry points and the types.
+
+#### Scenario: The container diagram
+
+- **WHEN** `addPackage` reads the metadata of a package with `pnpm view`
+- **THEN** the container diagram shows a relationship from the workbench process to the pnpm process with the label "Reads the metadata of a package [child process]", and the row of the pnpm process names `pnpm view`
+
+#### Scenario: The component diagram
+
+- **WHEN** `addPackage` reads the metadata and then the types of a package
+- **THEN** the component diagram of the workbench process shows a relationship from the tool server to the pnpm process with the label "Reads the metadata of a package [child process]", and a relationship from the tool server to the project packages with the label "Reads the entry points and the types [file system]"
+
+### Requirement: The diagrams show the secret store
+
+The container diagram SHALL show the container "Secret store [file]" outside each project, with a relationship from the workbench process "Reads and writes the secrets [file system]" and a relationship from the designer "Edits [text editor]". The component diagram of the workbench process SHALL show the secret store outside the boundary and a relationship from the Vite development server to it with the same label.
+
+#### Scenario: The container diagram
+
+- **WHEN** a person reads the container diagram and its table
+- **THEN** it shows "Secret store", the two relationships, and a row that says that the store is one file of the user outside each project, with the mode 0600, and that no process gives a value to the page, and `node nodejs/wishem/docs/architecture/render.mjs --check` passes
+
+#### Scenario: The component diagram of the workbench process
+
+- **WHEN** a person reads the component diagram of the workbench process
+- **THEN** the row of the Vite development server names the routes `/@wishem/secrets`, and the diagram shows the relationship to the secret store
+
+### Requirement: The entity diagram of the secret store
+
+The architecture document SHALL hold an entity diagram of the secret store, in `nodejs/wishem/docs/architecture/entities-secret-store-light.svg` and `entities-secret-store-dark.svg`. It SHALL show the entity `Secret` with the primary key `name`. The text next to the diagram SHALL say that the field `value` holds the secret.
+
+#### Scenario: The secrets
+
+- **WHEN** the secret store holds the secrets of a user
+- **THEN** the entity diagram shows `Secret`, and the text says that one file holds each secret, that the file is outside each project, and that no model, record, or joined state holds a value
+
+#### Scenario: A change adds an entity to the secret store
+
+- **WHEN** a change adds a kind of record to the secret store
+- **THEN** the entity diagram of the secret store shows the new entity, its keys, and its relationships
+
+### Requirement: The diagrams show the views of a project
+
+The component diagram of the page SHALL show the views of the project as a component that loads the sidecars and the view files of the list `/@wishem/workbench-views.json` from the workbench process, and gives them to the table of views. The views of the project SHALL draw with the catalog, and the catalog SHALL name `@thrashplay/wishem-ui`. The table of the workbench process SHALL name the list. The package dependency view SHALL show the package `ui`.
+
+#### Scenario: The page and the views of a project
+
+- **WHEN** a person reads the component diagram of the page
+- **THEN** it shows the views of the project, their relationship to the workbench process (`/@wishem/workbench-views.json`, HTTP), their relationship to the table of views, and their relationship to the catalog (`@thrashplay/wishem-ui`)
+
+#### Scenario: The toolkit package in the package view
+
+- **WHEN** a person reads the package dependency view
+- **THEN** it shows `ui` in the layer "Hosts, renderers, and products", and the arrow from `workbench-app` to `ui`
+
+### Requirement: The diagrams show the task processes and the services that a task calls
+
+The system context diagram and the container diagram SHALL show the external system "Network service". Each relationship to it SHALL have the label "Calls the service of a task [HTTP, HTTPS]". The container diagram SHALL show the containers "Task process" and "Task process of a build", and only they SHALL have a relationship to "Network service".
+
+#### Scenario: The context diagram
+
+- **WHEN** a person reads the system context diagram
+- **THEN** it shows "Network service" as an external system, and its description names "Network service" in the list of the external systems that Wishem connects to
+
+#### Scenario: The container diagram
+
+- **WHEN** a person reads the container diagram
+- **THEN** it shows a relationship from the workbench process to the task process with the label "Starts, stops, and sends the tasks and bytes [child process, IPC]", a relationship from the product process to the task process of a build with the same label, a relationship from the product process to the construct process with the label "Starts and relays the tasks [child process, IPC]", two relationships to "Network service", and a relationship "Reads [file system]" from each task process to its scripts, and `node nodejs/wishem/docs/architecture/render.mjs --check` passes
+
+#### Scenario: The container descriptions
+
+- **WHEN** a person reads the description and the alt text of the container diagram and the table rows of the workbench script process, the product construct process, the construct process, the task process, and the task process of a build
+- **THEN** the row of each task process says that it runs the tasks with `--allow-net`, serves no link, and has no connection to the hub, and the row of the workbench script process says that it has no network
+
+### Requirement: The component diagram of the workbench process shows the task process
+
+The component diagram of the workbench process SHALL show the task process outside the process boundary and its relationships to the script host and to the launcher. The list "The specifications" of the architecture document SHALL name `wishem/update/tasks`.
+
+#### Scenario: The component diagram of the workbench process
+
+- **WHEN** a person reads the component diagram of the workbench process
+- **THEN** it shows the task process outside the boundary, a relationship from the script host to it with the label "Starts, stops, and sends the tasks [child process, IPC]", a relationship from the launcher to it with the label "Starts, stops, and relays the tasks [child process, IPC]", a relationship from the script host to the storage subsystems with the label "Keeps the bytes of a task", and a relationship from the launcher to the hidden byte stores with the label "Writes the bytes of a product task [file system]", and the rows of the script host and the launcher name the task runner and the task process

@@ -46,6 +46,33 @@ describe('scriptProcessOptions flags', () => {
   })
 })
 
+describe('scriptProcessOptions with the option net', () => {
+  it('gives --allow-net to a process with net on Node.js 25 and later only', () => {
+    for (const [nodeVersion, expected] of [
+      ['24.16.0', ['--permission']],
+      ['25.0.0', ['--permission', '--allow-net']],
+      ['26.1.0', ['--permission', '--allow-net']],
+    ] as const) {
+      const { execArgv } = scriptProcessOptions(SAMPLE_SCRIPTS, { link: false, net: true, nodeVersion })
+      expect(withoutPath(execArgv)).toEqual(expected)
+    }
+  })
+
+  it('gives no --allow-net with net false or with no net on each version', () => {
+    for (const nodeVersion of ['24.16.0', '26.1.0']) {
+      expect(scriptProcessOptions(SAMPLE_SCRIPTS, { link: false, net: false, nodeVersion }).execArgv).not.toContain(
+        '--allow-net',
+      )
+      expect(scriptProcessOptions(SAMPLE_SCRIPTS, { link: false, nodeVersion }).execArgv).not.toContain('--allow-net')
+    }
+  })
+
+  it('gives --allow-net once when link and net are both true', () => {
+    const { execArgv } = scriptProcessOptions(SAMPLE_SCRIPTS, { link: true, net: true, nodeVersion: '26.1.0' })
+    expect(execArgv.filter((flag) => flag === '--allow-net')).toHaveLength(1)
+  })
+})
+
 describe('scriptProcessOptions environment', () => {
   const parent = { SystemRoot: 'C:\\Windows', WISHEM_TEST_SECRET: 'secret', PATH: '/bin' }
 

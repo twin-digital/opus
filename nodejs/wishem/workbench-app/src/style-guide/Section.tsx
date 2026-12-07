@@ -1,5 +1,5 @@
-import type { ReactNode } from 'react'
-import { ThemeScope, type Theme } from '../components/ThemeScope.js'
+import { createContext, useContext, type ReactNode } from 'react'
+import { ThemeScope, type Theme } from '@thrashplay/wishem-ui'
 
 export interface SectionProps {
   /** Names the section, for example "tokens". The scopes get the test ids `<id>-light` and `<id>-dark`. */
@@ -12,6 +12,11 @@ export interface SectionProps {
 
 const themes: readonly Theme[] = ['light', 'dark']
 
+const SectionTheme = createContext<Theme | undefined>(undefined)
+
+/** The theme of the section scope that holds the caller, or `undefined` outside a section. */
+export const useSectionTheme = () => useContext(SectionTheme)
+
 /** A style guide section, drawn once in a light scope and once in a dark scope. */
 export const Section = ({ id, title, children, stacked = false }: SectionProps) => (
   <section aria-labelledby={`${id}-title`} className='grid gap-4'>
@@ -22,7 +27,9 @@ export const Section = ({ id, title, children, stacked = false }: SectionProps) 
       {themes.map((theme) => (
         <div key={theme} className='overflow-hidden rounded-md border border-line'>
           <ThemeScope theme={theme} testId={`${id}-${theme}`}>
-            <div className='grid gap-5 p-6'>{children}</div>
+            <SectionTheme value={theme}>
+              <div className='grid gap-5 p-6'>{children}</div>
+            </SectionTheme>
           </ThemeScope>
         </div>
       ))}

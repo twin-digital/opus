@@ -9,8 +9,8 @@ import { createHub } from '@thrashplay/wishem-hub'
 import type { Hub } from '@thrashplay/wishem-hub'
 import type { LoadedScript } from '@thrashplay/wishem-scripts'
 import { inLoadedScript } from '@thrashplay/wishem-scripts/script-errors'
-import { attachScripts, createUpdate } from '@thrashplay/wishem-update'
-import type { ScriptFault, ScriptLibrary, ScriptsPort } from '@thrashplay/wishem-update'
+import { attachScripts, attachTaskRunner, createTasks, createUpdate } from '@thrashplay/wishem-update'
+import type { ScriptFault, ScriptLibrary, ScriptsPort, TaskExecutor, TaskRunner } from '@thrashplay/wishem-update'
 import { CONSTRUCT_MANAGER_ID } from './ids.js'
 
 const DEFAULT_STEP_MS = 50
@@ -42,6 +42,11 @@ export interface ProductConstructOptions {
    * The clock and the scripts do not count. Default: none.
    */
   onLinkSubsystems?: (ids: readonly string[]) => void
+  /**
+   * Runs the code of each task. With it, the construct attaches the task runner before `update/start`, and a task
+   * can add byte entries with `ProductConstruct.tasks.addBytes`. Default: no task runner.
+   */
+  execute?: TaskExecutor
   /** The entries of the byte index. With it, the construct has the part `bytes`, and its store checks each hash. Default: no byte index. */
   bytes?: ByteIndexPart
   /** Reads the bytes of a hash. With it, `/bytes/<hash>` on the port of the link answers each hash of the part `bytes`. Default: no bytes. */
@@ -68,6 +73,8 @@ export interface ProductConstruct {
   /** For example `http://127.0.0.1:41377`. */
   readonly url: string
   readonly hub: Hub
+  /** The task runner. Set with the option `execute`. */
+  readonly tasks?: TaskRunner
   /** Stops the clock, and stops the hub through the server, which closes each link and releases the port. Gives the same promise on each call. */
   close(): Promise<void>
 }
@@ -89,7 +96,7 @@ export interface ProductClockOptions {
   now?: () => number
 }
 
-/** Makes a hub, not started, with the parts `time`, `update`, and `store`, and with `bytes` after `time` when `bytes` is set. Only the source `construct-manager` can rewind it. */
+/** Makes a hub, not started, with the parts `time`, `update`, `store`, and `tasks`, and with `bytes` after `time` when `bytes` is set. Only the source `construct-manager` can rewind it. */
 export const createProductHub = (options: ProductHubOptions): Hub => {
   const stepMs = options.stepMs ?? DEFAULT_STEP_MS
   const byteIndex = options.bytes === undefined ? undefined : 'bytes'
@@ -105,6 +112,7 @@ export const createProductHub = (options: ProductHubOptions): Hub => {
       createTime({ running: options.running, stepMs }),
       ...(options.bytes === undefined ? [] : [createByteIndex({ id: 'bytes', entries: options.bytes })]),
       ...update,
+      createTasks({ inputs: update[0].inputs }),
     ],
     rewindSources: [CONSTRUCT_MANAGER_ID],
     ...(options.onError === undefined ? {} : { onError: options.onError }),
@@ -182,7 +190,7 @@ const closeWatch = async (watch: Promise<{ close(): void }> | undefined): Promis
 }
 
 /**
- * Starts a hub with the parts `time`, `update`, and `store`, and `bytes` after `time` with the option `bytes`. The update subsystem runs the scripts.
+ * Starts a hub with the parts `time`, `update`, `store`, and `tasks`, and `bytes` after `time` with the option `bytes`. The update subsystem runs the scripts.
  * With `scripts`, `update/start` is the first input, and a fault gives one line to `onFaultLine` and pauses the time.
  * Serves the link on the port `port` (default: a port that the system selects), and starts a clock.
  * Only the source `construct-manager` can rewind the hub.
@@ -208,6 +216,7 @@ export const startProductConstruct = async (options: ProductConstructOptions): P
 
   let clock: { stop(): void } | undefined
   let scriptsPort: ScriptsPort | undefined
+  let runner: TaskRunner | undefined
   let watch: Promise<{ close(): void }> | undefined
   const onFaultLine =
     options.onFaultLine ??
@@ -215,6 +224,10 @@ export const startProductConstruct = async (options: ProductConstructOptions): P
       console.error(line)
     })
   const startScripts = () => {
+    // The runner attaches to the raw hub, before `update/start`, so a task on `start` runs one time.
+    if (options.execute !== undefined) {
+      runner = attachTaskRunner(hub, { execute: options.execute, onLine: onFaultLine })
+    }
     if (options.scripts !== undefined || options.library !== undefined) {
       scriptsPort = attachScriptsWithLines(hub, onFaultLine, options.library)
       if (options.startWatch !== undefined) {
@@ -242,6 +255,7 @@ export const startProductConstruct = async (options: ProductConstructOptions): P
   } catch (error) {
     await closeWatch(watch)
     scriptsPort?.close()
+    runner?.close()
     await server.close()
     throw error
   }
@@ -253,12 +267,16 @@ export const startProductConstruct = async (options: ProductConstructOptions): P
     linkUrl: server.linkUrl,
     url: server.url,
     hub,
+    get tasks() {
+      return runner
+    },
     close: () => {
       closing ??= (async () => {
         try {
           await held?.catch(() => undefined)
           await closeWatch(watch)
           scriptsPort?.close()
+          runner?.close()
           clock?.stop()
         } finally {
           await server.close()

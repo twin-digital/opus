@@ -228,7 +228,7 @@ The `wishem build` of an installed workbench SHALL build a product of a project 
 
 ### Requirement: A product build holds the entries of its hashes
 
-When the model has a `bytes` value, the product build SHALL hold `bytes.json`, with the entry of the byte index of each hash of the model and no other entry. The bundles of `run.mjs` and `construct.mjs` SHALL hold no module of `image-size`. An asset file that differs from `state.json` or that does not exist SHALL stop the build with a problem that names the file.
+When the model has a `bytes` value or an `image-list` item, the product build SHALL hold `bytes.json`, with the entry of each hash of the model that has bytes, the image of each item included, and no other entry. The bundles of `run.mjs` and `construct.mjs` SHALL hold no module of `image-size`. An asset file that differs from `state.json` or that does not exist SHALL stop the build with a problem that names the file.
 
 #### Scenario: A product with an asset
 
@@ -244,6 +244,16 @@ When the model has a `bytes` value, the product build SHALL hold `bytes.json`, w
 
 - **WHEN** the designer builds a product folder whose asset file `assets/ring.png` holds bytes whose hash differs from the value in `state.json`
 - **THEN** the command prints a problem that names `assets/ring.png`, writes no build, and ends with exit code 1
+
+#### Scenario: A list of images in the product
+
+- **WHEN** an entity of the product has an `image-list` value whose item has the image `H2`, and only the hidden store has its bytes
+- **THEN** `bytes.json` holds the entry of `H2`, the build holds `bytes/<H2>` with the bytes of `H2`, and no `.wishem/` folder
+
+#### Scenario: An item image with no bytes
+
+- **WHEN** the designer builds a product folder whose `state.json` has an item image that no file of `assets/` and no file of `.wishem/blobs/` holds
+- **THEN** the command prints the warning line that names the entity, the component, the field, the index, and the hash, writes the build, and `bytes.json` holds no entry for that hash
 
 ### Requirement: A product build holds the bytes of each of its hashes
 
@@ -341,7 +351,7 @@ The product packages SHALL be the real folders of the links in `product/node_mod
 
 ### Requirement: The bundle resolves an import of the product only to the product
 
-In a project, the bundle of `construct.mjs` SHALL resolve an import of a product script or of a file of a product package only to a Node.js module, to a virtual module of the bundler (an ID that starts with `\0`), to a file of a product package, or (for a product script) to a file of the product scripts folder. An import with a query (`?`), or that resolves to a file with a query or to a different file, SHALL stop the build.
+In a project, the bundle of `construct.mjs` SHALL resolve an import of a product script or of a file of a product package only to a Node.js module, to a virtual module of the bundler (an ID that starts with `\0`), to a file of a product package, or (for a product script) to a file of the product scripts folder or to the root entry of `@thrashplay/wishem-scripts` of the builder. An import with a query (`?`), or that resolves to a file with a query or to a different file, SHALL stop the build.
 
 #### Scenario: A package that imports the model as text
 
@@ -362,6 +372,16 @@ In a project, the bundle of `construct.mjs` SHALL resolve an import of a product
 
 - **WHEN** the project folder is reached through a link (for example `/home/ana` leads to `/data/ana`) and the views import their own files
 - **THEN** no view module is refused
+
+#### Scenario: A product script imports task
+
+- **WHEN** a product script imports `task` from `@thrashplay/wishem-scripts`, and `product/package.json` has no such dependency
+- **THEN** the build passes, and the bundle holds one copy of the root entry of `@thrashplay/wishem-scripts`
+
+#### Scenario: A product package imports the scripts package
+
+- **WHEN** a product package, not a product script, imports `@thrashplay/wishem-scripts`
+- **THEN** the build stops, as for each other import that is not of the product
 
 ### Requirement: The lines of a refused import
 

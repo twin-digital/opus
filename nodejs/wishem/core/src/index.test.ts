@@ -9,6 +9,7 @@ import * as mediaTypes from './media-types.js'
 import { FIELD_TYPES } from './model.js'
 import * as propNames from './prop-names.js'
 import * as references from './references.js'
+import * as secretName from './secret-name.js'
 import * as store from './store.js'
 import { validateModel } from './validate-model.js'
 
@@ -37,6 +38,7 @@ describe('the package exports', () => {
     expect(api.byteIndexInputs).toBe(byteIndex.byteIndexInputs)
     expect(api.normalizeMediaType).toBe(byteIndex.normalizeMediaType)
     expect(api.bytesProblems).toBe(byteIndex.bytesProblems)
+    expect(api.modelHashes).toBe(byteIndex.modelHashes)
   })
 
   it('gives the code part and its helpers', () => {
@@ -48,7 +50,7 @@ describe('the package exports', () => {
     expect(api.CODE_LIMITS).toBe(code.CODE_LIMITS)
   })
 
-  it('gives FIELD_TYPES with the nine field types', () => {
+  it('gives FIELD_TYPES with the ten field types', () => {
     expect(api.FIELD_TYPES).toBe(FIELD_TYPES)
     expect(api.FIELD_TYPES).toEqual([
       'string',
@@ -59,6 +61,7 @@ describe('the package exports', () => {
       'bytes',
       'asset',
       'asset-list',
+      'image-list',
       'component',
     ])
   })
@@ -69,6 +72,11 @@ describe('the package exports', () => {
     expect(api.propNames).toBe(propNames.propNames)
     expect(api.newPropMap).toBe(propNames.newPropMap)
     expect(api.mappedProps).toBe(propNames.mappedProps)
+  })
+
+  it('gives the rule of a secret name', () => {
+    expect(api.SECRET_NAME_PATTERN).toBe(secretName.SECRET_NAME_PATTERN)
+    expect(api.secretNameProblem).toBe(secretName.secretNameProblem)
   })
 
   it('gives isFieldRequirementList', () => {

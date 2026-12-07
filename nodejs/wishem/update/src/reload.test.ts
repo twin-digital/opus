@@ -99,7 +99,7 @@ describe('the subsystems of the update', () => {
     const [update, wrapped] = createUpdate({ store: createStore({ model: model(), id: 'product' }) })
     expect(update.id).toBe('update')
     expect(wrapped.id).toBe('product')
-    expect(update.inputs.slice(-7)).toEqual([
+    expect(update.inputs.slice(-8)).toEqual([
       'time/advance',
       'time/set-running',
       'update/start',
@@ -107,6 +107,7 @@ describe('the subsystems of the update', () => {
       'update/reload-failed',
       'update/send',
       'update/resume',
+      'tasks/result',
     ])
     expect(update.inputs).toEqual(wrapped.inputs)
   })
@@ -122,6 +123,8 @@ describe('the subsystems of the update', () => {
       version: 1,
       digest: 'd1',
       reloadError: null,
+      marks: [],
+      taskResult: null,
     })
   })
 

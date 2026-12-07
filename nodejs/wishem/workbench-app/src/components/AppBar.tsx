@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type KeyboardEvent } from 'react'
-import { Button } from './Button.js'
+import { Button } from '@thrashplay/wishem-ui'
 
 export type RenameOutcome = { saved: true } | { saved: false; reason: string }
 

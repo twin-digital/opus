@@ -17,9 +17,8 @@ import { entityName, shortId } from './entity-name.js'
 import { EntityInspector, type InspectedComponent } from './EntityInspector.js'
 import { EntityList } from './EntityList.js'
 import type { ChangeOutcome, ReferenceOption } from './FieldRow.js'
-import { Field } from './Field.js'
+import { Field, Select, type SelectOption } from '@thrashplay/wishem-ui'
 import { ImportControls, type ImportControlsProps } from './ImportControls.js'
-import { Select, type SelectOption } from './Select.js'
 
 /** A change that the panel sends: the operation of the store input and its payload. */
 export type ProductChange =
@@ -111,7 +110,8 @@ export const ProductPanel = ({
                     field.type === 'component' ?
                       [[field.id, componentFieldView(scope, field, component.fields[field.id])]]
                     : field.type === 'asset' ? [[field.id, assetFieldView(model, field, component.fields[field.id])]]
-                    : field.type === 'asset-list' ? [[field.id, assetListView(model, field)]]
+                    : field.type === 'asset-list' || field.type === 'image-list' ?
+                      [[field.id, assetListView(model, field)]]
                     : [],
                   ),
                 ),

@@ -1,5 +1,5 @@
 import type { CodePart, Id } from '@thrashplay/wishem-core'
-import { parseStoredWish, wishCodeMark, type StoredWish } from '@thrashplay/wishem-scripts'
+import { parseSecretNames, parseStoredWish, wishCodeMark, type StoredWish } from '@thrashplay/wishem-scripts'
 import type { ScriptFault } from '@thrashplay/wishem-update'
 
 export type ScriptStatus = 'none' | 'from-wish' | 'hand-written' | 'error'
@@ -12,6 +12,14 @@ export interface ScriptInfo {
   codePath?: string
   code?: string
   views: readonly { name: string; kind: string }[]
+  /**
+   * The secrets that the sidecar declares, in its order. A `secrets` entry that is not correct gives none.
+   */
+  secrets: readonly string[]
+  /**
+   * The problem text of a `secrets` entry that is not correct.
+   */
+  secretsProblem?: string
   stored?: StoredWish
   /**
    * The problem text of a stored wish that is not correct.
@@ -65,11 +73,12 @@ export const scriptStatus = ({
     .map(({ name, object }) => ({ name, kind: typeof object.kind === 'string' ? object.kind : 'react' }))
   const script = sidecars(part, SCRIPT_SIDECAR).find(({ object }) => object.componentType === componentType)
   if (script === undefined) {
-    return { status: 'none', views }
+    return { status: 'none', views, secrets: [] }
   }
   const codePath = `scripts/${script.name}.ts`
   const code = part[codePath] as string | undefined
   const { wish, problem } = parseStoredWish(script.path, script.object)
+  const { names: secrets, problem: secretsProblem } = parseSecretNames(script.path, script.object)
   let status: ScriptStatus = 'hand-written'
   if (fault?.script === script.name) {
     status = 'error'
@@ -81,6 +90,8 @@ export const scriptStatus = ({
     codePath,
     ...(code === undefined ? {} : { code }),
     views,
+    secrets,
+    ...(secretsProblem === undefined ? {} : { secretsProblem }),
     ...(wish === undefined ? {} : { stored: wish }),
     ...(problem === undefined ? {} : { storedProblem: problem }),
   }

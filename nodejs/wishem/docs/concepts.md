@@ -86,7 +86,7 @@ Entities relate to each other. A room contains the entities in it. An entity can
 
 A relation is a field of the type `reference` or `reference-list`. The value of a `reference` is the ID of one entity of the same model. The value of a `reference-list` is a list of such IDs, with no ID two times. The order of the list is part of the value. The store refuses the removal of an entity that a reference or a list of a different entity names. It is part of a snapshot, and the registry reports it, in the same way as any other field.
 
-A field of the type `asset` is also a relation, but it names an asset and not an entity. A field of the type `asset-list` names a list of assets. See "Assets". A field of the type `component` is a relation that names a component. See "Component references".
+A field of the type `asset` is also a relation, but it names an asset and not an entity. A field of the type `asset-list` names a list of assets. A field of the type `image-list` holds a list of image items, and an item can name an asset as its candidate. See "Assets". A field of the type `component` is a relation that names a component. See "Component references".
 
 Which relations exist in every product, and which a product adds, is an open question.
 
@@ -96,23 +96,24 @@ An asset has three layers. Each layer has its own name. (**Agreed**)
 
 - The **bytes** are the content of a file, such as a PNG. They are not in the model. A **content hash** names them.
 - The **asset** is an item of `assets`. It holds components. A component of the asset has a `bytes` field with the content hash. The ID of the asset does not change when it gets new bytes.
-- The **use** is a component of an entity or of an asset with an `asset` field or an `asset-list` field. The value of an `asset` field is the ID of the asset, and each item of an `asset-list` value is the ID of an asset.
+- The **use** is a component of an entity or of an asset with an `asset` field, an `asset-list` field, or an `image-list` field. The value of an `asset` field is the ID of the asset, each item of an `asset-list` value is the ID of an asset, and the `candidate` of an image item is the ID of an asset.
 
-The three field types: (**Agreed**)
+The four field types: (**Agreed**)
 
 - A `bytes` field holds a content hash. The model never holds the bytes. The definition of the field has `accept`, a list of the media types that it accepts, such as `image/*`. The helper `acceptsMediaType` applies the list.
 - An `asset` field holds the ID of an asset. The definition can have `requires`, the ID of a component type that the asset must have.
 - An `asset-list` field holds a list of IDs of assets, in an order that is part of the value. No ID is in the list two times, and `[]` is a value that differs from no value. The definition can have `requires`, and it applies to each item. The store refuses `remove-asset` while an item names the asset: first `remove-reference`, then `remove-asset`.
+- An `image-list` field holds a list of image items, in an order that is part of the value. An item is `{ image, candidate?, notes }`. The `image` is a content hash. The `candidate` is the ID of an asset of the same model, and it is optional. An item with a candidate is one use of the asset, and the store refuses `remove-asset` while an item names the asset. The `notes` are an object of strings, numbers, and booleans. An item can repeat, and `[]` is a value that differs from no value. The field has no `accept` and no `requires`: an item image is always `image/*`. An item image has no asset file. The store refuses `set-field` with a hash that the byte index does not hold, and it refuses `add-reference` and `remove-reference` for the field.
 
 The store refuses a value, or an item of a list, that names no asset, and an asset that has no component of that type. A use reads only the enabled components of an enabled asset. `assetComponent(model, asset, componentType)` gives the first such component of that type. When it gives no component, a renderer draws nothing for the use. The sample product has the types `Image` and `Sprite`, and each of the two renderers has a view `Sprite` that draws the image of the asset that a `Sprite` component names. A change of a flag does not make the model incorrect.
 
-The bytes are in two places. The **asset file** is a file in `assets/` of the model folder, with a name that a person can read. It holds the current bytes of the `bytes` values of assets with one hash. The **hidden store** is a local cache in `.wishem/blobs/<hash>`: it holds each earlier version, and the bytes of a `bytes` value of an entity. The **byte index** is a model subsystem. It holds the media type, the size, and, for an image, the width and the height of each hash. Each store has one (`bytes`, `product-bytes`). The store refuses a `bytes` value whose hash the byte index does not have, and a value whose media type the field does not accept.
+The bytes are in two places. The **asset file** is a file in `assets/` of the model folder, with a name that a person can read. It holds the current bytes of the `bytes` values of assets with one hash. The **hidden store** is a local cache in `.wishem/blobs/<hash>`: it holds each earlier version, and the bytes of a `bytes` value of an entity and of an item image. The **byte index** is a model subsystem. It holds the media type, the size, and, for an image, the width and the height of each hash. Each store has one (`bytes`, `product-bytes`). The store refuses a `bytes` value whose hash the byte index does not have, and a value whose media type the field does not accept. It applies the same rule to the image of an item of an `image-list` value, with the media type `image/*`.
 
 A renderer gets the bytes in two steps. The hash comes through the link, as the value of a `bytes` field. The bytes come over HTTP: the construct serves `/bytes/<hash>` on the port of its link, and the remote port of the renderer gives the URL with `bytesUrl(hash)`. The React renderer draws an image with `<img src>`. The PixiJS renderer loads the bytes as a texture, keeps one texture for each hash in use, and releases it when no view asks for it. The PixiJS renderer draws no SVG image, and the React renderer draws it. The response never changes for a hash, so a browser keeps it with no limit. The route takes only `GET` and `HEAD`, refuses an origin that the link refuses, and sends a policy that stops a script in an SVG. A hash that the byte index of the construct does not hold gets status 404. A product construct gets the bytes from its parent process, and a product build serves them from its own files. The workbench serves the bytes of each product construct at `/constructs/<id>/bytes/<hash>` of its page address. (**Proposed**)
 
-The file `asset-files.json` ties each asset file to the asset, the component, and the field of its values. At a start, `state.json` is the truth: the start reads the file of each entry, and a file with a hash that differs from `state.json` is a new version that the first scan sends. A person can save an asset file while no construct runs. A start needs only `state.json`, `definitions/`, `assets/`, and `asset-files.json`. The hidden store is not necessary for a start, but it is the source of a missing asset file.
+The file `asset-files.json` ties each asset file to the asset, the component, and the field of its values. At a start, `state.json` is the truth: the start reads the file of each entry, and a file with a hash that differs from `state.json` is a new version that the first scan sends. A person can save an asset file while no construct runs. A start needs only `state.json`, `definitions/`, `assets/`, and `asset-files.json`, with two exceptions: the bytes of a `bytes` value of an entity and the bytes of an item image come only from the hidden store. The hidden store is also the source of a missing asset file.
 
-Each model has its own assets. The workbench model keeps its assets, the asset files, `asset-files.json`, and the hidden store in its model folder, with a product and with no product. A field of the type `asset` or `asset-list` names only an asset of its own model, and its select lists only the assets of that model. A person can edit an asset file in each model folder by hand.
+Each model has its own assets. The workbench model keeps its assets, the asset files, `asset-files.json`, and the hidden store in its model folder, with a product and with no product. A field of the type `asset` or `asset-list`, and the candidate of an image item, name only an asset of their own model. The select of a field lists only the assets of that model. A person can edit an asset file in each model folder by hand.
 
 An asset is not content of the world. A room layout is entities, and an asset prompt makes it. (**Agreed**)
 
@@ -440,6 +441,20 @@ The part `update` holds the version of the code of the scripts and the digest of
 
 The scripts `Count` and `Color` of the sample product are its first scripts. The changes are [#617](https://github.com/twin-digital/opus/issues/617) and [#843](https://github.com/twin-digital/opus/issues/843). The declaration of a behavior in the model, the prompt, the history, and the replacement of code while the product runs belong to the behavior feature ([#481](https://github.com/twin-digital/opus/issues/481)).
 
+### Tasks (**Proposed**)
+
+A task is a handler that `task()` marks. A script uses a task for work that takes time or needs the network, for example a call to an image service. The update subsystem does not call a task handler. It puts a mark in the part `update`. The subsystem `tasks` then sets the status of the component to `working`. A task runner starts the task and sends the result as an input. Because the result is an input, the record shows each task, and a rewind or a replay never runs a task again. A task that has no runner at the start becomes `interrupted`.
+
+One task runs for each component at a time. A second `update/send` for a working component is refused.
+
+A task runs only in a task process. A process that holds the hub or a link never runs task code. The task process is a child process with the permission model of Node.js and `--allow-net`. It serves no link and has no connection to the hub. It reads the scripts folder and sends its results, its progress, and its bytes to its parent. Each parent passes them on to the hub of its place. The workbench script process has no network and runs no task. The workbench process starts the task process of the workbench scripts and of each product construct. The product process of a build starts the task process of the build. The container diagram in `docs/architecture/README.md` shows them.
+
+Decision on the time limit (question 1): the default time limit of a task is 120 seconds. A script sets another limit with `task(handler, { timeLimit })`, an integer from 1 to 3600 seconds. The mark holds the limit. A change of the code changes only later tasks. When a task does not end in time, the runner ends it with an error and no writes.
+
+Decision on the progress (question 3): a task can report progress with a short message. Each message is the input `tasks/progress`, so the record holds it and a replay shows the same status. The runner sends the first message at once, and then at most one message in each second for each task. A new message replaces a message that waits. The runner cuts a message to 200 characters. The runner sends no message after the task ends.
+
+A task puts bytes with `bytes.put(data, mediaType)`. The data is at most 32 MiB. The put resolves after the byte index of the construct holds the entry, so the result can refer to the hash.
+
 ### Decision: interpolation in a renderer (**Agreed**)
 
 The direction is interpolation in a renderer. A renderer keeps the state of the last two ticks. At each frame of its own, it draws a value between them from its own real time. A user sees smooth motion at each frame rate, one tick late.
@@ -460,6 +475,10 @@ These items are **Proposed**:
 - The storage subsystem also keeps the bytes of the assets: the asset files in `assets/`, the map `asset-files.json`, and the hidden store `.wishem/blobs/`. A save of an asset file in an image editor is a new version of the asset.
 - The live state is the joined state of a product construct. The store of that construct starts from the authored model that the workbench gives to the construct.
 - The live state is in memory. Its durable form is a checkpoint and the record.
+
+### Secrets
+
+The **secret store** is one file of the user, outside each project. It holds the values of the secrets that scripts need. A script declares the names of its secrets in its sidecar. The store is not part of the model: no input, record, joined state, or file of a project holds a value. The workbench process serves only the names to the page, and the page sets and removes a value through routes of the workbench process.
 
 ## Processes and links
 

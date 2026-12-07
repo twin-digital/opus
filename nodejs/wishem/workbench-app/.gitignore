@@ -57,6 +57,9 @@
 .e2e-asset-list-model-*/
 .e2e-asset-list-product-*/
 .e2e-asset-list-wb-views/
+.e2e-image-list-model-*/
+.e2e-image-list-product-*/
+.e2e-image-list-wb-views/
 .e2e-stage-fit-model-*/
 .e2e-stage-fit-product-*/
 .e2e-stage-fit-scripts-*/
@@ -68,3 +71,17 @@
 .e2e-packages-views-*/
 .e2e-packages-project-*/
 .e2e-packages-wb-views/
+.e2e-agent-packages-model-*/
+.e2e-agent-packages-product-*/
+.e2e-agent-packages-views-*/
+.e2e-agent-packages-project-*/
+.e2e-agent-packages-wb-views/
+.e2e-*-secrets-*/
+.e2e-secrets-model/
+.e2e-secrets-scripts/
+.e2e-secrets-product/
+.e2e-secrets-wb-views/
+.e2e-view-packages-*/
+.e2e-project-views-model/
+.e2e-project-views-views/
+.e2e-project-views-wb-views/

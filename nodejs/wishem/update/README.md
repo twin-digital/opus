@@ -9,7 +9,7 @@ The update subsystem of a Wishem construct. It runs the handlers of the scripts 
 - The update subsystem has the ID `update`. It holds the state of the scripts (the part `update`) and runs the handlers.
 - The wrapped store has the ID and the first part of `store`. It applies each input type of the store as the store does, and then the writes of the handlers of that input.
 
-Put them in this order after the `time` subsystem of `@thrashplay/wishem-clock`: `[time, ...createUpdate(...)]`. A construct has one update subsystem. The two subsystems declare the same input types: each input type of the store, `time/advance`, `time/set-running`, `update/start`, `update/reload`, `update/reload-failed`, `update/send`, and `update/resume`.
+Put them in this order after the `time` subsystem of `@thrashplay/wishem-clock`: `[time, ...createUpdate(...)]`. A construct has one update subsystem. The two subsystems declare the same input types: each input type of the store, `time/advance`, `time/set-running`, `update/start`, `update/reload`, `update/reload-failed`, `update/send`, `update/resume`, and `tasks/result`.
 
 `scripts` is the list of checked scripts (`LoadedScript` of `@thrashplay/wishem-scripts`). The default is an empty list. It makes a library with one version and the digest `""`. See that package for the files and the handlers of a script. `library` is a script library (see "The library and the reload"). Give `scripts` or `library`, not both.
 
@@ -97,7 +97,9 @@ The wrapped store of the target declares the input types of the update subsystem
   "writes": [],
   "version": 1,
   "digest": "",
-  "reloadError": null
+  "reloadError": null,
+  "marks": [],
+  "taskResult": null
 }
 ```
 
@@ -106,6 +108,7 @@ The wrapped store of the target declares the input types of the update subsystem
 - `fault` is the fault of a handler, or `null`. `missed` is the state of the held events while a fault is held, or `null`. See "The fault of a handler".
 - `writes` holds the writes of the handlers of the last input.
 - `version` is the version of the code of the scripts. It is 1 at the start. `digest` is the digest of the set of that version. `reloadError` is the last failed reload (`{ message, seq }`), or `null`.
+- `marks` holds the marks of the task handlers of the last input (see "The tasks"). `taskResult` holds the outcome of the last `tasks/result` (`{ seq, component, error }`), or `null` for each other input.
 
 ## The library and the reload
 
@@ -148,11 +151,64 @@ While `fault` is not `null`:
 
 ## update/send and update/resume
 
-`update/send` has the payload `{ component, name }` (`SendPayload` of `@thrashplay/wishem-scripts`). It runs the handler `name` of the script of the component type for that component only, with the event `{ type: name }` and `random()` of the sequence number of the input. The handler writes as for each other event. The input sends no `changed` event and no event to another component.
+`update/send` has the payload `{ component, name }` (`SendPayload` of `@thrashplay/wishem-scripts`). It runs the handler `name` of the script of the component type for that component only (or marks it, when it is a task), with the event `{ type: name }` and `random()` of the sequence number of the input. The handler writes as for each other event. The input sends no `changed` event and no event to another component.
 
-The update subsystem refuses `update/send` with the reason `invalid` and no record when the payload is not correct, the name is not a custom name, the component is not in an entity (also in an asset), the component or its entity is disabled, `begun` is `false`, a fault is held, the component type has no script, or the script has no handler of the name.
+The update subsystem refuses `update/send` with the reason `invalid` and no record when the payload is not correct, the name is not a custom name, the component is not in an entity (also in an asset), the component or its entity is disabled, `begun` is `false`, a fault is held, the component type has no script, the script has no handler of the name, or the handler is a task and the task of that component is working.
 
 `update/resume` clears a held fault with the rule of `time/set-running` with `running` `true`, and does not change the part `time`. With no held fault, it runs no handler and sets `writes` to an empty list. The part is the same object when `writes` is already empty.
+
+## The tasks
+
+A handler that `task()` of `@thrashplay/wishem-scripts` marks is a task. The update subsystem never calls it. For each event of a task handler, it puts a `TaskMark` in `marks` of the part `update`: `component`, `entity`, `script`, `event`, a copy of the `props`, `version` and `digest` of the scripts, `timeLimit`, and `seq` (the sequence number of the input). The input applies no write of that handler. A component gets at most one mark in one input.
+
+The model subsystem `tasks` (`createTasks({ inputs: update.inputs })`, ID `tasks`) holds the part `tasks`: one `TaskEntry` for each component that had a task, by the ID of the component. An entry has `status` (`working`, `idle`, `failed`, or `interrupted`), `script`, `entity`, `event`, `props`, `version`, `digest`, `timeLimit`, `seq`, `error`, and `progress`. A component with no entry is idle. Only an input changes the part. The part is empty at the start.
+
+The order of the hub is `[time, bytes?, update, store, product?, ..., tasks]`. The subsystem `tasks` comes after the update subsystem and the wrapped stores.
+
+| Input                                                | Applied by                        | Effect                                           |
+| ---------------------------------------------------- | --------------------------------- | ------------------------------------------------ |
+| each input of the update subsystem                   | `tasks`                           | each mark with `seq` of the input: `working`     |
+| `tasks/result` `{ component, seq, result?, error? }` | `update`, wrapped stores, `tasks` | writes of `result`; entry `idle` or `failed`     |
+| `tasks/progress` `{ component, seq, message }`       | `tasks`                           | `progress` of the working entry                  |
+| `tasks/stop` `{ component }`                         | `tasks`                           | entry `failed`, `The task was stopped.`          |
+| `tasks/interrupt` `{ component, seq }`               | `tasks`                           | entry `interrupted`, `The task was interrupted.` |
+
+A mark with a `seq` that differs from the sequence number of the input is stale and sets nothing.
+
+The construct refuses (reason `invalid`) `tasks/result`, `tasks/progress`, and `tasks/interrupt` when the entry of the component is not `working` or its `seq` differs. It refuses `tasks/stop` when the entry is not `working`. It refuses `update/send` for a task handler of a component whose task is working (`The task of the component <ID> is working.`). Each other event of a working task handler gives no mark.
+
+`tasks/result` applies `result` with the rules of the result of a pure handler (see "The writes" and "Reads and writes through a reference"), with the prop map of the version that the part `update` holds. The writes apply as the writes of one input, and the entry becomes `idle`. A task result sends no event to a handler, and `invalidReference: 'refuse'` does not apply to it. When a write breaks a rule, the input applies no write, the part `update` holds no fault, and the entry becomes `failed` with the text of the problem. `taskResult` of the part `update` holds the outcome. A result with `error` applies no write, and the entry becomes `failed` with that error. While the part `update` holds a fault, a task result applies no write, and the entry becomes `failed` with `A fault of the script <name> holds the construct.`
+
+### The task runner
+
+`attachTaskRunner(hub, { execute, onLine?, progressMs?, setTimer? })` gives a `TaskRunner`. It attaches the input subsystem `task-runner` and the output subsystem `task-runner-reader`. Attach it before `attachScripts`, so that it sees the `applied` event of `update/start`. It has no Node.js API.
+
+```ts
+const runner = attachTaskRunner(hub, {
+  execute: async (request, signal, progress) => {
+    const outcome = await runTask(script, request, { bytes, signal, progress })
+    return outcome
+  },
+  onLine: console.log,
+})
+const port = attachScripts(hub)
+await runner.addBytes({ hash, mediaType: 'image/png', size: 75, width: 2, height: 2 })
+```
+
+`execute` gets the `TaskRequest` (`component`, `mark`, and the joined `state` after the input of the mark), an `AbortSignal`, and `progress`. It resolves `{ result }` or `{ error }`.
+
+- For each applied input that is not `hub/rewind`, the runner starts each `working` entry whose `seq` is the sequence number of that input. It sends `tasks/result` for the outcome.
+- The time limit of the mark starts a timer. At the end of the time, the runner aborts the signal and sends the result with `The task did not end in <n> seconds.` It drops the later outcome.
+- When an entry stops being `working` with its `seq` (a stop, an interrupt, or a rewind), the runner aborts the signal and sends nothing.
+- After `hub/rewind`, the runner sends `tasks/interrupt` for each `working` entry that it does not run. At the attach, it sends `tasks/interrupt` for each `working` entry of the state. Such an entry comes from a record.
+- A rewind and a replay start no task.
+- `progress(message)` sends `tasks/progress` with `String(message)` cut to 200 characters. The first message goes at once. Then at most one goes in each `progressMs` (default 1000), and the last message wins. A message equal to the last sent message is not sent. No waiting message goes after the end of the task.
+- `onLine` gets `the task <event> of <component> started`, `... ended`, and `... failed: <error>`.
+- `setTimer(ms, run)` starts a timer and gives the function that cancels it. The default is `setTimeout`. A test gives its own.
+- `addBytes(payload)` submits `bytes/add` from the port `task-runner`. It resolves after the hub applies it. When the hub refuses it, it rejects with the text of the problems.
+- `close()` aborts each running task and closes the ports.
+
+`runTask(script, request, services, options?)` runs one task handler. The context holds `event`, `self`, `entity`, `component`, `components`, `entitiesWith`, and `ref`, which read the joined state of the request, and `bytes`, `signal`, and `progress` of `services`. It has no `random`, no `bytes(hash)` lookup, and no handle on the hub. The handler and the checks run with `options.inScript`. `options.targets` lists the IDs of the parts that hold the target models of a reference. A thrown value gives `{ error }` with its text. A result that is not `undefined` or an object that a JSON copy gives back unchanged gives `{ error: 'The task gives a value that is not JSON data.' }`. A JSON copy does not keep the value `undefined`, so a result with a field of `undefined` gives this error. A task cannot clear a field with `undefined`.
 
 ## The scripts port
 

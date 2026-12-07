@@ -201,13 +201,15 @@ You add PNG files to your product with an import. Use one of these two ways:
 - Drag the files from your file manager and drop them on the page of the workbench.
 - Press `Import PNG` in the assets section and select the files.
 
-The assets section is below the list of entities in the product panel. It shows one item for each asset of your product: a thumbnail, the labels of the components, a short ID, and the number of uses. A use is a value of a field of the type `asset` that names the asset, or an item of a field of the type `asset-list` that names it. Each item is one use.
+The assets section is below the list of entities in the product panel. It shows one item for each asset of your product: a thumbnail, the labels of the components, a short ID, and the number of uses. A use is a value of a field of the type `asset` that names the asset, an item of a field of the type `asset-list` that names it, or the `candidate` of an item of a field of the type `image-list`. Each item is one use.
 
 Each file gets one result in the assets section, above the list. A result says `Imported` or says why Wishem did not import the file. You can import up to 20 files at one time. Press `Clear results` to remove the results.
 
 Each import adds a new asset. The asset has no use. To use the asset, select it in the select of an `asset` field in the inspector. The asset file is `assets/<name>.png` in your product model folder. The name comes from the name of the file. If an asset file already holds the same bytes, the import writes no new file, and the new asset uses that file.
 
 A field of the type `asset-list` shows its assets as a list, each with a thumbnail. Select an asset below the list and press `Add` to add it at the end. Press `Remove` to remove an item. The list shows only the assets of the same model that have the component that the field requires.
+
+A field of the type `image-list` shows its images as a numbered list. Each item has a thumbnail, the asset that made the image (its name and short ID, or `no candidate`), and its notes as pairs of a name and a value (or `no notes`). The notes are in the order of their names. The row shows `no value` when the field has no value, and `empty list` when the list has no item. Press `Clear` to remove the value of the field. The panel does not add, remove, or edit an item. The agent and the scripts of your product set the list.
 
 To undo an import, rewind (see "Undo"). The asset goes away. To change the image of an asset, save a new PNG over its file in `assets/`. The thumbnail changes with no reload.
 
@@ -356,6 +358,25 @@ You can still change the title and the other fields, and an undo still works. No
 
 If the scripts cannot be loaded at the start, the workbench prints `wishem: the workbench scripts are not correct: <message>`, starts no server, and ends with exit code 1. A project of an earlier version has no `workbench/scripts/` folder and runs no workbench script.
 
+## Secrets
+
+A secret is a key that a script needs, for example the key of an image service. The secret store holds the keys of all your projects. It is one file of your user, outside each project: `$XDG_CONFIG_HOME/wishem/secrets.json` or `~/.config/wishem/secrets.json` on Linux and macOS, and `%APPDATA%\wishem\secrets.json` on Windows. The line `wishem: secret store at <file>` in the terminal shows the file at each start. No key is in the model, in the record, or in a file of the project.
+
+### Needs a key
+
+A script declares the secrets that it needs in the key `secrets` of its sidecar, for example `"secrets": ["fake-image"]`. When the store does not hold a secret of the script, the panel of the component type shows the badge `Needs a key` in its header and in the row `Secrets`. The row shows a field `Key of <name>`. Type the key, and press `Save key`. The row then shows `Stored`, and the header has no badge. The page does not show the key again.
+
+### The panel Settings
+
+The panel `Settings` is after the panel `Packages`. Its group `Secrets` shows the file of the store and the name of each secret. It never shows a value.
+
+- `Replace` opens a field `New value of <name>`. Type the new key, and press `Save key`.
+- `Remove` asks first. Press `Remove` in the check to remove the secret. A script that declares it then shows `Needs a key` again.
+
+### A hand edit
+
+You can edit the file of the store in a text editor. The page reads the file again when its window gets the focus. A file that is not correct shows as an error in the panel `Settings` and in the row `Secrets`. The page does not show the text of the file.
+
 ## Packages
 
 A project is a pnpm workspace with two packages: `product` and `workbench`. The files `pnpm-workspace.yaml`, `workbench/package.json`, and `product/package.json` describe them. The root of the project has no `package.json`. The project has one lockfile, `pnpm-lock.yaml`, at the root. (**Agreed**)
@@ -393,6 +414,25 @@ A `package.json` of a side looks like this:
   "devDependencies": {}
 }
 ```
+
+### A package that the agent asks for
+
+The agent adds a package with the tool `addPackage`. It asks only when your wish needs a package. The agent reads the guide topic `packages` before its first ask.
+
+The ask shows a request in the turn of the wish. The request gives the package name, the side (`workbench` or `product`), the version, the range that goes into `package.json`, the size of the package, the number of its dependencies, and the install script. The version is the highest version of the range that is at least 24 hours old. The size is the unpacked size of the package itself. The request shows only the install script of the package itself. It does not check the install scripts of the dependencies of the package. The workbench runs no install script, so a package with an install script can fail.
+
+Select `Allow` or `Deny`:
+
+- `Allow`: the workbench adds the package to the `package.json` of the side and installs it. The agent gets the installed version, the import names of the package, and the types of the package.
+- `Deny`: the workbench adds nothing. The agent does not ask for that package again in the wish, and it says in its reply what needs the package.
+
+The wish waits for your answer. The rest of the wish stays live. A request expires after 10 minutes with no answer. The workbench then adds nothing, and the wish goes on. A call of the agent ends after about 4 minutes with the result `pending`. The agent can repeat its call while it waits, and a repeated call for the same package, range, and side shows no second request. The agent can have only one request at a time. The wait is not part of the 15 minute limit of a wish.
+
+A package that you add in the panel `Packages` needs no request. When the agent asks for a package that the side already has with the same range, the agent gets the types and no request shows. The agent removes a package with `removePackage`, and no request shows for a removal. A script that imports a removed package fails to load after `Stop` and `Run`, so the agent changes each such script in the same wish.
+
+One undo of the wish removes the package that the wish added, and removes the request lines of the wish.
+
+The approval is a check by you. It is not a boundary against a script that is written to attack. A package that you allow runs in your scripts under the permission model of scripts (see "What a script can reach"), and that model stops mistakes only. Allow only a package that you trust.
 
 ### The install at the start
 

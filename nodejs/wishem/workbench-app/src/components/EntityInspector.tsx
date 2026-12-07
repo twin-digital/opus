@@ -1,9 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import type { ComponentTypeDefinition, FieldValue, Id } from '@thrashplay/wishem-core'
-import { Button } from './Button.js'
+import { Button, Callout, Checkbox, ZeroState } from '@thrashplay/wishem-ui'
 import type { AssetOption } from './asset-list-field.js'
-import { Callout } from './Callout.js'
-import { Checkbox } from './Checkbox.js'
 import { shortId } from './entity-name.js'
 import {
   FieldRow,
@@ -13,7 +11,6 @@ import {
   type ReferenceOption,
   type ReferenceState,
 } from './FieldRow.js'
-import { ZeroState } from './ZeroState.js'
 
 export interface InspectedComponent {
   /** The ID of the component. */
@@ -22,8 +19,8 @@ export interface InspectedComponent {
   enabled: boolean
   values: Readonly<Record<Id, FieldValue>>
   /**
-   * The options and the state of each `component` field, `asset` field, and `asset-list` field, by field ID.
-   * An `asset-list` entry has `assets` and no `groups`.
+   * The options and the state of each `component` field, `asset` field, `asset-list` field, and `image-list` field, by field ID.
+   * An `asset-list` entry and an `image-list` entry have `assets` and no `groups`.
    */
   targetFields?: Readonly<
     Record<
@@ -52,7 +49,7 @@ export interface EntityInspectorProps {
   fault?: { component: Id; text: string }
   /** With a value, the label of each component type is a button that calls it. */
   onOpenType?: (component: Id, type: Id) => void
-  /** The address of the bytes of a hash, for the thumbnails of an `asset-list` field. */
+  /** The address of the bytes of a hash, for the thumbnails of an `asset-list` field and an `image-list` field. */
   bytesUrl?: (hash: string) => string
 }
 

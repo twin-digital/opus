@@ -1,9 +1,11 @@
+import { createRequire } from 'node:module'
 import { mkdir, mkdtemp, readFile, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { dirname, join } from 'node:path'
 import type { ComponentTypeDefinition } from '@thrashplay/wishem-core'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { blocksOf } from '../tests/markdown-blocks.js'
+import { installPackage, makeProject } from './check/packages-test-support.js'
 import { createCodeChecker } from './check/checker.js'
 import type { CodeChecker } from './check/checker.js'
 import { readSystemPrompt } from './system-prompt.js'
@@ -44,11 +46,24 @@ const referenceFixture = (): Fixture => {
   return { sidecar: base.sidecar, definition: { ...base.definition, fields } as ComponentTypeDefinition }
 }
 
+const listFixture = (): Fixture => {
+  const base = fixtureOf('7', [
+    ['target', 'component'],
+    ['image', 'string'],
+  ])
+  const fields = base.definition.fields.map((field) =>
+    field.label === 'target' ? { ...field, requires: [{ name: 'images', type: 'image-list' }] } : field,
+  )
+  return { sidecar: base.sidecar, definition: { ...base.definition, fields } as ComponentTypeDefinition }
+}
+
 interface GuideCase {
   readonly file: string
   readonly kind: 'script' | 'view'
   readonly language: 'ts' | 'tsx'
   readonly fixtures: readonly Fixture[]
+  /** The check gets the map of the toolkit of a workbench view. */
+  readonly toolkit?: boolean
 }
 
 const GUIDES: readonly GuideCase[] = [
@@ -63,6 +78,7 @@ const GUIDES: readonly GuideCase[] = [
         ['seed', 'number'],
       ]),
       referenceFixture(),
+      listFixture(),
     ],
   },
   { file: 'sidecars.md', kind: 'script', language: 'ts', fixtures: [fixtureOf('1', [['count', 'number']])] },
@@ -70,7 +86,9 @@ const GUIDES: readonly GuideCase[] = [
     file: 'view-api.md',
     kind: 'view',
     language: 'tsx',
+    toolkit: true,
     fixtures: [
+      fixtureOf('8', [['title', 'string']]),
       fixtureOf('1', [['title', 'string']]),
       fixtureOf('2', [['title', 'string']]),
       fixtureOf('3', [['image', 'asset']]),
@@ -81,6 +99,9 @@ const GUIDES: readonly GuideCase[] = [
   { file: 'view-api.md', kind: 'script', language: 'ts', fixtures: [fixtureOf('6', [['mark', 'string']])] },
   { file: 'renderers.md', kind: 'view', language: 'tsx', fixtures: [fixtureOf('5', [['color', 'string']])] },
 ]
+
+const UI = '@thrashplay/wishem-ui'
+const toolkitMap = { [UI]: dirname(createRequire(import.meta.url).resolve(`${UI}/package.json`)) }
 
 const guideText = (file: string): Promise<string> => readFile(new URL(`../guide/${file}`, import.meta.url), 'utf8')
 
@@ -99,7 +120,7 @@ afterAll(async () => {
   await rm(base, { recursive: true, force: true })
 })
 
-describe.each(GUIDES)('the $language examples of guide/$file', ({ file, kind, language, fixtures }) => {
+describe.each(GUIDES)('the $language examples of guide/$file', ({ file, kind, language, fixtures, toolkit }) => {
   it(
     'give no problem in the real check process',
     async () => {
@@ -110,6 +131,7 @@ describe.each(GUIDES)('the $language examples of guide/$file', ({ file, kind, la
         const full = kind === 'view' ? { ...sidecar, kind: 'react' } : sidecar
         const result = await checker.checkCode(kind, 'Example', example.text, JSON.stringify(full), [definition], {
           folder: join(base, kind === 'view' ? 'views' : 'scripts'),
+          ...(toolkit === true ? { packages: toolkitMap } : {}),
         })
         expect({ file, line: example.line, problems: result.problems }).toEqual({
           file,
@@ -117,6 +139,53 @@ describe.each(GUIDES)('the $language examples of guide/$file', ({ file, kind, la
           problems: [],
         })
       }
+    },
+    TIMEOUT,
+  )
+})
+
+describe('the ts examples of guide/packages.md', () => {
+  let root: string
+
+  beforeAll(() => {
+    root = makeProject({ product: { dependencies: ['noise'] } }, base)
+    installPackage(root, 'product', 'noise', 'typed', 'export declare function step(): number\n')
+  })
+
+  const checkOf = (code: string) => {
+    const { sidecar, definition } = fixtureOf('1', [['count', 'number']])
+    return checker.checkCode('script', 'Example', code, JSON.stringify(sidecar), [definition], {
+      folder: join(root, 'product', 'scripts'),
+    })
+  }
+
+  it(
+    'give no problem against the fixture package noise',
+    async () => {
+      const examples = blocksOf(await guideText('packages.md')).filter((block) => block.language === 'ts')
+      expect(examples.length).toBeGreaterThan(0)
+      for (const example of examples) {
+        expect({ line: example.line, problems: (await checkOf(example.text)).problems }).toEqual({
+          line: example.line,
+          problems: [],
+        })
+      }
+    },
+    TIMEOUT,
+  )
+
+  it(
+    'fail for a call of step with a string',
+    async () => {
+      const code = [
+        "import type { Script } from '@thrashplay/wishem-scripts'",
+        "import { step } from 'noise'",
+        '',
+        "const script: Script<{ readonly count: number | undefined }> = { 'time/advance': () => ({ count: step('a') }) }",
+        '',
+        'export default script',
+      ].join('\n')
+      expect((await checkOf(code)).problems.length).toBeGreaterThan(0)
     },
     TIMEOUT,
   )
@@ -139,6 +208,8 @@ describe('the text of the guide', () => {
     expect(text).toContain(
       'imports only `react`, `react-dom`, files of its folder, and types of `@thrashplay/wishem-renderer-react`',
     )
+    expect(text).toContain('the components of the toolkit from `@thrashplay/wishem-ui`')
+    expect(text).toContain('from no subpath of it')
   })
 
   it('sidecars says how the check makes a prop map from the labels', async () => {

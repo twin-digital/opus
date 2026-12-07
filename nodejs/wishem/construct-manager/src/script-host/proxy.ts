@@ -1,7 +1,7 @@
 import { InputRefusedError } from '@thrashplay/wishem-hub'
 import type { InputProblem, ModelSubsystem, RecordedInput } from '@thrashplay/wishem-hub'
-import { UPDATE_ID, UPDATE_RESUME, UPDATE_SEND } from '@thrashplay/wishem-update'
-import type { UpdatePart } from '@thrashplay/wishem-update'
+import { TASKS_ID, TASKS_RESULT, UPDATE_ID, UPDATE_RESUME, UPDATE_SEND } from '@thrashplay/wishem-update'
+import type { TasksPart, UpdatePart } from '@thrashplay/wishem-update'
 import type { ByteIndexPart } from '@thrashplay/wishem-core'
 import type { CallResult } from './call-sync.js'
 import type { ApplyRequest, HostReply, HostState } from './protocol.js'
@@ -50,6 +50,16 @@ const endText = (code: number | null, signal: string | null): string =>
     `The workbench script process ended with the signal ${signal ?? 'unknown'}.`
   : `The workbench script process ended with the exit code ${code}.`
 
+/** The failed outcome of a `tasks/result` input, so that the entry of the task does not stay `working`. */
+const taskOutcome = (input: RecordedInput, error: string): UpdatePart['taskResult'] | undefined => {
+  const { payload } = input
+  if (input.type !== TASKS_RESULT || typeof payload !== 'object' || payload === null) {
+    return undefined
+  }
+  const { component, seq } = payload as { component?: unknown; seq?: unknown }
+  return typeof component === 'string' && typeof seq === 'number' ? { seq, component, error } : undefined
+}
+
 /** The proxy of the update subsystem: one synchronous call for each input, and the kept answers after a failure. */
 export const createUpdateProxy = (options: UpdateProxyOptions): UpdateProxy => {
   const answers = new WeakMap<RecordedInput, UpdatePart>()
@@ -75,12 +85,16 @@ export const createUpdateProxy = (options: UpdateProxyOptions): UpdateProxy => {
       message,
       seq: input.seq,
     }
-    return part.fault === fault && part.writes.length === 0 ? part : { ...part, fault, writes: [] }
+    const outcome = taskOutcome(input, fault.message)
+    return part.fault === fault && part.writes.length === 0 && part.marks.length === 0 && outcome === undefined ?
+        part
+      : { ...part, fault, writes: [], marks: [], ...(outcome === undefined ? {} : { taskResult: outcome }) }
   }
 
   const stateOf = (joined: Readonly<Record<string, unknown>>): HostState => ({
     store: joined[STORE_ID] as HostState['store'],
     ...(TIME_ID in joined ? { time: joined[TIME_ID] } : {}),
+    ...(TASKS_ID in joined ? { tasks: joined[TASKS_ID] as TasksPart } : {}),
     ...(options.byteIndex !== undefined && options.byteIndex in joined ?
       { bytes: joined[options.byteIndex] as ByteIndexPart }
     : {}),

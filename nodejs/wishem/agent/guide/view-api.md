@@ -15,9 +15,29 @@ Use `checkView` to check the code of a view. `checkView` writes nothing. Use `wr
 
 ## What a view imports
 
-A view imports only `react`, `react-dom`, files of its folder, and types of `@thrashplay/wishem-renderer-react`. A view of the workbench page can also import files of the source folder of the page. A value import of `@thrashplay/wishem-renderer-react`, any other package, a path out of the folder, a reference directive, and `// @ts-nocheck` are problems. The generated types come from `./<name>.view.gen.js` with `import type`. The check makes this file in memory.
+A view imports only `react`, `react-dom`, files of its folder, and types of `@thrashplay/wishem-renderer-react`. A view of the target `workbench` can also import files of the source folder of the page, and the components of the toolkit from `@thrashplay/wishem-ui`. A view of the target `product` has no toolkit. Import the toolkit from the barrel `@thrashplay/wishem-ui` and from no subpath of it: a subpath is a problem. The types of the toolkit come from the package, so a wrong prop is a problem. A value import of `@thrashplay/wishem-renderer-react`, any other package, a path out of the folder, a reference directive, and `// @ts-nocheck` are problems. The generated types come from `./<name>.view.gen.js` with `import type`. The check makes this file in memory.
 
 The check takes only views of the kind `react`. It also checks that the default export is a function component, and that its prop `wishem` has the type `ViewTools` or `ViewTools<Values>`.
+
+This view of the target `workbench` draws a title in a badge of the toolkit:
+
+```tsx
+import { Badge } from '@thrashplay/wishem-ui'
+import type { ViewTools } from '@thrashplay/wishem-renderer-react'
+
+interface Values {
+  title: string
+}
+
+interface Props {
+  title: string | undefined
+  wishem: ViewTools<Values>
+}
+
+const TitleBadge = ({ title }: Props) => <Badge variant='info'>{title}</Badge>
+
+export default TitleBadge
+```
 
 Correct each problem of a check, and call `checkView` again. Tell the designer that code is correct only when the check has no problem.
 
@@ -27,19 +47,20 @@ A view gets one prop for each name of the prop map, in the order of the map. The
 
 The type of a prop follows the type of its field:
 
-| Field type       | Type of the prop                    |
-| ---------------- | ----------------------------------- |
-| `string`         | `string \| undefined`               |
-| `number`         | `number \| undefined`               |
-| `boolean`        | `boolean \| undefined`              |
-| `reference`      | `ReactNode`                         |
-| `reference-list` | `readonly ReactNode[] \| undefined` |
-| `bytes`          | `string \| undefined`               |
-| `asset`          | `string \| undefined`               |
-| `asset-list`     | `readonly string[] \| undefined`    |
-| `component`      | `string \| undefined`               |
+| Field type       | Type of the prop                                                                                                                                         |
+| ---------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `string`         | `string \| undefined`                                                                                                                                    |
+| `number`         | `number \| undefined`                                                                                                                                    |
+| `boolean`        | `boolean \| undefined`                                                                                                                                   |
+| `reference`      | `ReactNode`                                                                                                                                              |
+| `reference-list` | `readonly ReactNode[] \| undefined`                                                                                                                      |
+| `bytes`          | `string \| undefined`                                                                                                                                    |
+| `asset`          | `string \| undefined`                                                                                                                                    |
+| `asset-list`     | `readonly string[] \| undefined`                                                                                                                         |
+| `component`      | `string \| undefined`                                                                                                                                    |
+| `image-list`     | `readonly { readonly image: string; readonly candidate?: string; readonly notes: Readonly<Record<string, string \| number \| boolean>> }[] \| undefined` |
 
-The value of a `bytes` prop is the content hash. The value of an `asset` prop is the ID of the asset. The value of an `asset-list` prop is the list of the IDs of the assets, in the order of the value. The value of a `component` prop is the ID of the component. The renderer gives each value as it is. The view reads the asset with `wishem.assetComponent` (see "The prop wishem").
+The value of a `bytes` prop is the content hash. The value of an `asset` prop is the ID of the asset. The value of an `asset-list` prop is the list of the IDs of the assets, in the order of the value. The value of an `image-list` prop is the list of the items, in the order of the value. The value of a `component` prop is the ID of the component. The renderer gives each value as it is. The view reads the asset with `wishem.assetComponent` (see "The prop wishem").
 
 Each view declares its own `Props` type. The generator writes the types in `<name>.view.gen.ts`: `Values` (the type of each value that `setField` takes) and `Props`.
 

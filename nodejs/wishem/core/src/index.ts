@@ -9,6 +9,7 @@ export type {
   FieldType,
   FieldValue,
   Id,
+  ImageItem,
   Model,
   Problem,
   Snapshot,
@@ -30,8 +31,15 @@ export type { ComponentTarget, ReferenceCheck, ReferenceScope, RequirementResult
 export { isEqual } from './equality.js'
 export { assetComponent, enabledComponents } from './enabled.js'
 export { acceptsMediaType, coversMediaType, isBytesHash, isMediaTypePattern } from './media-types.js'
-export { byteIndexInputs, bytesProblems, createByteIndex, normalizeMediaType } from './byte-index.js'
-export type { AddBytesPayload, ByteEntry, ByteIndexInputs, ByteIndexOptions, ByteIndexPart } from './byte-index.js'
+export { byteIndexInputs, bytesProblems, createByteIndex, modelHashes, normalizeMediaType } from './byte-index.js'
+export type {
+  AddBytesPayload,
+  ByteEntry,
+  ByteIndexInputs,
+  ByteIndexOptions,
+  ByteIndexPart,
+  ModelHash,
+} from './byte-index.js'
 export { createStore, storeInputs } from './store.js'
 export type {
   AddAssetPayload,
@@ -59,6 +67,7 @@ export type {
   StoreInputs,
   StoreOptions,
 } from './store.js'
+export { SECRET_NAME_PATTERN, secretNameProblem } from './secret-name.js'
 export { fieldName, isPropName, mappedProps, newPropMap, propNames } from './prop-names.js'
 export type { MapProblem, NameProblem, PropMap, PropNames } from './prop-names.js'
 export { CODE_LIMITS, codeInputs, createCode, isCodeFileName, isCodePath, setFilesType } from './code.js'

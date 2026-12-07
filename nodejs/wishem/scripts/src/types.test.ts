@@ -3,6 +3,7 @@ import {
   SCRIPT_EVENTS,
   ScriptError,
   type Handler,
+  type LoadedScript,
   type HandlerResult,
   type PropValue,
   type Script,
@@ -23,6 +24,19 @@ describe('ScriptError', () => {
     expect(error).toBeInstanceOf(Error)
     expect(error.name).toBe('ScriptError')
     expect(error.message).toBe('text')
+  })
+})
+
+describe('LoadedScript', () => {
+  it('type-checks with no secrets and with secrets', () => {
+    const base = { name: 'Count', componentType: 'ct_1', props: {}, handlers: {} } satisfies LoadedScript
+    const declared = { ...base, secrets: ['fake-image'] } satisfies LoadedScript
+    expectTypeOf(base).toExtend<LoadedScript>()
+    expectTypeOf(declared.secrets).toEqualTypeOf<string[]>()
+  })
+
+  it('has an optional member secrets of a list of text', () => {
+    expectTypeOf<LoadedScript['secrets']>().toEqualTypeOf<readonly string[] | undefined>()
   })
 })
 

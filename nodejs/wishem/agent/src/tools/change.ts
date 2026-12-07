@@ -7,7 +7,7 @@ import type { Target, ToolContext, ToolResult } from './types.js'
 export const SESSION_CLOSED = 'The wish session is closed.'
 export const NOT_RUNNING = 'The workbench is stopping, so the change was not made.'
 
-const problemLine = ({ message, path }: InputProblem): string =>
+export const problemLine = ({ message, path }: InputProblem): string =>
   path === undefined ? `- ${message}` : `- ${message} (at ${path.join('.')})`
 
 export interface SubmitOptions {

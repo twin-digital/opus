@@ -1,6 +1,6 @@
 import { posix, relative, join, sep } from 'node:path'
 import { viewSidecarTypes } from '@thrashplay/wishem-renderer-react/view-types'
-import { packagesStamp, scriptPackages } from '@thrashplay/wishem-scripts/node'
+import { packagesStamp, scriptPackages, type ScriptPackages } from '@thrashplay/wishem-scripts/node'
 import { scriptSidecarTypes } from '@thrashplay/wishem-scripts/script-types'
 import ts from 'typescript'
 import { AMBIENT_VIEW } from './assets.js'
@@ -20,7 +20,9 @@ import {
   type CodeKind,
   type CodeProblem,
   type CodeRequest,
+  type ResolveRequest,
 } from './problems.js'
+import { resolveSpecifiers } from './resolve-package.js'
 import { checkViewDefaultExport, viewProbe } from './view-default-export.js'
 import { findNeeds, type Answer } from './resolve.js'
 import { checkRules } from './rules.js'
@@ -35,6 +37,11 @@ export interface RunningCheck {
 
 export interface CheckSession {
   startCheck(request: CodeRequest): RunningCheck
+  /**
+   * The types file of each specifier as a script of the folder resolves it, or `null`. A folder that is not the scripts
+   * folder of a project gives `null` for each specifier.
+   */
+  resolvePackage(request: ResolveRequest): (string | null)[]
 }
 
 const DROPPED_CODES = new Set([2307, 2591, 2882])
@@ -50,9 +57,10 @@ export const createCheckSession = (fs?: HostFs): CheckSession => {
   let installKey = ''
   const oldPrograms = new Map<CodeKind, ts.Program>()
 
-  const startCheck = (request: CodeRequest): RunningCheck => {
-    const { kind, name, code, sidecar, definitions, folder, root, others } = request
-    const packages = kind === 'script' ? scriptPackages(folder) : undefined
+  /**
+   * The host session for the packages of a folder. A new install of the project starts a new session.
+   */
+  const sessionFor = (packages: ScriptPackages | undefined): HostSession => {
     const stamp = packages ? packagesStamp(packages) : undefined
     const key = packages ? `${packages.root}|${stamp ?? ''}` : ''
     if (key !== installKey) {
@@ -60,7 +68,22 @@ export const createCheckSession = (fs?: HostFs): CheckSession => {
       hostSession = createHostSession(fs)
       oldPrograms.clear()
     }
-    const session = hostSession
+    return hostSession
+  }
+
+  const resolvePackage = (request: ResolveRequest): (string | null)[] => {
+    const packages = scriptPackages(request.folder)
+    if (packages === undefined) {
+      return request.specifiers.map(() => null)
+    }
+    return resolveSpecifiers(sessionFor(packages), packages, request.specifiers)
+  }
+
+  const startCheck = (request: CodeRequest): RunningCheck => {
+    const { kind, name, code, sidecar, definitions, folder, root, others } = request
+    const viewPackages = kind === 'view' ? request.viewPackages : undefined
+    const packages = kind === 'script' ? scriptPackages(folder) : undefined
+    const session = sessionFor(packages)
     const isView = kind === 'view'
     const extension = isView ? 'tsx' : 'ts'
     const folderRel = relative(root, folder).split(sep).join('/')
@@ -123,12 +146,13 @@ export const createCheckSession = (fs?: HostFs): CheckSession => {
           componentType: isReact ? types.componentType : undefined,
           others,
           packages,
+          viewPackages: Object.keys(viewPackages ?? {}),
         })
         const hasTypes = sidecarProblems.length === 0
         if (hasTypes) {
           memory.set(probePath, isView ? viewProbe(name) : scriptProbe(name))
         }
-        const host = createCheckHost({ kind, root, folder, memory, answers, session, packages })
+        const host = createCheckHost({ kind, root, folder, memory, answers, session, packages, viewPackages })
         host.hasInvalidatedResolutions = () => true
         const oldProgram = oldPrograms.get(kind)
         const program = ts.createProgram({
@@ -211,7 +235,7 @@ export const createCheckSession = (fs?: HostFs): CheckSession => {
     }
   }
 
-  return { startCheck }
+  return { startCheck, resolvePackage }
 }
 
 let shared: CheckSession | undefined
@@ -220,4 +244,12 @@ let shared: CheckSession | undefined
 export const startCheck = (request: CodeRequest): RunningCheck => {
   shared ??= createCheckSession()
   return shared.startCheck(request)
+}
+
+/**
+ * Resolves the specifiers of a package in the session of the process.
+ */
+export const resolvePackage = (request: ResolveRequest): (string | null)[] => {
+  shared ??= createCheckSession()
+  return shared.resolvePackage(request)
 }

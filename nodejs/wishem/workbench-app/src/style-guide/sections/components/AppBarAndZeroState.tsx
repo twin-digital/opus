@@ -1,5 +1,5 @@
 import { AppBar, type RenameOutcome, type ResetOutcome } from '../../../components/AppBar.js'
-import { ZeroState } from '../../../components/ZeroState.js'
+import { ZeroState } from '@thrashplay/wishem-ui'
 import { Forced } from '../../Forced.js'
 import { Specimen } from '../../Specimen.js'
 

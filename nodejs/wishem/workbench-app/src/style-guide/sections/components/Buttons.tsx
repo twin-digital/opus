@@ -1,4 +1,4 @@
-import { Button, type ButtonVariant } from '../../../components/Button.js'
+import { Button, type ButtonVariant } from '@thrashplay/wishem-ui'
 import { Forced } from '../../Forced.js'
 import { StateMatrix } from '../../StateMatrix.js'
 

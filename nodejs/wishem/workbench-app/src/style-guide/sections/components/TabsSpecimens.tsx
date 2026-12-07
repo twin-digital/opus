@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Tabs, type TabItem } from '../../../components/Tabs.js'
+import { Tabs, type TabItem } from '@thrashplay/wishem-ui'
 import { Forced } from '../../Forced.js'
 import { Specimen } from '../../Specimen.js'
 

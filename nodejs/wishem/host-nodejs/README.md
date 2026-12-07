@@ -31,7 +31,7 @@ await server.close() // stops the hub, closes each link, releases the port
 - The server listens only on `127.0.0.1`. Use port 0 to let the system select a port. There is no default port.
 - The server obeys the rules of [The link](#the-link): the path `/link`, the `Origin` check, and status 404 for each other request.
 - The option `handleRequest(request, response)` gets each HTTP request that does not open a WebSocket. The default answers with status 404 and a JSON error. A WebSocket at a path other than `/link` still gets status 404, and the handler gets no request. When the handler throws or rejects, the server answers status 500 with a JSON error, or ends the response if the handler sent the headers. The link keeps running.
-- The option `refusedInputs` lists input types that a client of the link cannot send. A `submit` with such a type gets the rejection `not-permitted`, and the hub gets no input.
+- The option `refusedInputs` adds input types to the list that a client of the link cannot send. The list always holds `tasks/result`, `tasks/progress`, and `tasks/interrupt`, which only the task runner in the process of the hub sends. `tasks/stop` stays permitted. A `submit` with such a type gets the rejection `not-permitted`, and the hub gets no input.
 - `serveHub` does not start the hub. Start it after `serveHub` resolves.
 - If the listen fails (for example, `EADDRINUSE`), `serveHub` rejects with the error and holds no socket.
 - `close()` stops the hub when it runs. It gives the same promise on each call.
@@ -141,9 +141,30 @@ The product folder has the same form as the model folder. The construct mounts i
 - The product folder and the model folder must be different folders. A product folder inside the model folder is permitted.
 - Each problem and each warning of a file of the product folder names the absolute path of the file. Each other line about the product starts with `wishem: product: `, for example `wishem: product: the last correct model stays`.
 
+## The secret store
+
+The secret store is one file of the user, outside each project. It holds the values of the secrets by name. The subpath `@thrashplay/wishem-host-nodejs/secret-store` exports `createSecretStore`, `secretStoreFile`, `secretValueProblem`, `SecretStoreError`, and the types `SecretStore` and `SecretStoreOptions`.
+
+```ts
+import { createSecretStore, secretStoreFile } from '@thrashplay/wishem-host-nodejs/secret-store'
+
+const store = createSecretStore({ file: secretStoreFile() })
+await store.set('fake-image', 'fake-key-5f2c')
+await store.names() // ['fake-image']
+await store.get(['fake-image']) // { 'fake-image': 'fake-key-5f2c' }
+await store.remove('fake-image') // true
+```
+
+- `secretStoreFile` gives the file. The value of `WISHEM_SECRETS_FILE` wins when it is not empty, and it must be an absolute path. Else the file is `%APPDATA%\wishem\secrets.json` on Windows (`~/AppData/Roaming` with no `APPDATA`), `$XDG_CONFIG_HOME/wishem/secrets.json` when `XDG_CONFIG_HOME` is an absolute path, and `~/.config/wishem/secrets.json` in each other case.
+- The file is `{ "version": 1, "secrets": { "<name>": "<value>" } }`. A missing file is a store with no secret. A name follows `secretNameProblem` of `@thrashplay/wishem-core`. A value has 8 to 4096 characters, with no character below U+0020 and no U+007F, and the store does not trim it.
+- A change reads the file, changes one entry, writes a temporary file in the same folder, and renames it over the file. The file has the mode 0600 and a new folder has the mode 0700. The changes of one store run one at a time. On Windows the store sets no mode.
+- `get` is the only operation that gives values, and only for the names that the caller gives. `names` gives the names in sorted order.
+- A file that is not correct gives `SecretStoreError` with the text `The secret store <file> is not correct: <reason>.` The error text holds no value and no part of the text of the file.
+- The option `beforeRename` is for tests.
+
 ## The hidden store and the entry of bytes
 
-The hidden store keeps the bytes of each content hash of a model folder in `.wishem/blobs/<hash>`. It is a local cache: no file that the start needs is in `.wishem/blobs/`. The folder `.wishem/replaced/` is no cache: the code storages fill it, and no program reads or removes it. A write uses a temporary file and a rename, so that a reader never gets part of a file. A hash that has a file is not written again. The store never changes or removes a file.
+The hidden store keeps the bytes of each content hash of a model folder in `.wishem/blobs/<hash>`. It is a local cache. A start needs no file of it for a hash that an asset file holds. A start needs it for the bytes of a `bytes` value of an entity, and reads it for the bytes of an item image. The folder `.wishem/replaced/` is no cache: the code storages fill it, and no program reads or removes it. A write uses a temporary file and a rename, so that a reader never gets part of a file. A hash that has a file is not written again. The store never changes or removes a file.
 
 `Construct.bytes[<store>]` (`store`, and `product` when a product is mounted) gives the bytes API of a store:
 
@@ -194,7 +215,7 @@ model/
     blobs/
 ```
 
-- Values with the same hash share one file. A `bytes` value of an entity has no asset file.
+- Values with the same hash share one file. A `bytes` value of an entity has no asset file. An item image of an `image-list` value, of an entity or of an asset, is a hash of the model with no asset file and no entry in `asset-files.json`. Its bytes are in the hidden store.
 - The extension follows the media type of the byte index: `.png`, `.jpg`, `.gif`, `.webp`, `.svg`, `.wav`, `.ogg`, `.mp3`, and `.bin` for each other media type.
 - The name is lowercase letters, digits, and hyphens, with at most 64 characters. A name that `put` gave for the hash is the source of the name. With no such name, the name is the label of the component type and the first eight digits of the ID of the asset, for example `image-5f0e1d2c`. A reserved device name of Windows gets the suffix `-asset`. A path that a different hash or an existing file holds gets `-2`, `-3`, and so on, before the extension.
 - A new version keeps the name when no other value holds the old hash. A new media type changes the extension, and the storage subsystem removes the old file. A rewind that restores a removed value gives its file the same name again in the same session.
@@ -238,8 +259,8 @@ For each model folder, `startConstruct` calls `readModelBytes(folder, model)` of
 
 1. It reads `asset-files.json`. It reads the file of each entry. A file with the hash of its value is the file of the value. A file with a different hash is an edit: the start prints `wishem: <path> changed while no construct ran, so its new bytes are sent`, and the first scan sends the new bytes. A file that does not exist and whose hash another asset file holds uses that file. A file that does not exist and whose bytes are in the hidden store is a restore: the start prints `wishem: <path> does not exist, so it is written again from the hidden store`, and the first write job writes the file at the path of the entry. A file that does not exist and whose bytes are nowhere is a problem with the source `asset-files.json`. A map that is not valid gives the warning `the map of the asset files is not valid, so it is ignored`.
 2. For each asset value with no entry in the map, it hashes each file of `assets/` that is not the file of an entry and whose name does not start with `.`. The file whose hash the value holds is its file. For two files with the same hash, the first name is the file.
-3. For each other hash, it reads `.wishem/blobs/<hash>`. It reads no other file of the hidden store.
-4. It finds the entry of each hash that has bytes. A hash with no bytes is a problem with the source `state.json`. A value whose file is an edit gives no such problem.
+3. For each other hash, including each item image of an `image-list` value, it reads `.wishem/blobs/<hash>`. It reads no other file of the hidden store. An unmapped file of `assets/` with the bytes of an item image is not the file of a value.
+4. It finds the entry of each hash that has bytes. A hash with no bytes is a problem with the source `state.json`. A value whose file is an edit gives no such problem. An item image with no bytes gives one warning, with the source `state.json`, that names the entity or the asset, the component, the field, the index, and the hash. The byte index holds no entry for it, and the start does not fail.
 
 When a step gives a problem, `startConstruct` rejects with a `ModelError`. Else it writes to the hidden store the bytes of each asset file that it found, and makes the byte indexes. The first part of a byte index holds the entry of each hash of the first model that has bytes, and no other entry. A clone of a project, with `state.json`, `assets/`, and `asset-files.json` and with no `.wishem/`, starts with the same model. A project with no map starts through step 2, and the first write job writes the map. An edit of an asset file while no construct runs is a new version at the next start.
 

@@ -1,8 +1,10 @@
 import { readFileSync } from 'node:fs'
-import { join } from 'node:path'
+import { createRequire } from 'node:module'
+import { dirname, join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 
-const themeCss = readFileSync(join(import.meta.dirname, 'styles', 'theme.css'), 'utf8')
+const stylesDir = dirname(createRequire(import.meta.url).resolve('@thrashplay/wishem-ui/theme.css'))
+const themeCss = readFileSync(join(stylesDir, 'theme.css'), 'utf8')
 
 describe('theme.css', () => {
   it.each(['sm', 'md', 'lg'])('the rounded-%s class reads the radius step of the same name', (step) => {

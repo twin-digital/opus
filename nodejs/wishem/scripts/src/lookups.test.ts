@@ -167,3 +167,60 @@ describe('createLookups', () => {
     })
   })
 })
+
+describe('createLookups with an image-list prop', () => {
+  const STEP = 'ct_2c3d4e5f-6a7b-4c8d-9e0f-1a2b3c4d5e6f'
+  const IMAGES = 'fld_3d4e5f6a-7b8c-4d9e-8f0a-1b2c3d4e5f6a'
+  const H1 = 'sha256-e10544b438d900eec0fafef3aac64a68857cd189e4ba24d0a84985931bcdd228'
+  const H2 = 'sha256-41ac191451363711c1db22216e91eed834d33e80357885581766ab2ffc2007d0'
+  const items = [
+    { image: H1, notes: { a: 1 } },
+    { image: H2, candidate: 'a_5f0e1d2c-3b4a-4c5d-9e8f-7a6b5c4d3e2f', notes: {} },
+  ]
+  const stepModel = (value: unknown): Model =>
+    ({
+      assets: [],
+      definitions: [{ id: STEP, label: 'Step', fields: [{ id: IMAGES, label: 'images', type: 'image-list' }] }],
+      entities: [
+        {
+          id: E1,
+          enabled: true,
+          components: [
+            { id: 'c_s', type: STEP, enabled: true, fields: value === undefined ? {} : { [IMAGES]: value } },
+          ],
+        },
+      ],
+    }) as Model
+  const propsOf = (value: unknown) =>
+    createLookups(stepModel(value), () => ({ images: IMAGES })).component('c_s')?.props?.images as
+      readonly { image: string; notes: Record<string, unknown> }[] | undefined
+
+  it('gives the items in order, as a frozen list of frozen items with frozen notes', () => {
+    const list = propsOf(items)
+    expect(list).toEqual(items)
+    expect(Object.isFrozen(list)).toBe(true)
+    expect(list?.every((item) => Object.isFrozen(item) && Object.isFrozen(item.notes))).toBe(true)
+  })
+
+  it('gives copies, and leaves the items of the model unfrozen', () => {
+    const list = propsOf(items)
+    expect(list).not.toBe(items)
+    expect(list?.[0]).not.toBe(items[0])
+    expect(Object.isFrozen(items[0])).toBe(false)
+    expect(Object.isFrozen(items[0]?.notes)).toBe(false)
+  })
+
+  it('throws on an assignment to the notes of an item in strict mode', () => {
+    const list = propsOf(items)
+    expect(() => {
+      'use strict'
+      ;(list?.[0]?.notes as Record<string, number>).x = 1
+    }).toThrow(TypeError)
+  })
+
+  it('gives an empty list as an empty frozen list, and a missing value as undefined', () => {
+    expect(propsOf([])).toEqual([])
+    expect(Object.isFrozen(propsOf([]))).toBe(true)
+    expect(propsOf(undefined)).toBeUndefined()
+  })
+})

@@ -1,7 +1,7 @@
-import { TAG_OF, type WishAnswer, type WishStatus } from '@thrashplay/wishem-agent/wishes'
-import { Badge } from './Badge.js'
-import { Callout } from './Callout.js'
+import { TAG_OF, type PackageRequest, type WishAnswer, type WishStatus } from '@thrashplay/wishem-agent/wishes'
+import { Badge, Callout } from '@thrashplay/wishem-ui'
 import { MakerLine } from './MakerLine.js'
+import { PackageApproval, type PackageApprovalProps } from './PackageApproval.js'
 import { Markdown } from './Markdown.js'
 
 export interface WishTurnProps {
@@ -16,6 +16,14 @@ export interface WishTurnProps {
   answer?: WishAnswer
   problem?: string
   undone: boolean
+  /**
+   * The package requests of the wish. The request that waits shows with `approval`, and each other request shows as a line.
+   */
+  requests?: readonly PackageRequest[]
+  /**
+   * The state and the handlers of the request that waits.
+   */
+  approval?: Omit<PackageApprovalProps, 'request'>
 }
 
 const plain = 'whitespace-pre-wrap break-words'
@@ -39,6 +47,22 @@ const ToolList = ({ tools }: { tools: readonly string[] }) => (
     ))}
   </ol>
 )
+
+const REQUEST_LINE: Record<Exclude<PackageRequest['status'], 'waiting'>, string> = {
+  allowed: 'Allowed',
+  denied: 'Denied',
+  expired: 'No answer in 10 minutes',
+  stopped: 'Not answered',
+}
+
+const RequestLines = ({ requests }: { requests: readonly PackageRequest[] }) =>
+  requests.map((request) =>
+    request.status === 'waiting' ?
+      null
+    : <p key={request.seq} className={`text-small text-fg-muted ${plain}`}>
+        {`${REQUEST_LINE[request.status]}: ${request.name} ${request.version} (${request.side}).`}
+      </p>,
+  )
 
 const Answer = ({ answer }: { answer: WishAnswer }) => (
   <>
@@ -105,8 +129,9 @@ const Ended = ({ status, changes, reply, answer, problem, undone }: WishTurnProp
  * changes, and the assumptions) shows as Markdown. The wish and the problem show as plain text.
  */
 export const WishTurn = (props: WishTurnProps) => {
-  const { wish, status, tools, undone } = props
+  const { wish, status, tools, undone, requests = [], approval } = props
   const working = status === 'running' || status === 'stopping'
+  const waiting = requests.find((request) => request.status === 'waiting')
   return (
     <div className='grid gap-1.5'>
       <div className='flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1'>
@@ -114,6 +139,7 @@ export const WishTurn = (props: WishTurnProps) => {
           <MakerLine>{wish}</MakerLine>
         </div>
         <span className='flex gap-1.5'>
+          {waiting !== undefined && <Badge variant='warning'>Waiting for you</Badge>}
           {status === 'stopped' && <Badge variant='warning'>Stopped</Badge>}
           {undone && <Badge>Undone</Badge>}
         </span>
@@ -123,6 +149,8 @@ export const WishTurn = (props: WishTurnProps) => {
           <p className='text-small text-spirit-text'>Starting the agent.</p>
         : <ToolList tools={tools} />
       : <Ended {...props} />}
+      {waiting !== undefined && approval !== undefined && <PackageApproval request={waiting} {...approval} />}
+      <RequestLines requests={requests} />
     </div>
   )
 }

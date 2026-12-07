@@ -9,7 +9,7 @@ import type { CodePart } from '@thrashplay/wishem-core'
 import { startConstruct } from '@thrashplay/wishem-host-nodejs'
 import type { Construct } from '@thrashplay/wishem-host-nodejs'
 import type { Hub, RecordedInput } from '@thrashplay/wishem-hub'
-import { createWritesStore } from '@thrashplay/wishem-update'
+import { createTasks, createWritesStore } from '@thrashplay/wishem-update'
 import { attachScriptHost } from './attach.js'
 import type { AttachedScriptHost, AttachScriptHostOptions } from './attach.js'
 import { startScriptHost } from './host.js'
@@ -114,6 +114,8 @@ export interface WorkbenchOptions {
   onHost?: (host: ScriptHost) => void
   /** Gets the hub before `attachScriptHost`. */
   onHub?: (hub: Hub) => void
+  /** Adds the model subsystem `tasks` after the stores. */
+  tasks?: boolean
   /** The files of the part `code` (no storage). With it, the port gets the digest of that part. */
   code?: CodePart
 }
@@ -130,6 +132,7 @@ export const startWorkbench = async (options: WorkbenchOptions): Promise<Workben
       folder: options.model,
       port: options.port ?? 0,
       log: () => undefined,
+      ...(options.tasks === true ? { subsystems: [createTasks({ inputs: host.update.inputs })] } : {}),
       wrapStore: (store) => [
         host.update,
         createWritesStore(store),

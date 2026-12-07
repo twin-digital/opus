@@ -6,6 +6,7 @@ vi.mock('./check/checker.js', async (importOriginal) => {
   const actual = await importOriginal<typeof import('./check/checker.js')>()
   const checker: CodeChecker = {
     checkCode: () => Promise.reject(new Error('not used')),
+    resolvePackage: () => Promise.reject(new Error('not used')),
     close: () => Promise.reject(new Error('close of the checker failed')),
   }
   return { ...actual, createCodeChecker: () => checker }

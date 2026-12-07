@@ -47,8 +47,20 @@ const TYPE_PANEL_URL = 'http://127.0.0.1:4200'
 
 // The workbench with the fixture of a list of assets (`--asset-list`).
 const ASSET_LIST_URL = 'http://127.0.0.1:4202'
+
+// The workbench with the fixture of a list of images (`--image-list`).
+const IMAGE_LIST_URL = 'http://127.0.0.1:4205'
 // The workbench with the sample product and the wish box adapter, for the test of the stage fit (`--stage-fit`).
 const STAGE_FIT_URL = 'http://127.0.0.1:4201'
+
+// The workbench with the sample product, the fake install, the fake registry, and the wish box adapter (`--agent-packages`).
+const AGENT_PACKAGES_URL = 'http://127.0.0.1:4204'
+
+// The workbench with the fixture of a script that declares a secret, and its own secret store (`--secrets`).
+const SECRETS_URL = 'http://127.0.0.1:4206'
+
+// The workbench with the fixture of project views (`--project-views`).
+const PROJECT_VIEWS_URL = 'http://127.0.0.1:4207'
 
 const server = (command: string, url: string, timeout?: number) => ({
   name: command.replace(/^node scripts\/e2e-server\.ts\s*(--)?/, '') || 'workbench',
@@ -93,8 +105,12 @@ export default defineConfig({
     server('node scripts/e2e-server.ts --wish-box', WISH_BOX_URL),
     server('node scripts/e2e-server.ts --type-panel', TYPE_PANEL_URL),
     server('node scripts/e2e-server.ts --asset-list', ASSET_LIST_URL),
+    server('node scripts/e2e-server.ts --image-list', IMAGE_LIST_URL),
     server('node scripts/e2e-server.ts --stage-fit', STAGE_FIT_URL),
     server('node scripts/e2e-server.ts --packages', PACKAGES_URL),
+    server('node scripts/e2e-server.ts --agent-packages', AGENT_PACKAGES_URL),
+    server('node scripts/e2e-server.ts --secrets', SECRETS_URL),
+    server('node scripts/e2e-server.ts --project-views', PROJECT_VIEWS_URL),
   ].filter((entry) => wanted.length === 0 || wanted.includes(entry.name)),
   expect: {
     // The default of Playwright, stated because the design requires it.
@@ -268,11 +284,56 @@ export default defineConfig({
       },
     },
     {
+      name: 'image-list',
+      testMatch: 'image-list.guide.spec.ts',
+      use: {
+        ...devices['Desktop Chrome'],
+        baseURL: IMAGE_LIST_URL,
+        connectOptions: { wsEndpoint, exposeNetwork: '<loopback>' },
+      },
+    },
+    {
       name: 'packages',
       testMatch: 'packages.guide.spec.ts',
       use: {
         ...devices['Desktop Chrome'],
         baseURL: PACKAGES_URL,
+        connectOptions: { wsEndpoint, exposeNetwork: '<loopback>' },
+      },
+    },
+    {
+      name: 'secrets',
+      testMatch: 'secrets.guide.spec.ts',
+      use: {
+        ...devices['Desktop Chrome'],
+        baseURL: SECRETS_URL,
+        connectOptions: { wsEndpoint, exposeNetwork: '<loopback>' },
+      },
+    },
+    {
+      name: 'agent-packages',
+      testMatch: 'agent-packages.guide.spec.ts',
+      use: {
+        ...devices['Desktop Chrome'],
+        baseURL: AGENT_PACKAGES_URL,
+        connectOptions: { wsEndpoint, exposeNetwork: '<loopback>' },
+      },
+    },
+    {
+      name: 'project-views',
+      testMatch: 'project-views.guide.spec.ts',
+      use: {
+        ...devices['Desktop Chrome'],
+        baseURL: PROJECT_VIEWS_URL,
+        connectOptions: { wsEndpoint, exposeNetwork: '<loopback>' },
+      },
+    },
+    {
+      name: 'project-views-files',
+      testMatch: 'project-views-files.guide.spec.ts',
+      use: {
+        ...devices['Desktop Chrome'],
+        baseURL: PROJECT_VIEWS_URL,
         connectOptions: { wsEndpoint, exposeNetwork: '<loopback>' },
       },
     },

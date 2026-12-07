@@ -9,7 +9,7 @@ import {
   type Port,
   type RemoteLink,
 } from '@thrashplay/wishem-hub'
-import { act, StrictMode, useState } from 'react'
+import { act, StrictMode, useState, type ReactNode } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { collectViews, type ViewProps } from './collect-views.js'
@@ -1134,7 +1134,7 @@ describe('Renderer', () => {
     const listSource: ViewSource = {
       name: 'List',
       componentType: CT_LIST,
-      view: ({ first }: ViewProps) => <section className='list'>{first}</section>,
+      view: ({ first }: ViewProps) => <section className='list'>{first as ReactNode}</section>,
     }
     const marks = () => wrappers().map((wrapper) => wrapper.dataset.wishemComponent)
     const texts = () => wrappers().map((wrapper) => wrapper.textContent)
@@ -1317,7 +1317,7 @@ describe('Renderer', () => {
     const E3 = 'e_aaaaaaaa-0000-4000-8000-000000000023'
     const E4 = 'e_aaaaaaaa-0000-4000-8000-000000000024'
 
-    const listView = ({ first }: ViewProps) => <section className='list'>{first}</section>
+    const listView = ({ first }: ViewProps) => <section className='list'>{first as ReactNode}</section>
     const listSource: ViewSource = { name: 'List', componentType: CT_LIST, view: listView }
 
     const nested = (entities: Model['entities']): Model => ({
@@ -1510,7 +1510,7 @@ describe('Renderer', () => {
     describe('a reference-list field', () => {
       const CT_DECK = 'ct_eeeeeeee-0000-4000-8000-000000000005'
       const FLD_CARDS = 'fld_eeeeeeee-0000-4000-8000-000000000016'
-      const deckView = ({ cards }: ViewProps) => <ol className='deck'>{cards}</ol>
+      const deckView = ({ cards }: ViewProps) => <ol className='deck'>{cards as ReactNode}</ol>
       const deckSource: ViewSource = { name: 'Deck', componentType: CT_DECK, view: deckView }
       const deckModel = (
         cards: string[] | undefined,

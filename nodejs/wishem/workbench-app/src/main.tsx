@@ -1,12 +1,15 @@
 import { collectViews, ViewCollectionError, type InputPort, type ViewTable } from '@thrashplay/wishem-renderer-react'
 import { createRoot } from 'react-dom/client'
+import { onAfterUpdate } from './hot.js'
 import { connectHub } from './hub-client.js'
 import { Page } from './Page.js'
 import { reloadOnRestore } from './reload-on-restore.js'
 import type { PagePort } from './tools/page-port.js'
 import { loadProductViews, type ProductViews } from './tools/product-views.js'
+import { loadProjectViews } from './tools/project-views.js'
+import { guardViews, isGuardedError, mergeViews } from './view-guard.js'
 import { collectAppViews } from './views.js'
-import './styles/theme.css'
+import '@thrashplay/wishem-ui/theme.css'
 
 const loadViews = (): ViewTable => {
   try {
@@ -20,19 +23,60 @@ const loadViews = (): ViewTable => {
   }
 }
 
+const withoutQuery = (path: string): string => path.split('?', 1)[0] ?? path
+
 const root = document.getElementById('root')
 if (root) {
-  const views = loadViews()
-  const page = createRoot(root)
+  const builtIn = loadViews()
+  const notices: string[] = []
+  let views = guardViews(builtIn)
+  let failed: ReadonlySet<string> = new Set()
+  let drawQueued = false
+  const page = createRoot(root, {
+    onCaughtError: (error, info) => {
+      if (!isGuardedError(error)) {
+        console.error(error, info.componentStack)
+      }
+    },
+  })
   let productViews: ProductViews | undefined
   let ports: { output: PagePort; input: InputPort } | undefined
   const draw = () => {
-    page.render(<Page port={ports?.output} input={ports?.input} views={views} productViews={productViews} />)
+    page.render(
+      <>
+        <Page port={ports?.output} input={ports?.input} views={views} productViews={productViews} />
+        <div role='status' className='sr-only'>
+          {notices.map((text, index) => (
+            <p key={index}>{text}</p>
+          ))}
+        </div>
+      </>,
+    )
+  }
+  const onFailure = (file: string) => {
+    notices.push(`The view ${file} cannot be drawn.`)
+    if (!drawQueued) {
+      drawQueued = true
+      queueMicrotask(() => {
+        drawQueued = false
+        draw()
+      })
+    }
   }
   draw()
   void loadProductViews().then((loaded) => {
     productViews = loaded
     draw()
+  })
+  void loadProjectViews().then((project) => {
+    failed = project.failed
+    views = guardViews(mergeViews(builtIn, project.views), onFailure)
+    draw()
+  })
+  onAfterUpdate((paths) => {
+    if (paths.some((path) => failed.has(withoutQuery(path)))) {
+      location.reload()
+    }
   })
   reloadOnRestore(window, () => {
     location.reload()

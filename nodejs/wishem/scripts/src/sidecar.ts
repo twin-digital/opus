@@ -1,4 +1,5 @@
 import { isPropName, type PropMap } from '@thrashplay/wishem-core'
+import { parseSecretNames } from './secret-names.js'
 import { ScriptError, type ScriptSidecar } from './types.js'
 
 const isObject = (value: unknown): value is Record<string, unknown> =>
@@ -27,5 +28,13 @@ export const parseScriptSidecar = (file: string, value: unknown): ScriptSidecar 
   if (reserved !== undefined) {
     throw new ScriptError(`${file}: the prop map has the reserved name "${reserved}"`)
   }
-  return { componentType: value.componentType, props: { ...value.props } }
+  const { names, problem } = parseSecretNames(file, value)
+  if (problem !== undefined) {
+    throw new ScriptError(problem)
+  }
+  return {
+    componentType: value.componentType,
+    props: { ...value.props },
+    ...(names.length === 0 ? {} : { secrets: names }),
+  }
 }

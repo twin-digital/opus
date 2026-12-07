@@ -2,7 +2,7 @@
   "private": true,
   "name": "@thrashplay/wishem-workbench-app",
   "version": "0.2.0",
-  "description": "The Wishem workbench application: design tokens, components, and the style guide.",
+  "description": "The Wishem workbench application: the page and the style guide.",
   "type": "module",
   "scripts": {
     "build": "build",
@@ -21,10 +21,6 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
-    "@base-ui/react": "catalog:",
-    "@fontsource-variable/bricolage-grotesque": "catalog:",
-    "@fontsource-variable/inter": "catalog:",
-    "@fontsource/jetbrains-mono": "catalog:",
     "@tailwindcss/vite": "^4.3.3",
     "@thrashplay/wishem-agent": "workspace:*",
     "@thrashplay/wishem-clock": "workspace:*",
@@ -34,6 +30,7 @@
     "@thrashplay/wishem-hub": "workspace:*",
     "@thrashplay/wishem-renderer-react": "workspace:*",
     "@thrashplay/wishem-scripts": "workspace:*",
+    "@thrashplay/wishem-ui": "workspace:*",
     "@thrashplay/wishem-update": "workspace:*",
     "@thrashplay/wishem-workbench": "workspace:*",
     "@twin-digital/vite-config": "workspace:*",
@@ -51,6 +48,7 @@
     "@modelcontextprotocol/client": "catalog:",
     "@playwright/test": "catalog:",
     "@thrashplay/wishem-browser-server": "workspace:*",
+    "@thrashplay/wishem-fake-image-service": "workspace:*",
     "@thrashplay/wishem-sample-product": "workspace:*",
     "@twin-digital/eslint-config": "workspace:*",
     "@twin-digital/opus-scripts": "workspace:*",

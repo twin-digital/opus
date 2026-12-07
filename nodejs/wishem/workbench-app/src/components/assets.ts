@@ -4,6 +4,7 @@ import {
   type ComponentTypeDefinition,
   type FieldDefinition,
   type Id,
+  type ImageItem,
   type Model,
 } from '@thrashplay/wishem-core'
 import { shortId } from './entity-name.js'
@@ -44,7 +45,7 @@ export const meetsRequirement = (asset: Asset, field: FieldDefinition): boolean 
   typeof field.requires !== 'string' || asset.components.some((component) => component.type === field.requires)
 
 /**
- * The number of `asset` values and `asset-list` items that name each ID, in the components of the entities and of the assets.
+ * The number of `asset` values, `asset-list` items, and `image-list` candidates that name each ID, in the components of the entities and of the assets.
  *
  * A disabled component counts. A value under a field that the definition does not have does not count.
  */
@@ -58,6 +59,8 @@ export const assetUses = (model: Model): Map<Id, number> => {
         const named =
           field.type === 'asset' && typeof value === 'string' ? [value]
           : field.type === 'asset-list' && Array.isArray(value) ? (value as readonly Id[])
+          : field.type === 'image-list' && Array.isArray(value) ?
+            (value as readonly ImageItem[]).flatMap(({ candidate }) => (candidate === undefined ? [] : [candidate]))
           : []
         for (const id of named) {
           uses.set(id, (uses.get(id) ?? 0) + 1)

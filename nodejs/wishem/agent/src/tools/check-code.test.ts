@@ -482,6 +482,7 @@ describe('an end during a check', () => {
 
 const fakeChecker = (error: Error | CodeCheck): CodeChecker => ({
   checkCode: () => (error instanceof Error ? Promise.reject(error) : Promise.resolve(error)),
+  resolvePackage: () => Promise.resolve([]),
   close: () => Promise.resolve(),
 })
 
@@ -546,12 +547,17 @@ describe('checkScript and checkView against the code part', () => {
           calls.push(args)
           return Promise.resolve(PASSES)
         },
+        resolvePackage: () => Promise.resolve([]),
         close: () => Promise.resolve(),
       },
     }
   }
 
-  const withPart = async (files: Record<string, string> | undefined, checker: CodeChecker) => {
+  const withPart = async (
+    files: Record<string, string> | undefined,
+    checker: CodeChecker,
+    folders: Parameters<typeof toolContext>[1] = FOLDERS,
+  ) => {
     const hub = createHub({
       subsystems: [
         createStore({ model: await workbenchModel() }),
@@ -563,7 +569,7 @@ describe('checkScript and checkView against the code part', () => {
     })
     hub.start()
     hubs.push(hub)
-    return { ...toolContext(hub, FOLDERS), checker }
+    return { ...toolContext(hub, folders), checker }
   }
 
   it('uses the sidecar of the part when there is no argument sidecar, also when the disk has no such file', async () => {
@@ -607,6 +613,21 @@ describe('checkScript and checkView against the code part', () => {
       },
     })
     expect(Object.keys(calls[0]?.[5].texts ?? {})).not.toContain('other.ts')
+  })
+
+  it('gives the map of the toolkit to a check of a workbench view only', async () => {
+    const { checker, calls } = recording()
+    const viewPackages = { '@thrashplay/wishem-ui': wishemPath('ui') }
+    const folders = {
+      workbench: { ...FOLDERS.workbench, viewPackages },
+      product: { ...FOLDERS.product, viewPackages },
+    }
+    const context = await withPart({}, checker, folders)
+    const sidecar = { componentType: COLOR }
+    await checkView(context, { target: 'workbench', name: 'Hold', code: 'export {}\n', sidecar })
+    await checkView(context, { target: 'product', name: 'Hold', code: 'export {}\n', sidecar })
+    await checkScript(context, { target: 'workbench', name: 'Hold', code: 'export {}\n', sidecar })
+    expect(calls.map((call) => call[5].packages)).toEqual([viewPackages, undefined, undefined])
   })
 
   it('gives the error of a target that keeps no code in the state, and does not check', async () => {

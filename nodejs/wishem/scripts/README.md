@@ -26,6 +26,23 @@ A code file name follows the rule `isCodeFileName('scripts', name)` of `@thrashp
 
 The prop map maps the name of each prop to the ID of a field. Each name matches `^[A-Za-z][A-Za-z0-9]*$`. The name `through` is reserved: a prop map that holds it is an error (`<file>: the prop map has the reserved name "through"`). `parseScriptSidecar(file, value)` returns the sidecar, or throws a `ScriptError` that starts with the name of the file.
 
+### The secrets
+
+The key `secrets` is optional. It holds a list of 1 to 16 secret names, each name one time:
+
+```json
+{ "componentType": "ct_6af38bd9-a91d-49d9-9370-fa4e6c04769d", "props": {}, "secrets": ["retro-diffusion"] }
+```
+
+A secret name matches `^[a-z0-9][a-z0-9-]{0,63}$`: 1 to 64 characters, each a lowercase letter, a number, or `-`, with no `-` first. `secretNameProblem` of `@thrashplay/wishem-core` checks a name. A sidecar with no `secrets` declares no secret. `LoadedScript.secrets` gives the names in the order of the sidecar, and has no value when the sidecar declares none.
+
+`parseSecretNames(file, sidecar)` returns `{ names, problem? }`. `MAX_SECRETS` is 16. `parseScriptSidecar` throws a `ScriptError` with the problem. Each text starts with the name of the file:
+
+- `<file>: the entry "secrets" is not a list of 1 to 16 secret names`
+- `<file>: the secret name "Retro_Diffusion" is not correct. Use 1 to 64 characters: a to z, 0 to 9, and "-", with no "-" first.`
+- `<file>: a secret name is text. Use 1 to 64 characters: a to z, 0 to 9, and "-", with no "-" first.`
+- `<file>: the secret "retro-diffusion" is in the list two times`
+
 ### The stored wish and the code mark
 
 A sidecar can hold two more keys. The load of a script ignores both.
@@ -100,6 +117,38 @@ const script: Script<{ title: string | undefined }, 'reset-title'> = {
   'reset-title': () => ({ title: 'Wishem' }),
 }
 ```
+
+## The tasks
+
+A task is an asynchronous handler. `task(handler, options?)` marks it. The update subsystem never calls a task. A task runner runs it and writes its result.
+
+```ts
+import { task } from '@thrashplay/wishem-scripts'
+import type { Handlers } from './Generator.script.gen.ts'
+
+export default {
+  generate: task(
+    async (props, { bytes, signal, progress }) => {
+      progress('Start')
+      const data = new Uint8Array(await (await fetch('https://example.com/a.png', { signal })).arrayBuffer())
+      return { image: await bytes.put(data, 'image/png') }
+    },
+    { timeLimit: 300 },
+  ),
+} satisfies Handlers<'generate'>
+```
+
+- `timeLimit`: the seconds that a run can last. An integer from 1 to 3600. The default is 120. Another value throws a `TypeError` (`The time limit of a task is an integer from 1 to 3600 seconds.`) when the code file loads.
+- `TASK_MARK`: `Symbol.for('wishem.task')`. The mark of a task is a property with this key. It holds the frozen options `{ timeLimit }`. A copy of the package that a bundle holds makes the same mark as the copy of the loader.
+- `isTask(value)`: `true` for a function with a correct mark. `taskOptions(value)` gives the options, or `undefined`.
+- `taskNames(script)`: the names of the task handlers of a loaded script.
+- `taskWarnings(scripts)`: one line for each script with a task on `time/advance`: `the script <name> runs a task at each tick of time/advance`.
+- `Task`, `TaskHandler`, `TaskContext`, `TaskBytes`, `TaskOptions`, and `TaskSignal`: the types. The context of a task has the lookups (but `bytes` is `TaskBytes`), `event`, `self`, `ref`, `signal`, and `progress(message)`. `TaskSignal` is the global `AbortSignal` in a project that declares it (the library `DOM`, or `@types/node`). Else it is `{ readonly aborted: boolean }`.
+- `Script` and the generated `Handlers` accept `Handler | Task` for each key.
+
+`checkScripts` keeps the task as the handler of its key. `LoadedScript` has no new field.
+
+A script file, or a helper file of the same load, that imports `@thrashplay/wishem-scripts` gets the root entry of the loader. A resolve hook does this when `readScriptSources` runs. The folder of the project needs no `node_modules` and no dependency on the package for this import.
 
 ## The context
 
@@ -182,6 +231,8 @@ The root entry gives `packageImports(code)`: the sorted package names that a scr
 
 Each load takes the next number of a load counter of the process, also a load that fails. The load imports each code file at the address `<file URL>?load=<number>`. A resolve hook, which the first load registers with `module.registerHooks`, gives the same query to each file that a code file imports from its own folder. Thus a load runs the files as they are at the time of the load, and never gives a module or an error of an earlier load. The scripts of an earlier load keep their code. Node.js cannot unload a module, so each load stays in memory until the process ends.
 
+A second resolve hook, which the first load also registers, gives the exact specifier `@thrashplay/wishem-scripts` the root entry of the copy of the package that the loader belongs to. This applies to a code file and to a helper file of a load. A script can import `task` from the package, also when the project has no dependency on it. A package of the project that imports the specifier gets no such answer.
+
 ```ts
 import { changedScripts } from '@thrashplay/wishem-scripts'
 import { loadScriptSet } from '@thrashplay/wishem-scripts/node'
@@ -213,9 +264,10 @@ const result = await generateScriptTypes({ definitions, scripts: '/abs/scripts',
 scriptTypesLines(result).forEach((line) => console.log(line))
 ```
 
-`generateScriptTypes` writes `<Name>.script.gen.ts` for each sidecar whose component type has a definition. The file exports `Props`, with one read-only member for each name of the prop map whose field the definition has, and `Handlers<Custom extends string = never>`, which is `Script<Props, Custom, Refs>`, and `Refs`, with one member for each `component` prop, in the order of the map (`readonly target: { readonly image: string | undefined }`). A `component` field with no requirement gives `Record<string, never>`, and a script with no `component` prop has `Refs = Record<string, never>`. `Script<P, Custom, R>` types `ref(name)` and the key `through` with the names of `R`. A `component` field has the type `string | undefined`: the ID of a component, or no value. The header names `command`. A script imports `Handlers` with `import type { Handlers } from './Color.script.gen.js'` and ends its default export with `satisfies Handlers`. A script with custom names lists them: `satisfies Handlers<'reset-title'>`.
+`generateScriptTypes` writes `<Name>.script.gen.ts` for each sidecar whose component type has a definition. The file exports `Props`, with one read-only member for each name of the prop map whose field the definition has, and `Handlers<Custom extends string = never>`, which is `Script<Props, Custom, Refs>`, and `Refs`, with one member for each `component` prop, in the order of the map (`readonly target: { readonly image: string | undefined }`). A `component` field with no requirement gives `Record<string, never>`, and a script with no `component` prop has `Refs = Record<string, never>`. `Script<P, Custom, R>` types `ref(name)` and the key `through` with the names of `R`. A `component` field has the type `string | undefined`: the ID of a component, or no value. An `image-list` field has the type `readonly { readonly image: string; readonly candidate?: string; readonly notes: Readonly<Record<string, string | number | boolean>> }[] | undefined`: the items in order, or no value. A requirement item of the type `image-list` has the same type. The generated file writes the item type in place and imports only `Script`. A handler gets the list, each item, and its `notes` frozen. The header names `command`. A script imports `Handlers` with `import type { Handlers } from './Color.script.gen.js'` and ends its default export with `satisfies Handlers`. A script with custom names lists them: `satisfies Handlers<'reset-title'>`.
 
 - A sidecar with no `props` gets the prop map of the labels of the fields, with the rule of the view sidecars. The generator never changes a map that exists. A label that gives no usable name, or the reserved name `through`, is an error, and the generator writes no map for that sidecar.
+- A sidecar that declares secrets also gets the type `Secrets` in its generated file: the union of the names as string literal types, in the order of the sidecar (`export type Secrets = 'fake-image' | 'retro-diffusion'`). This holds for a new sidecar with no `props` too. A bad name is an error. A sidecar with no secrets gives a file with no `Secrets`. The generator keeps the key `secrets` when it writes a sidecar again.
 - A generated file with no sidecar is removed.
 - A component type with no definition gives a warning, and no file is written.
 - With `check: true`, the generator changes no file and gives the status `not-current` for each file that is not current.

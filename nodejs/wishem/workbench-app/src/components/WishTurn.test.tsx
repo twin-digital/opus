@@ -1,5 +1,5 @@
-import { describe, expect, it } from 'vitest'
-import type { WishAnswer } from '@thrashplay/wishem-agent/wishes'
+import { describe, expect, it, vi } from 'vitest'
+import type { PackageRequest, WishAnswer } from '@thrashplay/wishem-agent/wishes'
 import { useRender } from '../test/render.js'
 import { WishTurn, type WishTurnProps } from './WishTurn.js'
 
@@ -29,6 +29,8 @@ describe('WishTurn', () => {
   const byText = (value: string) =>
     Array.from(view.container.querySelectorAll('*')).findLast((element) => element.textContent === value)
   const tools = () => view.container.querySelector('ol[aria-label="Tool calls"]')
+  const button = (name: string) =>
+    Array.from(view.container.querySelectorAll('button')).find((item) => item.textContent === name)
 
   describe('the wish', () => {
     it('shows the wish as a maker line', () => {
@@ -157,6 +159,123 @@ describe('WishTurn', () => {
       expect(text()).toContain('Stopped')
       expect(text()).toContain('Undone')
       expect(text()).not.toContain('stays')
+    })
+  })
+
+  describe('package requests', () => {
+    const REQUEST: PackageRequest = {
+      seq: 3,
+      name: 'noise',
+      range: '^1.0.0',
+      side: 'product',
+      version: '1.2.0',
+      size: 5000,
+      dependencies: 1,
+      installScript: false,
+      status: 'waiting',
+    }
+    const approval = () => ({ onAllow: vi.fn(), onDeny: vi.fn() })
+    const badge = () => byText('Waiting for you')
+    const requestRegion = () => view.container.querySelector('[data-package-request]')
+
+    it('shows the badge and the request below the tool calls while a request waits', () => {
+      draw({ status: 'running', tools: ['query', 'addPackage'], requests: [REQUEST], approval: approval() })
+      expect(badge()?.className).toContain('text-warning-text')
+      expect(requestRegion()?.textContent).toContain('Add noise to the product?')
+      const list = tools()
+      expect(list?.compareDocumentPosition(requestRegion() as Node)).toBe(Node.DOCUMENT_POSITION_FOLLOWING)
+      expect(button('Allow')).toBeDefined()
+    })
+
+    it('passes the props of the approval to the request', () => {
+      const props = approval()
+      draw({
+        status: 'running',
+        tools: ['addPackage'],
+        requests: [REQUEST],
+        approval: { ...props, disabledReason: 'Not connected', problem: 'Not answered. It failed.' },
+      })
+      expect(text()).toContain('Not connected')
+      expect(text()).toContain('Not answered. It failed.')
+      button('Allow')?.click()
+      expect(props.onAllow).not.toHaveBeenCalled()
+    })
+
+    it('calls the handlers of the approval', () => {
+      const props = approval()
+      draw({ status: 'running', tools: ['addPackage'], requests: [REQUEST], approval: props })
+      button('Allow')?.click()
+      button('Deny')?.click()
+      expect(props.onAllow).toHaveBeenCalledOnce()
+      expect(props.onDeny).toHaveBeenCalledOnce()
+    })
+
+    it('shows no badge and no request with no waiting request', () => {
+      draw({ status: 'running', tools: ['query'], requests: [{ ...REQUEST, status: 'allowed' }] })
+      expect(badge()).toBeUndefined()
+      expect(requestRegion()).toBeNull()
+      expect(button('Allow')).toBeUndefined()
+    })
+
+    it('shows no request with no approval', () => {
+      draw({ status: 'running', tools: ['query'], requests: [REQUEST] })
+      expect(requestRegion()).toBeNull()
+    })
+
+    it.each([
+      ['allowed', 'Allowed: noise 1.2.0 (product).'],
+      ['denied', 'Denied: noise 1.2.0 (product).'],
+      ['expired', 'No answer in 10 minutes: noise 1.2.0 (product).'],
+      ['stopped', 'Not answered: noise 1.2.0 (product).'],
+    ] as const)('shows the line of a request with the status %s', (status, line) => {
+      draw({ requests: [{ ...REQUEST, status }], reply: 'Done.' })
+      const element = byText(line)
+      expect(element?.className).toContain('text-small')
+      expect(element?.className).toContain('text-fg-muted')
+      expect(button('Deny')).toBeUndefined()
+    })
+
+    it('shows the lines of each request in order, also while the wish works', () => {
+      draw({
+        status: 'running',
+        tools: ['addPackage'],
+        requests: [
+          { ...REQUEST, status: 'denied' },
+          { ...REQUEST, seq: 4, name: 'typed', side: 'workbench', version: '2.0.0', status: 'allowed' },
+        ],
+      })
+      expect(text()).toContain('Denied: noise 1.2.0 (product).Allowed: typed 2.0.0 (workbench).')
+    })
+
+    it('shows the lines after the tool calls and a waiting request', () => {
+      draw({
+        status: 'running',
+        tools: ['addPackage'],
+        requests: [
+          { ...REQUEST, status: 'allowed' },
+          { ...REQUEST, seq: 4, name: 'other' },
+        ],
+        approval: approval(),
+      })
+      const line = byText('Allowed: noise 1.2.0 (product).') as Node
+      expect(requestRegion()?.compareDocumentPosition(line)).toBe(Node.DOCUMENT_POSITION_FOLLOWING)
+    })
+
+    it('shows the lines of an ended wish', () => {
+      draw({ answer: ANSWER, changes: 1, requests: [{ ...REQUEST, status: 'allowed' }] })
+      expect(text()).toContain('Allowed: noise 1.2.0 (product).')
+      expect(text()).toContain(ANSWER.text)
+    })
+
+    it('shows the names as text', () => {
+      draw({ requests: [{ ...REQUEST, name: HTML, status: 'denied' }] })
+      expect(view.container.querySelector('img')).toBeNull()
+      expect(text()).toContain(`Denied: ${HTML} 1.2.0 (product).`)
+    })
+
+    it('shows no line for a wish with no requests', () => {
+      draw({ requests: [] })
+      expect(text()).not.toContain('Allowed')
     })
   })
 

@@ -1375,3 +1375,143 @@ The components section SHALL show the field row of a list of assets in each stat
 
 - **WHEN** a person opens the components section
 - **THEN** the screenshot of the group `product` holds the seven specimens, axe finds no violation in light mode and in dark mode, and the page requests nothing from a different host
+
+### Requirement: The package request
+
+The package request SHALL be a warning callout with the title `Add <name> to the <side>?`, a list of the terms `Version`, `Range`, `Size`, `Dependencies`, and `Install script`, the maker button `Allow` and the neutral button `Deny`, and an optional problem line. It SHALL take all its content as props and show each text as a string child.
+
+#### Scenario: A package with no install script
+
+- **WHEN** the request gets `simplex-noise`, the side `product`, the version `4.0.3`, the range `^4.0.0`, the size 108215, and 0 dependencies
+- **THEN** it shows `Add simplex-noise to the product?`, `4.0.3`, `^4.0.0`, `108.2 kB`, `0`, `None in the package`, **Allow**, and **Deny**
+
+### Requirement: The package request shows an install script and an unknown size
+
+With `installScript`, the request SHALL show the badge `Install script` (warning) and the text `The workbench installs it with no install script, so it can fail.` Without `installScript`, the term `Install script` SHALL show `None in the package`. A size of `null` SHALL show `Unknown`. A size under 1000 bytes SHALL show `<n> bytes`, else kB or MB with one decimal (1000 as the base).
+
+#### Scenario: An install script
+
+- **WHEN** the request gets `installScript: true` and the size `null`
+- **THEN** it shows `Unknown`, the badge `Install script`, and that text
+
+### Requirement: The style guide shows the package request
+
+The components section SHALL show, in light mode and in dark mode, the specimens "Package request", "Package request, install script", "Package request, answering", "Package request, refused", "Package request, not connected", "Wish turn, waiting for you", "Wish turn, waiting for you, narrow" (320 px, a long name that wraps), and "Wish turn, answered requests".
+
+#### Scenario: The specimens of the package request
+
+- **WHEN** a person opens the components section
+- **THEN** it shows each specimen of the package request in light mode and in dark mode, and the axe check of the section finds no violation
+
+### Requirement: The field row of a list of images
+
+The control of an `image-list` field SHALL be an ordered list in the third column of the field row. Each item SHALL show the thumbnail, and beside it the candidate text and the notes. The mono label of the type SHALL be `IMAGE-LIST`. The row SHALL have the button `Clear` and no other control. No new token and no new component SHALL be added.
+
+#### Scenario: The accessible names
+
+- **WHEN** the row of the field `images` shows two items
+- **THEN** the list has the accessible name `images`, each thumbnail is decorative, and the only control of the row is the button `Clear images`
+
+### Requirement: The text of an item of a list of images
+
+The candidate text SHALL be the labels of the components of the asset in `fg` and the short ID in the mono label style, or `no candidate` in `fg-muted`. The notes SHALL be a description list below the candidate text: each name in the mono label style and each value in `fg`, or `no notes` in `fg-muted`.
+
+#### Scenario: An item with two notes
+
+- **WHEN** an item has no candidate and the notes `{ "changed": 12, "dropped": "fills 40 %" }`
+- **THEN** the item shows `no candidate` in `fg-muted`, and a description list with the names `changed` and `dropped` in the mono label style and the values `12` and `fills 40 %` in `fg`
+
+#### Scenario: A narrow column
+
+- **WHEN** the row is shown in the specimen "Field row, image list, narrow" of `Narrow.tsx`, a container 320 pixels wide, with a note whose value is longer than the column
+- **THEN** the value wraps beside the thumbnail, the item number stays beside the thumbnail, the button `Clear` stays in view, and no part needs a horizontal scroll
+
+#### Scenario: The keyboard
+
+- **WHEN** the designer moves the focus with Tab through the row
+- **THEN** the focus goes to the button `Clear` and to no item
+
+### Requirement: The style guide shows the field row of a list of images
+
+The components section SHALL show the field row of a list of images in each state, in light mode and in dark mode. The specimens SHALL use images of `data:` URLs.
+
+#### Scenario: The states with items
+
+- **WHEN** a person opens the components section
+- **THEN** it shows the specimens "Field row, image list" (two items: one with a candidate and no notes, one with no candidate and two notes), "Field row, image list, clearing" (the button disabled and `Saving`), "Field row, image list, not cleared" (the alert line), and "Field row, image list, disabled" (no clear function)
+
+#### Scenario: The states with no item
+
+- **WHEN** a person opens the components section
+- **THEN** it shows the specimens "Field row, image list, empty" and "Field row, image list, no value"
+
+#### Scenario: The states of the images
+
+- **WHEN** a person opens the components section
+- **THEN** it shows the specimen "Field row, image list, image states" with an item whose image is not shown and an item whose image is loading
+
+#### Scenario: The specimens of a list of images
+
+- **WHEN** a person opens the components section
+- **THEN** the screenshot of the group `product` holds the seven specimens, the narrow specimen is in `Narrow.tsx`, axe finds no violation in light mode and in dark mode, and the page requests nothing from a different host
+
+### Requirement: The style guide shows the components of the secrets
+
+The components section SHALL show the secret key form, the remove check of a secret, the secret list, the settings panel, and the row `Secrets` of the component type panel, each in light mode and in dark mode. They SHALL use the components of the catalog (`Panel`, `Field`, `TextInput`, `Button`, `Badge`, `Callout`, `Spinner`) and no raw colour, and SHALL add no token.
+
+#### Scenario: The specimens
+
+- **WHEN** a person opens the components section
+- **THEN** it shows the specimens "Secret key form", "Secret key form, refused", "Secret key form, saving", "Remove check of a secret", "Remove check of a secret, removing", "Settings panel", "Settings panel, empty", "Settings panel, loading", "Settings panel, error", "Settings panel, narrow", "Component type panel, needs a key", "Component type panel, key stored", "Component type panel, reading the store", and "Component type panel, store error"
+
+#### Scenario: The roles
+
+- **WHEN** a person looks at the specimens
+- **THEN** `Save key` uses the maker role, `Remove` of the check uses the danger variant, `Stored` is a success badge, and `Needs a key` is a warning badge
+
+#### Scenario: The screenshot and the axe check
+
+- **WHEN** the style guide tests run in the pinned browser image
+- **THEN** the screenshots `components-secrets-light.png` and `components-secrets-dark.png` match the baselines, and the axe check of the section finds no violation
+
+### Requirement: The view error
+
+The catalog SHALL have `ViewError`, which shows that one view cannot be drawn. It SHALL be a `Callout` of the variant `danger` with the title `The view <file> cannot be drawn.` and the first line of the message, at most 300 characters. Its root SHALL have `role="group"` with its title as the accessible name, and SHALL have no live region and no control. It SHALL use only the tokens and the components of the catalog, and add no token.
+
+#### Scenario: A view that throws
+
+- **WHEN** `ViewError` gets the file `Note.tsx` and the message `The note is broken.`
+- **THEN** it shows the title `The view Note.tsx cannot be drawn.` and the text `The note is broken.`, in a group with the accessible name `The view Note.tsx cannot be drawn.`
+
+#### Scenario: A long message
+
+- **WHEN** the message has two lines, and the first line has 400 characters
+- **THEN** it shows the first 300 characters of the first line and `…`, and not the second line
+
+#### Scenario: A narrow column
+
+- **WHEN** `ViewError` with a long file name and a long word in the message is shown in a container 320 pixels wide
+- **THEN** the text wraps, and no part needs a horizontal scroll
+
+### Requirement: The style guide shows the view error
+
+The components section SHALL show `ViewError` in a group `views`, in light mode and in dark mode, with the specimens "View error", "View error, long message", and "View error, narrow".
+
+#### Scenario: The screenshot and the axe check
+
+- **WHEN** the style guide tests run in the pinned browser image
+- **THEN** the screenshots `components-views-light.png` and `components-views-dark.png` match the baselines, and the axe check of the group finds no violation
+
+### Requirement: The toolkit package
+
+The general components of the catalog SHALL be in the package `@thrashplay/wishem-ui`, with the token values and the CSS of the workbench. Its one module entry SHALL export only these components and the types of their props. The page and the style guide SHALL import them from the package. A component that is a part of the page SHALL stay in the page package.
+
+#### Scenario: The entry of the package
+
+- **WHEN** a test reads the value exports of `@thrashplay/wishem-ui`
+- **THEN** they are `Badge`, `Button`, `Callout`, `Checkbox`, `Divider`, `Field`, `Panel`, `Quote`, `Select`, `Spinner`, `Tabs`, `TextArea`, `TextInput`, `ThemeScope`, `Thumbnail`, and `ZeroState`, and no other
+
+#### Scenario: The style guide after the move
+
+- **WHEN** the style guide tests run in the pinned browser image
+- **THEN** each screenshot that `main` has matches its baseline with no update, and the axe check of each group finds no violation

@@ -6,7 +6,7 @@ import { outsideLinks, packageReadPaths, scriptPackages, type PackageLink } from
 
 /** The fork options of a process that loads the scripts of a folder. */
 export interface ScriptProcessOptions {
-  /** `--permission`, one `--allow-fs-read=<path>` for each read path, and `--allow-net` for a link on Node.js 25 or later. */
+  /** `--permission`, one `--allow-fs-read=<path>` for each read path, and `--allow-net` for a link or a task process on Node.js 25 or later. */
   execArgv: string[]
   /** Empty, or only `SystemRoot` on Windows. */
   env: Record<string, string>
@@ -15,6 +15,8 @@ export interface ScriptProcessOptions {
 export interface ScriptProcessContext {
   /** `true` for a product construct process, which serves a link; `false` for a check. */
   link: boolean
+  /** `true` for a task process: it gets `--allow-net` on Node.js 25 or later with no link. Default: `false`. */
+  net?: boolean
   /** Default: `process.versions.node`. */
   nodeVersion?: string
   /** Default: `process.platform`. */
@@ -123,7 +125,7 @@ export const scriptProcessOptions = (
     }
   }
   const execArgv = ['--permission', ...[...paths].map((path) => `--allow-fs-read=${path}`)]
-  if (context.link && major >= 25) {
+  if ((context.link || context.net === true) && major >= 25) {
     execArgv.push('--allow-net')
   }
   const parent = context.env ?? process.env

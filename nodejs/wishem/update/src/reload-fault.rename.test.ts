@@ -46,7 +46,7 @@ const libraryOf = (seen: string[]) => {
       'v2',
       script('tint', {
         changed: (props, { event }) => {
-          seen.push(`${(event as { props: readonly string[] }).props.join(',')}=${String(props.tint)}`)
+          seen.push(`${(event as { props: readonly string[] }).props.join(',')}=${props.tint as string}`)
           return undefined
         },
       }),

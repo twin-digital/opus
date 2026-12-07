@@ -138,6 +138,8 @@ export interface HostInput {
   session: HostSession
   /** The packages of the side of a script in a project. */
   packages?: ScriptPackages
+  /** Package name → real package folder that a view imports. */
+  viewPackages?: Readonly<Record<string, string>>
 }
 
 const AGENT_ROOT = fileURLToPath(new URL('../../', import.meta.url))
@@ -189,9 +191,19 @@ export const blankDirectives = (fileName: string, text: string): string => {
   return result
 }
 
+/**
+ * The compiler host of a check, with the resolution of one specifier.
+ */
+export interface CheckHost extends ts.CompilerHost {
+  /**
+   * Resolves a specifier from a file with the rules of the check.
+   */
+  readonly resolveOne: (name: string, containingFile: string) => ts.ResolvedModuleFull | undefined
+}
+
 /** The host of one check: the files in memory, the answers, the lib folder, and the folders of reached packages. */
-export const createCheckHost = (input: HostInput): ts.CompilerHost => {
-  const { kind, root, folder, memory, answers, session, packages } = input
+export const createCheckHost = (input: HostInput): CheckHost => {
+  const { kind, root, folder, memory, answers, session, packages, viewPackages } = input
   const options = compilerOptions(kind)
   const libFolder = dirname(ts.getDefaultLibFilePath(options))
   const permitted = PERMITTED_PACKAGES[kind]
@@ -346,6 +358,11 @@ export const createCheckHost = (input: HostInput): ts.CompilerHost => {
       if (permitted.includes(name)) {
         return resolvePackage(name, agentFile)
       }
+      const mapped = kind === 'view' && viewPackages !== undefined && Object.hasOwn(viewPackages, name)
+      if (mapped) {
+        const packageFolder = real.realpath(viewPackages[name] ?? '')
+        return resolvePackage(name, join(packageFolder, '__resolve__.ts'), [packageFolder])
+      }
       if (sideFile !== undefined && isOwnPackage(name)) {
         return resolvePackage(name, sideFile, ownFolders(name))
       }
@@ -390,6 +407,7 @@ export const createCheckHost = (input: HostInput): ts.CompilerHost => {
   }
 
   return {
+    resolveOne,
     getSourceFile: sourceFile,
     getDefaultLibFileName: (compilerOptions) => join(libFolder, ts.getDefaultLibFileName(compilerOptions)),
     getDefaultLibLocation: () => libFolder,
