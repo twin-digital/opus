@@ -11,7 +11,7 @@ import { cid, comp } from './test/components.js'
 
 vi.mock('node:fs/promises', async (importOriginal) => {
   const actual = await importOriginal<typeof import('node:fs/promises')>()
-  return { ...actual, readFile: vi.fn(actual.readFile) }
+  return { ...actual, readdir: vi.fn(actual.readdir), readFile: vi.fn(actual.readFile) }
 })
 
 const CT_IMG = 'ct_8a1c2d3e-4b5f-4a6b-8c7d-9e0f1a2b3c4d'
@@ -341,13 +341,13 @@ describe('readModelBytes', () => {
     expect(result.problems).toEqual([
       {
         severity: 'error',
-        message: `Entity ${E1} has the value "${RING_HASH}" in the component ${cid(E1, CT_IMG)} for the field "bytes" of "Image", and no asset file and no file of the hidden store holds bytes with that hash`,
+        message: `Entity ${E1} has the value "${RING_HASH}" in the component ${cid(E1, CT_IMG)} for the field "bytes" of "Image", and no asset file, no byte file, and no file of the hidden store holds bytes with that hash`,
         path: ['entities', 0, 'components', 0, 'fields', FLD_BYTES],
         source: 'state.json',
       },
       {
         severity: 'error',
-        message: `Asset ${A1} has the value "${BAD_HASH}" in the component ${cid(A1, CT_IMG)} for the field "bytes" of "Image", and no asset file and no file of the hidden store holds bytes with that hash`,
+        message: `Asset ${A1} has the value "${BAD_HASH}" in the component ${cid(A1, CT_IMG)} for the field "bytes" of "Image", and no asset file, no byte file, and no file of the hidden store holds bytes with that hash`,
         path: ['assets', 0, 'components', 0, 'fields', FLD_BYTES],
         source: 'state.json',
       },
@@ -552,6 +552,7 @@ describe('readModelBytes', () => {
     expect(result).toEqual({
       entries: {},
       files: new Map(),
+      byteFiles: new Map(),
       map: [],
       edits: [],
       restores: [],
@@ -591,7 +592,7 @@ describe('readModelBytes', () => {
       expect(result.warnings).toEqual([
         {
           severity: 'warning',
-          message: `Entity ${E1} has the image "${H4}" at the index 1 in the component ${cid(E1, CT_STEP)} for the field "images" of "Step", and no asset file and no file of the hidden store holds bytes with that hash`,
+          message: `Entity ${E1} has the image "${H4}" at the index 1 in the component ${cid(E1, CT_STEP)} for the field "images" of "Step", and no asset file, no byte file, and no file of the hidden store holds bytes with that hash`,
           path: ['entities', 0, 'components', 0, 'fields', FLD_IMAGES, 1, 'image'],
           source: path.resolve(folder, 'state.json'),
         },
@@ -638,6 +639,146 @@ describe('readModelBytes', () => {
 
       expect(result.files.size).toBe(0)
       expect(result.entries).toEqual({ [RING2_HASH]: describeBytes(RING2, { extension: undefined }) })
+    })
+  })
+
+  describe('the byte files', () => {
+    const listModel = (entity: string[], bytesValue?: string): Model =>
+      ({
+        definitions: [imageType, stepType],
+        entities: [
+          {
+            id: E1,
+            enabled: true,
+            components: [
+              comp(E1, CT_STEP, { [FLD_IMAGES]: items(...entity) }),
+              ...(bytesValue === undefined ? [] : [image(E1, bytesValue)]),
+            ],
+          },
+        ],
+        assets: [],
+      }) as unknown as Model
+
+    it('reads the byte file of an item image and of an entity value, with no hidden store', async () => {
+      await put(`bytes/${RING2_HASH}.png`, RING2)
+      await put(`bytes/${RING_HASH}.png`, RING)
+
+      const result = await readModelBytes(folder, listModel([RING2_HASH], RING_HASH))
+
+      expect(result.entries).toEqual({ [RING2_HASH]: describeBytes(RING2), [RING_HASH]: describeBytes(RING) })
+      expect(result.byteFiles).toEqual(
+        new Map([
+          [`bytes/${RING2_HASH}.png`, RING2_HASH],
+          [`bytes/${RING_HASH}.png`, RING_HASH],
+        ]),
+      )
+      expect(result.problems).toEqual([])
+      expect(result.warnings).toEqual([])
+      expect(result.files.size).toBe(0)
+    })
+
+    it('reads a byte file before the hidden store, and writes no file', async () => {
+      await put(`bytes/${RING2_HASH}.png`, RING2)
+      await hidden(RING2)
+      const before = await listing()
+
+      const result = await readModelBytes(folder, listModel([RING2_HASH]))
+
+      expect(blobReads()).toEqual([])
+      expect(result.byteFiles).toEqual(new Map([[`bytes/${RING2_HASH}.png`, RING2_HASH]]))
+      expect(await listing()).toEqual(before)
+    })
+
+    it('takes the media type of the bytes, and the extension of the byte file', async () => {
+      const data = new Uint8Array([1, 2, 3, 4, 5])
+      await put(`bytes/${contentHash(data)}.wav`, data)
+
+      const result = await readModelBytes(folder, listModel([contentHash(data)]))
+
+      expect(result.entries[contentHash(data)]).toEqual(describeBytes(data, { extension: '.wav' }))
+    })
+
+    it('warns for a byte file with wrong bytes, and goes on to the hidden store', async () => {
+      await put(`bytes/${RING2_HASH}.png`, RING)
+      await hidden(RING2)
+
+      const result = await readModelBytes(folder, listModel([], RING2_HASH))
+
+      expect(result.warnings).toEqual([
+        {
+          severity: 'warning',
+          message: 'the bytes do not agree with the hash, so they are ignored',
+          path: [],
+          source: `bytes/${RING2_HASH}.png`,
+        },
+      ])
+      expect(result.entries).toEqual({ [RING2_HASH]: describeBytes(RING2) })
+      expect(result.byteFiles.size).toBe(0)
+      expect(result.problems).toEqual([])
+    })
+
+    it('takes the next file of the hash when the first has wrong bytes', async () => {
+      await put(`bytes/${RING2_HASH}.bin`, RING)
+      await put(`bytes/${RING2_HASH}.png`, RING2)
+
+      const result = await readModelBytes(folder, listModel([RING2_HASH]))
+
+      expect(result.byteFiles).toEqual(new Map([[`bytes/${RING2_HASH}.png`, RING2_HASH]]))
+      expect(result.warnings.map((warning) => warning.source)).toEqual([`bytes/${RING2_HASH}.bin`])
+    })
+
+    it('lists bytes/ one time for two needed hashes', async () => {
+      await put(`bytes/${RING2_HASH}.png`, RING2)
+      await put(`bytes/${RING_HASH}.png`, RING)
+      vi.mocked(readdir).mockClear()
+
+      await readModelBytes(folder, listModel([RING2_HASH], RING_HASH))
+
+      const listings = vi.mocked(readdir).mock.calls.filter(([target]) => target === path.join(folder, 'bytes'))
+      expect(listings).toHaveLength(1)
+    })
+
+    it('does not read a byte file for a hash that no value needs, or that an asset file holds', async () => {
+      await put(`bytes/${RING_HASH}.png`, RING)
+      await put(`bytes/${RING2_HASH}.png`, RING2)
+      await put('assets/ring.png', RING)
+      await put(`.wishem/blobs/${RING2_HASH}`, RING2)
+      // `RING_HASH` is needed and has an asset file. `RING2_HASH` is a value of an asset only.
+      const model = {
+        definitions: [imageType, stepType],
+        entities: [{ id: E1, enabled: true, components: [comp(E1, CT_STEP, { [FLD_IMAGES]: items(RING_HASH) })] }],
+        assets: [
+          { id: A1, enabled: true, components: [image(A1, RING_HASH)] },
+          { id: A2, enabled: true, components: [image(A2, RING2_HASH)] },
+        ],
+      } as unknown as Model
+
+      const result = await readModelBytes(folder, model)
+
+      const byteReads = readFileSpy.mock.calls.filter(([file]) =>
+        (file as string).startsWith(path.join(folder, 'bytes')),
+      )
+      expect(byteReads).toEqual([])
+      expect(result.byteFiles.size).toBe(0)
+      expect(result.files).toEqual(new Map([['assets/ring.png', RING_HASH]]))
+    })
+
+    it('gives the problem of an entity value with no byte file and no other bytes', async () => {
+      const result = await readModelBytes(folder, listModel([], RING_HASH))
+
+      expect(result.problems).toHaveLength(1)
+      expect(result.problems[0].message).toContain(
+        `and no asset file, no byte file, and no file of the hidden store holds bytes with that hash`,
+      )
+    })
+
+    it('gives the warning of an item image with no bytes', async () => {
+      const result = await readModelBytes(folder, listModel([H4]))
+
+      expect(result.problems).toEqual([])
+      expect(result.warnings[0].message).toContain(
+        `and no asset file, no byte file, and no file of the hidden store holds bytes with that hash`,
+      )
     })
   })
 })

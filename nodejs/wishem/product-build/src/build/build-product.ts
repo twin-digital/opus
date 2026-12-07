@@ -7,7 +7,7 @@ import type { ByteIndexPart, Model } from '@thrashplay/wishem-core'
 import { readModelFolder, withSource } from '@thrashplay/wishem-host-nodejs'
 import { createByteStore } from '@thrashplay/wishem-host-nodejs/byte-store'
 import { describeCounts, formatProblem } from '@thrashplay/wishem-host-nodejs/format'
-import { createModelBytesReader, readVerified } from '@thrashplay/wishem-host-nodejs/model-files'
+import { createModelBytesReader, readByteFile, readVerified } from '@thrashplay/wishem-host-nodejs/model-files'
 import { readModelBytes } from '@thrashplay/wishem-host-nodejs/model-bytes'
 import { createDockerCli, DOCKER_REQUIRED_MESSAGE, exportGodotPack } from '@thrashplay/wishem-renderer-godot'
 import type { ExportGodotPackOptions } from '@thrashplay/wishem-renderer-godot'
@@ -576,6 +576,9 @@ export const buildProduct = async (options: BuildProductOptions): Promise<Produc
   return { ...built, folder, archive }
 }
 
+/** The folders at the top of the product that `model/` does not hold. */
+const LEFT_OUT: ReadonlySet<string> = new Set(['.wishem', 'bytes'])
+
 /** Writes `bytes/<hash>` for each hash that the asset files of the copied model do not give. */
 const writeByteFiles = async (product: string, folder: string, model: Model, bytes: CheckedBytes): Promise<void> => {
   const copy = join(folder, 'model')
@@ -588,7 +591,7 @@ const writeByteFiles = async (product: string, folder: string, model: Model, byt
         return data
       }
     }
-    return hidden.read(hash)
+    return (await readByteFile(product, hash))?.data ?? hidden.read(hash)
   }
   for (const hash of Object.keys(bytes.entries)) {
     const unreadable = () => new BuildError('model', `wishem: the bytes of ${hash} cannot be read`)
@@ -682,7 +685,7 @@ const writeBuild = async (
 
   await cp(options.product, join(folder, 'model'), {
     recursive: true,
-    filter: (source) => !(basename(source) === '.wishem' && dirname(resolve(source)) === resolve(options.product)),
+    filter: (source) => !(LEFT_OUT.has(basename(source)) && dirname(resolve(source)) === resolve(options.product)),
   })
   if (Object.keys(bytes.entries).length > 0) {
     await writeByteFiles(options.product, folder, model, bytes)
