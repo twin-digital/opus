@@ -106,6 +106,19 @@ describe('the system prompt', () => {
     expect(await readSystemPrompt()).toContain('Read the topic `assets` before you make an asset.')
   })
 
+  it('gives the rules of a task and of a secret', async () => {
+    const prompt = await readSystemPrompt()
+    expect(prompt).toContain('Read the topic `tasks` before you write a task.')
+    expect(prompt).toContain('`sidecar.secrets`')
+    expect(prompt).toContain('Key of <name>')
+    expect(prompt).toMatch(
+      /When the topic `tasks` does not say that a task can read a key, say in the reply that the use of the key is not documented yet/,
+    )
+    expect(prompt).toMatch(/Never ask for the value of a secret/)
+    expect(prompt).toMatch(/never write one into code, a field, a sidecar, or a reply/i)
+    expect(prompt).not.toContain('fake-key')
+  })
+
   it('gives the rules of the package tools', async () => {
     const prompt = await readSystemPrompt()
     expect(prompt).toContain('`addPackage`')

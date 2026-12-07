@@ -17,6 +17,7 @@ const TOPICS = [
   'renderers',
   'script-api',
   'sidecars',
+  'tasks',
   'view-api',
   'workbench-and-product',
 ]
@@ -512,5 +513,98 @@ describe('image-list in the guide', () => {
     expect(body).toMatch(/`bytes` field/)
     const blocks = blocksOf(body).filter((block) => block.language === 'ts')
     expect(blocks.some((block) => block.text.includes('push') && block.text.includes('through:'))).toBe(true)
+  })
+})
+
+describe('tasks', () => {
+  it('names the handler, the options, the context, and the writes', () => {
+    const body = text('tasks')
+    for (const word of [
+      '`task`',
+      '`timeLimit`',
+      '`bytes.put`',
+      '`bytes.get`',
+      '`signal`',
+      '`progress`',
+      '`through`',
+      "import { task } from '@thrashplay/wishem-scripts'",
+    ]) {
+      expect(body, word).toContain(word)
+    }
+    expect(body).toMatch(/1 to 3600 seconds/)
+    expect(body).toMatch(/default is 120/)
+    expect(body).toMatch(/A task has no other way to change the model/)
+  })
+
+  it('gives the four statuses, the texts of an end, and the rules of a run', () => {
+    const body = text('tasks')
+    for (const word of ['`working`', '`idle`', '`failed`', '`interrupted`', '`start`', '`time/advance`']) {
+      expect(body, word).toContain(word)
+    }
+    expect(body).toContain('The task was stopped.')
+    expect(body).toContain('The task did not end in <n> seconds.')
+    expect(body).toContain('One task runs for each component at a time.')
+    expect(body).toContain('A rewind and a replay run no task again.')
+  })
+
+  it('names secrets, writeScript, Needs a key, the field Key of <name>, #1272, and #1358', () => {
+    const body = text('tasks')
+    for (const word of [
+      '`secrets`',
+      '`writeScript`',
+      '`sidecar.secrets`',
+      'Needs a key',
+      'Key of <name>',
+      '#1272',
+      '#1358',
+    ]) {
+      expect(body, word).toContain(word)
+    }
+  })
+
+  it('does not say whether the context has a group secrets, and holds no value of a secret', () => {
+    const body = text('tasks')
+    expect(body).not.toMatch(/context\.secrets|group `secrets`|`secrets` group/i)
+    expect(body).not.toContain('fake-key')
+  })
+
+  it('says what happens for each host when code that is not a task calls fetch', () => {
+    const body = text('tasks')
+    expect(body).toContain('`ERR_ACCESS_DENIED`')
+    expect(body).toContain('the script <name> has an asynchronous error')
+    expect(body).toMatch(/workbench[^.]*Node\.js 26[^.]*`ERR_ACCESS_DENIED`/)
+    expect(body).toMatch(/product construct[^.]*Node\.js 25 or later[^.]*Node\.js 24[^.]*request goes out/)
+    expect(body).toMatch(/the record does not hold it, and a replay sends it again/)
+    expect(body).toMatch(/top-level `await fetch\(\.\.\.\)` runs at each load/)
+  })
+
+  it('decodes base64 with atob and says not to use fromBase64, toBase64, or Temporal', () => {
+    const body = text('tasks')
+    expect(body).toMatch(/Do not use `Uint8Array\.fromBase64`, `toBase64`, or `Temporal`/)
+    const examples = blocksOf(body).filter((block) => block.language === 'ts')
+    expect(examples).toHaveLength(1)
+    expect(examples[0]?.text).toContain('atob(')
+    expect(examples[0]?.text).toContain('signal')
+  })
+})
+
+describe('script-api: the exception of a task', () => {
+  const paragraph = () =>
+    text('script-api')
+      .split('\n')
+      .find((line) => line.includes('A handler is synchronous.')) ?? ''
+
+  it('names task() and the topic tasks in the paragraph of the synchronous handler', () => {
+    expect(paragraph()).toContain('`task()`')
+    expect(paragraph()).toContain('the topic `tasks`')
+  })
+
+  it('gives the behavior of fetch outside a task for each host', () => {
+    const body = paragraph()
+    expect(body).toMatch(/workbench[^.]*Node\.js 26[^.]*`ERR_ACCESS_DENIED`/)
+    expect(body).toContain('the script <name> has an asynchronous error')
+    expect(body).toMatch(/product construct[^.]*Node\.js 25 or later[^.]*Node\.js 24[^.]*request goes out/)
+    expect(body).toMatch(/the record does not hold it, and a replay sends it again/)
+    expect(body).toMatch(/top-level `await fetch\(\.\.\.\)` runs at each load/)
   })
 })

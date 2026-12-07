@@ -83,6 +83,17 @@ const GUIDES: readonly GuideCase[] = [
   },
   { file: 'sidecars.md', kind: 'script', language: 'ts', fixtures: [fixtureOf('1', [['count', 'number']])] },
   {
+    file: 'tasks.md',
+    kind: 'script',
+    language: 'ts',
+    fixtures: [
+      fixtureOf('9', [
+        ['service', 'string'],
+        ['image', 'bytes'],
+      ]),
+    ],
+  },
+  {
     file: 'view-api.md',
     kind: 'view',
     language: 'tsx',
@@ -196,7 +207,7 @@ describe('the text of the guide', () => {
     const text = await guideText('script-api.md')
     expect(text).toContain('`checkScript`')
     expect(text).toContain(
-      'imports only files of its folder, types of `@thrashplay/wishem-scripts`, and the packages of the `package.json` of its side (`product/` or `workbench/`)',
+      'imports only files of its folder, types of `@thrashplay/wishem-scripts`, the value `task` of `@thrashplay/wishem-scripts`, and the packages of the `package.json` of its side (`product/` or `workbench/`)',
     )
     expect(text).toContain('A package of `devDependencies` gives types only')
     expect(text).toContain('`.ts` path')
