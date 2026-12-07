@@ -17,6 +17,7 @@ import {
   startPlay,
   until,
 } from './bytes-support.js'
+import { surviveReload } from './survive-reload.js'
 
 // Steps 9 and 9a of "The test guide": the browser draws the bytes of an asset from the address of the page.
 // Waits have their own limit: WAIT_MS (10 seconds), or FETCH_MS (5 seconds) for a request count. `page.goto`, `context.newPage`, and the direct `page.evaluate` calls have no limit of their own.
@@ -79,9 +80,11 @@ const thumbnailsLoaded = (page: Page) =>
   expect
     .poll(
       () =>
-        page.evaluate(() =>
-          Array.from(document.querySelectorAll<HTMLImageElement>('[data-assets] img')).map(
-            (image) => image.complete && image.naturalWidth > 0,
+        surviveReload(() =>
+          page.evaluate(() =>
+            Array.from(document.querySelectorAll<HTMLImageElement>('[data-assets] img')).map(
+              (image) => image.complete && image.naturalWidth > 0,
+            ),
           ),
         ),
       { timeout: WAIT_MS, message: 'the three thumbnails are complete' },

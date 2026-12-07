@@ -2,6 +2,7 @@ import { expect as baseExpect, test, type Page } from '@playwright/test'
 import { readFile, rm } from 'node:fs/promises'
 import { join } from 'node:path'
 import { openProjectViewsLink } from './project-views-link.js'
+import { surviveReload } from './survive-reload.js'
 import { writeOnce } from './write-script.js'
 
 // Steps 6, 7, and 9 of "The test guide" of the change 1275 (project views), with the server `--project-views`.
@@ -42,7 +43,9 @@ const setMark = (page: Page) =>
 const hasMark = (page: Page) => page.evaluate(() => (window as unknown as Marked).__wishemMark === true)
 /** Resolves when a load of the page cleared the mark. */
 const loaded = async (page: Page) => {
-  await baseExpect.poll(() => hasMark(page), { message: 'the page loads again', timeout: RELOAD_MS }).toBe(false)
+  await baseExpect
+    .poll(() => surviveReload(() => hasMark(page)), { message: 'the page loads again', timeout: RELOAD_MS })
+    .toBe(false)
 }
 
 /** Restores each file of the views folder. */
