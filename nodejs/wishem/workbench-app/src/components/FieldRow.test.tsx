@@ -1813,6 +1813,17 @@ describe('FieldRow', () => {
       Array.from({ length: to - from + 1 }, (_, index) => String(from + index))
 
     describe('of images', () => {
+      it('keeps the element of a kept item when the window moves', () => {
+        draw(imageProps(20))
+        const before = items()
+        draw(imageProps(21))
+        const after = items()
+        expect(noteNumbers()).toEqual(numbers(14, 21))
+        before.slice(1).forEach((element, position) => {
+          expect(after[position]).toBe(element)
+        })
+      })
+
       it('shows the items 13 to 20, their numbers, the count text, and the button of 20 items', () => {
         draw(imageProps(20))
         expect(noteNumbers()).toEqual(numbers(13, 20))
@@ -1976,6 +1987,17 @@ describe('FieldRow', () => {
     })
 
     describe('of assets', () => {
+      it('keeps the element of a kept item when the window moves', () => {
+        draw(assetProps(ids(1, 20)))
+        const before = items()
+        draw(assetProps(ids(1, 21)))
+        const after = items()
+        expect(after).toHaveLength(8)
+        before.slice(1).forEach((element, position) => {
+          expect(after[position]).toBe(element)
+        })
+      })
+
       it('shows the items 13 to 20 of 20 items, the count text, and the button', () => {
         draw(assetProps(ids(1, 20)))
         expect(items().map((item) => item.textContent)).toEqual(
@@ -2117,6 +2139,20 @@ describe('FieldRow', () => {
         draw(assetProps(ids(1, 21)))
         expect(items()[0]?.textContent).toContain('Image 14')
         expect(items().at(-1)?.textContent).toContain('Image 21')
+      })
+
+      it('keeps the element of a repeated ID when an earlier equal item leaves the window', () => {
+        const value = ids(1, 20)
+        value[12] = 'a_05'
+        value[13] = 'a_05'
+        draw(assetProps(value))
+        const before = items()
+        draw(assetProps([...value, assetId(21)]))
+        const after = items()
+        expect(after).toHaveLength(8)
+        before.slice(1).forEach((element, position) => {
+          expect(after[position]).toBe(element)
+        })
       })
     })
 

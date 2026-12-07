@@ -15,7 +15,7 @@ const assetOf = (index: number): AssetOption => ({
   text: `Image, Generation · ${shortOf(index)}`,
   hash: index % 2 === 0 ? RING_HASH : WIDE_HASH,
 })
-const options: AssetOption[] = Array.from({ length: 20 }, (_, index) => assetOf(index))
+const options: AssetOption[] = Array.from({ length: 22 }, (_, index) => assetOf(index))
 const idsOf = (count: number) => options.slice(0, count).map((option) => option.id)
 
 const imagesOf = (count: number): ImageItem[] =>
