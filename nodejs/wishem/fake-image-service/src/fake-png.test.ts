@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto'
 import { inflateSync } from 'node:zlib'
 import { describe, expect, it } from 'vitest'
-import { FAKE_PNG, FAKE_PNG_HASH, FAKE_PNG_SIZE } from './fake-png.js'
+import { FAKE_PNG, FAKE_PNG_HASH, FAKE_PNG_HASHES, FAKE_PNG_SIZE, FAKE_PNGS } from './fake-png.js'
 
 const buffer = Buffer.from(FAKE_PNG)
 
@@ -49,5 +49,43 @@ describe('FAKE_PNG', () => {
   it('has a hash of the form sha256-<hex> that is the SHA-256 of the bytes', () => {
     expect(FAKE_PNG_HASH).toMatch(/^sha256-[0-9a-f]{64}$/)
     expect(FAKE_PNG_HASH).toBe(`sha256-${createHash('sha256').update(FAKE_PNG).digest('hex')}`)
+  })
+})
+
+const COLORS = ['3b82f6', 'ef4444', '22c55e', 'eab308', 'a855f7', 'f97316', '06b6d4', 'ec4899']
+
+const hashOf = (bytes: Uint8Array) => `sha256-${createHash('sha256').update(bytes).digest('hex')}`
+
+const pixelsOf = (png: Uint8Array) => {
+  const data = Buffer.from(png)
+  const idat = data.indexOf('IDAT', 0, 'latin1')
+  return inflateSync(data.subarray(idat + 4, idat + 4 + data.readUInt32BE(idat - 4)))
+}
+
+describe('FAKE_PNGS', () => {
+  it('holds 8 different PNG files, and the first one is FAKE_PNG', () => {
+    expect(FAKE_PNGS).toHaveLength(8)
+    expect(FAKE_PNGS[0]).toBe(FAKE_PNG)
+    expect(new Set(FAKE_PNGS.map(hashOf)).size).toBe(8)
+  })
+
+  it('holds the square of FAKE_PNG in one color for each file, in a fixed order', () => {
+    const stride = 1 + 32 * 4
+    FAKE_PNGS.forEach((png, index) => {
+      const color = Buffer.from(`${COLORS[index] ?? ''}ff`, 'hex')
+      const expected = pixelsOf(FAKE_PNG)
+      for (let y = 8; y <= 23; y++) {
+        for (let x = 8; x <= 23; x++) {
+          color.copy(expected, y * stride + 1 + x * 4)
+        }
+      }
+      expect(Buffer.from(png).subarray(0, 33)).toEqual(buffer.subarray(0, 33))
+      expect(pixelsOf(png)).toEqual(expected)
+    })
+  })
+
+  it('has the hash of each file at the same index', () => {
+    expect(FAKE_PNG_HASHES).toEqual(FAKE_PNGS.map(hashOf))
+    expect(FAKE_PNG_HASHES[0]).toBe(FAKE_PNG_HASH)
   })
 })

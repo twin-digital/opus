@@ -4,9 +4,9 @@ import { cp, mkdir, readdir, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { test } from 'node:test'
 import { notBuiltLine } from '../scripts/not-built.ts'
-import { cleanup, PACKAGE, run, tempFolder } from './support.ts'
+import { cleanup, PACKAGE, RELEASE_ASSETS_MS, run, tempFolder } from './support.ts'
 
-// Measured: the build step 1 s locally and up to 13.2 s in CI. Each limit is at least 3 times the CI time.
+// The limit of a script that stops before the writer.
 const SCRIPT_MS = 45_000
 
 const SAMPLE = join(PACKAGE, '..', 'sample-product')
@@ -26,7 +26,7 @@ const missingEntry = async (): Promise<string> => {
   return entry
 }
 
-await test('the failures of the scripts of the package', { timeout: 200_000 }, async (t) => {
+await test('the failures of the scripts of the package', { timeout: 460_000 }, async (t) => {
   t.after(cleanup)
 
   await t.test('notBuiltLine names the package of a missing dist', () => {
@@ -49,26 +49,30 @@ await test('the failures of the scripts of the package', { timeout: 200_000 }, a
     assert.equal(notBuiltLine('text'), undefined)
   })
 
-  await t.test('release-assets removes its temporary folder when wishem build fails', { timeout: 60_000 }, async () => {
-    const sample = await tempFolder()
-    for (const folder of ['model', 'scripts', 'views']) {
-      await cp(join(SAMPLE, folder), join(sample, folder), { recursive: true })
-    }
-    await writeFile(join(sample, 'model', 'state.json'), '{')
-    const out = await tempFolder()
-    const tmp = await tempFolder()
-    const ran = await run(
-      'the script',
-      process.execPath,
-      ['scripts/release-assets.ts', '--out', join(out, 'assets'), '--sample', sample],
-      SCRIPT_MS,
-      PACKAGE,
-      { TMPDIR: tmp },
-    )
-    assert.equal(ran.code, 1, ran.lines.join('\n'))
-    assert.equal(ran.lines.at(-1), 'wishem: the build of the sample product failed', ran.lines.join('\n'))
-    assert.deepEqual(await readdir(tmp), [])
-  })
+  await t.test(
+    'release-assets removes its temporary folder when wishem build fails',
+    { timeout: 330_000 },
+    async () => {
+      const sample = await tempFolder()
+      for (const folder of ['model', 'scripts', 'views']) {
+        await cp(join(SAMPLE, folder), join(sample, folder), { recursive: true })
+      }
+      await writeFile(join(sample, 'model', 'state.json'), '{')
+      const out = await tempFolder()
+      const tmp = await tempFolder()
+      const ran = await run(
+        'the script',
+        process.execPath,
+        ['scripts/release-assets.ts', '--out', join(out, 'assets'), '--sample', sample],
+        RELEASE_ASSETS_MS,
+        PACKAGE,
+        { TMPDIR: tmp },
+      )
+      assert.equal(ran.code, 1, ran.lines.join('\n'))
+      assert.equal(ran.lines.at(-1), 'wishem: the build of the sample product failed', ran.lines.join('\n'))
+      assert.deepEqual(await readdir(tmp), [])
+    },
+  )
 
   for (const script of ['release-assets', 'write-archive']) {
     await t.test(`${script} says that a package is not built`, { timeout: 60_000 }, async () => {

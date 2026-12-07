@@ -7,7 +7,7 @@ import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { FAKE_PNG, FAKE_PNG_HASH } from './fake-png.js'
+import { FAKE_PNG, FAKE_PNG_HASH, FAKE_PNGS } from './fake-png.js'
 import { createHash } from 'node:crypto'
 
 const packageRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
@@ -180,6 +180,19 @@ describe('the bin wishem-fake-image-service (test guide)', { timeout: TEST_TIMEO
     expect(entry.status).toBe(422)
     // Node.js 24 cannot serialize the depth and logs null; Node.js 26 logs the nested arrays.
     expect(entry.body === null || Array.isArray(entry.body)).toBe(true)
+  })
+
+  it('gives the files of FAKE_PNGS in order with --sequence', async () => {
+    const process_ = run(['--sequence'], { WISHEM_FAKE_IMAGE_KEY: KEY })
+    const url = await listening(process_)
+    const valid = { description: 'a green slime', image_size: { width: 64, height: 64 } }
+    for (const expected of FAKE_PNGS.slice(0, 2)) {
+      const response = await request(url, valid, `Bearer ${KEY}`)
+      const json = (await response.json()) as { image: { base64: string } }
+      expect(new Uint8Array(Buffer.from(json.image.base64.split('base64,')[1] ?? '', 'base64'))).toEqual(expected)
+    }
+    process_.child.kill('SIGTERM')
+    expect(await within(process_.exit, EXIT_MS, 'the exit')).toEqual({ code: 0, signal: null })
   })
 
   it('stops with 0 on SIGINT', async () => {

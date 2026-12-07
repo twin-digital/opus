@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto'
 import { connect } from 'node:net'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { FAKE_PNG, FAKE_PNG_HASH, FAKE_PNG_SIZE } from './fake-png.js'
+import { FAKE_PNG, FAKE_PNG_HASH, FAKE_PNG_SIZE, FAKE_PNGS } from './fake-png.js'
 import { FAKE_IMAGE_PATH, startFakeImageService } from './service.js'
 import type { FakeImageService, FakeRequest } from './service.js'
 
@@ -31,9 +31,10 @@ describe('the fake image service', { timeout: TEST_TIMEOUT }, () => {
   let logged: FakeRequest[]
   let waiters: ((entry: FakeRequest) => void)[]
 
-  const start = async (key = KEY) => {
+  const start = async (key = KEY, images?: 'same' | 'sequence') => {
     service = await startFakeImageService({
       key,
+      ...(images ? { images } : {}),
       onLog: (entry) => {
         logged.push(entry)
         waiters.splice(0).forEach((resolve) => {
@@ -73,6 +74,68 @@ describe('the fake image service', { timeout: TEST_TIMEOUT }, () => {
   afterEach(async () => {
     await service?.close()
     service = undefined
+  })
+
+  const imageOf = async (response: Response) => {
+    const json = (await response.json()) as { image: { base64: string } }
+    return new Uint8Array(Buffer.from(json.image.base64.split('base64,')[1] ?? '', 'base64'))
+  }
+
+  describe('the images', () => {
+    it.each([undefined, 'same'] as const)('gives FAKE_PNG for each request with images %s', async (images) => {
+      const running = await start(KEY, images)
+      expect(await imageOf(await post(running))).toEqual(FAKE_PNG)
+      expect(await imageOf(await post(running))).toEqual(FAKE_PNG)
+    })
+
+    it('gives the files of FAKE_PNGS in order with images sequence, then starts again', async () => {
+      const running = await start(KEY, 'sequence')
+      for (let index = 0; index < 10; index++) {
+        expect(await imageOf(await post(running))).toEqual(FAKE_PNGS[index % 8])
+      }
+    })
+
+    it('uses no file for a request that gets no image', async () => {
+      const running = await start(KEY, 'sequence')
+      expect((await post(running, VALID, {})).status).toBe(401)
+      expect((await post(running, { description: '' })).status).toBe(422)
+      running.failNext(529, { detail: 'Rate limit exceeded' })
+      expect((await post(running)).status).toBe(529)
+      expect(await imageOf(await post(running))).toEqual(FAKE_PNGS[0])
+      expect(await imageOf(await post(running))).toEqual(FAKE_PNGS[1])
+    })
+
+    it('gives held requests their files in the order of arrival', async () => {
+      const running = await start(KEY, 'sequence')
+      running.hold()
+      const responses: Promise<Response>[] = []
+      for (let index = 0; index < 3; index++) {
+        const arrived = running.nextRequest()
+        responses.push(post(running))
+        await within(arrived, 'the arrival')
+      }
+      running.release()
+      const images = await Promise.all(responses.map(async (response) => imageOf(await response)))
+      expect(images).toEqual(FAKE_PNGS.slice(0, 3))
+    })
+
+    it('gives a file to a held request that the client stops', async () => {
+      const running = await start(KEY, 'sequence')
+      running.hold()
+      const controller = new AbortController()
+      const firstArrived = running.nextRequest()
+      const first = post(running, VALID, undefined, { signal: controller.signal }).catch(() => 'aborted')
+      await within(firstArrived, 'the first arrival')
+      const secondArrived = running.nextRequest()
+      const second = post(running)
+      await within(secondArrived, 'the second arrival')
+      const aborted = nextLog()
+      controller.abort()
+      expect(await within(first, 'abort')).toBe('aborted')
+      expect((await aborted).status).toBe('aborted')
+      running.release()
+      expect(await imageOf(await within(second, 'the second response'))).toEqual(FAKE_PNGS[1])
+    })
   })
 
   describe('the start', () => {
