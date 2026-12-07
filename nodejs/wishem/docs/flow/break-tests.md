@@ -27,9 +27,9 @@ The owner decided on 2026-12-01 that break-tests live in the milestone `[WSH] Br
   3. The packages with the most issues of the type `Bug`.
 - A break-test of a package does not start while a branch of a change in apply changes that package.
 - A break-test does not delay the start of a planned change. When a break-test of a package conflicts with a planned change, the lead agent takes another package.
-- One break-test runs at one time, in parallel with one implementation agent. It does not count in the cap for the implementation of changes, and it does not count in the one-agent limit of the throttle. It counts in the total of 7 subagents. The lead agent always keeps one break-test running beside the implementation agent while an issue waits, and the guard and the pace give GO.
+- One break-test runs at one time, in parallel with one implementation agent. It does not count in the cap for the implementation of changes, and it does not count in the one-agent limit of the throttle. It counts in the total of 10 subagents. The lead agent always keeps one break-test running beside the implementation agent while an issue waits, and the guard and the pace give GO.
 - A break-test runs on sonnet.
-- Before each dispatch, run `dispatch-check.mjs --delegation --total <n>`. See [Limits on agents](../autonomous-flow.md#limits-on-agents).
+- Before each dispatch, run `dispatch-check.mjs --delegation --total <n> --role break-test --model sonnet`. See [Limits on agents](../autonomous-flow.md#limits-on-agents).
 - Before each dispatch, run the token guard from a worktree: `node /workspace/.agent/wishem/bt-guard.mjs`. See [The token limits of break-tests](../break-test-rules.md#the-dispatch-and-the-token-limits).
 - The pace limit of the throttle (`pace.mjs`) applies to break-tests while it is in force.
 
