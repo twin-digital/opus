@@ -480,6 +480,18 @@ Run each command from the root of the repository. Use Node.js 26. Copy the fixtu
 
 Stop the processes of steps 1 and 3 with Ctrl+C when you finish.
 
+## Test the task tools
+
+The fixture `tests/fixtures/task-tools/` has an empty workbench model `wb/` and three calls files for the tool server: `write-1.json`, `write-2.json`, and `rewrite.json`. The calls add the component types `Fetcher` and `Keyed`, check and write a task script, and write a script that declares the secret `fake-image`.
+
+The automated test `src/start.task-tools.guide.test.ts` does steps 1 to 6 of the test guide of the change 952-task-guide. It starts the fake image service with the key `fake-key-5f2c` on a free port, and it starts the workbench with real script processes. The test sends the calls through a client of the tool server. It checks the result of each call, and checks that the task of `Fetcher` fails with `The service answered 401.` because the task sends no key. It also checks the sidecar of `Keyed` after a hand edit and after a write with `sidecar.secrets` set to `[]`. At the end, it checks that no file of the workbench holds the key. Step 7 is manual, with the real model.
+
+Run the test on Node.js 24 and on Node.js 26:
+
+```sh
+pnpm --filter @thrashplay/wishem-workbench-app exec vitest run src/start.task-tools.guide.test.ts
+```
+
 ## Start the style guide
 
 ```
