@@ -9,6 +9,11 @@ The types of a task SHALL give the `fetch` of its context as `TaskFetch`: the in
 - **WHEN** a script has `generate: task(async (props, { fetch, bytes }) => ({ image: await bytes.put(new Uint8Array(await (await fetch(props.url)).arrayBuffer()), 'image/png') }))` with `satisfies Handlers<'generate'>`
 - **THEN** the type check passes
 
+#### Scenario: The global fetch of Node.js is a TaskFetch
+
+- **WHEN** a file with the types of Node.js 24 assigns `globalThis.fetch` to a `TaskFetch`, where `TaskRequestInit.headers` is a `Readonly<Record<string, string>>` or a `[string, string][]`
+- **THEN** the type check passes
+
 #### Scenario: A helper gets the fetch of a task
 
 - **WHEN** a helper file of the folder has `export const download = async (fetch: TaskFetch, url: string) => (await fetch(url)).arrayBuffer()` with `import type { TaskFetch } from '@thrashplay/wishem-scripts'`, and a task calls `download(fetch, url)` with the `fetch` of its context

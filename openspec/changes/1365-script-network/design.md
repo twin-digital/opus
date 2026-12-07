@@ -6,7 +6,7 @@ See `proposal.md` for the reason.
 
 These facts are on `main` after #952 and #1272. The apply starts only when both are on `main`.
 
-- `AMBIENT_SCRIPT` (`agent/src/check/host.ts`) declares `console` and the web globals of #952: `fetch`, `RequestInit`, `Response`, `Headers`, `AbortController`, `AbortSignal`, `URL`, `URLSearchParams`, `TextEncoder`, `TextDecoder`, `atob`, and `btoa`. The lib is `lib.esnext.d.ts`, and `types` is `[]`.
+- `AMBIENT_SCRIPT` (`agent/src/check/host.ts`) declares `console` and the web globals of #952: `fetch`, `RequestInit`, `Response`, `Headers`, `AbortController`, `AbortSignal`, `URL`, `URLSearchParams`, `TextEncoder`, `TextDecoder`, `atob`, and `btoa`. The libs are the script libs of `host.ts`, and `types` is `[]`.
 - `problemOf` in `agent/src/check/check-program.ts` makes one `CodeProblem` from each diagnostic of TypeScript, with the code `TS<n>`.
 - `TaskContext<E, R, S>` (`scripts/src/task.ts`) has the lookups, `event`, `self`, `ref`, `bytes`, `secrets` (#1272), `signal`, and `progress`. `TaskSignal` is the global `AbortSignal` when the project declares it.
 - `runTask` (`update/src/run-task.ts`) builds the frozen context from `TaskServices` (`bytes`, `signal`, `progress`, and the secrets of #1272). Only `task-process-child.ts` of `construct-manager` calls it. The task process of a build runs the same child code.
@@ -52,15 +52,17 @@ On-path: #1356 can later move the request of `context.fetch` to the parent of th
 
 ### D3. The check refuses a global fetch
 
-`AMBIENT_SCRIPT` loses `declare function fetch` and `interface RequestInit`. The other declarations of #952 stay, and the test of #952 that runs each declared name in a task process stays.
+`AMBIENT_SCRIPT` loses `declare function fetch` and `interface RequestInit`. The other declarations of #952 stay, and the test of #952 that runs each declared name in a task process stays (`task-globals.process.test.ts`). Its expected names lose `fetch` and `RequestInit`.
 
-In `problemOf`, a diagnostic with the code 2304 (`Cannot find name`) or 2339 (`Property does not exist`) whose span in the file is the text `fetch` gets the message:
+In `problemOf`, a diagnostic gets the message below when its span in the file is the text `fetch` and its code is 2304 or 2552 (`Cannot find name`; 2552 when a similar name is in scope), 2339 or 2551 (`Property does not exist`; 2551 when a similar member exists), or 7017 (no index signature on `typeof globalThis`):
 
 ```text
 fetch is not a global of a script. A task uses the network with the fetch of its context: task(async (props, { fetch }) => ...).
 ```
 
-The code, the file, the line, and the column stay. TS2339 for `globalThis.fetch` has its span at `fetch`. A `context.fetch` in a pure handler also gives TS2339 at `fetch` with this text, which is correct for it. A local name `fetch` gives no diagnostic, so it keeps its meaning. The check of a view does not change.
+The code, the file, the line, and the column stay. `globalThis.fetch` gives TS7017 at `fetch`. A `context.fetch` in a pure handler gives TS2339 at `fetch` with this text, which is correct for it. A local name `fetch` gives no diagnostic, so it keeps its meaning. The check of a view does not change.
+
+Stopping rule for a global `fetch` that the rewrite misses: these forms each give the text, and no other form is in scope: `fetch(...)`, `fetch(...)` with a similar name in scope, `globalThis.fetch`, `context.fetch` in a pure handler, and `const { fetch } = globalThis`.
 
 ### D4. What of #1365 needs other changes
 
@@ -91,7 +93,7 @@ export type TaskResponse = GlobalInstance<
 
 export interface TaskRequestInit {
   readonly method?: string
-  readonly headers?: Readonly<Record<string, string>> | readonly (readonly [string, string])[]
+  readonly headers?: Readonly<Record<string, string>> | [string, string][]
   readonly body?: string | Uint8Array | GlobalInstance<'URLSearchParams', never>
   /** Aborts the request. The signal of the task also aborts it. */
   readonly signal?: TaskSignal
@@ -250,7 +252,7 @@ A script that the agent wrote with the global `fetch` fails its next check. The 
 The expected results are the results after the change. On `main` with #952, the calls 2 to 4 of step 2 give `"passes":true`. Make one folder with `mktemp -d` and call it `$W`; use `$W` in each step.
 
 1. Run `WISHEM_FAKE_IMAGE_KEY=fake-key-5f2c node nodejs/wishem/fake-image-service/bin/wishem-fake-image-service.js --log "$W/service.log"`. It prints `fake-image-service: listening at <URL>`. Copy `workbench-app/tests/fixtures/script-network/` to `$W/calls`, and put `<URL>/v2/create-image-pixen` in place of `<SERVICE>` in `write-1.json`.
-2. Run `WISHEM_SECRETS_FILE="$W/secrets.json" pnpm --filter @thrashplay/wishem-workbench-app exec node scripts/call-tools.ts --model "$W/wb" --scripts "$W/wbs" --product "$W/product" --calls "$W/calls/write-1.json" --no-view-types` with `$W/wb` a copy of `script-network/wb/`, `$W/wbs` an empty folder, and `$W/product` a copy of `sample-product/model`. The lines show: call 1 `addComponentType` `Fetcher` ok; call 2 `checkScript` of a pure handler `generate` that calls `fetch` gives `"passes":false` with one problem: the text of D3 and `"code":"TS2304"`; call 3 `checkScript` with top-level `await fetch(...)` gives the same text and `TS2304`; call 4 `checkScript` of a task that calls `globalThis.fetch` gives the same text and `"code":"TS2339"`; call 5 `checkScript` of the task of "Examples" (a `start` task with the helper `ask`) gives `"passes":true`; call 6 `writeScript` of that task ok. Wait until the terminal shows the reload line of `Fetcher`. Then stop with Ctrl+C. `$W/service.log` is empty.
+2. Run `WISHEM_SECRETS_FILE="$W/secrets.json" pnpm --filter @thrashplay/wishem-workbench-app exec node scripts/call-tools.ts --model "$W/wb" --scripts "$W/wbs" --product "$W/product" --calls "$W/calls/write-1.json" --no-view-types` with `$W/wb` a copy of `script-network/wb/`, `$W/wbs` an empty folder, and `$W/product` a copy of `sample-product/model`. The lines show: call 1 `addComponentType` `Fetcher` ok; call 2 `checkScript` of a pure handler `generate` that calls `fetch` gives `"passes":false` with one problem: the text of D3 and `"code":"TS2304"`; call 3 `checkScript` with top-level `await fetch(...)` gives the same text and `TS2304`; call 4 `checkScript` of a task that calls `globalThis.fetch` gives the same text and `"code":"TS7017"`; call 5 `checkScript` of the task of "Examples" (a `start` task with the helper `ask`) gives `"passes":true`; call 6 `writeScript` of that task ok. Wait until the terminal shows the reload line of `Fetcher`. Then stop with Ctrl+C. `$W/service.log` is empty.
 3. Put the ID of `Fetcher` (call 1) in place of `<FETCHER>` in `$W/calls/write-2.json`. Run the command of step 2 with `--calls "$W/calls/write-2.json"`. Call 1 `addEntity` is ok. The terminal shows `wishem: the task start of <component> failed: The service answered 401.` `$W/service.log` has one line, with `"auth":"missing"` and `"status":401`.
 4. Stop the workbench and the service. `grep -r fake-key "$W/wbs" "$W/wb"` prints nothing.
 
@@ -263,4 +265,4 @@ Automated tests: `workbench-app/src/start.script-network.guide.test.ts` does ste
 - #1358 changes the topic `tasks` (secrets, status, chains) and `agent/guide/pixellab.md`. Its example of a call must use `context.fetch`.
 - #1258 (the topic of generators) and #1268 write task scripts: they use `context.fetch`.
 - #911 (draft #961) and #1356 hold the refusal at run time (D4).
-- Open bugs on the same files: #1364 (the check accepts APIs that Node.js 24 does not have; `host.ts`). This change does not fix it. No other open `Bug` issue touches these files.
+- Open bugs on the same files: #1364 (branch `1364-node24-apis`; the check accepts APIs that Node.js 24 does not have). It changes `compilerOptions('script')` in `host.ts` and adds one rule line to `guide/script-api.md`. If it merges first, rebase onto it. D3 changes only `AMBIENT_SCRIPT` and `problemOf`, so the meanings do not conflict. This change does not fix #1364. No other open `Bug` issue touches these files.

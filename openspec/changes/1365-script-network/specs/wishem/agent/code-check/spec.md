@@ -38,7 +38,12 @@ For each use of the global `fetch` in a script or in a helper file of its folder
 #### Scenario: globalThis.fetch in a task
 
 - **WHEN** a task calls `globalThis.fetch(url)`
-- **THEN** the result holds one problem at `fetch` with the text of this requirement and the code `TS2339`
+- **THEN** the result holds one problem at `fetch` with the text of this requirement and the code `TS7017`
+
+#### Scenario: A similar name in scope
+
+- **WHEN** the code of a script has `const fetcher = 1` at the top level and calls `fetch(url)`
+- **THEN** the result holds one problem at `fetch` with the text of this requirement and the code `TS2552`
 
 #### Scenario: A helper that gets the fetch of a task
 
