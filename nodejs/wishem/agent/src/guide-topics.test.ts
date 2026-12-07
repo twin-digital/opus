@@ -514,6 +514,22 @@ describe('image-list in the guide', () => {
     const blocks = blocksOf(body).filter((block) => block.language === 'ts')
     expect(blocks.some((block) => block.text.includes('push') && block.text.includes('through:'))).toBe(true)
   })
+
+  it('view-api gives the limit of a long list in the rules of a view', () => {
+    const section =
+      text('view-api')
+        .split(/^## /m)
+        .find((part) => part.startsWith('The rules of a view')) ?? ''
+    const lines = section.split('\n').filter((line) => line.includes('`image-list`'))
+    expect(lines).toHaveLength(1)
+    const [line] = lines
+    expect(line).toContain('`asset-list`')
+    expect(line).toContain('the last 8 items')
+    expect(line).toContain('the newest last')
+    expect(line).toContain('`8 of <count> shown`')
+    expect(line).toContain('`Show all <count>`')
+    expect(line).toContain('`Show the last 8`')
+  })
 })
 
 describe('tasks', () => {
