@@ -17,7 +17,7 @@ const MAX_BYTES = 32 * 1024 * 1024
 /** The messages of the parent to the task process. */
 export type ToTaskProcess =
   | { t: 'init'; targets: readonly string[] }
-  | { t: 'run'; task: number; request: TaskRequest }
+  | { t: 'run'; task: number; request: TaskRequest; secrets: Readonly<Record<string, string>> }
   | { t: 'stop'; task: number }
   | { t: 'bytes-answer'; request: number; hash?: string; base64?: string; error?: string }
 
@@ -242,7 +242,7 @@ export const startTaskProcess = (options: TaskProcessOptions): TaskProcess => {
           kill(target)
         }, stopMs)
       }
-      send(target, { t: 'run', task: id, request })
+      send(target, { t: 'run', task: id, request, secrets: {} })
       if (signal.aborted) {
         stop()
       } else {

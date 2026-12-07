@@ -143,8 +143,10 @@ export default {
 - `isTask(value)`: `true` for a function with a correct mark. `taskOptions(value)` gives the options, or `undefined`.
 - `taskNames(script)`: the names of the task handlers of a loaded script.
 - `taskWarnings(scripts)`: one line for each script with a task on `time/advance`: `the script <name> runs a task at each tick of time/advance`.
-- `Task`, `TaskHandler`, `TaskContext`, `TaskBytes`, `TaskOptions`, and `TaskSignal`: the types. The context of a task has the lookups (but `bytes` is `TaskBytes`), `event`, `self`, `ref`, `signal`, and `progress(message)`. `TaskSignal` is the global `AbortSignal` in a project that declares it (the library `DOM`, or `@types/node`). Else it is `{ readonly aborted: boolean }`.
+- `Task`, `TaskHandler`, `TaskContext`, `TaskBytes`, `TaskOptions`, and `TaskSignal`: the types. The context of a task has the lookups (but `bytes` is `TaskBytes`), `event`, `self`, `ref`, `signal`, `progress(message)`, and `secrets`. `TaskSignal` is the global `AbortSignal` in a project that declares it (the library `DOM`, or `@types/node`). Else it is `{ readonly aborted: boolean }`.
 - `Script` and the generated `Handlers` accept `Handler | Task` for each key.
+- `context.secrets` holds the values of the secrets that the sidecar of the script declares, by name. It is a frozen object. A script with no declared secret gets an empty object. A pure handler has no `secrets`.
+- The type parameter `S` (default `never`) is the last parameter of `TaskContext`, `TaskHandler`, `Task`, `task`, and `Script`. It is the union of the declared names. `context.secrets` has the type `Readonly<Record<S, string>>`, so a name that the sidecar does not declare is a type error. For a sidecar with secrets, the generated `Handlers` passes `Secrets` to `Script`: `Script<Props, Custom, Refs, Secrets>`.
 
 `checkScripts` keeps the task as the handler of its key. `LoadedScript` has no new field.
 

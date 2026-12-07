@@ -932,6 +932,7 @@ describe('the exports of the package', () => {
     const api = await import('./index.js')
     expect(Object.keys(api).sort()).toEqual([
       'ReferenceWriteError',
+      'SECRET_MISSING',
       'TASKS_ID',
       'TASKS_INTERRUPT',
       'TASKS_PROGRESS',

@@ -59,7 +59,12 @@ export const serveTasks = (load: (digest: string) => Promise<ScriptSet>): void =
     },
   })
 
-  const outcomeOf = async (task: number, request: TaskRequest, controller: AbortController): Promise<TaskOutcome> => {
+  const outcomeOf = async (
+    task: number,
+    request: TaskRequest,
+    secrets: Readonly<Record<string, string>>,
+    controller: AbortController,
+  ): Promise<TaskOutcome> => {
     const { digest, script: name } = request.mark
     let set = sets.get(digest)
     if (set === undefined) {
@@ -76,6 +81,7 @@ export const serveTasks = (load: (digest: string) => Promise<ScriptSet>): void =
       {
         bytes: bytesOf(task),
         signal: controller.signal,
+        secrets,
         progress: (message) => {
           send({ t: 'progress', task, message })
         },
@@ -84,12 +90,16 @@ export const serveTasks = (load: (digest: string) => Promise<ScriptSet>): void =
     )
   }
 
-  const onRun = async (task: number, request: TaskRequest): Promise<void> => {
+  const onRun = async (
+    task: number,
+    request: TaskRequest,
+    secrets: Readonly<Record<string, string>>,
+  ): Promise<void> => {
     const controller = new AbortController()
     controllers.set(task, controller)
     let outcome: TaskOutcome
     try {
-      outcome = await outcomeOf(task, request, controller)
+      outcome = await outcomeOf(task, request, secrets, controller)
     } catch (error) {
       outcome = { error: errorText(error) }
     }
@@ -103,7 +113,7 @@ export const serveTasks = (load: (digest: string) => Promise<ScriptSet>): void =
         targets = message.targets
         break
       case 'run':
-        void onRun(message.task, message.request)
+        void onRun(message.task, message.request, message.secrets)
         break
       case 'stop':
         controllers.get(message.task)?.abort()

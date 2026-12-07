@@ -37,19 +37,27 @@ export interface TaskBytes {
 export interface TaskContext<
   E extends ScriptEvent | CustomEvent = ScriptEvent,
   R extends object = ScriptRefs,
+  S extends string = never,
 > extends Omit<Lookups, 'bytes'> {
   readonly event: E
   readonly self: ScriptSelf
   /** The props of the target of the `component` prop `name`. No value when the field has no value. */
   ref<K extends keyof R & string>(name: K): Readonly<R[K]> | undefined
   readonly bytes: TaskBytes
+  /** The values of the secrets that the sidecar of the script declares, by name. A pure handler has no `secrets`. */
+  readonly secrets: Readonly<Record<S, string>>
   readonly signal: TaskSignal
   progress(message: string): void
 }
 
-export type TaskHandler<P, E extends ScriptEvent | CustomEvent = ScriptEvent, R extends object = ScriptRefs> = (
+export type TaskHandler<
+  P,
+  E extends ScriptEvent | CustomEvent = ScriptEvent,
+  R extends object = ScriptRefs,
+  S extends string = never,
+> = (
   props: Readonly<P>,
-  context: TaskContext<E, R>,
+  context: TaskContext<E, R, S>,
   // eslint-disable-next-line @typescript-eslint/no-invalid-void-type -- a task can return nothing
 ) => Promise<HandlerResult<NoInfer<P>, NoInfer<R>> | undefined | void>
 
@@ -58,11 +66,18 @@ export type TaskHandler<P, E extends ScriptEvent | CustomEvent = ScriptEvent, R 
  * a `Handler`, so the contextual type of a plain handler in the same position stays unambiguous. The task runner
  * calls it with a `TaskContext`.
  */
-export type Task<P, E extends ScriptEvent | CustomEvent = ScriptEvent, R extends object = ScriptRefs> = ((
+export type Task<
+  P,
+  E extends ScriptEvent | CustomEvent = ScriptEvent,
+  R extends object = ScriptRefs,
+  S extends string = never,
+> = ((
   props: Readonly<P>,
   context: ScriptContext<E, R>,
   // eslint-disable-next-line @typescript-eslint/no-invalid-void-type -- a task can return nothing
-) => Promise<HandlerResult<P, R> | undefined | void>) & { readonly [TASK_MARK]: Required<TaskOptions> }
+) => Promise<HandlerResult<P, R> | undefined | void>) & {
+  readonly [TASK_MARK]: Required<TaskOptions> & { readonly secrets?: readonly S[] }
+}
 
 const LIMIT_MESSAGE = `The time limit of a task is an integer from 1 to ${MAX_TIME_LIMIT} seconds.`
 
@@ -73,16 +88,21 @@ const isTimeLimit = (value: unknown): value is number =>
  * Marks an asynchronous handler as a task. The update subsystem never calls a task. A task runner runs it and writes
  * its result. Throws a `TypeError` when `timeLimit` is not an integer from 1 to 3600.
  */
-export const task = <P, E extends ScriptEvent | CustomEvent = ScriptEvent, R extends object = ScriptRefs>(
-  handler: TaskHandler<P, E, R>,
+export const task = <
+  P,
+  E extends ScriptEvent | CustomEvent = ScriptEvent,
+  R extends object = ScriptRefs,
+  S extends string = never,
+>(
+  handler: TaskHandler<P, E, R, S>,
   options: TaskOptions = {},
-): Task<P, E, R> => {
+): Task<P, E, R, S> => {
   const timeLimit = options.timeLimit ?? DEFAULT_TIME_LIMIT
   if (!isTimeLimit(timeLimit)) {
     throw new TypeError(LIMIT_MESSAGE)
   }
-  const wrapper = (props: Readonly<P>, context: unknown) => handler(props, context as TaskContext<E, R>)
-  return Object.defineProperty(wrapper, TASK_MARK, { value: Object.freeze({ timeLimit }) }) as Task<P, E, R>
+  const wrapper = (props: Readonly<P>, context: unknown) => handler(props, context as TaskContext<E, R, S>)
+  return Object.defineProperty(wrapper, TASK_MARK, { value: Object.freeze({ timeLimit }) }) as Task<P, E, R, S>
 }
 
 /** The options of a task, or no value for a value that is not a task. Reads the mark of each copy of the package. */

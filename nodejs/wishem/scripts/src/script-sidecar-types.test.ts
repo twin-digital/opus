@@ -80,6 +80,7 @@ describe('scriptSidecarTypes', () => {
     const result = scriptSidecarTypes(FILE, text, [counter()], COMMAND)
     expect(result.errors).toEqual([])
     expect(result.text).toContain("export type Secrets = 'fake-image'\n")
+    expect(result.text).toContain('= Script<Props, Custom, Refs, Secrets>\n')
     expect(result.text).toBe(await generated(text, [counter()]))
   })
 
