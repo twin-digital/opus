@@ -260,7 +260,7 @@ The tool `guide` reads the folder at each call. With no `topic`, it gives the na
 
 ## The first topics
 
-The guide has eight topics:
+The guide has ten topics:
 
 | Topic                   | Content                                                                   |
 | ----------------------- | ------------------------------------------------------------------------- |
@@ -271,6 +271,7 @@ The guide has eight topics:
 | `renderers`             | The React, PixiJS, and Godot renderers and their views.                   |
 | `script-api`            | A script, its handlers, its context, the events, and a fault.             |
 | `sidecars`              | The sidecars and the prop map.                                            |
+| `tasks`                 | The task handler, its context, its run, the network, and the secrets.     |
 | `view-api`              | A React view and its prop `wishem`.                                       |
 | `workbench-and-product` | The two targets, and the tags "game" and "workbench".                     |
 
