@@ -218,6 +218,12 @@ The sources of a file have this order: the arguments `code` and `sidecar`, then 
 
 A script in a project (`<root>/<side>/scripts` with `<root>/pnpm-workspace.yaml`) can import the packages of `<side>/package.json`. The check resolves a package of `dependencies` or `devDependencies` from `<side>/node_modules`, and reads only the files that TypeScript resolves there. A package of `devDependencies` gives types only. A package of the other side, and a name of a Node.js module, is a problem. When `node_modules/.pnpm/lock.yaml` changes, the next check of the process resolves the packages again.
 
+A script imports the types and the value `task` of `@thrashplay/wishem-scripts`. The value import has one form: `import { task } from '@thrashplay/wishem-scripts'`, with type-only items allowed. Each other value form is the problem `Import only types and the value "task" of "@thrashplay/wishem-scripts".`
+
+The check of a script declares `console` and the web globals of a task: `fetch`, `Response`, `Headers`, `AbortController`, `AbortSignal`, `URL`, `URLSearchParams`, `TextEncoder`, `TextDecoder`, `atob`, and `btoa`. The declarations are in `AMBIENT_SCRIPT` of `src/check/host.ts`. No other global of Node.js or of a browser is declared, so `process`, `Buffer`, `setTimeout`, and `document` are unknown names. The check does not refuse `fetch` outside `task(...)`.
+
+The test `src/check/task-globals.process.test.ts` reads the declared names from `AMBIENT_SCRIPT`. It runs a task in a task process of `@thrashplay/wishem-construct-manager` and checks that each declared global and member exists. Run it on Node.js 24 and on Node.js 26.
+
 ```typescript
 const checker = createCodeChecker()
 const check = await checker.checkCode('script', 'Color', code, sidecar, definitions, { folder })
@@ -254,7 +260,7 @@ The tool `guide` reads the folder at each call. With no `topic`, it gives the na
 
 ## The first topics
 
-The guide has eight topics:
+The guide has ten topics:
 
 | Topic                   | Content                                                                   |
 | ----------------------- | ------------------------------------------------------------------------- |
@@ -265,6 +271,7 @@ The guide has eight topics:
 | `renderers`             | The React, PixiJS, and Godot renderers and their views.                   |
 | `script-api`            | A script, its handlers, its context, the events, and a fault.             |
 | `sidecars`              | The sidecars and the prop map.                                            |
+| `tasks`                 | The task handler, its context, its run, the network, and the secrets.     |
 | `view-api`              | A React view and its prop `wishem`.                                       |
 | `workbench-and-product` | The two targets, and the tags "game" and "workbench".                     |
 
@@ -307,18 +314,19 @@ A name matches `^[A-Za-z][A-Za-z0-9]*$`. A read tool reads no file of the disk. 
 
 ## The check tools
 
-`checkScript` and `checkView` check code with the code checker. Each has the arguments `target`, `name`, `code`, and the optional `sidecar` (`{ componentType, props? }`). With no `sidecar`, the tool uses the sidecar of the name in the code part of the target. The texts of the code part replace the files of the folder, also for a helper file. A target whose code part is not in the state gives `The <target> keeps no code in the state.` The tool gives `passes`, `problems`, `more`, `warnings`, and, when the sidecar gives types, `props` and `types`. A sidecar with no `props` gets the prop map of the labels. A check writes no file. Each check tool has `readOnlyHint: true`.
+`checkScript` and `checkView` check code with the code checker. Each has the arguments `target`, `name`, `code`, and the optional `sidecar` (`{ componentType, props? }`; `checkScript` also takes `secrets?`). With no `sidecar`, the tool uses the sidecar of the name in the code part of the target. The texts of the code part replace the files of the folder, also for a helper file. A target whose code part is not in the state gives `The <target> keeps no code in the state.` The tool gives `passes`, `problems`, `more`, `warnings`, and, when the sidecar gives types, `props` and `types`. A sidecar with no `props` gets the prop map of the labels. A check writes no file. Each check tool has `readOnlyHint: true`.
 
 ## The write tools
 
-`writeScript` and `writeView` write code to the state. Each has the arguments `target`, `name`, `code`, and the optional `sidecar` (`{ componentType, props? }`). A write checks the code first, with the same check and the same files of the state as `checkScript` and `checkView`. Code that does not pass the check is not written.
+`writeScript` and `writeView` write code to the state. Each has the arguments `target`, `name`, `code`, and the optional `sidecar` (`{ componentType, props? }`; `writeScript` also takes `secrets?`). A write checks the code first, with the same check and the same files of the state as `checkScript` and `checkView`. Code that does not pass the check is not written.
 
 A write is one `set-files` input of the code part of the target, with the wish ID as the source. The option `codeParts` of `startToolServer` names the code part of each target. The default is `{ workbench: 'code', product: 'product-code' }`. The input holds only the files whose text changes: `scripts/<name>.ts` and `scripts/<name>.script.json`, or `views/<name>.tsx` and `views/<name>.view.json`. The tool does not wait for the storage to write the files.
 
 The sidecar of a write always has a prop map:
 
-- With the argument `sidecar`, the tool writes `componentType` and `props`, and keeps each other key of the sidecar of the state. With no `props`, the map is the prop map of the check. A view sidecar has `kind: "react"`.
+- With the argument `sidecar`, the tool writes `componentType` and `props`, and keeps each other key of the sidecar of the state, except `secrets` when the argument has `secrets`. With no `props`, the map is the prop map of the check. A view sidecar has `kind: "react"`.
 - With no argument `sidecar`, the tool uses the sidecar of the state, and adds the prop map of the check when it has none.
+- `secrets` (script only): `sidecar.secrets` of `checkScript` and `writeScript` is a list of secret names. A list gives the key `secrets` after `props`. `[]` removes the key. With no `secrets`, the key of the state stays. The check gives each problem of a name (a bad name, a name two times, 0 or more than 16 names) for the sidecar file, and a refused list writes nothing. `checkView` and `writeView` take no `secrets`.
 - A sidecar that is equal in value to the sidecar of the state keeps its text.
 
 A script sidecar also holds the keys `wish` and `wishCode`, after its other keys:

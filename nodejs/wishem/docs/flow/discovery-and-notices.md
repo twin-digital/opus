@@ -35,6 +35,7 @@ A notice to the phone tells the owner that a question or a milestone waits for t
 ### When to send a notice
 
 - **A question for the owner.** The lead agent assigns an issue of the type `Question` to the owner. Send the notice when the issue is assigned, also when the question blocks no task.
+- **Work of R1 Tech Debt starts.** No feature work can start, so the lead agent starts work of R1 Tech Debt that is not a `Bug` issue. Send one notice each time this occurs.
 - **A milestone is complete.** The lead agent creates the review issue of the milestone and assigns it to the owner. Send the notice then. A break-test issue also has the type `Review`, but it is not for the owner and gets no notice.
 - **The work is about to stop.** No task with the status `Todo` can start, and at least one task is `Blocked` by a discovery issue. Send the notice when this condition becomes true, also when an agent still works on a task. Reason: the owner can answer before that agent completes its task, and then the work does not stop.
 - **The work stopped.** Each case of [When to stop](../autonomous-flow.md#when-to-stop): a milestone fails its final review two times, the checks on `main` stay red, or the credentials do not work.

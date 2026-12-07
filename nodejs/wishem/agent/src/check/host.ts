@@ -457,7 +457,10 @@ export const createCheckHost = (input: HostInput): CheckHost => {
 
 const isCodeLike = (path: string): boolean => /\.(?:ts|tsx|mts|js|mjs|jsx)$/.test(path)
 
-/** The ambient file of a script: `console` and no other global. */
+/**
+ * The ambient file of a script: `console` and the web globals of a task. Each declared global and member exists in a
+ * task process on Node.js 24 and 26. No other global of Node.js or of a browser is declared.
+ */
 export const AMBIENT_SCRIPT = `declare const console: {
   log(...data: unknown[]): void
   info(...data: unknown[]): void
@@ -465,4 +468,82 @@ export const AMBIENT_SCRIPT = `declare const console: {
   error(...data: unknown[]): void
   debug(...data: unknown[]): void
 }
+interface Headers {
+  get(name: string): string | null
+  has(name: string): boolean
+  set(name: string, value: string): void
+  append(name: string, value: string): void
+  forEach(callback: (value: string, name: string) => void): void
+}
+declare var Headers: { prototype: Headers; new (init?: Record<string, string> | [string, string][]): Headers }
+interface AbortSignal {
+  readonly aborted: boolean
+  readonly reason: unknown
+  throwIfAborted(): void
+}
+declare var AbortSignal: {
+  prototype: AbortSignal
+  timeout(ms: number): AbortSignal
+  any(signals: AbortSignal[]): AbortSignal
+}
+interface AbortController {
+  readonly signal: AbortSignal
+  abort(reason?: unknown): void
+}
+declare var AbortController: { prototype: AbortController; new (): AbortController }
+interface Response {
+  readonly ok: boolean
+  readonly status: number
+  readonly statusText: string
+  readonly headers: Headers
+  readonly url: string
+  arrayBuffer(): Promise<ArrayBuffer>
+  json(): Promise<unknown>
+  text(): Promise<string>
+}
+declare var Response: { prototype: Response }
+interface RequestInit {
+  method?: string
+  headers?: Headers | Record<string, string> | [string, string][]
+  body?: string | Uint8Array | URLSearchParams
+  signal?: AbortSignal | null
+}
+declare function fetch(input: string | URL, init?: RequestInit): Promise<Response>
+interface URL {
+  href: string
+  readonly origin: string
+  protocol: string
+  host: string
+  hostname: string
+  port: string
+  pathname: string
+  search: string
+  hash: string
+  readonly searchParams: URLSearchParams
+  toString(): string
+}
+declare var URL: { prototype: URL; new (url: string | URL, base?: string | URL): URL }
+interface URLSearchParams {
+  get(name: string): string | null
+  getAll(name: string): string[]
+  has(name: string): boolean
+  set(name: string, value: string): void
+  append(name: string, value: string): void
+  delete(name: string): void
+  toString(): string
+}
+declare var URLSearchParams: {
+  prototype: URLSearchParams
+  new (init?: string | Record<string, string> | [string, string][] | URLSearchParams): URLSearchParams
+}
+interface TextEncoder {
+  encode(input?: string): Uint8Array
+}
+declare var TextEncoder: { prototype: TextEncoder; new (): TextEncoder }
+interface TextDecoder {
+  decode(input?: Uint8Array | ArrayBuffer): string
+}
+declare var TextDecoder: { prototype: TextDecoder; new (): TextDecoder }
+declare function atob(data: string): string
+declare function btoa(data: string): string
 `
