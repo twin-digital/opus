@@ -16,13 +16,14 @@ See proposal.md "Why". The current state:
 **Goals:**
 
 - One tool call runs one deterministic play-test in a new product construct, with the scripts under the permission model, and gives the values and the faults.
-- The play-test uses the same launcher as `play`, so it runs the product as `play` does.
+- The play-test uses the same launcher as `play`, so it runs the product as `play` does, with no clock, no watch, and no task (D2).
 
 **Non-Goals:**
 
 - A kept play-test file and a command that runs kept play-tests, a read of the live values of `play`, and a new guide topic. The owner holds these issues (#1438).
 - A play-test with a renderer, a screenshot, or a custom event with values (#1446).
 - A play-test of the workbench (`target` `workbench`).
+- A play-test that runs tasks (a real or a fake task runner).
 
 ## Decisions
 
@@ -40,8 +41,10 @@ Rejected: an `inProcessLauncher` in the workbench process. It runs code of the d
 - No clock starts. `startProductConstruct` gets `clock?: boolean` (default `true`). The process does not call `startProductClock` in `onServe`.
 - No watch of the scripts folder. A play-test runs the code of its start, so a hand edit during a run cannot change the result (D6). `inProcessLauncher` gives no `startWatch`.
 - `running` is `false`.
+- No task runner and no task process.
+- `inProcessLauncher` with `playTest` also attaches no task runner.
 
-The start message of the process gets `playTest: true`. The rest of the launch is the same: tasks run as in `play` (see Risks).
+The start message of the process gets `playTest: true`. No task runs: `childProcessLauncher` makes no task relay and sends no `tasks: true`, the process attaches no task runner, and no task process starts. A task handler that a step or `update/start` triggers gets its mark in the part `tasks` with the status `working`, and nothing runs it. Reason: a task calls the network and writes the hidden byte store, so a play-test with tasks is not deterministic, changes a file of the product, can cost money at a paid generator, and gets secrets after #1272.
 
 ### D3: The steps and the inputs
 
@@ -51,11 +54,11 @@ The start message of the process gets `playTest: true`. The rest of the launch i
 | `{ send: { component, name } }`        | `{ type: 'update/send', payload: { component, name } }`                           |
 | `{ advance: { ticks } }`               | `ticks` × `{ type: 'time/advance', payload: { ms } }`, `ms` = `time.stepMs` ?? 50 |
 
-`value` uses the schema `valueSchema` of `setField`. The tool writes the input types as literals, so `agent` gets no dependency on `clock` or `update`. Each input waits for its result before the next one. After an `ok` result with `seq`, the tool reads the state of the input port when it holds that input: it waits for the `applied` event of that `seq` on the port (or finds it already applied), with the own limit `answerMs` of the launcher.
+`value` uses the schema `valueSchema` of `setField`. The tool writes the input types as literals, so `agent` gets no dependency on `clock` or `update`. Each input waits for its result before the next one. After an `ok` result with `seq`, the tool reads the state of the input port when it holds that input: it waits for the `applied` event of that `seq` on the port (or finds it already applied), with the own limit `stepWaitMs` (default 5000, less than `limitMs`). A wait past it stops the run with `ended` and the text `The play-test construct did not apply step <n>.`
 
 ### D4: The result
 
-`start`: the values after `update/start` (the tool waits until the part `update` has `begun` `true` or a fault). For each step: `step` (from 1), `kind`, `ok`. An `advance` also has `time` (`ticks`, `now`) and `values`. A value item has the form of a component of `query`: `id`, `entity`, `type`, `typeLabel`, `enabled`, `fields` (`id`, `label`, `value`; only the fields that have a value). The tool reads the definitions from the part `store` of the construct. `faults` and, when the run stopped early, `stopped` (`step`, `reason`: `refused` | `faults` | `limit` | `ended`, `text`, and `problems` for `refused`). `construct`: the ID. The text of the result is the JSON of the value.
+`start`: the values after `update/start` (the tool waits until the part `update` has `begun` `true` or a fault). For each step: `step` (from 1), `kind`, `ok`. An `advance` also has `time` (`ticks`, `now`) and `values`. A value item has the form of a component of `query`: `id`, `entity`, `type`, `typeLabel`, `enabled`, `fields` (`id`, `label`, `value`; only the fields that have a value). The tool reads the definitions from the part `store` of the construct. `faults` and, when the run stopped early, `stopped` (`step`, `reason`: `refused` | `faults` | `limit` | `ended`, `text`, and `problems` for `refused`). `construct`: the ID. `tasks`: each mark that the run made (`step`, `component`, `script`, `event`; step `0` for `update/start`), read from `marks` of the part `update` after each input, so the agent sees that a task did not run. `tasks` is empty when no step triggers a task. The text of the result is the JSON of the value.
 
 ### D5: Faults and stops
 
@@ -124,6 +127,8 @@ export interface PlayTestOptions {
   limitMs?: number
   /** For tests. Default 5000. */
   filesLimitMs?: number
+  /** For tests. Default 5000. */
+  stepWaitMs?: number
 }
 
 export interface ToolServerOptions {
@@ -163,16 +168,17 @@ export interface PlayTestResult {
       }
   )[]
   faults: { step: number; script: string; event: string; entity: string; component: string; message: string }[]
+  tasks: { step: number; component: string; script: string; event: string }[]
   stopped?: { step: number; reason: 'refused' | 'faults' | 'limit' | 'ended'; text: string; problems?: InputProblem[] }
 }
 ```
 
 ```mermaid
 classDiagram
-  class PlayTestOptions { launch; onLine; limitMs; filesLimitMs }
+  class PlayTestOptions { launch; onLine; limitMs; filesLimitMs; stepWaitMs }
   class PlayTestLauncher
   class PlayTestConstruct { input: Port; ended; close() }
-  class PlayTestResult { construct; start; steps; faults; stopped }
+  class PlayTestResult { construct; start; steps; faults; tasks; stopped }
   PlayTestOptions --> PlayTestLauncher
   PlayTestLauncher --> PlayTestConstruct : starts
   PlayTestResult --> PlayTestValue : start, values
@@ -209,21 +215,22 @@ sequenceDiagram
   end
   T->>L: close()
   L->>P: stop, end of process
-  T-->>A: result {construct, start, steps, faults, stopped?}
+  T-->>A: result {construct, start, steps, faults, tasks, stopped?}
 ```
 
 ## Failure Modes
 
-| Failure                                     | Behavior                                                        | Recovery                                       |
-| ------------------------------------------- | --------------------------------------------------------------- | ---------------------------------------------- |
-| The launch fails (a script does not load)   | Error with the message of the launcher. No process stays.       | The agent corrects the script and calls again. |
-| The script files do not agree within 5 s    | Error. No launch.                                               | Call again.                                    |
-| A step is refused                           | `stopped` `refused` with the problems. No other input.          | The agent corrects the steps.                  |
-| A handler throws                            | The fault goes to `faults`, `update/resume`, the run continues. | None needed.                                   |
-| The process ends or does not answer (#1058) | `stopped` `ended` with the message of `ended`.                  | The agent reads the faults and the message.    |
-| The run takes more than 60 s                | `stopped` `limit`. The construct closes.                        | Fewer ticks.                                   |
-| The session or the tool server closes       | The construct closes. The call ends with an error.              | None.                                          |
-| A second call during a run                  | Error. No launch.                                               | Call again after the first ends.               |
+| Failure                                     | Behavior                                                                                                                                                               | Recovery                                       |
+| ------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------- |
+| The launch fails (a script does not load)   | Error with the message of the launcher. No process stays.                                                                                                              | The agent corrects the script and calls again. |
+| The script files do not agree within 5 s    | Error. No launch.                                                                                                                                                      | Call again.                                    |
+| A step is refused                           | `stopped` `refused` with the problems. No other input.                                                                                                                 | The agent corrects the steps.                  |
+| A handler throws                            | The fault goes to `faults`, `update/resume`, the run continues.                                                                                                        | None needed.                                   |
+| A step triggers a task                      | The mark goes to `tasks` and stays `working`. A second `send` of that task is refused (`The task of the component <ID> is working.`) and stops the run with `refused`. | The agent reads `tasks`.                       |
+| The process ends or does not answer (#1058) | `stopped` `ended` with the message of `ended`.                                                                                                                         | The agent reads the faults and the message.    |
+| The run takes more than 60 s                | `stopped` `limit`. The construct closes.                                                                                                                               | Fewer ticks.                                   |
+| The session or the tool server closes       | The construct closes. The call ends with an error.                                                                                                                     | None.                                          |
+| A second call during a run                  | Error. No launch.                                                                                                                                                      | Call again after the first ends.               |
 
 A play-test sends no input to the workbench and writes no file, so a repeated call has no effect on the project. Each call is a new construct, so two calls never share a state.
 
@@ -232,7 +239,7 @@ A play-test sends no input to the workbench and writes no file, so a repeated ca
 A call and its result (call-tools line, shortened):
 
 ```text
-wishem: call 1 playTest: ok {"construct":"play-test-1","start":[{"id":"c_3b9f1d2e-6a4c-4e7b-8d05-2f1a9c6e4b73","entity":"e_99969ed3-f499-4dbb-bf6d-958db4542884","type":"ct_6af38bd9-a91d-49d9-9370-fa4e6c04769d","typeLabel":"Counter","enabled":true,"fields":[{"id":"fld_ef085a2e-22ef-4409-bac4-9cd5648d0705","label":"count","value":0}]}],"steps":[{"step":1,"kind":"advance","ok":true,"time":{"ticks":3,"now":150},"values":[{"id":"c_3b9f1d2e-6a4c-4e7b-8d05-2f1a9c6e4b73",...,"fields":[{...,"label":"count","value":3}]}]}],"faults":[]}
+wishem: call 1 playTest: ok {"construct":"play-test-1","start":[{"id":"c_3b9f1d2e-6a4c-4e7b-8d05-2f1a9c6e4b73","entity":"e_99969ed3-f499-4dbb-bf6d-958db4542884","type":"ct_6af38bd9-a91d-49d9-9370-fa4e6c04769d","typeLabel":"Counter","enabled":true,"fields":[{"id":"fld_ef085a2e-22ef-4409-bac4-9cd5648d0705","label":"count","value":0}]}],"steps":[{"step":1,"kind":"advance","ok":true,"time":{"ticks":3,"now":150},"values":[{"id":"c_3b9f1d2e-6a4c-4e7b-8d05-2f1a9c6e4b73",...,"fields":[{...,"label":"count","value":3}]}]}],"faults":[],"tasks":[]}
 ```
 
 The arguments of that call:
@@ -261,12 +268,18 @@ wishem: call 3 playTest: error: A play-test runs. Call playTest again after it e
 | `@thrashplay/wishem-agent`             | private   | minor | The tool `playTest` and the option `playTest` of the tool server. |
 | `@thrashplay/wishem-workbench-app`     | private   | minor | The `start` script gives the launcher to the tool server.         |
 | `@thrashplay/wishem`                   | private   | minor | The workbench archive holds the new tool.                         |
+| `@thrashplay/wishem-command`           | private   | patch | A dependency changed.                                             |
+| `@thrashplay/wishem-product-build`     | private   | patch | A dependency changed.                                             |
+| `@thrashplay/wishem-three-renderers`   | private   | patch | A dependency changed.                                             |
+| `@thrashplay/wishem-pixi-page`         | private   | patch | A dependency changed.                                             |
+| `@thrashplay/wishem-renderer-godot`    | private   | patch | A dependency changed.                                             |
+| `@thrashplay/wishem-docs-check`        | private   | patch | A dependency changed.                                             |
 
-Three changesets: one for each of the first three rows, and `@thrashplay/wishem` in the changeset of `workbench-app`.
+Four changesets: one for each of the first three rows (`@thrashplay/wishem` in the changeset of `workbench-app`), and one patch changeset `1439-04-dependents.md` for the six dependents.
 
 ## Tests and fixtures
 
-- The fixture `agent/fixtures/play-test/` is new, written for this change: the model folder `model/` (`definitions/`, `state.json`) and `scripts/` (`Body.ts`, `Sword.ts`, and their sidecars). Component types: `Body` (`x` number, `defeated` boolean, `mood` number) and `Sword` (`target` component field that requires `x` and `defeated`, `swinging` boolean). Entities: the hero (`Body` with `x` `0`, `Sword` with `target` = the `Body` of the creature) and the creature (`Body` with `x` `5`). `Body` sets `mood` to `Math.floor(random() * 1000)` at each tick. `Sword` on `swing` sets `swinging` `true` when the `x` of the `Body` of its entity and `ref('target').x` differ by 1 or less. On `time/advance` with `swinging`, it gives `{ swinging: false, through: { target: { defeated: true } } }`. Copy nothing from a game of the owner. Each test copies the fixture or the sample product to a `mkdtemp` folder.
+- The fixture `agent/fixtures/play-test/` is new, written for this change: the model folder `model/` (`definitions/`, `state.json`) and `scripts/` (`Beacon.ts`, `Body.ts`, `Sword.ts`, and their sidecars). Component types: `Body` (`x` number, `defeated` boolean, `mood` number) and `Sword` (`target` component field that requires `x` and `defeated`, `swinging` boolean). Entities: the hero (`Body` with `x` `0`, `Sword` with `target` = the `Body` of the creature) and the creature (`Body` with `x` `5`). `Body` sets `mood` to `Math.floor(random() * 1000)` at each tick. `Sword` on `swing` sets `swinging` `true` when the `x` of the `Body` of its entity and `ref('target').x` differ by 1 or less. On `time/advance` with `swinging`, it gives `{ swinging: false, through: { target: { defeated: true } } }`. The component type `Beacon` (on the hero) has the handler `ping: task(...)`, which fetches from the fake image service (`startFakeImageService`). `Beacon.ts` holds the URL as a literal, and a test writes the URL of its service into its copy. Copy nothing from a game of the owner. Each test copies the fixture or the sample product to a `mkdtemp` folder.
 - Tests of real processes keep a margin: each limit is at least 3 times the measured time, each wait has its own limit below the test timeout, and the test kills each process that it started, on a pass and on a failure (`afterEach`, the process group). A hold point is an option or an event, never a delay: the test of D6 holds the file write and calls `playTest` while it is held.
 - A test that checks a restored or unchanged value uses values that differ from the current ones (for example `play` at the count `7`, the authored count `0`).
 - Each new or changed test with real processes runs 5 times before the review of its task: 3 plain runs and 2 runs with `heavy.mjs node nodejs/wishem/docs/flow-scripts/under-load.mjs <test command for the one file>`. The report gives the result line of each run.
@@ -279,9 +292,9 @@ Three changesets: one for each of the first three rows, and `@thrashplay/wishem`
 
 The expected results are the results after the change. Each step uses the repository root as the working folder and Node.js 26.
 
-1. Copy the sample product: `F=$(mktemp -d); cp -r nodejs/wishem/sample-product/{model,views,scripts} "$F"/`. Make a list of the files: `(cd "$F" && find . -type f -not -path '*/.wishem/*' | sort | xargs sha256sum) > "$F.before"`.
+1. Copy the sample product: `F=$(mktemp -d); cp -r nodejs/wishem/sample-product/{model,views,scripts} "$F"/`. Make a list of the files: `(cd "$F" && find . -type f \( -not -path '*/.wishem/*' -o -path '*/.wishem/blobs/*' \) | sort | xargs sha256sum) > "$F.before"`.
 2. Write `$F.calls.json`: `[{"tool":"playTest","arguments":{"steps":[{"advance":{"ticks":3}}],"read":["c_3b9f1d2e-6a4c-4e7b-8d05-2f1a9c6e4b73"]}},{"tool":"playTest","arguments":{"steps":[{"advance":{"ticks":3}}],"read":["c_3b9f1d2e-6a4c-4e7b-8d05-2f1a9c6e4b73"]}},{"tool":"playTest","arguments":{"steps":[{"send":{"component":"c_3b9f1d2e-6a4c-4e7b-8d05-2f1a9c6e4b73","name":"fly"}}],"read":[]}}]`. Run `node nodejs/wishem/workbench-app/scripts/call-tools.ts --product "$F/model" --product-views "$F/views/react" --product-scripts "$F/scripts" --port 0 --hub-port 0 --no-view-types --calls "$F.calls.json"`. Result: line 1 is `wishem: call 1 playTest: ok` with `"construct":"play-test-1"`, the `count` `0` in `start`, and `3` after step 1. Line 2 has `play-test-2` and the same `start` and `steps`. Line 3 is `ok` with `stopped` step 1, `refused`, and `The script Count has no handler "fly".` Then `wishem: the calls are done`. Press Ctrl+C.
-3. Make the list again into `$F.after` and run `diff "$F.before" "$F.after"`. Result: no difference.
+3. Make the list again, with the `find` command of step 1, into `$F.after` and run `diff "$F.before" "$F.after"`. Result: no difference.
 4. Hand edit: change `+ 1` to `+ 10` in `$F/scripts/Count.ts`. Run step 2 again. Result: line 1 has the `count` `30` after step 1.
 5. A write and then a play-test: write `$F.write.json` with `readScript` of `Count`, `writeScript` of `Count` with the code that adds 2, `setField` of `count` to `5` (target `product`), and `playTest` with one `advance` of 3 ticks. Run `call-tools.ts` as in step 2 with this file. Result: the line of `playTest` has the `count` `5` in `start` and `11` after step 1.
 6. A fault: write `$F.fault.json` with `writeScript` of `Count` whose `time/advance` handler throws `new Error('boom')`, and `playTest` with one `advance` of 2 ticks. Result: the line of `playTest` has two items in `faults` with the step `1`, the script `Count`, the event `time/advance`, and the message `boom`, and the `count` after step 1 is the `count` of `start`. The terminal shows the lines `wishem: construct play-test-1: the script Count failed at the event time/advance: boom`.

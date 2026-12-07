@@ -4,7 +4,7 @@
 
 ### Requirement: A product construct can start for a play-test
 
-A launch with the option `playTest` SHALL start a product construct with no clock and no watch of the product scripts folder. The launcher SHALL attach the input port with the ID `playTest.input` in place of `construct-manager`. Each other part of the launch SHALL stay: the process, the permission model, the scripts at the start, `update/start` as the first input, the byte index, the bytes, the tasks, the link, and the reaper.
+A launch with the option `playTest` SHALL start a product construct with no clock and no watch of the product scripts folder. The launcher SHALL attach the input port with the ID `playTest.input` in place of `construct-manager`. Each other part of the launch SHALL stay: the process, the permission model, the scripts at the start, `update/start` as the first input, the byte index, the bytes, the link, and the reaper. The launch SHALL attach no task runner and SHALL start no task process.
 
 #### Scenario: No clock
 
@@ -20,6 +20,11 @@ A launch with the option `playTest` SHALL start a product construct with no cloc
 
 - **WHEN** a construct with `playTest` runs, and a person changes the handler of `Count` to add `10`
 - **THEN** the record of the construct gets no `update/reload`, and the next tick adds `1`
+
+#### Scenario: No task runs
+
+- **WHEN** a launcher with `productScripts` and `writeBytes` starts a construct with `playTest`, and the input port sends the custom event of a task handler
+- **THEN** the entry of the component in the part `tasks` is `working`, no task process starts, and `writeBytes` is not called
 
 #### Scenario: The child process
 

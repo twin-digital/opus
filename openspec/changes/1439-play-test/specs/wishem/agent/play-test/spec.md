@@ -94,6 +94,15 @@ A play-test SHALL write no file of the product model folder, of the product scri
 - **WHEN** `play` runs paused with the count `7`, and the agent calls `playTest` with 10 ticks
 - **THEN** each file of the product folders has the same bytes as before, the record of `play` has no new input, its count is `7`, and the record of the workbench has no new input
 
+### Requirement: A play-test runs no task
+
+A play-test SHALL run no task: its construct SHALL have no task runner and SHALL start no task process. A task handler that a step or `update/start` triggers SHALL get its mark in the part `tasks` with the status `working`, and nothing SHALL run it. The result SHALL give each mark that the run made in `tasks` (`step`, `component`, `script`, `event`; step `0` for `update/start`). `tasks` SHALL be empty when no step triggers a task.
+
+#### Scenario: A task that fetches
+
+- **WHEN** the fixture has a component whose `ping` handler is a task that fetches from the fake image service, and the steps send `ping` and advance 2 ticks
+- **THEN** the result has one item in `tasks` with the step 1, the fake image service logs no request, no file is added under `.wishem/blobs/`, and the record holds no `tasks/result`
+
 ### Requirement: playTest checks its arguments before a launch
 
 `playTest` SHALL give an error and start no construct when: the workbench has no product, or the tool server has no launcher (`This workbench cannot run a play-test.`); a component of `read` is not a component of an entity of the authored product; there are more than 200 steps, more than 20 components in `read`, an `advance` with `ticks` not an integer from 1 to 1000, or more than 10000 ticks in all; or a play-test of the tool server runs (`A play-test runs. Call playTest again after it ends.`).
