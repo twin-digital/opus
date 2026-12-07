@@ -17,7 +17,7 @@ import {
 } from '@thrashplay/wishem-sample-product'
 import {
   HOOK_TIMEOUT_MS,
-  alive,
+  untilGone,
   connect,
   endRuns,
   makeFolders,
@@ -283,6 +283,6 @@ describe('the test guide: the command keeps the live values of a product constru
     play.close()
     command.close()
     expect(await stopped(run)).toBe(0)
-    expect(alive(pid)).toBe(false)
+    await untilGone(pid)
   })
 })
