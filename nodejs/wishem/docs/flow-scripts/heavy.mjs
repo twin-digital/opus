@@ -1,6 +1,7 @@
 // Usage: node heavy.mjs <command> [<argument>...]
 // Runs a heavy command (lint, type check, test, build) in a free slot. After 140 seconds it sends SIGTERM to the process
 // group of the command, and after 10 more seconds SIGKILL. A run that the time limit ends exits 124.
+// Under heavy.mjs the 10 seconds apply. The 15 seconds of `CHILD_GRACE_MS` in browser-server.ts do not fire.
 // When the command ends, each process that the run started and that is still alive (also a process that left the
 // process group) gets SIGTERM, and after the same wait of 10 seconds SIGKILL. Such a process holds a port or the lock.
 // The run adds its ID to the list in the variable WISHEM_HEAVY_RUN, which a child process inherits. A nested run keeps

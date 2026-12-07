@@ -289,3 +289,58 @@ inner.kill('SIGKILL')
   assert.ok(await waitFor(() => !alive(pid), 3000), 'the holder of the inner run ended')
   assert.equal(await portOpen(port), false)
 })
+
+test('the sweep of an inner run ends its own leftovers and leaves the outer command and an independent run alive', async () => {
+  const releaseFile = join(base, 'isolation-release')
+  const infoFile = join(base, 'isolation-info.json')
+  const doneFile = join(base, 'isolation-done')
+  const outerPidFile = join(base, 'isolation-outer-pid')
+  const otherPidFile = join(base, 'isolation-other-pid')
+  const waitRelease = `while (!existsSync(${JSON.stringify(releaseFile)})) await new Promise((resolve) => setTimeout(resolve, 20))`
+  const other = join(base, 'isolation-other.mjs')
+  writeFileSync(
+    other,
+    `${trackPid}import { existsSync, writeFileSync } from 'node:fs'
+writeFileSync(${JSON.stringify(otherPidFile)}, String(process.pid))
+${waitRelease}
+`,
+  )
+  // The inner command leaves a holder that ignores SIGTERM, then ends.
+  const innerCommand = join(base, 'isolation-inner.mjs')
+  writeFileSync(
+    innerCommand,
+    `import { spawn } from 'node:child_process'
+import { existsSync } from 'node:fs'
+spawn(process.execPath, [${JSON.stringify(holderFile)}, ${JSON.stringify(infoFile)}], { detached: true, stdio: 'ignore' }).unref()
+while (!existsSync(${JSON.stringify(infoFile)})) await new Promise((resolve) => setTimeout(resolve, 20))
+`,
+  )
+  const outer = join(base, 'isolation-outer.mjs')
+  writeFileSync(
+    outer,
+    `${trackPid}import { spawn } from 'node:child_process'
+import { existsSync, writeFileSync } from 'node:fs'
+writeFileSync(${JSON.stringify(outerPidFile)}, String(process.pid))
+const inner = spawn(process.execPath, [${JSON.stringify(heavy)}, process.execPath, ${JSON.stringify(innerCommand)}], { stdio: 'ignore' })
+await new Promise((resolve) => inner.on('exit', resolve))
+writeFileSync(${JSON.stringify(doneFile)}, 'done')
+${waitRelease}
+`,
+  )
+  const env = { WISHEM_HEAVY_TIMEOUT_MS: '30000' }
+  const otherRun = runHeavy([process.execPath, other], env)
+  const outerRun = runHeavy([process.execPath, outer], env)
+  try {
+    assert.ok(await waitFor(() => existsSync(doneFile)), 'the inner run ended')
+    const { pid, port } = readInfo(infoFile)
+    assert.ok(await waitFor(() => !alive(pid), 3000), 'the holder of the inner run ended')
+    assert.equal(await portOpen(port), false)
+    assert.ok(await waitFor(() => existsSync(otherPidFile)), 'the independent run started')
+    assert.ok(alive(Number(readFileSync(outerPidFile, 'utf8'))), 'the outer command is alive')
+    assert.ok(alive(Number(readFileSync(otherPidFile, 'utf8'))), 'the independent run is alive')
+  } finally {
+    writeFileSync(releaseFile, 'release')
+  }
+  assert.equal((await outerRun).code, 0)
+  assert.equal((await otherRun).code, 0)
+})
