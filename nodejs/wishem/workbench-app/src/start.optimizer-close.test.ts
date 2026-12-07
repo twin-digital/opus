@@ -1,9 +1,9 @@
 // @vitest-environment node
-import { cpSync, existsSync, mkdtempSync, readdirSync, rmSync } from 'node:fs'
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { afterEach, describe, expect, it } from 'vitest'
-import { startWorkbench } from '../scripts/start.js'
+import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { startWorkbench, type WorkbenchOptions } from '../scripts/start.js'
 
 const baseModel = join(import.meta.dirname, '..', '..', 'workbench', 'model')
 
@@ -17,10 +17,13 @@ describe('the close of the workbench with a running dependency optimizer', { tim
     rmSync(folder, { recursive: true, force: true })
   })
 
-  it('leaves no write in the cache folder after the close', async () => {
+  beforeEach(() => {
     folder = mkdtempSync(join(tmpdir(), 'wishem-optimizer-close-'))
+  })
+
+  const start = (plugins: NonNullable<WorkbenchOptions['plugins']> = []) => {
     cpSync(baseModel, join(folder, 'model'), { recursive: true })
-    const workbench = await startWorkbench({
+    return startWorkbench({
       model: join(folder, 'model'),
       noScripts: true,
       port: 0,
@@ -30,6 +33,7 @@ describe('the close of the workbench with a running dependency optimizer', { tim
       secretsFile: join(folder, 'secrets.json'),
       log: () => undefined,
       plugins: [
+        ...plugins,
         {
           name: 'optimize-at-start',
           config: () => ({
@@ -38,14 +42,9 @@ describe('the close of the workbench with a running dependency optimizer', { tim
         },
       ],
     })
-    await fetch(workbench.pageUrl).catch(() => undefined)
-    // Close while the optimizer run is in progress.
-    const cache = join(folder, 'cache')
-    const started = Date.now() + 20_000
-    while (Date.now() < started && !(existsSync(cache) && readdirSync(cache).some((name) => name.startsWith('deps')))) {
-      await new Promise((resolve) => setTimeout(resolve, 5))
-    }
-    await workbench.close()
+  }
+
+  const expectNoWriteAfterRemove = async () => {
     rmSync(folder, { recursive: true, force: true })
     // The optimizer must not recreate the removed folder.
     const end = Date.now() + WATCH_MS
@@ -53,5 +52,46 @@ describe('the close of the workbench with a running dependency optimizer', { tim
       await new Promise((resolve) => setTimeout(resolve, POLL_MS))
     }
     expect(existsSync(folder)).toBe(false)
+  }
+
+  it('leaves no write after a close during the dependency scan', async () => {
+    let scan: Promise<unknown> | undefined
+    const slowScan = {
+      name: 'slow-scan',
+      enforce: 'pre' as const,
+      resolveId: async (_id: string, _importer: string | undefined, options: object) => {
+        if ('scan' in options && options.scan === true && 'isEntry' in options && options.isEntry === false) {
+          await (scan ??= new Promise((resolve) => setTimeout(resolve, 1_000)))
+        }
+      },
+    }
+    const workbench = await start([slowScan])
+    const limit = Date.now() + 20_000
+    while (Date.now() < limit && scan === undefined) {
+      await new Promise((resolve) => setTimeout(resolve, 5))
+    }
+    expect(scan).toBeDefined()
+    await workbench.close()
+    await expectNoWriteAfterRemove()
+  })
+
+  it('leaves no write after a close during the dependency bundle', async () => {
+    const workbench = await start()
+    await fetch(workbench.pageUrl).catch(() => undefined)
+    const cache = join(folder, 'cache')
+    const limit = Date.now() + 20_000
+    while (Date.now() < limit && !(existsSync(cache) && readdirSync(cache).some((name) => name.startsWith('deps')))) {
+      await new Promise((resolve) => setTimeout(resolve, 5))
+    }
+    await workbench.close()
+    await expectNoWriteAfterRemove()
+  })
+
+  it('does not wait for a folder that an earlier process left', async () => {
+    mkdirSync(join(folder, 'cache', 'deps_temp_leftover'), { recursive: true })
+    const workbench = await start()
+    const began = Date.now()
+    await workbench.close()
+    expect(Date.now() - began).toBeLessThan(10_000)
   })
 })
