@@ -35,8 +35,8 @@ Files: `nodejs/wishem/workbench-app/tests/tasks.milestone.guide.spec.ts`, `tests
 Interfaces: consumes each output of Tasks 1 and 2 and `tests/tasks-support.ts` of #951.
 
 - [x] 3.1 Write `tests/tasks.milestone.guide.spec.ts` (steps 1 to 5, with the restart) and `tests/tasks.cycle.guide.spec.ts` (steps 6 to 9, with the client and the warning line) with the limits and the timeouts of D6. Each spec uses its own new tasks root and removes it. Verify both pass with `node nodejs/wishem/docs/flow-scripts/heavy.mjs pnpm exec turbo run test:ui --filter @thrashplay/wishem-workbench-app` (or the spec file through the script of the package), and give the 5 runs of each spec. Break the code once (`TaskStatus` shows no badge `Cycle`) and give the failing run of `tasks.cycle`.
-- [ ] 3.2 Do the steps of "The test guide" by hand on Node.js 26 with real processes, and write the real result of each step in the report. Correct a command, a path, or an expected line of the guide when the text is wrong; report a wrong product.
-- [ ] 3.3 Add the two specs to the README of `workbench-app` (the list of the browser tests). Verify `node nodejs/wishem/docs/flow-scripts/heavy.mjs pnpm exec turbo run build typecheck lint test --filter ...@thrashplay/wishem-ui --filter ...@thrashplay/wishem-workbench-app` passes.
+- [x] 3.2 Do the steps of "The test guide" by hand on Node.js 26 with real processes, and write the real result of each step in the report. Correct a command, a path, or an expected line of the guide when the text is wrong; report a wrong product.
+- [x] 3.3 Add the two specs to the README of `workbench-app` (the list of the browser tests). Verify `node nodejs/wishem/docs/flow-scripts/heavy.mjs pnpm exec turbo run build typecheck lint test --filter ...@thrashplay/wishem-ui --filter ...@thrashplay/wishem-workbench-app` passes.
 
 ## Workflow follow-up
 
