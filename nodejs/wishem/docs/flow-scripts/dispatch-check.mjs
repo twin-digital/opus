@@ -18,11 +18,12 @@
 // with the label agent:fable. --issue-number is needed for each role that takes an implementer slot, for each work role (planner,
 // sublead, implementer, fixer, plan-fix, finisher) in each mode, with --near-merge, and with --issue. The work roles refuse an
 // issue with that label. The review, gate, and ruling roles do not read the labels. Labels that GitHub does not give refuse the dispatch.
-import { execFileSync, spawnSync } from 'node:child_process'
+import { spawnSync } from 'node:child_process'
 import { existsSync, readFileSync, statfsSync } from 'node:fs'
 import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { setStatus } from './board.mjs'
+import { execGh } from './rate-limit.mjs'
 import { readMainHealth, slotRule } from './main-health.mjs'
 import { STATE_DIR } from './state-dir.mjs'
 
@@ -115,7 +116,7 @@ const defaults = () => ({
   mainHealth: readMainHealth,
   labels: (issue) =>
     JSON.parse(
-      execFileSync('gh', ['api', `repos/twin-digital/opus/issues/${issue}`, '--jq', '[.labels[].name]'], {
+      execGh(['api', `repos/twin-digital/opus/issues/${issue}`, '--jq', '[.labels[].name]'], {
         env: { ...process.env, GH_ORG: 'twin-digital' },
         encoding: 'utf8',
         stdio: ['ignore', 'pipe', 'pipe'],
