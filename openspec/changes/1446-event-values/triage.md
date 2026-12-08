@@ -1,0 +1,5 @@
+# Triage
+
+T1-M1 | M | long value name goes into the message and path | rejected | D2 fixes the message with the key; the link limits the payload size
+T1-M2 | M | scripts README lost that a view uses wishem.send | fixed | text-only fix in the commit of Task 2
+T1-M3 | M | TextEncoder comment has two sentences of justification | fixed | text-only fix in the commit of Task 2
