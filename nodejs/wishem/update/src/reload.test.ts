@@ -129,6 +129,7 @@ describe('the subsystems of the update', () => {
       reloadError: null,
       marks: [],
       taskResult: null,
+      waiting: [],
     })
   })
 
