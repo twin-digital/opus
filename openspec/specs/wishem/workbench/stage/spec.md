@@ -141,7 +141,7 @@ The stage SHALL scale the picture down by the factor `max(0.5, min(1, free width
 
 #### Scenario: A pointer position in a scaled view
 
-- **WHEN** the stage shows a view at a factor less than 1, and a person clicks a point of the view
+- **WHEN** the stage shows a view at a factor less than 1, and a person clicks a point of the view where no child element is
 - **THEN** `offsetX` and `offsetY` of the event give that point in the pixels of the view
 
 #### Scenario: A game that is taller than the stage after long replies
