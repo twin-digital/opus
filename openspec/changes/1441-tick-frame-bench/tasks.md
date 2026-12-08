@@ -35,8 +35,8 @@ Read: design.md D4, D7, D8, "Examples", "Tests and fixtures", "The test guide", 
 Files: `bench`: `package.json` (the script `bench:report`), `src/report.ts`, `src/report.test.ts`, `scripts/report.ts`, `README.md`; `docs/milestones/smooth-motion-measurement.md` (new, written by `bench:report`); `docs/milestones/README.md` (a link, when the file lists the guides); `docs/concepts.md` (the item "The cost of a tick" of "Not built": it names the report and its date); `.changeset/1441-03-bench-report.md`
 Interfaces: consumes the result files of Task 1 and Task 2.
 
-- [ ] 3.1 Write `report.test.ts` first (each scenario of the four requirements, with fixture results, and the case of a limit 2 that is `not valid` with the exit code 1). Show the failing run. Write `report.ts` and `scripts/report.ts` (D7).
-- [ ] 3.2 Run the 9 cases, one command for each case (steps 1, 4, and 5 of the test guide). Follow D8 for a number near its limit. Report the three numbers of each case, the load average, and the count of ticks that are not valid.
-- [ ] 3.3 Run `bench:report` (step 6) and do the steps 7 and 8. Read the report: it has no host name and no path. Add the sentences of "Risks / Trade-offs" about the browser, the arrival, and the end of the commit to the report through `report.ts`, not by hand.
-- [ ] 3.4 Change `docs/concepts.md`. Run Prettier on the documents. Add the changeset (minor of `@thrashplay/wishem-bench`). Run build, typecheck, lint, and test of `@thrashplay/wishem-bench`.
-- [ ] 3.5 In the report of the task, give the three limit lines and the three lines of the held work. The lead agent creates the Review issue for the owner from them.
+- [x] 3.1 Write `report.test.ts` first (each scenario of the four requirements, with fixture results, and the case of a limit 2 that is `not valid` with the exit code 1). Show the failing run. Write `report.ts` and `scripts/report.ts` (D7).
+- [x] 3.2 Run the 9 cases, one command for each case (steps 1, 4, and 5 of the test guide). Follow D8 for a number near its limit. Report the three numbers of each case, the load average, and the count of ticks that are not valid.
+- [x] 3.3 Run `bench:report` (step 6) and do the steps 7 and 8. Read the report: it has no host name and no path. Add the sentences of "Risks / Trade-offs" about the browser, the arrival, and the end of the commit to the report through `report.ts`, not by hand.
+- [x] 3.4 Change `docs/concepts.md`. Run Prettier on the documents. Add the changeset (minor of `@thrashplay/wishem-bench`). Run build, typecheck, lint, and test of `@thrashplay/wishem-bench`.
+- [x] 3.5 In the report of the task, give the three limit lines and the three lines of the held work. The lead agent creates the Review issue for the owner from them.

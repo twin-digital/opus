@@ -95,6 +95,30 @@ The name is `<kind>-<mode>-<step>.json`, for example `tick-node-50.json`. The ty
 
 The numbers depend on the computer and its load.
 
+### The report
+
+```sh
+pnpm --filter @thrashplay/wishem-bench bench:report --in .results --out ../docs/milestones/smooth-motion-measurement.md
+```
+
+The script `bench:report` reads the 9 result files of `--in` and writes the Markdown file of `--out`. The two options are necessary. A relative path starts at the folder of the package. The report holds the computer and the versions, a table of the tick time, a table of the frame time, three limit lines, and three lines of the held work (`src/report.ts`). The current report is [smooth-motion-measurement.md](../docs/milestones/smooth-motion-measurement.md).
+
+| Limit     | It passes when                                                        |
+| --------- | --------------------------------------------------------------------- |
+| 1, tick   | The 95th percentile with one link client is below 4 ms at each step   |
+| 2, frame  | The 95th percentile of the production page is below 8 ms at each step |
+| 3, motion | The step of 16 ms passes the limits 1 and 2                           |
+
+A tick of a production case that is not valid gives the limit 2 `not valid` in place of `pass`.
+
+A case can have more runs. Put each one in a folder `run-<n>` of the folder of the results, for example with `--out .results/run-2`. The report keeps the run with the median 95th percentile and gives the number of runs.
+
+| Exit code | Meaning                                                                                       |
+| --------- | --------------------------------------------------------------------------------------------- |
+| 0         | The report is written                                                                         |
+| 1         | A case is missing and no report is written, or the report is written with a limit 2 not valid |
+| 2         | An option is wrong or missing                                                                 |
+
 ## The size of a link message
 
 ```sh
