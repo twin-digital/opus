@@ -42,6 +42,18 @@ describe('loadProductViews', () => {
     expect(result.views.get('ct_color')?.sidecar).toBe('Color.view.json')
   })
 
+  it('maps the file name of each view to the URL of its view file', async () => {
+    const modules: Record<string, unknown> = {
+      '/@fs/a/Color.view.json': sidecar('ct_color'),
+      '/@fs/b/Color.tsx': view(),
+    }
+    const result = await loadProductViews({
+      fetch: answer({ views: [{ sidecar: '/@fs/a/Color.view.json', view: '/@fs/b/Color.tsx' }] }),
+      load: (url) => Promise.resolve(modules[url]),
+    })
+    expect([...result.urls]).toEqual([['Color.tsx', '/@fs/b/Color.tsx']])
+  })
+
   it('gives an empty table for an empty list', async () => {
     const result = await loadProductViews({
       fetch: answer({ views: [] }),
@@ -56,6 +68,7 @@ describe('loadProductViews', () => {
       fetch: (() => Promise.resolve(new Response('', { status: 404 }))) as unknown as Fetch,
     })
     expect(result.views.size).toBe(0)
+    expect(result.urls.size).toBe(0)
     expect('error' in result).toBe(false)
   })
 
@@ -68,6 +81,7 @@ describe('loadProductViews', () => {
     })
     expect(result.views.size).toBe(0)
     expect('error' in result && result.error).toBe('The views of the product are not correct.')
+    expect(result.urls.size).toBe(0)
     expect(error).toHaveBeenCalledOnce()
     expect(String(error.mock.calls[0]?.[0])).toContain('Bad.view.json')
   })
