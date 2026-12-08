@@ -20,7 +20,7 @@ A view file of the product that the page server cannot transform, or that the pa
 
 ### Requirement: The React views of the product follow their files
 
-The page SHALL load the React views of the product that the workbench page server gives. A saved change to a view file of the product SHALL show on the stage with no reload by hand. A sidecar that `collectViews` refuses SHALL give a message in the console of the browser, and the stage SHALL show `The views of the product are not correct.` A sidecar that the page server cannot transform SHALL leave its pair out of the stage, and the problems panel SHALL show the row of the process that names the sidecar.
+The page SHALL load the React views of the product that the workbench page server gives. A saved change to a view file of the product SHALL show on the stage with no reload by hand. A sidecar that `collectViews` refuses SHALL give a message in the console of the browser, and the stage SHALL show `The views of the product are not correct.` A sidecar that the page server cannot transform SHALL leave its pair out of the stage, and the problems panel SHALL show the process row of the sidecar.
 
 #### Scenario: An edit of a product view
 
