@@ -1,7 +1,7 @@
 {
   "private": true,
   "name": "@thrashplay/wishem-agent",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "The tool server of the Wishem agent: an MCP endpoint on the loopback address through which the agent reads and changes the project, and the guide that the agent reads.",
   "type": "module",
   "exports": {

@@ -1,5 +1,72 @@
 # @thrashplay/wishem-host-nodejs
 
+## 0.3.0
+
+### Minor Changes
+
+- 6576e6c: Add the option `code` of `startConstruct`: the parts `code` and `product-code` with a code storage for each, the repair of the code folders at the start, and a link that refuses `set-files`. Add `serveHub` option `refusedInputs`, the options `onCodeSync` and `holdCodeWrite`, and the exports `CODE_ID`, `PRODUCT_CODE_ID`, and `repairCodeFolders`.
+- a472710: Keep the bytes of each item image and of each `bytes` value of an entity in a byte file in `bytes/`, so that a clone of a project has them.
+- 0dbc5f9: A task of a workbench script or of a product script gets its declared secrets in the workbench and in `wishem start`.
+  
+  - `userSecretReader` of `host-nodejs/secret-store` reads the secret store of the user.
+  - `startScriptHost` and `childProcessLauncher` have the option `readSecrets`.
+  - The workbench uses its own secret store. `wishem start` uses the store of the user.
+  - The architecture document shows the readers of the secret store.
+- 95a7702: The link refuses `tasks/result`, `tasks/progress`, and `tasks/interrupt` from each client. The names module of the hub uses literal patterns.
+- 31f36d5: Add the secret store (`@thrashplay/wishem-host-nodejs/secret-store`) and the routes `/@wishem/secrets` of the workbench. The start prints the line `wishem: secret store at <file>`, and the option `secretsFile` and the variable `WISHEM_SECRETS_FILE` set the file. The architecture document shows the secret store.
+- 048598d: Add the package storage (`attachPackageStorage`, `readPackageFiles`) and the option `packages` of `startConstruct`.
+- 067484d: Read the bytes of each item image of an `image-list` value from the hidden store, with one warning for an image with no bytes.
+
+### Patch Changes
+
+- 18d315e: Fix `describeBytes`. It now checks the full signature of a PNG and a JPEG. Bytes with a wrong signature are no image.
+- a224289: Fix the races in the storage of the model folder (#1065). A write of `state.json` or of a definition file no longer overwrites a version that a person saved after the last read. The write moves the file aside, compares it with the last text, and places the new file with a hard link. A write that replaces a hand edit keeps a copy in `.wishem/replaced/` and prints a line that names it. A write waits while a model file is not valid, and a read keeps the model changes that it replaces. A start puts back a model file that a stopped write moved aside.
+- 7f57589: Keep the file of a person when a wish writes over it, and report it on a rewind: a rewind to a position before the hand edit leaves the file on the disk and writes the line `is not removed: it was not state at that position`.
+- d5efed1: Write the asset files and `asset-files.json` with the commit step, so a save of a person is not lost. Keep a copy of a hand edit that a rewind replaces. Repair the asset files after a crash.
+- 25ec09c: While the workbench runs, it refuses each install when `.npmrc` of the root of the project differs from the file at the start.
+- 87321f6: Keep a whole file at the path while Wishem replaces a code file, `state.json`, or a definition file (#1263). A write keeps a second name of the old file in `.wishem/replaced/` and renames the new file over the path. A reader of the path gets the old file or the new file, never `ENOENT`. A removal still moves the file aside.
+- b01fd46: Update the dependents of the task chains.
+- 620997c: Give each test run its own temporary folder and remove it at the end. Remove the temporary folders that the tests of the Wishem packages and design-process leave.
+- 5a225b8: A removal of an asset file keeps a save of a person in `.wishem/replaced/`.
+- d1d3e33: Make the strict temporary folder guard wait up to 5 s for entries to go away, and name the newest file and its age for each entry that stays.
+- 66f8082: Give each attempt of the hub link 10 seconds to open and to get a welcome. After that, close the socket and connect again, so that a stalled handshake does not stop the retry loop.
+- f701cbb: Lint runs the rules of `@thrashplay/wishem-lint-rules`, and each doc comment of the package is on more than one line.
+- 4adbd86: The tests wait for events, not for fixed times. Each fixed wait that stays states its reason.
+- 9a8ff56: The FIFO test of the code storage records why its time limits fit the test timeout.
+- b89cb65: The agent reads the name of an imported asset: the tool `query` gives the asset file of each `bytes` value of an asset in the key `file`.
+- b6f51f9: Update the dependents of `@thrashplay/wishem-hub` for version 2 of the link protocol.
+- d8c2186: Keep the facts of the task results in `.wishem/tasks.json`, also in an installed workbench. The link of the workbench refuses `tasks/restore`.
+- 7045790: Update the dependents of the packages that add the field type `asset-list`.
+- d5fc3f2: Wait in the asset watch tests for the first write that holds the asset, not for an empty write.
+- Updated dependencies [6576e6c]
+- Updated dependencies [6576e6c]
+- Updated dependencies [b01fd46]
+- Updated dependencies [b01fd46]
+- Updated dependencies [620997c]
+- Updated dependencies [d1d3e33]
+- Updated dependencies [66f8082]
+- Updated dependencies [f701cbb]
+- Updated dependencies [b6f51f9]
+- Updated dependencies [b6f51f9]
+- Updated dependencies [b6f51f9]
+- Updated dependencies [b6f51f9]
+- Updated dependencies [edabd3e]
+- Updated dependencies [edabd3e]
+- Updated dependencies [edabd3e]
+- Updated dependencies [edabd3e]
+- Updated dependencies [98c27b6]
+- Updated dependencies [95a7702]
+- Updated dependencies [95a7702]
+- Updated dependencies [31f36d5]
+- Updated dependencies [d8c2186]
+- Updated dependencies [7045790]
+- Updated dependencies [7045790]
+- Updated dependencies [048598d]
+- Updated dependencies [067484d]
+- Updated dependencies [b77d1d2]
+  - @thrashplay/wishem-core@0.3.0
+  - @thrashplay/wishem-hub@0.3.0
+
 ## 0.2.0
 
 ### Minor Changes

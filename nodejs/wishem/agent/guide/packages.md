@@ -6,13 +6,13 @@ A package is an npm package that a script imports. Each side of the project has 
 
 The product and the workbench each have their own `package.json` and their own packages. The argument `side` is `product` or `workbench`. A script imports only the packages of its side. A package of the product is not visible to a script of the workbench, and a package of the workbench is not visible to a script of the product.
 
-Give `name`, `range`, and `side` to `addPackage`. Ask for a package only when the wish needs it.
+Give `name`, `range`, and `side` to `addPackage`. Ask for a package only when the wish needs it. A wish needs a package for work that a known npm package does, for example smooth noise, the PNG format, or path search. Do not write that work yourself.
 
 ## The approval
 
 `addPackage` shows a request to the designer. The request gives the version, the size, the number of dependencies, and whether the package has an install script. The tool waits for the answer.
 
-- **Allow**: the workbench adds the package and installs it. The result gives the installed version.
+- **Allow**: the workbench adds the package and installs it. The result gives the installed version. A result with no `unchanged` means that the designer selected **Allow**. Do not say that such a package needed no approval.
 - **Deny**: the result is an error. The package is not added. Do not ask for that package again in this wish. Say in your reply what needs it.
 - No answer in 10 minutes: the result is an error, and the package is not added. Say in your reply what needs it.
 
@@ -35,7 +35,7 @@ The result of `addPackage` gives what a script needs to import the package:
 - `types`: `package` when the package has its own types, `types-package` when a package `@types/<name>` gives them, and `none` when no types are found.
 - `typesText`: the text of the types file of the first entry point. A long file is cut, and the last line names the number of characters that are not in the text.
 
-Read `typesText` before you write the import. Import only the names that it declares. With `types: "none"`, add `@types/<name>` with `addPackage`, or write `declare module '<name>'` in a `.d.ts` file of the scripts folder.
+Read `typesText` before you write the import. Import only the names that it declares. With `types: "none"`, add `@types/<name>` with `addPackage`. When no types package exists, a script cannot import the package. Say this in your reply, and suggest a package that has types.
 
 Check the script with `checkScript`. The check reads the types of the package.
 

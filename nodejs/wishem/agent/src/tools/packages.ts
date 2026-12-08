@@ -318,7 +318,7 @@ const versionOf = async (
 }
 
 const noTypesText = (name: string): string =>
-  `The package has no types. Add @types/${name} with addPackage, or write declare module '${name}' in a .d.ts file of the scripts folder.`
+  `The package has no types. Add @types/${name} with addPackage. When no types package exists, a script cannot import the package: say this in your reply, and suggest a package that has types.`
 
 const successResult = async (
   context: ToolContext,
