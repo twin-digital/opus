@@ -540,12 +540,14 @@ const checkWrite = (
   return { target, next }
 }
 
-const writeField =
-  (type: FieldWrite['type']) =>
-  (part: Model, payload: unknown): Model => {
-    const change = checkWrite(part, type, payload)
-    return change === undefined ? part : withComponent(part, change.target, change.next)
-  }
+const writeField = (part: Model, type: FieldWrite['type'], payload: unknown): Model => {
+  const change = checkWrite(part, type, payload)
+  return change === undefined ? part : withComponent(part, change.target, change.next)
+}
+
+const setField = (part: Model, payload: unknown): Model => writeField(part, 'set-field', payload)
+
+const clearField = (part: Model, payload: unknown): Model => writeField(part, 'clear-field', payload)
 
 /**
  * Throws the refusal of the byte index for the model `next` after the model `before`.
@@ -1009,8 +1011,8 @@ const handlers: Record<(typeof OPERATIONS)[number], Handler> = {
   'replace-model': replaceModel,
   'add-entity': addEntity,
   'remove-entity': removeEntity,
-  'set-field': writeField('set-field'),
-  'clear-field': writeField('clear-field'),
+  'set-field': setField,
+  'clear-field': clearField,
   'write-fields': writeFields,
   'add-reference': addReference,
   'remove-reference': removeReference,
