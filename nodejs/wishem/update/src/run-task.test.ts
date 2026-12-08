@@ -429,4 +429,132 @@ describe('the fetch of a task', () => {
     expect(TASK_ENDED).toBe('The task ended, so it cannot use the network.')
     expect(fetch).not.toHaveBeenCalled()
   })
+
+  /**
+   * Runs a task whose handler ends with `end(call)`. `calls` holds each promise that `call` makes.
+   */
+  const ending = async (end: (call: () => void) => Promise<unknown>) => {
+    const { fetch, services } = faked()
+    const calls: Promise<unknown>[] = []
+    const outcome = await run(
+      asTask((_props, context) => {
+        const call = () => {
+          const made = (context as unknown as TaskContext).fetch('http://localhost/a')
+          made.catch(() => undefined)
+          calls.push(made)
+        }
+        return end(call) as never
+      }),
+      services,
+    ).catch((thrown: unknown) => ({ thrown: String(thrown) }))
+    return { outcome, calls, fetch }
+  }
+
+  it.each([
+    [
+      'toString of a thrown object',
+      (call: () => void) => ({
+        toString: () => {
+          call()
+          return 'boom'
+        },
+      }),
+    ],
+    [
+      'message getter of a thrown error',
+      (call: () => void) =>
+        Object.defineProperty(new Error(), 'message', {
+          get: () => {
+            call()
+            return 'boom'
+          },
+        }),
+    ],
+    [
+      'code getter of a thrown error',
+      (call: () => void) =>
+        Object.defineProperty(new Error('boom'), 'code', {
+          get: () => {
+            call()
+            return undefined
+          },
+        }),
+    ],
+  ])('sends no request from the %s', async (_name, thrownOf) => {
+    // eslint-disable-next-line @typescript-eslint/prefer-promise-reject-errors -- a task can reject with an object
+    const { outcome, calls, fetch } = await ending((call) => Promise.reject(thrownOf(call)))
+    expect(outcome).toEqual({ error: 'boom' })
+    expect(calls).toHaveLength(1)
+    await expect(calls[0]).rejects.toThrow(TASK_ENDED)
+    expect(fetch).not.toHaveBeenCalled()
+  })
+
+  it('sends no request from a getter of the result', async () => {
+    const { calls, fetch } = await ending((call) =>
+      Promise.resolve({
+        get image() {
+          call()
+          return H1
+        },
+      }),
+    )
+    expect(calls).toHaveLength(1)
+    await expect(calls[0]).rejects.toThrow(TASK_ENDED)
+    expect(fetch).not.toHaveBeenCalled()
+  })
+
+  it('sends no request from toJSON of the result', async () => {
+    const { outcome, calls, fetch } = await ending((call) =>
+      Promise.resolve(
+        Object.defineProperty({ image: H1 }, 'toJSON', {
+          value: () => {
+            call()
+            return {}
+          },
+        }),
+      ),
+    )
+    JSON.stringify(outcome)
+    expect(calls).toHaveLength(1)
+    await expect(calls[0]).rejects.toThrow(TASK_ENDED)
+    expect(fetch).not.toHaveBeenCalled()
+  })
+
+  it('takes a signal of null as no signal', async () => {
+    const { fetch, services } = faked()
+    const outcome = await using(services, async (context) => {
+      await context.fetch('http://localhost/a', { signal: null as never })
+    })
+    expect(outcome).toEqual({ result: undefined })
+    expect(fetch.mock.calls[0]?.[1]?.signal).toBe(services.signal)
+  })
+
+  it.each([
+    ['a signal that is not a signal', { signal: {} as never }, () => Promise.resolve(RESPONSE)],
+    [
+      'an option that throws',
+      {
+        get method(): string {
+          throw new TypeError('no method')
+        },
+      },
+      () => Promise.resolve(RESPONSE),
+    ],
+    [
+      'a services.fetch that throws',
+      {},
+      (): Promise<TaskResponse> => {
+        throw new TypeError('no fetch')
+      },
+    ],
+  ])('rejects, and does not throw, for %s', async (_name, init, raw) => {
+    const services = { ...faked().services, fetch: raw }
+    let made: Promise<unknown> | undefined
+    const outcome = await using(services, async (context) => {
+      made = context.fetch('http://localhost/a', init)
+      await expect(made).rejects.toThrow(TypeError)
+    })
+    expect(outcome).toEqual({ result: undefined })
+    expect(made).toBeInstanceOf(Promise)
+  })
 })

@@ -177,12 +177,13 @@ export const runTask = async (
   ) ?? { id: script.componentType, label: script.componentType, fields: [] }
   const self: ScriptSelf = Object.freeze({ component, entity: mark.entity, componentType: script.componentType })
   let ended = false
-  const fetch: TaskFetch = (input, init) => {
+  // `async`: each failure is a rejection.
+  const fetch: TaskFetch = async (input, init) => {
     if (ended) {
-      return Promise.reject(new Error(TASK_ENDED))
+      throw new Error(TASK_ENDED)
     }
-    const own = init?.signal
-    const signal = own === undefined ? services.signal : AbortSignal.any([services.signal, own])
+    const own = init?.signal as TaskSignal | null | undefined
+    const signal = own === undefined || own === null ? services.signal : AbortSignal.any([services.signal, own])
     return services.fetch(input, { ...init, signal })
   }
   const context: TaskContext<ScriptEvent | CustomEvent, ScriptRefs, string> = Object.freeze({
@@ -205,9 +206,10 @@ export const runTask = async (
   try {
     value = await inScript(script, () => handler(mark.props, context as never) as unknown)
   } catch (error) {
-    return { error: inScript(script, () => errorText(error)) }
-  } finally {
+    // Set before `errorText`, which runs code of the script.
     ended = true
+    return { error: inScript(script, () => errorText(error)) }
   }
+  ended = true
   return inScript(script, () => checkResult(value))
 }

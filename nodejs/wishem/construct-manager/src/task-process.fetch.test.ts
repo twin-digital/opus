@@ -64,7 +64,9 @@ const startHoldServer = async () => {
     map.set(path, found)
     return found
   }
+  let received = 0
   const server = createServer((request, response) => {
+    received += 1
     const path = request.url ?? ''
     let body = ''
     response.on('close', () => {
@@ -83,6 +85,7 @@ const startHoldServer = async () => {
   await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve))
   return {
     url: `http://127.0.0.1:${String((server.address() as AddressInfo).port)}`,
+    received: () => received,
     arrived: (path: string) => within(of(arrivals, path).promise, EVENT_MS),
     closed: (path: string) => within(of(closes, path).promise, EVENT_MS),
     close: async () => {
@@ -127,15 +130,17 @@ describe('the fetch of a task in a task process', () => {
     )
 
   afterEach(async () => {
-    try {
-      await within(construct?.close() ?? Promise.resolve(), CLOSE_MS)
-      await within(tasks?.close() ?? Promise.resolve(), CLOSE_MS)
-      await within(server?.close() ?? Promise.resolve(), CLOSE_MS)
-      expect(await untilNone(folder, NONE_MS)).toEqual([])
-    } finally {
-      construct = undefined
-      tasks = undefined
-      server = undefined
+    const failures: unknown[] = []
+    // A failed close does not skip the next one.
+    for (const open of [construct, tasks, server]) {
+      await within(open?.close() ?? Promise.resolve(), CLOSE_MS).catch((error: unknown) => failures.push(error))
+    }
+    construct = undefined
+    tasks = undefined
+    server = undefined
+    // An empty pattern matches each process, so a test with no folder checks and kills none.
+    if (folder !== '') {
+      const left = await untilNone(folder, NONE_MS)
       for (const pid of processesOf(folder)) {
         try {
           process.kill(pid, 'SIGKILL')
@@ -144,7 +149,10 @@ describe('the fetch of a task in a task process', () => {
         }
       }
       rmSync(folder, { recursive: true, force: true })
+      folder = ''
+      expect(left).toEqual([])
     }
+    expect(failures).toEqual([])
   }, TEST_MS)
 
   it(
@@ -156,6 +164,7 @@ describe('the fetch of a task in a task process', () => {
       expect({ method: arrival.method, body: arrival.body }).toEqual({ method: 'POST', body: 'ping' })
       arrival.response.end('pong')
       expect(await within(outcome, RUN_MS)).toEqual({ result: { text: 'true pong' } })
+      expect(server.received()).toBe(1)
     },
     TEST_MS,
   )
