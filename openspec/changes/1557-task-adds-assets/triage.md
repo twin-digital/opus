@@ -6,6 +6,7 @@ T2-M3 | M | bench changeset text not true of link-size | fixed | text-only fix 7
 T2-M4 | M | two doc comment lines over wrap width | fixed | text-only fix 7240cea55
 T3-I1 | I | annotated pure handler returning newAssets passes the check | fixed | ruling R1: the check reads the inferred return types of the object literal
 T3-M1 | M | pure handler with only newAssets gets TypeScript error | fixed | ruling R2: spec and D8 wording, no code change
+Gap of T3-I1 | the check gives no newAssets problem for some forms of the default export | deferred #1590 | follow-up: ruling R3, the update subsystem refuses the result at run time
 T3-M2 | M | script-api gives wrong write order with newAssets | fixed | text-only fix 8a3efe64
 T3-M3 | M | guide-check fixture gives accept as a list | deferred | follow-up: accept must be one string, cast hides it
 T4-I1 | I | test guide steps give results the product does not show | fixed | text-only fix 9d6a59341
