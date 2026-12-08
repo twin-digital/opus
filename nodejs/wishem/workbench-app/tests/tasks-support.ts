@@ -312,7 +312,7 @@ export const generate = (page: Page) => generator(page).getByRole('button', { na
  */
 export const inspect = async (page: Page, model: 'Workbench (tools)' | 'Game', type: 'Generator' | 'Shot' | 'Trim') => {
   await page.getByRole('combobox', { name: 'Model' }).click()
-  await page.getByRole('option', { name: model }).click()
+  await page.getByRole('option', { name: model, exact: true }).click()
   await page.getByRole('button', { name: new RegExp(`^${type}`) }).click()
 }
 

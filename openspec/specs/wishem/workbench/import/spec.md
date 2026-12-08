@@ -222,7 +222,7 @@ The component of the new asset SHALL have the first type of the definitions of t
 
 An import SHALL go to the product with each value of the select `Model`. With `Workbench (tools)`, the assets section SHALL show `An import adds an asset to the product.`
 
-#### Scenario: The model Workbench
+#### Scenario: The model Workbench (tools)
 
 - **WHEN** the select `Model` is `Workbench (tools)`, and the designer drops a PNG file
 - **THEN** the page sends `product/add-asset`, and no `store/` input

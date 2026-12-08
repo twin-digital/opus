@@ -18,7 +18,7 @@ When the joined state of the link has the part `product`, the page SHALL show th
 #### Scenario: A workbench with no product
 
 - **WHEN** the workbench runs with no product, and a web browser opens the page
-- **THEN** the page shows the app bar and the zero state, and no product panel
+- **THEN** the page shows the app bar and the zero state, and no product panel and no callout
 
 ### Requirement: The list shows each entity of the product
 
@@ -401,7 +401,7 @@ The model of the panel SHALL be the part `product` when the select `Model` is `G
 
 ### Requirement: The select Model selects the model of the panel
 
-The product panel SHALL show the select `Model` above the entity list, with the options `Game` and `Workbench (tools)`. The first value SHALL be `Game`, also after a reload of the page. With `Game`, the list, the inspector, and the assets section SHALL show the part `product`. With `Workbench (tools)`, they SHALL show the part `store`, and the panel SHALL show at its top a callout of the variant `warning` with the text `These are the entities of the workbench itself. A change here changes the tool and not the game.` With `Game`, the panel SHALL NOT show the callout. With no part `product`, the page SHALL show no select, and SHALL show the callout above the zero state. A change of the select SHALL clear the selection of the entity.
+The product panel SHALL show the select `Model` above the entity list, with the options `Game` and `Workbench (tools)`. The first value SHALL be `Game`, also after a reload of the page. With `Game`, the list, the inspector, and the assets section SHALL show the part `product`. With `Workbench (tools)`, they SHALL show the part `store`, and the panel SHALL show at its top a callout of the variant `warning` with the text `These are the entities of the workbench itself. A change here changes the tool and not the game.` With `Game`, the panel SHALL NOT show the callout. A change of the select SHALL clear the selection of the entity.
 
 #### Scenario: The workbench model
 
@@ -412,6 +412,21 @@ The product panel SHALL show the select `Model` above the entity list, with the 
 
 - **WHEN** an entity of the workbench is selected, and the designer selects `Game`
 - **THEN** the list shows the entities of the part `product`, and no entity is selected
+
+#### Scenario: The callout of the workbench model
+
+- **WHEN** the designer selects `Workbench (tools)` in the select `Model`
+- **THEN** the panel shows at its top the callout `These are the entities of the workbench itself. A change here changes the tool and not the game.`
+
+#### Scenario: No callout with the model Game
+
+- **WHEN** the select `Model` is `Workbench (tools)`, and the designer selects `Game`
+- **THEN** the panel shows no callout
+
+#### Scenario: A reload of the page
+
+- **WHEN** the select `Model` is `Workbench (tools)`, and the designer reloads the page
+- **THEN** the select `Model` is `Game`, and the panel shows no callout
 
 #### Scenario: The assets of the workbench model
 

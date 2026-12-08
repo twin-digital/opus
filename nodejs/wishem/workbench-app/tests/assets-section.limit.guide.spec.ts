@@ -86,7 +86,7 @@ const button = (page: Page, name: string) => section(page).getByRole('button', {
 
 const selectModel = async (page: Page, name: 'Game' | 'Workbench (tools)') => {
   await page.getByRole('combobox', { name: 'Model' }).click({ timeout: WAIT })
-  await page.getByRole('option', { name }).click({ timeout: WAIT })
+  await page.getByRole('option', { name, exact: true }).click({ timeout: WAIT })
 }
 
 test('steps 1 to 5: a long list of assets in the assets section', async ({ page }) => {

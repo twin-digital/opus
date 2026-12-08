@@ -350,7 +350,7 @@ test('after a reload, the select Model shows Game and the panel shows no callout
   const model = page.getByRole('combobox', { name: 'Model' })
   const callout = page.getByText('These are the entities of the workbench itself.')
   await model.click()
-  await page.getByRole('option', { name: 'Workbench (tools)' }).click()
+  await page.getByRole('option', { name: 'Workbench (tools)', exact: true }).click()
   await expect(callout).toBeVisible()
   await page.reload()
   await expect(model).toHaveText('Game')

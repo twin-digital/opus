@@ -158,7 +158,7 @@ test('does the steps 7 to 14: a component field shows its options and its reason
 
   // Step 8: the workbench model has the entity Generator, and its row names the asset component.
   await page.getByRole('combobox', { name: 'Model' }).click()
-  await page.getByRole('option', { name: 'Workbench (tools)' }).click()
+  await page.getByRole('option', { name: 'Workbench (tools)', exact: true }).click()
   await settled(async () => {
     await expect(page.getByRole('navigation', { name: 'Entities' }).getByRole('button')).toHaveText(
       [/^AppBar/, /^Generator/],

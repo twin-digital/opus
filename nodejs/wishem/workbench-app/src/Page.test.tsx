@@ -204,7 +204,6 @@ describe('Page', () => {
       draw({ port: basePort(), input: undefined, views })
       expect(container.querySelector('nav')).toBeNull()
       expect(container.querySelector('[role="combobox"]')).toBeNull()
-      expect(container.textContent).toContain('These are the entities of the workbench itself.')
       expect(container.textContent).toContain('Nothing to show yet.')
     })
 
