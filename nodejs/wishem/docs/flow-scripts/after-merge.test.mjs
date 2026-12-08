@@ -38,12 +38,13 @@ const makeRepo = () => {
 }
 
 const PR = (over = {}) => ({ merged: true, merge_commit_sha: 'm'.repeat(40), head: { sha: 'h'.repeat(40) }, ...over })
-const ITEMS = {
-  items: [
-    { id: 'PVTI_1', content: { number: 11, repository: 'twin-digital/opus' } },
-    { id: 'PVTI_2', content: { number: 12, repository: 'twin-digital/opus' } },
-    { id: 'PVTI_X', content: { number: 13, repository: 'twin-digital/other' } },
-  ],
+const ITEMS = { 11: 'PVTI_1', 12: 'PVTI_2' }
+const itemsOf = (args) => {
+  const number = args.find((arg) => arg.startsWith('number=')).slice(7)
+  const owner = { login: 'twin-digital' }
+  const nodes = [{ id: 'PVTI_5', project: { number: 5, owner }, fieldValueByName: null }]
+  if (ITEMS[number]) nodes.push({ id: ITEMS[number], project: { number: 6, owner }, fieldValueByName: null })
+  return JSON.stringify({ data: { repository: { issue: { projectItems: { nodes } } } } })
 }
 
 const make = ({
@@ -69,8 +70,8 @@ const make = ({
         if (compare instanceof Error) throw compare
         return JSON.stringify(compare ?? {})
       }
+      if (args[1] === 'graphql') return itemsOf(args)
       if (args[0] === 'api') return JSON.stringify(pull)
-      if (args[0] === 'project') return JSON.stringify(ITEMS)
       if (args[0] === 'run') return JSON.stringify(runs[Math.min(polls++, runs.length - 1)])
       throw new Error(`unexpected gh ${args.join(' ')}`)
     },
@@ -387,10 +388,19 @@ test('a missing path outside .claude/worktrees is not "already removed"', async 
   assert.equal(result.code, 1)
   assert.match(result.output, /does not exist/)
 })
-test('matches the board item by repository and number', async () => {
+test('does not take the item of another project', async () => {
   const result = await run(['5', '--issue', '13'])
   assert.equal(result.code, 1)
   assert.match(result.output, /no board item for #13/)
+})
+test('reads the items of the given issues only and lists no project', async () => {
+  const result = await run(['5', '--issue', '11', '12'])
+  const gh = result.calls.filter((call) => call[0] === 'gh').map((call) => call[1])
+  assert.equal(gh.filter((call) => call.startsWith('api graphql')).length, 2)
+  assert.equal(
+    gh.some((call) => call.includes('item-list')),
+    false,
+  )
 })
 test('lists the runs of the merge commit on main with the exact arguments', async () => {
   const result = await run(['5', '--issue', '11'])

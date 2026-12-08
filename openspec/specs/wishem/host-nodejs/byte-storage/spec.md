@@ -145,7 +145,7 @@ The storage subsystem SHALL keep the bytes of each hash in the file `.wishem/blo
 
 ### Requirement: A construct writes and reads bytes by hash
 
-`Construct.bytes` SHALL give, for each store, `put` and `read`. `put` SHALL write the bytes to the hidden store, SHALL send the `add` input of the byte index when the byte index has no entry for the hash, and SHALL give the hash and the entry. When the hub refuses the input, `put` SHALL give the rejection of the hub, with its reason and its problems. `read` SHALL give the bytes of a hash, or no value when the hidden store does not have them.
+`Construct.bytes` SHALL give, for each store, `put`, `read`, and `fileOf`. `put` SHALL write the bytes to the hidden store, SHALL send the `add` input of the byte index when the byte index has no entry for the hash, and SHALL give the hash and the entry. When the hub refuses the input, `put` SHALL give the rejection of the hub, with its reason and its problems. `read` SHALL give the bytes of a hash, or no value when the hidden store does not have them. `fileOf` SHALL give the path of the asset file of a `bytes` value of an asset (the asset, the component, and the field), or no value when the value has none.
 
 #### Scenario: Bytes that are new
 

@@ -1,5 +1,5 @@
 import { Fragment, useEffect, useId, useLayoutEffect, useRef, useState, type KeyboardEvent } from 'react'
-import { Button, Thumbnail } from '@thrashplay/wishem-ui'
+import { Button, TextArea, Thumbnail } from '@thrashplay/wishem-ui'
 import type { AssetOption } from './asset-list-field.js'
 import { shortId } from './entity-name.js'
 import { LIST_LIMIT, shownItems } from './list-limit.js'
@@ -128,6 +128,11 @@ const noBytes = (): string => {
  * The text of a scalar value; a list has no text.
  */
 const textOf = (value: FieldValue): string => (typeof value === 'object' ? '' : String(value))
+
+/**
+ * A text area gives LF line breaks only.
+ */
+const toLf = (text: string) => text.replace(/\r\n?/g, '\n')
 
 /**
  * The name and the short ID of an option text such as `Card · e_2a3b4c5d`.
@@ -274,11 +279,13 @@ export const FieldRow = ({
       send(number)
       return
     }
-    if (text === (value === undefined ? '' : textOf(value))) {
+    const current = value === undefined ? '' : textOf(value)
+    const next = toLf(text)
+    if (next === toLf(current)) {
       end()
       return
     }
-    send(text)
+    send(current.includes('\r\n') ? next.replace(/\n/g, '\r\n') : next)
   }
 
   const commitChoice = (next: FieldValue) => {
@@ -377,9 +384,12 @@ export const FieldRow = ({
     typeof draft === 'string' ? draft
     : value === undefined ? ''
     : textOf(value)
+  const isString = field.type === 'string'
+  const lineCount = isString ? toLf(shownText).split('\n').length : 1
 
-  const onKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
-    if (event.key === 'Enter' && !event.nativeEvent.isComposing) {
+  const onKeyDown = (event: KeyboardEvent<HTMLInputElement | HTMLTextAreaElement>) => {
+    // Shift+Enter makes a line break in a text area.
+    if (event.key === 'Enter' && !(isString && event.shiftKey) && !event.nativeEvent.isComposing) {
       event.preventDefault()
       if (typeof draft === 'string') {
         commitText(draft)
@@ -692,6 +702,24 @@ export const FieldRow = ({
         ))}
       </select>
     )
+  } else if (isString) {
+    control = (
+      <div className='min-w-0 flex-1'>
+        <TextArea
+          id={id}
+          rows={Math.min(lineCount, 12)}
+          value={shownText}
+          disabled={!onChange}
+          readOnly={saving}
+          aria-busy={busy}
+          onChange={(event) => {
+            setDraft(event.target.value)
+          }}
+          onKeyDown={onKeyDown}
+          onBlur={onBlur}
+        />
+      </div>
+    )
   } else {
     control = (
       <input
@@ -725,7 +753,7 @@ export const FieldRow = ({
         </label>
         <span className='font-mono text-label font-medium text-fg-muted uppercase'>{field.type}</span>
         <div
-          className={`col-span-2 flex min-w-0 gap-3 @lg:col-span-1 ${isList || isImages ? 'items-start' : 'items-center'}`}
+          className={`col-span-2 flex min-w-0 gap-3 @lg:col-span-1 ${isList || isImages || lineCount > 1 ? 'items-start' : 'items-center'}`}
         >
           {control}
           <span className='shrink-0'>

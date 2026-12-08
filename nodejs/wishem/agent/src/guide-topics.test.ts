@@ -258,6 +258,14 @@ describe('assets', () => {
   })
 })
 
+describe('assets: the files of the designer', () => {
+  it('says that the import accepts only PNG, and that an audio file cannot be imported', () => {
+    const body = text('assets')
+    expect(body).toContain('The import of the workbench accepts only PNG files.')
+    expect(body).toContain('An audio file cannot be imported.')
+  })
+})
+
 describe('assets field names', () => {
   it('names the real field labels of the sample product', async () => {
     const dir = new URL('../../sample-product/model/definitions/', import.meta.url)

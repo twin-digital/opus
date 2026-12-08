@@ -42,6 +42,10 @@ export type PutBytesResult =
  */
 export interface ByteWriter {
   put(data: Uint8Array, options?: PutBytesOptions): Promise<PutBytesResult>
+  /**
+   * The asset file of a `bytes` value of an asset, or `undefined` when the value has none.
+   */
+  fileOf(asset: string, component: string, field: string): string | undefined
 }
 
 /**
