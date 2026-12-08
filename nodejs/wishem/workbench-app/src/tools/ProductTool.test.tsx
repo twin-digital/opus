@@ -1119,6 +1119,15 @@ describe('ProductTool', () => {
       expect(container.textContent).not.toContain('Script error')
     })
 
+    it('shows no badge Script waits with Workbench', () => {
+      const { output, input } = setupWorkbench()
+      const waiting = [{ script: 'Color', componentType: COLOR_TYPE, missing: [{ prop: 'phase', field: 'fld_2' }] }]
+      draw(output, input, connected(fakeStagePort({ update: updatePart(null, { waiting }) })))
+      expect(items()[0]?.textContent).toContain('Script waits')
+      chooseModel('Workbench')
+      expect(container.textContent).not.toContain('Script waits')
+    })
+
     it('shows the options of the field target and its value, with no error line', () => {
       const { output, input } = setupWorkbench()
       openWorkbench(output, input)
@@ -1328,6 +1337,28 @@ describe('ProductTool', () => {
       expect(targetSelect().value).toBe(C1)
       expect(targetOf(output)).toBe(C1)
       expect(spriteLabel(output)).toBe('image')
+    })
+  })
+
+  describe('a waiting script of the stage link', () => {
+    const waiting = [{ script: 'Color', componentType: COLOR_TYPE, missing: [{ prop: 'phase', field: 'fld_2' }] }]
+    const stageWith = () => fakeStagePort({ update: updatePart(null, { waiting }) })
+
+    it('shows the badge and the callout with the label of the type, and removes them when the wait ends', () => {
+      const { output } = setup()
+      const stage = stageWith()
+      draw(output, undefined, connected(stage))
+      expect(items()[0].textContent).toContain('Script waits')
+      select(0)
+      const callouts = () => Array.from(container.querySelectorAll('[data-slot="title"]'))
+      expect(callouts().map((title) => title.parentElement?.textContent)).toEqual([
+        'Script waitsThe script Color waits for the field fld_2 of the prop "phase". The component type Color does not have it. The script runs again when the field comes back or when the script changes.',
+      ])
+      act(() => {
+        stage.set({ update: updatePart(null) })
+      })
+      expect(callouts()).toHaveLength(0)
+      expect(container.textContent).not.toContain('Script waits')
     })
   })
 })

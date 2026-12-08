@@ -41,10 +41,12 @@ const narrowImages: ImageItem[] = [
   { image: WIDE_HASH, notes: { changed: 12 } },
 ]
 const FAULT = 'The script Color failed at the event time/advance: boom'
+const WAIT =
+  'The script Color waits for the field fld_22222222-2222-4222-8222-222222222222 of the prop "phase". The component type Color does not have it. The script runs again when the field comes back or when the script changes.'
 
 /**
  * The panel with a form and the callout with a long word, each in a box of 260 pixels, and the inspector and the
- * run bar with the fault of a script, each in a box of 390 pixels. The product panel with the workbench model shows
+ * run bar with the fault of a script, and the inspector with a waiting script, each in a box of 390 pixels. The product panel with the workbench model shows
  * in a viewport below 768 pixels, where the panel has one column.
  */
 export const Narrow = () => (
@@ -87,6 +89,26 @@ export const Narrow = () => (
           onSetEntityEnabled={keep}
           onSetComponentEnabled={keep}
           fault={{ component: COLOR_COMPONENT, text: FAULT }}
+        />
+      </div>
+    </Specimen>
+    <Specimen label='Inspector, script waits, narrow'>
+      <div className='w-[390px]' data-testid='inspector-waits-narrow'>
+        <EntityInspector
+          entity={{
+            id: SAMPLE_ENTITY,
+            name: 'Counter, Color',
+            enabled: true,
+            components: [
+              { id: COLOR_COMPONENT, definition: colorType, enabled: true, values: { [COLOR_FIELD]: '#1d4ed8' } },
+            ],
+          }}
+          options={[]}
+          onChange={keep}
+          onClear={keep}
+          onSetEntityEnabled={keep}
+          onSetComponentEnabled={keep}
+          waits={{ [COLOR_COMPONENT]: WAIT }}
         />
       </div>
     </Specimen>
