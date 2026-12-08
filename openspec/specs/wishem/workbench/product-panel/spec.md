@@ -8,12 +8,12 @@ Defines the product panel: the tool of the workbench page that lists the entitie
 
 ### Requirement: The page shows the product panel when a product is mounted
 
-When the joined state of the link has the part `product`, the page SHALL show the product panel in the space below the pictures of the views. With no part `product`, the page SHALL NOT show it. The product panel SHALL read the parts `product` and `store` only, and SHALL NOT read the parts `constructs`, `bytes`, and `product-bytes`. It SHALL read `store` only for the model `Workbench` of the select `Model` and for the options of a `component` field of the workbench.
+When the joined state of the link has the part `product`, the page SHALL show the product panel in the space below the pictures of the views. With no part `product`, the page SHALL NOT show it. The product panel SHALL read the parts `product` and `store` only, and SHALL NOT read the parts `constructs`, `bytes`, and `product-bytes`. It SHALL read `store` only for the model `Workbench (tools)` of the select `Model` and for the options of a `component` field of the workbench.
 
 #### Scenario: A workbench with the sample product
 
 - **WHEN** the workbench runs with the sample product mounted, and a web browser opens the page
-- **THEN** the page shows the app bar, and below it the product panel with the select `Model` at `Product`, one entity in the list, and the assets section with `No assets yet.`
+- **THEN** the page shows the app bar, and below it the product panel with the select `Model` at `Game`, one entity in the list, and the assets section with `No assets yet.`
 
 #### Scenario: A workbench with no product
 
@@ -387,44 +387,44 @@ While the part `update` of the stage link of `play` holds a fault, the item of t
 
 ### Requirement: The model of the panel and its store
 
-The model of the panel SHALL be the part `product` when the select `Model` is `Product`, and the part `store` when the select is `Workbench`. The store of the panel SHALL be `product` with `Product`, and `store` with `Workbench`. The model folder of the panel SHALL be the product folder with `Product`, and the model folder of the workbench with `Workbench`. In each requirement of the product panel, `<store>/<operation>` SHALL be the input of that operation to the store of the panel.
+The model of the panel SHALL be the part `product` when the select `Model` is `Game`, and the part `store` when the select is `Workbench (tools)`. The store of the panel SHALL be `product` with `Game`, and `store` with `Workbench (tools)`. The model folder of the panel SHALL be the product folder with `Game`, and the model folder of the workbench with `Workbench (tools)`. In each requirement of the product panel, `<store>/<operation>` SHALL be the input of that operation to the store of the panel.
 
 #### Scenario: A clear in the workbench model
 
-- **WHEN** the select `Model` is `Workbench`, and the designer presses the button `Clear target` of the `Generator` entity
+- **WHEN** the select `Model` is `Workbench (tools)`, and the designer presses the button `Clear target` of the `Generator` entity
 - **THEN** the page sends one `store/clear-field` input, and no `product/clear-field` input
 
 #### Scenario: A clear in the product model
 
-- **WHEN** the select `Model` is `Product`, and the designer presses the button `Clear count` of the sample entity
+- **WHEN** the select `Model` is `Game`, and the designer presses the button `Clear count` of the sample entity
 - **THEN** the page sends one `product/clear-field` input, and no `store/clear-field` input
 
 ### Requirement: The select Model selects the model of the panel
 
-The product panel SHALL show the select `Model` above the entity list, with the options `Product` and `Workbench`. The first value SHALL be `Product`. With `Product`, the list, the inspector, and the assets section SHALL show the part `product`. With `Workbench`, they SHALL show the part `store`. A change of the select SHALL clear the selection of the entity.
+The product panel SHALL show the select `Model` above the entity list, with the options `Game` and `Workbench (tools)`. The first value SHALL be `Game`, also after a reload of the page. With `Game`, the list, the inspector, and the assets section SHALL show the part `product`. With `Workbench (tools)`, they SHALL show the part `store`, and the panel SHALL show at its top a callout of the variant `warning` with the text `These are the entities of the workbench itself. A change here changes the tool and not the game.` With `Game`, the panel SHALL NOT show the callout. With no part `product`, the page SHALL show no select, and SHALL show the callout above the zero state. A change of the select SHALL clear the selection of the entity.
 
 #### Scenario: The workbench model
 
-- **WHEN** the designer selects `Workbench` in the select `Model`
+- **WHEN** the designer selects `Workbench (tools)` in the select `Model`
 - **THEN** the list shows each entity of the part `store`, and the inspector shows the zero state
 
 #### Scenario: Back to the product
 
-- **WHEN** an entity of the workbench is selected, and the designer selects `Product`
+- **WHEN** an entity of the workbench is selected, and the designer selects `Game`
 - **THEN** the list shows the entities of the part `product`, and no entity is selected
 
 #### Scenario: The assets of the workbench model
 
-- **WHEN** the workbench model has no asset, the product has one asset, and the designer selects `Workbench`
-- **THEN** the assets section shows `No assets yet.`, and after a change back to `Product` it shows the asset of the product
+- **WHEN** the workbench model has no asset, the product has one asset, and the designer selects `Workbench (tools)`
+- **THEN** the assets section shows `No assets yet.`, and after a change back to `Game` it shows the asset of the product
 
 ### Requirement: A change of the workbench model goes to the store store
 
-With the model `Workbench`, each change of the panel, other than an import of a file, SHALL send the input of the same operation to the store `store`: `store/set-field`, `store/clear-field`, `store/add-reference`, `store/remove-reference`, `store/set-entity-enabled`, or `store/set-component-enabled`. The hub SHALL record the input with the source of the input subsystem of the page, and a rewind of the workbench construct to the sequence number before it SHALL restore the value.
+With the model `Workbench (tools)`, each change of the panel, other than an import of a file, SHALL send the input of the same operation to the store `store`: `store/set-field`, `store/clear-field`, `store/add-reference`, `store/remove-reference`, `store/set-entity-enabled`, or `store/set-component-enabled`. The hub SHALL record the input with the source of the input subsystem of the page, and a rewind of the workbench construct to the sequence number before it SHALL restore the value.
 
 #### Scenario: A commit in the workbench model
 
-- **WHEN** the model is `Workbench`, and the designer commits a new value in a row
+- **WHEN** the model is `Workbench (tools)`, and the designer commits a new value in a row
 - **THEN** the page sends one `store/set-field` input, and no `product/set-field` input
 
 #### Scenario: An undo of a change of the workbench model
@@ -496,7 +496,7 @@ When the panel shows the workbench model, and the hub refuses a change of the pa
 
 #### Scenario: A change of the prompt
 
-- **WHEN** the select `Model` is at `Workbench`, the target of `target` of the `Generator` component is gone, and the designer commits `c` in the row `prompt`
+- **WHEN** the select `Model` is at `Workbench (tools)`, the target of `target` of the `Generator` component is gone, and the designer commits `c` in the row `prompt`
 - **THEN** the row `prompt` shows the line `The script Generator cannot write through the reference "target" of the component c_4d5e6f7a-8b9c-4d0e-9f1a-3b4c5d6e7f8a: no component has the ID c_8e9f0a1b-2c3d-4e4f-8a5b-6c7d8e9f0a1b.`, and the row `target` shows its reason line
 
 #### Scenario: The next change
@@ -602,7 +602,7 @@ The product panel SHALL show an assets section below the entity list. The sectio
 
 #### Scenario: The assets of the workbench with their images
 
-- **WHEN** the workbench model has two assets with an `Image` component, a client of the link sends `store/add-asset` for a third one, and the designer selects `Workbench`
+- **WHEN** the workbench model has two assets with an `Image` component, a client of the link sends `store/add-asset` for a third one, and the designer selects `Workbench (tools)`
 - **THEN** the section shows three items with a thumbnail each, in the order of the part `store`, with no reload
 
 #### Scenario: A candidate of two items
@@ -655,7 +655,7 @@ In the legend of each group of the inspector, the label of the component type SH
 
 #### Scenario: The workbench model
 
-- **WHEN** the select `Model` is `Workbench`, and the designer presses the label of a component type of the workbench in the inspector
+- **WHEN** the select `Model` is `Workbench (tools)`, and the designer presses the label of a component type of the workbench in the inspector
 - **THEN** the component type panel shows that type of the workbench
 
 ### Requirement: A list of assets has the list control of assets
@@ -688,7 +688,7 @@ The button `Add` of the list control of assets SHALL send one `<store>/add-refer
 
 #### Scenario: A candidate is added in the workbench model
 
-- **WHEN** the select `Model` is `Workbench`, and the designer selects `third` in the row `outputs` and activates `Add`
+- **WHEN** the select `Model` is `Workbench (tools)`, and the designer selects `third` in the row `outputs` and activates `Add`
 - **THEN** the hub applies one `store/add-reference` input with the ID of `third`, its source is `page-<hex>-input`, the row shows three items with `third` last, and the `state.json` of the model folder of the workbench holds the three IDs in that order
 
 #### Scenario: An add that the store refuses
@@ -814,7 +814,7 @@ When the model of the panel holds more than `LIST_LIMIT` (8) assets, the assets 
 
 #### Scenario: Twenty-three assets
 
-- **WHEN** the workbench model holds 23 assets, and the designer selects `Workbench`
+- **WHEN** the workbench model holds 23 assets, and the designer selects `Workbench (tools)`
 - **THEN** the section shows the assets 16 to 23, the header number `23`, the text `8 of 23 shown`, and the button `Show all 23`
 
 #### Scenario: Eight assets
@@ -857,7 +857,7 @@ The assets section SHALL keep the state "all shown" or "last 8 shown" while the 
 
 #### Scenario: A change of the select Model
 
-- **WHEN** the section shows all 23 assets of the workbench model, and the designer selects `Product` and then `Workbench` again
+- **WHEN** the section shows all 23 assets of the workbench model, and the designer selects `Game` and then `Workbench (tools)` again
 - **THEN** the section shows the last 8 assets and `Show all 23`
 
 ### Requirement: The focus when the button of the assets section goes away
@@ -871,7 +871,7 @@ When the button of the long list of the assets section goes away while it has th
 
 ### Requirement: The inspector shows a waiting script on its component
 
-While `waiting` of the part `update` of the stage link of `play` holds an item, and the select `Model` is `Product`, each group of a component of the type of that item SHALL show a callout of the variant `warning` with the title `Script waits` and the text of the wait. The callout SHALL come after the checkbox `Enabled` of the group, and after the callout `Script error` when the group has both. With no stage link, no group SHALL show it.
+While `waiting` of the part `update` of the stage link of `play` holds an item, and the select `Model` is `Game`, each group of a component of the type of that item SHALL show a callout of the variant `warning` with the title `Script waits` and the text of the wait. The callout SHALL come after the checkbox `Enabled` of the group, and after the callout `Script error` when the group has both. With no stage link, no group SHALL show it.
 
 #### Scenario: The text of the wait
 
@@ -890,7 +890,7 @@ While `waiting` of the part `update` of the stage link of `play` holds an item, 
 
 ### Requirement: The list marks the entity of a waiting script
 
-While `waiting` of the part `update` of the stage link of `play` holds an item, and the select `Model` is `Product`, the item of each entity with a component of the type of that item SHALL show the badge `Script waits` of the variant `warning`, after the name and after the badge `Script error` when the entity has both. The accessible name of the item SHALL hold the text of the badge.
+While `waiting` of the part `update` of the stage link of `play` holds an item, and the select `Model` is `Game`, the item of each entity with a component of the type of that item SHALL show the badge `Script waits` of the variant `warning`, after the name and after the badge `Script error` when the entity has both. The accessible name of the item SHALL hold the text of the badge.
 
 #### Scenario: The sample entity
 
@@ -899,5 +899,5 @@ While `waiting` of the part `update` of the stage link of `play` holds an item, 
 
 #### Scenario: The workbench model
 
-- **WHEN** the script `Color` waits, and the select `Model` is `Workbench`
+- **WHEN** the script `Color` waits, and the select `Model` is `Workbench (tools)`
 - **THEN** no item shows the badge `Script waits`
