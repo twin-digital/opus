@@ -18,11 +18,17 @@ export class WishSessionError extends Error {
 }
 
 export interface WishSession {
-  /** For example `wish-3b9f1d2e-6a4c-4e7b-8d05-2f1a9c6e4b73`. The source of each change of the session. */
+  /**
+   * For example `wish-3b9f1d2e-6a4c-4e7b-8d05-2f1a9c6e4b73`. The source of each change of the session.
+   */
   readonly wish: string
-  /** For example `http://127.0.0.1:40123/mcp`. */
+  /**
+   * For example `http://127.0.0.1:40123/mcp`.
+   */
   readonly url: string
-  /** The bearer token. Give it only to the client of this wish. */
+  /**
+   * The bearer token. Give it only to the client of this wish.
+   */
   readonly token: string
   /**
    * The answer of the agent. `undefined` when the agent made no reply, when the wish made a change after the reply,
@@ -34,11 +40,15 @@ export interface WishSession {
    * sidecar of the type. Sends one input at most. Fails when the type is not in the model, or the write is refused.
    */
   storeWish(place: Extract<WishPlace, { kind: 'component-type' }>, text: string): Promise<StoreWishResult>
-  /** Gives the same promise on each call. */
+  /**
+   * Gives the same promise on each call.
+   */
   close(): Promise<void>
 }
 
-/** The state of an open session inside the tool server. */
+/**
+ * The state of an open session inside the tool server.
+ */
 export interface OpenSession {
   readonly wish: string
   readonly port: Port
@@ -61,9 +71,13 @@ const digest = (token: string): Buffer => createHash('sha256').update(token).dig
 
 export interface SessionRegistry {
   open(wish: string): WishSession
-  /** The open session of a token, compared by SHA-256 digest in constant time. */
+  /**
+   * The open session of a token, compared by SHA-256 digest in constant time.
+   */
   find(token: string): OpenSession | undefined
-  /** The open session of a wish ID. */
+  /**
+   * The open session of a wish ID.
+   */
   get(wish: string): OpenSession | undefined
   closeAll(): Promise<void>
 }

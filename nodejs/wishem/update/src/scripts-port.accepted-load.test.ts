@@ -19,7 +19,9 @@ const model: Model = {
   entities: [{ id: E1, enabled: true, components: [{ id: C1, type: THING, enabled: true, fields: { [COUNT]: 0 } }] }],
 }
 
-/** Ends the turn, so that each settled promise of the turn has run. */
+/**
+ * Ends the turn, so that each settled promise of the turn has run.
+ */
 const nextTurn = () =>
   new Promise<void>((resolve) => {
     setTimeout(resolve, 0)
@@ -98,7 +100,9 @@ const snapshot = ({ hub, log }: World) => {
   }
 }
 
-/** Runs the steps in one turn and in own turns. The steps end the turn between two inputs when `own` is true. */
+/**
+ * Runs the steps in one turn and in own turns. The steps end the turn between two inputs when `own` is true.
+ */
 const compare = async (steps: (world: World, own: boolean) => Promise<void>) => {
   const run = async (own: boolean) => {
     const world = build()
@@ -325,7 +329,9 @@ const C_GEN = 'c_11111111-1111-4111-8111-111111111111'
 const C_SPR = 'c_22222222-2222-4222-8222-222222222222'
 const E_SPR = 'e_22222222-2222-4222-8222-222222222222'
 
-/** Gives a hub whose reload of the version 2 is refused: the target of the reference is removed. */
+/**
+ * Gives a hub whose reload of the version 2 is refused: the target of the reference is removed.
+ */
 const refusedWorld = async () => {
   const workbench: Model = {
     assets: [],

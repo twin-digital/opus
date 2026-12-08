@@ -33,7 +33,9 @@ const setOf = (label: string, ...scripts: LoadedScript[]): ScriptSet => ({
   digest: label,
 })
 
-/** Version 1 faults at the first tick. Version 2 renames the prop `color` to `tint` and logs `changed`. */
+/**
+ * Version 1 faults at the first tick. Version 2 renames the prop `color` to `tint` and logs `changed`.
+ */
 const libraryOf = (seen: string[]) => {
   const bad = script('color', {
     'time/advance': () => {

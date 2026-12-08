@@ -19,7 +19,9 @@ const toField = (field: NewFieldArgs): FieldDefinition => ({
   ...(field.requires === undefined ? {} : { requires: field.requires }),
 })
 
-/** One line for each sidecar of the target that `describe` names. The input is already accepted. */
+/**
+ * One line for each sidecar of the target that `describe` names. The input is already accepted.
+ */
 const sidecarWarnings = (
   context: ToolContext,
   target: Target,

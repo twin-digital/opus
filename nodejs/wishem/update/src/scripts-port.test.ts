@@ -25,7 +25,9 @@ const model: Model = {
   ],
 }
 
-/** Lets the queued inputs of the ports run. */
+/**
+ * Lets the queued inputs of the ports run.
+ */
 const flush = async () => {
   for (let i = 0; i < 10; i++) {
     await new Promise<void>((resolve) => {
@@ -284,7 +286,9 @@ const setOf = (label: string, handlers: LoadedScript['handlers']): ScriptSet => 
   digest: label,
 })
 
-/** A hub with no part `time`. */
+/**
+ * A hub with no part `time`.
+ */
 const buildPlain = (first: ScriptSet) => {
   const library = createScriptLibrary(first)
   const hub = createHub({
@@ -411,7 +415,9 @@ describe('reloaded', () => {
     digest: label,
   })
 
-  /** A hub whose update subsystem has the sets d1 to d3, and a port with the library or without it. */
+  /**
+   * A hub whose update subsystem has the sets d1 to d3, and a port with the library or without it.
+   */
   const open = (withLibrary: boolean) => {
     const library = createScriptLibrary(setOf('d1'))
     library.add(setOf('d2'))

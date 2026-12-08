@@ -60,15 +60,23 @@ export const codeVersions = (record: HubRecord, part: string): readonly CodePart
 }
 
 export interface RecordedLibraryOptions {
-  /** The record to replay. */
+  /**
+   * The record to replay.
+   */
   readonly record: HubRecord
-  /** The record of the workbench that holds the code. Default: `record`. */
+  /**
+   * The record of the workbench that holds the code. Default: `record`.
+   */
   readonly code?: HubRecord
-  /** For example `product-code`. */
+  /**
+   * For example `product-code`.
+   */
   readonly part: string
 }
 
-/** The version and the digest of each version that the record needs, by version. */
+/**
+ * The version and the digest of each version that the record needs, by version.
+ */
 const wantedVersions = (record: HubRecord): Map<number, string> => {
   const wanted = new Map<number, string>()
   const add = (value: unknown) => {
@@ -87,7 +95,9 @@ const wantedVersions = (record: HubRecord): Map<number, string> => {
   return wanted
 }
 
-/** Loads the scripts of a code part from a new temporary folder. Gives `undefined` when the load fails or the digest differs. */
+/**
+ * Loads the scripts of a code part from a new temporary folder. Gives `undefined` when the load fails or the digest differs.
+ */
 const loadPart = async (code: CodePart, digest: string): Promise<ScriptSet | undefined> => {
   const folder = await mkdtemp(join(tmpdir(), 'wishem-recorded-'))
   try {

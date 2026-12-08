@@ -14,7 +14,9 @@ const EXIT_LIMIT_MS = 20000
 const stageFitFolders = () =>
   readdirSync(join(scripts, '..')).filter((name) => /^\.e2e-stage-fit-(?:[a-z-]+-)?[A-Za-z0-9]{6}$/.test(name))
 
-/** Rejects when the promise does not settle within the limit. */
+/**
+ * Rejects when the promise does not settle within the limit.
+ */
 const within = <T>(promise: Promise<T>, ms: number, what: () => string) =>
   new Promise<T>((resolve, reject) => {
     const timer = setTimeout(() => {

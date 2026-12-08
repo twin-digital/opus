@@ -66,7 +66,9 @@ const stop = async (product: RunningProduct) => {
   expect(await product.exit).toBe(0)
 }
 
-/** Replaces a file through a temporary file. */
+/**
+ * Replaces a file through a temporary file.
+ */
 const replace = async (file: string, data: Uint8Array) => {
   const temporary = join(file, '..', '.replace.tmp')
   await writeFile(temporary, data)
@@ -167,7 +169,9 @@ describe('run.mjs serves the bytes of its build', () => {
   })
 })
 
-/** Waits for a promise of the test, with its own limit. */
+/**
+ * Waits for a promise of the test, with its own limit.
+ */
 const waitFor = async (promise: Promise<void>, label: string) => {
   let timer: NodeJS.Timeout | undefined
   try {

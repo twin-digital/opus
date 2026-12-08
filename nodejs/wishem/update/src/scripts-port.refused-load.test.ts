@@ -58,7 +58,9 @@ const build = () => {
 const update = (hub: Hub) => hub.read()[UPDATE_ID] as UpdatePart
 const ticks = (hub: Hub) => (hub.read()[TIME_ID] as TimePart).ticks
 
-/** Applies the version 2, and then one more tick. Gives the sequence number before the load. */
+/**
+ * Applies the version 2, and then one more tick. Gives the sequence number before the load.
+ */
 const loadVersion2 = async ({ hub, controls, port }: ReturnType<typeof build>) => {
   await controls.submit(timeInputs.advance(10))
   const before = hub.seq

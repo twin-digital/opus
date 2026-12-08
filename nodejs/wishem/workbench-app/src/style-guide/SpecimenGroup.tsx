@@ -2,12 +2,16 @@ import type { ReactNode } from 'react'
 import { useSectionTheme } from './Section.js'
 
 export interface SpecimenGroupProps {
-  /** Names the group, for example "forms". The element gets the test id `components-<group>-<theme>`. */
+  /**
+   * Names the group, for example "forms". The element gets the test id `components-<group>-<theme>`.
+   */
   group: string
   children: ReactNode
 }
 
-/** A group of specimens with its own test id, so that a screenshot and an axe check cover the group only. */
+/**
+ * A group of specimens with its own test id, so that a screenshot and an axe check cover the group only.
+ */
 export const SpecimenGroup = ({ group, children }: SpecimenGroupProps) => {
   const theme = useSectionTheme()
   return (

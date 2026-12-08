@@ -420,7 +420,9 @@ describe('the inputs of the assets in a hub', () => {
     assets: [asset(RING, CRING, H1), asset(GEM, CGEM, H1)],
   }
 
-  /** A checkpoint interval that is larger than the number of inputs. The tests rewind to seq 1, which is not a checkpoint. */
+  /**
+   * A checkpoint interval that is larger than the number of inputs. The tests rewind to seq 1, which is not a checkpoint.
+   */
   const startAssets = () => {
     const hub = createHub({
       subsystems: [createStore({ model: assetModel })],
@@ -432,7 +434,9 @@ describe('the inputs of the assets in a hub', () => {
     return { hub, form }
   }
   const partOf = (hub: { read: () => Record<string, unknown> }) => hub.read().store as Model
-  /** One input before the tested input, so that the rewind target (seq 1) is not a checkpoint. */
+  /**
+   * One input before the tested input, so that the rewind target (seq 1) is not a checkpoint.
+   */
   const fill = (form: ReturnType<typeof startAssets>['form']) =>
     form.submit(storeInputs().setField({ component: CGEM, field: BYTES, value: H2 }))
 
@@ -707,7 +711,9 @@ describe('the inputs of the component types, fields, and components in a hub', (
       ],
     }
 
-    /** The checkpoint interval is larger than the number of inputs, so the target of a rewind is not a checkpoint. */
+    /**
+     * The checkpoint interval is larger than the number of inputs, so the target of a rewind is not a checkpoint.
+     */
     const startAsset = async () => {
       const hub = createHub({
         subsystems: [createStore({ model: withAsset })],
@@ -807,7 +813,9 @@ describe('a store with component references in a hub', () => {
     ],
   }
 
-  /** A checkpoint interval that is larger than the number of inputs, so that no target of a rewind is a checkpoint. */
+  /**
+   * A checkpoint interval that is larger than the number of inputs, so that no target of a rewind is a checkpoint.
+   */
   const startRefs = () => {
     const hub = createHub({
       subsystems: [createStore({ model: refModel })],
@@ -870,7 +878,9 @@ describe('a store with a byte index in a hub', () => {
     ],
   }
 
-  /** The checkpoint interval is larger than the number of inputs, so no rewind target is a checkpoint. */
+  /**
+   * The checkpoint interval is larger than the number of inputs, so no rewind target is a checkpoint.
+   */
   const startBytes = (record?: HubRecord) => {
     const hub = createHub({
       subsystems: [

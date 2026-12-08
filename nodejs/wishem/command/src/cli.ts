@@ -60,7 +60,9 @@ const BUILD_OPTIONS: readonly string[] = [
   'replace',
 ]
 
-/** Exits with a usage error for the first option that the subcommand does not accept. */
+/**
+ * Exits with a usage error for the first option that the subcommand does not accept.
+ */
 const checkOptions = (command: 'start' | 'build', values: object): void => {
   const accepted = command === 'start' ? START_OPTIONS : BUILD_OPTIONS
   const foreign = Object.keys(values).find((name) => !accepted.includes(name))

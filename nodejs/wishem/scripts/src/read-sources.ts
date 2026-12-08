@@ -82,13 +82,19 @@ const failedPackage = (folder: string, error: unknown): string | undefined => {
 
 let loadCounter = 0
 
-/** Takes the next number of the load counter of the process. */
+/**
+ * Takes the next number of the load counter of the process.
+ */
 export const nextLoadToken = (): number => ++loadCounter
 
 export interface ReadScriptSourcesOptions {
-  /** The query `load` of the import URLs. Default: the next number of the load counter of the process. */
+  /**
+   * The query `load` of the import URLs. Default: the next number of the load counter of the process.
+   */
   token?: number
-  /** Gets the content of each file of the folder that the call reads as a sidecar or loads as a module. */
+  /**
+   * Gets the content of each file of the folder that the call reads as a sidecar or loads as a module.
+   */
   onRead?: (file: string, content: string | Uint8Array) => void
 }
 

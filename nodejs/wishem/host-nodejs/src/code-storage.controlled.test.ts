@@ -35,7 +35,9 @@ describe('code storage jobs (mocked watch, fake timers)', () => {
     return rig
   }
 
-  /** Fires the watch of a file and the quiet timer, and waits for the job that follows. */
+  /**
+   * Fires the watch of a file and the quiet timer, and waits for the job that follows.
+   */
   const settle = async (folder: string, name: string | null = null, check?: () => boolean) => {
     const before = rig.syncs.length
     mock.fire(folder, name)
@@ -47,7 +49,9 @@ describe('code storage jobs (mocked watch, fake timers)', () => {
     }
   }
 
-  /** Runs an action, waits for the job that follows, and then lets the quiet time pass. */
+  /**
+   * Runs an action, waits for the job that follows, and then lets the quiet time pass.
+   */
   const afterJob = async (action: () => Promise<unknown>) => {
     const count = rig.syncs.length
     await action()
@@ -348,7 +352,9 @@ describe('code storage jobs (mocked watch, fake timers)', () => {
     expect(rig.lines.slice(lines).filter((line) => line.includes('A.ts'))).toEqual([])
   })
 
-  /** A save of a person with a new file, as an editor does. */
+  /**
+   * A save of a person with a new file, as an editor does.
+   */
   const saveByRename = (file: string, text: string) => {
     fs.writeFileSync(`${file}.save`, text)
     fs.renameSync(`${file}.save`, file)
@@ -356,14 +362,18 @@ describe('code storage jobs (mocked watch, fake timers)', () => {
 
   describe('each result of step 6', () => {
     const enametoolong = () => Object.assign(new Error('ENAMETOOLONG: name too long, link'), { code: 'ENAMETOOLONG' })
-    /** Fires one more watch event and waits for its sync, so a job that a wrong code started is in the counts. */
+    /**
+     * Fires one more watch event and waits for its sync, so a job that a wrong code started is in the counts.
+     */
     const barrier = async () => {
       await vi.advanceTimersByTimeAsync(5000)
       await settle(rig.scripts, 'Z.ts')
     }
     const eacces = () => Object.assign(new Error('EACCES: permission denied, rename'), { code: 'EACCES' })
 
-    /** Fails the rename of a temporary file to `A.ts` the first `times` calls. */
+    /**
+     * Fails the rename of a temporary file to `A.ts` the first `times` calls.
+     */
     const failPlace = (times: number) => {
       const actual = fs.renameSync.bind(fs)
       const state = { left: times, calls: 0 }
@@ -548,7 +558,9 @@ describe('code storage jobs (mocked watch, fake timers)', () => {
   })
 
   describe('a mock of fs with no case', () => {
-    /** The folder has one name for names that differ only in case. */
+    /**
+     * The folder has one name for names that differ only in case.
+     */
     const plain = (file: fs.PathLike) => path.basename(String(file)).replace(/\.[0-9a-f]{8}\./, '.')
     const noCase = (log: string[], failLink: () => boolean) => {
       const link = fs.linkSync.bind(fs)

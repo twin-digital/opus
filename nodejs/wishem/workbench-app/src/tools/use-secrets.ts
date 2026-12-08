@@ -6,9 +6,13 @@ export type SecretOutcome = { ok: true } | { ok: false; error: string }
 
 interface SecretsState {
   status: SecretsStatus
-  /** The path of the store file. */
+  /**
+   * The path of the store file.
+   */
   file: string | undefined
-  /** The names of the stored secrets. Never a value. */
+  /**
+   * The names of the stored secrets. Never a value.
+   */
   names: readonly string[]
   error: string | undefined
 }
@@ -54,7 +58,9 @@ const bodyOf = async (response: Response): Promise<Record<string, unknown>> => {
 
 const errorOf = (body: Record<string, unknown>): string => (typeof body.error === 'string' ? body.error : UNREACHABLE)
 
-/** Reads the names. A late answer of an older read is dropped. */
+/**
+ * Reads the names. A late answer of an older read is dropped.
+ */
 const read = async (): Promise<void> => {
   const mine = ++sequence
   try {
@@ -76,7 +82,9 @@ const read = async (): Promise<void> => {
   }
 }
 
-/** Sends one change. It keeps no value after the request. */
+/**
+ * Sends one change. It keeps no value after the request.
+ */
 const change = async (name: string, init: RequestInit): Promise<SecretOutcome> => {
   try {
     const response = await fetch(`${ROUTE}/${encodeURIComponent(name)}`, init)

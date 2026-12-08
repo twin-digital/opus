@@ -43,7 +43,9 @@ const untilGone = async (pid: number, ms = 4000): Promise<void> => {
   }
 }
 
-/** The text of a script file whose handler of `time/advance` runs `body`. */
+/**
+ * The text of a script file whose handler of `time/advance` runs `body`.
+ */
 // Each wait on the child process ends in less than 1 s; the test timeout is 5000 ms.
 const WAIT_LIMIT_MS = 4000
 
@@ -65,7 +67,9 @@ describe('the faults of a product construct process', () => {
   const pids: number[] = []
   let folder = ''
 
-  /** Writes the script `Counter` of the type Counter into a folder of its own. `code` is the text of `Counter.ts`. */
+  /**
+   * Writes the script `Counter` of the type Counter into a folder of its own. `code` is the text of `Counter.ts`.
+   */
   const writeScripts = async (name: string, code: string) => {
     const scripts = join(folder, name)
     await mkdir(scripts, { recursive: true })

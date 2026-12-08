@@ -25,7 +25,9 @@ const viewsPlugin = (views: string): Plugin => {
   return found
 }
 
-/** Calls a hook of a plugin, which is a function or an object with a handler. */
+/**
+ * Calls a hook of a plugin, which is a function or an object with a handler.
+ */
 const call = async (hook: unknown, ...args: unknown[]): Promise<unknown> => {
   const handler = typeof hook === 'function' ? hook : (hook as { handler: unknown }).handler
   return await (handler as (...a: unknown[]) => unknown).apply({}, args)
@@ -165,7 +167,9 @@ describe('pageConfig with the guard of the views', () => {
     return Promise.all(entries.map((entry) => readFile(join(entry.parentPath, entry.name), 'utf8')))
   }
 
-  /** A project whose view `A` imports the product package `leak`, which imports a file outside the project as text. */
+  /**
+   * A project whose view `A` imports the product package `leak`, which imports a file outside the project as text.
+   */
   const leakingProject = async () => {
     const project = join(root, 'project')
     const outside = join(root, 'outside')

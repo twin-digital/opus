@@ -7,26 +7,38 @@ import type { ScriptsPort } from '@thrashplay/wishem-update'
 const DEFAULT_WARN_EVERY = 500
 
 export interface ScriptsScan {
-  /** The new version, when the scan sent `update/reload`. */
+  /**
+   * The new version, when the scan sent `update/reload`.
+   */
   version?: number
   changed: readonly string[]
-  /** The message, when the scan sent `update/reload-failed`. */
+  /**
+   * The message, when the scan sent `update/reload-failed`.
+   */
   error?: string
-  /** The submit of the input of the scan. Not set when the scan sent no input. */
+  /**
+   * The submit of the input of the scan. Not set when the scan sent no input.
+   */
   submitted?: Promise<unknown>
 }
 
 export interface WatchProductScriptsOptions {
-  /** Gets each line of a reload. Default: `console.log` and `console.error`. */
+  /**
+   * Gets each line of a reload. Default: `console.log` and `console.error`.
+   */
   onLine?: (line: string) => void
   /**
    * For tests: called when the compare of a scan ends, before the submit of the scan is applied
    * (the start of the watch makes the first scan). The known event of the watch.
    */
   onScan?: (scan: ScriptsScan) => void
-  /** The quiet time of the watch in milliseconds. Default: 50. */
+  /**
+   * The quiet time of the watch in milliseconds. Default: 50.
+   */
   quietMs?: number
-  /** Default: 500. The number of imports after which the watch prints the line about the memory. */
+  /**
+   * Default: 500. The number of imports after which the watch prints the line about the memory.
+   */
   warnEvery?: number
 }
 
@@ -56,12 +68,18 @@ export const watchProductScripts = (
     }
   }
 
-  /** The set of the last load that succeeded: the digest of the next compare. */
+  /**
+   * The set of the last load that succeeded: the digest of the next compare.
+   */
   let loaded = current
-  /** The set of the last version that the library holds. */
+  /**
+   * The set of the last version that the library holds.
+   */
   let versioned = current
   let version = 1
-  /** The load of the start counts as one import. */
+  /**
+   * The load of the start counts as one import.
+   */
   let imports = 1
   let failed = false
   let running = false
@@ -125,7 +143,9 @@ export const watchProductScripts = (
     )
   }
 
-  /** One scan at a time. A change during a scan sets the dirty flag (a request count), and one more scan follows. */
+  /**
+   * One scan at a time. A change during a scan sets the dirty flag (a request count), and one more scan follows.
+   */
   const run = async (): Promise<void> => {
     if (running) {
       requests += 1

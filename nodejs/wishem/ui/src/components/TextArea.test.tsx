@@ -4,7 +4,9 @@ import { useRender } from '../test/render.js'
 import { Field } from './Field.js'
 import { TextArea } from './TextArea.js'
 
-/** Types into a text area as a person does, through the native value setter. */
+/**
+ * Types into a text area as a person does, through the native value setter.
+ */
 const type = (area: HTMLTextAreaElement, value: string) => {
   act(() => {
     Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value')?.set?.call(area, value)

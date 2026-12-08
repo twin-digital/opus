@@ -7,21 +7,29 @@ const CLOSE_LIMIT_MS = 7000
 export type CallResult<Reply> =
   | { readonly kind: 'reply'; readonly reply: Reply }
   | { readonly kind: 'timed-out' }
-  /** The bridge is closed or closing. */
+  /**
+   * The bridge is closed or closing.
+   */
   | { readonly kind: 'closed' }
   | { readonly kind: 'ended'; readonly code: number | null; readonly signal: string | null }
 
-/** What the bridge worker sends to the thread that starts the bridge. */
+/**
+ * What the bridge worker sends to the thread that starts the bridge.
+ */
 export type FromWorker =
   | { kind: 'reply'; reply: unknown }
   | { kind: 'message'; message: unknown }
   | { kind: 'ended'; code: number | null; signal: string | null }
 
-/** What the thread that starts the bridge sends to the bridge worker. */
+/**
+ * What the thread that starts the bridge sends to the bridge worker.
+ */
 export type ToWorker =
   { kind: 'call'; id: number; request: unknown } | { kind: 'post'; message: unknown } | { kind: 'close' }
 
-/** The data that the bridge worker gets at its start. */
+/**
+ * The data that the bridge worker gets at its start.
+ */
 export interface WorkerInput {
   port: MessagePort
   flag: Int32Array
@@ -37,11 +45,17 @@ export interface Bridge<Request, Reply> {
    * later call. After `close`, the call gives `closed` at once.
    */
   callSync: (request: Request & { id: number }, limitMs: number) => CallResult<Reply>
-  /** Gets each message of the child that is not the answer of a call. Messages wait in a backlog until a listener exists. */
+  /**
+   * Gets each message of the child that is not the answer of a call. Messages wait in a backlog until a listener exists.
+   */
   onMessage: (listener: (message: Reply) => void) => () => void
-  /** Gets the end of the child, once. The code and the signal are `null` when the worker ends and reports no end. */
+  /**
+   * Gets the end of the child, once. The code and the signal are `null` when the worker ends and reports no end.
+   */
   onEnded: (listener: (ended: { code: number | null; signal: string | null }) => void) => () => void
-  /** Sends a message to the child that is not a call. */
+  /**
+   * Sends a message to the child that is not a call.
+   */
   post: (message: Request) => void
   /**
    * Sends a `close` message to the child, then `SIGKILL` after 5 seconds, then ends the worker thread. The bridge
@@ -56,7 +70,9 @@ export interface BridgeOptions {
   env: NodeJS.ProcessEnv
 }
 
-/** Starts the bridge worker thread, which forks `modulePath` with `execArgv` and `env`, and calls `startReaper` for the child. */
+/**
+ * Starts the bridge worker thread, which forks `modulePath` with `execArgv` and `env`, and calls `startReaper` for the child.
+ */
 export const startBridge = <Request, Reply>(options: BridgeOptions): Bridge<Request, Reply> => {
   const { port1, port2 } = new MessageChannel()
   const flag = new Int32Array(new SharedArrayBuffer(4))
@@ -101,7 +117,9 @@ export const startBridge = <Request, Reply>(options: BridgeOptions): Bridge<Requ
     }
   }
 
-  /** Handles one message of the worker. */
+  /**
+   * Handles one message of the worker.
+   */
   const handle = (message: FromWorker): void => {
     switch (message.kind) {
       case 'reply': {
@@ -121,7 +139,9 @@ export const startBridge = <Request, Reply>(options: BridgeOptions): Bridge<Requ
     }
   }
 
-  /** Handles each message that waits in the port. */
+  /**
+   * Handles each message that waits in the port.
+   */
   const drain = (): void => {
     for (let next = receiveMessageOnPort(port1); next !== undefined; next = receiveMessageOnPort(port1)) {
       handle(next.message as FromWorker)

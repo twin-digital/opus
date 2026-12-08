@@ -4,7 +4,9 @@ const QUERY = '(min-width: 1200px)'
 
 const read = (): boolean => typeof matchMedia === 'function' && matchMedia(QUERY).matches
 
-/** True while the page is at least 1200 px wide. Follows changes of the width. */
+/**
+ * True while the page is at least 1200 px wide. Follows changes of the width.
+ */
 export const useWideLayout = (): boolean => {
   const [wide, setWide] = useState(read)
 

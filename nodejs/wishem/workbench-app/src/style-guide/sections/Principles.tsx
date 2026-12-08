@@ -4,7 +4,9 @@ const Code = ({ children }: { children: string }) => (
   <code className='rounded-sm bg-fg/10 px-1 font-mono text-[0.92em] font-medium'>{children}</code>
 )
 
-/** Layout, density, and tone conventions, as short prose. */
+/**
+ * Layout, density, and tone conventions, as short prose.
+ */
 export const Principles = () => (
   <Section id='principles' title='Principles'>
     <p className='max-w-[70ch] text-ui'>

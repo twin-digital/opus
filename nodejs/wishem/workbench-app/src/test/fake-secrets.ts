@@ -11,14 +11,22 @@ export interface FakeRequest {
 
 export interface FakeSecrets {
   requests: FakeRequest[]
-  /** The values by name. Tests read them. The page never does. */
+  /**
+   * The values by name. Tests read them. The page never does.
+   */
   values: Map<string, string>
-  /** A GET answers 500 with this error. */
+  /**
+   * A GET answers 500 with this error.
+   */
   storeError: string | undefined
-  /** Holds the answer of each request until `release` runs. */
+  /**
+   * Holds the answer of each request until `release` runs.
+   */
   hold: boolean
   release: () => void
-  /** The names that a GET gives. */
+  /**
+   * The names that a GET gives.
+   */
   names: () => string[]
 }
 

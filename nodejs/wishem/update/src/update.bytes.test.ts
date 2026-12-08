@@ -38,7 +38,9 @@ const model = (picture: string | undefined): Model => ({
   ],
 })
 
-/** The script of `Reader`: sets `width` to the width of the image of the `Image` component of its entity. */
+/**
+ * The script of `Reader`: sets `width` to the width of the image of the `Image` component of its entity.
+ */
 const reader = (event: 'start' | 'time/advance'): LoadedScript => ({
   name: 'Reader',
   componentType: READER,

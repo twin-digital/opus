@@ -30,7 +30,9 @@ const compilerOptions = (): ts.CompilerOptions => {
 // A block that starts with this line imports a fixture package. `guide-check.test.ts` checks it.
 const FIXTURE_PACKAGE = '// fixture package\n'
 
-/** Checks each `ts`, `tsx`, and `json` block. Returns one line for each failure. */
+/**
+ * Checks each `ts`, `tsx`, and `json` block. Returns one line for each failure.
+ */
 const checkMarkdown = (files: readonly MarkdownFile[]): string[] => {
   const failures: string[] = []
   const sources = new Map<string, { file: string; block: Block }>()

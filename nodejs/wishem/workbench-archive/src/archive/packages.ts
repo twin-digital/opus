@@ -10,7 +10,9 @@ export interface Manifest {
   [field: string]: unknown
 }
 
-/** A workspace package that the archive holds. */
+/**
+ * A workspace package that the archive holds.
+ */
 export interface ArchivePackage {
   name: string
   folder: string
@@ -22,7 +24,9 @@ export const readManifest = async (folder: string): Promise<Manifest> =>
 
 const isWorkspaceRange = (range: string) => range.startsWith('workspace:')
 
-/** The Wishem packages that the launcher imports. The archive holds their closure. */
+/**
+ * The Wishem packages that the launcher imports. The archive holds their closure.
+ */
 export const LAUNCHER_PACKAGES: readonly string[] = [
   '@thrashplay/wishem-command',
   '@thrashplay/wishem-product-build',
@@ -30,7 +34,9 @@ export const LAUNCHER_PACKAGES: readonly string[] = [
   '@thrashplay/wishem-workbench-app',
 ]
 
-/** The closure of the workspace dependencies of `start`, each of them a dependency of `root`. */
+/**
+ * The closure of the workspace dependencies of `start`, each of them a dependency of `root`.
+ */
 export const collectPackages = async (root: string, start: readonly string[]): Promise<ArchivePackage[]> => {
   const found = new Map<string, ArchivePackage>()
   const add = async (name: string, from: string) => {
@@ -51,7 +57,9 @@ export const collectPackages = async (root: string, start: readonly string[]): P
   return [...found.values()].sort((a, b) => a.name.localeCompare(b.name))
 }
 
-/** A package with an entry point has a `dist/` folder. */
+/**
+ * A package with an entry point has a `dist/` folder.
+ */
 export const needsDist = (manifest: Manifest) => manifest.exports !== undefined || manifest.bin !== undefined
 
 export const checkBuilt = (packages: readonly ArchivePackage[]) => {
@@ -71,7 +79,9 @@ export const TYPE_PACKAGES = {
   names: ['@types/react', '@types/react-dom'],
 } as const
 
-/** The exact version of each third-party package that the packages need, as the checkout resolves it. */
+/**
+ * The exact version of each third-party package that the packages need, as the checkout resolves it.
+ */
 export const resolveDependencies = async (packages: readonly ArchivePackage[]): Promise<Record<string, string>> => {
   const versions = new Map<string, { version: string; owner: string }>()
   const record = (name: string, resolved: string, owner: string) => {

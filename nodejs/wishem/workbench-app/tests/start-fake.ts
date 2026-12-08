@@ -6,10 +6,14 @@ import { join } from 'node:path'
 import { parseArgs } from 'node:util'
 import { OPTION_SPEC, optionsFromValues, runWorkbench } from '../scripts/start.ts'
 
-/** The fake Claude command of the agent package. */
+/**
+ * The fake Claude command of the agent package.
+ */
 export const FAKE_CLAUDE = join(import.meta.dirname, '..', '..', 'agent', 'tests', 'fake-claude.mjs')
 
-/** The value of `claudeCommand` that starts the fake. */
+/**
+ * The value of `claudeCommand` that starts the fake.
+ */
 export const FAKE_COMMAND: readonly string[] = [process.execPath, FAKE_CLAUDE]
 
 /**

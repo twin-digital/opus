@@ -36,7 +36,9 @@ const event = () => {
   return { fire, fired }
 }
 
-/** The name of the event that comes first, or `limit`. */
+/**
+ * The name of the event that comes first, or `limit`.
+ */
 const first = async (events: Record<string, Promise<unknown>>) => {
   let timer: NodeJS.Timeout | undefined
   const limit = new Promise<string>((resolve) => {
@@ -48,7 +50,9 @@ const first = async (events: Record<string, Promise<unknown>>) => {
   })
 }
 
-/** Holds the bundle of the optimizer before its write, until `release`. */
+/**
+ * Holds the bundle of the optimizer before its write, until `release`.
+ */
 const holdBundle = () => {
   const released = event()
   const written = event()
@@ -65,7 +69,9 @@ const holdBundle = () => {
   return { plugin, release: released.fire, written: written.fired }
 }
 
-/** Resolves when a folder listing shows a running optimizer. */
+/**
+ * Resolves when a folder listing shows a running optimizer.
+ */
 const optimizerWait = () => {
   const waiting = event()
   listing.onRunningFolder = waiting.fire

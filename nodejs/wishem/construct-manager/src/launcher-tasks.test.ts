@@ -16,7 +16,9 @@ interface Sent {
   outcome?: { result?: { caught: unknown } }
 }
 
-/** A child with the IPC channel of the test. `until` resolves with the first sent message of the type `t`. */
+/**
+ * A child with the IPC channel of the test. `until` resolves with the first sent message of the type `t`.
+ */
 const fakeChild = () => {
   const child = new EventEmitter() as EventEmitter & { connected: boolean; send: ChildProcess['send'] }
   const sent: Sent[] = []
@@ -78,7 +80,9 @@ describe('the relay of the tasks of a launcher', () => {
     }
   }, 30_000)
 
-  /** Starts the task `put-fails`, which puts one byte string and gives the error text of the put. */
+  /**
+   * Starts the task `put-fails`, which puts one byte string and gives the error text of the put.
+   */
   const start = async (answerMs: number) => {
     const folder = copyTaskScripts()
     folders.push(folder)

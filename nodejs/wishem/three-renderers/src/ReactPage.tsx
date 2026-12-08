@@ -8,23 +8,33 @@ import { statusText } from './status.js'
 import type { LinkStatus } from './status.js'
 
 export interface ReactPageProps {
-  /** For example `ws://127.0.0.1:5175/link`. */
+  /**
+   * For example `ws://127.0.0.1:5175/link`.
+   */
   url: string
   createSocket: (url: string) => WebSocketLike
   views: ViewTable
-  /** Default 500. */
+  /**
+   * Default 500.
+   */
   firstDelayMs?: number
-  /** Default 5000. */
+  /**
+   * Default 5000.
+   */
   maxDelayMs?: number
 }
 
 interface PageState {
   status: LinkStatus
-  /** The port of the latest link. It stays while the link is down. */
+  /**
+   * The port of the latest link. It stays while the link is down.
+   */
   port: Port | undefined
 }
 
-/** Draws the sample construct from one output port of the link, with a status line. The page sends no input. */
+/**
+ * Draws the sample construct from one output port of the link, with a status line. The page sends no input.
+ */
 export const ReactPage = ({ url, createSocket, views, firstDelayMs, maxDelayMs }: ReactPageProps) => {
   const [state, setState] = useState<PageState>({ status: { state: 'connecting' }, port: undefined })
 

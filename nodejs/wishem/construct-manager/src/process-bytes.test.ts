@@ -4,7 +4,9 @@ import { createBytesRequests } from './process-bytes.js'
 const H1 = 'sha256-e10544b438d900eec0fafef3aac64a68857cd189e4ba24d0a84985931bcdd228'
 const H2 = 'sha256-41ac191451363711c1db22216e91eed834d33e80357885581766ab2ffc2007d0'
 
-/** A fake channel that records each message. */
+/**
+ * A fake channel that records each message.
+ */
 const makeChannel = (answerMs = 10000, fail?: Error) => {
   const sent: { t: string; request: number; hash: string }[] = []
   const requests = createBytesRequests({

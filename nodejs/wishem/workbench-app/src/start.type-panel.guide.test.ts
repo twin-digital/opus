@@ -80,7 +80,9 @@ describe('the component type panel with the Claude adapter and the fake command'
     }
   })
 
-  /** Writes the script of the fake and its record file, and sets the variable that names the script. */
+  /**
+   * Writes the script of the fake and its record file, and sets the variable that names the script.
+   */
   const fakeScript = (name: string, script: object) => {
     const file = join(scratch, `${name}.json`)
     const record = join(scratch, `${name}.record.json`)
@@ -103,7 +105,9 @@ describe('the component type panel with the Claude adapter and the fake command'
   const untilEnded = (guide: Guide, driven: Driven, wish: string, status: WishEntry['status']) =>
     guide.until(() => entryOf(driven.workbench, wish)?.status === status, `the status ${status} of ${wish}`, WAIT_MS)
 
-  /** Waits at most `ms` until the check is true. The check runs at the start and at each event of the folder. */
+  /**
+   * Waits at most `ms` until the check is true. The check runs at the start and at each event of the folder.
+   */
   const untilRecord = (record: string, check: () => boolean, what: string, ms = FILE_MS) =>
     new Promise<void>((resolve, reject) => {
       const watcher = watch(dirname(record), () => {
