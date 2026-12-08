@@ -514,6 +514,7 @@ test.describe('components section', only(IN_TEST), () => {
       const labels: Record<string, string> = {
         'inspector-fault-narrow': 'Inspector, script fault, narrow',
         'inspector-waits-narrow': 'Inspector, script waits, narrow',
+        'entity-list-waits-narrow': 'Entity list, script waits, narrow',
         'run-bar-fault-narrow': 'Run bar, script fault, narrow',
         'run-controls-reload-narrow': 'Run controls, failed reload, narrow',
         'run-controls-fault-reload-narrow': 'Run controls, fault after a reload, narrow',

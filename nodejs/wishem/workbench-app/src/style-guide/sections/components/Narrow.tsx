@@ -4,6 +4,7 @@ import { AppBar } from '../../../components/AppBar.js'
 import { AssetList } from '../../../components/AssetList.js'
 import { Button, Callout, Field, Panel, Select, type SelectOption, TextInput } from '@thrashplay/wishem-ui'
 import { EntityInspector } from '../../../components/EntityInspector.js'
+import { EntityList, type EntityListItem } from '../../../components/EntityList.js'
 import { FieldRow } from '../../../components/FieldRow.js'
 import { ImportControls } from '../../../components/ImportControls.js'
 import { ProductPanel } from '../../../components/ProductPanel.js'
@@ -43,11 +44,15 @@ const narrowImages: ImageItem[] = [
 const FAULT = 'The script Color failed at the event time/advance: boom'
 const WAIT =
   'The script Color waits for the field fld_22222222-2222-4222-8222-222222222222 of the prop "phase". The component type Color does not have it. The script runs again when the field comes back or when the script changes.'
+const waitItems: EntityListItem[] = [
+  { id: SAMPLE_ENTITY, name: 'Counter, Color', shortId: 'e_99969ed3', enabled: true, scriptWaits: true },
+]
 
 /**
  * The panel with a form and the callout with a long word, each in a box of 260 pixels, and the inspector and the
- * run bar with the fault of a script, and the inspector with a waiting script, each in a box of 390 pixels. The product panel with the workbench model shows
- * in a viewport below 768 pixels, where the panel has one column.
+ * run bar with the fault of a script, and the inspector and the entity list with a waiting script, each in a box of
+ * 390 pixels. The product panel with the workbench model shows in a viewport below 768 pixels, where the panel has one
+ * column.
  */
 export const Narrow = () => (
   <div className='grid items-start gap-4 min-[900px]:grid-cols-2'>
@@ -110,6 +115,11 @@ export const Narrow = () => (
           onSetComponentEnabled={keep}
           waits={{ [COLOR_COMPONENT]: WAIT }}
         />
+      </div>
+    </Specimen>
+    <Specimen label='Entity list, script waits, narrow'>
+      <div className='w-[390px]' data-testid='entity-list-waits-narrow'>
+        <EntityList items={waitItems} onSelect={noop} />
       </div>
     </Specimen>
     <Specimen label='Run bar, script fault, narrow'>

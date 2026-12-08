@@ -131,9 +131,6 @@ describe('the code in the state: the guide steps 7, 8, and 10', () => {
       'the load of the edit',
     )
     const syncsBefore = started.syncs.length
-    const playReloads = () =>
-      lines.filter((line) => line.startsWith('wishem: construct play: the scripts are loaded again')).length
-    const reloadsBefore = playReloads()
 
     expect(await workbench.input.submit(rewindInput(M))).toMatchObject({ ok: true })
     await until(
@@ -143,7 +140,7 @@ describe('the code in the state: the guide steps 7, 8, and 10', () => {
         !hasRate(workbench.output.read().product) &&
         !(JSON.parse(read(definition)) as { fields: { id: string }[] }).fields.some((field) => field.id === RATE) &&
         !hasRate(play.output.read().store) &&
-        playReloads() > reloadsBefore,
+        loaded(),
       'the definition and the code of the rewind',
     )
     expect(read(countTs)).toBe(firstCount)
