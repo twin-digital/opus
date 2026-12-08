@@ -9,4 +9,5 @@ Ruling: 974-R3 (finding I4 of the plan review of #974) Test guide step 5 adds a 
 
 - Second sublead: merged `origin/main` (3c2b4397e).
 - Task 1: done. Implemented 538fd9895, fixed 2fff0ed54, re-review approved with 2 Minor (T1-M7, T1-M8), given to the Task 2 implementer. Node.js 24: not run: not installed.
-- Next: Task 2, then Task 3.
+- Task 2: done. Implemented a98a74308 (and 8a56a6630 for T1-M7, T1-M8), fixed 0c3fc7ffa, re-review approved.
+- Next: Task 3.
