@@ -519,3 +519,85 @@ describe('workbench page with project views', () => {
     expect(reload).toHaveBeenCalledOnce()
   })
 })
+
+describe('workbench page with a product view that throws', () => {
+  beforeEach(() => {
+    vi.resetModules()
+    FakeWebSocket.instances = []
+    vi.stubGlobal('WebSocket', FakeWebSocket)
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(() => Promise.resolve(new Response('', { status: 404 }))),
+    )
+    ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = false
+    document.body.innerHTML = '<div id="root"></div>'
+  })
+
+  afterEach(() => {
+    vi.unstubAllGlobals()
+    vi.doUnmock('./tools/product-views.js')
+    vi.doUnmock('./hot.js')
+    vi.restoreAllMocks()
+  })
+
+  it('shows the error box on the stage, keeps the page, and loads again when the file changes', async () => {
+    let listener: ((paths: readonly string[]) => void) | undefined
+    vi.doMock('./hot.js', () => ({
+      onAfterUpdate: (next: (paths: readonly string[]) => void) => {
+        listener = next
+      },
+    }))
+    const reload = vi.fn()
+    vi.stubGlobal('location', {
+      host: window.location.host,
+      hostname: window.location.hostname,
+      protocol: window.location.protocol,
+      reload,
+    })
+    const error = vi.spyOn(console, 'error').mockImplementation(() => undefined)
+    const broken = () => {
+      throw new Error('The note is broken.')
+    }
+    const views = projectTable('Note', CT_NOTE, { text: FLD_NOTE }, broken)
+    vi.doMock('./tools/product-views.js', () => ({ loadProductViews: () => Promise.resolve({ views }) }))
+
+    await import('./main.js')
+    await vi.waitFor(() => {
+      expect(FakeWebSocket.instances).toHaveLength(1)
+    })
+    FakeWebSocket.instances[0]?.emit(
+      'message',
+      JSON.stringify({
+        t: 'welcome',
+        protocol: 2,
+        status: 'running',
+        seq: 0,
+        state: {
+          store: baseModel,
+          constructs: { constructs: { play: { status: 'running', link: 'ws://play', startSeq: 1 } } },
+        },
+      }),
+    )
+    await vi.waitFor(() => {
+      expect(FakeWebSocket.instances).toHaveLength(2)
+    })
+    FakeWebSocket.instances[1]?.welcome(noteModel)
+
+    await vi.waitFor(() => {
+      expect(document.querySelector('[aria-label="Stage"] [role="group"]')?.getAttribute('aria-label')).toBe(
+        'The view Note.tsx cannot be drawn.',
+      )
+    })
+    expect(document.querySelector('header h1')?.textContent).toBe('Wishem.')
+    expect(document.querySelector('[role="toolbar"]')).not.toBeNull()
+    await vi.waitFor(() => {
+      expect(document.querySelector('[role="status"].sr-only')?.textContent).toBe('The view Note.tsx cannot be drawn.')
+    })
+    expect(error).toHaveBeenCalledExactlyOnceWith('wishem: the view Note.tsx failed: The note is broken.')
+
+    listener?.(['/@fs/p/Other.tsx', '/@fs/p/MyNote.tsx'])
+    expect(reload).not.toHaveBeenCalled()
+    listener?.(['/@fs/p/Note.tsx?t=17'])
+    expect(reload).toHaveBeenCalledOnce()
+  })
+})

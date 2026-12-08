@@ -31,6 +31,7 @@ if (root) {
   const notices: string[] = []
   let views = guardViews(builtIn)
   let failed: ReadonlySet<string> = new Set()
+  const thrown = new Set<string>()
   let drawQueued = false
   const page = createRoot(root, {
     onCaughtError: (error, info) => {
@@ -63,9 +64,13 @@ if (root) {
       })
     }
   }
+  const onProductFailure = (file: string) => {
+    thrown.add(file)
+    onFailure(file)
+  }
   draw()
   void loadProductViews().then((loaded) => {
-    productViews = loaded
+    productViews = { ...loaded, views: guardViews(loaded.views, onProductFailure) }
     draw()
   })
   void loadProjectViews().then((project) => {
@@ -74,7 +79,9 @@ if (root) {
     draw()
   })
   onAfterUpdate((paths) => {
-    if (paths.some((path) => failed.has(withoutQuery(path)))) {
+    // React Fast Refresh does not retry a view that threw before the first hot update of the page.
+    const changed = paths.map(withoutQuery)
+    if (changed.some((path) => failed.has(path) || thrown.has(path.slice(path.lastIndexOf('/') + 1)))) {
       location.reload()
     }
   })
