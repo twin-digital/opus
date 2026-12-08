@@ -42,7 +42,7 @@ Interfaces: consumes nothing of Task 1 or Task 2 (no new dependency; Task 4 chec
 Read: design.md "Context", D4, D10, "Interfaces", "Examples", "Failure Modes", "Tests and fixtures"; spec `wishem/agent/input-map-tools` (all); spec `wishem/agent/tool-server` "The tool server is an MCP endpoint on the loopback address"
 
 Files: `agent`: `src/check/problems.ts`, `src/check/default-export.ts`, `src/check/check-program.ts` (or the file that builds `CodeCheck`), `src/check/checker.ts` and `src/check/worker.ts` (when `handlers` crosses the worker boundary of the checker), their tests, `src/tools/input-map.ts`, `src/tools/input-map.test.ts`, `src/tools/schemas.ts`, `src/mcp.ts`, `src/tool-server.test.ts`, `README.md` (the tool list and a section on the three tools); `.changeset/1572-04-input-map-tools.md`
-Interfaces: consumes Task 1 (`inputMapProblems`, `collectInputMaps`) and the fixture of Task 3 (tests copy it by its path). Produces `CodeCheck.handlers`, `readInputMap`, `checkInputMap`, `writeInputMap` (Task 5 names them in the guide).
+Interfaces: consumes Task 1 (`inputMapProblems`, `INPUT_MAP_SUFFIX`) and the fixture of Task 3 (tests copy it by its path). Produces `CodeCheck.handlers`, `readInputMap`, `checkInputMap`, `writeInputMap` (Task 5 names them in the guide).
 
 Merge `main` before this task starts (#1602 and #1603, see "Open work in the same files"). Import the rules from `@thrashplay/wishem-renderer-react/input-map`.
 
@@ -57,7 +57,7 @@ Read: design.md D1, D2, D3, D4, D5, D11, D12, "Examples"; spec `wishem/agent/gui
 Files: `agent`: `guide/sidecars.md`, `guide/view-api.md`, `prompt/system.md`, `src/guide-topics.test.ts`, `src/system-prompt.test.ts`, `src/guide-examples.test.ts` (only when the new examples need a case), `src/tools/play-test.process.test.ts`; `.changeset/1572-05-guide-input-map.md`
 Interfaces: consumes Task 1 (`inputMapProblems` checks the example of the topic), Task 3 (the fixture), and Task 4 (the tool names).
 
-- [ ] 5.1 Write the tests first: each scenario of the four new requirements and of the modified requirement of `wishem/agent/guide`, and the test of `play-test.process.test.ts`: the fixture, a `send` step with `{ moveX: 1, moveY: 0, sword: false }`, 18 ticks, a `send` with the released values, and `x` is `63` (AC 10). Show the failing run of the guide tests. The play-test test passes with no change of code: report it as the proof of AC 10, run it 5 times, and report the 5 result lines.
+- [ ] 5.1 Write the tests first: each scenario of the four new requirements and of the modified requirement of `wishem/agent/guide`, and the test of `play-test.process.test.ts`: the fixture, a `send` step with `{ moveX: 1, moveY: 0, sword: false }`, 18 ticks, a `send` with the released values, and `x` is `63` (AC 10). Show the failing run of the guide tests. The play-test test passes with no change of code: report it as the proof of AC 10, run it 5 times, and report the 5 result lines. The test of the system prompt asserts the full rule sentence of D11, because the tool names are already in `prompt/system.md`.
 - [ ] 5.2 Write the section "The input map" of `sidecars`, the new section "A player input" of `view-api` with the example of four buttons (D11), and the rule of the system prompt. Verify: the tests of 5.1 and the type check of the guide examples pass, and the existing scenario "The view example" of `view-api` still passes.
 - [ ] 5.3 Write the changeset (patch of `@thrashplay/wishem-agent`). Verify: lint and test of `@thrashplay/wishem-agent` pass.
 

@@ -31,3 +31,18 @@ Rulings on the stop (2026-12-08). The design, the specs, and the tasks hold them
 - Stop: design choice T4-I2. D10 gives no rule for a hand edit of the map during the check of `writeInputMap`. The lead decides it, and T4-M1, T4-M2, and T4-M10 with it.
 - Open for the lead: T4-M4, T4-M6, T4-M7, T4-M8, and T4-M9. The Task 5 prompt test must assert the rule sentence of D11, because the tool names are in `prompt/system.md`.
 - Next after the ruling: close Task 4, then Task 5. Tasks 5 to 7 are not started.
+
+Rulings on the stop at Task 4 (2026-12-08). The design, the specs, and the tasks hold them.
+
+- Ruling: R1 (T4-I2). `writeInputMap` refuses the write when the map file changed while the check ran. Fix in code.
+- Ruling: R2 (T4-M1). `writeInputMap` refuses a path that the disk has and the state does not have. Fix in code.
+- Ruling: R3 (T4-M2). `writeInputMap` refuses a name that differs only in case from an input map. Fix in code.
+- Ruling: R4 (T4-M10). Closed by plan text: D10 states that a change of the script or the model during the check does not stop the write.
+- Ruling: R5 (T4-M4). The two tools give at most 50 problems and `more`. Fix in code.
+- Ruling: R6 (T4-M6). D4 and the "Interfaces" line of Task 4 are correct now. D10 rule 3 and the code stay.
+- Ruling: R7 (T4-M7). With no object literal, a union gives only the names that each member requires. Fix in code.
+- Ruling: R8 (T4-M8). Closed by plan text. The rule of the code stays. The guide text comes with Task 5.
+- Ruling: R9 (T4-M9). Closed by plan text: only the object literal counts.
+- Ruling: R10 (T2-M1). A keyup of a held key always releases it. Fix in code before Task 5.
+- Ruling: R11 (T2-M2). A keydown with Ctrl or Meta is not taken, except a Control key. Fix in code before Task 5.
+- Ruling: R12. The Task 5 prompt test asserts the full rule sentence of D11.

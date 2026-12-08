@@ -39,7 +39,7 @@ The system prompt SHALL say that the keys of the player go into an input map tha
 #### Scenario: The system prompt
 
 - **WHEN** a test reads the system prompt
-- **THEN** the text holds `writeInputMap` and `input map`
+- **THEN** the text holds `Put the keys of the player into an input map with \`writeInputMap\`, not into a view.`
 
 ## MODIFIED Requirements
 

@@ -73,7 +73,7 @@ The alternative "only the first component" makes a silent choice that a designer
 
 ### D4: One input map for each component type
 
-A component type has at most one input map. A second map for the same type is a problem of the second map in the order of the file names: `The component type <id> already has the input map <Name>.` One map can hold each action of the type. Two maps would send two events for one key and make the order of the two events a rule. The agent check, the builder, and the stage (`collectInputMaps`) give the same problem.
+A component type has at most one input map. A second map for the same type is a problem of the second map in the order of the file names: `The component type <id> already has the input map <Name>.` One map can hold each action of the type. Two maps would send two events for one key and make the order of the two events a rule. The builder and the stage (`collectInputMaps`) give this problem to the second map in the order of the file names. The agent check refuses a write when the code part has any other map of the type (D10 rule 3), so a write of the agent never makes a second map. When the state already has two maps of one type, the agent asks the designer to remove one file.
 
 ### D5: The pause and the focus
 
@@ -90,6 +90,8 @@ The player input subsystem does not read the time. It takes the keys while its e
 - A key event whose target is an `input`, a `textarea`, a `select`, or an element with `isContentEditable`: nothing. A view can hold a text box.
 - A key event with `defaultPrevented` `true`: nothing. A view that handles a key itself and calls `preventDefault` keeps that key. The subsystem listens in the bubble phase on its element, so the handler of the view runs first.
 - For a key of a map: `preventDefault` on `keydown` and on `keyup`, so `Space` and the arrows do not scroll. The subsystem does not stop the propagation.
+- A keydown with `ctrlKey` or `metaKey` `true`: nothing, except a keydown of `ControlLeft` or `ControlRight`. The shortcuts of the browser keep their keys. While Control is held, the other keys of the map do not act.
+- A keyup of a key that the subsystem holds always releases the key and sends the change, also when its target is a text control or a view prevented it. The subsystem calls `preventDefault` on that keyup only when the rules above do not ignore the event.
 
 ### D7: The player input subsystem in renderer-react
 
@@ -114,17 +116,21 @@ Node.js code (`agent` and `build-product.ts`) imports from `@thrashplay/wishem-r
 
 ### D10: The agent tools and the check
 
-- `checkScript` gives the handler names. `CodeCheck` gets `handlers?: readonly string[]`: the keys of the default export of a script, in the order of the code, from the same walk of `default-export.ts`. A view gives no `handlers`.
+- `checkScript` gives the handler names. `CodeCheck` gets `handlers?: readonly string[]`: the keys of the default export of a script, in the order of the code, from the same walk of `default-export.ts`. A view gives no `handlers`. When the default export reaches no object literal, the handler names are the required properties of its type, in the order of the type (a union gives only the names that each member requires). Such a script can get the problem `has no handler` also when it has the handler at run time: write the default export as an object literal. Only the object literal counts. A change of the value after the literal (an assignment of a key, `Object.assign`, `delete`, a second value of a `let`) is not seen.
 - Each of the three tools first refuses a `name` that does not match `^[A-Za-z][A-Za-z0-9]*$` with the error result `The name "<name>" is not correct. A name matches ^[A-Za-z][A-Za-z0-9]*$.`, as the code tools do.
+- `writeInputMap` then refuses, before the check, as the code tools do: a views folder that is only read; a name that differs only in case from an input map of the state (`The name <name> differs only in case from the input map <Other>. Use the name <Other>, or a different name.`); an entry of the disk at `views/<name>.input.json` that the state does not have (`The file views/<name>.input.json of the product is not in the state (for example a link, or a file that is not text or is too large), so the input map <name> was not written. Remove or rename the file, and write the input map again.`).
 - `checkInputMap(target, name, inputMap)` gives the problems in this order, and stops after the first group that has a problem: (1) the rules of `inputMapProblems`; (2) the component type is in the model of the target; (3) a second map of the type in the code part (only a map whose name matches the name rule counts; a map with the same `name` is not a second map); (4) the script of the type (the script sidecar in the code part whose `componentType` is the type) exists, else `The component type <id> has no script. Write the script first.`; (5) the script has the handler `event`, from `handlers` of a check of the current script text with the code checker. A script check with problems still gives its handler names.
+- The two tools give at most 50 problems (`MAX_PROBLEMS` of the code check), and `more`: the count of the problems that are not in the list.
 - `writeInputMap` runs the same check, and then submits one `product-code/set-files` with `views/<name>.input.json` through the input of the wish session (`submit` of `tools/change.ts`). The text is `JSON.stringify(map, null, 2) + '\n'`, with the keys `componentType`, `event`, `actions` in this order. A text that equals the text of the part sends nothing and gives `ok` with `unchanged: true`.
+- After the check, and before the input, `writeInputMap` reads the code part again. When the text of `views/<name>.input.json` differs from the text before the check, it sends no input and gives the error result `The input map <name> changed while the check ran, so it was not written. Read it again, and keep each hand edit.` A second map of the type that an input added during the check gives the problem of rule 3.
 - `readInputMap(target, name)` gives `{ text, inputMap }` or the error result. `inputMap` is the parsed object, or no value when the text is not JSON.
 - The target `workbench` gives the error result `The workbench takes no player input. An input map is only for the product.` for each of the three tools.
 - The zod schema of `inputMap` is a plain object with any keys. The check gives the problems with their paths, so that the agent reads the same messages as the designer.
+- The check reads the state before the input. A change of the script, its sidecar, or the model while the check runs does not stop the write. The result is the same state as a change just after the write (see "Failure Modes").
 
 ### D11: The guide and the system prompt
 
-- `sidecars`: a new section "The input map" with D1, D2 (the list and the US labels), D3, D4, the limits, the three tools, and the `send` step of `playTest` with the values of the fixture.
+- `sidecars`: a new section "The input map" with D1, D2 (the list and the US labels), D3, D4, the limits, the three tools, the rule that the default export of the script is an object literal (D10), what to do when the check says `already has the input map` (write that map with its name, or ask the designer to remove the other file), and the `send` step of `playTest` with the values of the fixture.
 - `view-api`: the section "A player input" says that the keys of the player go into an input map (topic `sidecars`), and a view sends `wishem.send` for a click or a pointer. The example `Pad` becomes a view with four buttons that send `move` with `{ x, y }` at `pointerdown` and `{ x: 0, y: 0 }` at `pointerup` and `pointerleave`. It keeps the requirement "The topic view-api gives the values of a custom event".
 - System prompt: the rule of a player input says: "Put the keys of the player into an input map with `writeInputMap`, not into a view. Write the script with the handler first." The text of `wishem.send(name)` and `wishem.send(name, values)` applies only to a click or a pointer input of a view: the words "a key" leave the rule. The rest of the rule stays.
 
@@ -488,6 +494,7 @@ Steps 2–11 are the test of step 16 for the stage (steps 5 and 8 with exact tic
 - [Two components of a type] Each gets the event (D3). A designer who wants one player must use one component, or a field in the script. The guide says this.
 - [The handler check runs the code checker] It can take seconds. → The same limits as `checkScript` apply; a timeout of the check is the error result of the code checker.
 - [A map written before its script] The check refuses it (no script). The guide says to write the script first.
+- [A key released while Meta is down on macOS] The browser can send no `keyup`. → The key is released at its next keyup, or when the focus leaves.
 
 ## Migration Plan
 

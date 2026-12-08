@@ -22,7 +22,7 @@ The tool `readInputMap` SHALL take `target` and `name`, and give the text of `vi
 
 ### Requirement: checkInputMap checks an input map and writes nothing
 
-The tool `checkInputMap` SHALL take `target`, `name`, and `inputMap` (an object), check the map with the rules of an input map and with the state of the target, and give `passes` and the list of the problems, each with a message and a path. It SHALL write nothing. A `name` that does not match `^[A-Za-z][A-Za-z0-9]*$` SHALL give the error result `The name "<name>" is not correct. A name matches ^[A-Za-z][A-Za-z0-9]*$.` from each of the three tools.
+The tool `checkInputMap` SHALL take `target`, `name`, and `inputMap` (an object), check the map with the rules of an input map and with the state of the target, and give `passes`, the list of the problems (each with a message and a path, at most 50), and `more`, the count of the problems that are not in the list. It SHALL write nothing. A `name` that does not match `^[A-Za-z][A-Za-z0-9]*$` SHALL give the error result `The name "<name>" is not correct. A name matches ^[A-Za-z][A-Za-z0-9]*$.` from each of the three tools.
 
 #### Scenario: A correct map
 
@@ -66,3 +66,26 @@ The tool `writeInputMap` SHALL check the map first, and write nothing when the c
 
 - **WHEN** a client writes a map with the key `Tab`
 - **THEN** the result is not `ok`, it names the problem, and the record has no new input
+
+### Requirement: A hand edit during the check stops the write of an input map
+
+After the check, and before it sends the input, `writeInputMap` SHALL read the code part again. When the text of `views/<name>.input.json` differs from the text that the tool read before the check, the tool SHALL send no input and SHALL give the error result `The input map <name> changed while the check ran, so it was not written. Read it again, and keep each hand edit.`
+
+#### Scenario: A hand edit while the check runs
+
+- **WHEN** a call of `writeInputMap` for `Runner` is held after its check and before its input, the storage takes a hand edit of `views/Runner.input.json` as an input, and the call continues
+- **THEN** the result is an error result with the text `The input map Runner changed while the check ran, so it was not written. Read it again, and keep each hand edit.`, the record holds no input of the wish, and the part holds the hand edit
+
+### Requirement: A write of an input map that the storage cannot do is refused before the check
+
+`writeInputMap` SHALL send no input, and SHALL give an error result, when the views folder is only read, when the name differs only in case from an input map of the state, or when the disk has an entry (a file, a link, also a broken link, or a folder) at `views/<name>.input.json` that the state does not have.
+
+#### Scenario: A name that differs only in case
+
+- **WHEN** the state has `views/Runner.input.json`, and a client calls `writeInputMap` with the name `runner`
+- **THEN** the result is an error result with the text `The name runner differs only in case from the input map Runner. Use the name Runner, or a different name.`, and the record has no new input
+
+#### Scenario: A file on the disk that is not state
+
+- **WHEN** `Runner.input.json` of the views folder of the product is a link that the code storage did not take, and a client calls `writeInputMap` with the name `Runner`
+- **THEN** the result is an error result with the text `The file views/Runner.input.json of the product is not in the state (for example a link, or a file that is not text or is too large), so the input map Runner was not written. Remove or rename the file, and write the input map again.`, the record has no new input, and the link does not change

@@ -107,7 +107,7 @@ When the element loses the focus, the window loses the focus, or the subsystem s
 
 ### Requirement: The player input subsystem keeps the other keys
 
-The subsystem SHALL prevent the default action of a keydown and a keyup of a key of an input map. It SHALL leave each other key alone. It SHALL ignore a key event whose target is a text control or an element that a person can edit, and a key event whose default action a view prevented.
+The subsystem SHALL prevent the default action of a keydown and a keyup of a key of an input map. It SHALL leave each other key alone. It SHALL ignore a key event whose target is a text control or an element that a person can edit, and a key event whose default action a view prevented. A keyup of a key that the subsystem holds SHALL release the key in each case. It SHALL ignore a keydown with the Control or the Meta modifier, except a keydown of `ControlLeft` or `ControlRight`.
 
 #### Scenario: No scroll
 
@@ -123,3 +123,13 @@ The subsystem SHALL prevent the default action of a keydown and a keyup of a key
 
 - **WHEN** a view calls `preventDefault` in its own handler of `KeyJ`, and `KeyJ` is a key of the input map
 - **THEN** the subsystem sends nothing for that key, and the view works as before
+
+#### Scenario: A release in a text box
+
+- **WHEN** the player holds `ArrowRight` on the element, the focus moves to a text box inside the element, and the player releases `ArrowRight` there
+- **THEN** the subsystem sends the released values, and it does not prevent the keyup
+
+#### Scenario: A shortcut of the browser
+
+- **WHEN** the input map has `KeyR`, and the player presses Ctrl+R while the element has the focus
+- **THEN** the subsystem sends nothing, and it does not prevent the keydown
