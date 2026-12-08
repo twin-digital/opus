@@ -291,6 +291,8 @@ The control of an I/O subsystem is also state. That state is in a part of the jo
 
 What an output subsystem holds is derived from the live state and can be built again from it at any time.
 
+The **player input subsystem** is an input subsystem of a page. `renderer-react` provides it. It reads the keys while its element has the focus. When a key changes a value of an **input map**, it sends `update/send` with the values of the map to each enabled component of the component type. When the focus leaves, it sends the released values. The record holds these inputs and no key. See the [README of `renderer-react`](../renderer-react/README.md).
+
 ## Inputs and the record
 
 An **input** is data: a type and a payload. The type has the form `<subsystem>/<name>`. Examples: `store/set-field` and `time/advance`. (**Proposed**)

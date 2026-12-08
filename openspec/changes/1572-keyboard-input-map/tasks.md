@@ -22,9 +22,9 @@ Read: design.md "Context", D3, D5, D6, D7, "Interfaces", "The flow of a key", "F
 Files: `renderer-react`: `src/player-input.ts`, `src/use-player-input.ts`, `src/player-input.test.ts`, `src/index.ts`, `src/index.test.ts`, `README.md` (section "The player input subsystem"); `nodejs/wishem/docs/concepts.md` (the player input subsystem is built), `nodejs/wishem/docs/glossary.md` (**Input map**, **Player input subsystem**); `.changeset/1572-02-player-input.md`
 Interfaces: consumes Task 1. Produces `PlayerInputOptions`, `attachPlayerInput`, and `usePlayerInput` (Task 6 and Task 7 use them).
 
-- [ ] 2.1 Write the tests first (jsdom), each scenario of the three requirements and each case of "Tests and fixtures" for `player-input.test.ts`: the release test holds two keys first, so each released value differs from the value before; a key held before the focus came is taken at its next keydown, also a repeat; the order of the inputs for two components; one `console.error` line for a refused send. Show the failing run.
-- [ ] 2.2 Write `attachPlayerInput` and `usePlayerInput` (D3, D5, D6, D7) and export them. Verify: the tests of 2.1 pass.
-- [ ] 2.3 Write the README section, the text of `concepts.md` and `glossary.md`, and the changeset (minor of `@thrashplay/wishem-renderer-react`). Verify: build, typecheck, lint, and test of `@thrashplay/wishem-renderer-react` pass.
+- [x] 2.1 Write the tests first (jsdom), each scenario of the three requirements and each case of "Tests and fixtures" for `player-input.test.ts`: the release test holds two keys first, so each released value differs from the value before; a key held before the focus came is taken at its next keydown, also a repeat; the order of the inputs for two components; one `console.error` line for a refused send. Show the failing run.
+- [x] 2.2 Write `attachPlayerInput` and `usePlayerInput` (D3, D5, D6, D7) and export them. Verify: the tests of 2.1 pass.
+- [x] 2.3 Write the README section, the text of `concepts.md` and `glossary.md`, and the changeset (minor of `@thrashplay/wishem-renderer-react`). Verify: build, typecheck, lint, and test of `@thrashplay/wishem-renderer-react` pass.
 
 ## Task 3: The fixture input-map
 

@@ -200,6 +200,44 @@ const values = maps.map(({ map }) => actionValues(map, { keys: new Set(['ArrowRi
 - `actionValues(map, { keys })` gives all the values for the held keys. `releasedValues(map)` gives the values with no held key.
 - `collectInputMaps(files)` takes the JSON text or the parsed value of each file by its path. It ignores a file that does not end with `.input.json` (`INPUT_MAP_SUFFIX`). `maps` holds the correct maps in the order of their names. `problems` holds each problem of each other map, with its name. A second map of a component type has a problem, also when the first map is not correct. A file with a name that is not valid owns no component type.
 
+## The player input subsystem
+
+The player input subsystem is the input subsystem of a page. It reads the keys of the input maps and sends their values to the hub. The page gives it the element that takes the keys, the maps, a port that reads the part `store`, and an input port.
+
+```ts
+const stop = attachPlayerInput({ element, maps: maps.map(({ map }) => map), port, input })
+```
+
+A React page uses the hook `usePlayerInput(element, maps, port, input)`. It starts the subsystem when the element, the port, and the input exist and `maps` is not empty. A new element, list of maps, port, or input stops the subsystem and starts it again. Keep `maps` the same list while the maps do not change.
+
+```tsx
+const [element, setElement] = useState<HTMLElement | null>(null)
+usePlayerInput(element, maps, port, input)
+return <div ref={setElement} tabIndex={0} />
+```
+
+The values:
+
+- The subsystem reads the keys while the element, or an element in it, has the focus. It does not read the time.
+- When a key changes a value of a map, it sends one `update/send` with the event name and all the values of the map. A key that changes no value sends nothing. A keydown of a held key, such as a key repeat, sends nothing.
+- A key that the player held before the focus came counts from its next keydown.
+- The input goes to each enabled component of the component type in the part `store`, in the order of the entities and of their components. With no such component, the subsystem sends nothing, and it keeps the held keys.
+- The subsystem does not wait for the result of one send before the next.
+
+The loss of the focus:
+
+- The subsystem forgets the held keys when the focus moves out of the element, when the window loses the focus, when the page is hidden, and when the subsystem stops. The function that `attachPlayerInput` returns stops it.
+- If a value was not at its released value, the subsystem then sends the released values one time.
+
+The other keys:
+
+- For a key of a map, the subsystem calls `preventDefault` at `keydown` and at `keyup`, so the key does not scroll the page. It does not stop the propagation.
+- It leaves each other key alone, so `Tab` moves the focus.
+- It ignores a key event of an `input`, a `textarea`, a `select`, or an element that a person can edit.
+- It ignores a key event whose default action is already prevented. A view that calls `preventDefault` for a key keeps that key.
+
+A refused send gives one `console.error` line `wishem: the player input was not sent: <reason>`. The reason is the `reason` of an `InputOutcome`. The subsystem keeps the held keys, and the next change sends all the values again.
+
 ## The generator
 
 `generateViewTypes` writes `<name>.view.gen.ts` next to each sidecar of the kind `react`. The members follow the prop map of the sidecar, in the order of the map. The comment of a member names the current label of its field, so a new label changes only the comment. The file exports the type `Values`, with the type that `setField` takes for each field, and the type `Props`, with the type of each prop and the member `wishem: ViewTools<Values>`. A field of the type `string`, `number`, or `boolean` has that type. A `reference` field has the type `string` in `Values` (the ID of an entity) and the type `ReactNode` in `Props` (the picture of the entity, see "Nested views"). A `reference-list` field has the type `readonly string[]` in `Values` and the type `readonly ReactNode[] | undefined` in `Props`. A `bytes` field has the type `string` in `Values` (the content hash) and the type `string | undefined` in `Props`. An `asset` field has the type `string` in `Values` (the ID of an asset) and the type `string | undefined` in `Props`. An `asset-list` field has the type `readonly string[]` in `Values` (the IDs of assets) and the type `readonly string[] | undefined` in `Props`. An `image-list` field has the type `readonly { readonly image: string; readonly candidate?: string; readonly notes: Readonly<Record<string, string | number | boolean>> }[]` in `Values` and the same type with `| undefined` in `Props`. The renderer gives the hash, the ID, or the list as it is, and the file does not import `ReactNode` for it. The view reads each asset with `wishem.assetComponent`. A `component` field has the type `string` in `Values` (the ID of a component) and the type `string | undefined` in `Props`. The renderer gives the ID as it is, and holds no entity for it. A sidecar whose component type has no definition gets `Props` with only `wishem`, and `Values` with no member.
