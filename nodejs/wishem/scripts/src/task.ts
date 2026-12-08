@@ -78,6 +78,51 @@ export interface TaskBytes {
   get(hash: string): Promise<Uint8Array | undefined>
 }
 
+/**
+ * One item of an `image-list` value.
+ */
+export interface ImageListItem {
+  readonly image: string
+  readonly candidate?: string
+  readonly notes: Readonly<Record<string, string | number | boolean>>
+}
+
+/**
+ * What the function of `eachImage` gives for one image. `{}` keeps the item as it is.
+ */
+export interface ImageResult {
+  /**
+   * The bytes of a new image. Give `image` or `drop`, not both.
+   */
+  readonly image?: Uint8Array
+  /**
+   * Notes to add. A note replaces the input note of the same name.
+   */
+  readonly notes?: Readonly<Record<string, string | number | boolean>>
+  /**
+   * The reason to drop the item.
+   */
+  readonly drop?: string
+}
+
+export interface EachImageOptions {
+  /**
+   * The media type of each new image. Default `image/png`.
+   */
+  readonly mediaType?: string
+}
+
+/**
+ * Applies `fn` to the bytes of each item, one at a time, and gives the new list. An item with the note `dropped`
+ * passes with no call of `fn`. A task process keeps the results, so `fn` must depend only on the image and the
+ * option props of the component.
+ */
+export type EachImage = (
+  items: readonly ImageListItem[] | undefined,
+  fn: (image: Uint8Array) => ImageResult | Promise<ImageResult>,
+  options?: EachImageOptions,
+) => Promise<ImageListItem[]>
+
 export interface TaskContext<
   E extends ScriptEvent | CustomEvent = ScriptEvent,
   R extends object = ScriptRefs,
@@ -90,6 +135,10 @@ export interface TaskContext<
    */
   ref<K extends keyof R & string>(name: K): Readonly<R[K]> | undefined
   readonly bytes: TaskBytes
+  /**
+   * Maps the images of an `image-list` value. A pure handler has no `eachImage`.
+   */
+  readonly eachImage: EachImage
   /**
    * The values of the secrets that the sidecar of the script declares, by name. A pure handler has no `secrets`.
    */

@@ -1,4 +1,5 @@
 import { createRequire } from 'node:module'
+import { cpSync, mkdirSync, realpathSync, symlinkSync } from 'node:fs'
 import { mkdir, mkdtemp, readFile, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
@@ -81,6 +82,58 @@ const assetsFixture = (): Fixture => {
     field.label === 'target' ? { ...field, requires: [{ name: 'bytes', type: 'bytes', accept: ['image/*'] }] } : field,
   )
   return { sidecar: base.sidecar, definition: { ...base.definition, fields } as ComponentTypeDefinition }
+}
+
+const withRequirement = (base: Fixture, name: string, type: FieldType): Fixture => {
+  const fields = base.definition.fields.map((field) =>
+    field.label === 'target' ? { ...field, requires: [{ name, type }] } : field,
+  )
+  return { sidecar: base.sidecar, definition: { ...base.definition, fields } }
+}
+
+const filterFixture = (letter: string, option: string, type: FieldType): Fixture =>
+  withRequirement(
+    fixtureOf(letter, [
+      ['images', 'image-list'],
+      [option, type],
+      ['target', 'component'],
+    ]),
+    'images',
+    'image-list',
+  )
+
+const FILTERS: readonly (readonly [name: string, fixture: Fixture])[] = [
+  ['Snap', filterFixture('c', 'palette', 'string')],
+  ['Fill', filterFixture('d', 'minFill', 'number')],
+  [
+    'Best',
+    withRequirement(
+      fixtureOf('e', [
+        ['images', 'image-list'],
+        ['target', 'component'],
+      ]),
+      'image',
+      'bytes',
+    ),
+  ],
+]
+
+/**
+ * Copies the real `fast-png` and its dependencies into the pnpm layout of a project, for the side `workbench`.
+ */
+const installFastPng = (root: string): void => {
+  // The package exports no `package.json`, so the folder comes from the entry `lib/index.js`.
+  const real = dirname(dirname(createRequire(import.meta.url).resolve('fast-png')))
+  const modules = (name: string) => join(root, 'node_modules', '.pnpm', `${name}@1.0.0`, 'node_modules')
+  const link = (target: string, path: string) => {
+    mkdirSync(dirname(path), { recursive: true })
+    symlinkSync(target, path, 'dir')
+  }
+  for (const name of ['fast-png', 'fflate', 'iobuffer']) {
+    const folder = join(modules(name), name)
+    cpSync(realpathSync(join(dirname(real), name)), folder, { recursive: true })
+    link(folder, name === 'fast-png' ? join(root, 'workbench', 'node_modules', name) : join(modules('fast-png'), name))
+  }
 }
 
 const generatorFixture = (): Fixture => {
@@ -307,6 +360,49 @@ describe('the ts examples of guide/packages.md', () => {
         'export default script',
       ].join('\n')
       expect((await checkOf(code)).problems.length).toBeGreaterThan(0)
+    },
+    TIMEOUT,
+  )
+})
+
+describe('the ts examples of guide/image-filters.md', () => {
+  let root: string
+
+  beforeAll(() => {
+    root = makeProject({ workbench: { dependencies: ['fast-png'] } }, base)
+    installFastPng(root)
+  })
+
+  const checkOf = (name: string, code: string, { sidecar, definition }: Fixture) =>
+    checker.checkCode('script', name, code, JSON.stringify(sidecar), [definition], {
+      folder: join(root, 'workbench', 'scripts'),
+    })
+
+  const examplesOf = async () =>
+    blocksOf(await guideText('image-filters.md')).filter((block) => block.language === 'ts')
+
+  it(
+    'give no problem against the real fast-png',
+    async () => {
+      const examples = await examplesOf()
+      expect(examples).toHaveLength(FILTERS.length)
+      for (const [index, example] of examples.entries()) {
+        const [name, fixture] = FILTERS[index]
+        const { problems } = await checkOf(name, example.text, fixture)
+        expect({ name, line: example.line, problems }).toEqual({ name, line: example.line, problems: [] })
+      }
+    },
+    TIMEOUT,
+  )
+
+  it(
+    'fail for a copy of Snap that writes a string into images of the target',
+    async () => {
+      const [snap] = await examplesOf()
+      const code = snap.text.replace(/target: \{ images[^}]*\}/, "target: { images: 'a string' }")
+      expect(code).not.toBe(snap.text)
+      const [name, fixture] = FILTERS[0]
+      expect(JSON.stringify((await checkOf(name, code, fixture)).problems)).toContain('string')
     },
     TIMEOUT,
   )
