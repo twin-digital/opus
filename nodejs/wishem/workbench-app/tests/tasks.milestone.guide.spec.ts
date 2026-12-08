@@ -2,7 +2,7 @@
  * Steps 1 to 5 of "The test guide" of the change 1268-task-cycle-views: the key, the chain of two tasks, a stop, a
  * refused request, and a restart. The service holds its answer in steps 2 and 3.
  * Limits (see `tasks-support.ts`): 2 starts, 2 pages of 2 waits, 10 status waits, 2 held requests, 2 facts, 1 stop,
- * and 1 service are 315 s. The clicks, fills, and immediate checks add at most 126 s. The timeout is 480 s.
+ * and 1 service are 315 s. The clicks, fills, and immediate checks add at most 129 s. The timeout is 480 s.
  */
 import type { Page } from '@playwright/test'
 import { FAKE_PNG, FAKE_PNG_HASH } from '@thrashplay/wishem-fake-image-service'
@@ -95,7 +95,8 @@ test('steps 1 to 5: the key, the chain, a stop, a refused request, and a restart
   // Step 5: a changed prompt and a restart keep the mark and the key.
   await setField(page, 'Generator', 'service', url)
   await setField(page, 'Generator', 'prompt', 'a slime, blue')
-  await expect(status).toContainText('Out of date')
+  await expect(generator).toContainText('a slime, blue')
+  await quickExpect(status).toContainText('Out of date')
   // The Vite client of an open page reloads it when the next server starts.
   await page.goto('about:blank', { timeout: QUICK_MS })
   await first.stop()

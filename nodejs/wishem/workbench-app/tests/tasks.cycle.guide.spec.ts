@@ -51,7 +51,6 @@ test('steps 6 to 9: a rewind, the secret guard, the chain, and the cycle', async
   })
   await expect(status).toHaveText('Idle')
   await quickExpect(generator).toContainText('Round 2')
-  expect(service.requests()).toHaveLength(requests)
 
   // Step 7: the secret guard refuses the result.
   await generator.getByRole('button', { name: 'Leak the key' }).click()
@@ -62,6 +61,8 @@ test('steps 6 to 9: a rewind, the secret guard, the chain, and the cycle', async
   // Step 8: the chain again.
   await generate.click()
   await expect(trim).toContainText('Seen 3')
+  // One request more than before the rewind: the replay of step 6 sent none.
+  expect(service.requests()).toHaveLength(requests + 1)
   await quickExpect(trim).toContainText('Round 3')
   await quickExpect(trim).toContainText(`Size ${String(FAKE_PNG.length)}`)
   await expect(generator).toContainText('Target: idle')
