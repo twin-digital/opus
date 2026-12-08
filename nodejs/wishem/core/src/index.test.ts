@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import * as assetFiles from './asset-files-part.js'
 import * as byteIndex from './byte-index.js'
 import * as code from './code.js'
 import * as enabled from './enabled.js'
@@ -39,6 +40,16 @@ describe('the package exports', () => {
     expect(api.normalizeMediaType).toBe(byteIndex.normalizeMediaType)
     expect(api.bytesProblems).toBe(byteIndex.bytesProblems)
     expect(api.modelHashes).toBe(byteIndex.modelHashes)
+  })
+
+  it('gives the part of the asset files and its helpers', () => {
+    expect(api.ASSET_FILES_ID).toBe(assetFiles.ASSET_FILES_ID)
+    expect(api.PRODUCT_ASSET_FILES_ID).toBe(assetFiles.PRODUCT_ASSET_FILES_ID)
+    expect(api.createAssetFilesPart).toBe(assetFiles.createAssetFilesPart)
+    expect(api.assetFilesInputs).toBe(assetFiles.assetFilesInputs)
+    expect(api.setAssetFilesType).toBe(assetFiles.setAssetFilesType)
+    expect(api.assetFilesProblems).toBe(assetFiles.assetFilesProblems)
+    expect(api.readAssetFilesPart).toBe(assetFiles.readAssetFilesPart)
   })
 
   it('gives the code part and its helpers', () => {

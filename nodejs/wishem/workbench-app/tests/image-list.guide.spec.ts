@@ -97,7 +97,7 @@ test('steps 7 to 9: a list of images in the panel of the workbench model', async
     await expect(items(page)).toHaveCount(2, { timeout: WAIT })
     const first = items(page).nth(0)
     const second = items(page).nth(1)
-    await expect(first).toContainText('Image', { timeout: WAIT })
+    await expect(first).toContainText('first', { timeout: WAIT })
     await expect(first).toContainText('a_1fffffff', { timeout: WAIT })
     await expect(first).toContainText('no notes', { timeout: WAIT })
     await expect(second).toContainText('no candidate', { timeout: WAIT })

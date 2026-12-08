@@ -98,3 +98,19 @@ describe('assetFieldView', () => {
     expect(view.reference?.problem).toBeUndefined()
   })
 })
+
+describe('assetFieldView with asset files', () => {
+  const files = { [A1]: ['assets/gold-ring.png'], [A4]: ['assets/tune.ogg'] }
+
+  it('gives the options and the reference the stem of the asset file', () => {
+    const view = assetFieldView(model([asset(A1, [IMAGE]), asset(A2, [IMAGE])]), requiring, A1, files)
+    expect(texts(view)).toEqual(['gold-ring · a_5f0e1d2c', 'Image · a_77aa12bc'])
+    expect(view.reference).toEqual({ text: 'gold-ring · a_5f0e1d2c' })
+  })
+
+  it('gives the text of an asset that does not meet the requirement the stem of its file', () => {
+    expect(assetFieldView(model([asset(A4, [SOUND])]), requiring, A4, files).reference).toEqual({
+      text: 'tune · a_aa11cc22',
+    })
+  })
+})

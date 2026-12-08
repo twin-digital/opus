@@ -10,7 +10,7 @@ import type {
 } from '@thrashplay/wishem-core'
 import { assetFieldView } from './asset-field.js'
 import { assetListView } from './asset-list-field.js'
-import { assetItems } from './assets.js'
+import { assetItems, type AssetFilesByStore } from './assets.js'
 import { AssetList } from './AssetList.js'
 import { componentFieldView } from './component-field.js'
 import { entityName, shortId } from './entity-name.js'
@@ -51,6 +51,10 @@ export interface ProductPanelProps {
    */
   scope: ReferenceScope
   /**
+   * The parts of the asset files, for the labels of the assets.
+   */
+  files?: AssetFilesByStore
+  /**
    * The address of the bytes of a hash, for the thumbnails.
    */
   bytesUrl: (hash: string) => string
@@ -87,6 +91,7 @@ export interface ProductPanelProps {
 export const ProductPanel = ({
   model,
   scope,
+  files,
   bytesUrl,
   imports,
   source,
@@ -99,6 +104,7 @@ export const ProductPanel = ({
   waiting = [],
   onOpenType,
 }: ProductPanelProps) => {
+  const modelFiles = files?.[scope[0]?.store ?? '']
   const waitTexts = new Map(waiting.map((wait) => [wait.componentType, wait.text]))
   const items = model.entities.map((entity) => ({
     id: entity.id,
@@ -129,10 +135,11 @@ export const ProductPanel = ({
                 targetFields: Object.fromEntries(
                   definition.fields.flatMap((field): [Id, TargetField][] =>
                     field.type === 'component' ?
-                      [[field.id, componentFieldView(scope, field, component.fields[field.id])]]
-                    : field.type === 'asset' ? [[field.id, assetFieldView(model, field, component.fields[field.id])]]
+                      [[field.id, componentFieldView(scope, field, component.fields[field.id], files)]]
+                    : field.type === 'asset' ?
+                      [[field.id, assetFieldView(model, field, component.fields[field.id], modelFiles)]]
                     : field.type === 'asset-list' || field.type === 'image-list' ?
-                      [[field.id, assetListView(model, field)]]
+                      [[field.id, assetListView(model, field, modelFiles)]]
                     : [],
                   ),
                 ),
@@ -160,7 +167,7 @@ export const ProductPanel = ({
         <section aria-label='Assets' data-assets className='border-t border-line'>
           <AssetList
             key={source}
-            items={assetItems(model)}
+            items={assetItems(model, modelFiles)}
             bytesUrl={bytesUrl}
             controls={<ImportControls {...imports} />}
           />

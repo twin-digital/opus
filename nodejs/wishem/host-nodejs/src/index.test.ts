@@ -4,10 +4,12 @@ import * as index from './index.js'
 describe('the entry of the package', () => {
   it('exports exactly these runtime names', () => {
     const expected = [
+      'ASSET_FILES_ID',
       'BYTES_ID',
       'CODE_ID',
       'DEFAULT_PORT',
       'LINK_PATH',
+      'PRODUCT_ASSET_FILES_ID',
       'PRODUCT_BYTES_ID',
       'PRODUCT_CODE_ID',
       'PRODUCT_FILES_ID',
