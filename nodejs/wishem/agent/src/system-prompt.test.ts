@@ -44,6 +44,15 @@ describe('the system prompt', () => {
     )
   })
 
+  it('puts the keys of the player into an input map, and not into a view', async () => {
+    const prompt = await readSystemPrompt()
+    expect(prompt).toContain(
+      'Put the keys of the player into an input map with `writeInputMap`, not into a view. Write the script with the handler first.',
+    )
+    expect(prompt).toContain('A click or a pointer input with a value')
+    expect(prompt).not.toContain('a click, a key')
+  })
+
   it('names each tool of the tool server in backticks', async () => {
     const prompt = await readSystemPrompt()
     for (const name of TOOL_NAMES) {

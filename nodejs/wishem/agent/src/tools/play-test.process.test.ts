@@ -58,6 +58,8 @@ const CREATURE_BODY = 'c_8f0f2a51-3b7e-4b6a-9a1d-6f0c2d7e5b18'
 const X_FIELD = 'fld_cd8d12b4-40f4-4608-a4b0-bf554146819e'
 const DEFEATED_FIELD = 'fld_ad0db88a-aba3-446c-b100-193f4cd7aaf0'
 const MOOD_FIELD = 'fld_4d24387b-1a01-4f83-83c2-07e930327be8'
+const RUNNER_COMPONENT = 'c_0ea59f3b-c758-4a76-b0e5-423f3c4d6195'
+const RUNNER_X_FIELD = 'fld_94485246-271f-4586-9b0c-f6952f768e70'
 const SERVICE_PLACEHOLDER = 'http://fake-image.invalid'
 const KEY = 'fake-key-play-test'
 
@@ -130,7 +132,9 @@ afterEach(async () => {
 /**
  * Copies the model folder and the scripts folder of a product to a new temporary folder.
  */
-const copyProduct = async (source: 'sample-product' | 'agent/fixtures/play-test') => {
+const copyProduct = async (
+  source: 'sample-product' | 'sample-product/fixtures/input-map' | 'agent/fixtures/play-test',
+) => {
   const root = realpathSync(await mkdtemp(join(tmpdir(), 'wishem-play-test-process-')))
   roots.push(root)
   const modelFolder = join(root, 'model')
@@ -329,6 +333,20 @@ describe('playTest with product construct processes', { timeout: TEST_MS }, () =
     expect(result.stopped).toBeUndefined()
     expect(result.faults).toEqual([])
     expect(fieldOf(result, -1, COUNT_FIELD)).toBe(5)
+  })
+
+  it('moves the runner of the input map fixture with the values of a key', async () => {
+    const product = await copyProduct('sample-product/fixtures/input-map')
+    const { client } = await open(product, tracked(processLauncher(product)))
+    const send = (moveX: number) => ({
+      send: { component: RUNNER_COMPONENT, name: 'player-input', values: { moveX, moveY: 0, sword: false } },
+    })
+    const result = await run(client, [send(1), advance(18), send(0), advance(1)], [RUNNER_COMPONENT])
+
+    expect(result.stopped).toBeUndefined()
+    expect(result.faults).toEqual([])
+    expect(fieldOf(result, 1, RUNNER_X_FIELD)).toBe(63)
+    expect(fieldOf(result, -1, RUNNER_X_FIELD)).toBe(63)
   })
 
   it.each([

@@ -99,7 +99,7 @@ Each call gives a promise that never rejects. The promise has an outcome:
 - `reason: 'unknown'`: the link ended before the result. The renderer does not send the input again.
 - `reason: 'failed'`: the hub failed to apply the input.
 
-A view of the workbench can use `setField` like this. A view of the product uses `wishem.send` for a player input (see "A player input").
+A view of the workbench can use `setField` like this. A view of the product uses `wishem.send` for a click or a pointer input (see "A player input").
 
 This view changes its title when the person presses the button:
 
@@ -181,7 +181,11 @@ A renderer with no input port gives `not-permitted` for each call that sends. Th
 
 ## A player input
 
-A player input is a click, a key, or a pointer event in a view of the product. A view sends each player input with `wishem.send(name)`. The script of the component type has a handler with the same name, and the handler changes the values. Then the game works on the stage and in a build.
+A player input is a click, a key, or a pointer event of the player of the product.
+
+The keys of the player go into an input map (see the topic `sidecars`). A view does not read keys for a player input.
+
+A view sends each click or pointer input with `wishem.send(name)`. The script of the component type has a handler with the same name, and the handler changes the values. Then the game works on the stage and in a build.
 
 - Never use `wishem.setField` or `wishem.submit` for a player input. The stage takes only `update/send` and `tasks/stop`. It refuses each other input with `not-permitted`, and the game does nothing.
 - Write the view and the script in the same wish. A custom name has lowercase letters, digits, and hyphens.
@@ -232,61 +236,54 @@ export default {
 An input with a value, for example a direction, uses `wishem.send(name, values)`. The handler reads `context.event.values` (see the topic `script-api`).
 
 - Send one event with values, and not one event name for each value.
-- Send an event only when a value changes, not at each frame and not at each repeat of a key.
+- Send an event only when a value changes, not at each frame and not at each move of the pointer.
 - The handler of the custom name writes the values to fields. The handler of `time/advance` moves the thing.
 
-This view sends the custom event `move` with the direction of the arrow keys. Its button gets the keys while it has the focus:
+This view has four buttons. It sends the custom event `move` with the direction of the button that the player holds:
 
 ```tsx
 import { useRef } from 'react'
 import type { ViewTools } from '@thrashplay/wishem-renderer-react'
 
-const DIRECTIONS: Readonly<Partial<Record<string, readonly [x: number, y: number]>>> = {
-  ArrowLeft: [-1, 0],
-  ArrowRight: [1, 0],
-  ArrowUp: [0, -1],
-  ArrowDown: [0, 1],
-}
+const BUTTONS = [
+  { label: 'Left', x: -1, y: 0 },
+  { label: 'Right', x: 1, y: 0 },
+  { label: 'Up', x: 0, y: -1 },
+  { label: 'Down', x: 0, y: 1 },
+]
 
 interface Props {
   wishem: ViewTools<Record<string, never>>
 }
 
 const Pad = ({ wishem }: Props) => {
-  const held = useRef<string[]>([])
   const sent = useRef({ x: 0, y: 0 })
-  // The last key that is still held gives the direction.
-  const move = () => {
-    const [x, y] = DIRECTIONS[held.current.at(-1) ?? ''] ?? [0, 0]
+  const move = (x: number, y: number) => {
     if (x !== sent.current.x || y !== sent.current.y) {
       sent.current = { x, y }
       void wishem.send('move', { x, y })
     }
   }
+  const stop = () => {
+    move(0, 0)
+  }
 
   return (
-    <button
-      type='button'
-      onKeyDown={(event) => {
-        if (DIRECTIONS[event.key]) {
-          event.preventDefault()
-          if (!held.current.includes(event.key)) {
-            held.current.push(event.key)
-          }
-          move()
-        }
-      }}
-      onKeyUp={(event) => {
-        held.current = held.current.filter((key) => key !== event.key)
-        move()
-      }}
-      onBlur={() => {
-        held.current = []
-        move()
-      }}
-    >
-      Move
-    </button>
+    <div>
+      {BUTTONS.map(({ label, x, y }) => (
+        <button
+          key={label}
+          type='button'
+          onPointerDown={() => {
+            move(x, y)
+          }}
+          onPointerUp={stop}
+          onPointerLeave={stop}
+        >
+          {label}
+        </button>
+      ))}
+    </div>
   )
 }
 
