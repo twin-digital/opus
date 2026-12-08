@@ -408,7 +408,7 @@ test('step 12: a viewport 390 pixels wide in dark mode has the run area above th
   await expect(page).toHaveScreenshot('run-narrow-dark.png')
 })
 
-// Last: the test edits a view file of the copy in `.e2e-run-views/`, and the dev server may keep the edit until it stops.
+// Last: each test from here edits a view file of the copy in `.e2e-run-views/`, and the dev server may keep the edit until it stops.
 test('step 12: an edit of a view of the product keeps the run state', async ({ page }) => {
   await startPaused()
   await page.goto('/')
@@ -423,6 +423,40 @@ test('step 12: an edit of a view of the product keeps the run state', async ({ p
     await expect(stage).toContainText('Count: 0')
     await expect(status).toHaveText('Paused')
     expect(await tick()).toBe(0)
+  } finally {
+    await writeFile(countViewPath, original)
+  }
+})
+
+test('a view of the product that throws shows the error box until the file is repaired', async ({ page }) => {
+  await startPaused()
+  await page.goto('/')
+  const { status, stage, picture, control, tick } = parts(page)
+  await expect(stage).toContainText('Count 0')
+  const original = await readFile(countViewPath, 'utf8')
+  const broken = original.replace('Count {count}', 'Count {(undefined as any).value}')
+  expect(broken).not.toBe(original)
+  const failure = stage.getByRole('group', { name: 'The view Count.tsx cannot be drawn.' })
+  try {
+    await writeFile(countViewPath, broken)
+    await expect(failure).toBeVisible()
+    await expect(picture).toBeVisible()
+
+    await page.reload()
+    await expect(failure).toBeVisible()
+    await expect(page.getByRole('navigation', { name: 'Entities' })).toBeVisible()
+    await control('Step').click()
+    await expect.poll(tick).toBe(1)
+    await expect(failure).toBeVisible()
+
+    await writeFile(countViewPath, original)
+    await expect(stage).toContainText('Count 1')
+    await expect(failure).toHaveCount(0)
+
+    await writeFile(countViewPath, broken)
+    await expect(failure).toBeVisible()
+    await control('Stop').click()
+    await expect(status).toHaveText('Stopped')
   } finally {
     await writeFile(countViewPath, original)
   }

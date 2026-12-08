@@ -8,7 +8,7 @@ import type { UpdatePart } from '@thrashplay/wishem-update'
 import type { LoadedScript } from '@thrashplay/wishem-scripts'
 import { fileURLToPath } from 'node:url'
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
-import { startProductConstruct } from './product-construct.js'
+import { startProductConstruct, waitLine } from './product-construct.js'
 import type { ProductConstruct, ProductConstructOptions } from './product-construct.js'
 
 const MODEL_FOLDER = fileURLToPath(new URL('../../sample-product/model', import.meta.url))
@@ -247,5 +247,45 @@ describe('a product construct with scripts', () => {
       expect(lines).toHaveLength(2)
     })
     expect(lines[1]).toBe('the script Counter failed at the event time/advance: boom')
+  })
+
+  const PHASE = 'fld_22222222-2222-4222-8222-222222222222'
+  const SPEED = 'fld_33333333-3333-4333-8333-333333333333'
+
+  const waiting = (props: LoadedScript['props']): LoadedScript => ({
+    ...script({ 'time/advance': ({ count }) => ({ count: Number(count) + 1 }) }),
+    props: { count: COUNT_FIELD, ...props },
+  })
+
+  it.each([
+    [{ phase: PHASE }, `the field ${PHASE} of the prop "phase"`],
+    [{ phase: PHASE, speed: SPEED }, `the field ${PHASE} of the prop "phase", the field ${SPEED} of the prop "speed"`],
+  ])('gives a wait one line and no fault line, for the missing fields %o', async (props, clauses) => {
+    const lines: string[] = []
+    const { construct, clock } = await start({ scripts: [waiting(props)], onFaultLine: (line) => lines.push(line) })
+    clock.fire(50)
+    clock.fire(50)
+    clock.fire(50)
+    await vi.waitFor(() => {
+      expect(typesOf(construct)).toEqual(['update/start', 'time/advance', 'time/advance', 'time/advance'])
+    })
+    expect(lines).toEqual([`the script Counter waits for ${clauses}`])
+    expect(updateOf(construct).fault).toBeNull()
+    expect(timeOf(construct).running).toBe(true)
+  })
+})
+
+describe('waitLine', () => {
+  it('names the script, and each missing field with its prop in the order of missing', () => {
+    expect(
+      waitLine({
+        script: 'Color',
+        componentType: COUNTER_TYPE,
+        missing: [
+          { prop: 'speed', field: 'fld_b' },
+          { prop: 'phase', field: 'fld_a' },
+        ],
+      }),
+    ).toBe('the script Color waits for the field fld_b of the prop "speed", the field fld_a of the prop "phase"')
   })
 })

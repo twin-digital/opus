@@ -114,6 +114,8 @@ Terms in each group are in alphabetical order.
 
 **Use**: A component of an entity or of an asset with an `asset` field that names an asset, with an `asset-list` field that names the asset in one of its items, or with an `image-list` field that names the asset as the `candidate` of one of its items. Each item of the list is one use, and each candidate of an item is one use. The assets section shows the number of uses of each asset. A setting of one use only, such as a flip, is a field of the use. A use reads only the enabled components of an enabled asset.
 
+**Waiting script** (**Agreed**, #1567): A script whose prop map names a field that its component type does not have. The components of that type get no event until the field comes back or a reload gives a prop map with no missing field. A wait is not a fault, and it does not pause the time. The part `update` holds the waiting scripts.
+
 ## Time
 
 **Bookmark**: A named point in a record. Rewind and replay use it as their target.
