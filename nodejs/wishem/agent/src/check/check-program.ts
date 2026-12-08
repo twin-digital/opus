@@ -62,8 +62,31 @@ export const GLOBAL_FETCH_PROBLEM =
  */
 const UNKNOWN_NAME_CODES = new Set([2304, 2339, 2551, 2552, 7017])
 
+/**
+ * The codes for an unknown `process`, and for an unknown name in a shorthand property.
+ */
+const UNKNOWN_PROCESS_CODES = new Set([2580, 2591, 18004])
+
 const isGlobalFetch = ({ code, file, start, length }: ts.Diagnostic): boolean =>
   UNKNOWN_NAME_CODES.has(code) && start !== undefined && file?.text.slice(start, start + (length ?? 0)) === 'fetch'
+
+/**
+ * True for the diagnostic of a use of the global `fetch` or `process`.
+ */
+const isRefusedGlobal = ({ code, file, start, length, messageText }: ts.Diagnostic): boolean => {
+  const message = ts.flattenDiagnosticMessageText(messageText, '\n')
+  // `globalThis['fetch']`: the span is the whole expression.
+  if (code === 7053) {
+    return /Property '(?:fetch|process)' does not exist on type 'typeof globalThis'/.test(message)
+  }
+  if (start === undefined || !['fetch', 'process'].includes(file?.text.slice(start, start + (length ?? 0)) ?? '')) {
+    return false
+  }
+  // A missing member counts only on `globalThis`: a JavaScript file has other missing members.
+  return code === 2339 || code === 2551 ?
+      message.includes('typeof globalThis')
+    : UNKNOWN_NAME_CODES.has(code) || UNKNOWN_PROCESS_CODES.has(code)
+}
 
 const normalize = (path: string): string => posix.normalize(path.replaceAll('\\', '/')).replace(/^\.\//, '')
 
@@ -237,7 +260,39 @@ export const createCheckSession = (fs?: HostFs): CheckSession => {
           return [...javaScript, ...hiddenTypeProblems({ kind, lookup }, path, shown, text)]
         }
         const inProgram = new Set(checked.map((file) => file.fileName))
+        // TypeScript reports no unknown name in a JavaScript file, so a second program with `checkJs` finds the globals.
+        const javaScriptFiles = new Map<string, string>()
+        if (!isView) {
+          for (const { fileName } of checked.filter((file) => /\.[cm]?js$/.test(file.fileName))) {
+            javaScriptFiles.set(fileName, fileName)
+          }
+          for (const path of loads.files.filter((path) => !inProgram.has(join(root, path)))) {
+            const copy = join(root, `${path}.__wishem__.js`)
+            memory.set(copy, String(lookup(path)))
+            javaScriptFiles.set(copy, join(root, path))
+          }
+        }
+        const globalProblems = (): CodeProblem[] => {
+          if (javaScriptFiles.size === 0) {
+            return []
+          }
+          const javaScript = ts.createProgram({
+            rootNames: [ambientPath, ...javaScriptFiles.keys()],
+            options: { ...compilerOptions(kind), checkJs: true },
+            host,
+          })
+          return [...javaScriptFiles].flatMap(([checkedName, fileName]) =>
+            javaScript
+              .getSemanticDiagnostics(javaScript.getSourceFile(checkedName))
+              .filter(isRefusedGlobal)
+              .map((diagnostic) => ({
+                ...problemOf(diagnostic),
+                file: relative(folder, fileName).split(sep).join('/'),
+              })),
+          )
+        }
         const imported = [
+          ...globalProblems(),
           ...checked
             .filter((file) => file.fileName !== codePath)
             .flatMap((file) => {
