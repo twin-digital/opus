@@ -19,3 +19,6 @@
 - Proposed correction (needs a ruling): follow the links of `<side>/node_modules` and of each readable slot, and do not read a target. The text of the spec applies when this walk reaches the package folder of the denied `resource`.
 - The only caller of `packageReadPaths` outside `scripts` is `script-process.ts`. It passes `{ all: true }` until Task 2.
 - Ruling (Task 1 escalation): R1, D3 uses a walk of the links that reads no target (`linkedPackageFolders`, `deniedFolder`). R2, accept the edits of `index.test.ts` and `script-process.ts`. R3, correct the plan text about #1581, and keep M1.
+- Task 1 done: `9bbeee44d`, `2bb51ade3`, fix `218095682`. Reviews approved. Triage in `triage.md`.
+- D3 has one more sentence from the fix of T1-I1: the text of the spec applies only to a refused read (`permission` is `FileSystemRead`), as the spec says.
+- Out of scope, for the lead: on Node.js 26.13.1, `node:sqlite` writes a file under `--permission` with no write grant.
