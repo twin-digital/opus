@@ -8,3 +8,5 @@ Plan: `tasks.md`. Specs: `specs/`. Issue #1434, draft PR #1564.
 - Ruling: no break-test (lead brief and owner decision). The deliberate break of task step 4.2 stays, because it is part of the test rule.
 
 ## Tasks
+
+Task 1: complete (commits 17c5846..d8bb983, review clean, 2 Minor rejected).
