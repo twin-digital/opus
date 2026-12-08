@@ -26,7 +26,7 @@ Terms in each group are in alphabetical order.
 
 **Mount** (**Proposed**): To put the model of a product in the workbench construct. The product model is the store `product` of the workbench construct. The store validates it alone, and it refers to nothing of the workbench. A storage subsystem of its own keeps it.
 
-**Package request** (**Proposed**): The question that the agent sends to the designer when it calls `addPackage`. It names the package, the side, the version, the range, the size, the number of dependencies, and the install script of the package itself. The designer selects **Allow** or **Deny**. A request that has no answer in 10 minutes expires. A wish has one open request at a time. The part `agent` holds it, and the record holds the metadata and the answer (`agent/ask` and `agent/approve`).
+**Package request** (**Proposed**): The question that the agent sends to the designer when it calls `addPackage`. It names the package, the side, the version, the range, the size, the number of dependencies, and the install script of the package itself. The agent adds no package without the approval of the designer, who selects **Allow** or **Deny** (**Agreed**). A request that has no answer in 10 minutes expires. A wish has one open request at a time. The part `agent` holds it, and the record holds the metadata and the answer (`agent/ask` and `agent/approve`).
 
 **Pinned pnpm** (**Agreed**): The pnpm of the npm package `pnpm` with an exact version, which `@thrashplay/wishem` depends on. The workbench runs its `bin/pnpm.mjs` with its own Node.js, and finds it from its own module location, not with `PATH`. The designer installs no package manager.
 
