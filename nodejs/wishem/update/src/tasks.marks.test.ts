@@ -9,7 +9,9 @@ import { createTasks } from './tasks.js'
 import { UPDATE_ID, createUpdate } from './update.js'
 import { TASKS_ID } from './names.js'
 
-/** `LoadedScript.handlers` has no type for a task, so a test casts it. */
+/**
+ * `LoadedScript.handlers` has no type for a task, so a test casts it.
+ */
 const asTask = (...args: Parameters<typeof task>) => task(...args) as unknown as Handler<Record<string, PropValue>>
 
 const COLORED = 'ct_22222222-2222-4222-8222-222222222222'

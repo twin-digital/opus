@@ -6,9 +6,13 @@ import type { Hub, HubEvent, HubRecord, ModelSubsystem, RecordedInput } from './
 
 interface Counted {
   applied: { seq: number; source: string }[]
-  /** A sequence number that the counter refuses. */
+  /**
+   * A sequence number that the counter refuses.
+   */
   refuseAt?: number
-  /** A sequence number at which the counter throws. */
+  /**
+   * A sequence number at which the counter throws.
+   */
   throwAt?: number
 }
 

@@ -26,7 +26,9 @@ const flush = async () => {
   }
 }
 
-/** The handler `start` writes `value` to `count`. */
+/**
+ * The handler `start` writes `value` to `count`.
+ */
 const startsWith = (label: string, value: number, log: string[]): ScriptSet => {
   const script: LoadedScript = {
     name: 'Thing',

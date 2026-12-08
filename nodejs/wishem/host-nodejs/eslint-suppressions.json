@@ -1,0 +1,62 @@
+{
+  "src/bytes-handler.test.ts": {
+    "wishem/no-fixed-wait": {
+      "count": 1
+    }
+  },
+  "src/code-storage.failures.test.ts": {
+    "wishem/limits-fit-timeout": {
+      "count": 1
+    }
+  },
+  "src/code-storage.replaced.test.ts": {
+    "wishem/no-fixed-wait": {
+      "count": 1
+    }
+  },
+  "src/code-storage.stop.test.ts": {
+    "wishem/no-fixed-wait": {
+      "count": 1
+    }
+  },
+  "src/code-storage.test.ts": {
+    "wishem/no-fixed-wait": {
+      "count": 1
+    }
+  },
+  "src/link-server.test.ts": {
+    "wishem/no-fixed-wait": {
+      "count": 1
+    }
+  },
+  "src/model-folder-storage.controlled.test.ts": {
+    "wishem/no-fixed-wait": {
+      "count": 1
+    }
+  },
+  "src/model-folder-storage.races.test.ts": {
+    "wishem/no-fixed-wait": {
+      "count": 1
+    }
+  },
+  "src/model-folder-storage.test.ts": {
+    "wishem/no-fixed-wait": {
+      "count": 1
+    }
+  },
+  "src/repair-code-folders.test.ts": {
+    "wishem/no-fixed-wait": {
+      "count": 2
+    }
+  },
+  "src/serve-hub.test.ts": {
+    "wishem/no-fixed-wait": {
+      "count": 1
+    }
+  },
+  "src/start-construct.test.ts": {
+    "wishem/no-fixed-wait": {
+      "count": 2
+    }
+  }
+}

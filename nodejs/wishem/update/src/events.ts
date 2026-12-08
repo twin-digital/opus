@@ -1,7 +1,9 @@
 import { enabledComponents, isEqual, type Id, type Model, type PropMap } from '@thrashplay/wishem-core'
 import type { ScriptEventType } from '@thrashplay/wishem-scripts'
 
-/** One event for one component. `props` is set for `changed`. */
+/**
+ * One event for one component. `props` is set for `changed`.
+ */
 export interface ComponentEvent {
   readonly event: ScriptEventType
   readonly entity: Id
@@ -11,36 +13,60 @@ export interface ComponentEvent {
 }
 
 export interface EventRuleInput {
-  /** `false` before `update/start`: no event comes. */
+  /**
+   * `false` before `update/start`: no event comes.
+   */
   readonly begun: boolean
-  /** The components that got `start`, before the input. */
+  /**
+   * The components that got `start`, before the input.
+   */
   readonly started: readonly Id[]
-  /** The components that were live before the input. */
+  /**
+   * The components that were live before the input.
+   */
   readonly live: ReadonlySet<Id>
-  /** The model after the input of the store. */
+  /**
+   * The model after the input of the store.
+   */
   readonly model: Model
-  /** The names of the changed props of each component, in the order of the map. */
+  /**
+   * The names of the changed props of each component, in the order of the map.
+   */
   readonly changed: Readonly<Record<Id, readonly string[]>>
-  /** `true` for `time/advance`. */
+  /**
+   * `true` for `time/advance`.
+   */
   readonly tick: boolean
-  /** The components that kept their ID and got a different type. Each one is removed and added. Default: none. */
+  /**
+   * The components that kept their ID and got a different type. Each one is removed and added. Default: none.
+   */
   readonly retyped?: ReadonlySet<Id>
-  /** The component types whose script changed. A live started component of one of them gets `reload` before `changed`. Default: none. */
+  /**
+   * The component types whose script changed. A live started component of one of them gets `reload` before `changed`. Default: none.
+   */
   readonly reloaded?: ReadonlySet<Id>
 }
 
 export interface EventRuleResult {
-  /** In the model order. A component gets `reload` and then `changed`, or one other event. */
+  /**
+   * In the model order. A component gets `reload` and then `changed`, or one other event.
+   */
   readonly events: readonly ComponentEvent[]
-  /** In the model order. */
+  /**
+   * In the model order.
+   */
   readonly started: readonly Id[]
 }
 
-/** The IDs of the enabled components of the enabled entities. */
+/**
+ * The IDs of the enabled components of the enabled entities.
+ */
 export const liveComponents = (model: Model): Set<Id> =>
   new Set(model.entities.flatMap((entity) => enabledComponents(entity).map((component) => component.id)))
 
-/** The IDs of the components that are in both models with a different type. */
+/**
+ * The IDs of the components that are in both models with a different type.
+ */
 export const retypedComponents = (before: Model, after: Model): Set<Id> => {
   const old = new Map(before.entities.flatMap((entity) => entity.components.map((c) => [c.id, c.type] as const)))
   return new Set(
@@ -50,7 +76,9 @@ export const retypedComponents = (before: Model, after: Model): Set<Id> => {
   )
 }
 
-/** For each component in both models: the names of the mapped props whose value changed, in the order of the map. */
+/**
+ * For each component in both models: the names of the mapped props whose value changed, in the order of the map.
+ */
 export const changedProps = (
   before: Model,
   after: Model,
@@ -76,7 +104,9 @@ export const changedProps = (
   return result
 }
 
-/** The rule of the events (D7): one function from the state before and the model after. */
+/**
+ * The rule of the events (D7): one function from the state before and the model after.
+ */
 export const eventsOf = (input: EventRuleInput): EventRuleResult => {
   if (!input.begun) {
     return { events: [], started: input.started }

@@ -9,14 +9,18 @@ const CACHE_FOREVER = 'public, max-age=31536000, immutable'
 const CSP = "default-src 'none'; style-src 'unsafe-inline'; img-src data:; sandbox"
 
 export interface BytesSource {
-  /** The entries of the byte index now. */
+  /**
+   * The entries of the byte index now.
+   */
   entries(): ByteIndexPart | undefined
   read(hash: string): Promise<Uint8Array | undefined>
 }
 
 export type RequestHandler = (request: IncomingMessage, response: ServerResponse) => void | Promise<void>
 
-/** The media type of the entry of a hash, or `undefined` when the source has no correct entry. */
+/**
+ * The media type of the entry of a hash, or `undefined` when the source has no correct entry.
+ */
 const entryMediaType = (source: BytesSource, hash: string): string | undefined => {
   const index: unknown = source.entries()
   if (typeof index !== 'object' || index === null || !Object.hasOwn(index, hash)) {
@@ -128,7 +132,9 @@ export const createBytesHandler =
     return true
   }
 
-/** The bytes handler, then `next`. Default of `next`: status 404. */
+/**
+ * The bytes handler, then `next`. Default of `next`: status 404.
+ */
 export const withBytes = (sources: readonly BytesSource[], next: RequestHandler = respondNotFound): RequestHandler => {
   const handle = createBytesHandler(sources)
   return async (request, response) => {

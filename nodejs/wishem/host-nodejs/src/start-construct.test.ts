@@ -75,7 +75,9 @@ const eventually = async (check: () => boolean | Promise<boolean>, ms = 10_000) 
 const definition = { id: CT, label: 'AppBar', fields: [{ id: FLD, label: 'title', type: 'string' }] }
 const state = (title: string) => ({ entities: [{ id: E, enabled: true, components: [comp(E, CT, { [FLD]: title })] }] })
 
-/** Gives a port that no program uses now. */
+/**
+ * Gives a port that no program uses now.
+ */
 const freePort = async () => {
   const probe = createServer()
   await new Promise<void>((resolve) => probe.listen(0, '127.0.0.1', resolve))
@@ -629,7 +631,9 @@ describe('startConstruct with a product', () => {
   let construct: Construct | undefined
   const locked: string[] = []
   const rootCannotLock = process.getuid?.() === 0
-  /** Makes the `definitions` folder of the product that cannot be written. */
+  /**
+   * Makes the `definitions` folder of the product that cannot be written.
+   */
   const lockProductDefinitions = async () => {
     const definitions = path.join(productFolder, 'definitions')
     await chmod(definitions, 0o555)
@@ -644,7 +648,9 @@ describe('startConstruct with a product', () => {
     await writeFile(path.join(target, 'state.json'), JSON.stringify(stateValue))
   }
 
-  /** The order of the file events, the starts of the reads, and the idle states of the storage subsystems. */
+  /**
+   * The order of the file events, the starts of the reads, and the idle states of the storage subsystems.
+   */
   let sequence = 0
   const delivered = new Map<string, number>()
   const readStarts = new Map<string, number[]>()
@@ -729,7 +735,9 @@ describe('startConstruct with a product', () => {
     )
   const productFile = () => path.join(productFolder, 'state.json')
 
-  /** Records the ID of each port that the hub gives out, each time that the port closes. */
+  /**
+   * Records the ID of each port that the hub gives out, each time that the port closes.
+   */
   const trackClosedPorts = () => {
     const closed: string[] = []
     vi.mocked(createHub).mockImplementationOnce((options) => {
@@ -804,7 +812,9 @@ describe('startConstruct with a product', () => {
       entities: [{ id: owner, enabled: true, components: [comp(owner, GEN, { [TARGET]: value })] }],
     })
     const warnings = () => lines.filter((line) => line.includes('warning'))
-    /** Writes a file in one step: a temporary file in the same folder, and a rename. */
+    /**
+     * Writes a file in one step: a temporary file in the same folder, and a rename.
+     */
     const replaceFile = async (file: string, content: string) => {
       await writeFile(`${file}.part`, content)
       await rename(`${file}.part`, file)
@@ -895,7 +905,9 @@ describe('startConstruct with a product', () => {
         ],
       }
 
-      /** Resolves at the next `replace-model` of the storage of the workbench. */
+      /**
+       * Resolves at the next `replace-model` of the storage of the workbench.
+       */
       const nextReplace = (target: Construct) =>
         new Promise<void>((resolve, reject) => {
           const timer = setTimeout(() => {
@@ -1080,7 +1092,9 @@ describe('startConstruct with a product', () => {
   })
 
   describe('wrapProduct and onStorageIdle', () => {
-    /** Counts the inputs that the wrapped store applies. */
+    /**
+     * Counts the inputs that the wrapped store applies.
+     */
     const counting = () => {
       const seen: string[] = []
       const wrap = (store: ModelSubsystem<Model>): ModelSubsystem<Model> => ({
@@ -1489,7 +1503,9 @@ describe('startConstruct with the hooks wrapStore and onStart', () => {
 
   const marker: ModelSubsystem<number> = { id: 'marker', inputs: ['marker/bump'], initial: 0, apply: (part) => part }
 
-  /** A promise that the test settles by hand. */
+  /**
+   * A promise that the test settles by hand.
+   */
   const hold = () => {
     let release: () => void = () => undefined
     const promise = new Promise<void>((resolve) => {
@@ -1512,7 +1528,9 @@ describe('startConstruct with the hooks wrapStore and onStart', () => {
     return link
   }
 
-  /** The first WebSocket error of a connection to the url. */
+  /**
+   * The first WebSocket error of a connection to the url.
+   */
   const refusal = (url: string) =>
     new Promise<Error>((resolve, reject) => {
       const socket = new WebSocket(url)

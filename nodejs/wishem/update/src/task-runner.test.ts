@@ -10,7 +10,9 @@ import type { TaskOutcome } from './run-task.js'
 import { createTasks, type TasksPart } from './tasks.js'
 import { UPDATE_SEND, UPDATE_START, createUpdate } from './update.js'
 
-/** `LoadedScript.handlers` has no type for a task, so a test casts it. */
+/**
+ * `LoadedScript.handlers` has no type for a task, so a test casts it.
+ */
 const asTask = (...args: Parameters<typeof task>) => task(...args) as unknown as Handler<Record<string, PropValue>>
 
 const H1 = 'sha256-e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855'
@@ -44,7 +46,9 @@ const model: Model = {
   ],
 }
 
-/** One call of the executor. `end` gives the outcome, and resolves after the runner handled it. */
+/**
+ * One call of the executor. `end` gives the outcome, and resolves after the runner handled it.
+ */
 interface Call {
   request: TaskRequest
   signal: AbortSignal
@@ -171,7 +175,9 @@ const open = (options: Options = {}) => {
 
 let probes = 0
 
-/** Resolves at the next applied input of the type. Call it before the action. */
+/**
+ * Resolves at the next applied input of the type. Call it before the action.
+ */
 const applied = (hub: Hub, type: string): Promise<RecordedInput> =>
   new Promise((resolve) => {
     const probe = hub.attach({ id: `probe-${String(probes++)}`, kind: 'output' })

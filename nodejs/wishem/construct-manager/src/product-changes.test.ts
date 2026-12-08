@@ -17,7 +17,9 @@ const F_LIST = 'fld_eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee'
 
 const componentIds = new Map<string, string>()
 
-/** A stable component ID for one component type of one entity. */
+/**
+ * A stable component ID for one component type of one entity.
+ */
 const cid = (entityId: string, type: string): string => {
   const key = `${entityId}|${type}`
   const known = componentIds.get(key)
@@ -42,7 +44,9 @@ const entity = (id: string, a: string, b?: string): Entity => ({
   components: [component(id, CT_A, { [F_A]: a }), ...(b === undefined ? [] : [component(id, CT_B, { [F_B]: b })])],
 })
 
-/** The first component of a type of an entity of a model. */
+/**
+ * The first component of a type of an entity of a model.
+ */
 const part = (model: Model, index: number, type: string): Component => {
   const found = model.entities[index].components.find((candidate) => candidate.type === type)
   if (found === undefined) {
@@ -62,7 +66,9 @@ const base = (): Model => ({
 
 const clone = (model: Model): Model => structuredClone(model)
 
-/** Removes one value from a component of a model. */
+/**
+ * Removes one value from a component of a model.
+ */
 const drop = (model: Model, index: number, componentType: string, field: string) => {
   const target = part(model, index, componentType)
   const { [field]: _removed, ...rest } = target.fields
@@ -632,7 +638,9 @@ describe('productChanges', () => {
       room?: string
     }
 
-    /** An owner with a component of the type Bytes (hash), and a component of the type Use (asset, room). */
+    /**
+     * An owner with a component of the type Bytes (hash), and a component of the type Use (asset, room).
+     */
     const owner = (id: string, { hash, asset, room }: Uses = {}): Entity => ({
       id,
       enabled: true,
@@ -937,7 +945,9 @@ describe('productChanges', () => {
       return hub.read().store as Model
     }
 
-    /** Checks the exact inputs, and that the store accepts each input and ends equal to the model after. */
+    /**
+     * Checks the exact inputs, and that the store accepts each input and ends equal to the model after.
+     */
     const expectChange = async (before: Model, after: Model, expected: Input[]): Promise<void> => {
       const inputs = productChanges(before, after)
       expect(inputs).toEqual(expected)
@@ -962,7 +972,9 @@ describe('productChanges', () => {
         index === undefined ? { entity: entityId, component: added } : { entity: entityId, component: added, index },
     })
 
-    /** A new component of the first entity, with its own ID for the key. */
+    /**
+     * A new component of the first entity, with its own ID for the key.
+     */
     const extra = (key: string, fields: Component['fields'], type = CT_A): Component => ({
       ...component(E_1, key, fields),
       type,

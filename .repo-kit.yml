@@ -39,6 +39,10 @@ packages:
     # to build, serve or preview.
     rules:
       vite: false
+  '@thrashplay/wishem-lint-rules':
+    # ESLint loads the one source file directly, so lint needs no build of this package.
+    rules:
+      package-manifest: false
   '@thrashplay/wishem-pixi-page':
     # Nothing imports a browser application: what it publishes is a built asset tree, so the
     # generated exports would offer its internals to a consumer that does not exist.

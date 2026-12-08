@@ -1,15 +1,21 @@
 import type { Id, Model } from '@thrashplay/wishem-core'
 import type { AssetFileEntry } from './model-bytes.js'
 
-/** A `bytes` value of a component of an asset. */
+/**
+ * A `bytes` value of a component of an asset.
+ */
 export interface AssetValue {
-  /** Identifies the value: the asset, the component, and the field. */
+  /**
+   * Identifies the value: the asset, the component, and the field.
+   */
   key: string
   hash: string
   asset: Id
   component: Id
   field: Id
-  /** The label of the component type. */
+  /**
+   * The label of the component type.
+   */
   typeLabel: string
 }
 
@@ -48,16 +54,22 @@ const stemOf = (assetPath: string) => {
 }
 
 export interface AssetFileNameOptions {
-  /** The name that `put` gave for the hash. */
+  /**
+   * The name that `put` gave for the hash.
+   */
   name?: string
   componentTypeLabel: string
   assetId: string
   mediaType: string
-  /** The paths that a different hash or an existing file holds, for example `assets/iron-ring.png`. */
+  /**
+   * The paths that a different hash or an existing file holds, for example `assets/iron-ring.png`.
+   */
   taken: ReadonlySet<string>
 }
 
-/** The path of a new asset file, for example `assets/iron-ring.png`. */
+/**
+ * The path of a new asset file, for example `assets/iron-ring.png`.
+ */
 export const assetFileName = ({
   name,
   componentTypeLabel,
@@ -84,7 +96,9 @@ const uniquePath = (stem: string, extension: string, taken: ReadonlySet<string>)
   return candidate
 }
 
-/** The `bytes` values of the components of the assets of a model, in the order of the model. */
+/**
+ * The `bytes` values of the components of the assets of a model, in the order of the model.
+ */
 export const assetValues = (model: Model): AssetValue[] => {
   const values: AssetValue[] = []
   for (const asset of model.assets) {
@@ -108,7 +122,9 @@ export const assetValues = (model: Model): AssetValue[] => {
   return values
 }
 
-/** The text of `asset-files.json`. */
+/**
+ * The text of `asset-files.json`.
+ */
 export const toAssetFileMap = (entries: readonly AssetFileEntry[]): string =>
   `${JSON.stringify({ files: entries.map(({ path, asset, component, field }) => ({ path, asset, component, field })) }, null, 2)}\n`
 
@@ -147,32 +163,50 @@ export const parseAssetFileMap = (text: string, values: readonly AssetValue[]): 
 }
 
 export interface AssetPlan {
-  /** The map entries in the order of the values. */
+  /**
+   * The map entries in the order of the values.
+   */
   entries: AssetFileEntry[]
-  /** The text of the map. */
+  /**
+   * The text of the map.
+   */
   text: string
-  /** The asset files to write: the hash differs from the file table, or the file does not exist. */
+  /**
+   * The asset files to write: the hash differs from the file table, or the file does not exist.
+   */
   writes: { path: string; hash: string }[]
-  /** The paths of the file table that no value uses. */
+  /**
+   * The paths of the file table that no value uses.
+   */
   removes: string[]
-  /** The path of each hash of the values. */
+  /**
+   * The path of each hash of the values.
+   */
   paths: ReadonlyMap<string, string>
 }
 
 export interface PlanOptions {
   values: readonly AssetValue[]
-  /** The paths of the files that exist in `assets/`, for example `assets/iron-ring.png`. */
+  /**
+   * The paths of the files that exist in `assets/`, for example `assets/iron-ring.png`.
+   */
   existing: ReadonlySet<string>
   mediaTypeOf: (hash: string) => string
 }
 
 export interface FileTable {
-  /** The hash of each path that was last read from or written to it. */
+  /**
+   * The hash of each path that was last read from or written to it.
+   */
   readonly files: Map<string, string>
-  /** Keeps the name that `put` gave for a hash. */
+  /**
+   * Keeps the name that `put` gave for a hash.
+   */
   setName(hash: string, name: string): void
   plan(options: PlanOptions): AssetPlan
-  /** Keeps the path of each value and of each hash for the next plan. */
+  /**
+   * Keeps the path of each value and of each hash for the next plan.
+   */
   commit(plan: AssetPlan): void
 }
 
@@ -182,7 +216,9 @@ export interface FileTableStart {
   restores?: readonly AssetFileEntry[]
 }
 
-/** The file table and the names of the asset files of one model folder (D6). */
+/**
+ * The file table and the names of the asset files of one model folder (D6).
+ */
 export const createFileTable = (start: FileTableStart = {}): FileTable => {
   const files = new Map(start.files ?? [])
   const names = new Map<string, string>()

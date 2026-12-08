@@ -3,30 +3,48 @@ import type { ComponentTypeDefinition, Id, PropMap } from '@thrashplay/wishem-co
 export type CodeKind = 'script' | 'view'
 
 export interface CodeProblem {
-  /** For example `Color.ts` or `Color.script.json`. */
+  /**
+   * For example `Color.ts` or `Color.script.json`.
+   */
   readonly file: string
   readonly message: string
-  /** From 1. */
+  /**
+   * From 1.
+   */
   readonly line?: number
   readonly column?: number
-  /** For example `TS2322`. */
+  /**
+   * For example `TS2322`.
+   */
   readonly code?: string
 }
 
 export interface CodeCheck {
-  /** Empty: the code passes. At most 50. */
+  /**
+   * Empty: the code passes. At most 50.
+   */
   readonly problems: readonly CodeProblem[]
-  /** The number of the problems that `problems` does not hold. */
+  /**
+   * The number of the problems that `problems` does not hold.
+   */
   readonly more: number
-  /** The warnings of the generator. */
+  /**
+   * The warnings of the generator.
+   */
   readonly warnings: readonly string[]
-  /** The prop map. No value: the sidecar gives no types. */
+  /**
+   * The prop map. No value: the sidecar gives no types.
+   */
   readonly props?: PropMap
-  /** The text of the generated file. */
+  /**
+   * The text of the generated file.
+   */
   readonly types?: string
 }
 
-/** What the check gets for one check. */
+/**
+ * What the check gets for one check.
+ */
 export interface CodeRequest {
   kind: CodeKind
   name: string
@@ -36,7 +54,9 @@ export interface CodeRequest {
   folder: string
   root: string
   others: readonly { name: string; componentType: Id }[]
-  /** Package name → real package folder that a view imports. No value: a view imports no such package. */
+  /**
+   * Package name → real package folder that a view imports. No value: a view imports no such package.
+   */
   viewPackages?: Readonly<Record<string, string>>
 }
 
@@ -56,7 +76,9 @@ export const MAX_MESSAGE = 1000
 
 const ABSOLUTE_PATH = /(?<![\w.:/@-])\/(?:[\w@.+~-]+\/)+[\w@.+~-]+/g
 
-/** Removes the root with a separator and cuts each other absolute path to its package part or its base name. */
+/**
+ * Removes the root with a separator and cuts each other absolute path to its package part or its base name.
+ */
 export const cleanMessage = (message: string, root: string): string => {
   const prefix = root.endsWith('/') ? root : `${root}/`
   return message.replaceAll(prefix, '').replaceAll(ABSOLUTE_PATH, (path) => {
@@ -66,7 +88,9 @@ export const cleanMessage = (message: string, root: string): string => {
   })
 }
 
-/** Cuts the messages, removes the double problems, and keeps the first 50. */
+/**
+ * Cuts the messages, removes the double problems, and keeps the first 50.
+ */
 export const finishProblems = (problems: readonly CodeProblem[]): { problems: CodeProblem[]; more: number } => {
   const seen = new Set<string>()
   const unique: CodeProblem[] = []

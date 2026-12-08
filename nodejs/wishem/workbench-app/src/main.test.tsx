@@ -317,7 +317,9 @@ const projectTable = (name: string, type: string, props: Record<string, string>,
     { [`./${name}.tsx`]: { default: view } },
   )
 
-/** Mocks the loader of the project views; the test calls `resolve` to end the load. */
+/**
+ * Mocks the loader of the project views; the test calls `resolve` to end the load.
+ */
 const mockProject = (views: ViewTable, failed: ReadonlySet<string> = new Set()) => {
   let resolve: () => void = () => undefined
   const loaded = new Promise<void>((done) => {

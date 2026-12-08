@@ -17,11 +17,17 @@ import { usePart } from './use-part.js'
 
 export interface RunToolProps {
   port: PortReader
-  /** With no value, each control is disabled. */
+  /**
+   * With no value, each control is disabled.
+   */
   input: InputPort | undefined
-  /** With no value, the views are not loaded yet. */
+  /**
+   * With no value, the views are not loaded yet.
+   */
   productViews: ProductViews | undefined
-  /** The stage link of `play`, which the page opens. */
+  /**
+   * The stage link of `play`, which the page opens.
+   */
   stage: StageState
 }
 
@@ -37,7 +43,9 @@ const LABELS: Record<RunControl, string> = {
   back: 'Step back',
 }
 
-/** The run controls and the stage of the product construct `play`. */
+/**
+ * The run controls and the stage of the product construct `play`.
+ */
 export const RunTool = ({ port, input, productViews, stage }: RunToolProps): ReactNode => {
   const constructs = usePart(port, 'constructs') as ConstructList | undefined
   const entry = constructs?.constructs[CONSTRUCT]

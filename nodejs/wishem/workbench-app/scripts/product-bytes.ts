@@ -7,7 +7,9 @@ import type { Plugin } from 'vite'
 
 const BYTES_PATH = /^\/constructs\/([^/]+)\/bytes\//
 
-/** The decoded ID of a path segment, or `''` when the segment does not decode. */
+/**
+ * The decoded ID of a path segment, or `''` when the segment does not decode.
+ */
 export const decodeConstructId = (encoded: string): string => {
   try {
     return decodeURIComponent(encoded)

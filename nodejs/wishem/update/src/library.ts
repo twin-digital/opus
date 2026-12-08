@@ -1,11 +1,17 @@
 import type { ScriptSet } from '@thrashplay/wishem-scripts'
 
-/** The script sets that a process loaded, by version. A library only grows. */
+/**
+ * The script sets that a process loaded, by version. A library only grows.
+ */
 export interface ScriptLibrary {
-  /** The last version. */
+  /**
+   * The last version.
+   */
   readonly latest: number
   get(version: number): ScriptSet | undefined
-  /** Adds a set and gives its version. */
+  /**
+   * Adds a set and gives its version.
+   */
   add(set: ScriptSet): number
 }
 
@@ -40,7 +46,9 @@ export const createVersionLibrary = (sets: ReadonlyMap<number, ScriptSet>): Scri
   }
 }
 
-/** The first set gets the version 1. */
+/**
+ * The first set gets the version 1.
+ */
 export const createScriptLibrary = (first: ScriptSet): ScriptLibrary => {
   const sets: ScriptSet[] = [frozen(first)]
   return {

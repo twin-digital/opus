@@ -41,7 +41,9 @@ const TEST_MS = 60_000
 const STOP_LINE =
   'wishem: a package links out of the project after the install. The workbench stops. Remove the package, then start the workbench again.'
 
-/** A promise that rejects when the wait is longer than `ms`. */
+/**
+ * A promise that rejects when the wait is longer than `ms`.
+ */
 const within = <T>(what: string, promise: Promise<T>, ms = WAIT_MS) =>
   new Promise<T>((resolve, reject) => {
     const timer = setTimeout(() => {
@@ -83,7 +85,9 @@ describe('the part packages of the workbench', { timeout: TEST_MS }, () => {
       }),
     )
 
-  /** The fake install ends when the test calls `finish`. `before` runs when the install starts. */
+  /**
+   * The fake install ends when the test calls `finish`. `before` runs when the install starts.
+   */
   const fakePackages = (first: ProjectPackages['first'], before?: () => Promise<void>): ProjectPackages => ({
     root: project,
     workspaceText: WORKSPACE_TEXT,
@@ -424,7 +428,9 @@ describe('runWorkbench with the packages of a project', { timeout: TEST_MS }, ()
     }
   }
 
-  /** Resolves when no process of the group is left. Fails when a process stays. */
+  /**
+   * Resolves when no process of the group is left. Fails when a process stays.
+   */
   const untilGroupEnded = async (pid: number, ms = WAIT_MS) => {
     const end = Date.now() + ms
     while (!groupEnded(pid)) {

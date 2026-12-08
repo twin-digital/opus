@@ -1,6 +1,8 @@
 export type QueueReason = 'busy' | 'unwanted' | 'closed'
 
-/** The reason that the queue does not run a task. */
+/**
+ * The reason that the queue does not run a task.
+ */
 export class QueueError extends Error {
   readonly reason: QueueReason
 
@@ -17,7 +19,9 @@ export interface CheckQueue {
    * `maxWaiting` waiting tasks, `unwanted` when `isWanted` gives `false` at the turn, `closed` after `close`.
    */
   enqueue<T>(task: () => Promise<T>, isWanted?: () => boolean): Promise<T>
-  /** Rejects each waiting task with `closed`. The running task continues. Later tasks reject with `closed`. */
+  /**
+   * Rejects each waiting task with `closed`. The running task continues. Later tasks reject with `closed`.
+   */
   close(): void
 }
 
@@ -27,7 +31,9 @@ interface Entry {
   readonly isWanted: () => boolean
 }
 
-/** One task runs at a time, in the order of `enqueue`. At most `maxWaiting` tasks wait. */
+/**
+ * One task runs at a time, in the order of `enqueue`. At most `maxWaiting` tasks wait.
+ */
 export const createQueue = (maxWaiting = 4): CheckQueue => {
   const waiting: Entry[] = []
   let isRunning = false

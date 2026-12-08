@@ -1,10 +1,16 @@
 import { readdirSync, readFileSync } from 'node:fs'
 
-/** The ways to wait while processes end. A test sets short waits. */
+/**
+ * The ways to wait while processes end. A test sets short waits.
+ */
 export interface EndOptions {
-  /** Milliseconds to wait for the processes to end after SIGTERM (default 5000). */
+  /**
+   * Milliseconds to wait for the processes to end after SIGTERM (default 5000).
+   */
   termWaitMs?: number
-  /** Milliseconds to wait for the processes to end after SIGKILL (default 3000). */
+  /**
+   * Milliseconds to wait for the processes to end after SIGKILL (default 3000).
+   */
   killWaitMs?: number
 }
 

@@ -25,7 +25,9 @@ const { handleScriptErrors, inLoadedScript, inScript, outOfScript } = (await imp
 const [, , scenario, folder] = process.argv
 const [kind] = scenario.split(':')
 
-/** An object whose traps throw. */
+/**
+ * An object whose traps throw.
+ */
 const hostile = () =>
   new Proxy(
     {},
@@ -43,7 +45,9 @@ let pending = 0
 let seen = 0
 let wantEnd = false
 
-/** Ends after two turns of the event loop, so that an error of the next turn can still arrive. */
+/**
+ * Ends after two turns of the event loop, so that an error of the next turn can still arrive.
+ */
 const exitSoon = () => {
   setImmediate(() => {
     setImmediate(() => {
@@ -71,7 +75,9 @@ const throwLater = (text: string) => {
   }, 0)
 }
 
-/** Ends the process with exit code 0 when no error that a case started is left. */
+/**
+ * Ends the process with exit code 0 when no error that a case started is left.
+ */
 const endSoon = () => {
   wantEnd = true
   tryEnd()
@@ -98,7 +104,9 @@ const closedPort = () =>
     })
   })
 
-/** The reasons whose text is hostile. `message` is a value that is not a string, or a value that throws. */
+/**
+ * The reasons whose text is hostile. `message` is a value that is not a string, or a value that throws.
+ */
 const reasonOf = (key: string): unknown => {
   const withMessage = (message: unknown): Error => {
     const error = new Error('a')
@@ -162,7 +170,9 @@ const reasonOf = (key: string): unknown => {
   }
 }
 
-/** The channel that carries the reason out of a script. */
+/**
+ * The channel that carries the reason out of a script.
+ */
 const channels: Record<string, (reason: unknown) => void> = {
   rejection: (reason) => {
     // eslint-disable-next-line @typescript-eslint/prefer-promise-reject-errors
@@ -181,7 +191,9 @@ const channels: Record<string, (reason: unknown) => void> = {
   },
 }
 
-/** Writes a script file and its sidecar into `folder`. */
+/**
+ * Writes a script file and its sidecar into `folder`.
+ */
 const writeScript = async (name: string, code: string): Promise<void> => {
   const { writeFileSync } = await import('node:fs')
   const { join } = await import('node:path')
@@ -192,7 +204,9 @@ const writeScript = async (name: string, code: string): Promise<void> => {
   writeFileSync(join(folder, `${name}.ts`), code)
 }
 
-/** Loads the folder of the case with the loader of the process. */
+/**
+ * Loads the folder of the case with the loader of the process.
+ */
 const loadScriptSet = async (path: string) => (await import('./node.js')).loadScriptSet(path)
 
 const countLines = (count: number) => {

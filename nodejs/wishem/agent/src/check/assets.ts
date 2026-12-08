@@ -1,4 +1,6 @@
-/** The endings of the files that a view imports as assets. */
+/**
+ * The endings of the files that a view imports as assets.
+ */
 export const ASSET_ENDINGS: readonly string[] = [
   '.css',
   '.svg',
@@ -12,7 +14,9 @@ export const ASSET_ENDINGS: readonly string[] = [
   '.woff2',
 ]
 
-/** True when the path ends with the ending of an asset. */
+/**
+ * True when the path ends with the ending of an asset.
+ */
 export const isAssetPath = (path: string): boolean => ASSET_ENDINGS.some((ending) => path.endsWith(ending))
 
 /**

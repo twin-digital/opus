@@ -6,7 +6,9 @@ import { withoutStorageFiles } from '../archive/copy-rules.js'
 import { ProjectError, projectPaths, type ProjectPaths } from './project-paths.js'
 import { writeWorkspace } from './workspace.js'
 
-/** Quotes a path for a shell. */
+/**
+ * Quotes a path for a shell.
+ */
 export const quote = (path: string) => (/^[\w./@%+=:,-]+$/.test(path) ? path : `'${path.replaceAll("'", "'\\''")}'`)
 
 const readme = (root: string, name: string) =>
@@ -27,7 +29,9 @@ const readme = (root: string, name: string) =>
 
 const IMAGE_TYPE_FILE = 'ct_2835dcbe-2648-4881-90d5-75a8893d41c2.json'
 
-/** The text of the sample type `Image`, byte for byte. */
+/**
+ * The text of the sample type `Image`, byte for byte.
+ */
 const IMAGE_TYPE = `{
   "id": "ct_2835dcbe-2648-4881-90d5-75a8893d41c2",
   "label": "Image",
@@ -37,7 +41,9 @@ const IMAGE_TYPE = `{
 }
 `
 
-/** Writes the files of a project into `staging`. */
+/**
+ * Writes the files of a project into `staging`.
+ */
 export const writeLayout = async (staging: string, root: string) => {
   await mkdir(join(staging, 'product', 'model', 'definitions'), { recursive: true })
   await mkdir(join(staging, 'product', 'views', 'react'), { recursive: true })
@@ -53,7 +59,9 @@ export const writeLayout = async (staging: string, root: string) => {
 
 const errorCode = (error: unknown) => (error instanceof Error ? (error as NodeJS.ErrnoException).code : undefined)
 
-/** Removes the folders from `from` up to `top`, as far as they are empty. */
+/**
+ * Removes the folders from `from` up to `top`, as far as they are empty.
+ */
 const removeEmptyFolders = async (from: string, top: string) => {
   for (let folder = from; ; folder = dirname(folder)) {
     try {
@@ -67,7 +75,9 @@ const removeEmptyFolders = async (from: string, top: string) => {
   }
 }
 
-/** Writes a new project with `write`. For the tests: the public form is `newProject`. */
+/**
+ * Writes a new project with `write`. For the tests: the public form is `newProject`.
+ */
 export const newProjectWith = async (
   write: (staging: string, root: string) => Promise<void>,
   folder: string,

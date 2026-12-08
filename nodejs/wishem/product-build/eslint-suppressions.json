@@ -1,0 +1,170 @@
+{
+  "eslint.config.d/50-react.js": {
+    "wishem/one-line-comment": {
+      "count": 2
+    }
+  },
+  "scripts/browser-server.ts": {
+    "wishem/one-line-comment": {
+      "count": 1
+    }
+  },
+  "scripts/run-in-godot-image.ts": {
+    "wishem/one-line-comment": {
+      "count": 1
+    }
+  },
+  "src/build/build-product.test.ts": {
+    "wishem/one-line-comment": {
+      "count": 1
+    },
+    "wishem/no-fixed-wait": {
+      "count": 1
+    }
+  },
+  "src/build/load-check.test.ts": {
+    "wishem/no-fixed-wait": {
+      "count": 1
+    }
+  },
+  "src/page/ProductPage.test.tsx": {
+    "wishem/no-fixed-wait": {
+      "count": 2
+    }
+  },
+  "src/page/main.test.tsx": {
+    "wishem/no-fixed-wait": {
+      "count": 1
+    }
+  },
+  "src/run/construct-permissions.test.ts": {
+    "wishem/one-line-comment": {
+      "count": 1
+    }
+  },
+  "src/run/construct.ts": {
+    "wishem/one-line-comment": {
+      "count": 1
+    }
+  },
+  "src/run/godot.test.ts": {
+    "wishem/no-fixed-wait": {
+      "count": 1
+    }
+  },
+  "src/run/hold-early.test.ts": {
+    "wishem/no-fixed-wait": {
+      "count": 1
+    }
+  },
+  "src/run/main.bytes.test.ts": {
+    "wishem/one-line-comment": {
+      "count": 1
+    }
+  },
+  "src/run/main.end.test.ts": {
+    "wishem/one-line-comment": {
+      "count": 1
+    }
+  },
+  "src/run/main.godot.test.ts": {
+    "wishem/one-line-comment": {
+      "count": 1
+    },
+    "wishem/no-fixed-wait": {
+      "count": 1
+    }
+  },
+  "src/run/main.player.test.ts": {
+    "wishem/one-line-comment": {
+      "count": 1
+    },
+    "wishem/no-fixed-wait": {
+      "count": 2
+    }
+  },
+  "src/run/main.script-errors.test.ts": {
+    "wishem/one-line-comment": {
+      "count": 1
+    }
+  },
+  "src/run/main.serve-bytes.test.ts": {
+    "wishem/one-line-comment": {
+      "count": 1
+    }
+  },
+  "src/run/main.stop.test.ts": {
+    "wishem/one-line-comment": {
+      "count": 1
+    },
+    "wishem/no-fixed-wait": {
+      "count": 1
+    }
+  },
+  "src/run/main.tasks.test.ts": {
+    "wishem/one-line-comment": {
+      "count": 1
+    }
+  },
+  "src/run/main.test.ts": {
+    "wishem/one-line-comment": {
+      "count": 1
+    }
+  },
+  "src/run/main.ts": {
+    "wishem/one-line-comment": {
+      "count": 1
+    }
+  },
+  "src/run/main.usage.test.ts": {
+    "wishem/one-line-comment": {
+      "count": 1
+    },
+    "wishem/no-fixed-wait": {
+      "count": 1
+    }
+  },
+  "src/run/product-process.test.ts": {
+    "wishem/no-fixed-wait": {
+      "count": 5
+    }
+  },
+  "src/run/reap.test.ts": {
+    "wishem/no-fixed-wait": {
+      "count": 2
+    }
+  },
+  "tests/build.guide.test.ts": {
+    "wishem/limits-fit-timeout": {
+      "count": 1
+    }
+  },
+  "tests/godot.ui.test.ts": {
+    "wishem/limits-fit-timeout": {
+      "count": 1
+    }
+  },
+  "tests/images.page.ui.test.ts": {
+    "wishem/one-line-comment": {
+      "count": 1
+    }
+  },
+  "tests/page.ui.test.ts": {
+    "wishem/limits-fit-timeout": {
+      "count": 1
+    }
+  },
+  "tests/start.page.ui.test.ts": {
+    "wishem/one-line-comment": {
+      "count": 1
+    },
+    "wishem/limits-fit-timeout": {
+      "count": 2
+    }
+  },
+  "tests/support.ts": {
+    "wishem/no-fixed-wait": {
+      "count": 1
+    }
+  }
+}

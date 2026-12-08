@@ -37,7 +37,9 @@ const describeValue = (value: unknown): string =>
   : typeof value === 'number' ? String(value)
   : JSON.stringify(value)
 
-/** A reference agrees when it is a string, and a reference list when it is a list. Their items are checked later. */
+/**
+ * A reference agrees when it is a string, and a reference list when it is a list. Their items are checked later.
+ */
 const agrees = (type: FieldType, value: unknown): boolean =>
   type === 'number' ? typeof value === 'number' && Number.isFinite(value)
   : type === 'boolean' ? typeof value === 'boolean'
@@ -45,11 +47,15 @@ const agrees = (type: FieldType, value: unknown): boolean =>
   : typeof value === 'string'
 
 export interface ValidateOptions {
-  /** The other models that a `component` value can name, after the model itself. Default: none. */
+  /**
+   * The other models that a `component` value can name, after the model itself. Default: none.
+   */
   targets?: readonly Model[]
 }
 
-/** Validates data of an unknown shape against the rules of the `wishem/core/model` specification. */
+/**
+ * Validates data of an unknown shape against the rules of the `wishem/core/model` specification.
+ */
 export const validateModel = (data: unknown, options: ValidateOptions = {}): ValidationResult => {
   const problems: Problem[] = []
   const warnings: Problem[] = []
@@ -58,7 +64,9 @@ export const validateModel = (data: unknown, options: ValidateOptions = {}): Val
     problems.push({ severity: 'error', message, path })
   }
 
-  /** Reports an ID that does not have the prefix of its kind or a lowercase UUID. */
+  /**
+   * Reports an ID that does not have the prefix of its kind or a lowercase UUID.
+   */
   const checkId = (value: unknown, prefix: string, thing: string, path: Path): value is Id => {
     if (typeof value !== 'string') {
       error(path, `${thing} has an ID that is not a string`)
@@ -79,7 +87,9 @@ export const validateModel = (data: unknown, options: ValidateOptions = {}): Val
     return false
   }
 
-  /** Reports a flag that is not a boolean. An omitted flag is `true`. */
+  /**
+   * Reports a flag that is not a boolean. An omitted flag is `true`.
+   */
   const checkEnabled = (value: unknown, thing: string, path: Path): boolean => {
     if (value === undefined) {
       return true
@@ -120,7 +130,9 @@ export const validateModel = (data: unknown, options: ValidateOptions = {}): Val
     return { ok: false, problems }
   }
 
-  /** Reads the `requires` list of a `component` field. Gives the list when it has no problem. */
+  /**
+   * Reads the `requires` list of a `component` field. Gives the list when it has no problem.
+   */
   const readRequirements = (value: unknown, path: Path, thing: string): FieldRequirement[] | undefined => {
     if (!Array.isArray(value)) {
       error(path, `${thing} has the type "component" and \`requires\` that is not a list`)
@@ -171,7 +183,9 @@ export const validateModel = (data: unknown, options: ValidateOptions = {}): Val
 
   const assetUses: { id: string; path: Path; thing: string; requires?: Id }[] = []
 
-  /** Reads one item of an `image-list` value. Gives the copy of the item, or `undefined` when it has a problem. */
+  /**
+   * Reads one item of an `image-list` value. Gives the copy of the item, or `undefined` when it has a problem.
+   */
   const readImageItem = (item: unknown, index: number, fieldPath: Path, at: string): ImageItem | undefined => {
     const path = [...fieldPath, index]
     if (!isRecord(item)) {
@@ -368,7 +382,9 @@ export const validateModel = (data: unknown, options: ValidateOptions = {}): Val
   const assetIds = new Set<Id>()
   const componentIds = new Set<Id>()
 
-  /** Reads the list of entities or the list of assets: both have the form of a component owner. */
+  /**
+   * Reads the list of entities or the list of assets: both have the form of a component owner.
+   */
   const readOwners = (
     rawOwners: unknown[],
     key: 'entities' | 'assets',

@@ -4,7 +4,9 @@ export const STAGE_REFUSAL_TEXT =
   'The stage takes only custom events. Ask the agent to use a custom event for this input.'
 
 export interface StageRefusalProps {
-  /** Whether to show the message. When false, the region is empty. */
+  /**
+   * Whether to show the message. When false, the region is empty.
+   */
   shown: boolean
 }
 
