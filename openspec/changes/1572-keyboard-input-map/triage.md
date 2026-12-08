@@ -10,3 +10,5 @@ T2-M3 | M | a text control in an open shadow root is taken | fixed | commit 349e
 T2-M4 | M | the refused send test cannot fail on a success log | fixed | commit 349e79853, re-review approved
 T2-M5 | M | tests cannot fail when stop keeps its listeners | fixed | commit 349e79853, re-review approved
 T2-M6 | M | the changeset names no dependent of renderer-react | deferred | follow-up: the gate runner adds each dependent
+T3-I1 | I | exported field ID names differ from Interfaces | fixed | commit 2abed44c1, re-review approved
+T3-M1 | M | the D12 script does not type check | fixed | commit 2abed44c1, re-review approved

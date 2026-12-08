@@ -25,3 +25,4 @@ Rulings on the stop (2026-12-08). The design, the specs, and the tasks hold them
 - Ruling: R3 of the re-review of Task 1 is one line of the design of #1573, on its branch. It is not work of this change.
 - Task 2: closed. Implemented in `93d72524e`, corrected in `349e79853`, and the re-review approved the corrections. T2-M1 and T2-M2 are open design points of D6 for the lead.
 - Note for Task 6 and Task 7: `usePlayerInput` needs a stable `maps` list, else it restarts and sends the released values.
+- Task 3: closed. Implemented in `3cdab65ea`, corrected in `2abed44c1`, and the re-review approved the corrections.
