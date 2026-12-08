@@ -15,3 +15,18 @@ Plan of #1641.
 - Ruling: the browser test has its own fixture and mode `--problem-filters`, on the setup of `--problem-selection` of #1640. Cost if wrong: a second set of rows in one fixture.
 - Ruling: the look and feel uses the tokens and the components of the catalog, with no visual companion. The autonomous flow decides it (design-record.md).
 - Note: the MODIFIED requirements copy the text of the branch `1636-problems-panel`, because #1636 is not on `main`. The finisher reads the main spec again before the archive (tasks.md, "Workflow follow-up").
+
+## Rulings of the plan review
+
+- Ruling: R1 (with Minor 5), accept finding 1. One rule for the selection in `problem-navigation` (MODIFIED "A row goes to its thing"). The requirement "A hidden row leaves the selection" is removed. The selection follows the shown rows (a filter or the limit).
+- Ruling: R2, accept finding 2. MODIFIED "The rows with a keyboard": the sort buttons come before the rows. Task 4 changes step 9 of `problem-selection` and of the guide of the milestone.
+- Ruling: R3, accept finding 3. A `script` or `view` thing with no `componentType` gets its type from the sidecar (D4 rule 3).
+- Ruling: R4, accept Minor 4. The signature is `entityScope(selection: readonly string[], parts: PlaceParts)`.
+- Ruling: R5, joined with R1.
+- Ruling: R6, accept Minor 6. The match uses the trimmed text.
+- Ruling: R7, accept Minor 7. A real space is between the label and the count span.
+- Ruling: R8, accept Minor 8. The accessible name and the placeholder are `Filter problems`, with no visible label.
+- Ruling: R9, accept Minor 9. The pressed state has a check mark before the label.
+- Ruling: R10, reject Minor 10. The unit test of Task 2.1 covers a match on the label of the thing only.
+- Ruling: R11, accept Minor 11. The specimen "Table, sortable" shows an ascending and a descending column.
+- Note: the MODIFIED requirements of `problem-navigation` copy the text of the branch `1640-go-to-problem` (18cd6996e), because #1640 is not on `main`. The finisher reads the main spec again before the archive.

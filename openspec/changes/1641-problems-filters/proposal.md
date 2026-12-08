@@ -28,6 +28,7 @@ None.
 ### Modified Capabilities
 
 - `wishem/workbench/problems-panel`: the filter bar, the sort, the shown line, the empty state of the filters, and the state of the filters on the page. The order and the limit of the rows change.
+- `wishem/workbench/problem-navigation`: the selection of a row follows the shown rows, and Tab reaches the sort buttons before the rows.
 - `wishem/design-system/component-catalog`: the toggle button, the sort header of the table, and the specimens of the filter bar.
 
 ## Impact

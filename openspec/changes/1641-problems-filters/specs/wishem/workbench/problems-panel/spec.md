@@ -47,7 +47,7 @@ The panel SHALL have the text box `Filter problems`. When its text is not empty 
 
 ### Requirement: The filter of the selected entity
 
-While the toggle button `Selected entity only` is pressed, the table SHALL show only the rows of the selected entity of the product: a row whose thing has that entity; a row whose thing is a component type, a script, or a view of a component type of a component of the entity; a row with no thing whose place is the code of such a type. A different selection SHALL change the rows.
+While the toggle button `Selected entity only` is pressed, the table SHALL show only the rows of the selected entity of the product: a row whose thing has that entity; a row whose thing is a component type of a component of the entity; a row whose thing is a script or a view of such a type, from the thing, else from the sidecar of its file; a row with no thing whose code place is of such a type. A different selection SHALL change the rows.
 
 #### Scenario: Two entities
 
@@ -107,12 +107,3 @@ Each filter control SHALL have a name for a screen reader, and a person SHALL us
 
 - **WHEN** a person presses Tab until `Errors` has the focus and presses Space, and then presses Tab and types `json`
 - **THEN** `Errors` is not pressed, and the table shows only the rows of the other severities that hold `json`
-
-### Requirement: A hidden row leaves the selection
-
-When a filter hides the selected row, the selection of the row and the line below the table SHALL leave.
-
-#### Scenario: A filter hides the selected row
-
-- **WHEN** a person selects an error row, and then presses `Errors`
-- **THEN** no row is selected, and the line below the table leaves

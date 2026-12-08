@@ -4,7 +4,7 @@
 
 ### Requirement: The toggle button
 
-The toggle button SHALL be a `button` with `aria-pressed`. A click, Enter, or Space SHALL report the other state. It SHALL have the look of the neutral button; not pressed, its text SHALL be `fg-muted`; pressed, it SHALL have the surface `ground`, the border `accent`, and the text `fg`. A count SHALL show after the label in `font-mono` and SHALL be a part of the name. It SHALL add no token.
+The toggle button SHALL be a `button` with `aria-pressed`. A click, Enter, or Space SHALL report the other state. It SHALL have the look of the neutral button; not pressed, its text SHALL be `fg-muted`; pressed, it SHALL have the surface `ground`, the border `accent`, the text `fg`, and a check mark before the label that is hidden from a screen reader. A count SHALL show after the label in `font-mono` and SHALL be a part of the name. It SHALL add no token.
 
 #### Scenario: The states of the toggle button
 
@@ -18,7 +18,7 @@ When the caller gives a sort, the header cell of each sortable column SHALL hold
 #### Scenario: The states of a sortable table
 
 - **WHEN** a person opens the components section
-- **THEN** it shows, in light mode and in dark mode, the specimen "Table, sortable" with a column sorted descending and a header with the focus ring, and the axe check finds no violation
+- **THEN** it shows, in light mode and in dark mode, the specimen "Table, sortable" with a column sorted ascending, a column sorted descending, and a header with the focus ring, and the axe check finds no violation
 
 ### Requirement: The filter bar of the problems panel
 

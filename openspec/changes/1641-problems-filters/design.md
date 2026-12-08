@@ -20,7 +20,7 @@ Non-goals: a filter by source, a group by file, a saved filter (out of scope of 
 
 ### D1: The toggle button
 
-`ToggleButton` of `ui` is a `button` with `type='button'` and `aria-pressed`. A click, Enter, or Space calls `onPressedChange(!pressed)`. Look: the classes of `Button` `neutral`; not pressed: `text-fg-muted`; pressed: `border-accent bg-ground text-fg`. The prop `count` shows after the label in `font-mono` (`ml-1.5`), and its text is a part of the name (`Errors 2`). The focus ring is the ring of `Button`. `disabled` is the native attribute.
+`ToggleButton` of `ui` is a `button` with `type='button'` and `aria-pressed`. A click, Enter, or Space calls `onPressedChange(!pressed)`. Look: the classes of `Button` `neutral`; not pressed: `text-fg-muted`; pressed: `border-accent bg-ground text-fg`. Mark: pressed: a `✓` in a `span` with `aria-hidden` before the label; not pressed: the same span is empty, with the same width (no layout shift). The prop `count` shows after the label in `font-mono` (`ml-1.5`), and its text is a part of the name: a real space between the label and the count span; the name is `Errors 2`. The focus ring is the ring of `Button`. `disabled` is the native attribute.
 
 ### D2: The sort header of the table
 
@@ -31,18 +31,18 @@ Non-goals: a filter by source, a group by file, a saved filter (out of scope of 
 `viewProblems(problems, view, scope)` of `src/components/problem-view.ts` gives the shown rows: `orderProblems` of #1636, then the filters of D4, then a stable sort of D5. `ProblemsPanel` shows the first `limit` (100) of them. A row passes the filters when each of these is true:
 
 - The button of its severity is pressed.
-- The text is empty after a trim, or the text in lower case is in the message, the file, or the label of the thing in lower case (`toLowerCase`).
+- The text is empty after a trim, or the trimmed text in lower case is in the message, the file, or the label of the thing in lower case (`toLowerCase`).
 - `entityOnly` is off, or the row is in the scope of the selected entity (D4).
 
 `START_VIEW` has each severity on, the text `''`, `entityOnly` off, and the sort `severity`, ascending. `isFiltered(view)` is true when a severity is off, the trimmed text is not empty, or `entityOnly` is on. The sort is not a filter.
 
 ### D4: The scope of the selected entity
 
-`entityScope(entity, parts)` gives a function of a row. `entity` is the ID of the selection with the source `product`; a selection with the source `workbench`, or no selection, gives no scope. `types` is the set of the `type` of each component of the entity in `parts.product`. A row is in the scope when:
+`entityScope(selection, parts)` gives a function of a row. The function reads the ID of the one `product:<id>` selection (the selected entity); a selection with the source `workbench`, or no selection, gives no scope. `types` is the set of the `type` of each component of the entity in `parts.product`. A row is in the scope when:
 
 1. Its thing has `entity`: the entity is the selected entity.
-2. Its thing is of the kind `component-type`, `script`, or `view`, with a `componentType` in `types`.
-3. It has no thing, and `problemPlace` of #1640 gives a code place whose `componentType` is in `types`.
+2. Its thing is of the kind `component-type` with a `componentType` in `types`.
+3. Its thing is of the kind `script` or `view`, or it has no thing: the `componentType` of the thing, else the `componentType` of the code place that `problemPlace` of #1640 gives, is in `types`.
 
 Each other row is not in the scope (an asset, a row with no place).
 
@@ -52,7 +52,7 @@ Each other row is not in the scope (an asset, a row with no place).
 
 ### D6: The filter bar and the lines
 
-Above the table, in a `div` with `role='group'` and the name `Filters`, in one row that wraps (`flex flex-wrap items-center gap-2`): `Errors`, `Warnings`, `Messages` (`ToggleButton` with `count`), the `TextInput` with `type='search'`, the name `Filter problems`, and the placeholder `Filter by text`, and `Selected entity only` (`ToggleButton`). Below the bar:
+Above the table, in a `div` with `role='group'` and the name `Filters`, in one row that wraps (`flex flex-wrap items-center gap-2`): `Errors`, `Warnings`, `Messages` (`ToggleButton` with `count`), the `TextInput` with `type='search'`, the name `Filter problems`, and the placeholder `Filter problems` (no visible label), and `Selected entity only` (`ToggleButton`). Below the bar:
 
 - The shown line, when the table shows fewer rows than the list holds: `<shown> of <total> shown.` (`text-small text-fg-muted`), and the button `Clear filters` (`quiet`) when `isFiltered`. It replaces the limit line of #1636.
 - With no row in the list: `No problems.` (#1636), and no filter changes it.
@@ -62,7 +62,7 @@ Above the table, in a `div` with `role='group'` and the name `Filters`, in one r
 
 ### D7: The state on the page
 
-`Page` keeps the `ProblemView` in `useState(START_VIEW)` and the scope from `selection` and the part `product` (`useMemo`). `ProblemsPanel` gets `view`, `onView`, and `scope`. A reload gives `START_VIEW`. The selected key of #1640 follows the shown rows: when a filter hides the selected row, the selection and its line leave.
+`Page` keeps the `ProblemView` in `useState(START_VIEW)` and the scope from `selection` and the part `product` (`useMemo`). `ProblemsPanel` gets `view`, `onView`, and `scope`. A reload gives `START_VIEW`. The selected key of #1640 follows the shown rows. When the selected row is not in the shown rows (a filter or the limit), the selection and its line leave. When the focused row is not in the shown rows, the first shown row gets tabIndex 0.
 
 ### D8: The counts
 
@@ -173,7 +173,7 @@ The list of the test guide (step 3) has 6 rows: 2 errors, 3 warnings, 1 message.
 
 ```
 ┌─ Problems ─────────────────────────────────────────────────────────────────────┐
-│ [Errors 2] [Warnings 3] [Messages 1]  [Filter by text      ]  [Selected entity only] │
+│ [✓ Errors 2] [Warnings 3] [Messages 1]  [Filter problems   ]  [Selected entity only] │
 │ 2 of 6 shown.  Clear filters                                                   │
 │ SEVERITY ▲  MESSAGE                           FILE        LINE  THING          │
 │ [ERROR]     Count failed in tick: no coin left Count.ts   3     Entity e_99969ed3 · Counter │
@@ -188,7 +188,7 @@ The tab still shows `2 errors` and `3 warnings`. An error case: the text `zzz` g
 The option: D1, D2, D6; reasons in design-record.md. No new token.
 
 - `ToggleButton` (new, `ui`): D1. States: not pressed, pressed, with a count, focus, disabled; light and dark. Specimens "Toggle button" in the group `forms`.
-- `Table` (`ui`): D2. Specimen "Table, sortable" in the group `tables` (the column `File` sorted descending; a header with the focus ring).
+- `Table` (`ui`): D2. Specimen "Table, sortable" in the group `tables` (two tables: the column `File` ascending, and the column `File` descending; the focus ring on one header).
 - The filter bar (`workbench-app`): D6. Specimens in the group `problems`: "Problems, filters at the start" (each filter off), "Problems, a filter on" (`Warnings` off, the text `coin`, the shown line), "Problems, no matching row", "Problems, no selected entity", and "Problems, sorted by file".
 - Narrow (320 pixels): the bar wraps; the text box takes the full width of its row (`min-w-[12rem] flex-1`); the shown line wraps.
 - Keyboard: Tab reaches `Errors`, `Warnings`, `Messages`, the text box, `Selected entity only`, `Clear filters` (when it shows), each header button, then the rows (#1640). Enter or Space presses a button. A screen reader reads `pressed` or `not pressed`, and the sort of the column header.
@@ -262,7 +262,7 @@ Each wait 5 s (expected 1 s); timeout 60 s. Select the tab `Problems` first.
 ## Risks / Trade-offs
 
 - [Two sort keys in the Tab order of a long bar] → 5 header buttons and 5 filter controls; Tab then reaches the rows. The panel is a separate tab of the dock.
-- [The entity filter uses `problemPlace` of #1640] → Only for a row with no thing; the rule of a row with a thing reads the thing.
+- [The entity filter uses `problemPlace` of #1640] → Only for a `script` or `view` thing with no `componentType` and for a row with no thing; each other rule reads the thing.
 - [An open change edits the same files] → design-record.md, "Open work in the same files".
 
 ## Migration Plan
