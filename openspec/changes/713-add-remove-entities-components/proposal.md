@@ -37,6 +37,6 @@ None.
 
 ## Impact
 
-- `workbench-app`: `src/components/removal.ts` (new), `src/components/RemoveCheck.tsx` (new), `src/components/new-id.ts` (new), `src/components/EntityList.tsx`, `src/components/EntityInspector.tsx`, `src/components/ProductPanel.tsx`, `src/tools/ProductTool.tsx`, their tests, `src/style-guide/sections/components/StructureSpecimens.tsx` (new), `src/style-guide/sections/Components.tsx`, `tests/style-guide.spec.ts`, the screenshots `components-structure-{light,dark}.png` (new) and `components-product-{light,dark}.png`, `tests/structure.guide.spec.ts` (new), `playwright.config.ts`, `README.md`.
+- `workbench-app`: `src/components/removal.ts` (new), `src/components/RemoveCheck.tsx` (new), `src/tools/new-id.ts` (new), `src/components/EntityList.tsx`, `src/components/EntityInspector.tsx`, `src/components/ProductPanel.tsx`, `src/tools/ProductTool.tsx`, their tests, `src/style-guide/sections/components/StructureSpecimens.tsx` (new), `src/style-guide/sections/Components.tsx`, `tests/style-guide.spec.ts`, the screenshots `components-structure-{light,dark}.png` (new) and `components-product-{light,dark}.png`, `tests/structure.guide.spec.ts` (new), `playwright.config.ts`, `README.md`.
 - Docs: `nodejs/wishem/docs/designer-guide.md`.
 - No new package, no new dependency between packages, no new process, no new port, no change of the model schema, of a store input, of the agent, or of a renderer.

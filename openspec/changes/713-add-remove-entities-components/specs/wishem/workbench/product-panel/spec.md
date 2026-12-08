@@ -94,7 +94,7 @@ For each `component` value that the removal leaves not valid, the check SHALL sh
 
 ### Requirement: The check lists the fields that block a removal
 
-For each `reference` value or `reference-list` item that names the entity, the check SHALL show a button with the text `<field label> of <owner text>` and the accessible name `Select <owner text>`, below the text `These fields name the entity. Clear each one first:`. Then the check SHALL show `Cancel` and no `Remove`. A press of such a button SHALL close the check and select the owner of the field.
+For each `reference` value or `reference-list` item that names the entity, the check SHALL show one line below the text `These fields name the entity. Clear each one first:`, with the text `<field label> of <owner text>`. When the owner is an entity, the line SHALL be a button with the accessible name `Select <owner text>`, and a press SHALL close the check and select the entity. When the owner is an asset, the line SHALL be text. Then the check SHALL show `Cancel` and no `Remove`.
 
 #### Scenario: A field names the entity
 
@@ -105,6 +105,11 @@ For each `reference` value or `reference-list` item that names the entity, the c
 
 - **WHEN** the designer presses the button `to of Link · <short ID>`
 - **THEN** the check closes, and the entity `Link` is selected
+
+#### Scenario: An asset names the entity
+
+- **WHEN** a `reference` field of a component of an asset names the entity, and the designer presses `Remove entity`
+- **THEN** the check shows the line `<field label> of <asset text>` with no button, `Cancel`, and no `Remove`
 
 ### Requirement: The focus of the check
 
