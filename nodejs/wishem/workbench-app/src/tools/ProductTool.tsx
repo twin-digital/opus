@@ -6,7 +6,7 @@ import { DropOverlay } from '../components/DropOverlay.js'
 import { ProductPanel, type PanelModel } from '../components/ProductPanel.js'
 import { outcomeText } from '../outcome-text.js'
 import type { PagePort } from './page-port.js'
-import { faultText, useScriptFault } from './script-fault.js'
+import { faultText, useScriptFault, useWaiting, waitText } from './script-fault.js'
 import { useFileDrop } from './use-file-drop.js'
 import { useImport } from './use-import.js'
 import { usePart } from './use-part.js'
@@ -54,11 +54,22 @@ export const ProductTool = ({ port, input, stage, onSelection, onOpenType }: Pro
   const product = usePart(port, 'product') as Model | undefined
   const workbench = usePart(port, 'store') as Model | undefined
   const rawFault = useScriptFault(stage)
+  const rawWaiting = useWaiting(stage)
   const [selected, setSelected] = useState<Id>()
   const [source, setSource] = useState<PanelModel>('product')
   const store = source === 'product' ? 'product' : 'store'
   const model = source === 'product' ? product : (workbench ?? EMPTY_MODEL)
   const fault = source === 'product' ? rawFault : undefined
+  const waiting =
+    source === 'product' ?
+      rawWaiting.map((item) => ({
+        componentType: item.componentType,
+        text: waitText(
+          item,
+          product?.definitions.find((definition) => definition.id === item.componentType)?.label ?? item.componentType,
+        ),
+      }))
+    : undefined
   const wrapper = useRef<HTMLDivElement>(null)
   const focusInInspector = useRef(false)
   const bytesUrl = useCallback((hash: string) => port.bytesUrl(hash), [port])
@@ -139,6 +150,7 @@ export const ProductTool = ({ port, input, stage, onSelection, onOpenType }: Pro
         }}
         selected={exists ? selected : undefined}
         fault={fault && { entity: fault.entity, component: fault.component, text: faultText(fault) }}
+        waiting={waiting}
         onSelect={setSelected}
         onOpenType={
           onOpenType &&

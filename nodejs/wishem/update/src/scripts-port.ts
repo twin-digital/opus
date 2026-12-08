@@ -1,8 +1,9 @@
 import { TIME_ID, timeInputs } from '@thrashplay/wishem-clock'
+import { isEqual } from '@thrashplay/wishem-core'
 import type { Hub, HubEvent, SubmitResult } from '@thrashplay/wishem-hub'
 import { changedScripts, type ScriptSet } from '@thrashplay/wishem-scripts'
 import type { ScriptLibrary } from './library.js'
-import type { ScriptFault, UpdatePart } from './part.js'
+import type { ScriptFault, UpdatePart, WaitingScript } from './part.js'
 import { UPDATE_ID, UPDATE_RELOAD, UPDATE_RELOAD_FAILED, UPDATE_RESUME, UPDATE_START } from './update.js'
 
 export const SCRIPTS_ID = 'scripts'
@@ -15,6 +16,12 @@ export interface ScriptsPort {
    * Calls the listener for each fault with a new `seq`. Returns a function that removes the listener.
    */
   onFault(listener: (fault: ScriptFault) => void): () => void
+  /**
+   * Calls the listener for each new item of `waiting`: a script that starts to wait, or that waits for other fields.
+   * The listener can miss a wait of `update/start`. The option `onWait` of `attachScripts` gets that wait.
+   * Returns a function that removes the listener.
+   */
+  onWait(listener: (item: WaitingScript) => void): () => void
   /**
    * Adds the set to the library and sends `update/reload`. It comes after `update/start` in the record.
    */
@@ -39,6 +46,10 @@ export interface AttachScriptsOptions {
    * Listens from before `update/start`, so it sees a fault of the start.
    */
   onFault?: (fault: ScriptFault) => void
+  /**
+   * Listens from before `update/start`, so it sees a wait of the start.
+   */
+  onWait?: (item: WaitingScript) => void
   /**
    * The library of `createUpdate`. Default: none, so `reload` is refused.
    */
@@ -75,7 +86,7 @@ interface Code {
  * `begun` `false` and no fault, it sends `update/start` again. When the hub refuses or rejects `update/start`, and a
  * rewind or a resume applied before the port saw that result, it sends `update/start` again after that result.
  * Throws when the hub is not running or has no update subsystem.
- * The option `onFault` is a listener that exists before `update/start`.
+ * The options `onFault` and `onWait` are listeners that exist before `update/start`.
  */
 export const attachScripts = (hub: Hub, options: AttachScriptsOptions = {}): ScriptsPort => {
   if (hub.status !== 'running') {
@@ -88,6 +99,10 @@ export const attachScripts = (hub: Hub, options: AttachScriptsOptions = {}): Scr
   const listeners = new Set<(fault: ScriptFault) => void>()
   if (options.onFault !== undefined) {
     listeners.add(options.onFault)
+  }
+  const waitListeners = new Set<(item: WaitingScript) => void>()
+  if (options.onWait !== undefined) {
+    waitListeners.add(options.onWait)
   }
   const seen = new Set<number>()
   let closed = false
@@ -121,12 +136,29 @@ export const attachScripts = (hub: Hub, options: AttachScriptsOptions = {}): Scr
    */
   const undone = new Set<string>()
 
-  const notify = (fault: ScriptFault) => {
-    for (const listener of [...listeners]) {
+  const tell = <T>(targets: ReadonlySet<(value: T) => void>, value: T) => {
+    for (const listener of [...targets]) {
       try {
-        listener(fault)
+        listener(value)
       } catch {
         // A listener must not stop the port.
+      }
+    }
+  }
+  const notify = (fault: ScriptFault) => {
+    tell(listeners, fault)
+  }
+
+  /**
+   * The `waiting` of the last part that the port saw.
+   */
+  let waiting = (hub.read()[UPDATE_ID] as UpdatePart).waiting
+  const notifyWaits = (items: UpdatePart['waiting']) => {
+    const before = waiting
+    waiting = items
+    for (const item of items) {
+      if (!before.some((old) => old.script === item.script && isEqual(old.missing, item.missing))) {
+        tell(waitListeners, item)
       }
     }
   }
@@ -272,6 +304,7 @@ export const attachScripts = (hub: Hub, options: AttachScriptsOptions = {}): Scr
       seen.add(fault.seq)
       notify(fault)
     }
+    notifyWaits(part.waiting)
     if (fault !== null && running && !pausing) {
       pause()
     }
@@ -331,6 +364,12 @@ export const attachScripts = (hub: Hub, options: AttachScriptsOptions = {}): Scr
       listeners.add(listener)
       return () => {
         listeners.delete(listener)
+      }
+    },
+    onWait: (listener) => {
+      waitListeners.add(listener)
+      return () => {
+        waitListeners.delete(listener)
       }
     },
     reload: async (set) => {
