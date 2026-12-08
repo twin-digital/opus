@@ -4,10 +4,10 @@
  * fake image service. The calls of the topic `generators` go to the tool server, the clicks, the dropped items, and the
  * rewinds are link inputs, a new hub replays the record, and the workbench stops and starts again.
  * Limits: the start 24 s (expected 8 s), 11 calls of 4 s (under 1 s), the reload 6 s (2 s), 6 field writes of 4 s (1 s),
- * 4 ends of `generate` of 8 s (2 s), 6 tasks of `Latest` of 8 s (2 s), the failed `generate` 8 s (2 s), out of date
- * 4 s (1 s), 2 rewinds of 4 s (1 s), the replay 12 s (3 s), the stop before the restart 15 s (3 s), the restart 24 s
- * (8 s), the product state file 4 s (1 s), the last stop 15 s (3 s), and no process 10 s (1 s).
- * The sum is 278 s, and the test timeout is 360 s.
+ * 4 ends of `generate` of 8 s (2 s), 6 tasks of `Latest` of 8 s (2 s), 2 failed `generate` of 8 s (2 s), out of
+ * date 4 s (1 s), 2 rewinds of 4 s (1 s), the replay 12 s (3 s), the stop before the restart 15 s (3 s), the restart
+ * 24 s (8 s), the product state file 4 s (1 s), the last stop 15 s (3 s), and no process 10 s (1 s).
+ * The sum is 286 s, and the test timeout is 360 s.
  * Each `guide.until` in a `within` has a shorter limit, so that a hang shows the last terminal lines.
  */
 import { execFile } from 'node:child_process'
@@ -535,6 +535,8 @@ describe('the test guide: the example of the topic generators', () => {
       expect(entryOf(G)).toMatchObject({ status: 'failed', error: BATCH_NOT_VALID })
       expect(state()).toEqual(before)
       requests(8)
+      // This `generate` bounds the rewinds: its task is the one task that started after them.
+      expect(startedTasks()).toHaveLength(startedBefore + 1)
 
       // Step 14: the stop, and the start with the same folders. No task starts.
       const firstLines = guide.lines
@@ -554,6 +556,11 @@ describe('the test guide: the example of the topic generators', () => {
       expect(productBytes(P)).toBe(H8)
       expect(startedTasks()).toEqual([])
       expect([entryOf(G), entryOf(L)].filter((entry) => entry?.status === 'working')).toEqual([])
+      requests(8)
+      // A later `generate` bounds the check: its task is the one task of the new workbench.
+      await generate(`failed: ${BATCH_NOT_VALID}`, 1)
+      expect(startedTasks()).toEqual([expect.stringContaining(`the task generate of ${G} started`)])
+      expect(state()).toEqual(before)
       requests(8)
 
       // Step 15: the last stop. No file of the workbench or of the product and no line holds the key.

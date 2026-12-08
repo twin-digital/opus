@@ -1,10 +1,20 @@
 // @vitest-environment node
 import { spawn, type ChildProcess } from 'node:child_process'
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { cpSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import type { ConstructEntry, PassResult } from '@thrashplay/wishem-construct-manager'
-import type { Hub, HubEvent, Input, IoSubsystem, Port, SubmitResult } from '@thrashplay/wishem-hub'
+import type { Model } from '@thrashplay/wishem-core'
+import {
+  openLink,
+  webSocketChannel,
+  type Hub,
+  type HubEvent,
+  type Input,
+  type IoSubsystem,
+  type Port,
+  type SubmitResult,
+} from '@thrashplay/wishem-hub'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import {
   CallsFileError,
@@ -473,6 +483,66 @@ describe('call-tools.ts as a process', () => {
     }
     rmSync(folder, { recursive: true, force: true })
   })
+
+  it(
+    'sends the 10 calls of the topic generators, and the generator holds the URL of --service',
+    { timeout: 70000 },
+    async () => {
+      folder = mkdtempSync(join(tmpdir(), 'call-tools-'))
+      cpSync(join(import.meta.dirname, '..', 'tests', 'fixtures', 'generators'), folder, { recursive: true })
+      mkdirSync(join(folder, 'wbs'))
+      mkdirSync(join(folder, 'wbv'))
+      const secrets = join(folder, 'secrets.json')
+      writeFileSync(secrets, JSON.stringify({ version: 1, secrets: { pixellab: 'fake-key-5f2c' } }), { mode: 0o600 })
+      // No `generate` is sent, so nothing listens at this address.
+      const service = 'http://127.0.0.1:9/v2/create-image-pixen'
+      const folders = [
+        ['--model', 'wb'],
+        ['--scripts', 'wbs'],
+        ['--views', 'wbv'],
+        ['--product', 'product'],
+      ].flatMap(([option = '', name = '']) => [option, join(folder, name)])
+      const args = ['--topic', 'generators', '--service', service, ...folders, '--port', '0', '--hub-port', '0']
+      const child = spawn('node', [script, ...args], {
+        env: { ...process.env, WISHEM_SECRETS_FILE: secrets },
+        stdio: ['ignore', 'pipe', 'pipe'],
+        detached: true,
+      })
+      children.push(child)
+      let out = ''
+      let errors = ''
+      child.stderr.on('data', (chunk: Buffer) => (errors += chunk.toString()))
+      const done = new Promise<void>((resolve, reject) => {
+        child.stdout.on('data', (chunk: Buffer) => {
+          out += chunk.toString()
+          if (out.includes('wishem: the calls are done\n')) {
+            resolve()
+          }
+        })
+        child.once('close', () => {
+          reject(new Error(`the process ended:\n${out}${errors}`))
+        })
+      })
+      await within(done, 45000, () => `the end of the calls:\n${out}${errors}`)
+
+      expect(out.split('\n').filter((line) => /^wishem: call \d+ \w+: ok /.test(line))).toHaveLength(10)
+
+      const address = /^wishem: link at (\S+)$/m.exec(out)?.[1] ?? ''
+      const connected = async () =>
+        openLink(await webSocketChannel(new WebSocket(address)), [{ id: 'test-watch', kind: 'output' }])
+      const link = await within(connected(), 10000, () => `the link:\n${out}`)
+      const store = link.ports['test-watch'].read().store as Model
+      link.close()
+      const components = store.entities.flatMap((entity) => entity.components)
+      const labelOf = (type: string) => store.definitions.find((definition) => definition.id === type)?.label
+      expect(components.map((component) => labelOf(component.type)).sort()).toEqual(['Generator', 'Latest'])
+      const generator = components.find((component) => labelOf(component.type) === 'Generator')
+      const field = store.definitions
+        .find((definition) => definition.id === generator?.type)
+        ?.fields.find((item) => item.label === 'service')
+      expect(generator?.fields[field?.id ?? '']).toBe(service)
+    },
+  )
 
   it(
     'names a calls file that is not JSON, starts no workbench, and ends with exit code 1',
