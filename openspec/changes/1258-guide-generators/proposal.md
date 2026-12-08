@@ -32,7 +32,7 @@ None.
 
 ## Impact
 
-- Packages: `@thrashplay/wishem-agent` (the topic, the system prompt, the tests, the README), `@thrashplay/wishem-workbench-app` (`call-tools.ts`, the references, the test with real processes, its fixture, the README), and the dependents of `agent`: `@thrashplay/wishem` and `@thrashplay/wishem-docs-check`. All are private.
+- Packages: `@thrashplay/wishem-agent` (the topic, the system prompt, the tests, the README), `@thrashplay/wishem-workbench-app` (`call-tools.ts`, the references, the test with real processes, its fixture, the README), and the dependents of `agent`: `@thrashplay/wishem` and `@thrashplay/wishem-docs-check`, and the dependent of `workbench-app`: `@thrashplay/wishem-three-renderers`. All are private.
 - The blueprint: `nodejs/wishem/docs/glossary.md` gets **Generator**, **Candidate**, and **Generation component**.
 - No new package, process, relationship, or import between packages.
 - Not in scope: a generator that Wishem ships; the batch size and the list setting of #974 (design D8 names the seam); question 3 of #954, a failed push (#957); a second service.

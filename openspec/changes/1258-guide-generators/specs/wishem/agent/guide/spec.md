@@ -2,6 +2,15 @@
 
 ## MODIFIED Requirements
 
+### Requirement: guide with no argument gives the list of topics
+
+The tool `guide` with no `topic` SHALL give each topic in the order of the names: the name, the title, and the first paragraph after the title as the summary. It SHALL read the folder at each call.
+
+#### Scenario: The first topics
+
+- **WHEN** a client calls `guide` with no argument
+- **THEN** the result names the topics `assets`, `generators`, `model-contract`, `packages`, `pixellab`, `renderers`, `script-api`, `sidecars`, `tasks`, `view-api`, and `workbench-and-product`, in that order, each with its title and its summary
+
 ### Requirement: guide with a topic gives the text of that topic
 
 The tool `guide` with `topic` SHALL give the full text of the file of that topic as the text content of the result, with no JSON encoding. The `structuredContent` SHALL be `{ topic, text }`. For a topic that does not exist, or a name that is not a topic name, it SHALL give an error result that names each topic.
@@ -30,7 +39,7 @@ The guide SHALL hold the topic `generators`. It SHALL give the generator compone
 #### Scenario: The parts of the pattern
 
 - **WHEN** a test reads the topic `generators`
-- **THEN** it names `outputs`, `picked`, `target`, `Generation`, `newAssets`, `product: true`, `through`, and the secret `pixellab`, and it says that each candidate is kept and that a generation gives one result
+- **THEN** it names `outputs`, `picked`, `target`, `Generation`, `newAssets`, `product: true`, `through`, and the secret `pixellab`, and it says that each candidate is kept and that a generation gives one result, that the bytes have no provenance and the write of the hash gives it, and that the push writes each other field of the image component that the target has with the same name and type
 
 #### Scenario: When the service is called
 
