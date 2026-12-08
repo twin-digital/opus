@@ -760,7 +760,7 @@ describe('tasks: the status in a view', () => {
   it('says what makes a component out of date, and where the fact stays', () => {
     expect(section()).toMatch(/successful result records the props that it was made from/)
     expect(section()).toMatch(/change of one of these props[^.]*out of date[^.]*until the next successful result/)
-    expect(section()).toMatch(/recorded value again/)
+    expect(section()).toMatch(/again has the value that the result was made from/)
     expect(section()).toMatch(/run that fails keeps/)
     expect(section()).toMatch(/workbench keeps[^\n]*across a restart/)
     expect(section()).toMatch(/product construct starts with no status/)
@@ -820,9 +820,10 @@ describe('tasks: a chain of tasks', () => {
   it('gives the differences of the writes of a task as one list', () => {
     const writes = sectionOf(text('tasks'), 'The writes of a task')
     const items = writes.split('\n').filter((line) => line.startsWith('- '))
-    expect(items).toHaveLength(2)
+    expect(items).toHaveLength(3)
     expect(items[0]).toContain('sends `changed` to its target')
     expect(items[1]).toContain('can enter a cycle')
+    expect(items[2]).toContain('makes no fault, and the time does not pause')
   })
 })
 

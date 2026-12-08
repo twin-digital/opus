@@ -19,12 +19,12 @@ import { task } from '@thrashplay/wishem-scripts'
 
 The context of a task has these members:
 
-- `event`, `self`, and the lookups `entity`, `component`, `components`, and `entitiesWith`. They read the model after the input of the mark.
+- `event`, `self`, and the lookups `entity`, `component`, `components`, and `entitiesWith`. They read the model after the input of the mark. For a task from a pending mark, see "Pending marks".
 - `ref(name)`: the props of the target of the `component` prop `name`. See the topic `script-api`.
 - `bytes.put`: `bytes.put(data, mediaType)` stores the bytes, and gives the content hash. The hash is valid in a `bytes` field when the promise resolves.
 - `bytes.get`: `bytes.get(hash)` gives the bytes of a hash, or no value.
 - `fetch`: sends an HTTP request. See "The network".
-- `signal`: an `AbortSignal`. It aborts when the task is stopped, when the time limit ends, and after a rewind to before the mark. The requests of `fetch` abort with it.
+- `signal`: an `AbortSignal`. It aborts when the task is stopped, when the time limit ends, and after a rewind to before the input that started the task. The requests of `fetch` abort with it.
 - `progress`: `progress(message)` shows a message of at most 200 characters in the entry of the task. A task sends at most one message each second.
 - `secrets`: a frozen object with exactly the secret names that the script declares, and their values. See "The secrets of a task".
 
@@ -34,10 +34,11 @@ The context has no `random`, and no handle on the hub. A task can read the clock
 
 A task returns its writes as a handler of `script-api` does: the own props, and `through` for a write through a reference. The writes apply as one recorded input, with the rules of the result of a handler. A task has no other way to change the model.
 
-A write `through` of a task result differs from a write `through` of a pure handler:
+The writes of a task result differ from the writes of a pure handler:
 
-- It sends `changed` to its target (see "A write through a reference" in the topic `script-api`).
-- It can enter a cycle (see "A chain of tasks").
+- A write `through` sends `changed` to its target (see "A write through a reference" in the topic `script-api`).
+- A write `through` can enter a cycle (see "A chain of tasks").
+- A write that breaks a rule makes no fault, and the time does not pause.
 
 When a write breaks a rule, no write applies and the task is `failed` with the text of the problem. A task that returns no value, or `undefined`, writes nothing.
 
@@ -73,9 +74,9 @@ See the topic `view-api` for the fields of a `TaskView` and for the code of a vi
 ### Out of date
 
 - A successful result records the props that it was made from. These are the props of the task, without the props that the result writes on its own component.
-- A change of one of these props makes the component out of date (`outOfDate` is `true`) until the next successful result. `outOfDate` is also `false` when each of these props has its recorded value again.
+- A change of one of these props makes the component out of date (`outOfDate` is `true`) until the next successful result. `outOfDate` is also `false` when each of these props again has the value that the result was made from.
 - A run that fails keeps the recorded props and `outOfDate`. An interrupted run also keeps them.
-- The workbench keeps the recorded props in `.wishem/tasks.json` of its model folder, so `outOfDate` stays across a restart. The file holds no status.
+- The workbench keeps the field IDs of these props and a hash of their values in `.wishem/tasks.json` of its model folder, so `outOfDate` stays across a restart. The file holds no status.
 - A product construct starts with no status.
 
 ## A chain of tasks
@@ -116,7 +117,7 @@ The validation gives the warning `<thing> refers to the component "<via>", and t
 A task uses the network only with the `fetch` of its context: `task(async (props, { fetch }) => ...)`.
 
 - `fetch(input, init?)` takes a string or a `URL`. `init` has `method`, `headers`, `body`, and `signal`. `headers` is an object or a list of pairs. `body` is a string, a `Uint8Array`, or a `URLSearchParams`.
-- A stop, the time limit, and a rewind abort each request. A `signal` of `init` also aborts its request.
+- A stop, the time limit, and a rewind that ends the run abort each request. A `signal` of `init` also aborts its request.
 - After the task ends, a call rejects with `The task ended, so it cannot use the network.`
 
 The check knows these web globals, and no others: `Response`, `Headers`, `AbortSignal`, `AbortController`, `URL`, `URLSearchParams`, `TextEncoder`, `TextDecoder`, `atob`, and `btoa`. `Response` has `ok`, `status`, `statusText`, `headers`, `url`, `arrayBuffer()`, `json()`, and `text()`. There is no `Buffer`, no `Blob`, no `FormData`, and no `ReadableStream`.
