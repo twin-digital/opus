@@ -34,6 +34,11 @@ packages:
     # `typescript` is a runtime dependency (the code check compiles with it), so sync does not write it into `devDependencies`.
     rules:
       typescript: false
+  '@thrashplay/wishem-bench':
+    # The bench builds and serves its page with the API of Vite at run time (`src/frame-case.ts`), so there is no
+    # static Vite application to build, serve or preview, and `dist/` comes from tsc.
+    rules:
+      vite: false
   '@thrashplay/wishem-browser-server':
     # A Node.js library: Vite is a dependency (the page server), so there is no static Vite application
     # to build, serve or preview.
