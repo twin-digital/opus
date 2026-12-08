@@ -12,7 +12,7 @@ The milestone Play-test says that the agent reads the live values. Today `query`
 ## What Changes
 
 - The tool server of the agent gets the read tool `readGame`, with the argument `read` (at most 20 component IDs).
-- The result gives the time of the construct `play` (`ticks`, `now`, `running`), the values of the listed components in the form of a value item of `playTest`, and the held fault of `play` or `null`. All of it comes from one state of `play`.
+- The result gives the time of the construct `play` (`ticks`, `now`, `running`), the values of the listed components in the form of a value item of `playTest`, the held fault of `play` or `null`, and the waiting scripts of `play` (from #1581). All of it comes from one state of `play`.
 - `readGame` sends no input to `play` or to the workbench, and does not pause the game. It has no argument `target`: it reads the product only.
 - When `play` does not run, the result is an error in plain words that tells the agent to ask the designer to press Run. No construct starts.
 - `workbench-app`: the `start` script gives the tool server a reader of the state of `play`, from the construct manager. The dev script `call-tools.ts` can also send an input to the workbench hub (an item `input`), so that a test and the test guide can start, advance, pause, and stop `play`.

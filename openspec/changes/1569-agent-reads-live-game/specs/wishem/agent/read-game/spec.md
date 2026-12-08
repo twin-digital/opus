@@ -2,13 +2,13 @@
 
 ## Purpose
 
-Defines the tool `readGame` of the agent: a read of the live state of the product construct `play`, the game that the designer plays, with its time, the values of listed components, and its held fault.
+Defines the tool `readGame` of the agent: a read of the live state of the product construct `play`, the game that the designer plays, with its time, the values of listed components, its held fault, and its waiting scripts.
 
 ## ADDED Requirements
 
 ### Requirement: readGame reads the construct play
 
-`readGame` SHALL read the current state of the product construct `play` of the workbench. It SHALL take the argument `read`, a list of at most 20 component IDs, and no argument `target`. It SHALL give `construct` `"play"`, `time`, `values`, and `fault`. The tool SHALL have the annotation `readOnlyHint` `true`.
+`readGame` SHALL read the current state of the product construct `play` of the workbench. It SHALL take the argument `read`, a list of at most 20 component IDs, and no argument `target`. It SHALL give `construct` `"play"`, `time`, `values`, `fault`, and `waiting`. The tool SHALL have the annotation `readOnlyHint` `true`.
 
 #### Scenario: The live count and the authored count
 
@@ -27,11 +27,11 @@ Defines the tool `readGame` of the agent: a read of the live state of the produc
 #### Scenario: An empty list
 
 - **WHEN** the agent calls `readGame` with `read` `[]` while `play` runs
-- **THEN** the result has `values` `[]`, and `time` and `fault`
+- **THEN** the result has `values` `[]`, and `time`, `fault`, and `waiting`
 
 ### Requirement: One result is one state of play
 
-`time`, `values`, and `fault` of one result SHALL come from one state of `play`, also while `play` runs.
+`time`, `values`, `fault`, and `waiting` of one result SHALL come from one state of `play`, also while `play` runs.
 
 #### Scenario: A read while play runs
 
@@ -51,6 +51,15 @@ Defines the tool `readGame` of the agent: a read of the live state of the produc
 
 - **WHEN** `play` runs the sample `Count` script with no fault
 - **THEN** `readGame` gives `fault` `null`
+
+### Requirement: The result gives the waiting scripts
+
+`waiting` SHALL be the list `waiting` of the part `update` of `play`: one item for each script that waits, with `script`, `componentType`, and `missing` (`prop` and `field`), or `[]` when no script waits.
+
+#### Scenario: A script that waits for a field
+
+- **WHEN** the prop map of `Count` also maps the prop `step` to a field that the model copy does not have, `play` started paused from the authored `count` `5`, got 3 ticks, and the agent calls `readGame` with the component of `Count`
+- **THEN** `readGame` gives `waiting` with one item that has the script `Count`, the component type of the sample counter, and `step` with that field in `missing`, `fault` `null`, `ticks` `3`, and the `count` `5`
 
 ### Requirement: readGame sends no input
 
