@@ -28,7 +28,7 @@ The check of a script SHALL declare the globals `Response`, `Headers`, `AbortCon
 
 ### Requirement: The check refuses a global fetch
 
-For each use of the global `fetch` in a script or in a helper file of its folder, also as `globalThis.fetch`, the check SHALL give one problem at the name with the text `fetch is not a global of a script. A task uses the network with the fetch of its context: task(async (props, { fetch }) => ...).` and the code of the TypeScript error.
+For each use of the global `fetch` in a script or in a TypeScript helper file of its folder, also as `globalThis.fetch`, the check SHALL give one problem at the name with the text `fetch is not a global of a script. A task uses the network with the fetch of its context: task(async (props, { fetch }) => ...).` and the code of the TypeScript error.
 
 #### Scenario: Top-level code
 

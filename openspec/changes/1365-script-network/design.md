@@ -245,7 +245,7 @@ A script that the agent wrote with the global `fetch` fails its next check. The 
 
 - [The agent writes the global `fetch` from habit] → The problem text names the fix, and the topic `tasks` gives `context.fetch` in its example.
 - [`TaskResponse` in a project with no global `Response`] → The fallback type has the members that the check knows.
-- [`AbortSignal.any` holds the task signal] → The task signal ends with the task, so no listener stays after the run.
+- [`AbortSignal.any` holds the task signal] → The task process does not abort the signal of a task that ends normally. `AbortSignal.any` keeps only weak references, so no listener stays after the run.
 
 ## The test guide
 

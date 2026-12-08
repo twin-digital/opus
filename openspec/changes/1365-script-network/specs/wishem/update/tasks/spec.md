@@ -25,7 +25,7 @@ The `fetch` of the context SHALL send each request with a signal that aborts whe
 
 ### Requirement: The fetch of a task that ended sends no request
 
-After the handler of a task settles, a call of the `fetch` of its context SHALL send no request and SHALL reject with an `Error` with the text `The task ended, so it cannot use the network.`
+After `runTask` has the outcome of the handler of a task, a call of the `fetch` of its context SHALL send no request and SHALL reject with an `Error` with the text `The task ended, so it cannot use the network.`
 
 #### Scenario: A call after the end
 
