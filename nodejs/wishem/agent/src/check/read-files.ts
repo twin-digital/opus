@@ -1,5 +1,5 @@
 import { readdir, stat } from 'node:fs/promises'
-import { isAbsolute, posix, relative, sep } from 'node:path'
+import { isAbsolute, join, posix, relative, sep } from 'node:path'
 import type { Id } from '@thrashplay/wishem-core'
 import { parseScriptSidecar } from '@thrashplay/wishem-scripts'
 import { FolderError, codeFileExists, isCodeName, parseViewSidecar, readCodeFile } from '../tools/folders.js'
@@ -66,6 +66,17 @@ const exists = async (folder: string): Promise<boolean> => {
 }
 
 /**
+ * True for a folder, and for a path below a file. A `require` can name each of them.
+ */
+const isFolderPath = async (path: string): Promise<boolean> => {
+  try {
+    return (await stat(path)).isDirectory()
+  } catch (error) {
+    return (error as NodeJS.ErrnoException).code === 'ENOTDIR'
+  }
+}
+
+/**
  * Reads the files of one check for the process: the arguments, then the texts, then the disk.
  */
 export const createFileReader = (input: FileReaderInput): FileReader => {
@@ -127,6 +138,9 @@ export const createFileReader = (input: FileReaderInput): FileReader => {
       }
       count(path, 0)
       return true
+    }
+    if (await isFolderPath(join(root, path))) {
+      return null
     }
     const text = await readCodeFile(root, path, FILE_LIMITS.fileBytes)
     if (text === undefined) {

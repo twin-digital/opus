@@ -185,6 +185,72 @@ describe('startCheck', () => {
     TIMEOUT,
   )
 
+  it.each(['js', 'mjs'])(
+    'refuses a module, an unknown package, and a value of a type package in a .%s helper',
+    (ending) => {
+      const helper = `h.${ending}`
+      const files = {
+        [helper]:
+          "export * from 'node:fs'\nexport const load = () => import('left-pad')\nexport { isTask } from '@thrashplay/wishem-scripts'\n",
+      }
+      expect(check(`import './${helper}'\n${GOOD}`, files).problems).toEqual([
+        {
+          file: helper,
+          message: `The module "node:fs" cannot be imported. A script imports only files of its folder, and the types and the value "task" of @thrashplay/wishem-scripts.`,
+          line: 1,
+          column: 15,
+        },
+        {
+          file: helper,
+          message: `The module "left-pad" cannot be imported. A script imports only files of its folder, and the types and the value "task" of @thrashplay/wishem-scripts.`,
+          line: 2,
+          column: 34,
+        },
+        {
+          file: helper,
+          message: 'Import only types and the value "task" of "@thrashplay/wishem-scripts".',
+          line: 3,
+          column: 24,
+        },
+      ])
+    },
+    TIMEOUT,
+  )
+
+  it(
+    'refuses a require, a path out of the folder, and a file that does not resolve in a JavaScript helper',
+    () => {
+      const files = {
+        'h.ts': "export * from './i.js'\n",
+        'i.js': "require('node:fs')\nimport '../secret.js'\nimport '/etc/hostname'\nimport './x.cjs'\n",
+      }
+      const { problems } = check(`import './h.ts'\n${GOOD}`, files)
+      expect(problems.map((problem) => [problem.file, problem.line, problem.message])).toEqual([
+        [
+          'i.js',
+          1,
+          `The module "node:fs" cannot be imported. A script imports only files of its folder, and the types and the value "task" of @thrashplay/wishem-scripts.`,
+        ],
+        ['i.js', 2, 'The file "../secret.js" is out of the folder.'],
+        ['i.js', 3, 'The file "/etc/hostname" is out of the folder.'],
+        ['i.js', 4, "Cannot find module './x.cjs' or its corresponding type declarations."],
+      ])
+    },
+    TIMEOUT,
+  )
+
+  it(
+    'passes a JavaScript helper that imports a file of the folder and the value task',
+    () => {
+      const files = {
+        'h.js': "import { task } from '@thrashplay/wishem-scripts'\nexport { v } from './i.mjs'\nexport { task }\n",
+        'i.mjs': 'export const v = 1\n',
+      }
+      expect(check(`import { v } from './h.js'\nvoid v\n${GOOD}`, files).problems).toEqual([])
+    },
+    TIMEOUT,
+  )
+
   it(
     'orders the sidecar, the rules, the syntax, the types, and the default export',
     () => {
@@ -337,14 +403,19 @@ describe('the packages of the side of a script', () => {
     roots.push(root)
     return root
   }
-  const checkIn = (root: string, code: string, start: Start = startCheck): CodeCheck => {
+  const checkIn = (
+    root: string,
+    code: string,
+    start: Start = startCheck,
+    files: Record<string, string> = {},
+  ): CodeCheck => {
     const running = start(requestOf(code, { folder: join(root, 'product', 'scripts'), root }))
     for (let round = 0; round < 20; round++) {
       const needs = running.needs()
       if (needs.length === 0) {
         break
       }
-      running.give(Object.fromEntries(needs.map((path) => [path, null])))
+      running.give(Object.fromEntries(needs.map((path) => [path, files[path.replace('product/scripts/', '')] ?? null])))
     }
     return running.run()
   }
@@ -396,6 +467,68 @@ describe('the packages of the side of a script', () => {
       expect(problems).toHaveLength(1)
       expect(problems[0]).toMatchObject({ file: 'A.ts', code: 'TS7016' })
       expect(problems[0].message).toContain('plain')
+    },
+    TIMEOUT,
+  )
+
+  it(
+    'applies the package rules to a JavaScript helper',
+    () => {
+      const root = project({
+        product: { dependencies: ['noise', 'plain', 'gone'], devDependencies: ['dev'] },
+        workbench: { dependencies: ['png'] },
+      })
+      installPackage(root, 'product', 'noise')
+      installPackage(root, 'product', 'plain', 'plain')
+      installPackage(root, 'product', 'dev')
+      const helper = ['noise', 'plain', 'gone', 'dev', 'png'].map((name) => `export * from '${name}'\n`).join('')
+      const code = `import './h.js'\n${HEAD}export default {} satisfies Handlers\n`
+      const { problems } = checkIn(root, code, startCheck, { 'h.js': helper })
+      expect(problems).toEqual([
+        {
+          file: 'h.js',
+          message: "Could not find a declaration file for module 'plain'.",
+          line: 2,
+          column: 15,
+          code: 'TS7016',
+        },
+        {
+          file: 'h.js',
+          message: "Cannot find module 'gone' or its corresponding type declarations.",
+          line: 3,
+          column: 15,
+          code: 'TS2307',
+        },
+        {
+          file: 'h.js',
+          message:
+            'Import only types of "dev": it is in devDependencies of product/package.json. Move it to dependencies to import a value.',
+          line: 4,
+          column: 15,
+        },
+        {
+          file: 'h.js',
+          message:
+            'The package "png" belongs to the workbench. A product script imports only the packages of product/package.json.',
+          line: 5,
+          column: 15,
+        },
+      ])
+    },
+    TIMEOUT,
+  )
+
+  it(
+    'keeps the types of an import that has a value problem, and not of one that has a package problem',
+    () => {
+      const root = project({ product: { devDependencies: ['dev'] }, workbench: { dependencies: ['png'] } })
+      const code = `import { v } from 'dev'\nimport { w } from 'png'\nvoid v\nvoid w\n${HEAD}export default {} satisfies Handlers\n`
+      const { problems } = checkIn(root, code)
+      expect(problems.map((problem) => [problem.line, problem.code])).toEqual([
+        [2, undefined],
+        [1, undefined],
+        [1, 'TS2307'],
+      ])
     },
     TIMEOUT,
   )
