@@ -220,6 +220,10 @@ No published package changes. `product-build` has no code change.
 
 Steps 1 to 3 are automated tests. Step 1 has a real run on `main` (2026-12-08, `0b9216959`). The other results are the results after the change.
 
+1. The undo in one process.
+2. A child process.
+3. The browser.
+
 ### Step 1: the undo in one process
 
 `node nodejs/wishem/docs/flow-scripts/heavy.mjs pnpm --filter @thrashplay/wishem-construct-manager exec vitest run src/product-construct.undo-field.test.ts` (new; the probe `repro-1567.test.ts.txt` with assertions, cases `held` and `free`; limits below). On `main`, both cases give the fault `The component type "Color" has no field with the ID "fld_22222222-2222-4222-8222-222222222222"` after the second tick, and the record `update/start store/replace-definitions update/reload time/advance store/replace-definitions time/advance time/set-running update/reload`. After the change, case `held`: `fault` is `null` and `waiting` names `Color` and `phase` after the second tick; the record is `update/start store/replace-definitions update/reload time/advance store/replace-definitions time/advance update/reload` with no `time/set-running`; after the reload `waiting` is `[]`, and a third tick applies with `fault` `null`. Case `free`: the order of the two paths is not fixed, so the test asserts only `fault` `null` after each tick, no `time/set-running` in the record, and `waiting` `[]` after the reload.
