@@ -7,6 +7,7 @@ import { serveHub } from '@thrashplay/wishem-host-nodejs/serve-hub'
 import type { HubServer } from '@thrashplay/wishem-host-nodejs/serve-hub'
 import { serveLink } from '@thrashplay/wishem-hub'
 import type { Hub } from '@thrashplay/wishem-hub'
+import { TASKS_RESTORE } from '@thrashplay/wishem-core'
 import type { ByteIndexPart, Model } from '@thrashplay/wishem-core'
 import { loadScripts, loadScriptSet } from '@thrashplay/wishem-scripts/node'
 import { taskWarnings } from '@thrashplay/wishem-scripts'
@@ -36,6 +37,10 @@ interface StartMessage {
    */
   tasks?: boolean
   answerMs?: number
+  /**
+   * No watch of the product scripts and no clock.
+   */
+  playTest?: boolean
 }
 
 const messageOf = (error: unknown): string => (error instanceof Error ? error.message : String(error))
@@ -69,6 +74,7 @@ let server: HubServer | undefined
 let clock: { stop(): void } | undefined
 let watch: ScriptsWatch | undefined
 let stepMs: number | undefined
+let playTest = false
 let bytesRequests: BytesRequests | undefined
 let taskCalls: TaskCalls | undefined
 let runner: TaskRunner | undefined
@@ -104,6 +110,7 @@ const onStart = async (message: StartMessage): Promise<void> => {
     const set = folder === undefined ? undefined : await loadScriptSet(folder)
     const library = set === undefined ? undefined : createScriptLibrary(set)
     stepMs = message.stepMs
+    playTest = message.playTest === true
     if (message.readsBytes === true) {
       bytesRequests = createBytesRequests({ send, answerMs: message.answerMs ?? 5000 })
     }
@@ -136,18 +143,20 @@ const onStart = async (message: StartMessage): Promise<void> => {
         },
         library,
       )
-      const reload = port.reload.bind(port)
-      watch = await watchProductScripts(
-        folder,
-        {
-          ...port,
-          reload: (next) => {
-            printTaskWarnings(next)
-            return reload(next)
+      if (!playTest) {
+        const reload = port.reload.bind(port)
+        watch = await watchProductScripts(
+          folder,
+          {
+            ...port,
+            reload: (next) => {
+              printTaskWarnings(next)
+              return reload(next)
+            },
           },
-        },
-        set,
-      )
+          set,
+        )
+      }
     }
     serveLink(hub, ipcChannel(process as unknown as IpcEndpoint))
     await send({ t: 'ready' })
@@ -197,6 +206,7 @@ const onServe = async (): Promise<void> => {
     const liveHub = hub
     server = await serveHub(hub, {
       port: 0,
+      refusedInputs: [TASKS_RESTORE],
       ...(requests === undefined ?
         {}
       : {
@@ -205,7 +215,9 @@ const onServe = async (): Promise<void> => {
           ]),
         }),
     })
-    clock = startProductClock(hub, stepMs === undefined ? {} : { stepMs })
+    if (!playTest) {
+      clock = startProductClock(hub, stepMs === undefined ? {} : { stepMs })
+    }
     await send({ t: 'serving', linkUrl: server.linkUrl })
   } catch (error) {
     await fail(error)

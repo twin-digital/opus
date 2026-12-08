@@ -145,7 +145,8 @@ describe('createImportQueue', () => {
     const given: { text?: string } = {}
     const t = setup(() => given.text)
     t.queue.add([png('a.png'), png('b.png')])
-    given.text = 'The product has no component type with a bytes field that accepts image/png.'
+    given.text =
+      'The product has no component type for PNG images. Make the wish "Add an image type for PNG files", and then import the file again.'
     await t.finish(0)
     expect(t.names()).toEqual(['a.png:imported', 'b.png:failed'])
   })

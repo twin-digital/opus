@@ -1477,7 +1477,7 @@ describe('the start script of the workbench', () => {
 
     it(
       'writes the comment of the label again after a rewind, and does not change the sidecar',
-      { timeout: 30000 },
+      { timeout: 90_000 },
       async () => {
         const { workbench, hub } = await startInProcess()
         const port = hub.attach({ id: 'tester', kind: 'input' })

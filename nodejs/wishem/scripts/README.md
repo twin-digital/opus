@@ -283,6 +283,7 @@ scriptTypesLines(result).forEach((line) => console.log(line))
 - `componentType`: the component type of the sidecar, when the sidecar names one.
 - `hasDefinition`: `false` for an error in the sidecar, or for a component type with no definition. A component type with no definition gives no warning in the result.
 - `errors` and `warnings`: the texts of the generator.
+- `unnamedFieldWarnings`: one text for each field that the prop map does not name. The generator reports these texts. The check does not.
 
 ## Asynchronous errors
 

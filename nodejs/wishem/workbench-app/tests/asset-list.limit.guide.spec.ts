@@ -84,7 +84,7 @@ const items = (page: Page) => row(page).locator('[data-item]')
 const removeOf = (page: Page, short: string) =>
   row(page).getByRole('button', { name: new RegExp(`^Remove .*${short}$`) })
 const removes = (page: Page) => row(page).getByRole('button', { name: /^Remove / })
-const countText = (page: Page, text: string) => page.getByText(text, { exact: true })
+const countText = (page: Page, text: string) => row(page).getByText(text, { exact: true })
 
 test('steps 5 to 7: a long list of assets in the panel of the workbench model', async ({ page }) => {
   const client = await connect()

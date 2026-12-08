@@ -151,6 +151,18 @@ describe('e2e-server workbench views folders', () => {
     expect(playwrightConfig.match(/baseURL: PROJECT_VIEWS_URL,/g)).toHaveLength(2)
   })
 
+  it('has a mode for the tasks with its port, its folder, and no server of the config', () => {
+    expect(modes.find((mode) => mode.flag === 'withTasks')?.name).toBe('tasks')
+    expect(source).toMatch(/withTasks \? 4208/)
+    expect(source).toContain("'tasks-root': { type: 'string' }")
+    expect(source).toContain("owned(await mkdtemp(resolve(root, '.e2e-tasks-')))")
+    expect(source).toContain("'fixtures', 'tasks-status'")
+    expect(ignored).toContain('.e2e-tasks-*/')
+    expect(playwrightConfig).toContain("const TASKS_URL = 'http://127.0.0.1:4208'")
+    expect(playwrightConfig).toContain('baseURL: TASKS_URL,')
+    expect(playwrightConfig).not.toContain('e2e-server.ts --tasks')
+  })
+
   it('gives the check of the fixture the text of its view file', () => {
     const fixture = resolve(root, 'tests', 'fixtures', 'project-views')
     const calls = JSON.parse(readFileSync(resolve(fixture, 'calls', 'check-note.json'), 'utf8')) as {

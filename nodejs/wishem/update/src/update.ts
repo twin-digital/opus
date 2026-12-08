@@ -31,12 +31,13 @@ import {
 import { sendEvent } from './send.js'
 import { ReferenceWriteError, TaskCycleError, createRef } from './through.js'
 import { createWritesStore } from './write-store.js'
-import { componentOf, createWriteSession, writeResult, type WriteSession } from './task-result.js'
+import { componentOf, createWriteSession, madeOf, writeResult, type WriteSession } from './task-result.js'
 import type {
   MissedEvents,
   ScriptFault,
   StoreWrite,
   TaskEntry,
+  TaskMade,
   TaskMark,
   TaskOutcomeRecord,
   TasksPart,
@@ -532,11 +533,12 @@ export const createUpdateSubsystem = (options: UpdateOptions): ModelSubsystem<Up
       writes: readonly StoreWrite[] = [],
       marks: readonly TaskMark[] = NO_MARKS,
       cycle: TaskOutcomeRecord['cycle'] = null,
+      made: TaskMade | null = null,
     ): UpdatePart => ({
       ...part,
       writes: [...writes],
       marks: marks.length === 0 ? NO_MARKS : marks,
-      taskResult: { seq, component, error: outcome, cycle },
+      taskResult: { seq, component, error: outcome, cycle, made },
     })
     if (part.fault !== null) {
       return done(holdMessage(part.fault))
@@ -544,12 +546,12 @@ export const createUpdateSubsystem = (options: UpdateOptions): ModelSubsystem<Up
     if (error !== undefined) {
       return done(error)
     }
-    if (result === undefined) {
-      return done(null)
-    }
     const model = context.read()[store.id] as Model
     const current = componentOf(model, component)
     const script = current === undefined ? undefined : view.scripts.get(current.type)
+    if (result === undefined) {
+      return done(null, [], NO_MARKS, null, madeOf(entry, script, result))
+    }
     if (current === undefined || script === undefined) {
       return done(
         current === undefined ?
@@ -571,6 +573,7 @@ export const createUpdateSubsystem = (options: UpdateOptions): ModelSubsystem<Up
       }
       return done(errorText(problem))
     }
+    const made = madeOf(entry, script, result)
     const written = new Set(
       session.writes
         .filter((write) => write.store === undefined && write.payload.component !== component)
@@ -588,7 +591,7 @@ export const createUpdateSubsystem = (options: UpdateOptions): ModelSubsystem<Up
       tick: false,
     }).events.filter((event) => event.event === 'changed')
     if (events.length === 0) {
-      return done(null, session.writes)
+      return done(null, session.writes, NO_MARKS, null, made)
     }
     const resultWrites = [...session.writes]
     let handled: ReturnType<typeof runHandlers>
@@ -607,7 +610,7 @@ export const createUpdateSubsystem = (options: UpdateOptions): ModelSubsystem<Up
         .map((candidate) => candidate.id)
         .filter((id) => part.started.includes(id) && live.has(id))
       return {
-        ...done(null, resultWrites),
+        ...done(null, resultWrites, NO_MARKS, null, made),
         fault: { ...handled.fault, seq: input.seq },
         missed: {
           live: liveIds,
@@ -617,7 +620,7 @@ export const createUpdateSubsystem = (options: UpdateOptions): ModelSubsystem<Up
         },
       }
     }
-    return done(null, handled.writes, handled.marks)
+    return done(null, handled.writes, handled.marks, null, made)
   }
 
   /**

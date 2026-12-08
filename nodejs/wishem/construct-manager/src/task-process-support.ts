@@ -105,6 +105,8 @@ export const requestOf = async (
     status: 'working',
     error: null,
     progress: null,
+    made: null,
+    outOfDate: false,
     ...(secrets === undefined ? {} : { secrets }),
   }
   return { component: COMPONENT, mark, state: {} }

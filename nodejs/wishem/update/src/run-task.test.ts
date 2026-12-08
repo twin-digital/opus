@@ -72,6 +72,8 @@ const entry: TaskEntry = {
   status: 'working',
   error: null,
   progress: null,
+  made: null,
+  outOfDate: false,
 }
 
 const request: TaskRequest = { component: C1, mark: entry, state: { store: workbench, product } }

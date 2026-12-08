@@ -254,6 +254,8 @@ export default {
           status: 'working',
           error: null,
           progress: null,
+          made: null,
+          outOfDate: false,
         },
         state: {},
       },

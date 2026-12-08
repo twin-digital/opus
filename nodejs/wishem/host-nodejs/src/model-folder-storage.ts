@@ -1433,6 +1433,7 @@ export const attachModelFolderStorage = (options: ModelFolderStorageOptions): Mo
           return result
         },
         read: (hash) => hidden.read(hash),
+        fileOf: (asset, component, field) => table?.pathOf(asset, component, field),
       }
     )
 

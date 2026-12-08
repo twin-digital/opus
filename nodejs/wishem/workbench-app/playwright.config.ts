@@ -1,4 +1,5 @@
 import { defineConfig, devices } from '@playwright/test'
+import { serverNames } from './scripts/e2e-server-selection.ts'
 
 const wsEndpoint = process.env.WISHEM_BROWSER_WS_ENDPOINT
 if (!wsEndpoint) {
@@ -62,6 +63,9 @@ const SECRETS_URL = 'http://127.0.0.1:4206'
 // The workbench with the fixture of project views (`--project-views`).
 const PROJECT_VIEWS_URL = 'http://127.0.0.1:4207'
 
+// The workbench with the fixture of the status of a task (`--tasks`). Each spec of the project starts its own server.
+const TASKS_URL = 'http://127.0.0.1:4208'
+
 const server = (command: string, url: string, timeout?: number) => ({
   name: command.replace(/^node scripts\/e2e-server\.ts\s*(--)?/, '') || 'workbench',
   command,
@@ -74,21 +78,46 @@ const server = (command: string, url: string, timeout?: number) => ({
   gracefulShutdown: { signal: 'SIGTERM' as const, timeout: 10_000 },
 })
 
-/**
- * The names of the servers of a run: `WISHEM_E2E_SERVERS` (names separated by commas), or each server.
- */
-const wanted = (process.env.WISHEM_E2E_SERVERS ?? '')
-  .split(',')
-  .map((name) => name.trim())
-  .filter((name) => name !== '')
+// The workbenches run on the computer of the test runner, from the real start script.
+const servers = [
+  server('node scripts/e2e-server.ts', WORKBENCH_URL),
+  server('node scripts/e2e-server.ts --product', PRODUCT_URL),
+  server('node scripts/e2e-server.ts --run', RUN_URL),
+  server('node scripts/e2e-server.ts --list', LIST_URL),
+  server('node scripts/e2e-server.ts --scripts', SCRIPTS_URL),
+  server('node scripts/e2e-server.ts --stage-send', STAGE_SEND_URL),
+  server('node scripts/e2e-server.ts --refs', REFS_URL),
+  server('node scripts/e2e-server.ts --refs-write', REFS_WRITE_URL, 20_000),
+  server('node scripts/e2e-server.ts --bytes', BYTES_URL),
+  server('node scripts/e2e-server.ts --import', IMPORT_URL),
+  server('node scripts/e2e-server.ts --agent-ring', AGENT_RING_URL),
+  server('node scripts/e2e-server.ts --write-tools', WRITE_TOOLS_URL),
+  server('node scripts/e2e-server.ts --wish-box', WISH_BOX_URL),
+  server('node scripts/e2e-server.ts --type-panel', TYPE_PANEL_URL),
+  server('node scripts/e2e-server.ts --asset-list', ASSET_LIST_URL),
+  server('node scripts/e2e-server.ts --image-list', IMAGE_LIST_URL),
+  server('node scripts/e2e-server.ts --stage-fit', STAGE_FIT_URL),
+  server('node scripts/e2e-server.ts --packages', PACKAGES_URL),
+  server('node scripts/e2e-server.ts --agent-packages', AGENT_PACKAGES_URL),
+  server('node scripts/e2e-server.ts --secrets', SECRETS_URL),
+  server('node scripts/e2e-server.ts --project-views', PROJECT_VIEWS_URL),
+]
 
-export default defineConfig({
+// The servers that a project uses in addition to the server of its `baseURL`.
+const MORE_SERVERS: Record<string, string[]> = {
+  run: ['workbench'],
+  'project-views': ['workbench'],
+}
+
+const config = defineConfig({
   // The Vitest unit tests are in src/.
   testDir: './tests',
   // One baseline for each name: the pinned image is the only browser and platform.
   snapshotPathTemplate: '{testDir}/__screenshots__/{arg}{ext}',
   // One worker: parallel pages in the shared browser make screenshots of tall sections unstable.
   workers: 1,
+  // In CI, the run stops before the limit of the job (30 minutes), so the job keeps the report.
+  globalTimeout: process.env.CI ? 20 * 60_000 : 0,
   // A test.only that stays in a file fails the job.
   forbidOnly: !!process.env.CI,
   // A failed test keeps a screenshot and a trace of the console and the page errors in `test-results/`.
@@ -96,32 +125,9 @@ export default defineConfig({
     screenshot: 'only-on-failure',
     trace: { mode: 'retain-on-failure', snapshots: false, screenshots: false, sources: false },
   },
-  // The job uploads the HTML report when a test fails.
+  // The job uploads the HTML report when a test fails or the job is cancelled.
   reporter: process.env.CI ? [['list'], ['html', { open: 'never' }]] : 'list',
-  // The workbenches run on the computer of the test runner, from the real start script.
-  webServer: [
-    server('node scripts/e2e-server.ts', WORKBENCH_URL),
-    server('node scripts/e2e-server.ts --product', PRODUCT_URL),
-    server('node scripts/e2e-server.ts --run', RUN_URL),
-    server('node scripts/e2e-server.ts --list', LIST_URL),
-    server('node scripts/e2e-server.ts --scripts', SCRIPTS_URL),
-    server('node scripts/e2e-server.ts --stage-send', STAGE_SEND_URL),
-    server('node scripts/e2e-server.ts --refs', REFS_URL),
-    server('node scripts/e2e-server.ts --refs-write', REFS_WRITE_URL, 20_000),
-    server('node scripts/e2e-server.ts --bytes', BYTES_URL),
-    server('node scripts/e2e-server.ts --import', IMPORT_URL),
-    server('node scripts/e2e-server.ts --agent-ring', AGENT_RING_URL),
-    server('node scripts/e2e-server.ts --write-tools', WRITE_TOOLS_URL),
-    server('node scripts/e2e-server.ts --wish-box', WISH_BOX_URL),
-    server('node scripts/e2e-server.ts --type-panel', TYPE_PANEL_URL),
-    server('node scripts/e2e-server.ts --asset-list', ASSET_LIST_URL),
-    server('node scripts/e2e-server.ts --image-list', IMAGE_LIST_URL),
-    server('node scripts/e2e-server.ts --stage-fit', STAGE_FIT_URL),
-    server('node scripts/e2e-server.ts --packages', PACKAGES_URL),
-    server('node scripts/e2e-server.ts --agent-packages', AGENT_PACKAGES_URL),
-    server('node scripts/e2e-server.ts --secrets', SECRETS_URL),
-    server('node scripts/e2e-server.ts --project-views', PROJECT_VIEWS_URL),
-  ].filter((entry) => wanted.length === 0 || wanted.includes(entry.name)),
+  webServer: servers,
   expect: {
     // The default of Playwright, stated because the design requires it.
     toHaveScreenshot: { animations: 'disabled' },
@@ -286,7 +292,7 @@ export default defineConfig({
     },
     {
       name: 'asset-list',
-      testMatch: ['asset-list.guide.spec.ts', 'asset-list.limit.guide.spec.ts'],
+      testMatch: ['asset-list.guide.spec.ts', 'asset-list.limit.guide.spec.ts', 'assets-section.limit.guide.spec.ts'],
       use: {
         ...devices['Desktop Chrome'],
         baseURL: ASSET_LIST_URL,
@@ -348,6 +354,15 @@ export default defineConfig({
       },
     },
     {
+      name: 'tasks',
+      testMatch: 'tasks.*.guide.spec.ts',
+      use: {
+        ...devices['Desktop Chrome'],
+        baseURL: TASKS_URL,
+        connectOptions: { wsEndpoint, exposeNetwork: '<loopback>' },
+      },
+    },
+    {
       name: 'run',
       testMatch: 'run.guide.spec.ts',
       use: {
@@ -403,3 +418,21 @@ export default defineConfig({
     },
   ],
 })
+
+// A run starts only the servers that it needs. See scripts/e2e-server-selection.ts.
+const names = serverNames(
+  process.argv,
+  process.env,
+  (config.projects ?? []).map((project) => ({
+    name: project.name ?? '',
+    servers: [
+      ...servers.filter((entry) => entry.url === project.use?.baseURL).map((entry) => entry.name),
+      ...(MORE_SERVERS[project.name ?? ''] ?? []),
+    ],
+  })),
+)
+
+export default {
+  ...config,
+  webServer: servers.filter((entry) => names === undefined || names.includes(entry.name)),
+}

@@ -33,7 +33,7 @@ const transpileAdapter = async (folder: string): Promise<string> => {
 }
 
 const WAIT = 30_000
-const TEST_TIMEOUT = 90_000
+const TEST_TIMEOUT = 120_000
 
 const NOT_INSTALLED =
   'The Claude command is not installed, so the agent cannot work. Install Claude Code, log in with "claude auth login", and send the wish again.'

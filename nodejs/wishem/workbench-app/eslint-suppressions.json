@@ -30,20 +30,10 @@
     }
   },
   "src/call-tools.guide.test.ts": {
-    "wishem/one-line-comment": {
-      "count": 1
-    },
     "wishem/no-fixed-wait": {
       "count": 1
-    }
-  },
-  "src/e2e-server.type-panel.test.ts": {
-    "wishem/limits-fit-timeout": {
-      "count": 1
-    }
-  },
-  "src/e2e-server.wish-box.test.ts": {
-    "wishem/limits-fit-timeout": {
+    },
+    "wishem/one-line-comment": {
       "count": 1
     }
   },
@@ -78,26 +68,20 @@
     }
   },
   "src/start.chains.guide.test.ts": {
-    "wishem/one-line-comment": {
+    "wishem/no-fixed-wait": {
       "count": 1
     },
-    "wishem/no-fixed-wait": {
+    "wishem/one-line-comment": {
       "count": 1
     }
   },
   "src/start.check-stop.guide.test.ts": {
     "wishem/one-line-comment": {
       "count": 2
-    },
-    "wishem/limits-fit-timeout": {
-      "count": 1
     }
   },
   "src/start.check.guide.test.ts": {
     "wishem/one-line-comment": {
-      "count": 1
-    },
-    "wishem/limits-fit-timeout": {
       "count": 1
     }
   },
@@ -127,10 +111,10 @@
     }
   },
   "src/start.image-list.guide.test.ts": {
-    "wishem/one-line-comment": {
+    "wishem/no-fixed-wait": {
       "count": 1
     },
-    "wishem/no-fixed-wait": {
+    "wishem/one-line-comment": {
       "count": 1
     }
   },
@@ -175,22 +159,16 @@
     }
   },
   "src/start.scripts.child.test.ts": {
-    "wishem/one-line-comment": {
-      "count": 1
-    },
     "wishem/no-fixed-wait": {
       "count": 2
     },
-    "wishem/limits-fit-timeout": {
+    "wishem/one-line-comment": {
       "count": 1
     }
   },
   "src/start.scripts.test.ts": {
     "wishem/no-fixed-wait": {
       "count": 1
-    },
-    "wishem/limits-fit-timeout": {
-      "count": 4
     }
   },
   "src/start.stored-wish-status.guide.test.ts": {
@@ -204,22 +182,16 @@
     }
   },
   "src/start.tasks.guide.test.ts": {
-    "wishem/one-line-comment": {
-      "count": 1
-    },
     "wishem/no-fixed-wait": {
       "count": 1
     },
-    "wishem/limits-fit-timeout": {
+    "wishem/one-line-comment": {
       "count": 1
     }
   },
   "src/start.test.ts": {
     "wishem/no-fixed-wait": {
       "count": 5
-    },
-    "wishem/limits-fit-timeout": {
-      "count": 1
     }
   },
   "src/start.type-panel.guide.test.ts": {

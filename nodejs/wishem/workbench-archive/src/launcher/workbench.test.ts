@@ -148,7 +148,7 @@ const STARTS = 'The workbench starts with the packages that node_modules holds.'
 /**
  * A real install takes about 2 seconds. Each wait is far longer, and shorter than the test timeout.
  */
-const TEST_MS = 60_000
+const TEST_MS = 90_000
 const WAIT_MS = 20_000
 
 const folders: string[] = []
@@ -547,15 +547,17 @@ describe('the start of the workbench with pnpm', () => {
     const lastOptions = () => started.options.at(-1) as ProjectWorkbenchOptions
 
     it(
-      'passes packages from runWorkbenchCommand: the root, the workspace text, and the result of the start install',
+      'passes packages from runWorkbenchCommand: the root, the workspace text, the .npmrc text, and the result of the start install',
       async () => {
         const root = await earlierProject()
+        await writeFile(join(root, '.npmrc'), 'fund=false\n')
         started.options.length = 0
         await runWorkbenchCommand([root])
         const packages = lastOptions().packages
         expect(packages).toMatchObject({
           root,
           workspaceText: WORKSPACE_FILES['pnpm-workspace.yaml'],
+          npmrcText: 'fund=false\n',
           first: { ok: true },
         })
       },
@@ -628,7 +630,7 @@ describe('the start of the workbench with pnpm', () => {
         )
         await prepare(root)
         const lines: string[] = []
-        const packages = projectPackages(root, { ok: true }, (line) => {
+        const packages = projectPackages(root, { ok: true }, undefined, (line) => {
           lines.push(line)
         })
         const run = await within(

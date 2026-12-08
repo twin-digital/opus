@@ -39,10 +39,9 @@ const WISHEM = new URL('../../', import.meta.url)
 export const wishemPath = (relative: string): string => fileURLToPath(new URL(relative, WISHEM))
 
 /**
- * The model of the sample product, read from its model folder.
+ * The model of a model folder with no asset.
  */
-export const sampleProductModel = async (): Promise<Model> => {
-  const folder = wishemPath('sample-product/model/')
+export const modelOf = async (folder: string): Promise<Model> => {
   const names = (await readdir(join(folder, 'definitions'))).sort()
   const definitions = await Promise.all(
     names.map(async (name) => JSON.parse(await readFile(join(folder, 'definitions', name), 'utf8')) as unknown),
@@ -50,6 +49,11 @@ export const sampleProductModel = async (): Promise<Model> => {
   const state = JSON.parse(await readFile(join(folder, 'state.json'), 'utf8')) as { entities: unknown[] }
   return { assets: [], definitions, entities: state.entities } as Model
 }
+
+/**
+ * The model of the sample product, read from its model folder.
+ */
+export const sampleProductModel = (): Promise<Model> => modelOf(wishemPath('sample-product/model/'))
 
 const loadRole = (folder: string | undefined, role: CodeRole): Record<string, string> => {
   const files: Record<string, string> = {}
@@ -131,9 +135,13 @@ export const startFixture = async (
      * The files of each code part, by the ID of the part.
      */
     code?: Readonly<Record<string, CodePart>>
+    /**
+     * Model subsystems that the hub holds besides the stores and the code parts.
+     */
+    subsystems?: readonly ModelSubsystem[]
   } = {},
 ): Promise<Fixture> => {
-  const { model = MODEL, product, code = {}, ...serverOptions } = options
+  const { model = MODEL, product, code = {}, subsystems = [], ...serverOptions } = options
   const guideFolder = await mkdtemp(join(tmpdir(), 'wishem-agent-'))
   await writeFile(join(guideFolder, 'model-contract.md'), '# Model contract\n\nThe model has entities.\n')
   const stores = [
@@ -143,6 +151,7 @@ export const startFixture = async (
       (part) => !Object.hasOwn(code, part.id),
     ),
     ...Object.entries(code).map(([id, files]) => createCode({ id, files })),
+    ...subsystems,
   ]
   const hub = createHub({ subsystems: stores })
   hub.start()

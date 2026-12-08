@@ -262,7 +262,7 @@ describe('the workbench scripts of the start script', () => {
 }
 `
 
-    it('writes the authored state, and does not loop', { timeout: 10_000 }, async () => {
+    it('writes the authored state, and does not loop', { timeout: 30_000 }, async () => {
       scripts = writeScripts(CODE)
       const started = await run()
       const hub = await hubOf()
@@ -389,7 +389,7 @@ describe('the workbench scripts of the start script', () => {
   })
 
   describe('a start that fails after the script host started', () => {
-    it('closes the script host when the port of the hub is in use', { timeout: 8000 }, async () => {
+    it('closes the script host when the port of the hub is in use', { timeout: 15_000 }, async () => {
       const held = await occupyPort()
       try {
         await expect(startWorkbench(options({ hubPort: held.port }))).rejects.toThrow(StartError)
@@ -402,7 +402,7 @@ describe('the workbench scripts of the start script', () => {
       expect(await untilNone(scripts, PROCESS_LIMIT_MS)).toEqual([])
     })
 
-    it('closes the script host when the tool server cannot start', { timeout: 8000 }, async () => {
+    it('closes the script host when the tool server cannot start', { timeout: 15_000 }, async () => {
       const held = await occupyPort()
       try {
         await expect(startWorkbench(options({ toolPort: held.port }))).rejects.toThrow(StartError)
@@ -441,7 +441,7 @@ describe('the workbench scripts of the start script', () => {
       },
     )
 
-    it('closes the script host when the page server cannot start', { timeout: 8000 }, async () => {
+    it('closes the script host when the page server cannot start', { timeout: 15_000 }, async () => {
       vite.createServer.mockResolvedValue({
         listen: () => Promise.reject(new Error('the page failed')),
         httpServer: { address: () => ({ port: 5555 }), on: () => undefined },

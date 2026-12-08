@@ -58,6 +58,7 @@ it('exports these names from the node entry', () => {
     'SECRET_REFUSAL',
     'attachConstructManager',
     'attachScriptHost',
+    'attachTaskStorage',
     'checkProductScripts',
     'childProcessLauncher',
     'codeVersions',

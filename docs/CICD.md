@@ -22,6 +22,12 @@ images publish to **GHCR**.
 - The jobs `build` and `lint` run 4 turbo tasks at a time (`TURBO_CONCURRENCY: 4` in `ci.yaml`).
 - The step `turbo run test` runs 2 tasks at a time. Each test task uses many workers and starts real
   processes. A higher value gives a load that fails tests with real-time limits.
+- The browser tests (`turbo run test:ui`) run in three jobs `ui-part`, each on its own runner: the style
+  guide project of `workbench-app`, each other test of `workbench-app`, and each other package. Each part
+  has a limit of 30 minutes and its own turbo cache. A part that fails or is cancelled uploads its
+  Playwright report.
+- The job `ui-tests` is the check that the ruleset of `main` requires. It passes only when each part
+  passed.
 
 ## Workflows
 

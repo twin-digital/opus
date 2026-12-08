@@ -1,4 +1,5 @@
 import { constructInputs, type ConstructList } from '@thrashplay/wishem-construct-manager'
+import { TASKS_STOP } from '@thrashplay/wishem-core'
 import type { Input, SubmitResult } from '@thrashplay/wishem-hub'
 import type { InputPort, PortReader } from '@thrashplay/wishem-renderer-react'
 import { SEND_INPUT } from '@thrashplay/wishem-scripts'
@@ -62,7 +63,7 @@ export interface StageInputOptions {
    */
   port: PortReader
   /**
-   * Called once for each input that the stage refuses because its type is not `update/send`.
+   * Called once for each input that the stage refuses because its type is not `update/send` or `tasks/stop`.
    */
   onRefused?: () => void
 }
@@ -74,11 +75,11 @@ const refuse = (reason: Extract<SubmitResult, { ok: false }>['reason']): SubmitR
 })
 
 /**
- * The input port of the stage. It accepts only `update/send`, sends it to `play`, and gives the result of the construct.
+ * The input port of the stage. It accepts only `update/send` and `tasks/stop`, sends each to `play`, and gives the result of the construct.
  */
 export const createStageInput = ({ input, port, onRefused }: StageInputOptions): InputPort => ({
   submit: async (message: Input): Promise<SubmitResult> => {
-    if (message.type !== SEND_INPUT) {
+    if (message.type !== SEND_INPUT && message.type !== TASKS_STOP) {
       onRefused?.()
       return refuse('not-permitted')
     }

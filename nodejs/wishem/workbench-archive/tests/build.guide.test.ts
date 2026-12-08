@@ -62,7 +62,7 @@ await test('a product build from the installed workbench', { timeout: 530_000 },
   await run('wishem new', wishem, ['new', 'my-game'], COMMAND_MS, work)
   const project = join(work, 'my-game')
 
-  await t.test('the empty product of a new project has no view to build', { timeout: 30_000 }, async () => {
+  await t.test('a new project has no view to build', { timeout: 30_000 }, async () => {
     const empty = await run(
       'wishem build',
       wishem,

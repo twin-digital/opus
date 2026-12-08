@@ -414,6 +414,27 @@ describe('the product construct process', () => {
     expect((await construct.input.submit(hubInputs.rewind(0))).ok).toBe(true)
   })
 
+  it.each(['client', 'task-storage'])('refuses tasks/restore from a WebSocket client with the ID %s', async (id) => {
+    await setup()
+    const construct = await launch()
+    const applied: string[] = []
+    construct.reader.subscribe((event: HubEvent) => {
+      if (event.type === 'applied') {
+        applied.push(event.input.type)
+      }
+    })
+    const client = await connect(construct, { id, kind: 'input' })
+    expect(await client.submit({ type: 'tasks/restore', payload: { facts: {} } })).toEqual({
+      ok: false,
+      reason: 'not-permitted',
+      problems: [{ message: 'The link does not permit the input tasks/restore.' }],
+    })
+    // The reader gets each applied input before the result of a later input of the manager.
+    expect((await construct.input.submit(timeInputs.setRunning(false))).ok).toBe(true)
+    expect(applied).toContain('time/set-running')
+    expect(applied).not.toContain('tasks/restore')
+  })
+
   it('shows no tick to the manager before the first one that it sees has the sequence number 2', async () => {
     await setup()
     stall.ms = 600

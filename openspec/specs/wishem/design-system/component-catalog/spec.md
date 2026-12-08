@@ -199,7 +199,7 @@ Each component of the workbench SHALL be in the components section of the style 
 #### Scenario: The states of the components of the product panel
 
 - **WHEN** a person opens the components section
-- **THEN** it shows, in light mode and in dark mode, the specimens "Entity list", "Entity list, selected", "Entity list, empty", "Field row, string", "Field row, number", "Field row, boolean", "Field row, reference", "Field row, reference list", "Field row, reference list, empty", "Field row, reference list, saving", "Field row, reference list, not saved", "Field row, reference list, disabled", "Field row, no value", "Field row, saving", "Field row, not saved", "Field row, disabled", "Inspector, nothing selected", "Inspector, an entity", "Entity list, disabled entity", "Inspector, two components of one type", "Inspector, disabled component", "Inspector, flag saving", "Inspector, flag not saved", and "Product panel"
+- **THEN** it shows, in light mode and in dark mode, the specimens "Entity list", "Entity list, selected", "Entity list, empty", "Field row, string", "Field row, string, many lines", "Field row, number", "Field row, boolean", "Field row, reference", "Field row, reference list", "Field row, reference list, empty", "Field row, reference list, saving", "Field row, reference list, not saved", "Field row, reference list, disabled", "Field row, no value", "Field row, saving", "Field row, not saved", "Field row, disabled", "Inspector, nothing selected", "Inspector, an entity", "Entity list, disabled entity", "Inspector, two components of one type", "Inspector, disabled component", "Inspector, flag saving", "Inspector, flag not saved", and "Product panel"
 
 ### Requirement: The style guide is not in the workbench page
 
@@ -859,7 +859,7 @@ The status of the run bar SHALL use `success-text` for `Running`, `warning-text`
 
 ### Requirement: The stage frame
 
-The stage frame SHALL be a region with the name `Stage` on `ground`, with a 1-pixel border in `line` and the radius of 4 pixels. It SHALL hold the picture that it gets, or the zero state with the label `Stage` and the text that it gets. Its picture SHALL NOT get a color, a font, or a size from the frame.
+The stage frame SHALL be a region with the name `Stage` on `ground`, with a 1-pixel border in `line` and the radius of 4 pixels. It SHALL hold the picture that it gets, or the zero state with the label `Stage` and the text that it gets. Its picture SHALL NOT get a color, a font, or a size from the frame. A scale of the picture by the stage frame is not a size from the frame: the picture keeps its layout size.
 
 #### Scenario: No picture
 
@@ -1135,7 +1135,7 @@ The field row of an `asset` field SHALL use the select of the field row of a `co
 
 ### Requirement: The asset list
 
-The asset list SHALL show the mono label `Assets` and the number of assets in `fg-muted`, and one list item for each asset: the thumbnail, the labels of the components in `fg` UI text, the badge `Disabled` for a disabled asset, and the short ID and the number of uses as mono labels in `fg-muted`. An item SHALL NOT be a control. With no asset, it SHALL show the zero state with the label `Assets` and the text `No assets yet.`
+The asset list SHALL show the mono label `Assets` and the number of assets in `fg-muted`, and one list item for each shown asset: the thumbnail, the labels of the components in `fg` UI text, the badge `Disabled` for a disabled asset, and the short ID and the number of uses as mono labels in `fg-muted`. An item SHALL NOT be a control. With no asset, it SHALL show the zero state with the label `Assets` and the text `No assets yet.`
 
 #### Scenario: Two assets
 
@@ -1146,6 +1146,11 @@ The asset list SHALL show the mono label `Assets` and the number of assets in `f
 
 - **WHEN** the labels of an asset are longer than the column
 - **THEN** the text wraps, and the list needs no horizontal scroll
+
+#### Scenario: Twenty assets
+
+- **WHEN** the list gets 20 assets
+- **THEN** the header shows `Assets` and `20`, the number of all assets, and the list shows 8 items
 
 ### Requirement: The thumbnail
 
@@ -1504,21 +1509,26 @@ The components section SHALL show `ViewError` in a group `views`, in light mode 
 
 ### Requirement: The toolkit package
 
-The general components of the catalog SHALL be in the package `@thrashplay/wishem-ui`, with the token values and the CSS of the workbench. Its one module entry SHALL export only these components and the types of their props. The page and the style guide SHALL import them from the package. A component that is a part of the page SHALL stay in the page package.
+The general components of the catalog SHALL be in the package `@thrashplay/wishem-ui`, with the token values and the CSS of the workbench. Its one module entry SHALL export only these components, `TaskStatus`, and the types of their props. The page and the style guide SHALL import them from the package. A component that is a part of the page SHALL stay in the page package.
 
 #### Scenario: The entry of the package
 
 - **WHEN** a test reads the value exports of `@thrashplay/wishem-ui`
-- **THEN** they are `Badge`, `Button`, `Callout`, `Checkbox`, `Divider`, `Field`, `Panel`, `Quote`, `Select`, `Spinner`, `Tabs`, `TextArea`, `TextInput`, `ThemeScope`, `Thumbnail`, and `ZeroState`, and no other
+- **THEN** they are `Badge`, `Button`, `Callout`, `Checkbox`, `Divider`, `Field`, `Panel`, `Quote`, `Select`, `Spinner`, `TaskStatus`, `Tabs`, `TextArea`, `TextInput`, `ThemeScope`, `Thumbnail`, and `ZeroState`, and no other
 
 #### Scenario: The style guide after the move
 
 - **WHEN** the style guide tests run in the pinned browser image
 - **THEN** each screenshot that `main` has matches its baseline with no update, and the axe check of each group finds no violation
 
+#### Scenario: The task status from the package
+
+- **WHEN** a view of a project imports `TaskStatus` from `@thrashplay/wishem-ui`
+- **THEN** the code check passes, and the page draws the component with the classes of the package
+
 ### Requirement: The control of a long list
 
-Above the limit, the row of an `image-list` field and the list control of an `asset-list` field SHALL show one line above the items: the count text in `text-ui` and `fg-muted`, and the button `Show all <count>` or `Show the last 8` in the `quiet` variant of `Button`. The control SHALL use only the tokens and the components of the catalog. The line SHALL wrap in a container 320 pixels wide.
+Above the limit, the row of an `image-list` field, the list control of an `asset-list` field, and the asset list SHALL show one line above the items: the count text in `text-ui` and `fg-muted`, and the button `Show all <count>` or `Show the last 8` in the `quiet` variant of `Button`. The control SHALL use only the tokens and the components of the catalog. The line SHALL wrap in a container 320 pixels wide.
 
 #### Scenario: The line of a long list
 
@@ -1529,6 +1539,11 @@ Above the limit, the row of an `image-list` field and the list control of an `as
 
 - **WHEN** the row of a long list is shown in a container 320 pixels wide
 - **THEN** the button of the long list and the button `Clear` stay in view, and no part needs a horizontal scroll
+
+#### Scenario: The line of a long asset list
+
+- **WHEN** the asset list gets 20 assets
+- **THEN** the line below the header and above the items shows `8 of 20 shown` and the quiet button `Show all 20`, and the list shows the last 8 assets
 
 ### Requirement: The control of a long list with a keyboard and a screen reader
 
@@ -1551,14 +1566,90 @@ The button SHALL be a native button with `aria-expanded` (`false` for the last 8
 
 ### Requirement: The style guide shows the control of a long list
 
-The components section SHALL have the group `long-lists`, in light mode and in dark mode, with ten specimens of the control of a long list. The specimens SHALL use images of `data:` URLs.
+The components section SHALL have the group `long-lists`, in light mode and in dark mode, with thirteen specimens of the control of a long list. The specimens SHALL use images of `data:` URLs.
 
 #### Scenario: The specimens of a long list
 
 - **WHEN** a person opens the components section
-- **THEN** the screenshot of the group `long-lists` holds the ten specimens "Field row, image list, eight", "Field row, image list, nine", "Field row, image list, long", "Field row, image list, long, all shown" (10 items), "Field row, asset list, long", "Field row, asset list, long, all shown" (10 items), "Field row, asset list, long, disabled", "Field row, asset list, long, saving", "Field row, image list, long, narrow", and "Field row, asset list, long, narrow", axe finds no violation in light mode and in dark mode, and the page requests nothing from a different host
+- **THEN** the screenshot of the group `long-lists` holds the thirteen specimens "Field row, image list, eight", "Field row, image list, nine", "Field row, image list, long", "Field row, image list, long, all shown" (10 items), "Field row, asset list, long", "Field row, asset list, long, all shown" (10 items), "Field row, asset list, long, disabled", "Field row, asset list, long, saving", "Field row, image list, long, narrow", "Field row, asset list, long, narrow", "Asset list, long" (20 assets), "Asset list, long, all shown" (10 assets), and "Asset list, long, narrow" (20 assets), axe finds no violation in light mode and in dark mode, and the page requests nothing from a different host
 
 #### Scenario: The narrow specimens
 
 - **WHEN** a test sets the viewport to 390 pixels wide
-- **THEN** the two narrow specimens need no horizontal scroll, and the button of the long list and the button `Clear` of each are in view
+- **THEN** the two narrow specimens of a field row need no horizontal scroll, and the button of the long list and the button `Clear` of each are in view
+
+#### Scenario: The narrow asset list
+
+- **WHEN** a test sets the viewport to 390 pixels wide
+- **THEN** the specimen "Asset list, long, narrow" needs no horizontal scroll, and its button `Show all 20` is in view
+
+### Requirement: The long asset list with a keyboard and a screen reader
+
+The button of the long asset list SHALL be a native button with `aria-expanded` (`false` for the last 8, `true` for all) and `aria-controls` that names the list. Its accessible name SHALL be its text and the word `assets`, for example `Show all 20 assets`. The list SHALL have the count text as its description. After an activation, the focus SHALL stay on the button. An item SHALL get no focus.
+
+#### Scenario: Activation with the keyboard
+
+- **WHEN** the button `Show all 20 assets` has the focus and the designer presses Enter
+- **THEN** the list shows 20 items, the button has the name `Show the last 8 assets` and `aria-expanded="true"`, and the focus stays on it
+
+#### Scenario: The Tab order of the section
+
+- **WHEN** the designer moves the focus with Tab through the assets section of the panel with 20 assets and no import result
+- **THEN** the focus goes to `Import PNG`, then to the button of the long list, and to no item
+
+### Requirement: The task status
+
+The package `@thrashplay/wishem-ui` SHALL have `TaskStatus`, which shows one `TaskView`. It SHALL show a badge for the status (Idle `neutral`, Working `info` with the spinner, Failed `danger`, Interrupted `warning`), the badge `Out of date` (`warning`) when `outOfDate` is `true`, the event when the status is not `idle`, the progress while it works, the error, and `Stop` while it works and `onStop` exists. It SHALL use only the tokens and the components of the catalog, and add no token.
+
+#### Scenario: A working task
+
+- **WHEN** `TaskStatus` gets a working task of `generate` with the progress `Asking the service` and an `onStop`
+- **THEN** it shows the badge `Working` with the spinner, `generate · Asking the service`, and the button `Stop`
+
+#### Scenario: A stopped task
+
+- **WHEN** it gets a failed task with the error `The task was stopped.`
+- **THEN** it shows the badge `Failed` and the text `The task was stopped.`, and no button `Stop`
+
+#### Scenario: A stop that is refused
+
+- **WHEN** the person presses `Stop`, and `onStop` gives a rejection
+- **THEN** `Stop` shows the loading state until the outcome, and then the text `The task is not stopped.` with the text of the outcome, in the element with `role="status"`
+
+#### Scenario: The refusal text goes
+
+- **WHEN** the refusal text shows, and the status of the task changes or the person presses `Stop` again
+- **THEN** the refusal text goes
+
+#### Scenario: Reduced motion
+
+- **WHEN** the browser has `prefers-reduced-motion: reduce`
+- **THEN** the spinner of the badge `Working` does not turn
+
+### Requirement: The task status with a keyboard and a screen reader
+
+The badges, the error, and the outcome text of a refused stop of `TaskStatus` SHALL be in one element with `role="status"`. The progress and `Stop` SHALL be outside it. `Stop` SHALL have the accessible name `Stop the task <event>`, or `Stop the task` with no event, and SHALL work with Enter and Space. When the status stops being `working` while `Stop` has the focus, the focus SHALL move to the root element of `TaskStatus`.
+
+#### Scenario: A stop with the keyboard
+
+- **WHEN** the person moves the focus to `Stop` with Tab, presses Enter, and the status becomes `failed`
+- **THEN** the focus is on the root element of `TaskStatus`, and the live region holds `Failed` and `The task was stopped.`
+
+#### Scenario: A narrow column
+
+- **WHEN** `TaskStatus` of a working task with a long progress is shown in a container 320 pixels wide
+- **THEN** the text wraps, `Stop` stays in view, and no part needs a horizontal scroll
+
+### Requirement: The style guide shows the task status and a view of a task
+
+The components section SHALL have the group `tasks` with the specimens "Task status, idle", "Task status, working", "Task status, working with progress", "Task status, stopping", "Task status, stop refused", "Task status, failed", "Task status, stopped", "Task status, interrupted", "Task status, out of date", "Task status, out of date and failed", "Task status, no stop", "Task view, working", "Task view, failed", "Task view, out of date", and "Task view, narrow", in light mode and in dark mode.
+
+#### Scenario: The view of a task
+
+- **WHEN** a person opens the specimen "Task view, working"
+- **THEN** it shows a React view drawn with `stubViewTools`, with a prompt, a thumbnail, the button `Generate`, and `TaskStatus` of a working task
+
+#### Scenario: The screenshot and the axe check
+
+- **WHEN** the style guide tests run in the pinned browser image
+- **THEN** the screenshots `components-tasks-light.png` and `components-tasks-dark.png` match the baselines, and the axe check of the group finds no violation

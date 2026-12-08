@@ -240,6 +240,8 @@ describe('changed from a task result', () => {
     expect(o.part().writes).toHaveLength(1)
     expect(o.part().missed?.changed).toEqual({ [B]: ['image'] })
     expect(o.tasks()[A]).toMatchObject({ status: 'idle', error: null })
+    expect(o.tasks()[A].made).not.toBeNull()
+    expect(o.tasks()[A].made).toEqual(o.part().taskResult?.made)
   })
 
   describe('an invalid reference in the handler of a target', () => {

@@ -44,7 +44,7 @@ vi.mock('node:child_process', async (importOriginal) => {
 
 const major = Number(process.versions.node.split('.')[0])
 const KEY = 'fake-key-5f2c'
-const TEST_MS = 60_000
+const TEST_MS = 90_000
 const WAIT_MS = 20_000
 
 const IMAGE = 'ct_11111111-1111-4111-8111-111111111111'

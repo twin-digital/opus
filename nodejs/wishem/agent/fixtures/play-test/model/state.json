@@ -1,0 +1,51 @@
+{
+  "entities": [
+    {
+      "id": "e_c539f778-1441-45c3-9db0-cace2a196027",
+      "enabled": true,
+      "components": [
+        {
+          "id": "c_bb2f95ae-c8c9-4a9d-89d2-5dd6cca0ce77",
+          "type": "ct_968eb3f3-0a73-4011-9854-c2ed23709191",
+          "enabled": true,
+          "fields": {
+            "fld_cd8d12b4-40f4-4608-a4b0-bf554146819e": 0,
+            "fld_ad0db88a-aba3-446c-b100-193f4cd7aaf0": false,
+            "fld_4d24387b-1a01-4f83-83c2-07e930327be8": 0
+          }
+        },
+        {
+          "id": "c_e3d31698-b8ea-4c95-89fc-c4f5e320bfc6",
+          "type": "ct_111dfdf8-c83b-4631-bc8d-806568cc0309",
+          "enabled": true,
+          "fields": {
+            "fld_cea677c2-1dd3-4be5-87b6-480bce87e4c3": "c_8f0f2a51-3b7e-4b6a-9a1d-6f0c2d7e5b18",
+            "fld_2bddb3d4-606f-4165-bdb4-5bcf6111a3e6": false
+          }
+        },
+        {
+          "id": "c_4e800f8a-5f48-4d1b-8597-08721d947d56",
+          "type": "ct_25c78f10-bd7c-4e6f-bc74-5db2bdc89f30",
+          "enabled": true,
+          "fields": {}
+        }
+      ]
+    },
+    {
+      "id": "e_54444c0c-83d1-476c-b765-39a039ee9d6a",
+      "enabled": true,
+      "components": [
+        {
+          "id": "c_8f0f2a51-3b7e-4b6a-9a1d-6f0c2d7e5b18",
+          "type": "ct_968eb3f3-0a73-4011-9854-c2ed23709191",
+          "enabled": true,
+          "fields": {
+            "fld_cd8d12b4-40f4-4608-a4b0-bf554146819e": 5,
+            "fld_ad0db88a-aba3-446c-b100-193f4cd7aaf0": false,
+            "fld_4d24387b-1a01-4f83-83c2-07e930327be8": 0
+          }
+        }
+      ]
+    }
+  ]
+}
