@@ -40,3 +40,5 @@
 - CI of `3db3a09ee` failed in two jobs. Task 5 fixes both: `build-product.test.ts` (`run.mjs` holds the name `runTask` of `task-process.ts`), and step 4 of `package-inputs.guide.test.ts` (no reload of a script).
 - Task 5 done: `0424cf680`, `1dbc4dfcd`. Review approved. Both CI failures of `3db3a09ee` are fixed. T5-M2 and T5-M3 are in #1694. Task 6 fixes T5-M1.
 - Choices of Task 5: the port of `watchProductScripts` has the optional method `unchanged()`; `Construct.packageStorage` gives `loaded` to `start.ts`; `attachScriptHost` prints the line `the scripts are loaded again` after the restart line.
+- Task 6 done: `ae4636f91`, `7b86baf20` (T5-M1), `91fb9df52`, `d3eacd8b2`, fix `84311aafc`, `97482aa7d`. Review and re-review approved.
+- Tasks 1 to 6 are done. Next: the workflow follow-up of `tasks.md`.

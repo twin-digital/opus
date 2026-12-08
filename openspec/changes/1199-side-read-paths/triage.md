@@ -16,3 +16,6 @@ T4-M4 | M | README gives restart with no parameter | fixed | text only, 202132b2
 T5-M1 | M | new architecture sentence splits the failure paragraph | fixed | text only, in Task 6
 T5-M2 | M | restart during a running install keeps the callout entry | deferred | follow-up #1694
 T5-M3 | M | restart with no switch keeps the closed version | deferred | follow-up #1694
+T6-M1 | M | designer guide omits how to go on after a fault | fixed | 84311aafc
+T6-M2 | M | step 4b checks for no restart too early | fixed | 97482aa7d, re-reviewed
+T6-M3 | M | milestone guide item in the wrong section | fixed | 84311aafc
