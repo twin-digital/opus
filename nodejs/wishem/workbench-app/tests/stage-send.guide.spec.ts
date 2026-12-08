@@ -12,7 +12,9 @@ const WAIT_MS = 10_000
 
 test.setTimeout(90_000)
 
-/** Waits for the known event of a link: `check` holds after a started or applied event. */
+/**
+ * Waits for the known event of a link: `check` holds after a started or applied event.
+ */
 const until = (port: Port, name: string, check: () => boolean): Promise<void> =>
   new Promise((resolve, reject) => {
     const timer = setTimeout(() => {

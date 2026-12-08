@@ -38,7 +38,9 @@ const until = async (check: () => boolean, describeState: () => string, ms = 150
   }
 }
 
-/** True when the process exists and is not a zombie. */
+/**
+ * True when the process exists and is not a zombie.
+ */
 const alive = (pid: number) => {
   try {
     process.kill(pid, 0)
@@ -52,7 +54,9 @@ const alive = (pid: number) => {
   }
 }
 
-/** The inodes of the sockets that listen on the loopback port. */
+/**
+ * The inodes of the sockets that listen on the loopback port.
+ */
 const listenInodes = (port: number): string[] =>
   readFileSync('/proc/net/tcp', 'utf8')
     .split('\n')
@@ -61,7 +65,9 @@ const listenInodes = (port: number): string[] =>
     .filter((cells) => cells[1] === `0100007F:${port.toString(16).toUpperCase().padStart(4, '0')}` && cells[3] === '0A')
     .map((cells) => cells[9])
 
-/** The pids of the processes that hold the socket with the inode. */
+/**
+ * The pids of the processes that hold the socket with the inode.
+ */
 const holdersOf = (inode: string): number[] =>
   readdirSync('/proc')
     .filter((name) => /^\d+$/.test(name))

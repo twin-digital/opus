@@ -27,7 +27,9 @@ const renameInPage = async (page: Page, from: string, to: string) => {
   await page.keyboard.press('Enter')
 }
 
-/** Opens a link with an output subsystem and an input subsystem, and keeps each applied input in order. */
+/**
+ * Opens a link with an output subsystem and an input subsystem, and keeps each applied input in order.
+ */
 const watchLink = async () => {
   const link = await openLink(await webSocketChannel(new WebSocket(LINK)), [
     { id: 'guide-output', kind: 'output' },
@@ -45,7 +47,9 @@ const watchLink = async () => {
     }
   })
 
-  /** Waits for the next applied input that matches, after the inputs that it gave before. */
+  /**
+   * Waits for the next applied input that matches, after the inputs that it gave before.
+   */
   let cursor = 0
   const next = (name: string, match: (input: RecordedInput) => boolean): Promise<RecordedInput> =>
     new Promise((resolve, reject) => {

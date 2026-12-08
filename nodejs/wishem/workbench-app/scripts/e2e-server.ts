@@ -25,7 +25,6 @@
 // `.e2e-agent-ring-scripts/` and `.e2e-agent-ring-views/`, as for `--bytes`. After the start, the server sends the calls of
 // `tests/fixtures/asset-calls.json` through a client of the tool server, in its own process. The path `/__agent-ring-seqs`
 // waits for the last call and answers the `seq` of calls 4 and 10, the hashes of calls 2 and 9, and the product folder.
-//
 // With `--write-tools`, the workbench is the base model in `.e2e-write-tools-model/`, and the product is a copy of the sample
 // product in a new folder `.e2e-write-tools-product-<id>/`. The scripts and the views of the sample product (no test file) are
 // copied to new folders `.e2e-write-tools-scripts-<id>/` and `.e2e-write-tools-views-<id>/`. After the start, the server sends
@@ -137,9 +136,13 @@ const withPackages = values.packages === true
 const withAgentPackages = values['agent-packages'] === true
 const withSecrets = values.secrets === true
 const withProjectViews = values['project-views'] === true
-/** The modes with the fake install of the packages. */
+/**
+ * The modes with the fake install of the packages.
+ */
 const withPackageProject = withPackages || withAgentPackages
-/** The modes that run the adapter of the wish box with its routes. */
+/**
+ * The modes that run the adapter of the wish box with its routes.
+ */
 const withWishAdapter = withWishBox || withTypePanel || withStageFit
 const withRun = values.run === true || withStageSend || withRefsWrite
 const withProductCode =
@@ -162,7 +165,9 @@ const withProduct =
   withImageList ||
   withPackageProject
 
-/** The port of the page. `playwright.config.ts` gives it with `--port`. Default: the system selects a port. */
+/**
+ * The port of the page. `playwright.config.ts` gives it with `--port`. Default: the system selects a port.
+ */
 const PAGE_PORT = Number(values.port ?? 0)
 const root = resolve(import.meta.dirname, '..')
 // A signal during the setup or the start stops the workbench when the start ends.
@@ -227,9 +232,13 @@ const agentPackagesFolders = {
   views: withAgentPackages ? owned(await mkdtemp(resolve(root, '.e2e-agent-packages-views-'))) : '',
   project: withAgentPackages ? owned(await mkdtemp(resolve(root, '.e2e-agent-packages-project-'))) : '',
 }
-/** The folders of the mode with the fake install. */
+/**
+ * The folders of the mode with the fake install.
+ */
 const projectFolders = withAgentPackages ? agentPackagesFolders : packagesFolders
-/** The folders of the mode of the adapter. */
+/**
+ * The folders of the mode of the adapter.
+ */
 const adapterFolders =
   withStageFit ? stageFitFolders
   : withTypePanel ? typePanelFolders
@@ -608,7 +617,9 @@ const versionOfRange = (range: string): string => {
 }
 const FAKE_CODE = 'export const step = () => 2\n'
 const FAKE_TYPES = 'export declare function step(): number\n'
-/** The fake registry of `--agent-packages`. */
+/**
+ * The fake registry of `--agent-packages`.
+ */
 const fakeView = ({ name }: { name: string }) => {
   const sizes = new Map([
     ['typed', 20_000],

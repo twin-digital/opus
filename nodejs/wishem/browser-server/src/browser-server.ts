@@ -7,18 +7,30 @@ import { join } from 'node:path'
 import { endMarkedProcesses } from './marked-processes.js'
 
 const BROWSER_PORT = 3300
-/** The variable that marks each process of the command. */
+/**
+ * The variable that marks each process of the command.
+ */
 const RUN_MARK = 'WISHEM_BROWSER_SERVER_RUN'
-/** Milliseconds between the signal to the command and SIGKILL. */
+/**
+ * Milliseconds between the signal to the command and SIGKILL.
+ */
 const CHILD_GRACE_MS = 15_000
 
-/** What a hook of `BrowserServerOptions` can use. */
+/**
+ * What a hook of `BrowserServerOptions` can use.
+ */
 export interface BrowserServerContext {
-  /** The name of the browser container. */
+  /**
+   * The name of the browser container.
+   */
   container: string
-  /** Runs `docker`. Returns the output, or `undefined` when the command fails. */
+  /**
+   * Runs `docker`. Returns the output, or `undefined` when the command fails.
+   */
   docker: (args: string[]) => string | undefined
-  /** Writes the message and ends the process with exit code 1. */
+  /**
+   * Writes the message and ends the process with exit code 1.
+   */
   fail: (message: string) => never
   /**
    * Polls until the check passes. Stops early when the container, or the process named by `processName`, is not running.
@@ -28,11 +40,17 @@ export interface BrowserServerContext {
 }
 
 export interface BrowserServerOptions {
-  /** The folder of the package. The command runs here, and `@playwright/test` resolves from here. */
+  /**
+   * The folder of the package. The command runs here, and `@playwright/test` resolves from here.
+   */
   packageDir: string
-  /** Runs after the Docker check and before the container starts, for example a test build. */
+  /**
+   * Runs after the Docker check and before the container starts, for example a test build.
+   */
   prepare?: (context: Pick<BrowserServerContext, 'fail'>) => void
-  /** Runs after the browser server listens and before the command starts, for example to serve files in the container. */
+  /**
+   * Runs after the browser server listens and before the command starts, for example to serve files in the container.
+   */
   afterStart?: (context: BrowserServerContext) => Promise<void>
 }
 
@@ -107,7 +125,9 @@ export const runBrowserServer = async (options: BrowserServerOptions): Promise<v
 
   options.prepare?.({ fail })
 
-  /** Runs the command and exits with its exit code. */
+  /**
+   * Runs the command and exits with its exit code.
+   */
   const run = (env: Record<string, string>) => {
     const markValue = randomBytes(8).toString('hex')
     const mark = `${RUN_MARK}=${markValue}`
@@ -126,7 +146,9 @@ export const runBrowserServer = async (options: BrowserServerOptions): Promise<v
     })
   }
 
-  /** The host that publishes the port of the browser server. */
+  /**
+   * The host that publishes the port of the browser server.
+   */
   const browserHost = () => {
     if (process.env.WISHEM_BROWSER_HOST) {
       return process.env.WISHEM_BROWSER_HOST

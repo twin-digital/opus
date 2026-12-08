@@ -42,14 +42,18 @@ const setMark = (page: Page) =>
     ;(window as unknown as Marked).__wishemMark = true
   })
 const hasMark = (page: Page) => page.evaluate(() => (window as unknown as Marked).__wishemMark === true)
-/** Resolves when a load of the page cleared the mark. */
+/**
+ * Resolves when a load of the page cleared the mark.
+ */
 const loaded = async (page: Page) => {
   await baseExpect
     .poll(() => surviveReload(() => hasMark(page)), { message: 'the page loads again', timeout: RELOAD_MS })
     .toBe(false)
 }
 
-/** Restores each file of the views folder. */
+/**
+ * Restores each file of the views folder.
+ */
 const restore = async () => {
   for (const name of EXTRA) {
     await rm(join(views, name), { force: true })

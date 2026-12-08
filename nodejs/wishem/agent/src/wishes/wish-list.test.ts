@@ -51,7 +51,9 @@ const rejected = (result: SubmitResult) => {
   return result
 }
 
-/** Adds a wish and reports its end with `changes`. */
+/**
+ * Adds a wish and reports its end with `changes`.
+ */
 const finished = async (s: Setup, n: number, changes: number, status: WishStatus = 'done') => {
   await s.page.submit(agentInputs.wish({ wish: id(n), text: `wish ${n}` }))
   await s.runner.submit(report(id(n), status, { changes, reply: `reply ${n}` }))
@@ -818,6 +820,16 @@ describe('agent/ask', () => {
     const before = s.part()
     const result = rejected(await s.page.submit(agentInputs.ask({ wish: id(1), ...ASK })))
     expect(result.problems).toEqual([{ message: ONLY_RUNNING }])
+    expect(s.part()).toBe(before)
+  })
+
+  it('refuses a request whose payload names another wish', async () => {
+    const s = setup()
+    const wish = await running(s)
+    const before = s.part()
+    expect(rejected(await wish.submit(agentInputs.ask({ wish: id(2), ...ASK }))).problems).toEqual([
+      { message: ONLY_RUNNING },
+    ])
     expect(s.part()).toBe(before)
   })
 

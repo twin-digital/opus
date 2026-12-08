@@ -41,7 +41,9 @@ const stateWithCount = (count: number) =>
     ],
   })
 
-/** The count in the `state.json` of the product folder. */
+/**
+ * The count in the `state.json` of the product folder.
+ */
 const countInFile = async (): Promise<unknown> => {
   const state = JSON.parse(await readLive(statePath)) as {
     entities: { components: { type: string; fields: Record<string, unknown> }[] }[]
@@ -49,7 +51,9 @@ const countInFile = async (): Promise<unknown> => {
   return state.entities[0]?.components.find((component) => component.type === COUNTER_TYPE)?.fields[COUNT_FIELD]
 }
 
-/** Opens a link whose input port records each input that the hub applies. */
+/**
+ * Opens a link whose input port records each input that the hub applies.
+ */
 const watchLink = async () => {
   const link = await openLink(await webSocketChannel(new WebSocket(e2eLink('product'))), [
     { id: 'e2e-watch', kind: 'input' },
@@ -246,7 +250,9 @@ test('text that is not a number gives an alert and sends no input', async ({ pag
   }
 })
 
-/** The flags of the components in the `state.json` of the product folder, in order. */
+/**
+ * The flags of the components in the `state.json` of the product folder, in order.
+ */
 const flagsInFile = async (): Promise<boolean[]> => {
   const state = JSON.parse(await readLive(statePath)) as {
     entities: { enabled: boolean; components: { enabled: boolean }[] }[]
@@ -254,7 +260,9 @@ const flagsInFile = async (): Promise<boolean[]> => {
   return state.entities[0]?.components.map((component) => component.enabled) ?? []
 }
 
-/** Gives a promise its own time limit, below the test timeout. */
+/**
+ * Gives a promise its own time limit, below the test timeout.
+ */
 const within = async <T>(name: string, promise: Promise<T>, ms = 15_000) => {
   let timer: NodeJS.Timeout | undefined
   const limit = new Promise<never>((_, reject) => {

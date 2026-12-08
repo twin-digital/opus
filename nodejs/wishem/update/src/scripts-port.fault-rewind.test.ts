@@ -18,7 +18,9 @@ const model: Model = {
   entities: [{ id: E1, enabled: true, components: [{ id: C1, type: THING, enabled: true, fields: { [COUNT]: 0 } }] }],
 }
 
-/** Gives a real hub. A handler of the events `start` and `time/advance` throws while its flag is true. */
+/**
+ * Gives a real hub. A handler of the events `start` and `time/advance` throws while its flag is true.
+ */
 const build = () => {
   const broken = { start: false, tick: false }
   const script: LoadedScript = {
@@ -51,7 +53,9 @@ const build = () => {
 
 const update = (hub: Hub) => hub.read()[UPDATE_ID] as UpdatePart
 const time = (hub: Hub) => hub.read()[TIME_ID] as TimePart
-/** Ends the turn, so that each settled promise of the turn has run. */
+/**
+ * Ends the turn, so that each settled promise of the turn has run.
+ */
 const nextTurn = () =>
   new Promise<void>((resolve) => {
     setTimeout(resolve, 0)
@@ -59,7 +63,9 @@ const nextTurn = () =>
 const types = (hub: Hub) => hub.record().map((input) => `${input.source}:${input.type}`)
 
 describe('a rewind to a held fault of a tick in the turn of the pause', () => {
-  /** Runs one tick that faults. The input `rewind` to that tick queues behind the pause of the port. */
+  /**
+   * Runs one tick that faults. The input `rewind` to that tick queues behind the pause of the port.
+   */
   const run = async (sameTurn: boolean) => {
     const { hub, controls, broken } = build()
     const port = attachScripts(hub)
@@ -102,7 +108,9 @@ describe('a rewind to a held fault of a tick in the turn of the pause', () => {
 })
 
 describe('a rewind to before the fault in the turn of the pause', () => {
-  /** Runs one tick that faults. The input `rewind` to before the tick queues before the pause of the port (the listener of `late` exists before the port). */
+  /**
+   * Runs one tick that faults. The input `rewind` to before the tick queues before the pause of the port (the listener of `late` exists before the port).
+   */
   const run = async (sameTurn: boolean) => {
     const { hub, controls, broken } = build()
     const late = hub.attach({ id: 'late', kind: 'input' })
@@ -156,7 +164,9 @@ describe('a fault that the hub holds at the attach', () => {
 })
 
 describe('a rewind or a resume in the turn of a refused start', () => {
-  /** Attaches a port on a held fault of `start`. The hub refuses its start. The refusal settles after this turn. */
+  /**
+   * Attaches a port on a held fault of `start`. The hub refuses its start. The refusal settles after this turn.
+   */
   const attachOnHeldFault = () => {
     const { hub, controls, broken } = build()
     broken.start = true

@@ -15,7 +15,9 @@ const COUNT = 'ct_6af38bd9-a91d-49d9-9370-fa4e6c04769d'
 const COLOR = 'ct_d85ac719-7dd0-45d8-bf98-0da9e6ab0512'
 const definitionPath = (model: string) => join(model, 'definitions', `${APP_BAR}.json`)
 
-/** Limits for a child process: spawnSync blocks the event loop, so the test timeout cannot stop it. */
+/**
+ * Limits for a child process: spawnSync blocks the event loop, so the test timeout cannot stop it.
+ */
 const SPAWN_OPTIONS = { encoding: 'utf8', timeout: 30_000, killSignal: 'SIGKILL' } as const
 
 describe('the generate script', () => {
@@ -28,14 +30,18 @@ describe('the generate script', () => {
     expect(run.error).toBeUndefined()
     return { code: run.status, lines: run.stdout.split('\n').filter((line) => line !== ''), stderr: run.stderr }
   }
-  /** A sidecar that has a prop map. */
+  /**
+   * A sidecar that has a prop map.
+   */
   const sidecar = (name: string, componentType = APP_BAR) => {
     writeFileSync(
       join(views, `${name}.view.json`),
       JSON.stringify({ kind: 'react', componentType, props: { title: TITLE } }),
     )
   }
-  /** A sidecar that has no prop map. */
+  /**
+   * A sidecar that has no prop map.
+   */
   const bare = (name: string, kind = 'react', componentType = APP_BAR) => {
     writeFileSync(join(views, `${name}.view.json`), `${JSON.stringify({ kind, componentType })}\n`)
   }

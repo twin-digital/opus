@@ -168,4 +168,38 @@ describe('the synchronous call with a fake worker thread', () => {
     await pause()
     expect(closed).toBe(true)
   })
+
+  // Each test emits the exit before the event loop can deliver the queued messages.
+  it('gives the messages and the end that wait in the port when the worker exits during close', async () => {
+    const { bridge, worker, fromWorker } = start()
+    const got: unknown[] = []
+    const ended: unknown[] = []
+    bridge.onMessage((message) => got.push(message))
+    bridge.onEnded((value) => ended.push(value))
+    const closing = bridge.close()
+    fromWorker({ kind: 'message', message: 'closing' })
+    fromWorker({ kind: 'ended', code: 0, signal: null })
+    worker.emit('exit', 0)
+    await closing
+    expect(got).toEqual(['closing'])
+    expect(ended).toEqual([{ code: 0, signal: null }])
+  })
+
+  it('tells the end listeners once when the worker exits with no end of the child', () => {
+    const { bridge, worker } = start()
+    const ended: unknown[] = []
+    bridge.onEnded((value) => ended.push(value))
+    worker.emit('exit', 1)
+    expect(ended).toEqual([{ code: null, signal: null }])
+  })
+
+  it('takes the end of the child from the port after an error of the worker thread', () => {
+    const { bridge, worker, fromWorker } = start()
+    const ended: unknown[] = []
+    bridge.onEnded((value) => ended.push(value))
+    fromWorker({ kind: 'ended', code: 3, signal: null })
+    worker.emit('error', new Error('worker failed'))
+    worker.emit('exit', 1)
+    expect(ended).toEqual([{ code: 3, signal: null }])
+  })
 })

@@ -2,9 +2,13 @@ import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { ZeroState } from '@thrashplay/wishem-ui'
 
 export interface StageFrameProps {
-  /** With a value, the zero state with this text, and no picture. */
+  /**
+   * With a value, the zero state with this text, and no picture.
+   */
   message?: string
-  /** A second line below the picture, such as the text of a link that is down. */
+  /**
+   * A second line below the picture, such as the text of a link that is down.
+   */
   note?: string
   children?: ReactNode
 }
@@ -12,7 +16,9 @@ export interface StageFrameProps {
 const FOCUSABLE =
   'a[href],button:not([disabled]),input:not([disabled]),select:not([disabled]),textarea:not([disabled]),summary,[contenteditable]:not([contenteditable="false"]),[tabindex]:not([tabindex="-1"])'
 
-/** True when the content of the frame overflows and holds no element that takes the focus. */
+/**
+ * True when the content of the frame overflows and holds no element that takes the focus.
+ */
 const needsStop = (frame: HTMLElement): boolean =>
   (frame.scrollHeight > frame.clientHeight || frame.scrollWidth > frame.clientWidth) &&
   frame.querySelector(FOCUSABLE) === null

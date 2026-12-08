@@ -1,4 +1,6 @@
-/** The servers of the browser tests. A name is the mode of `scripts/e2e-server.ts`, or `workbench` for no mode. */
+/**
+ * The servers of the browser tests. A name is the mode of `scripts/e2e-server.ts`, or `workbench` for no mode.
+ */
 export const E2E_SERVERS = [
   'workbench',
   'product',
@@ -35,8 +37,12 @@ const port = (name: E2eServer) => {
   return String(found)
 }
 
-/** The address of the page of a server, with no final `/`. */
+/**
+ * The address of the page of a server, with no final `/`.
+ */
 export const e2eUrl = (name: E2eServer) => `http://127.0.0.1:${port(name)}`
 
-/** The address of the link of a server. */
+/**
+ * The address of the link of a server.
+ */
 export const e2eLink = (name: E2eServer) => `ws://127.0.0.1:${port(name)}/link`

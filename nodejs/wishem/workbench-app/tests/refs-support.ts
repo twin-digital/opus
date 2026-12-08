@@ -24,26 +24,38 @@ export const C_ASSET_SPRITE = 'c_9d8c7b6a-5f4e-4d3c-8b2a-1f0e9d8c7b6a'
 export const ASSET = 'a_5f0e1d2c-3b4a-4c5d-9e8f-7a6b5c4d3e2f'
 export const PROMPT_FIELD = 'fld_6a7b8c9d-0e1f-4a2b-8c3d-4e5f6a7b8c9d'
 export const IMAGE_FIELD = 'fld_8d2f3e4a-5b6c-4d7e-9f8a-0b1c2d3e4f5a'
-/** The hashes of the two PNG files of the fixture, which the scripts `Generator` (`a` and `b`) and `Painter` write. */
+/**
+ * The hashes of the two PNG files of the fixture, which the scripts `Generator` (`a` and `b`) and `Painter` write.
+ */
 export const H1 = 'sha256-a32393543759cd58a1b5dbb5078eccd45fd69814cd60e3773e37e259f068e4ae'
 export const H2 = 'sha256-cfe82242eac1b52b5dd717913f0811d7d7c256d6261b41f8ade200c9afbe9184'
 
-/** The limit of each wait: at least 3 times the expected time of less than 1 second. */
+/**
+ * The limit of each wait: at least 3 times the expected time of less than 1 second.
+ */
 export const WAIT = 6_000
 
-/** The limit of each action on a state that a wait confirmed. */
+/**
+ * The limit of each action on a state that a wait confirmed.
+ */
 export const ACTION = 1_000
 
-/** Runs the checks again until each one holds, for at most `WAIT` ms. One call is one wait. */
+/**
+ * Runs the checks again until each one holds, for at most `WAIT` ms. One call is one wait.
+ */
 export const settled = (check: () => Promise<void> | void) =>
   expect(async () => {
     await check()
   }).toPass({ timeout: WAIT, intervals: [25, 50, 100, 250] })
 
-/** The limit of a check of a state that is in place already. */
+/**
+ * The limit of a check of a state that is in place already.
+ */
 export const NOW = { timeout: 100 }
 
-/** Writes a file in one step: a temporary file outside the watched folders, and a rename. */
+/**
+ * Writes a file in one step: a temporary file outside the watched folders, and a rename.
+ */
 export const writeOnce = async (path: string, content: string) => {
   await mkdir(writeFolder, { recursive: true })
   const temporary = join(writeFolder, randomUUID())
@@ -69,7 +81,9 @@ export const imageIn = (model: { entities: StateFile['entities'] } | undefined):
   return component === undefined ? 'no component' : (component.fields[IMAGE_FIELD] ?? 'no value')
 }
 
-/** The prompt of the `Generator` in a `state.json` or a model, or `'no value'`. */
+/**
+ * The prompt of the `Generator` in a `state.json` or a model, or `'no value'`.
+ */
 export const promptIn = (model: { entities: StateFile['entities'] } | undefined): unknown =>
   componentOf(model, C_GENERATOR)?.fields[PROMPT_FIELD] ?? 'no value'
 
@@ -79,7 +93,9 @@ export const imageInFile = async () => imageIn(await readState(PRODUCT_STATE))
 export const promptInFile = async () => promptIn(await readState(MODEL_STATE))
 export const assetsInFile = async () => ((await readState(PRODUCT_STATE)).assets ?? []).length
 
-/** An applied input, with the part `update` as it was when the input was applied. */
+/**
+ * An applied input, with the part `update` as it was when the input was applied.
+ */
 export interface Applied {
   readonly input: RecordedInput
   readonly update: UpdatePart | undefined
@@ -88,16 +104,24 @@ export interface Applied {
 export interface LinkClient {
   readonly port: Port
   readonly applied: Applied[]
-  /** The model of the workbench store. */
+  /**
+   * The model of the workbench store.
+   */
   store: () => Model
-  /** The model of the product store. */
+  /**
+   * The model of the product store.
+   */
   product: () => Model | undefined
-  /** The entry of `play` in the construct list. */
+  /**
+   * The entry of `play` in the construct list.
+   */
   entry: () => ConstructEntry | undefined
   close: () => void
 }
 
-/** Opens a link client, and keeps each applied input with the part `update` of that moment. */
+/**
+ * Opens a link client, and keeps each applied input with the part `update` of that moment.
+ */
 export const connect = async (): Promise<LinkClient> => {
   const link = await openLink(await webSocketChannel(new WebSocket(LINK)), [{ id: 'e2e-refs-write', kind: 'input' }])
   const port = link.ports['e2e-refs-write']
@@ -119,7 +143,9 @@ export const connect = async (): Promise<LinkClient> => {
   }
 }
 
-/** The applied inputs of a type, and optionally of a sender. */
+/**
+ * The applied inputs of a type, and optionally of a sender.
+ */
 export const appliedOf = (client: LinkClient, type: string, source?: string) =>
   client.applied.filter(({ input }) => input.type === type && (source === undefined || input.source === source))
 
@@ -156,7 +182,9 @@ export const restore = async (client: LinkClient) => {
   }
 }
 
-/** Selects the model of the page (`Workbench` or `Product`). */
+/**
+ * Selects the model of the page (`Workbench` or `Product`).
+ */
 export const selectModel = async (page: Page, name: 'Workbench' | 'Product') => {
   await page.getByRole('combobox', { name: 'Model' }).click({ timeout: ACTION })
   await page.getByRole('option', { name }).click({ timeout: ACTION })
@@ -167,7 +195,9 @@ export const promptBox = (page: Page) => page.getByRole('textbox', { name: 'prom
 export const shownOption = (page: Page) => targetSelect(page).locator('option:checked').textContent()
 export const reasonLines = (page: Page) => page.locator('p[id$="-problem"]').allTextContents()
 
-/** Commits a value in the row `prompt`. */
+/**
+ * Commits a value in the row `prompt`.
+ */
 export const commitPrompt = async (page: Page, value: string) => {
   await promptBox(page).fill(value, { timeout: ACTION })
   await promptBox(page).press('Enter', { timeout: ACTION })

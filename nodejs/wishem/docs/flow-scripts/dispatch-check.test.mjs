@@ -586,3 +586,23 @@ test('the gate runner and the reviews of a Fable ticket take a place of the tota
     assert.equal(run([...args, '--issue-number', '50'], labels).code, 0, role)
   }
 })
+test('a role that runs no heavy command has no resource stop', () => {
+  const stopped = { readLog: () => undefined, freeBytes: () => 0 }
+  for (const [role, model] of [
+    ['ruling', 'opus'],
+    ['ab-judge', 'fable'],
+    ['scout-runner', 'sonnet'],
+    ['scout', 'haiku'],
+  ]) {
+    const args = ['--delegation', '--total', '3', '--role', role, '--model', model]
+    assert.equal(run(args, stopped).output, 'DISPATCH yes', role)
+  }
+})
+test('a role that runs no heavy command keeps the total cap', () => {
+  const args = ['--delegation', '--total', String(CAPS.total), '--role', 'ruling', '--model', 'opus']
+  assert.equal(run(args).output, `DISPATCH no: total ${CAPS.total} (cap ${CAPS.total})`)
+})
+test('a role that can run a heavy command keeps the resource stop', () => {
+  const args = ['--delegation', '--total', '3', '--role', 'plan-review', '--model', 'opus']
+  assert.match(run(args, { freeBytes: () => 0 }).output, /less than 10 GB free/)
+})

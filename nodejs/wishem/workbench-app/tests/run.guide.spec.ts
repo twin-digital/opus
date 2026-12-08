@@ -30,7 +30,9 @@ const poll = async (check: () => boolean, ms = 10_000) => {
   }
 }
 
-/** A link client of the workbench, with an input port. */
+/**
+ * A link client of the workbench, with an input port.
+ */
 const workbenchLink = async () => {
   const link = await openLink(await webSocketChannel(new WebSocket(LINK)), [{ id: 'guide', kind: 'input' }])
   const port: Port = link.ports.guide
@@ -38,7 +40,9 @@ const workbenchLink = async () => {
   return { link, port, entry }
 }
 
-/** Stops `play` and restores the model of the product. */
+/**
+ * Stops `play` and restores the model of the product.
+ */
 const reset = async () => {
   const { link, port, entry } = await workbenchLink()
   try {
@@ -54,7 +58,9 @@ const reset = async () => {
   }
 }
 
-/** Starts `play` with a link client, paused at the tick 0. */
+/**
+ * Starts `play` with a link client, paused at the tick 0.
+ */
 const startPaused = async () => {
   const { link, port, entry } = await workbenchLink()
   try {

@@ -8,7 +8,9 @@ const HELD_LINE = 'wishem: the start is held'
 const LINE_LIMIT_MS = 20000
 const EXIT_LIMIT_MS = 20000
 
-/** Rejects when the promise does not settle within the limit. */
+/**
+ * Rejects when the promise does not settle within the limit.
+ */
 const within = <T>(promise: Promise<T>, ms: number, what: () => string) =>
   new Promise<T>((resolve, reject) => {
     const timer = setTimeout(() => {

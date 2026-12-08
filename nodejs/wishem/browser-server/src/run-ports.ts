@@ -1,13 +1,17 @@
 import { createServer, type Server } from 'node:net'
 
-/** The variable that gives the ports of a run to each process of the run. */
+/**
+ * The variable that gives the ports of a run to each process of the run.
+ */
 const VARIABLE = 'WISHEM_E2E_PORTS'
 // The blocks are below the range from which the system selects a port.
 const FIRST_PORT = 20_000
 const BLOCK_SIZE = 100
 const BLOCKS = 100
 
-/** Listens on a port of loopback. Gives `undefined` when the port is in use. */
+/**
+ * Listens on a port of loopback. Gives `undefined` when the port is in use.
+ */
 const listen = (port: number) =>
   new Promise<Server | undefined>((resolve, reject) => {
     const server = createServer((socket) => socket.destroy())
@@ -33,7 +37,9 @@ const isFree = async (port: number) => {
   return server !== undefined
 }
 
-/** Takes a block of ports until this process ends. Gives the free ports of the block. */
+/**
+ * Takes a block of ports until this process ends. Gives the free ports of the block.
+ */
 const takeBlock = async (count: number): Promise<number[]> => {
   for (let block = 0; block < BLOCKS; block++) {
     const base = FIRST_PORT + block * BLOCK_SIZE
@@ -67,7 +73,12 @@ export const runPorts = async <Name extends string>(names: readonly Name[]): Pro
   }
   const given = process.env[VARIABLE]
   if (given !== undefined) {
-    return JSON.parse(given) as Record<Name, number>
+    const found = JSON.parse(given) as Partial<Record<Name, number>>
+    const missing = names.filter((name) => found[name] === undefined)
+    if (missing.length > 0) {
+      throw new Error(`${VARIABLE} has no port for: ${missing.join(', ')}`)
+    }
+    return found as Record<Name, number>
   }
   const ports = await takeBlock(names.length)
   const named = Object.fromEntries(names.map((name, index) => [name, ports[index]])) as Record<Name, number>

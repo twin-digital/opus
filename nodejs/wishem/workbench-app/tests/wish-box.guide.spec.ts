@@ -45,7 +45,9 @@ const answerOf = async (): Promise<{ folders: Folders; requests: Request[] }> =>
     requests: Request[]
   }
 
-/** The count of code syncs that took the path. With `count`, answers when the count is that high. */
+/**
+ * The count of code syncs that took the path. With `count`, answers when the count is that high.
+ */
 const syncs = async (path: string, count = 0): Promise<number> =>
   (
     (await (
@@ -55,7 +57,9 @@ const syncs = async (path: string, count = 0): Promise<number> =>
     ).json()) as { count: number }
   ).count
 
-/** Writes a file by hand and waits for the sync event of the code storage that takes it. */
+/**
+ * Writes a file by hand and waits for the sync event of the code storage that takes it.
+ */
 const handEdit = async (folder: string, name: string, text: string) => {
   const path = `scripts/${name}`
   const before = await syncs(path)
@@ -69,13 +73,17 @@ const undoLast = (page: Page) => dock(page).getByRole('button', { name: 'Undo la
 const turns = (page: Page) => dock(page).getByRole('log', { name: 'Conversation' }).locator('> div')
 const lastTurn = (page: Page) => turns(page).last()
 
-/** Types a wish and presses Enter. */
+/**
+ * Types a wish and presses Enter.
+ */
 const send = async (page: Page, text: string) => {
   await box(page).fill(text)
   await box(page).press('Enter')
 }
 
-/** The text of a file of the folder. */
+/**
+ * The text of a file of the folder.
+ */
 const read = (folder: string, name: string) => readFileSync(join(folder, name), 'utf8')
 
 const stageColor = (page: Page) => page.locator(`${STAGE} [role="img"]`)
@@ -89,7 +97,9 @@ const control = (page: Page, name: string) =>
 const status = (page: Page) =>
   page.getByRole('complementary', { name: 'Run' }).getByRole('status', { name: 'Run state' })
 
-/** Presses Run, and then Pause: the stage draws the views of the state. */
+/**
+ * Presses Run, and then Pause: the stage draws the views of the state.
+ */
 const runAndPause = async (page: Page) => {
   await control(page, 'Run').click()
   await expect(status(page)).toHaveText('Running')

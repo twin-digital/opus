@@ -238,7 +238,9 @@ describe('attachConstructManager with product construct processes', () => {
     return remote.ports.viewer
   }
 
-  /** The inputs that a construct applies from now on, in order. */
+  /**
+   * The inputs that a construct applies from now on, in order.
+   */
   const appliedOf = (id: string) => {
     const applied: RecordedInput[] = []
     construct(id).reader.subscribe((event) => {
@@ -494,7 +496,9 @@ describe('attachConstructManager with product construct processes', () => {
   })
 
   describe('with product scripts', () => {
-    /** Writes the script `Counter` of the type Counter. `code` is the text of `Counter.ts`. */
+    /**
+     * Writes the script `Counter` of the type Counter. `code` is the text of `Counter.ts`.
+     */
     const writeScripts = async (code: string) => {
       const scripts = join(await folderOf(), 'scripts')
       await mkdir(scripts, { recursive: true })

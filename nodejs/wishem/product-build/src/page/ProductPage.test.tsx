@@ -59,7 +59,9 @@ const typeId = 'ct_6af38bd9-a91d-49d9-9370-fa4e6c04769d'
 const fieldId = 'fld_ef085a2e-22ef-4409-bac4-9cd5648d0705'
 const componentId = 'c_3b9f1d2e-6a4c-4e7b-8d05-2f1a9c6e4b73'
 
-/** The store of a welcome message, with one entity that has the component Counter. */
+/**
+ * The store of a welcome message, with one entity that has the component Counter.
+ */
 const storeWith = (count: number) => ({
   definitions: [definition],
   entities: [
@@ -76,7 +78,9 @@ interface CountProps {
   wishem: ViewTools
 }
 
-/** A view with a button that sends one input. */
+/**
+ * A view with a button that sends one input.
+ */
 const Count = ({ count, wishem }: CountProps) => (
   <button
     type='button'
@@ -88,7 +92,9 @@ const Count = ({ count, wishem }: CountProps) => (
   </button>
 )
 
-/** A view with a button that sends a custom event. */
+/**
+ * A view with a button that sends a custom event.
+ */
 const Generate = ({ wishem }: { count: number; wishem: ViewTools }) => (
   <button
     type='button'

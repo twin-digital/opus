@@ -49,7 +49,9 @@ const modelOf = (text: string, title = 'Bar'): Model => ({
   ],
 })
 
-/** A port that holds one model. `set` gives the next model to each listener. */
+/**
+ * A port that holds one model. `set` gives the next model to each listener.
+ */
 const fakePort = (first: Model) => {
   let model = first
   const listeners = new Set<() => void>()
@@ -356,7 +358,9 @@ describe('view guard', () => {
       ],
     })
 
-    /** Whether the picture holds the entity `E_BAD`. */
+    /**
+     * Whether the picture holds the entity `E_BAD`.
+     */
     const holdsBad = (node: unknown): boolean => {
       if (Array.isArray(node)) {
         return node.some(holdsBad)

@@ -4,10 +4,14 @@ import { stat } from 'node:fs/promises'
 import { isCodeFileName } from '@thrashplay/wishem-core'
 
 export interface WatchScriptsOptions {
-  /** The names of the files of one burst. */
+  /**
+   * The names of the files of one burst.
+   */
   onChange: (files: readonly string[]) => void
   onError: (error: unknown) => void
-  /** The quiet time that ends a burst, in milliseconds. Default: 50. */
+  /**
+   * The quiet time that ends a burst, in milliseconds. Default: 50.
+   */
   quietMs?: number
 }
 

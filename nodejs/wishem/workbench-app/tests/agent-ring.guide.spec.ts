@@ -19,7 +19,9 @@ const BASE = e2eUrl('agent-ring')
 const LINK = e2eLink('agent-ring')
 const STAGE = 'section[aria-label="Stage"]'
 const BYTES_FIELD = 'fld_88820135-b958-4773-8066-73a2691fafa5'
-/** The color of the ring in the PNG and in the SVG: `#8a8f98`. */
+/**
+ * The color of the ring in the PNG and in the SVG: `#8a8f98`.
+ */
 const IRON = [0x8a, 0x8f, 0x98]
 
 interface Ring {
@@ -39,7 +41,9 @@ const control = (page: Page, name: string) =>
 const status = (page: Page) =>
   page.getByRole('complementary', { name: 'Run' }).getByRole('status', { name: 'Run state' })
 
-/** Presses Run, and then Pause. */
+/**
+ * Presses Run, and then Pause.
+ */
 const runAndPause = async (page: Page) => {
   await control(page, 'Run').click({ timeout: WAIT_MS })
   await expect(status(page)).toHaveText('Running', { timeout: WAIT_MS })
@@ -47,7 +51,9 @@ const runAndPause = async (page: Page) => {
   await expect(status(page)).toHaveText('Paused', { timeout: WAIT_MS })
 }
 
-/** The natural size, the address, and the pixel (32, 8) of the `img` of the stage, or `null` with no `img`. */
+/**
+ * The natural size, the address, and the pixel (32, 8) of the `img` of the stage, or `null` with no `img`.
+ */
 const pictureOf = (selector: string) => {
   const image = document.querySelector<HTMLImageElement>(`${selector} img`)
   if (image === null) {
@@ -65,7 +71,9 @@ const pictureOf = (selector: string) => {
   return { width: image.naturalWidth, height: image.naturalHeight, src: image.getAttribute('src'), pixel }
 }
 
-/** Waits until the stage draws the ring of the hash: 64 by 64 pixels, the address of the hash, and the iron color. */
+/**
+ * Waits until the stage draws the ring of the hash: 64 by 64 pixels, the address of the hash, and the iron color.
+ */
 const expectRing = async (page: Page, hash: string) => {
   await expect
     .poll(
@@ -85,7 +93,9 @@ const expectRing = async (page: Page, hash: string) => {
   expect(shown?.pixel[3]).toBe(255)
 }
 
-/** A link to the workbench with an input port. */
+/**
+ * A link to the workbench with an input port.
+ */
 const openWorkbench = async () => {
   const socket = new WebSocket(LINK)
   const opening = webSocketChannel(socket).then((channel) => openLink(channel, [{ id: 'guide', kind: 'input' }]))

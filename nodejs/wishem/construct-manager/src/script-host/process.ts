@@ -57,7 +57,9 @@ const refusedReload = (message: string): ReloadResult => ({
   problems: [{ message }],
 })
 
-/** The scripts port of the watch: it asks the workbench process to submit each scan. */
+/**
+ * The scripts port of the watch: it asks the workbench process to submit each scan.
+ */
 const makePort = (library: ReturnType<typeof createScriptLibrary>): ScriptsPort => ({
   onFault: () => () => undefined,
   reload: async (set: ScriptSet) => {
@@ -72,7 +74,9 @@ const makePort = (library: ReturnType<typeof createScriptLibrary>): ScriptsPort 
   close: () => undefined,
 })
 
-/** One `line` message for each script that runs a task at each tick of `time/advance`. */
+/**
+ * One `line` message for each script that runs a task at each tick of `time/advance`.
+ */
 const sendTaskWarnings = (set: ScriptSet): void => {
   for (const text of taskWarnings(set.scripts)) {
     send({ type: 'line', text })

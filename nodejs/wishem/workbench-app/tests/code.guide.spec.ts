@@ -26,7 +26,9 @@ const APP_BAR_COMPONENT = 'c_5d1f8a3e-2b7c-4d90-8e6a-9f4b3c2d1e05'
 const TITLE = 'fld_b81d04e7-2c6f-4a39-8d15-0e9a7f3c5b62'
 const COLOR_TYPE = 'ct_d85ac719-7dd0-45d8-bf98-0da9e6ab0512'
 const COLOR_FIELD = 'fld_694d6cb2-97e8-444e-961e-aa76744837fb'
-/** The limit of a wait for a view or a count that follows a rewind. */
+/**
+ * The limit of a wait for a view or a count that follows a rewind.
+ */
 const VIEW = { timeout: 15_000 }
 
 const SWATCH_TEXT = `import type { ViewTools } from '@thrashplay/wishem-renderer-react'
@@ -42,7 +44,9 @@ export default Swatch
 `
 const SWATCH_JSON = `${JSON.stringify({ kind: 'react', componentType: COLOR_TYPE, props: { color: COLOR_FIELD } }, null, 2)}\n`
 
-/** A link client of the workbench with an input port. */
+/**
+ * A link client of the workbench with an input port.
+ */
 const guideLink = async () => {
   const link = await openLink(await webSocketChannel(new WebSocket(LINK)), [{ id: 'guide', kind: 'input' }])
   const port: Port = link.ports.guide
@@ -50,7 +54,9 @@ const guideLink = async () => {
     close: () => {
       link.close()
     },
-    /** `MARK` of the guide: a `set-field` that changes nothing. It gives a position. */
+    /**
+     * `MARK` of the guide: a `set-field` that changes nothing. It gives a position.
+     */
     mark: async () => {
       const result = await port.submit({
         type: 'store/set-field',
@@ -70,7 +76,9 @@ const guideLink = async () => {
   }
 }
 
-/** Resolves when the clock of the construct `play` has at least `ticks` ticks: the event is the part `time` of its link. */
+/**
+ * Resolves when the clock of the construct `play` has at least `ticks` ticks: the event is the part `time` of its link.
+ */
 const untilTicks = async (ticks: number): Promise<void> => {
   const link = await openLink(await webSocketChannel(new WebSocket(PLAY_LINK)), [{ id: 'guide-time', kind: 'output' }])
   const port: Port = link.ports['guide-time']
@@ -96,7 +104,9 @@ const untilTicks = async (ticks: number): Promise<void> => {
   }
 }
 
-/** Pauses the construct, and gives the count of the stage. */
+/**
+ * Pauses the construct, and gives the count of the stage.
+ */
 const paused = async (page: Page): Promise<number> => {
   const { stage, status, control } = parts(page)
   if ((await status.textContent()) !== 'Paused') {
@@ -106,7 +116,9 @@ const paused = async (page: Page): Promise<number> => {
   return countOf(stage)
 }
 
-/** One step of a paused construct: gives the change of the count. */
+/**
+ * One step of a paused construct: gives the change of the count.
+ */
 const stepped = async (page: Page): Promise<number> => {
   const { stage, control } = parts(page)
   const before = await countOf(stage)

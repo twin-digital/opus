@@ -26,7 +26,9 @@ afterEach(async () => {
   await Promise.all(folders.splice(0).map((folder) => rm(folder, { recursive: true, force: true })))
 })
 
-/** Makes a folder with a `run.mjs` that holds the given code. */
+/**
+ * Makes a folder with a `run.mjs` that holds the given code.
+ */
 const folderWith = async (code: string): Promise<string> => {
   const folder = await mkdtemp(join(tmpdir(), 'wishem-run-process-'))
   folders.push(folder)

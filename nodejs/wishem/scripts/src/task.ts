@@ -19,18 +19,26 @@ const DEFAULT_TIME_LIMIT = 120
 const MAX_TIME_LIMIT = 3600
 
 export interface TaskOptions {
-  /** The seconds that a run of the task can last: an integer from 1 to 3600. Default 120. */
+  /**
+   * The seconds that a run of the task can last: an integer from 1 to 3600. Default 120.
+   */
   readonly timeLimit?: number
 }
 
-/** The global `AbortSignal` when the project declares it, else an object with the flag `aborted`. */
+/**
+ * The global `AbortSignal` when the project declares it, else an object with the flag `aborted`.
+ */
 export type TaskSignal =
   typeof globalThis extends { AbortSignal: { prototype: infer S } } ? S : { readonly aborted: boolean }
 
 export interface TaskBytes {
-  /** Stores the bytes and gives their content hash. */
+  /**
+   * Stores the bytes and gives their content hash.
+   */
   put(data: Uint8Array, mediaType: string): Promise<string>
-  /** The bytes of a content hash, or no value when the store has none. */
+  /**
+   * The bytes of a content hash, or no value when the store has none.
+   */
   get(hash: string): Promise<Uint8Array | undefined>
 }
 
@@ -40,7 +48,9 @@ export interface TaskContext<
 > extends Omit<Lookups, 'bytes'> {
   readonly event: E
   readonly self: ScriptSelf
-  /** The props of the target of the `component` prop `name`. No value when the field has no value. */
+  /**
+   * The props of the target of the `component` prop `name`. No value when the field has no value.
+   */
   ref<K extends keyof R & string>(name: K): Readonly<R[K]> | undefined
   readonly bytes: TaskBytes
   readonly signal: TaskSignal
@@ -85,7 +95,9 @@ export const task = <P, E extends ScriptEvent | CustomEvent = ScriptEvent, R ext
   return Object.defineProperty(wrapper, TASK_MARK, { value: Object.freeze({ timeLimit }) }) as Task<P, E, R>
 }
 
-/** The options of a task, or no value for a value that is not a task. Reads the mark of each copy of the package. */
+/**
+ * The options of a task, or no value for a value that is not a task. Reads the mark of each copy of the package.
+ */
 export const taskOptions = (value: unknown): Required<TaskOptions> | undefined => {
   try {
     if (typeof value !== 'function') {
@@ -104,13 +116,17 @@ export const taskOptions = (value: unknown): Required<TaskOptions> | undefined =
 
 export const isTask = (value: unknown): boolean => taskOptions(value) !== undefined
 
-/** The names of the task handlers of a script, in the order of its handlers. */
+/**
+ * The names of the task handlers of a script, in the order of its handlers.
+ */
 export const taskNames = (script: LoadedScript): readonly string[] =>
   Object.entries(script.handlers)
     .filter(([, handler]) => isTask(handler))
     .map(([name]) => name)
 
-/** One line for each script that has a task on `time/advance`. */
+/**
+ * One line for each script that has a task on `time/advance`.
+ */
 export const taskWarnings = (scripts: readonly LoadedScript[]): readonly string[] =>
   scripts
     .filter((script) => isTask(script.handlers['time/advance']))

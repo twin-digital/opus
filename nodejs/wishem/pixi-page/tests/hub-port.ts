@@ -4,5 +4,7 @@ if (hub === undefined) {
   throw new Error('no port for the construct. Run the tests with the "test:ui" script.')
 }
 
-/** The port of the construct of this run. */
+/**
+ * The port of the construct of this run.
+ */
 export const HUB_PORT = hub

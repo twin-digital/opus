@@ -13,7 +13,7 @@ import {
 } from '@thrashplay/wishem-core'
 import type { InstalledVersions } from '@thrashplay/wishem-core'
 import { createHub } from '@thrashplay/wishem-hub'
-import type { Hub, Port, RecordedInput } from '@thrashplay/wishem-hub'
+import type { Hub, Input, Port, RecordedInput, SubmitResult } from '@thrashplay/wishem-hub'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { CodeChecker } from '../check/checker.js'
 import { installPackage } from '../check/packages-test-support.js'
@@ -1025,6 +1025,75 @@ describe('addPackage: the limit of a call', () => {
     expect(h.inputs('packages/add')).toHaveLength(1)
   })
 
+  it('sends one packages/add for two joins of one answer and a join while the send is held', async () => {
+    const h = await start({ callLimitMs: 300 })
+    expect(success(await addPackage(h.context, ARGS)).value.pending).toBe(true)
+    let release: () => void = () => undefined
+    const gate = new Promise<void>((resolve) => {
+      release = resolve
+    })
+    const hold = vi.fn((_tool: string) => gate)
+    const context = { ...h.context, callLimitMs: WAIT_MS, holdBeforeSubmit: hold }
+    const second = addPackage(context, ARGS)
+    const third = addPackage(context, ARGS)
+    await h.answer(h.inputs('agent/ask')[0]?.seq, 'allow')
+    await vi.waitFor(() => {
+      expect(hold).toHaveBeenCalled()
+    })
+    const fourth = addPackage(context, ARGS)
+    // One timer turn, so that a join with no guard ends while the send is held.
+    await new Promise((resolve) => setTimeout(resolve, 20))
+    expect(h.inputs('packages/add')).toEqual([])
+    release()
+    await h.changed('packages/add')
+    await h.reportInstalled()
+    const expected = { version: '1.0.0', install: 'installed' }
+    expect(success(await within(second, WAIT_MS)).value).toMatchObject(expected)
+    expect(success(await within(third, WAIT_MS)).value).toMatchObject(expected)
+    expect(success(await within(fourth, WAIT_MS)).value).toMatchObject(expected)
+    expect(hold).toHaveBeenCalledTimes(1)
+    expect(h.inputs('packages/add')).toHaveLength(1)
+  })
+
+  it('forgets an ended request at a call for a different package that sends no ask', async () => {
+    const h = await start({ callLimitMs: 300 })
+    expect(success(await addPackage(h.context, ARGS)).value.pending).toBe(true)
+    await h.answer(h.inputs('agent/ask')[0]?.seq, 'deny')
+    h.view.mockResolvedValueOnce({ ok: false, reason: 'No network.' })
+    failure(await addPackage(h.context, { ...ARGS, name: 'png' }))
+    expect(success(await addPackage(h.context, ARGS)).value.pending).toBe(true)
+    expect(h.inputs('agent/ask')).toHaveLength(2)
+  })
+
+  it.each([
+    ['not-running', 'The workbench is stopping, so the change was not made.'],
+    ['not-permitted', 'The wish session is closed.'],
+    ['invalid', 'The store refused the change.\n- No.'],
+    ['no-subsystem', 'The hub refused the change.\n- No.'],
+  ])('gives the text of a packages/add that the hub refuses with %s', async (reason, expected) => {
+    const h = await start()
+    const refusal = { ok: false, reason, problems: [{ message: 'No.' }] } as unknown as SubmitResult
+    const port: Port = Object.assign(Object.create(h.context.port) as Port, {
+      submit: (input: Input) =>
+        input.type === 'packages/add' ? Promise.resolve(refusal) : h.context.port.submit(input),
+    })
+    const call = addPackage({ ...h.context, port }, ARGS)
+    await h.answer(await h.asked(), 'allow')
+    expect(failure(await within(call, WAIT_MS)).text).toBe(expected)
+  })
+
+  it.each([
+    ['not-running', 'The workbench is stopping, so the change was not made.'],
+    ['not-permitted', 'The wish session is closed.'],
+  ])('gives the text of an agent/ask that the hub refuses with %s', async (reason, expected) => {
+    const h = await start()
+    const refusal = { ok: false, reason, problems: [] } as unknown as SubmitResult
+    const port: Port = Object.assign(Object.create(h.context.port) as Port, {
+      submit: () => Promise.resolve(refusal),
+    })
+    expect(failure(await addPackage({ ...h.context, port }, ARGS)).text).toBe(expected)
+  })
+
   it('holds before agent/ask until the test releases the hold', async () => {
     const h = await start()
     let release: () => void = () => undefined
@@ -1153,7 +1222,9 @@ describe('removePackage', () => {
     await h.storage.submit(
       packagesInputs.setFiles({ 'product/package.json': manifest('product', { edited: '^1.0.0' }) }),
     )
-    expect(failure(await within(call, WAIT_MS)).text).toContain('A person changed the package files during the install')
+    expect(failure(await within(call, WAIT_MS)).text).toBe(
+      'A person changed the package files during the install, so the install of noise did not end for this removal. Check the Packages panel.',
+    )
   })
 
   it('gives SESSION_CLOSED when the session closes during the install', async () => {
@@ -1167,6 +1238,6 @@ describe('removePackage', () => {
   it('gives the error of the install limit', async () => {
     const h = await start({ dependencies: { noise: '^1.0.0' }, installLimitMs: 300 })
     const result = failure(await within(removePackage(h.context, ARGS_REMOVE), WAIT_MS))
-    expect(result.text).toContain('The install did not end in 360 seconds.')
+    expect(result.text).toBe('The install did not end in 360 seconds. noise is removed from product/package.json.')
   })
 })

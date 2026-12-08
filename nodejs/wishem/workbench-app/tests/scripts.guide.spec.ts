@@ -19,7 +19,9 @@ const LINK = e2eLink('run')
 const COLOR_BOX = 'Color c_8e2a5c71 enabled'
 const FAULT_LINE = 'The script Color failed at the event time/advance: boom. Correct the script, then press Resume.'
 
-/** The script `Color` throws from the third tick. */
+/**
+ * The script `Color` throws from the third tick.
+ */
 const THROWING = `import type { Handlers } from './Color.script.gen.js'
 
 const COLORS = ['#1d4ed8', '#b91c1c', '#15803d', '#a16207']
@@ -52,7 +54,9 @@ const poll = async (name: string, check: () => boolean, ms = 15_000) => {
   }
 }
 
-/** A link client of the workbench, with an input port. */
+/**
+ * A link client of the workbench, with an input port.
+ */
 const workbenchLink = async () => {
   const link = await openLink(await webSocketChannel(new WebSocket(LINK)), [{ id: 'guide', kind: 'input' }])
   const port: Port = link.ports.guide
@@ -60,7 +64,9 @@ const workbenchLink = async () => {
   return { link, port, entry }
 }
 
-/** Stops `play`, restores the script `Color`, and restores the model of the product. */
+/**
+ * Stops `play`, restores the script `Color`, and restores the model of the product.
+ */
 const reset = async () => {
   const { link, port, entry } = await workbenchLink()
   try {
@@ -77,7 +83,9 @@ const reset = async () => {
   }
 }
 
-/** The part `update` of the stage link of `play`, read from a second link. */
+/**
+ * The part `update` of the stage link of `play`, read from a second link.
+ */
 const openStage = async () => {
   const { link, entry } = await workbenchLink()
   try {
@@ -88,9 +96,13 @@ const openStage = async () => {
     return {
       stage,
       update: () => read().update as UpdatePart | undefined,
-      /** The tick count of the part `time` of `play`. */
+      /**
+       * The tick count of the part `time` of `play`.
+       */
       ticks: () => (read()[TIME_ID] as TimePart | undefined)?.ticks,
-      /** The color field of the store of `play`. The stage draws no picture of a disabled component. */
+      /**
+       * The color field of the store of `play`. The stage draws no picture of a disabled component.
+       */
       color: () =>
         (read().store as Model).entities[0].components.find((component) => component.type === COLOR_TYPE)?.fields[
           COLOR_FIELD
@@ -105,7 +117,9 @@ const parts = (page: Page) => {
   const area = page.getByRole('complementary', { name: 'Run' })
   return {
     area,
-    /** The run bar. Its attribute `data-scripts-version` has the version of the scripts that the construct runs. */
+    /**
+     * The run bar. Its attribute `data-scripts-version` has the version of the scripts that the construct runs.
+     */
     bar: area.locator('[data-scripts-version]'),
     status: area.getByRole('status', { name: 'Run state' }),
     line: area.getByRole('alert'),
@@ -123,7 +137,9 @@ const counterGroup = (page: Page) => page.getByRole('group', { name: /^Counter c
 const pictureColor = async (page: Page) =>
   /Color (#[0-9a-f]{6})/.exec((await parts(page).picture.getAttribute('aria-label')) ?? '')?.[1]
 
-/** Presses Stop, waits for the stop, and presses Run. */
+/**
+ * Presses Stop, waits for the stop, and presses Run.
+ */
 const restart = async (page: Page) => {
   const { control, status } = parts(page)
   await control('Stop').click()
@@ -131,7 +147,9 @@ const restart = async (page: Page) => {
   await control('Run').click()
 }
 
-/** Changes a script of the running construct in one step, and waits for the reload (the next `data-scripts-version`). */
+/**
+ * Changes a script of the running construct in one step, and waits for the reload (the next `data-scripts-version`).
+ */
 const reloadWith = async (page: Page, change: () => Promise<void>) => {
   const { bar } = parts(page)
   const before = Number(await bar.getAttribute('data-scripts-version', WAIT))

@@ -39,7 +39,9 @@ const waitFor = async <T>(what: string, find: () => T | undefined, ms = WAIT_MS)
   }
 }
 
-/** Asserts that each pixel of the PNG file has the color, with at most 2 of difference in each channel. */
+/**
+ * Asserts that each pixel of the PNG file has the color, with at most 2 of difference in each channel.
+ */
 const assertAllPixels = (file: string, color: string) => {
   const expected = [1, 3, 5].map((index) => Number.parseInt(color.slice(index, index + 2), 16))
   const { data, width, height } = PNG.sync.read(readFileSync(file))

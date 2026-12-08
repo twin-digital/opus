@@ -18,14 +18,20 @@ const statePath = join(root, '.e2e-run-product', 'state.json')
 const originalState = join(sample, 'model', 'state.json')
 const LINK = e2eLink('run')
 
-/** The limit of a wait for a reload: at least 3 times the expected time of less than 3 seconds. */
+/**
+ * The limit of a wait for a reload: at least 3 times the expected time of less than 3 seconds.
+ */
 export const RELOAD = { timeout: 10_000 }
-/** The limit of each other wait: at least 3 times the expected time of less than 1 second. */
+/**
+ * The limit of each other wait: at least 3 times the expected time of less than 1 second.
+ */
 export const WAIT = { timeout: 3_000 }
 
 const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))
 
-/** The sum of the limits of a reset: the link, the stop of `play`, and the restored state, 3 seconds each (less 1). */
+/**
+ * The sum of the limits of a reset: the link, the stop of `play`, and the restored state, 3 seconds each (less 1).
+ */
 export const RESET_LIMIT = 8_000
 
 const poll = async (name: string, check: () => boolean) => {
@@ -38,7 +44,9 @@ const poll = async (name: string, check: () => boolean) => {
   }
 }
 
-/** Stops `play`, restores the scripts and the model of the product. */
+/**
+ * Stops `play`, restores the scripts and the model of the product.
+ */
 export const reset = async () => {
   const link = await openLink(await webSocketChannel(new WebSocket(LINK)), [{ id: 'guide', kind: 'input' }])
   const port: Port = link.ports.guide
@@ -66,7 +74,9 @@ export const parts = (page: Page) => {
   const area = page.getByRole('complementary', { name: 'Run' })
   return {
     area,
-    /** The run bar. Its attribute `data-scripts-version` has the version of the scripts that the construct runs. */
+    /**
+     * The run bar. Its attribute `data-scripts-version` has the version of the scripts that the construct runs.
+     */
     bar: area.locator('[data-scripts-version]'),
     stage: area.getByRole('region', { name: 'Stage' }),
     status: area.getByRole('status', { name: 'Run state' }),
@@ -77,17 +87,25 @@ export const parts = (page: Page) => {
   }
 }
 
-/** The count that the stage shows. */
+/**
+ * The count that the stage shows.
+ */
 export const countOf = async (stage: Locator) => Number(/Count:? (\d+)/.exec((await stage.textContent()) ?? '')?.[1])
 
-/** The color that the picture of the stage shows. */
+/**
+ * The color that the picture of the stage shows.
+ */
 export const colorOf = async (page: Page) =>
   /Color (#[0-9a-f]{6})/.exec((await parts(page).picture.getAttribute('aria-label')) ?? '')?.[1]
 
-/** The version of the scripts that the run bar shows. */
+/**
+ * The version of the scripts that the run bar shows.
+ */
 export const versionOf = async (page: Page) => Number(await parts(page).bar.getAttribute('data-scripts-version', WAIT))
 
-/** Runs `change`, and waits until the run bar shows the next version of the scripts (the known event of a reload). */
+/**
+ * Runs `change`, and waits until the run bar shows the next version of the scripts (the known event of a reload).
+ */
 export const reloadWith = async (page: Page, change: () => Promise<void>) => {
   const before = await versionOf(page)
   await change()

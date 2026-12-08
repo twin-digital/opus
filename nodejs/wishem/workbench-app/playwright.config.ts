@@ -7,8 +7,7 @@ if (!wsEndpoint) {
   throw new Error('WISHEM_BROWSER_WS_ENDPOINT is not set. Run the tests with the "test:ui" script.')
 }
 
-// The pages of the workbench. `scripts/e2e-server.ts` serves them on the computer of the test runner.
-// Each run gets its own ports.
+// `scripts/e2e-server.ts` serves the pages of the workbench, on ports of this run.
 await runPorts(E2E_SERVERS)
 
 const server = (name: E2eServer, timeout?: number) => {
@@ -27,7 +26,9 @@ const server = (name: E2eServer, timeout?: number) => {
   }
 }
 
-/** The names of the servers of a run: `WISHEM_E2E_SERVERS` (names separated by commas), or each server. */
+/**
+ * The names of the servers of a run: `WISHEM_E2E_SERVERS` (names separated by commas), or each server.
+ */
 const wanted = (process.env.WISHEM_E2E_SERVERS ?? '')
   .split(',')
   .map((name) => name.trim())

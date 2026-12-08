@@ -4,7 +4,9 @@ import { runPorts } from './run-ports.js'
 
 const NAMES = ['page', 'hub'] as const
 
-/** One run: no ports in the environment. */
+/**
+ * One run: no ports in the environment.
+ */
 const newRun = () => {
   vi.stubEnv('WISHEM_E2E_PORTS', undefined)
   return runPorts(NAMES)
@@ -42,6 +44,12 @@ describe('runPorts', () => {
       server.listen(page, '127.0.0.1', resolve)
     })
     await new Promise((resolve) => server.close(resolve))
+  })
+
+  it('refuses given ports that do not hold each name', async () => {
+    vi.stubEnv('WISHEM_E2E_PORTS', JSON.stringify({ page: 20_001 }))
+
+    await expect(runPorts(NAMES)).rejects.toThrow('WISHEM_E2E_PORTS has no port for: hub')
   })
 
   it('refuses more names than a block holds', async () => {

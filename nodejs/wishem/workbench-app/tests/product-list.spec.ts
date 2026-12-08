@@ -24,11 +24,15 @@ interface State {
 
 const readState = async () => JSON.parse(await readLive(statePath)) as State
 
-/** The list of the deck in the `state.json` of the copy. */
+/**
+ * The list of the deck in the `state.json` of the copy.
+ */
 const cardsInFile = async () =>
   (await readState()).entities[0]?.components.find((component) => component.type === DECK_TYPE)?.fields[CARDS_FIELD]
 
-/** Writes the list of the deck, with each other part of the fixture state. */
+/**
+ * Writes the list of the deck, with each other part of the fixture state.
+ */
 const writeCards = async (cards: string[]) => {
   const state = JSON.parse(await readFile(fixturePath, 'utf8')) as State
   const deck = state.entities[0]?.components.find((component) => component.type === DECK_TYPE)
@@ -38,7 +42,9 @@ const writeCards = async (cards: string[]) => {
   await writeFile(statePath, JSON.stringify(state))
 }
 
-/** Opens a link whose input port records each input that the hub applies. */
+/**
+ * Opens a link whose input port records each input that the hub applies.
+ */
 const watchLink = async () => {
   const link = await openLink(await webSocketChannel(new WebSocket(e2eLink('list'))), [
     { id: 'e2e-watch', kind: 'input' },

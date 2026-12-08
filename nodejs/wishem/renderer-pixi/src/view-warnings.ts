@@ -6,9 +6,13 @@ export interface ViewWarning {
   kind: 'component-type-not-defined' | 'field-not-defined'
   sidecar: string
   componentType: Id
-  /** One field, for `field-not-defined`. */
+  /**
+   * One field, for `field-not-defined`.
+   */
   fields?: [Id]
-  /** Set for `field-not-defined`. */
+  /**
+   * Set for `field-not-defined`.
+   */
   name?: string
 }
 
@@ -23,7 +27,9 @@ const compareWarnings = (a: ViewWarning, b: ViewWarning): number =>
   compare(a.name ?? '', b.name ?? '') ||
   compare(a.kind, b.kind)
 
-/** Sorted by sidecar, component type, name, and kind. */
+/**
+ * Sorted by sidecar, component type, name, and kind.
+ */
 export const viewWarnings = (views: ViewTable, definitions: readonly ComponentTypeDefinition[]): ViewWarning[] => {
   const definitionsById = new Map(definitions.map((definition) => [definition.id, definition]))
   const warnings: ViewWarning[] = []
@@ -42,7 +48,9 @@ export const viewWarnings = (views: ViewTable, definitions: readonly ComponentTy
   return warnings.sort(compareWarnings)
 }
 
-/** One line for the browser console. */
+/**
+ * One line for the browser console.
+ */
 export const describeWarning = ({ kind, sidecar, componentType, fields, name }: ViewWarning): string => {
   switch (kind) {
     case 'component-type-not-defined':

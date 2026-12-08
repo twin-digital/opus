@@ -40,7 +40,9 @@ describe('the code in the state: the guide steps 7, 8, and 10', () => {
   let guide: Guide | undefined
   let armed: { onReach: (value: { store: string; paths: readonly string[] }) => void; wait: Promise<void> } | undefined
 
-  /** The next job of a code storage that has paths to write waits at this gate, until `release`. */
+  /**
+   * The next job of a code storage that has paths to write waits at this gate, until `release`.
+   */
   const arm = (): Gate => {
     let release: () => void = () => undefined
     const wait = new Promise<void>((resolve) => {

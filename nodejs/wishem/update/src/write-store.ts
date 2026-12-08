@@ -5,7 +5,9 @@ import type { StoreWrite } from './part.js'
 
 const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null
 
-/** The store input that a write stands for, with the source and the sequence number of the input of the write. */
+/**
+ * The store input that a write stands for, with the source and the sequence number of the input of the write.
+ */
 export const writeInput = (store: ModelSubsystem<Model>, input: RecordedInput, write: StoreWrite): RecordedInput => {
   const inputs = storeInputs(store.id)
   const made = write.type === 'set-field' ? inputs.setField(write.payload) : inputs.clearField(write.payload)
@@ -13,9 +15,13 @@ export const writeInput = (store: ModelSubsystem<Model>, input: RecordedInput, w
 }
 
 export interface WritesStoreOptions {
-  /** The ID of the store of the update subsystem. A write with no `store` goes to it. Default: the ID of `store`. */
+  /**
+   * The ID of the store of the update subsystem. A write with no `store` goes to it. Default: the ID of `store`.
+   */
   owner?: string
-  /** More input types, for the wrapped store of a target: the input types that the update subsystem handles. Default: none. */
+  /**
+   * More input types, for the wrapped store of a target: the input types that the update subsystem handles. Default: none.
+   */
   inputs?: readonly string[]
 }
 
