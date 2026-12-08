@@ -29,6 +29,7 @@ The link sends each changed part whole. A tick that moves one creature sends the
 
 - `wishem/hub/link`: version 2, the patch of a part in `applied`, the refusal of version 1, the behavior of the remote port for a patch, and the document.
 - `wishem/renderer-godot/remote-port`: version 2 and the patch.
+- `wishem/core/store`: the `applied` message of a link holds the whole part `store` or a patch of it.
 
 ## Impact
 

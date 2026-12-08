@@ -294,7 +294,7 @@ Result in terminal 2 (the second line is long, and this guide cuts it):
 
 ```text
 sent: {"t":"hello","protocol":2,"subsystems":[{"id":"raw-12345","kind":"input"}]}
-received: {"t":"welcome","protocol":2,"status":"running","seq":0,"state":{"store":{"definitions":[{"id":"ct_3f2a9c1e-8b47-4d0a-9e51-6c2f7a1b0d34","label":"AppBar", ...
+received: {"t":"welcome","protocol":2,"status":"running","seq":0,"state":{"bytes":{},"store":{"definitions":[{"id":"ct_3f2a9c1e-8b47-4d0a-9e51-6c2f7a1b0d34","label":"AppBar", ...
 closed: code 1005
 ```
 

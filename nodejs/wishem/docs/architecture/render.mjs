@@ -2144,7 +2144,7 @@ const dynamicChange = {
   name: 'dynamic-change',
   title: 'Dynamic diagram: a change to the model becomes a new picture',
   description:
-    'Four steps in order. The designer saves a model file in the model folder. The workbench process reads after the watch event. The process sends the changed parts to the page over the WebSocket link. The page shows the new picture to the designer.',
+    'Four steps in order. The designer saves a model file in the model folder. The workbench process reads after the watch event. The process sends the part changes to the page over the WebSocket link. The page shows the new picture to the designer.',
   width: WIDTH_PX,
   height: 492,
   items: [
@@ -2154,7 +2154,7 @@ const dynamicChange = {
     dPage,
     rel('flow', [right(dDesigner), left(dModel)], '1. Saves a model file', [440, 124]),
     rel('flow', [top(dProcess), bottom(dModel)], '2. Reads after the watch event', [707, 224]),
-    rel('flow', [left(dProcess), right(dPage)], '3. Sends the changed parts [WebSocket link]', [440, 324]),
+    rel('flow', [left(dProcess), right(dPage)], '3. Sends the part changes [WebSocket link]', [440, 324]),
     rel('flow', [top(dPage), bottom(dDesigner)], '4. Shows the new picture', [173, 224]),
     {
       kind: 'legend',

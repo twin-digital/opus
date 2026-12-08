@@ -524,5 +524,5 @@ You will not find these:
 - A replay in the `wishem` command, and a message of the link for the record or for a checkpoint. A client of the link cannot read the record. Replay is a function of the library.
 - A record limit in the `wishem` command. The process uses the defaults (a checkpoint after each 100 inputs and a limit of 100000 inputs).
 - A rewind of the definition files. The construct never writes a definition file. A rewind past a change of a definition holds the write of `state.json` (section 12).
-- A rewind of a model subsystem that is in a client of the link. Version 1 has no such subsystem.
+- A rewind of a model subsystem that is in a client of the link. Version 2 has no such subsystem.
 - A build to install. All packages are private, and the commands run from the repository.

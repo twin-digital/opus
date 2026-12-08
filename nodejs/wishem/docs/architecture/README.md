@@ -160,7 +160,7 @@ This is the path of a tick from the clock in the sample construct process to the
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="dynamic-change-dark.svg">
-  <img alt="Dynamic diagram of a change to the model. Step 1: the designer saves a model file in the model folder. Step 2: the workbench process reads after the watch event. Step 3: the process sends the changed parts to the page over the WebSocket link. Step 4: the page shows the new picture to the designer." src="dynamic-change-light.svg">
+  <img alt="Dynamic diagram of a change to the model. Step 1: the designer saves a model file in the model folder. Step 2: the workbench process reads after the watch event. Step 3: the process sends the part changes to the page over the WebSocket link. Step 4: the page shows the new picture to the designer." src="dynamic-change-light.svg">
 </picture>
 
 The page opens one link to the hub. On that link, the process sends the changes of the joined state: a whole part, or a patch of a part. Step 3 shows the direction of the data, from the workbench process to the page. The container diagram shows the page as the client of the link.
@@ -181,12 +181,12 @@ Steps 2 and 3 of the list are step 2 of the diagram. Step 4 of the list is step 
 
 After a change to a definition file that the hub accepts, or to a sidecar, the `start` script runs the generator (`generateViewTypes`). The generator writes the generated types, and it writes the prop map of a new sidecar from the labels. It does not change a prop map that exists. The script prints one line for each file that changed. This step is inside the workbench process, so the diagram does not show it.
 
-| Element           | Type                          | Responsibility                                        |
-| ----------------- | ----------------------------- | ----------------------------------------------------- |
-| Designer          | Person                        | Saves the model file and looks at the new picture.    |
-| Model folder      | Container: JSON files         | Holds the file that the designer saves.               |
-| Workbench process | Container: Node.js            | Reads after the watch event. Sends the changed parts. |
-| Page              | Container: React, web browser | Shows the new picture.                                |
+| Element           | Type                          | Responsibility                                       |
+| ----------------- | ----------------------------- | ---------------------------------------------------- |
+| Designer          | Person                        | Saves the model file and looks at the new picture.   |
+| Model folder      | Container: JSON files         | Holds the file that the designer saves.              |
+| Workbench process | Container: Node.js            | Reads after the watch event. Sends the part changes. |
+| Page              | Container: React, web browser | Shows the new picture.                               |
 
 ## Component diagram: the page of the workbench
 
