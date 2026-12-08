@@ -41,7 +41,7 @@ class Rig:
 		lines.append(line)
 
 	func applied(seq: int, parts: Dictionary) -> void:
-		harness.receive({"t": "applied", "input": {"seq": seq, "source": "clock", "type": "time/advance", "payload": null}, "parts": parts})
+		harness.receive({"t": "applied", "input": {"seq": seq, "source": "clock", "type": "time/advance", "payload": null}, "parts": parts, "patches": {}})
 
 	## Drops the link and lets the client try again.
 	func relink(message: Dictionary = {}) -> void:

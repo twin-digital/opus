@@ -67,7 +67,7 @@ export const welcomeSeq = (address: string) => {
     new Promise<number>((resolve, reject) => {
       socket.addEventListener('open', () => {
         socket.send(
-          JSON.stringify({ t: 'hello', protocol: 1, subsystems: [{ id: `raw-${String(Date.now())}`, kind: 'input' }] }),
+          JSON.stringify({ t: 'hello', protocol: 2, subsystems: [{ id: `raw-${String(Date.now())}`, kind: 'input' }] }),
         )
       })
       socket.addEventListener('message', ({ data }) => {

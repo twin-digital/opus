@@ -698,7 +698,7 @@ describe('Page', () => {
             'message',
             JSON.stringify({
               t: 'welcome',
-              protocol: 1,
+              protocol: 2,
               status: 'running',
               seq: 0,
               state: { time: { now: 150, ticks: 3, running: false }, update: updatePart(fault) },

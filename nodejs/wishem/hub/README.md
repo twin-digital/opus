@@ -130,11 +130,14 @@ const refused = await screen.submit({ type: 'counter/add', payload: { by: 2 } })
 
 ## The link
 
-A link connects a hub to the subsystems of a process that has no hub. The process can be a browser page, a game, or a program in a different language. The protocol uses JSON text messages on one connection. `LINK.md` defines each message. A person who writes a client in any language needs only that document.
+A link connects a hub to the subsystems of a process that has no hub. The process can be a browser page, a game, or a program in a different language. The protocol uses JSON text messages on one connection. The version of the protocol is 2 (`LINK_PROTOCOL_VERSION`). The hub side refuses each other version. `LINK.md` defines each message. A person who writes a client in any language needs only that document.
 
 - `serveLink(hub, channel, options?)` is the hub side. It attaches the subsystems of the client to the hub and sends each event one time. `options.refusedInputs` lists input types that a client cannot send. A `submit` with such a type gets the rejection `not-permitted` and the problem `The link does not permit the input <type>.` The hub gets no input, and the link stays open. The check uses the type only. A subsystem in the process of the hub is not a client.
 - `openLink(channel, subsystems, options)` is the client side in TypeScript. It resolves with a `RemoteLink`. A `RemoteLink` has one remote port for each subsystem, `closed`, and `close()`.
 - A remote port has the operations of a port. `read()` returns the last joined state with no wait.
+- For each input, the hub side sends only the changes of the parts: a whole part, or a patch (type `Patch`). The joined state of a remote port is frozen. Each object that a message does not change stays the same object, so a reader can compare by identity.
+- A remote port ends its link for a patch that it cannot apply, and keeps its last joined state.
+- The subpath `@thrashplay/wishem-hub/link/patch` has `diffValue`, `applyPatch`, and `PatchError`.
 - A remote port (type `RemotePort`) has `bytesUrl(hash)`. It gives the URL of the bytes of a content hash from the option `url` of `openLink` (for example `ws://127.0.0.1:4747/link` gives `http://127.0.0.1:4747/bytes/<hash>`). It sends no request, and it works after the link ends. It throws `This link has no address, so it gives no URL of bytes.` when `openLink` has no `url`, or when `url` is not a `ws` or `wss` address. `connectLink` gives its `url` to each link. A port of `hub.attach` has no `bytesUrl`. `LINK.md` has the rule and the responses.
 - `openLink` rejects with a `LinkRefusedError` when the hub side refuses the `hello`. It rejects with a `LinkClosedError` when the channel closes first.
 - When the link ends, each `submit` that waits fails with a `LinkClosedError`. Each later `submit` gives `not-running`. `read()` keeps the last joined state.

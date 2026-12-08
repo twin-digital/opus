@@ -35,9 +35,10 @@ No command installs Godot on your computer. Each command that needs Godot uses t
 
 ## The remote port in GDScript
 
-The remote port opens a link to a hub in a Node.js process. It follows `nodejs/wishem/hub/LINK.md`, protocol version 1. Three files in `godot/wishem/` make it:
+The remote port opens a link to a hub in a Node.js process. It follows `nodejs/wishem/hub/LINK.md`, protocol version 2. Four files in `godot/wishem/` make it:
 
 - `link_messages.gd`: static functions for the messages (`hello`, `submit`, `parse`, `is_id`, `new_id`, `as_int`).
+- `link_patch.gd`: `apply(value, patch)` applies a patch of a part. It gives `{ "ok": true, "value": ... }` or `{ "ok": false }`.
 - `link_client.gd`: opens the link, keeps the joined state, and opens a new link after each end.
 - `remote_port.gd`: one port for each subsystem. It gives `read()`, `subscribe(listener)`, `submit(input)`, `bytes_url(hash)`, and `close()`.
 
@@ -85,6 +86,14 @@ func _on_linked(ports: Array) -> void:
 	ports[0].subscribe(func(event: Dictionary) -> void: print(event["type"]))
 ```
 
+### The joined state
+
+For each `applied` message, the client replaces each part of `parts` and applies each patch of `patches`.
+
+- Do not change a dictionary or an array that `read()` gives.
+- A message never changes a dictionary or an array that `read()` gave before it. A value that did not change stays the same object.
+- For a message or a patch that "A malformed patch" of `LINK.md` names, the client keeps its state, closes the connection, and opens a new link.
+
 ### The URL of bytes
 
 `bytes_url(hash)` of a port gives the URL of the bytes with that hash. It follows the rule of `LINK.md`: the scheme `ws` gives `http`, `wss` gives `https`, the path keeps all text before its last `/`, and `/bytes/` plus the encoded hash follows. The query and the fragment of the link address do not count. When the link address is not a WebSocket address, `bytes_url` gives an empty text.
@@ -98,7 +107,7 @@ The relay of the runner carries one TCP connection. A Godot program in the conta
 
 ### The fixture of the link examples
 
-`godot/tests/fixtures/link-examples.json` holds the messages of `examples.ts` of the hub. To write it again, run `node --conditions=source scripts/link-examples.ts`. The test `src/link-examples.test.ts` fails when the file is not equal to the examples.
+`godot/tests/fixtures/link-examples.json` holds the messages of `examples.ts` of the hub. `godot/tests/fixtures/patch-examples.json` holds `patchExamples` and `malformedPatches` of the same file. To write the two files again, run `node --conditions=source scripts/link-examples.ts`, and then `pnpm exec prettier --write godot/tests/fixtures`. The test `src/link-examples.test.ts` fails when a file is not equal to the examples.
 
 ## The Godot renderer and the Godot view
 

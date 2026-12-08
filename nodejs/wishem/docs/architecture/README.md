@@ -93,7 +93,7 @@ This is the path of a tick from the clock in the sample construct process to the
 
 1. The clock sends `time/advance` of 500 milliseconds to the hub, through its input subsystem `clock`.
 2. The part `time` counts the tick. The update subsystem runs the script `Color`.
-3. The hub sends the `applied` message with the new parts on each open link. The React page server passes the WebSocket to the React page.
+3. The hub sends the `applied` message with the changes of the parts on each open link. The React page server passes the WebSocket to the React page.
 4. The remote port of the React page tells its subscribers about the `applied` event.
 5. `Renderer` reads the part `store` and draws the view `ClearColor` with the new `color`.
 6. The browser draws the new color in the box.
@@ -102,7 +102,7 @@ This is the path of a tick from the clock in the sample construct process to the
 
 1. The clock sends `time/advance` of 500 milliseconds to the hub, through its input subsystem `clock`.
 2. The part `time` counts the tick. The update subsystem runs the script `Color`, which sets the field `color` to the color at the position `ticks` modulo 4.
-3. The hub sends the `applied` message with the new parts on each open link. The Vite development server of the PixiJS process passes the WebSocket to the PixiJS page.
+3. The hub sends the `applied` message with the changes of the parts on each open link. The Vite development server of the PixiJS process passes the WebSocket to the PixiJS page.
 4. The remote port of the PixiJS page tells its subscribers about the `applied` event.
 5. `startRenderer` reads the part `store`, calls `update` of the `ClearColor` view, and the view sets the tint of its sprite.
 6. PixiJS draws the sprite on the canvas in the next frame.
@@ -151,7 +151,7 @@ This is the path of a tick from the clock in the sample construct process to the
 
 1. The clock sends `time/advance` of 500 milliseconds to the hub, through its input subsystem `clock`.
 2. The part `time` counts the tick. The update subsystem runs the script `Color`, which sets the field `color` to the color at the position `ticks` modulo 4.
-3. The hub sends the `applied` message with the new parts on the open link. `serveHub` sends it over the connection that the Godot runner carries.
+3. The hub sends the `applied` message with the changes of the parts on the open link. `serveHub` sends it over the connection that the Godot runner carries.
 4. The remote port in GDScript of the Godot application tells its subscribers about the `applied` event.
 5. The Godot renderer reads the part `store`, calls `update` of the `ClearColor` view, and the view sets the color of its `ColorRect`.
 6. The application writes the image of the viewport to a PNG file and prints the line `shot <n> ...`. The Godot runner copies the file to `shots/`.
@@ -160,17 +160,17 @@ This is the path of a tick from the clock in the sample construct process to the
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="dynamic-change-dark.svg">
-  <img alt="Dynamic diagram of a change to the model. Step 1: the designer saves a model file in the model folder. Step 2: the workbench process reads after the watch event. Step 3: the process sends the changed parts to the page over the WebSocket link. Step 4: the page shows the new picture to the designer." src="dynamic-change-light.svg">
+  <img alt="Dynamic diagram of a change to the model. Step 1: the designer saves a model file in the model folder. Step 2: the workbench process reads after the watch event. Step 3: the process sends the part changes to the page over the WebSocket link. Step 4: the page shows the new picture to the designer." src="dynamic-change-light.svg">
 </picture>
 
-The page opens one link to the hub. On that link, the process sends each changed part of the joined state. Step 3 shows the direction of the data, from the workbench process to the page. The container diagram shows the page as the client of the link.
+The page opens one link to the hub. On that link, the process sends the changes of the joined state: a whole part, or a patch of a part. Step 3 shows the direction of the data, from the workbench process to the page. The container diagram shows the page as the client of the link.
 
 This is the path from a saved `state.json` to a new picture.
 
 1. The designer saves `state.json` in the model folder.
 2. The storage subsystem of the construct reads the model folder again (`readModelFolder`) and checks it (`validateModel`). If a file is not correct, it prints each problem in the terminal. The page keeps the last picture.
 3. The storage subsystem sends the input `store/replace-model` to the hub. The store applies it. When the model is equal to the old one, the store keeps the same part.
-4. The hub sends the `applied` message with the new part `store` on each open link. The Vite development server passes the WebSocket to the page.
+4. The hub sends the `applied` message with the changes of the part `store` on each open link. The Vite development server passes the WebSocket to the page.
 5. The port of the link tells its subscribers about the `applied` event. The client of the hub (`connectHub()` in `src/hub-client.ts`) gave this port to the page after the `welcome` message.
 6. The `Renderer` of `renderer-react` reads the part `store` of the port and compares it with the last one by identity. For a new part, it reads the new model. It also reads the part `tasks`, and a view reads the status of a task in the prop `wishem`. `viewWarnings` compares each sidecar with the definitions. A warning in the browser console names one of four problems: a sidecar for a component type that is not defined (`component-type-not-defined`), an entry of the prop map for a field that the definition does not have (`field-not-defined`), a prop map that gives a reserved prop name, `wishem` or `key` (`reserved-name`), or a reference that leads back to its holder (`reference-cycle`).
 7. For each entity that is enabled, the `Renderer` takes each enabled component that has a view, in the order of the components. For each of them, it gives the view one prop for each entry of the prop map of the sidecar of its type. The prop has the name of the entry and the value of the field that the entry names in that component. It mounts the view as a React component.
@@ -181,12 +181,12 @@ Steps 2 and 3 of the list are step 2 of the diagram. Step 4 of the list is step 
 
 After a change to a definition file that the hub accepts, or to a sidecar, the `start` script runs the generator (`generateViewTypes`). The generator writes the generated types, and it writes the prop map of a new sidecar from the labels. It does not change a prop map that exists. The script prints one line for each file that changed. This step is inside the workbench process, so the diagram does not show it.
 
-| Element           | Type                          | Responsibility                                        |
-| ----------------- | ----------------------------- | ----------------------------------------------------- |
-| Designer          | Person                        | Saves the model file and looks at the new picture.    |
-| Model folder      | Container: JSON files         | Holds the file that the designer saves.               |
-| Workbench process | Container: Node.js            | Reads after the watch event. Sends the changed parts. |
-| Page              | Container: React, web browser | Shows the new picture.                                |
+| Element           | Type                          | Responsibility                                       |
+| ----------------- | ----------------------------- | ---------------------------------------------------- |
+| Designer          | Person                        | Saves the model file and looks at the new picture.   |
+| Model folder      | Container: JSON files         | Holds the file that the designer saves.              |
+| Workbench process | Container: Node.js            | Reads after the watch event. Sends the part changes. |
+| Page              | Container: React, web browser | Shows the new picture.                               |
 
 ## Component diagram: the page of the workbench
 
@@ -281,7 +281,7 @@ The task storage (`attachTaskStorage` of `construct-manager`) runs when the work
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="packages-dark.svg">
-  <img alt="Package dependency view of Wishem. Six layers hold 23 packages. Layer 1 is at the bottom and layer 6 is at the top. Each of 62 arrows goes down from a package to a package that it uses at run time. A package uses only packages in its own layer or in a lower layer. The line Tests with on a card names the packages that its package has only in devDependencies." src="packages-light.svg">
+  <img alt="Package dependency view of Wishem. Six layers hold 24 packages. Layer 1 is at the bottom and layer 6 is at the top. Each of 67 arrows goes down from a package to a package that it uses at run time. A package uses only packages in its own layer or in a lower layer. The line Tests with on a card names the packages that its package has only in devDependencies." src="packages-light.svg">
 </picture>
 
 The view is not a C4 diagram. `render.mjs` makes it from the `package.json` files of the packages in `nodejs/wishem/`. Each card names one package. Each arrow goes from a package to a package of Wishem that it uses at run time: one in `dependencies` or `peerDependencies`. Each arrow goes down. The line `Tests with:` on a card lists each package of Wishem that is only in `devDependencies`. The line does not name `lint-rules`, because each package lints with it. A test dependency has no arrow.
@@ -315,12 +315,13 @@ node nodejs/wishem/docs/architecture/render.mjs --check
 | `workbench-app`      | 5     | The browser application of the workbench: the page, the client of the hub, the views, the `start` script, and the `generate` script for the types of the views and of the scripts.                                                                                                                                                                       |
 | `pixi-page`          | 5     | The PixiJS page that draws a construct through the link, and a `start` script that serves it.                                                                                                                                                                                                                                                            |
 | `three-renderers`    | 5     | The sample construct process, the React page server, and the React page.                                                                                                                                                                                                                                                                                 |
+| `bench`              | 6     | The model of the full size, the script `Mover`, and the measurement of the link message of a tick of that model.                                                                                                                                                                                                                                         |
 | `browser-server`     | 6     | The browser server (Docker image of the browser for the browser tests) and the page server of a page that connects through the link. `pixi-page`, `three-renderers`, and `workbench-app` use it.                                                                                                                                                         |
 | `docs-check`         | 6     | Tests that this document agrees with the packages.                                                                                                                                                                                                                                                                                                       |
 | `fake-image-service` | 6     | The fake image service: a local HTTP service that stands in for PixelLab in tests. It needs a key, gives one known PNG, and logs each request. It has the bin `wishem-fake-image-service`.                                                                                                                                                               |
 | `lint-rules`         | 6     | The ESLint rules of Wishem for comments and for the waits of tests. Each package turns them on in `eslint.config.d/`.                                                                                                                                                                                                                                    |
 
-`@thrashplay/wishem` (the folder `workbench-archive`) is not in the view. It depends on each other package except `docs-check` and `lint-rules`, only for its version (`docs/diagrams.md`).
+`@thrashplay/wishem` (the folder `workbench-archive`) is not in the view. It depends on each other package except `docs-check`, `lint-rules`, and `bench`, only for its version (`docs/diagrams.md`).
 
 ## Entity diagram: the model folder
 
