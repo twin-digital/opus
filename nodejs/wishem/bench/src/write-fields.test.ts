@@ -5,8 +5,10 @@ import { describe, expect, it } from 'vitest'
 import { startBenchConstruct } from './construct.ts'
 import { fullSizeIds } from './full-size.ts'
 
+const START_LIMIT_MS = 5_000
 const LINK_LIMIT_MS = 10_000
 const SUBMIT_LIMIT_MS = 5_000
+const CLOSE_LIMIT_MS = 3_000
 const TEST_TIMEOUT_MS = 30_000
 
 const [hero] = fullSizeIds.movers
@@ -35,7 +37,15 @@ describe('A batch write through the link of a construct', () => {
   it(
     'applies a list of writes as one recorded input, and refuses the whole list of a wrong write',
     async () => {
-      const construct = await startBenchConstruct({ stepMs: 50, running: false })
+      const starting = startBenchConstruct({ stepMs: 50, running: false })
+      const construct = await within(starting, START_LIMIT_MS, 'construct start').catch((error: unknown) => {
+        // Closes a construct that starts after the limit.
+        void starting.then(
+          (late) => late.close(),
+          () => undefined,
+        )
+        throw error
+      })
       let link: ReturnType<typeof connectLink> | undefined
       try {
         const ready = Promise.withResolvers<RemotePort>()
@@ -69,7 +79,7 @@ describe('A batch write through the link of a construct', () => {
         expect(construct.hub.record().filter(({ type }) => type === 'store/write-fields')).toHaveLength(1)
       } finally {
         link?.close()
-        await construct.close()
+        await within(construct.close(), CLOSE_LIMIT_MS, 'close of the construct')
       }
     },
     TEST_TIMEOUT_MS,
