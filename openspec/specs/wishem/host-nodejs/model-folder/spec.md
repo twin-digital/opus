@@ -181,9 +181,9 @@ When the hub applies an input after which the entities of the store differ from 
 
 ### Requirement: A write loses no save of a person
 
-The storage subsystem SHALL write or remove `state.json` and each definition file, and SHALL write each asset file, only when the file holds the text or the bytes that the storage subsystem last read from or wrote to it. Otherwise it SHALL leave the file, print one line, and read the saved version, so that it becomes an input.
+The storage subsystem SHALL write or remove `state.json` and each definition file, and SHALL write each asset file, only when the file holds the text or the bytes that the storage subsystem last read from or wrote to it. Otherwise it SHALL leave the file, print one line, and read the model folder again, so that the saved version becomes an input.
 
-When `asset-files.json` or an asset file to remove holds different content, the storage subsystem SHALL keep that content in `.wishem/replaced/<time>-<4 hex>/` and SHALL write or remove the file. It SHALL try at most three times. When a person saves the file at each try, it SHALL leave the file and print one line.
+When `asset-files.json` or an asset file to remove holds different content, the storage subsystem SHALL keep that content in `.wishem/replaced/<time>-<4 hex>/` and SHALL write or remove the file. It SHALL try at most three times. When a person saves the file at each try, it SHALL leave the file and print one line. When an asset file to remove is a symbolic link, it SHALL remove the link and SHALL leave the target.
 
 The storage subsystem SHALL write and remove a byte file with no such check (`wishem/host-nodejs/byte-storage`).
 
@@ -200,7 +200,7 @@ The storage subsystem SHALL write and remove a byte file with no such check (`wi
 #### Scenario: The commit step
 
 - **WHEN** the storage subsystem writes or removes a model file or an asset file, or writes `asset-files.json`
-- **THEN** it uses the commit step of the code storage (`wishem/host-nodejs/code-storage`): it for a write, it keeps a second name of the file with a hard link, compares that file with the last text or hash, and renames the new file over the path, so that the path always has a whole file; for a removal, it moves the file aside and compares it; when the path has a newer file than the kept file, the kept file goes to `.wishem/replaced/` with one line that names it
+- **THEN** it uses the commit step of the code storage (`wishem/host-nodejs/code-storage`): for a write, it keeps a second name of the file with a hard link, compares that file with the last text or hash, and renames the new file over the path, so that the path always has a whole file; for a removal, it moves the file aside and compares it; when the path has a newer file than the kept file, the kept file goes to `.wishem/replaced/` with one line that names it
 
 #### Scenario: A save of an asset file between the plan and the write
 

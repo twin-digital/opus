@@ -1,5 +1,6 @@
 ---
 '@thrashplay/wishem-host-nodejs': patch
+'@thrashplay/wishem-agent': patch
 '@thrashplay/wishem-command': patch
 '@thrashplay/wishem-construct-manager': patch
 '@thrashplay/wishem-docs-check': patch
