@@ -171,7 +171,7 @@ export default {
 - `isTask(value)`: `true` for a function with a correct mark. `taskOptions(value)` gives the options, or `undefined`.
 - `taskNames(script)`: the names of the task handlers of a loaded script.
 - `taskWarnings(scripts)`: one line for each script with a task on `time/advance`: `the script <name> runs a task at each tick of time/advance`.
-- `Task`, `TaskHandler`, `TaskContext`, `TaskBytes`, `TaskFetch`, `TaskRequestInit`, `TaskResponse`, `TaskOptions`, and `TaskSignal`: the types. The context of a task has the lookups (but `bytes` is `TaskBytes`), `event`, `self`, `ref`, `fetch`, `signal`, `progress(message)`, `secrets`, and `newId`. `TaskSignal` is the global `AbortSignal` in a project that declares it (the library `DOM`, or `@types/node`). Else it is `{ readonly aborted: boolean }`.
+- `Task`, `TaskHandler`, `TaskContext`, `TaskBytes`, `TaskFetch`, `TaskRequestInit`, `TaskResponse`, `TaskOptions`, `TaskSignal`, `EachImage`, `EachImageOptions`, `ImageListItem`, and `ImageResult`: the types. The context of a task has the lookups (but `bytes` is `TaskBytes`), `event`, `self`, `ref`, `fetch`, `signal`, `progress(message)`, `secrets`, `newId`, and `eachImage` (see "The images of a list"). `TaskSignal` is the global `AbortSignal` in a project that declares it (the library `DOM`, or `@types/node`). Else it is `{ readonly aborted: boolean }`.
 - `Script` and the generated `Handlers` accept `Handler | Task` for each key.
 - A task uses the network with `context.fetch` (`TaskFetch`). The input is a string or a `URL`. The options are `TaskRequestInit`: `method`, `headers`, `body`, and `signal`. The result is a promise of `TaskResponse`: the global `Response` in a project that declares it, else an object with `ok`, `status`, `statusText`, `url`, `arrayBuffer()`, `json()`, and `text()`. A stop, the time limit, a rewind that ends the run, and the `signal` of the call abort the request. After the task ends, a call rejects and sends no request. A pure handler has no `fetch`.
 - A helper file that sends a request gets the `fetch` of the task as a parameter of the type `TaskFetch`.
@@ -201,9 +201,47 @@ generate: task(async (props, { bytes, newId }) => {
 - `context.newId(kind)` gives a new ID. `kind` is `'asset'` or `'component'`. A pure handler has no `newId`.
 - The result refers to a new asset or component by its ID, in its props and in `through`.
 
+### The images of a list
+
+`context.eachImage(items, fn, options?)` applies `fn` to each image of an `image-list` value and gives the new list. A pure handler has no `eachImage`.
+
+```ts
+changed: task(async ({ images }, { eachImage }) => ({
+  through: {
+    target: {
+      images: await eachImage(images, (image) =>
+        image.byteLength > 100_000 ? { drop: 'too large' } : { notes: { size: image.byteLength } },
+      ),
+    },
+  },
+}))
+```
+
+- `items`: a list of `ImageListItem` (`{ image, candidate?, notes }`), or `undefined`, which is the same as `[]`. `ImageListItem` is the item type of the generated `Props` of an `image-list` field.
+- `fn(image)` gets the bytes of one item. It can be `async`. It gives an `ImageResult`: `image` (the bytes of a new image), `notes` (notes to add), and `drop` (the reason to drop the item). `{}` keeps the item.
+- `options.mediaType`: the media type of each new image. The default is `image/png`.
+- The result has the order of `items`. Each item keeps `candidate`. A note of the result replaces the input note of the same name. With `drop`, the item keeps its image and gets the note `dropped` with the reason. With `image`, the item gets the hash of the new bytes.
+- An input item with the note `dropped` goes into the result with no change and no call of `fn`.
+- `eachImage` works on one item at a time, in order.
+
+`eachImage` rejects with a `TypeError` for these results of `fn`:
+
+| Result                                                           | Text                                                                                  |
+| ---------------------------------------------------------------- | ------------------------------------------------------------------------------------- |
+| not an object                                                    | `The function of eachImage gave a value that is not an object.`                       |
+| `image` that is not a `Uint8Array`                               | `The image of a result of eachImage is not a Uint8Array.`                             |
+| `drop` that is not a string of at least one character            | `The drop of a result of eachImage is not a text.`                                    |
+| both `image` and `drop`                                          | `A result of eachImage gives image or drop, not both.`                                |
+| a note with the name `dropped`                                   | `The note "dropped" is reserved. Give drop to drop an image.`                         |
+| a note value that is not a string, a finite number, or a boolean | `The note "<name>" of a result of eachImage is not a string, a number, or a boolean.` |
+
+It also rejects with `The bytes of the image <hash> are not in the store.`, with `The task was stopped.` before the next item of a stopped task, and with the error of `fn` or of `bytes.put`.
+
+A task process can keep the results of `eachImage` in a cache. For an item in the cache, `eachImage` does not call `fn`. The key of the cache holds the script, its digest, the event, the position of the call in the run, the media type, the image, and each prop that is not an `image-list` or a `component` field. Thus the result of `fn` must depend only on the image and these props. `fn` must not read `ref`, the event values, a secret, the clock, or `Math.random`.
+
 ## The context
 
-The context holds `event`, `self`, `random`, `ref`, and five lookups.
+The context of a pure handler holds `event`, `self`, `random`, `ref`, and five lookups. For the context of a task, see "The tasks".
 
 - `self`: `{ component, entity, componentType }` of the component of the handler.
 - `random()`: a number from 0 to less than 1. The sequence depends only on the sequence number of the input and the ID of the component. A replay and a rewind give the same values for the same input. A new input gets a new sequence number. For example, a `Step` after a `Step back` gets a new sequence number, and can give different values.

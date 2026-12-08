@@ -51,6 +51,8 @@ export type {
 } from './tasks.js'
 export { SECRET_MISSING, TASK_ENDED, runTask } from './run-task.js'
 export type { RunTaskOptions, TaskOutcome, TaskRequest, TaskServices } from './run-task.js'
+export { createImageCache } from './each-image.js'
+export type { ImageCache, ImageCacheValue, ImageCounts } from './each-image.js'
 export { attachTaskRunner } from './task-runner.js'
 export type { BytesAddPayload, TaskExecutor, TaskRunner, TaskRunnerOptions } from './task-runner.js'
 export { attachScripts } from './scripts-port.js'
