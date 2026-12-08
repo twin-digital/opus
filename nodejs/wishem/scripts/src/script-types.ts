@@ -148,6 +148,10 @@ export interface SidecarTypes {
   readonly hasDefinition: boolean
   readonly errors: readonly string[]
   readonly warnings: readonly string[]
+  /**
+   * One warning for each field that the prop map does not name. Only the generator reports them.
+   */
+  readonly unnamedFieldWarnings?: readonly string[]
 }
 
 /**
@@ -219,11 +223,12 @@ export const scriptSidecarTypes = (
   }
   const warnings: string[] = []
   const named = new Set(Object.values(sidecar.props))
-  for (const field of definition.fields.filter((candidate) => !named.has(candidate.id))) {
-    warnings.push(
-      `${file}: the field ${field.id} ("${field.label}") of the component type ${componentType} has no name in the prop map, so the script does not get it. Add a name to "props" to give it to the script.`,
+  const unnamedFieldWarnings = definition.fields
+    .filter((candidate) => !named.has(candidate.id))
+    .map(
+      (field) =>
+        `${file}: the field ${field.id} ("${field.label}") of the component type ${componentType} has no name in the prop map, so the script does not get it. Add a name to "props" to give it to the script.`,
     )
-  }
   for (const problem of mappedProps(sidecar.props, definition).problems) {
     if (problem.kind === 'field-not-defined') {
       warnings.push(
@@ -239,6 +244,7 @@ export const scriptSidecarTypes = (
     hasDefinition: true,
     errors: [],
     warnings,
+    unnamedFieldWarnings,
   }
 }
 
@@ -311,7 +317,7 @@ export const generateScriptTypes = async (options: ScriptTypesOptions): Promise<
       continue
     }
     const types = scriptSidecarTypes(sidecarFile, original, definitions, command)
-    result.warnings.push(...types.warnings)
+    result.warnings.push(...(types.unnamedFieldWarnings ?? []), ...types.warnings)
     if (types.errors.length > 0) {
       result.errors.push(...types.errors)
       continue
