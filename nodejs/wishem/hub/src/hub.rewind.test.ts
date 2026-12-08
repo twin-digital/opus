@@ -5,9 +5,13 @@ import { hubInputs, REWIND_INPUT_TYPE } from './names.js'
 import type { Hub, HubEvent, HubOptions, ModelSubsystem } from './types.js'
 
 interface Counted {
-  /** The sequence numbers that the counter applied, in order. */
+  /**
+   * The sequence numbers that the counter applied, in order.
+   */
   applied: number[]
-  /** A sequence number at which the counter throws. */
+  /**
+   * A sequence number at which the counter throws.
+   */
   failAt?: number
 }
 

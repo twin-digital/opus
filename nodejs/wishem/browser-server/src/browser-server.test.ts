@@ -14,7 +14,9 @@ vi.mock('./marked-processes.js', () => ({ endMarkedProcesses: mocks.endMarkedPro
 
 import { runBrowserServer } from './browser-server.js'
 
-/** A command process that records the signals that it gets. */
+/**
+ * A command process that records the signals that it gets.
+ */
 class FakeChild extends EventEmitter {
   kill = vi.fn()
 }

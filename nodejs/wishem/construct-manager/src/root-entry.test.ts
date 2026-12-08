@@ -11,7 +11,9 @@ const SPECIFIER = /(?:^|\n)\s*(?:import|export)\s[^;']*?from\s+'([^']+)'|(?:^|\n
 const specifiersOf = (file: string): string[] =>
   [...readFileSync(file, 'utf8').matchAll(SPECIFIER)].map((match) => match.slice(1).find(Boolean) ?? '')
 
-/** Reads `file` and each module that it imports with a relative path. */
+/**
+ * Reads `file` and each module that it imports with a relative path.
+ */
 const modulesOf = (file: string, seen = new Set<string>()): Map<string, string[]> => {
   const found = new Map<string, string[]>()
   if (seen.has(file)) {

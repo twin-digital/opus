@@ -24,7 +24,9 @@ const WAYS: Way[] = ['inplace', 'rename', 'rmnew']
 describe('a newer hand edit wins over a write', () => {
   const { state, start, settle, afterJob, target, read } = useControlled()
 
-  /** A save of a person. */
+  /**
+   * A save of a person.
+   */
   const save = (file: string, text: string, way: Way) => {
     if (way === 'inplace') {
       fs.writeFileSync(file, text)
@@ -37,7 +39,9 @@ describe('a newer hand edit wins over a write', () => {
     }
   }
 
-  /** The texts of the `set-files` inputs of the record that name the path. */
+  /**
+   * The texts of the `set-files` inputs of the record that name the path.
+   */
   const recorded = (key: string) =>
     state.rig.hub
       .record()
@@ -45,7 +49,9 @@ describe('a newer hand edit wins over a write', () => {
       .map((input) => (input.payload as { files: Record<string, string | null | undefined> }).files[key])
       .filter((text) => text !== undefined)
 
-  /** Runs barrier jobs until two of them in a row find nothing to take and nothing to write. */
+  /**
+   * Runs barrier jobs until two of them in a row find nothing to take and nothing to write.
+   */
   const quiesce = async () => {
     const rig = state.rig
     let idle = 0
@@ -65,7 +71,9 @@ describe('a newer hand edit wins over a write', () => {
     throw new Error('the storage did not become idle')
   }
 
-  /** The folder and the part are equal, and no file of a write is left. */
+  /**
+   * The folder and the part are equal, and no file of a write is left.
+   */
   const expectAgreement = () => {
     const rig = state.rig
     const names = fs.readdirSync(rig.scripts)
@@ -78,7 +86,9 @@ describe('a newer hand edit wins over a write', () => {
     expect(disk).toEqual(rig.part())
   }
 
-  /** A text of a person is in the folder, in the record, or in a replaced file. */
+  /**
+   * A text of a person is in the folder, in the record, or in a replaced file.
+   */
   const expectKept = (key: string, text: string) => {
     const name = key.slice('scripts/'.length)
     const kept =

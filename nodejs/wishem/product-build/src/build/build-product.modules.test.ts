@@ -7,7 +7,9 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vites
 import { buildProduct } from './build-product.js'
 import type { BuildProductOptions } from './build-product.js'
 
-/** The module ID that the next builds add to the chunk of `file`, as a mock of a bundler that holds a module. */
+/**
+ * The module ID that the next builds add to the chunk of `file`, as a mock of a bundler that holds a module.
+ */
 const injected = vi.hoisted(() => ({ file: undefined as string | undefined, id: '' }))
 
 vi.mock('vite', async (importOriginal) => {

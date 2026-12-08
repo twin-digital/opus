@@ -18,9 +18,13 @@ import { childProcessLauncher } from './launchers.js'
 
 const MODEL_FOLDER = fileURLToPath(new URL('../../sample-product/model', import.meta.url))
 
-/** The limit of a wait for a start or a reload: at least 3 times the expected time of less than 3 seconds. */
+/**
+ * The limit of a wait for a start or a reload: at least 3 times the expected time of less than 3 seconds.
+ */
 const WAIT_MS = 10000
-/** The limit of a wait for the result of a send: at least 3 times the expected time of less than 1 second. */
+/**
+ * The limit of a wait for the result of a send: at least 3 times the expected time of less than 1 second.
+ */
 const SEND_MS = 5000
 
 let model: Model
@@ -140,7 +144,9 @@ describe('a product construct process that loads a changed script again', () => 
     await eventually(() => entry()?.lastSend?.seq === seq, 'the result of the send', SEND_MS)
   }
 
-  /** Writes `Counter.ts` in one step: a temporary file outside the folder, and a rename. */
+  /**
+   * Writes `Counter.ts` in one step: a temporary file outside the folder, and a rename.
+   */
   const write = async (code: string) => {
     await writeFile(join(folder, 'Counter.ts.tmp'), code)
     await rename(join(folder, 'Counter.ts.tmp'), join(scripts, 'Counter.ts'))

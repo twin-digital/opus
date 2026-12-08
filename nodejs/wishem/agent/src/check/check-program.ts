@@ -28,9 +28,13 @@ import { findNeeds, type Answer } from './resolve.js'
 import { checkRules } from './rules.js'
 
 export interface RunningCheck {
-  /** The paths below the root that the check needs and has not asked for. Empty: call `run`. */
+  /**
+   * The paths below the root that the check needs and has not asked for. Empty: call `run`.
+   */
   needs(): string[]
-  /** The answers of the parent: a text, `true` (an asset), or `null` (no file). */
+  /**
+   * The answers of the parent: a text, `true` (an asset), or `null` (no file).
+   */
   give(files: Readonly<Record<string, string | true | null>>): void
   run(): CodeCheck
 }
@@ -240,7 +244,9 @@ export const createCheckSession = (fs?: HostFs): CheckSession => {
 
 let shared: CheckSession | undefined
 
-/** Starts a check in the session of the process. */
+/**
+ * Starts a check in the session of the process.
+ */
 export const startCheck = (request: CodeRequest): RunningCheck => {
   shared ??= createCheckSession()
   return shared.startCheck(request)

@@ -14,12 +14,18 @@ const PNG = { mediaType: 'image/png', size: 4 }
 const FETCH_MS = 5000
 
 interface Fixture {
-  /** The part `product-bytes` of the workbench hub. */
+  /**
+   * The part `product-bytes` of the workbench hub.
+   */
   workbench: unknown
-  /** The part `bytes` of play, as the reader gives it. */
+  /**
+   * The part `bytes` of play, as the reader gives it.
+   */
   play: () => unknown
   data: Map<string, Uint8Array>
-  /** Gives the failure of `read(hash)`. */
+  /**
+   * Gives the failure of `read(hash)`.
+   */
   readFails: boolean
   running: ReadonlyMap<string, unknown> | 'throws'
   manager: boolean

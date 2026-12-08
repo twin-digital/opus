@@ -88,7 +88,9 @@ describe('the test guide of the write tools', () => {
     return guide
   }
 
-  /** One session of one wish: the source of each input of a tool is the wish ID. */
+  /**
+   * One session of one wish: the source of each input of a tool is the wish ID.
+   */
   const openSession = async (guide: Guide) => {
     const wish = newWishId()
     const session = guide.workbench.tools.openSession(wish)
@@ -115,7 +117,9 @@ describe('the test guide of the write tools', () => {
     return { wish, call }
   }
 
-  /** Waits until `play` runs the scripts that are in the folder now (a reload of an earlier change does not count). */
+  /**
+   * Waits until `play` runs the scripts that are in the folder now (a reload of an earlier change does not count).
+   */
   const untilLoaded = async (guide: Guide, driven: Driven) => {
     const { digest } = await readScriptDigests(folders.scripts)
     await guide.until(

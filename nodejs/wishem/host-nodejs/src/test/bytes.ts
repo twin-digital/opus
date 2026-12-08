@@ -2,13 +2,17 @@ import { createHash } from 'node:crypto'
 
 const fromBase64 = (text: string) => new Uint8Array(Buffer.from(text, 'base64'))
 
-/** A PNG of 2 by 2 pixels (75 bytes). */
+/**
+ * A PNG of 2 by 2 pixels (75 bytes).
+ */
 export const RING = fromBase64(
   'iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAIAAAD91JpzAAAAEklEQVR42mM4sUDjxAINBggFAC5OBkHZQ0R9AAAAAElFTkSuQmCC',
 )
 export const RING_HASH = 'sha256-e10544b438d900eec0fafef3aac64a68857cd189e4ba24d0a84985931bcdd228'
 
-/** A PNG of 3 by 1 pixels (70 bytes). */
+/**
+ * A PNG of 3 by 1 pixels (70 bytes).
+ */
 export const RING2 = fromBase64(
   'iVBORw0KGgoAAAANSUhEUgAAAAMAAAABCAIAAACUgoPjAAAADUlEQVR42mPQCDgBQQAQ6gPBPg3YTwAAAABJRU5ErkJggg==',
 )
@@ -21,7 +25,9 @@ const u16le = (value: number) => [value & 255, (value >> 8) & 255]
 const u24le = (value: number) => [value & 255, (value >> 8) & 255, (value >> 16) & 255]
 const ascii = (text: string) => [...Buffer.from(text, 'latin1')]
 
-/** A JPEG header with a size and an optional EXIF orientation. */
+/**
+ * A JPEG header with a size and an optional EXIF orientation.
+ */
 export const jpeg = (width: number, height: number, orientation?: number): Uint8Array => {
   const exif =
     orientation === undefined ?
@@ -62,7 +68,9 @@ export const jpeg = (width: number, height: number, orientation?: number): Uint8
 export const gif = (width: number, height: number): Uint8Array =>
   new Uint8Array([...ascii('GIF89a'), ...u16le(width), ...u16le(height), 0, 0, 0, 0x3b])
 
-/** An extended WebP header (VP8X). */
+/**
+ * An extended WebP header (VP8X).
+ */
 export const webp = (width: number, height: number): Uint8Array =>
   new Uint8Array([
     ...ascii('RIFF'),
@@ -90,7 +98,9 @@ export const SVG_NO_SIZE = new TextEncoder().encode(
   '<svg xmlns="http://www.w3.org/2000/svg"><rect x="0" y="0" width="30" height="20"/></svg>',
 )
 
-/** A BMP header whose width is 0. */
+/**
+ * A BMP header whose width is 0.
+ */
 export const BMP_WIDTH_0: Uint8Array = (() => {
   const bytes = new Uint8Array(54)
   bytes.set(ascii('BM'))
@@ -99,7 +109,9 @@ export const BMP_WIDTH_0: Uint8Array = (() => {
   return bytes
 })()
 
-/** Bytes that `imageSize` finds as `tga` (width 4, height 4). */
+/**
+ * Bytes that `imageSize` finds as `tga` (width 4, height 4).
+ */
 export const TGA_BYTES: Uint8Array = (() => {
   const bytes = new Uint8Array(32).fill(7)
   bytes.set([0, 0], 0)

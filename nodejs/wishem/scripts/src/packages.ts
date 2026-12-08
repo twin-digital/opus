@@ -15,32 +15,54 @@ import { packageNameProblem, type InstalledVersions } from '@thrashplay/wishem-c
 
 export { packageNameOf } from './package-name.js'
 
-/** The side of a project that a scripts folder belongs to. */
+/**
+ * The side of a project that a scripts folder belongs to.
+ */
 export type ScriptSide = 'product' | 'workbench'
 
-/** The packages that the scripts of one side can import. */
+/**
+ * The packages that the scripts of one side can import.
+ */
 export interface ScriptPackages {
-  /** The root of the project. */
+  /**
+   * The root of the project.
+   */
   root: string
   side: ScriptSide
-  /** The scripts folder. */
+  /**
+   * The scripts folder.
+   */
   folder: string
-  /** The names in `dependencies` of `<side>/package.json`. */
+  /**
+   * The names in `dependencies` of `<side>/package.json`.
+   */
   dependencies: readonly string[]
-  /** The names in `devDependencies` of `<side>/package.json`. */
+  /**
+   * The names in `devDependencies` of `<side>/package.json`.
+   */
   devDependencies: readonly string[]
   otherSide: ScriptSide
-  /** The names in `dependencies` and `devDependencies` of the other side. */
+  /**
+   * The names in `dependencies` and `devDependencies` of the other side.
+   */
   other: readonly string[]
 }
 
-/** A link of a `node_modules` folder that leaves the project. */
+/**
+ * A link of a `node_modules` folder that leaves the project.
+ */
 export interface PackageLink {
-  /** The path of the link below the root of the project, with `/`. */
+  /**
+   * The path of the link below the root of the project, with `/`.
+   */
   path: string
-  /** The real path that the link leads to. */
+  /**
+   * The real path that the link leads to.
+   */
   target: string
-  /** The side of the link. `undefined` for a link in `node_modules/.pnpm`. */
+  /**
+   * The side of the link. `undefined` for a link in `node_modules/.pnpm`.
+   */
   side: ScriptSide | undefined
 }
 
@@ -48,7 +70,9 @@ const SIDES: readonly ScriptSide[] = ['product', 'workbench']
 
 const isSide = (name: string): name is ScriptSide => SIDES.includes(name as ScriptSide)
 
-/** The names of one list of a `package.json`. A file that is missing or not valid gives `undefined` or `[]`. */
+/**
+ * The names of one list of a `package.json`. A file that is missing or not valid gives `undefined` or `[]`.
+ */
 const readLists = (file: string): { dependencies: string[]; devDependencies: string[] } | undefined => {
   let text: string
   try {
@@ -111,7 +135,9 @@ const realPathOrUndefined = (path: string): string | undefined => {
 
 const pnpmFolder = (root: string) => join(root, 'node_modules', '.pnpm')
 
-/** The real path of the virtual store, also when it does not exist. */
+/**
+ * The real path of the virtual store, also when it does not exist.
+ */
 const realPnpm = (root: string): string =>
   realPathOrUndefined(pnpmFolder(root)) ?? join(realPathOrUndefined(root) ?? resolve(root), 'node_modules', '.pnpm')
 
@@ -123,7 +149,9 @@ const isLink = (path: string): boolean => {
   }
 }
 
-/** The real path of the link at `path`, or `undefined` when `path` is not a link. */
+/**
+ * The real path of the link at `path`, or `undefined` when `path` is not a link.
+ */
 const linkTarget = (path: string): string | undefined => {
   try {
     if (!lstatSync(path).isSymbolicLink()) {
@@ -198,7 +226,9 @@ export const outsideLinks = (root: string): PackageLink[] => {
   return links
 }
 
-/** The line that the launcher prints for a link out of the project. */
+/**
+ * The line that the launcher prints for a link out of the project.
+ */
 export const linkWarning = (link: PackageLink): string =>
   `wishem: warning: the link ${link.path} leads to ${link.target}, which is outside the project. ` +
   (link.side === undefined ?
@@ -207,7 +237,9 @@ export const linkWarning = (link: PackageLink): string =>
 
 const isBelow = (path: string, folder: string): boolean => path === folder || path.startsWith(folder + sep)
 
-/** True when a read of `path` gives a file of the root, of `product/model`, or of `workbench/`, or of a folder above them. */
+/**
+ * True when a read of `path` gives a file of the root, of `product/model`, or of `workbench/`, or of a folder above them.
+ */
 const leadsToModel = (path: string, root: string): boolean => {
   const real = realPathOrUndefined(root) ?? resolve(root)
   const model = join(real, 'product', 'model')
@@ -266,7 +298,9 @@ export const isStorePackageFolder = (root: string, folder: string): boolean => {
   }
 }
 
-/** The real paths of the links in a `node_modules` folder, also in its `@scope` folders. */
+/**
+ * The real paths of the links in a `node_modules` folder, also in its `@scope` folders.
+ */
 const linkedFolders = (modules: string): string[] => {
   const found: string[] = []
   const scan = (folder: string, scoped: boolean) => {
@@ -330,7 +364,9 @@ export const packageFolderOf = (path: string): string | undefined => {
   return length > segments.length || segments[length - 1] === '' ? undefined : segments.slice(0, length).join(sep)
 }
 
-/** A text that changes with each install: `mtimeMs` and size of `node_modules/.pnpm/lock.yaml`, or `undefined`. */
+/**
+ * A text that changes with each install: `mtimeMs` and size of `node_modules/.pnpm/lock.yaml`, or `undefined`.
+ */
 export const packagesStamp = (packages: ScriptPackages): string | undefined => {
   try {
     const { mtimeMs, size } = statSync(join(pnpmFolder(packages.root), 'lock.yaml'))
@@ -340,7 +376,9 @@ export const packagesStamp = (packages: ScriptPackages): string | undefined => {
   }
 }
 
-/** The names of the entries of a `node_modules` folder and of its `@scope` folders. */
+/**
+ * The names of the entries of a `node_modules` folder and of its `@scope` folders.
+ */
 const moduleNames = (modules: string): string[] => {
   const names: string[] = []
   const list = (folder: string): Dirent[] => {

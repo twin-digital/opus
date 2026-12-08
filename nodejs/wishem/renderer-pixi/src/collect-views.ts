@@ -3,7 +3,9 @@ import { parseSidecar, PIXI_KIND } from './sidecar.js'
 import type { CollectedView, PixiView, ViewTable } from './types.js'
 
 export class ViewCollectionError extends Error {
-  /** The file names of the sidecars that the error is about. */
+  /**
+   * The file names of the sidecars that the error is about.
+   */
   readonly files: readonly string[]
 
   constructor(message: string, files: readonly string[]) {
@@ -22,7 +24,9 @@ const fileName = (path: string): string => path.slice(path.lastIndexOf('/') + 1)
 const isView = (value: unknown): value is PixiView =>
   isRecord(value) && typeof value.create === 'function' && typeof value.update === 'function'
 
-/** Each argument is the result of `import.meta.glob` with `eager: true`. */
+/**
+ * Each argument is the result of `import.meta.glob` with `eager: true`.
+ */
 export const collectViews = (sidecars: Record<string, unknown>, modules: Record<string, unknown>): ViewTable => {
   const table = new Map<Id, CollectedView>()
 

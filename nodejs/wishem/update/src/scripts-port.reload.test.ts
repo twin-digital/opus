@@ -19,7 +19,9 @@ const model: Model = {
   entities: [{ id: E1, enabled: true, components: [{ id: C1, type: THING, enabled: true, fields: { [COUNT]: 0 } }] }],
 }
 
-/** Lets the queued inputs of the ports run. */
+/**
+ * Lets the queued inputs of the ports run.
+ */
 const flush = async () => {
   for (let i = 0; i < 10; i++) {
     await new Promise<void>((resolve) => {

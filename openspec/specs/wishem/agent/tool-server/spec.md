@@ -369,6 +369,20 @@ Each value of a `bytes` field in the result of `query`, of an entity or of an as
 - **WHEN** a client calls `query` for the target `product` of the sample product
 - **THEN** the field `color` of the `Color` component has its value and no key `bytes`
 
+### Requirement: The tool query gives the asset file of each bytes value of an asset
+
+Each value of a `bytes` field of an asset in the result of `query` SHALL have the key `file`: the path of the asset file of that value in the model folder of the target. The key SHALL be absent when the value has no asset file, and for a value of an entity.
+
+#### Scenario: An imported file
+
+- **WHEN** the designer imports `Hero.png`, and a client calls `query` for the target `product` after the asset file is written
+- **THEN** the field `bytes` of the new asset has `file` `assets/hero.png`
+
+#### Scenario: A value of an entity
+
+- **WHEN** an entity holds a hash in a `bytes` field, and a client calls `query`
+- **THEN** that field has no key `file`
+
 ### Requirement: The tool putImage keeps an image from a grid of pixels
 
 The tool `putImage` with `pixels` SHALL make a PNG with 8-bit RGBA from a `palette` (one character for each color) and `rows` (one string for each row of pixels), each pixel repeated `scale` times on each side, and SHALL keep it in the byte storage of the target. The result SHALL give the hash and the byte index entry. The same arguments SHALL give the same hash.

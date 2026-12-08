@@ -4,11 +4,17 @@ import type { RunControl, RunState } from '../components/run-bar-types.js'
 
 export interface RunStateArgs {
   entry?: ConstructEntry
-  /** The part `time` of the stage link. */
+  /**
+   * The part `time` of the stage link.
+   */
   time?: TimePart
-  /** True when the page has an input port. */
+  /**
+   * True when the page has an input port.
+   */
   canSend: boolean
-  /** True while the part `update` of the stage link holds a fault. */
+  /**
+   * True while the part `update` of the stage link holds a fault.
+   */
   fault?: boolean
 }
 
@@ -28,7 +34,9 @@ const statusOf = (entry: ConstructEntry | undefined): RunState['status'] => {
   return entry.time === 'paused' ? 'Paused' : 'Running'
 }
 
-/** The status, the enabled controls, and the readout of the run controls. */
+/**
+ * The status, the enabled controls, and the readout of the run controls.
+ */
 export const runState = ({ entry, time, canSend, fault = false }: RunStateArgs): RunState => {
   const status = statusOf(entry)
   const enabled = new Set<RunControl>()

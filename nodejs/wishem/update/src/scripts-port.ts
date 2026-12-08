@@ -11,11 +11,17 @@ export type ReloadResult =
   { ok: true; version: number; changed: readonly string[] } | Extract<SubmitResult, { ok: false }>
 
 export interface ScriptsPort {
-  /** Calls the listener for each fault with a new `seq`. Returns a function that removes the listener. */
+  /**
+   * Calls the listener for each fault with a new `seq`. Returns a function that removes the listener.
+   */
   onFault(listener: (fault: ScriptFault) => void): () => void
-  /** Adds the set to the library and sends `update/reload`. It comes after `update/start` in the record. */
+  /**
+   * Adds the set to the library and sends `update/reload`. It comes after `update/start` in the record.
+   */
   reload(set: ScriptSet): Promise<ReloadResult>
-  /** Sends `update/reload-failed`. It comes after `update/start` in the record. */
+  /**
+   * Sends `update/reload-failed`. It comes after `update/start` in the record.
+   */
   reloadFailed(message: string): Promise<SubmitResult>
   /**
    * Sends `update/reload` for a version that a host added to its own library. It comes after `update/start` in the record.
@@ -29,9 +35,13 @@ export interface ScriptsPort {
 const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null
 
 export interface AttachScriptsOptions {
-  /** Listens from before `update/start`, so it sees a fault of the start. */
+  /**
+   * Listens from before `update/start`, so it sees a fault of the start.
+   */
   onFault?: (fault: ScriptFault) => void
-  /** The library of `createUpdate`. Default: none, so `reload` is refused. */
+  /**
+   * The library of `createUpdate`. Default: none, so `reload` is refused.
+   */
   library?: ScriptLibrary
   /**
    * The digest of the scripts of the code of the state, read after each `applied` event. Default: none.
@@ -42,13 +52,17 @@ export interface AttachScriptsOptions {
 
 const ignore = (): void => undefined
 
-/** The code that the part `update` shows: its version, and the message of its `reloadError`. */
+/**
+ * The code that the part `update` shows: its version, and the message of its `reloadError`.
+ */
 interface Shown {
   readonly version: number
   readonly error: string | null
 }
 
-/** A load of the port: its version and digest, and the message when the load failed. */
+/**
+ * A load of the port: its version and digest, and the message when the load failed.
+ */
 interface Code {
   readonly load: { readonly version: number; readonly digest: string } | undefined
   readonly failure: string | null
@@ -77,20 +91,34 @@ export const attachScripts = (hub: Hub, options: AttachScriptsOptions = {}): Scr
   }
   const seen = new Set<number>()
   let closed = false
-  /** True from the submit of a pause until the hub applies, refuses, or rejects it. */
+  /**
+   * True from the submit of a pause until the hub applies, refuses, or rejects it.
+   */
   let pausing = false
-  /** The value of `running` of the part `time` after the last `applied` event. */
+  /**
+   * The value of `running` of the part `time` after the last `applied` event.
+   */
   let wasRunning = false
-  /** True from the submit of `update/start` until the hub applies, refuses, or rejects it. */
+  /**
+   * True from the submit of `update/start` until the hub applies, refuses, or rejects it.
+   */
   let starting = false
-  /** True when a rewind or a resume needed `update/start` while `starting` was true. */
+  /**
+   * True when a rewind or a resume needed `update/start` while `starting` was true.
+   */
   let restart = false
   const { library, codeDigest } = options
-  /** The value of `codeDigest` at the last `applied` event. */
+  /**
+   * The value of `codeDigest` at the last `applied` event.
+   */
   let digestValue = codeDigest?.()
-  /** Each value of `codeDigest` of this run. */
+  /**
+   * Each value of `codeDigest` of this run.
+   */
   const history = new Set<string>(digestValue === undefined ? [] : [digestValue])
-  /** The values that a rewind undid, except the value now. */
+  /**
+   * The values that a rewind undid, except the value now.
+   */
   const undone = new Set<string>()
 
   const notify = (fault: ScriptFault) => {
@@ -114,7 +142,9 @@ export const attachScripts = (hub: Hub, options: AttachScriptsOptions = {}): Scr
 
   const current = () => port.read()[UPDATE_ID] as UpdatePart
 
-  /** Sends `update/start`. A refusal or a rejection goes to the listeners, and then the start settles. */
+  /**
+   * Sends `update/start`. A refusal or a rejection goes to the listeners, and then the start settles.
+   */
   const start = () => {
     starting = true
     restart = false
@@ -143,22 +173,30 @@ export const attachScripts = (hub: Hub, options: AttachScriptsOptions = {}): Scr
   }
 
   const none: Code = { load: undefined, failure: null }
-  /** The last load that the port sent, also when the hub refused or rejected it. */
+  /**
+   * The last load that the port sent, also when the hub refused or rejected it.
+   */
   let loaded = none
-  /** The last load that the hub applied. */
+  /**
+   * The last load that the hub applied.
+   */
   let accepted = none
 
   const sendReload = (version: number, digest: string) =>
     port.submit({ type: UPDATE_RELOAD, payload: { version, digest } })
 
-  /** The load of the code, or the last version of the library. */
+  /**
+   * The load of the code, or the last version of the library.
+   */
   const loadOf = (code: Code): Code['load'] =>
     code.load ??
     (library === undefined ? undefined : (
       { version: library.latest, digest: (library.get(library.latest) as ScriptSet).digest }
     ))
 
-  /** Sends the inputs that bring the shown code to the code. Gives the code that the part shows after them. */
+  /**
+   * Sends the inputs that bring the shown code to the code. Gives the code that the part shows after them.
+   */
   const bring = (shown: Shown, code: Code): Shown => {
     const load = loadOf(code)
     let { version, error } = shown
@@ -174,7 +212,9 @@ export const attachScripts = (hub: Hub, options: AttachScriptsOptions = {}): Scr
     return { version, error }
   }
 
-  /** After a rewind: sends the accepted code, and then the last loaded code. */
+  /**
+   * After a rewind: sends the accepted code, and then the last loaded code.
+   */
   const restore = (part: UpdatePart, now: string | undefined, moved: boolean) => {
     const own = { version: part.version, digest: part.digest }
     const agrees = now !== undefined && (moved || now === part.digest)
@@ -186,7 +226,9 @@ export const attachScripts = (hub: Hub, options: AttachScriptsOptions = {}): Scr
     )
   }
 
-  /** The hub applies the pause in the turn of the submit, or refuses or rejects it. */
+  /**
+   * The hub applies the pause in the turn of the submit, or refuses or rejects it.
+   */
   const pause = () => {
     pausing = true
     const release = () => {

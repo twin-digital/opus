@@ -41,6 +41,8 @@ export const loadScriptSet = async (folder: string): Promise<ScriptSet> => {
   return { scripts, ...digestScriptFiles(files) }
 }
 
-/** `(await loadScriptSet(folder)).scripts`. Rejects with a `ScriptError`. */
+/**
+ * `(await loadScriptSet(folder)).scripts`. Rejects with a `ScriptError`.
+ */
 export const loadScripts = async (folder: string): Promise<readonly LoadedScript[]> =>
   (await loadScriptSet(folder)).scripts

@@ -25,7 +25,9 @@ const C6 = 'c_66666666-6666-4666-8666-666666666666'
 const counter = (id: string, enabled = true) => ({ id, type: COUNTER, enabled, fields: { [COUNT]: 0 } })
 const colored = (id: string) => ({ id, type: COLORED, enabled: true, fields: { [COLOR]: '#1d4ed8' } })
 
-/** E1 has two `Counter` components, E2 has two `Colored` components, and E3 has one `Counter` component. */
+/**
+ * E1 has two `Counter` components, E2 has two `Colored` components, and E3 has one `Counter` component.
+ */
 const model = (patch: Partial<Model> = {}): Model => ({
   assets: [],
   definitions: [
@@ -55,7 +57,9 @@ const colorScript = (handlers: Handlers): LoadedScript => ({
   handlers,
 })
 
-/** The digest of a script is the label and the name. */
+/**
+ * The digest of a script is the label and the name.
+ */
 const setOf = (label: string, ...scripts: LoadedScript[]): ScriptSet => ({
   scripts,
   digests: Object.fromEntries(scripts.map((script) => [script.name, `${label}:${script.name}`])),

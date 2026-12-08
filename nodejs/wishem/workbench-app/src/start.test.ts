@@ -54,7 +54,9 @@ const TITLE = 'fld_b81d04e7-2c6f-4a39-8d15-0e9a7f3c5b62'
 const ENTITY = 'e_c0d5e6f1-7a82-4b93-a104-5d6e7f8091a2'
 const APP_BAR_COMPONENT = 'c_5d1f8a3e-2b7c-4d90-8e6a-9f4b3c2d1e05'
 
-/** Opens a link at the address with one input subsystem and one output subsystem. */
+/**
+ * Opens a link at the address with one input subsystem and one output subsystem.
+ */
 const openTestLink = async (address: string) => {
   const socket = new WebSocket(address)
   const channel = await webSocketChannel(socket)
@@ -65,7 +67,9 @@ const openTestLink = async (address: string) => {
   return { link, socket, tester: link.ports.tester, reader: link.ports.reader }
 }
 
-/** The JSON text of the part `store` that the hub gives at the address. */
+/**
+ * The JSON text of the part `store` that the hub gives at the address.
+ */
 const readStore = async (address: string) => {
   const { link, reader } = await openTestLink(address)
   const text = JSON.stringify(reader.read().store)
@@ -135,7 +139,9 @@ describe('the start script of the workbench', () => {
     return { child, output: () => text, exit }
   }
 
-  /** Starts with system-selected ports. Resolves with the two addresses. */
+  /**
+   * Starts with system-selected ports. Resolves with the two addresses.
+   */
   const startReady = async () => {
     const run = start(['--port', '0', '--hub-port', '0'])
     const found = () => /wishem: workbench at (http:\/\/127\.0\.0\.1:\d+\/)/.exec(run.output())
@@ -334,7 +340,9 @@ describe('the start script of the workbench', () => {
   })
 
   describe('a failed start after the agent attached', () => {
-    /** Counts the closes of the port that the agent subsystem attached. */
+    /**
+     * Counts the closes of the port that the agent subsystem attached.
+     */
     const countAgentCloses = () => {
       const startActual = hostModule.startConstruct.getMockImplementation()
       const counts = { runner: 0 }
@@ -522,7 +530,9 @@ describe('the start script of the workbench', () => {
   describe('a manager that cannot close', () => {
     let product = ''
 
-    /** Makes the manager close with an error. */
+    /**
+     * Makes the manager close with an error.
+     */
     const breakManagerClose = () => {
       const actualAttach = managerModule.attachConstructManager.getMockImplementation()
       managerModule.attachConstructManager.mockImplementationOnce((options: never) => {
@@ -905,7 +915,9 @@ describe('the start script of the workbench', () => {
     const countOf = (store: unknown) => Number(new RegExp(`"${COUNT_FIELD}":(\\d+)`).exec(JSON.stringify(store))?.[1])
     const SIDECAR = JSON.stringify({ componentType: COUNTER_TYPE, props: { count: COUNT_FIELD } })
     const SCRIPT_CODE = "export default { 'time/advance': () => undefined }\n"
-    /** Makes a folder of scripts in the test folder. */
+    /**
+     * Makes a folder of scripts in the test folder.
+     */
     const scriptsFolder = (name: string, files: Record<string, string>) => {
       const path = join(folder, name)
       mkdirSync(path, { recursive: true })
@@ -1255,7 +1267,9 @@ describe('the start script of the workbench', () => {
         .filter((line) => line.includes('.view.gen.ts'))
     const waitFor = (check: () => boolean, run: Run) => until(check, () => run.output(), 20000)
 
-    /** Changes a label, adds a sidecar, and waits until the hub holds the new definition. */
+    /**
+     * Changes a label, adds a sidecar, and waits until the hub holds the new definition.
+     */
     const expectNoWrites = async (link: string) => {
       expect(existsSync(generated())).toBe(false)
       writeFileSync(generated(), 'stale\n')
@@ -1418,7 +1432,9 @@ describe('the start script of the workbench', () => {
       },
     )
 
-    /** Starts the workbench in this process and gives its hub. */
+    /**
+     * Starts the workbench in this process and gives its hub.
+     */
     const startInProcess = async () => {
       const actual = await vi.importActual<typeof import('vite')>('vite')
       vite.createServer.mockImplementation(actual.createServer)
@@ -1564,7 +1580,9 @@ describe('the start script of the workbench', () => {
       return { run, page, socketBase: page.replace('http:', 'ws:') }
     }
 
-    /** Starts the construct `play` through the link of the workbench. */
+    /**
+     * Starts the construct `play` through the link of the workbench.
+     */
     const startPlay = async (run: Run, socketBase: string) => {
       const workbench = await openTestLink(`${socketBase}link`)
       await workbench.tester.submit(constructInputs.start('play'))
@@ -1863,7 +1881,9 @@ describe('the start script of the workbench', () => {
   })
 
   describe('the options cacheDir and serveFolders', () => {
-    /** Uses the real Vite. The lines that Vite logs go to the array that this gives, not to the console. */
+    /**
+     * Uses the real Vite. The lines that Vite logs go to the array that this gives, not to the console.
+     */
     const useRealVite = async () => {
       const actual = await vi.importActual<typeof import('vite')>('vite')
       const logged: string[] = []
@@ -1953,7 +1973,9 @@ describe('the start script of the workbench', () => {
     const RENAMES = 'fld_9c4e7a21-5b36-4f08-a1d2-3e8b6c0f7d45'
     let scriptsCopy = ''
 
-    /** Starts the script with no `--model` and no `--views`. */
+    /**
+     * Starts the script with no `--model` and no `--views`.
+     */
     const startRaw = (args: string[]): Run => {
       const child = spawn('node', [script, '--port', '0', '--hub-port', '0', '--no-view-types', ...args], {
         stdio: ['ignore', 'pipe', 'pipe'],
@@ -1979,7 +2001,9 @@ describe('the start script of the workbench', () => {
       return link
     }
 
-    /** The names of the parts that a new client gets. */
+    /**
+     * The names of the parts that a new client gets.
+     */
     const partsOf = async (address: string) => {
       const { link, reader } = await openTestLink(address)
       const parts = Object.keys(reader.read())

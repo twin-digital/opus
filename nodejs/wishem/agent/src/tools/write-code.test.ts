@@ -24,7 +24,9 @@ const HOLD_LIMIT_MS = 20_000
 // The check waits 5 s for its limit; 18 times 5.5 s is below 120 s.
 const LIMIT_TEST_TIMEOUT = 120_000
 
-/** A wait with its own limit, below the timeout of the test. */
+/**
+ * A wait with its own limit, below the timeout of the test.
+ */
 const within = <T>(promise: Promise<T>, ms: number): Promise<T> =>
   new Promise<T>((resolve, reject) => {
     const timer = setTimeout(() => {
@@ -93,14 +95,18 @@ const tempDir = async (): Promise<string> => {
 }
 
 interface Setup {
-  /** Replaces or removes (null) files of the part `product-code`. */
+  /**
+   * Replaces or removes (null) files of the part `product-code`.
+   */
   productFiles?: Record<string, string | null>
   folders?: ToolContext['folders']
   checker?: CodeChecker
   noProduct?: boolean
   isOpen?: () => boolean
   holdBeforeSubmit?: (tool: string) => Promise<void>
-  /** Adds the part `agent` with an entry of the wish of the session at this place. */
+  /**
+   * Adds the part `agent` with an entry of the wish of the session at this place.
+   */
   place?: WishPlace
   wishText?: string
 }
@@ -162,7 +168,9 @@ const rig = async (setup: Setup = {}): Promise<Rig> => {
   return { hub, context, productCode: () => hub.read()['product-code'] as CodePart }
 }
 
-/** A checker that records its calls and uses the real checker. */
+/**
+ * A checker that records its calls and uses the real checker.
+ */
 const recording = () => {
   const real = createCodeChecker()
   checkers.push(real)

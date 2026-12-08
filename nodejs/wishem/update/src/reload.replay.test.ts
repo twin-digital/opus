@@ -37,14 +37,18 @@ const countSet = (by: number, digest: string): ScriptSet => {
 const V1 = 'digest-1'
 const V2 = 'digest-2'
 
-/** A library with `Count` that adds 1 in the version 1, and 10 in the version 2. */
+/**
+ * A library with `Count` that adds 1 in the version 1, and 10 in the version 2.
+ */
 const fullLibrary = (): ScriptLibrary => {
   const library = createScriptLibrary(countSet(1, V1))
   library.add(countSet(10, V2))
   return library
 }
 
-/** A hub with a checkpoint interval larger than the number of inputs: no target of a rewind is a checkpoint. */
+/**
+ * A hub with a checkpoint interval larger than the number of inputs: no target of a rewind is a checkpoint.
+ */
 const open = (library: ScriptLibrary, record?: HubRecord) => {
   const hub = createHub({
     subsystems: [createTime(), ...createUpdate({ store: createStore({ model: model() }), library })],
@@ -63,7 +67,9 @@ const recordOf = (hub: ReturnType<typeof open>['hub']): HubRecord => ({
   inputs: hub.record(),
 })
 
-/** The inputs: 1 `update/start`, 2 to 4 ticks (count 1 to 3), 5 `update/reload`, 6 and 7 ticks (count 13 and 23). */
+/**
+ * The inputs: 1 `update/start`, 2 to 4 ticks (count 1 to 3), 5 `update/reload`, 6 and 7 ticks (count 13 and 23).
+ */
 const play = async () => {
   const library = fullLibrary()
   const played = open(library)

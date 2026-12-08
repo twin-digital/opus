@@ -6,7 +6,9 @@ import type { LinkPageOptions, LinkPageStart } from '@thrashplay/wishem-browser-
 
 export { StartError }
 
-/** The default port of the page is 5175. The default port of the sample construct is 4750. */
+/**
+ * The default port of the page is 5175. The default port of the sample construct is 4750.
+ */
 export type ReactPageOptions = LinkPageOptions
 export type ReactPageStart = LinkPageStart
 
