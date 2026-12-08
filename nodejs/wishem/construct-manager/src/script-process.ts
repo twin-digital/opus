@@ -147,7 +147,7 @@ export const scriptProcessOptions = (
     paths.add(realPathOf(folder))
     const packages = scriptPackages(folder)
     if (packages !== undefined) {
-      packageReadPaths(packages, context.links).forEach((path) => paths.add(path))
+      packageReadPaths(packages, context.links, { all: true }).paths.forEach((path) => paths.add(path))
     }
   }
   const execArgv = ['--permission', ...[...paths].map((path) => `--allow-fs-read=${path}`)]
