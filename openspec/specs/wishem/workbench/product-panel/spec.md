@@ -64,7 +64,7 @@ When no entity is selected, the inspector SHALL show the zero state with the tex
 
 ### Requirement: Each field type has its control
 
-A row SHALL show a control for the type of its field. A `string` field SHALL have a text field, and a `number` field one with the number in decimal form. A `boolean` field SHALL have a check box. A `reference` field SHALL have a select of the entities of the model of the panel, with the name and the short ID of each. A `reference-list` field SHALL have the list control. A `component` field SHALL have a select of the components, and an `asset` field one of the assets, that meet its requirement.
+A row SHALL show a control for the type of its field. A `string` field SHALL have the catalog text area (see "A string field keeps its line breaks"). A `number` field SHALL have a text field with the number in decimal form. A `boolean` field SHALL have a check box. A `reference` field SHALL have a select of the entities of the model of the panel, with the name and the short ID of each. A `reference-list` field SHALL have the list control. A `component` field SHALL have a select of the components, and an `asset` field one of the assets, that meet its requirement.
 
 #### Scenario: A reference field
 
@@ -85,6 +85,30 @@ A row SHALL show a control for the type of its field. A `string` field SHALL hav
 
 - **WHEN** the selected entity has an `asset` field, and the model has two assets that meet its requirement
 - **THEN** the row of the field shows a select of the assets that meet the requirement of the field, with two options, and the option of the asset that the field names is selected
+
+### Requirement: A string field keeps its line breaks
+
+A `string` field SHALL have the catalog text area, with one row for each line of the value, from 1 to 12 rows. Shift+Enter in the text area SHALL add a line break. A paste SHALL keep each line break of the pasted text. A commit SHALL keep each line break that the designer did not remove. When the value has a CR LF line break, a commit SHALL write each line break as CR LF. Else a commit SHALL write each line break as LF. A commit of a text that is equal to the value, when each line break is read as LF, SHALL send no input.
+
+#### Scenario: An edit of one character
+
+- **WHEN** a `string` field holds `abc`, a line break, and `def`, and the designer changes `e` to `X` and presses Enter
+- **THEN** the page sends one `set-field` input with `abc`, a line break, and `dXf`
+
+#### Scenario: A new line
+
+- **WHEN** the designer presses Shift+Enter in the text area
+- **THEN** the text area gets a line break, and the page sends no input
+
+#### Scenario: The first line break
+
+- **WHEN** a `string` field holds `abc`, and the designer puts the caret after `abc`, presses Shift+Enter, types `def`, and presses Enter
+- **THEN** the page sends one `set-field` input with `abc`, a line break, and `def`
+
+#### Scenario: A paste of many lines
+
+- **WHEN** a `string` field is empty, and the designer pastes `ab`, a line break, and `cd`, and presses Enter
+- **THEN** the page sends one `set-field` input with `ab`, a line break, and `cd`
 
 ### Requirement: A commit sends one set-field input to the product
 
@@ -491,7 +515,7 @@ When the part `update` of `play` holds a fault of a write through a reference, t
 
 ### Requirement: A bytes field has a text field
 
-A row of a `bytes` field SHALL have the text field of a `string` field. A commit SHALL send the text as a string in one `<store>/set-field` input. The store checks the value.
+A row of a `bytes` field SHALL have a text field of one line. A commit SHALL send the text as a string in one `<store>/set-field` input. The store checks the value.
 
 #### Scenario: A bytes field
 
