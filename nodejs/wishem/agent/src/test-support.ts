@@ -119,9 +119,13 @@ export const startFixture = async (
     product?: Model
     /** The files of each code part, by the ID of the part. */
     code?: Readonly<Record<string, CodePart>>
+    /**
+     * Model subsystems that the hub holds besides the stores and the code parts.
+     */
+    subsystems?: readonly ModelSubsystem[]
   } = {},
 ): Promise<Fixture> => {
-  const { model = MODEL, product, code = {}, ...serverOptions } = options
+  const { model = MODEL, product, code = {}, subsystems = [], ...serverOptions } = options
   const guideFolder = await mkdtemp(join(tmpdir(), 'wishem-agent-'))
   await writeFile(join(guideFolder, 'model-contract.md'), '# Model contract\n\nThe model has entities.\n')
   const stores = [
@@ -131,6 +135,7 @@ export const startFixture = async (
       (part) => !Object.hasOwn(code, part.id),
     ),
     ...Object.entries(code).map(([id, files]) => createCode({ id, files })),
+    ...subsystems,
   ]
   const hub = createHub({ subsystems: stores })
   hub.start()

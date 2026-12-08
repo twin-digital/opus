@@ -10,8 +10,9 @@ import type { CodeCheckerOptions } from './check/checker.js'
 import { GUIDE_FOLDER } from './guide.js'
 import { createMcpServer } from './mcp.js'
 import { createSessionRegistry } from './sessions.js'
+import { closePlayTest, createPlayTestRunner } from './tools/play-test.js'
 import type { WishSession } from './sessions.js'
-import type { ByteWriter, PackageView, Target, TargetFolders } from './tools/types.js'
+import type { ByteWriter, PackageView, PlayTestOptions, Target, TargetFolders } from './tools/types.js'
 
 export { WishSessionError } from './sessions.js'
 export type { WishSession } from './sessions.js'
@@ -35,6 +36,10 @@ export interface ToolServerOptions {
    * The packages of the project. Default: none.
    */
   packages?: PackageView
+  /**
+   * The launcher of the play-tests. Default: none, and `playTest` gives an error.
+   */
+  playTest?: PlayTestOptions
   /**
    * For tests only: the limit of one install, in ms from `packages/add`. Default 360000.
    */
@@ -70,6 +75,7 @@ export const startToolServer = async (options: ToolServerOptions): Promise<ToolS
   const guideFolder = options.guideFolder ?? GUIDE_FOLDER
   let url = ''
   const checker = createCodeChecker(options.checker)
+  const playTests = options.playTest === undefined ? undefined : createPlayTestRunner(options.playTest)
   const sessions = createSessionRegistry(options.hub, () => url, { stores, codeParts, folders: options.folders })
 
   const handler = createMcpHandler(
@@ -93,6 +99,7 @@ export const startToolServer = async (options: ToolServerOptions): Promise<ToolS
         guideFolder,
         ...(options.packages === undefined ? {} : { packages: options.packages }),
         packagesPart: PACKAGES_ID,
+        ...(playTests === undefined ? {} : { playTest: playTests }),
         checker,
         whenClosed: session.whenClosed,
         session: session.state,
@@ -133,6 +140,9 @@ export const startToolServer = async (options: ToolServerOptions): Promise<ToolS
       let checkerError: unknown
       let hasCheckerError = false
       await sessions.closeAll()
+      if (playTests !== undefined) {
+        await closePlayTest(playTests)
+      }
       try {
         await checker.close()
       } catch (error) {

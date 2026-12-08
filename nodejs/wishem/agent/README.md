@@ -445,6 +445,77 @@ One call ends after about 240 seconds (`callLimitMs`). When the designer has not
 
 `removePackage` has the arguments `name` and `side`. It sends `packages/remove` with no request, waits for the install, and gives `warnings`: one line for each script of the side that imports the package. When neither `dependencies` nor `devDependencies` of the side names the package, the error is `The <side> has no package <name>.` `removePackage` has `destructiveHint: true`.
 
+## The tool playTest
+
+`playTest` runs the product in a new product construct and changes nothing in the project. It needs the option `playTest` of `startToolServer` (`PlayTestOptions`) and the part of the product store. `PlayTestOptions.launch` is a `PlayTestLauncher`, for example a `ProductConstructLauncher` of `@thrashplay/wishem-construct-manager`. `PlayTestOptions.onLine` gets each output line of a construct with its ID. `limitMs`, `filesLimitMs`, and `stepWaitMs` are for tests.
+
+The construct has the ID `play-test-<n>` (`n` counts from 1 for each tool server), the authored product model, the byte index of the product, no clock, and no task runner. The input port of the steps has the wish ID.
+
+The arguments are `steps` and `read`. A step is one of:
+
+- `{ "set": { component, field, value } }`: one input `store/set-field`.
+- `{ "send": { component, name } }`: one input `update/send` with the custom event `name`.
+- `{ "advance": { ticks } }`: `ticks` inputs `time/advance`, each with the step length of the part `time` (`stepMs`, default 50).
+
+`read` lists component IDs of entities of the product. At most 200 steps, 20 components in `read`, 1 to 1000 ticks in one `advance`, and 10000 ticks in all.
+
+```json
+{ "steps": [{ "advance": { "ticks": 3 } }], "read": ["c_3b9f1d2e-6a4c-4e7b-8d05-2f1a9c6e4b73"] }
+```
+
+The result of that call with the sample product:
+
+```json
+{
+  "construct": "play-test-1",
+  "start": [
+    {
+      "id": "c_3b9f1d2e-6a4c-4e7b-8d05-2f1a9c6e4b73",
+      "entity": "e_99969ed3-f499-4dbb-bf6d-958db4542884",
+      "type": "ct_6af38bd9-a91d-49d9-9370-fa4e6c04769d",
+      "typeLabel": "Counter",
+      "enabled": true,
+      "fields": [{ "id": "fld_ef085a2e-22ef-4409-bac4-9cd5648d0705", "label": "count", "value": 0 }]
+    }
+  ],
+  "steps": [
+    {
+      "step": 1,
+      "kind": "advance",
+      "ok": true,
+      "time": { "ticks": 3, "now": 150 },
+      "values": [
+        {
+          "id": "c_3b9f1d2e-6a4c-4e7b-8d05-2f1a9c6e4b73",
+          "entity": "e_99969ed3-f499-4dbb-bf6d-958db4542884",
+          "type": "ct_6af38bd9-a91d-49d9-9370-fa4e6c04769d",
+          "typeLabel": "Counter",
+          "enabled": true,
+          "fields": [{ "id": "fld_ef085a2e-22ef-4409-bac4-9cd5648d0705", "label": "count", "value": 3 }]
+        }
+      ]
+    }
+  ],
+  "faults": [],
+  "tasks": []
+}
+```
+
+- `start` holds the values after `update/start`. It is empty when the run stops at the start. `steps` holds each step that ended. The step number `0` is the start.
+- `faults` holds each fault (`step`, `script`, `event`, `entity`, `component`, `message`). After a fault, the play-test sends `update/resume` and continues.
+- `tasks` holds each task mark of the run (`step`, `component`, `script`, `event`). No task runs.
+- `stopped` (`step`, `reason`, `text`) is set when the run ends early. The reason `refused` also has `problems`: the hub refused an input. The reason `faults` is 20 faults. The reason `limit` is a run of more than 60 seconds after the launch. The reason `ended` is a construct that ended or that did not apply an input in 5 seconds.
+
+Error results, with no construct:
+
+- `This workbench cannot run a play-test.` with no option `playTest` or no product.
+- `The product has no component of an entity with the ID <id>.`
+- `The steps have <n> ticks. The limit is 10000.`
+- `A play-test runs. Call playTest again after it ends.`
+- The MCP error for arguments that the schema refuses.
+
+A launch that fails gives an error with the message of the launcher. A close of the wish session ends the call with `The wish session is closed.` Each call closes its construct before it ends. `ToolServer.close()` waits until the construct of a running play-test is closed. `playTest` has `readOnlyHint: true`.
+
 ## The tool reply
 
 `reply` keeps the answer of the agent in the wish session. It is the last tool of `TOOL_NAMES`, it has `readOnly: true`, and it sends no input. It takes `text` (1 to 4000 characters), `changes` (at most 50 items `{ target, text }`, with `target` `product` or `workbench` and `text` of 1 to 500 characters), and `assumptions` (at most 20 texts of 1 to 500 characters). `ANSWER_LIMITS` holds the limits. The result is `{ "answer": { text, changes, assumptions } }`.

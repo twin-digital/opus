@@ -1,4 +1,4 @@
-import type { ByteEntry } from '@thrashplay/wishem-core'
+import type { ByteEntry, ByteIndexPart, FieldValue, Model } from '@thrashplay/wishem-core'
 import type { InputProblem, Port, RecordedInput } from '@thrashplay/wishem-hub'
 import type { CodeChecker } from '../check/checker.js'
 import type { WishAnswer } from '../wishes/answer.js'
@@ -116,6 +116,85 @@ export interface SessionState {
   asking?: AskingRequest
 }
 
+/**
+ * The part of a launched construct that a play-test uses. `LaunchedConstruct` of `construct-manager` meets it.
+ */
+export interface PlayTestConstruct {
+  readonly input: Port
+  /**
+   * Resolves with a message when the construct ended with no call of `close()`.
+   */
+  readonly ended: Promise<string>
+  close(): Promise<void>
+}
+
+/**
+ * Starts the construct of one play-test. `ProductConstructLauncher` of `construct-manager` meets it.
+ */
+export type PlayTestLauncher = (
+  start: { id: string; model: Model; running: false; bytes?: ByteIndexPart; playTest: { input: string } },
+  hooks?: { onLine?: (line: string) => void },
+) => Promise<PlayTestConstruct>
+
+/**
+ * The options of the tool `playTest`.
+ */
+export interface PlayTestOptions {
+  launch: PlayTestLauncher
+  /**
+   * Gets each output line of a play-test construct. Default: none.
+   */
+  onLine?: (construct: string, line: string) => void
+  /**
+   * For tests only: the limit of one run, in ms from the end of the launch. Default 60000.
+   */
+  limitMs?: number
+  /**
+   * For tests only: the limit of the wait for the script files, in ms. Default 5000.
+   */
+  filesLimitMs?: number
+  /**
+   * For tests only: the limit of the wait for one input, in ms. Default 5000.
+   */
+  stepWaitMs?: number
+}
+
+/**
+ * The play-tests of one tool server: the options, the number of the last construct, and the play-test that runs.
+ */
+export interface PlayTestRunner {
+  readonly options: PlayTestOptions
+  count: number
+  running?: { readonly stop: () => void; readonly done: Promise<unknown> } | undefined
+}
+
+/**
+ * A component of the construct of a play-test, in the form of a component of `query`.
+ */
+export interface PlayTestValue {
+  id: string
+  entity: string
+  type: string
+  typeLabel: string
+  enabled: boolean
+  fields: { id: string; label: string; value: FieldValue }[]
+}
+
+/**
+ * The result of the tool `playTest`. The step `0` is the start of the construct.
+ */
+export interface PlayTestResult {
+  construct: string
+  start: PlayTestValue[]
+  steps: (
+    | { step: number; kind: 'set' | 'send'; ok: true }
+    | { step: number; kind: 'advance'; ok: true; time: { ticks: number; now: number }; values: PlayTestValue[] }
+  )[]
+  faults: { step: number; script: string; event: string; entity: string; component: string; message: string }[]
+  tasks: { step: number; component: string; script: string; event: string }[]
+  stopped?: { step: number; reason: 'refused' | 'faults' | 'limit' | 'ended'; text: string; problems?: InputProblem[] }
+}
+
 export type ToolResult =
   | { readonly ok: true; readonly value: Readonly<Record<string, unknown>>; readonly text?: string }
   | { readonly ok: false; readonly text: string; readonly value?: Readonly<Record<string, unknown>> }
@@ -168,6 +247,10 @@ export interface ToolContext {
    */
   readonly setAnswer: (answer: WishAnswer) => void
   readonly holdBeforeSubmit?: (tool: string) => Promise<void>
+  /**
+   * The play-tests of the tool server. Not set when the tool server has no launcher.
+   */
+  readonly playTest?: PlayTestRunner
 }
 
 export type Tool<A> = (context: ToolContext, args: A) => Promise<ToolResult>

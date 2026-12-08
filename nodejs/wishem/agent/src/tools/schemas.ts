@@ -308,6 +308,34 @@ export const removePackageSchema = z.object({
 
 export type RemovePackageArgs = z.infer<typeof removePackageSchema>
 
+const stepSchema = z.union([
+  z.strictObject({
+    set: z
+      .object({ component: idSchema('the component'), field: idSchema('the field'), value: valueSchema })
+      .describe('Sets the value of a field.'),
+  }),
+  z.strictObject({
+    send: z
+      .object({ component: idSchema('the component'), name: z.string().describe('The name of a custom event.') })
+      .describe('Sends a custom event to the script of a component.'),
+  }),
+  z.strictObject({
+    advance: z
+      .object({ ticks: z.number().int().min(1).max(1000).describe('The number of ticks: 1 to 1000.') })
+      .describe('Advances the time.'),
+  }),
+])
+
+export const playTestSchema = z.object({
+  steps: z.array(stepSchema).max(200).describe('The steps, in their order. At most 200, with at most 10000 ticks.'),
+  read: z
+    .array(idSchema('a component'))
+    .max(20)
+    .describe('The IDs of the components of entities whose values the result gives. At most 20.'),
+})
+
+export type PlayTestArgs = z.infer<typeof playTestSchema>
+
 export const replySchema = z.object({
   text: z
     .string()
