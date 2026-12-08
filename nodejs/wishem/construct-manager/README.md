@@ -403,7 +403,8 @@ await tasks.close()
 - The option `targets` lists the IDs of the target stores of the construct. The parent sends them to the process in the message `init` before the first task, and `serveTasks` gives them to `runTask`, so `context.ref` gives the same result as in the construct.
 - The messages on the IPC channel are `ToTaskProcess` (`init`, `run`, `stop`, `bytes-answer`) and `FromTaskProcess` (`progress`, `bytes-put`, `bytes-get`, `done`). The parent does each `bytes-put` and `bytes-get` with the services of the option `bytes`. A put of more than 32 MiB gives the error `The bytes are larger than 32 MiB.` The child side is `serveTasks(load)`.
 - `serveTasks` keeps each loaded `ScriptSet` by its digest. For a digest that it does not hold, it calls `load`. When the set has another digest, the task fails with `The code of the script <name> changed before the task ran.`
-- A `stop` aborts the signal of the task. When the process gives no `done` in `stopMs` (default 5000), the parent kills it with `SIGKILL`.
+- A task uses the network with `context.fetch`. `serveTasks` gives `runTask` the `fetch` of the process.
+- A `stop` aborts the signal of the task, and with it each request of `context.fetch`. When the process gives no `done` in `stopMs` (default 5000), the parent kills it with `SIGKILL`.
 - When the process ends, each open task fails with `The task process ended (<exit code or signal>).`, and the next task starts a new process. `close` kills the process and resolves when it has ended.
 - The parent drops the `ExperimentalWarning` line of `--allow-net` and the line after it from the standard error of the process, and passes each other line to `onLine`.
 

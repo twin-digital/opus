@@ -67,6 +67,7 @@ const open = (carry: (request: TaskRequest) => TaskRequest) => {
     execute: (request, signal, progress) =>
       runTask(script, carry(request), {
         bytes: { put: () => Promise.resolve(''), get: () => Promise.resolve(undefined) },
+        fetch: () => Promise.reject(new Error('no network in this test')),
         signal,
         progress,
       }),

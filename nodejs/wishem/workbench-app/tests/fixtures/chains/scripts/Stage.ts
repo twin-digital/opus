@@ -12,7 +12,7 @@ const BODY = { description: 'a slime', image_size: { width: 32, height: 32 } }
 
 export default {
   generate: task<Props>(
-    async ({ service, round, next }, { signal, bytes }) => {
+    async ({ service, round, next }, { fetch, signal, bytes }) => {
       const response = await fetch(service ?? '', {
         method: 'POST',
         signal,

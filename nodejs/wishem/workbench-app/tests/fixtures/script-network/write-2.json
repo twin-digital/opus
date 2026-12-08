@@ -1,0 +1,13 @@
+[
+  {
+    "tool": "addEntity",
+    "arguments": {
+      "target": "workbench",
+      "components": [
+        {
+          "type": "<FETCHER>"
+        }
+      ]
+    }
+  }
+]

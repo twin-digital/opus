@@ -9,7 +9,7 @@ interface Props {
 
 const script: Script<Props, 'ping'> = {
   ping: task(
-    async (_props, { signal, bytes }) => {
+    async (_props, { fetch, signal, bytes }) => {
       const response = await fetch(`${SERVICE}/v2/create-image-pixen`, {
         method: 'POST',
         signal,

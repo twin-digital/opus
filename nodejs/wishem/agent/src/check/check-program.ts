@@ -50,6 +50,20 @@ export interface CheckSession {
 
 const DROPPED_CODES = new Set([2307, 2591, 2882])
 
+/**
+ * The text of the problem for a use of the global `fetch` in a script.
+ */
+export const GLOBAL_FETCH_PROBLEM =
+  'fetch is not a global of a script. A task uses the network with the fetch of its context: task(async (props, { fetch }) => ...).'
+
+/**
+ * The codes of TypeScript for an unknown name or member.
+ */
+const UNKNOWN_NAME_CODES = new Set([2304, 2339, 2551, 2552, 7017])
+
+const isGlobalFetch = ({ code, file, start, length }: ts.Diagnostic): boolean =>
+  UNKNOWN_NAME_CODES.has(code) && start !== undefined && file?.text.slice(start, start + (length ?? 0)) === 'fetch'
+
 const normalize = (path: string): string => posix.normalize(path.replaceAll('\\', '/')).replace(/^\.\//, '')
 
 /**
@@ -179,7 +193,10 @@ export const createCheckSession = (fs?: HostFs): CheckSession => {
               Number(b.fileName === codePath) - Number(a.fileName === codePath) || a.fileName.localeCompare(b.fileName),
           )
         const problemOf = (diagnostic: ts.Diagnostic): CodeProblem => {
-          const message = cleanMessage(ts.flattenDiagnosticMessageText(diagnostic.messageText, '\n'), root)
+          const message =
+            !isView && isGlobalFetch(diagnostic) ?
+              GLOBAL_FETCH_PROBLEM
+            : cleanMessage(ts.flattenDiagnosticMessageText(diagnostic.messageText, '\n'), root)
           const { file } = diagnostic
           if (!file || diagnostic.start === undefined) {
             return { file: codeFile, message, code: `TS${String(diagnostic.code)}` }

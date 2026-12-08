@@ -509,6 +509,16 @@ Run the test on Node.js 24 and on Node.js 26:
 pnpm --filter @thrashplay/wishem-workbench-app exec vitest run src/start.task-tools.guide.test.ts
 ```
 
+## Test the script network
+
+The fixture `tests/fixtures/script-network/` has an empty workbench model `wb/` and two calls files for the tool server: `write-1.json` and `write-2.json`. The calls add the component type `Fetcher`, check three scripts that use a global `fetch`, and write a task that uses the `fetch` of its context. The placeholder `<SERVICE>` is the URL of the image path of the fake image service. The placeholder `<FETCHER>` is the ID of `Fetcher`.
+
+The automated test `src/start.script-network.guide.test.ts` does steps 1 to 4 of the test guide of the script network. It starts the fake image service with the key `fake-key-5f2c` on a free port, and it starts the workbench two times with real script processes. It checks that the check refuses each global `fetch`, and that no check and no write sends a request. It adds an entity of `Fetcher`, and checks that the service gets one request and that the task fails with `The service answered 401.`. At the end, it checks that no file of the workbench holds the key.
+
+```sh
+pnpm --filter @thrashplay/wishem-workbench-app exec vitest run src/start.script-network.guide.test.ts
+```
+
 ## Start the style guide
 
 ```

@@ -222,7 +222,7 @@ After each input, the subsystem `tasks` sets `outOfDate` of each entry with `mad
 ```ts
 const runner = attachTaskRunner(hub, {
   execute: async (request, signal, progress) => {
-    const outcome = await runTask(script, request, { bytes, signal, progress })
+    const outcome = await runTask(script, request, { bytes, fetch: globalThis.fetch, signal, progress })
     return outcome
   },
   onLine: console.log,
@@ -244,7 +244,7 @@ await runner.addBytes({ hash, mediaType: 'image/png', size: 75, width: 2, height
 - `addBytes(payload)` submits `bytes/add` from the port `task-runner`. It resolves after the hub applies it. When the hub refuses it, it rejects with the text of the problems.
 - `close()` aborts each running task and closes the ports.
 
-`runTask(script, request, services, options?)` runs one task handler. The context holds `event`, `self`, `entity`, `component`, `components`, `entitiesWith`, and `ref`, which read the joined state of the request, and `bytes`, `signal`, `progress`, and `secrets` of `services`. `services.secrets` holds the values by name (default: none). `context.secrets` is a frozen object with one key for each name in `script.secrets`. A declared name with no value in `services.secrets` gives `{ error: SECRET_MISSING(name) }` (`The secret "<name>" is not in the secret store.`) and no call of the handler. It has no `random`, no `bytes(hash)` lookup, and no handle on the hub. The handler and the checks run with `options.inScript`. `options.targets` lists the IDs of the parts that hold the target models of a reference. A thrown value gives `{ error }` with its text. A result that is not `undefined` or an object that a JSON copy gives back unchanged gives `{ error: 'The task gives a value that is not JSON data.' }`. A JSON copy does not keep the value `undefined`, so a result with a field of `undefined` gives this error. A task cannot clear a field with `undefined`.
+`runTask(script, request, services, options?)` runs one task handler. The context holds `event`, `self`, `entity`, `component`, `components`, `entitiesWith`, and `ref`, which read the joined state of the request, and `bytes`, `signal`, `progress`, and `secrets` of `services`. `context.fetch(input, init?)` calls `services.fetch`, the raw `fetch` of the process, with the signal of the task, or with a signal that aborts when the signal of the task or `init.signal` aborts. After `runTask` has the outcome of the handler, `context.fetch` sends no request and rejects with `TASK_ENDED` (`The task ended, so it cannot use the network.`). `services.secrets` holds the values by name (default: none). `context.secrets` is a frozen object with one key for each name in `script.secrets`. A declared name with no value in `services.secrets` gives `{ error: SECRET_MISSING(name) }` (`The secret "<name>" is not in the secret store.`) and no call of the handler. It has no `random`, no `bytes(hash)` lookup, and no handle on the hub. The handler and the checks run with `options.inScript`. `options.targets` lists the IDs of the parts that hold the target models of a reference. A thrown value gives `{ error }` with its text. A result that is not `undefined` or an object that a JSON copy gives back unchanged gives `{ error: 'The task gives a value that is not JSON data.' }`. A JSON copy does not keep the value `undefined`, so a result with a field of `undefined` gives this error. A task cannot clear a field with `undefined`.
 
 ## The scripts port
 

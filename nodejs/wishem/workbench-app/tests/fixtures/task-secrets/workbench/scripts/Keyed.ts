@@ -26,7 +26,7 @@ export default {
     { timeLimit: 20 },
   ),
   generate: task(
-    async ({ service }, { secrets, signal, bytes }) => {
+    async ({ service }, { secrets, fetch, signal, bytes }) => {
       const response = await fetch(service ?? '', {
         method: 'POST',
         signal,

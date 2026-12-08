@@ -15,10 +15,9 @@ export default {
     timeLimit: 20,
   }),
   generate: task<Props>(
-    async ({ service }, { signal, bytes }) => {
+    async ({ service }, { fetch, bytes }) => {
       const response = await fetch(service ?? '', {
         method: 'POST',
-        signal,
         headers: { authorization: 'Bearer test-key', 'content-type': 'application/json' },
         body: JSON.stringify(BODY),
       })

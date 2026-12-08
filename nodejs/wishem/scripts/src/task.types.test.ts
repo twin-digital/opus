@@ -1,7 +1,7 @@
 import { fileURLToPath } from 'node:url'
 import ts from 'typescript'
 import { describe, expect, expectTypeOf, it } from 'vitest'
-import { task, type Task, type TaskBytes, type TaskContext } from './task.js'
+import { task, type Task, type TaskBytes, type TaskContext, type TaskFetch, type TaskResponse } from './task.js'
 import type { CustomEvent, Script, ScriptEvent } from './types.js'
 
 interface Props {
@@ -96,11 +96,52 @@ describe('the declared secrets of a task', () => {
   })
 })
 
+// The shape of a helper file of a script folder.
+const download = async (fetch: TaskFetch, url: string) => (await fetch(url)).arrayBuffer()
+
+describe('the fetch of a task', () => {
+  it('gives a task a fetch in its context', () => {
+    const script = {
+      generate: task(async (_props, { fetch, bytes }) => ({
+        image: await bytes.put(new Uint8Array(await (await fetch('a')).arrayBuffer()), 'image/png'),
+      })),
+    } satisfies Handlers<'generate'>
+    expectTypeOf(script.generate).toBeFunction()
+  })
+
+  it('passes to a helper with a TaskFetch parameter', () => {
+    const script = {
+      generate: task(async (_props, { fetch }) => {
+        await download(fetch, 'a')
+        return undefined
+      }),
+    } satisfies Handlers<'generate'>
+    expectTypeOf(script.generate).toBeFunction()
+  })
+
+  it('accepts the global fetch of Node.js', () => {
+    const own: TaskFetch = globalThis.fetch
+    expectTypeOf(own).returns.toEqualTypeOf<Promise<TaskResponse>>()
+    expectTypeOf<TaskResponse>().toEqualTypeOf<Response>()
+  })
+
+  it('gives a pure handler no fetch', () => {
+    const script = {
+      generate: (_props, context) => {
+        // @ts-expect-error -- ScriptContext has no fetch
+        void context.fetch
+        return undefined
+      },
+    } satisfies Handlers<'generate'>
+    expectTypeOf(script.generate).toBeFunction()
+  })
+})
+
 const fixtureDir = fileURLToPath(new URL('../task-types-fixture/', import.meta.url))
 const packageDir = fileURLToPath(new URL('../', import.meta.url))
 
 describe('a project with the DOM library', () => {
-  it('gives a task the global AbortSignal, which passes to fetch', () => {
+  it('gives a task the global AbortSignal and a fetch that gives the global Response', () => {
     const config = ts.getParsedCommandLineOfConfigFile(`${fixtureDir}tsconfig.json`, undefined, {
       ...ts.sys,
       onUnRecoverableConfigFileDiagnostic: (diagnostic) => {
