@@ -431,7 +431,7 @@ describe('a task process', () => {
     return { task, held, release }
   }
 
-  const execute = async (task: TaskProcess, folder: string, type: string): Promise<TaskOutcome> =>
+  const executeType = async (task: TaskProcess, folder: string, type: string): Promise<TaskOutcome> =>
     task.execute(await requestOf(folder, type), new AbortController().signal, () => undefined)
 
   it(
@@ -440,7 +440,7 @@ describe('a task process', () => {
       const folder = folderOf()
       const { task, held, release } = startHeld(folder)
       expect(task.running).toBe(0)
-      const outcome = execute(task, folder, 'put-get')
+      const outcome = executeType(task, folder, 'put-get')
       await within(held)
       expect(task.running).toBe(1)
       release()
@@ -458,7 +458,7 @@ describe('a task process', () => {
       await run(task, folder, 'pid')
       await within(task.closeWhenIdle())
       expect(await untilNone(folder, 9000)).toEqual([])
-      expect(await execute(task, folder, 'pid')).toEqual({ error: 'The task process is closed.' })
+      expect(await executeType(task, folder, 'pid')).toEqual({ error: 'The task process is closed.' })
     },
     TEST_MS,
   )
@@ -468,7 +468,7 @@ describe('a task process', () => {
     async () => {
       const folder = folderOf()
       const { task, held, release } = startHeld(folder)
-      const outcome = execute(task, folder, 'put-get')
+      const outcome = executeType(task, folder, 'put-get')
       await within(held)
       let closed = false
       const idle = task.closeWhenIdle().then(() => {
