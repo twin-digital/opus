@@ -25,20 +25,6 @@ The command `wishem new <folder>` SHALL make the folder of a new project and pri
 - **WHEN** the designer runs `wishem new my-game`
 - **THEN** `my-game` has no `node_modules/` and no `pnpm-lock.yaml`, and `.gitignore` holds the lines `.wishem/`, `build/`, and `node_modules/`
 
-### Requirement: A new project has an empty product
-
-The product of a new project SHALL have no component type and no entity: `product/model/definitions/` is empty, and `product/model/state.json` holds `{ "entities": [] }`. `product/views/react/` and `product/scripts/` SHALL be empty.
-
-#### Scenario: The empty product in the workbench
-
-- **WHEN** the designer starts the workbench for a new project
-- **THEN** the workbench prints `wishem: product: 0 component types, 0 entities`, the part `product` of the link has no definition and no entity, and the list `/@wishem/product-views.json` is empty
-
-#### Scenario: A build of the empty product
-
-- **WHEN** the designer runs `wishem build` with `--product-views product/views/react` in a new project
-- **THEN** the command prints `wishem: the folder <absolute path>/product/views/react holds no React view`, writes no file, and ends with exit code 1
-
 ### Requirement: The command does not change a folder that exists
 
 `wishem new` SHALL refuse a folder that exists and is not empty. It SHALL print `wishem: <absolute path> exists and is not empty`, change no file, and end with exit code 1. With no folder, it SHALL print the usage lines and end with exit code 2. A stop of the command during the write SHALL leave no part of a project at `<folder>`.
@@ -156,3 +142,27 @@ The command `wishem workbench [<folder>]` SHALL start the workbench with the opt
 
 - **WHEN** the project has no `workbench/scripts/`
 - **THEN** the workbench starts with no scripts, the `welcome` message has no part `update`, and the terminal shows no line of scripts
+
+### Requirement: A new project has the component type Image and no entity
+
+The product of a new project SHALL have one component type and no entity. `product/model/definitions/` SHALL hold one file, `ct_2835dcbe-2648-4881-90d5-75a8893d41c2.json`, equal to the file of the type `Image` of the sample product. `product/model/state.json` SHALL hold `{ "entities": [] }`. `product/views/react/` and `product/scripts/` SHALL be empty.
+
+#### Scenario: The type Image of a new project
+
+- **WHEN** the designer reads the definition file of a new project
+- **THEN** it is the type `Image` with the ID `ct_2835dcbe-2648-4881-90d5-75a8893d41c2` and one field `bytes` (ID `fld_88820135-b958-4773-8066-73a2691fafa5`, type `bytes`, accept `["image/*"]`)
+
+#### Scenario: The product of a new project in the workbench
+
+- **WHEN** the designer starts the workbench for a new project
+- **THEN** the workbench prints `wishem: product: 1 component type, 0 entities`, the part `product` of the link has the definition `Image` and no entity, and the list `/@wishem/product-views.json` is empty
+
+#### Scenario: A build of a new project
+
+- **WHEN** the designer runs `wishem build` with `--product-views product/views/react` in a new project
+- **THEN** the command prints `wishem: the folder <absolute path>/product/views/react holds no React view`, writes no file, and ends with exit code 1
+
+#### Scenario: The type Image is an ordinary definition
+
+- **WHEN** the designer or the agent changes or removes the type `Image` of a new project
+- **THEN** the change is an ordinary change of a definition file, and `wishem workbench` does not write the type again at the next start
