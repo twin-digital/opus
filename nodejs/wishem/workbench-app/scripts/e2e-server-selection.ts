@@ -49,7 +49,7 @@ const agrees = (filter: string, name: string) =>
  * listedProjects('Listing tests:\n  [run] › run.guide.spec.ts:1:1 › x\n') // ['run']
  */
 export const listedProjects = (output: string): string[] => [
-  ...new Set([...output.matchAll(/^\s+\[([^\]]+)\] › /gm)].map((match) => match[1] ?? '')),
+  ...new Set([...output.matchAll(/^\s+\[([^\]]+)\] › /gm)].map((match) => match[1])),
 ]
 
 /**
