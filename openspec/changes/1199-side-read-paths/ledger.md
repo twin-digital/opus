@@ -26,3 +26,4 @@
 - Sublead choice for T2-I1: the option `onWarning` of `startScriptHost` prints the warning with no prefix, as the spec says. D2 and "Interfaces" name it. The restart of Task 4 prints the warning through it.
 - Out of scope, for the lead: task warnings of `script-host/process.ts` print as script output (`wishem: scripts: the script ...`).
 - Task 5 also corrects T2-M5 (the row "Task process" of the architecture document).
+- Task 3 done: `f98e3a1d`. Review approved. Task 4 fixes T3-M1, and its script process must track the version of its current set (`get(latest)` can be `undefined`).
