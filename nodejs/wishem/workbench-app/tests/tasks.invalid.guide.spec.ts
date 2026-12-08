@@ -35,7 +35,7 @@ test('step 8: the workbench ignores the file, and the next result writes it agai
   await open(page)
   await expect(status(page)).toHaveText('Idle')
 
-  await inspect(page, 'Workbench', 'Generator')
+  await inspect(page, 'Workbench (tools)', 'Generator')
   await setField(page, 'Generator', 'service', url)
   await generate(page)
   await factWritten(tasks.folder)

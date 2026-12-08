@@ -92,7 +92,7 @@ test('steps 7 to 9: a list of images in the panel of the workbench model', async
     // Step 7: the row shows the type, the two items, and the uses of the assets.
     await page.goto('/', { timeout: WAIT })
     await page.getByRole('combobox', { name: 'Model' }).click({ timeout: WAIT })
-    await page.getByRole('option', { name: 'Workbench' }).click({ timeout: WAIT })
+    await page.getByRole('option', { name: 'Workbench (tools)', exact: true }).click({ timeout: WAIT })
     await snapOf(page).click({ timeout: WAIT })
     await expect(page.getByText('image-list', { exact: true })).toHaveCount(1, { timeout: WAIT })
     await expect(items(page)).toHaveCount(2, { timeout: WAIT })

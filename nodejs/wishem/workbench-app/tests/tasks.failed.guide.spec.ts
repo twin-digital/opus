@@ -24,7 +24,7 @@ test('step 7: a failed task shows its error and keeps out of date', async ({ pag
   await tasks.start()
   await open(page)
 
-  await inspect(page, 'Workbench', 'Generator')
+  await inspect(page, 'Workbench (tools)', 'Generator')
   await setField(page, 'Generator', 'service', url)
   await generate(page)
   await factWritten(tasks.folder)

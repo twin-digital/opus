@@ -57,7 +57,7 @@ const dump = (page: Page): Promise<string> =>
 
 const openTypePanel = async (page: Page) => {
   await page.getByRole('combobox', { name: 'Model' }).click()
-  await page.getByRole('option', { name: 'Workbench' }).click()
+  await page.getByRole('option', { name: 'Workbench (tools)', exact: true }).click()
   await page
     .getByRole('navigation', { name: 'Entities' })
     .getByRole('button', { name: /^Generator/ })
