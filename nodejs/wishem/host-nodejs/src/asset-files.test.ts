@@ -1,7 +1,16 @@
 import { describe, expect, it } from 'vitest'
 import type { Model } from '@thrashplay/wishem-core'
-import { assetFileName, assetValues, createFileTable, parseAssetFileMap, toAssetFileMap } from './asset-files.js'
+import {
+  assetFileName,
+  assetValues,
+  createFileTable,
+  firstAssetPaths,
+  groupPaths,
+  parseAssetFileMap,
+  toAssetFileMap,
+} from './asset-files.js'
 import type { AssetValue } from './asset-files.js'
+import type { ModelBytes } from './model-bytes.js'
 
 const A1 = 'a_5f0e1d2c-3b4a-4c5d-9e8f-7a6b5c4d3e2f'
 const A2 = 'a_6a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d'
@@ -391,5 +400,94 @@ describe('the file table', () => {
     const table = createFileTable({ map: [entry()] })
     expect(table.pathOf(A1, C1, FLD)).toBe('assets/a.png')
     expect(table.pathOf(A2, C1, FLD)).toBeUndefined()
+  })
+})
+
+describe('groupPaths', () => {
+  it('gives the paths of each asset in the order of the entries', () => {
+    const entries = [entry(A1, C1, 'assets/b.png'), entry(A2, C2, 'assets/c.png'), entry(A1, C2, 'assets/a.png')]
+
+    expect(groupPaths(entries)).toEqual({ [A1]: ['assets/b.png', 'assets/a.png'], [A2]: ['assets/c.png'] })
+  })
+
+  it('keeps a path one time in the list of an asset, and in the list of each asset that has it', () => {
+    const entries = [entry(A1, C1), entry(A1, C2), entry(A2, C1)]
+
+    expect(groupPaths(entries)).toEqual({ [A1]: ['assets/a.png'], [A2]: ['assets/a.png'] })
+  })
+
+  it('gives no key with no entry', () => {
+    expect(groupPaths([])).toEqual({})
+  })
+})
+
+describe('firstAssetPaths', () => {
+  const imageModel = (assets: [string, string, string?][]): Model => ({
+    definitions: [{ id: CT, label: 'Image', fields: [{ id: FLD, label: 'bytes', type: 'bytes' }] }],
+    entities: [],
+    assets: assets.map(([id, component, hash]) => ({
+      id,
+      enabled: true,
+      components: [{ id: component, type: CT, enabled: true, fields: hash === undefined ? {} : { [FLD]: hash } }],
+    })),
+  })
+  const modelBytes = (found: Partial<ModelBytes> = {}): ModelBytes => ({
+    entries: { [H1]: { mediaType: 'image/png', size: 1 }, [H2]: { mediaType: 'image/jpeg', size: 1 } },
+    files: new Map(),
+    byteFiles: new Map(),
+    map: [],
+    edits: [],
+    restores: [],
+    problems: [],
+    warnings: [],
+    ...found,
+  })
+
+  it('gives the path of the map for a file that the start found', () => {
+    const bytes = modelBytes({
+      files: new Map([['assets/iron-ring.png', H1]]),
+      map: [entry(A1, C1, 'assets/iron-ring.png')],
+    })
+
+    expect(firstAssetPaths(imageModel([[A1, C1, H1]]), bytes)).toEqual({ [A1]: ['assets/iron-ring.png'] })
+  })
+
+  it('gives the path of a file found by hash with no map', () => {
+    const bytes = modelBytes({ files: new Map([['assets/found.png', H1]]) })
+
+    expect(firstAssetPaths(imageModel([[A1, C1, H1]]), bytes)).toEqual({ [A1]: ['assets/found.png'] })
+  })
+
+  it('gives the path of a missing file that the storage writes again', () => {
+    const restored = entry(A1, C1, 'assets/iron-ring.png')
+    const bytes = modelBytes({ map: [restored], restores: [restored] })
+
+    expect(firstAssetPaths(imageModel([[A1, C1, H1]]), bytes)).toEqual({ [A1]: ['assets/iron-ring.png'] })
+  })
+
+  it('gives the path of an edited file', () => {
+    const bytes = modelBytes({
+      files: new Map([['assets/iron-ring.png', H1]]),
+      map: [entry(A1, C1, 'assets/iron-ring.png')],
+      edits: [{ path: 'assets/iron-ring.png', hash: H3 }],
+    })
+
+    expect(firstAssetPaths(imageModel([[A1, C1, H1]]), bytes)).toEqual({ [A1]: ['assets/iron-ring.png'] })
+  })
+
+  it('makes the name of a value with no file from the media type of its entry', () => {
+    expect(firstAssetPaths(imageModel([[A1, C1, H2]]), modelBytes())).toEqual({ [A1]: ['assets/image-5f0e1d2c.jpg'] })
+  })
+
+  it('gives no key for an asset with no bytes value', () => {
+    expect(firstAssetPaths(imageModel([[A1, C1]]), modelBytes())).toEqual({})
+  })
+
+  it('changes no map of the result of the read', () => {
+    const files = new Map([['assets/a.png', H1]])
+
+    firstAssetPaths(imageModel([[A1, C1, H2]]), modelBytes({ files }))
+
+    expect([...files]).toEqual([['assets/a.png', H1]])
   })
 })
