@@ -43,9 +43,20 @@ const agrees = (filter: string, name: string) =>
   ).test(name)
 
 /**
+ * The project names in the output of `playwright test --list`.
+ *
+ * @example
+ * listedProjects('Listing tests:\n  [run] › run.guide.spec.ts:1:1 › x\n') // ['run']
+ */
+export const listedProjects = (output: string): string[] => [
+  ...new Set([...output.matchAll(/^\s+\[([^\]]+)\] › /gm)].map((match) => match[1])),
+]
+
+/**
  * The names of the servers of a run, or `undefined` for each server.
  *
  * - `WISHEM_E2E_SERVERS` (names separated by commas) gives the exact list.
+ * - A command with `--shard` gets the servers of the projects that `list` gives: the projects of the tests of the shard.
  * - A command with `--project` gets the servers of the projects that the option selects.
  * - Each other command gets each server.
  */
@@ -53,6 +64,7 @@ export const serverNames = (
   argv: readonly string[],
   env: Readonly<Record<string, string | undefined>>,
   projects: readonly ProjectServers[],
+  list?: () => readonly string[] | undefined,
 ): readonly string[] | undefined => {
   const named = (env.WISHEM_E2E_SERVERS ?? '')
     .split(',')
@@ -61,10 +73,14 @@ export const serverNames = (
   if (named.length > 0) {
     return named
   }
+  const sharded = argv.some((arg) => arg === '--shard' || arg.startsWith('--shard='))
+  const listed = sharded ? list?.() : undefined
   const filters = projectFilters(argv)
-  if (filters.length === 0) {
+  if (listed === undefined && filters.length === 0) {
     return undefined
   }
-  const selected = projects.filter((project) => filters.some((filter) => agrees(filter, project.name)))
+  const selected = projects.filter((project) =>
+    listed ? listed.includes(project.name) : filters.some((filter) => agrees(filter, project.name)),
+  )
   return [...new Set(selected.flatMap((project) => project.servers))]
 }
