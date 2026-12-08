@@ -39,7 +39,7 @@ Non-Goals: an image API of the platform; the batch size and the list setting of 
 
 `eachImage` does not check the name of a note. The validation of the model refuses the write of a list that has a note with an empty name.
 
-An item whose bytes `bytes.get` does not give makes `eachImage` reject with `The bytes of the image <hash> are not in the store.` An error that `fn` throws, or a rejection of `bytes.put`, rejects `eachImage` with that error. No item of a rejected call goes into the cache.
+An item whose bytes `bytes.get` does not give makes `eachImage` reject with `The bytes of the image <hash> are not in the store.` An error that `fn` throws, or a rejection of `bytes.put`, rejects `eachImage` with that error. The failed item does not go into the cache.
 
 ### D2. The cache
 
