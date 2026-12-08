@@ -210,7 +210,7 @@ An import needs a component type for PNG images. A new project has the type `Ima
 The product has no component type for PNG images. Make the wish "Add an image type for PNG files", and then import the file again.
 ```
 
-The assets section is below the list of entities in the product panel. It shows one item for each asset of your product: a thumbnail, the labels of the components, a short ID, and the number of uses. A use is a value of a field of the type `asset` that names the asset, an item of a field of the type `asset-list` that names it, or the `candidate` of an item of a field of the type `image-list`. Each item is one use.
+The assets section is below the list of entities in the product panel. It shows one item for each of the last 8 assets of your product: a thumbnail, the labels of the components, a short ID, and the number of uses. The newest assets are last. The header shows the number of all assets. With more than 8 assets, a line above the items shows a count text such as `8 of 23 shown` and the button `Show all 23`. Press the button to see each asset. Then press `Show the last 8` to see the last 8 assets again. A use is a value of a field of the type `asset` that names the asset, an item of a field of the type `asset-list` that names it, or the `candidate` of an item of a field of the type `image-list`. Each item is one use.
 
 Each file gets one result in the assets section, above the list. A result says `Imported` or says why Wishem did not import the file. You can import up to 20 files at one time. Press `Clear results` to remove the results.
 

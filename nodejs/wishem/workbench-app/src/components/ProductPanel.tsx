@@ -151,7 +151,12 @@ export const ProductPanel = ({
         </div>
         <EntityList items={items} selected={entity?.id} onSelect={onSelect} />
         <section aria-label='Assets' data-assets className='border-t border-line'>
-          <AssetList items={assetItems(model)} bytesUrl={bytesUrl} controls={<ImportControls {...imports} />} />
+          <AssetList
+            key={source}
+            items={assetItems(model)}
+            bytesUrl={bytesUrl}
+            controls={<ImportControls {...imports} />}
+          />
         </section>
       </div>
       <EntityInspector

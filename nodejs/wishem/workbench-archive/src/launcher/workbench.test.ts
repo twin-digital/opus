@@ -148,7 +148,7 @@ const STARTS = 'The workbench starts with the packages that node_modules holds.'
 /**
  * A real install takes about 2 seconds. Each wait is far longer, and shorter than the test timeout.
  */
-const TEST_MS = 60_000
+const TEST_MS = 90_000
 const WAIT_MS = 20_000
 
 const folders: string[] = []

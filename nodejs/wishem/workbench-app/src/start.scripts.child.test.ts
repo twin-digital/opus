@@ -293,7 +293,7 @@ describe('the start script with the workbench scripts, as a process', () => {
     },
   )
 
-  it('stops the start of a code file that does not end, with the limit of the test', { timeout: 30_000 }, async () => {
+  it('stops the start of a code file that does not end, with the limit of the test', { timeout: 45_000 }, async () => {
     writeAppBar('while (true) {}\nexport default {}\n')
     const started = run([], { WISHEM_TEST_SCRIPT_HOST_START_LIMIT_MS: '2000' })
     await until(

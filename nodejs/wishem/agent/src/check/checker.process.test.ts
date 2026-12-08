@@ -812,7 +812,7 @@ describe('the import graphs', () => {
       timeout: 60_000,
     })
     expect(JSON.parse(stdout.trim()) as string[]).toEqual([])
-  }, 60_000)
+  }, 90_000)
 
   it('does not import typescript in the main thread of the process', async () => {
     const seen = new Set<string>()

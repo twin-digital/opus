@@ -241,7 +241,7 @@ const config = defineConfig({
     },
     {
       name: 'asset-list',
-      testMatch: ['asset-list.guide.spec.ts', 'asset-list.limit.guide.spec.ts'],
+      testMatch: ['asset-list.guide.spec.ts', 'asset-list.limit.guide.spec.ts', 'assets-section.limit.guide.spec.ts'],
       use: {
         ...devices['Desktop Chrome'],
         baseURL: e2eUrl('asset-list'),

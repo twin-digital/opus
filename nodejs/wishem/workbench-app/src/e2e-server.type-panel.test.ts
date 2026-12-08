@@ -51,6 +51,7 @@ interface Answer {
 }
 
 describe('e2e-server --type-panel as a process', () => {
+  // eslint-disable-next-line wishem/limits-fit-timeout -- the two ANSWER_MS limits are on one fetch, at the same time
   it(
     'answers /__wish-requests, makes its folders, and removes them when it stops',
     async () => {

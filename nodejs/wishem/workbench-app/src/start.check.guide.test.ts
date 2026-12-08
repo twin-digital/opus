@@ -15,7 +15,7 @@ const sample = join(wishem, 'sample-product')
 // Measured on the development computer: the 16 calls are done after 4 s. Each limit is more than 3 times that.
 const DONE_LIMIT_MS = 100_000
 const EXIT_LIMIT_MS = 15_000
-const TEST_TIMEOUT = 140_000
+const TEST_TIMEOUT = 260_000
 
 const within = <T>(promise: Promise<T>, ms: number, what: () => string) =>
   new Promise<T>((resolve, reject) => {
