@@ -261,7 +261,9 @@ describe('the product construct process', () => {
     return link.ports[subsystem.id]
   }
 
-  /** Writes the script `Counter` of the type Counter. `code` is the text of `Counter.ts`. */
+  /**
+   * Writes the script `Counter` of the type Counter. `code` is the text of `Counter.ts`.
+   */
   const writeScripts = async (code: string, name = 'scripts') => {
     const scripts = join(folder, name)
     await mkdir(scripts, { recursive: true })
@@ -598,7 +600,9 @@ describe('the product construct process', () => {
     await untilGone(construct.pid)
   })
 
-  /** Starts a parent script that launches one product construct, and gives the process IDs and the link URL. */
+  /**
+   * Starts a parent script that launches one product construct, and gives the process IDs and the link URL.
+   */
   const startParent = async (productScripts: string, launcherOptions: string, detached: boolean) => {
     const modelFile = join(folder, 'model.json')
     await writeFile(modelFile, JSON.stringify(model))

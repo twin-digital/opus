@@ -19,7 +19,9 @@ const fail = (error: unknown): never => {
   process.exit(1)
 }
 
-/** Runs the GDScript tests in a container. Gives 1 when the output has a script error, else the exit code of Godot. */
+/**
+ * Runs the GDScript tests in a container. Gives 1 when the output has a script error, else the exit code of Godot.
+ */
 const runGdscriptTests = async (docker: DockerCli, tag: string): Promise<number> => {
   const container = `wishem-godot-test-${process.pid}`
   const stop = () => {
@@ -78,7 +80,9 @@ const runGdscriptTests = async (docker: DockerCli, tag: string): Promise<number>
   }
 }
 
-/** Runs the application until `SIGINT` or `SIGTERM`, or until Godot ends. Gives the exit code. */
+/**
+ * Runs the application until `SIGINT` or `SIGTERM`, or until Godot ends. Gives the exit code.
+ */
 const runApplication = async (args: string[]): Promise<number> => {
   const { values } = parseArgs({ args, options: { 'hub-port': { type: 'string' } } })
   const port = values['hub-port'] === undefined ? undefined : Number(values['hub-port'])

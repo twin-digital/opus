@@ -10,19 +10,33 @@ const HOST = '127.0.0.1'
 const OLD_TIME = '2020-01-01T00:00:00.000Z'
 
 export interface Registry {
-  /** The address with a final slash, for example `http://127.0.0.1:4873/`. */
+  /**
+   * The address with a final slash, for example `http://127.0.0.1:4873/`.
+   */
   readonly url: string
-  /** The port. A paused and resumed registry keeps it. */
+  /**
+   * The port. A paused and resumed registry keeps it.
+   */
   readonly port: number
-  /** The path of each request, in the order of arrival. */
+  /**
+   * The path of each request, in the order of arrival.
+   */
   readonly requests: string[]
-  /** Serves one more fixture folder. A folder with an existing name gives one more version. */
+  /**
+   * Serves one more fixture folder. A folder with an existing name gives one more version.
+   */
   add(folder: string): void
-  /** Closes the port and each connection. The documents stay. */
+  /**
+   * Closes the port and each connection. The documents stay.
+   */
   pause(): Promise<void>
-  /** Listens on the port again. */
+  /**
+   * Listens on the port again.
+   */
   resume(): Promise<void>
-  /** Closes the port for good. */
+  /**
+   * Closes the port for good.
+   */
   close(): Promise<void>
 }
 
@@ -62,7 +76,9 @@ const files = (folder: string, base = folder): string[] =>
       entry.isDirectory() ? files(join(folder, entry.name), base) : [relative(base, join(folder, entry.name))],
     )
 
-/** Packs a folder as an npm tarball: ustar entries under `package/`, gzip. It runs no process. */
+/**
+ * Packs a folder as an npm tarball: ustar entries under `package/`, gzip. It runs no process.
+ */
 const pack = (folder: string): Buffer => {
   const parts: Buffer[] = []
   for (const file of files(folder)) {

@@ -64,7 +64,9 @@ const eventually = async (check: () => boolean | Promise<boolean>, ms = 10_000) 
   }
 }
 
-/** A promise that the test settles by hand. */
+/**
+ * A promise that the test settles by hand.
+ */
 const deferred = () => {
   let release: () => void = () => undefined
   const promise = new Promise<void>((resolve) => {
@@ -73,7 +75,9 @@ const deferred = () => {
   return { promise, release }
 }
 
-/** A watcher that the test controls. */
+/**
+ * A watcher that the test controls.
+ */
 class FakeWatcher extends EventEmitter {
   readonly close = vi.fn()
 
@@ -119,10 +123,14 @@ describe('the storage subsystem with a controlled watcher, reader, and writer', 
   }
   const setTitle = (value: string) => client.submit(inputs.setField({ component: cid(E, CT), field: FLD, value }))
   const reads = () => vi.mocked(readModelFolder).mock.calls.length
-  /** Waits until the storage has started its first read. */
+  /**
+   * Waits until the storage has started its first read.
+   */
   const firstRead = () => eventually(() => reads() >= 1)
 
-  /** The next read ends when the returned function is called. It returns the file content from before the call. */
+  /**
+   * The next read ends when the returned function is called. It returns the file content from before the call.
+   */
   const holdNextRead = () => {
     const gate = deferred()
     vi.mocked(readModelFolder).mockImplementationOnce(async (target) => {
@@ -133,27 +141,37 @@ describe('the storage subsystem with a controlled watcher, reader, and writer', 
     return gate.release
   }
 
-  /** The hold hooks of the storage: each write and removal of a model file, in the order of the holds. */
+  /**
+   * The hold hooks of the storage: each write and removal of a model file, in the order of the holds.
+   */
   let holds: { file: string; change: 'write' | 'remove' }[]
   let placed: { file: string; written: boolean }[]
   let holding: { when: (n: number) => boolean; promise: Promise<void> } | undefined
   let failures: Error[]
   const writeCalls = () => holds.filter((hold) => hold.change === 'write').length
 
-  /** The next write of a file ends when the returned function is called. */
+  /**
+   * The next write of a file ends when the returned function is called.
+   */
   const holdNextWrite = () => holdWrite(writeCalls() + 1)
 
   const locked: string[] = []
-  /** The functions that end each hold of a test, so that a failed test leaves no hold. */
+  /**
+   * The functions that end each hold of a test, so that a failed test leaves no hold.
+   */
   const gates: (() => void)[] = []
-  /** Makes the `definitions` folder that cannot be written. The test skips when the user is root. */
+  /**
+   * Makes the `definitions` folder that cannot be written. The test skips when the user is root.
+   */
   const lockDefinitions = async () => {
     const definitions = path.join(folder, 'definitions')
     await chmod(definitions, 0o555)
     locked.push(definitions)
   }
 
-  /** The write of the `n`-th file (counted from 1) ends when the returned function is called. */
+  /**
+   * The write of the `n`-th file (counted from 1) ends when the returned function is called.
+   */
   const holdWrite = (n: number) => {
     const gate = deferred()
     gates.push(gate.release)
@@ -161,7 +179,9 @@ describe('the storage subsystem with a controlled watcher, reader, and writer', 
     return gate.release
   }
 
-  /** The removal of the file ends when the returned function is called. */
+  /**
+   * The removal of the file ends when the returned function is called.
+   */
   const holdRemoval = () => {
     const gate = deferred()
     gates.push(gate.release)
@@ -171,17 +191,23 @@ describe('the storage subsystem with a controlled watcher, reader, and writer', 
   }
   let holdsRemoval = false
 
-  /** The next write of a file fails with the error. */
+  /**
+   * The next write of a file fails with the error.
+   */
   const failNextWrite = (error: Error) => {
     failures.push(error)
   }
 
-  /** The files whose write ended, in the order of the writes. */
+  /**
+   * The files whose write ended, in the order of the writes.
+   */
   const writtenFiles = () => placed.filter((entry) => entry.written).map((entry) => entry.file)
   const renames = () => writtenFiles().length
   const removedFiles = () => holds.filter((hold) => hold.change === 'remove').map((hold) => hold.file)
 
-  /** Emits the event of the watcher and waits for the end of the read that it starts. Gives the read. */
+  /**
+   * Emits the event of the watcher and waits for the end of the read that it starts. Gives the read.
+   */
   const readAfterEvent = async () => {
     const count = reads()
     watcher.change()

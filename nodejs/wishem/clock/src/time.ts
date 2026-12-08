@@ -3,18 +3,26 @@ import { InputRefusedError, type Input, type ModelSubsystem } from '@thrashplay/
 export const TIME_ID = 'time'
 
 export interface TimePart {
-  /** The time of the construct in milliseconds. */
+  /**
+   * The time of the construct in milliseconds.
+   */
   readonly now: number
   readonly ticks: number
   readonly running: boolean
-  /** The step length of the clock in milliseconds. Present only when `TimeOptions.stepMs` is set. */
+  /**
+   * The step length of the clock in milliseconds. Present only when `TimeOptions.stepMs` is set.
+   */
   readonly stepMs?: number
 }
 
 export interface TimeOptions {
-  /** Default `true`. */
+  /**
+   * Default `true`.
+   */
   running?: boolean
-  /** The step length in milliseconds, held in the part. Must be a finite number larger than 0. Default: not held. */
+  /**
+   * The step length in milliseconds, held in the part. Must be a finite number larger than 0. Default: not held.
+   */
   stepMs?: number
 }
 
@@ -57,8 +65,12 @@ export const createTime = (options: TimeOptions = {}): ModelSubsystem<TimePart> 
 }
 
 export const timeInputs = {
-  /** The tick `time/advance`. */
+  /**
+   * The tick `time/advance`.
+   */
   advance: (ms: number): Input => ({ type: 'time/advance', payload: { ms } }),
-  /** The input `time/set-running`. */
+  /**
+   * The input `time/set-running`.
+   */
   setRunning: (running: boolean): Input => ({ type: 'time/set-running', payload: { running } }),
 }

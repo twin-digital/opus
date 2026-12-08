@@ -18,23 +18,33 @@ import type { PropMap } from './sidecar.js'
 
 export { RESERVED_PROP_NAMES }
 
-/** The operation of a port that sends. */
+/**
+ * The operation of a port that sends.
+ */
 export type InputPort = Pick<Port, 'submit'>
 
 export type InputOutcome =
   | { readonly ok: true; readonly seq: number }
   | {
       readonly ok: false
-      /** `unknown`: the link ended before the result. `failed`: the hub failed to apply the input. */
+      /**
+       * `unknown`: the link ended before the result. `failed`: the hub failed to apply the input.
+       */
       readonly reason: RejectionReason | 'unknown' | 'failed'
       readonly problems: readonly InputProblem[]
     }
 
-/** The prop `wishem` of a view. The promises never reject. */
+/**
+ * The prop `wishem` of a view. The promises never reject.
+ */
 export interface ViewTools<Values extends object = Readonly<Record<string, FieldValue>>> {
-  /** Sends `store/set-field` for the field whose prop has this name, in the component of the view. */
+  /**
+   * Sends `store/set-field` for the field whose prop has this name, in the component of the view.
+   */
   setField<Name extends keyof Values & string>(name: Name, value: Values[Name]): Promise<InputOutcome>
-  /** Sends `update/send` for the component of the view. The name must be a custom name. */
+  /**
+   * Sends `update/send` for the component of the view. The name must be a custom name.
+   */
   send(name: string): Promise<InputOutcome>
   submit(input: Input): Promise<InputOutcome>
   /**
@@ -69,17 +79,25 @@ export type ViewToolsCall =
 
 export interface ViewToolsStub<Values extends object> {
   readonly tools: ViewTools<Values>
-  /** Each call, in order. */
+  /**
+   * Each call, in order.
+   */
   readonly calls: readonly ViewToolsCall[]
 }
 
 export interface ViewToolsTarget {
-  /** With no value, each call has the outcome `not-permitted`. */
+  /**
+   * With no value, each call has the outcome `not-permitted`.
+   */
   input: InputPort | undefined
-  /** The ID of the component of the view. */
+  /**
+   * The ID of the component of the view.
+   */
   component: Id
   definition: ComponentTypeDefinition
-  /** The prop map of the sidecar of the view. */
+  /**
+   * The prop map of the sidecar of the view.
+   */
   props: PropMap
   /**
    * The assets of the part that the renderer draws.
@@ -116,7 +134,9 @@ export interface StubTasks {
 const rejection = (reason: Extract<InputOutcome, { ok: false }>['reason'], problems: InputProblem[] = []) =>
   ({ ok: false, reason, problems }) as const
 
-/** Sends one input to the port and gives the outcome. The promise never rejects. With no port, the outcome is `not-permitted`. */
+/**
+ * Sends one input to the port and gives the outcome. The promise never rejects. With no port, the outcome is `not-permitted`.
+ */
 export const sendInput = async (input: InputPort | undefined, message: Input): Promise<InputOutcome> => {
   if (!input) {
     return rejection('not-permitted')
@@ -130,7 +150,9 @@ export const sendInput = async (input: InputPort | undefined, message: Input): P
 
 const noUrl: ViewTools['bytesUrl'] = () => undefined
 
-/** The tools of one component. The tools keep the input port that they get. */
+/**
+ * The tools of one component. The tools keep the input port that they get.
+ */
 export const createViewTools = ({
   input,
   component,

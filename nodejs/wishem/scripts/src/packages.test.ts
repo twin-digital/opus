@@ -77,7 +77,9 @@ describe('the packages of a project', () => {
     }
     return found
   }
-  /** Makes the slot `.pnpm/<name>@1.0.0/node_modules/<name>` and a link `<where>/<name>` to it. */
+  /**
+   * Makes the slot `.pnpm/<name>@1.0.0/node_modules/<name>` and a link `<where>/<name>` to it.
+   */
   const install = (where: string, name: string) => {
     const slot = join(root, 'node_modules/.pnpm', `${name}@1.0.0`, 'node_modules', name)
     mkdirSync(slot, { recursive: true })
@@ -665,7 +667,9 @@ describe('isStorePackageFolder', () => {
 
   const store = () => join(root, 'node_modules', '.pnpm')
 
-  /** Makes a folder, with a `package.json` when `manifest` is true. */
+  /**
+   * Makes a folder, with a `package.json` when `manifest` is true.
+   */
   const made = (folder: string, manifest = true): string => {
     mkdirSync(folder, { recursive: true })
     if (manifest) {

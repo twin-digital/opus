@@ -7,18 +7,28 @@ declare function clearInterval(handle: unknown): void
 declare const performance: { now(): number }
 
 export interface ClockTimer {
-  /** Calls `callback` at the interval. Returns a function that stops the calls. */
+  /**
+   * Calls `callback` at the interval. Returns a function that stops the calls.
+   */
   start(callback: () => void, intervalMs: number): () => void
 }
 
 export interface ClockOptions {
-  /** The length of one tick in milliseconds. Default 50. */
+  /**
+   * The length of one tick in milliseconds. Default 50.
+   */
   stepMs?: number
-  /** An integer. Default 5. */
+  /**
+   * An integer. Default 5.
+   */
   maxTicksPerCall?: number
-  /** Default: `setInterval`. */
+  /**
+   * Default: `setInterval`.
+   */
   timer?: ClockTimer
-  /** Real time in milliseconds. Default: `performance.now()`, a monotonic clock. */
+  /**
+   * Real time in milliseconds. Default: `performance.now()`, a monotonic clock.
+   */
   now?: () => number
 }
 

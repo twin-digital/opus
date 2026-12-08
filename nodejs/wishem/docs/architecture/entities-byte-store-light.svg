@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 880 230" width="880" height="230" role="img" aria-labelledby="title desc">
 <title id="title">Entity diagram: the hidden byte store</title>
-<desc id="desc">The hidden byte store has one entity. Bytes has the primary key hash, and the store keeps one file blobs/&lt;hash&gt; for each record. A bytes value and the image of an item of an image-list value each name one Bytes record by its hash. The byte index is part of the joined state, and no file of the store holds it.</desc>
+<desc id="desc">The hidden byte store has one entity. Bytes has the primary key hash, and the store keeps one file blobs/&lt;hash&gt; for each record. A bytes value and the image of an item of an image-list value each name one Bytes record by its hash. A start needs no file of the store for a hash that an asset file or a byte file holds. The byte index is part of the joined state, and no file of the store holds it.</desc>
 <defs><filter id="shadow" x="-10%" y="-10%" width="120%" height="130%"><feDropShadow dx="0" dy="1" stdDeviation="2" flood-color="#17172a" flood-opacity="0.12"/></filter></defs>
 <rect width="880" height="230" fill="#f7f7fa"/>
 <text x="24" y="36" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif" font-weight="600" font-size="18" fill="#1c1c2e" text-anchor="start">Entity diagram: the hidden byte store</text>

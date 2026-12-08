@@ -267,7 +267,7 @@ describe('the topic pixellab through the tool server', { timeout: 30_000 }, () =
       const missing = await connection.client.callTool({ name: 'guide', arguments: { topic: 'physics' } })
       expect(missing.isError).toBe(true)
       expect(JSON.stringify(missing.content)).toContain(
-        'No guide topic has the name \\"physics\\". The topics are: assets, model-contract, packages, pixellab, renderers, script-api, sidecars, view-api, workbench-and-product.',
+        'No guide topic has the name \\"physics\\". The topics are: assets, model-contract, packages, pixellab, renderers, script-api, sidecars, tasks, view-api, workbench-and-product.',
       )
     } finally {
       await connection.close()

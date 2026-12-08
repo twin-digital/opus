@@ -24,7 +24,9 @@ const STAGE_MIN = 240
 interface GameShape {
   height: number
   width: number
-  /** With true, the game takes the focus and handles keys. */
+  /**
+   * With true, the game takes the focus and handles keys.
+   */
   focusable: boolean
 }
 
@@ -82,7 +84,9 @@ const boxOf = async (locator: Locator) => {
   return box
 }
 
-/** Writes the view of the game, opens the page, and runs the product when it does not run. */
+/**
+ * Writes the view of the game, opens the page, and runs the product when it does not run.
+ */
 const openWith = async (page: Page, shape: GameShape) => {
   await writeFile(join(await folderOfViews(), 'Count.tsx'), viewOf(shape))
   await page.goto('/')
@@ -95,7 +99,9 @@ const openWith = async (page: Page, shape: GameShape) => {
   return game
 }
 
-/** Runs the body, and restores the original view of `Count`. */
+/**
+ * Runs the body, and restores the original view of `Count`.
+ */
 const withView = async (body: () => Promise<void>) => {
   const path = join(await folderOfViews(), 'Count.tsx')
   const original = await readFile(path, 'utf8')

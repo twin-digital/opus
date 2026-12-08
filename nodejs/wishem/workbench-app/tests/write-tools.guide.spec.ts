@@ -25,7 +25,9 @@ const control = (page: Page, name: string) =>
 const status = (page: Page) =>
   page.getByRole('complementary', { name: 'Run' }).getByRole('status', { name: 'Run state' })
 
-/** Presses Run, and then Pause. */
+/**
+ * Presses Run, and then Pause.
+ */
 const runAndPause = async (page: Page) => {
   await control(page, 'Run').click({ timeout: WAIT_MS })
   await expect(status(page)).toHaveText('Running', { timeout: WAIT_MS })
@@ -33,7 +35,9 @@ const runAndPause = async (page: Page) => {
   await expect(status(page)).toHaveText('Paused', { timeout: WAIT_MS })
 }
 
-/** A link to the workbench with an input port. */
+/**
+ * A link to the workbench with an input port.
+ */
 const openWorkbench = async () => {
   const socket = new WebSocket(LINK)
   const opening = webSocketChannel(socket).then((channel) => openLink(channel, [{ id: 'guide', kind: 'input' }]))

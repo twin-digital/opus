@@ -41,7 +41,9 @@ const SENTENCES = {
   run: 'The workbench keeps the packages that node_modules holds.',
 }
 
-/** The file `bin/pnpm.mjs` of the pinned package `pnpm`, and its version. Throws when the package is missing. */
+/**
+ * The file `bin/pnpm.mjs` of the pinned package `pnpm`, and its version. Throws when the package is missing.
+ */
 export const pnpmBin = (): { file: string; version: string } => {
   let manifest: string | undefined
   try {
@@ -57,28 +59,44 @@ export const pnpmBin = (): { file: string; version: string } => {
 }
 
 export interface InstallOptions {
-  /** The root of the project. */
+  /**
+   * The root of the project.
+   */
   root: string
-  /** Gets each line that the install prints, without a line break. */
+  /**
+   * Gets each line that the install prints, without a line break.
+   */
   log: (line: string) => void
-  /** Stops the install. */
+  /**
+   * Stops the install.
+   */
   signal?: AbortSignal
-  /** The time in milliseconds after which the install stops. The default is 300000. */
+  /**
+   * The time in milliseconds after which the install stops. The default is 300000.
+   */
   limitMs?: number
-  /** Adds `--force` after `install`. */
+  /**
+   * Adds `--force` after `install`.
+   */
   force?: boolean
-  /** `start` (the default) or `run` (while the workbench runs): the phase gives the last sentence of each warning. */
+  /**
+   * `start` (the default) or `run` (while the workbench runs): the phase gives the last sentence of each warning.
+   */
   phase?: 'start' | 'run'
 }
 
-/** The result of an install. Each result that is not ok holds `lines`: the last 20 lines of pnpm that are not empty. */
+/**
+ * The result of an install. Each result that is not ok holds `lines`: the last 20 lines of pnpm that are not empty.
+ */
 export type InstallResult =
   | { ok: true }
   | { ok: false; reason: 'exit'; code: number | null; lines: string[] }
   | { ok: false; reason: 'limit' | 'signal'; lines: string[] }
   | { ok: false; reason: 'spawn'; message: string; lines: string[] }
 
-/** The message of a result that is not ok. `limitMs` is the limit of the install (default 300000). */
+/**
+ * The message of a result that is not ok. `limitMs` is the limit of the install (default 300000).
+ */
 export const installMessage = (result: Extract<InstallResult, { ok: false }>, limitMs = DEFAULT_LIMIT_MS): string => {
   switch (result.reason) {
     case 'exit':

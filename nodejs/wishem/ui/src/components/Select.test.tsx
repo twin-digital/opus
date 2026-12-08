@@ -21,7 +21,9 @@ describe('Select', () => {
   const menu = () => document.querySelector<HTMLElement>('[role="listbox"]')
   const optionNames = () => Array.from(document.querySelectorAll('[role="option"]')).map((o) => o.textContent)
 
-  /** Presses a pointer on an element as a person does. */
+  /**
+   * Presses a pointer on an element as a person does.
+   */
   const press = (element: Element) => {
     act(() => {
       for (const type of ['pointerdown', 'mousedown', 'pointerup', 'mouseup', 'click']) {

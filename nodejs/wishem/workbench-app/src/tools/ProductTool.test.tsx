@@ -915,7 +915,9 @@ describe('ProductTool', () => {
       type: 'bytes' as const,
       accept: ['image/*'],
     })
-    /** The product: `Sprite` has the field `spriteLabel`, and `Icon` has the field `image`. */
+    /**
+     * The product: `Sprite` has the field `spriteLabel`, and `Icon` has the field `image`.
+     */
     const productWith = (spriteLabel: string, withAsset = true): Model => ({
       ...productModel,
       assets:
@@ -1268,7 +1270,9 @@ describe('ProductTool', () => {
       const REFUSED = `The script Generator cannot write through the reference "target" of the component ${GENERATOR_COMPONENT}: no component has the ID ${C1}.`
       const NO_TARGET = `The reference is not valid: no component has the ID ${C1}. Select a different component.`
 
-      /** An input port that refuses `store/set-field` while the product has no asset, as the hub does for a handler that writes through `target`. */
+      /**
+       * An input port that refuses `store/set-field` while the product has no asset, as the hub does for a handler that writes through `target`.
+       */
       const refusing = (hub: Hub, input: Port): InputPort => ({
         submit: (change) =>
           change.type === 'store/set-field' && (hub.read().product as Model).assets.length === 0 ?

@@ -12,7 +12,9 @@ const delay = (ms: number): Promise<void> =>
     setTimeout(resolve, ms)
   })
 
-/** A queue whose `next` resolves with the next pushed value, in order. */
+/**
+ * A queue whose `next` resolves with the next pushed value, in order.
+ */
 const createQueue = <T>() => {
   const values: T[] = []
   const waiters: ((value: T) => void)[] = []

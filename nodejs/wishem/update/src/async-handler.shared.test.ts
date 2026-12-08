@@ -53,7 +53,9 @@ afterEach(() => {
   process.off('uncaughtException', onUncaught)
 })
 
-/** Each entry builds the module of a script, so each run gets its own shared values. */
+/**
+ * Each entry builds the module of a script, so each run gets its own shared values.
+ */
 const modules: [string, () => () => unknown][] = [
   [
     'a shared thenable of a class',
@@ -246,7 +248,9 @@ describe('a handler that returns a shared value', () => {
 })
 
 describe('a handler that returns a value with code of the script', () => {
-  /** Runs the call of the handler in `around`, so a replaced built-in stays in place only for that synchronous call. */
+  /**
+   * Runs the call of the handler in `around`, so a replaced built-in stays in place only for that synchronous call.
+   */
   type Around = <T>(call: () => T) => T
   const run = async (make: () => unknown, around: Around = (call) => call()) => {
     const hub = open(make)

@@ -36,17 +36,23 @@ export type PortReader = Pick<Port, 'read' | 'subscribe'> & { bytesUrl?: (hash: 
 export interface RendererProps {
   port: PortReader
   views: ViewTable
-  /** With no value, each input of a view has the outcome `not-permitted`. */
+  /**
+   * With no value, each input of a view has the outcome `not-permitted`.
+   */
   input?: InputPort
 }
 
 interface ViewHostProps {
   view: ComponentType<ViewProps>
-  /** The ID of the component that the view draws. */
+  /**
+   * The ID of the component that the view draws.
+   */
   component: Id
   definition: ComponentTypeDefinition
   propMap: PropMap
-  /** The props of the fields. */
+  /**
+   * The props of the fields.
+   */
   fields: Readonly<Record<string, FieldValue | ReactNode>>
   input: InputPort | undefined
   assets: readonly Asset[]
@@ -123,7 +129,9 @@ export const Renderer = ({ port, views, input }: RendererProps) => {
 
   const definitions = new Map(model.definitions.map((definition) => [definition.id, definition]))
 
-  /** One wrapper for each enabled component of the entity that has a view, in order. `path` holds the holders above it. */
+  /**
+   * One wrapper for each enabled component of the entity that has a view, in order. `path` holds the holders above it.
+   */
   const draw = (entity: Entity, path: readonly Id[]): ReactNode[] => {
     const here = [...path, entity.id]
     return enabledComponents(entity).flatMap((component) => {

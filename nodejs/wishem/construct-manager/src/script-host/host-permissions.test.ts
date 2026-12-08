@@ -200,7 +200,9 @@ export default {
 }
 `
 
-  /** The flags of the command line of a process. */
+  /**
+   * The flags of the command line of a process.
+   */
   const flagsOf = (pid: number): string[] =>
     readFileSync(`/proc/${String(pid)}/cmdline`, 'utf8')
       .split('\0')

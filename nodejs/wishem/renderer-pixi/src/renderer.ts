@@ -19,7 +19,9 @@ import { describeWarning, viewWarnings } from './view-warnings.js'
 
 interface Drawn extends DrawnComponent {
   display: Container
-  /** True after a failed update hid the object. */
+  /**
+   * True after a failed update hid the object.
+   */
   failed: boolean
   /**
    * The hashes that the last update asked for, or the asks of the last good update and of the last update.
@@ -70,7 +72,9 @@ const stopTask = async (input: RendererOptions['input'], component: Id): Promise
   }
 }
 
-/** Draws at once from `port.read()`, then after each event of the port. */
+/**
+ * Draws at once from `port.read()`, then after each event of the port.
+ */
 export const startRenderer = (options: RendererOptions): PixiRenderer =>
   startRendererWith(options, { load: createImageLoader() })
 
@@ -95,7 +99,9 @@ export const startRendererWith = (options: RendererOptions, internals: RendererI
   let stopped = false
   let lastWarnings = ''
 
-  /** Writes the lines only when they differ from the last lines. */
+  /**
+   * Writes the lines only when they differ from the last lines.
+   */
   const warn = (definitions: readonly ComponentTypeDefinition[] | undefined): void => {
     const lines = definitions ? viewWarnings(views, definitions).map(describeWarning) : []
     const text = lines.join('\n')
@@ -107,7 +113,9 @@ export const startRendererWith = (options: RendererOptions, internals: RendererI
     }
   }
 
-  /** Returns no value when the view throws. */
+  /**
+   * Returns no value when the view throws.
+   */
   const attempt = <T>(run: () => T): { value: T } | undefined => {
     try {
       return { value: run() }

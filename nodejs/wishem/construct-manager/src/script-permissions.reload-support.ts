@@ -11,7 +11,9 @@ import type { LaunchedConstruct } from './node.js'
 
 const MODEL_FOLDER = fileURLToPath(new URL('../../sample-product/model', import.meta.url))
 
-/** The limit of the wait for a start or for a reload: at least 3 times the expected time of less than 5 seconds. */
+/**
+ * The limit of the wait for a start or for a reload: at least 3 times the expected time of less than 5 seconds.
+ */
 const WAIT_MS = 15000
 
 export type State = Readonly<Record<string, unknown>>
@@ -33,7 +35,9 @@ const alive = (pid: number): boolean => {
   }
 }
 
-/** The text of a script with the members `handlers` of the default export. `head` holds the imports. */
+/**
+ * The text of a script with the members `handlers` of the default export. `head` holds the imports.
+ */
 export const script = (handlers: string, head = '') => `${head}\nexport default { ${handlers} }\n`
 
 /**
@@ -88,7 +92,9 @@ export const useReloadFixture = () => {
     }
   }
 
-  /** Writes `file` in the scripts folder in one step: a temporary file outside the folder, and a rename. */
+  /**
+   * Writes `file` in the scripts folder in one step: a temporary file outside the folder, and a rename.
+   */
   const write = async (file: string, content: string) => {
     counter += 1
     const temporary = join(await makeFolder(), `${file}.${String(counter)}.tmp`)
@@ -96,7 +102,9 @@ export const useReloadFixture = () => {
     await rename(temporary, join(scripts, file))
   }
 
-  /** Starts a process with the script `Probe` (the text `code`). Gives the process. */
+  /**
+   * Starts a process with the script `Probe` (the text `code`). Gives the process.
+   */
   const start = async (code: string) => {
     scripts = join(await makeFolder(), 'scripts')
     await mkdir(scripts)
@@ -120,7 +128,9 @@ export const useReloadFixture = () => {
     return construct
   }
 
-  /** Waits until the process applies the version `version` (`update/reload`, with a fault or not). Gives the state. */
+  /**
+   * Waits until the process applies the version `version` (`update/reload`, with a fault or not). Gives the state.
+   */
   const reloaded = async (construct: LaunchedConstruct, version: number): Promise<State> => {
     const deadline = Date.now() + WAIT_MS
     for (;;) {

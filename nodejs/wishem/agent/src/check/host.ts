@@ -7,7 +7,9 @@ import ts from 'typescript'
 import type { CodeKind } from './problems.js'
 import { isAbsoluteSpecifier, isRelativeSpecifier, resolveRelative, type Answer } from './resolve.js'
 
-/** The file system that the check reads for the lib folder and the packages. */
+/**
+ * The file system that the check reads for the lib folder and the packages.
+ */
 export interface HostFs {
   readFile(path: string): string | undefined
   fileExists(path: string): boolean
@@ -57,7 +59,9 @@ export const nodeFs: HostFs = {
   },
 }
 
-/** The permitted packages of each kind. */
+/**
+ * The permitted packages of each kind.
+ */
 export const PERMITTED_PACKAGES: Record<CodeKind, readonly string[]> = {
   script: ['@thrashplay/wishem-scripts'],
   view: ['react', 'react/jsx-runtime', 'react-dom', '@thrashplay/wishem-renderer-react'],
@@ -131,14 +135,22 @@ export interface HostInput {
   kind: CodeKind
   root: string
   folder: string
-  /** The files in memory, by absolute path: the code, the generated file, the probe, the ambient files. */
+  /**
+   * The files in memory, by absolute path: the code, the generated file, the probe, the ambient files.
+   */
   memory: ReadonlyMap<string, string>
-  /** The answers of the parent, by the path below `root` with `/`. */
+  /**
+   * The answers of the parent, by the path below `root` with `/`.
+   */
   answers: ReadonlyMap<string, string | true | null>
   session: HostSession
-  /** The packages of the side of a script in a project. */
+  /**
+   * The packages of the side of a script in a project.
+   */
   packages?: ScriptPackages
-  /** Package name → real package folder that a view imports. */
+  /**
+   * Package name → real package folder that a view imports.
+   */
   viewPackages?: Readonly<Record<string, string>>
 }
 
@@ -161,7 +173,9 @@ const extensionOf = (path: string): ts.Extension =>
 
 const NO_CHECK = /^\/\/\/?\s*@ts-nocheck\s*$/
 
-/** The range of the `@ts-nocheck` line comment in the header of a text, matched as TypeScript matches it. */
+/**
+ * The range of the `@ts-nocheck` line comment in the header of a text, matched as TypeScript matches it.
+ */
 export const findNoCheck = (text: string): { pos: number; end: number } | undefined =>
   (ts.getLeadingCommentRanges(text, 0) ?? []).find((range) => NO_CHECK.test(text.slice(range.pos, range.end)))
 
@@ -201,7 +215,9 @@ export interface CheckHost extends ts.CompilerHost {
   readonly resolveOne: (name: string, containingFile: string) => ts.ResolvedModuleFull | undefined
 }
 
-/** The host of one check: the files in memory, the answers, the lib folder, and the folders of reached packages. */
+/**
+ * The host of one check: the files in memory, the answers, the lib folder, and the folders of reached packages.
+ */
 export const createCheckHost = (input: HostInput): CheckHost => {
   const { kind, root, folder, memory, answers, session, packages, viewPackages } = input
   const options = compilerOptions(kind)
@@ -277,7 +293,9 @@ export const createCheckHost = (input: HostInput): CheckHost => {
   const packageOf = (path: string): string | undefined =>
     [...session.packageFolders].find((packageFolder) => isUnder(path, packageFolder))
 
-  /** The real folders of the own package `name`: its folder and its `@types` folder in `<side>/node_modules`. */
+  /**
+   * The real folders of the own package `name`: its folder and its `@types` folder in `<side>/node_modules`.
+   */
   const ownFolders = (name: string): string[] => {
     if (packages === undefined) {
       return []
@@ -308,11 +326,15 @@ export const createCheckHost = (input: HostInput): CheckHost => {
     return resolved
   }
 
-  /** The path of a resolution before TypeScript follows a link (`originalPath` is not in the public types). */
+  /**
+   * The path of a resolution before TypeScript follows a link (`originalPath` is not in the public types).
+   */
   const linkedPath = (resolved: ts.ResolvedModuleFull): string =>
     (resolved as { originalPath?: string }).originalPath ?? resolved.resolvedFileName
 
-  /** A package in the virtual store imports only packages that its own slot links, below the project. */
+  /**
+   * A package in the virtual store imports only packages that its own slot links, below the project.
+   */
   const withinSlot = (containingFile: string, resolved: ts.ResolvedModuleFull): boolean => {
     if (packages === undefined) {
       return true
@@ -457,7 +479,10 @@ export const createCheckHost = (input: HostInput): CheckHost => {
 
 const isCodeLike = (path: string): boolean => /\.(?:ts|tsx|mts|js|mjs|jsx)$/.test(path)
 
-/** The ambient file of a script: `console` and no other global. */
+/**
+ * The ambient file of a script: `console` and the web globals of a task. Each declared global and member exists in a
+ * task process on Node.js 24 and 26. No other global of Node.js or of a browser is declared.
+ */
 export const AMBIENT_SCRIPT = `declare const console: {
   log(...data: unknown[]): void
   info(...data: unknown[]): void
@@ -465,4 +490,82 @@ export const AMBIENT_SCRIPT = `declare const console: {
   error(...data: unknown[]): void
   debug(...data: unknown[]): void
 }
+interface Headers {
+  get(name: string): string | null
+  has(name: string): boolean
+  set(name: string, value: string): void
+  append(name: string, value: string): void
+  forEach(callback: (value: string, name: string) => void): void
+}
+declare var Headers: { prototype: Headers; new (init?: Record<string, string> | [string, string][]): Headers }
+interface AbortSignal {
+  readonly aborted: boolean
+  readonly reason: unknown
+  throwIfAborted(): void
+}
+declare var AbortSignal: {
+  prototype: AbortSignal
+  timeout(ms: number): AbortSignal
+  any(signals: AbortSignal[]): AbortSignal
+}
+interface AbortController {
+  readonly signal: AbortSignal
+  abort(reason?: unknown): void
+}
+declare var AbortController: { prototype: AbortController; new (): AbortController }
+interface Response {
+  readonly ok: boolean
+  readonly status: number
+  readonly statusText: string
+  readonly headers: Headers
+  readonly url: string
+  arrayBuffer(): Promise<ArrayBuffer>
+  json(): Promise<unknown>
+  text(): Promise<string>
+}
+declare var Response: { prototype: Response }
+interface RequestInit {
+  method?: string
+  headers?: Headers | Record<string, string> | [string, string][]
+  body?: string | Uint8Array | URLSearchParams
+  signal?: AbortSignal | null
+}
+declare function fetch(input: string | URL, init?: RequestInit): Promise<Response>
+interface URL {
+  href: string
+  readonly origin: string
+  protocol: string
+  host: string
+  hostname: string
+  port: string
+  pathname: string
+  search: string
+  hash: string
+  readonly searchParams: URLSearchParams
+  toString(): string
+}
+declare var URL: { prototype: URL; new (url: string | URL, base?: string | URL): URL }
+interface URLSearchParams {
+  get(name: string): string | null
+  getAll(name: string): string[]
+  has(name: string): boolean
+  set(name: string, value: string): void
+  append(name: string, value: string): void
+  delete(name: string): void
+  toString(): string
+}
+declare var URLSearchParams: {
+  prototype: URLSearchParams
+  new (init?: string | Record<string, string> | [string, string][] | URLSearchParams): URLSearchParams
+}
+interface TextEncoder {
+  encode(input?: string): Uint8Array
+}
+declare var TextEncoder: { prototype: TextEncoder; new (): TextEncoder }
+interface TextDecoder {
+  decode(input?: Uint8Array | ArrayBuffer): string
+}
+declare var TextDecoder: { prototype: TextDecoder; new (): TextDecoder }
+declare function atob(data: string): string
+declare function btoa(data: string): string
 `

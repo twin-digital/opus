@@ -26,7 +26,9 @@ const RUN_MS = 40_000
 // A step that is longer than the delay of the link, so that no event holds two ticks.
 const RUN_STEP_MS = 200
 
-/** The Node.js binaries of the runs: `WISHEM_TEST_NODES` (separated by `path.delimiter`), else this one. */
+/**
+ * The Node.js binaries of the runs: `WISHEM_TEST_NODES` (separated by `path.delimiter`), else this one.
+ */
 const NODES = (process.env.WISHEM_TEST_NODES ?? '').split(delimiter).filter((node) => node !== '')
 if (NODES.length === 0) {
   NODES.push(process.execPath)
@@ -43,7 +45,9 @@ const STEP_NOISE: LayoutPackage = {
 }
 const UNUSED: LayoutPackage = { name: 'unused', side: 'product', code: "export const unusedMarker = 'unused-code'\n" }
 
-/** The script `Count` that adds `step()` of `noise` to the count at each tick. */
+/**
+ * The script `Count` that adds `step()` of `noise` to the count at each tick.
+ */
 const COUNT_CODE = `import { step } from 'noise'
 
 export default {
@@ -62,7 +66,9 @@ const names = async (folder: string) =>
     .map((entry) => join(entry.parentPath, entry.name).slice(folder.length + 1))
     .sort()
 
-/** Runs `node run.mjs --port 0` with `node` in `folder`, and calls `inspect` with the link and the process. */
+/**
+ * Runs `node run.mjs --port 0` with `node` in `folder`, and calls `inspect` with the link and the process.
+ */
 const running = async (
   node: string,
   folder: string,
@@ -162,7 +168,9 @@ describe('buildProduct with product packages', () => {
   let root: string
   const lines: string[] = []
 
-  /** Makes the project `<root>/<name>` by hand and gives its scripts folder. */
+  /**
+   * Makes the project `<root>/<name>` by hand and gives its scripts folder.
+   */
   const project = async (name: string, packages: readonly LayoutPackage[], code = COUNT_CODE) => {
     const folder = join(root, name)
     await mkdir(folder)
@@ -269,7 +277,9 @@ describe('buildProduct with product packages', () => {
       "import { leak } from 'leak'\nexport default { 'time/advance': () => { void leak(); return undefined } }\n"
     const VIEW_JSON = JSON.stringify({ kind: 'react', componentType: 'ct_a', props: {} })
 
-    /** Writes a views folder with the view `A` whose code is `code`, and gives its path. */
+    /**
+     * Writes a views folder with the view `A` whose code is `code`, and gives its path.
+     */
     const viewsFolder = async (folder: string, code: string) => {
       const views = join(folder, 'product', 'views', 'react')
       await mkdir(views, { recursive: true })
@@ -278,7 +288,9 @@ describe('buildProduct with product packages', () => {
       return views
     }
 
-    /** A folder outside every project, with a JavaScript file and a text file. */
+    /**
+     * A folder outside every project, with a JavaScript file and a text file.
+     */
     const outsideFolder = async () => {
       const outside = await realpath(await mkdtemp(join(root, 'outside-')))
       await writeFile(join(outside, 'lib.js'), `export const outsideValue = '${LEAKED}'\n`)

@@ -15,7 +15,9 @@ import type { TaskEntry, TasksPart, UpdatePart } from './part.js'
 import { createTasks } from './tasks.js'
 import { UPDATE_ID, createUpdateSubsystem, createWritesStore } from './update.js'
 
-/** `LoadedScript.handlers` has no type for a task, so a test casts it. */
+/**
+ * `LoadedScript.handlers` has no type for a task, so a test casts it.
+ */
 const asTask = (...args: Parameters<typeof task>) => task(...args) as unknown as Handler<Record<string, PropValue>>
 
 const STAGE = 'ct_11111111-1111-4111-8111-111111111111'
@@ -116,7 +118,9 @@ const through = (value: Record<string, unknown>, own: Record<string, unknown> = 
 const cycleText = (ids: readonly string[]) =>
   `The write through the reference "next" enters a cycle: ${ids.join(' -> ')}.`
 
-/** A cycle of two: `next` of A is B, `next` of B is A, and the result of A wrote into B. */
+/**
+ * A cycle of two: `next` of A is B, `next` of B is A, and the result of A wrote into B.
+ */
 const cycleOfTwo = async () => {
   const o = open()
   await o.link(B, A)

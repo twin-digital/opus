@@ -14,9 +14,13 @@ export const REPO = join(PACKAGE, '..', '..', '..')
 
 export interface Proc {
   readonly child: ChildProcess
-  /** The lines of stdout and stderr, in the order of arrival. */
+  /**
+   * The lines of stdout and stderr, in the order of arrival.
+   */
   readonly lines: string[]
-  /** Resolves with the exit code (null after a kill by a signal). */
+  /**
+   * Resolves with the exit code (null after a kill by a signal).
+   */
   readonly exit: Promise<number | null>
   kill(signal?: NodeJS.Signals): void
 }
@@ -33,7 +37,9 @@ const killGroup = (pid: number, signal: NodeJS.Signals) => {
   }
 }
 
-/** Kills the process group `group` when this process ends, also after a SIGKILL. */
+/**
+ * Kills the process group `group` when this process ends, also after a SIGKILL.
+ */
 const reapWhenParentDies = (group: number) => {
   const script =
     'while kill -0 "$1" 2>/dev/null && kill -0 -- "-$2" 2>/dev/null; do sleep 1; done; kill -KILL -- "-$2" 2>/dev/null'
@@ -55,7 +61,9 @@ for (const signal of Object.keys(SIGNAL_CODES) as (keyof typeof SIGNAL_CODES)[])
   })
 }
 
-/** Starts a program in its own process group. `cleanup` kills each group that is left. `inheritEnv: false` gives the program only `env`. */
+/**
+ * Starts a program in its own process group. `cleanup` kills each group that is left. `inheritEnv: false` gives the program only `env`.
+ */
 export const start = (
   command: string,
   args: string[],
@@ -124,7 +132,9 @@ export const launcherEnv = (): Record<string, string> => {
   }
 }
 
-/** Kills each process group that a test started. Keeps the folders. */
+/**
+ * Kills each process group that a test started. Keeps the folders.
+ */
 export const killStarted = () => {
   for (const pid of groups) {
     killGroup(pid, 'SIGKILL')
@@ -132,7 +142,9 @@ export const killStarted = () => {
   groups.clear()
 }
 
-/** Kills each process group of the test, closes each hold point, and removes each folder that `tempFolder` made. */
+/**
+ * Kills each process group of the test, closes each hold point, and removes each folder that `tempFolder` made.
+ */
 export const cleanup = async () => {
   killStarted()
   for (const server of servers.splice(0)) {
@@ -143,7 +155,9 @@ export const cleanup = async () => {
   }
 }
 
-/** A new folder in the temporary folder of the system, outside the repository. */
+/**
+ * A new folder in the temporary folder of the system, outside the repository.
+ */
 export const tempFolder = async (): Promise<string> => {
   const folder = await mkdtemp(join(tmpdir(), 'wishem-archive-guide-'))
   folders.push(folder)
@@ -200,21 +214,35 @@ export const holdPoint = async (
 }
 
 export interface InstallHold {
-  /** The variables for the workbench process. */
+  /**
+   * The variables for the workbench process.
+   */
   env: Record<string, string>
-  /** Makes the next `install` hold. */
+  /**
+   * Makes the next `install` hold.
+   */
   arm(): Promise<void>
-  /** Makes the next `view` hold. */
+  /**
+   * Makes the next `view` hold.
+   */
   armView(): Promise<void>
-  /** Resolves with the process ID of the held `view`. */
+  /**
+   * Resolves with the process ID of the held `view`.
+   */
   heldView: Promise<number>
-  /** Resolves with the process ID of the held pnpm. */
+  /**
+   * Resolves with the process ID of the held pnpm.
+   */
   held: Promise<number>
-  /** Lets the held pnpm go on. */
+  /**
+   * Lets the held pnpm go on.
+   */
   release(pid: number): void
 }
 
-/** A hold point for one install that starts after `arm`, and one view after `armView`. Each other pnpm command runs the real pnpm. */
+/**
+ * A hold point for one install that starts after `arm`, and one view after `armView`. Each other pnpm command runs the real pnpm.
+ */
 export const holdInstallPoint = async (): Promise<InstallHold> => {
   const point = await holdPoint('hold-install-pnpm.mjs')
   const folder = await tempFolder()
@@ -234,7 +262,9 @@ export const holdInstallPoint = async (): Promise<InstallHold> => {
 
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))
 
-/** The text of a file, or `undefined` while the path has no file. Each write of the workbench leaves no file there for a moment. */
+/**
+ * The text of a file, or `undefined` while the path has no file. Each write of the workbench leaves no file there for a moment.
+ */
 export const textWhenThere = (file: string): string | undefined => {
   try {
     return readFileSync(file, 'utf8')
@@ -246,7 +276,9 @@ export const textWhenThere = (file: string): string | undefined => {
   }
 }
 
-/** Polls until `find` gives a value. Each wait has its own limit. */
+/**
+ * Polls until `find` gives a value. Each wait has its own limit.
+ */
 export const waitFor = async <T>(what: string, find: () => T | undefined, ms: number): Promise<T> => {
   const deadline = Date.now() + ms
   for (;;) {
@@ -261,7 +293,9 @@ export const waitFor = async <T>(what: string, find: () => T | undefined, ms: nu
   }
 }
 
-/** Polls until the async `find` gives a value. Each wait has its own limit. */
+/**
+ * Polls until the async `find` gives a value. Each wait has its own limit.
+ */
 export const waitForAsync = async <T>(what: string, find: () => Promise<T | undefined>, ms: number): Promise<T> => {
   const deadline = Date.now() + ms
   for (;;) {
@@ -276,7 +310,9 @@ export const waitForAsync = async <T>(what: string, find: () => Promise<T | unde
   }
 }
 
-/** Rejects when the promise does not settle in `ms`. */
+/**
+ * Rejects when the promise does not settle in `ms`.
+ */
 export const within = <T>(what: string, promise: Promise<T>, ms: number): Promise<T> =>
   new Promise<T>((resolve, reject) => {
     const timer = setTimeout(() => {
@@ -325,13 +361,32 @@ export const run = async (
 }
 
 export interface Installed {
-  /** The folder of the installed workbench. */
+  /**
+   * The folder of the installed workbench.
+   */
   root: string
-  /** The path of the `wishem` command. */
+  /**
+   * The path of the `wishem` command.
+   */
   wishem: string
-  /** A new folder for the projects of the test. */
+  /**
+   * A new folder for the projects of the test.
+   */
   work: string
 }
+
+/**
+ * The limit of one run of the archive writer: 3 times the estimate of the longest write on CI (86 s).
+ * A write usually takes 2 s to 16 s on CI. The pull and the build of Docker images by other
+ * `test:ui` tasks make the runner disk busy, and a write then waits for the disk.
+ */
+export const WRITE_MS = 270_000
+
+/**
+ * The limit of one run of `scripts/release-assets.ts` that reaches the writer: one write, plus 45 s for
+ * the rest of the script (up to 13.2 s on CI).
+ */
+export const RELEASE_ASSETS_MS = WRITE_MS + 45_000
 
 /**
  * Runs `scripts/write-archive.ts` with `args`. The test shows the time of the writer as a diagnostic line,
@@ -341,26 +396,23 @@ export const writeArchive = async (
   t: Pick<TestContext, 'diagnostic'>,
   what: string,
   args: string[],
-  ms: number,
 ): Promise<Finished> => {
   const started = Date.now()
   try {
-    return await run(what, process.execPath, [join(PACKAGE, 'scripts', 'write-archive.ts'), ...args], ms)
+    return await run(what, process.execPath, [join(PACKAGE, 'scripts', 'write-archive.ts'), ...args], WRITE_MS)
   } finally {
-    t.diagnostic(`${what}: ${String(Date.now() - started)} ms (limit ${String(ms)} ms)`)
+    t.diagnostic(`${what}: ${String(Date.now() - started)} ms (limit ${String(WRITE_MS)} ms)`)
   }
 }
 
-/** Writes the archive and installs it with npm in a new prefix, outside the repository. */
-export const installWorkbench = async (
-  t: Pick<TestContext, 'diagnostic'>,
-  writeMs: number,
-  installMs: number,
-): Promise<Installed> => {
+/**
+ * Writes the archive and installs it with npm in a new prefix, outside the repository.
+ */
+export const installWorkbench = async (t: Pick<TestContext, 'diagnostic'>, installMs: number): Promise<Installed> => {
   const out = await tempFolder()
   const prefix = await tempFolder()
   const work = await tempFolder()
-  const written = await writeArchive(t, 'the writer', ['--version', '0.1.0-test', '--out', out], writeMs)
+  const written = await writeArchive(t, 'the writer', ['--version', '0.1.0-test', '--out', out])
   if (written.code !== 0) {
     throw new Error(`The writer failed:\n${written.lines.join('\n')}`)
   }

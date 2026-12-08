@@ -1108,7 +1108,30 @@ test('a failed group with no matching ERROR line fails for each package of the g
   cleanup(world)
 })
 
-const NOT_READS = []
+// These tests name the folder and read no file of it.
+const NOT_READS = [
+  'nodejs/wishem/construct-manager/src/script-process.test.ts reads nodejs/wishem/workbench/scripts',
+  'nodejs/wishem/scripts/src/packages.test.ts reads nodejs/wishem/workbench/scripts',
+]
+
+/** Returns the quoted texts that name a path of the repository: a `..` path, or an argument of `wishemPath`. */
+const repoPaths = (text) =>
+  [...text.matchAll(/(wishemPath\(\s*)?['"`]([^'"`\n]+)['"`]/g)]
+    .filter(([, call, literal]) => /^\.\./.test(literal) || (call !== undefined && /^[\w-]+\//.test(literal)))
+    .filter(([, , literal]) => !/\.[cm]?[jt]sx?$/.test(literal))
+    .map(([, , literal]) => literal)
+
+test('a quoted path is a repository path only with `..` or as the argument of wishemPath', () => {
+  const text = [
+    "set({ 'workbench/package.json': null })",
+    "key.slice('scripts/'.length)",
+    "new URL('../../workbench/scripts', import.meta.url)",
+    "wishemPath('sample-product/scripts')",
+    "wishemPath(\n  'workbench/model/',\n)",
+    "wishemPath('sample-product/scripts/Count.ts')",
+  ].join('\n')
+  assert.deepEqual(repoPaths(text), ['../../workbench/scripts', 'sample-product/scripts', 'workbench/model/'])
+})
 
 test('each read of a test or helper across packages is a dependency or in READERS', () => {
   const repo = join(import.meta.dirname, '../../../..')
@@ -1119,15 +1142,15 @@ test('each read of a test or helper across packages is a dependency or in READER
     (name) => /\.[cm]?[jt]sx?$/.test(name) && /\.test\.|\/tests?\/|support/.test(name),
   )) {
     const [owner] = changedPackages(packages, [file])
+    if (owner === undefined) continue
     const text = readFileSync(join(repo, file), 'utf8')
-    for (const [, literal] of text.matchAll(/['"`]([^'"`\n]+)['"`]/g)) {
-      if (/\.[cm]?[jt]sx?$/.test(literal) || !/^\.\.|^[\w-]+\//.test(literal)) continue
+    for (const literal of repoPaths(text)) {
       const target = join(literal.startsWith('..') ? dirname(file) : 'nodejs/wishem', literal).replace(/\/$/, '')
       const hit = listed.find((name) => name === target || name.startsWith(`${target}/`))
       const [to] = hit === undefined ? [] : changedPackages(packages, [hit])
       if (hit === undefined || to === owner || packages.get(owner).dir.startsWith(`${target}/`)) continue
       const reads = READERS.some(([pattern, names]) => pattern.test(hit) && names.includes(owner))
-      if (!reads && !(to && withDependents(packages, [to]).includes(owner))) missing.push(`${file} reads ${hit}`)
+      if (!reads && !(to && withDependents(packages, [to]).includes(owner))) missing.push(`${file} reads ${target}`)
     }
   }
   assert.deepEqual(

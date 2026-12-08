@@ -1,79 +1,131 @@
 import type { ClearFieldPayload, Id, SetFieldPayload } from '@thrashplay/wishem-core'
 import type { CustomEvent, PropValue, ScriptEvent } from '@thrashplay/wishem-scripts'
 
-/** A fault of a handler. */
+/**
+ * A fault of a handler.
+ */
 export interface ScriptFault {
-  /** The name of the script, for example `Color`. */
+  /**
+   * The name of the script, for example `Color`.
+   */
   readonly script: string
   readonly event: string
   readonly entity: Id
   readonly component: Id
   readonly message: string
-  /** The prop of the reference of a write through a reference that is not valid. */
+  /**
+   * The prop of the reference of a write through a reference that is not valid.
+   */
   readonly reference?: string
-  /** The sequence number of the input of the fault. */
+  /**
+   * The sequence number of the input of the fault.
+   */
   readonly seq: number
 }
 
-/** One store input that a handler made. */
+/**
+ * One store input that a handler made.
+ */
 export type StoreWrite = (
   | { readonly type: 'set-field'; readonly payload: SetFieldPayload }
   | { readonly type: 'clear-field'; readonly payload: ClearFieldPayload }
 ) & {
-  /** The name of the script of the handler that made the write. */
+  /**
+   * The name of the script of the handler that made the write.
+   */
   readonly script: string
-  /** The ID of the store of a write through a reference into a different store. No value: the store of the update subsystem. */
+  /**
+   * The ID of the store of a write through a reference into a different store. No value: the store of the update subsystem.
+   */
   readonly store?: string
 }
 
-/** The state of a held fault. */
+/**
+ * The state of a held fault.
+ */
 export interface MissedEvents {
-  /** The started components that were live for the scripts when the fault came, in the model order. */
+  /**
+   * The started components that were live for the scripts when the fault came, in the model order.
+   */
   readonly live: readonly Id[]
-  /** For each component of `live`, the names of the mapped props that an input changed, in the order of the map. */
+  /**
+   * For each component of `live`, the names of the mapped props that an input changed, in the order of the map.
+   */
   readonly changed: Readonly<Record<Id, readonly string[]>>
-  /** The scripts that changed in a reload that a fault held back, in the order of the names. The clear sends `reload` for them. */
+  /**
+   * The scripts that changed in a reload that a fault held back, in the order of the names. The clear sends `reload` for them.
+   */
   readonly reloaded: readonly string[]
-  /** The scripts that a reload changed while the fault was held, in the order of the names. */
+  /**
+   * The scripts that a reload changed while the fault was held, in the order of the names.
+   */
   readonly corrected: readonly string[]
 }
 
-/** The last failed reload. */
+/**
+ * The last failed reload.
+ */
 export interface ReloadError {
   readonly message: string
-  /** The sequence number of the input `update/reload-failed`. */
+  /**
+   * The sequence number of the input `update/reload-failed`.
+   */
   readonly seq: number
 }
 
-/** The part `update`. */
+/**
+ * The part `update`.
+ */
 export interface UpdatePart {
-  /** `true` after `update/start`. */
+  /**
+   * `true` after `update/start`.
+   */
   readonly begun: boolean
-  /** In the model order. Also the components of a type with no script. */
+  /**
+   * In the model order. Also the components of a type with no script.
+   */
   readonly started: readonly Id[]
   readonly fault: ScriptFault | null
-  /** `null` when no fault is held. */
+  /**
+   * `null` when no fault is held.
+   */
   readonly missed: MissedEvents | null
-  /** The writes of the handlers of the last input. */
+  /**
+   * The writes of the handlers of the last input.
+   */
   readonly writes: readonly StoreWrite[]
-  /** The version of the code of the scripts. It is 1 at the start. */
+  /**
+   * The version of the code of the scripts. It is 1 at the start.
+   */
   readonly version: number
-  /** The digest of the set of `version`. A replay compares it with the library. */
+  /**
+   * The digest of the set of `version`. A replay compares it with the library.
+   */
   readonly digest: string
-  /** `null` when the last load succeeded. */
+  /**
+   * `null` when the last load succeeded.
+   */
   readonly reloadError: ReloadError | null
-  /** The marks of the task handlers of the last input. */
+  /**
+   * The marks of the task handlers of the last input.
+   */
   readonly marks: readonly TaskMark[]
-  /** The outcome of the task result of the last input, or `null`. `error` is `null` when the result applied. */
+  /**
+   * The outcome of the task result of the last input, or `null`. `error` is `null` when the result applied.
+   */
   readonly taskResult: TaskOutcomeRecord | null
 }
 
-/** The outcome that the update subsystem gives to the part `tasks` for a `tasks/result`. */
+/**
+ * The outcome that the update subsystem gives to the part `tasks` for a `tasks/result`.
+ */
 export interface TaskOutcomeRecord {
   readonly seq: number
   readonly component: Id
   readonly error: string | null
-  /** The components of a write that entered a cycle, followed by the target, or `null`. */
+  /**
+   * The components of a write that entered a cycle, followed by the target, or `null`.
+   */
   readonly cycle: readonly Id[] | null
   /** What a successful result was made from. `null` for a result that did not succeed. */
   readonly made: TaskMade | null
@@ -92,21 +144,33 @@ export interface TaskRestorePayload {
   facts: Record<Id, TaskMade>
 }
 
-/** The mark of one task handler: the update subsystem puts it in `marks` and does not call the handler. */
+/**
+ * The mark of one task handler: the update subsystem puts it in `marks` and does not call the handler.
+ */
 export interface TaskMark {
   readonly component: Id
   readonly entity: Id
-  /** The name of the script. */
+  /**
+   * The name of the script.
+   */
   readonly script: string
   readonly event: ScriptEvent | CustomEvent
-  /** A copy of the props of the component. */
+  /**
+   * A copy of the props of the component.
+   */
   readonly props: Readonly<Record<string, PropValue>>
-  /** The version of the scripts and its digest. */
+  /**
+   * The version of the scripts and its digest.
+   */
   readonly version: number
   readonly digest: string
-  /** The seconds that a run can last. */
+  /**
+   * The seconds that a run can last.
+   */
   readonly timeLimit: number
-  /** The sequence number of the input of the mark. */
+  /**
+   * The sequence number of the input of the mark.
+   */
   readonly seq: number
   /**
    * The components of the chain that led to the mark. A mark from a `changed` of a task result has the path of that
@@ -117,16 +181,22 @@ export interface TaskMark {
 
 export type TaskStatus = 'working' | 'idle' | 'failed' | 'interrupted'
 
-/** The state of the task of one component. */
+/**
+ * The state of the task of one component.
+ */
 export interface TaskEntry extends Omit<TaskMark, 'component' | 'event'> {
   readonly status: TaskStatus
   /**
    * The event of the task. `null` for an entry of a target with no task, and for an entry that a restore made.
    */
   readonly event: TaskMark['event'] | null
-  /** The marks of other paths that wait for the end of the working task, in the order of their arrival. */
+  /**
+   * The marks of other paths that wait for the end of the working task, in the order of their arrival.
+   */
   readonly pending: readonly TaskMark[]
-  /** The cycle of the last refused write that involved this component, or `null`. */
+  /**
+   * The cycle of the last refused write that involved this component, or `null`.
+   */
   readonly cycle: readonly Id[] | null
   readonly error: string | null
   readonly progress: string | null
@@ -136,5 +206,7 @@ export interface TaskEntry extends Omit<TaskMark, 'component' | 'event'> {
   readonly outOfDate: boolean
 }
 
-/** The part `tasks`: one entry for each component that had a task. */
+/**
+ * The part `tasks`: one entry for each component that had a task.
+ */
 export type TasksPart = Readonly<Record<Id, TaskEntry>>

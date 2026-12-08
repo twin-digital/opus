@@ -85,11 +85,15 @@ interface HarnessProps {
   port: Port
   input: InputPort | undefined
   productViews: ProductViews | undefined
-  /** With a value, the harness gives this stage to the tool and not the stage link. */
+  /**
+   * With a value, the harness gives this stage to the tool and not the stage link.
+   */
   stage: StageState | undefined
 }
 
-/** Opens the stage link as the page does, and gives it to the tool. */
+/**
+ * Opens the stage link as the page does, and gives it to the tool.
+ */
 const Harness = ({ port, input, productViews, stage }: HarnessProps) => {
   const constructs = usePart(port, 'constructs') as ConstructList | undefined
   const link = useStageLink('play', constructs?.constructs.play)
@@ -152,7 +156,9 @@ describe('RunTool', () => {
       await manager.submit(constructInputs.report({ construct: 'play', ...payload }))
     })
   }
-  /** Starts `play` and reports it as running on the link. */
+  /**
+   * Starts `play` and reports it as running on the link.
+   */
   const running = async (timeState: 'running' | 'paused' = 'running') => {
     await act(async () => {
       await input.submit(constructInputs.start('play'))
@@ -160,7 +166,9 @@ describe('RunTool', () => {
     await report({ status: 'running', link: LINK, time: timeState })
     await settle()
   }
-  /** Reports the pass of the last input of the page as done. */
+  /**
+   * Reports the pass of the last input of the page as done.
+   */
   const ack = async (timeState: 'running' | 'paused') => {
     const seq = lastInputs().at(-1)?.seq ?? 0
     await report({ status: 'running', link: LINK, time: timeState, lastSend: { seq, result: { ok: true, seq } } })
@@ -572,7 +580,9 @@ describe('RunTool', () => {
     const LINE = 'The script Color failed at the event time/advance: boom. Correct the script, then press Resume.'
     const lines = () => Array.from(container.querySelectorAll('[role="alert"]')).map((line) => line.textContent)
 
-    /** Runs `play` paused at the tick 3, with a stage that a test makes. */
+    /**
+     * Runs `play` paused at the tick 3, with a stage that a test makes.
+     */
     const faulted = async (held = true) => {
       draw()
       await running('paused')
