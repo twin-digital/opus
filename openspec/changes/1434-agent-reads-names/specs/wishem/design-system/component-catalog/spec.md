@@ -51,3 +51,17 @@ The candidate text SHALL be the label of the asset (`wishem/workbench/product-pa
 
 - **WHEN** the designer moves the focus with Tab through a row of 8 items or fewer
 - **THEN** the focus goes to the button `Clear` and to no item
+
+### Requirement: The field row of a component field
+
+The field row of a `component` field SHALL show the mono label `COMPONENT` and a select with the colors, the border, and the focus ring of the select of a `reference` field. A field of the workbench SHALL group the options under the labels `Workbench` and `Product`. The select SHALL have the label of the field as its accessible name.
+
+#### Scenario: The specimen of a valid reference
+
+- **WHEN** a person opens the specimen "Field row, component"
+- **THEN** it shows the label `target`, the mono label `COMPONENT`, a select whose selected option is `Sprite · c_9d8c7b6a in asset Sprite · a_5f0e1d2c`, and a button `Clear`
+
+#### Scenario: A row while a change waits
+
+- **WHEN** a change of the select waits for its outcome
+- **THEN** the select is disabled, it has `aria-busy="true"`, and the mono label `Saving` shows beside it

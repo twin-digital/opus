@@ -59,7 +59,7 @@ Non-Goals: a name field in the core schema; a name for a component; a rename of 
 
 - `ProductTool` reads `asset-files` and `product-asset-files` with `usePart` and `readAssetFilesPart` (with `useMemo` on the raw part), and gives `files: { store, product }` to `ProductPanel`.
 - `ProductPanel` gets the prop `files?: AssetFilesByStore` (a record from the store ID of the scope to a part). The files of the model of the panel are `files?.[scope[0].store]`.
-- `assetLabel`, `assetText`, `assetItems`, `assetFieldView`, and `assetListView` get the optional `files?: AssetFilesPart` of the model. `componentFieldView` gets `files?: AssetFilesByStore` and finds the part of the owner by the store of its scope entry. The owner of an asset reads `in asset <assetText>`.
+- `assetLabel` and `assetText` get the optional `paths?: readonly string[]` of the asset. `assetItems`, `assetFieldView`, and `assetListView` get the optional `files?: AssetFilesPart` of the model. `componentFieldView` gets `files?: AssetFilesByStore` and finds the part of the owner by the store of its scope entry. The owner of an asset reads `in asset <assetText>`.
 - With no prop `files` (the style guide, older tests), each label falls back to the name and the type labels.
 
 ### D8: The e2e mode `--names` and its fixture
@@ -77,7 +77,7 @@ Non-Goals: a name field in the core schema; a name for a component; a rename of 
 - `workbench-app/README.md` "The product panel": the name rule, the parts that `ProductTool` reads, the text of the options, and the line of the project `names`.
 - `host-nodejs/README.md`: the order of the parts (lines of `subsystems`, `wrapProduct`, the product folder), the parts of the asset files and when they change, the refused input, and the exported IDs.
 - `core/README.md`: the part of the asset files, next to "The byte index".
-- `docs/architecture/README.md`: the row "Workbench construct" holds the parts of the asset files; the row "Storage subsystems" and the paragraph of `attachModelFolderStorage` say that they send the paths of the asset files to the hub. In `render.mjs`, the label `'Sends the model [port]'` of the relation from the storage subsystems to the workbench construct, in the component diagram of the workbench process, becomes `'Sends the model\nand the paths of\nthe asset files\n[port]'`. In the description of that diagram in `render.mjs`, and in its alt text in `docs/architecture/README.md`, the words `and send the model to the workbench construct` become `and send the model and the paths of the asset files to the workbench construct`. Render the SVG files again. No package, process, or import changes.
+- `docs/architecture/README.md`: the row "Workbench construct" holds the parts of the asset files; the row "Storage subsystems" and the paragraph of `attachModelFolderStorage` say that they send the paths of the asset files to the hub. In `render.mjs`, the label `'Sends the model [port]'` of the relation from the storage subsystems to the workbench construct, in the component diagram of the workbench process, becomes `'Sends the model\nand the paths\nof the asset\nfiles [port]'`. In the description of that diagram in `render.mjs`, and in its alt text in `docs/architecture/README.md`, the words `and send the model to the workbench construct` become `and send the model and the paths of the asset files to the workbench construct`. Render the SVG files again. No package, process, or import changes.
 - `docs/designer-guide.md`: the entity list and the assets section show a name; give a component type a `string` field with the label `Name` to name your entities and assets.
 
 ## Interfaces
@@ -185,7 +185,7 @@ Second room   e_1b2c3d4e          [   ] Palette  a_4e5f6071  0 uses
 Door          e_2c3d4e5f
 ```
 
-No component, token, state, or layout changes: the same spans (`data-entity-name`, `data-asset-label`) get a different text, and they already wrap (`break-words`). The style guide specimens get no prop `files`, so their texts and screenshot baselines do not change. Narrow viewport, keyboard, and focus do not change. A long name wraps as a long label does now.
+No component, token, state, or layout changes: the same spans (`data-entity-name`, `data-asset-label`) get a different text, and they already wrap (`break-words`). The style guide specimens get no prop `files`. The owner of a component option of an asset reads `in asset <asset text>` in the component field specimens and in `Product panel, workbench`, so the screenshot baselines of the section `components-product` change. Narrow viewport, keyboard, and focus do not change. A long name wraps as a long label does now.
 
 ## Package Impact
 
