@@ -436,7 +436,10 @@ export const javaScriptProblems = (
       return problem(`The file "${specifier}" is out of the folder.`)
     }
     if (isRelative) {
-      return result?.kind === 'missing' ? notFound() : []
+      // Node.js can load a file that has no types.
+      const target = targetOf(site, path, input.lookup)
+      const isLoaded = target.kind === 'file' && (site.isRequire === true || /\.[cm]?js$/.test(target.path))
+      return result?.kind === 'missing' && !isLoaded ? notFound() : []
     }
     const broken = rule.problemOf(site)
     if (broken) {
