@@ -353,11 +353,20 @@ export default Status
 
 ## A pointer position
 
-The stage can show a view scaled down. Compute a pointer position in game pixels: use `offsetX` and `offsetY` of the element that gets the event, or divide by `rect.width / offsetWidth`:
+The stage can show a view scaled down. Compute a pointer position in game pixels from `clientX`, `clientY`, and the rectangle of the element of the handler (`currentTarget`). This is correct when the pointer is over a child element. Do not use `offsetX` and `offsetY` for an element that has child elements. They are relative to the element under the pointer.
 
 ```text
-const x = (event.clientX - rect.left) / (rect.width / event.currentTarget.offsetWidth)
+import type { MouseEvent } from 'react'
+
+const pointOf = (event: MouseEvent<HTMLElement>) => {
+  const element = event.currentTarget
+  const rect = element.getBoundingClientRect()
+  const scale = rect.width / element.offsetWidth
+  return { x: (event.clientX - rect.left) / scale, y: (event.clientY - rect.top) / scale }
+}
 ```
+
+The position is relative to the left top corner of the border of the element of the handler.
 
 ## A nested entity
 
