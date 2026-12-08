@@ -76,7 +76,7 @@ When a file of a product view that threw changes, the page SHALL load again with
 #### Scenario: A repair after a reload of the page
 
 - **WHEN** the stage shows the error state of `Count` after a reload of the page, and a person saves a `Count.tsx` that draws while `play` is paused
-- **THEN** the stage draws the view `Count`
+- **THEN** the stage draws the view `Count`, and `play` keeps its state
 
 ### Requirement: A view on the stage sends a custom event to the product construct
 

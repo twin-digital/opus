@@ -65,7 +65,10 @@ if (root) {
     }
   }
   const onProductFailure = (file: string) => {
-    thrown.add(file)
+    const url = productViews?.urls.get(file)
+    if (url !== undefined) {
+      thrown.add(url)
+    }
     onFailure(file)
   }
   draw()
@@ -81,7 +84,7 @@ if (root) {
   onAfterUpdate((paths) => {
     // React Fast Refresh does not retry a view that threw before the first hot update of the page.
     const changed = paths.map(withoutQuery)
-    if (changed.some((path) => failed.has(path) || thrown.has(path.slice(path.lastIndexOf('/') + 1)))) {
+    if (changed.some((path) => failed.has(path) || thrown.has(path))) {
       location.reload()
     }
   })

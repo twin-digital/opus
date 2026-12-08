@@ -559,7 +559,9 @@ describe('workbench page with a product view that throws', () => {
       throw new Error('The note is broken.')
     }
     const views = projectTable('Note', CT_NOTE, { text: FLD_NOTE }, broken)
-    vi.doMock('./tools/product-views.js', () => ({ loadProductViews: () => Promise.resolve({ views }) }))
+    vi.doMock('./tools/product-views.js', () => ({
+      loadProductViews: () => Promise.resolve({ views, urls: new Map([['Note.tsx', '/@fs/p/Note.tsx']]) }),
+    }))
 
     await import('./main.js')
     await vi.waitFor(() => {
@@ -596,6 +598,8 @@ describe('workbench page with a product view that throws', () => {
     expect(error).toHaveBeenCalledExactlyOnceWith('wishem: the view Note.tsx failed: The note is broken.')
 
     listener?.(['/@fs/p/Other.tsx', '/@fs/p/MyNote.tsx'])
+    expect(reload).not.toHaveBeenCalled()
+    listener?.(['/@fs/q/Note.tsx'])
     expect(reload).not.toHaveBeenCalled()
     listener?.(['/@fs/p/Note.tsx?t=17'])
     expect(reload).toHaveBeenCalledOnce()
