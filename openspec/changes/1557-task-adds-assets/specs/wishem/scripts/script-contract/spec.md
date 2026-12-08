@@ -64,6 +64,11 @@ The result of a task SHALL be able to hold `newAssets` beside its props and `thr
 - **WHEN** a script has `generate: task(async (props, { newId }) => ({ newAssets: [{ id: newId('asset'), components: [{ id: newId('component'), type: IMAGE, fields: { [F_IMAGE]: hash } }] }] }))` with `satisfies Handlers<'generate'>`
 - **THEN** the type check passes
 
+#### Scenario: A task of a script with untyped props
+
+- **WHEN** a script of the type `Script` with no type parameter for its props has a task that returns `{ newAssets: [{ id: newId('asset'), components: [] }] }`
+- **THEN** the type check passes
+
 #### Scenario: A pure handler with a new asset
 
 - **WHEN** a script has `const result: HandlerResult<Props> = { newAssets: [] }`

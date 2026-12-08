@@ -7,7 +7,7 @@ The check of a script SHALL give the problem `The handler "<name>" returns "newA
 #### Scenario: A pure handler with newAssets
 
 - **WHEN** the code of `Color` is `export default { 'time/advance': () => ({ newAssets: [] }) }` with no annotation
-- **THEN** the result holds `passes: false` and the problem `The handler "time/advance" returns "newAssets", but only a task can add assets.`
+- **THEN** the result holds `passes: false` and one problem only: `The handler "time/advance" returns "newAssets", but only a task can add assets.`
 
 #### Scenario: A task with newAssets
 

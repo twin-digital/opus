@@ -15,8 +15,8 @@ A task result SHALL apply the new assets of `newAssets` first, then the own prop
 
 #### Scenario: A result that refers to its new assets
 
-- **WHEN** the result is `{ newAssets: [A1, A2], outputs: [...outputs, A1.id], picked: A1.id, target: <the ID of the component of A2>, through: { target: { image: H } } }`, and `A2` has `product: true`
-- **THEN** `A1` is the last asset of the own model, `A2` is the last asset of the product, `outputs`, `picked`, and `target` hold the new IDs, the image component of `A2` holds `H`, and the entry is `idle`
+- **WHEN** the result is `{ newAssets: [A1, A2], outputs: [...outputs, A1.id], picked: A1.id, target: <the ID of the component of A2>, through: { target: { bytes: H } } }`, and `A2` has `product: true`
+- **THEN** `A1` is the last asset of the own model, `A2` is the last asset of the product, `outputs`, `picked`, and `target` hold the new IDs, the field `bytes` of the component of `A2` holds `H`, and the entry is `idle`
 
 ### Requirement: A task result adds new assets
 
@@ -69,7 +69,12 @@ A new asset that breaks a rule SHALL fail the task with no write of the result, 
 #### Scenario: The product in a product construct
 
 - **WHEN** a task of a product construct returns a new asset with `product: true`
-- **THEN** the entry is `failed` with `The new asset <id> cannot go into the product: the task does not run in the workbench.`
+- **THEN** the entry is `failed` with `The new asset <id> cannot go into the product: only a task of a workbench with a product can do this.`
+
+#### Scenario: A workbench with no product
+
+- **WHEN** a task of a workbench that has no product returns a new asset with `product: true`
+- **THEN** the entry is `failed` with `The new asset <id> cannot go into the product: only a task of a workbench with a product can do this.`, and the workbench model has no new asset
 
 #### Scenario: A type that the model does not hold
 
@@ -103,3 +108,29 @@ The record SHALL hold the new assets with their IDs in the payload of `tasks/res
 
 - **WHEN** a new hub replays the full record
 - **THEN** its models equal the models of the first hub, with the same IDs, and the executor runs no task
+
+## MODIFIED Requirements
+
+### Requirement: A task result applies the returned writes with the usual checks
+
+The input `tasks/result` with `{ component, seq, result, path }` SHALL apply `newAssets` of `result` first. It SHALL then apply the own props and the writes `through` of `result` with the rules of the result of a pure handler: the prop map, the prop values, the rules of a write through a reference, and the checks of the store. The writes SHALL apply as the writes of one input. The entry SHALL become `idle`.
+
+#### Scenario: A result with an image
+
+- **WHEN** the task of `C` returns `{ image: H }`, the byte index holds `H`, and the runner sends the result
+- **THEN** the field `image` of `C` holds `H`, `writes` of the part `update` has the `set-field` with the script `Generator`, and the entry of `C` is `idle` with `error` `null`
+
+#### Scenario: A result that writes through a reference
+
+- **WHEN** the result is `{ through: { target: { image: H } } }`, and `target` refers to a valid target
+- **THEN** the field of the target holds `H`
+
+#### Scenario: No changed to the own component
+
+- **WHEN** the result of the task of `C` writes `image` of `C`, and the script of `C` has a handler of `changed` that maps `image`
+- **THEN** the handler of `changed` of `C` does not run for that input
+
+#### Scenario: Changed only to the targets
+
+- **WHEN** a task result writes own props and writes `through` a reference
+- **THEN** it sends `changed` only to the targets of its writes `through`, as "A task result sends changed to its targets" says
