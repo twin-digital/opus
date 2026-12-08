@@ -10,7 +10,8 @@ interface Call {
   readonly arguments: {
     readonly target?: string
     readonly label?: string
-    readonly fields?: readonly { readonly label: string }[]
+    readonly fields?: readonly { readonly label: string; readonly requires?: unknown }[]
+    readonly components?: readonly { readonly type: string; readonly fields?: Readonly<Record<string, unknown>> }[]
     readonly code?: string
     readonly wish?: string
     readonly sidecar?: { readonly componentType?: string; readonly secrets?: readonly string[] }
@@ -36,17 +37,21 @@ const calls = (): Call[] => {
   return JSON.parse(blocks[0]?.text ?? '[]') as Call[]
 }
 
-const callOf = (tool: string): Call['arguments'] => calls().find((call) => call.tool === tool)?.arguments ?? {}
+const argumentsOf = (number: number): Call['arguments'] => calls()[number - 1]?.arguments ?? {}
+
+const EMPTY_LIST = 'No image to select: the list has no image that is not dropped.'
 
 describe('the topic generators', () => {
   it('has its title and its sections in order', () => {
     expect(body.startsWith('# Generators\n')).toBe(true)
     expect([...body.matchAll(/^## (.+)$/gm)].map((match) => match[1])).toEqual([
       'The pattern',
+      'The batch and the list',
       'The types',
       'The calls',
       'The script',
       'The view',
+      'The select step',
       'The wish argument',
       'A change of a generator',
     ])
@@ -61,22 +66,32 @@ describe('the topic generators', () => {
 describe('the pattern of a generator', () => {
   it('names the parts of the pattern', () => {
     const pattern = sectionOf('The pattern')
-    for (const word of ['`outputs`', '`picked`', '`target`', '`Generation`', '`newAssets`', '`product: true`']) {
+    const words = ['`outputs`', '`picked`', '`images`', '`target`', '`Generation`', '`newAssets`', '`product: true`']
+    for (const word of [...words, '`through`']) {
       expect(pattern, word).toContain(word)
     }
-    expect(pattern).toContain('`through`')
     expect(pattern).toContain('the secret `pixellab`')
     expect(pattern).toContain('a workbench asset with an image component and a Generation component')
   })
 
-  it('says that each candidate is kept, that a generation gives one result, and what the push writes', () => {
+  it('says that each candidate is kept, and that each image of a batch is one request', () => {
     const pattern = sectionOf('The pattern')
     expect(pattern).toContain('Each candidate is kept.')
-    expect(pattern).toContain('One generation gives one result.')
+    expect(pattern).toContain('Each image of a batch is one request and one candidate.')
     expect(pattern).toContain('The bytes have no provenance.')
     expect(pattern).toMatch(/write of the hash into the image component of a candidate[^.]*is the provenance/)
-    expect(pattern).toContain('each other field of the image component that the target has with the same name and type')
+    expect(pattern).toContain('An item holds the hash, the candidate, and the notes.')
     expect(pattern).toMatch(/seed[^.]*when the service gives one/)
+  })
+
+  it('says what a push writes', () => {
+    const pattern = sectionOf('The pattern')
+    expect(pattern).toContain(
+      'The push writes the bytes and each other field of the image component of the result that the target component also has, with the same name and type.',
+    )
+    expect(pattern).toContain(
+      'An item of a list holds only the hash, so the push of a list and the push of a select step write only `bytes`.',
+    )
   })
 
   it('says when the service is called', () => {
@@ -88,34 +103,109 @@ describe('the pattern of a generator', () => {
   })
 })
 
+describe('the batch and the list', () => {
+  it('give the batch size and the list setting with their defaults', () => {
+    const section = sectionOf('The batch and the list')
+    expect(section).toContain('The batch size is an integer from 1 to 8. The default is 1.')
+    expect(section).toContain('The list setting is `this batch` or `all`. The default is `all`.')
+    expect(section).toContain('`all` gives an item for each candidate in `outputs`, in the order of generation.')
+    expect(section).toContain('`this batch` gives the items of the last **Generate**.')
+  })
+
+  it('give the errors of a value that is not valid', () => {
+    const section = sectionOf('The batch and the list')
+    expect(section).toContain('`The batch size is not an integer from 1 to 8.`')
+    expect(section).toContain('`The list setting is not "this batch" or "all".`')
+  })
+})
+
+describe('the select step of the topic generators', () => {
+  it('gives the rule of a wish with no selection', () => {
+    expect(sectionOf('The select step')).toContain(
+      'When a wish asks for a generator and says nothing about a selection, add a select step `Latest`, and set `target` of the generator to it.',
+    )
+    expect(body).toContain('A list cannot go into the image of a product asset, so a select step is necessary.')
+  })
+
+  it('says what a list with no image to select does', () => {
+    const section = sectionOf('The select step')
+    expect(section).toContain('With no item that has no note `dropped`')
+    expect(section).toContain(`the task fails with \`${EMPTY_LIST}\``)
+    expect(section).toContain('The product asset keeps its image.')
+  })
+
+  it('refers to the topic image-filters', () => {
+    expect(sectionOf('The select step')).toContain('See the topic `image-filters`')
+  })
+})
+
 describe('the calls of the topic generators', () => {
-  it('have the tools in their order, and the secret of the script', () => {
+  it('have the tools in their order, and the secret of the generator only', () => {
     expect(calls().map((call) => call.tool)).toEqual([
+      'addComponentType',
       'addComponentType',
       'addComponentType',
       'addComponentType',
       'addComponentType',
       'writeScript',
       'writeView',
+      'writeScript',
+      'addEntity',
       'addEntity',
     ])
-    const types = calls().slice(0, 4)
+    const types = calls().slice(0, 5)
     expect(types.map((call) => [call.arguments.target, call.arguments.label])).toEqual([
       ['product', 'Image'],
       ['workbench', 'Image'],
       ['workbench', 'Generation'],
+      ['workbench', 'Latest'],
       ['workbench', 'Generator'],
     ])
-    expect(callOf('writeScript').sidecar?.secrets).toEqual(['pixellab'])
+    expect(argumentsOf(6).sidecar).toEqual({ componentType: '<componentType of call 5>', secrets: ['pixellab'] })
+    expect(argumentsOf(7).sidecar).toEqual({ componentType: '<componentType of call 5>' })
+    expect(argumentsOf(8).sidecar).toEqual({ componentType: '<componentType of call 4>' })
   })
 
-  it('give each code as a placeholder that names a block of the topic', () => {
-    expect(callOf('writeScript').code).toBe('<the ts block of this topic>')
-    expect(callOf('writeView').code).toBe('<the tsx block of this topic>')
-    for (const language of ['ts', 'tsx']) {
-      const blocks = blocksOf(body).filter((block) => block.language === language)
-      expect(blocks, language).toHaveLength(1)
+  it('give each code as a placeholder that names the section of a block', () => {
+    const code = [6, 7, 8].map((number) => argumentsOf(number).code)
+    expect(code).toEqual([
+      '<the ts block of the section: The script>',
+      '<the tsx block of the section: The view>',
+      '<the ts block of the section: The select step>',
+    ])
+    for (const placeholder of code) {
+      const [, language, title = ''] = /^<the (tsx?) block of the section: (.+)>$/.exec(placeholder ?? '') ?? []
+      const blocks = blocksOf(sectionOf(title)).filter((block) => block.language === language)
+      expect(blocks, placeholder).toHaveLength(1)
     }
+  })
+
+  it('give the batch of the example and its target', () => {
+    expect(argumentsOf(9).components).toEqual([{ type: '<componentType of call 4>', fields: {} }])
+    const [generator] = argumentsOf(10).components ?? []
+    expect(generator.type).toBe('<componentType of call 5>')
+    const values = Object.fromEntries(
+      Object.entries(generator.fields ?? {}).map(([key, value]) => [
+        argumentsOf(5).fields?.[Number(/^<fields\.(\d+) of call 5>$/.exec(key)?.[1])]?.label,
+        value,
+      ]),
+    )
+    expect(values).toEqual({
+      prompt: 'a small red fox',
+      service: 'http://127.0.0.1:5383/v2/create-image-pixen',
+      width: 64,
+      height: 64,
+      transparent: true,
+      batch: 4,
+      list: 'all',
+      target: '<components.0 of call 9>',
+    })
+  })
+
+  it('give the generator and the select step their requirements', () => {
+    const requiresOf = (number: number) => argumentsOf(number).fields?.find(({ label }) => label === 'target')?.requires
+    expect(requiresOf(4)).toEqual([{ name: 'bytes', type: 'bytes', accept: 'image/*' }])
+    expect(requiresOf(5)).toEqual([{ name: 'images', type: 'image-list' }])
   })
 
   it('take each value of an earlier result from a call before it', () => {
@@ -146,14 +236,17 @@ describe('the calls of the topic generators', () => {
     expect(section).toContain(
       'Skip call 2 only when the workbench has an image type with a field `bytes` of the type `bytes` that accepts `image/png`.',
     )
+    expect(section).toContain('The address in call 10 is the address of a fake image service for a test.')
     expect(section).toContain('For a real generator, replace it with the address of the service.')
   })
 
-  it('give a wish of 1 to 20000 characters, and no wish from the panel of the type', () => {
-    const wish = callOf('writeScript').wish ?? ''
-    expect(wish.length).toBeGreaterThan(0)
-    expect(wish.length).toBeLessThanOrEqual(20_000)
+  it('give each writeScript its wish, and no wish from the panel of the type', () => {
+    expect([6, 8].map((number) => argumentsOf(number).wish)).toEqual([
+      'The generator asks the image service for a batch of images of its prompt, keeps each image as a candidate, and pushes the list of its list setting into the next step.',
+      'The select step keeps the latest image of its list and pushes it into the image of the product.',
+    ])
     expect(sectionOf('The wish argument')).toContain('A wish from the panel of the type `Generator` gives no `wish`.')
+    expect(sectionOf('The wish argument')).toContain('A wish from the panel of the type `Latest` gives no `wish`.')
   })
 
   it('give a wish from the wish box only for a script with no stored wish of the designer', () => {
@@ -199,8 +292,8 @@ const TYPE_OF_CONSTANT = new Map([
 ])
 
 describe('the IDs of the code of the topic generators', () => {
-  it.each(['ts', 'tsx'])('each have the comment of their source in the %s block', (language) => {
-    const code = blocksOf(body).find((block) => block.language === language)?.text ?? ''
+  it.each(['The script', 'The view', 'The select step'])('each have the comment of their source in %s', (title) => {
+    const code = blocksOf(sectionOf(title))[0]?.text ?? ''
     const lines = code.split('\n').filter((line) => /\b(ct|fld)_[0-9a-f-]{36}/.test(line))
     expect(lines.length).toBeGreaterThan(0)
     for (const line of lines) {
