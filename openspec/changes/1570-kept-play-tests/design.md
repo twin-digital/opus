@@ -50,11 +50,11 @@ The tools write and remove the file directly. They send no input, so the wish ha
 - refused: `step 1: the hub refused the step: The script Count has no handler "fly".` (the messages of the problems, joined with `; `)
 - other stop: `step 4: <text>`
 
-`checkKept(test, model)` gives the first problem of the model checks, in the order of `expect`: `expect <i>: step <n> is not an advance.`, `expect <i>: the product has no component <id>.`, `expect <i>: the component <id> has no field <id>.`, and for the steps the texts of `argumentProblem` of `playTest`. A problem of the schema gives `<path>: <message>`. Text that is not JSON gives `The text is not valid JSON.`
+`checkKept(test, model)` first checks each item of `expect` in order (the three texts below), and then runs `stepsProblem` with `read` = the distinct components of `expect`. The three texts are `expect <i>: step <n> is not an advance.`, `expect <i>: the product has no component <id>.`, and `expect <i>: the component <id> has no field <id>.` A problem of the schema gives `<path>: <message>`. Text that is not JSON gives `The text is not valid JSON.`
 
 ### D6: The five tools
 
-Each uses `context.folders.product?.tests`; with none: `This workbench has no folder for kept play-tests.` `keepPlayTest` and `runPlayTests` also need `context.playTest` (`This workbench cannot run a play-test.`), share its busy rule and its counter (`play-test-<n>`), and wait for the script files as `playTest` does.
+Each uses `context.folders.product?.tests`; with none: `This workbench has no folder for kept play-tests.` `keepPlayTest` and `runPlayTests` also need `context.playTest` (`This workbench cannot run a play-test.`), share its busy rule and its counter (`play-test-<n>`), and wait for the script files as `playTest` does. One `runner.running` covers the whole call of keepPlayTest (run and write) and of runPlayTests (all files). Its `stop` aborts the current run, and no next file starts. After a close, the result is SESSION_CLOSED, and keepPlayTest writes no file.
 
 - `keepPlayTest {name, rule, steps, expect, replace?}`: name, schema, `checkKept`, exists (unless `replace`), run, compare. Pass: write, `{ name, file: 'tests/<name>.playtest.json', passed: true }`. Fail: an error result whose text is `The play-test did not pass, so it is not kept.` and each `failureText` on its own line, with `value: { failures }`.
 - `listPlayTests {}`: `{ tests: [{ name, rule }], problems: [{ file, problem }] }`, in name order.
@@ -75,7 +75,7 @@ The launcher sends `test` to `runTestCommand(args)` of `workbench-archive/src/la
 1. Prints `wishem: product <root>/product`. Lists the files (`listKept`). No file: `wishem: the project has no kept play-test`, exit 0.
 2. Reads the model (`readModelFolder`, `validateModel` with the product target), and the byte index (`readModelBytes(...).entries`). A problem: each problem line (`formatProblem`), `wishem: the product model is not correct`, exit 1.
 3. With `product/scripts`: `checkProductScripts` with `projectLinks`, as `wishem start` does; a failure gives its line and exit 1.
-4. `childProcessLauncher({ productScripts, links, readBytes })`, with no `writeBytes` and no `readSecrets`. For each file in name order: `runPlayTest` with the ID `play-test-<n>` and the input ID `wishem-test`; the construct lines go to the terminal with `wishem: construct play-test-<n>: `.
+4. `childProcessLauncher({ productScripts, links, readBytes })`, with no `writeBytes` and no `readSecrets`, and with `readBytes: (hash) => createByteStore({ folder: productModel }).read(hash)` (`@thrashplay/wishem-host-nodejs/byte-store`, read only; it writes no file). For each file in name order: `runPlayTest` with the ID `play-test-<n>` and the input ID `wishem-test`; the construct lines go to the terminal with `wishem: construct play-test-<n>: `.
 5. Prints `wishem: pass <name>: <rule>`, or one `wishem: fail <name>: <failureText>` for each failure (`wishem: fail tests/<file>: <problem>` for a file that is not valid), and `wishem: note <name>: step <n>: the task <event> of the script <script> did not run`. Then `wishem: <p> passed, <f> failed`. Exit 1 when `f > 0`, else 0.
 
 SIGINT and SIGTERM abort the run: the construct closes, the line `wishem: stopped` prints, and the exit code is 1. The command opens no port of its own except the link of each construct, which the launcher opens on the loopback address, and writes no file.
@@ -253,7 +253,7 @@ $ echo $?
 0
 $ wishem test
 wishem: product /home/d/my-game/product
-wishem: fail broken: tests/broken.playtest.json: The text is not valid JSON.
+wishem: fail tests/broken.playtest.json: The text is not valid JSON.
 wishem: fail three-ticks: step 1: Counter c_3b9f1d2e-6a4c-4e7b-8d05-2f1a9c6e4b73 count: expected 3, got 6
 wishem: 0 passed, 2 failed
 $ wishem test --all
@@ -303,10 +303,10 @@ The expected results are the results after the change. Run each step from the re
    KEEP='{"tool":"keepPlayTest","arguments":{"name":"three-ticks","rule":"3 ticks add 3 to count","steps":[{"advance":{"ticks":3}}],"expect":[{"step":1,"component":"'$C'","field":"'$FLD'","value":3}]}}'
    wt() { node nodejs/wishem/workbench-archive/bin/wishem.js test "$P"; echo "exit $?"; }
    play() { node nodejs/wishem/workbench-app/scripts/call-tools.ts --product "$P/product/model" --product-views "$P/product/views/react" --product-scripts "$P/product/scripts" --product-tests "$P/product/tests" --port 0 --hub-port 0 --no-view-types --calls "$1"; }
-   list() { (cd "$P" && find . -type f -not -path '*/.wishem/*' | sort | xargs sha256sum); }
+   list() { (cd "$P" && find . -type f \( -not -path '*/.wishem/*' -o -path '*/.wishem/blobs/*' \) | sort | xargs sha256sum); }
    ```
 
-2. No kept play-test: `wt`. Result: `wishem: the project has no kept play-test`, then `exit 0`.
+2. No kept play-test: `wt`. Result: `wishem: product <P>/product` (the value of `$P`), then `wishem: the project has no kept play-test`, then `exit 0`.
 
 3. Keep, list, read, and keep again:
 
@@ -331,7 +331,7 @@ The expected results are the results after the change. Run each step from the re
    wt
    ```
 
-   Result, in this order: `wishem: fail broken: tests/broken.playtest.json: The text is not valid JSON.`, `wishem: fail fly: step 1: the hub refused the step: The script Count has no handler "fly".`, `wishem: fail gone: tests/gone.playtest.json: expect 1: the product has no component c_00000000-0000-4000-8000-000000000000.`, `wishem: pass three-ticks: 3 ticks add 3 to count`, `wishem: 1 passed, 3 failed`, `exit 1`.
+   Result, in this order: `wishem: fail tests/broken.playtest.json: The text is not valid JSON.`, `wishem: fail fly: step 1: the hub refused the step: The script Count has no handler "fly".`, `wishem: fail tests/gone.playtest.json: expect 1: the product has no component c_00000000-0000-4000-8000-000000000000.`, `wishem: pass three-ticks: 3 ticks add 3 to count`, `wishem: 1 passed, 3 failed`, `exit 1`.
 
 7. A fault:
 
@@ -349,7 +349,7 @@ The expected results are the results after the change. Run each step from the re
    wt
    ```
 
-   Result: `wishem: fail three-ticks: step 1: the script Count failed at time/advance: count is 2` once, then `wishem: fail three-ticks: step 1: The play-test had 20 faults.` (the resume sends the held tick again, and it throws again), the lines of the other three files as in step 6, `wishem: 0 passed, 4 failed`, and `exit 1`. With the fault and the stop, no value line follows.
+   Result: `wishem: fail three-ticks: step 1: the script Count failed at time/advance: count is 2`, then `wishem: fail three-ticks: step 1: Counter c_3b9f1d2e-6a4c-4e7b-8d05-2f1a9c6e4b73 count: expected 3, got 2`, the lines of the other three files as in step 6, `wishem: 0 passed, 4 failed`, and `exit 1`.
 
 8. Run and remove through the tools:
 
@@ -376,4 +376,4 @@ The expected results are the results after the change. Run each step from the re
 
 11. No option: `node nodejs/wishem/workbench-archive/bin/wishem.js test --all; echo "exit $?"`. Result: `wishem: --all is not an option of wishem test`, the five usage lines, `exit 2`.
 
-Steps 2 to 8 and 11 are also the automated test `workbench-archive/tests/test-command.guide.test.ts`, with the fight fixture, two runs of a `random()` script, the signal at the hold point, and the workbench check of step 9 (the record of `play` through the link has no new input during `wishem test`). Steps 3 and 8, and a scripted wish, are the automated test `workbench-app/src/kept-play-tests.guide.test.ts`.
+Steps 2 to 8 and 11 are also the automated test `workbench-archive/tests/test-command.guide.test.ts`, with the fight fixture, a `random()` play-test kept with keepPlayTest through `call-tools.ts` (as in step 3), then two runs of `wishem test`, each passes, the signal at the hold point, and the workbench check of step 9 (the record of `play` through the link has no new input during `wishem test`). Steps 3 and 8, and a scripted wish, are the automated test `workbench-app/src/kept-play-tests.guide.test.ts`.

@@ -46,7 +46,7 @@ A play-test that fails SHALL give one line `wishem: fail <name>: <failure>` for 
 
 ### Requirement: A file that is not valid fails, and the other play-tests run
 
-A file that is not valid JSON, does not have the form of a kept play-test, or names a component or a field that the product does not have SHALL give `wishem: fail tests/<file>: <problem>` and count as failed. The command SHALL run the other files.
+A file that is not valid JSON, does not have the form of a kept play-test, or has an item of `expect` that names a component or a field that the product does not have SHALL give `wishem: fail tests/<file>: <problem>` and count as failed. The command SHALL run the other files.
 
 #### Scenario: A component that the product does not have
 
