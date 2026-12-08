@@ -64,7 +64,7 @@ The wrapped product store applies the `add-asset` write, and `productChanges` se
 
 ### D8. The check of a script
 
-`HandlerResult` has no `newAssets`, and `TaskResult` has it. TypeScript does not check the excess keys of a returned object, so `default-export.ts` of `agent` gives a problem: for each handler that is not a task and whose result type has the property `newAssets`, `The handler "<name>" returns "newAssets", but only a task can add assets.` A handler is a task when its type has the property of `TASK_MARK` or its call signatures return a `Promise`. The loop of the unknown prop names skips `newAssets` for each handler, so a pure handler gets one problem.
+`HandlerResult` has no `newAssets`, and `TaskResult` has it. TypeScript does not check the excess keys of a returned object, so `default-export.ts` of `agent` gives a problem when the code has no TypeScript error: for each handler that is not a task and whose result type has the property `newAssets`, `The handler "<name>" returns "newAssets", but only a task can add assets.` A handler is a task when its type has the property of `TASK_MARK` or its call signatures return a `Promise`. The loop of the unknown prop names skips `newAssets` for each handler, so a pure handler gets one problem. For a default export whose initializer is an object literal, the check also reads the inferred return type of each function of the literal.
 
 ### D9. The guide
 

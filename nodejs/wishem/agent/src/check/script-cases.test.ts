@@ -388,6 +388,65 @@ describe('new assets in a script', () => {
     TIMEOUT,
   )
 
+  const typed =
+    "import { task, type Script } from '@thrashplay/wishem-scripts'\ntype P = { readonly color: string | undefined }\n"
+  const body = "() => ({ color: 'a', newAssets: [] })"
+  const literal = `{ 'time/advance': ${body} }`
+  const taskLiteral = "{ 'time/advance': task(async () => ({ color: 'a', newAssets: [] })) }"
+  const annotated = (initializer: string): string =>
+    `${typed}const script: Script<P> = ${initializer}\nexport default script\n`
+
+  it.each([
+    ['an arrow function', annotated(literal)],
+    ['a function expression', annotated("{ 'time/advance': function () { return { color: 'a', newAssets: [] } } }")],
+    ['a method', annotated("{ 'time/advance'() { return { color: 'a', newAssets: [] } } }")],
+    ['a computed name', annotated(`{ ['time/advance']: ${body} }`)],
+    [
+      'one of two returns',
+      annotated("{ 'time/advance': (props) => (props.color ? { color: 'b' } : { color: 'a', newAssets: [] }) }"),
+    ],
+    ['parentheses around the literal', annotated(`(${literal})`)],
+    ['satisfies around the literal', annotated(`${literal} satisfies Script<P>`)],
+    ['as around the literal', `${typed}const script = ${literal} as Script<P>\nexport default script\n`],
+    ['each wrapper around the literal', annotated(`((${literal}) satisfies Script<P>) as Script<P>`)],
+    ['an export list', `${typed}const script: Script<P> = ${literal}\nexport { script as default }\n`],
+    ['the annotation any', `const script: any = ${literal}\nexport default script\n`],
+    ['no annotation', `const script = ${literal}\nexport default script\n`],
+  ])(
+    'gives one problem for a variable with %s',
+    async (_title, code) => {
+      const { problems } = await checkNamed('Color', code)
+      expect(problems.map((problem) => problem.message)).toEqual([newAssetsProblem('time/advance')])
+    },
+    TIMEOUT,
+  )
+
+  it(
+    'gives one problem for each pure handler of a variable, and none for a task',
+    async () => {
+      const code = annotated(
+        `{ 'time/advance': ${body}, enable: ${body}, start: task(async () => ({ color: 'a', newAssets: [] })) }`,
+      )
+      const { problems } = await checkNamed('Color', code)
+      expect(problems.map((problem) => problem.message)).toEqual([
+        newAssetsProblem('time/advance'),
+        newAssetsProblem('enable'),
+      ])
+    },
+    TIMEOUT,
+  )
+
+  it.each([
+    ['the type Script', annotated(taskLiteral)],
+    ['as around the literal', `${typed}const script = ${taskLiteral} as Script<P>\nexport default script\n`],
+  ])(
+    'accepts a task with newAssets in a variable with %s',
+    async (_title, code) => {
+      expect((await checkNamed('Color', code)).problems).toEqual([])
+    },
+    TIMEOUT,
+  )
+
   it(
     'accepts the handlers and the tasks of a script with the type Script',
     async () => {

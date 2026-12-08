@@ -23,3 +23,5 @@ Sublead apply1. Branch 1557-task-adds-assets, plan reviewed, `main` merged at bc
 - T4: complete (commits e94fec1d9..9d6a59341; review 0 C, 1 I, 4 M; I1 and M4 fixed text-only, no re-review; M1-M3 deferred).
 - Follow-up issues to make: T4-M1, T4-M2, T4-M3 (also T2-M1, T3-M3).
 - Next: ruling on T3-I1 and T3-M1. Then the gate runner (main has #1585, not merged into the branch).
+- Ruling: R1 (T3-I1): the check also reads the inferred return type of each function in the object literal of the variable of the default export, so an annotated pure handler gets the problem. The topic `script-api` teaches that form.
+- Ruling: R2 (T3-M1): the spec and D8 give the problem only when the code has no TypeScript error. The check order stays, because the check refuses the code in each case.
