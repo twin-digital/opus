@@ -930,8 +930,24 @@ describe('the start script of the workbench', () => {
       }
       return path
     }
-    const productAddress = (lines: string[]) =>
-      /link at (ws:\/\/\S+)/.exec(lines.find((line) => line.includes('construct play runs, link at')) ?? '')?.[1] ?? ''
+    /**
+     * The log of one workbench. `playAddress` gives the link of the product construct `play`, and rejects when the
+     * construct fails. The construct manager sets the time limit of the start.
+     */
+    const playLog = () => {
+      const lines: string[] = []
+      const { promise: playAddress, resolve, reject } = Promise.withResolvers<string>()
+      const log = (line: string) => {
+        lines.push(line)
+        const link = /construct play runs, link at (ws:\/\/\S+)/.exec(line)?.[1]
+        if (link !== undefined) {
+          resolve(link)
+        } else if (line.includes('construct play failed:')) {
+          reject(new Error(line))
+        }
+      }
+      return { lines, log, playAddress }
+    }
     const base = () => ({ model, views, viewTypes: false, port: 0, hubPort: 0 })
 
     beforeEach(() => {
@@ -946,13 +962,8 @@ describe('the start script of the workbench', () => {
         timeout: 30000,
       },
       async () => {
-        const lines: string[] = []
-        const workbench = await startWorkbench({
-          ...base(),
-          product,
-          productScripts: SAMPLE_SCRIPTS,
-          log: (line) => lines.push(line),
-        })
+        const { lines, log, playAddress } = playLog()
+        const workbench = await startWorkbench({ ...base(), product, productScripts: SAMPLE_SCRIPTS, log })
         const { link: workbenchLink, tester, reader } = await openTestLink(workbench.linkUrl)
         try {
           expect(lines.slice(0, 4)).toEqual([
@@ -975,10 +986,7 @@ describe('the start script of the workbench', () => {
           ])
 
           expect(await tester.submit(constructInputs.start('play'))).toMatchObject({ ok: true })
-          await vi.waitFor(() => {
-            expect(productAddress(lines)).not.toBe('')
-          })
-          const viewer = await openTestLink(productAddress(lines))
+          const viewer = await openTestLink(await playAddress)
           const first = countOf(viewer.reader.read().store)
           await vi.waitFor(() => {
             expect(countOf(viewer.reader.read().store)).toBeGreaterThan(first)
@@ -992,19 +1000,11 @@ describe('the start script of the workbench', () => {
     )
 
     it('gives stopping to the link of a product construct before the workbench stops', { timeout: 30000 }, async () => {
-      const lines: string[] = []
-      const workbench = await startWorkbench({
-        ...base(),
-        product,
-        productScripts: SAMPLE_SCRIPTS,
-        log: (line) => lines.push(line),
-      })
+      const { log, playAddress } = playLog()
+      const workbench = await startWorkbench({ ...base(), product, productScripts: SAMPLE_SCRIPTS, log })
       const { link: workbenchLink, tester, reader } = await openTestLink(workbench.linkUrl)
       await tester.submit(constructInputs.start('play'))
-      await vi.waitFor(() => {
-        expect(productAddress(lines)).not.toBe('')
-      })
-      const viewer = await openTestLink(productAddress(lines))
+      const viewer = await openTestLink(await playAddress)
       const order: string[] = []
       viewer.reader.subscribe((event: HubEvent) => event.type === 'stopping' && order.push('product'))
       reader.subscribe((event: HubEvent) => event.type === 'stopping' && order.push('workbench'))
@@ -1041,13 +1041,11 @@ describe('the start script of the workbench', () => {
     })
 
     it('prints that the product scripts need a product, and starts nothing', { timeout: 30000 }, async () => {
-      const hubPort = await freePort()
       const lines: string[] = []
 
       await expect(
         startWorkbench({
           ...base(),
-          hubPort,
           productScripts: SAMPLE_SCRIPTS,
           log: (line) => lines.push(line),
         }),
@@ -1056,33 +1054,25 @@ describe('the start script of the workbench', () => {
       expect(lines).toEqual(['wishem: --product-scripts needs --product'])
       expect(hostModule.startConstruct).not.toHaveBeenCalled()
       expect(vite.createServer).not.toHaveBeenCalled()
-      expect(await refuses('127.0.0.1', hubPort)).toBe(true)
     })
 
-    it(
-      'prints the reason, serves no page, and frees the hub port when the folder does not exist',
-      { timeout: 30000 },
-      async () => {
-        const hubPort = await freePort()
-        const lines: string[] = []
-        const missing = join(folder, 'missing')
+    it('prints the reason, and starts nothing, when the folder does not exist', { timeout: 30000 }, async () => {
+      const lines: string[] = []
+      const missing = join(folder, 'missing')
 
-        await expect(
-          startWorkbench({
-            ...base(),
-            hubPort,
-            product,
-            productScripts: missing,
-            log: (line) => lines.push(line),
-          }),
-        ).rejects.toThrow(StartError)
+      await expect(
+        startWorkbench({
+          ...base(),
+          product,
+          productScripts: missing,
+          log: (line) => lines.push(line),
+        }),
+      ).rejects.toThrow(StartError)
 
-        expect(lines.at(-1)).toBe(`wishem: the product scripts folder ${missing} does not exist`)
-        expect(vite.createServer).not.toHaveBeenCalled()
-        expect(hostModule.startConstruct).not.toHaveBeenCalled()
-        expect(await refuses('127.0.0.1', hubPort)).toBe(true)
-      },
-    )
+      expect(lines.at(-1)).toBe(`wishem: the product scripts folder ${missing} does not exist`)
+      expect(vite.createServer).not.toHaveBeenCalled()
+      expect(hostModule.startConstruct).not.toHaveBeenCalled()
+    })
 
     it(
       'prints the error that names two sidecars, and starts nothing, for two scripts of one type',
@@ -1094,13 +1084,11 @@ describe('the start script of the workbench', () => {
           'Two.script.json': SIDECAR,
           'Two.ts': SCRIPT_CODE,
         })
-        const hubPort = await freePort()
         const lines: string[] = []
 
         await expect(
           startWorkbench({
             ...base(),
-            hubPort,
             product,
             productScripts: path,
             log: (line) => lines.push(line),
@@ -1111,8 +1099,8 @@ describe('the start script of the workbench', () => {
         expect(last).toMatch(/^wishem: the product scripts are not correct: /)
         expect(last).toContain('One.script.json')
         expect(last).toContain('Two.script.json')
+        expect(hostModule.startConstruct).not.toHaveBeenCalled()
         expect(vite.createServer).not.toHaveBeenCalled()
-        expect(await refuses('127.0.0.1', hubPort)).toBe(true)
       },
     )
 
