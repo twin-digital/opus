@@ -20,7 +20,7 @@ import {
   COUNTER_TYPE,
   SAMPLE_ENTITY,
 } from '@thrashplay/wishem-sample-product'
-import { afterEach, beforeAll, describe, expect, it } from 'vitest'
+import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
 import { attachConstructManager } from './construct-manager.js'
 import type { ConstructManager } from './construct-manager.js'
 import { constructInputs, createConstructList } from './construct-list.js'
@@ -39,15 +39,17 @@ beforeAll(async () => {
 
 // The default start limit of the launcher is 10 seconds. The wait is longer, so a slow start shows its own message.
 const eventually = async (check: () => boolean, ms = 12000) => {
-  const deadline = Date.now() + ms
-  while (!check()) {
-    if (Date.now() > deadline) {
-      throw new Error('timeout')
-    }
-    await new Promise((resolve) => setTimeout(resolve, 10))
-  }
+  await vi.waitFor(
+    () => {
+      if (!check()) {
+        throw new Error('timeout')
+      }
+    },
+    { timeout: ms, interval: 10 },
+  )
 }
 
+// eslint-disable-next-line wishem/no-fixed-wait -- for quiet windows only, which have no event
 const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))
 
 const alive = (pid: number): boolean => {
@@ -617,11 +619,11 @@ describe('attachConstructManager with product construct processes', () => {
       'ends a process whose handler does not end in less than 3 seconds after a stop',
       { timeout: 30000 },
       async () => {
-        const scripts = await writeScripts(handlerCode('for (;;) {}'))
+        const scripts = await writeScripts(handlerCode(`console.log('blocks'); for (;;) {}`))
         setup({ productScripts: scripts, stepMs: 20, pingMs: 20000, answerMs: 20000 })
         await start('play')
         const { pid } = construct('play')
-        await wait(300)
+        await eventually(() => lines.some((line) => line.includes('blocks')))
         const begin = Date.now()
         await stop()
         expect(Date.now() - begin).toBeLessThan(3000)

@@ -23,6 +23,7 @@ interface Shot {
   file: string
 }
 
+// eslint-disable-next-line wishem/no-fixed-wait -- a quiet window, and the retry interval of a poll (node:test has no waitFor)
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))
 
 const waitFor = async <T>(what: string, find: () => T | undefined, ms = WAIT_MS): Promise<T> => {

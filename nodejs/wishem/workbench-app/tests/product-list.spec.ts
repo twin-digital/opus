@@ -196,6 +196,7 @@ test('a duplicate in a hand edit leaves the row as it is, and a correct edit sho
   await selectDeck(page)
   await writeCards([GOAT, OWL, GOAT])
   // Waits so that the hub has time to read the file.
+  // eslint-disable-next-line wishem/no-fixed-wait -- a quiet window: the test proves that nothing happens
   await page.waitForTimeout(1000)
   await expect(rows(page)).toHaveCount(2)
   await expect(rows(page).nth(0)).toContainText(/Card\s*e_2a3b4c5d/)

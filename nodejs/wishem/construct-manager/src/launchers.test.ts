@@ -160,6 +160,7 @@ const makeLiveChild = (options: LiveChildOptions = {}) => {
   return { child, state, sent, sentAtReady, end }
 }
 
+// eslint-disable-next-line wishem/no-fixed-wait -- a time limit in a race, or a quiet window past a product timer
 const pause = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))
 const countOf = (sent: { t: string }[], type: string) => sent.filter((message) => message.t === type).length
 

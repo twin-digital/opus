@@ -24,13 +24,14 @@ const NodeWebSocket = WebSocket as unknown as new (
 ) => WebSocket
 
 const until = async (check: () => boolean, describeState: () => string, ms = 20000) => {
-  const deadline = Date.now() + ms
-  while (!check()) {
-    if (Date.now() > deadline) {
-      throw new Error(`timeout: ${describeState()}`)
-    }
-    await new Promise((resolve) => setTimeout(resolve, 25))
-  }
+  await vi.waitFor(
+    () => {
+      if (!check()) {
+        throw new Error(`timeout: ${describeState()}`)
+      }
+    },
+    { timeout: ms, interval: 25 },
+  )
 }
 
 const refuses = (host: string, port: number) =>
@@ -217,6 +218,7 @@ describe('startReactPage', () => {
           resolve()
         })
       })
+      // eslint-disable-next-line wishem/no-fixed-wait -- a quiet window: the test proves that nothing happens
       await new Promise((resolve) => setTimeout(resolve, 500))
 
       expect(lines.filter((text) => text.includes('closed'))).toEqual([])

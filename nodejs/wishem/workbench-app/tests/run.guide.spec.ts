@@ -18,16 +18,11 @@ const CONTROLS = ['Run', 'Stop', 'Pause', 'Resume', 'Step', 'Step back']
 
 const theme = ['light', 'dark'] as const
 
+// eslint-disable-next-line wishem/no-fixed-wait -- the hub watcher gives no event for the restore, or a quiet window
 const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))
 
 const poll = async (check: () => boolean, ms = 10_000) => {
-  const deadline = Date.now() + ms
-  while (!check()) {
-    if (Date.now() > deadline) {
-      throw new Error('timeout')
-    }
-    await wait(25)
-  }
+  await expect.poll(check, { timeout: ms, intervals: [25] }).toBe(true)
 }
 
 /**
@@ -140,6 +135,7 @@ test('steps 3, 4, 5: run, pause, step, and step back', async ({ page }) => {
   const pausedTick = await tick()
   const pausedCount = await count(stage)
   const pausedStage = await stage.textContent()
+  // eslint-disable-next-line wishem/no-fixed-wait -- a quiet window: the test proves that nothing happens
   await page.waitForTimeout(1000)
   expect(await tick()).toBe(pausedTick)
   expect(await stage.textContent()).toBe(pausedStage)

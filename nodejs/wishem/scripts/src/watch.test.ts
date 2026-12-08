@@ -8,6 +8,7 @@ import { watchScripts, type ScriptsWatch } from './watch.js'
 const WAIT_MS = 5000
 
 const delay = (ms: number): Promise<void> =>
+  // eslint-disable-next-line wishem/no-fixed-wait -- for quiet windows only, which have no event
   new Promise((resolve) => {
     setTimeout(resolve, ms)
   })

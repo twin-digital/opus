@@ -173,6 +173,7 @@ test('a press of Clear count clears the value in the page, in state.json, and in
     await expect(clearCount(page)).toHaveAttribute('aria-disabled', 'true')
     await expect(clearCount(page)).toBeFocused()
     await clearCount(page).click({ force: true })
+    // eslint-disable-next-line wishem/no-fixed-wait -- a quiet window: the test proves that nothing happens
     await page.waitForTimeout(500)
     expect(applied.filter((recorded) => recorded.type === 'product/clear-field')).toHaveLength(1)
   } finally {
@@ -242,6 +243,7 @@ test('text that is not a number gives an alert and sends no input', async ({ pag
     await countField(page).press('Enter')
     await expect(page.getByRole('alert')).toContainText('Type a number.')
     // Waits so that a wrong input has time to arrive.
+    // eslint-disable-next-line wishem/no-fixed-wait -- a quiet window: the test proves that nothing happens
     await page.waitForTimeout(500)
     expect(applied.filter((recorded) => recorded.type === 'product/set-field')).toEqual([])
     expect(await countInFile()).toBe(0)

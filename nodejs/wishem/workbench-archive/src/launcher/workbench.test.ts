@@ -177,13 +177,14 @@ const isAlive = (pid: number) => {
  * Waits until the process is gone. The test gets no exit event, because the process is not a child of the test.
  */
 const untilGone = async (pid: number, ms: number) => {
-  const deadline = Date.now() + ms
-  while (isAlive(pid)) {
-    if (Date.now() > deadline) {
-      throw new Error(`The process ${String(pid)} is still alive after ${String(ms)} ms.`)
-    }
-    await new Promise((resolve) => setTimeout(resolve, 25))
-  }
+  await vi.waitFor(
+    () => {
+      if (isAlive(pid)) {
+        throw new Error(`The process ${String(pid)} is still alive after ${String(ms)} ms.`)
+      }
+    },
+    { timeout: ms, interval: 25 },
+  )
 }
 
 const temp = async () => {

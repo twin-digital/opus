@@ -214,6 +214,7 @@ describe('the stop of the code storage', () => {
         ended = true
       })
       // A job that overlaps reaches holdWrite within this time: 20 times its usual time.
+      // eslint-disable-next-line wishem/no-fixed-wait -- a quiet window: the test proves that nothing happens
       await pause(200)
       expect(overlap).toBe(false)
       expect(ended).toBe(false)

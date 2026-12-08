@@ -1,4 +1,5 @@
 // The folder `T` and the tools of the automated test guide of the code in the state (#1013).
+import { vi } from 'vitest'
 import {
   cpSync,
   existsSync,
@@ -400,12 +401,19 @@ export const processesOf = (text: string): number[] =>
  * Waits at most `ms` until no process has `text` in its command line. Gives the IDs that are left.
  */
 export const untilNoProcess = async (text: string, ms = 10_000): Promise<number[]> => {
-  const end = Date.now() + ms
   let found = processesOf(text)
-  while (found.length > 0 && Date.now() < end) {
-    await new Promise((resolve) => setTimeout(resolve, 100))
-    found = processesOf(text)
-  }
+  // The assertion of the result reports a passed time limit.
+  await vi
+    .waitFor(
+      () => {
+        found = processesOf(text)
+        if (found.length > 0) {
+          throw new Error('not yet')
+        }
+      },
+      { timeout: ms, interval: 100 },
+    )
+    .catch(() => undefined)
   return found
 }
 

@@ -16,8 +16,6 @@ const CT = 'ct_3f2a9c1e-8b47-4d0a-9e51-6c2f7a1b0d34'
 const FLD = 'fld_b81d04e7-2c6f-4a39-8d15-0e9a7f3c5b62'
 const E = 'e_c0d5e6f1-7a82-4b93-a104-5d6e7f8091a2'
 
-const pause = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))
-
 const realSetTimeout = setTimeout
 
 /**
@@ -40,13 +38,14 @@ const within = async <T>(promise: Promise<T>, ms: number, what: string): Promise
 }
 
 const eventually = async (check: () => boolean | Promise<boolean>, ms = 2000) => {
-  const deadline = Date.now() + ms
-  while (!(await check())) {
-    if (Date.now() > deadline) {
-      throw new Error('timeout')
-    }
-    await pause(20)
-  }
+  await vi.waitFor(
+    async () => {
+      if (!(await check())) {
+        throw new Error('timeout')
+      }
+    },
+    { timeout: ms, interval: 20 },
+  )
 }
 
 describe('isAllowedOrigin', () => {

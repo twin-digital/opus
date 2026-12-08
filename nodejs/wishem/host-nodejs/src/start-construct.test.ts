@@ -60,16 +60,18 @@ const CT = 'ct_3f2a9c1e-8b47-4d0a-9e51-6c2f7a1b0d34'
 const FLD = 'fld_b81d04e7-2c6f-4a39-8d15-0e9a7f3c5b62'
 const E = 'e_c0d5e6f1-7a82-4b93-a104-5d6e7f8091a2'
 
+// eslint-disable-next-line wishem/no-fixed-wait -- a quiet window, a time limit, or time for a request that has no event
 const pause = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))
 
 const eventually = async (check: () => boolean | Promise<boolean>, ms = 10_000) => {
-  const deadline = Date.now() + ms
-  while (!(await check())) {
-    if (Date.now() > deadline) {
-      throw new Error('timeout')
-    }
-    await pause(20)
-  }
+  await vi.waitFor(
+    async () => {
+      if (!(await check())) {
+        throw new Error('timeout')
+      }
+    },
+    { timeout: ms, interval: 20 },
+  )
 }
 
 const definition = { id: CT, label: 'AppBar', fields: [{ id: FLD, label: 'title', type: 'string' }] }
@@ -436,6 +438,7 @@ describe('startConstruct', () => {
     const line = lines.find((entry) => entry.includes('warning'))
     expect(line?.startsWith('wishem: warning in definitions/other.json: ')).toBe(true)
     expect(line).toContain('have the same label "AppBar"')
+    // eslint-disable-next-line wishem/no-fixed-wait -- a quiet window: the test proves that nothing happens
     await new Promise((resolve) => setTimeout(resolve, 300))
     expect(lines.filter((line) => line.includes('warning'))).toHaveLength(1)
   })
@@ -1649,18 +1652,7 @@ describe('startConstruct with the hooks wrapStore and onStart', () => {
       })
       await bootSubmitted
       const url = `ws://127.0.0.1:${port}/link`
-      let link: RemoteLink | undefined
-      const deadline = Date.now() + 5000
-      while (link === undefined) {
-        try {
-          link = await connectLink(url, 'page-a')
-        } catch (error) {
-          if (Date.now() > deadline) {
-            throw error
-          }
-          await pause(10)
-        }
-      }
+      const link = await vi.waitFor(() => connectLink(url, 'page-a'), { timeout: 5_000, interval: 10 })
       const outcome = await link.ports['page-a'].submit(setTitle('Client'))
       expect(outcome.ok).toBe(true)
       construct = await starting

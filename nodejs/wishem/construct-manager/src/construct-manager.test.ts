@@ -16,7 +16,7 @@ import {
   COUNTER_TYPE,
   SAMPLE_ENTITY,
 } from '@thrashplay/wishem-sample-product'
-import { afterEach, beforeAll, describe, expect, it } from 'vitest'
+import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
 import { attachConstructManager } from './construct-manager.js'
 import type { ConstructManager, ConstructManagerOptions } from './construct-manager.js'
 import { inProcessLauncher } from './launchers.js'
@@ -63,15 +63,17 @@ const makeClock = () => {
 }
 
 const eventually = async (check: () => boolean, ms = 2000) => {
-  const deadline = Date.now() + ms
-  while (!check()) {
-    if (Date.now() > deadline) {
-      throw new Error('timeout')
-    }
-    await new Promise((resolve) => setTimeout(resolve, 10))
-  }
+  await vi.waitFor(
+    () => {
+      if (!check()) {
+        throw new Error('timeout')
+      }
+    },
+    { timeout: ms, interval: 10 },
+  )
 }
 
+// eslint-disable-next-line wishem/no-fixed-wait -- a quiet window after the awaited event, to catch an extra effect
 const settle = () => new Promise((resolve) => setTimeout(resolve, 60))
 
 const canListen = (port: number) =>

@@ -7,7 +7,7 @@ import { spawnSync } from 'node:child_process'
 import { cpSync, existsSync, mkdtempSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { Client, StreamableHTTPClientTransport } from '@modelcontextprotocol/client'
 import { newWishId } from '@thrashplay/wishem-agent'
 import type { ImageItem, Model } from '@thrashplay/wishem-core'
@@ -97,10 +97,17 @@ describe('the test guide of a list of images', () => {
       for (const close of closers.splice(0).reverse()) {
         await close()
       }
-      const end = Date.now() + STEP_LIMIT_MS
-      while (processesOf(folder).length > 0 && Date.now() < end) {
-        await new Promise((resolve) => setTimeout(resolve, 50))
-      }
+      // The assertion of the result reports a passed time limit.
+      await vi
+        .waitFor(
+          () => {
+            if (processesOf(folder).length > 0) {
+              throw new Error('not yet')
+            }
+          },
+          { timeout: STEP_LIMIT_MS, interval: 50 },
+        )
+        .catch(() => undefined)
       expect(processesOf(folder)).toEqual([])
     } finally {
       rmSync(folder, { recursive: true, force: true })

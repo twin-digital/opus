@@ -88,6 +88,7 @@ describe.each(testNodes())('run.mjs of a build with a page, with %s', (node) => 
     const linkUrl = await started(run)
     const client = await connectWithInput(linkUrl)
 
+    // eslint-disable-next-line wishem/no-fixed-wait -- a quiet window: the test proves that nothing happens
     await new Promise((resolve) => setTimeout(resolve, NO_TICK_MS))
 
     const lines = run.output().split('\n')
@@ -119,6 +120,7 @@ describe.each(testNodes())('run.mjs of a build with a page, with %s', (node) => 
     const linkUrl = await started(run)
     const client = await connectWithInput(linkUrl)
 
+    // eslint-disable-next-line wishem/no-fixed-wait -- a quiet window: the test proves that nothing happens
     await new Promise((resolve) => setTimeout(resolve, NO_TICK_MS))
 
     expect(run.output()).toContain('wishem: the time of the product starts paused')

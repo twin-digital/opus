@@ -5,7 +5,7 @@ import { request } from 'node:http'
 import { createServer } from 'node:net'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 
 const script = join(import.meta.dirname, '..', 'scripts', 'static-server.ts')
 
@@ -48,15 +48,7 @@ describe('static-server.ts', () => {
     writeFileSync(join(outer, 'secret.txt'), 'secret')
     port = await freePort()
     child = spawn('node', [script, site, String(port)], { stdio: 'ignore' })
-    for (let attempt = 0; attempt < 50; attempt++) {
-      try {
-        await get(port, '/a.js')
-        return
-      } catch {
-        await new Promise((resolve) => setTimeout(resolve, 100))
-      }
-    }
-    throw new Error('the static server did not start')
+    await vi.waitFor(() => get(port, '/a.js'), { timeout: 5_000, interval: 100 })
   })
 
   afterAll(() => {
