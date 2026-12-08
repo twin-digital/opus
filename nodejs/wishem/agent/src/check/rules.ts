@@ -232,6 +232,42 @@ const relativeSpecifier = (from: string, path: string): string => {
 export const isDeclarationPath = (path: string): boolean => /\.d\.(?:[cm]ts|(?:[^/]*\.)?ts)$/.test(path)
 
 /**
+ * The text for a value import of a `.js` or `.jsx` file that has a `.ts` or `.tsx` file beside it.
+ */
+const twinMessage = (specifier: string, from: string, lookup: (path: string) => Answer): string | undefined => {
+  const named = posix.normalize(posix.join(posix.dirname(from), specifier))
+  const stem = /^(.*)\.jsx?$/.exec(named)?.[1]
+  const exists = (path: string) => typeof lookup(path) === 'string' || lookup(path) === true
+  const twin =
+    stem !== undefined && exists(named) ? [`${stem}.ts`, `${stem}.tsx`].find((path) => exists(path)) : undefined
+  if (twin === undefined) {
+    return undefined
+  }
+  const other = relativeSpecifier(from, twin)
+  return `"${specifier}" has the file "${other}" beside it: Node.js loads "${specifier}", and the check reads the types of "${other}". Import "${other}", or remove one of the two files.`
+}
+
+/**
+ * The problems of the value imports of a helper file of a script that name a file with a twin.
+ */
+export const twinProblems = (
+  lookup: (path: string) => Answer,
+  path: string,
+  shown: string,
+  text: string,
+): CodeProblem[] => {
+  const file = ts.createSourceFile(path, text, ts.ScriptTarget.ESNext, false)
+  return sitesOf(file).flatMap(({ specifier, literal, isValue }) => {
+    const message = isValue && isRelativeSpecifier(specifier) ? twinMessage(specifier, path, lookup) : undefined
+    if (message === undefined) {
+      return []
+    }
+    const { line, character } = file.getLineAndCharacterOfPosition(literal.getStart(file))
+    return [{ file: shown, message, line: line + 1, column: character + 1 }]
+  })
+}
+
+/**
  * The comments that TypeScript obeys as `@ts-ignore` or `@ts-expect-error` (`commentDirectives` is not in the public
  * types).
  */
@@ -480,6 +516,10 @@ const loadMessage = (
   lookup: (path: string) => Answer,
   hasJsonAttribute: boolean,
 ): string | undefined => {
+  const twin = twinMessage(specifier, from, lookup)
+  if (twin !== undefined) {
+    return twin
+  }
   const named = posix.normalize(posix.join(posix.dirname(from), specifier))
   const namedAnswer = lookup(named)
   const target = typeof namedAnswer === 'string' && named !== resolved ? named : resolved

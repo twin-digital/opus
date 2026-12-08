@@ -1,5 +1,6 @@
 import { posix } from 'node:path'
 import ts from 'typescript'
+import { isInModules } from './problems.js'
 import { candidatesOf, importPath, isRelativeSpecifier, type Answer } from './resolve.js'
 import { isDeclarationPath, sitesOf, type Site } from './rules.js'
 
@@ -128,7 +129,11 @@ export const findNodeLoads = (entry: string, lookup: (path: string) => Answer): 
           report(`The file "${specifier}" is out of the folder.`)
         }
       } else if (target.kind === 'file') {
-        if (/\.(?:wasm|node)$/.test(target.path)) {
+        if (isInModules(target.path)) {
+          report(
+            `The file "${specifier}" is in a node_modules folder. A script imports a package only from the package.json of its side.`,
+          )
+        } else if (/\.(?:wasm|node)$/.test(target.path)) {
           report(`The check cannot read the file "${specifier}" that Node.js loads.`)
         } else if (isDeclarationPath(target.path)) {
           // `hiddenTypeProblems` reports a specifier that names the declaration file.
