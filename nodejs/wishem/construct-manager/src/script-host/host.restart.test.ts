@@ -31,6 +31,10 @@ const START_MS = 9000
  */
 const WAIT_MS = 10_000
 const TEST_MS = 60_000
+/**
+ * The limit of one wait for a restart that passes the start limit.
+ */
+const RESTART_MS = 30_000
 const HOOK_MS = 30_000
 
 const code = (count: number): string => `export default { go: () => ({ count: ${String(count)} }) }\n`
@@ -39,6 +43,16 @@ const pngCode = (add: number): string =>
   `import { bonus } from 'png'\nexport default { go: () => ({ count: bonus() + ${String(add)} }) }\n`
 
 const BROKEN = 'export default {\n'
+
+/**
+ * A script whose load never ends. It holds a new process before `ready`.
+ */
+const HELD = `console.log('held')\nawait new Promise(() => {})\n${code(2)}`
+
+/**
+ * A script whose load ends its process.
+ */
+const EXITS = `process.exit(3)\n${code(2)}`
 
 /**
  * A task that puts one byte, so that the byte service of the test holds it, and gives the PID of its process.
@@ -53,15 +67,15 @@ export default {
 }
 `
 
-const within = async <T>(promise: Promise<T>): Promise<T> => {
+const within = async <T>(promise: Promise<T>, limitMs = WAIT_MS): Promise<T> => {
   let timer: NodeJS.Timeout | undefined
   try {
     return await Promise.race([
       promise,
       new Promise<never>((_resolve, reject) => {
         timer = setTimeout(() => {
-          reject(new Error(`no result in ${String(WAIT_MS)} ms`))
-        }, WAIT_MS)
+          reject(new Error(`no result in ${String(limitMs)} ms`))
+        }, limitMs)
       }),
     ])
   } finally {
@@ -158,7 +172,14 @@ describe('the restart of the script host', () => {
       return scan
     }
     const failedLoad = () => scans.until((candidate) => candidate.error !== undefined)
-    return { host, lines, scans, watched, reload, go, take, failedLoad, part: () => part }
+    /**
+     * Sets the part with no call of the proxy, as a rewind to a checkpoint does.
+     */
+    const restore = (earlier: UpdatePart): void => {
+      part = earlier
+    }
+    const restart = () => host.restart(part.version)
+    return { host, lines, scans, watched, reload, go, take, failedLoad, restore, restart, part: () => part }
   }
 
   it(
@@ -202,7 +223,7 @@ describe('the restart of the script host', () => {
       expect(host.reloadFromDigests(2)).toBeUndefined()
 
       const old = host.pid
-      const next = await host.restart()
+      const next = await run.restart()
       expect(next).toMatchObject({ version: 3, changed: ['Widget'] })
       expect(host.pid).toBe(old)
       run.reload(next)
@@ -238,7 +259,7 @@ describe('the restart of the script host', () => {
       run.reload(second)
       await write(code(1))
 
-      const next = await host.restart()
+      const next = await run.restart()
       expect(next).toMatchObject({ version: 1, digest: first, changed: ['Widget'] })
       run.reload(next)
       next.commit()
@@ -264,11 +285,80 @@ describe('the restart of the script host', () => {
       await write(BROKEN)
       await run.failedLoad()
       const old = host.pid
-      await expect(host.restart()).rejects.toThrow('Widget.ts: the code file cannot be loaded')
+      await expect(run.restart()).rejects.toThrow('Widget.ts: the code file cannot be loaded')
       expect(host.pid).toBe(old)
       expect(run.go()).toBe(1)
       await untilCount(root, 1)
-      await expect(host.restart()).rejects.toThrow('Widget.ts')
+      await expect(run.restart()).rejects.toThrow('Widget.ts')
+    },
+    TEST_MS,
+  )
+
+  it(
+    'compares with the version of the part after a rewind that calls the proxy for no input',
+    async () => {
+      const { folder, write } = await layout(code(1))
+      const run = await open(folder)
+      const { host } = run
+      const first = run.part()
+      await write(code(2))
+      await run.take(2)
+      run.restore(first)
+
+      const next = await run.restart()
+      expect(next).toMatchObject({ version: 2, changed: ['Widget'] })
+      run.reload(next)
+      next.commit()
+      expect(host.reloadFromDigests(1)).toMatchObject({ version: 2, changed: ['Widget'] })
+      expect(run.go()).toBe(2)
+    },
+    TEST_MS,
+  )
+
+  /**
+   * Writes `text` so that only a new process loads it: the scan with no answer holds the watch of the old process.
+   */
+  const writeForNewProcess = async (
+    run: Awaited<ReturnType<typeof open>>,
+    write: (text: string) => Promise<void>,
+    text: string,
+  ): Promise<void> => {
+    await write(code(2))
+    await run.scans.until((scan) => scan.version === 2)
+    await write(text)
+  }
+
+  it(
+    'rejects when the new process passes the start limit, and keeps the old process',
+    async () => {
+      const { root, folder, write } = await layout(code(1))
+      const run = await open(folder)
+      const { host } = run
+      await writeForNewProcess(run, write, HELD)
+      const old = host.pid
+      await expect(within(run.restart(), RESTART_MS)).rejects.toThrow(
+        `the script process did not start in ${String(START_MS / 1000)} seconds`,
+      )
+      expect(run.lines).toContain('held')
+      expect(host.pid).toBe(old)
+      expect(run.go()).toBe(1)
+      await untilCount(root, 1)
+    },
+    TEST_MS,
+  )
+
+  it(
+    'rejects when the new process ends before ready, and keeps the old process',
+    async () => {
+      const { root, folder, write } = await layout(code(1))
+      const run = await open(folder)
+      const { host } = run
+      await writeForNewProcess(run, write, EXITS)
+      const old = host.pid
+      await expect(within(run.restart(), RESTART_MS)).rejects.toThrow('the script process ended before it started')
+      expect(host.pid).toBe(old)
+      expect(run.go()).toBe(1)
+      await untilCount(root, 1)
     },
     TEST_MS,
   )
@@ -283,15 +373,15 @@ describe('the restart of the script host', () => {
       await run.scans.until((scan) => scan.version === 2)
       const old = host.pid
 
-      const next = await host.restart()
-      await expect(host.restart()).rejects.toThrow('A restart of the workbench script process runs.')
+      const next = await run.restart()
+      await expect(run.restart()).rejects.toThrow('A restart of the workbench script process runs.')
       expect(() => run.reload({ version: next.version, digest: 'other' })).toThrow()
       next.abort()
       expect(host.pid).toBe(old)
       expect(run.go()).toBe(1)
       await untilCount(root, 1)
 
-      const again = await host.restart()
+      const again = await run.restart()
       again.abort()
       run.reload({ version: 2, digest: again.digest })
       expect(host.pid).toBe(old)
@@ -307,9 +397,10 @@ describe('the restart of the script host', () => {
       const { root, folder } = await layout(code(1))
       await addPackage(root, PNG)
       const warnings: string[] = []
-      const { host } = await open(folder, { readPathsLimit: 1, onWarning: (line) => warnings.push(line) })
+      const run = await open(folder, { readPathsLimit: 1, onWarning: (line) => warnings.push(line) })
+      const { host } = run
       expect(warnings).toHaveLength(1)
-      const next = await host.restart()
+      const next = await run.restart()
       next.abort()
       expect(warnings).toEqual([warnings[0], warnings[0]])
       expect(host.missingPackages()).toEqual([])
@@ -369,7 +460,7 @@ describe('the restart of the script host', () => {
       await within(arrived.promise)
       expect(host.tasks.running).toBe(1)
 
-      const next = await host.restart()
+      const next = await run.restart()
       run.reload(next)
       next.commit()
       const later = (await within(task())) as { result: { count: number } }
@@ -411,10 +502,11 @@ describe('the restart of the script host', () => {
     async () => {
       const { root, folder } = await layout(code(1))
       const hold = holdRestart()
-      const { host } = await open(folder, { holdStart: hold.holdStart })
+      const run = await open(folder, { holdStart: hold.holdStart })
+      const { host } = run
       const down = deferred()
       host.onDown(down.resolve)
-      const restarted = host.restart()
+      const restarted = run.restart()
       const outcome = expect(restarted).rejects.toThrow('The workbench script process is not running.')
       await within(hold.forked)
       process.kill(host.pid, 'SIGKILL')
@@ -431,8 +523,9 @@ describe('the restart of the script host', () => {
     async () => {
       const { root, folder } = await layout(code(1))
       const hold = holdRestart()
-      const { host } = await open(folder, { holdStart: hold.holdStart })
-      const outcome = expect(host.restart()).rejects.toThrow('closed')
+      const run = await open(folder, { holdStart: hold.holdStart })
+      const { host } = run
+      const outcome = expect(run.restart()).rejects.toThrow('closed')
       await within(hold.forked)
       const closed = host.close()
       hold.release()

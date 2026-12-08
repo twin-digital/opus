@@ -131,9 +131,10 @@ export interface ScriptHost {
   missingPackages(): string[]
   /**
    * Starts a new script process and sends the next `update/reload` of the proxy to it.
-   * Rejects with the message of the failure, and then the earlier process runs.
+   * `from` is the version of the part `update`: `changed` compares with it.
+   * Rejects with the message of the failure.
    */
-  restart(): Promise<HostRestart>
+  restart(from: number): Promise<HostRestart>
   /**
    * The reload of the set of the current process from a version that it holds only by digests, else `undefined`.
    */
@@ -418,7 +419,7 @@ export const startScriptHost = async (options: ScriptHostOptions): Promise<Scrip
   }
 
   let restarting = false
-  const restart = async (): Promise<HostRestart> => {
+  const restart = async (from: number): Promise<HostRestart> => {
     assertRunning()
     if (restarting) {
       throw new Error('A restart of the workbench script process runs.')
@@ -438,7 +439,7 @@ export const startScriptHost = async (options: ScriptHostOptions): Promise<Scrip
       next.bridge.onEnded(() => {
         next.fail('the script process ended before it started')
       })
-      post(next, { earlier, from: proxy.version })
+      post(next, { earlier, from })
       const reply = await answerOf(next)
       assertRunning()
       if (reply.type === 'start-failed') {

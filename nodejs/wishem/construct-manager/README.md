@@ -344,7 +344,7 @@ A running process does not read a package that an install adds after its start. 
 `missingPackages()` gives the names of the packages of the side whose slot folder the current process does not read. A changed version of a package is a new slot. The result is `[]` for a folder that is not in a project, for a process that reads `node_modules/.pnpm`, and for a project with a link out of the project.
 
 ```ts
-const reload = await host.restart()
+const reload = await host.restart(part.version)
 const result = await port.reloaded(reload.version, reload.digest, reload.changed)
 if (result.ok) {
   reload.commit()
@@ -353,8 +353,10 @@ if (result.ok) {
 }
 ```
 
+- `restart(from)` takes the version of the part `update`. `changed` holds the scripts that differ from that version.
 - `restart()` forks a process that loads the folder and holds each earlier version by its digests. A set with the digest of an earlier version gets that version. Else it gets the next version.
-- `restart()` rejects when the folder cannot be loaded, the process does not start in `startTimeoutMs`, the host goes down or closes, or a different restart runs. The earlier process then continues.
+- `restart()` rejects when the folder cannot be loaded, the new process ends or does not start in `startTimeoutMs`, or a different restart runs. The earlier process then continues.
+- `restart()` also rejects when the host is down or closed. The earlier process then does not continue.
 - The update proxy sends the next new `update/reload` to the new process. When that process gives a part, each later input goes to it. Else the reload is refused, and the earlier process continues.
 - `commit()` and `abort()` end the restart. Each keeps the process that the proxy calls, and closes the other process. After a switch, the new process then watches the folder.
 - After the switch, a replayed input from before the reload gets its kept answer. An input with no kept answer is refused with `The workbench script process started again. The input <seq> has no kept answer.`

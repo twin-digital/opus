@@ -669,12 +669,4 @@ describe('switchAt', () => {
     run.apply(reload)
     expect(run.next).toEqual([2, 2])
   })
-
-  it('gives the version of the part of the last answer', () => {
-    const run = open()
-    expect(run.proxy.version).toBe(1)
-    run.prepare()
-    run.apply(input(1, RELOAD))
-    expect(run.proxy.version).toBe(2)
-  })
 })

@@ -57,10 +57,6 @@ export interface UpdateProxy {
    */
   readonly failure: string | undefined
   /**
-   * The version of the part of the last answer.
-   */
-  readonly version: number
-  /**
    * Sends the next new `update/reload` to `call`. When it gives a part, each later input goes to `call`, the proxy
    * calls `onSwitch`, and a replayed input from before the reload gets only its kept answer. Else the reload is refused
    * and the earlier call stays. Gives a function that cancels the switch.
@@ -109,7 +105,6 @@ export const createUpdateProxy = (options: UpdateProxyOptions): UpdateProxy => {
   let failure: string | undefined
   let nextId = 1
   let call = options.call
-  let version = options.initial.version
   /**
    * The sequence number of the reload of the last switch.
    */
@@ -118,7 +113,6 @@ export const createUpdateProxy = (options: UpdateProxyOptions): UpdateProxy => {
 
   const keep = (input: RecordedInput, part: UpdatePart): UpdatePart => {
     answers.set(input, part)
-    version = part.version
     highest = Math.max(highest, input.seq)
     return part
   }
@@ -248,7 +242,6 @@ export const createUpdateProxy = (options: UpdateProxyOptions): UpdateProxy => {
         if (kept === undefined) {
           throw new InputRefusedError([{ message: restartedText(input.seq) }])
         }
-        version = kept.version
         return kept
       }
       if (pending !== undefined && input.type === UPDATE_RELOAD && input.seq > highest) {
@@ -276,9 +269,6 @@ export const createUpdateProxy = (options: UpdateProxyOptions): UpdateProxy => {
     },
     get failure() {
       return failure
-    },
-    get version() {
-      return version
     },
     switchAt: (to, onSwitch) => {
       const next = { call: to, onSwitch }

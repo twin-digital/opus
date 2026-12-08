@@ -181,8 +181,10 @@ export interface ScriptHost {
   readonly pid: number // the current process
   /** The names of the packages of the side whose slot the current process does not read. */
   missingPackages(): string[]
-  /** D6 steps 1 to 3. Resolves with the reload to submit, or rejects with the message of the failure. */
-  restart(): Promise<{ version: number; digest: string; changed: readonly string[]; commit(): void; abort(): void }>
+  /** D6 steps 1 to 3; `from` is the version of the part. Resolves with the reload to submit, or rejects. */
+  restart(
+    from: number,
+  ): Promise<{ version: number; digest: string; changed: readonly string[]; commit(): void; abort(): void }>
   /** The reload of the set of the current process from a version that it holds only by digests, else `undefined`. */
   reloadFromDigests(version: number): { version: number; digest: string; changed: readonly string[] } | undefined
   // ...as today
