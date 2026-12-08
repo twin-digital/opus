@@ -27,6 +27,43 @@ The rooms hold 6,570 tiles. The first room has 40 × 20 tiles and is the only ro
 
 `fullSizeIds` holds the IDs of the component types (`types`), of the fields (`fields`), and of the 9 mover components (`movers`).
 
+## The bench
+
+```sh
+pnpm exec turbo run build --filter @thrashplay/wishem-bench
+pnpm --filter @thrashplay/wishem-bench bench --kind tick --step 16
+```
+
+The script `bench` measures the tick time, opens no window, and writes one result file for each case. With no option, it runs the cases of the steps 50, 33, and 16 ms.
+
+| Option      | Value                                        | Default    |
+| ----------- | -------------------------------------------- | ---------- |
+| `--kind`    | `tick`                                       | `tick`     |
+| `--step`    | `50`, `33`, or `16`                          | each step  |
+| `--out`     | The folder of the result files               | `.results` |
+| `--ticks`   | The number of measured ticks                 | 1,000      |
+| `--discard` | The number of ticks before the measured ones | 100        |
+
+A relative `--out` starts at the folder of the package. An option or a value that is not known gives exit code 2.
+
+### The tick case
+
+The tick time is the time from the send of one `time/advance` to its result. The case starts the product construct of the model of the full size with the script `Mover` and a stopped clock (`startBenchConstruct`, `src/construct.ts`), in the process of the bench. It measures two constructs, one after the other: one with one client of the link, then one with no client. The client reads the message of each tick before the next tick starts.
+
+For each construct, the script prints the median, the 95th percentile, and the maximum (`stats`). The 95th percentile is the sample at the position `ceil(0.95 × n)` of the sorted samples.
+
+### The result file
+
+The name is `<kind>-<mode>-<step>.json`, for example `tick-node-50.json`. The type is `ResultFile` (`src/results.ts`). The file holds:
+
+- `counts`: the entities, the tiles, and the moved components
+- `samples`: the milliseconds of each measured tick. For a tick case, `main` is the construct with one link client, and `second` is the construct with no client.
+- `notValid`: 0 for a tick case
+- `environment`: the processor, the number of cores, and the version of Node.js
+- `commit` and `date`
+
+The numbers depend on the computer and its load.
+
 ## The size of a link message
 
 ```sh

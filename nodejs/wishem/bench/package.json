@@ -27,6 +27,7 @@
     "!dist/**/*.d.ts.map"
   ],
   "scripts": {
+    "bench": "node scripts/bench.ts",
     "build": "build",
     "clean": "clean",
     "link-size": "node scripts/link-size.ts",
@@ -38,6 +39,7 @@
   },
   "dependencies": {
     "@thrashplay/wishem-clock": "workspace:*",
+    "@thrashplay/wishem-construct-manager": "workspace:*",
     "@thrashplay/wishem-core": "workspace:*",
     "@thrashplay/wishem-hub": "workspace:*",
     "@thrashplay/wishem-scripts": "workspace:*",

@@ -11,10 +11,10 @@ Read: design.md "Context", "Goals / Non-Goals", D1, D2, D6, "The plan set", "Exa
 Files: `bench`: `package.json` (the script `bench`, the dependency `@thrashplay/wishem-construct-manager`), `src/construct.ts`, `src/stats.ts`, `src/stats.test.ts`, `src/tick-case.ts`, `src/tick-case.test.ts`, `src/results.ts` (the type and the name of a result file, the environment, the counts), `scripts/bench.ts`, `README.md`; `.gitignore` (the entry `nodejs/wishem/bench/.results/`); `pnpm-lock.yaml`; `docs/architecture/` through `node nodejs/wishem/docs/architecture/render.mjs`; `.changeset/1441-01-tick-bench.md`
 Interfaces: consumes `fullSizeModel` and `moverScript` of #1447. Produces `startBenchConstruct`, `stats`, the result file, and the options of `bench` (Task 2 and Task 3 use them).
 
-- [ ] 1.1 Write `stats.test.ts` (the scenario "A known list", one sample, and an empty list as an error) and `tick-case.test.ts` ("Tests and fixtures") first. Show the failing run.
-- [ ] 1.2 Write `construct.ts` (D1), `stats.ts`, `results.ts`, and `tick-case.ts` (D2). The case closes each construct and each socket in a `finally` block.
-- [ ] 1.3 Write `scripts/bench.ts` with the options of D6 for the kind `tick`, the lines of "Examples", and exit code 2 for an option that is not known. Do the steps 1 to 3 of the test guide and report the output.
-- [ ] 1.4 Run `render.mjs` and look at the package dependency view in each theme, per the `diagrams` skill. `render.mjs --check` passes. Update the README. Add the changeset (minor of `@thrashplay/wishem-bench`). Run build, typecheck, lint, and test of `@thrashplay/wishem-bench` and `@thrashplay/wishem-docs-check`.
+- [x] 1.1 Write `stats.test.ts` (the scenario "A known list", one sample, and an empty list as an error) and `tick-case.test.ts` ("Tests and fixtures") first. Show the failing run.
+- [x] 1.2 Write `construct.ts` (D1), `stats.ts`, `results.ts`, and `tick-case.ts` (D2). The case closes each construct and each socket in a `finally` block.
+- [x] 1.3 Write `scripts/bench.ts` with the options of D6 for the kind `tick`, the lines of "Examples", and exit code 2 for an option that is not known. Do the steps 1 to 3 of the test guide and report the output.
+- [x] 1.4 Run `render.mjs` and look at the package dependency view in each theme, per the `diagrams` skill. `render.mjs --check` passes. Update the README. Add the changeset (minor of `@thrashplay/wishem-bench`). Run build, typecheck, lint, and test of `@thrashplay/wishem-bench` and `@thrashplay/wishem-docs-check`.
 
 ## Task 2: The views, the page, and the frame case
 

@@ -3341,6 +3341,9 @@ importers:
       '@thrashplay/wishem-clock':
         specifier: workspace:*
         version: link:../clock
+      '@thrashplay/wishem-construct-manager':
+        specifier: workspace:*
+        version: link:../construct-manager
       '@thrashplay/wishem-core':
         specifier: workspace:*
         version: link:../core

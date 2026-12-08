@@ -109,3 +109,6 @@ nodejs/wishem/renderer-godot/godot/.godot/
 nodejs/wishem/renderer-godot/shots/
 nodejs/wishem/renderer-godot/.out/
 !nodejs/wishem/product-build/src/build/
+
+# Result files of the bench of Wishem
+nodejs/wishem/bench/.results/
