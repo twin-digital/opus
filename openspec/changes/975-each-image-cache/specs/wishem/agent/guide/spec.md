@@ -2,7 +2,27 @@
 
 ### Requirement: The topic image-filters gives the steps of a chain of images
 
-The guide SHALL hold the topic `image-filters` with the title `Image filters`. It SHALL give a step as a workbench component type with a task on `changed`, with the fields `images` (`image-list`), the option fields, and `target` (`component` with a requirement). It SHALL give the three forms **repair**, **measure**, and **select**, the item form `{ image, candidate?, notes }`, the reserved note `dropped`, and that a step keeps `candidate`. It SHALL give the push chain: the generator pushes into the first step, each step pushes its list through `target`, a select step pushes one image into a `bytes` field, a list cannot go into a field of one image, a write through a reference in a task result sends `changed` to its target, a change of an option field runs the step again on its images and each step after it with no call of the generator, an equal list gives no write, a cycle of targets gives a warning, and a write that enters its own path fails the task with `The write through the reference "target" enters a cycle: <cycle>.`
+The guide SHALL hold the topic `image-filters` with the title `Image filters`. It SHALL give a step of a chain of images, its three forms **repair**, **measure**, and **select**, its items, and the push chain.
+
+#### Scenario: A step and its items
+
+- **WHEN** an agent reads the sections `A step` and `The items`
+- **THEN** they give a step as a workbench component type with a task on `changed`, with the fields `images` (`image-list`), the option fields, and `target` (`component` with a requirement), the three forms, the item form `{ image, candidate?, notes }`, the reserved note `dropped`, and that a step keeps `candidate`
+
+#### Scenario: The push chain
+
+- **WHEN** an agent reads the section `The push chain`
+- **THEN** it says that the generator pushes into the first step, that each step pushes its list through `target`, that a select step pushes one image into a `bytes` field, and that a list cannot go into a field of one image
+
+#### Scenario: The runs of a chain
+
+- **WHEN** an agent reads the section `The push chain`
+- **THEN** it says that a write through a reference in a task result sends `changed` to its target, that a change of an option field runs the step again on its images and each step after it with no call of the generator, and that an equal list gives no write
+
+#### Scenario: A cycle of targets
+
+- **WHEN** an agent reads the section `The push chain`
+- **THEN** it says that a cycle of targets gives a warning, and that a write that enters its own path fails the task with `The write through the reference "target" enters a cycle: <cycle>.`
 
 #### Scenario: The sections
 
@@ -11,7 +31,22 @@ The guide SHALL hold the topic `image-filters` with the title `Image filters`. I
 
 ### Requirement: The topic image-filters gives eachImage and its cache
 
-The topic `image-filters` SHALL give `eachImage(items, fn, options?)`: the result of `fn` (`image`, `notes`, `drop`), that a dropped item passes, the order, each error text, the parts of the cache key, that a hit does not get or decode the image, that the cache lives only as long as its task process, that a replay uses the recorded task results and not the cache, the rule that `fn` depends only on the image and the option fields, and the line `ended (eachImage: <run> run, <cached> from the cache)`.
+The topic `image-filters` SHALL give `eachImage(items, fn, options?)`, its cache, the rule for `fn`, and the line of a run with the counts.
+
+#### Scenario: The call
+
+- **WHEN** an agent reads the section `eachImage`
+- **THEN** it gives the result of `fn` (`image`, `notes`, `drop`), that a dropped item passes, the order, each error text, and the line `ended (eachImage: <run> run, <cached> from the cache)`
+
+#### Scenario: The life of a value
+
+- **WHEN** an agent reads the section `eachImage`
+- **THEN** it gives the parts of the cache key, that a hit does not get or decode the image, that the cache lives only as long as its task process, and that a replay uses the recorded task results and not the cache
+
+#### Scenario: The difference from the rule of a task
+
+- **WHEN** an agent reads the rule for `fn`
+- **THEN** it says that `fn` depends only on the image and the option fields, that a task can read the clock and use `Math.random` because its result is recorded, and that `fn` cannot, because a hit gives the stored result again
 
 #### Scenario: The cache
 
@@ -38,7 +73,17 @@ The topic `image-filters` SHALL say that a measure step keeps each item and mark
 
 ### Requirement: The examples of the topic image-filters pass the type check against fast-png
 
-The topic `image-filters` SHALL have three `ts` blocks, in this order: the repair step `Snap`, the measure step `Fill`, and the select step `Best`. Each SHALL start with the line `// fixture package`, import `task` and types from `@thrashplay/wishem-scripts`, and have one task on `changed`. `Snap` and `Fill` SHALL call `eachImage` and import `decode` from `fast-png`, and `Snap` SHALL also import `encode`. `guide-check.test.ts` SHALL check the three blocks with the real types of `fast-png` in the folder `workbench/scripts` of a project, with the fields of the design for each block.
+The topic `image-filters` SHALL have three `ts` blocks, in this order: the repair step `Snap`, the measure step `Fill`, and the select step `Best`. The tests of `@thrashplay/wishem-agent` SHALL check them with the real types of `fast-png`.
+
+#### Scenario: The form of a block
+
+- **WHEN** a test reads the three blocks
+- **THEN** each starts with the line `// fixture package`, imports `task` and types from `@thrashplay/wishem-scripts`, and has one task on `changed`; `Snap` and `Fill` call `eachImage` and import `decode` from `fast-png`, and `Snap` also imports `encode`
+
+#### Scenario: The project of the check
+
+- **WHEN** `guide-check.test.ts` checks the three blocks
+- **THEN** it uses the folder `workbench/scripts` of a project with the real `fast-png`, and the fields of the design for each block
 
 #### Scenario: The three examples
 
@@ -52,7 +97,17 @@ The topic `image-filters` SHALL have three `ts` blocks, in this order: the repai
 
 ### Requirement: The examples of the topic image-filters run as a chain against the fake image service
 
-A test of `@thrashplay/wishem-workbench-app` with real processes SHALL write the three blocks of the topic `image-filters` as the scripts `Snap`, `Fill`, and `Best` of the fixture project `image-filters`, with a copy of the real `fast-png` in the project. It SHALL run the chain `Source`, `Snap`, `Fill`, `Best`, and `Sprite` against the fake image service with `images` `sequence`, and SHALL do steps 3 to 9 of the test guide of the design at the data level. It SHALL check the counts of each line of `eachImage`, the image of `Sprite`, the notes of `Best`, the failed select of an empty list, the number of requests of the service after a rewind, a replay, and a restart, and the empty cache after a restart.
+A test of `@thrashplay/wishem-workbench-app` with real processes SHALL run the three blocks of the topic `image-filters` as a chain against the fake image service, and SHALL do steps 3 to 9 of the test guide of the design at the data level.
+
+#### Scenario: The project of the chain
+
+- **WHEN** the test makes its project
+- **THEN** it writes the three blocks as the scripts `Snap`, `Fill`, and `Best` of the fixture project `image-filters`, with a copy of the real `fast-png`, and runs the chain `Source`, `Snap`, `Fill`, `Best`, and `Sprite` with `images` `sequence`
+
+#### Scenario: The checks of the chain
+
+- **WHEN** the test does the steps
+- **THEN** it checks the counts of each line of `eachImage`, the image of `Sprite`, the notes of `Best`, the failed select of an empty list, the number of requests of the service after a rewind, a replay, and a restart, and the empty cache after a restart
 
 #### Scenario: More images with the cache
 
@@ -62,7 +117,7 @@ A test of `@thrashplay/wishem-workbench-app` with real processes SHALL write the
 #### Scenario: A change of the palette
 
 - **WHEN** `palette` of `Snap` becomes `#ef4444 #22c55e`
-- **THEN** `Snap` prints `(eachImage: 4 run, 0 from the cache)`, the service has 4 requests, and `image` of `Sprite` is the hash of the red square
+- **THEN** `Snap` prints `(eachImage: 4 run, 0 from the cache)`, `Fill` prints `(eachImage: 2 run, 2 from the cache)`, the service has 4 requests, and `image` of `Sprite` is the hash of the red square
 
 #### Scenario: Each image dropped
 

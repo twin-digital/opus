@@ -2,7 +2,27 @@
 
 ### Requirement: The context of a task gives eachImage
 
-The context of a task SHALL hold `eachImage(items, fn, options?)`. `items` SHALL be a list of image items or no value, which is the same as `[]`. `eachImage` SHALL work on the items one at a time, in order, and SHALL give a new list in the same order. For an item with the note `dropped`, it SHALL NOT call `fn` and SHALL put the item in the result as it is. For each other item, it SHALL get the bytes of `image` with `bytes.get`, call `fn` with them, and make the new item from the result of `fn`: `candidate` of the input, the notes of the input with the notes of the result over them, the note `dropped` with the text of `drop` when the result has `drop`, and the hash that `bytes.put(image, mediaType)` gives when the result has `image`. `mediaType` SHALL be `options.mediaType`, with the default `image/png`. `eachImage` SHALL reject with a `TypeError` for a result of `fn` that is not correct: `The function of eachImage gave a value that is not an object.`, `The image of a result of eachImage is not a Uint8Array.`, `The drop of a result of eachImage is not a text.` (not a string of at least one character), `A result of eachImage gives image or drop, not both.`, `The note "dropped" is reserved. Give drop to drop an image.`, and `The note "<name>" of a result of eachImage is not a string, a number, or a boolean.` (also for a number that is not finite). It SHALL reject with `The bytes of the image <hash> are not in the store.` when `bytes.get` gives no bytes, with the error of `fn` or of `bytes.put` when one of them fails, and with `The task was stopped.` before the next item when the signal of the task is aborted. A pure handler SHALL have no `eachImage`.
+The context of a task SHALL hold `eachImage(items, fn, options?)`. It SHALL work on the items one at a time, in order, and SHALL give a new list in the same order. A pure handler SHALL have no `eachImage`.
+
+#### Scenario: The input
+
+- **WHEN** a task calls `eachImage`
+- **THEN** `items` is a list of image items, or no value, which is the same as `[]`; `eachImage` puts an item with the note `dropped` in the result as it is, with no call of `fn`
+
+#### Scenario: A new item
+
+- **WHEN** `eachImage` works on an item with no note `dropped`
+- **THEN** it gets the bytes of `image` with `bytes.get`, calls `fn` with them, and gives an item with `candidate` of the input, the notes of the input with the notes of the result over them, the note `dropped` with the text of `drop` when the result has `drop`, and the hash that `bytes.put(image, mediaType)` gives when the result has `image`; `mediaType` is `options.mediaType`, with the default `image/png`
+
+#### Scenario: A result that is not correct
+
+- **WHEN** `fn` gives a result that is not correct
+- **THEN** `eachImage` rejects with a `TypeError` with one of these texts: `The function of eachImage gave a value that is not an object.`, `The image of a result of eachImage is not a Uint8Array.`, `The drop of a result of eachImage is not a text.` (not a string of at least one character), `A result of eachImage gives image or drop, not both.`, `The note "dropped" is reserved. Give drop to drop an image.`, or `The note "<name>" of a result of eachImage is not a string, a number, or a boolean.` (also for a number that is not finite)
+
+#### Scenario: A failure of a service
+
+- **WHEN** `fn` or `bytes.put` fails
+- **THEN** `eachImage` rejects with that error
 
 #### Scenario: A repair of two images
 
@@ -36,7 +56,27 @@ The context of a task SHALL hold `eachImage(items, fn, options?)`. `items` SHALL
 
 ### Requirement: eachImage keeps a cache of results
 
-When the services of a run hold `images` (a cache and the digest of the script), `eachImage` SHALL look up each item that it does not pass in the cache. The key SHALL be the exact JSON text of the script name, the digest, the event type of the mark, the index of the call of `eachImage` in the run, the media type, the hash of the input image, and the pairs of a prop name and its value, sorted by name, of each prop of the mark whose field is not of the type `image-list` and not of the type `component`. A hit SHALL NOT call `bytes.get` and SHALL NOT call `fn`. A hit with a new image SHALL call `bytes.put` with the cached bytes, and a hit with no new image SHALL call nothing. A miss SHALL call `fn` and SHALL store the result after the item is done. A call that rejects SHALL store nothing for the item that failed. With no `images` service, `eachImage` SHALL call `fn` for each item and keep nothing. `createImageCache` SHALL keep at most 4096 values and 64 MiB of bytes by default, SHALL make a value the most recent at each hit, SHALL remove the least recent values when a limit is passed, and SHALL NOT keep a value whose bytes are larger than the byte limit.
+When the services of a run hold `images` (a cache and the digest of the script), `eachImage` SHALL look up each item that it does not pass in the cache. A hit SHALL NOT call `bytes.get` and SHALL NOT call `fn`. A miss SHALL call `fn` and SHALL store the result after the item is done.
+
+#### Scenario: The key
+
+- **WHEN** `eachImage` makes the key of an item
+- **THEN** the key is the exact JSON text of the script name, the digest, the event type of the mark, the index of the call of `eachImage` in the run, the media type, the hash of the input image, and the pairs of a prop name and its value, sorted by name, of each prop of the mark whose field is not of the type `image-list` and not of the type `component`
+
+#### Scenario: The calls of a hit
+
+- **WHEN** an item hits
+- **THEN** with a new image, `bytes.put` is called with the cached bytes; with no new image, no service is called
+
+#### Scenario: A call that rejects
+
+- **WHEN** an item fails
+- **THEN** the cache stores nothing for that item
+
+#### Scenario: The defaults of createImageCache
+
+- **WHEN** a caller makes a cache with `createImageCache()`
+- **THEN** it keeps at most 4096 values and 64 MiB of bytes, makes a value the most recent at each hit, removes the least recent values when a limit is passed, and does not keep a value whose bytes are larger than the byte limit
 
 #### Scenario: A second run with more images
 
@@ -79,7 +119,17 @@ A rewind and a replay SHALL run no task, so they SHALL NOT call `fn` and SHALL N
 
 ### Requirement: The line of a run gives the counts of eachImage
 
-`runTask` SHALL count, over all calls of `eachImage` of a run, the calls of `fn` (`run`) and the hits (`cached`). A successful outcome of a run that called `eachImage` SHALL hold `images: { run, cached }`. For such a run, the task runner SHALL print `the task <event> of <component> ended (eachImage: <run> run, <cached> from the cache)` in place of `the task <event> of <component> ended`. A run that did not call `eachImage`, and a run that failed, SHALL print the line with no counts. The counts SHALL NOT be in the record or in the part `tasks`.
+`runTask` SHALL count, over all calls of `eachImage` of a run, the calls of `fn` (`run`) and the hits (`cached`). A successful outcome of a run that called `eachImage` SHALL hold `images: { run, cached }`, and the task runner SHALL print these counts. The counts SHALL NOT be in the record or in the part `tasks`.
+
+#### Scenario: The form of the line
+
+- **WHEN** a run that called `eachImage` ends with success
+- **THEN** the runner prints `the task <event> of <component> ended (eachImage: <run> run, <cached> from the cache)` in place of `the task <event> of <component> ended`
+
+#### Scenario: A failed run
+
+- **WHEN** a run that called `eachImage` fails
+- **THEN** the runner prints the line with no counts
 
 #### Scenario: A run with hits
 

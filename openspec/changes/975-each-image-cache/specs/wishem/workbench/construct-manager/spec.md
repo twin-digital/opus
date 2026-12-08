@@ -2,7 +2,17 @@
 
 ### Requirement: A task process keeps one cache of eachImage for its life
 
-A task process SHALL make one cache with `createImageCache()` at its start and SHALL give it to each run, with the digest of the script of the mark in the loaded set (`digests[<name>]`). For a set with no digest for that name, the run SHALL get no cache. The cache SHALL live in the memory of the process only, so a new task process starts with an empty cache. The `done` message SHALL carry `images` of the outcome. The parent SHALL keep `images` in a success outcome when it holds two integers `run` and `cached` of 0 or more, and SHALL drop it otherwise. Each relay of a task outcome to a product construct SHALL pass `images` unchanged.
+A task process SHALL make one cache with `createImageCache()` at its start and SHALL give it to each run, with the digest of the script of the mark. The `done` message SHALL carry `images` of the outcome. Each relay of a task outcome to a product construct SHALL pass `images` unchanged.
+
+#### Scenario: The cache of a run
+
+- **WHEN** a task process runs a task
+- **THEN** the run gets the cache with `digests[<name>]` of the loaded set, or no cache when the set has no digest for that name; the cache lives in the memory of the process only
+
+#### Scenario: The counts at the parent
+
+- **WHEN** the parent gets `done` with a success outcome
+- **THEN** it keeps `images` when it holds two integers `run` and `cached` of 0 or more, and drops it otherwise
 
 #### Scenario: Two runs in one process
 
