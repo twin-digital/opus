@@ -25,10 +25,10 @@ const SOURCE = /^page-[0-9a-f]+-input$/
 
 /**
  * The limit of each wait (4 seconds). The expected time of a wait is about 1 second.
- * The test has 45 waits in sequence and the start of the page (184 seconds). Its limit is 220.8 seconds (the sum plus 20 percent).
+ * The test has 65 waits in sequence (260 seconds). Its limit is 312 seconds (the sum plus 20 percent).
  */
 const WAIT = 4_000
-test.setTimeout(220_800)
+test.setTimeout(312_000)
 
 /**
  * Rejects when `promise` does not settle in `WAIT` ms.
@@ -249,6 +249,16 @@ test('steps 8 to 11: a list of assets in the panel of the workbench model', asyn
     )
     expect(refused).toMatchObject({ ok: false })
     expect(client.store().assets.some((asset) => asset.id === THIRD)).toBe(true)
+    // The long name of the third asset is on the page before each check of the narrow page.
+    const named = await within(
+      'the long name',
+      client.port.submit({
+        type: 'store/set-field',
+        payload: { component: LONG_COMPONENT, field: LONG_NAME, value: LONG_LABEL },
+      }),
+    )
+    expect(named).toMatchObject({ ok: true })
+    await expect(items(page).nth(2)).toContainText(LONG_LABEL, { timeout: WAIT })
     await within('the viewport', page.setViewportSize({ width: 320, height: 800 }))
     await expect
       .poll(() => page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth), {
@@ -267,15 +277,7 @@ test('steps 8 to 11: a list of assets in the panel of the workbench model', asyn
     // The resize and the polls above are the hold point: the row keeps its three items after the refusal.
     await expect(items(page)).toHaveCount(3, { timeout: WAIT })
     await expect(items(page).nth(2)).toContainText('a_3fffffff', { timeout: WAIT })
-    // A long name of the third asset wraps beside its thumbnail, and its Remove stays in view.
-    const named = await within(
-      'the long name',
-      client.port.submit({
-        type: 'store/set-field',
-        payload: { component: LONG_COMPONENT, field: LONG_NAME, value: LONG_LABEL },
-      }),
-    )
-    expect(named).toMatchObject({ ok: true })
+    // The long name wraps beside its thumbnail.
     const third = items(page).nth(2)
     const thumbnail = await third.locator('img').boundingBox({ timeout: WAIT })
     const text = await third.getByText(LONG_LABEL).boundingBox({ timeout: WAIT })
