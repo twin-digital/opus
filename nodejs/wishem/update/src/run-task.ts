@@ -120,8 +120,8 @@ const checkResult = (value: unknown): TaskOutcome => {
 }
 
 /**
- * Runs the handler of one task. The context reads the joined state of the request, and takes `bytes`, `signal`, and
- * `progress` from the services. The context has no `random`, no handle on the hub, and no lookup `bytes(hash)`.
+ * Runs the handler of one task. The context reads the joined state of the request, takes `bytes`, `signal`, and
+ * `progress` from the services, and makes random IDs with `newId`. The context has no `random`, no handle on the hub, and no lookup `bytes(hash)`.
  *
  * `fetch` of the context calls `services.fetch` with a signal that aborts with the signal of the task or of the call.
  * After the handler settles, it sends no request and rejects with `TASK_ENDED`.
@@ -200,6 +200,7 @@ export const runTask = async (
     fetch,
     signal: services.signal,
     progress: services.progress,
+    newId: (kind: 'asset' | 'component') => `${kind === 'asset' ? 'a' : 'c'}_${globalThis.crypto.randomUUID()}`,
   })
 
   let value: unknown

@@ -37,7 +37,7 @@ export interface AttachedScriptHost {
 /**
  * The label of a field of a component, or the ID of the field.
  */
-const labelOf = (model: Model | undefined, write: StoreWrite): string => {
+const labelOf = (model: Model | undefined, write: Exclude<StoreWrite, { type: 'add-asset' }>): string => {
   if (model === undefined) {
     return write.payload.field
   }
@@ -107,6 +107,9 @@ export const attachScriptHost = async (
     }
     printed = part.writes
     for (const write of part.writes) {
+      if (write.type === 'add-asset') {
+        continue
+      }
       const verb = write.type === 'set-field' ? 'set' : 'cleared'
       const label = labelOf(state[write.store ?? 'store'] as Model | undefined, write)
       const place = write.store === undefined ? '' : ` in the ${write.store}`

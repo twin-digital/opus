@@ -362,12 +362,12 @@ describe('throughWrites', () => {
 
     it('writes the same value to two components that both differ', () => {
       const writes = run({ target: { image: H2 }, other: { image: H2 } })
-      expect(writes.map((write) => write.payload.component)).toEqual([C_SPRITE, C_SECOND])
+      expect(writes.map((write) => write.type !== 'add-asset' && write.payload.component)).toEqual([C_SPRITE, C_SECOND])
     })
 
     it('writes the same value to two fields of one component that both differ', () => {
       const writes = run({ target: { image: 'b', name: 'b' } })
-      expect(writes.map((write) => write.payload.field)).toEqual([IMAGE, NAME])
+      expect(writes.map((write) => write.type !== 'add-asset' && write.payload.field)).toEqual([IMAGE, NAME])
     })
   })
 

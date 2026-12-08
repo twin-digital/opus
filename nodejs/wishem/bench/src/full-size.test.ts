@@ -116,7 +116,9 @@ describe('The script Mover moves each mover at each tick', () => {
 
     const { writes } = construct.update()
     expect(writes).toHaveLength(18)
-    expect(new Set(writes.map((write) => write.payload.field))).toEqual(new Set([fields.x, fields.y]))
+    expect(new Set(writes.map((write) => write.type !== 'add-asset' && write.payload.field))).toEqual(
+      new Set([fields.x, fields.y]),
+    )
     for (const [index, position] of after.entries()) {
       expect(Math.abs(position.x - before[index].x)).toBeCloseTo(3.5, 9)
       expect(Math.abs(position.y - before[index].y)).toBeCloseTo(3.5, 9)
