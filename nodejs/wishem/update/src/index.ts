@@ -49,7 +49,7 @@ export type {
   TaskStopPayload,
   TasksOptions,
 } from './tasks.js'
-export { runTask } from './run-task.js'
+export { SECRET_MISSING, runTask } from './run-task.js'
 export type { RunTaskOptions, TaskOutcome, TaskRequest, TaskServices } from './run-task.js'
 export { attachTaskRunner } from './task-runner.js'
 export type { BytesAddPayload, TaskExecutor, TaskRunner, TaskRunnerOptions } from './task-runner.js'

@@ -455,6 +455,8 @@ Decision on the progress (question 3): a task can report progress with a short m
 
 A task puts bytes with `bytes.put(data, mediaType)`. The data is at most 32 MiB. The put resolves after the byte index of the construct holds the entry, so the result can refer to the hash.
 
+A task gets the secrets that the sidecar of its script declares, in `context.secrets`. The mark holds the declared names. The parent of the task process reads the secret store at each run and gives the values only to the task process. The parent has a secret guard, which refuses or masks a value that comes back from the task process. See "Secrets".
+
 A task result can write into the target of a `component` field with the key `through`. A write that changes a field of the target sends `changed` to the target, in the input of the task result. The task handler of the target gets a mark. Thus tasks form a chain: the result of one task starts the task of its target.
 
 Each mark has a path. The path is the list of the components of the chain, from the first task to the component of the mark. A mark that no task result made has the path of its own component. The mark of a target has the path of the task result and then the target. The runner copies the path of the entry into `tasks/result`, so the record holds the path of each result.
@@ -487,6 +489,10 @@ These items are **Proposed**:
 ### Secrets
 
 The **secret store** is one file of the user, outside each project. It holds the values of the secrets that scripts need. A script declares the names of its secrets in its sidecar. The store is not part of the model: no input, record, joined state, or file of a project holds a value. The workbench process serves only the names to the page, and the page sets and removes a value through routes of the workbench process.
+
+A value leaves the parent of a task process only in the message `run`. The workbench uses its own store for the tasks of its scripts and of the product construct. `wishem start` and `run.mjs` of a build use the store of the user who runs them. The **secret guard** of the parent refuses a task result, a put, or a get that holds a value, and a refused result is in the record as the error of `tasks/result`. It masks a value in an error, a progress message, and a line. A replay or a rewind reads no store.
+
+The guard stops a leak by accident. It finds the exact text of a value, its URL-encoded text, and its JSON-escaped text. A task has the network, and a script can ask for each name of the store, so the guard does not stop code that is written to attack ([#1356](https://github.com/twin-digital/opus/issues/1356)).
 
 ## Processes and links
 
