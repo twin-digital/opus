@@ -8,6 +8,7 @@ import { agentInputs, newWishId, type AgentPart } from '@thrashplay/wishem-agent
 import type { Model } from '@thrashplay/wishem-core'
 import { openLink, webSocketChannel, type RemoteLink } from '@thrashplay/wishem-hub'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { endServer, FOLDER_LINE, runEach } from '../tests/server-cleanup.js'
 
 const root = resolve(import.meta.dirname, '..')
 const source = readFileSync(resolve(root, 'scripts', 'e2e-server.ts'), 'utf8')
@@ -397,22 +398,19 @@ describe('e2e-server --task-wish', () => {
   const WISH_MS = 30_000
   const CLOSE_MS = 15_000
   const REFUSE_MS = 15_000
+  const HOOK_MS = 30_000
   const SERVICE = 'http://127.0.0.1:1'
-  const children: ChildProcess[] = []
+  const servers: { child: ChildProcess; output: () => string }[] = []
   const links: RemoteLink[] = []
 
-  afterEach(() => {
-    for (const link of links.splice(0)) {
-      link.close()
-    }
-    for (const child of children.splice(0)) {
-      try {
-        process.kill(-(child.pid as number), 'SIGKILL')
-      } catch {
-        // The group is gone.
-      }
-    }
-  })
+  afterEach(async () => {
+    await runEach([
+      ...links.splice(0).map((link) => () => {
+        link.close()
+      }),
+      ...servers.splice(0).map((server) => () => endServer(server.child, server.output, CLOSE_MS)),
+    ])
+  }, HOOK_MS)
 
   const within = <T>(promise: Promise<T>, what: string, ms: number) =>
     new Promise<T>((done, fail) => {
@@ -430,8 +428,8 @@ describe('e2e-server --task-wish', () => {
       stdio: ['ignore', 'pipe', 'pipe'],
       detached: true,
     })
-    children.push(child)
     let output = ''
+    servers.push({ child, output: () => output })
     const exit = new Promise<number | null>((done) => child.once('close', done))
     const ready = new Promise<string>((done, fail) => {
       const onData = (chunk: Buffer) => {
@@ -506,6 +504,13 @@ describe('e2e-server --task-wish', () => {
         expect(folder).toContain(`.e2e-task-wish-${name}-`)
         expect(existsSync(folder)).toBe(true)
       }
+      const told = server
+        .output()
+        .split('\n')
+        .filter((line) => line.startsWith(FOLDER_LINE))
+        .map((line) => line.slice(FOLDER_LINE.length))
+      expect(told).toEqual(expect.arrayContaining(Object.values(folders)))
+      expect(told.filter((folder) => /\.e2e-task-wish-(secrets|vite-cache)-/.test(folder))).toHaveLength(2)
 
       const output = await within(wishThrough(url), 'end of the wish', WISH_MS)
       const values = (output.read().store as Model).entities
@@ -529,4 +534,70 @@ describe('e2e-server --task-wish', () => {
     expect(source.indexOf(line)).toBeGreaterThan(-1)
     expect(source.indexOf(line)).toBeLessThan(source.indexOf('await mkdtemp('))
   }, 25_000)
+})
+
+describe('the cleanup of a started server', () => {
+  const PRINT_MS = 10_000
+  const STOP_WAIT_MS = 500
+  let temp = ''
+  let child: ChildProcess | undefined
+
+  beforeEach(() => {
+    temp = mkdtempSync(resolve(tmpdir(), 'e2e-cleanup-'))
+  })
+
+  afterEach(() => {
+    child?.kill('SIGKILL')
+    rmSync(temp, { recursive: true, force: true })
+  })
+
+  /**
+   * Starts a process that tells one new folder, and gives its output.
+   */
+  const startTelling = async (folder: string, onTerm: string) => {
+    mkdirSync(folder)
+    const code = `process.on('SIGTERM', () => { ${onTerm} }); console.log(${JSON.stringify(FOLDER_LINE + folder)}); process.stdin.resume()`
+    const started = spawn('node', ['-e', code], { stdio: ['pipe', 'pipe', 'inherit'], detached: true })
+    child = started
+    let output = ''
+    await new Promise<void>((done, fail) => {
+      const timer = setTimeout(() => {
+        fail(new Error(`no folder line in ${String(PRINT_MS)} ms`))
+      }, PRINT_MS)
+      started.stdout.on('data', (chunk: Buffer) => {
+        output += chunk.toString()
+        clearTimeout(timer)
+        done()
+      })
+    })
+    return { started, output: () => output }
+  }
+
+  it('kills a server that does not stop on SIGTERM, and removes its folder', { timeout: 30_000 }, async () => {
+    const folder = resolve(temp, '.e2e-stays')
+    const { started, output } = await startTelling(folder, '')
+    await endServer(started, output, STOP_WAIT_MS)
+    expect(started.signalCode).toBe('SIGKILL')
+    expect(existsSync(folder)).toBe(false)
+  })
+
+  it('lets a server stop on SIGTERM first', { timeout: 30_000 }, async () => {
+    const folder = resolve(temp, '.e2e-stops')
+    const { started, output } = await startTelling(folder, 'process.exit(7)')
+    await endServer(started, output, PRINT_MS)
+    expect(started.exitCode).toBe(7)
+    expect(existsSync(folder)).toBe(false)
+  })
+
+  it('runs each step after a step that throws, and then throws', async () => {
+    const ran: number[] = []
+    const failed = runEach([
+      () => {
+        throw new Error('first')
+      },
+      () => ran.push(2),
+    ])
+    await expect(failed).rejects.toThrow(AggregateError)
+    expect(ran).toEqual([2])
+  })
 })

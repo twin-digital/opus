@@ -83,7 +83,7 @@
 // Each other mode has its own secret store in a new folder `.e2e-<mode>-secrets-<id>/`.
 // Each mode has its own Vite cache in a new folder `.e2e-<mode>-vite-cache-<id>/`.
 // A folder with `<id>` in its name is new for each start. The server removes it when it ends, also when the start fails
-// or SIGINT or SIGTERM arrives during the start.
+// or SIGINT or SIGTERM arrives during the start. It prints `e2e-server: new folder <path>` for each one.
 // With `--run`, the workbench mounts a copy of the sample product from `.e2e-run-product/`, with the scripts of the
 // sample product copied to `.e2e-run-scripts/` and its view files (no test file) copied to `.e2e-run-views/`, which
 // ESLint ignores, and its model is in `.e2e-run-model/`.
@@ -103,6 +103,7 @@ import { resolve } from 'node:path'
 import { parseArgs } from 'node:util'
 import { modelFolder, scriptsFolder } from '@thrashplay/wishem-workbench'
 import type { CodeSync } from '@thrashplay/wishem-host-nodejs'
+import { FOLDER_LINE } from '../tests/server-cleanup.ts'
 import { createWishBoxAdapter, type KeptRequest, type WishBoxScripts } from '../tests/wish-box-agent.ts'
 import { addPackage, makeLayout } from '@thrashplay/wishem-construct-manager/script-packages-support'
 import { callThroughClient, parseCalls } from './call-tools.ts'
@@ -228,6 +229,7 @@ process.on('exit', () => {
 })
 const owned = (folder: string) => {
   newFolders.push(folder)
+  console.log(`${FOLDER_LINE}${folder}`)
   return folder
 }
 // The folder of the project of `--tasks`, with the folders of its two sides.

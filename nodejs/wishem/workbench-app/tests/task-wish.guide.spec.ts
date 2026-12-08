@@ -2,17 +2,19 @@
  * Steps 2 to 7 of "The test guide" of the change 1358-tasks-guide in the page, with the server `--task-wish`.
  * Limits (expected): the service 10 s (1 s), the server 45 s (15 s), the page and the wish box 15 s each (3 s), the
  * reply 20 s (2 s), 5 status waits of 10 s (2 s), the saved key 10 s (1 s), the request 10 s (2 s), 3 log or file waits
- * of 10 s (1 s), the folders 10 s (under 1 s), the stop 15 s (3 s), and 20 quick waits of 3 s (under 1 s). The sum is
- * 290 s, and the test timeout is 300 s.
+ * of 10 s (1 s), the folders 10 s (under 1 s), the stop 15 s (3 s), and 19 quick waits of 3 s (under 1 s): 287 s. The
+ * teardown: the stop of a server 15 s (3 s), its kill 5 s (under 1 s), and the close of the service 10 s (under 1 s):
+ * 30 s. The sum is 317 s, and the test timeout is 360 s.
  */
 import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { FAKE_PNG_HASH } from '@thrashplay/wishem-fake-image-service'
-import { expect, FILE_MS, PAGE_MS, QUICK_MS, quickExpect, requestOf, TEST_MS, test } from './tasks-support.js'
+import { expect, FILE_MS, PAGE_MS, QUICK_MS, quickExpect, requestOf, test } from './tasks-support.js'
 import { e2eUrl } from './e2e-urls.js'
 
 const KEY = 'fake-key-5f2c'
 const REPLY_MS = 20_000
+const SPEC_MS = 360_000
 const MISSING = 'The secret "pixellab" is not in the secret store.'
 const REPLY =
   'The component Picture asks the image service for a picture. Add the key of pixellab in the panel of Picture.'
@@ -28,7 +30,7 @@ test('steps 2 to 7: the wish, the failed task, the key, the picture, out of date
   page,
   tasks,
 }) => {
-  test.setTimeout(TEST_MS)
+  test.setTimeout(SPEC_MS)
   const { service } = await tasks.startService(KEY)
 
   // Step 2.
@@ -86,9 +88,6 @@ test('steps 2 to 7: the wish, the failed task, the key, the picture, out of date
   // Step 6: a change of the description in the inspector.
   await page.getByRole('button', { name: 'Back to the product panel' }).click()
   const description = page.getByRole('group', { name: 'Picture' }).getByRole('textbox', { name: 'description' })
-  if (!(await description.isVisible())) {
-    await entity.click()
-  }
   await description.fill('a bat')
   await description.press('Enter')
   await expect(status).toHaveText('IdleOut of date')

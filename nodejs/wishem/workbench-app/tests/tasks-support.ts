@@ -12,6 +12,7 @@ import { FAKE_IMAGE_PATH, startFakeImageService } from '@thrashplay/wishem-fake-
 import type { FakeImageService } from '@thrashplay/wishem-fake-image-service'
 import { createSecretStore } from '@thrashplay/wishem-host-nodejs/secret-store'
 import { e2eUrl } from './e2e-urls.ts'
+import { endServer, runEach, signalGroup } from './server-cleanup.ts'
 
 export const START_MS = 45_000
 export const PAGE_MS = 15_000
@@ -99,55 +100,56 @@ export interface Tasks {
   rewind: (linkUrl: string, component: string) => Promise<{ code: number | null; lines: string[] }>
 }
 
-const signalGroup = (child: ChildProcess, signal: NodeJS.Signals) => {
-  try {
-    if (child.pid !== undefined) {
-      process.kill(-child.pid, signal)
-    }
-  } catch {
-    // The group is gone.
-  }
+interface Started {
+  child: ChildProcess
+  output: () => string
 }
 
-const spawnNode = (args: string[], children: ChildProcess[]) => {
+const spawnNode = (args: string[], started: Started[]) => {
   const child = spawn('node', args, { cwd: root, stdio: ['ignore', 'pipe', 'pipe'], detached: true })
-  children.push(child)
-  return child
+  let text = ''
+  const onData = (chunk: Buffer) => {
+    text += chunk.toString()
+  }
+  child.stdout.on('data', onData)
+  child.stderr.on('data', onData)
+  const output = () => text
+  started.push({ child, output })
+  return { child, output }
 }
 
 const startServer = async (
   mode: 'tasks' | 'task-wish',
   options: string[],
-  children: ChildProcess[],
+  started: Started[],
 ): Promise<TasksServer> => {
   const { port } = new URL(e2eUrl(mode))
-  const child = spawnNode(['scripts/e2e-server.ts', `--${mode}`, '--port', port, ...options], children)
-  let output = ''
+  const { child, output } = spawnNode(['scripts/e2e-server.ts', `--${mode}`, '--port', port, ...options], started)
   const exit = new Promise<void>((resolve) => {
     child.once('close', () => {
       resolve()
     })
   })
   const ready = new Promise<void>((resolve, reject) => {
-    const onData = (chunk: Buffer) => {
-      output += chunk.toString()
-      if (/^wishem: workbench at \S+$/m.test(output)) {
+    // This listener runs after the listener that adds each chunk to the output.
+    const onData = () => {
+      if (/^wishem: workbench at \S+$/m.test(output())) {
         resolve()
       }
     }
     child.stdout.on('data', onData)
     child.stderr.on('data', onData)
     void exit.then(() => {
-      reject(new Error(`The server stopped:\n${output}`))
+      reject(new Error(`The server stopped:\n${output()}`))
     })
   })
   await within(ready, 'start of the server', START_MS)
   return {
-    lines: () => output.split('\n'),
+    lines: () => output().split('\n'),
     linkUrl: () => {
-      const url = /^wishem: link at (\S+)$/m.exec(output)?.[1]
+      const url = /^wishem: link at (\S+)$/m.exec(output())?.[1]
       if (url === undefined) {
-        throw new Error(`No line of the link:\n${output}`)
+        throw new Error(`No line of the link:\n${output()}`)
       }
       return url
     },
@@ -155,11 +157,11 @@ const startServer = async (
       let off: () => void = () => undefined
       const found = new Promise<void>((resolve) => {
         const read = () => {
-          if (output.split('\n').some(check)) {
+          if (output().split('\n').some(check)) {
             resolve()
           }
         }
-        // These listeners run after the listeners that add each chunk to `output`.
+        // These listeners run after the listeners that add each chunk to the output.
         child.stdout.on('data', read)
         child.stderr.on('data', read)
         off = () => {
@@ -181,17 +183,16 @@ const startServer = async (
   }
 }
 
-const rewindClient = (linkUrl: string, component: string, children: ChildProcess[]) => {
-  const child = spawnNode(['scripts/link-rewind.ts', '--url', linkUrl, '--component', component], children)
-  let output = ''
-  const onData = (chunk: Buffer) => {
-    output += chunk.toString()
-  }
-  child.stdout.on('data', onData)
-  child.stderr.on('data', onData)
+const rewindClient = (linkUrl: string, component: string, started: Started[]) => {
+  const { child, output } = spawnNode(['scripts/link-rewind.ts', '--url', linkUrl, '--component', component], started)
   const done = new Promise<{ code: number | null; lines: string[] }>((resolve) => {
     child.once('close', (code) => {
-      resolve({ code, lines: output.split('\n').filter((line) => line !== '') })
+      resolve({
+        code,
+        lines: output()
+          .split('\n')
+          .filter((line) => line !== ''),
+      })
     })
   })
   return within(done, 'end of the link client', CLIENT_MS)
@@ -201,39 +202,32 @@ export const test = baseTest.extend<{ tasks: Tasks }>({
   // eslint-disable-next-line no-empty-pattern -- Playwright needs the pattern.
   tasks: async ({}, use) => {
     const folder = await mkdtemp(join(root, '.e2e-tasks-'))
-    const children: ChildProcess[] = []
+    const started: Started[] = []
     let service: FakeImageService | undefined
     try {
       await use({
         folder,
         start: (fixture) => {
           const option = fixture === undefined ? [] : ['--tasks-fixture', fixture]
-          return startServer('tasks', ['--tasks-root', folder, ...option], children)
+          return startServer('tasks', ['--tasks-root', folder, ...option], started)
         },
-        startTaskWish: (url) => startServer('task-wish', ['--service', url], children),
+        startTaskWish: (url) => startServer('task-wish', ['--service', url], started),
         startService: async (key = 'test-key') => {
           service = await within(startFakeImageService({ key }), 'start of the service', SERVICE_MS)
           return { service, url: `${service.url}${FAKE_IMAGE_PATH}`, missing: `${service.url}/missing` }
         },
-        rewind: (linkUrl, component) => rewindClient(linkUrl, component, children),
+        rewind: (linkUrl, component) => rewindClient(linkUrl, component, started),
       })
     } finally {
-      for (const child of children) {
-        if (child.exitCode === null && child.signalCode === null) {
-          const closed = new Promise<void>((resolve) => {
-            child.once('close', () => {
-              resolve()
-            })
-          })
-          signalGroup(child, 'SIGTERM')
-          await within(closed, 'stop of the server', STOP_MS).catch(() => {
-            signalGroup(child, 'SIGKILL')
-          })
-        }
-        signalGroup(child, 'SIGKILL')
-      }
-      await service?.close()
-      await rm(folder, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 })
+      await runEach([
+        ...started.map(
+          ({ child, output }) =>
+            () =>
+              endServer(child, output, STOP_MS),
+        ),
+        () => service && within(service.close(), 'close of the service', SERVICE_MS),
+        () => rm(folder, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 }),
+      ])
     }
   },
 })
