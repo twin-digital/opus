@@ -2,17 +2,12 @@
 
 ### Requirement: The picture follows the part store
 
-After each event of the port, the renderer SHALL read the part `store`, the part `tasks`, and the part `time`. It SHALL draw again when the part `store` or the part `tasks` is a different object, and at each frame while a smooth value moves (see "The renderer draws a smooth value between two ticks"). A rewind is an `applied` event, so the renderer SHALL need no other signal for it. When it draws again, the renderer SHALL call again only the views whose props or tools changed (see "A view with the same props is not called again").
+After each event of the port, the renderer SHALL read the part `store`, the part `tasks`, and the part `time`. It SHALL draw again when the part `store` or the part `tasks` is a different object, and at each frame while a smooth value moves (see "The renderer draws a smooth value between two ticks").
 
 #### Scenario: An input that changes the store
 
 - **WHEN** an input subsystem sends `store/set-field` that sets the title to `Hello`
 - **THEN** the renderer draws the title `Hello`
-
-#### Scenario: An input of a different model subsystem
-
-- **WHEN** the hub applies an input after which the part `store` and the part `tasks` are the same objects
-- **THEN** no view is called again
 
 #### Scenario: The link of a remote port ends
 
@@ -24,6 +19,11 @@ After each event of the port, the renderer SHALL read the part `store`, the part
 - **WHEN** the hub applies `tasks/progress` for the component of a view, and the part `store` is the same object
 - **THEN** the renderer draws the view again, and `wishem.task.progress` is the new message
 
+#### Scenario: An input of a different model subsystem
+
+- **WHEN** the hub applies an input after which the part `store` and the part `tasks` are the same objects
+- **THEN** no view is called again
+
 #### Scenario: A tick that changes the time and no smooth value
 
 - **WHEN** the hub applies `time/advance`, the part `store` is a different object, and no smooth value changes
@@ -33,27 +33,31 @@ After each event of the port, the renderer SHALL read the part `store`, the part
 
 ### Requirement: The renderer draws a smooth value between two ticks
 
-A tick is the next tick when the part `time` of the last state and of the new state each hold the numbers `now` and `ticks`, the new `ticks` is the last `ticks` plus 1, and the new `now` is greater than the last `now`. When the new state is the next tick, and a smooth field of a component (the same component ID and type in the two states) changes from one number to a different number, the renderer SHALL start a blend: from the value that it draws at the arrival of the event, to the new value, in a length of the new `now` minus the last `now`, in milliseconds of the frame source. At the frame time `t`, the value SHALL be `from + (to - from) × min(1, max(0, (t - start) / length))`, where `start` is the time of the frame source at the arrival. The view SHALL get the new value of the model when the blend ends. The renderer SHALL send no input for a blend, and the joined state SHALL NOT change.
-
-#### Scenario: Half of a tick
-
-- **WHEN** the smooth field `x` holds `0`, the hub applies one `time/advance` of 50 ms after which `x` holds `3`, and the frame source gives a frame 25 ms after the arrival
-- **THEN** the view gets `x` `1.5` at that frame, and the part `store` of the hub still holds `3`
+When the new state is the next tick, and a smooth field of a component (the same component ID and type in the two states) changes from one number to a different number, the renderer SHALL start a blend: from the value that it draws at the arrival of the event, to the new value, in a length of the new `now` minus the last `now`, in milliseconds of the frame source. The view SHALL get the new value of the model when the blend ends.
 
 #### Scenario: The end of a tick
 
 - **WHEN** the frame source gives a frame 50 ms or more after the arrival of the same tick
 - **THEN** the view gets `x` `3`, and the renderer asks for no next frame
 
-#### Scenario: A tick that comes late
-
-- **WHEN** the next tick, with `x` `6`, arrives 30 ms after the start of a blend from `0` to `3`
-- **THEN** the new blend starts at `1.8`, and the view gets `3.9` 25 ms after the arrival
-
 #### Scenario: A field that jumps
 
 - **WHEN** a field `label` of the type `number` has no key `smooth`, and the next tick changes it from `0` to `3`
 - **THEN** the view gets `3` in the commit of the tick, with no frame
+
+### Requirement: A blend moves the value in the time of its length
+
+At the frame time `t`, the value SHALL be `from + (to - from) × min(1, max(0, (t - start) / length))`, where `start` is the time of the frame source at the arrival. The renderer SHALL send no input for a blend, and the joined state SHALL NOT change.
+
+#### Scenario: Half of a tick
+
+- **WHEN** the smooth field `x` holds `0`, the hub applies one `time/advance` of 50 ms after which `x` holds `3`, and the frame source gives a frame 25 ms after the arrival
+- **THEN** the view gets `x` `1.5` at that frame, and the part `store` of the hub still holds `3`
+
+#### Scenario: A tick that comes late
+
+- **WHEN** the next tick, with `x` `6`, arrives 30 ms after the start of a blend from `0` to `3`
+- **THEN** the new blend starts at `1.8`, and the view gets `3.9` 25 ms after the arrival
 
 #### Scenario: Two values of the model in a sequence
 
@@ -62,7 +66,7 @@ A tick is the next tick when the part `time` of the last state and of the new st
 
 ### Requirement: A smooth value jumps when the new state is not the next tick
 
-When the new state is not the next tick, the renderer SHALL draw each changed smooth value at once, with no blend. These cases SHALL each give a jump: a rewind and a step back (`ticks` is smaller), a state whose `ticks` is the last `ticks` plus 2 or more, a write that is not a tick (`ticks` is the same), a new port, a joined state with no part `time`, a component that the last state does not have, and a field that had no number value. A smooth value that does not change in the new state SHALL keep its blend.
+When the new state is not the next tick, the renderer SHALL draw each changed smooth value at once, with no blend. These cases SHALL each give a jump: a rewind and a step back (`ticks` is smaller), a state whose `ticks` is the last `ticks` plus 2 or more, a write that is not a tick (`ticks` is the same), a new port, a joined state with no part `time`, a component that the last state does not have, and a field that had no number value.
 
 #### Scenario: A step back
 
@@ -74,11 +78,6 @@ When the new state is not the next tick, the renderer SHALL draw each changed sm
 - **WHEN** the time is paused at `x` `6`, and an input `store/set-field` sets `x` to `40`
 - **THEN** the view gets `x` `40` in the commit of the input, with no blend
 
-#### Scenario: A write of a different component during a blend
-
-- **WHEN** a blend of `x` of the ball runs, and an input `store/set-field` changes a field of a different component
-- **THEN** the blend of `x` goes on, and the view of the ball gets the blended value at the next frame
-
 #### Scenario: A stop and a start
 
 - **WHEN** the renderer drew `x` `90` at the tick 30, and gets a new port of a new start whose part `time` holds `ticks` `0` and `x` `0`
@@ -88,6 +87,15 @@ When the new state is not the next tick, the renderer SHALL draw each changed sm
 
 - **WHEN** the joined state has no part `time`, and an input changes the smooth field `x` from `0` to `3`
 - **THEN** the view gets `x` `3` at once
+
+### Requirement: The next tick keeps the blend of a value that does not change
+
+A tick is the next tick when the part `time` of the last state and of the new state each hold the numbers `now` and `ticks`, the new `ticks` is the last `ticks` plus 1, and the new `now` is greater than the last `now`. A smooth value that does not change in the new state SHALL keep its blend.
+
+#### Scenario: A write of a different component during a blend
+
+- **WHEN** a blend of `x` of the ball runs, and an input `store/set-field` changes a field of a different component
+- **THEN** the blend of `x` goes on, and the view of the ball gets the blended value at the next frame
 
 ### Requirement: The renderer asks for a frame only while a value moves
 
@@ -135,3 +143,12 @@ When the renderer draws again, it SHALL NOT call again a view whose view, compon
 
 - **WHEN** an input sets a field of the room
 - **THEN** the view of the room is called again
+
+### Requirement: A new draw calls only the changed views
+
+A rewind is an `applied` event, so the renderer SHALL need no other signal for it. When it draws again, the renderer SHALL call again only the views whose props or tools changed (see "A view with the same props is not called again").
+
+#### Scenario: A rewind
+
+- **WHEN** the hub applies `hub/rewind`
+- **THEN** the renderer draws again from the `applied` event, and calls again only the views whose props or tools changed

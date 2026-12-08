@@ -2,7 +2,7 @@
 
 ### Requirement: A number field can be smooth
 
-A field of the type `number` MAY have the key `smooth` with the value `true` or `false`. A field with `smooth: true` is a smooth field: a renderer MAY draw its value between two ticks. A field with no key `smooth`, or with `smooth: false`, jumps: a renderer draws each new value at once. A field of a different type with the key `smooth`, and a key `smooth` whose value is not `true` or `false`, SHALL make the model incorrect. The validated model SHALL hold `smooth: true` for a smooth field, and SHALL hold no key `smooth` for each other field. The key SHALL NOT change which values the field can hold.
+A field of the type `number` MAY have the key `smooth` with the value `true` or `false`. A field with `smooth: true` is a smooth field: a renderer MAY draw its value between two ticks. A field with no key `smooth`, or with `smooth: false`, jumps: a renderer draws each new value at once. The validated model SHALL hold `smooth: true` for a smooth field, and SHALL hold no key `smooth` for each other field.
 
 #### Scenario: A smooth number field
 
@@ -13,6 +13,10 @@ A field of the type `number` MAY have the key `smooth` with the value `true` or 
 
 - **WHEN** the `number` field `x` has `smooth: false`
 - **THEN** the model is correct, and the field `x` of the validated model has no key `smooth`
+
+### Requirement: The key smooth is correct only on a number field
+
+A field of a different type with the key `smooth`, and a key `smooth` whose value is not `true` or `false`, SHALL make the model incorrect. The key SHALL NOT change which values the field can hold.
 
 #### Scenario: A string field with smooth
 
