@@ -158,6 +158,7 @@ In a project, the bundles hold only the files of the product. `productSources(sc
 | `tests/godot.ui.test.ts`       | `node --test` | 10, 11: the build with the Godot pack, run in a container of the Godot image                                              |
 
 - Each test uses port 0, or the port of its own run. No fixed port is in use.
+- `tests/godot.ui.test.ts` builds a missing Godot image before its test (`ensureImage` of `renderer-godot`). The limits of the test do not include the image build.
 - Each test builds the sample product once, extracts the archive in a folder outside the repository, and removes each process group and each container of its own run.
 - `scripts/run-in-godot-image.ts <archive> [--paused]` extracts a build in a container of the Godot image and runs `node run.mjs --godot godot` with a virtual display. Run it with `node scripts/run-in-godot-image.ts <archive>`: `pnpm run-in-godot-image` ends by the signal on Ctrl+C, and the shell shows 130. Ctrl+C before the line `connected (link 1)` does nothing.
 
