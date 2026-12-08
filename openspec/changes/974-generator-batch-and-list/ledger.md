@@ -10,4 +10,5 @@
 
 - Task 1: done (44510f568, text fix dad8c24b0, no re-review: text only). Review: `.superpowers/T1-review.txt`.
 - Note: the verify of 1.3 ran for `@thrashplay/wishem-agent` only. The topic tests of `workbench-app` need Task 2, so `...agent` cannot pass after Task 1.
+- Plan text fix: the delta of `wishem/agent/guide` omitted the scenario `Two generations` of `main` (#1258). The scenario of the batch of 1 now has that name.
 - Open for the lead: `image-filters.md` (#975) uses `image` for the requirement of a select step, and says that the generator reads the list with `ref`. It is not a file of this change.
