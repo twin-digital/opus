@@ -1406,8 +1406,8 @@ describe('ProductTool', () => {
       const state = { ...output.read(), [PRODUCT_ASSET_FILES_ID]: { [ASSET]: ['../state.json'] } }
       draw({ read: () => state, subscribe: () => () => undefined }, undefined)
       expect(label()).toBe('Image')
-      })
     })
+  })
 
   describe('a waiting script of the stage link', () => {
     const waiting = [{ script: 'Color', componentType: COLOR_TYPE, missing: [{ prop: 'phase', field: 'fld_2' }] }]

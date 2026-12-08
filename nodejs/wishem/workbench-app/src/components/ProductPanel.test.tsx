@@ -963,11 +963,25 @@ describe('ProductPanel', () => {
       expect(optionTexts(control('picture'))).toEqual(['star · a_3d4e5f60', 'Image · a_4e5f6071'])
     })
 
+    it('shows the wait of a script together with the names of the entities and the assets', () => {
+      drawNamed({ waiting: [{ componentType: LINKS, text: 'The script Links waits.' }] })
+      expect(items().map((item) => item.querySelector('[data-entity-name]')?.textContent)).toEqual([
+        'First room',
+        'Second room',
+      ])
+      expect(items().map((item) => item.textContent.includes('Script waits'))).toEqual([false, true])
+      const callout = container.querySelector('[data-slot="title"]')
+      expect(callout?.parentElement?.textContent).toBe('Script waitsThe script Links waits.')
+      expect(callout?.closest('fieldset')?.querySelector('legend')?.textContent).toContain('Links')
+      expect(labels()).toEqual(['ring', 'moon'])
+      expect(optionTexts(control('picture'))).toEqual(['ring · a_3d4e5f60', 'moon · a_4e5f6071'])
+    })
+
     it('shows the labels of the component types with no prop files', () => {
       drawNamed({ files: undefined })
       expect(labels()).toEqual(['Image', 'Image'])
-      })
     })
+  })
 
   describe('a waiting script', () => {
     const OTHER_ENTITY = 'e_7a7a7a7a-bbbb-cccc'
