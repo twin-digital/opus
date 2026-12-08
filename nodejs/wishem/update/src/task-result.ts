@@ -185,8 +185,9 @@ export interface WriteResultOptions {
  * Converts the result of a handler or a task to writes and applies them to the session: the new assets of a task
  * result, then the own props in the order of the keys, and then `through`. Throws a `TypeError` for a new asset that
  * breaks a rule, for the key `newAssets` without the option `newAssets`, and for a prop that is not in the prop map or
- * has a value that is not a prop value. It throws `ReferenceWriteError` for a write through a reference that is not valid. With `path` (the path of
- * a task result), it throws `TaskCycleError` for a write that changes a field of a component on the path.
+ * has a value that is not a prop value. It throws `ReferenceWriteError` for a write through a reference that is not
+ * valid. With `path` (the path of a task result), it throws `TaskCycleError` for a write that changes a field of a
+ * component on the path.
  */
 export const writeResult = (
   session: WriteSession,

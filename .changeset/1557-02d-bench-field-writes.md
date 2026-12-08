@@ -2,4 +2,4 @@
 '@thrashplay/wishem-bench': patch
 ---
 
-The measurements count the writes of fields only.
+The tick case and the frame case read the writes of fields only.
