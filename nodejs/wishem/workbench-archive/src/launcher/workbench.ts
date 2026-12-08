@@ -1,3 +1,4 @@
+import { existsSync, readFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { parseArgs } from 'node:util'
 import { ensurePackageFolders, linkWarning, outsideLinks, type PackageLink } from '@thrashplay/wishem-scripts/node'
@@ -17,6 +18,10 @@ export interface ProjectPackages {
    * The text of `pnpm-workspace.yaml` that the workbench writes.
    */
   workspaceText: string
+  /**
+   * The text of `.npmrc` of the root before the start install, or `undefined` for no file.
+   */
+  npmrcText: string | undefined
   /**
    * The result of the start install.
    */
@@ -178,12 +183,14 @@ export const pnpmRun = (result: InstallResult, limitMs?: number): PnpmRun => {
 export const projectPackages = (
   root: string,
   first: PnpmRun,
+  npmrcText: string | undefined,
   log: (line: string) => void = (line) => {
     console.log(line)
   },
 ): ProjectPackages => ({
   root,
   workspaceText: WORKSPACE_FILES['pnpm-workspace.yaml'],
+  npmrcText,
   first,
   install: async ({ force, signal }) => {
     const limitMs = testInstallLimit()
@@ -267,6 +274,8 @@ export const runWorkbenchCommand = async (args: readonly string[]): Promise<void
   let outcome: 'ready' | 'signal'
   let links: PackageLink[] | undefined
   let first: PnpmRun = { ok: true }
+  const npmrc = join(project.root, '.npmrc')
+  const npmrcText = existsSync(npmrc) ? readFileSync(npmrc, 'utf8') : undefined
   try {
     outcome = await prepareProject(
       project.root,
@@ -292,6 +301,6 @@ export const runWorkbenchCommand = async (args: readonly string[]): Promise<void
   await runWorkbench({
     ...workbenchOptions(project, ports, INSTALL_ROOT),
     ...(links === undefined ? {} : { links }),
-    packages: projectPackages(project.root, first),
+    packages: projectPackages(project.root, first, npmrcText),
   })
 }

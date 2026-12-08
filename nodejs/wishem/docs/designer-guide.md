@@ -452,7 +452,7 @@ An install with no change takes about one second. The install writes `pnpm-lock.
 
 pnpm keeps the downloaded packages in the store of your user, which is the default store of pnpm. Wishem sets no other store. All projects of your user share it. An install with no network uses the packages that the store holds.
 
-pnpm reads the `.npmrc` files of your user and of the project. This sets the registry and the tokens. Wishem reads no `.npmrc`. pnpm gets the environment of the workbench, so the proxy variables of your shell apply.
+pnpm reads the `.npmrc` file of your user and the `.npmrc` of the root of the project. These files set the registry and the tokens. When the root `.npmrc` changes while the workbench runs, the workbench refuses each install. Restore the file, or restart the workbench. pnpm gets the environment of the workbench, so the proxy variables of your shell apply.
 
 ### No install script runs
 
