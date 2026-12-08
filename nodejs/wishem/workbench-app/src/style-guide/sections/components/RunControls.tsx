@@ -142,7 +142,7 @@ export const RunControls = () => (
     </Specimen>
     <Specimen label='Stage, not reachable'>
       <div className='w-[672px] p-4'>
-        <StageFrame note='The product is not reachable. The page tries again.'>
+        <StageFrame notes={['The product is not reachable. The page tries again.']}>
           <div className='h-[180px] w-[320px] bg-accent' />
         </StageFrame>
       </div>

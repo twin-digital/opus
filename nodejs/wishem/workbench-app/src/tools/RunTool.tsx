@@ -1,7 +1,15 @@
 import type { TimePart } from '@thrashplay/wishem-clock'
 import { constructInputs, type ConstructList } from '@thrashplay/wishem-construct-manager'
+import type { CodePart } from '@thrashplay/wishem-core'
 import type { Input } from '@thrashplay/wishem-hub'
-import { Renderer, sendInput, type InputPort, type PortReader } from '@thrashplay/wishem-renderer-react'
+import {
+  collectInputMaps,
+  Renderer,
+  sendInput,
+  usePlayerInput,
+  type InputPort,
+  type PortReader,
+} from '@thrashplay/wishem-renderer-react'
 import { useCallback, useMemo, useState, type ReactNode } from 'react'
 import { RunBar } from '../components/RunBar.js'
 import type { RunControl } from '../components/run-bar-types.js'
@@ -44,7 +52,22 @@ const LABELS: Record<RunControl, string> = {
 }
 
 /**
- * The run controls and the stage of the product construct `play`.
+ * The input maps of the files `views/<Name>.input.json` of the code of the product.
+ */
+const useInputMaps = (code: CodePart | undefined) =>
+  useMemo(() => {
+    const views = Object.entries(code ?? {}).filter(([path]) => path.startsWith('views/'))
+    const { maps, problems } = collectInputMaps(Object.fromEntries(views))
+    // The problems of one map are adjacent, so the first one of each name counts.
+    const first = problems.filter(({ name }, index) => problems[index - 1]?.name !== name)
+    return {
+      maps: maps.map(({ map }) => map),
+      notes: first.map(({ name, problem }) => `The input map ${name} is not correct: ${problem.message}`),
+    }
+  }, [code])
+
+/**
+ * The run controls and the stage of the product construct `play`. The stage takes the keys of the input maps.
  */
 export const RunTool = ({ port, input, productViews, stage }: RunToolProps): ReactNode => {
   const constructs = usePart(port, 'constructs') as ConstructList | undefined
@@ -61,6 +84,10 @@ export const RunTool = ({ port, input, productViews, stage }: RunToolProps): Rea
   const stageInput = useMemo(() => createStageInput({ input, port, onRefused }), [input, port, onRefused])
   const [busy, setBusy] = useState<RunControl>()
   const [line, setLine] = useState<string>()
+
+  const inputMaps = useInputMaps(usePart(port, 'product-code') as CodePart | undefined)
+  const [frameElement, setFrameElement] = useState<HTMLElement | null>(null)
+  usePlayerInput(frameElement, inputMaps.maps, stagePort, stageInput)
 
   const state = runState({ entry, time, canSend: input !== undefined, fault: fault !== undefined })
   const shown = busy === undefined ? state : { ...state, enabled: new Set<RunControl>() }
@@ -144,8 +171,13 @@ export const RunTool = ({ port, input, productViews, stage }: RunToolProps): Rea
     if (!stagePort) {
       return <StageFrame message='The product is not reachable. The page tries again.' />
     }
+    const down = stage.state === 'down' ? ['The product is not reachable. The page tries again.'] : []
     return (
-      <StageFrame note={stage.state === 'down' ? 'The product is not reachable. The page tries again.' : undefined}>
+      <StageFrame
+        notes={[...down, ...inputMaps.notes]}
+        takesKeys={inputMaps.maps.length > 0}
+        frameRef={setFrameElement}
+      >
         <Renderer port={stagePort} input={stageInput} views={productViews.views} />
       </StageFrame>
     )
