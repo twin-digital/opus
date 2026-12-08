@@ -6,9 +6,9 @@
 // A run with a rerun counts by the jobs of its attempt 1.
 // stable: 0 to 2 of the newest 10 failed. unstable: 3 to 5. broken: 6 or more, or the same test failed in the newest 3 runs.
 // Exit code: 0 stable, 1 unstable or broken, 2 when a read fails.
-import { execFileSync } from 'node:child_process'
 import { pathToFileURL } from 'node:url'
 import { stripAnsi } from './failure-lines.mjs'
+import { execGh } from './rate-limit.mjs'
 
 /** The time of the owner decision. Runs that were created before it do not count. */
 export const CLEAN_SLATE = '2026-12-07T15:21:25Z'
@@ -80,7 +80,7 @@ export const healthLine = (health, slots) => {
 }
 
 const realGh = (path) =>
-  execFileSync('gh', ['api', path], {
+  execGh(['api', path], {
     env: { ...process.env, GH_ORG: 'twin-digital' },
     encoding: 'utf8',
     maxBuffer: 256 * 1024 * 1024,
