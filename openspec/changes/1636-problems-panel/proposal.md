@@ -34,7 +34,7 @@ A person who saves a `state.json` or a definition file of the product with a fau
 
 ## Impact
 
-- Packages: `core`, `host-nodejs`, `ui`, `workbench-app`. `@thrashplay/wishem` (`wishem workbench`) gets the panel through the start of `workbench-app`.
+- Packages: `core`, `host-nodejs`, `ui`, `workbench-app`. `@thrashplay/wishem` (`wishem workbench`) gets the panel through the start of `workbench-app`. `@thrashplay/wishem-three-renderers` and `@thrashplay/wishem-docs-check` depend on `workbench-app` and get a patch.
 - `host-nodejs` gets the dependency `jsonc-parser` (MIT, no dependencies) for the position of a JSON fault and of a JSON path. It goes in the catalog of `pnpm-workspace.yaml`.
 - The record of the workbench holds the `problems/set` inputs. The agent does not count them as changes.
 - No new process, store, or package. The component diagram of the page gets the problems panel.
