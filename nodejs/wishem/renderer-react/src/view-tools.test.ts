@@ -30,7 +30,9 @@ const E1 = 'e_aaaaaaaa-0000-4000-8000-000000000021'
 
 const componentIds = new Map<string, string>()
 
-/** A stable component ID for one component type of one entity. */
+/**
+ * A stable component ID for one component type of one entity.
+ */
 const cid = (entity: string, type: string): string => {
   const key = `${entity}|${type}`
   const known = componentIds.get(key)

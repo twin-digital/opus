@@ -86,7 +86,9 @@ afterEach(() => {
   rmSync(folder, { recursive: true, force: true })
 })
 
-/** The folder `T` of the guide: copies of the sample product and of the base workbench, in a folder with a secret. */
+/**
+ * The folder `T` of the guide: copies of the sample product and of the base workbench, in a folder with a secret.
+ */
 const makeFolder = () => {
   const outer = mkdtempSync(join(tmpdir(), 'wishem-check-guide-'))
   folder = outer

@@ -72,7 +72,9 @@ describe('readModelBytes', () => {
       assets: assets.map(([id, hash]) => ({ id, enabled: true, components: [image(id, hash)] })),
     }) as unknown as Model
 
-  /** The files of the folder, as sorted relative paths. */
+  /**
+   * The files of the folder, as sorted relative paths.
+   */
   const listing = async (): Promise<string[]> => {
     const out: string[] = []
     const walk = async (dir: string) => {

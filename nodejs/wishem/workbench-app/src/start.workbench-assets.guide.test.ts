@@ -97,7 +97,9 @@ describe('the test guide of the assets of the workbench model', () => {
     }
   }, HOOK_MS)
 
-  /** Copies the model of the base workbench, and the sample product when `withProduct`, to a new folder. */
+  /**
+   * Copies the model of the base workbench, and the sample product when `withProduct`, to a new folder.
+   */
   const makeCopy = (withProduct: boolean) => {
     copies += 1
     const root = join(folder, `copy-${String(copies)}`)
@@ -108,7 +110,9 @@ describe('the test guide of the assets of the workbench model', () => {
     return { model: join(root, 'model'), product: withProduct ? join(root, 'product') : undefined, root }
   }
 
-  /** Resolves when `check` holds: now, after each end of a write of the storage, and after each write of an asset file. */
+  /**
+   * Resolves when `check` holds: now, after each end of a write of the storage, and after each write of an asset file.
+   */
   const eventually = (check: () => boolean, what: string) =>
     within(
       new Promise<void>((resolve) => {
@@ -133,7 +137,9 @@ describe('the test guide of the assets of the workbench model', () => {
       listeners.clear()
     })
 
-  /** Resolves when a call of `onAssetWrite` at or after `from` of the store `store` holds `file`. */
+  /**
+   * Resolves when a call of `onAssetWrite` at or after `from` of the store `store` holds `file`.
+   */
   const untilWrite = (file: string, from: number, kind: 'written' | 'removed' = 'written') =>
     eventually(
       () => log.slice(from).some((write) => write.store === 'store' && write[kind].includes(file)),
@@ -219,7 +225,9 @@ describe('the test guide of the assets of the workbench model', () => {
 
   const assetFor = (model: string, id: string) => (stateOf(model).assets ?? []).find((asset) => asset.id === id)
 
-  /** Step 1: the type `Image`, the image `first`, and the asset `first`. */
+  /**
+   * Step 1: the type `Image`, the image `first`, and the asset `first`.
+   */
   const stepOne = async (copy: { model: string; product: string | undefined }, started: Started) => {
     const { call } = started
     const from = log.length
@@ -248,7 +256,9 @@ describe('the test guide of the assets of the workbench model', () => {
     return { image, imageField, hash1, first, addAssetSeq: added.structured.seq as number, from }
   }
 
-  /** Step 2: the type `Generator`, the asset `second`, the entity with `[first]`, and `add-reference` of `second`. */
+  /**
+   * Step 2: the type `Generator`, the asset `second`, the entity with `[first]`, and `add-reference` of `second`.
+   */
   const stepTwo = async (
     copy: { model: string; product: string | undefined },
     started: Started,

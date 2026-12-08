@@ -6,9 +6,13 @@ import type { HubMessage, RefusalReason } from './messages.js'
 import { applyPatch, PatchError } from './patch.js'
 
 export interface OpenLinkOptions {
-  /** Gets each error that a listener throws. */
+  /**
+   * Gets each error that a listener throws.
+   */
   onError?: (error: unknown) => void
-  /** The address of the link, for `bytesUrl`. Default: the link has no address. */
+  /**
+   * The address of the link, for `bytesUrl`. Default: the link has no address.
+   */
   url?: string
 }
 

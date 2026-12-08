@@ -26,12 +26,18 @@ const H1 = 'sha256-a32393543759cd58a1b5dbb5078eccd45fd69814cd60e3773e37e259f068e
 const C_ASSET_SPRITE = 'c_9d8c7b6a-5f4e-4d3c-8b2a-1f0e9d8c7b6a'
 const TARGET = 'fld_3c4d5e6f-7a8b-4c9d-8e0f-2a3b4c5d6e7f'
 
-/** The limit of the start of `startWorkbench`. */
+/**
+ * The limit of the start of `startWorkbench`.
+ */
 const START_LIMIT_MS = 10_000
-/** The limit of each wait after the start. */
+/**
+ * The limit of each wait after the start.
+ */
 const WAIT_LIMIT_MS = 10_000
 const NONE_LIMIT_MS = 5000
-/** The time for the port of the reader to show an applied input. */
+/**
+ * The time for the port of the reader to show an applied input.
+ */
 const SETTLE_MS = 200
 
 const REFUSED_NO_FIELD = `The script Generator cannot write through the reference "target" of the component ${C_GENERATOR}: the component ${C_GENERATOR} of the type "Generator" has no field "image" of the type "bytes" that accepts "image/*".`
@@ -44,7 +50,9 @@ interface Entities {
 const componentOf = (state: unknown, id: string) =>
   (state as Entities).entities.flatMap((entity) => entity.components).find((component) => component.id === id)
 
-/** Rejects when the promise does not settle in `limitMs`. */
+/**
+ * Rejects when the promise does not settle in `limitMs`.
+ */
 const within = <T>(promise: Promise<T>, limitMs: number, what: string): Promise<T> => {
   let timer: NodeJS.Timeout | undefined
   const limit = new Promise<never>((_resolve, reject) => {
@@ -57,14 +65,18 @@ const within = <T>(promise: Promise<T>, limitMs: number, what: string): Promise<
   })
 }
 
-/** The IDs of the processes that hold `text` in their command line. */
+/**
+ * The IDs of the processes that hold `text` in their command line.
+ */
 const processesOf = (text: string): number[] =>
   spawnSync('pgrep', ['-f', text], { encoding: 'utf8' })
     .stdout.split('\n')
     .filter((line) => line !== '')
     .map(Number)
 
-/** Waits at most `limitMs` until no process holds `text` in its command line. */
+/**
+ * Waits at most `limitMs` until no process holds `text` in its command line.
+ */
 const untilNone = async (text: string, limitMs: number): Promise<number[]> => {
   const end = Date.now() + limitMs
   let found = processesOf(text)
@@ -75,7 +87,9 @@ const untilNone = async (text: string, limitMs: number): Promise<number[]> => {
   return found
 }
 
-/** Writes a file in one step: a temporary file and a rename. */
+/**
+ * Writes a file in one step: a temporary file and a rename.
+ */
 const writeOnce = (file: string, text: string) => {
   writeFileSync(`${file}.tmp`, text)
   renameSync(`${file}.tmp`, file)
@@ -87,7 +101,9 @@ describe('a write through a reference that is not valid refuses the input of the
   const lines: string[] = []
   const watchers: { text: string; resolve: () => void }[] = []
 
-  /** Gives a promise that ends at the next line that holds `text`. Make it before the change that causes the line. */
+  /**
+   * Gives a promise that ends at the next line that holds `text`. Make it before the change that causes the line.
+   */
   const nextLine = (text: string) =>
     new Promise<void>((resolve) => {
       watchers.push({ text, resolve })
@@ -178,7 +194,9 @@ describe('a write through a reference that is not valid refuses the input of the
       const stateBefore = readFileSync(stateFile, 'utf8')
       const storeBefore = structuredClone(reader.read().store)
 
-      /** Saves `state.json` with the prompt and the target, and checks the refusal at the line of the refused write. */
+      /**
+       * Saves `state.json` with the prompt and the target, and checks the refusal at the line of the refused write.
+       */
       const handEdit = async (prompt: string, target: string | undefined, refusal: string, what: string) => {
         const data = JSON.parse(stateBefore) as Entities
         const part = componentOf(data, C_GENERATOR)

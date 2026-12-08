@@ -21,7 +21,9 @@ import { writeOnce } from './write-script.js'
 // of its limits, and the sum of the timeouts of this file is less than 150 seconds.
 test.use({ actionTimeout: 3_000, navigationTimeout: 4_000 })
 
-/** The script `Color` throws at each tick. */
+/**
+ * The script `Color` throws at each tick.
+ */
 const THROWING = `import type { Handlers } from './Color.script.gen.js'
 
 export default {

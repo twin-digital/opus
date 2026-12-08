@@ -386,4 +386,10 @@ describe('the file table', () => {
     table.commit(plan(table, []))
     expect(plan(table, [value(H2)]).entries[0].path).toBe('assets/image-5f0e1d2c.png')
   })
+
+  it('gives the path of a value of the map before a plan, for a start with a project on the disk', () => {
+    const table = createFileTable({ map: [entry()] })
+    expect(table.pathOf(A1, C1, FLD)).toBe('assets/a.png')
+    expect(table.pathOf(A2, C1, FLD)).toBeUndefined()
+  })
 })

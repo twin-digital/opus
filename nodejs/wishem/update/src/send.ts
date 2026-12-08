@@ -9,7 +9,9 @@ const isRecord = (value: unknown): value is Record<string, unknown> => typeof va
 const refuse = (message: string, path?: readonly string[]) =>
   new InputRefusedError([path === undefined ? { message } : { message, path: [...path] }])
 
-/** Checks `update/send`. Gives the event to run, or throws `InputRefusedError`. */
+/**
+ * Checks `update/send`. Gives the event to run, or throws `InputRefusedError`.
+ */
 export const sendEvent = (
   payload: unknown,
   model: Model,

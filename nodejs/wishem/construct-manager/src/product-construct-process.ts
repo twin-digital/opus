@@ -31,14 +31,18 @@ interface StartMessage {
   stepMs?: number
   productScripts?: string
   readsBytes?: boolean
-  /** The parent runs the tasks of the construct. */
+  /**
+   * The parent runs the tasks of the construct.
+   */
   tasks?: boolean
   answerMs?: number
 }
 
 const messageOf = (error: unknown): string => (error instanceof Error ? error.message : String(error))
 
-/** One line for each script that runs a task at each tick of `time/advance`. */
+/**
+ * One line for each script that runs a task at each tick of `time/advance`.
+ */
 const printTaskWarnings = (set: ScriptSet): void => {
   for (const warning of taskWarnings(set.scripts)) {
     console.error(warning)

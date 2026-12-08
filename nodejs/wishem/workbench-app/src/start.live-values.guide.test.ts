@@ -20,7 +20,9 @@ import {
   type GuideFolders,
 } from './test/code-guide.js'
 
-/** The limit of each wait. The expected time is below 1 second. */
+/**
+ * The limit of each wait. The expected time is below 1 second.
+ */
 const WAIT_MS = 15_000
 const TEST_MS = 120_000
 const COLOR_COMPONENT = 'c_8e2a5c71-4f0d-4b96-a3e8-7c1d0b5f2a94'

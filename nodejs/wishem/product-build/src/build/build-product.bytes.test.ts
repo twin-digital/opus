@@ -27,13 +27,17 @@ const REQUEST_MS = 5_000
 const KILL_MS = 10_000
 const CLONE_MS = 54_000
 
-/** A PNG of 1 by 1 pixel, which no other file of a test product holds. */
+/**
+ * A PNG of 1 by 1 pixel, which no other file of a test product holds.
+ */
 const DOT = new Uint8Array(
   Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGNgZGIGAAAOAAfXb+R4AAAAAElFTkSuQmCC', 'base64'),
 )
 const DOT_HASH = hashOf(DOT)
 
-/** Writes `bytes/<name>` of a product folder for each entry. */
+/**
+ * Writes `bytes/<name>` of a product folder for each entry.
+ */
 const writeBytesFolder = async (folder: string, files: Record<string, Uint8Array | string>) => {
   await mkdir(join(folder, 'bytes'), { recursive: true })
   for (const [name, data] of Object.entries(files)) {
@@ -41,7 +45,9 @@ const writeBytesFolder = async (folder: string, files: Record<string, Uint8Array
   }
 }
 
-/** Waits for a promise, with its own limit. */
+/**
+ * Waits for a promise, with its own limit.
+ */
 const within = async <T>(promise: Promise<T>, ms: number, label: string): Promise<T> => {
   let timer: NodeJS.Timeout | undefined
   try {
@@ -58,7 +64,9 @@ const within = async <T>(promise: Promise<T>, ms: number, label: string): Promis
   }
 }
 
-/** The address of the product, from the line of the link in the output of `run.mjs`. */
+/**
+ * The address of the product, from the line of the link in the output of `run.mjs`.
+ */
 const addressOf = (started: RunningProduct) =>
   new Promise<string>((resolve, reject) => {
     started.child.stdout?.on('data', () => {
@@ -72,7 +80,9 @@ const addressOf = (started: RunningProduct) =>
     })
   })
 
-/** Kills the process group of `run.mjs`, and waits until no process of it is left. */
+/**
+ * Kills the process group of `run.mjs`, and waits until no process of it is left.
+ */
 const endRun = async (started: RunningProduct) => {
   await cleanupRuns()
   await until(
@@ -92,14 +102,18 @@ describe('buildProduct with bytes', () => {
   let root: string
   let count = 0
 
-  /** A product with an asset of `H1`, and an entity with a `bytes` value when `entityHash` is set. */
+  /**
+   * A product with an asset of `H1`, and an entity with a `bytes` value when `entityHash` is set.
+   */
   const product = async (options: AssetProductOptions = {}) => {
     const folder = join(root, `product-${String(count++)}`)
     await writeAssetProduct(folder, options)
     return folder
   }
 
-  /** A product with an entity whose `image-list` value holds one item for each hash. */
+  /**
+   * A product with an entity whose `image-list` value holds one item for each hash.
+   */
   const listProduct = async (hashes: string[], options: AssetProductOptions = {}) => {
     const folder = await product(options)
     const definition = { id: CT_STEP, label: 'Step', fields: [{ id: FLD_IMAGES, label: 'images', type: 'image-list' }] }

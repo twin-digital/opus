@@ -200,6 +200,15 @@ The guide SHALL hold the topic `assets`. It SHALL give the collection `assets` i
 - **WHEN** an agent reads the topic `assets`
 - **THEN** the topic says that each model has the collection `assets`, that an asset of the workbench keeps its bytes in the workbench, and that a value names only an asset of its own model
 
+### Requirement: The guide and the system prompt say which files the designer can import
+
+The system prompt and the topic `assets` SHALL say that the import accepts only PNG files. They SHALL tell the agent that, for a wish that needs a different file of the designer, it says in its reply that the file cannot be imported, does not tell the designer to import it, and adds no component type for it.
+
+#### Scenario: A wish for music from a file
+
+- **WHEN** a test reads `prompt/system.md` and the topic `assets`
+- **THEN** each says that only a PNG file can be imported, names an audio file as a file that cannot be imported, and tells the agent not to tell the designer to import it
+
 ### Requirement: The system prompt and the topic model-contract name the asset tools
 
 The system prompt SHALL name the tools `putImage`, `addAsset`, and `removeAsset`, and SHALL tell the agent to read the topic `assets` before it makes an asset. The topic `model-contract` SHALL say that `addComponent` adds a component to an entity or to an asset.

@@ -3308,11 +3308,15 @@ const packageLayers = [
   },
   { name: 'Commands', packages: ['command', 'product-build'] },
   { name: 'Applications', packages: ['workbench', 'workbench-app', 'pixi-page', 'three-renderers'] },
-  { name: 'Checks and releases', packages: ['browser-server', 'docs-check', 'fake-image-service'] },
+  { name: 'Checks and releases', packages: ['browser-server', 'docs-check', 'fake-image-service', 'lint-rules'] },
 ]
 
 const PACKAGE_PREFIX = '@thrashplay/wishem-'
 const CHECK_PACKAGE = 'docs-check'
+/**
+ * Each package lints with the package `LINT_PACKAGE`, so the line `Tests with` of a card leaves it out.
+ */
+const LINT_PACKAGE = 'lint-rules'
 /** The package of the folder `VERSION_FOLDER` is for the version only, so the view leaves it out. */
 const VERSION_PACKAGE = '@thrashplay/wishem'
 const VERSION_FOLDER = 'workbench-archive'
@@ -3445,12 +3449,13 @@ const checkPackages = (allPackages) => {
 /** The lines of a card below its name: the packages that it tests with. */
 const cardLines = (pkg, packages) => {
   const inner = GRID.cardW - 2 * CARD_PAD
-  if (pkg.tests.length === 0) {
+  const shown = pkg.tests.filter((name) => name !== LINT_PACKAGE)
+  if (shown.length === 0) {
     return []
   }
   const others = packages.filter((other) => other !== pkg)
   const all = others.every((other) => pkg.tests.includes(other.folder))
-  return wrap(all ? 'Tests with: each other package' : `Tests with: ${pkg.tests.join(', ')}`, inner, CARD_LINES_MAX)
+  return wrap(all ? 'Tests with: each other package' : `Tests with: ${shown.join(', ')}`, inner, CARD_LINES_MAX)
 }
 
 /** The lines of the label of a layer band. */

@@ -56,7 +56,9 @@ const typeId = 'ct_d85ac719-7dd0-45d8-bf98-0da9e6ab0512'
 const fieldId = 'fld_694d6cb2-97e8-444e-961e-aa76744837fb'
 const componentId = 'c_8e2a5c71-4f0d-4b96-a3e8-7c1d0b5f2a94'
 
-/** The store of the welcome message, with one entity that has the component Color. */
+/**
+ * The store of the welcome message, with one entity that has the component Color.
+ */
 const storeWith = (color: string) => ({
   definitions: [definition],
   entities: [

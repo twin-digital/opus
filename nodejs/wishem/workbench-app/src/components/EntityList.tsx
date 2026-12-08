@@ -5,9 +5,13 @@ export interface EntityListItem {
   id: Id
   name: string
   shortId: string
-  /** With `false`, the item shows the badge `Disabled`. */
+  /**
+   * With `false`, the item shows the badge `Disabled`.
+   */
   enabled: boolean
-  /** With `true`, the item shows the badge `Script error`. */
+  /**
+   * With `true`, the item shows the badge `Script error`.
+   */
   scriptError?: boolean
 }
 
@@ -19,7 +23,9 @@ export interface EntityListProps {
 
 const label = 'font-mono text-label font-medium text-fg-muted uppercase'
 
-/** A list of buttons, one for each entity. The selected item has `aria-current`. The spans with `data-entity-name` and `data-entity-id` hold the label and the short ID. */
+/**
+ * A list of buttons, one for each entity. The selected item has `aria-current`. The spans with `data-entity-name` and `data-entity-id` hold the label and the short ID.
+ */
 export const EntityList = ({ items, selected, onSelect }: EntityListProps) => (
   <nav aria-label='Entities' tabIndex={-1} className='min-w-0 focus:outline-none'>
     {items.length === 0 ?

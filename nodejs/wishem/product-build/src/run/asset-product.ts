@@ -8,11 +8,15 @@ const SAMPLE_MODEL = join(import.meta.dirname, '..', '..', '..', 'sample-product
 
 const fromBase64 = (text: string) => new Uint8Array(Buffer.from(text, 'base64'))
 
-/** A PNG of 2 by 2 pixels. */
+/**
+ * A PNG of 2 by 2 pixels.
+ */
 export const RING = fromBase64(
   'iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAIAAAD91JpzAAAAEklEQVR42mM4sUDjxAINBggFAC5OBkHZQ0R9AAAAAElFTkSuQmCC',
 )
-/** A PNG of 3 by 1 pixels. */
+/**
+ * A PNG of 3 by 1 pixels.
+ */
 export const RING2 = fromBase64(
   'iVBORw0KGgoAAAANSUhEUgAAAAMAAAABCAIAAACUgoPjAAAADUlEQVR42mPQCDgBQQAQ6gPBPg3YTwAAAABJRU5ErkJggg==',
 )
@@ -26,13 +30,21 @@ const ENTITY = 'e_6b1f0c2a-9d3e-4f58-a7b4-1c2d3e4f5a6b'
 const ENTITY_COMPONENT = 'c_00000000-0000-4000-8000-0000000000b2'
 
 export interface AssetProductOptions {
-  /** The hash that `state.json` holds. Default: the hash of `RING`. */
+  /**
+   * The hash that `state.json` holds. Default: the hash of `RING`.
+   */
   hash?: string
-  /** The bytes of `assets/ring.png`. Default: `RING`. `null`: no file. */
+  /**
+   * The bytes of `assets/ring.png`. Default: `RING`. `null`: no file.
+   */
   file?: Uint8Array | null
-  /** The bytes in the hidden store, by hash. Default: `RING` and `RING2`. */
+  /**
+   * The bytes in the hidden store, by hash. Default: `RING` and `RING2`.
+   */
   hidden?: Uint8Array[]
-  /** The hash of the `bytes` value of an entity of the model. Default: no such entity. */
+  /**
+   * The hash of the `bytes` value of an entity of the model. Default: no such entity.
+   */
   entityHash?: string
 }
 

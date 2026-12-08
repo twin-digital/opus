@@ -6,7 +6,9 @@ import { describe, expect, it } from 'vitest'
 const SRC = path.dirname(fileURLToPath(import.meta.url))
 const IMPORT = /(?:from|import)\s+['"]([^'"]+)['"]/g
 
-/** Each module that `entry` imports through relative paths, with the specifiers of each. */
+/**
+ * Each module that `entry` imports through relative paths, with the specifiers of each.
+ */
 const walk = async (entry: string) => {
   const seen = new Map<string, string[]>()
   const visit = async (file: string): Promise<void> => {

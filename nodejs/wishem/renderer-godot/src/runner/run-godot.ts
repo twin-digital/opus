@@ -11,9 +11,13 @@ const DEFAULT_HUB_PORT = 4750
 const packageDir = join(import.meta.dirname, '..', '..')
 
 export interface RunGodotOptions {
-  /** Default 4750. */
+  /**
+   * Default 4750.
+   */
   hubPort?: number
-  /** Default `<package>/shots`. Emptied at the start. */
+  /**
+   * Default `<package>/shots`. Emptied at the start.
+   */
   shotsDir?: string
   log?: (line: string) => void
   docker?: DockerCli
@@ -21,9 +25,13 @@ export interface RunGodotOptions {
 
 export interface GodotRun {
   readonly container: string
-  /** Resolves with the exit code of Godot. */
+  /**
+   * Resolves with the exit code of Godot.
+   */
   readonly exited: Promise<number>
-  /** Ends the relay and removes the container. Gives the same promise on each call. */
+  /**
+   * Ends the relay and removes the container. Gives the same promise on each call.
+   */
   close(): Promise<void>
 }
 
@@ -36,7 +44,9 @@ const emptyFolder = (dir: string) => {
   }
 }
 
-/** The label (`key=value`) that `runGodot` gives to each container of the run with this screenshot folder. */
+/**
+ * The label (`key=value`) that `runGodot` gives to each container of the run with this screenshot folder.
+ */
 export const godotLabel = (shotsDir: string = join(packageDir, 'shots')): string =>
   `wishem-godot=${createHash('sha1')
     .update(`${hostname()}\0${packageDir}\0${resolve(shotsDir)}`)
@@ -160,7 +170,9 @@ const startRun = (options: RunGodotOptions): GodotRun => {
   }
 }
 
-/** Starts the Godot application in a container, and carries the bytes of its link to the hub port of this computer. */
+/**
+ * Starts the Godot application in a container, and carries the bytes of its link to the hub port of this computer.
+ */
 export const runGodot = (options: RunGodotOptions = {}): Promise<GodotRun> =>
   new Promise((resolve) => {
     resolve(startRun(options))

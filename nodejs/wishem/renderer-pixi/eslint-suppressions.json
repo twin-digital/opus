@@ -1,0 +1,7 @@
+{
+  "eslint.config.d/60-no-node.js": {
+    "wishem/one-line-comment": {
+      "count": 1
+    }
+  }
+}
