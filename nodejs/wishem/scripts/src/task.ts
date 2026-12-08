@@ -1,12 +1,12 @@
 import type {
   CustomEvent,
-  HandlerResult,
   LoadedScript,
   Lookups,
   ScriptEvent,
   ScriptContext,
   ScriptRefs,
   ScriptSelf,
+  TaskResult,
 } from './types.js'
 
 /**
@@ -100,6 +100,10 @@ export interface TaskContext<
   readonly fetch: TaskFetch
   readonly signal: TaskSignal
   progress(message: string): void
+  /**
+   * A new ID for an asset or a component of `newAssets`. A pure handler has no `newId`.
+   */
+  newId(kind: 'asset' | 'component'): string
 }
 
 export type TaskHandler<
@@ -111,7 +115,7 @@ export type TaskHandler<
   props: Readonly<P>,
   context: TaskContext<E, R, S>,
   // eslint-disable-next-line @typescript-eslint/no-invalid-void-type -- a task can return nothing
-) => Promise<HandlerResult<NoInfer<P>, NoInfer<R>> | undefined | void>
+) => Promise<TaskResult<NoInfer<P>, NoInfer<R>> | undefined | void>
 
 /**
  * A task as a value of a key of a script: a function with the mark `TASK_MARK`. Its parameters are the parameters of
@@ -127,7 +131,7 @@ export type Task<
   props: Readonly<P>,
   context: ScriptContext<E, R>,
   // eslint-disable-next-line @typescript-eslint/no-invalid-void-type -- a task can return nothing
-) => Promise<HandlerResult<P, R> | undefined | void>) & {
+) => Promise<TaskResult<P, R> | undefined | void>) & {
   readonly [TASK_MARK]: Required<TaskOptions> & { readonly secrets?: readonly S[] }
 }
 

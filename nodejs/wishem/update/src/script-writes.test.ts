@@ -66,6 +66,16 @@ describe('scriptWrites', () => {
     expect(scriptWrites(writes, 'workbench')[0]?.store).toBe('workbench')
   })
 
+  it('gives no item for an add-asset write', () => {
+    const result = scriptWrites(
+      part([
+        { type: 'add-asset', payload: { asset: { id: 'a_1', components: [] } }, script: 'A' },
+        { type: 'set-field', payload: { component: C1, field: RENAMES, value: 1 }, script: 'A' },
+      ]),
+    )
+    expect(result).toEqual([{ script: 'A', component: C1, field: RENAMES, value: 1, store: 'store' }])
+  })
+
   it('gives an empty list for a part with no write', () => {
     expect(scriptWrites(part([]))).toEqual([])
   })

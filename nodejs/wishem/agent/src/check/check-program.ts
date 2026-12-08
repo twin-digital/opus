@@ -23,9 +23,10 @@ import {
   type ResolveRequest,
 } from './problems.js'
 import { resolveSpecifiers } from './resolve-package.js'
+import { findNodeLoads, type NodeLoads } from './node-load.js'
 import { checkViewDefaultExport, viewProbe } from './view-default-export.js'
 import { findNeeds, type Answer } from './resolve.js'
-import { checkRules, hiddenTypeProblems } from './rules.js'
+import { checkRules, hiddenTypeProblems, javaScriptProblems } from './rules.js'
 
 export interface RunningCheck {
   /**
@@ -61,8 +62,52 @@ export const GLOBAL_FETCH_PROBLEM =
  */
 const UNKNOWN_NAME_CODES = new Set([2304, 2339, 2551, 2552, 7017])
 
+/**
+ * The codes for an unknown `process`, and for an unknown name in a shorthand property.
+ */
+const UNKNOWN_PROCESS_CODES = new Set([2580, 2591, 18004])
+
 const isGlobalFetch = ({ code, file, start, length }: ts.Diagnostic): boolean =>
   UNKNOWN_NAME_CODES.has(code) && start !== undefined && file?.text.slice(start, start + (length ?? 0)) === 'fetch'
+
+/**
+ * The type of the value that a computed name destructures.
+ */
+const destructuredType = (checker: ts.TypeChecker, node: ts.Node, start: number): string | undefined => {
+  if (ts.isComputedPropertyName(node) && node.expression.getStart() === start) {
+    const pattern = node.parent.parent
+    const source =
+      ts.isObjectLiteralExpression(pattern) && ts.isBinaryExpression(pattern.parent) ? pattern.parent.right : pattern
+    return checker.typeToString(checker.getTypeAtLocation(source))
+  }
+  return ts.forEachChild(node, (child) => destructuredType(checker, child, start))
+}
+
+/**
+ * True for the diagnostic of a way to the global `fetch`, `process`, or `global`.
+ */
+const isRefusedGlobal = (checker: ts.TypeChecker, diagnostic: ts.Diagnostic): boolean => {
+  const { code, file, start, length } = diagnostic
+  if (!file || start === undefined) {
+    return false
+  }
+  const message = ts.flattenDiagnosticMessageText(diagnostic.messageText, '\n')
+  // A computed key of `globalThis` can name each global.
+  if (code === 7053 || code === 2537) {
+    return message.includes('typeof globalThis')
+  }
+  if (code === 2538) {
+    return destructuredType(checker, file, start) === 'typeof globalThis'
+  }
+  // A missing member counts only on `globalThis`: a JavaScript file has other missing members.
+  if (code === 2339 || code === 2551) {
+    return /^Property '(?:fetch|process|global)' /.test(message) && message.includes('typeof globalThis')
+  }
+  return (
+    (UNKNOWN_NAME_CODES.has(code) || UNKNOWN_PROCESS_CODES.has(code)) &&
+    ['fetch', 'process', 'global'].includes(file.text.slice(start, start + (length ?? 0)))
+  )
+}
 
 const normalize = (path: string): string => posix.normalize(path.replaceAll('\\', '/')).replace(/^\.\//, '')
 
@@ -146,8 +191,15 @@ export const createCheckSession = (fs?: HostFs): CheckSession => {
       })
     }
 
+    // Node.js loads the files of a script. A bundler loads the files of a view.
+    const nodeLoads = (): NodeLoads =>
+      isView ? { files: [], needs: [], problems: [] } : findNodeLoads(codeRel, lookup)
+
     return {
-      needs: () => findNeeds(codeRel, kind, lookup),
+      needs: () => {
+        const loads = nodeLoads()
+        return [...new Set([...loads.needs, ...findNeeds(codeRel, kind, lookup, loads.files)])]
+      },
       give: (files) => {
         for (const [path, answer] of Object.entries(files)) {
           answers.set(normalize(path), answer)
@@ -173,8 +225,10 @@ export const createCheckSession = (fs?: HostFs): CheckSession => {
         const host = createCheckHost({ kind, root, folder, memory, answers, session, packages, viewPackages })
         host.hasInvalidatedResolutions = () => true
         const oldProgram = oldPrograms.get(kind)
+        const loads = nodeLoads()
+        const loadedSources = loads.files.filter((path) => /\.[cm]?[jt]s$/.test(path)).map((path) => join(root, path))
         const program = ts.createProgram({
-          rootNames: [ambientPath, codePath, ...(hasTypes ? [genPath, probePath] : [])],
+          rootNames: [ambientPath, codePath, ...(hasTypes ? [genPath, probePath] : []), ...loadedSources],
           options: compilerOptions(kind),
           host,
           ...(oldProgram ? { oldProgram } : {}),
@@ -211,16 +265,68 @@ export const createCheckSession = (fs?: HostFs): CheckSession => {
           }
         }
 
-        const imported = checked
-          .filter((file) => file.fileName !== codePath)
-          .flatMap((file) =>
-            hiddenTypeProblems(
-              { kind, lookup },
-              relative(root, file.fileName).split(sep).join('/'),
-              relative(folder, file.fileName).split(sep).join('/'),
-              file.text,
-            ),
+        const shownOf = (path: string) => posix.relative(folderRel, path)
+        const rulesOfFile = (path: string, text: string, isJavaScript: boolean): CodeProblem[] => {
+          const shown = shownOf(path)
+          const javaScript =
+            isJavaScript ?
+              javaScriptProblems(
+                { kind, lookup, packages },
+                path,
+                shown,
+                text,
+                (specifier) => host.resolveOne(specifier, join(root, path))?.resolvedFileName,
+              )
+            : []
+          return [...javaScript, ...hiddenTypeProblems({ kind, lookup }, path, shown, text)]
+        }
+        const inProgram = new Set(checked.map((file) => file.fileName))
+        // TypeScript reports no unknown name in a JavaScript file, so a second program with `checkJs` finds the globals.
+        const javaScriptFiles = new Map<string, string>()
+        if (!isView) {
+          for (const { fileName } of checked.filter((file) => /\.[cm]?js$/.test(file.fileName))) {
+            javaScriptFiles.set(fileName, fileName)
+          }
+          for (const path of loads.files.filter((path) => !inProgram.has(join(root, path)))) {
+            const copy = join(root, `${path}.__wishem__.js`)
+            memory.set(copy, String(lookup(path)))
+            javaScriptFiles.set(copy, join(root, path))
+          }
+        }
+        const globalProblems = (): CodeProblem[] => {
+          if (javaScriptFiles.size === 0) {
+            return []
+          }
+          const javaScript = ts.createProgram({
+            rootNames: [ambientPath, ...javaScriptFiles.keys()],
+            options: { ...compilerOptions(kind), checkJs: true },
+            host,
+          })
+          const checker = javaScript.getTypeChecker()
+          return [...javaScriptFiles].flatMap(([checkedName, fileName]) =>
+            javaScript
+              .getSemanticDiagnostics(javaScript.getSourceFile(checkedName))
+              .filter((diagnostic) => isRefusedGlobal(checker, diagnostic))
+              .map((diagnostic) => ({
+                ...problemOf(diagnostic),
+                file: relative(folder, fileName).split(sep).join('/'),
+              })),
           )
+        }
+        const imported = [
+          ...globalProblems(),
+          ...checked
+            .filter((file) => file.fileName !== codePath)
+            .flatMap((file) => {
+              const path = relative(root, file.fileName).split(sep).join('/')
+              return rulesOfFile(path, file.text, !isView && /\.[cm]?js$/.test(path))
+            }),
+          // The files that Node.js runs as JavaScript and that TypeScript cannot read.
+          ...loads.files
+            .filter((path) => !inProgram.has(join(root, path)))
+            .flatMap((path) => rulesOfFile(path, String(lookup(path)), true)),
+          ...loads.problems.map(({ path, ...problem }) => ({ file: shownOf(path), ...problem })),
+        ]
         const syntax = checked.flatMap((file) => program.getSyntacticDiagnostics(file).map(problemOf))
         const problems: CodeProblem[] = [...sidecarProblems, ...rules.problems, ...imported, ...syntax]
         if (syntax.length === 0 && hasTypes) {

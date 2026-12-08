@@ -11,6 +11,8 @@ export type {
   Lookups,
   PropValue,
   RefProps,
+  ResultAsset,
+  ResultAssetComponent,
   Script,
   ScriptContext,
   ScriptEvent,
@@ -21,6 +23,7 @@ export type {
   ScriptSet,
   ScriptSidecar,
   ScriptSource,
+  TaskResult,
 } from './types.js'
 export { SCRIPT_RESERVED_PROP_NAMES, parseScriptSidecar } from './sidecar.js'
 export { MAX_SECRETS, parseSecretNames } from './secret-names.js'

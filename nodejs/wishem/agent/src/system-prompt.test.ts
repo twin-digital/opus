@@ -124,9 +124,8 @@ describe('the system prompt', () => {
     expect(prompt).toContain('Read the topic `tasks` before you write a task.')
     expect(prompt).toContain('`sidecar.secrets`')
     expect(prompt).toContain('Key of <name>')
-    expect(prompt).toMatch(
-      /When the topic `tasks` does not say that a task can read a key, say in the reply that the use of the key is not documented yet/,
-    )
+    expect(prompt).toContain('Read a key only from `context.secrets`.')
+    expect(prompt).not.toContain('not documented')
     expect(prompt).toMatch(/Never ask for the value of a secret/)
     expect(prompt).toMatch(/never write one into code, a field, a sidecar, or a reply/i)
     expect(prompt).not.toContain('fake-key')

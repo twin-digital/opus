@@ -1,0 +1,11 @@
+{
+  "componentType": "ct_6d2f9a13-4b7e-4c58-9e21-a8f3c0d5b746",
+  "props": {
+    "prompt": "fld_0c7b5e29-d314-4a8f-b260-9e1a4f8c3d57",
+    "service": "fld_93e1a6d4-2f08-4c7b-a5e9-4d8b1c6f0a32",
+    "target": "fld_5a4d8f13-b6c2-4e90-87af-1f3e9d2c7b64",
+    "outputs": "fld_c82f1b9e-7d45-4036-9c1b-6a0e5f4d8a29",
+    "picked": "fld_2e6a9c04-f1b8-4d57-b3e6-8c5a0d7f1e93"
+  },
+  "secrets": ["fake-image"]
+}
