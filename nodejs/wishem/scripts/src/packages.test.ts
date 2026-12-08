@@ -28,6 +28,7 @@ import {
   packageFolderOf,
   READ_PATHS_LIMIT,
   scriptPackages,
+  linkedPackageFolders,
   sidePackageFolders,
 } from './packages.js'
 import type { ScriptPackages } from './packages.js'
@@ -839,6 +840,37 @@ describe('sidePackageFolders and packageFolderOf', () => {
 
     it('gives an empty set when the side has no node_modules folder', () => {
       expect(sidePackageFolders(root, 'product')).toEqual(new Set())
+    })
+  })
+
+  describe('linkedPackageFolders', () => {
+    it('gives the folders that sidePackageFolders gives', () => {
+      makeTestLayout(root, [
+        { name: '@s/top', side: 'product', imports: ['noise'] },
+        { name: 'noise', imports: ['@s/top'] },
+        { name: 'png', side: 'workbench' },
+      ])
+
+      for (const side of ['product', 'workbench'] as const) {
+        expect(linkedPackageFolders(root, side)).toEqual(sidePackageFolders(root, side))
+      }
+      expect(linkedPackageFolders(root, 'product')).toEqual(new Set([folder('@s/top'), folder('noise')]))
+    })
+
+    it('gives a folder with no package.json that a link reaches', () => {
+      makeTestLayout(root, [{ name: 'a', side: 'product', imports: ['b'] }, { name: 'b' }])
+      rmSync(join(folder('b'), 'package.json'))
+
+      expect(linkedPackageFolders(root, 'product')).toEqual(new Set([folder('a'), folder('b')]))
+      expect(sidePackageFolders(root, 'product')).toEqual(new Set([folder('a')]))
+    })
+
+    it('gives no folder for a link that does not lead into a slot of the store', () => {
+      makeTestLayout(root, [{ name: 'a', side: 'product' }])
+      link(join(root, 'product', 'node_modules', 'store'), join(root, 'node_modules', '.pnpm'))
+      link(join(root, 'product', 'node_modules', 'out'), join(root, 'workbench', 'scripts'))
+
+      expect(linkedPackageFolders(root, 'product')).toEqual(new Set([folder('a')]))
     })
   })
 

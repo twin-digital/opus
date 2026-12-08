@@ -2,7 +2,7 @@
 import { fork, type ChildProcess } from 'node:child_process'
 import { mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { packageReadPaths, scriptPackages } from './packages.js'
@@ -16,12 +16,10 @@ const HUB = fileURLToPath(new URL('../../hub', import.meta.url))
 
 describe('a load under the slot read paths', () => {
   let root = ''
-  let scripts = ''
   let child: ChildProcess | undefined
 
   beforeEach(() => {
     root = realpathSync(mkdtempSync(join(tmpdir(), 'wishem-slot-load-')))
-    scripts = join(root, 'product', 'scripts')
   })
 
   afterEach(() => {
@@ -30,12 +28,16 @@ describe('a load under the slot read paths', () => {
     rmSync(root, { recursive: true, force: true })
   })
 
-  const load = () => {
+  const scriptsOf = (side: 'product' | 'workbench') => join(root, side, 'scripts')
+
+  const load = (side: 'product' | 'workbench', ungranted?: string) => {
+    const scripts = scriptsOf(side)
     const packages = scriptPackages(scripts)
     if (packages === undefined) {
       throw new Error('The scripts folder is not in a project.')
     }
-    const readPaths = [SOURCES, join(PACKAGE, 'node_modules'), CORE, HUB, scripts, ...packageReadPaths(packages).paths]
+    const granted = packageReadPaths(packages).paths.filter((path) => path !== ungranted)
+    const readPaths = [SOURCES, join(PACKAGE, 'node_modules'), CORE, HUB, scripts, ...granted]
     child = fork(join(SOURCES, 'read-sources.slots.child.ts'), [scripts], {
       execArgv: ['--permission', '--conditions=source', ...readPaths.map((path) => `--allow-fs-read=${path}`)],
       env: {},
@@ -55,17 +57,52 @@ describe('a load under the slot read paths', () => {
     })
   }
 
+  const writeScript = (side: 'product' | 'workbench', name: string, code: string) => {
+    writeFileSync(join(scriptsOf(side), `${name}.script.json`), JSON.stringify({ componentType: 'ct_a', props: {} }))
+    writeFileSync(join(scriptsOf(side), `${name}.ts`), code)
+  }
+
   it('gives the folder of a granted package that throws at load', { timeout: 30_000 }, async () => {
     makeTestLayout(root, [{ name: 'throws-at-load', side: 'product' }])
     const folder = slotFolder(root, { name: 'throws-at-load' })
     writeFileSync(join(folder, 'package.json'), JSON.stringify({ name: 'throws-at-load', main: 'index.mjs' }))
     writeFileSync(join(folder, 'index.mjs'), "throw new Error('needs a browser window')\n")
-    writeFileSync(join(scripts, 'Count.script.json'), JSON.stringify({ componentType: 'ct_a', props: {} }))
-    writeFileSync(join(scripts, 'Count.ts'), "import 'throws-at-load'\nexport default {}\n")
+    writeScript('product', 'Count', "import 'throws-at-load'\nexport default {}\n")
 
-    expect(await load()).toEqual({
+    expect(await load('product')).toEqual({
       message: 'Count.ts: the code file cannot be loaded: needs a browser window',
       packageFolder: folder,
     })
+  })
+
+  it('names a workbench package whose slot is not granted', { timeout: 30_000 }, async () => {
+    makeTestLayout(root, [{ name: 'png', side: 'workbench' }])
+    const folder = slotFolder(root, { name: 'png' })
+    writeFileSync(join(folder, 'package.json'), JSON.stringify({ name: 'png', main: 'index.mjs' }))
+    writeFileSync(join(folder, 'index.mjs'), 'export default 1\n')
+    writeScript('workbench', 'AppBar', "import 'png'\nexport default {}\n")
+
+    expect(await load('workbench', dirname(folder))).toEqual({
+      message:
+        'AppBar.ts: the code file cannot be loaded: The package png was installed after the start of the ' +
+        'workbench scripts. Restart the workbench to load png.',
+    })
+  })
+
+  it('gives the error for a read of the product copy of a workbench package', { timeout: 30_000 }, async () => {
+    makeTestLayout(root, [
+      { name: 'png', side: 'workbench' },
+      { name: 'png', side: 'product', version: '2.0.0' },
+    ])
+    const file = join(slotFolder(root, { name: 'png', version: '2.0.0' }), 'package.json')
+    writeScript(
+      'workbench',
+      'AppBar',
+      `import { readFileSync } from 'node:fs'\nreadFileSync(${JSON.stringify(file)})\nexport default {}\n`,
+    )
+
+    expect((await load('workbench')).message).toMatch(
+      /^AppBar\.ts: the code file cannot be loaded: ERR_ACCESS_DENIED: /,
+    )
   })
 })

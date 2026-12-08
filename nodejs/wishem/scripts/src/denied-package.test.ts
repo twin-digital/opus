@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { describe, expect, it } from 'vitest'
-import { deniedPackage } from './denied-package.js'
+import { deniedFolder, deniedPackage } from './denied-package.js'
 
 const denied = (resource: unknown, code = 'ERR_ACCESS_DENIED') =>
   Object.assign(new Error('Access to this API has been restricted.'), { code, resource })
@@ -44,5 +44,38 @@ describe('deniedPackage', () => {
     })
 
     expect(deniedPackage(hostile)).toBeUndefined()
+  })
+})
+
+describe('deniedFolder', () => {
+  it.each([
+    ['a file of a package', IN_SLOT, '/p/node_modules/.pnpm/png@1.0.0/node_modules/png'],
+    [
+      'a scoped package',
+      '/p/node_modules/.pnpm/@s+n@1.0.0/node_modules/@s/n/i.js',
+      '/p/node_modules/.pnpm/@s+n@1.0.0/node_modules/@s/n',
+    ],
+    [
+      'a Windows path',
+      'C:\\p\\node_modules\\.pnpm\\png@1.0.0\\node_modules\\png\\i.js',
+      'C:\\p\\node_modules\\.pnpm\\png@1.0.0\\node_modules\\png',
+    ],
+  ])('gives the package folder for %s', (_label, resource, folder) => {
+    expect(deniedFolder(denied(resource))).toBe(folder)
+  })
+
+  it('gives the package folder through the cause', () => {
+    expect(deniedFolder(new Error('wrapped', { cause: denied(IN_SLOT) }))).toBe(
+      '/p/node_modules/.pnpm/png@1.0.0/node_modules/png',
+    )
+  })
+
+  it.each([
+    ['another code', denied(IN_SLOT, 'ERR_MODULE_NOT_FOUND')],
+    ['the lockfile of the store', denied('/p/node_modules/.pnpm/lock.yaml')],
+    ['a scope with no name', denied('/p/node_modules/.pnpm/@s+n@1.0.0/node_modules/@s')],
+    ['no value', undefined],
+  ])('gives undefined for %s', (_label, error) => {
+    expect(deniedFolder(error)).toBeUndefined()
   })
 })
