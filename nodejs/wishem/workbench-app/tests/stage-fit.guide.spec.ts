@@ -5,8 +5,8 @@ import { e2eUrl } from './e2e-urls.js'
 
 // A game in the stage, in a window of 1500 by 950 pixels: wide, tall after long replies, short, and with no focus.
 // Also the closed area of the stage: positioned elements of the views.
-// The server `--stage-fit` runs a scripted adapter. Each test writes a view over the view `Count`, and restores it.
-// 6 waits of 20 seconds, 3 wishes, and the wait for the Run area (the limit READY_MS, expected under 2 seconds): the timeout is 220 seconds.
+// The server `--stage-fit` runs a scripted adapter. Each test writes a view over the view `Count`, or over the views `Count` and `ClearColor`, and restores them.
+// 6 waits of 20 seconds, 3 wishes, and the wait for the Run area (the limit READY_MS, expected under 2 seconds), in the longest test: the timeout is 220 seconds.
 test.setTimeout(220_000)
 const WAIT_MS = 20_000
 const READY_MS = 40_000
