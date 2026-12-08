@@ -12,6 +12,7 @@ interface Hook {
 describe('startFastRefresh', () => {
   afterEach(() => {
     vi.restoreAllMocks()
+    vi.unstubAllGlobals()
   })
 
   // Uses the runtime of the installed plugin, so a change of its interface fails here.
@@ -34,5 +35,14 @@ describe('startFastRefresh', () => {
     const error = vi.spyOn(console, 'error').mockImplementation(() => undefined)
     await startFastRefresh(() => Promise.reject(new Error('offline')))
     expect(error).toHaveBeenCalledExactlyOnceWith('wishem: Fast Refresh did not start. Error: offline')
+  })
+
+  it('writes the error and resolves when the runtime refuses the boundary', async () => {
+    const error = vi.spyOn(console, 'error').mockImplementation(() => undefined)
+    vi.stubGlobal('__registerBeforePerformReactRefresh', vi.fn())
+    await startFastRefresh(() =>
+      Promise.resolve({ register: vi.fn(), validateRefreshBoundaryAndEnqueueUpdate: () => 'refused' }),
+    )
+    expect(error).toHaveBeenCalledExactlyOnceWith('wishem: Fast Refresh did not start. Error: refused')
   })
 })

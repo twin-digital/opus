@@ -49,10 +49,13 @@ export const startFastRefresh = async (load: (() => Promise<RefreshRuntime>) | u
     // A second type for one ID is a pending update, and a refresh needs one.
     register(() => null, ID)
     register(Start, ID)
-    await new Promise<void>((done) => {
+    await new Promise<void>((done, refuse) => {
       // The refresh is synchronous after its hooks, so the timer fires after it.
       before(() => setTimeout(done))
-      validateRefreshBoundaryAndEnqueueUpdate(ID, { Start }, { Start })
+      const refusal = validateRefreshBoundaryAndEnqueueUpdate(ID, { Start }, { Start })
+      if (typeof refusal === 'string') {
+        refuse(new Error(refusal))
+      }
     })
   } catch (error) {
     console.error(`wishem: Fast Refresh did not start. ${String(error)}`)
