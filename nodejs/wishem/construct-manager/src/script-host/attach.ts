@@ -42,8 +42,8 @@ const labelOf = (model: Model | undefined, write: Exclude<StoreWrite, { type: 'a
     return write.payload.field
   }
   const { component, field } = write.payload
-  const type = model.entities
-    .flatMap((entity) => entity.components)
+  const type = [...model.entities, ...model.assets]
+    .flatMap((owner) => owner.components)
     .find((candidate) => candidate.id === component)?.type
   const label = model.definitions
     .find((definition) => definition.id === type)
