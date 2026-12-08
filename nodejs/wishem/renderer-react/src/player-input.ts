@@ -31,6 +31,9 @@ const keysOfAction = (action: InputAction): readonly string[] => {
 const takesText = (target: EventTarget | null): boolean =>
   target instanceof HTMLElement && (target.matches('input, textarea, select') || target.isContentEditable)
 
+const isShortcut = (event: KeyboardEvent): boolean =>
+  (event.ctrlKey || event.metaKey) && event.code !== 'ControlLeft' && event.code !== 'ControlRight'
+
 /**
  * Starts the player input subsystem. When a key changes a value of a map, it sends one `update/send` with all the values
  * of the map to each enabled component of the component type. When the focus leaves, it sends the released values. The
@@ -80,12 +83,20 @@ export const attachPlayerInput = ({ element, maps, port, input }: PlayerInputOpt
   }
 
   const onKey = (event: KeyboardEvent) => {
-    if (!mapped.has(event.code) || event.defaultPrevented || takesText(event.composedPath()[0])) {
+    if (!mapped.has(event.code)) {
       return
     }
-    event.preventDefault()
+    const pressed = event.type === 'keydown'
+    const ignored = event.defaultPrevented || takesText(event.composedPath()[0]) || (pressed && isShortcut(event))
+    if (!ignored) {
+      event.preventDefault()
+    }
+    // A release counts also when the event is ignored.
+    if (pressed && ignored) {
+      return
+    }
     update(() => {
-      if (event.type === 'keydown') {
+      if (pressed) {
         keys.add(event.code)
       } else {
         keys.delete(event.code)

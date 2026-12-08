@@ -231,10 +231,13 @@ The loss of the focus:
 
 The other keys:
 
-- For a key of a map, the subsystem calls `preventDefault` at `keydown` and at `keyup`, so the key does not scroll the page. It does not stop the propagation.
+- For a key of a map, the subsystem calls `preventDefault` at `keydown` and at `keyup`, so the key does not scroll the page. It does not stop the propagation. It does not call `preventDefault` for an event that it ignores.
 - It leaves each other key alone, so `Tab` moves the focus.
 - It ignores a key event of an `input`, a `textarea`, a `select`, or an element that a person can edit.
-- It ignores a key event whose default action is already prevented. A view that calls `preventDefault` for a key keeps that key.
+- It ignores a key event whose default action is already prevented. A view that calls `preventDefault` at the `keydown` of a key keeps that key.
+- It ignores a keydown with the Control or the Meta modifier, except a keydown of `ControlLeft` or `ControlRight`, so the browser keeps its shortcuts. While the player holds Control, the other keys of a map do not act.
+- A keyup of a held key always releases the key and sends the change, also when the subsystem ignores the event.
+- On macOS, the browser can send no `keyup` for a key that the player releases while Meta is down. The key stays held until its next keyup, or until the focus leaves.
 
 A refused send gives one `console.error` line `wishem: the player input was not sent: <reason>`. The reason is the `reason` of an `InputOutcome`. The subsystem keeps the held keys, and the next change sends all the values again.
 

@@ -74,14 +74,14 @@ const start = (options: Partial<PlayerInputOptions> & { model?: Model } = {}) =>
   return { element, outside, sent, stop, setModel }
 }
 
-const key = (type: 'keydown' | 'keyup', target: Element, code: string, repeat = false): KeyboardEvent => {
-  const event = new KeyboardEvent(type, { code, repeat, bubbles: true, cancelable: true, composed: true })
+const key = (type: 'keydown' | 'keyup', target: Element, code: string, init: KeyboardEventInit = {}): KeyboardEvent => {
+  const event = new KeyboardEvent(type, { ...init, code, bubbles: true, cancelable: true, composed: true })
   target.dispatchEvent(event)
   return event
 }
 
-const down = (target: Element, code: string, repeat = false) => key('keydown', target, code, repeat)
-const up = (target: Element, code: string) => key('keyup', target, code)
+const down = (target: Element, code: string, init?: KeyboardEventInit) => key('keydown', target, code, init)
+const up = (target: Element, code: string, init?: KeyboardEventInit) => key('keyup', target, code, init)
 
 const hidePage = (state: DocumentVisibilityState) => {
   vi.spyOn(document, 'visibilityState', 'get').mockReturnValue(state)
@@ -103,8 +103,8 @@ describe('the values go out when a value changes', () => {
   it('sends one input at the press and one at the release of a held key, and nothing for a repeat', () => {
     const { element, sent } = start()
     down(element, 'ArrowRight')
-    down(element, 'ArrowRight', true)
-    down(element, 'ArrowRight', true)
+    down(element, 'ArrowRight', { repeat: true })
+    down(element, 'ArrowRight', { repeat: true })
     expect(sent).toEqual([moved(1)])
     up(element, 'ArrowRight')
     expect(sent).toEqual([moved(1), moved(0)])
@@ -129,7 +129,7 @@ describe('the values go out when a value changes', () => {
 
   it('takes a key that was held before the focus came at its next keydown, also a repeat', () => {
     const { element, sent } = start()
-    down(element, 'ArrowRight', true)
+    down(element, 'ArrowRight', { repeat: true })
     expect(sent).toEqual([moved(1)])
   })
 
@@ -306,7 +306,7 @@ describe('the released values go out when the focus leaves', () => {
     hidePage('hidden')
     expect(sent).toEqual([])
     element.focus()
-    down(element, 'ArrowRight', true)
+    down(element, 'ArrowRight', { repeat: true })
     expect(sent).toEqual([moved(1)])
   })
 })
@@ -318,7 +318,12 @@ describe('the other keys', () => {
     const listener = (event: Event) => heard.push(event.type)
     document.body.addEventListener('keydown', listener)
     document.body.addEventListener('keyup', listener)
-    const events = [down(element, 'Space'), down(element, 'Space', true), up(element, 'Space'), up(element, 'KeyD')]
+    const events = [
+      down(element, 'Space'),
+      down(element, 'Space', { repeat: true }),
+      up(element, 'Space'),
+      up(element, 'KeyD'),
+    ]
     document.body.removeEventListener('keydown', listener)
     document.body.removeEventListener('keyup', listener)
     expect(events.map((event) => event.defaultPrevented)).toEqual([true, true, true, true])
@@ -388,7 +393,7 @@ describe('the other keys', () => {
     expect(sent).toEqual([])
   })
 
-  it('keeps a key held when a view prevented its keyup', () => {
+  it('releases a held key at a keyup that a view prevented', () => {
     const { element, sent } = start()
     const view = element.appendChild(document.createElement('div'))
     view.addEventListener('keyup', (event) => {
@@ -396,7 +401,50 @@ describe('the other keys', () => {
     })
     down(view, 'KeyJ')
     up(view, 'KeyJ')
-    expect(sent).toEqual([moved(0, true)])
+    expect(sent).toEqual([moved(0, true), moved(0)])
+  })
+
+  it('releases a held key at a keyup in a text box, and does not prevent that keyup', () => {
+    const { element, sent } = start()
+    const box = element.appendChild(document.createElement('input'))
+    down(element, 'ArrowRight')
+    box.focus()
+    const event = up(box, 'ArrowRight')
+    expect(sent).toEqual([moved(1), moved(0)])
+    expect(event.defaultPrevented).toBe(false)
+  })
+
+  const shortcutMap: InputMap = {
+    componentType: CT_RUNNER,
+    event: 'player-input',
+    actions: { reload: { button: ['KeyR'] }, crouch: { button: ['ControlLeft', 'ControlRight'] } },
+  }
+
+  it.each(['ctrlKey', 'metaKey'])('ignores a keydown with %s', (modifier) => {
+    const { element, sent } = start({ maps: [shortcutMap] })
+    const event = down(element, 'KeyR', { [modifier]: true })
+    expect(sent).toEqual([])
+    expect(event.defaultPrevented).toBe(false)
+  })
+
+  it.each(['ControlLeft', 'ControlRight'])('takes a keydown of %s with ctrlKey', (code) => {
+    const { element, sent } = start({ maps: [shortcutMap] })
+    const event = down(element, code, { ctrlKey: true })
+    expect(sent).toEqual([
+      {
+        type: 'update/send',
+        payload: { component: 'c_1', name: 'player-input', values: { reload: false, crouch: true } },
+      },
+    ])
+    expect(event.defaultPrevented).toBe(true)
+  })
+
+  it.each(['ctrlKey', 'metaKey'])('releases and prevents a keyup with %s', (modifier) => {
+    const { element, sent } = start()
+    down(element, 'ArrowRight')
+    const event = up(element, 'ArrowRight', { [modifier]: true })
+    expect(sent).toEqual([moved(1), moved(0)])
+    expect(event.defaultPrevented).toBe(true)
   })
 })
 
