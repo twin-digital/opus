@@ -51,7 +51,7 @@ Interfaces: consumes `ProductProblem`, `ProblemsPart`, and `PROBLEMS_ID` of Task
 - [ ] 4.2 Set `problems: true` in `startWorkbench`, with a test that the `welcome` of a started workbench holds the part `problems` as `{}`, and that the terminal prints the line of `onRefused`. Show the failing run first.- [ ] 4.2b Add `'problems'` to each list of the parts in `start.guide.test.ts`, `start.code.guide.test.ts` (`PARTS`), `start.child.guide.test.ts`, and `start.test.ts`. In `src/test/replay-record.ts`, mount `...('problems' in state ? [createProblems()] : [])`, as for `product-code`. Run `start.task-secrets.guide.test.ts`, `start.task-assets.guide.test.ts`, and `start.test.ts` with `heavy.mjs`, and give the result lines.
 - [ ] 4.3 Add the specimens "Problems, none", "Problems, each severity", "Problems, long message", "Problems, no line and no thing", "Problems, more than the limit" (130 problems), "Dock, problems tab", and "Dock, narrow" (320 pixels), and the group `problems`. Change the frame of the specimens of the wish box to `Dock`. Update the screenshots of the groups `problems` and `wish-box` and each other baseline that the dock changes: `tests/run.guide.spec.ts` (`run-paused-*`, `run-narrow-dark`), `workbench-*.png`, and `product-*.png`, look at each image, and run `test:ui --project=style-guide --grep "problems|wish-box"` (screenshots and axe, light and dark).
 - [ ] 4.4 Add step 4 of the test guide to `tests/workbench.spec.ts`. Break the code once (no tab `Problems`), show the failing run, and restore it. Run it five times (3 plain, 2 with `under-load.mjs`) and give the result lines. Run the Playwright projects `workbench`, `product`, `wish-box`, and `run` once, because the dock changes their page.
-- [ ] 4.5 Update the README of `workbench-app` and the architecture document. Add the changeset (minor of `@thrashplay/wishem-workbench-app`, patch of `@thrashplay/wishem-command`). Run build, typecheck, lint, and test of `@thrashplay/wishem-workbench-app` with `heavy.mjs`.
+- [ ] 4.5 Update the README of `workbench-app` and the architecture document. Add the changeset (minor of `@thrashplay/wishem-workbench-app`, patch of `@thrashplay/wishem`). Run build, typecheck, lint, and test of `@thrashplay/wishem-workbench-app` with `heavy.mjs`.
 
 ## Task 5: The test guide in the browser and the guide of the milestone
 
@@ -66,6 +66,6 @@ Interfaces: consumes the panel of Task 4 and the model source of Task 2.
 
 ## Workflow follow-up
 
-- The final review runs build, typecheck, and test with the filter `...<package>` for each changed package, `test:ui` of `workbench-app` (the projects `style-guide`, `problems`, `workbench`, `product`, and `wish-box`), `render.mjs --check`, and the steps of the test guide.
+- The final review runs build, typecheck, and test with the filter `...<package>` for each changed package, `test:ui` of `workbench-app` (the projects `style-guide`, `problems`, `workbench`, `product`, `wish-box`, and `run`), `render.mjs --check`, and the steps of the test guide.
 - Before the merge, update the branch from `main`. When a change of "Open work in the same files" (design-record.md) merged first, do the checks that it names.
 - Archive the change, then finish the branch with `superpowers:finishing-a-development-branch`.
