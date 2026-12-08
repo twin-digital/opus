@@ -27,7 +27,22 @@ Defines the tool `playTest` of the agent: a run of the product in a new product 
 
 ### Requirement: A step is set, send, or advance
 
-A step SHALL be one of `{ set: { component, field, value } }`, which sends `store/set-field` to the store of the construct, `{ send: { component, name } }`, which sends `update/send` with the custom event `name`, and `{ advance: { ticks } }`, which sends `ticks` inputs `time/advance`, each with the step length of the part `time` (`stepMs`, default 50).
+A step SHALL be one of `{ set: { component, field, value } }`, which sends `store/set-field` to the store of the construct, `{ send: { component, name, values? } }`, which sends `update/send` with the custom event `name` and, only when the step has the key `values`, those values, and `{ advance: { ticks } }`, which sends `ticks` inputs `time/advance`, each with the step length of the part `time` (`stepMs`, default 50). `playTest` SHALL NOT check `values` itself: the update subsystem checks them as for each other `update/send`, and values that are not correct give a refused step.
+
+#### Scenario: A send with values
+
+- **WHEN** the handler `move` of `Count` adds `context.event.values.by` to `count`, `count` is `0`, and the steps send `move` with the values `{ by: 5 }` and advance 1 tick
+- **THEN** `count` is `5` after the `advance`
+
+#### Scenario: A send with no values
+
+- **WHEN** a step sends `move` with no `values`
+- **THEN** the payload of the recorded `update/send` has no key `values`, and `context.event.values` is an empty object
+
+#### Scenario: Values that are not correct
+
+- **WHEN** a step sends `move` with the values `{ position: { x: 1 } }`
+- **THEN** `stopped` has the reason `refused` and the problem `The value "position" of the event is not a number, a text, or a boolean.` with the path `['payload', 'values', 'position']`, and the record has no `update/send`
 
 #### Scenario: An advance of 3 ticks
 
