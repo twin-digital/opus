@@ -117,9 +117,9 @@ const assetIds = (page: Page) => assets(page).locator('[data-asset-id]')
 const labelOf = (page: Page, short: string) =>
   assets(page).locator('li', { hasText: short }).locator('[data-asset-label]')
 
-const selectModel = async (page: Page, model: 'Workbench' | 'Product') => {
+const selectModel = async (page: Page, model: 'Workbench (tools)' | 'Game') => {
   await page.getByRole('combobox', { name: 'Model' }).click({ timeout: WAIT })
-  await page.getByRole('option', { name: model }).click({ timeout: WAIT })
+  await page.getByRole('option', { name: model, exact: true }).click({ timeout: WAIT })
 }
 
 test('steps 1 to 8: the product panel shows the names of entities and of assets', async ({ page }) => {
@@ -178,10 +178,10 @@ test('steps 1 to 8: the product panel shows the names of entities and of assets'
     await expect(entityNames(page).nth(1)).toHaveText('Second room')
 
     // Step 6: the assets of the workbench model have the paths of their own part.
-    await selectModel(page, 'Workbench')
+    await selectModel(page, 'Workbench (tools)')
     await expect(assetLabels(page)).toHaveText(['moon'])
     await expect(assetIds(page)).toHaveText(['a_5f607182'])
-    await selectModel(page, 'Product')
+    await selectModel(page, 'Game')
     await expect(assetLabels(page)).toHaveText(['ring', 'Palette', 'gold-ring'])
 
     // Step 7: a rename of the file while the workbench is stopped changes the label.

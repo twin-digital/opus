@@ -1093,7 +1093,7 @@ A row with a reference that is not valid SHALL give the select `aria-invalid="tr
 
 ### Requirement: The style guide shows the field row of a component field
 
-The style guide SHALL show the field row of a `component` field in each state: a valid reference, no value, a target that does not exist, a target that does not meet the requirement, a change that waits, a rejected change, and a row with no input port. The screenshot tests and the axe tests of the style guide SHALL cover each specimen in the light theme and in the dark theme. The style guide SHALL show the product panel with the select `Model` at `Workbench`.
+The style guide SHALL show the field row of a `component` field in each state: a valid reference, no value, a target that does not exist, a target that does not meet the requirement, a change that waits, a rejected change, and a row with no input port. The screenshot tests and the axe tests of the style guide SHALL cover each specimen in the light theme and in the dark theme. The style guide SHALL show the product panel with the select `Model` at `Workbench (tools)`.
 
 #### Scenario: The specimens
 

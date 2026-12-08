@@ -227,7 +227,7 @@ Limits:
 - Wishem imports only PNG files, up to 32 MiB each. An image can have at most 16384 pixels on a side and at most 67 108 864 pixels in all.
 - An import of the same file again makes a second asset.
 - You cannot select the type of an asset, and you cannot rename or remove an asset in the panel.
-- The import needs the running workbench and a product. With the model `Workbench` selected in the panel, an import adds the asset to your product.
+- The import needs the running workbench and a product. With the model `Workbench (tools)` selected in the panel, an import adds the asset to your product.
 
 ## Where each part of your product goes
 

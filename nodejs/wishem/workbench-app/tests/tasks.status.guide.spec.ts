@@ -38,7 +38,7 @@ test('steps 2 to 5: idle, a stop with the keyboard, a result, and out of date', 
   expect(before).toContain('sha256-')
 
   // Step 3: the service holds its answer, and the stop is sent with the keyboard.
-  await inspect(page, 'Workbench', 'Generator')
+  await inspect(page, 'Workbench (tools)', 'Generator')
   await setField(page, 'Generator', 'service', url)
   service.hold()
   const held = requestOf(service)

@@ -155,13 +155,13 @@ test('does the steps 7 to 14: a component field shows its options and its reason
   // Step 7: the select Model is at Product, and the list has the sample entity.
   await page.goto('/')
   await settled(async () => {
-    await expect(page.getByRole('combobox', { name: 'Model' })).toHaveText('Product', { timeout: 100 })
+    await expect(page.getByRole('combobox', { name: 'Model' })).toHaveText('Game', { timeout: 100 })
     await expect(page.getByRole('button', { name: /Counter, Color, Caption/ })).toBeVisible({ timeout: 100 })
   })
 
   // Step 8: the workbench model has the entity Generator, and its row names the asset component.
   await page.getByRole('combobox', { name: 'Model' }).click()
-  await page.getByRole('option', { name: 'Workbench' }).click()
+  await page.getByRole('option', { name: 'Workbench (tools)', exact: true }).click()
   await settled(async () => {
     await expect(page.getByRole('navigation', { name: 'Entities' }).getByRole('button')).toHaveText(
       [/^AppBar/, /^Generator/],
