@@ -28,6 +28,7 @@
   ],
   "scripts": {
     "bench": "node scripts/bench.ts",
+    "bench:report": "node scripts/report.ts",
     "build": "build",
     "clean": "clean",
     "link-size": "node scripts/link-size.ts",
