@@ -246,6 +246,7 @@ describe('createUpdate: scripts', () => {
         reloadError: null,
         marks: [],
         taskResult: null,
+        waiting: [],
       })
     })
 
@@ -354,6 +355,7 @@ describe('createUpdate: scripts', () => {
         reloadError: null,
         marks: [],
         taskResult: null,
+        waiting: [],
       }
       for (const payload of [{}, undefined, null, { ms: 'x' }]) {
         update.apply(started, { ...tickInput, payload }, timeContext)
@@ -383,6 +385,7 @@ describe('createUpdate: scripts', () => {
         reloadError: null,
         marks: [],
         taskResult: null,
+        waiting: [],
       }
       const current = model(7)
       const next = update.apply(started, tickInput, {
@@ -962,6 +965,7 @@ describe('the exports of the package', () => {
       'propsHash',
       'runTask',
       'scriptWrites',
+      'waitingScripts',
     ])
   })
 })

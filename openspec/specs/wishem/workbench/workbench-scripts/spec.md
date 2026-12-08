@@ -508,11 +508,16 @@ In `update/start` of the workbench, an error of a write through a reference that
 
 ### Requirement: The terminal shows the writes into the product and the refused writes
 
-The line of a write of a handler into the product SHALL be `wishem: the script <name> set <label> of <component ID> in the product (input <seq>, <type>)`, or `cleared` for a cleared field. `<label>` SHALL be the label of the field of the target. For each input that the script process refuses for a write through a reference, the terminal SHALL show `wishem: <problem> The input <type> is refused.`
+The line of a write of a handler into the product SHALL be `wishem: the script <name> set <label> of <component ID> in the product (input <seq>, <type>)`, or `cleared` for a cleared field. `<label>` SHALL be the label of the field of the target, also when the target is a component of an asset. For each input that the script process refuses for a write through a reference, the terminal SHALL show `wishem: <problem> The input <type> is refused.`
 
 #### Scenario: The line of a write into the product
 
 - **WHEN** the script `Generator` writes `image` of `c_8e9f0a1b-2c3d-4e4f-8a5b-6c7d8e9f0a1b` after the input 4 of the type `store/set-field`
+- **THEN** the terminal shows `wishem: the script Generator set image of c_8e9f0a1b-2c3d-4e4f-8a5b-6c7d8e9f0a1b in the product (input 4, store/set-field)`
+
+#### Scenario: The line of a write into a product asset
+
+- **WHEN** `c_8e9f0a1b-2c3d-4e4f-8a5b-6c7d8e9f0a1b` is a component of an asset of the product, and the script `Generator` writes its field `image` after the input 4 of the type `store/set-field`
 - **THEN** the terminal shows `wishem: the script Generator set image of c_8e9f0a1b-2c3d-4e4f-8a5b-6c7d8e9f0a1b in the product (input 4, store/set-field)`
 
 #### Scenario: The line of a refused write

@@ -17,8 +17,10 @@ export type { WritesStoreOptions } from './update.js'
 export type { ReloadFailedPayload, ReloadPayload, UpdateOptions } from './update.js'
 export { createScriptLibrary, createVersionLibrary } from './library.js'
 export type { ScriptLibrary } from './library.js'
+export { waitingScripts } from './waiting.js'
 export type {
   MissedEvents,
+  MissingField,
   ReloadError,
   ScriptFault,
   StoreWrite,
@@ -30,6 +32,7 @@ export type {
   TaskStatus,
   TasksPart,
   UpdatePart,
+  WaitingScript,
 } from './part.js'
 export {
   TASKS_ID,

@@ -2,6 +2,10 @@ import { collectViews, ViewCollectionError, type ViewTable } from '@thrashplay/w
 
 export interface ProductViews {
   views: ViewTable
+  /**
+   * View file name → URL of the view file.
+   */
+  urls: ReadonlyMap<string, string>
   error?: string
 }
 
@@ -17,7 +21,7 @@ const LIST_URL = '/@wishem/product-views.json'
 const NOT_CORRECT = 'The views of the product are not correct.'
 
 const empty = (): ViewTable => collectViews({}, {})
-const failed = (): ProductViews => ({ views: empty(), error: NOT_CORRECT })
+const failed = (): ProductViews => ({ views: empty(), urls: new Map(), error: NOT_CORRECT })
 
 const fileName = (url: string): string => url.slice(url.lastIndexOf('/') + 1)
 
@@ -50,7 +54,7 @@ export const loadProductViews = async (options: LoadProductViewsOptions = {}): P
   try {
     const response = await fetchList(LIST_URL)
     if (response.status === 404) {
-      return { views: empty() }
+      return { views: empty(), urls: new Map() }
     }
     if (!response.ok) {
       console.error(`wishem: the list of the product views gave the status ${response.status}.`)
@@ -63,12 +67,14 @@ export const loadProductViews = async (options: LoadProductViewsOptions = {}): P
     }
     const sidecars: Record<string, unknown> = {}
     const modules: Record<string, unknown> = {}
+    const urls = new Map<string, string>()
     for (const pair of pairs) {
       const name = fileName(pair.sidecar).replace(/\.view\.json$/, '')
       sidecars[`./${name}.view.json`] = await load(pair.sidecar)
       modules[`./${name}.tsx`] = await load(pair.view)
+      urls.set(`${name}.tsx`, pair.view)
     }
-    return { views: collectViews(sidecars, modules) }
+    return { views: collectViews(sidecars, modules), urls }
   } catch (error) {
     console.error(
       error instanceof ViewCollectionError ? error.message : `wishem: the product views failed. ${String(error)}`,

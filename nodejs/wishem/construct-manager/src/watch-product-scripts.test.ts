@@ -85,6 +85,7 @@ describe('watchProductScripts', () => {
 
   const port: ScriptsPort = {
     onFault: () => () => undefined,
+    onWait: () => () => undefined,
     reload: (set) => {
       reloads.push(set)
       return reload(set)

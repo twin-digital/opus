@@ -11,7 +11,7 @@ import type { UpdatePart } from '@thrashplay/wishem-update'
 import { afterEach, describe, expect, it } from 'vitest'
 import { attachScriptHost } from './attach.js'
 import type { ScriptHost } from './host.js'
-import { C1, TITLE, freePort, makeModel, makeScripts, startWorkbench } from './attach-test-support.js'
+import { BAR, C1, TITLE, freePort, handlers, makeModel, makeScripts, startWorkbench } from './attach-test-support.js'
 import type { Workbench, WorkbenchOptions } from './attach-test-support.js'
 import { untilNone } from './host-test-support.js'
 
@@ -125,6 +125,24 @@ describe('attachScriptHost', () => {
       expect(bench.lines.filter((line) => line.includes('failed at'))).toEqual([
         'wishem: the script AppBar failed at the event boom: boom',
       ])
+    },
+    TEST_LIMIT_MS,
+  )
+
+  it(
+    'prints one line for a new wait of a workbench script, and no fault line',
+    async () => {
+      const missing = 'fld_33333333-3333-4333-8333-333333333333'
+      const scripts = await makeScripts(handlers(), JSON.stringify({ componentType: BAR, props: { phase: missing } }))
+      const model = await makeModel()
+      scriptFolders.push(scripts)
+      folders.push(scripts, model)
+      const bench = await startWorkbench({ scripts, model })
+      benches.push(bench)
+      const client = bench.construct.hub.attach({ id: 'client', kind: 'input' })
+      await client.submit(storeInputs().setField({ component: C1, field: TITLE, value: 'T2' }))
+      await client.submit(storeInputs().setField({ component: C1, field: TITLE, value: 'T3' }))
+      expect(bench.lines).toEqual([`wishem: the script AppBar waits for the field ${missing} of the prop "phase"`])
     },
     TEST_LIMIT_MS,
   )
@@ -257,9 +275,9 @@ describe('attachScriptHost with the product', () => {
   /**
    * A hub of the workbench with the store `product`, and a host that only has the listeners.
    */
-  const open = async () => {
+  const open = async (target: Model = productModel) => {
     const store = createStore({ model: workbenchModel })
-    const product = createStore({ id: 'product', model: productModel })
+    const product = createStore({ id: 'product', model: target })
     const refusals = new Set<Refusal>()
     const real = createUpdateSubsystem({
       store,
@@ -329,6 +347,20 @@ describe('attachScriptHost with the product', () => {
     expect(lines.filter((line) => line.includes('in the product'))).toEqual([
       `wishem: the script Generator set image of ${C_SPRITE} in the product (input ${String(seq)}, store/set-field)`,
       `wishem: the script Generator cleared image of ${C_SPRITE} in the product (input ${String(clearSeq)}, store/set-field)`,
+    ])
+  })
+
+  it('prints the label of a field of a product asset', async () => {
+    const { hub, client, lines, attached } = await open({
+      ...productModel,
+      entities: [],
+      assets: productModel.entities.map((entity) => ({ ...entity, id: 'a_7f8a9b0c-1d2e-4f3a-9b4c-5d6e7f8a9b0c' })),
+    })
+    await client.submit(setPrompt('a'))
+    const seq = hub.seq
+    attached.close()
+    expect(lines.filter((line) => line.includes('in the product'))).toEqual([
+      `wishem: the script Generator set image of ${C_SPRITE} in the product (input ${String(seq)}, store/set-field)`,
     ])
   })
 

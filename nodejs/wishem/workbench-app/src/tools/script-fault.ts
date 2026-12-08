@@ -1,5 +1,5 @@
 import type { PortReader } from '@thrashplay/wishem-renderer-react'
-import type { ScriptFault, UpdatePart } from '@thrashplay/wishem-update'
+import type { ScriptFault, UpdatePart, WaitingScript } from '@thrashplay/wishem-update'
 import { usePart } from './use-part.js'
 import type { StageState } from './use-stage-link.js'
 
@@ -30,6 +30,19 @@ export const useScriptFault = (stage: StageState): ScriptFault | undefined => us
  */
 export const faultText = ({ script, event, message }: ScriptFault): string =>
   `The script ${script} failed at the event ${event}: ${message}`
+
+const NO_WAITS: readonly WaitingScript[] = []
+
+/**
+ * The scripts that wait, from the part `update` of the stage link. No item with no link or no part.
+ */
+export const useWaiting = (stage: StageState): readonly WaitingScript[] => useUpdatePart(stage)?.waiting ?? NO_WAITS
+
+/**
+ * The text of a wait, as the callout of the inspector shows it. `label` is the label of the component type.
+ */
+export const waitText = ({ script, missing }: WaitingScript, label: string): string =>
+  `The script ${script} waits for ${missing.map(({ prop, field }) => `the field ${field} of the prop "${prop}"`).join(', ')}. The component type ${label} does not have ${missing.length === 1 ? 'it' : 'them'}. The script runs again when the field comes back or when the script changes.`
 
 const sentence = (text: string): string => text.replace(/\.$/, '')
 

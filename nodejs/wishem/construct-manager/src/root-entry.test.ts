@@ -71,6 +71,7 @@ it('exports these names from the node entry', () => {
     'startReaper',
     'startScriptHost',
     'startTaskProcess',
+    'waitLine',
     'watchProductScripts',
   ])
 })

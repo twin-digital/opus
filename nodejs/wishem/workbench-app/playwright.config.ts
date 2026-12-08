@@ -359,6 +359,15 @@ const config = defineConfig({
       },
     },
     {
+      name: 'script-waits',
+      testMatch: 'script-waits.guide.spec.ts',
+      use: {
+        ...devices['Desktop Chrome'],
+        baseURL: e2eUrl('run'),
+        connectOptions: { wsEndpoint, exposeNetwork: '<loopback>' },
+      },
+    },
+    {
       name: 'code',
       testMatch: 'code.guide.spec.ts',
       use: {

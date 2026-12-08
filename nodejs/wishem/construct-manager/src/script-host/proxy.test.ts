@@ -50,6 +50,7 @@ const initial: UpdatePart = {
   reloadError: null,
   marks: [],
   taskResult: null,
+  waiting: [],
 }
 
 const input = (seq: number, type = 'store/set-field'): RecordedInput => ({ seq, source: 'page', type, payload: null })
