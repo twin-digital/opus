@@ -191,6 +191,25 @@ describe('inputMapProblems', () => {
     ])
   })
 
+  it('refuses an object of actions with no action', () => {
+    expect(inputMapProblems(withActions({}))).toEqual([{ message: 'The input map has no action.', path: ['actions'] }])
+  })
+
+  const keyed = (name: string): Record<string, InputAction> => ({ [name]: { button: ['KeyB'] } })
+  const turned = (name: string): Record<string, InputAction> => ({ [name]: turn })
+
+  it.each([
+    ['a button, then a direction', { ...keyed('moveX'), move }, 'moveX', 'move'],
+    ['a button, then a direction, at Y', { ...keyed('moveY'), move }, 'moveY', 'move'],
+    ['a direction, then a button', { move, ...keyed('moveX') }, 'moveX', 'moveX'],
+    ['an axis, then a direction', { ...turned('moveX'), move }, 'moveX', 'move'],
+    ['a direction, then an axis', { move, ...turned('moveY') }, 'moveY', 'moveY'],
+  ])('refuses a value name of two actions: %s', (_, actions, value, later) => {
+    expect(inputMapProblems(withActions(actions))).toEqual([
+      { message: `The value name "${value}" is in more than one action.`, path: ['actions', later] },
+    ])
+  })
+
   it('accepts 16 values', () => {
     expect(inputMapProblems(mapOf(buttons(16)))).toEqual([])
   })
@@ -321,6 +340,13 @@ describe('collectInputMaps', () => {
     expect(collectInputMaps({ 'B.input.json': runner, 'A.input.json': runner })).toEqual({
       maps: [{ name: 'A', map: runner }],
       problems: [second],
+    })
+  })
+
+  it('gives no component type to a file with a name that is not valid', () => {
+    expect(collectInputMaps({ 'Old-Runner.input.json': runner, 'Runner.input.json': runner })).toEqual({
+      maps: [{ name: 'Runner', map: runner }],
+      problems: [{ name: 'Old-Runner', problem: { message: 'The name "Old-Runner" is not a valid name.', path: [] } }],
     })
   })
 

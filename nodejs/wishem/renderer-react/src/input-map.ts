@@ -164,6 +164,23 @@ const countProblems = (actions: Readonly<Record<string, unknown>>): InputMapProb
     : []
 }
 
+const repeatedNameProblems = (actions: Readonly<Record<string, unknown>>): InputMapProblem[] => {
+  const seen = new Set<string>()
+  return Object.entries(actions).flatMap(([name, action]) => {
+    const kinds = KINDS.filter((candidate) => isObject(action) && Object.hasOwn(action, candidate))
+    if (kinds.length !== 1 || !isValueName(name)) {
+      return []
+    }
+    return namesOfAction(name, kinds[0]).flatMap((value) => {
+      if (seen.has(value)) {
+        return [problem(`The value name "${value}" is in more than one action.`, 'actions', name)]
+      }
+      seen.add(value)
+      return []
+    })
+  })
+}
+
 const eventProblems = (event: unknown): InputMapProblem[] => {
   if (typeof event !== 'string') {
     return [problem('The input map has no event name.', 'event')]
@@ -189,7 +206,9 @@ export const inputMapProblems = (value: unknown): InputMapProblem[] => {
     ...eventProblems(event),
     ...(isObject(actions) ?
       [
+        ...(Object.keys(actions).length === 0 ? [problem('The input map has no action.', 'actions')] : []),
         ...Object.entries(actions).flatMap(([name, action]) => actionProblems(name, action, used)),
+        ...repeatedNameProblems(actions),
         ...countProblems(actions),
       ]
     : [problem('The input map has no object of actions.', 'actions')]),
@@ -297,7 +316,7 @@ export const collectInputMaps = (files: Readonly<Record<string, unknown>>): Inpu
       ...(isPropName(name) ? [] : [problem(`The name "${name}" is not a valid name.`)]),
       ...(content ? inputMapProblems(content.value) : [problem('The file is not JSON.')]),
     ]
-    const type = isObject(content?.value) ? content.value.componentType : undefined
+    const type = isPropName(name) && isObject(content?.value) ? content.value.componentType : undefined
     if (typeof type === 'string' && type !== '') {
       const owner = owners.get(type)
       if (owner === undefined) {

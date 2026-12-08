@@ -55,7 +55,7 @@ Minus Equal BracketLeft BracketRight Backslash Semicolon Quote Backquote Comma P
 NumpadAdd NumpadSubtract NumpadMultiply NumpadDivide NumpadDecimal
 ```
 
-`Tab` and `Escape` SHALL NOT be valid. A key SHALL be in one place of the map only. A value name SHALL match `^[A-Za-z][A-Za-z0-9]*$` with at most 32 characters. A map SHALL give at most 16 values.
+`Tab` and `Escape` SHALL NOT be valid. A key SHALL be in one place of the map only. A value name SHALL be in one action only. A map SHALL have one action or more. A value name SHALL match `^[A-Za-z][A-Za-z0-9]*$` with at most 32 characters. A map SHALL give at most 16 values.
 
 #### Scenario: A key that is not valid
 
@@ -71,6 +71,16 @@ NumpadAdd NumpadSubtract NumpadMultiply NumpadDivide NumpadDecimal
 
 - **WHEN** `Space` is a key of the actions `jump` and `sword`
 - **THEN** the input map has the problem `The key "Space" is in more than one place.`
+
+#### Scenario: A value name in two actions
+
+- **WHEN** the action `moveX` is a button and the action `move` is a direction
+- **THEN** the input map has the problem `The value name "moveX" is in more than one action.` with the path `actions.move`
+
+#### Scenario: No action
+
+- **WHEN** the input map has `"actions": {}`
+- **THEN** it has the problem `The input map has no action.`
 
 ### Requirement: The player input subsystem sends the values when a value changes
 

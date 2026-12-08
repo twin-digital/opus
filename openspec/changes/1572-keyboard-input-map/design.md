@@ -47,6 +47,7 @@ The file is `views/<Name>.input.json` of the product views folder, next to the v
 - Each slot of an action is a list of one key name or more. The issue asks for one key for each direction of an axis and a direction. A list is a superset of that form, and it lets a game use the arrow keys and `WASD` together.
 - Values: a button gives `<action>` (boolean). An axis gives `<action>`: `-1` when only a `negative` key is held, `1` when only a `positive` key is held, else `0`. A direction gives `<action>X` and `<action>Y`: `x = right - left`, `y = down - up` (each `0` or `1`), and when both are not `0`, each is multiplied by `Math.SQRT1_2`. The `y` axis points down, as on the screen.
 - The order of the values in an event is the order of the actions, and `X` before `Y`.
+- Each value name is in one action only. A second action that gives the same name is a problem of the second action: `The value name "<value>" is in more than one action.`
 - Each event holds all the values of the map. A handler reads the full state in each event, so it needs no memory of earlier events.
 - Released values: `false` for a button, `0` for an axis and a direction.
 - An unknown key at the top level or in an action is a problem. This finds a typing error such as `"buton"`.

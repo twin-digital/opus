@@ -179,6 +179,8 @@ The rules:
 
 - A key name is a `KeyboardEvent.code` of the set `KEY_NAMES`: a position of the keyboard, not a character. `Tab`, `Escape`, the function keys, and the `Meta` keys are not in the set.
 - A key is in one place of the map only.
+- A map has one action or more.
+- A value name is in one action only. For example, a button `moveX` and a direction `move` cannot be in one map.
 - A value name has only ASCII letters and digits, starts with a letter, and has at most 32 characters.
 - A map gives at most 16 values.
 - The map, an axis, a direction, and an action have no unknown key.
@@ -196,7 +198,7 @@ const values = maps.map(({ map }) => actionValues(map, { keys: new Set(['ArrowRi
 - `inputMapProblems(value)` gives the problems of the content of one map, each with a `message` and a `path`. It reads no model and no other map.
 - `valueNames(map)` gives the names of the values, in the order of the actions, with `X` before `Y`.
 - `actionValues(map, { keys })` gives all the values for the held keys. `releasedValues(map)` gives the values with no held key.
-- `collectInputMaps(files)` takes the JSON text or the parsed value of each file by its path. It ignores a file that does not end with `.input.json` (`INPUT_MAP_SUFFIX`). `maps` holds the correct maps in the order of their names. `problems` holds each problem of each other map, with its name. A second map of a component type has a problem, also when the first map is not correct.
+- `collectInputMaps(files)` takes the JSON text or the parsed value of each file by its path. It ignores a file that does not end with `.input.json` (`INPUT_MAP_SUFFIX`). `maps` holds the correct maps in the order of their names. `problems` holds each problem of each other map, with its name. A second map of a component type has a problem, also when the first map is not correct. A file with a name that is not valid owns no component type.
 
 ## The generator
 
