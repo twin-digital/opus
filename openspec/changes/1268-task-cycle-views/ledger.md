@@ -15,3 +15,5 @@ Sublead apply1. Branch 1268-task-cycle-views. Plan head 7f167c122; merge of orig
 - T2: implementer done (34fe44278, a47dc0052, af8c26594); review next.
   - `Thumbnail` of `ui` has a fixed size of 48 pixels (D2 says 64).
   - Task 3: with `hold()`, set `service` to `<url>?held` before step 3, or `Out of date` does not show. `startServer` of `tasks-support.ts` has no fixture option.
+- STOP (apply1): the T2 review is not approved: 1 C, 4 M (triage.md). T2 is not done. Next: a fixer for T2-C1 and T2-M1 to T2-M4, then a re-review, then T3.
+  - T2-C1: `e2e-server.ts` copies the project only when `<root>/workbench/model` does not exist, and `tests/tasks.invalid.guide.spec.ts` writes into that folder before the first start. Proposed fix: test for `workbench/model/state.json`, keep `force: false`, and add a case to `e2e-server.modes.test.ts`.
