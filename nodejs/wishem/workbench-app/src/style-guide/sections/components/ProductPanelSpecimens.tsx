@@ -129,6 +129,11 @@ const listItems: EntityListItem[] = [
 ]
 const disabledItems: EntityListItem[] = [{ ...listItems[0], enabled: false }, listItems[1]]
 const scriptFaultItems: EntityListItem[] = [{ ...listItems[0], scriptError: true }, listItems[1]]
+const scriptWaitItems: EntityListItem[] = [{ ...listItems[0], scriptWaits: true }, listItems[1]]
+const colorWaits = {
+  [COLOR_COMPONENT]:
+    'The script Color waits for the field fld_22222222-2222-4222-8222-222222222222 of the prop "phase". The component type Color does not have it. The script runs again when the field comes back or when the script changes.',
+}
 const colorFault = {
   component: COLOR_COMPONENT,
   text: 'The script Color failed at the event time/advance: boom',
@@ -259,6 +264,11 @@ export const ProductPanelSpecimens = () => (
     <Specimen label='Entity list, script fault'>
       <div className='w-[288px]'>
         <EntityList items={scriptFaultItems} onSelect={select} />
+      </div>
+    </Specimen>
+    <Specimen label='Entity list, script waits'>
+      <div className='w-[288px]'>
+        <EntityList items={scriptWaitItems} onSelect={select} />
       </div>
     </Specimen>
     <Specimen label='Field row, string'>
@@ -608,6 +618,17 @@ export const ProductPanelSpecimens = () => (
         onSetEntityEnabled={keep}
         onSetComponentEnabled={keep}
         fault={colorFault}
+      />
+    </Specimen>
+    <Specimen label='Inspector, script waits'>
+      <EntityInspector
+        entity={{ id: SAMPLE_ENTITY, name: 'Counter, Color', enabled: true, components: sampleComponents }}
+        options={options}
+        onChange={keep}
+        onClear={keep}
+        onSetEntityEnabled={keep}
+        onSetComponentEnabled={keep}
+        waits={colorWaits}
       />
     </Specimen>
     <Specimen label='Inspector, reference fault'>

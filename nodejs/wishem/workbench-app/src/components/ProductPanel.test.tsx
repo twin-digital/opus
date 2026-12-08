@@ -966,6 +966,32 @@ describe('ProductPanel', () => {
     it('shows the labels of the component types with no prop files', () => {
       drawNamed({ files: undefined })
       expect(labels()).toEqual(['Image', 'Image'])
+      })
+    })
+
+  describe('a waiting script', () => {
+    const OTHER_ENTITY = 'e_7a7a7a7a-bbbb-cccc'
+    const two: Model = {
+      ...model,
+      entities: [
+        ...model.entities,
+        { id: OTHER_ENTITY, enabled: true, components: [comp(OTHER_ENTITY, COLOR_TYPE, {})] },
+      ],
+    }
+    const waiting = [{ componentType: COLOR_TYPE, text: 'The script Color waits.' }]
+
+    it('marks each entity with a component of the type, and shows the callout in its group', () => {
+      draw({ model: two, selected: SAMPLE_ENTITY, waiting })
+      expect(items().map((item) => item.textContent.includes('Script waits'))).toEqual([true, false, true])
+      const callouts = container.querySelectorAll('[data-slot="title"]')
+      expect(callouts).toHaveLength(1)
+      expect(callouts[0].parentElement?.textContent).toBe('Script waitsThe script Color waits.')
+      expect(callouts[0].closest('fieldset')?.querySelector('legend')?.textContent).toContain('Color')
+    })
+
+    it('shows no badge and no callout with no wait', () => {
+      draw({ model: two, selected: SAMPLE_ENTITY, waiting: [] })
+      expect(container.textContent).not.toContain('Script waits')
     })
   })
 })

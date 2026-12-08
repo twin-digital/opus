@@ -276,6 +276,20 @@ Correct the file and save it. The line goes after the next reload.
 
 If a script fails at an event, the run bar shows the line of the fault and the status is `Paused`. Correct the script and save it. The line then ends with `The construct has the new code. Press Resume to continue.` Press `Resume`. The line goes, and the construct runs the new code. `Stop` and `Run` also work, but they start the construct again from the state of the model.
 
+A script waits when its prop map names a field that its component type does not have, for example after an undo that removes the field. A wait is not a fault: the time runs, and the other scripts run. The components of that type get no event. The product panel shows the badge `Script waits` on each entity with such a component, and the callout `Script waits` names the missing field. The terminal shows one line:
+
+```
+wishem: construct play: the script Color waits for the field <field> of the prop "phase"
+```
+
+The script runs again when the field comes back, or when you save a prop map that names no missing field.
+
+- A component can get no `start` while its script waits, also at `Run`.
+- `Stop` and `Run` do not help while the field is missing.
+- The return of the field sends no `reload`.
+
+If a script needs a value from `start`, set the value in `reload` too, or use a default.
+
 ## What a script can reach
 
 A script runs in a Node.js process with the permission model. A script reads the files of its own folder and the code of Wishem. In the checkout of Wishem, it also reads the packages that the links of pnpm reach, for example `sample-product` with its `model/state.json`. A product script of a project also reads the packages of `product/`, and a workbench script the packages of `workbench/` (see "Packages"). It keeps an open channel to the workbench, and it can send a message on it. It cannot write a file, start a process, or start a worker thread, and it sees no environment variable. An attempt gives the fault `ERR_ACCESS_DENIED: <message>`, and the run bar shows it. A script that Wishem loads again after you change a file has the same reach: the same process, the same flags, the same environment, and no flag that the reload adds. The network is not limited. The permission model stops mistakes. It is not a boundary against code that is written to attack, so run only scripts that you trust.

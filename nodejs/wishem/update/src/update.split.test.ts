@@ -72,6 +72,7 @@ describe('the update subsystem and the wrapped store, one by one', () => {
         reloadError: null,
         marks: [],
         taskResult: null,
+        waiting: [],
       },
       apply: (part, input) => (input.type === 'update/start' ? { ...part, writes: [write] } : part),
     }
