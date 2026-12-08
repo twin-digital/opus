@@ -5,7 +5,7 @@ Sublead apply1. Branch 975-each-image-cache. Merge of origin/main at 1c87ac41 (9
 ## Facts
 
 - The plan review commit 394aaf712 was on `origin/975-each-image-cache` and was merged during T1 (14a3c823e). The T1 review used the current plan.
-- #1258 is not merged. After it merges, put `image-filters` after `generators` in each topic list and count the topics of `agent/README.md` from main.
+- #1258 is merged (PR #1601). `image-filters` comes after `generators` in each topic list.
 - `.changeset/975-plan.md` is empty. The change needs its changesets before the merge.
 
 ## Tasks
@@ -20,3 +20,7 @@ Sublead apply1. Branch 975-each-image-cache. Merge of origin/main at 1c87ac41 (9
 - All tasks are done. Merged origin/main (7df17425, with #1581): build, typecheck, lint, and test pass for the 16 packages of `...@thrashplay/wishem-scripts`. `test:ui` and Node.js 24 not run.
 - Next: the lead starts the gate runner (changesets, test guide, `check-change.mjs run --ui`).
 - Follow-ups for the lead: T1-M2, T2-M1, T3-M3.
+- Ruling (rulings3 R1): accept D4 and the topic `image-filters` as they are at e36dbb6ae; a failed task shows only in a view with `TaskStatus`; no fix in #975.
+- Ruling (rulings3 R2, R3, R4): fixed in 8ec82783e. The final review of 8048fc9c8 covers this wave.
+- Gate at 8048fc9c8: pass (9 steps, 1 changed: step 3 of the test guide uses --product).
+- Final review of 8048fc9c8: 0 C, 2 I, 5 M. Ruling (rulings-final R1 to R7): see reports/975/rulings-final.txt.
