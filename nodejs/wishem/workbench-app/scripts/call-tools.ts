@@ -47,7 +47,8 @@ const textOf = (result: Exclude<PassResult, { ok: true }> | Exclude<SubmitResult
   'message' in result ? result.message : result.problems.map((problem) => problem.message).join(' ') || result.reason
 
 /**
- * What an accepted input of the construct list waits for. `check` gives `undefined` while the wait goes on.
+ * What an accepted input waits for. `check` gives `undefined` while the wait goes on. Only `constructs/start`,
+ * `constructs/stop`, and `constructs/send` wait.
  */
 const waitOf = (port: Port, input: Input, seq: number) => {
   const construct = (input.payload as { construct?: string } | undefined)?.construct ?? ''
@@ -95,7 +96,8 @@ const waitOf = (port: Port, input: Input, seq: number) => {
 
 /**
  * Sends inputs to the workbench construct through the input port `call-tools`, which the first input attaches.
- * The result of an input of the construct list comes after the construct manager reports it.
+ * The result of `constructs/start`, `constructs/stop`, or `constructs/send` comes after the report of the construct
+ * manager. The result of each other input comes when the hub accepts it.
  */
 export const inputSender = (hub: Pick<Hub, 'attach'>): InputSender => {
   let port: Port | undefined

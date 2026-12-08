@@ -130,12 +130,17 @@ const failure = (text: string): CallResult => ({ isError: true, text })
  */
 const sendAndWait = async (fake: ReturnType<typeof fakeHub>, input: Input) => {
   const subscribed = fake.waits()
-  const state: { result?: CallResult } = {}
-  const done = inputSender(fake.hub)
-    .send(input)
-    .then((result) => (state.result = result))
+  const done = inputSender(fake.hub).send(input)
   await within(subscribed, 1000, () => 'the wait of the sender')
-  return { done, state }
+  return { done }
+}
+
+/**
+ * Applies an entry that must not end the wait. The end of a wait removes its listener at once.
+ */
+const setAndExpectWait = (fake: ReturnType<typeof fakeHub>, entry: Partial<ConstructEntry>) => {
+  fake.set(entry)
+  expect(fake.listeners.size).toBe(1)
 }
 
 describe('an item input', () => {
@@ -210,10 +215,8 @@ describe('an item input', () => {
   it('waits after constructs/start until the construct of this start runs', async () => {
     const fake = fakeHub()
     fake.set({ startSeq: 7, status: 'pending' })
-    const { done, state } = await sendAndWait(fake, START)
-    fake.set({ startSeq: 7, status: 'pending' })
-    await Promise.resolve()
-    expect(state.result).toBeUndefined()
+    const { done } = await sendAndWait(fake, START)
+    setAndExpectWait(fake, { startSeq: 7, status: 'pending' })
     fake.set({ startSeq: 7, status: 'running' })
 
     expect(await within(done, 1000, () => 'the start')).toEqual(accepted)
@@ -224,6 +227,7 @@ describe('an item input', () => {
     const fake = fakeHub()
     fake.set({ startSeq: 7, status: 'pending' })
     const { done } = await sendAndWait(fake, START)
+    setAndExpectWait(fake, { startSeq: 7, status: 'pending' })
     fake.set({ startSeq: 7, status: 'failed', message: 'the process ended' })
 
     expect(await within(done, 1000, () => 'the start')).toEqual(failure('the process ended'))
@@ -232,47 +236,65 @@ describe('an item input', () => {
   it('says at once that the construct already runs when the entry has a different startSeq', async () => {
     const fake = fakeHub()
     fake.set({ startSeq: 3, status: 'running' })
+    const done = inputSender(fake.hub).send(START)
 
-    expect(await inputSender(fake.hub).send(START)).toEqual(failure('The construct play already runs.'))
+    expect(await within(done, 1000, () => 'the start')).toEqual(failure('The construct play already runs.'))
+    expect(fake.listeners.size).toBe(0)
   })
 
-  it('waits after constructs/stop until the construct is stopped', async () => {
+  it('ends the wait of a start when a later entry has a different startSeq', async () => {
+    const fake = fakeHub()
+    fake.set({ startSeq: 7, status: 'pending' })
+    const { done } = await sendAndWait(fake, START)
+    setAndExpectWait(fake, { startSeq: 7, status: 'pending' })
+    fake.set({ startSeq: 9, status: 'pending' })
+
+    expect(await within(done, 1000, () => 'the start')).toEqual(failure('The construct play already runs.'))
+  })
+
+  it.each(['stopped', 'failed'] as const)('waits after constructs/stop until the construct is %s', async (status) => {
     const fake = fakeHub()
     fake.set({ want: 'stopped', status: 'running' })
-    const { done, state } = await sendAndWait(fake, STOP)
-    await Promise.resolve()
-    expect(state.result).toBeUndefined()
-    fake.set({ want: 'stopped', status: 'stopped' })
+    const { done } = await sendAndWait(fake, STOP)
+    setAndExpectWait(fake, { want: 'stopped', status: 'running' })
+    fake.set({ want: 'stopped', status })
 
     expect(await within(done, 1000, () => 'the stop')).toEqual(accepted)
+    expect(fake.listeners.size).toBe(0)
   })
 
   it('ends the wait of a stop at once for an entry that failed', async () => {
     const fake = fakeHub()
     fake.set({ want: 'stopped', status: 'failed', message: 'gone' })
+    const done = inputSender(fake.hub).send(STOP)
 
-    expect(await inputSender(fake.hub).send(STOP)).toEqual(accepted)
+    expect(await within(done, 1000, () => 'the stop')).toEqual(accepted)
   })
 
   it('waits after constructs/send until the lastSend of this input', async () => {
     const fake = fakeHub()
     fake.set(sentEntry(5, { ok: true, seq: 1 }))
-    const { done, state } = await sendAndWait(fake, SEND)
-    await Promise.resolve()
-    expect(state.result).toBeUndefined()
+    const { done } = await sendAndWait(fake, SEND)
+    setAndExpectWait(fake, { status: 'running' })
+    setAndExpectWait(fake, sentEntry(5, { ok: true, seq: 1 }))
     fake.set(sentEntry(7, { ok: true, seq: 2 }))
 
     expect(await within(done, 1000, () => 'the send')).toEqual(accepted)
+    expect(fake.listeners.size).toBe(0)
   })
 
-  it('gives the problems or the message of a send that the construct did not accept', async () => {
-    const refused = fakeHub()
-    refused.set(sentEntry(7, { ok: false, reason: 'invalid', problems: [{ message: 'No handler.' }] }))
-    const broken = fakeHub()
-    broken.set(sentEntry(7, { ok: false, reason: 'error', message: 'The link closed.' }))
+  it.each([
+    [{ ok: false, reason: 'invalid', problems: [{ message: 'No handler.' }] }, 'No handler.'],
+    [{ ok: false, reason: 'error', message: 'The link closed.' }, 'The link closed.'],
+  ] as const)('gives the text of a send that the construct did not accept: %o', async (result, text) => {
+    const fake = fakeHub()
+    fake.set({ status: 'running' })
+    const { done } = await sendAndWait(fake, SEND)
+    // The refusal of a different input.
+    setAndExpectWait(fake, sentEntry(5, result as PassResult))
+    fake.set(sentEntry(7, result as PassResult))
 
-    expect(await inputSender(refused.hub).send(SEND)).toEqual(failure('No handler.'))
-    expect(await inputSender(broken.hub).send(SEND)).toEqual(failure('The link closed.'))
+    expect(await within(done, 1000, () => 'the send')).toEqual(failure(text))
   })
 
   it.each([
@@ -288,6 +310,7 @@ describe('an item input', () => {
       .send(input)
       .then((result) => (state.result = result))
     await vi.advanceTimersByTimeAsync(29_999)
+    setAndExpectWait(fake, entry)
     expect(state.result).toBeUndefined()
     await vi.advanceTimersByTimeAsync(1)
 

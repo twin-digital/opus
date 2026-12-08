@@ -1,6 +1,6 @@
 # Test guide: Play-test
 
-The milestone [Play-test](https://github.com/twin-digital/opus/milestone/36) gives the agent the tool `playTest`. The tool runs steps in a new product construct with no clock, and gives the values of components.
+The milestone [Play-test](https://github.com/twin-digital/opus/milestone/36) gives the agent the tool `playTest`. The tool runs steps in a new product construct with no clock, and gives the values of components. The agent also has the tool `readGame`, which reads the game that the designer plays.
 
 ## What you need
 
@@ -121,11 +121,11 @@ The tool `readGame` reads the product construct `play`, which is the game that t
 8. Read while `play` runs:
 
    ```bash
-   echo "[$SET,$RUN,$READ,$READ,$READ,$READ,$READ]" > "$F/run.json"
+   echo "[$SET,$RUN,$ADV,$READ,$READ,$READ,$READ,$READ]" > "$F/run.json"
    play "$F/run.json"
    ```
 
-   Result: each `readGame` line has `"running":true`, and its `count` equals `5` plus its `ticks`. The `ticks` can be `0` in each line, because the reads can end before the first tick.
+   Result: each `input` line is `ok`. Each `readGame` line has `"running":true`, its `ticks` is greater than `0`, and its `count` equals `5` plus its `ticks`.
 
 9. Read a held fault:
 
@@ -153,7 +153,7 @@ The tool `readGame` reads the product construct `play`, which is the game that t
     play "$F/stopped.json"
     ```
 
-    Result: lines 1 and 4 are `error: The game does not run. Ask the designer to press Run, and then call readGame again.` The terminal prints `wishem: construct play stopped` once, and starts no other construct.
+    Result: lines 1 and 4 are `error: The game does not run. Ask the designer to press Run, and then call readGame again.` The terminal prints `wishem: construct play stopped` once, and prints no other construct start.
 
 11. Read with no product:
 

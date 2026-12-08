@@ -214,11 +214,11 @@ The expected results are the results after the change. Run each step from the re
 3. A read while `play` runs:
 
    ```bash
-   echo "[$SET,$RUN,$READ,$READ,$READ,$READ,$READ]" > "$F/run.json"
+   echo "[$SET,$RUN,$ADV,$READ,$READ,$READ,$READ,$READ]" > "$F/run.json"
    play "$F/run.json"
    ```
 
-   Result: each `readGame` line has `"running":true`, and its `count` equals `5` plus its `ticks`.
+   Result: each `input` line is `ok`. Each `readGame` line has `"running":true`, its `ticks` is greater than `0`, and its `count` equals `5` plus its `ticks`.
 
 4. A held fault:
 

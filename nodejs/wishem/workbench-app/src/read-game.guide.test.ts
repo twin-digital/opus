@@ -181,10 +181,11 @@ describe('the test guide of a read of the game', () => {
     }
 
     // Step 3
-    const run = await session(callTools, productArgs, [SET, RUN, READ, READ, READ, READ, READ])
-    for (let n = 3; n <= 7; n++) {
+    const run = await session(callTools, productArgs, [SET, RUN, ADV, READ, READ, READ, READ, READ])
+    for (let n = 4; n <= 8; n++) {
       const game = gameOf(run, n)
       expect(game.time.running).toBe(true)
+      expect(game.time.ticks).toBeGreaterThan(0)
       expect(countOf(game)).toBe(5 + game.time.ticks)
     }
 

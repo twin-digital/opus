@@ -283,7 +283,7 @@ wishem: call 10 readScript: error: The name "../secret" is not correct. A name m
 wishem: the calls are done
 ```
 
-An item `input` submits the input to the workbench construct through the input port `call-tools`. Its line is `wishem: call <n> input: ok {"seq":<seq>}` or `wishem: call <n> input: error: <text>`. The next item is sent after the line. For an input of the construct list, the line comes after the report of the construct manager:
+An item `input` submits the input to the workbench construct through the input port `call-tools`. Its line is `wishem: call <n> input: ok {"seq":<seq>}` or `wishem: call <n> input: error: <text>`. The next item is sent after the line. For `constructs/start`, `constructs/stop`, and `constructs/send`, the line comes after the report of the construct manager. For each other input, the line comes when the hub accepts the input.
 
 | Input              | The script waits until                                            | Error line                                                     |
 | ------------------ | ----------------------------------------------------------------- | -------------------------------------------------------------- |
