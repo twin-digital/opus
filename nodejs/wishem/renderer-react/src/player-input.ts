@@ -80,7 +80,7 @@ export const attachPlayerInput = ({ element, maps, port, input }: PlayerInputOpt
   }
 
   const onKey = (event: KeyboardEvent) => {
-    if (!mapped.has(event.code) || event.defaultPrevented || takesText(event.target)) {
+    if (!mapped.has(event.code) || event.defaultPrevented || takesText(event.composedPath()[0])) {
       return
     }
     event.preventDefault()

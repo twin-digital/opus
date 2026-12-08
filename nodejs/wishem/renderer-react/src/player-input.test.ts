@@ -75,7 +75,7 @@ const start = (options: Partial<PlayerInputOptions> & { model?: Model } = {}) =>
 }
 
 const key = (type: 'keydown' | 'keyup', target: Element, code: string, repeat = false): KeyboardEvent => {
-  const event = new KeyboardEvent(type, { code, repeat, bubbles: true, cancelable: true })
+  const event = new KeyboardEvent(type, { code, repeat, bubbles: true, cancelable: true, composed: true })
   target.dispatchEvent(event)
   return event
 }
@@ -256,7 +256,37 @@ describe('the released values go out when the focus leaves', () => {
     const event = down(element, 'ArrowLeft')
     window.dispatchEvent(new Event('blur'))
     expect(event.defaultPrevented).toBe(false)
+    expect(up(element, 'ArrowLeft').defaultPrevented).toBe(false)
     expect(sent).toEqual([moved(0)])
+  })
+
+  it('removes each listener that it added when it stops', () => {
+    const { element } = page()
+    const added: unknown[][] = []
+    const removed: unknown[][] = []
+    const targets = { element, document, window }
+    for (const [name, target] of Object.entries(targets)) {
+      const add = target.addEventListener.bind(target)
+      const remove = target.removeEventListener.bind(target)
+      vi.spyOn(target, 'addEventListener').mockImplementation((type: string, listener) => {
+        added.push([name, type, listener])
+        add(type, listener)
+      })
+      vi.spyOn(target, 'removeEventListener').mockImplementation((type: string, listener) => {
+        removed.push([name, type, listener])
+        remove(type, listener)
+      })
+    }
+    const port: PortReader = { read: () => ({ store: oneRunner }), subscribe: () => () => undefined }
+    attachPlayerInput({ element, maps: [runnerMap], port, input: recorder().input })()
+    expect(added.map(([name, type]) => [name, type])).toEqual([
+      ['element', 'keydown'],
+      ['element', 'keyup'],
+      ['element', 'focusout'],
+      ['document', 'visibilitychange'],
+      ['window', 'blur'],
+    ])
+    expect(removed).toEqual(added)
   })
 
   it('sends them to each enabled component', () => {
@@ -310,21 +340,42 @@ describe('the other keys', () => {
     expect(sent).toEqual([moved(1), moved(0)])
   })
 
-  it.each(['input', 'textarea', 'select'])('ignores a key of a %s', (tag) => {
+  const TEXT_CONTROLS = ['input', 'textarea', 'select', 'contenteditable']
+
+  const textControl = (kind: string): HTMLElement => {
+    const control = document.createElement(kind === 'contenteditable' ? 'div' : kind)
+    if (kind === 'contenteditable') {
+      // jsdom has no isContentEditable.
+      Object.defineProperty(control, 'isContentEditable', { value: true })
+    }
+    return control
+  }
+
+  const shadowRootIn = (element: HTMLElement) =>
+    element.appendChild(document.createElement('div')).attachShadow({ mode: 'open' })
+
+  it.each(TEXT_CONTROLS)('ignores a keydown and a keyup of a text control: %s', (kind) => {
     const { element, sent } = start()
-    const control = element.appendChild(document.createElement(tag))
+    const control = element.appendChild(textControl(kind))
     const events = [down(control, 'Space'), up(control, 'Space')]
     expect(events.map((event) => event.defaultPrevented)).toEqual([false, false])
     expect(sent).toEqual([])
   })
 
-  it('ignores a key of an element that a person can edit', () => {
+  it.each(TEXT_CONTROLS)('ignores a keydown and a keyup of a text control in an open shadow root: %s', (kind) => {
     const { element, sent } = start()
-    const editor = element.appendChild(document.createElement('div'))
-    // jsdom has no isContentEditable.
-    Object.defineProperty(editor, 'isContentEditable', { value: true })
-    expect(down(editor, 'Space').defaultPrevented).toBe(false)
+    const control = shadowRootIn(element).appendChild(textControl(kind))
+    const events = [down(control, 'Space'), up(control, 'Space')]
+    expect(events.map((event) => event.defaultPrevented)).toEqual([false, false])
     expect(sent).toEqual([])
+  })
+
+  it('takes a keydown and a keyup of a button in an open shadow root', () => {
+    const { element, sent } = start()
+    const button = shadowRootIn(element).appendChild(document.createElement('button'))
+    const events = [down(button, 'ArrowRight'), up(button, 'ArrowRight')]
+    expect(events.map((event) => event.defaultPrevented)).toEqual([true, true])
+    expect(sent).toEqual([moved(1), moved(0)])
   })
 
   it('ignores a key whose default action a view prevented', () => {
@@ -336,17 +387,30 @@ describe('the other keys', () => {
     down(view, 'KeyJ')
     expect(sent).toEqual([])
   })
+
+  it('keeps a key held when a view prevented its keyup', () => {
+    const { element, sent } = start()
+    const view = element.appendChild(document.createElement('div'))
+    view.addEventListener('keyup', (event) => {
+      event.preventDefault()
+    })
+    down(view, 'KeyJ')
+    up(view, 'KeyJ')
+    expect(sent).toEqual([moved(0, true)])
+  })
 })
 
 describe('a refused send', () => {
-  it('gives one console.error line, and the next change sends the full values', async () => {
+  it('gives one console.error line for each refused send only, and the next change sends the full values', async () => {
     const error = vi.spyOn(console, 'error').mockImplementation(() => undefined)
     const sent: Input[] = []
     const input: InputPort = {
       submit: (message) => {
         sent.push(message)
         return Promise.resolve(
-          sent.length === 1 ? { ok: false, reason: 'not-running', problems: [] } : { ok: true, seq: 1 },
+          sent.length === 1 || sent.length === 3 ?
+            { ok: false, reason: 'not-running', problems: [] }
+          : { ok: true, seq: 1 },
         )
       },
     }
@@ -356,8 +420,14 @@ describe('a refused send', () => {
       expect(error).toHaveBeenCalled()
     })
     down(element, 'Space')
-    expect(sent).toEqual([moved(1), moved(1, true)])
-    expect(error.mock.calls).toEqual([['wishem: the player input was not sent: not-running']])
+    up(element, 'Space')
+    expect(sent).toEqual([moved(1), moved(1, true), moved(1)])
+    // The line of the third send comes after the result of the second.
+    const line = ['wishem: the player input was not sent: not-running']
+    await vi.waitFor(() => {
+      expect(error.mock.calls.length).toBeGreaterThan(1)
+    })
+    expect(error.mock.calls).toEqual([line, line])
   })
 
   it('gives the line for a link that ends before the result', async () => {
@@ -405,9 +475,12 @@ describe('usePlayerInput', () => {
   it('attaches when the element, the maps, the port, and the input exist', () => {
     const { element, sent, input, port, render, unmount } = mount()
     const maps = [runnerMap]
+    const listen = vi.spyOn(element, 'addEventListener')
     render({ element: null, maps, port, input })
     render({ element, maps: [], port, input })
+    expect(listen).not.toHaveBeenCalled()
     render({ element, maps, input })
+    expect(down(element, 'ArrowRight').defaultPrevented).toBe(false)
     render({ element, maps, port })
     expect(down(element, 'ArrowRight').defaultPrevented).toBe(false)
     render({ element, maps, port, input })
