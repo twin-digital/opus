@@ -1,7 +1,8 @@
+import { execFileSync } from 'node:child_process'
 import { defineConfig, devices } from '@playwright/test'
 import { runPorts } from '@thrashplay/wishem-browser-server/run-ports'
 import { E2E_SERVERS, e2eUrl, type E2eServer } from './tests/e2e-urls.ts'
-import { serverNames } from './scripts/e2e-server-selection.ts'
+import { listedProjects, serverNames } from './scripts/e2e-server-selection.ts'
 
 const wsEndpoint = process.env.WISHEM_BROWSER_WS_ENDPOINT
 if (!wsEndpoint) {
@@ -10,6 +11,9 @@ if (!wsEndpoint) {
 
 // `scripts/e2e-server.ts` serves the pages of the workbench, on ports of this run.
 await runPorts(E2E_SERVERS)
+
+// Each e2e server stops when this process ends. A worker keeps the value of the test runner.
+process.env.WISHEM_E2E_RUNNER_PID ??= String(process.pid)
 
 const server = (name: E2eServer, timeout?: number) => {
   const url = e2eUrl(name)
@@ -323,6 +327,16 @@ const config = defineConfig({
       },
     },
     {
+      name: 'names',
+      testMatch: 'names.guide.spec.ts',
+      use: {
+        ...devices['Desktop Chrome'],
+        // The spec starts its own server on this port.
+        baseURL: e2eUrl('names'),
+        connectOptions: { wsEndpoint, exposeNetwork: '<loopback>' },
+      },
+    },
+    {
       name: 'run',
       testMatch: 'run.guide.spec.ts',
       use: {
@@ -388,6 +402,24 @@ const config = defineConfig({
   ],
 })
 
+// The projects of the tests of this command, or `undefined` when Playwright cannot list them.
+const listProjects = () => {
+  // A list starts no server.
+  if (process.argv.includes('--list')) {
+    return []
+  }
+  try {
+    const output = execFileSync(process.execPath, [...process.argv.slice(1), '--list', '--reporter=list'], {
+      encoding: 'utf8',
+      env: { ...process.env, WISHEM_E2E_SERVERS: 'none' },
+      maxBuffer: 16 * 1024 * 1024,
+    })
+    return listedProjects(output)
+  } catch {
+    return undefined
+  }
+}
+
 // A run starts only the servers that it needs. See scripts/e2e-server-selection.ts.
 const names = serverNames(
   process.argv,
@@ -399,6 +431,7 @@ const names = serverNames(
       ...(MORE_SERVERS[project.name ?? ''] ?? []),
     ],
   })),
+  listProjects,
 )
 
 export default {

@@ -44,6 +44,16 @@ describe('the system prompt', () => {
     )
   })
 
+  it('gives the three reads, and the tools with no target', async () => {
+    const prompt = await readSystemPrompt()
+    const line = (name: string) => prompt.split('\n').find((text) => text.startsWith(`- \`${name}\`: `)) ?? ''
+    expect(line('query')).toContain('the authored state')
+    expect(line('playTest')).toContain('a separate copy of the game that ends with the call')
+    expect(line('readGame')).toContain('the game that the designer plays now')
+    expect(line('readGame')).toContain('`waiting`')
+    expect(prompt).toContain('Each tool except `guide`, `playTest`, and `readGame` needs the argument `target`.')
+  })
+
   it('names each tool of the tool server in backticks', async () => {
     const prompt = await readSystemPrompt()
     for (const name of TOOL_NAMES) {

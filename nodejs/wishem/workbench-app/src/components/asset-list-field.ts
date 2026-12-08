@@ -1,5 +1,5 @@
-import type { FieldDefinition, Id, Model } from '@thrashplay/wishem-core'
-import { assetImageHash, assetText, meetsRequirement } from './assets.js'
+import type { AssetFilesPart, FieldDefinition, Id, Model } from '@thrashplay/wishem-core'
+import { assetImageHash, assetText, meetsRequirement, pathsOf } from './assets.js'
 
 export interface AssetOption {
   /**
@@ -7,7 +7,7 @@ export interface AssetOption {
    */
   id: Id
   /**
-   * For example `Image, Generation · a_5f0e1d2c`.
+   * For example `iron-ring · a_5f0e1d2c`.
    */
   text: string
   /**
@@ -25,11 +25,16 @@ export interface AssetOption {
  *
  * The flag `enabled` has no effect.
  */
-export const assetListView = (model: Model, field: FieldDefinition): { assets: AssetOption[] } => ({
+export const assetListView = (
+  model: Model,
+  field: FieldDefinition,
+  files?: AssetFilesPart,
+): { assets: AssetOption[] } => ({
   assets: model.assets
     .filter((asset) => meetsRequirement(asset, field))
     .map((asset) => {
       const hash = assetImageHash(asset, model.definitions)
-      return { id: asset.id, text: assetText(asset, model.definitions), ...(hash === undefined ? {} : { hash }) }
+      const text = assetText(asset, model.definitions, pathsOf(files, asset.id))
+      return { id: asset.id, text, ...(hash === undefined ? {} : { hash }) }
     }),
 })

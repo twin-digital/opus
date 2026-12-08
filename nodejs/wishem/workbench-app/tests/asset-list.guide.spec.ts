@@ -18,15 +18,17 @@ const IMAGE_TYPE = 'ct_a1b2c3d4-e5f6-4a7b-8c9d-0e1f2a3b4c5d'
 const IMAGE_BYTES = 'fld_b2c3d4e5-f6a7-4b8c-9d0e-1f2a3b4c5d6e'
 const RING_HASH = 'sha256-e10544b438d900eec0fafef3aac64a68857cd189e4ba24d0a84985931bcdd228'
 const LONG_LABEL = 'Component type with a very long label'
+const LONG_COMPONENT = 'c_4fffffff-0000-4000-8000-000000000004'
+const LONG_NAME = 'fld_f6a7b8c9-d0e1-4f2a-8b3c-4d5e6f7a8b9d'
 const GENERATOR_COMPONENT = 'c_f6a7b8c9-d0e1-4f2a-9b3c-4d5e6f7a8b9c'
 const SOURCE = /^page-[0-9a-f]+-input$/
 
 /**
  * The limit of each wait (4 seconds). The expected time of a wait is about 1 second.
- * The test has 44 waits in sequence and the start of the page (180 seconds). Its limit is 216 seconds (the sum plus 20 percent).
+ * The test has 65 waits in sequence (260 seconds). Its limit is 312 seconds (the sum plus 20 percent).
  */
 const WAIT = 4_000
-test.setTimeout(216_000)
+test.setTimeout(312_000)
 
 /**
  * Rejects when `promise` does not settle in `WAIT` ms.
@@ -199,7 +201,7 @@ test('steps 8 to 11: a list of assets in the panel of the workbench model', asyn
         },
       )
       .toBe(3)
-    await expect(addSelect(page).locator('option')).toHaveText([`Image, ${LONG_LABEL} · a_3fffffff`], { timeout: WAIT })
+    await expect(addSelect(page).locator('option')).toHaveText(['first · a_3fffffff'], { timeout: WAIT })
     const uses = (short: string) => section.locator('li', { hasText: short }).locator('[data-asset-uses]')
     await expect(uses('a_1fffffff')).toHaveText('1 use', { timeout: WAIT })
     await expect(uses('a_2fffffff')).toHaveText('1 use', { timeout: WAIT })
@@ -247,6 +249,16 @@ test('steps 8 to 11: a list of assets in the panel of the workbench model', asyn
     )
     expect(refused).toMatchObject({ ok: false })
     expect(client.store().assets.some((asset) => asset.id === THIRD)).toBe(true)
+    // The long name of the third asset is on the page before each check of the narrow page.
+    const named = await within(
+      'the long name',
+      client.port.submit({
+        type: 'store/set-field',
+        payload: { component: LONG_COMPONENT, field: LONG_NAME, value: LONG_LABEL },
+      }),
+    )
+    expect(named).toMatchObject({ ok: true })
+    await expect(items(page).nth(2)).toContainText(LONG_LABEL, { timeout: WAIT })
     await within('the viewport', page.setViewportSize({ width: 320, height: 800 }))
     await expect
       .poll(() => page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth), {
@@ -265,11 +277,11 @@ test('steps 8 to 11: a list of assets in the panel of the workbench model', asyn
     // The resize and the polls above are the hold point: the row keeps its three items after the refusal.
     await expect(items(page)).toHaveCount(3, { timeout: WAIT })
     await expect(items(page).nth(2)).toContainText('a_3fffffff', { timeout: WAIT })
-    // The long label of the third item wraps beside its thumbnail, and its Remove stays in view.
+    // The long name wraps beside its thumbnail.
     const third = items(page).nth(2)
     const thumbnail = await third.locator('img').boundingBox({ timeout: WAIT })
     const text = await third.getByText(LONG_LABEL).boundingBox({ timeout: WAIT })
-    const oneLine = await items(page).nth(0).getByText('Image', { exact: true }).boundingBox({ timeout: WAIT })
+    const oneLine = await items(page).nth(0).getByText('first', { exact: true }).boundingBox({ timeout: WAIT })
     expect(text?.x ?? 0).toBeGreaterThanOrEqual((thumbnail?.x ?? 0) + (thumbnail?.width ?? 0))
     expect(text?.height ?? 0).toBeGreaterThan((oneLine?.height ?? Infinity) * 1.5)
   } finally {

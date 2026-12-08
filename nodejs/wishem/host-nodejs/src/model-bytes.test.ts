@@ -554,6 +554,7 @@ describe('readModelBytes', () => {
     expect(result).toEqual({
       entries: {},
       files: new Map(),
+      existing: new Set(),
       byteFiles: new Map(),
       map: [],
       edits: [],

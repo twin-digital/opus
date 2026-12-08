@@ -527,6 +527,49 @@ A launch that fails gives an error with the message of the launcher. A close of 
 
 The folder `fixtures/play-test/` holds the product of the tests: the model folder `model/` and the folder `scripts/`. A hero has a `Body` at `x` 0, a `Sword` that targets the `Body` of a creature, and a `Beacon`. The creature has a `Body` at `x` 5. `Body` sets `mood` from `random()` at each tick. `swing` of `Sword` defeats the target at the next tick when the two `x` values differ by 1 or less. `ping` of `Beacon` is a task that gets an image from a service. `Beacon.ts` holds the placeholder URL `http://fake-image.invalid`. A test writes the URL of its fake image service into its copy.
 
+## The tool readGame
+
+`readGame` reads the product construct `play`, which is the game that the designer plays. It sends no input, starts no construct, and has `readOnlyHint: true`. It needs the option `game` of `startToolServer` (`GameReader`): `read()` gives the joined state of `play`, or `undefined` when `play` is not live. One result comes from one call of `read()`, also while `play` runs.
+
+The argument is `read`: at most 20 component IDs of entities of `play`. It has no argument `target`.
+
+```json
+{ "read": ["c_3b9f1d2e-6a4c-4e7b-8d05-2f1a9c6e4b73"] }
+```
+
+The result of that call with the sample product, with `play` paused after 35 ticks from the authored `count` `5`:
+
+```json
+{
+  "construct": "play",
+  "time": { "ticks": 35, "now": 1750, "running": false },
+  "values": [
+    {
+      "id": "c_3b9f1d2e-6a4c-4e7b-8d05-2f1a9c6e4b73",
+      "entity": "e_99969ed3-f499-4dbb-bf6d-958db4542884",
+      "type": "ct_6af38bd9-a91d-49d9-9370-fa4e6c04769d",
+      "typeLabel": "Counter",
+      "enabled": true,
+      "fields": [{ "id": "fld_ef085a2e-22ef-4409-bac4-9cd5648d0705", "label": "count", "value": 40 }]
+    }
+  ],
+  "fault": null,
+  "waiting": []
+}
+```
+
+- `values` has one item for each ID of `read`, in the order of `read`, in the form of a value of `playTest`. The values are the live values of `play`.
+- `fault` is the held fault of `play` (`script`, `event`, `entity`, `component`, `message`), or `null`.
+- `waiting` has one item for each script that waits for a missing field (`script`, `componentType`, and `missing` with `prop` and `field`).
+
+Error results:
+
+- `This workbench cannot read the game.` with no option `game`.
+- `The game does not run. Ask the designer to press Run, and then call readGame again.` when `read()` gives `undefined`, and the entry `play` does not have the status `failed` with a message.
+- `The game stopped with the error: <message>. Ask the designer to press Run, and then call readGame again.` when the entry `play` of the part `constructs` has the status `failed` with a message. `<message>` has no end period.
+- `The game has no component of an entity with the ID <id>.`
+- The MCP error for arguments that the schema refuses.
+
 ## The tool reply
 
 `reply` keeps the answer of the agent in the wish session. It is the last tool of `TOOL_NAMES`, it has `readOnly: true`, and it sends no input. It takes `text` (1 to 4000 characters), `changes` (at most 50 items `{ target, text }`, with `target` `product` or `workbench` and `text` of 1 to 500 characters), and `assumptions` (at most 20 texts of 1 to 500 characters). `ANSWER_LIMITS` holds the limits. The result is `{ "answer": { text, changes, assumptions } }`.
