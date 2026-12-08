@@ -6,8 +6,14 @@ Plan review of 7a1d433a8 (2026-12-08): approve after one fix round. One plan fix
 - Ruling: R4. M1 to M8 are accepted. M3: the MODIFIED "The stage frame" holds the full text of the frame that takes the keys. M5: `state.json` of a model folder holds no time, so D12 gives the step and the `running` value as values of the product construct.
 - Ruling: R5. The names are neutral (`PlayerInputOptions`, `attachPlayerInput`, `usePlayerInput`, `src/player-input.ts`, "player input subsystem"). `actionValues` takes an `InputState`.
 
+Review of Task 1 (2026-12-08).
+
+- Ruling: R1 of Task 1. A value name is in one action only. The later action gets `The value name "<value>" is in more than one action.` at `actions.<later action>`.
+- Ruling: R2 of Task 1. `"actions": {}` is refused with `The input map has no action.` at `actions`. The diagram stays `1..*`.
+- Ruling: R3 of Task 1. A file with a name that is not valid owns no component type. The `CLAUDE.md` line (T1-M3) is not done: the owner must permit that edit.
+
 ## Tasks
 
-- Task 1: implemented in `5118679f2` and reviewed. Not closed: T1-I1 is escalated (see `triage.md`).
-- Stop: the lead decides T1-I1 (rule, message, and path for two actions with one value name) and T1-M1 (refuse `"actions": {}`, or change the diagram to `0..*`). A fixer then adds T1-M2 (a file with a wrong name owns no type), and a re-review follows.
-- Next after the fix: Task 2. Tasks 2 to 7 are not started.
+- Task 1: closed. Implemented in `5118679f2`, corrected in `76b2b9b7e`, and the re-review approved the corrections.
+- Stop: plan fault T1-I2. D10 and Task 4 give no rule for the name of an input map in `checkInputMap` and `writeInputMap`. The lead decides it, and T1-M4 (D9 and Task 7) with it.
+- Next after the ruling: Task 2. Tasks 2 to 7 are not started. Tasks 2 and 3 do not depend on the ruling.
