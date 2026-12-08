@@ -35,9 +35,9 @@ Read: design.md "Context", D2, D4, D5, "Examples", "Tests and fixtures"; spec `w
 Files: `renderer-react`: `src/view-tools.ts`, its test file, `README.md` (the line of `wishem.send`); `product-build`: `src/page/ProductPage.test.tsx`; `.changeset/1446-03-view-send-values.md`
 Interfaces: consumes Task 1. Produces `ViewTools.send(name, values?)` and the call `{ kind: 'send', name, values? }` (Task 4 and Task 5 use them).
 
-- [ ] 3.1 Write the tests first: the scenarios "A direction" and "A value that is an object", a call with no values that sends the payload `{ component, name }` with no key `values`, the two scenarios of the stub, and "A direction in a build" (use the helpers of `ProductPage.test.tsx`, and no raw link message). Show the failing run.
-- [ ] 3.2 Change `createViewTools` and `stubViewTools` (D4).
-- [ ] 3.3 Update the README. Add the changeset (minor of `@thrashplay/wishem-renderer-react`, patch of `@thrashplay/wishem-product-build`). Run build, typecheck, lint, and test of the two packages.
+- [x] 3.1 Write the tests first: the scenarios "A direction" and "A value that is an object", a call with no values that sends the payload `{ component, name }` with no key `values`, the two scenarios of the stub, and "A direction in a build" (use the helpers of `ProductPage.test.tsx`, and no raw link message). Show the failing run.
+- [x] 3.2 Change `createViewTools` and `stubViewTools` (D4).
+- [x] 3.3 Update the README. Add the changeset (minor of `@thrashplay/wishem-renderer-react`, patch of `@thrashplay/wishem-product-build`). Run build, typecheck, lint, and test of the two packages.
 
 ## Task 4: The guide, the system prompt, and the documents
 

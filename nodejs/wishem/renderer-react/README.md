@@ -80,7 +80,7 @@ A cycle of references draws each entity one time on its path. When a reference o
 Each view gets the prop `wishem` with seven functions and the value `task`. The functions `setField`, `send`, `submit`, and `stopTask` send:
 
 - `wishem.setField(name, value)` sends one `store/set-field` input for the field that the prop map gives for that name, in the component of the view (the ID of that component). The view states no ID. A name that the map does not have, a reserved name, and a name whose field the definition does not have give the outcome `invalid`, and send no input.
-- `wishem.send(name)` sends one `update/send` input with the ID of the component of the view and the name. The view states no ID. A name that is not a custom name (`isCustomEventName` of `@thrashplay/wishem-scripts`) gives the outcome `invalid` with a problem that names the name, and sends no input.
+- `wishem.send(name, values)` sends one `update/send` input with the ID of the component of the view, the name, and the values. The view states no ID. `values` is optional, for example `wishem.send('move', { x: 1, y: 0 })`. With no `values`, the payload has no key `values`. A name that is not a custom name (`isCustomEventName` of `@thrashplay/wishem-scripts`) gives the outcome `invalid` with a problem that names the name, and sends no input. Values that are not correct (`eventValuesProblem` of `@thrashplay/wishem-scripts`) give the outcome `invalid` with the problem of that check, and send no input.
 - `wishem.submit(input)` sends the input as it is.
 - `wishem.stopTask()` sends one `tasks/stop` input with the ID of the component of the view. A task that does not work gives the refusal of the task subsystem.
 
@@ -118,7 +118,7 @@ render(<AppBarView title='Wishem' wishem={tools} />)
 expect(calls).toEqual([{ kind: 'setField', name: 'title', value: 'Wishem studio' }])
 ```
 
-A call of `wishem.send('reset-title')` records `{ kind: 'send', name: 'reset-title' }`. A call of `wishem.stopTask()` records `{ kind: 'stopTask' }`.
+A call of `wishem.send('reset-title')` records `{ kind: 'send', name: 'reset-title' }`. A call of `wishem.send('move', { x: 1, y: 0 })` records `{ kind: 'send', name: 'move', values: { x: 1, y: 0 } }`. The stub does not check the values. A call of `wishem.stopTask()` records `{ kind: 'stopTask' }`.
 
 The argument of `stubViewTools` is an outcome, or a function that gives an outcome or a promise for a call. With no argument, the outcome is `{ ok: true, seq: <number of the call> }`.
 
