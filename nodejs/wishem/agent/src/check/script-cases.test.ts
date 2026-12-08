@@ -4,7 +4,7 @@ import type { ComponentTypeDefinition } from '@thrashplay/wishem-core'
 import { describe, expect, it } from 'vitest'
 import { blocksOf } from '../../tests/markdown-blocks.js'
 import { wishemPath } from '../test-support.js'
-import { startCheck } from './check-program.js'
+import { GLOBAL_FETCH_PROBLEM, startCheck } from './check-program.js'
 import type { CodeCheck, CodeRequest } from './problems.js'
 
 const TIMEOUT = 60_000
@@ -95,6 +95,18 @@ const guideFixtures: { title: string; sidecar: object; definition: ComponentType
     },
   },
   {
+    title: 'the values of a custom event',
+    sidecar: { componentType: `ct_${ID('3')}`, props: { moveX: `fld_${ID('6')}`, moveY: `fld_${ID('9')}` } },
+    definition: {
+      id: `ct_${ID('3')}`,
+      label: 'Mover',
+      fields: [
+        { id: `fld_${ID('6')}`, label: 'moveX', type: 'number' },
+        { id: `fld_${ID('9')}`, label: 'moveY', type: 'number' },
+      ],
+    },
+  },
+  {
     title: 'a total and a seed',
     sidecar: { componentType: `ct_${ID('2')}`, props: { total: `fld_${ID('2')}`, seed: `fld_${ID('3')}` } },
     definition: {
@@ -161,6 +173,164 @@ describe('the ts examples of guide/script-api.md', () => {
         )
         expect({ line: example.line, problems: result.problems }).toEqual({ line: example.line, problems: [] })
       }
+    },
+    TIMEOUT,
+  )
+})
+
+const COLOR = 'ct_d85ac719-7dd0-45d8-bf98-0da9e6ab0512'
+const COLOR_FIELD = 'fld_694d6cb2-97e8-444e-961e-aa76744837fb'
+const TASK_IMPORTS =
+  "import { task } from '@thrashplay/wishem-scripts'\nimport type { Handlers } from './A.script.gen.ts'\n"
+
+const checkTaskScript = (code: string, files: Record<string, string> = {}): Promise<CodeCheck> =>
+  runCheck(
+    {
+      kind: 'script',
+      name: 'A',
+      code,
+      sidecar: JSON.stringify({ componentType: COLOR, props: { color: COLOR_FIELD } }),
+      definitions: [{ id: COLOR, label: 'Color', fields: [{ id: COLOR_FIELD, label: 'color', type: 'string' }] }],
+      folder: '/virtual/task',
+      root: '/virtual/task',
+      others: [],
+    },
+    (path) => Promise.resolve(files[path] ?? null),
+  )
+
+/**
+ * A task whose body is `body`. The task gets `props`, `fetch`, `signal`, and `bytes`.
+ */
+const taskOf = (body: string): string =>
+  `${TASK_IMPORTS}export default {\n  'time/advance': task(async (props, { fetch, signal, bytes }) => {\n${body}\n    return { color: props.color }\n  }),\n} satisfies Handlers\n`
+
+const FETCH_BODY = `
+    const service = new URL('/v1/image', 'http://127.0.0.1:1')
+    service.searchParams.set('q', new URLSearchParams({ a: 'b' }).toString())
+    const response = await fetch(service, {
+      method: 'POST',
+      signal,
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ description: 'a slime' }),
+    })
+    if (!response.ok || response.status !== 200) {
+      throw new Error(response.statusText)
+    }
+    const bytesOfBody = new Uint8Array(await response.arrayBuffer())
+    const json = (await response.json()) as { image: string }
+    const decoded = Uint8Array.from(atob(json.image), (c) => c.charCodeAt(0))
+    const encoded = new TextEncoder().encode('text')
+    const timeout = AbortSignal.timeout(1000)
+    await bytes.put(bytesOfBody, 'image/png')
+    void [decoded, encoded, timeout]`
+
+describe('the web globals of a task script', () => {
+  it(
+    'accepts a task that fetches, reads the response, and decodes base64',
+    async () => {
+      expect((await checkTaskScript(taskOf(FETCH_BODY))).problems).toEqual([])
+    },
+    TIMEOUT,
+  )
+
+  it.each([
+    ['Buffer', "const data = Buffer.from('a', 'base64')\n    void data"],
+    ['process', 'const env = process.env\n    void env'],
+    ['setTimeout', 'setTimeout(() => undefined, 1)'],
+    ['document', 'void document'],
+  ])(
+    'gives a problem for %s',
+    async (name, body) => {
+      const { problems } = await checkTaskScript(taskOf(`    ${body}`))
+      expect(problems).toHaveLength(1)
+      expect(problems[0]?.message).toContain(name)
+      expect(['TS2304', 'TS2591', 'TS2584']).toContain(problems[0]?.code)
+    },
+    TIMEOUT,
+  )
+
+  it(
+    'gives TS2322 for a wrong prop in the result of a task',
+    async () => {
+      const code = `${TASK_IMPORTS}export default {\n  'time/advance': task(async () => ({ color: 1 })),\n} satisfies Handlers\n`
+      const { problems } = await checkTaskScript(code)
+      expect(problems.map((problem) => problem.code)).toEqual(['TS2322'])
+    },
+    TIMEOUT,
+  )
+})
+
+const HANDLERS_IMPORT = "import type { Handlers } from './A.script.gen.ts'\n"
+const URL_TEXT = "'http://127.0.0.1:9/a'"
+
+/**
+ * A script whose pure handler has `body`, after the top-level code `top`.
+ */
+const pureOf = (body: string, top = ''): string =>
+  `${HANDLERS_IMPORT}${top}export default {\n  'time/advance': (props, context) => {\n${body}\n    return { color: props.color }\n  },\n} satisfies Handlers\n`
+
+/**
+ * A script whose task has `body`, with no `fetch` from its context.
+ */
+const bareTaskOf = (body: string): string =>
+  `${TASK_IMPORTS}export default {\n  'time/advance': task(async (props) => {\n${body}\n    return { color: props.color }\n  }),\n} satisfies Handlers\n`
+
+/**
+ * The line and the column of the last `fetch` of `code`.
+ */
+const lastFetchOf = (code: string): { line: number; column: number } => {
+  const lines = code.slice(0, code.lastIndexOf('fetch')).split('\n')
+  return { line: lines.length, column: (lines.at(-1)?.length ?? 0) + 1 }
+}
+
+describe('a global fetch in a script', () => {
+  it.each([
+    ['a top-level await', pureOf('', `const data = await fetch(${URL_TEXT})\nvoid data\n`), 'TS2304'],
+    ['a pure handler', pureOf(`    void fetch(${URL_TEXT})`), 'TS2304'],
+    ['globalThis.fetch in a task', bareTaskOf(`    await globalThis.fetch(${URL_TEXT})`), 'TS7017'],
+    ['a similar name in scope', pureOf(`    void fetch(${URL_TEXT})`, 'const fetcher = 1\nvoid fetcher\n'), 'TS2552'],
+    ['context.fetch in a pure handler', pureOf('    void context.fetch'), 'TS2339'],
+    ['a destructure of globalThis', pureOf('', 'const { fetch } = globalThis\n'), 'TS2339'],
+  ])(
+    'gives one problem with the text for %s',
+    async (_title, code, diagnostic) => {
+      const { problems } = await checkTaskScript(code)
+      expect(problems).toEqual([
+        { file: 'A.ts', ...lastFetchOf(code), message: GLOBAL_FETCH_PROBLEM, code: diagnostic },
+      ])
+    },
+    TIMEOUT,
+  )
+
+  it(
+    'gives the problem for a helper file of the folder',
+    async () => {
+      const code = `${TASK_IMPORTS}import { download } from './download.ts'\nexport default {\n  'time/advance': task(async () => {\n    await download(${URL_TEXT})\n    return {}\n  }),\n} satisfies Handlers\n`
+      const helper = 'export const download = async (url: string) => (await fetch(url)).arrayBuffer()\n'
+      const { problems } = await checkTaskScript(code, { 'download.ts': helper })
+      expect(problems).toEqual([
+        { file: 'download.ts', ...lastFetchOf(helper), message: GLOBAL_FETCH_PROBLEM, code: 'TS2304' },
+      ])
+    },
+    TIMEOUT,
+  )
+
+  it(
+    'accepts a helper that gets the fetch of a task',
+    async () => {
+      const code = `${TASK_IMPORTS}import { download } from './download.ts'\nexport default {\n  'time/advance': task(async (_props, { fetch }) => {\n    await download(fetch, ${URL_TEXT})\n    return {}\n  }),\n} satisfies Handlers\n`
+      const helper =
+        "import type { TaskFetch } from '@thrashplay/wishem-scripts'\nexport const download = async (fetch: TaskFetch, url: string) => (await fetch(url)).arrayBuffer()\n"
+      expect((await checkTaskScript(code, { 'download.ts': helper })).problems).toEqual([])
+    },
+    TIMEOUT,
+  )
+
+  it(
+    'accepts a local name fetch',
+    async () => {
+      const code = pureOf('    const fetch = (n: number) => n + 1\n    void fetch(1)')
+      expect((await checkTaskScript(code)).problems).toEqual([])
     },
     TIMEOUT,
   )

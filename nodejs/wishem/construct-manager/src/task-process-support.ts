@@ -17,7 +17,9 @@ const TARGET_FIELD = 'fld_44444444-4444-4444-8444-444444444444'
 const SPRITE_NAME = 'fld_55555555-5555-4555-8555-555555555555'
 const C_SPRITE = 'c_33333333-3333-4333-8333-333333333333'
 
-/** A workbench model whose component refers to a component of the product model. */
+/**
+ * A workbench model whose component refers to a component of the product model.
+ */
 export const workbench: Model = {
   assets: [],
   definitions: [
@@ -48,25 +50,50 @@ export const product: Model = {
   ],
 }
 
-/** Copies the fixture folder of the task scripts to a new temporary folder. */
+/**
+ * Rejects when `promise` is not settled in `ms` milliseconds.
+ */
+export const within = async <T>(promise: Promise<T>, ms = 10_000): Promise<T> => {
+  let timer: NodeJS.Timeout | undefined
+  try {
+    return await Promise.race([
+      promise,
+      new Promise<never>((_resolve, reject) => {
+        timer = setTimeout(() => {
+          reject(new Error(`no result in ${ms} ms`))
+        }, ms)
+      }),
+    ])
+  } finally {
+    clearTimeout(timer)
+  }
+}
+
+/**
+ * Copies the fixture folder of the task scripts to a new temporary folder.
+ */
 export const copyTaskScripts = (): string => {
   const folder = realpathSync(mkdtempSync(join(tmpdir(), 'wishem-task-process-')))
   cpSync(FIXTURE, folder, { recursive: true })
   return folder
 }
 
-/** The request for the event `type` of the fixture script, with the digest of the scripts that `folder` holds now. */
+/**
+ * The request for the event `type` of the fixture script `script` (default `Widget`), with the digest of the scripts that `folder` holds now.
+ */
 export const requestOf = async (
   folder: string,
   type: string,
   props: Record<string, string> = {},
   seq = 1,
+  script = 'Widget',
+  secrets?: readonly string[],
 ): Promise<TaskRequest> => {
   const { digest } = await loadScriptSet(folder)
   const mark: TaskEntry = {
     entity: ENTITY,
-    script: 'Widget',
-    event: { type },
+    script,
+    event: { type, values: {} },
     props,
     version: 1,
     digest,
@@ -78,6 +105,9 @@ export const requestOf = async (
     status: 'working',
     error: null,
     progress: null,
+    made: null,
+    outOfDate: false,
+    ...(secrets === undefined ? {} : { secrets }),
   }
   return { component: COMPONENT, mark, state: {} }
 }

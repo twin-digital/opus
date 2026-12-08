@@ -25,6 +25,7 @@ describe('the preload hold-early', () => {
         resolve(signal)
       })
     })
+    // eslint-disable-next-line wishem/no-fixed-wait -- a quiet window: the test proves that nothing happens
     await new Promise((resolve) => setTimeout(resolve, HOLD_MS))
     expect(child.exitCode).toBeNull()
     expect(child.signalCode).toBeNull()

@@ -1,3 +1,4 @@
+import { vi } from 'vitest'
 import { readFileSync } from 'node:fs'
 
 /**
@@ -23,11 +24,12 @@ export const alive = (pid: number): boolean => {
  * The wait fails when the process is still there after `ms`.
  */
 export const untilGone = async (pid: number, ms = 20_000): Promise<void> => {
-  const end = Date.now() + ms
-  while (alive(pid)) {
-    if (Date.now() > end) {
-      throw new Error(`timeout: the process ${String(pid)} stays`)
-    }
-    await new Promise((resolve) => setTimeout(resolve, 25))
-  }
+  await vi.waitFor(
+    () => {
+      if (alive(pid)) {
+        throw new Error(`timeout: the process ${String(pid)} stays`)
+      }
+    },
+    { timeout: ms, interval: 25 },
+  )
 }

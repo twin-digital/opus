@@ -4,6 +4,7 @@ import { readFile, writeFile } from 'node:fs/promises'
 import { readLive } from './read-live.js'
 import { join } from 'node:path'
 import { hubInputs, openLink, webSocketChannel, type RecordedInput } from '@thrashplay/wishem-hub'
+import { e2eLink } from './e2e-urls.js'
 
 const productFolder = join(import.meta.dirname, '..', '.e2e-list-product')
 const statePath = join(productFolder, 'state.json')
@@ -23,11 +24,15 @@ interface State {
 
 const readState = async () => JSON.parse(await readLive(statePath)) as State
 
-/** The list of the deck in the `state.json` of the copy. */
+/**
+ * The list of the deck in the `state.json` of the copy.
+ */
 const cardsInFile = async () =>
   (await readState()).entities[0]?.components.find((component) => component.type === DECK_TYPE)?.fields[CARDS_FIELD]
 
-/** Writes the list of the deck, with each other part of the fixture state. */
+/**
+ * Writes the list of the deck, with each other part of the fixture state.
+ */
 const writeCards = async (cards: string[]) => {
   const state = JSON.parse(await readFile(fixturePath, 'utf8')) as State
   const deck = state.entities[0]?.components.find((component) => component.type === DECK_TYPE)
@@ -37,9 +42,11 @@ const writeCards = async (cards: string[]) => {
   await writeFile(statePath, JSON.stringify(state))
 }
 
-/** Opens a link whose input port records each input that the hub applies. */
+/**
+ * Opens a link whose input port records each input that the hub applies.
+ */
 const watchLink = async () => {
-  const link = await openLink(await webSocketChannel(new WebSocket('ws://127.0.0.1:4188/link')), [
+  const link = await openLink(await webSocketChannel(new WebSocket(e2eLink('list'))), [
     { id: 'e2e-watch', kind: 'input' },
   ])
   const port = link.ports['e2e-watch']
@@ -189,6 +196,7 @@ test('a duplicate in a hand edit leaves the row as it is, and a correct edit sho
   await selectDeck(page)
   await writeCards([GOAT, OWL, GOAT])
   // Waits so that the hub has time to read the file.
+  // eslint-disable-next-line wishem/no-fixed-wait -- a quiet window: the test proves that nothing happens
   await page.waitForTimeout(1000)
   await expect(rows(page)).toHaveCount(2)
   await expect(rows(page).nth(0)).toContainText(/Card\s*e_2a3b4c5d/)

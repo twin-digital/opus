@@ -13,7 +13,7 @@ export interface Props {
 export type Refs = Record<string, never>
 
 /** The handlers of a script of the component type "Generator" (ct_7d1e4a52-93b8-4c60-a2f5-8b0c6d3e1f49). */
-export type Handlers<Custom extends string = never> = Script<Props, Custom, Refs>
+export type Handlers<Custom extends string = never> = Script<Props, Custom, Refs, Secrets>
 
 /** The secrets that the sidecar declares. */
 export type Secrets = 'fake-image'

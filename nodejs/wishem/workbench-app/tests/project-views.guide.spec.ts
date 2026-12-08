@@ -3,6 +3,7 @@ import { expect as baseExpect, test, type Page } from '@playwright/test'
 import { readFile, rm } from 'node:fs/promises'
 import { join } from 'node:path'
 import { writeOnce } from './write-script.js'
+import { e2eUrl } from './e2e-urls.js'
 
 // Steps 2 to 5 and 8 of "The test guide" of the change 1275 (project views), with the server `--project-views`.
 // The test writes its own `Note.tsx` with a class that only the project folder can give. The class is built from parts,
@@ -29,8 +30,8 @@ const fixture = join(root, 'tests', 'fixtures', 'project-views')
 const views = join(root, '.e2e-project-views-views')
 const statePath = join(root, '.e2e-project-views-model', 'state.json')
 const NOTE = join(views, 'Note.tsx')
-const PROJECT_URL = 'http://127.0.0.1:4207'
-const BASE_URL = 'http://127.0.0.1:4180'
+const PROJECT_URL = e2eUrl('project-views')
+const BASE_URL = e2eUrl('workbench')
 const EXTRA = ['AppBar.view.json', 'AppBar.tsx', 'Lamp.view.json', 'Lamp.tsx']
 
 // The class is built from parts: no scanned file holds it.
@@ -42,7 +43,9 @@ const withClass = (text: string) => text.replace('<p>', `<p className='${CLASS_N
 
 const heading = (page: Page, title: string) => page.getByRole('heading', { name: title })
 
-/** An axe check of the page that fails after AXE_MS. */
+/**
+ * An axe check of the page that fails after AXE_MS.
+ */
 const analyzeWithin = async (page: Page) => {
   let timer: NodeJS.Timeout | undefined
   const limit = new Promise<never>((_resolve, reject) => {
@@ -60,7 +63,9 @@ const analyzeWithin = async (page: Page) => {
   }
 }
 
-/** The CSS rules of the page that a server gives: the module of `theme.css` that `/src/main.tsx` imports. */
+/**
+ * The CSS rules of the page that a server gives: the module of `theme.css` that `/src/main.tsx` imports.
+ */
 const pageCss = async (base: string) => {
   const get = async (path: string) => {
     const response = await fetch(new URL(path, base), { signal: AbortSignal.timeout(FETCH_MS) }).catch(
@@ -82,7 +87,9 @@ const pageCss = async (base: string) => {
   return (await get(theme)).replaceAll('\\\\', '\\').replaceAll('\\n', '\n')
 }
 
-/** Selects the title with the mouse, types the new title, and presses Enter. */
+/**
+ * Selects the title with the mouse, types the new title, and presses Enter.
+ */
 const renameInPage = async (page: Page, from: string, to: string) => {
   await heading(page, from).click()
   await expect(page.getByRole('textbox', { name: 'Title' })).toBeFocused()
@@ -90,7 +97,9 @@ const renameInPage = async (page: Page, from: string, to: string) => {
   await page.keyboard.press('Enter')
 }
 
-/** A view of `Note` that throws at each draw. */
+/**
+ * A view of `Note` that throws at each draw.
+ */
 const THROWING = `import type { Props } from './Note.view.gen.js'
 
 const Note = (_props: Props): never => {
@@ -100,7 +109,9 @@ const Note = (_props: Props): never => {
 export default Note
 `
 
-/** Restores each file of the views folder and the state of the model. */
+/**
+ * Restores each file of the views folder and the state of the model.
+ */
 const restore = async () => {
   for (const name of EXTRA) {
     await rm(join(views, name), { force: true })

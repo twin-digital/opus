@@ -19,7 +19,9 @@ const temp = async () => {
   return folder
 }
 
-/** A project of an earlier version: the two folders, and no workspace file. */
+/**
+ * A project of an earlier version: the two folders, and no workspace file.
+ */
 const earlierProject = async (gitignore?: string) => {
   const root = await temp()
   await mkdir(join(root, 'workbench', 'model'), { recursive: true })

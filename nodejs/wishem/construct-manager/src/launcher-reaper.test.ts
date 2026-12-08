@@ -6,7 +6,7 @@ import { join } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { readModelFolder } from '@thrashplay/wishem-host-nodejs'
 import { COLOR_FIELD, COLOR_TYPE } from '@thrashplay/wishem-sample-product'
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 
 const MODEL_FOLDER = fileURLToPath(new URL('../../sample-product/model', import.meta.url))
 const LAUNCHER_URL = pathToFileURL(fileURLToPath(new URL('../dist/node.js', import.meta.url))).href
@@ -20,7 +20,9 @@ const alive = (pid: number): boolean => {
   }
 }
 
-/** Resolves with the value after the line `prefix value`, rejects after `limitMs`. */
+/**
+ * Resolves with the value after the line `prefix value`, rejects after `limitMs`.
+ */
 const lineOf = (parent: ChildProcess, prefix: string, limitMs: number): Promise<string> =>
   new Promise((resolve, reject) => {
     let text = ''
@@ -37,16 +39,20 @@ const lineOf = (parent: ChildProcess, prefix: string, limitMs: number): Promise<
     })
   })
 
-const untilGone = async (pid: number, limitMs: number): Promise<boolean> => {
-  const end = Date.now() + limitMs
-  while (Date.now() < end) {
-    if (!alive(pid)) {
-      return true
-    }
-    await new Promise((resolve) => setTimeout(resolve, 100))
-  }
-  return !alive(pid)
-}
+const untilGone = (pid: number, limitMs: number): Promise<boolean> =>
+  vi
+    .waitFor(
+      () => {
+        if (alive(pid)) {
+          throw new Error('not yet')
+        }
+      },
+      { timeout: limitMs, interval: 100 },
+    )
+    .then(
+      () => true,
+      () => false,
+    )
 
 describe('the reaper of the child process launcher', () => {
   let folder = ''
@@ -100,6 +106,7 @@ setInterval(() => undefined, 1000)
       const pid = Number(childPid)
       pids.push(pid)
       // The handler blocks the child at the first tick.
+      // eslint-disable-next-line wishem/no-fixed-wait -- time for the first tick to block the child, which then gives no event
       await new Promise((resolve) => setTimeout(resolve, 1500))
       expect(alive(pid)).toBe(true)
       parent.kill('SIGKILL')

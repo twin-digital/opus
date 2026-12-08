@@ -196,6 +196,7 @@ describe('a handler that returns a promise', () => {
     const fail = () => {
       throw new Error('script code')
     }
+    // eslint-disable-next-line wishem/no-fixed-wait -- a slow fake: the test needs a result that settles late
     const late = () => new Promise<void>((resolve) => setTimeout(resolve, 20))
     const uncaught: unknown[] = []
     const onUncaught = (error: unknown) => uncaught.push(error)

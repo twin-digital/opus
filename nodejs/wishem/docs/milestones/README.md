@@ -13,3 +13,5 @@ A test guide is the test plan of one milestone. It lists the new features of the
 | W1 Workbench components  | [w1-workbench-components.md](w1-workbench-components.md) | none                       |
 | W2 Scripts               | [w2-scripts.md](w2-scripts.md)                           | `w2-scripts/`              |
 | W3 Component references  | [w3-component-references.md](w3-component-references.md) | `w3-component-references/` |
+
+[smooth-motion-measurement.md](smooth-motion-measurement.md) is not a test guide. It holds the measured tick time and frame time for the milestone Smooth motion.

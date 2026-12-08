@@ -8,6 +8,7 @@ import {
   ModelError,
   packagesInputs,
   setFilesType,
+  TASKS_RESTORE,
   validateModel,
 } from '@thrashplay/wishem-core'
 import type { ByteIndexPart, CodeRole, Model, Problem } from '@thrashplay/wishem-core'
@@ -47,28 +48,46 @@ export const PRODUCT_BYTES_ID = 'product-bytes'
 
 export interface ConstructOptions {
   folder: string
-  /** The folder of the product model to mount as the store `product`. It must be a different folder from `folder`. */
+  /**
+   * The folder of the product model to mount as the store `product`. It must be a different folder from `folder`.
+   */
   product?: string
-  /** More model subsystems. The hub gets them after the stores. Default: none. */
+  /**
+   * More model subsystems. The hub gets them after the stores. Default: none.
+   */
   subsystems?: readonly ModelSubsystem[]
-  /** Default 4747. Use 0 to let the system select a port. */
+  /**
+   * Default 4747. Use 0 to let the system select a port.
+   */
   port?: number
-  /** Default: write to the terminal. */
+  /**
+   * Default: write to the terminal.
+   */
   log?: (line: string) => void
-  /** Called when the watch of the model folder fails. */
+  /**
+   * Called when the watch of the model folder fails.
+   */
   onWatchError?: (error: Error) => void
-  /** For tests: called when each scan of the asset files ends. `store` is `store` or `product`. */
+  /**
+   * For tests: called when each scan of the asset files ends. `store` is `store` or `product`.
+   */
   onAssetScan?: (store: string, scan: AssetScan) => void
-  /** For tests: called when each run of the write job of the asset files ends. `store` is `store` or `product`. */
+  /**
+   * For tests: called when each run of the write job of the asset files ends. `store` is `store` or `product`.
+   */
   onAssetWrite?: (store: string, write: AssetWrite) => void
   /**
    * Replaces the store `product` of the hub with the result. The result has the ID `product`, and the order of the
    * hub does not change. It is not called when no product is mounted.
    */
   wrapProduct?: (store: ModelSubsystem<Model>) => ModelSubsystem<Model>
-  /** For tests: called when the queue of reads and writes of a storage subsystem is empty. `store` is `store` or `product`. */
+  /**
+   * For tests: called when the queue of reads and writes of a storage subsystem is empty. `store` is `store` or `product`.
+   */
   onStorageIdle?: (store: 'store' | 'product') => void
-  /** Replaces the store `store`. The last subsystem of the list has the ID `store`. */
+  /**
+   * Replaces the store `store`. The last subsystem of the list has the ID `store`.
+   */
   wrapStore?: (store: ModelSubsystem<Model>) => readonly ModelSubsystem[]
   /**
    * The code folders of the model (`store`, the part `code`) and of the product (`product`, the part `product-code`).
@@ -96,15 +115,25 @@ export interface ConstructOptions {
 }
 
 export interface Construct {
-  /** For example `http://127.0.0.1:4747`. */
+  /**
+   * For example `http://127.0.0.1:4747`.
+   */
   url: string
-  /** For example `ws://127.0.0.1:4747/link`. */
+  /**
+   * For example `ws://127.0.0.1:4747/link`.
+   */
   linkUrl: string
-  /** The hub of the construct. Its store `store` holds the model. With `product`, its store `product` holds the product model. */
+  /**
+   * The hub of the construct. Its store `store` holds the model. With `product`, its store `product` holds the product model.
+   */
   hub: Hub
-  /** The bytes API of each store: `store`, and `product` when a product is mounted. */
+  /**
+   * The bytes API of each store: `store`, and `product` when a product is mounted.
+   */
   readonly bytes: Readonly<Record<string, StoredBytes>>
-  /** Stops the hub, waits for a running read or write, and closes the servers and the watch. Gives the same promise on each call. */
+  /**
+   * Stops the hub, waits for a running read or write, and closes the servers and the watch. Gives the same promise on each call.
+   */
   close(): Promise<void>
 }
 
@@ -112,22 +141,34 @@ export const DEFAULT_PORT = 4747
 
 const STORE_ID = 'store'
 
-/** The bytes of a store, with the entries of its byte index part now. */
+/**
+ * The bytes of a store, with the entries of its byte index part now.
+ */
 const bytesSource = (hub: Hub, partId: string, stored: StoredBytes): BytesSource => ({
   entries: () => hub.read()[partId] as ByteIndexPart | undefined,
   read: (hash) => stored.read(hash),
 })
 
-/** The path of an asset file for a line: absolute for a product, else relative to the model folder. */
+/**
+ * The path of an asset file for a line: absolute for a product, else relative to the model folder.
+ */
 const displayPath = (folder: string, file: string, absolute: boolean) => (absolute ? path.resolve(folder, file) : file)
 
-/** Writes to the hidden store the bytes of each asset file that is the file of a value, and that it does not have. */
+/**
+ * Writes to the hidden store the bytes of each asset file and of each byte file that it does not have.
+ */
 const keepFiles = async (folder: string, bytes: ModelBytes) => {
   const hidden = createByteStore({ folder })
   for (const [file, hash] of bytes.files) {
     if (bytes.edits.some((edit) => edit.path === file)) {
       continue
     }
+    const data = new Uint8Array(await readFile(path.join(folder, file)))
+    if (contentHash(data) === hash) {
+      await hidden.write(data)
+    }
+  }
+  for (const [file, hash] of bytes.byteFiles) {
     const data = new Uint8Array(await readFile(path.join(folder, file)))
     if (contentHash(data) === hash) {
       await hidden.write(data)
@@ -151,7 +192,9 @@ export const startConstruct = async (options: ConstructOptions): Promise<Constru
     throw new Error('the product folder and the model folder are the same folder')
   }
 
-  /** A line that names a file keeps its text. Each other line names the product. */
+  /**
+   * A line that names a file keeps its text. Each other line names the product.
+   */
   const nameProduct = (line: string) =>
     /^wishem: (problem|warning) in /.test(line) ? line : line.replace(/^wishem: /, 'wishem: product: ')
 
@@ -182,7 +225,9 @@ export const startConstruct = async (options: ConstructOptions): Promise<Constru
     }
   }
 
-  /** The line for each asset file that changed or is missing at the start. */
+  /**
+   * The line for each asset file that changed or is missing at the start.
+   */
   const fileLines = (target: string, bytes: ModelBytes, absolute: boolean) => [
     ...bytes.edits.map(
       (edit) => `${displayPath(target, edit.path, absolute)} changed while no construct ran, so its new bytes are sent`,
@@ -373,6 +418,7 @@ export const startConstruct = async (options: ConstructOptions): Promise<Constru
           root: packagesOptions.root,
           modelFolder: folder,
           workspaceText: packagesOptions.workspaceText,
+          npmrcText: packagesOptions.npmrcText,
           install: packagesOptions.install,
           holdInstall: packagesOptions.holdInstall,
           onJob: packagesOptions.onJob,
@@ -386,6 +432,7 @@ export const startConstruct = async (options: ConstructOptions): Promise<Constru
     }
   }
   const refusedInputs = [
+    TASKS_RESTORE,
     ...codeTargets.map((target) => setFilesType(target.id)),
     ...(packagesOptions === undefined ?
       []

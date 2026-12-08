@@ -14,7 +14,9 @@ const FAKE_VALUE = 'fake-key-5f2c'
 
 const Box = ({ children }: { children: ReactNode }) => <div className='bg-surface p-3'>{children}</div>
 
-/** The form with its own text, so that the field works in the specimen. */
+/**
+ * The form with its own text, so that the field works in the specimen.
+ */
 const Form = (props: Partial<SecretKeyFormProps>) => {
   const [value, setValue] = useState(props.value ?? '')
   return (

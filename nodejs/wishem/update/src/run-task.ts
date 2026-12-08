@@ -6,36 +6,71 @@ import {
   type CustomEvent,
   type LoadedScript,
   type ScriptEvent,
+  type ScriptRefs,
   type ScriptSelf,
   type TaskBytes,
   type TaskContext,
+  type TaskFetch,
   type TaskSignal,
 } from '@thrashplay/wishem-scripts'
+import { frozenValues } from './event-values.js'
 import type { TaskEntry } from './part.js'
 import { createRef } from './through.js'
 
-/** What a task gives: the result (no value for a task with no writes), or the text of an error. */
+declare const AbortSignal: { any: (signals: TaskSignal[]) => TaskSignal }
+
+/**
+ * What a task gives: the result (no value for a task with no writes), or the text of an error.
+ */
 export type TaskOutcome = { result: Record<string, unknown> | undefined } | { error: string }
 
-/** One task to run: the component, its mark, and the joined state after the input of the mark. */
+/**
+ * One task to run: the component, its mark, and the joined state after the input of the mark.
+ */
 export interface TaskRequest {
   component: Id
   mark: TaskEntry
   state: JoinedState
 }
 
-/** The services that a task process gives to the context of a task. */
+/**
+ * The services that a task process gives to the context of a task.
+ */
 export interface TaskServices {
   bytes: TaskBytes
-  /** The `AbortSignal` of the runtime. */
+  /**
+   * The raw `fetch` of the process. `runTask` adds the signal of the task.
+   */
+  fetch: TaskFetch
+  /**
+   * The `AbortSignal` of the runtime.
+   */
   signal: TaskSignal
   progress: (message: string) => void
+  /**
+   * The values of the declared secrets, by name. Default: none.
+   */
+  secrets?: Readonly<Record<string, string>>
 }
 
+/**
+ * The error text of a declared secret that the secret store does not hold.
+ */
+export const SECRET_MISSING = (name: string): string => `The secret "${name}" is not in the secret store.`
+
+/**
+ * The error text of a `fetch` of a context whose task ended.
+ */
+export const TASK_ENDED = 'The task ended, so it cannot use the network.'
+
 export interface RunTaskOptions {
-  /** The IDs of the parts that hold the target models of a reference, in the order of the scope. Default: none. */
+  /**
+   * The IDs of the parts that hold the target models of a reference, in the order of the scope. Default: none.
+   */
   targets?: readonly string[]
-  /** Runs the code of a script. Default: `(script, body) => body()`. */
+  /**
+   * Runs the code of a script. Default: `(script, body) => body()`.
+   */
   inScript?: <T>(script: LoadedScript, body: () => T) => T
 }
 
@@ -54,7 +89,9 @@ const isPlain = (value: object): boolean => {
   return prototype === Object.prototype || prototype === null
 }
 
-/** True for a value that a JSON copy gives back unchanged. */
+/**
+ * True for a value that a JSON copy gives back unchanged.
+ */
 const isJsonData = (value: unknown, path: readonly unknown[] = []): boolean => {
   if (value === null || typeof value === 'string' || typeof value === 'boolean') {
     return true
@@ -86,6 +123,9 @@ const checkResult = (value: unknown): TaskOutcome => {
  * Runs the handler of one task. The context reads the joined state of the request, and takes `bytes`, `signal`, and
  * `progress` from the services. The context has no `random`, no handle on the hub, and no lookup `bytes(hash)`.
  *
+ * `fetch` of the context calls `services.fetch` with a signal that aborts with the signal of the task or of the call.
+ * After the handler settles, it sends no request and rejects with `TASK_ENDED`.
+ *
  * A thrown value gives `{ error }` with its text. A result that is not `undefined` or an object that a JSON copy
  * gives back unchanged gives `{ error }` with the text `The task gives a value that is not JSON data.`
  */
@@ -104,6 +144,15 @@ export const runTask = async (
   const handler = Object.hasOwn(script.handlers, event.type) ? script.handlers[event.type] : undefined
   if (typeof handler !== 'function') {
     return { error: `The script ${script.name} has no handler for the event "${event.type}".` }
+  }
+
+  const values = services.secrets ?? {}
+  const secrets: Record<string, string> = {}
+  for (const name of script.secrets ?? []) {
+    if (!Object.hasOwn(values, name)) {
+      return { error: SECRET_MISSING(name) }
+    }
+    secrets[name] = values[name]
   }
 
   const targets = options.targets ?? []
@@ -127,15 +176,28 @@ export const runTask = async (
     (candidate) => candidate.id === script.componentType,
   ) ?? { id: script.componentType, label: script.componentType, fields: [] }
   const self: ScriptSelf = Object.freeze({ component, entity: mark.entity, componentType: script.componentType })
-  const context: TaskContext<ScriptEvent | CustomEvent> = Object.freeze({
+  let ended = false
+  // `async`: each failure is a rejection.
+  const fetch: TaskFetch = async (input, init) => {
+    if (ended) {
+      throw new Error(TASK_ENDED)
+    }
+    const own = init?.signal as TaskSignal | null | undefined
+    const signal = own === undefined || own === null ? services.signal : AbortSignal.any([services.signal, own])
+    return services.fetch(input, { ...init, signal })
+  }
+  const context: TaskContext<ScriptEvent | CustomEvent, ScriptRefs, string> = Object.freeze({
     entity: (id: Id) => lookups.entity(id),
     component: (id: Id) => lookups.component(id),
     components: (entity: Id, componentType: Id) => lookups.components(entity, componentType),
     entitiesWith: (componentType: Id) => lookups.entitiesWith(componentType),
-    event,
+    // A process boundary loses the null prototype and the freeze of the values.
+    event: 'values' in event ? Object.freeze({ type: event.type, values: frozenValues(event.values) }) : event,
     self,
     ref: current === undefined ? () => undefined : createRef(scope, script, definition, current),
     bytes: services.bytes,
+    secrets: Object.freeze(secrets),
+    fetch,
     signal: services.signal,
     progress: services.progress,
   })
@@ -144,7 +206,10 @@ export const runTask = async (
   try {
     value = await inScript(script, () => handler(mark.props, context as never) as unknown)
   } catch (error) {
+    // Set before `errorText`, which runs code of the script.
+    ended = true
     return { error: inScript(script, () => errorText(error)) }
   }
+  ended = true
   return inScript(script, () => checkResult(value))
 }

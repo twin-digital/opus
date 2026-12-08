@@ -1,7 +1,7 @@
 import { fileURLToPath } from 'node:url'
 import ts from 'typescript'
 import { describe, expect, expectTypeOf, it } from 'vitest'
-import { task, type Task, type TaskBytes, type TaskContext } from './task.js'
+import { task, type Task, type TaskBytes, type TaskContext, type TaskFetch, type TaskResponse } from './task.js'
 import type { CustomEvent, Script, ScriptEvent } from './types.js'
 
 interface Props {
@@ -15,6 +15,8 @@ interface Refs {
 
 // The shape of the generated `Handlers` type.
 type Handlers<Custom extends string = never> = Script<Props, Custom, Refs>
+
+type KeyedHandlers<Custom extends string = never> = Script<Props, Custom, Refs, 'fake-image'>
 
 describe('the types of a task', () => {
   it('types the props, the event, the refs, and the context', () => {
@@ -54,11 +56,92 @@ describe('the types of a task', () => {
   })
 })
 
+describe('the declared secrets of a task', () => {
+  it('types context.secrets by the declared names', () => {
+    const script = {
+      generate: task(async (_props, context) => {
+        expectTypeOf(context).toEqualTypeOf<TaskContext<CustomEvent<'generate'>, Refs, 'fake-image'>>()
+        expectTypeOf(context.secrets).toEqualTypeOf<Readonly<Record<'fake-image', string>>>()
+        expectTypeOf(context.secrets['fake-image']).toBeString()
+        // @ts-expect-error -- `other` is not a declared secret
+        void context.secrets.other
+        await Promise.resolve()
+        return undefined
+      }),
+    } satisfies KeyedHandlers<'generate'>
+    expectTypeOf(script.generate).toBeFunction()
+  })
+
+  it('gives a script with no declared secret a context with no key', () => {
+    const script = {
+      generate: task((_props, context) => {
+        expectTypeOf(context.secrets).toEqualTypeOf<Readonly<Record<never, string>>>()
+        // @ts-expect-error -- the script declares no secret
+        void context.secrets['fake-image']
+        return Promise.resolve(undefined)
+      }),
+    } satisfies Handlers<'generate'>
+    expectTypeOf(script.generate).toBeFunction()
+  })
+
+  it('gives a pure handler no secrets', () => {
+    const script = {
+      generate: (_props, context) => {
+        // @ts-expect-error -- ScriptContext has no secrets
+        void context.secrets
+        return undefined
+      },
+    } satisfies KeyedHandlers<'generate'>
+    expectTypeOf(script.generate).toBeFunction()
+  })
+})
+
+// The shape of a helper file of a script folder.
+const download = async (fetch: TaskFetch, url: string) => (await fetch(url)).arrayBuffer()
+
+describe('the fetch of a task', () => {
+  it('gives a task a fetch in its context', () => {
+    const script = {
+      generate: task(async (_props, { fetch, bytes }) => ({
+        image: await bytes.put(new Uint8Array(await (await fetch('a')).arrayBuffer()), 'image/png'),
+      })),
+    } satisfies Handlers<'generate'>
+    expectTypeOf(script.generate).toBeFunction()
+  })
+
+  it('passes to a helper with a TaskFetch parameter', () => {
+    const script = {
+      generate: task(async (_props, { fetch }) => {
+        await download(fetch, 'a')
+        return undefined
+      }),
+    } satisfies Handlers<'generate'>
+    expectTypeOf(script.generate).toBeFunction()
+  })
+
+  it('accepts the global fetch of Node.js', () => {
+    const own: TaskFetch = globalThis.fetch
+    expectTypeOf(own).returns.toEqualTypeOf<Promise<TaskResponse>>()
+    expectTypeOf<TaskResponse>().toEqualTypeOf<Response>()
+  })
+
+  it('gives a pure handler no fetch', () => {
+    const script = {
+      generate: (_props, context) => {
+        // @ts-expect-error -- ScriptContext has no fetch
+        void context.fetch
+        return undefined
+      },
+    } satisfies Handlers<'generate'>
+    expectTypeOf(script.generate).toBeFunction()
+  })
+})
+
 const fixtureDir = fileURLToPath(new URL('../task-types-fixture/', import.meta.url))
 const packageDir = fileURLToPath(new URL('../', import.meta.url))
 
 describe('a project with the DOM library', () => {
-  it('gives a task the global AbortSignal, which passes to fetch', () => {
+  it('gives a task the global AbortSignal and a fetch that gives the global Response', () => {
     const config = ts.getParsedCommandLineOfConfigFile(`${fixtureDir}tsconfig.json`, undefined, {
       ...ts.sys,
       onUnRecoverableConfigFileDiagnostic: (diagnostic) => {

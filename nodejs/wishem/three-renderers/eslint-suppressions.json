@@ -1,0 +1,32 @@
+{
+  "scripts/browser-server.ts": {
+    "wishem/one-line-comment": {
+      "count": 1
+    }
+  },
+  "scripts/construct.ts": {
+    "wishem/one-line-comment": {
+      "count": 1
+    }
+  },
+  "scripts/react-page.ts": {
+    "wishem/one-line-comment": {
+      "count": 1
+    }
+  },
+  "tests/images.guide.ui.test.ts": {
+    "wishem/one-line-comment": {
+      "count": 1
+    }
+  },
+  "tests/three-renderers.guide.ui.test.ts": {
+    "wishem/one-line-comment": {
+      "count": 2
+    }
+  },
+  "tests/three-renderers.lifecycle.guide.ui.test.ts": {
+    "wishem/one-line-comment": {
+      "count": 1
+    }
+  }
+}

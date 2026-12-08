@@ -1,0 +1,17 @@
+{
+  "scripts/browser-server.ts": {
+    "wishem/one-line-comment": {
+      "count": 1
+    }
+  },
+  "scripts/start.ts": {
+    "wishem/one-line-comment": {
+      "count": 1
+    }
+  },
+  "tests/images.guide.spec.ts": {
+    "wishem/one-line-comment": {
+      "count": 1
+    }
+  }
+}

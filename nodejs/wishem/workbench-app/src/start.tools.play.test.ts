@@ -20,7 +20,9 @@ const PART_LIMIT_MS = 10000
 const START_LIMIT_MS = 8000
 const STEP_LIMIT_MS = 5000
 
-/** Resolves when `check` holds. The caller names the event that makes it true; the wait ends on that event. */
+/**
+ * Resolves when `check` holds. The caller names the event that makes it true; the wait ends on that event.
+ */
 const waitFor = <T>(subscribe: (done: (value: T) => void) => () => void, limit: number, what: string) =>
   new Promise<T>((resolve, reject) => {
     let release: () => void = () => undefined
@@ -35,7 +37,9 @@ const waitFor = <T>(subscribe: (done: (value: T) => void) => () => void, limit: 
     })
   })
 
-/** A start, a connect, a submit, or a call: it has its own limit below the timeout of the test. */
+/**
+ * A start, a connect, a submit, or a call: it has its own limit below the timeout of the test.
+ */
 const step = <T>(promise: Promise<T>, what: string, ms = STEP_LIMIT_MS) =>
   new Promise<T>((resolve, reject) => {
     const timer = setTimeout(() => {
@@ -53,7 +57,9 @@ describe('a change through the tool server reaches a running product construct',
   const lines: string[] = []
   const lineListeners = new Set<() => void>()
 
-  /** Resolves with the first line that has the text, in the lines so far or in the next lines. */
+  /**
+   * Resolves with the first line that has the text, in the lines so far or in the next lines.
+   */
   const line = (text: string, limit: number) =>
     waitFor<string>(
       (done) => {

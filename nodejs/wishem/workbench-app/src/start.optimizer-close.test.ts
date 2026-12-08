@@ -36,7 +36,9 @@ const event = () => {
   return { fire, fired }
 }
 
-/** The name of the event that comes first, or `limit`. */
+/**
+ * The name of the event that comes first, or `limit`.
+ */
 const first = async (events: Record<string, Promise<unknown>>) => {
   let timer: NodeJS.Timeout | undefined
   const limit = new Promise<string>((resolve) => {
@@ -48,7 +50,9 @@ const first = async (events: Record<string, Promise<unknown>>) => {
   })
 }
 
-/** Holds the bundle of the optimizer before its write, until `release`. */
+/**
+ * Holds the bundle of the optimizer before its write, until `release`.
+ */
 const holdBundle = () => {
   const released = event()
   const written = event()
@@ -65,7 +69,9 @@ const holdBundle = () => {
   return { plugin, release: released.fire, written: written.fired }
 }
 
-/** Resolves when a folder listing shows a running optimizer. */
+/**
+ * Resolves when a folder listing shows a running optimizer.
+ */
 const optimizerWait = () => {
   const waiting = event()
   listing.onRunningFolder = waiting.fire
@@ -109,9 +115,9 @@ describe('the close of the workbench with a running dependency optimizer', { tim
 
   const expectNoWriteAfterRemove = async () => {
     rmSync(folder, { recursive: true, force: true })
-    // The optimizer must not recreate the removed folder.
     const end = Date.now() + WATCH_MS
     while (Date.now() < end && !existsSync(folder)) {
+      // eslint-disable-next-line wishem/no-fixed-wait -- a quiet window: the folder must not come back
       await new Promise((resolve) => setTimeout(resolve, POLL_MS))
     }
     expect(existsSync(folder)).toBe(false)
@@ -124,15 +130,23 @@ describe('the close of the workbench with a running dependency optimizer', { tim
       enforce: 'pre' as const,
       resolveId: async (_id: string, _importer: string | undefined, options: object) => {
         if ('scan' in options && options.scan === true && 'isEntry' in options && options.isEntry === false) {
+          // eslint-disable-next-line wishem/no-fixed-wait -- a slow scan, so that the close comes during it
           await (scan ??= new Promise((resolve) => setTimeout(resolve, 1_000)))
         }
       },
     }
     const workbench = await start([slowScan])
-    const limit = Date.now() + 20_000
-    while (Date.now() < limit && scan === undefined) {
-      await new Promise((resolve) => setTimeout(resolve, 5))
-    }
+    // The assertion of the result reports a passed time limit.
+    await vi
+      .waitFor(
+        () => {
+          if (scan === undefined) {
+            throw new Error('not yet')
+          }
+        },
+        { timeout: 20_000, interval: 5 },
+      )
+      .catch(() => undefined)
     expect(scan).toBeDefined()
     await workbench.close()
     await expectNoWriteAfterRemove()
@@ -142,10 +156,17 @@ describe('the close of the workbench with a running dependency optimizer', { tim
     const workbench = await start()
     await fetch(workbench.pageUrl).catch(() => undefined)
     const cache = join(folder, 'cache')
-    const limit = Date.now() + 20_000
-    while (Date.now() < limit && !(existsSync(cache) && readdirSync(cache).some((name) => name.startsWith('deps')))) {
-      await new Promise((resolve) => setTimeout(resolve, 5))
-    }
+    // The assertion of the result reports a passed time limit.
+    await vi
+      .waitFor(
+        () => {
+          if (!(existsSync(cache) && readdirSync(cache).some((name) => name.startsWith('deps')))) {
+            throw new Error('not yet')
+          }
+        },
+        { timeout: 20_000, interval: 5 },
+      )
+      .catch(() => undefined)
     await workbench.close()
     await expectNoWriteAfterRemove()
   })

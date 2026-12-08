@@ -68,6 +68,18 @@ describe('startCheck', () => {
     TIMEOUT,
   )
 
+  it(
+    'gives no warning for a field that the prop map does not name',
+    () => {
+      const size = { id: 'fld_00000000-0000-4000-8000-000000000001', label: 'size', type: 'number' }
+      const definitions = [{ ...definition, fields: [...definition.fields, size] } as ComponentTypeDefinition]
+      const result = check(GOOD, {}, { definitions })
+      expect(result.problems).toEqual([])
+      expect(result.warnings).toEqual([])
+    },
+    TIMEOUT,
+  )
+
   it('asks for the files that the code imports', () => {
     const running = startCheck(requestOf("import { v } from './h.ts'\nexport default {}"))
     expect(running.needs()).toEqual(['h.ts'])
@@ -86,7 +98,7 @@ describe('startCheck', () => {
   )
 
   it(
-    'gives console and no other global of Node.js or the browser',
+    'gives console and the web globals of a task, and no other global of Node.js or the browser',
     () => {
       expect(check(`console.log('a')\n${GOOD}`).problems).toEqual([])
       const unknown = `process.exit(1)\nsetTimeout(() => undefined, 1)\nwindow.alert('a')\n${GOOD}`
@@ -428,7 +440,7 @@ describe('the packages of the side of a script', () => {
       const code = `import { secret } from '${specifier}'\n${HEAD}secret\nexport default {} satisfies Handlers\n`
       const { problems } = checkIn(root, code, start)
       expect(problems.map((problem) => problem.message)).toEqual([
-        `The module "${specifier}" cannot be imported. A script imports only files of its folder, types of @thrashplay/wishem-scripts, and the packages of product/package.json.`,
+        `The module "${specifier}" cannot be imported. A script imports only files of its folder, the types and the value "task" of @thrashplay/wishem-scripts, and the packages of product/package.json.`,
       ])
       expect(reads.filter((path) => path.includes('png'))).toEqual([])
     },

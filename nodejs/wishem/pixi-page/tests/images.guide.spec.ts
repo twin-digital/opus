@@ -21,13 +21,13 @@ import {
   writeRings,
 } from './images-fixture.js'
 import { startSampleConstruct } from './sample-construct.js'
+import { HUB_PORT } from './hub-port.js'
 
 // Steps 9 to 13 of the test guide, PixiJS page. The expected time of each wait is less than 2 seconds (a start: 3 seconds).
 // Each wait has its own limit: WAIT_MS (3 times the expected time) or START_MS.
 // The longest test is step 10: 17 of WAIT_MS and 1 of START_MS, so 111 seconds (120 with the close of the construct in afterEach).
 // Step 11 has 10 of WAIT_MS and 4 of START_MS: 96 seconds (105 with the close). A failed run of step 11 is at most 141 seconds. The test timeout is 145 seconds.
 // The test of the late start holds the start until the limit of 1 ms. The cleanup has at most 2 of START_MS, the port check 1 of 1 second, and the close in finally 1 of START_MS.
-const HUB_PORT = 4183
 const WAIT_MS = 6000
 const START_MS = 9000
 const BASE = '#1d4ed8'

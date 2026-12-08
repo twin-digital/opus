@@ -135,7 +135,7 @@ The architecture document SHALL hold an entity diagram of the model folder, in `
 #### Scenario: A field value refers to an asset
 
 - **WHEN** a field of the type `asset` holds the ID of an asset, a field of the type `asset-list` holds a list of asset IDs, or a field of the type `image-list` holds items with a `candidate`
-- **THEN** the entity diagram shows a relationship from `FieldValue` to `Asset` with the label "Uses", with the mark "zero or more" at `Asset`, and the mark "zero or more" at `FieldValue`, and the text of the document says that the `candidate` of an item is a use, that a `bytes` value and the image of an item are each a content hash, that the image of an item has no asset file, that a `bytes` value of an asset has an asset file, that the bytes of each hash are in the hidden byte store, and that the model folder of the workbench and the product folder each hold their own assets
+- **THEN** the entity diagram shows a relationship from `FieldValue` to `Asset` with the label "Uses", with the mark "zero or more" at `Asset`, and the mark "zero or more" at `FieldValue`, and the text of the document says that the `candidate` of an item is a use, that a `bytes` value and the image of an item are each a content hash, that the image of an item has no asset file, that a `bytes` value of an asset has an asset file, that the bytes of each hash are in the hidden byte store, that the bytes of an item image and of a `bytes` value of an entity are also in a byte file, and that the model folder of the workbench and the product folder each hold their own assets
 
 #### Scenario: An asset file holds the current bytes of a value
 
@@ -146,6 +146,11 @@ The architecture document SHALL hold an entity diagram of the model folder, in `
 
 - **WHEN** a field of the type `component` holds the ID of a component
 - **THEN** the entity diagram shows a relationship from `FieldValue` to `Component` with the label "Names", with the mark "zero or one" at `Component`, and the mark "zero or more" at `FieldValue`, and the text of the document says that the component can be in the product folder for a value of the workbench folder, and that a value that names no component stays in the folder with a warning
+
+#### Scenario: A byte file holds the bytes of a value with no asset file
+
+- **WHEN** the storage subsystem keeps the bytes of each item image and of each `bytes` value of an entity as a file in `bytes/`, named by the hash, and values with the same hash share one file
+- **THEN** the entity diagram shows `ByteFile` with the primary key `hash`, and a relationship from `ByteFile` to `FieldValue` with the label "Holds the bytes of", with the mark "one or more" at `FieldValue` and the mark "zero or one" at `ByteFile`, and the text of the document says that git keeps `bytes/`, that the file holds only the hashes that the current model needs, and that no person edits it
 
 ### Requirement: Each diagram is written by the render script
 
@@ -562,7 +567,7 @@ The architecture document SHALL hold an entity diagram of the hidden byte store,
 #### Scenario: The bytes
 
 - **WHEN** the hidden byte store holds the files `blobs/<hash>`
-- **THEN** the entity diagram shows `Bytes` with the primary key `hash`, and the text of the document says that a `bytes` value and the image of an item of an `image-list` value each name one `Bytes` record by its hash, that the hidden byte store is a local cache that the `.gitignore` of a project of `wishem new` ignores, and that a start needs no file of it for a hash that an asset file holds, and needs it for the bytes of a `bytes` value of an entity, which no asset file holds, and reads it for the bytes of an item image
+- **THEN** the entity diagram shows `Bytes` with the primary key `hash`, and the text of the document says that a `bytes` value and the image of an item of an `image-list` value each name one `Bytes` record by its hash, that the hidden byte store is a local cache that the `.gitignore` of a project of `wishem new` ignores, and that a start needs no file of it for a hash that an asset file or a byte file holds
 
 #### Scenario: A change adds an entity to the hidden byte store
 
@@ -670,7 +675,7 @@ The container diagram SHALL show that the workbench process starts the pnpm proc
 
 ### Requirement: The diagrams show the secret store
 
-The container diagram SHALL show the container "Secret store [file]" outside each project, with a relationship from the workbench process "Reads and writes the secrets [file system]" and a relationship from the designer "Edits [text editor]". The component diagram of the workbench process SHALL show the secret store outside the boundary and a relationship from the Vite development server to it with the same label.
+The container diagram SHALL show the container "Secret store [file]" outside each project, with relationships from the workbench process "Reads and writes the secrets [file system]", from the designer "Edits [text editor]", and from the product process and the Wishem command process "Reads the secrets of a task [file system]". The component diagram of the workbench process SHALL show the store, with relationships from the Vite development server, the script host, and the launcher.
 
 #### Scenario: The container diagram
 
@@ -681,6 +686,16 @@ The container diagram SHALL show the container "Secret store [file]" outside eac
 
 - **WHEN** a person reads the component diagram of the workbench process
 - **THEN** the row of the Vite development server names the routes `/@wishem/secrets`, and the diagram shows the relationship to the secret store
+
+#### Scenario: The secrets of a task in the container diagram
+
+- **WHEN** a person reads the container diagram and its table after the product process and the Wishem command process read the secrets of their tasks
+- **THEN** it shows a relationship from the product process to the secret store and a relationship from the Wishem command process to the secret store, each with the label "Reads the secrets of a task [file system]", the rows of the product process, the Wishem command process, and the two task processes say that only the parent reads the store and that a task process gets only the declared values over IPC, and `node nodejs/wishem/docs/architecture/render.mjs --check` passes
+
+#### Scenario: The secrets of a task in the component diagram of the workbench process
+
+- **WHEN** a person reads the component diagram of the workbench process after the script host and the launcher read the secrets of their tasks
+- **THEN** it shows a relationship from the script host and a relationship from the launcher to the secret store, each with the label "Reads the secrets of a task [file system]", and the rows of the script host and the launcher name the secret guard
 
 ### Requirement: The entity diagram of the secret store
 
@@ -737,3 +752,35 @@ The component diagram of the workbench process SHALL show the task process outsi
 
 - **WHEN** a person reads the component diagram of the workbench process
 - **THEN** it shows the task process outside the boundary, a relationship from the script host to it with the label "Starts, stops, and sends the tasks [child process, IPC]", a relationship from the launcher to it with the label "Starts, stops, and relays the tasks [child process, IPC]", a relationship from the script host to the storage subsystems with the label "Keeps the bytes of a task", and a relationship from the launcher to the hidden byte stores with the label "Writes the bytes of a product task [file system]", and the rows of the script host and the launcher name the task runner and the task process
+
+### Requirement: The entity diagram of the task facts
+
+The architecture document SHALL hold an entity diagram of the task facts, in `nodejs/wishem/docs/architecture/entities-task-facts-light.svg` and `entities-task-facts-dark.svg`. The diagram SHALL show each entity of the file `.wishem/tasks.json` of the model folder of the workbench, its keys, and each relationship with its cardinality.
+
+#### Scenario: The facts of the task results
+
+- **WHEN** the task storage keeps, in `.wishem/tasks.json`, one fact for each component with the field IDs and the hash of its last successful task result
+- **THEN** the entity diagram shows `TaskFact` with the primary key `Component.id` and the keys `fields` and `hash`, and a relationship from `Component` to `TaskFact` with the label "Has the result facts of", with the mark "zero or one" at `TaskFact` and the mark "one" at `Component`, and the text of the document says that only the workbench writes the file, that it is local (`.wishem/` is in the `.gitignore` of a project), and that it holds no value of a field
+
+#### Scenario: A change adds an entity to the file
+
+- **WHEN** a change adds a kind of record to `.wishem/tasks.json`
+- **THEN** the entity diagram of the task facts shows the new entity, its keys, and its relationships
+
+### Requirement: The diagrams show the task storage
+
+The component diagram of the workbench process SHALL show the task storage. The table of the components SHALL say that the storage sends `tasks/restore` at the start, writes `.wishem/tasks.json` when the facts of the part `tasks` change, and writes no other file.
+
+#### Scenario: The component diagram
+
+- **WHEN** the workbench runs with its scripts
+- **THEN** the component diagram of the workbench process shows the task storage, a relationship from it to the workbench construct with the label "Restores the result facts, reads the part tasks", and a relationship from it to the model folder with the label "Reads and writes .wishem/tasks.json [file system]"
+
+### Requirement: The diagrams show the play-test constructs
+
+The component diagram of the workbench process SHALL show a relationship from the tool server to the launcher of the product construct processes, for the play-test constructs.
+
+#### Scenario: The tool server runs a play-test
+
+- **WHEN** the tool server starts a play-test construct with the launcher for a call of `playTest`, and stops it at the end of the play-test
+- **THEN** the component diagram shows a relationship from the tool server to the launcher with the label "Starts and stops each play-test construct"

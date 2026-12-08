@@ -1,7 +1,7 @@
 extends RefCounted
-## The messages of protocol version 1 of the link (`hub/LINK.md`). Static functions with no state.
+## The messages of protocol version 2 of the link (`hub/LINK.md`). Static functions with no state.
 
-const PROTOCOL := 1
+const PROTOCOL := 2
 const MAX_INTEGER := 9007199254740991
 
 static var _id_pattern := RegEx.create_from_string("^[a-z][a-z0-9]*(-[a-z0-9]+)*$")

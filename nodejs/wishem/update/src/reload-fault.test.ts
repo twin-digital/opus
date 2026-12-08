@@ -19,7 +19,9 @@ const BLACK = '#000000'
 
 const colored = (id: string) => ({ id, type: COLORED, enabled: true, fields: { [COLOR]: BLUE } })
 
-/** One entity with the `Color` components `a` and `b`. */
+/**
+ * One entity with the `Color` components `a` and `b`.
+ */
 const model = (): Model => ({
   assets: [],
   definitions: [
@@ -45,7 +47,9 @@ const otherScript = (handlers: Handlers): LoadedScript => ({
   handlers,
 })
 
-/** The digest of a script is its name and the label. */
+/**
+ * The digest of a script is its name and the label.
+ */
 const setOf = (label: string, ...scripts: LoadedScript[]): ScriptSet => ({
   scripts,
   digests: Object.fromEntries(scripts.map((script) => [script.name, `${script.name}:${label}`])),
@@ -76,7 +80,9 @@ const harness = async (first: ScriptSet, initial: Model = model()) => {
   }
 }
 
-/** A script set whose handlers write each event to `seen`. */
+/**
+ * A script set whose handlers write each event to `seen`.
+ */
 const watching = (label: string, seen: string[], extra: Handlers = {}): ScriptSet => {
   const log =
     (name: string): Handlers['start'] =>
@@ -99,7 +105,9 @@ const watching = (label: string, seen: string[], extra: Handlers = {}): ScriptSe
   return { ...set, digests: { ...set.digests, Other: 'Other:v1' } }
 }
 
-/** The version 1 throws at the first tick, so the part holds a fault. */
+/**
+ * The version 1 throws at the first tick, so the part holds a fault.
+ */
 const faulted = async (seen: string[], extra: Handlers = {}, initial: Model = model()) => {
   const bad = colorScript({
     'time/advance': () => {

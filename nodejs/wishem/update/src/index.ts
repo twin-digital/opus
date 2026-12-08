@@ -23,13 +23,24 @@ export type {
   ScriptFault,
   StoreWrite,
   TaskEntry,
+  TaskMade,
   TaskMark,
+  TaskRestorePayload,
   TaskOutcomeRecord,
   TaskStatus,
   TasksPart,
   UpdatePart,
 } from './part.js'
-export { TASKS_ID, TASKS_INTERRUPT, TASKS_PROGRESS, TASKS_RESULT, TASKS_STOP } from './names.js'
+export {
+  TASKS_ID,
+  TASKS_INTERRUPT,
+  TASKS_PROGRESS,
+  TASKS_RESTORE,
+  TASKS_RESULT,
+  TASKS_STOP,
+  TASK_STORAGE_ID,
+} from './names.js'
+export { propsHash } from './props-hash.js'
 export { createTasks } from './tasks.js'
 export type {
   TaskInterruptPayload,
@@ -38,7 +49,7 @@ export type {
   TaskStopPayload,
   TasksOptions,
 } from './tasks.js'
-export { runTask } from './run-task.js'
+export { SECRET_MISSING, TASK_ENDED, runTask } from './run-task.js'
 export type { RunTaskOptions, TaskOutcome, TaskRequest, TaskServices } from './run-task.js'
 export { attachTaskRunner } from './task-runner.js'
 export type { BytesAddPayload, TaskExecutor, TaskRunner, TaskRunnerOptions } from './task-runner.js'

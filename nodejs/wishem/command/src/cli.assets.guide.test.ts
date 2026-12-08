@@ -3,7 +3,7 @@ import { spawn, type ChildProcess } from 'node:child_process'
 import { cpSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, renameSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { constructInputs } from '@thrashplay/wishem-construct-manager'
 import type { ConstructEntry, ConstructList } from '@thrashplay/wishem-construct-manager'
 import { byteIndexInputs, storeInputs, type Model } from '@thrashplay/wishem-core'
@@ -61,23 +61,26 @@ interface StateFile {
   assets?: Asset[]
 }
 
-const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))
-
-/** The limit of a wait: at least 3 times the expected time of less than 0.2 seconds. */
+/**
+ * The limit of a wait: at least 3 times the expected time of less than 0.2 seconds.
+ */
 const WAIT_MS = 5000
 const STAY_WAIT_MS = 5000
 const EXIT_WAIT_MS = 15000
-/** More than the sum of the waits of one `afterEach`. */
+/**
+ * More than the sum of the waits of one `afterEach`.
+ */
 const HOOK_TIMEOUT_MS = 60000
 
 const until = async (check: () => boolean, describeState: () => string, ms = WAIT_MS) => {
-  const deadline = Date.now() + ms
-  while (!check()) {
-    if (Date.now() > deadline) {
-      throw new Error(`timeout: ${describeState()}`)
-    }
-    await wait(25)
-  }
+  await vi.waitFor(
+    () => {
+      if (!check()) {
+        throw new Error(`timeout: ${describeState()}`)
+      }
+    },
+    { timeout: ms, interval: 25 },
+  )
 }
 
 const withinLimit = async <T>(promise: Promise<T>, ms: number, describeState: () => string) => {
@@ -94,7 +97,9 @@ const withinLimit = async <T>(promise: Promise<T>, ms: number, describeState: ()
   }
 }
 
-/** The processes of the command that stay alive and are not zombies. */
+/**
+ * The processes of the command that stay alive and are not zombies.
+ */
 const alive = (pid: number) => {
   try {
     process.kill(pid, 0)

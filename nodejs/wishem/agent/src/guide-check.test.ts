@@ -35,6 +35,11 @@ const fixtureOf = (letter: string, fields: readonly (readonly [name: string, typ
   },
 })
 
+const withSecrets = ({ sidecar, definition }: Fixture, secrets: readonly string[]): Fixture => ({
+  sidecar: { ...sidecar, secrets },
+  definition,
+})
+
 const referenceFixture = (): Fixture => {
   const base = fixtureOf('4', [
     ['target', 'component'],
@@ -62,7 +67,9 @@ interface GuideCase {
   readonly kind: 'script' | 'view'
   readonly language: 'ts' | 'tsx'
   readonly fixtures: readonly Fixture[]
-  /** The check gets the map of the toolkit of a workbench view. */
+  /**
+   * The check gets the map of the toolkit of a workbench view.
+   */
   readonly toolkit?: boolean
 }
 
@@ -73,6 +80,10 @@ const GUIDES: readonly GuideCase[] = [
     language: 'ts',
     fixtures: [
       fixtureOf('1', [['count', 'number']]),
+      fixtureOf('3', [
+        ['moveX', 'number'],
+        ['moveY', 'number'],
+      ]),
       fixtureOf('2', [
         ['total', 'number'],
         ['seed', 'number'],
@@ -82,6 +93,20 @@ const GUIDES: readonly GuideCase[] = [
     ],
   },
   { file: 'sidecars.md', kind: 'script', language: 'ts', fixtures: [fixtureOf('1', [['count', 'number']])] },
+  {
+    file: 'tasks.md',
+    kind: 'script',
+    language: 'ts',
+    fixtures: [
+      withSecrets(
+        fixtureOf('9', [
+          ['service', 'string'],
+          ['image', 'bytes'],
+        ]),
+        ['fake-image'],
+      ),
+    ],
+  },
   {
     file: 'view-api.md',
     kind: 'view',
@@ -93,6 +118,8 @@ const GUIDES: readonly GuideCase[] = [
       fixtureOf('2', [['title', 'string']]),
       fixtureOf('3', [['image', 'asset']]),
       fixtureOf('6', [['mark', 'string']]),
+      fixtureOf('a', []),
+      fixtureOf('7', [['source', 'component']]),
       fixtureOf('4', [['items', 'reference-list']]),
     ],
   },
@@ -196,7 +223,7 @@ describe('the text of the guide', () => {
     const text = await guideText('script-api.md')
     expect(text).toContain('`checkScript`')
     expect(text).toContain(
-      'imports only files of its folder, types of `@thrashplay/wishem-scripts`, and the packages of the `package.json` of its side (`product/` or `workbench/`)',
+      'imports only files of its folder, types of `@thrashplay/wishem-scripts`, the value `task` of `@thrashplay/wishem-scripts`, and the packages of the `package.json` of its side (`product/` or `workbench/`)',
     )
     expect(text).toContain('A package of `devDependencies` gives types only')
     expect(text).toContain('`.ts` path')
@@ -251,7 +278,16 @@ describe('the text of the guide', () => {
     const prompt = await readSystemPrompt()
     expect(prompt).toContain('A player input of a view of the product')
     expect(prompt).toContain('uses `wishem.send(name)` and a handler with the same name')
-    expect(prompt).toContain('the stage takes only custom events')
+    expect(prompt).toContain('the stage takes only custom events and the stop of a task')
+    expect(text).toContain('The stage takes only `update/send` and `tasks/stop`.')
+  })
+
+  it('view-api gives the status of a task in a view', async () => {
+    const text = await guideText('view-api.md')
+    const words = ['wishem.task', 'wishem.stopTask()', 'wishem.taskOf(component)', 'IDLE_TASK', 'outOfDate']
+    for (const word of [...words, "'idle'", "'working'", "'failed'", "'interrupted'"]) {
+      expect(text).toContain(word)
+    }
   })
 
   it('sidecars says that a write always writes a prop map', async () => {

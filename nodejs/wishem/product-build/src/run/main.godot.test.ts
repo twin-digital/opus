@@ -42,6 +42,7 @@ describe('run.mjs of a real build: the Godot application', () => {
     started.child.kill('SIGTERM')
 
     expect(await started.exit).toBe(0)
+    // eslint-disable-next-line wishem/no-fixed-wait -- a quiet window: the test proves that nothing happens
     await new Promise((resolve) => setTimeout(resolve, 1000))
     expect(started.output()).not.toContain('Godot runs in the process')
   })

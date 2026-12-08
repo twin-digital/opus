@@ -7,18 +7,28 @@ import { parseSidecar, REACT_KIND, type PropMap } from './sidecar.js'
 
 export interface ViewTypesOptions {
   definitions: readonly ComponentTypeDefinition[]
-  /** The absolute path of the `views` folder. */
+  /**
+   * The absolute path of the `views` folder.
+   */
   views: string
-  /** The command that the header of each generated file names. */
+  /**
+   * The command that the header of each generated file names.
+   */
   command: string
-  /** Change no file. Default `false`. */
+  /**
+   * Change no file. Default `false`.
+   */
   check?: boolean
-  /** Runs after the generator reads a sidecar and before it writes the prop map. For tests. */
+  /**
+   * Runs after the generator reads a sidecar and before it writes the prop map. For tests.
+   */
   beforeSidecarWrite?: (file: string) => void | Promise<void>
 }
 
 export interface ViewTypesFile {
-  /** For example `AppBar.view.gen.ts`. */
+  /**
+   * For example `AppBar.view.gen.ts`.
+   */
   file: string
   status: 'written' | 'changed' | 'removed' | 'current' | 'not-current'
   addedProps: string[]
@@ -31,7 +41,9 @@ export interface ViewTypesResult {
   errors: string[]
 }
 
-/** The text of a sidecar. No `text`: the sidecar has a prop map, so the file stays. */
+/**
+ * The text of a sidecar. No `text`: the sidecar has a prop map, so the file stays.
+ */
 interface SidecarOutput {
   file: string
   original: string
@@ -39,7 +51,9 @@ interface SidecarOutput {
   addedProps?: string[]
 }
 
-/** A generated file, and the sidecar that gets a prop map before it. */
+/**
+ * A generated file, and the sidecar that gets a prop map before it.
+ */
 interface Output {
   file?: string
   text?: string
@@ -52,24 +66,32 @@ const isObject = (value: unknown): value is Record<string, unknown> =>
 const SIDECAR_SUFFIX = '.view.json'
 const GENERATED_SUFFIX = '.view.gen.ts'
 
-/** The text of the type of an item of an `image-list` value. It holds no import. */
+/**
+ * The text of the type of an item of an `image-list` value. It holds no import.
+ */
 const IMAGE_ITEM =
   '{ readonly image: string; readonly candidate?: string; readonly notes: Readonly<Record<string, string | number | boolean>> }'
 
-/** The TypeScript type of the value of a field. */
+/**
+ * The TypeScript type of the value of a field.
+ */
 const valueType = (type: FieldType): string =>
   type === 'reference' || type === 'bytes' || type === 'asset' || type === 'component' ? 'string'
   : type === 'reference-list' || type === 'asset-list' ? 'readonly string[]'
   : type === 'image-list' ? `readonly ${IMAGE_ITEM}[]`
   : type
 
-/** The TypeScript type of a prop. A reference gives the picture of its entity, and a reference list gives the pictures in order. */
+/**
+ * The TypeScript type of a prop. A reference gives the picture of its entity, and a reference list gives the pictures in order.
+ */
 const propType = (type: FieldType): string =>
   type === 'reference' ? 'ReactNode'
   : type === 'reference-list' ? 'readonly ReactNode[] | undefined'
   : `${valueType(type)} | undefined`
 
-/** The text of a generated file. The prop map defaults to the map of the labels. No definition gives `Props` with only `wishem`, and `Values` with no member. */
+/**
+ * The text of a generated file. The prop map defaults to the map of the labels. No definition gives `Props` with only `wishem`, and `Values` with no member.
+ */
 export const renderViewTypes = (
   sidecarFile: string,
   componentType: Id,
@@ -112,7 +134,9 @@ export const renderViewTypes = (
   )
 }
 
-/** The names of the field members of `Props` in the text of a generated file. */
+/**
+ * The names of the field members of `Props` in the text of a generated file.
+ */
 const readPropNames = (text: string): string[] => {
   const start = text.indexOf('export interface Props {')
   if (start < 0) {
@@ -137,18 +161,30 @@ const describeProblem = (sidecar: string, componentType: Id, problem: NameProble
   }
 }
 
-/** The types of one sidecar, in memory. */
+/**
+ * The types of one sidecar, in memory.
+ */
 export interface SidecarTypes {
-  /** The text of the generated file. No value: the generator writes no file. */
+  /**
+   * The text of the generated file. No value: the generator writes no file.
+   */
   readonly text?: string
   readonly props?: PropMap
-  /** True: the sidecar had no `props`, and `props` comes from the labels. */
+  /**
+   * True: the sidecar had no `props`, and `props` comes from the labels.
+   */
   readonly isNewMap: boolean
   readonly componentType?: Id
-  /** False: an error in the sidecar, or no definition of the component type. */
+  /**
+   * False: an error in the sidecar, or no definition of the component type.
+   */
   readonly hasDefinition: boolean
   readonly errors: readonly string[]
   readonly warnings: readonly string[]
+  /**
+   * One warning for each field that the prop map does not name. Only the generator reports them.
+   */
+  readonly unnamedFieldWarnings?: readonly string[]
 }
 
 /**
@@ -201,6 +237,7 @@ export const viewSidecarTypes = (
   }
   let props = sidecar.props
   const warnings: string[] = []
+  let unnamedFieldWarnings: string[] = []
   let isNewMap = false
   if (!props) {
     const created = newPropMap(definition)
@@ -218,11 +255,12 @@ export const viewSidecarTypes = (
     isNewMap = true
   } else {
     const named = new Set(Object.values(props))
-    for (const field of definition.fields.filter((candidate) => !named.has(candidate.id))) {
-      warnings.push(
-        `${file}: the field ${field.id} ("${field.label}") of the component type ${componentType} has no name in the prop map, so the view does not get it. Add a name to "props" to give it to the view.`,
+    unnamedFieldWarnings = definition.fields
+      .filter((candidate) => !named.has(candidate.id))
+      .map(
+        (field) =>
+          `${file}: the field ${field.id} ("${field.label}") of the component type ${componentType} has no name in the prop map, so the view does not get it. Add a name to "props" to give it to the view.`,
       )
-    }
     const errors: string[] = []
     for (const problem of mappedProps(props, definition).problems) {
       if (problem.kind === 'field-not-defined') {
@@ -234,7 +272,7 @@ export const viewSidecarTypes = (
       }
     }
     if (errors.length > 0) {
-      return { ...failed(errors, kind, componentType, warnings), hasDefinition: true }
+      return { ...failed(errors, kind, componentType, warnings), unnamedFieldWarnings, hasDefinition: true }
     }
   }
   return {
@@ -245,6 +283,7 @@ export const viewSidecarTypes = (
     hasDefinition: true,
     errors: [],
     warnings,
+    unnamedFieldWarnings,
     ...(isReact ? { text: renderViewTypes(file, componentType, command, definition, props) } : {}),
   }
 }
@@ -281,7 +320,9 @@ export const generateViewTypes = async (options: ViewTypesOptions): Promise<View
   const expected = new Set<string>()
   const outputs: Output[] = []
 
-  /** Writes a new prop map when the file is unchanged since the read. No value: do not write the generated file. */
+  /**
+   * Writes a new prop map when the file is unchanged since the read. No value: do not write the generated file.
+   */
   const settleSidecar = async ({ file, original, text, addedProps = [] }: SidecarOutput): Promise<boolean> => {
     if (text === undefined) {
       result.files.push({ file, status: 'current', addedProps: [], removedProps: [] })
@@ -322,7 +363,7 @@ export const generateViewTypes = async (options: ViewTypesOptions): Promise<View
     if (types.kind === undefined || isReact) {
       expected.add(file)
     }
-    result.warnings.push(...types.warnings)
+    result.warnings.push(...(types.unnamedFieldWarnings ?? []), ...types.warnings)
     if (types.errors.length > 0) {
       result.errors.push(...types.errors)
       continue
@@ -419,7 +460,9 @@ const describeChange = (file: ViewTypesFile) => {
   return props === '' ? '' : `: ${props}`
 }
 
-/** One line for each warning, each error, and each file that was written, changed, or removed, or is not current. */
+/**
+ * One line for each warning, each error, and each file that was written, changed, or removed, or is not current.
+ */
 export const viewTypesLines = (result: ViewTypesResult): string[] => [
   ...result.warnings.map((warning) => `wishem: warning: ${warning}`),
   ...result.errors.map((error) => `wishem: error: ${error}`),

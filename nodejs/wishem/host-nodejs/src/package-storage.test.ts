@@ -142,6 +142,7 @@ describe('attachPackageStorage', { timeout: 60_000 }, () => {
     })
 
   const start = (options: { install?: InstallState; hold?: boolean; workspaceText?: string } = {}) => {
+    const npmrc = path.join(root, '.npmrc')
     const files = readPackageFiles(root)
     hub = createHub({
       subsystems: [createPackages({ files, install: options.install, installed: EMPTY })],
@@ -151,6 +152,7 @@ describe('attachPackageStorage', { timeout: 60_000 }, () => {
       root,
       modelFolder: path.join(root, 'model'),
       workspaceText: options.workspaceText ?? WORKSPACE,
+      npmrcText: fs.existsSync(npmrc) ? fs.readFileSync(npmrc, 'utf8') : undefined,
       install: fakeInstall,
       holdInstall:
         options.hold === true ?
@@ -355,6 +357,46 @@ describe('attachPackageStorage', { timeout: 60_000 }, () => {
       await until(() => part().install.status === 'installed' && jobs.length === 2, 'the end of both jobs')
       expect(calls.map((call) => call.force)).toEqual([false, true])
       expect(part().install).toEqual({ status: 'installed' })
+    })
+
+    it.each([
+      ['no .npmrc', undefined],
+      ['an unchanged .npmrc', 'registry=https://registry.example/\n'],
+    ])('installs with %s in the root', async (_kind, text) => {
+      if (text !== undefined) {
+        write(root, '.npmrc', text)
+      }
+      start()
+      await person.submit(packagesInputs.install())
+      ;(await callAt(0)).finish()
+      await until(() => part().install.status === 'installed' && jobs.length > 0, 'the end of the job')
+    })
+
+    it.each([
+      ['new', undefined, 'registry=https://other.example/\n'],
+      ['new and empty', undefined, ''],
+      ['changed', 'registry=https://registry.example/\n', 'registry=https://other.example/\n'],
+      ['removed', 'registry=https://registry.example/\n', undefined],
+    ])('starts no install for a %s .npmrc in the root', async (_kind, before, after) => {
+      if (before !== undefined) {
+        write(root, '.npmrc', before)
+      }
+      start()
+      if (after === undefined) {
+        fs.rmSync(path.join(root, '.npmrc'))
+      } else {
+        write(root, '.npmrc', after)
+      }
+      await person.submit(packagesInputs.install())
+      await until(() => jobs.length > 0 || calls.length > 0, 'the job or the install')
+      expect(calls).toHaveLength(0)
+      expect(part().install).toEqual({
+        status: 'failed',
+        message:
+          '.npmrc of the root changed while the workbench runs. Restore the file, or restart the workbench to install with it.',
+        lines: [],
+      })
+      expect(jobs).toEqual([{ force: false, installed: false, lockSent: false }])
     })
 
     it.each(['package.yaml', 'package.json5'])('starts no install for a %s in the root', async (name) => {

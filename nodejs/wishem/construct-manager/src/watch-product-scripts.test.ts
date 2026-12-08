@@ -48,15 +48,18 @@ const SIDECAR = fs.readFileSync(
 )
 const REFUSED: ReloadResult = { ok: false, reason: 'invalid', problems: [] }
 
-/** Waits until `check` is true. The limit is `LIMIT`. */
+/**
+ * Waits until `check` is true. The limit is `LIMIT`.
+ */
 const eventually = async (check: () => boolean, what: string) => {
-  const deadline = Date.now() + LIMIT
-  while (!check()) {
-    if (Date.now() > deadline) {
-      throw new Error(`timeout: ${what}`)
-    }
-    await new Promise((resolve) => setTimeout(resolve, 2))
-  }
+  await vi.waitFor(
+    () => {
+      if (!check()) {
+        throw new Error(`timeout: ${what}`)
+      }
+    },
+    { timeout: LIMIT, interval: 2 },
+  )
 }
 
 const deferred = <T>() => {
@@ -135,7 +138,9 @@ describe('watchProductScripts', () => {
     return watch
   }
 
-  /** Writes the script, reports one burst, and gives the next scan. */
+  /**
+   * Writes the script, reports one burst, and gives the next scan.
+   */
   const change = async (step: number): Promise<ScriptsScan> => {
     await writeFile(join(folder, 'Count.ts'), code(step))
     return burst()
@@ -331,6 +336,43 @@ describe('watchProductScripts', () => {
     expect(failures).toEqual([message])
     expect(scans.at(-1)?.error).toBe(message)
     expect(lines).toEqual([`the scripts cannot be watched: ${message}`])
+  })
+
+  it('loads a text again that was saved, replaced during its load, and saved back', async () => {
+    await rm(folder, { recursive: true, force: true })
+    // This prefix makes Node.js load the folder, not Vite.
+    folder = await mkdtemp(join(tmpdir(), 'wishem-scripts-load-watch-'))
+    const count = join(folder, 'Count.ts')
+    const flag = join(folder, 'save.flag')
+    // `Aaa.ts` runs before the import of `Count.ts`. With the flag, it saves `Count.ts` one time.
+    await writeFile(
+      join(folder, 'Aaa.ts'),
+      `import { existsSync, rmSync, writeFileSync } from 'node:fs'
+if (existsSync(${JSON.stringify(flag)})) {
+  rmSync(${JSON.stringify(flag)})
+  writeFileSync(${JSON.stringify(count)}, ${JSON.stringify(code(3))})
+}
+export default {}
+`,
+    )
+    await writeFile(
+      join(folder, 'Aaa.script.json'),
+      JSON.stringify({ componentType: 'ct_11111111-1111-4111-8111-111111111111', props: {} }),
+    )
+    await writeFile(count, code(1))
+    await writeFile(join(folder, 'Count.script.json'), SIDECAR)
+    current = await loadScriptSet(folder)
+    await start()
+
+    await writeFile(flag, '')
+    await (
+      await change(2)
+    ).submitted
+    await eventually(() => lines.length === 1, 'first reload')
+    const scan = await change(2)
+
+    expect(scan.changed).toContain('Count')
+    expect(reloads).toHaveLength(2)
   })
 
   it('waits for the failure message before the next scan starts', { timeout: TEST_TIMEOUT }, async () => {

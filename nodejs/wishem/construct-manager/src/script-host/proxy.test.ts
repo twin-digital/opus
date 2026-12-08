@@ -187,6 +187,19 @@ describe('the proxy of the update subsystem', () => {
     expect(proxy.update.apply(initial, input(2), context({ store: model }))).toBe(next)
   })
 
+  it('gives made of the taskResult of the answer part, and sends made of an entry in the part tasks', () => {
+    const made = { fields: ['fld_22222222-2222-4222-8222-222222222222'], hash: 'fnv1a64-0123456789abcdef' }
+    const next: UpdatePart = { ...initial, taskResult: { seq: 1, component: C1, error: null, cycle: null, made } }
+    const { proxy, requests } = make((request) => ({
+      kind: 'reply',
+      reply: { id: request.id, type: 'part', part: next },
+    }))
+    const tasks = { [C1]: { status: 'idle', seq: 1, made, outOfDate: true } }
+    const part = proxy.update.apply(initial, input(2, 'tasks/result'), context({ store: model, tasks }))
+    expect(part.taskResult?.made).toEqual(made)
+    expect(requests[0]?.state).toEqual({ store: model, tasks })
+  })
+
   it('throws InputRefusedError with the problems for the answer refused', () => {
     const { proxy } = make((request) => ({
       kind: 'reply',
@@ -294,7 +307,7 @@ describe('the proxy of the update subsystem', () => {
     const part = proxy.update.apply(initial, result, context({ store: model }))
     const message = 'The workbench script process ended with the signal SIGKILL.'
     expect(part.fault).toMatchObject({ event: 'tasks/result', message })
-    expect(part.taskResult).toEqual({ seq: 1, component: C1, error: message, cycle: null })
+    expect(part.taskResult).toEqual({ seq: 1, component: C1, error: message, cycle: null, made: null })
     expect(part.writes).toEqual([])
   })
 
@@ -373,9 +386,17 @@ const renamesOf = (request: ApplyRequest): number => {
 }
 
 describe('the down policy with a real hub', () => {
-  /** A fake process: each rename adds 1 to `renames`. The input 8 times out. */
-  const open = () => {
+  /**
+   * The result of a call that fails, or `undefined` for a call that the fake process answers.
+   */
+  type Failing = (request: ApplyRequest, calls: readonly number[]) => CallResult<HostReply> | undefined
+
+  /**
+   * A fake process: each rename adds 1 to `renames`. By default, the input 8 times out.
+   */
+  const open = (failing: Failing = (request) => (request.input.seq === 8 ? { kind: 'timed-out' } : undefined)) => {
     const calls: number[] = []
+    const downs: string[] = []
     const store = createStore({ model })
     const proxy = createUpdateProxy({
       initial,
@@ -383,8 +404,9 @@ describe('the down policy with a real hub', () => {
       callTimeoutMs: 1000,
       call: (request) => {
         calls.push(request.input.seq)
-        if (request.input.seq === 8) {
-          return { kind: 'timed-out' }
+        const failed = failing(request, calls)
+        if (failed !== undefined) {
+          return failed
         }
         if (request.input.type === 'update/start') {
           return { kind: 'reply', reply: { id: request.id, type: 'part', part: { ...request.part, begun: true } } }
@@ -399,16 +421,19 @@ describe('the down policy with a real hub', () => {
         }
         return { kind: 'reply', reply: { id: request.id, type: 'same' } }
       },
+      onDown: (message) => downs.push(message),
     })
     const hub = createHub({ subsystems: [proxy.update, createWritesStore(store)], checkpointInterval: 1000 })
     const port = hub.attach({ id: 'input', kind: 'input' })
     hub.start()
     const fields = () => (hub.read().store as Model).entities[0]?.components[0]?.fields ?? {}
     const part = () => hub.read()[UPDATE_ID] as UpdatePart
-    return { hub, port, proxy, calls, fields, part }
+    return { hub, port, proxy, calls, downs, fields, part }
   }
 
-  /** The history: start (1), T2 to T7 (2 to 7), then T8 (the failure) and T9. */
+  /**
+   * The history: start (1), T2 to T7 (2 to 7), then T8 (the failure) and T9.
+   */
   const history = async () => {
     const run = open()
     await run.port.submit({ type: 'update/start', payload: null })
@@ -444,6 +469,36 @@ describe('the down policy with a real hub', () => {
     expect(await run.port.submit(hubInputs.rewind(8))).toMatchObject({ ok: true })
     expect(run.fields()).toMatchObject({ [TITLE]: 'T8', [RENAMES]: 6 })
     expect(run.part().fault).toMatchObject({ script: 'workbench scripts', message: run.proxy.failure })
+    expect(run.calls).toHaveLength(callsBefore)
+  })
+
+  const failures: [string, (id: number) => CallResult<HostReply>][] = [
+    ['the process ended', () => ({ kind: 'ended', code: 3, signal: null })],
+    ['the answer is error', (id) => ({ kind: 'reply', reply: { id, type: 'error', message: 'bug' } })],
+    ['the answer is unknown', (id) => ({ kind: 'reply', reply: { id, type: 'bogus' } as never })],
+  ]
+
+  it.each(failures)('gives the kept answers after a failure during a replay: %s', async (_name, failure) => {
+    const run = open((request, calls) =>
+      request.input.seq === 3 && calls.filter((seq) => seq === 3).length === 2 ? failure(request.id) : undefined,
+    )
+    const parts = new Map<number, UpdatePart>()
+    await run.port.submit({ type: 'update/start', payload: null })
+    for (let n = 2; n <= 5; n++) {
+      expect(await run.port.submit(rename(`T${n}`))).toEqual({ ok: true, seq: n })
+      parts.set(n, run.part())
+    }
+
+    expect(await run.port.submit(hubInputs.rewind(4))).toMatchObject({ ok: true })
+    expect(run.fields()).toMatchObject({ [TITLE]: 'T4', [RENAMES]: 3 })
+    expect(run.part()).toEqual(parts.get(4))
+    expect(run.downs).toHaveLength(1)
+    const callsBefore = run.calls.length
+
+    expect(await run.port.submit(hubInputs.rewind(3))).toMatchObject({ ok: true })
+    expect(run.fields()).toMatchObject({ [TITLE]: 'T3', [RENAMES]: 2 })
+    expect(run.part()).toEqual(parts.get(3))
+    expect(run.part().fault).toBeNull()
     expect(run.calls).toHaveLength(callsBefore)
   })
 

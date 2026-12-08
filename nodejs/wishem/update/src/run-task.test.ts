@@ -1,10 +1,20 @@
 import type { Model } from '@thrashplay/wishem-core'
-import { task, type Handler, type LoadedScript, type PropValue } from '@thrashplay/wishem-scripts'
+import {
+  task,
+  type Handler,
+  type LoadedScript,
+  type PropValue,
+  type TaskContext,
+  type TaskFetch,
+  type TaskResponse,
+} from '@thrashplay/wishem-scripts'
 import { describe, expect, it, vi } from 'vitest'
 import type { TaskEntry } from './part.js'
-import { runTask, type TaskRequest, type TaskServices } from './run-task.js'
+import { SECRET_MISSING, TASK_ENDED, runTask, type TaskRequest, type TaskServices } from './run-task.js'
 
-/** `LoadedScript.handlers` has no type for a task, so a test casts it. */
+/**
+ * `LoadedScript.handlers` has no type for a task, so a test casts it.
+ */
 const asTask = (...args: Parameters<typeof task>) => task(...args) as unknown as Handler<Record<string, PropValue>>
 
 const GEN = 'ct_11111111-1111-4111-8111-111111111111'
@@ -58,7 +68,7 @@ const product: Model = {
 const entry: TaskEntry = {
   entity: E1,
   script: 'Generator',
-  event: { type: 'generate' },
+  event: { type: 'generate', values: {} },
   props: { image: H1, prompt: 'cat', target: C_SPRITE },
   version: 1,
   digest: 'd1',
@@ -70,6 +80,8 @@ const entry: TaskEntry = {
   status: 'working',
   error: null,
   progress: null,
+  made: null,
+  outOfDate: false,
 }
 
 const request: TaskRequest = { component: C1, mark: entry, state: { store: workbench, product } }
@@ -83,12 +95,75 @@ const scriptOf = (generate: LoadedScript['handlers'][string]): LoadedScript => (
 
 const servicesOf = (): TaskServices => ({
   bytes: { put: () => Promise.resolve(H1), get: () => Promise.resolve(undefined) },
+  fetch: () => Promise.reject(new Error('no network in this test')),
   signal: new AbortController().signal,
   progress: () => undefined,
 })
 
 const run = (generate: LoadedScript['handlers'][string], services = servicesOf(), options = {}) =>
   runTask(scriptOf(generate), request, services, options)
+
+const keyed = (generate: LoadedScript['handlers'][string], secrets: readonly string[]): LoadedScript => ({
+  ...scriptOf(generate),
+  secrets,
+})
+
+describe('runTask and the declared secrets', () => {
+  it('gives a frozen context.secrets with only the declared names', async () => {
+    let seen: { keys: string[]; frozen: boolean; value: unknown } | undefined
+    const outcome = await runTask(
+      keyed(
+        asTask((_props, context) => {
+          seen = {
+            keys: Object.keys(context.secrets),
+            frozen: Object.isFrozen(context.secrets),
+            value: (context.secrets as Record<string, string>)['fake-image'],
+          }
+          return Promise.resolve(undefined)
+        }),
+        ['fake-image'],
+      ),
+      request,
+      { ...servicesOf(), secrets: { 'fake-image': 'fake-key-5f2c', other: 'fake-key-9b03' } },
+    )
+    expect(outcome).toEqual({ result: undefined })
+    expect(seen).toEqual({ keys: ['fake-image'], frozen: true, value: 'fake-key-5f2c' })
+  })
+
+  it('gives an empty frozen object when the script declares no secret', async () => {
+    let seen: { keys: string[]; frozen: boolean } | undefined
+    await run(
+      asTask((_props, context) => {
+        seen = { keys: Object.keys(context.secrets), frozen: Object.isFrozen(context.secrets) }
+        return Promise.resolve(undefined)
+      }),
+      { ...servicesOf(), secrets: { other: 'fake-key-9b03' } },
+    )
+    expect(seen).toEqual({ keys: [], frozen: true })
+  })
+
+  it('gives an empty context.secrets when the services have no secrets', async () => {
+    let keys: string[] | undefined
+    await run(
+      asTask((_props, context) => {
+        keys = Object.keys(context.secrets)
+        return Promise.resolve(undefined)
+      }),
+    )
+    expect(keys).toEqual([])
+  })
+
+  it('gives the error SECRET_MISSING and calls no handler when a declared name has no value', async () => {
+    const handler = vi.fn(() => Promise.resolve(undefined))
+    const outcome = await runTask(keyed(asTask(handler), ['fake-image']), request, {
+      ...servicesOf(),
+      secrets: { other: 'fake-key-9b03' },
+    })
+    expect(outcome).toEqual({ error: 'The secret "fake-image" is not in the secret store.' })
+    expect(SECRET_MISSING('fake-image')).toBe('The secret "fake-image" is not in the secret store.')
+    expect(handler).not.toHaveBeenCalled()
+  })
+})
 
 describe('runTask', () => {
   it('gives the context keys of a task and no handle on the hub', async () => {
@@ -107,8 +182,10 @@ describe('runTask', () => {
         'entitiesWith',
         'entity',
         'event',
+        'fetch',
         'progress',
         'ref',
+        'secrets',
         'self',
         'signal',
       ].sort(),
@@ -129,7 +206,7 @@ describe('runTask', () => {
     )
     expect(seen).toEqual([
       entry.props,
-      { type: 'generate' },
+      { type: 'generate', values: {} },
       { component: C1, entity: E1, componentType: GEN },
       { image: H1, prompt: 'cat', target: C_SPRITE },
       E1,
@@ -198,6 +275,7 @@ describe('runTask', () => {
     const progress = vi.fn()
     const services: TaskServices = {
       bytes: { put, get: () => Promise.resolve(undefined) },
+      fetch: servicesOf().fetch,
       signal: new AbortController().signal,
       progress,
     }
@@ -240,7 +318,7 @@ describe('runTask', () => {
 
   it('gives the no-handler error for an event named like a property of Object.prototype', async () => {
     const script = scriptOf(asTask(() => Promise.resolve(undefined)))
-    const mark = { ...entry, event: { type: 'toString' } }
+    const mark = { ...entry, event: { type: 'toString', values: {} } }
     expect(await runTask(script, { ...request, mark }, servicesOf())).toEqual({
       error: 'The script Generator has no handler for the event "toString".',
     })
@@ -283,5 +361,200 @@ describe('runTask', () => {
     })
     expect(seen).toContain('cat')
     expect(seen).not.toContain('dog')
+  })
+})
+
+describe('the fetch of a task', () => {
+  const RESPONSE = { ok: true } as unknown as TaskResponse
+
+  /**
+   * Services with a fake `fetch`, and the controller of the signal of the task.
+   */
+  const faked = () => {
+    const controller = new AbortController()
+    const fetch = vi.fn<TaskFetch>(() => Promise.resolve(RESPONSE))
+    return { controller, fetch, services: { ...servicesOf(), fetch, signal: controller.signal } }
+  }
+
+  const using = async (services: TaskServices, body: (context: TaskContext) => Promise<void>) =>
+    run(
+      asTask(async (_props, context) => {
+        await body(context as unknown as TaskContext)
+        return undefined
+      }),
+      services,
+    )
+
+  it('gives the input, the options, and the response of services.fetch', async () => {
+    const { fetch, services } = faked()
+    let response: unknown
+    const outcome = await using(services, async (context) => {
+      response = await context.fetch('http://localhost/a', { method: 'POST', body: 'b' })
+    })
+    expect(outcome).toEqual({ result: undefined })
+    expect(response).toBe(RESPONSE)
+    expect(fetch).toHaveBeenCalledWith('http://localhost/a', { method: 'POST', body: 'b', signal: services.signal })
+  })
+
+  it('gives the signal of the task to a call with no signal', async () => {
+    const { fetch, services } = faked()
+    await using(services, async (context) => {
+      await context.fetch('http://localhost/a')
+    })
+    expect(fetch.mock.calls[0]?.[1]?.signal).toBe(services.signal)
+  })
+
+  it.each(['task', 'call'] as const)('aborts the signal of a call when the signal of the %s aborts', async (which) => {
+    const { controller, fetch, services } = faked()
+    const own = new AbortController()
+    const outcome = await using(services, async (context) => {
+      await context.fetch('http://localhost/a', { signal: own.signal })
+      const joined = fetch.mock.calls[0]?.[1]?.signal as AbortSignal
+      expect(joined.aborted).toBe(false)
+      ;(which === 'task' ? controller : own).abort()
+      expect(joined.aborted).toBe(true)
+    })
+    expect(outcome).toEqual({ result: undefined })
+    expect(controller.signal.aborted).toBe(which === 'task')
+  })
+
+  it.each(['returns', 'throws'])('rejects a call after a handler that %s, with no request', async (end) => {
+    const { fetch, services } = faked()
+    let kept: TaskContext | undefined
+    await using(services, (context) => {
+      kept = context
+      return end === 'throws' ? Promise.reject(new Error('boom')) : Promise.resolve()
+    })
+    await expect(kept?.fetch('http://localhost/a')).rejects.toThrow(TASK_ENDED)
+    expect(TASK_ENDED).toBe('The task ended, so it cannot use the network.')
+    expect(fetch).not.toHaveBeenCalled()
+  })
+
+  /**
+   * Runs a task whose handler ends with `end(call)`. `calls` holds each promise that `call` makes.
+   */
+  const ending = async (end: (call: () => void) => Promise<unknown>) => {
+    const { fetch, services } = faked()
+    const calls: Promise<unknown>[] = []
+    const outcome = await run(
+      asTask((_props, context) => {
+        const call = () => {
+          const made = (context as unknown as TaskContext).fetch('http://localhost/a')
+          made.catch(() => undefined)
+          calls.push(made)
+        }
+        return end(call) as never
+      }),
+      services,
+    ).catch((thrown: unknown) => ({ thrown: String(thrown) }))
+    return { outcome, calls, fetch }
+  }
+
+  it.each([
+    [
+      'toString of a thrown object',
+      (call: () => void) => ({
+        toString: () => {
+          call()
+          return 'boom'
+        },
+      }),
+    ],
+    [
+      'message getter of a thrown error',
+      (call: () => void) =>
+        Object.defineProperty(new Error(), 'message', {
+          get: () => {
+            call()
+            return 'boom'
+          },
+        }),
+    ],
+    [
+      'code getter of a thrown error',
+      (call: () => void) =>
+        Object.defineProperty(new Error('boom'), 'code', {
+          get: () => {
+            call()
+            return undefined
+          },
+        }),
+    ],
+  ])('sends no request from the %s', async (_name, thrownOf) => {
+    // eslint-disable-next-line @typescript-eslint/prefer-promise-reject-errors -- a task can reject with an object
+    const { outcome, calls, fetch } = await ending((call) => Promise.reject(thrownOf(call)))
+    expect(outcome).toEqual({ error: 'boom' })
+    expect(calls).toHaveLength(1)
+    await expect(calls[0]).rejects.toThrow(TASK_ENDED)
+    expect(fetch).not.toHaveBeenCalled()
+  })
+
+  it('sends no request from a getter of the result', async () => {
+    const { calls, fetch } = await ending((call) =>
+      Promise.resolve({
+        get image() {
+          call()
+          return H1
+        },
+      }),
+    )
+    expect(calls).toHaveLength(1)
+    await expect(calls[0]).rejects.toThrow(TASK_ENDED)
+    expect(fetch).not.toHaveBeenCalled()
+  })
+
+  it('sends no request from toJSON of the result', async () => {
+    const { outcome, calls, fetch } = await ending((call) =>
+      Promise.resolve(
+        Object.defineProperty({ image: H1 }, 'toJSON', {
+          value: () => {
+            call()
+            return {}
+          },
+        }),
+      ),
+    )
+    JSON.stringify(outcome)
+    expect(calls).toHaveLength(1)
+    await expect(calls[0]).rejects.toThrow(TASK_ENDED)
+    expect(fetch).not.toHaveBeenCalled()
+  })
+
+  it('takes a signal of null as no signal', async () => {
+    const { fetch, services } = faked()
+    const outcome = await using(services, async (context) => {
+      await context.fetch('http://localhost/a', { signal: null as never })
+    })
+    expect(outcome).toEqual({ result: undefined })
+    expect(fetch.mock.calls[0]?.[1]?.signal).toBe(services.signal)
+  })
+
+  it.each([
+    ['a signal that is not a signal', { signal: {} as never }, () => Promise.resolve(RESPONSE)],
+    [
+      'an option that throws',
+      {
+        get method(): string {
+          throw new TypeError('no method')
+        },
+      },
+      () => Promise.resolve(RESPONSE),
+    ],
+    [
+      'a services.fetch that throws',
+      {},
+      (): Promise<TaskResponse> => {
+        throw new TypeError('no fetch')
+      },
+    ],
+  ])('rejects, and does not throw, for %s', async (_name, init, raw) => {
+    const services = { ...faked().services, fetch: raw }
+    let made: Promise<unknown> | undefined
+    const outcome = await using(services, async (context) => {
+      made = context.fetch('http://localhost/a', init)
+      await expect(made).rejects.toThrow(TypeError)
+    })
+    expect(outcome).toEqual({ result: undefined })
+    expect(made).toBeInstanceOf(Promise)
   })
 })

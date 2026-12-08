@@ -25,6 +25,7 @@ import {
   addFieldSchema,
   clearFieldSchema,
   guideSchema,
+  playTestSchema,
   putImageSchema,
   querySchema,
   replySchema,
@@ -43,6 +44,7 @@ import {
 import { checkScript, checkView } from './tools/check-code.js'
 import { addPackage, removePackage } from './tools/packages.js'
 import { putImage } from './tools/image-tool.js'
+import { playTest } from './tools/play-test.js'
 import { query } from './tools/query.js'
 import { readScript, readView } from './tools/read-code.js'
 import { reply } from './tools/reply.js'
@@ -95,7 +97,7 @@ const TOOLS = [
   defineTool({
     name: 'checkScript',
     description:
-      'Checks the code of a script of the workbench or of the product, and writes nothing. Gives passes, the problems (at most 50, with the file, the line, and the code of TypeScript), the number of other problems, the warnings, the prop map, and the generated types. Give the argument sidecar for a script that has no sidecar file.',
+      'Checks the code of a script of the workbench or of the product, and writes nothing. Gives passes, the problems (at most 50, with the file, the line, and the code of TypeScript), the number of other problems, the warnings, the prop map, and the generated types. Give the argument sidecar for a script that has no sidecar file. Its optional secrets lists the secret names of the script; [] declares none, and no secrets keeps the names of the sidecar file.',
     schema: checkScriptSchema,
     run: checkScript,
     readOnly: true,
@@ -111,7 +113,7 @@ const TOOLS = [
   defineTool({
     name: 'writeScript',
     description:
-      'Writes the code of a script of the workbench or of the product, after the same check as checkScript. The code must pass the check, or nothing is written. Gives seq, the files that changed, props, and the warnings, or unchanged when the state already has the code. Give the argument sidecar for a script that has no sidecar file. A write changes the code and the sidecar in one input, and a person can rewind it.',
+      'Writes the code of a script of the workbench or of the product, after the same check as checkScript. The code must pass the check, or nothing is written. Gives seq, the files that changed, props, and the warnings, or unchanged when the state already has the code. Give the argument sidecar for a script that has no sidecar file. Its optional secrets lists the secret names of the script; [] removes them, and no secrets keeps them. A name is never a value. A write changes the code and the sidecar in one input, and a person can rewind it.',
     schema: writeScriptSchema,
     run: writeScript,
     idempotent: true,
@@ -241,6 +243,14 @@ const TOOLS = [
     destructive: true,
   }),
   defineTool({
+    name: 'playTest',
+    description:
+      'Runs the product in a new construct with no clock, from the authored model, and changes nothing in the project. Each step is set, send, or advance. The step send sends no values: for a handler that reads them, event.values is empty. Gives the values of the components of read after the start and after each advance, each fault, each task that a step started (a play-test runs no task), and stopped when the run ended early.',
+    schema: playTestSchema,
+    run: playTest,
+    readOnly: true,
+  }),
+  defineTool({
     name: 'reply',
     description:
       'Gives the answer to the designer: the reply text, each change with its target, and each assumption. Call it after your last change. Give one change for each target that the wish changed. A change after the call removes the answer, so call it again. Changes nothing in the project.',
@@ -281,7 +291,9 @@ const register = (server: McpServer, context: ToolContext, tool: ToolDefinition<
   )
 }
 
-/** Registers each tool function on a new `McpServer`, with the context of one wish session. */
+/**
+ * Registers each tool function on a new `McpServer`, with the context of one wish session.
+ */
 export const createMcpServer = (context: ToolContext): McpServer => {
   const server = new McpServer({ name: 'wishem-tools', version: '0.0.0' })
   for (const tool of TOOLS) {

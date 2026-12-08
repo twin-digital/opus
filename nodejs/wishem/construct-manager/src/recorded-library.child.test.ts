@@ -6,7 +6,9 @@ import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 
-/** The recorder and the replay child run the built packages (`dist/`): build `update` and `construct-manager` first. */
+/**
+ * The recorder and the replay child run the built packages (`dist/`): build `update` and `construct-manager` first.
+ */
 const RECORD = fileURLToPath(new URL('./fixtures/record-code.mjs', import.meta.url))
 const REPLAY = fileURLToPath(new URL('./fixtures/replay-record.mjs', import.meta.url))
 
@@ -64,7 +66,9 @@ describe('recordedLibrary in a new process', () => {
     expect(left).toEqual([])
   })
 
-  /** Runs a child program with a spec. Its temporary folder is `temporary`. */
+  /**
+   * Runs a child program with a spec. Its temporary folder is `temporary`.
+   */
   const run = async <T>(program: string, spec: unknown): Promise<T> => {
     const file = join(specs, `spec-${String(children.size)}-${String(Date.now())}-${String(Math.random())}.json`)
     await writeFile(file, JSON.stringify(spec))

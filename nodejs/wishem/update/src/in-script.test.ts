@@ -17,7 +17,9 @@ const model = (): Model => ({
   entities: [{ id: E1, enabled: true, components: [{ id: C1, type: THING, enabled: true, fields: { [COUNT]: 5 } }] }],
 })
 
-/** An `inScript` option that counts the scripts it runs and tells whether its body runs. */
+/**
+ * An `inScript` option that counts the scripts it runs and tells whether its body runs.
+ */
 const tracker = () => {
   const names: string[] = []
   let inside = false

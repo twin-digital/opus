@@ -16,9 +16,15 @@ const complain = (line: string) => {
   console.error(line)
 }
 
-handleScriptErrors((line) => {
-  complain(`wishem: ${line}`)
-})
+// `--tasks` sets the mask of its secret guard.
+let mask = (text: string): string => text
+
+handleScriptErrors(
+  (line) => {
+    complain(`wishem: ${line}`)
+  },
+  (text) => mask(text),
+)
 
 const tasksMode = process.argv.includes('--tasks')
 let product: ProductProcess | undefined
@@ -110,11 +116,19 @@ const serveTaskProcess = async (): Promise<void> => {
   const { load } = await import('./product-scripts.js')
   const { checkScripts } = await import('@thrashplay/wishem-scripts')
   const { serveTasks } = await import('@thrashplay/wishem-construct-manager/task-process')
-  serveTasks(async () => ({
-    scripts: checkScripts(await load(inScript), { inScript: (source, body) => inScript(source.scope ?? source, body) }),
-    digests: {},
-    digest: '',
-  }))
+  const { createSecretGuard } = await import('@thrashplay/wishem-construct-manager/secret-guard')
+  const guard = createSecretGuard()
+  mask = (text) => guard.mask(text)
+  serveTasks(
+    async () => ({
+      scripts: checkScripts(await load(inScript), {
+        inScript: (source, body) => inScript(source.scope ?? source, body),
+      }),
+      digests: {},
+      digest: '',
+    }),
+    guard,
+  )
 }
 
 const main = async () => {

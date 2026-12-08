@@ -70,7 +70,7 @@ Terms in each group are in alphabetical order.
 
 **Content hash**: `sha256-` and 64 hexadecimal digits in lowercase. The value of a `bytes` field. It names bytes that do not change.
 
-**Custom event** (**Proposed**): An event of a script with a custom name. A custom name has lowercase letters, digits, and hyphens, and it is not the name of an event of a construct. A view sends it with `wishem.send(name)`. The input `update/send` carries it. The update subsystem runs the handler of that name for the component of the view only.
+**Custom event** (**Proposed**): An event of a script with a custom name. A custom name has lowercase letters, digits, and hyphens, and it is not the name of an event of a construct. The event can carry values: numbers, texts, and booleans. A view sends it with `wishem.send(name, values)`. The input `update/send` carries the name and the values. The update subsystem runs the handler of that name for the component of the view only.
 
 **Definitions**: The declared kinds in a model: component types, entity definitions, and relations. They say what can exist. The registry reports them.
 
@@ -134,9 +134,11 @@ Terms in each group are in alphabetical order.
 
 **Script** (**Agreed**, #839): The code part of a behavior: a code file and a sidecar, attached to a component type, with one handler for each event that it listens for. The prompt stays the source of a behavior that the agent writes. A handler also reads the target of a reference with `ref(name)`. The workbench construct also has scripts (the workbench scripts). They run in the workbench script process.
 
-**Secret** (**Proposed**, #950): A key that a script needs, for example the key of an image service. The sidecar of the script declares its name in the key `secrets`. The value is only in the secret store. No model, record, joined state, route answer, or file of a project holds it.
+**Secret** (**Proposed**, #950): A key that a script needs, for example the key of an image service. The sidecar of the script declares its name in the key `secrets`. The value is only in the secret store, in the memory of the parent of a **task process**, and in the task process that runs a task of the script. A task reads it in `context.secrets`. No model, record, joined state, route answer, or file of a project holds it.
 
-**Secret store** (**Proposed**, #950): The file of a user that holds the values of the secrets, with the mode 0600; the store makes a missing folder with the mode 0700. It is outside each project. The package `host-nodejs` provides it (`createSecretStore`, `secretStoreFile`). The page gets only the names, through the routes `/@wishem/secrets`.
+**Secret guard** (**Proposed**, #1272): The check that the parent of a **task process** applies to each message of the process. It refuses a task result, a put, or a get that holds a value of a secret, and it replaces a value in an error, a progress message, and a line with `[secret <name>]`. It finds the exact text of a value, its URL-encoded text, and its JSON-escaped text.
+
+**Secret store** (**Proposed**, #950): The file of a user that holds the values of the secrets, with the mode 0600; the store makes a missing folder with the mode 0700. It is outside each project. The package `host-nodejs` provides it (`createSecretStore`, `secretStoreFile`). The page gets only the names, through the routes `/@wishem/secrets`. The parent of a **task process** reads the declared values at each run: the workbench from its own store, and `wishem start` and a build from the store of the user who runs them (`userSecretReader`).
 
 **Snapshot**: The state of one model subsystem, saved as data. A model library that holds its own state makes a snapshot and restores it.
 
@@ -190,6 +192,8 @@ Terms in each group are in alphabetical order.
 
 **Adapter (of the agent)**: The code that runs one wish with an AI program and gives the result of the run. It has a name and one function, `run`. The Claude adapter and the scripted adapter are two adapters.
 
+**Byte file**: The file `bytes/<hash><extension>` of a model folder, of the workbench or of the product, that holds the bytes of one content hash. Each item image and each `bytes` value of an entity has one. The storage subsystem writes and removes it. Git holds it, and `bytes/.gitattributes` stops git from changing its bytes.
+
 **Byte index**: The model subsystem that holds, for each content hash, the media type, the size, and, for an image, the width and the height of the bytes. It holds no address and no path. A handler reads it with `context.bytes(hash)`.
 
 **Texture cache**: The part of the PixiJS renderer that loads, checks, and keeps one texture for each content hash that a view asks for. It releases a texture that no view asks for, and it never destroys it.
@@ -212,7 +216,7 @@ Terms in each group are in alphabetical order.
 
 **Product construct process** (**Proposed**): The Node.js child process of the workbench process or of the Wishem command process that runs one product construct. It loads the product scripts, serves the link of the construct, and ends when its parent process ends.
 
-**Product build** (**Proposed**): The folder that `wishem build` writes, and its archive `<out>.tar.gz`. It holds `run.mjs`, `construct.mjs`, `model/` (with the asset files and no hidden byte store), `bytes.json` (when the model has a `bytes` value), `bytes/` (one file for each hash that no asset file holds), `product.json`, `README.txt`, `NOTICE.txt`, `THIRD-PARTY-NOTICES.txt`, and optionally `page/` and `godot/product.pck`. An end user runs it with `node run.mjs`. It holds no module of the workbench.
+**Product build** (**Proposed**): The folder that `wishem build` writes, and its archive `<out>.tar.gz`. It holds `run.mjs`, `construct.mjs`, `model/` (with the asset files, no byte files, and no hidden byte store), `bytes.json` (when the model has a `bytes` value), `bytes/` (one file for each hash that no asset file holds), `product.json`, `README.txt`, `NOTICE.txt`, `THIRD-PARTY-NOTICES.txt`, and optionally `page/` and `godot/product.pck`. An end user runs it with `node run.mjs`. It holds no module of the workbench.
 
 **Workbench archive** (**Proposed**): The `.tgz` file of an npm package (`@thrashplay/wishem`) that holds the Wishem packages that the workbench needs. The archive writer makes it. A designer installs it with `npm install --global`.
 
@@ -226,7 +230,7 @@ Terms in each group are in alphabetical order.
 
 **Godot view** (**Proposed**): The kind of view that the Godot renderer runs, with a sidecar of the kind `godot`. A Godot view makes one node for each component of its component type. Rule R17 gives each renderer its own kind of view, as for the PixiJS view.
 
-**Hidden store**: The folder `.wishem/blobs/` of a model folder, of the workbench or of the product, in the cache of the workbench: the bytes of each hash in `blobs/<hash>`. Only the storage subsystem reads and writes it. An import puts the bytes of a file in it. It is a local cache: a start needs only `state.json`, `definitions/`, and `assets/`, and it needs the hidden store for the bytes of a `bytes` value of an entity. It reads the hidden store for the bytes of an item image.
+**Hidden store**: The folder `.wishem/blobs/` of a model folder, of the workbench or of the product, in the cache of the workbench: the bytes of each hash in `blobs/<hash>`. Only the storage subsystem reads and writes it. An import puts the bytes of a file in it. It is a local cache: a start needs no file of it for a hash that an asset file or a byte file holds.
 
 **Hub**: The part of a construct that connects the subsystems. Each subsystem communicates only with the hub. The hub joins the model data that the model subsystems hold, and gives that data to each subsystem that asks. The hub carries hub events, and it keeps the ordered record of inputs that rewind and replay use. A job belongs in the hub only if a subsystem cannot do it.
 
@@ -278,15 +282,15 @@ Terms in each group are in alphabetical order.
 
 **Sidecar** (**Agreed**): A data file beside a view or a script. It holds the kind of the view (a view only), the ID of its component type, and the prop map.
 
-**Storage subsystem** (**Proposed**): The part that keeps the authored state. It has one job, and it attaches two subsystems. Its output subsystem writes each change to files. Its input subsystem sends an input when a file changes on the disk. No other part of Wishem knows that the authored state is in files. It also keeps the bytes of the assets: the asset files, the asset file map, and the hidden store.
+**Storage subsystem** (**Proposed**): The part that keeps the authored state. It has one job, and it attaches two subsystems. Its output subsystem writes each change to files. Its input subsystem sends an input when a file changes on the disk. No other part of Wishem knows that the authored state is in files. It also keeps the bytes of the model: the asset files, the asset file map, the byte files, and the hidden store.
 
 **Store** (**Proposed**): The built-in model subsystem that holds the definitions and the entities. A write is an input to the store. The store holds the list of entities.
 
 **Subsystem**: A part of a construct that has one job. Wishem provides it, or a library provides it through an adapter. A subsystem has one kind, and the hub knows the kind (**Proposed**).
 
-**Task** (**Proposed**, #949): A handler that `task()` of `@thrashplay/wishem-scripts` marks. It can be asynchronous, and it can use the network. The update subsystem does not call it. It puts a **task mark** for the event, and a **task process** runs the handler. A task gives a **task result**. One task runs for each component at a time. The part `tasks` holds its status: `working`, `idle`, `failed`, or `interrupted`.
+**Task** (**Proposed**, #949): A handler that `task()` of `@thrashplay/wishem-scripts` marks. It can be asynchronous, and it uses the network with the `fetch` of its context. The update subsystem does not call it. It puts a **task mark** for the event, and a **task process** runs the handler. A task gives a **task result**. One task runs for each component at a time. The part `tasks` holds its status: `working`, `idle`, `failed`, or `interrupted`.
 
-**Task process** (**Proposed**, #949): The Node.js child process that runs the tasks. The workbench process starts one for the workbench scripts and one for each product construct process. The product process of a build starts one for the build. It runs with the permission model of Node.js and `--allow-net`. It serves no link and has no connection to the hub. Only a task process runs task code with network access. The workbench script process has no network.
+**Task process** (**Proposed**, #949): The Node.js child process that runs the tasks. The workbench process starts one for the workbench scripts and one for each product construct process. The product process of a build starts one for the build. It runs with the permission model of Node.js and `--allow-net`. It serves no link and has no connection to the hub. Only a task process runs task code with network access, and a task uses it with the `fetch` of its context. On Node.js 26, the workbench script process has no network. On Node.js 24, the permission model does not limit the network. The parent of the task process gives it the values of the declared secrets with each run, and applies the **secret guard** to its messages.
 
 **Task result** (**Proposed**, #949): The outcome of a task: the writes that the handler returns, or an error. The **task runner** sends it as the input `tasks/result`. The update subsystem applies the writes with the usual checks. A result for a task that is not working is refused.
 
@@ -305,6 +309,8 @@ Terms in each group are in alphabetical order.
 **Component type panel**: The panel of one component type in the workbench page. It shows in the place of the product panel. It shows the fields, the script and its status, the views, and the number of entities of the type. Its tab `Wish` holds the stored wish. Its tab `Code` shows the code of the script. Press the name of the component type in the inspector to open it.
 
 **Guide topic** (**Proposed**): One Markdown file in the folder `guide/` of the package `agent`. The tool `guide` lists the topics and gives the text of one topic. The name of a topic is the name of its file with no `.md`.
+
+**Play-test** (**Proposed**): A run of the product that the agent starts with the tool `playTest`. The tool gives the steps to a new product construct with no clock and no tasks, gives the values and the faults, and closes the construct. A play-test changes nothing in the project.
 
 **Stored wish**: The text of the wish that made the script of a component type. It is in the key `wish` of the script sidecar, with the key `by` (`designer` or `agent`). The key `wishCode` of the sidecar holds the code mark: the hash of the stored wish and the code. The status of the script is `From wish` when the code mark agrees with the stored wish and the code, and `Hand-written` when it does not.
 

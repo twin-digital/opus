@@ -45,6 +45,20 @@ Stop:
   If construct.mjs does not start in 20 seconds, run.mjs kills it, prints a line, and ends with exit code 1.
   If run.mjs ends in any way, construct.mjs ends too.
 
+Secrets:
+
+  A task of this build can declare a secret, for example the key of a service.
+  A task of this build reads the store of the user who runs it. The build holds no secret.
+  The store is the file that WISHEM_SECRETS_FILE names. WISHEM_SECRETS_FILE must be an absolute path.
+  With no WISHEM_SECRETS_FILE, the store is one of these files:
+
+    Windows        %APPDATA%\wishem\secrets.json
+    Other systems  $XDG_CONFIG_HOME/wishem/secrets.json, or ~/.config/wishem/secrets.json
+
+  When the store does not hold a secret, the task fails with: The secret "<name>" is not in the secret store.
+  When the store has an error, the task fails. The error shows the path of the store file in the task status.
+  A script of this build can get each secret of your store by its name. Run only builds that you trust.
+
 What a script can reach:
 
   A script is trusted code. The scripts of this build run in construct.mjs.

@@ -1,8 +1,9 @@
 import { readdir, readFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { FIELD_TYPES } from '@thrashplay/wishem-core'
-import { SCRIPT_EVENTS } from '@thrashplay/wishem-scripts'
+import { EVENT_VALUE_LIMITS, SCRIPT_EVENTS } from '@thrashplay/wishem-scripts'
 import { beforeAll, describe, expect, it } from 'vitest'
+import { GLOBAL_FETCH_PROBLEM } from './check/check-program.js'
 import { GUIDE_FOLDER, listGuideTopics } from './guide.js'
 import { TOOL_NAMES } from './mcp.js'
 import { addAssetSchema, addEntitySchema, putImageSchema, replySchema } from './tools/schemas.js'
@@ -17,6 +18,7 @@ const TOPICS = [
   'renderers',
   'script-api',
   'sidecars',
+  'tasks',
   'view-api',
   'workbench-and-product',
 ]
@@ -257,6 +259,14 @@ describe('assets', () => {
   })
 })
 
+describe('assets: the files of the designer', () => {
+  it('says that the import accepts only PNG, and that an audio file cannot be imported', () => {
+    const body = text('assets')
+    expect(body).toContain('The import of the workbench accepts only PNG files.')
+    expect(body).toContain('An audio file cannot be imported.')
+  })
+})
+
 describe('assets field names', () => {
   it('names the real field labels of the sample product', async () => {
     const dir = new URL('../../sample-product/model/definitions/', import.meta.url)
@@ -410,6 +420,15 @@ describe('sidecars', () => {
     })
   })
 
+  it('says that the agent declares secrets with writeScript, that [] removes them, and that a write keeps them', () => {
+    const item = text('sidecars')
+      .split('\n')
+      .find((line) => line.startsWith('- `secrets`'))
+    expect(item).toContain('`sidecar.secrets` of `writeScript`')
+    expect(item).toContain('`[]`')
+    expect(item).toMatch(/with no `secrets` keeps the names/)
+  })
+
   it('says that a write sets wishCode, and that the agent never changes a wish of the designer', () => {
     const body = text('sidecars')
     expect(body).toMatch(/`wishCode`: .*A write sets it/)
@@ -471,6 +490,23 @@ describe('asset-list in the guide', () => {
   })
 })
 
+describe('renderers: the status of a task', () => {
+  it('names the tools of a task in the row of pixi', () => {
+    const row = /^\| `pixi` .*$/m.exec(text('renderers'))?.[0] ?? ''
+    for (const member of ['`task`', '`stopTask()`', '`taskOf(component)`']) {
+      expect(row, member).toContain(member)
+    }
+  })
+
+  it('says in the section of Godot that a Godot view gets no status of a task', () => {
+    const section =
+      text('renderers')
+        .split(/^## /m)
+        .find((part) => part.startsWith('Godot')) ?? ''
+    expect(section).toContain('A Godot view gets no status of a task.')
+  })
+})
+
 describe('image-list in the guide', () => {
   it('model-contract has one row for each field type, and the row image-list names the item keys', () => {
     const body = text('model-contract')
@@ -519,5 +555,185 @@ describe('image-list in the guide', () => {
     expect(line).toContain('`8 of <count> shown`')
     expect(line).toContain('`Show all <count>`')
     expect(line).toContain('`Show the last 8`')
+  })
+})
+
+describe('tasks', () => {
+  it('names the handler, the options, the context, and the writes', () => {
+    const body = text('tasks')
+    for (const word of [
+      '`task`',
+      '`timeLimit`',
+      '`bytes.put`',
+      '`bytes.get`',
+      '`signal`',
+      '`progress`',
+      '`through`',
+      "import { task } from '@thrashplay/wishem-scripts'",
+    ]) {
+      expect(body, word).toContain(word)
+    }
+    expect(body).toMatch(/1 to 3600 seconds/)
+    expect(body).toMatch(/default is 120/)
+    expect(body).toMatch(/A task has no other way to change the model/)
+    expect(body).toContain('`changed`')
+    expect(body).toContain('enters a cycle')
+    expect(body).not.toMatch(/same rules as for a handler/)
+  })
+
+  it('gives the four statuses, the texts of an end, and the rules of a run', () => {
+    const body = text('tasks')
+    for (const word of ['`working`', '`idle`', '`failed`', '`interrupted`', '`start`', '`time/advance`']) {
+      expect(body, word).toContain(word)
+    }
+    expect(body).toContain('The task was stopped.')
+    expect(body).toContain('The task did not end in <n> seconds.')
+    expect(body).toContain('One task runs for each component at a time.')
+    expect(body).toContain('A rewind and a replay run no task again.')
+  })
+
+  it('names secrets, writeScript, Needs a key, and the field Key of <name>', () => {
+    const body = text('tasks')
+    for (const word of ['`secrets`', '`writeScript`', '`sidecar.secrets`', 'Needs a key', 'Key of <name>']) {
+      expect(body, word).toContain(word)
+    }
+  })
+
+  it('says how a task reads a secret, with the errors of the store', () => {
+    const body = text('tasks')
+    for (const word of [
+      "`context.secrets['fake-image']`",
+      '`Handlers`',
+      'The secret "<name>" is not in the secret store.',
+      'The secret "<name>" has no usable value.',
+      'the path of the store file',
+      '`wishem start` and a product build use the store of the user who runs them',
+    ]) {
+      expect(body, word).toContain(word)
+    }
+    expect(body).not.toContain('#1272')
+    expect(body).not.toContain('fake-key')
+  })
+
+  it('gives the secret guard and its limits', () => {
+    const body = text('tasks')
+    for (const word of [
+      'The task result holds the value of the secret "<name>". The result is refused.',
+      'The put holds the value of the secret "<name>". The put is refused.',
+      'The get holds the value of the secret "<name>". The get is refused.',
+      '`[secret <name>]`',
+      'the exact text of a key, its URL-encoded text, and its JSON-escaped text. It finds no other form.',
+      'can send a value away',
+      'On Node.js 24 the permission model does not limit the network.',
+      '`--allow-net`',
+      'each name of the store',
+      'raw `run` message',
+      '#1356',
+    ]) {
+      expect(body, word).toContain(word)
+    }
+  })
+
+  it('gives the fetch of the context, TaskFetch, and the problem of a global fetch', () => {
+    const body = text('tasks')
+    for (const word of [
+      '- `fetch`:',
+      '`task(async (props, { fetch }) => ...)`',
+      'A script has no global `fetch`. The check refuses it',
+      '`globalThis.fetch`',
+      GLOBAL_FETCH_PROBLEM,
+      '`TaskFetch`',
+      'The task ended, so it cannot use the network.',
+    ]) {
+      expect(body, word).toContain(word)
+    }
+    expect(body).not.toContain('The check does not refuse')
+  })
+
+  it('gives what a global fetch does in each host, as the reason of the rule', () => {
+    const body = text('tasks')
+    expect(body).toContain('The rule has this reason.')
+    expect(body).toContain('`ERR_ACCESS_DENIED`')
+    expect(body).toContain('the script <name> has an asynchronous error')
+    expect(body).toMatch(/workbench[^.]*Node\.js 26[^.]*`ERR_ACCESS_DENIED`/)
+    expect(body).toMatch(/product construct[^.]*Node\.js 25 or later[^.]*Node\.js 24[^.]*request goes out/)
+    expect(body).toMatch(/the record does not hold it, and a replay sends it again/)
+    expect(body).toMatch(/top-level `await fetch\(\.\.\.\)` runs at each load/)
+  })
+
+  it('decodes base64 with atob and says not to use fromBase64, toBase64, or Temporal', () => {
+    const body = text('tasks')
+    expect(body).toMatch(/Do not use `Uint8Array\.fromBase64`, `toBase64`, or `Temporal`/)
+    const examples = blocksOf(body).filter((block) => block.language === 'ts')
+    expect(examples).toHaveLength(1)
+    expect(examples[0]?.text).toContain('atob(')
+    expect(examples[0]?.text).toMatch(/async \(\{ service \}, \{[^}]*\bfetch\b[^}]*\}\)/)
+    expect(examples[0]?.text).toContain('await fetch(')
+    expect(examples[0]?.text).toContain('return { image:')
+    expect(examples[0]?.text).toContain("secrets['fake-image']")
+  })
+})
+
+describe('view-api: the values of a custom event', () => {
+  it('gives wishem.send(name, values) with each limit of EVENT_VALUE_LIMITS', () => {
+    const line =
+      text('view-api')
+        .split('\n')
+        .find((candidate) => candidate.startsWith('- `wishem.send(name, values)`')) ?? ''
+    const { keys, keyLength, textLength, maxBytes } = EVENT_VALUE_LIMITS
+    expect(line).toContain(`at most ${keys} values`)
+    expect(line).toContain(`at most ${keyLength} characters`)
+    expect(line).toContain(`text of at most ${textLength} characters`)
+    expect(line).toContain(`at most ${maxBytes} bytes`)
+  })
+
+  it('has a tsx example that sends move with x and y', () => {
+    const blocks = blocksOf(text('view-api')).filter((block) => block.language === 'tsx')
+    expect(blocks.some((block) => block.text.includes("wishem.send('move', { x, y })"))).toBe(true)
+  })
+
+  it('says to send one event with values, and only when a value changes', () => {
+    const body = text('view-api')
+    expect(body).toContain('Send one event with values, and not one event name for each value.')
+    expect(body).toContain('Send an event only when a value changes')
+  })
+})
+
+describe('script-api: the values of a custom event', () => {
+  it('has a ts example of a handler move that checks x and writes moveX', () => {
+    expect(text('script-api')).toContain('`context.event.values`')
+    const blocks = blocksOf(text('script-api')).filter((block) => block.language === 'ts')
+    const example = blocks.find((block) => block.text.includes('context.event.values'))?.text ?? ''
+    expect(example).toContain('move: (_props, context) =>')
+    expect(example).toContain("typeof x === 'number'")
+    expect(example).toContain('moveX: x')
+  })
+})
+
+describe('the system prompt: the values of a custom event', () => {
+  it('says that an input with a value uses wishem.send(name, values) and context.event.values', async () => {
+    const prompt = await readSystemPrompt()
+    expect(prompt).toContain('`wishem.send(name, values)`')
+    expect(prompt).toContain('`context.event.values`')
+  })
+})
+
+describe('script-api: the exception of a task', () => {
+  const paragraph = () =>
+    text('script-api')
+      .split('\n')
+      .find((line) => line.includes('A handler is synchronous.')) ?? ''
+
+  it('names task() and the topic tasks in the paragraph of the synchronous handler', () => {
+    expect(paragraph()).toContain('`task()`')
+    expect(paragraph()).toContain('the topic `tasks`')
+  })
+
+  it('says that the check refuses a global fetch, and that a helper gets TaskFetch', () => {
+    const body = paragraph()
+    expect(body).toContain('A script has no global `fetch`. The check refuses it')
+    expect(body).toContain(GLOBAL_FETCH_PROBLEM)
+    expect(body).toContain('`TaskFetch`')
+    expect(body).not.toContain('Code that is not a task can call `fetch`')
   })
 })

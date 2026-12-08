@@ -1,6 +1,7 @@
 import { expect as baseExpect, test, type Locator, type Page } from '@playwright/test'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
+import { e2eUrl } from './e2e-urls.js'
 
 // Steps 1 to 4 and 7 of "The test guide" of the change 971 (package tools of the agent). The server `--agent-packages`
 // runs a scripted adapter, a fake registry, and the fake install of `--packages`. The tests use the page for each
@@ -13,7 +14,7 @@ test.setTimeout(300_000)
 test.use({ actionTimeout: WAIT_MS, navigationTimeout: WAIT_MS })
 const expect = baseExpect.configure({ timeout: WAIT_MS })
 
-const BASE = 'http://127.0.0.1:4204'
+const BASE = e2eUrl('agent-packages')
 const TAB_LIMIT = 12
 
 interface Info {
@@ -38,13 +39,17 @@ const panel = (page: Page): Locator =>
     .locator('..')
 const list = (page: Page, side: 'Workbench' | 'Product') => panel(page).locator(`div:has(> h3:text-is("${side}"))`)
 
-/** Types a wish and presses Enter. */
+/**
+ * Types a wish and presses Enter.
+ */
 const send = async (page: Page, text: string) => {
   await box(page).fill(text)
   await box(page).press('Enter')
 }
 
-/** The dependencies that `product/package.json` lists. */
+/**
+ * The dependencies that `product/package.json` lists.
+ */
 const productDependencies = (project: string): string[] => {
   const manifest = JSON.parse(readFileSync(join(project, 'product', 'package.json'), 'utf8')) as {
     dependencies?: Record<string, string>
@@ -52,7 +57,9 @@ const productDependencies = (project: string): string[] => {
   return Object.keys(manifest.dependencies ?? {})
 }
 
-/** Presses Tab until the button has focus. */
+/**
+ * Presses Tab until the button has focus.
+ */
 const tabTo = async (page: Page, button: Locator) => {
   for (let count = 0; count < TAB_LIMIT; count += 1) {
     if (await button.evaluate((element) => element === document.activeElement)) {

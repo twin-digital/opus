@@ -77,6 +77,7 @@ describe('main of the page', () => {
     document.body.innerHTML = ''
 
     await load()
+    // eslint-disable-next-line wishem/no-fixed-wait -- a quiet window: the test proves that nothing happens
     await new Promise((resolve) => setTimeout(resolve, 20))
 
     expect(mocks.props).toEqual([])

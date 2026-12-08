@@ -75,7 +75,11 @@ describe('the writes of the asset files with real files', () => {
     checks = checks.filter((run) => !run())
   }
 
-  const start = async (extra: { holdWrite?: (paths: readonly string[]) => Promise<void>; watch?: boolean }) => {
+  const start = async (extra: {
+    holdWrite?: (paths: readonly string[]) => Promise<void>
+    onCommitStep?: (step: string, target: string) => void
+    watch?: boolean
+  }) => {
     const definitions = [imageType]
     fs.mkdirSync(file('definitions'))
     fs.writeFileSync(file(`definitions/${CT_IMG}.json`), JSON.stringify(imageType))
@@ -91,6 +95,7 @@ describe('the writes of the asset files with real files', () => {
     const firstBytes: ModelBytes = {
       entries: { [RING_HASH]: describeBytes(RING) },
       files: new Map([[PATH1, RING_HASH]]),
+      byteFiles: new Map(),
       map: [mapEntry(A1)],
       edits: [],
       restores: [],
@@ -118,6 +123,7 @@ describe('the writes of the asset files with real files', () => {
       byteIndex: 'bytes',
       firstBytes,
       ...(extra.holdWrite === undefined ? {} : { holdWrite: extra.holdWrite }),
+      ...(extra.onCommitStep === undefined ? {} : { onCommitStep: extra.onCommitStep }),
       onAssetWrite: (write) => {
         ends.push(write)
         notify()
@@ -257,5 +263,117 @@ describe('the writes of the asset files with real files', () => {
     await until(() => scans.some((scan) => scan.read.includes(PATH1)))
     expect(JSON.stringify(hub.read().store)).toContain(PERSON_HASH)
     expect(read(PATH1)).toEqual(PERSON)
+  })
+
+  it('keeps a copy of an asset file that a person saves before its removal', async () => {
+    await start({
+      holdWrite: (paths) => {
+        if (paths.includes(PATH1)) {
+          fs.writeFileSync(file(PATH1), PERSON)
+        }
+        return Promise.resolve()
+      },
+    })
+    await submit(inputs.removeAsset(A1))
+    expect(fs.existsSync(file(PATH1))).toBe(false)
+    const [name] = fs.readdirSync(replaced())
+    const kept = path.join(replaced(), name, 'assets', path.basename(PATH1))
+    expect(new Uint8Array(fs.readFileSync(kept))).toEqual(PERSON)
+    expect(lines).toContain(`wishem: removed ${PATH1} (the file before it: ${kept})`)
+    expect(ends.at(-1)?.removed).toEqual([PATH1])
+    expect(leftovers()).toEqual([])
+  })
+
+  it('keeps a copy of a hand edit that the store holds, when the asset file is removed', async () => {
+    await start({ watch: true })
+    fs.writeFileSync(file(PATH1), PERSON)
+    await until(() => JSON.stringify(hub.read().store).includes(PERSON_HASH))
+    await submit(inputs.removeAsset(A1))
+    expect(fs.existsSync(file(PATH1))).toBe(false)
+    const [name] = fs.readdirSync(replaced())
+    expect(new Uint8Array(fs.readFileSync(path.join(replaced(), name, 'assets', path.basename(PATH1))))).toEqual(PERSON)
+  })
+
+  it('removes an asset file that no person changed, with no copy', async () => {
+    await start({})
+    await submit(inputs.removeAsset(A1))
+    expect(fs.existsSync(file(PATH1))).toBe(false)
+    expect(leftovers()).toEqual([])
+    expect(fs.existsSync(replaced())).toBe(false)
+  })
+
+  it('counts an asset file that a person removed first as removed', async () => {
+    await start({
+      holdWrite: (paths) => {
+        if (paths.includes(PATH1)) {
+          fs.rmSync(file(PATH1))
+        }
+        return Promise.resolve()
+      },
+    })
+    await submit(inputs.removeAsset(A1))
+    expect(ends.at(-1)?.removed).toEqual([PATH1])
+    expect(lines).toEqual([])
+    expect(fs.existsSync(replaced())).toBe(false)
+  })
+
+  it('leaves an asset file that a person saves before each try of its removal', async () => {
+    let saves = 0
+    await start({
+      holdWrite: (paths) => {
+        if (paths.includes(PATH1)) {
+          saves += 1
+          fs.writeFileSync(file(PATH1), gif(saves, 7))
+        }
+        return Promise.resolve()
+      },
+    })
+    await submit(inputs.removeAsset(A1))
+    expect(saves).toBe(3)
+    expect(read(PATH1)).toEqual(gif(3, 7))
+    expect(ends.at(-1)?.removed).toEqual([])
+    expect(lines).toContain(`wishem: ${PATH1} was edited by hand at the same time, so it is not removed`)
+    expect(leftovers()).toEqual([])
+  })
+
+  it.each([
+    ['a link', RING],
+    ['a dangling link', undefined],
+  ])('removes %s in the place of an asset file, and leaves the target', async (_name, data) => {
+    await start({})
+    const target = file('elsewhere.png')
+    if (data !== undefined) {
+      fs.writeFileSync(target, data)
+    }
+    fs.rmSync(file(PATH1))
+    fs.symlinkSync(target, file(PATH1))
+    await submit(inputs.removeAsset(A1))
+    expect(fs.lstatSync(file(PATH1), { throwIfNoEntry: false })).toBeUndefined()
+    expect(fs.existsSync(target)).toBe(data !== undefined)
+    expect(ends.at(-1)?.removed).toEqual([PATH1])
+    expect(lines).toEqual([])
+    expect(leftovers()).toEqual([])
+  })
+
+  it('names a removal in the line for a copy, when a person saves the file again during the removal', async () => {
+    let saves = 0
+    await start({
+      holdWrite: (paths) => {
+        if (paths.includes(PATH1) && saves === 0) {
+          fs.writeFileSync(file(PATH1), PERSON)
+        }
+        return Promise.resolve()
+      },
+      onCommitStep: (step, target) => {
+        if (step === 'moved' && target === file(PATH1) && saves === 0) {
+          saves += 1
+          fs.writeFileSync(target, RING2)
+        }
+      },
+    })
+    await submit(inputs.removeAsset(A1))
+    expect(lines.filter((line) => line.includes('has a newer file'))).toEqual([
+      expect.stringContaining(`wishem: ${PATH1} has a newer file, so the file of a removal that did not end is in `),
+    ])
   })
 })

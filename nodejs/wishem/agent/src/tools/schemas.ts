@@ -45,6 +45,15 @@ const sidecarSchema = z
   })
   .describe('The sidecar of the code. Leave it out to use the sidecar file of the name.')
 
+const scriptSidecarSchema = sidecarSchema.extend({
+  secrets: z
+    .array(z.string())
+    .optional()
+    .describe(
+      'The names of the secrets that the script needs. Leave it out to keep the secrets of the sidecar file. Use [] to remove them. A name is never a value.',
+    ),
+})
+
 const checkShape = {
   target: targetSchema,
   code: z.string().describe('The full text of the code to check.'),
@@ -53,6 +62,7 @@ const checkShape = {
 
 export const checkScriptSchema = z.object({
   ...checkShape,
+  sidecar: scriptSidecarSchema.optional(),
   name: z.string().describe('The name of a script, for example "Color".'),
 })
 
@@ -297,6 +307,39 @@ export const removePackageSchema = z.object({
 })
 
 export type RemovePackageArgs = z.infer<typeof removePackageSchema>
+
+const STEP_FORMS =
+  'A step is exactly one of { "set": { component, field, value } }, { "send": { component, name } }, or { "advance": { ticks } } with an integer ticks from 1 to 1000.'
+
+const stepOptions = [
+  z.strictObject({
+    set: z
+      .object({ component: idSchema('the component'), field: idSchema('the field'), value: valueSchema })
+      .describe('Sets the value of a field.'),
+  }),
+  z.strictObject({
+    send: z
+      .object({ component: idSchema('the component'), name: z.string().describe('The name of a custom event.') })
+      .describe('Sends a custom event with no values to the script of a component.'),
+  }),
+  z.strictObject({
+    advance: z
+      .object({ ticks: z.number().int().min(1).max(1000).describe('The number of ticks: 1 to 1000.') })
+      .describe('Advances the time.'),
+  }),
+] as const
+
+const stepSchema = z.union(stepOptions, { error: STEP_FORMS })
+
+export const playTestSchema = z.object({
+  steps: z.array(stepSchema).max(200).describe('The steps, in their order. At most 200, with at most 10000 ticks.'),
+  read: z
+    .array(idSchema('a component'))
+    .max(20)
+    .describe('The IDs of the components of entities whose values the result gives. At most 20.'),
+})
+
+export type PlayTestArgs = z.infer<typeof playTestSchema>
 
 export const replySchema = z.object({
   text: z

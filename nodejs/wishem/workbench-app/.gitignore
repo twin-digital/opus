@@ -86,3 +86,5 @@
 .e2e-project-views-model/
 .e2e-project-views-views/
 .e2e-project-views-wb-views/
+.e2e-tasks-*/
+.e2e-tasks-wb-views/

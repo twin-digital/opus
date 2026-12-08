@@ -61,7 +61,7 @@ Three limits can stop you on this path.
 
 - A wish that ends as `Stopped` with the line `No change was made.` changed nothing, so there is nothing to undo. Send the wish again, or send a changed wish.
 - A second build to the same `--out` stops. Add `--replace`, or select another `--out` (see "Build again").
-- The stage takes only input that a view sends with `wishem.send`. The message `The stage takes only custom events. Ask the agent to use a custom event for this input.` shows below the stage for each other input (see "A click in the stage does nothing").
+- The stage takes only input that a view sends with `wishem.send` or `wishem.stopTask()`. The message `The stage takes only custom events and the stop of a task. Ask the agent to use a custom event for this input.` shows below the stage for each other input (see "A click in the stage does nothing").
 
 ## Make a project
 
@@ -89,13 +89,16 @@ my-game/
   workbench/model/            a copy of the model of the workbench
   workbench/scripts/          a copy of the scripts of the workbench (AppBar)
   product/package.json        the packages of your product scripts (none)
-  product/model/definitions/  the component types of your product (empty)
+  product/model/definitions/  the component types of your product (Image)
   product/model/state.json    the entities of your product (none)
+  product/model/bytes/        files of entity values and image lists (not in a new project)
   product/views/react/        the React views of your product (empty)
   product/scripts/            the scripts of your product (empty)
 ```
 
 The command runs no package manager, and a new project has no `node_modules/` and no `pnpm-lock.yaml`. The project is a pnpm workspace with the two packages `workbench` and `product` (see "Packages"). The workbench writes the title and the other settings of the workbench to `workbench/model/`. It writes `.wishem/`: the cache of the bytes in `.wishem/blobs/`, and the files that an undo replaces in `.wishem/replaced/` (see "Undo").
+
+The workbench also writes `bytes/` in a model folder, in `workbench/model/` or `product/model/`. It holds one file for each image of a list of images and for each `bytes` value of an entity, with the name `<hash><extension>`, and the file `.gitattributes`. Do not edit these files. Git does not hold `.wishem/`, so commit `bytes/`: a copy of your project from git needs it. If your project has such values and no `bytes/`, start the workbench one time where its `.wishem/` is, and then commit `bytes/`.
 
 ## Start the workbench
 
@@ -115,7 +118,7 @@ wishem: product /home/ana/games/my-game/product/model
 wishem: product scripts /home/ana/games/my-game/product/scripts
 wishem: product views /home/ana/games/my-game/product/views/react
 wishem: workbench scripts run in the process 4242
-wishem: product: 0 component types, 0 entities
+wishem: product: 1 component type, 0 entities
 wishem: link at ws://127.0.0.1:4747/link
 wishem: tool server at http://127.0.0.1:43111/mcp
 wishem: workbench at http://127.0.0.1:5173/
@@ -201,7 +204,13 @@ You add PNG files to your product with an import. Use one of these two ways:
 - Drag the files from your file manager and drop them on the page of the workbench.
 - Press `Import PNG` in the assets section and select the files.
 
-The assets section is below the list of entities in the product panel. It shows one item for each asset of your product: a thumbnail, the labels of the components, a short ID, and the number of uses. A use is a value of a field of the type `asset` that names the asset, an item of a field of the type `asset-list` that names it, or the `candidate` of an item of a field of the type `image-list`. Each item is one use.
+An import needs a component type for PNG images. A new project has the type `Image` for PNG images. In a product without a type for PNG images, each file shows this result:
+
+```
+The product has no component type for PNG images. Make the wish "Add an image type for PNG files", and then import the file again.
+```
+
+The assets section is below the list of entities in the product panel. It shows one item for each of the last 8 assets of your product: a thumbnail, the labels of the components, a short ID, and the number of uses. The newest assets are last. The header shows the number of all assets. With more than 8 assets, a line above the items shows a count text such as `8 of 23 shown` and the button `Show all 23`. Press the button to see each asset. Then press `Show the last 8` to see the last 8 assets again. A use is a value of a field of the type `asset` that names the asset, an item of a field of the type `asset-list` that names it, or the `candidate` of an item of a field of the type `image-list`. Each item is one use.
 
 Each file gets one result in the assets section, above the list. A result says `Imported` or says why Wishem did not import the file. You can import up to 20 files at one time. Press `Clear results` to remove the results.
 
@@ -289,15 +298,52 @@ wishem: the script AppBar set renames of c_5d1f8a3e-2b7c-4d90-8e6a-9f4b3c2d1e05 
 
 ### The button of a view
 
-A view calls `wishem.send(name)` to send a custom event. The name has lowercase letters, digits, and hyphens. The script of the component of the view needs a handler with that name. The button `Reset title` calls `wishem.send('reset-title')`, and the handler `reset-title` of `AppBar` sets the title. A write of a handler does not send `changed`.
+A view calls `wishem.send(name)` to send a custom event. The name has lowercase letters, digits, and hyphens. The script of the component of the view needs a handler with that name. An event can also carry values (numbers, texts, and booleans), for example the direction of a move. The button `Reset title` calls `wishem.send('reset-title')`, and the handler `reset-title` of `AppBar` sets the title. A write of a handler does not send `changed`.
 
 If the workbench refuses the event, a line shows below the bar. Example: `The title is not reset. A fault of the script AppBar holds the construct.`
 
+### The status of a task
+
+A script can have a task: a handler that can take a long time, for example a request to an image service. A view reads the status of the task of its component in `wishem.task`, and it stops the task with `wishem.stopTask()`.
+
+A view of the workbench can show the status with the component `TaskStatus` of `@thrashplay/wishem-ui`:
+
+```tsx
+import type { ViewTools } from '@thrashplay/wishem-renderer-react'
+import { TaskStatus } from '@thrashplay/wishem-ui'
+
+const Status = ({ wishem }: { wishem: ViewTools }) => <TaskStatus task={wishem.task} onStop={wishem.stopTask} />
+
+export default Status
+```
+
+A view of your product cannot import `@thrashplay/wishem-ui`. It shows the values of `wishem.task` itself.
+
+`TaskStatus` shows one of these badges:
+
+- `Idle`: no task runs.
+- `Working`: the task runs. The text beside the badge gives the event and the progress of the task.
+- `Failed`: the task failed. The text below gives the reason. A task that you stop shows `The task was stopped.`
+- `Interrupted`: a rewind or a restart ended the task. The task does not start again by itself.
+
+The badge `Out of date` shows when a value that the last result was made from is now different. Run the task again to get a new result. When you put the old value back, the badge goes. The workbench keeps this mark after a restart, in `.wishem/tasks.json` of `workbench/model/`. A product in the stage or in a build starts with no mark.
+
+The badge `Cycle` shows when a chain of tasks makes a cycle: a task writes through a reference, and the chain of these writes comes back to a component of the chain. When a write enters the cycle, the workbench refuses it, and applies no write of that task result.
+
+- A task whose write was refused shows `Failed`, and the text below shows the cycle. If an event waits for this task, the task starts again immediately. It then shows `Working`, `Cycle`, and the line `A chain of tasks makes a cycle:`, and not the error.
+- The component that the refused write names as its target also shows `Cycle`. If its task has no error, the line `A chain of tasks makes a cycle:` below shows the cycle.
+
+To end the cycle, change the reference. Then send again the event that started the chain.
+
+The badge goes from a component when a new event starts its task. A task that starts for an event that waited keeps the badge. A restart of the workbench also removes the badge.
+
+While the task works, `TaskStatus` shows `Stop`. If the workbench refuses the stop, the text `The task is not stopped.` shows with the reason.
+
 ### A click in the stage does nothing
 
-A view of your product in the stage takes only custom events. A custom event is `wishem.send(name)` with a handler of the same name in the script of the component type. The stage refuses each other input of a view, so the click does nothing.
+A view of your product in the stage takes only custom events and the stop of a task. A custom event is `wishem.send(name)` with a handler of the same name in the script of the component type. The stop of a task is `wishem.stopTask()`. The stage refuses each other input of a view, so the click does nothing.
 
-When the stage refuses an input, a message shows below the stage: `The stage takes only custom events. Ask the agent to use a custom event for this input.` The message stays until the next refusal or until the product stops. It does not take the focus from the game.
+When the stage refuses an input, a message shows below the stage: `The stage takes only custom events and the stop of a task. Ask the agent to use a custom event for this input.` The message stays until the next refusal or until the product stops. It does not take the focus from the game.
 
 When a click does nothing, send this wish: `Use a custom event for the click.` The agent then changes the view to send a custom event and writes the handler. The game works in the stage and in a build.
 
@@ -377,6 +423,51 @@ The panel `Settings` is after the panel `Packages`. Its group `Secrets` shows th
 
 You can edit the file of the store in a text editor. The page reads the file again when its window gets the focus. A file that is not correct shows as an error in the panel `Settings` and in the row `Secrets`. The page does not show the text of the file.
 
+### A secret in a task
+
+A task is a handler that `task()` of `@thrashplay/wishem-scripts` marks. A script uses a task for work that takes time or needs the network. Only a task gets the keys, in `context.secrets`. A handler that is not a task has no `secrets`. A task gets the secrets that the sidecar of its script declares, and each run reads the store again.
+
+```json
+{ "componentType": "ct_...", "props": { "note": "fld_..." }, "secrets": ["fake-image"] }
+```
+
+The generated type `Handlers` knows the declared names. The generated file `<Name>.script.gen.ts` gives only types. After you change `secrets`, the script runs without a new file. The installed workbench has no command that writes the file. Only a checkout of the repository has one: `workbench-app/scripts/generate.ts`.
+
+```ts
+import { task } from '@thrashplay/wishem-scripts'
+import type { Handlers } from './Shot.script.gen.js'
+
+export default {
+  shout: task((_props, { secrets }) => Promise.resolve({ note: secrets['fake-image'].toUpperCase() })),
+} satisfies Handlers<'shout'>
+```
+
+A task fails with `The secret "<name>" is not in the secret store.` when the store does not hold a declared secret. A store file that is not correct or that cannot be read also fails the task. The status of the task then shows the text of the error, with the path of the store file.
+
+Wishem guards against a key that leaves a task by accident:
+
+- A task result that holds a key is refused: `The task result holds the value of the secret "<name>". The result is refused.` No write of the result applies.
+- A put of bytes that hold a key is refused: `The put holds the value of the secret "<name>". The put is refused.` A get whose hash holds a key is refused: `The get holds the value of the secret "<name>". The get is refused.`
+- An error, a progress message, and a line of the terminal show `[secret <name>]` in place of a key.
+- The guard checks each key that the task process got since its start. Thus it also finds a key of a different task, and an old key after `Replace`.
+
+The guard finds the exact text of a key, its URL-encoded text, and its JSON-escaped text. It finds no other form. For example, a key in upper case or in base64 passes.
+
+The guard does not stop code that is written to send a key away:
+
+- A task has the full network. On Node.js 24 the permission model does not limit the network. On Node.js 26 a task process has `--allow-net`. A task can send a key to each address.
+- A script with the code of a designer can ask for each name of the store, and it can read the raw `run` message that carries the keys. Wishem does not guard this ([#1356](https://github.com/twin-digital/opus/issues/1356)).
+
+Run only scripts that you trust.
+
+Each place reads the store of its own process:
+
+- The workbench uses its own store, for its scripts and for the product construct.
+- `wishem start` uses the store of the user who runs it.
+- A product build uses the store of the user who runs `node run.mjs`. The build holds no key. On a computer whose store does not hold the key, the task fails with `The secret "<name>" is not in the secret store.` A build can ask for each name of that store.
+
+`WISHEM_SECRETS_FILE`, an absolute path, selects a different store file. With a relative path, the workbench does not start. `wishem start` and a build start, and each task that declares a secret fails with `WISHEM_SECRETS_FILE must be an absolute path.`
+
 ## Packages
 
 A project is a pnpm workspace with two packages: `product` and `workbench`. The files `pnpm-workspace.yaml`, `workbench/package.json`, and `product/package.json` describe them. The root of the project has no `package.json`. The project has one lockfile, `pnpm-lock.yaml`, at the root. (**Agreed**)
@@ -449,7 +540,7 @@ An install with no change takes about one second. The install writes `pnpm-lock.
 
 pnpm keeps the downloaded packages in the store of your user, which is the default store of pnpm. Wishem sets no other store. All projects of your user share it. An install with no network uses the packages that the store holds.
 
-pnpm reads the `.npmrc` files of your user and of the project. This sets the registry and the tokens. Wishem reads no `.npmrc`. pnpm gets the environment of the workbench, so the proxy variables of your shell apply.
+pnpm reads the `.npmrc` file of your user and the `.npmrc` of the root of the project. These files set the registry and the tokens. When the root `.npmrc` changes while the workbench runs, the workbench refuses each install. Restore the file, or restart the workbench. pnpm gets the environment of the workbench, so the proxy variables of your shell apply.
 
 ### No install script runs
 

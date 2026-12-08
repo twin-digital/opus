@@ -14,6 +14,7 @@ import { pidEnded } from '@thrashplay/wishem-agent/test-support'
 import {
   differences,
   drive,
+  leftovers,
   makeGuideFolders,
   read,
   removeGuideFolders,
@@ -82,7 +83,9 @@ describe('the workbench runs wishes: the test guide', () => {
 
   const scripted = (name: string) => start({ agent: createScriptedAdapter(scriptOf(name)) })
 
-  /** Starts with the fake command. The file `fake` is a copy of the script of the fake with a record. */
+  /**
+   * Starts with the fake command. The file `fake` is a copy of the script of the fake with a record.
+   */
   const withFake = async (name: string) => {
     const copy = copyFakeScript(join(FAKES, name), scratch)
     process.env.WISHEM_FAKE_CLAUDE = copy.script
@@ -102,6 +105,15 @@ describe('the workbench runs wishes: the test guide', () => {
       .find((component) => component.id === COLOR_COMPONENT)?.fields[COLOR_FIELD]
   const wroteAfter = (guide: Guide, from: number, ...paths: string[]) =>
     paths.every((path) => guide.syncs.slice(from).some((sync) => [...sync.written, ...sync.removed].includes(path)))
+  /**
+   * Waits until the write of `state.json` of the product with this color ends.
+   */
+  const untilStateWritten = (guide: Guide, color: string) =>
+    guide.until(
+      () => read(join(folders.model, 'state.json')).includes(color) && leftovers(folders.model).length === 0,
+      `the color ${color} in state.json`,
+      WAIT_MS,
+    )
   const recordOf = (record: string) =>
     JSON.parse(readFileSync(record, 'utf8')) as { pid: number; childPid?: number; calls: unknown[] }
 
@@ -123,7 +135,9 @@ describe('the workbench runs wishes: the test guide', () => {
       WAIT_MS,
     )
 
-  /** Waits until the wish has `count` accepted inputs of code or model (the hold point of a wish that waits). */
+  /**
+   * Waits until the wish has `count` accepted inputs of code or model (the hold point of a wish that waits).
+   */
   const untilChanges = (guide: Guide, driven: Driven, wish: string, count: number) =>
     guide.until(
       () => driven.workbench.applied.filter((input) => input.source === wish).length >= count,
@@ -131,7 +145,9 @@ describe('the workbench runs wishes: the test guide', () => {
       WAIT_MS,
     )
 
-  /** Waits until `play` runs the scripts that are in the folder now (a reload of an earlier change does not count). */
+  /**
+   * Waits until `play` runs the scripts that are in the folder now (a reload of an earlier change does not count).
+   */
   const untilLoaded = async (guide: Guide, driven: Driven) => {
     const { digest } = await readScriptDigests(folders.scripts)
     await guide.until(
@@ -141,7 +157,9 @@ describe('the workbench runs wishes: the test guide', () => {
     )
   }
 
-  /** Step 1: a wish with the three changes of the script `flicker`. */
+  /**
+   * Step 1: a wish with the three changes of the script `flicker`.
+   */
   const step1 = async (guide: Guide, driven: Driven, wish: string) => {
     const countTs = join(folders.scripts, 'Count.ts')
     const from = guide.syncs.length
@@ -152,6 +170,7 @@ describe('the workbench runs wishes: the test guide', () => {
     expect(guide.lines).toContain(`wishem: agent: wish ${wish} done, 3 changes`)
     expect(entryOf(driven.workbench, wish)).toMatchObject({ status: 'done', changes: 3, reply: REPLY })
     expect(colorOf(driven.workbench)).toBe(FAKE_COLOR)
+    await untilStateWritten(guide, FAKE_COLOR)
     await guide.until(
       () => wroteAfter(guide, from, 'scripts/Count.ts', 'scripts/Hold.ts', 'scripts/Hold.script.json'),
       'the files of the wish',
@@ -226,6 +245,7 @@ describe('the workbench runs wishes: the test guide', () => {
         'the files after the undo',
         WAIT_MS,
       )
+      await untilStateWritten(guide, FIRST_COLOR)
       expect(read(countTs)).toBe(firstCount)
       expect(existsSync(join(folders.scripts, 'Hold.ts'))).toBe(false)
       expect(existsSync(join(folders.scripts, 'Hold.script.json'))).toBe(false)

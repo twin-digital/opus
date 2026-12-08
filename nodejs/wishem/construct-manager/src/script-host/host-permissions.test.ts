@@ -5,7 +5,7 @@ import type { Server } from 'node:net'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { loadScriptSet } from '@thrashplay/wishem-scripts/node'
-import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import { PNG, NOISE, makeLayout } from '../script-packages-support.js'
 import { scriptProcessOptions } from '../script-process.js'
 import { startScriptHost } from './host.js'
@@ -132,8 +132,12 @@ export default {
     'denies a TCP connection on Node.js 25 or later',
     async () => {
       expect(call('connect').fault).toBeNull()
-      await new Promise((resolve) => setTimeout(resolve, 300))
-      expect(JSON.stringify(call('connect-result'))).toContain('ERR_ACCESS_DENIED')
+      await vi.waitFor(
+        () => {
+          expect(JSON.stringify(call('connect-result'))).toContain('ERR_ACCESS_DENIED')
+        },
+        { timeout: 5_000 },
+      )
       expect(connections).toBe(0)
     },
     10_000,
@@ -200,7 +204,9 @@ export default {
 }
 `
 
-  /** The flags of the command line of a process. */
+  /**
+   * The flags of the command line of a process.
+   */
   const flagsOf = (pid: number): string[] =>
     readFileSync(`/proc/${String(pid)}/cmdline`, 'utf8')
       .split('\0')
@@ -240,7 +246,7 @@ export default {
         mark: {
           entity: E1,
           script: 'Widget',
-          event: { type: 'noop' },
+          event: { type: 'noop', values: {} },
           props: {},
           version: 1,
           digest,
@@ -252,6 +258,8 @@ export default {
           status: 'working',
           error: null,
           progress: null,
+          made: null,
+          outOfDate: false,
         },
         state: {},
       },
@@ -273,8 +281,13 @@ export default {
     const started = host.update.apply(host.update.initial, input('update/start'), context())
     const connect = host.update.apply(started, send('connect'), context())
     expect(connect.fault).toBeNull()
-    await new Promise((resolve) => setTimeout(resolve, 300))
-    expect(JSON.stringify(host.update.apply(started, send('connect-result'), context()))).toContain('ERR_ACCESS_DENIED')
+    await vi.waitFor(
+      () => {
+        const result = host.update.apply(started, send('connect-result'), context())
+        expect(JSON.stringify(result)).toContain('ERR_ACCESS_DENIED')
+      },
+      { timeout: 5_000 },
+    )
     expect(connections).toBe(0)
   }, 10_000)
 })

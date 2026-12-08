@@ -3,7 +3,7 @@ import { spawn, type ChildProcess } from 'node:child_process'
 import { cpSync, mkdtempSync, readdirSync, readFileSync, readlinkSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { constructInputs } from '@thrashplay/wishem-construct-manager'
 import type { ConstructEntry, ConstructList } from '@thrashplay/wishem-construct-manager'
 import type { Model } from '@thrashplay/wishem-core'
@@ -26,19 +26,23 @@ interface Run {
   exit: Promise<number | null>
 }
 
+// eslint-disable-next-line wishem/no-fixed-wait -- for quiet windows only, which have no event
 const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))
 
 const until = async (check: () => boolean, describeState: () => string, ms = 15000) => {
-  const deadline = Date.now() + ms
-  while (!check()) {
-    if (Date.now() > deadline) {
-      throw new Error(`timeout: ${describeState()}`)
-    }
-    await wait(25)
-  }
+  await vi.waitFor(
+    () => {
+      if (!check()) {
+        throw new Error(`timeout: ${describeState()}`)
+      }
+    },
+    { timeout: ms, interval: 25 },
+  )
 }
 
-/** True when the process exists and is not a zombie. */
+/**
+ * True when the process exists and is not a zombie.
+ */
 const alive = (pid: number) => {
   try {
     process.kill(pid, 0)
@@ -52,7 +56,9 @@ const alive = (pid: number) => {
   }
 }
 
-/** The inodes of the sockets that listen on the loopback port. */
+/**
+ * The inodes of the sockets that listen on the loopback port.
+ */
 const listenInodes = (port: number): string[] =>
   readFileSync('/proc/net/tcp', 'utf8')
     .split('\n')
@@ -61,7 +67,9 @@ const listenInodes = (port: number): string[] =>
     .filter((cells) => cells[1] === `0100007F:${port.toString(16).toUpperCase().padStart(4, '0')}` && cells[3] === '0A')
     .map((cells) => cells[9])
 
-/** The pids of the processes that hold the socket with the inode. */
+/**
+ * The pids of the processes that hold the socket with the inode.
+ */
 const holdersOf = (inode: string): number[] =>
   readdirSync('/proc')
     .filter((name) => /^\d+$/.test(name))
@@ -269,7 +277,6 @@ describe('the test guide: the command runs the product constructs', () => {
 
     run.child.kill('SIGKILL')
     await run.exit
-    await wait(2000)
     // The spec gives 2 s; the poll allows a slow machine.
     await until(
       () => !alive(pid),

@@ -122,6 +122,8 @@ const guides: { file: string; fixtures: Fixture[]; toolkit?: boolean }[] = [
       fixtureOf('2', 'title', 'string'),
       fixtureOf('3', 'image', 'asset'),
       fixtureOf('6', 'mark', 'string'),
+      fixtureOf('a', 'label', 'string'),
+      fixtureOf('7', 'source', 'component'),
       fixtureOf('4', 'items', 'reference-list'),
     ],
   },

@@ -3,6 +3,8 @@ export type {
   ComponentInfo,
   CustomEvent,
   EntityInfo,
+  EventValue,
+  EventValues,
   Handler,
   HandlerResult,
   LoadedScript,
@@ -29,9 +31,25 @@ export { errorText } from './error-text.js'
 export { createLookups } from './lookups.js'
 export { createRandom } from './random.js'
 export { TASK_MARK, isTask, task, taskNames, taskOptions, taskWarnings } from './task.js'
-export type { Task, TaskBytes, TaskContext, TaskHandler, TaskOptions, TaskSignal } from './task.js'
+export type {
+  Task,
+  TaskBytes,
+  TaskContext,
+  TaskFetch,
+  TaskHandler,
+  TaskOptions,
+  TaskRequestInit,
+  TaskResponse,
+  TaskSignal,
+} from './task.js'
 export { STORED_WISH_LIMIT, codeMark, parseStoredWish, wishCodeMark } from './stored-wish.js'
 export type { StoredWish, WishAuthor } from './stored-wish.js'
-export { SEND_INPUT, isCustomEventName, type SendPayload } from './custom-event.js'
+export {
+  EVENT_VALUE_LIMITS,
+  SEND_INPUT,
+  eventValuesProblem,
+  isCustomEventName,
+  type SendPayload,
+} from './custom-event.js'
 export { packageImports } from './imports.js'
 export { packageNameOf } from './package-name.js'

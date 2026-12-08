@@ -218,6 +218,14 @@ The sources of a file have this order: the arguments `code` and `sidecar`, then 
 
 A script in a project (`<root>/<side>/scripts` with `<root>/pnpm-workspace.yaml`) can import the packages of `<side>/package.json`. The check resolves a package of `dependencies` or `devDependencies` from `<side>/node_modules`, and reads only the files that TypeScript resolves there. A package of `devDependencies` gives types only. A package of the other side, and a name of a Node.js module, is a problem. When `node_modules/.pnpm/lock.yaml` changes, the next check of the process resolves the packages again.
 
+A script imports the types and the value `task` of `@thrashplay/wishem-scripts`. The value import has one form: `import { task } from '@thrashplay/wishem-scripts'`, with type-only items allowed. Each other value form is the problem `Import only types and the value "task" of "@thrashplay/wishem-scripts".`
+
+The check of a script declares `console` and the web globals of a task: `Response`, `Headers`, `AbortController`, `AbortSignal`, `URL`, `URLSearchParams`, `TextEncoder`, `TextDecoder`, `atob`, and `btoa`. The declarations are in `AMBIENT_SCRIPT` of `src/check/host.ts`. No other global of Node.js or of a browser is declared, so `fetch`, `process`, `Buffer`, `setTimeout`, and `document` are unknown names.
+
+A task uses the network with the `fetch` of its context. For a use of the global `fetch` in a script or in a TypeScript helper file of its folder, also as `globalThis.fetch`, the problem has the text `GLOBAL_FETCH_PROBLEM` of `src/check/check-program.ts`, with the code of TypeScript.
+
+The test `src/check/task-globals.process.test.ts` reads the declared names from `AMBIENT_SCRIPT`. It runs a task in a task process of `@thrashplay/wishem-construct-manager` and checks that each declared global and member exists. Run it on Node.js 24 and on Node.js 26.
+
 ```typescript
 const checker = createCodeChecker()
 const check = await checker.checkCode('script', 'Color', code, sidecar, definitions, { folder })
@@ -254,7 +262,7 @@ The tool `guide` reads the folder at each call. With no `topic`, it gives the na
 
 ## The first topics
 
-The guide has eight topics:
+The guide has ten topics:
 
 | Topic                   | Content                                                                   |
 | ----------------------- | ------------------------------------------------------------------------- |
@@ -265,6 +273,7 @@ The guide has eight topics:
 | `renderers`             | The React, PixiJS, and Godot renderers and their views.                   |
 | `script-api`            | A script, its handlers, its context, the events, and a fault.             |
 | `sidecars`              | The sidecars and the prop map.                                            |
+| `tasks`                 | The task handler, its context, its run, the network, and the secrets.     |
 | `view-api`              | A React view and its prop `wishem`.                                       |
 | `workbench-and-product` | The two targets, and the tags "game" and "workbench".                     |
 
@@ -307,18 +316,19 @@ A name matches `^[A-Za-z][A-Za-z0-9]*$`. A read tool reads no file of the disk. 
 
 ## The check tools
 
-`checkScript` and `checkView` check code with the code checker. Each has the arguments `target`, `name`, `code`, and the optional `sidecar` (`{ componentType, props? }`). With no `sidecar`, the tool uses the sidecar of the name in the code part of the target. The texts of the code part replace the files of the folder, also for a helper file. A target whose code part is not in the state gives `The <target> keeps no code in the state.` The tool gives `passes`, `problems`, `more`, `warnings`, and, when the sidecar gives types, `props` and `types`. A sidecar with no `props` gets the prop map of the labels. A check writes no file. Each check tool has `readOnlyHint: true`.
+`checkScript` and `checkView` check code with the code checker. Each has the arguments `target`, `name`, `code`, and the optional `sidecar` (`{ componentType, props? }`; `checkScript` also takes `secrets?`). With no `sidecar`, the tool uses the sidecar of the name in the code part of the target. The texts of the code part replace the files of the folder, also for a helper file. A target whose code part is not in the state gives `The <target> keeps no code in the state.` The tool gives `passes`, `problems`, `more`, `warnings`, and, when the sidecar gives types, `props` and `types`. A sidecar with no `props` gets the prop map of the labels. A check writes no file. Each check tool has `readOnlyHint: true`.
 
 ## The write tools
 
-`writeScript` and `writeView` write code to the state. Each has the arguments `target`, `name`, `code`, and the optional `sidecar` (`{ componentType, props? }`). A write checks the code first, with the same check and the same files of the state as `checkScript` and `checkView`. Code that does not pass the check is not written.
+`writeScript` and `writeView` write code to the state. Each has the arguments `target`, `name`, `code`, and the optional `sidecar` (`{ componentType, props? }`; `writeScript` also takes `secrets?`). A write checks the code first, with the same check and the same files of the state as `checkScript` and `checkView`. Code that does not pass the check is not written.
 
 A write is one `set-files` input of the code part of the target, with the wish ID as the source. The option `codeParts` of `startToolServer` names the code part of each target. The default is `{ workbench: 'code', product: 'product-code' }`. The input holds only the files whose text changes: `scripts/<name>.ts` and `scripts/<name>.script.json`, or `views/<name>.tsx` and `views/<name>.view.json`. The tool does not wait for the storage to write the files.
 
 The sidecar of a write always has a prop map:
 
-- With the argument `sidecar`, the tool writes `componentType` and `props`, and keeps each other key of the sidecar of the state. With no `props`, the map is the prop map of the check. A view sidecar has `kind: "react"`.
+- With the argument `sidecar`, the tool writes `componentType` and `props`, and keeps each other key of the sidecar of the state, except `secrets` when the argument has `secrets`. With no `props`, the map is the prop map of the check. A view sidecar has `kind: "react"`.
 - With no argument `sidecar`, the tool uses the sidecar of the state, and adds the prop map of the check when it has none.
+- `secrets` (script only): `sidecar.secrets` of `checkScript` and `writeScript` is a list of secret names. A list gives the key `secrets` after `props`. `[]` removes the key. With no `secrets`, the key of the state stays. The check gives each problem of a name (a bad name, a name two times, 0 or more than 16 names) for the sidecar file, and a refused list writes nothing. `checkView` and `writeView` take no `secrets`.
 - A sidecar that is equal in value to the sidecar of the state keeps its text.
 
 A script sidecar also holds the keys `wish` and `wishCode`, after its other keys:
@@ -436,6 +446,82 @@ The checker gives the types files: `CodeChecker.resolvePackage(files, specifiers
 One call ends after about 240 seconds (`callLimitMs`). When the designer has not answered, or the install still runs, the result is `pending` with `stage` `waiting` or `installing`. It is not an error. A call with the same `name`, `range`, and `side` joins the open request: it sends no second `agent/ask` and no second `packages/add`. The wish session keeps the open request (`ToolContext.session`). `installLimitMs` and `callLimitMs` of `ToolServerOptions` are for tests.
 
 `removePackage` has the arguments `name` and `side`. It sends `packages/remove` with no request, waits for the install, and gives `warnings`: one line for each script of the side that imports the package. When neither `dependencies` nor `devDependencies` of the side names the package, the error is `The <side> has no package <name>.` `removePackage` has `destructiveHint: true`.
+
+## The tool playTest
+
+`playTest` runs the product in a new product construct and changes nothing in the project. It needs the option `playTest` of `startToolServer` (`PlayTestOptions`) and the part of the product store. `PlayTestOptions.launch` is a `PlayTestLauncher`, for example a `ProductConstructLauncher` of `@thrashplay/wishem-construct-manager`. `PlayTestOptions.onLine` gets each output line of a construct with its ID. `limitMs`, `filesLimitMs`, and `stepWaitMs` are for tests.
+
+The construct has the ID `play-test-<n>` (`n` counts from 1 for each tool server), the authored product model, the byte index of the product, no clock, and no task runner. The input port of the steps has the wish ID.
+
+Before the launch, the tool waits until the product scripts folder (`folders.product.scripts`) has the code of the state. Each `scripts/` entry of the code part of the product must have a file with the same text, and the folder must have no other script file (`isCodeFileName` of `core`). The tool checks each 50 ms for at most 5 seconds. With no scripts folder or no code part, it does not wait.
+
+The arguments are `steps` and `read`. A step is one of:
+
+- `{ "set": { component, field, value } }`: one input `store/set-field`.
+- `{ "send": { component, name } }`: one input `update/send` with the custom event `name`.
+- `{ "advance": { ticks } }`: `ticks` inputs `time/advance`, each with the step length of the part `time` (`stepMs`, default 50).
+
+`read` lists component IDs of entities of the product. At most 200 steps, 20 components in `read`, 1 to 1000 ticks in one `advance`, and 10000 ticks in all.
+
+```json
+{ "steps": [{ "advance": { "ticks": 3 } }], "read": ["c_3b9f1d2e-6a4c-4e7b-8d05-2f1a9c6e4b73"] }
+```
+
+The result of that call with the sample product:
+
+```json
+{
+  "construct": "play-test-1",
+  "start": [
+    {
+      "id": "c_3b9f1d2e-6a4c-4e7b-8d05-2f1a9c6e4b73",
+      "entity": "e_99969ed3-f499-4dbb-bf6d-958db4542884",
+      "type": "ct_6af38bd9-a91d-49d9-9370-fa4e6c04769d",
+      "typeLabel": "Counter",
+      "enabled": true,
+      "fields": [{ "id": "fld_ef085a2e-22ef-4409-bac4-9cd5648d0705", "label": "count", "value": 0 }]
+    }
+  ],
+  "steps": [
+    {
+      "step": 1,
+      "kind": "advance",
+      "ok": true,
+      "time": { "ticks": 3, "now": 150 },
+      "values": [
+        {
+          "id": "c_3b9f1d2e-6a4c-4e7b-8d05-2f1a9c6e4b73",
+          "entity": "e_99969ed3-f499-4dbb-bf6d-958db4542884",
+          "type": "ct_6af38bd9-a91d-49d9-9370-fa4e6c04769d",
+          "typeLabel": "Counter",
+          "enabled": true,
+          "fields": [{ "id": "fld_ef085a2e-22ef-4409-bac4-9cd5648d0705", "label": "count", "value": 3 }]
+        }
+      ]
+    }
+  ],
+  "faults": [],
+  "tasks": []
+}
+```
+
+- `start` holds the values after `update/start`. It is empty when the run stops at the start. `steps` holds each step that ended. The step number `0` is the start.
+- `faults` holds each fault (`step`, `script`, `event`, `entity`, `component`, `message`). After a fault, the play-test sends `update/resume` and continues. `update/resume` sends the held events again, for example `start` and `changed`. A handler of such an event that always throws gives equal faults at one step. The run then stops with `faults` at 20, and no later step runs.
+- `tasks` holds each task mark of the run (`step`, `component`, `script`, `event`). No task runs.
+- `stopped` (`step`, `reason`, `text`) is set when the run ends early. The reason `refused` also has `problems`: the hub refused an input. The reason `faults` is 20 faults. The reason `limit` is a run of more than 60 seconds after the launch. The reason `ended` is a construct that ended or that did not apply an input in 5 seconds.
+
+Error results, with no construct:
+
+- `This workbench cannot run a play-test.` with no option `playTest` or no product.
+- `The product has no component of an entity with the ID <id>.`
+- `The steps have <n> ticks. The limit is 10000.`
+- `A play-test runs. Call playTest again after it ends.`
+- `The script files of the product are not written yet. Call playTest again.` after the 5 seconds of the wait.
+- The MCP error for arguments that the schema refuses.
+
+A launch that fails gives an error with the message of the launcher. A close of the wish session ends the call with `The wish session is closed.` Each call closes its construct before it ends. `ToolServer.close()` waits until the construct of a running play-test is closed. `playTest` has `readOnlyHint: true`.
+
+The folder `fixtures/play-test/` holds the product of the tests: the model folder `model/` and the folder `scripts/`. A hero has a `Body` at `x` 0, a `Sword` that targets the `Body` of a creature, and a `Beacon`. The creature has a `Body` at `x` 5. `Body` sets `mood` from `random()` at each tick. `swing` of `Sword` defeats the target at the next tick when the two `x` values differ by 1 or less. `ping` of `Beacon` is a task that gets an image from a service. `Beacon.ts` holds the placeholder URL `http://fake-image.invalid`. A test writes the URL of its fake image service into its copy.
 
 ## The tool reply
 

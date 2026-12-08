@@ -1,0 +1,12 @@
+{
+  "eslint.config.d/10-ignores.js": {
+    "wishem/one-line-comment": {
+      "count": 1
+    }
+  },
+  "scripts/stop-during-export.ts": {
+    "wishem/one-line-comment": {
+      "count": 1
+    }
+  }
+}

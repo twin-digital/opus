@@ -14,7 +14,9 @@ const modules: Record<string, unknown> = {
 
 const README = new URL('../README.md', import.meta.url)
 
-/** Turns each `import { a, b } from 'x'` into a read of the module `x` of the test. */
+/**
+ * Turns each `import { a, b } from 'x'` into a read of the module `x` of the test.
+ */
 const toFunctionBody = (code: string): string =>
   code.replace(
     /^import \{([^}]*)\} from '([^']+)'$/gm,

@@ -1,4 +1,5 @@
 // @vitest-environment node
+import { on, once } from 'node:events'
 import { createServer } from 'node:http'
 import type { Server } from 'node:http'
 import { readFile } from 'node:fs/promises'
@@ -25,13 +26,27 @@ const colorOf = (state: JoinedState) => componentOf(state, COLOR_TYPE, COLOR_FIE
 const countOf = (state: JoinedState) => componentOf(state, COUNTER_TYPE, COUNT_FIELD)
 const ticksOf = (state: JoinedState) => (state[TIME_ID] as TimePart).ticks
 
+/**
+ * Expected: about 1 s for the 2 ticks of a raw client.
+ */
+const RAW_WAIT_MS = 8000
+const RAW_TEST_MS = 20_000
+
+interface RawMessage {
+  t: string
+  protocol?: number
+  input?: { type: string }
+  parts?: Record<string, unknown>
+  patches?: Record<string, unknown>
+}
+
 const until = async (check: () => boolean, ms = 3000) => {
   const deadline = Date.now() + ms
   while (!check()) {
     if (Date.now() > deadline) {
       throw new Error('timeout')
     }
-    await new Promise((resolve) => setTimeout(resolve, 10))
+    await new Promise((resolve) => setImmediate(resolve))
   }
 }
 
@@ -39,11 +54,15 @@ describe('startSampleConstruct', () => {
   const constructs: SampleConstruct[] = []
   const links: RemoteLink[] = []
   const blockers: Server[] = []
+  const sockets: WebSocket[] = []
 
   afterEach(async () => {
     vi.useRealTimers()
     links.splice(0).forEach((link) => {
       link.close()
+    })
+    sockets.splice(0).forEach((socket) => {
+      socket.close()
     })
     await Promise.all(constructs.splice(0).map((construct) => construct.close()))
     await Promise.all(blockers.splice(0).map((blocker) => new Promise((resolve) => blocker.close(resolve))))
@@ -71,6 +90,18 @@ describe('startSampleConstruct', () => {
       events.push(event)
     })
     return { link, events, viewer, keys: link.ports[`keys-${suffix}`] }
+  }
+
+  /**
+   * A WebSocket client with no library. It sends one `hello` of the version.
+   */
+  const rawClient = (url: string, protocol: number) => {
+    const socket = new WebSocket(url)
+    sockets.push(socket)
+    socket.addEventListener('open', () => {
+      socket.send(JSON.stringify({ t: 'hello', protocol, subsystems: [{ id: 'raw', kind: 'input' }] }))
+    })
+    return socket
   }
 
   it('exports the default port and the step', () => {
@@ -186,5 +217,46 @@ describe('startSampleConstruct', () => {
     await construct.close()
 
     expect(await readFile(STATE_FILE, 'utf8')).toBe(before)
+  })
+
+  it(
+    'sends patches of time and store for two ticks to a raw client of version 2',
+    { timeout: RAW_TEST_MS },
+    async () => {
+      const construct = await start()
+      const socket = rawClient(construct.linkUrl, 2)
+      const texts: string[] = []
+
+      for await (const [event] of on(socket, 'message', { signal: AbortSignal.timeout(RAW_WAIT_MS) })) {
+        texts.push(String((event as MessageEvent).data))
+        if (texts.length === 3) {
+          break
+        }
+      }
+
+      const [welcome, ...ticks] = texts.map((text) => JSON.parse(text) as RawMessage)
+      expect(welcome).toMatchObject({ t: 'welcome', protocol: 2 })
+      for (const tick of ticks) {
+        expect(tick).toMatchObject({ t: 'applied', input: { type: 'time/advance' } })
+        expect(tick.parts).toEqual({})
+        expect(Object.keys(tick.patches ?? {})).toEqual(expect.arrayContaining([TIME_ID, 'store']))
+      }
+      expect(texts.slice(1).join('\n')).not.toContain('"definitions"')
+    },
+  )
+
+  it('refuses a raw client of version 1 and closes the connection', { timeout: RAW_TEST_MS }, async () => {
+    const construct = await start()
+    const socket = rawClient(construct.linkUrl, 1)
+    const texts: string[] = []
+    socket.addEventListener('message', ({ data }) => {
+      texts.push(String(data))
+    })
+
+    await once(socket, 'close', { signal: AbortSignal.timeout(RAW_WAIT_MS) })
+
+    expect(texts).toEqual([
+      '{"t":"refused","reason":"version","message":"The hub supports protocol version 2, not 1.","supported":[2]}',
+    ])
   })
 })

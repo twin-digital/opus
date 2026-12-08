@@ -64,7 +64,7 @@ When no entity is selected, the inspector SHALL show the zero state with the tex
 
 ### Requirement: Each field type has its control
 
-A row SHALL show a control for the type of its field. A `string` field SHALL have a text field, and a `number` field one with the number in decimal form. A `boolean` field SHALL have a check box. A `reference` field SHALL have a select of the entities of the model of the panel, with the name and the short ID of each. A `reference-list` field SHALL have the list control. A `component` field SHALL have a select of the components, and an `asset` field one of the assets, that meet its requirement.
+A row SHALL show a control for the type of its field. A `string` field SHALL have the catalog text area (see "A string field keeps its line breaks"). A `number` field SHALL have a text field with the number in decimal form. A `boolean` field SHALL have a check box. A `reference` field SHALL have a select of the entities of the model of the panel, with the name and the short ID of each. A `reference-list` field SHALL have the list control. A `component` field SHALL have a select of the components, and an `asset` field one of the assets, that meet its requirement.
 
 #### Scenario: A reference field
 
@@ -85,6 +85,30 @@ A row SHALL show a control for the type of its field. A `string` field SHALL hav
 
 - **WHEN** the selected entity has an `asset` field, and the model has two assets that meet its requirement
 - **THEN** the row of the field shows a select of the assets that meet the requirement of the field, with two options, and the option of the asset that the field names is selected
+
+### Requirement: A string field keeps its line breaks
+
+A `string` field SHALL have the catalog text area, with one row for each line of the value, from 1 to 12 rows. Shift+Enter in the text area SHALL add a line break. A paste SHALL keep each line break of the pasted text. A commit SHALL keep each line break that the designer did not remove. When the value has a CR LF line break, a commit SHALL write each line break as CR LF. Else a commit SHALL write each line break as LF. A commit of a text that is equal to the value, when each line break is read as LF, SHALL send no input.
+
+#### Scenario: An edit of one character
+
+- **WHEN** a `string` field holds `abc`, a line break, and `def`, and the designer changes `e` to `X` and presses Enter
+- **THEN** the page sends one `set-field` input with `abc`, a line break, and `dXf`
+
+#### Scenario: A new line
+
+- **WHEN** the designer presses Shift+Enter in the text area
+- **THEN** the text area gets a line break, and the page sends no input
+
+#### Scenario: The first line break
+
+- **WHEN** a `string` field holds `abc`, and the designer puts the caret after `abc`, presses Shift+Enter, types `def`, and presses Enter
+- **THEN** the page sends one `set-field` input with `abc`, a line break, and `def`
+
+#### Scenario: A paste of many lines
+
+- **WHEN** a `string` field is empty, and the designer pastes `ab`, a line break, and `cd`, and presses Enter
+- **THEN** the page sends one `set-field` input with `ab`, a line break, and `cd`
 
 ### Requirement: A commit sends one set-field input to the product
 
@@ -491,7 +515,7 @@ When the part `update` of `play` holds a fault of a write through a reference, t
 
 ### Requirement: A bytes field has a text field
 
-A row of a `bytes` field SHALL have the text field of a `string` field. A commit SHALL send the text as a string in one `<store>/set-field` input. The store checks the value.
+A row of a `bytes` field SHALL have a text field of one line. A commit SHALL send the text as a string in one `<store>/set-field` input. The store checks the value.
 
 #### Scenario: A bytes field
 
@@ -544,7 +568,7 @@ The select of an `asset` field SHALL have one option for each asset of the model
 
 ### Requirement: The assets section shows each asset of the model
 
-The product panel SHALL show an assets section below the entity list. The section SHALL show each asset of the model of the panel, in the order of the model, with the labels of its components, its short ID, a thumbnail, and its number of uses. The number of uses SHALL count each `asset` value, `asset-list` item, and `image-list` candidate of that model that names the asset. A disabled asset SHALL have the badge `Disabled`. The section SHALL be read only, other than the import.
+The product panel SHALL show an assets section below the entity list. The section SHALL show the assets of the model of the panel, in the order of the model, with the labels of its components, its short ID, a thumbnail, and its number of uses. The number of uses SHALL count each `asset` value, `asset-list` item, and `image-list` candidate of that model that names the asset. A disabled asset SHALL have the badge `Disabled`. The section SHALL be read only, other than the import.
 
 #### Scenario: One asset with two uses
 
@@ -783,3 +807,64 @@ In the list control of assets, after an accepted `Remove` of an item, the focus 
 
 - **WHEN** the list control of `outputs` holds 20 IDs and shows the last 8, and the designer activates `Remove` of the last item
 - **THEN** the row shows `8 of 19 shown`, and the focus is on the last `Remove` of the shown items
+
+### Requirement: The assets section shows its last assets
+
+When the model of the panel holds more than `LIST_LIMIT` (8) assets, the assets section SHALL show the last 8 assets in the order of the model. A line above the items SHALL show the text `<shown> of <count> shown` and the button `Show all <count>`. With 8 assets or fewer, the section SHALL show each asset and no such line. The header SHALL show the number of all assets of the model.
+
+#### Scenario: Twenty-three assets
+
+- **WHEN** the workbench model holds 23 assets, and the designer selects `Workbench`
+- **THEN** the section shows the assets 16 to 23, the header number `23`, the text `8 of 23 shown`, and the button `Show all 23`
+
+#### Scenario: Eight assets
+
+- **WHEN** the model of the panel holds 8 assets
+- **THEN** the section shows the 8 items, and no count text and no button `Show all`
+
+#### Scenario: Nine assets
+
+- **WHEN** the model of the panel holds 9 assets
+- **THEN** the section shows the assets 2 to 9, the text `8 of 9 shown`, and the button `Show all 9`
+
+#### Scenario: A new asset of a long model
+
+- **WHEN** the section shows the last 8 of 23 assets, and a client of the link sends `store/add-asset` for a new asset
+- **THEN** the section shows the new asset last, the first of the 8 earlier shown assets goes out of view, and the text is `8 of 24 shown`, with no reload
+
+### Requirement: The assets section shows all assets on request
+
+The button `Show all <count>` of the assets section SHALL show each asset of the model, the text `<count> of <count> shown`, and the button `Show the last 8`. The button `Show the last 8` SHALL show the last 8 assets again. The button SHALL change no value and send no input. It SHALL work when the panel has no input port.
+
+#### Scenario: Show all and back
+
+- **WHEN** the section shows the last 8 of 23 assets, and the designer activates `Show all 23`, and then `Show the last 8`
+- **THEN** the section first shows the 23 items and `23 of 23 shown`, then the items 16 to 23 and `8 of 23 shown`, and the hub records no input
+
+### Requirement: The assets section keeps its state while the assets change
+
+The assets section SHALL keep the state "all shown" or "last 8 shown" while the assets of the model change and the model holds more than 8 assets. The section SHALL return to "last 8 shown" when the model holds 8 assets or fewer, and when the designer changes the select `Model`. The counts of the text and the button SHALL follow the model.
+
+#### Scenario: A new asset while all assets show
+
+- **WHEN** the section shows all 23 assets, and a client of the link sends `store/add-asset`
+- **THEN** the section shows the 24 items, `24 of 24 shown`, and `Show the last 8`, with no reload
+
+#### Scenario: A rewind to a short model
+
+- **WHEN** the section shows all 24 assets, and a client of the link sends `hub/rewind` to the sequence number before the first `add-asset` that made the model long, and the earlier model has 3 assets
+- **THEN** the section shows the 3 items, and no count text and no button `Show all`
+
+#### Scenario: A change of the select Model
+
+- **WHEN** the section shows all 23 assets of the workbench model, and the designer selects `Product` and then `Workbench` again
+- **THEN** the section shows the last 8 assets and `Show all 23`
+
+### Requirement: The focus when the button of the assets section goes away
+
+When the button of the long list of the assets section goes away while it has the focus, the focus SHALL go to the first enabled button of the section. When the section has no enabled button, the focus SHALL go to the asset list.
+
+#### Scenario: A rewind while the button has the focus
+
+- **WHEN** the button `Show the last 8 assets` has the focus, the button `Import PNG` is enabled, and a client of the link sends `hub/rewind` to a state with 3 assets
+- **THEN** the section shows the 3 items and no button of a long list, and the focus is on the button `Import PNG`

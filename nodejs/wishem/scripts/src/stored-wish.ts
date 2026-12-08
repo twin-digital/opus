@@ -1,13 +1,19 @@
-/** The author of a stored wish. */
+/**
+ * The author of a stored wish.
+ */
 export type WishAuthor = 'designer' | 'agent'
 
-/** The wish that a script sidecar keeps for its component type. */
+/**
+ * The wish that a script sidecar keeps for its component type.
+ */
 export interface StoredWish {
   readonly text: string
   readonly by: WishAuthor
 }
 
-/** The most characters in the text of a stored wish. */
+/**
+ * The most characters in the text of a stored wish.
+ */
 export const STORED_WISH_LIMIT = 20000
 
 const isObject = (value: unknown): value is Record<string, unknown> =>

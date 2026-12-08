@@ -200,7 +200,9 @@ describe('createUpdate: scripts', () => {
     'time/advance': (props) => ({ count: (props.count as number) + 1 }),
   }
 
-  /** Entities with the counters: one array of `[component, count]` for each entity. */
+  /**
+   * Entities with the counters: one array of `[component, count]` for each entity.
+   */
   const counters = (...entities: [string, [string, number, { enabled?: boolean }?][], { enabled?: boolean }?][]) =>
     ({
       ...model(),
@@ -932,11 +934,15 @@ describe('the exports of the package', () => {
     const api = await import('./index.js')
     expect(Object.keys(api).sort()).toEqual([
       'ReferenceWriteError',
+      'SECRET_MISSING',
       'TASKS_ID',
       'TASKS_INTERRUPT',
       'TASKS_PROGRESS',
+      'TASKS_RESTORE',
       'TASKS_RESULT',
       'TASKS_STOP',
+      'TASK_ENDED',
+      'TASK_STORAGE_ID',
       'TaskCycleError',
       'UPDATE_ID',
       'UPDATE_RELOAD',
@@ -952,6 +958,7 @@ describe('the exports of the package', () => {
       'createUpdateSubsystem',
       'createVersionLibrary',
       'createWritesStore',
+      'propsHash',
       'runTask',
       'scriptWrites',
     ])

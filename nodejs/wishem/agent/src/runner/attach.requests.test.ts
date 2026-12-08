@@ -55,6 +55,7 @@ afterEach(async () => {
  * Resolves after `ms`. Only for a window in which no event must happen.
  */
 const quiet = (ms: number): Promise<void> =>
+  // eslint-disable-next-line wishem/no-fixed-wait -- for quiet windows only, which have no event
   new Promise((resolve) => {
     setTimeout(resolve, ms)
   })
@@ -82,6 +83,7 @@ const start = (
   options: { timeoutMs?: number; approvalLimitMs?: number },
   after?: After,
   gateAsk?: Promise<void>,
+  closeSession: () => Promise<void> = () => Promise.resolve(),
 ): Held => {
   const hub = createHub({ subsystems: [createStore(), createWishList()] })
   hub.start()
@@ -127,7 +129,7 @@ const start = (
       token: 'token',
       answer: () => undefined,
       storeWish: () => Promise.resolve({ ok: false, text: 'No store.' }),
-      close: () => Promise.resolve(),
+      close: closeSession,
     }),
     close: () => Promise.resolve(),
   } as unknown as ToolServer
@@ -298,6 +300,36 @@ describe('the limit of a package request', () => {
       })
       const { wish } = await h.wishWithRequest()
       end.resolve()
+      expect(await ended(h, wish)).toBe('done')
+      await quiet(1_000)
+      expect(h.attempts).toEqual([])
+    },
+    TEST_TIMEOUT,
+  )
+
+  it(
+    'tries no expired for an ask that arrives while the wish ends',
+    async () => {
+      const closing = deferred()
+      const release = deferred()
+      const h = start(
+        { approvalLimitMs: 300 },
+        async (wish) => {
+          await allowed(h, wish)
+          return { ok: true, reply: 'Done.' }
+        },
+        undefined,
+        () => {
+          closing.resolve()
+          return release.promise
+        },
+      )
+      const { wish, seq } = await h.wishWithRequest()
+      expect((await h.page.submit(agentInputs.approve({ wish, seq, answer: 'allow' }))).ok).toBe(true)
+      await within(closing.promise, WAIT)
+      const port = h.hub.attach({ id: wish, kind: 'input' })
+      expect((await port.submit(agentInputs.ask({ wish, ...ASK, name: 'png' }))).ok).toBe(true)
+      release.resolve()
       expect(await ended(h, wish)).toBe('done')
       await quiet(1_000)
       expect(h.attempts).toEqual([])

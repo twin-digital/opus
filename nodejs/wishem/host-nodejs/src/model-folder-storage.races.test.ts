@@ -5,7 +5,7 @@ import { createStore, storeInputs, validateModel } from '@thrashplay/wishem-core
 import type { Model } from '@thrashplay/wishem-core'
 import { createHub, hubInputs } from '@thrashplay/wishem-hub'
 import type { Hub, Port } from '@thrashplay/wishem-hub'
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { attachModelFolderStorage } from './model-folder-storage.js'
 import type { ModelFolderStorage, ModelFolderStorageOptions } from './model-folder-storage.js'
 import { readModelFolder } from './read-model-folder.js'
@@ -23,13 +23,14 @@ const textOf = (title: string) => `${JSON.stringify(stateOf(title), null, 2)}\n`
 const STAMP = /^\d{4}-\d\d-\d\dT\d\d-\d\d-\d\d-\d{3}Z-[0-9a-f]{4}$/
 
 const eventually = async (check: () => boolean, ms = 3000) => {
-  const deadline = Date.now() + ms
-  while (!check()) {
-    if (Date.now() > deadline) {
-      throw new Error('timeout')
-    }
-    await new Promise((resolve) => setTimeout(resolve, 10))
-  }
+  await vi.waitFor(
+    () => {
+      if (!check()) {
+        throw new Error('timeout')
+      }
+    },
+    { timeout: ms, interval: 10 },
+  )
 }
 
 describe('the writes of the model folder storage with real files', () => {

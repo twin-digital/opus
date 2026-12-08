@@ -1,6 +1,7 @@
 import AxeBuilder from '@axe-core/playwright'
 import { expect as baseExpect, test, type Locator, type Page } from '@playwright/test'
 import { readFileSync, writeFileSync } from 'node:fs'
+import { e2eUrl } from './e2e-urls.js'
 
 // Steps 2 to 8 of "The test guide" of the change 950 (secrets), with the server `--secrets` (its own secret store),
 // the axe check, and a check of both panels and of the type panel with a missing key at 320 by 720 pixels. The hand edits write the file of the store from the
@@ -20,7 +21,7 @@ test.use({ actionTimeout: STATE_MS, navigationTimeout: LOAD_MS })
 const expect = baseExpect.configure({ timeout: STATE_MS })
 const now = baseExpect.configure({ timeout: NOW_MS })
 
-const BASE = 'http://127.0.0.1:4206'
+const BASE = e2eUrl('secrets')
 const SHORT_VALUE = 'A secret value has 8 to 4096 characters and no line break or control character.'
 const FIRST = 'fake-key-5f2c'
 const SECOND = 'fake-key-7a91'
@@ -42,7 +43,9 @@ const typePanel = (page: Page): Locator => page.getByRole('region', { name: 'Com
 const secretsRow = (page: Page): Locator => typePanel(page).locator('dt', { hasText: 'Secrets' }).locator('..')
 const typeHeader = (page: Page): Locator => typePanel(page).getByRole('heading', { name: 'Generator' }).locator('..')
 
-/** Each text, each attribute, and each field value of the page, as one text. */
+/**
+ * Each text, each attribute, and each field value of the page, as one text.
+ */
 const dump = (page: Page): Promise<string> =>
   page.evaluate(() => {
     const parts = [document.body.innerText, document.documentElement.outerHTML]
@@ -62,7 +65,9 @@ const openTypePanel = async (page: Page) => {
   await page.locator('[data-type-button]').first().click()
 }
 
-/** Opens the page and waits for the panel Settings, which draws after the link to the hub is up. */
+/**
+ * Opens the page and waits for the panel Settings, which draws after the link to the hub is up.
+ */
 const openPage = async (page: Page) => {
   await page.goto('/', { timeout: LOAD_MS })
   await expect(settings(page).getByRole('heading', { name: 'Settings', level: 2 })).toBeVisible({ timeout: READY_MS })

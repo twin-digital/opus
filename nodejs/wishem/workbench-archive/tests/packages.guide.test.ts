@@ -22,7 +22,6 @@ import type { Proc } from './support.ts'
 
 // Expected: `wishem new` 2 s, the install 1 s, the start 3 s, the hold line 2 s, the exit after SIGTERM 3 s, a tick 1 s, a check 10 s.
 // Each limit is at least 3 times its expected time.
-const WRITE_MS = 60_000
 const INSTALL_MS = 120_000
 const NEW_MS = 15_000
 const START_MS = 30_000
@@ -85,7 +84,9 @@ const groupGone = (pid: number) => () => {
 
 const lineWith = (proc: Proc, prefix: string) => () => proc.lines.find((line) => line.startsWith(prefix))
 
-/** Waits for a line and gives the output until then when the wait fails. */
+/**
+ * Waits for a line and gives the output until then when the wait fails.
+ */
 const waitForLine = async (proc: Proc, prefix: string, ms: number) =>
   waitFor(`the line ${prefix}`, lineWith(proc, prefix), ms).catch((error: unknown) => {
     throw new Error(`${String(error)}\n${proc.lines.join('\n')}`, { cause: error })
@@ -102,7 +103,7 @@ const stop = async (proc: Proc) => {
 const readJson = async (path: string) => JSON.parse(await readFile(path, 'utf8')) as Record<string, unknown>
 
 await test('the packages of a project, with the installed workbench', async (t) => {
-  const { root, wishem, work } = await installWorkbench(t, WRITE_MS, INSTALL_MS)
+  const { root, wishem, work } = await installWorkbench(t, INSTALL_MS)
   const env = launcherEnv()
   const project = join(work, 'my-game')
   const product = join(project, 'product')

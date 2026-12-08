@@ -28,7 +28,9 @@ const run = (script: string, args: string[]) => {
   return { status: result.status, output: `${result.stdout}${result.stderr}` }
 }
 
-/** Returns the text of the card of a package in a package view: the lines below its name, joined with a space. */
+/**
+ * Returns the text of the card of a package in a package view: the lines below its name, joined with a space.
+ */
 const cardText = (svg: string, name: string) => {
   const texts = [...svg.matchAll(/<text x="([\d.]+)" y="([\d.]+)"[^>]*font-weight="(\d+)"[^>]*>([^<]*)<\/text>/g)].map(
     (match) => ({ x: Number(match[1]), y: Number(match[2]), weight: match[3], text: match[4] }),
@@ -43,7 +45,9 @@ const cardText = (svg: string, name: string) => {
     .join(' ')
 }
 
-/** A copy of the manifests and of the architecture folder. `withSvg: false` leaves out the SVG files. */
+/**
+ * A copy of the manifests and of the architecture folder. `withSvg: false` leaves out the SVG files.
+ */
 const makeFixture = ({ withSvg = true } = {}) => {
   const root = mkdtempSync(join(tmpdir(), 'wishem-docs-check-'))
   tmpFolders.push(root)
@@ -83,7 +87,9 @@ const makeFixture = ({ withSvg = true } = {}) => {
 const dependency = (name: string) => `@thrashplay/wishem-${name}`
 const VERSION_PACKAGE = '@thrashplay/wishem'
 
-/** A copy of `render.mjs` with a patched text, in a folder tree that holds the tokens of the checkout. */
+/**
+ * A copy of `render.mjs` with a patched text, in a folder tree that holds the tokens of the checkout.
+ */
 const patchedScript = (root: string, from: string, to: string) => {
   const source = readFileSync(renderScript, 'utf8')
   expect(source).toContain(from)
@@ -207,6 +213,12 @@ describe('the container diagram', () => {
     expect(svg).toContain('Edits')
   })
 
+  it('shows that the Wishem command process and the product process read the secrets of a task', () => {
+    expect(svg.match(/>Reads the secrets<\/text>/g)).toHaveLength(2)
+    expect(svg).toContain('The Wishem command process reads the secrets of a task from the secret store.')
+    expect(svg).toContain('The product process reads the secrets of a task from the secret store.')
+  })
+
   it('has an entity diagram of the secret store', () => {
     const entities = readFileSync(join(architectureFolder, 'entities-secret-store-light.svg'), 'utf8')
     expect(entities).toContain('>Secret</text>')
@@ -295,6 +307,12 @@ describe('the component diagram of the workbench process', () => {
     expect(svg).toContain('>product task [file system]</text>')
     expect(svg.match(/>tasks \[child<\/text>/g)).toHaveLength(2)
   })
+
+  it('shows that the script host and the launcher read the secrets of a task', () => {
+    const svg = readFileSync(join(architectureFolder, 'components-workbench-process-light.svg'), 'utf8')
+    expect(svg.match(/>Reads the secrets<\/text>/g)).toHaveLength(2)
+    expect(svg).toContain('The script host and the launcher read the secrets of a task from the secret store.')
+  })
 })
 
 const arrowPairs = (svg: string) =>
@@ -355,6 +373,34 @@ describe('the arrows of the package dependency view, with the real document', ()
 
     it(`has no line Uses (${theme})`, () => {
       expect(svg).not.toContain('Uses:')
+    })
+  }
+})
+
+describe('the cards of the package dependency view, with the real document', () => {
+  const rects = (svg: string, radius: number, attribute = '') =>
+    [...svg.matchAll(/<rect x="([\d.]+)" y="([\d.]+)" width="([\d.]+)" height="([\d.]+)" rx="(\d+)"([^>]*)/g)]
+      .filter((match) => Number(match[5]) === radius && match[6].includes(attribute))
+      .map((match) => {
+        const [x, y, w, h] = match.slice(1, 5).map(Number)
+        return { x, y, right: x + w, bottom: y + h }
+      })
+
+  for (const theme of ['light', 'dark']) {
+    it(`holds each card in a band and on the page (${theme})`, () => {
+      const svg = readFileSync(join(architectureFolder, `packages-${theme}.svg`), 'utf8')
+      const width = Number(/<svg [^>]*width="(\d+)"/.exec(svg)?.[1])
+      const bands = rects(svg, 14)
+      const cards = rects(svg, 12, 'url(#shadow)')
+      expect(cards.length).toBeGreaterThan(0)
+      const outside = cards.filter(
+        (card) =>
+          card.right > width ||
+          !bands.some(
+            (band) => card.x >= band.x && card.right <= band.right && card.y >= band.y && card.bottom <= band.bottom,
+          ),
+      )
+      expect(outside).toEqual([])
     })
   }
 })
@@ -549,6 +595,14 @@ describe('render.mjs, the checks of the routes', () => {
       'const trackIndex = (',
       'const trackIndex = () => ({ index: 0, insert: false })\nconst unusedTrackIndex = (',
       /The arrows \S+ -> \S+ and \S+ -> \S+ share a line/,
+    )
+  })
+
+  it('fails when a card is outside its band', () => {
+    expectRouteFailure(
+      'w: GRID.left + GRID.columns * (GRID.cardW + GRID.gutter)',
+      'w: GRID.left + (GRID.columns - 1) * (GRID.cardW + GRID.gutter)',
+      /The card \S+ is outside the band of the layer "[^"]+"/,
     )
   })
 

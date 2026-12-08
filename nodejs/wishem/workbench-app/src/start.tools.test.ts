@@ -29,7 +29,9 @@ const within = <T>(promise: Promise<T>, ms: number, what: () => string) =>
     })
   })
 
-/** A start, a connect, a call, or a close: it has its own limit below the timeout of the test. */
+/**
+ * A start, a connect, a call, or a close: it has its own limit below the timeout of the test.
+ */
 const step = <T>(promise: Promise<T>, what: string, ms = STEP_LIMIT_MS) => within(promise, ms, () => what)
 
 const refuses = (port: number) =>
@@ -63,7 +65,9 @@ interface Run {
   child: ChildProcess
   output: () => string
   exit: Promise<number | null>
-  /** Resolves when the output has the text. */
+  /**
+   * Resolves when the output has the text.
+   */
   line: (text: string | RegExp) => Promise<void>
 }
 

@@ -1,0 +1,43 @@
+{
+  "id": "ct_3d6f8b14-2a9c-4e07-b5d3-7f1a0c4e8b26",
+  "label": "Trim",
+  "fields": [
+    {
+      "id": "fld_14d8c2f7-5b90-4a63-9e1d-a6f0b3c72e58",
+      "label": "image",
+      "type": "bytes",
+      "accept": ["image/png"]
+    },
+    {
+      "id": "fld_a3e07b4c-d219-4f85-8b6a-9c4d1e50f73b",
+      "label": "round",
+      "type": "number"
+    },
+    {
+      "id": "fld_7f5b19e3-2c68-4d04-a597-3e8a0b6d4c21",
+      "label": "size",
+      "type": "number"
+    },
+    {
+      "id": "fld_d062a8f5-7e4b-4c19-b32e-1a9f5d7c8e04",
+      "label": "seen",
+      "type": "number"
+    },
+    {
+      "id": "fld_48c9e1a0-b3f7-4256-8f0c-6d2e7a4b9c83",
+      "label": "next",
+      "type": "component",
+      "requires": [
+        {
+          "name": "image",
+          "type": "bytes",
+          "accept": "image/png"
+        },
+        {
+          "name": "round",
+          "type": "number"
+        }
+      ]
+    }
+  ]
+}

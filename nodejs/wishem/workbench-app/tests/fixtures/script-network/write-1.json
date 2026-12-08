@@ -1,0 +1,76 @@
+[
+  {
+    "tool": "addComponentType",
+    "arguments": {
+      "target": "workbench",
+      "label": "Fetcher",
+      "fields": [
+        {
+          "label": "service",
+          "type": "string"
+        },
+        {
+          "label": "image",
+          "type": "bytes",
+          "accept": ["image/png"]
+        }
+      ]
+    }
+  },
+  {
+    "tool": "checkScript",
+    "arguments": {
+      "target": "workbench",
+      "name": "Fetcher",
+      "code": "import type { Handlers } from './Fetcher.script.gen.js'\n\nconst generate = (): undefined => { fetch('<SERVICE>') }\n\nexport default { generate } satisfies Handlers<'generate'>\n",
+      "sidecar": {
+        "componentType": "$1.componentType"
+      }
+    }
+  },
+  {
+    "tool": "checkScript",
+    "arguments": {
+      "target": "workbench",
+      "name": "Fetcher",
+      "code": "import type { Handlers } from './Fetcher.script.gen.js'\n\nconst response = await fetch('<SERVICE>')\n\nexport default { start: () => (response.ok ? undefined : undefined) } satisfies Handlers\n",
+      "sidecar": {
+        "componentType": "$1.componentType"
+      }
+    }
+  },
+  {
+    "tool": "checkScript",
+    "arguments": {
+      "target": "workbench",
+      "name": "Fetcher",
+      "code": "import { task } from '@thrashplay/wishem-scripts'\nimport type { Handlers } from './Fetcher.script.gen.js'\n\nexport default {\n  start: task(async () => {\n    await globalThis.fetch('<SERVICE>')\n    return undefined\n  }),\n} satisfies Handlers\n",
+      "sidecar": {
+        "componentType": "$1.componentType"
+      }
+    }
+  },
+  {
+    "tool": "checkScript",
+    "arguments": {
+      "target": "workbench",
+      "name": "Fetcher",
+      "code": "import { task } from '@thrashplay/wishem-scripts'\nimport type { TaskFetch } from '@thrashplay/wishem-scripts'\nimport type { Handlers } from './Fetcher.script.gen.js'\n\nconst ask = async (fetch: TaskFetch, service: string): Promise<Uint8Array> => {\n  const response = await fetch(service, { method: 'POST', body: '{}' })\n  if (!response.ok) {\n    throw new Error(`The service answered ${String(response.status)}.`)\n  }\n  return new Uint8Array(await response.arrayBuffer())\n}\n\nexport default {\n  start: task(async ({ service }, { fetch, bytes }) => ({\n    image: await bytes.put(await ask(fetch, service ?? '<SERVICE>'), 'image/png'),\n  })),\n} satisfies Handlers\n",
+      "sidecar": {
+        "componentType": "$1.componentType"
+      }
+    }
+  },
+  {
+    "tool": "writeScript",
+    "arguments": {
+      "target": "workbench",
+      "name": "Fetcher",
+      "code": "import { task } from '@thrashplay/wishem-scripts'\nimport type { TaskFetch } from '@thrashplay/wishem-scripts'\nimport type { Handlers } from './Fetcher.script.gen.js'\n\nconst ask = async (fetch: TaskFetch, service: string): Promise<Uint8Array> => {\n  const response = await fetch(service, { method: 'POST', body: '{}' })\n  if (!response.ok) {\n    throw new Error(`The service answered ${String(response.status)}.`)\n  }\n  return new Uint8Array(await response.arrayBuffer())\n}\n\nexport default {\n  start: task(async ({ service }, { fetch, bytes }) => ({\n    image: await bytes.put(await ask(fetch, service ?? '<SERVICE>'), 'image/png'),\n  })),\n} satisfies Handlers\n",
+      "sidecar": {
+        "componentType": "$1.componentType"
+      },
+      "wish": "The component asks the service for an image."
+    }
+  }
+]

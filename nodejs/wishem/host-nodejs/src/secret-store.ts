@@ -62,20 +62,30 @@ export const secretValueProblem = (value: unknown): string | undefined =>
   : VALUE_RULE
 
 export interface SecretStoreOptions {
-  /** The absolute path of the file. */
+  /**
+   * The absolute path of the file.
+   */
   file: string
-  /** For tests: a change waits for it after it wrote the temporary file and before it renames it. */
+  /**
+   * For tests: a change waits for it after it wrote the temporary file and before it renames it.
+   */
   beforeRename?: () => Promise<void>
 }
 
 export interface SecretStore {
   readonly file: string
-  /** The names in sorted order. */
+  /**
+   * The names in sorted order.
+   */
   names(): Promise<readonly string[]>
-  /** The values of the names that the store holds. It is the only operation that gives values. */
+  /**
+   * The values of the names that the store holds. It is the only operation that gives values.
+   */
   get(names: readonly string[]): Promise<Readonly<Record<string, string>>>
   set(name: string, value: string): Promise<void>
-  /** Gives `false`, and writes no file, when the store holds no secret of the name. */
+  /**
+   * Gives `false`, and writes no file, when the store holds no secret of the name.
+   */
   remove(name: string): Promise<boolean>
 }
 
@@ -204,5 +214,22 @@ export const createSecretStore = (options: SecretStoreOptions): SecretStore => {
         await write(secrets)
         return true
       }),
+  }
+}
+
+/**
+ * Gives a reader of the values in the secret store of the user. The first call finds the file with
+ * `secretStoreFile(env)` and keeps that store. Each call reads the file. A `SecretStoreError` rejects the call.
+ *
+ * ```ts
+ * const readSecrets = userSecretReader()
+ * await readSecrets(['fake-image'])
+ * ```
+ */
+export const userSecretReader = (env: NodeJS.ProcessEnv = process.env): SecretStore['get'] => {
+  let store: SecretStore | undefined
+  return async (names) => {
+    store ??= createSecretStore({ file: secretStoreFile(env) })
+    return store.get(names)
   }
 }

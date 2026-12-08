@@ -29,7 +29,7 @@ The default export has one handler for each event that the script uses. A handle
 - `props`: one key for each name of the prop map. The value is the value of the field, or `undefined` when the field has no value. A `reference` field gives the ID of an entity. A `reference-list` field gives a list of IDs. An `asset` field gives the ID, and an `asset-list` field gives a list of IDs. An `image-list` field gives a list of items `{ image, candidate?, notes }`.
 - `context`: the event, the component, `random`, `ref`, and the lookups. See "The context".
 
-A handler returns an object with the props that it changes, or `undefined`. The key `through` writes into a target (see "A write through a reference"). Another key that the prop map does not have is an error. A value of `undefined` clears the field. A handler is synchronous. A handler that returns a promise (also an `async` function) is a fault with the message "The handler gives a promise." Do not start asynchronous work in a handler: an error of that work gives no fault and no input. The process prints one line, `the script <name> has an asynchronous error: <message>`, one time for each load of the script, and it continues. The message has one line and at most 500 characters, and `...` follows a cut message. These cases can still end the process: code that removes the listeners of the process, calls `process.exit`, or replaces `console.error` or `process.send`, a callback of a `FinalizationRegistry`, a rejection of `WebAssembly.compile` or `WebAssembly.instantiate`, a listener on `process` that the process calls with no scope, a list value of a result that has code (a Proxy, a getter, a `toJSON`, or an iterator), and an error of a Wishem class that a script imports.
+A handler returns an object with the props that it changes, or `undefined`. The key `through` writes into a target (see "A write through a reference"). Another key that the prop map does not have is an error. A value of `undefined` clears the field. A handler is synchronous. A task is the exception: `task()` marks an asynchronous handler that a task runner runs outside the hub. See the topic `tasks`. A handler that returns a promise (also an `async` function) is a fault with the message "The handler gives a promise." Do not start asynchronous work in a handler that is not a task. A script has no global `fetch`. The check refuses it with the problem `fetch is not a global of a script. A task uses the network with the fetch of its context: task(async (props, { fetch }) => ...).` A helper gets the `fetch` of the task as an argument of the type `TaskFetch`. See the topic `tasks`. An error of asynchronous work in a handler that is not a task gives no fault and no input. The process prints one line, `the script <name> has an asynchronous error: <message>`, one time for each load of the script, and it continues. The message has one line and at most 500 characters, and `...` follows a cut message. These cases can still end the process: code that removes the listeners of the process, calls `process.exit`, or replaces `console.error` or `process.send`, a callback of a `FinalizationRegistry`, a rejection of `WebAssembly.compile` or `WebAssembly.instantiate`, a listener on `process` that the process calls with no scope, a list value of a result that has code (a Proxy, a getter, a `toJSON`, or an iterator), and an error of a Wishem class that a script imports.
 
 This script adds 1 to `count` at each tick:
 
@@ -62,10 +62,11 @@ Correct each problem of a check, and call `checkScript` again. Tell the designer
 ## The rules of a script
 
 - A handler is a pure function. Use only the props, the context, and constants.
-- Use `random()` of the context. Never use `Math.random` or `Date.now`. A replay and a rewind must give the same result.
+- Use `random()` of the context. Never use `Math.random` or `Date.now` in a handler. A replay and a rewind must give the same result. A task is the exception: see the topic `tasks`.
 - Keep no state at module level. Keep state in a field of the component.
 - A code file uses only TypeScript syntax that Node.js can strip. It imports types with `import type`.
-- A script imports only files of its folder, types of `@thrashplay/wishem-scripts`, and the packages of the `package.json` of its side (`product/` or `workbench/`). A package of `devDependencies` gives types only. To add a package, see the topic `packages`. A script imports no other package and no Node.js module. A value import of a file of the folder names the file that Node.js loads: the `.ts` path, for example `./colors.ts`. A `.json` file needs `with { type: 'json' }`. A path out of the folder, a reference directive, and `// @ts-nocheck` are problems.
+- A script uses only the JavaScript APIs that Node.js 24 has. For example, it cannot use `Temporal`, `Uint8Array.fromBase64`, `Uint8Array.prototype.toBase64`, or `Map.prototype.getOrInsert`.
+- A script imports only files of its folder, types of `@thrashplay/wishem-scripts`, the value `task` of `@thrashplay/wishem-scripts`, and the packages of the `package.json` of its side (`product/` or `workbench/`). A package of `devDependencies` gives types only. To add a package, see the topic `packages`. A script imports no other package and no Node.js module. A value import of a file of the folder names the file that Node.js loads: the `.ts` path, for example `./colors.ts`. A `.json` file needs `with { type: 'json' }`. A path out of the folder, a reference directive, and `// @ts-nocheck` are problems.
 - The generated types come from `./<Name>.script.gen.js` with `import type`. The check makes this file in memory, so it passes even when the file is not on the disk yet.
 - A script can read the files of its scripts folder, of the Wishem packages that it imports, and of the packages of its side. A script cannot write a file, start a process or a worker, or read the environment. Each of these attempts is a fault with the text `ERR_ACCESS_DENIED`.
 
@@ -86,7 +87,29 @@ A component is live when the component and its entity are enabled. A handler run
 
 The handlers run after the change, for each entity in the order of the entities, and for one entity for each component in its order. A handler gets the props after the writes of the handlers before it.
 
-A key of the default export that is not the name of an event is kept, and the product never calls it.
+A key of the default export must be the name of an event or a custom name. The check refuses each other key.
+
+## The values of a custom event
+
+A view sends a custom event with `wishem.send(name, values)` (see the topic `view-api`). The handler of that name reads `context.event.values`. The object is always there, and it is empty for an event with no values. A value is a number, a text, a boolean, or `undefined`, so check its type before you use it.
+
+This handler writes the direction of the event `move`:
+
+```ts
+import type { Script } from '@thrashplay/wishem-scripts'
+
+interface Props {
+  readonly moveX: number | undefined
+  readonly moveY: number | undefined
+}
+
+export default {
+  move: (_props, context) => {
+    const { x, y } = context.event.values
+    return typeof x === 'number' && typeof y === 'number' ? { moveX: x, moveY: y } : undefined
+  },
+} satisfies Script<Props, 'move'>
+```
 
 ## The context
 

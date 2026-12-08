@@ -1,13 +1,15 @@
 import * as fs from 'node:fs'
 import { isBuiltin } from 'node:module'
-import { dirname, join, relative, sep } from 'node:path'
+import { basename, dirname, join, relative, sep } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { packageNameOf, type ScriptPackages } from '@thrashplay/wishem-scripts/node'
 import ts from 'typescript'
 import type { CodeKind } from './problems.js'
 import { isAbsoluteSpecifier, isRelativeSpecifier, resolveRelative, type Answer } from './resolve.js'
 
-/** The file system that the check reads for the lib folder and the packages. */
+/**
+ * The file system that the check reads for the lib folder and the packages.
+ */
 export interface HostFs {
   readFile(path: string): string | undefined
   fileExists(path: string): boolean
@@ -57,15 +59,49 @@ export const nodeFs: HostFs = {
   },
 }
 
-/** The permitted packages of each kind. */
+/**
+ * The permitted packages of each kind.
+ */
 export const PERMITTED_PACKAGES: Record<CodeKind, readonly string[]> = {
   script: ['@thrashplay/wishem-scripts'],
   view: ['react', 'react/jsx-runtime', 'react-dom', '@thrashplay/wishem-renderer-react'],
 }
 
+/**
+ * The libs of the APIs that Node.js 24 and 26 have. A script runs on both.
+ */
+const SCRIPT_LIBS = ['es2025', 'esnext.array', 'esnext.disposable', 'esnext.error', 'esnext.sharedmemory'].map(
+  (name) => `lib.${name}.d.ts`,
+)
+
+const VIEW_LIBS = ['lib.esnext.d.ts', 'lib.dom.d.ts', 'lib.dom.iterable.d.ts']
+
+const LIB_FILE = /^lib(?:\..+)?\.d\.ts$/
+
+const loadedLibs = new Map<string, ReadonlySet<string>>()
+
+/**
+ * The names of the lib files that `SCRIPT_LIBS` loads, with each lib that they reference.
+ */
+const scriptLibsIn = (libFolder: string): ReadonlySet<string> => {
+  const known = loadedLibs.get(libFolder)
+  if (known) {
+    return known
+  }
+  const found = new Set(SCRIPT_LIBS)
+  // The loop also visits the names that it adds.
+  for (const name of found) {
+    for (const reference of ts.preProcessFile(nodeFs.readFile(join(libFolder, name)) ?? '').libReferenceDirectives) {
+      found.add(`lib.${reference.fileName}.d.ts`)
+    }
+  }
+  loadedLibs.set(libFolder, found)
+  return found
+}
+
 export const compilerOptions = (kind: CodeKind): ts.CompilerOptions => ({
   target: ts.ScriptTarget.ESNext,
-  lib: ['lib.esnext.d.ts', ...(kind === 'view' ? ['lib.dom.d.ts', 'lib.dom.iterable.d.ts'] : [])],
+  lib: kind === 'script' ? SCRIPT_LIBS : VIEW_LIBS,
   module: ts.ModuleKind.Preserve,
   moduleResolution: ts.ModuleResolutionKind.Bundler,
   strict: true,
@@ -131,14 +167,22 @@ export interface HostInput {
   kind: CodeKind
   root: string
   folder: string
-  /** The files in memory, by absolute path: the code, the generated file, the probe, the ambient files. */
+  /**
+   * The files in memory, by absolute path: the code, the generated file, the probe, the ambient files.
+   */
   memory: ReadonlyMap<string, string>
-  /** The answers of the parent, by the path below `root` with `/`. */
+  /**
+   * The answers of the parent, by the path below `root` with `/`.
+   */
   answers: ReadonlyMap<string, string | true | null>
   session: HostSession
-  /** The packages of the side of a script in a project. */
+  /**
+   * The packages of the side of a script in a project.
+   */
   packages?: ScriptPackages
-  /** Package name → real package folder that a view imports. */
+  /**
+   * Package name → real package folder that a view imports.
+   */
   viewPackages?: Readonly<Record<string, string>>
 }
 
@@ -161,7 +205,9 @@ const extensionOf = (path: string): ts.Extension =>
 
 const NO_CHECK = /^\/\/\/?\s*@ts-nocheck\s*$/
 
-/** The range of the `@ts-nocheck` line comment in the header of a text, matched as TypeScript matches it. */
+/**
+ * The range of the `@ts-nocheck` line comment in the header of a text, matched as TypeScript matches it.
+ */
 export const findNoCheck = (text: string): { pos: number; end: number } | undefined =>
   (ts.getLeadingCommentRanges(text, 0) ?? []).find((range) => NO_CHECK.test(text.slice(range.pos, range.end)))
 
@@ -201,7 +247,9 @@ export interface CheckHost extends ts.CompilerHost {
   readonly resolveOne: (name: string, containingFile: string) => ts.ResolvedModuleFull | undefined
 }
 
-/** The host of one check: the files in memory, the answers, the lib folder, and the folders of reached packages. */
+/**
+ * The host of one check: the files in memory, the answers, the lib folder, and the folders of reached packages.
+ */
 export const createCheckHost = (input: HostInput): CheckHost => {
   const { kind, root, folder, memory, answers, session, packages, viewPackages } = input
   const options = compilerOptions(kind)
@@ -241,10 +289,20 @@ export const createCheckHost = (input: HostInput): CheckHost => {
   }
   const isAllowed = (path: string): boolean =>
     isUnder(path, libFolder) || [...session.packageFolders].some((packageFolder) => isUnder(path, packageFolder))
+  const scriptLibs = kind === 'script' ? scriptLibsIn(libFolder) : undefined
+  const isRefusedLib = (path: string): boolean =>
+    scriptLibs !== undefined &&
+    dirname(path) === libFolder &&
+    LIB_FILE.test(basename(path)) &&
+    !scriptLibs.has(basename(path))
   const textOf = (path: string): string | undefined => {
     const inMemory = memory.get(path)
     if (inMemory !== undefined) {
       return inMemory
+    }
+    // A package can reference any lib. A script gets an empty file for a lib outside `SCRIPT_LIBS`.
+    if (isRefusedLib(path)) {
+      return ''
     }
     const answer = answerOf(path)
     if (answer !== undefined) {
@@ -277,7 +335,9 @@ export const createCheckHost = (input: HostInput): CheckHost => {
   const packageOf = (path: string): string | undefined =>
     [...session.packageFolders].find((packageFolder) => isUnder(path, packageFolder))
 
-  /** The real folders of the own package `name`: its folder and its `@types` folder in `<side>/node_modules`. */
+  /**
+   * The real folders of the own package `name`: its folder and its `@types` folder in `<side>/node_modules`.
+   */
   const ownFolders = (name: string): string[] => {
     if (packages === undefined) {
       return []
@@ -308,11 +368,15 @@ export const createCheckHost = (input: HostInput): CheckHost => {
     return resolved
   }
 
-  /** The path of a resolution before TypeScript follows a link (`originalPath` is not in the public types). */
+  /**
+   * The path of a resolution before TypeScript follows a link (`originalPath` is not in the public types).
+   */
   const linkedPath = (resolved: ts.ResolvedModuleFull): string =>
     (resolved as { originalPath?: string }).originalPath ?? resolved.resolvedFileName
 
-  /** A package in the virtual store imports only packages that its own slot links, below the project. */
+  /**
+   * A package in the virtual store imports only packages that its own slot links, below the project.
+   */
   const withinSlot = (containingFile: string, resolved: ts.ResolvedModuleFull): boolean => {
     if (packages === undefined) {
       return true
@@ -457,12 +521,110 @@ export const createCheckHost = (input: HostInput): CheckHost => {
 
 const isCodeLike = (path: string): boolean => /\.(?:ts|tsx|mts|js|mjs|jsx)$/.test(path)
 
-/** The ambient file of a script: `console` and no other global. */
-export const AMBIENT_SCRIPT = `declare const console: {
+/**
+ * The `Intl.Locale` methods of Node.js 24. `lib.esnext.intl.d.ts` also loads `Temporal`.
+ */
+const INTL_LOCALE = `declare namespace Intl {
+  interface Locale {
+    getCalendars(): string[]
+    getCollations(): string[]
+    getHourCycles(): string[]
+    getNumberingSystems(): string[]
+    getTextInfo(): TextInfo
+    getTimeZones(): string[] | undefined
+    getWeekInfo(): WeekInfo
+  }
+  interface TextInfo {
+    direction?: 'ltr' | 'rtl'
+  }
+  interface WeekInfo {
+    firstDay: number
+    weekend: number[]
+  }
+}
+`
+
+/**
+ * The ambient file of a script: `console` and the web globals of a task. Each declared global and member exists in a
+ * task process on Node.js 24 and 26. No other global of Node.js or of a browser is declared. The file also declares the
+ * `Intl.Locale` methods.
+ */
+export const AMBIENT_SCRIPT = `${INTL_LOCALE}declare const console: {
   log(...data: unknown[]): void
   info(...data: unknown[]): void
   warn(...data: unknown[]): void
   error(...data: unknown[]): void
   debug(...data: unknown[]): void
 }
+interface Headers {
+  get(name: string): string | null
+  has(name: string): boolean
+  set(name: string, value: string): void
+  append(name: string, value: string): void
+  forEach(callback: (value: string, name: string) => void): void
+}
+declare var Headers: { prototype: Headers; new (init?: Record<string, string> | [string, string][]): Headers }
+interface AbortSignal {
+  readonly aborted: boolean
+  readonly reason: unknown
+  throwIfAborted(): void
+}
+declare var AbortSignal: {
+  prototype: AbortSignal
+  timeout(ms: number): AbortSignal
+  any(signals: AbortSignal[]): AbortSignal
+}
+interface AbortController {
+  readonly signal: AbortSignal
+  abort(reason?: unknown): void
+}
+declare var AbortController: { prototype: AbortController; new (): AbortController }
+interface Response {
+  readonly ok: boolean
+  readonly status: number
+  readonly statusText: string
+  readonly headers: Headers
+  readonly url: string
+  arrayBuffer(): Promise<ArrayBuffer>
+  json(): Promise<unknown>
+  text(): Promise<string>
+}
+declare var Response: { prototype: Response }
+interface URL {
+  href: string
+  readonly origin: string
+  protocol: string
+  host: string
+  hostname: string
+  port: string
+  pathname: string
+  search: string
+  hash: string
+  readonly searchParams: URLSearchParams
+  toString(): string
+}
+declare var URL: { prototype: URL; new (url: string | URL, base?: string | URL): URL }
+interface URLSearchParams {
+  get(name: string): string | null
+  getAll(name: string): string[]
+  has(name: string): boolean
+  set(name: string, value: string): void
+  append(name: string, value: string): void
+  delete(name: string): void
+  toString(): string
+}
+declare var URLSearchParams: {
+  prototype: URLSearchParams
+  new (init?: string | Record<string, string> | [string, string][] | URLSearchParams): URLSearchParams
+}
+interface TextEncoder {
+  encode(input?: string): Uint8Array
+}
+declare var TextEncoder: { prototype: TextEncoder; new (): TextEncoder }
+interface TextDecoder {
+  decode(input?: Uint8Array | ArrayBuffer): string
+}
+declare var TextDecoder: { prototype: TextDecoder; new (): TextDecoder }
+declare function atob(data: string): string
+declare function btoa(data: string): string
 `

@@ -1,0 +1,94 @@
+[
+  {
+    "tool": "guide",
+    "arguments": {
+      "topic": "tasks"
+    }
+  },
+  {
+    "tool": "addComponentType",
+    "arguments": {
+      "target": "workbench",
+      "label": "Fetcher",
+      "fields": [
+        {
+          "label": "image",
+          "type": "bytes",
+          "accept": ["image/png"]
+        }
+      ]
+    }
+  },
+  {
+    "tool": "addComponentType",
+    "arguments": {
+      "target": "workbench",
+      "label": "Keyed",
+      "fields": [
+        {
+          "label": "note",
+          "type": "string"
+        }
+      ]
+    }
+  },
+  {
+    "tool": "checkScript",
+    "arguments": {
+      "target": "workbench",
+      "name": "Fetcher",
+      "code": "import { task } from '@thrashplay/wishem-scripts'\nimport type { Script } from '@thrashplay/wishem-scripts'\n\ninterface Props {\n  readonly image: string | undefined\n}\n\nconst SERVICE = '<SERVICE>'\n\nconst script: Script<Props> = {\n  start: task(async (_props, { fetch, signal }) => {\n    const response = await fetch(SERVICE, {\n      method: 'POST',\n      signal,\n      headers: { 'content-type': 'application/json' },\n      body: JSON.stringify({ description: 'a slime' }),\n    })\n    if (!response.ok) {\n      throw new Error(`The service answered ${String(response.status)}.`)\n    }\n    return undefined\n  }),\n}\n\nexport default script\n",
+      "sidecar": {
+        "componentType": "$2.componentType"
+      }
+    }
+  },
+  {
+    "tool": "writeScript",
+    "arguments": {
+      "target": "workbench",
+      "name": "Fetcher",
+      "code": "import { task } from '@thrashplay/wishem-scripts'\nimport type { Script } from '@thrashplay/wishem-scripts'\n\ninterface Props {\n  readonly image: string | undefined\n}\n\nconst SERVICE = '<SERVICE>'\n\nconst script: Script<Props> = {\n  start: task(async (_props, { fetch, signal }) => {\n    const response = await fetch(SERVICE, {\n      method: 'POST',\n      signal,\n      headers: { 'content-type': 'application/json' },\n      body: JSON.stringify({ description: 'a slime' }),\n    })\n    if (!response.ok) {\n      throw new Error(`The service answered ${String(response.status)}.`)\n    }\n    return undefined\n  }),\n}\n\nexport default script\n",
+      "sidecar": {
+        "componentType": "$2.componentType"
+      },
+      "wish": "The component starts a task that asks the service for an image."
+    }
+  },
+  {
+    "tool": "checkScript",
+    "arguments": {
+      "target": "workbench",
+      "name": "Fetcher",
+      "code": "import * as api from '@thrashplay/wishem-scripts'\nexport default { start: api.task }\n",
+      "sidecar": {
+        "componentType": "$2.componentType"
+      }
+    }
+  },
+  {
+    "tool": "checkScript",
+    "arguments": {
+      "target": "workbench",
+      "name": "Keyed",
+      "code": "import type { Script } from '@thrashplay/wishem-scripts'\n\ninterface Props {\n  readonly note: string | undefined\n}\n\nconst script: Script<Props> = {\n  start: () => ({ note: 'ready' }),\n}\n\nexport default script\n",
+      "sidecar": {
+        "componentType": "$3.componentType",
+        "secrets": ["fake-image"]
+      }
+    }
+  },
+  {
+    "tool": "writeScript",
+    "arguments": {
+      "target": "workbench",
+      "name": "Keyed",
+      "code": "import type { Script } from '@thrashplay/wishem-scripts'\n\ninterface Props {\n  readonly note: string | undefined\n}\n\nconst script: Script<Props> = {\n  start: () => ({ note: 'ready' }),\n}\n\nexport default script\n",
+      "sidecar": {
+        "componentType": "$3.componentType",
+        "secrets": ["fake-image"]
+      },
+      "wish": "The component keeps a note."
+    }
+  }
+]

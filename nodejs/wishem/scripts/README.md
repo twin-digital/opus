@@ -100,7 +100,7 @@ A key of the default export is the name of an event or a custom name (see "The c
 
 ## The custom names
 
-A script can have a handler for a custom name. A view sends the name with `wishem.send(name)`, which sends the input `update/send` (`SEND_INPUT`) with the payload `SendPayload`: `{ component, name }`. The handler runs for the component with the event `{ type: name }`.
+A script can have a handler for a custom name. A view sends the name with `wishem.send`, which sends the input `update/send` (`SEND_INPUT`). Its payload is `SendPayload`: `{ component, name, values }`, where `values` is optional. The event of the handler is `CustomEvent`: `{ type: name, values }`. For a payload with no `values`, `values` is an empty object. See "The values of a custom event".
 
 A custom name starts with a lowercase letter. It has lowercase letters and digits, with single hyphens between them (`generate`, `reset-title`, `step-2`). It is not an event name. `isCustomEventName(name)` gives `true` for a name of this form, and `false` for each other text. `checkScripts` fails for a handler name that is not correct:
 
@@ -118,6 +118,34 @@ const script: Script<{ title: string | undefined }, 'reset-title'> = {
 }
 ```
 
+### The values of a custom event
+
+`values` (`EventValues`) is a plain object. Each value (`EventValue`) is a number, a text, or a boolean. A handler narrows a value before it uses it:
+
+```ts
+import type { Script } from '@thrashplay/wishem-scripts'
+
+const script: Script<{ moveX: number | undefined }, 'move'> = {
+  move: (_props, context) => {
+    const { x } = context.event.values
+    return typeof x === 'number' ? { moveX: x } : undefined
+  },
+}
+
+export default script
+```
+
+`eventValuesProblem(values)` gives no value for correct values, else `{ message, path }`. The path starts with `values`. The limits are in `EVENT_VALUE_LIMITS`:
+
+| Limit        | Number | Applies to                                                       |
+| ------------ | ------ | ---------------------------------------------------------------- |
+| `keys`       | 16     | The number of values.                                            |
+| `keyLength`  | 32     | A name. A name has letters and digits, and starts with a letter. |
+| `textLength` | 256    | `text.length` (UTF-16 code units) of a text.                     |
+| `maxBytes`   | 2048   | The UTF-8 bytes of `JSON.stringify(values)`.                     |
+
+A number must be finite.
+
 ## The tasks
 
 A task is an asynchronous handler. `task(handler, options?)` marks it. The update subsystem never calls a task. A task runner runs it and writes its result.
@@ -128,9 +156,9 @@ import type { Handlers } from './Generator.script.gen.ts'
 
 export default {
   generate: task(
-    async (props, { bytes, signal, progress }) => {
+    async (props, { bytes, fetch, progress }) => {
       progress('Start')
-      const data = new Uint8Array(await (await fetch('https://example.com/a.png', { signal })).arrayBuffer())
+      const data = new Uint8Array(await (await fetch('https://example.com/a.png')).arrayBuffer())
       return { image: await bytes.put(data, 'image/png') }
     },
     { timeLimit: 300 },
@@ -143,8 +171,12 @@ export default {
 - `isTask(value)`: `true` for a function with a correct mark. `taskOptions(value)` gives the options, or `undefined`.
 - `taskNames(script)`: the names of the task handlers of a loaded script.
 - `taskWarnings(scripts)`: one line for each script with a task on `time/advance`: `the script <name> runs a task at each tick of time/advance`.
-- `Task`, `TaskHandler`, `TaskContext`, `TaskBytes`, `TaskOptions`, and `TaskSignal`: the types. The context of a task has the lookups (but `bytes` is `TaskBytes`), `event`, `self`, `ref`, `signal`, and `progress(message)`. `TaskSignal` is the global `AbortSignal` in a project that declares it (the library `DOM`, or `@types/node`). Else it is `{ readonly aborted: boolean }`.
+- `Task`, `TaskHandler`, `TaskContext`, `TaskBytes`, `TaskFetch`, `TaskRequestInit`, `TaskResponse`, `TaskOptions`, and `TaskSignal`: the types. The context of a task has the lookups (but `bytes` is `TaskBytes`), `event`, `self`, `ref`, `fetch`, `signal`, `progress(message)`, and `secrets`. `TaskSignal` is the global `AbortSignal` in a project that declares it (the library `DOM`, or `@types/node`). Else it is `{ readonly aborted: boolean }`.
 - `Script` and the generated `Handlers` accept `Handler | Task` for each key.
+- A task uses the network with `context.fetch` (`TaskFetch`). The input is a string or a `URL`. The options are `TaskRequestInit`: `method`, `headers`, `body`, and `signal`. The result is a promise of `TaskResponse`: the global `Response` in a project that declares it, else an object with `ok`, `status`, `statusText`, `url`, `arrayBuffer()`, `json()`, and `text()`. A stop, the time limit, a rewind that ends the run, and the `signal` of the call abort the request. After the task ends, a call rejects and sends no request. A pure handler has no `fetch`.
+- A helper file that sends a request gets the `fetch` of the task as a parameter of the type `TaskFetch`.
+- `context.secrets` holds the values of the secrets that the sidecar of the script declares, by name. It is a frozen object. A script with no declared secret gets an empty object. A pure handler has no `secrets`.
+- The type parameter `S` (default `never`) is the last parameter of `TaskContext`, `TaskHandler`, `Task`, `task`, and `Script`. It is the union of the declared names. `context.secrets` has the type `Readonly<Record<S, string>>`, so a name that the sidecar does not declare is a type error. For a sidecar with secrets, the generated `Handlers` passes `Secrets` to `Script`: `Script<Props, Custom, Refs, Secrets>`.
 
 `checkScripts` keeps the task as the handler of its key. `LoadedScript` has no new field.
 
@@ -200,7 +232,7 @@ import { loadScripts, readScriptSources } from '@thrashplay/wishem-scripts/node'
 const scripts = await loadScripts('./scripts') // checked scripts, in the order of their names
 ```
 
-`readScriptSources(folder, { token })` reads each `<Name>.script.json` and imports each `<Name>.ts`, in the order of the names. `loadScripts(folder)` gives the scripts of `loadScriptSet(folder)`. Each failure is a `ScriptError`:
+`readScriptSources(folder, { token })` reads each `<Name>.script.json` and imports each `<Name>.ts`, in the order of the names. The option `onRead` gets the content of each file of the folder that the call reads as a sidecar or loads as a module. `loadScripts(folder)` gives the scripts of `loadScriptSet(folder)`. Each failure is a `ScriptError`:
 
 - The folder cannot be read: `<folder>: the folder of the scripts cannot be read: <reason>`.
 - A sidecar has no code file: `<Name>.script.json: the script has no code file <Name>.ts`.
@@ -225,7 +257,7 @@ The root entry gives `packageImports(code)`: the sorted package names that a scr
 
 ### Digests and loads
 
-`loadScriptSet(folder)` gives `{ scripts, digests, digest }`. The digest of a script is the SHA-256 of its code file, its sidecar, and each helper file, in the order of the names. A change of a helper file changes the digest of each script. `digest` is the digest of the set. `readScriptDigests(folder)` gives `{ digests, digest }`, hashes the files, and imports nothing. `digestScriptFiles(files)` (a map from file names to texts or bytes) and `codeDigests(part)` (the `scripts/` entries of a code part) give the same digests for the same code files.
+`loadScriptSet(folder)` gives `{ scripts, digests, digest }`. The digest of a script is the SHA-256 of its code file, its sidecar, and each helper file, in the order of the names. A change of a helper file changes the digest of each script. `digest` is the digest of the set. The digests of a load are those of the content that the load read, also when a file changes during the load. `readScriptDigests(folder)` gives `{ digests, digest }`, hashes the files, and imports nothing. `digestScriptFiles(files)` (a map from file names to texts or bytes) and `codeDigests(part)` (the `scripts/` entries of a code part) give the same digests for the same code files.
 
 `changedScripts(previous, next)` (root entry) gives the names of the scripts of `next` that are new or whose digest differs from `previous`, and the names of the scripts of `previous` that `next` lacks, in the order of the names. A set with no digests (`digests` is `{}`) has each script changed.
 
@@ -281,6 +313,7 @@ scriptTypesLines(result).forEach((line) => console.log(line))
 - `componentType`: the component type of the sidecar, when the sidecar names one.
 - `hasDefinition`: `false` for an error in the sidecar, or for a component type with no definition. A component type with no definition gives no warning in the result.
 - `errors` and `warnings`: the texts of the generator.
+- `unnamedFieldWarnings`: one text for each field that the prop map does not name. The generator reports these texts. The check does not.
 
 ## Asynchronous errors
 
@@ -289,9 +322,10 @@ The entry `script-errors` (`@thrashplay/wishem-scripts/script-errors`) keeps a p
 - `inScript(scope, body)` runs `body` in the scope `scope` (an object with the `name` of the script). Each promise, timer, and socket that `body` makes belongs to the scope. `inLoadedScript(script, body)` uses `script.scope`, or the script when it has no scope.
 - The loader (`readScriptSources`) makes one scope object for each script and load, and runs the import of the code file in it. The scope is on the source and on the `LoadedScript`. `loadScriptSet` runs the check of the default export and the text of an import error in the same scope. A process that runs handlers passes `inLoadedScript` as the option `inScript` of the update subsystem. A process that has no loader (a bundle) makes one scope for each script and passes it in the same way.
 - A file that more than one script imports runs one time. Its top-level code has the scope of the script that the loader runs first, in the order of the names.
-- `handleScriptErrors(onLine)` registers the listeners of `uncaughtException` and `unhandledRejection`. An error with a scope gives the line `the script <name> has an asynchronous error: <message>` to `onLine`, and the process continues. The error gives no fault, no input, and no change of the state.
+- `handleScriptErrors(onLine, mask?)` registers the listeners of `uncaughtException` and `unhandledRejection`. An error with a scope gives the line `the script <name> has an asynchronous error: <message>` to `onLine`, and the process continues. The error gives no fault, no input, and no change of the state.
 - Each scope object gives one line, also when the top-level code and a handler both make an error. A new load (a reload) has a new scope and can give a new line.
-- The message is one line. It is `errorText` of the error with each control character and line break replaced by an escape (`\n`, `\u001b`). It has at most 500 characters. A longer message is cut at 500 characters, never inside a surrogate pair, and `...` follows the cut. The `...` does not count in the 500. A reason with no readable text gives `The error has no text.`
+- `mask(text)` is optional. It changes `errorText` of the error before the escape and the cut, for example to remove a secret value. When `mask` throws, the message is `[the guard failed]`.
+- The message is one line. It is `errorText` of the error (after `mask`) with each control character and line break replaced by an escape (`\n`, `\u001b`). It has at most 500 characters. A longer message is cut at 500 characters, never inside a surrogate pair, and `...` follows the cut. The `...` does not count in the 500. A reason with no readable text gives `The error has no text.`
 - An error with no scope ends the process with exit code 1 and its text on the standard error. A text that cannot be read gives `The error has no text.` An error of `onLine` ends the process in the same way.
 - `outOfScript(body)` runs `body` with no scope. Code of the process that a script can start, for example a log function, runs in it, so that an error of its own asynchronous work ends the process. The workbench script process formats the arguments of `console` in the scope of the script, and sends the line outside it.
 - The scope can miss these errors, so the process can end: code that attacks the process (it removes the listeners, calls `process.exit`, or replaces `console.error` or `process.send`; issue #911), a callback of a `FinalizationRegistry`, a rejection of `WebAssembly.compile` or `WebAssembly.instantiate`, a listener on `process` that the process calls with no scope, a list value of a result that has code (a Proxy, a getter, a `toJSON`, or an iterator), and an error of a Wishem class that a script imports.
