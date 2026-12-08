@@ -330,6 +330,7 @@ export const createUpdateSubsystem = (options: UpdateOptions): ModelSubsystem<Up
             timeLimit,
             seq: input.seq,
             path: [...(chain?.path ?? []), event.component],
+            ...(script.secrets === undefined || script.secrets.length === 0 ? {} : { secrets: [...script.secrets] }),
           })
         }
         continue

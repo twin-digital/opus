@@ -35,6 +35,11 @@ const fixtureOf = (letter: string, fields: readonly (readonly [name: string, typ
   },
 })
 
+const withSecrets = ({ sidecar, definition }: Fixture, secrets: readonly string[]): Fixture => ({
+  sidecar: { ...sidecar, secrets },
+  definition,
+})
+
 const referenceFixture = (): Fixture => {
   const base = fixtureOf('4', [
     ['target', 'component'],
@@ -89,10 +94,13 @@ const GUIDES: readonly GuideCase[] = [
     kind: 'script',
     language: 'ts',
     fixtures: [
-      fixtureOf('9', [
-        ['service', 'string'],
-        ['image', 'bytes'],
-      ]),
+      withSecrets(
+        fixtureOf('9', [
+          ['service', 'string'],
+          ['image', 'bytes'],
+        ]),
+        ['fake-image'],
+      ),
     ],
   },
   {

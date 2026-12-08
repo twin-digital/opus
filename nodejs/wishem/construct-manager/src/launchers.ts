@@ -21,6 +21,7 @@ import { startProductConstruct } from './product-construct.js'
 import type { ReadBytes } from './product-construct.js'
 import { startReaper } from './reaper.js'
 import { scriptProcessOptions } from './script-process.js'
+import type { SecretReader } from './task-process.js'
 import { watchProductScripts } from './watch-product-scripts.js'
 import type { ScriptsScan } from './watch-product-scripts.js'
 
@@ -124,6 +125,11 @@ export interface ChildProcessLauncherOptions {
    * Default: a put of a task rejects.
    */
   writeBytes?: (data: Uint8Array) => Promise<string>
+  /**
+   * Reads the values of the declared secrets of a task of a product script. Only the task process gets a value.
+   * Default: a task that declares a secret fails as missing.
+   */
+  readSecrets?: SecretReader
 }
 
 export type ProductScriptsCheck =
@@ -389,6 +395,7 @@ export const childProcessLauncher =
           ...(options.links === undefined ? {} : { links: options.links }),
           ...(options.writeBytes === undefined ? {} : { writeBytes: options.writeBytes }),
           ...(options.readBytes === undefined ? {} : { readBytes: options.readBytes }),
+          ...(options.readSecrets === undefined ? {} : { readSecrets: options.readSecrets }),
           answerMs,
           ...(hooks.onLine === undefined ? {} : { onLine: hooks.onLine }),
         })

@@ -213,6 +213,15 @@ A product construct has the part `tasks` (`createTasks` after the update subsyst
 
 The option `writeBytes` of `childProcessLauncher` (`(data) => Promise<string>`) writes the bytes of a put to the hidden store of the product model folder and gives the hash, for example `createByteStore({ folder }).write`. The launcher then sends `task-bytes-add` with the entry of `describeBytes`. It sends no input to a workbench construct. The page reads the bytes through `readBytes`. With no `writeBytes`, a put rejects with `The construct gives no byte services to a task.` A put over 32 MiB rejects with `The bytes are larger than 32 MiB.`, and the launcher writes no file. A get reads with `readBytes`.
 
+The option `readSecrets` (`SecretReader`) of `childProcessLauncher` reads the values of the declared secrets of a task of a product script. The launcher gives it to the task process (see "The secrets of a task and the secret guard"). The product construct process gets no value. With no option, a task that declares a secret fails as missing.
+
+```ts
+import { childProcessLauncher } from '@thrashplay/wishem-construct-manager/node'
+import { userSecretReader } from '@thrashplay/wishem-host-nodejs/secret-store'
+
+const launch = childProcessLauncher({ productScripts: '/path/to/scripts', readSecrets: userSecretReader() })
+```
+
 The product construct process writes one line for each script that has a task on `time/advance` at its start and at each load of the scripts. The process ends the task process when the product construct process ends. `product-construct.tasks.test.ts` and `launchers.tasks.test.ts` test these. The test of the network grant skips on Node.js 24 with the reason `Node.js 24 has no network permission.`
 
 ### The trust model of a process that loads product scripts
@@ -271,7 +280,7 @@ For a play-test launch, these differences replace the statements above on the in
 
 ## The script host
 
-`startScriptHost({ folder, callTimeoutMs, startTimeoutMs, onLine, byteIndex, targets, taskBytes })` (entry `node`) runs the scripts of a workbench in a script process. It gives a `ScriptHost`: the process ID (`pid`), the model subsystem `update` (the update proxy), the task process `tasks` (see "The workbench tasks"), the `state` (`running` or `down`), the message of the failure (`failure`), the listeners `onScan`, `onWatchLine`, `onDown`, and `onRefused`, `scanned(scan, result)`, and `close()`. The start rejects with a `ScriptError` when the folder cannot be loaded, and with an `Error` when the process does not start in `startTimeoutMs` (default 20000). No process stays after a rejected start.
+`startScriptHost({ folder, callTimeoutMs, startTimeoutMs, onLine, byteIndex, targets, taskBytes, readSecrets })` (entry `node`) runs the scripts of a workbench in a script process. It gives a `ScriptHost`: the process ID (`pid`), the model subsystem `update` (the update proxy), the task process `tasks` (see "The workbench tasks"), the `state` (`running` or `down`), the message of the failure (`failure`), the listeners `onScan`, `onWatchLine`, `onDown`, and `onRefused`, `scanned(scan, result)`, and `close()`. The start rejects with a `ScriptError` when the folder cannot be loaded, and with an `Error` when the process does not start in `startTimeoutMs` (default 20000). No process stays after a rejected start.
 
 The parts:
 
@@ -280,6 +289,8 @@ The parts:
 - The update proxy is the model subsystem `update` that the hub runs. For each input it sends one synchronous call through the bridge: the thread blocks with `Atomics.wait` until the answer arrives or `callTimeoutMs` (default 5000) ends. The link, the page server, and the construct manager of the process wait for the call. The request holds the part `update`, the recorded input, and the parts `store`, `bytes`, `product`, `product-bytes`, and `time` of the joined state when they exist, and no other part. The part `bytes` needs the option `byteIndex`. The parts `product` and `product-bytes` need the option `targets`.
 
 The option `targets` lists the IDs of the other stores that a script can name (`['product']` when a workbench has a product). The script process makes a store for each ID with the byte index `<ID>-bytes`, and runs the update subsystem in the mode `refuse` (`invalidReference: 'refuse'`).
+
+The option `readSecrets` (`SecretReader`) reads the values of the declared secrets of a workbench task. The host gives it to its task process (see "The secrets of a task and the secret guard"). With no option, a task that declares a secret fails as missing.
 
 The lines that the scripts write and the lines of the watch go to `onLine` (default: `console.log`).
 
@@ -395,6 +406,28 @@ await tasks.close()
 - A `stop` aborts the signal of the task. When the process gives no `done` in `stopMs` (default 5000), the parent kills it with `SIGKILL`.
 - When the process ends, each open task fails with `The task process ended (<exit code or signal>).`, and the next task starts a new process. `close` kills the process and resolves when it has ended.
 - The parent drops the `ExperimentalWarning` line of `--allow-net` and the line after it from the standard error of the process, and passes each other line to `onLine`.
+
+### The secrets of a task and the secret guard
+
+- The option `readSecrets` of `startTaskProcess` (`SecretReader`, `(names) => Promise<Record<string, string>>`) reads the values of the secrets. The parent calls it at each run of a task whose mark has `secrets`, before it starts a process and before it sends `run`. A task with no declared secret calls no reader. With no option, the reader gives no value, so a task that declares a secret fails as missing. A stop during the read ends the task with `The task was stopped.` and sends no `run`.
+- The parent sends the values only in the message `run`, as `secrets`. The message holds only the declared names.
+- A task fails with no `run` in these cases:
+  - A name has no value: `The secret "<name>" is not in the secret store.`
+  - A value is not usable: `The secret "<name>" has no usable value.` A usable value is a well-formed string of 8 or more characters with no character in U+0000 to U+001F, U+007F to U+009F, U+2028, or U+2029.
+  - The reader rejects: the text of the error. A `SecretStoreError` holds the path of the store file and no value.
+- The parent makes one guard for each process that it starts. The guard holds each value that the process got, also a value of an earlier task and an old value. For each value it checks the exact text, the URL-encoded text, and the JSON-escaped text. When two names have one value, a hit names the first name in the sorted order.
+- The guard checks each message of the process before anything else:
+  - `done` with `result`: a key, a string, or the decimal text of a number that holds a value gives the outcome `{ error: SECRET_REFUSAL(name) }`. The text is `The task result holds the value of the secret "<name>". The result is refused.` The check does not recurse.
+  - `done` with `error`, and `progress`: the parent replaces each value with `[secret <name>]`. A progress message that is not a string goes through `String`.
+  - `bytes-put`: bytes or media type that hold a value get the answer `The put holds the value of the secret "<name>". The put is refused.` The parent calls no `bytes.put`.
+  - `bytes-get`: a hash that holds a value gets the answer `The get holds the value of the secret "<name>". The get is refused.`
+  - Each line of the standard output and the standard error: the parent replaces each value before `onLine`.
+- The task process of the entry `task-process-entry` has a guard of its own with the values of each `run`. It replaces each value in the text of an asynchronous error before it cuts the text to 500 characters, so a cut leaves no part of a value. A process that calls `serveTasks` gets this only when it gives one guard to `serveTasks` and to `handleScriptErrors`.
+- When the guard throws, it fails closed: a result gives `{ error: SECRET_GUARD_FAILED }` (`The guard cannot check the task result. The result is refused.`), a put or a get gets `The guard cannot check the bytes. The put is refused.` or `... The get is refused.`, and a progress message or a line becomes `[the guard failed]`. When the guard cannot take the values of a task, the task gives `{ error: SECRET_GUARD_FAILED }` with no `run`.
+- Each handler of a message of the process is total. The parent drops a message that is not a plain object, a message of an unknown type, and a message of a task that is not open. A `done` with an outcome that is not a plain object ends the task with `The task process sent an outcome that is not valid.` A put whose `base64` or `mediaType` is not a string, or a get whose `hash` is not a string, gets the answer `The put message is not valid. The put is refused.` or `The get message is not valid. The get is refused.` The parent calls no byte service for it.
+- The guard does not cover the network of a task, a forged `task-run` name, or a read of the raw `run` message by a script.
+
+`secret-guard.test.ts`, `task-process.secrets.test.ts`, and `task-process.guard-failure.test.ts` test these. `SECRET_REFUSAL`, `SECRET_GUARD_FAILED`, and `SecretReader` come from the entry `node`.
 
 `task-process.test.ts` and `task-process.permissions.test.ts` test these with real processes and the fake image service. The test of the network grant skips on Node.js 24 with the reason `Node.js 24 has no network permission.`
 

@@ -122,7 +122,7 @@ const renderScriptTypes = (
     '/** The props of the target of each component field, by the names of its requirement. */\n' +
     `${refsType}\n` +
     `/** The handlers of a script of the component type ${component}. */\n` +
-    'export type Handlers<Custom extends string = never> = Script<Props, Custom, Refs>\n' +
+    `export type Handlers<Custom extends string = never> = Script<Props, Custom, Refs${secrets.length === 0 ? '' : ', Secrets'}>\n` +
     secretsType
   )
 }

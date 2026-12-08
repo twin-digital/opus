@@ -7,6 +7,7 @@ import { readFile } from 'node:fs/promises'
 import { join, resolve } from 'node:path'
 import { parseArgs } from 'node:util'
 import { startReaper } from '@thrashplay/wishem-construct-manager/reaper'
+import { userSecretReader } from '@thrashplay/wishem-host-nodejs/secret-store'
 import { constructProcessOptions } from './construct-options.js'
 import { startGodot } from './godot.js'
 import type { GodotRun } from './godot.js'
@@ -169,7 +170,7 @@ const main = async () => {
   )
   construct = child
   startReaper(child.pid)
-  relay = relayTasks(child, { root, execArgv: options.execArgv, onLine: complain })
+  relay = relayTasks(child, { root, execArgv: options.execArgv, onLine: complain, readSecrets: userSecretReader() })
 
   let listening = false
   const startTimer = setTimeout(() => {

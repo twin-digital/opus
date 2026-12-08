@@ -22,7 +22,7 @@ import { findProjectModule, findWorkbenchModule, workbenchModuleLine } from './m
 import { writeNotices } from './notices.js'
 import { pageConfig, reactViewNames } from './page-config.js'
 import { bundleErrorPackage, packageLine, reasonLine, stackPackage } from './package-line.js'
-import { productSources, refusalLine, viewRefusalLine } from './product-sources.js'
+import { notProjectLine, productSources, refusalLine, viewRefusalLine } from './product-sources.js'
 import type { ImportRefusal, ProductSources } from './product-sources.js'
 import { runConfig } from './run-config.js'
 
@@ -535,6 +535,18 @@ const packageable = async <T>(sources: ProductSources | undefined, run: () => Pr
 }
 
 /**
+ * Runs a bundle. A script import that fails because the folder is not a project gives a `BuildError` with that line.
+ */
+const projectable = async <T>(scriptsFolder: string | undefined, run: () => Promise<T>): Promise<T> => {
+  try {
+    return await run()
+  } catch (error) {
+    const line = scriptsFolder === undefined ? undefined : notProjectLine(scriptsFolder, error)
+    throw line === undefined ? error : new BuildError('product-scripts', line)
+  }
+}
+
+/**
  * Runs `construct.mjs --check` of the build, and gives a `BuildError` when the scripts do not load.
  */
 const checkConstructLoad = async (options: BuildProductOptions, folder: string, sources?: ProductSources) => {
@@ -689,14 +701,16 @@ const writeBuild = async (
       (refusal) => (sources === undefined ? refusal.specifier : refusalLine(refusal, sources)),
       () =>
         packageable(sources, () =>
-          build(
-            runConfig({
-              entry: 'construct',
-              productScripts: options.productScripts,
-              outDir: folder,
-              sources,
-              refusals: scriptRefusals,
-            }),
+          projectable(options.productScripts, () =>
+            build(
+              runConfig({
+                entry: 'construct',
+                productScripts: options.productScripts,
+                outDir: folder,
+                sources,
+                refusals: scriptRefusals,
+              }),
+            ),
           ),
         ),
     ),

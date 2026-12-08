@@ -289,7 +289,7 @@ export interface Refs {
       await run([color()])
       const generated = text('Color.script.gen.ts')
       expect(generated).toBe(
-        `${EXPECTED_COLOR}\n/** The secrets that the sidecar declares. */\nexport type Secrets = 'fake-image' | 'retro-diffusion'\n`,
+        `${EXPECTED_COLOR.replace('Script<Props, Custom, Refs>', 'Script<Props, Custom, Refs, Secrets>')}\n/** The secrets that the sidecar declares. */\nexport type Secrets = 'fake-image' | 'retro-diffusion'\n`,
       )
     })
 
@@ -298,6 +298,9 @@ export interface Refs {
       const result = await run([color()])
       expect(result.errors).toEqual([])
       expect(text('Color.script.gen.ts')).toContain("export type Secrets = 'fake-image'\n")
+      expect(text('Color.script.gen.ts')).toContain(
+        'export type Handlers<Custom extends string = never> = Script<Props, Custom, Refs, Secrets>\n',
+      )
       expect(JSON.parse(text('Color.script.json'))).toEqual({
         componentType: COLOR,
         secrets: ['fake-image'],

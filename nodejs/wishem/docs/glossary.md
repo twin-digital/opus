@@ -134,9 +134,11 @@ Terms in each group are in alphabetical order.
 
 **Script** (**Agreed**, #839): The code part of a behavior: a code file and a sidecar, attached to a component type, with one handler for each event that it listens for. The prompt stays the source of a behavior that the agent writes. A handler also reads the target of a reference with `ref(name)`. The workbench construct also has scripts (the workbench scripts). They run in the workbench script process.
 
-**Secret** (**Proposed**, #950): A key that a script needs, for example the key of an image service. The sidecar of the script declares its name in the key `secrets`. The value is only in the secret store. No model, record, joined state, route answer, or file of a project holds it.
+**Secret** (**Proposed**, #950): A key that a script needs, for example the key of an image service. The sidecar of the script declares its name in the key `secrets`. The value is only in the secret store, in the memory of the parent of a **task process**, and in the task process that runs a task of the script. A task reads it in `context.secrets`. No model, record, joined state, route answer, or file of a project holds it.
 
-**Secret store** (**Proposed**, #950): The file of a user that holds the values of the secrets, with the mode 0600; the store makes a missing folder with the mode 0700. It is outside each project. The package `host-nodejs` provides it (`createSecretStore`, `secretStoreFile`). The page gets only the names, through the routes `/@wishem/secrets`.
+**Secret guard** (**Proposed**, #1272): The check that the parent of a **task process** applies to each message of the process. It refuses a task result, a put, or a get that holds a value of a secret, and it replaces a value in an error, a progress message, and a line with `[secret <name>]`. It finds the exact text of a value, its URL-encoded text, and its JSON-escaped text.
+
+**Secret store** (**Proposed**, #950): The file of a user that holds the values of the secrets, with the mode 0600; the store makes a missing folder with the mode 0700. It is outside each project. The package `host-nodejs` provides it (`createSecretStore`, `secretStoreFile`). The page gets only the names, through the routes `/@wishem/secrets`. The parent of a **task process** reads the declared values at each run: the workbench from its own store, and `wishem start` and a build from the store of the user who runs them (`userSecretReader`).
 
 **Snapshot**: The state of one model subsystem, saved as data. A model library that holds its own state makes a snapshot and restores it.
 
@@ -288,7 +290,7 @@ Terms in each group are in alphabetical order.
 
 **Task** (**Proposed**, #949): A handler that `task()` of `@thrashplay/wishem-scripts` marks. It can be asynchronous, and it can use the network. The update subsystem does not call it. It puts a **task mark** for the event, and a **task process** runs the handler. A task gives a **task result**. One task runs for each component at a time. The part `tasks` holds its status: `working`, `idle`, `failed`, or `interrupted`.
 
-**Task process** (**Proposed**, #949): The Node.js child process that runs the tasks. The workbench process starts one for the workbench scripts and one for each product construct process. The product process of a build starts one for the build. It runs with the permission model of Node.js and `--allow-net`. It serves no link and has no connection to the hub. Only a task process runs task code with network access. The workbench script process has no network.
+**Task process** (**Proposed**, #949): The Node.js child process that runs the tasks. The workbench process starts one for the workbench scripts and one for each product construct process. The product process of a build starts one for the build. It runs with the permission model of Node.js and `--allow-net`. It serves no link and has no connection to the hub. Only a task process runs task code with network access. On Node.js 26, the workbench script process has no network. On Node.js 24, the permission model does not limit the network. The parent of the task process gives it the values of the declared secrets with each run, and applies the **secret guard** to its messages.
 
 **Task result** (**Proposed**, #949): The outcome of a task: the writes that the handler returns, or an error. The **task runner** sends it as the input `tasks/result`. The update subsystem applies the writes with the usual checks. A result for a task that is not working is refused.
 
