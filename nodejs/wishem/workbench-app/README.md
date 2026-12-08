@@ -281,11 +281,35 @@ wishem: the calls are done
 A string in the `arguments` can refer to the result of an earlier call. The form is `$<n>.<path>`: `<n>` is the number of the call (the first call is 1), and `<path>` is a list of names that are separated by dots. Each name selects a key of the `structuredContent` of that result, or an index when the value is a list. `"$5.componentType"` is the ID of the component type that call 5 made. `"$5.fields.0"` is the ID of its first field.
 
 - A reference works as a string value and as the key of an object.
-- The whole string is the reference. A string that has `$` in a different form is not a reference.
-- A string that starts with `$$` is the same string with one `$` removed.
+- A whole string `$<n>.<path>` is a reference. It gives the value with its type.
+- A part `{{$<n>.<path>}}` of a longer string is a reference. It gives the value as text: a string as it is, and each other value as JSON. The `code` of `writeScript` can hold `const IMAGE = '{{$5.componentType}}'`.
+- A string that has `$` in a different form is not a reference.
+- A string that starts with `$$` is the same string with one `$` removed. No part of it is a reference.
 - A reference to a call that did not run, to a call that gave an error result, or to a name that the result does not have gives the line `wishem: call <n> <tool>: error: The reference "<reference>" does not resolve: call <m> has no result.` or `... has no field "<name>".` The script sends no call for that line and continues with the next call.
 
 The test `src/call-tools.guide.test.ts` runs this script as a child process with the calls file `tests/fixtures/guide-calls.json`.
+
+#### Send the calls of a guide topic
+
+`--topic <name>` with `--service <url>` replaces `--calls`. The script reads the guide topic of `@thrashplay/wishem-agent` and sends the calls of its section `The calls` (`topicCalls` in `scripts/topic-calls.ts`):
+
+- Each placeholder `<path of call n>` becomes the reference `$n.path`.
+- The `ts` and `tsx` blocks of the topic replace the code placeholders. Each ID in a block becomes a reference to the call that its comment names.
+- `--service` replaces the address `http://127.0.0.1:5383/v2/create-image-pixen` of the fake image service.
+
+The topic `generators` has such a section. Its calls build an image generator in a workbench:
+
+```
+pnpm --filter @thrashplay/wishem-workbench-app exec node scripts/call-tools.ts \
+  --topic generators --service http://127.0.0.1:5383/v2/create-image-pixen \
+  --model /tmp/try/wb --scripts /tmp/try/wbs --views /tmp/try/wbv --product /tmp/try/product
+```
+
+The script prints one line that names the problem, starts no workbench, and ends with exit code 1 when:
+
+- `--topic` is given together with `--calls`, or with no `--service`;
+- no topic has the name;
+- the topic does not give its calls, for example `wishem: the topic assets has no section "The calls"`.
 
 ### Change the picture by hand
 
