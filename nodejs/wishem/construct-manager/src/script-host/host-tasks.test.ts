@@ -273,13 +273,15 @@ export default {
         () => code,
         () => Promise.resolve(fakeBytes()),
       )
+      // At least 3 times the expected time of about 1 second.
+      const seenMs = 8000
       const seenFor = async (values?: Record<string, number>): Promise<unknown> => {
         const sent = await client.submit({
           type: 'update/send',
           payload: { component: C1, name: 'generate', ...(values === undefined ? {} : { values }) },
         })
         const seq = sent.ok ? sent.seq : Number.POSITIVE_INFINITY
-        await untilApplied(hub, (recorded) => recorded.type === 'tasks/result' && recorded.seq > seq, WAIT_MS)
+        await untilApplied(hub, (recorded) => recorded.type === 'tasks/result' && recorded.seq > seq, seenMs)
         return JSON.parse(String(fieldOf(hub, TITLE)))
       }
       const seen = { nullPrototype: true, frozen: true, toString: 'undefined' }
