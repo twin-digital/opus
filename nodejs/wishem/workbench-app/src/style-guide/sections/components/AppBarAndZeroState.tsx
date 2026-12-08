@@ -1,5 +1,6 @@
 import { AppBar, type RenameOutcome, type ResetOutcome } from '../../../components/AppBar.js'
 import { ZeroState } from '@thrashplay/wishem-ui'
+import { WorkbenchModelCallout } from '../../../components/WorkbenchModelCallout.js'
 import { Forced } from '../../Forced.js'
 import { Specimen } from '../../Specimen.js'
 
@@ -7,7 +8,7 @@ const accept = (): Promise<RenameOutcome> => Promise.resolve({ saved: true })
 const reset = (): Promise<ResetOutcome> => Promise.resolve({ reset: true })
 
 /**
- * The app bar and the zero state.
+ * The app bar, the zero state, and the zero state of a workbench with no product.
  */
 export const AppBarAndZeroState = () => (
   <>
@@ -61,6 +62,14 @@ export const AppBarAndZeroState = () => (
       />
     </Specimen>
     <Specimen label='Zero state'>
+      <div className='h-[150px]'>
+        <ZeroState label='Workbench' message='Nothing to show yet.' />
+      </div>
+    </Specimen>
+    <Specimen label='Zero state, no product'>
+      <div className='p-4'>
+        <WorkbenchModelCallout />
+      </div>
       <div className='h-[150px]'>
         <ZeroState label='Workbench' message='Nothing to show yet.' />
       </div>

@@ -53,7 +53,7 @@ test('steps 2 to 7: the wish, the failed task, the key, the picture, out of date
 
   // The panel of the component type Picture.
   await page.getByRole('combobox', { name: 'Model' }).click()
-  await page.getByRole('option', { name: 'Workbench' }).click()
+  await page.getByRole('option', { name: 'Workbench (tools)' }).click()
   const entity = page.getByRole('navigation', { name: 'Entities' }).getByRole('button', { name: /^Picture/ })
   await entity.click()
   await page.locator('[data-type-button]').first().click()

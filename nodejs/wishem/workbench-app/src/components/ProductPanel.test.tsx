@@ -462,30 +462,42 @@ describe('ProductPanel', () => {
         options: Array.from(group.querySelectorAll('option')).map((option) => option.textContent),
       }))
 
-    it('shows the select Model with the accessible name Model, at Product, above the list', () => {
+    it('shows the select Model with the accessible name Model, at Game, above the list', () => {
       draw()
       const trigger = modelTrigger()
       expect(trigger?.getAttribute('role')).toBe('combobox')
-      expect(trigger?.textContent).toBe('Product')
+      expect(trigger?.textContent).toBe('Game')
       const list = container.querySelector('nav')
       expect(list?.parentElement?.contains(trigger ?? null)).toBe(true)
       expect(trigger?.compareDocumentPosition(list as Element)).toBe(Node.DOCUMENT_POSITION_FOLLOWING)
     })
 
-    it('offers Product and Workbench, and reports the selection with onSource', () => {
+    it('offers Game and Workbench (tools), and reports the selection with onSource', () => {
       const onSource = vi.fn()
       draw({ onSource })
       pressElement(modelTrigger() as HTMLButtonElement)
       const choices = Array.from(document.querySelectorAll('[role="option"]'))
-      expect(choices.map((option) => option.textContent)).toEqual(['Product', 'Workbench'])
+      expect(choices.map((option) => option.textContent)).toEqual(['Game', 'Workbench (tools)'])
       pressElement(choices[1])
       expect(onSource).toHaveBeenCalledExactlyOnceWith('workbench')
     })
 
-    it('shows Workbench and the entities of the model of the panel when the source is workbench', () => {
+    it('shows Workbench (tools) and the entities of the model of the panel when the source is workbench', () => {
       drawWorkbench(workbench(IMAGE))
-      expect(modelTrigger()?.textContent).toBe('Workbench')
+      expect(modelTrigger()?.textContent).toBe('Workbench (tools)')
       expect(items().map((item) => item.textContent)).toEqual(['Generatore_5e6f7a8b'])
+    })
+
+    const warning = 'These are the entities of the workbench itself. A change here changes the tool and not the game.'
+
+    it('shows the callout at the top of the panel when the source is workbench', () => {
+      drawWorkbench(workbench(IMAGE))
+      expect(container.firstElementChild?.firstElementChild?.textContent).toBe(warning)
+    })
+
+    it('shows no callout when the source is product', () => {
+      draw()
+      expect(container.textContent).not.toContain(warning)
     })
 
     it('shows the zero state of the inspector with no selection of the workbench model', () => {

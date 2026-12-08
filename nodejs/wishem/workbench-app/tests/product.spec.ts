@@ -336,14 +336,25 @@ test('a rewind of the workbench is an undo of a change of a flag', async ({ page
   }
 })
 
-test('the select Model shows Product above the list, in a viewport 1280 and 390 pixels wide', async ({ page }) => {
+test('the select Model shows Game above the list, in a viewport 1280 and 390 pixels wide', async ({ page }) => {
   const model = page.getByRole('combobox', { name: 'Model' })
-  await expect(model).toHaveText('Product')
+  await expect(model).toHaveText('Game')
   const list = page.getByRole('navigation', { name: 'Entities' })
   expect((await model.boundingBox())?.y ?? 0).toBeLessThan((await list.boundingBox())?.y ?? 0)
   await page.setViewportSize({ width: 390, height: 844 })
   expect((await model.boundingBox())?.y ?? 0).toBeLessThan((await list.boundingBox())?.y ?? 0)
   expect((await model.boundingBox())?.width ?? 0).toBeGreaterThan(300)
+})
+
+test('after a reload, the select Model shows Game and the panel shows no callout', async ({ page }) => {
+  const model = page.getByRole('combobox', { name: 'Model' })
+  const callout = page.getByText('These are the entities of the workbench itself.')
+  await model.click()
+  await page.getByRole('option', { name: 'Workbench (tools)' }).click()
+  await expect(callout).toBeVisible()
+  await page.reload()
+  await expect(model).toHaveText('Game')
+  await expect(callout).toHaveCount(0)
 })
 
 test('at 1280 by 720 the region Wishes is at most 360 pixels high and the product panel is in view', async ({

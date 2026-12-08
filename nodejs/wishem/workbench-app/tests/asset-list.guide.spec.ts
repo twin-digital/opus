@@ -116,7 +116,7 @@ test('steps 8 to 11: a list of assets in the panel of the workbench model', asyn
     // Step 8: the row shows the type, the items with their images, and the select with the one option.
     await page.goto('/', { timeout: WAIT })
     await page.getByRole('combobox', { name: 'Model' }).click({ timeout: WAIT })
-    await page.getByRole('option', { name: 'Workbench' }).click({ timeout: WAIT })
+    await page.getByRole('option', { name: 'Workbench (tools)' }).click({ timeout: WAIT })
 
     // The assets section shows a new asset of the workbench with its image, with no reload.
     const section = page.locator('section[aria-label="Assets"]')

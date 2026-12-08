@@ -627,7 +627,7 @@ describe('ProductTool', () => {
       )
       pressElement(
         Array.from(document.querySelectorAll('[role="option"]')).find(
-          (option) => option.textContent === 'Workbench',
+          (option) => option.textContent === 'Workbench (tools)',
         ) as Element,
       )
       select(0)
@@ -992,7 +992,7 @@ describe('ProductTool', () => {
       (output.read().product as Model).definitions.find((definition) => definition.id === SPRITE_TYPE)?.fields[0]?.label
     const openWorkbench = (output: Port, input: InputPort | undefined) => {
       draw(output, input)
-      chooseModel('Workbench')
+      chooseModel('Workbench (tools)')
       select(0)
     }
     const alertText = () => container.querySelector('[role="alert"]')?.textContent
@@ -1011,7 +1011,7 @@ describe('ProductTool', () => {
           />,
         )
       })
-      chooseModel('Workbench')
+      chooseModel('Workbench (tools)')
       select(0)
       const button = Array.from(container.querySelectorAll<HTMLButtonElement>('legend button')).find(
         (b) => b.textContent === 'Generator',
@@ -1027,7 +1027,7 @@ describe('ProductTool', () => {
     it('shows the select Model at Product and the entities of the part product', () => {
       const { output, input } = setupWorkbench()
       draw(output, input)
-      expect(modelTrigger().textContent).toBe('Product')
+      expect(modelTrigger().textContent).toBe('Game')
       expect(items().map((item) => item.textContent)).toEqual(['Color, Countere_99969ed3', 'Countere_5f0c1d2e'])
     })
 
@@ -1035,8 +1035,8 @@ describe('ProductTool', () => {
       const { output, input } = setupWorkbench()
       draw(output, input)
       select(0)
-      chooseModel('Workbench')
-      expect(modelTrigger().textContent).toBe('Workbench')
+      chooseModel('Workbench (tools)')
+      expect(modelTrigger().textContent).toBe('Workbench (tools)')
       expect(items().map((item) => item.textContent)).toEqual(['Generatore_5e6f7a8b', 'Generatore_6a7b8c9d'])
       expect(items().map((item) => item.getAttribute('aria-current'))).toEqual([null, null])
       expect(container.textContent).toContain('Select an entity to change it.')
@@ -1068,7 +1068,7 @@ describe('ProductTool', () => {
         const { onSelection, last } = calls()
         draw(output, input, STAGE_OFF, onSelection)
         select(1)
-        chooseModel('Workbench')
+        chooseModel('Workbench (tools)')
         expect(last()).toEqual([])
         select(0)
         expect(last()).toEqual([`workbench:${GENERATOR_ENTITY}`])
@@ -1102,9 +1102,9 @@ describe('ProductTool', () => {
     it('shows the entities of the part product again and no selection after Product', () => {
       const { output, input } = setupWorkbench()
       draw(output, input)
-      chooseModel('Workbench')
+      chooseModel('Workbench (tools)')
       select(0)
-      chooseModel('Product')
+      chooseModel('Game')
       expect(items().map((item) => item.textContent)).toEqual(['Color, Countere_99969ed3', 'Countere_5f0c1d2e'])
       expect(items().map((item) => item.getAttribute('aria-current'))).toEqual([null, null])
       expect(container.textContent).toContain('Select an entity to change it.')
@@ -1115,7 +1115,7 @@ describe('ProductTool', () => {
       const fault = colorFault({ entity: SAMPLE_ENTITY, component: cid(SAMPLE_ENTITY, COLOR_TYPE) })
       draw(output, input, connected(fakeStagePort({ update: updatePart(fault) })))
       expect(items()[0]?.textContent).toContain('Script error')
-      chooseModel('Workbench')
+      chooseModel('Workbench (tools)')
       expect(container.textContent).not.toContain('Script error')
     })
 
@@ -1124,7 +1124,7 @@ describe('ProductTool', () => {
       const waiting = [{ script: 'Color', componentType: COLOR_TYPE, missing: [{ prop: 'phase', field: 'fld_2' }] }]
       draw(output, input, connected(fakeStagePort({ update: updatePart(null, { waiting }) })))
       expect(items()[0]?.textContent).toContain('Script waits')
-      chooseModel('Workbench')
+      chooseModel('Workbench (tools)')
       expect(container.textContent).not.toContain('Script waits')
     })
 

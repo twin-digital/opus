@@ -136,7 +136,7 @@ test('steps 1 to 4: a long list of images in the panel of the workbench model', 
     const firstSeq = await send(20)
     await page.goto('/', { timeout: WAIT })
     await page.getByRole('combobox', { name: 'Model' }).click({ timeout: WAIT })
-    await page.getByRole('option', { name: 'Workbench' }).click({ timeout: WAIT })
+    await page.getByRole('option', { name: 'Workbench (tools)' }).click({ timeout: WAIT })
     await snapOf(page).click({ timeout: WAIT })
     await expect(items(page)).toHaveCount(8, { timeout: WAIT })
     await expect(items(page).locator('dd')).toHaveText(numbers(13, 20), { timeout: WAIT })

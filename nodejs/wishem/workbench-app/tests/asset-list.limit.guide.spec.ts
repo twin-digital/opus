@@ -136,7 +136,7 @@ test('steps 5 to 7: a long list of assets in the panel of the workbench model', 
     })
     await page.goto('/', { timeout: WAIT })
     await page.getByRole('combobox', { name: 'Model' }).click({ timeout: WAIT })
-    await page.getByRole('option', { name: 'Workbench' }).click({ timeout: WAIT })
+    await page.getByRole('option', { name: 'Workbench (tools)' }).click({ timeout: WAIT })
     await page.getByRole('button', { name: /^Generator/ }).click({ timeout: WAIT })
     await expect(items(page)).toHaveCount(8, { timeout: WAIT })
     for (const [index, item] of (await items(page).all()).entries()) {

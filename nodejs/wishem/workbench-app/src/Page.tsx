@@ -3,6 +3,7 @@ import { Renderer, type InputPort, type ViewTable } from '@thrashplay/wishem-ren
 import { useLayoutEffect, useRef, useState } from 'react'
 import type { Id } from '@thrashplay/wishem-core'
 import type { PanelModel } from './components/ProductPanel.js'
+import { WorkbenchModelCallout } from './components/WorkbenchModelCallout.js'
 import { ZeroState } from '@thrashplay/wishem-ui'
 import type { PagePort } from './tools/page-port.js'
 import { ComponentTypeTool } from './tools/ComponentTypeTool.js'
@@ -53,12 +54,17 @@ interface BelowProps {
 }
 
 /**
- * The product panel when the port reads a part `product`, and the zero state when it does not. An open component
+ * The product panel when the port reads a part `product`, and the callout and the zero state when it does not. An open component
  * type panel shows after the product panel, which stays mounted and hidden.
  */
 const Below = ({ port, input, stage, selection, onSelection, open, onOpen }: BelowProps) =>
   usePart(port, 'product') === undefined ?
-    <ZeroState label='Workbench' message='Nothing to show yet.' />
+    <>
+      <div className='p-4'>
+        <WorkbenchModelCallout />
+      </div>
+      <ZeroState label='Workbench' message='Nothing to show yet.' />
+    </>
   : <>
       <div hidden={open !== undefined}>
         <ProductTool port={port} input={input} stage={stage} onSelection={onSelection} onOpenType={onOpen} />

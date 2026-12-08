@@ -84,7 +84,7 @@ const shortIds = (page: Page) => section(page).locator('[data-asset-id]')
 const countText = (page: Page, text: string) => section(page).getByText(text, { exact: true })
 const button = (page: Page, name: string) => section(page).getByRole('button', { name, exact: true })
 
-const selectModel = async (page: Page, name: 'Product' | 'Workbench') => {
+const selectModel = async (page: Page, name: 'Game' | 'Workbench (tools)') => {
   await page.getByRole('combobox', { name: 'Model' }).click({ timeout: WAIT })
   await page.getByRole('option', { name }).click({ timeout: WAIT })
 }
@@ -122,7 +122,7 @@ test('steps 1 to 5: a long list of assets in the assets section', async ({ page 
     const added = (from: number, to: number) =>
       Array.from({ length: to - from + 1 }, (_, index) => shortOf(assetId(from + index)))
     await page.goto('/', { timeout: WAIT })
-    await selectModel(page, 'Workbench')
+    await selectModel(page, 'Workbench (tools)')
     await expect(header(page)).toHaveText('Assets23', { timeout: WAIT })
     await expect(items(page)).toHaveCount(8, { timeout: WAIT })
     await expect(shortIds(page)).toHaveText(added(13, 20), { timeout: WAIT })
@@ -156,9 +156,9 @@ test('steps 1 to 5: a long list of assets in the assets section', async ({ page 
     expect(client.applied.slice(appliedBefore).map((input) => input.type)).toEqual(['store/add-asset'])
 
     // Step 4: a change of the select `Model` shows the last 8 again.
-    await selectModel(page, 'Product')
+    await selectModel(page, 'Game')
     await expect(countText(page, '24 of 24 shown')).toHaveCount(0, { timeout: WAIT })
-    await selectModel(page, 'Workbench')
+    await selectModel(page, 'Workbench (tools)')
     await expect(items(page)).toHaveCount(8, { timeout: WAIT })
     await expect(countText(page, '8 of 24 shown')).toBeVisible({ timeout: WAIT })
     await button(page, 'Show all 24 assets').focus({ timeout: WAIT })

@@ -19,6 +19,7 @@ import { EntityList } from './EntityList.js'
 import type { ChangeOutcome, ReferenceOption } from './FieldRow.js'
 import { Field, Select, type SelectOption } from '@thrashplay/wishem-ui'
 import { ImportControls, type ImportControlsProps } from './ImportControls.js'
+import { WorkbenchModelCallout } from './WorkbenchModelCallout.js'
 
 /**
  * A change that the panel sends: the operation of the store input and its payload.
@@ -37,8 +38,8 @@ type TargetField = NonNullable<InspectedComponent['targetFields']>[Id]
 export type PanelModel = 'product' | 'workbench'
 
 const SOURCES: readonly SelectOption[] = [
-  { value: 'product', label: 'Product' },
-  { value: 'workbench', label: 'Workbench' },
+  { value: 'product', label: 'Game' },
+  { value: 'workbench', label: 'Workbench (tools)' },
 ]
 
 export interface ProductPanelProps {
@@ -144,6 +145,11 @@ export const ProductPanel = ({
 
   return (
     <div className='grid min-h-0 grid-cols-1 bg-surface md:grid-cols-[18rem_minmax(0,1fr)]'>
+      {source === 'workbench' && (
+        <div className='border-b border-line px-4 py-3 md:col-span-2'>
+          <WorkbenchModelCallout />
+        </div>
+      )}
       <div className='min-w-0 border-b border-line md:border-e md:border-b-0'>
         <div className='border-b border-line px-4 py-3'>
           <Field label='Model'>

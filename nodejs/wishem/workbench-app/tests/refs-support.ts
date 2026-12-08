@@ -183,9 +183,9 @@ export const restore = async (client: LinkClient) => {
 }
 
 /**
- * Selects the model of the page (`Workbench` or `Product`).
+ * Selects the model of the page (`Workbench (tools)` or `Game`).
  */
-export const selectModel = async (page: Page, name: 'Workbench' | 'Product') => {
+export const selectModel = async (page: Page, name: 'Workbench (tools)' | 'Game') => {
   await page.getByRole('combobox', { name: 'Model' }).click({ timeout: ACTION })
   await page.getByRole('option', { name }).click({ timeout: ACTION })
 }
