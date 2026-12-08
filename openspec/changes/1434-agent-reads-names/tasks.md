@@ -21,9 +21,9 @@ Interfaces: consumes Task 1. Produces the parts `asset-files` and `product-asset
 
 - [x] 2.1 Write the unit tests of `groupPaths` and `firstAssetPaths` first, show the failing run, then write them.
 - [x] 2.2 Write `start-construct.asset-files.test.ts` (each case of "Tests and fixtures" for `host-nodejs`) first, show the failing run, then change `model-folder-storage.ts` and `start-construct.ts`. Run the new file 5 times (3 plain, 2 under load) and report each result line. Then run all tests of `host-nodejs` and update each test that lists the parts or counts the inputs; list them in the report.
-- [ ] 2.3 Add the two parts to `src/test/replay-record.ts` of `workbench-app` when `record.start.state` holds them.
-- [ ] 2.4 Update `host-nodejs/README.md`, the architecture document, and `render.mjs`. Render the diagrams, look at the changed component diagram in each theme (the `diagrams` skill), and run `node nodejs/wishem/docs/architecture/render.mjs --check`.
-- [ ] 2.5 Add the changeset (minor of `@thrashplay/wishem-host-nodejs`). Run build, typecheck, lint, and test with the filter `...@thrashplay/wishem-host-nodejs` with `heavy.mjs`.
+- [x] 2.3 Add the two parts to `src/test/replay-record.ts` of `workbench-app` when `record.start.state` holds them.
+- [x] 2.4 Update `host-nodejs/README.md`, the architecture document, and `render.mjs`. Render the diagrams, look at the changed component diagram in each theme (the `diagrams` skill), and run `node nodejs/wishem/docs/architecture/render.mjs --check`.
+- [x] 2.5 Add the changeset (minor of `@thrashplay/wishem-host-nodejs`). Run build, typecheck, lint, and test with the filter `...@thrashplay/wishem-host-nodejs` with `heavy.mjs`.
 
 ## Task 3: The name rule in the product panel
 

@@ -428,7 +428,9 @@ describe('firstAssetPaths', () => {
     assets: assets.map(([id, component, hash]) => ({
       id,
       enabled: true,
-      components: [{ id: component, type: CT, enabled: true, fields: hash === undefined ? {} : { [FLD]: hash } }],
+      components: [
+        { id: component, type: CT, enabled: true, fields: Object.fromEntries(hash === undefined ? [] : [[FLD, hash]]) },
+      ],
     })),
   })
   const modelBytes = (found: Partial<ModelBytes> = {}): ModelBytes => ({

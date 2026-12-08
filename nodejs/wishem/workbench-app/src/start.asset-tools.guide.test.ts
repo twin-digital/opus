@@ -242,7 +242,11 @@ describe('the test guide of the asset tools', () => {
     expect(s10 - 1).toBeGreaterThan(s4)
 
     // Each input of a change has the wish ID as its source, and putImage sends none.
-    const inputs = construct.hub.record().slice(before)
+    const recorded = construct.hub.record().slice(before)
+    // The storage subsystem sends the paths at the end of a write job, so their place in the record varies.
+    const isPaths = (input: (typeof recorded)[number]) => input.type === 'product-asset-files/set'
+    expect(new Set(recorded.filter(isPaths).map((input) => input.source))).toEqual(new Set(['product-files']))
+    const inputs = recorded.filter((input) => !isPaths(input))
     expect(inputs.map((input) => input.type)).toEqual([
       'product-bytes/add',
       'product/add-asset',

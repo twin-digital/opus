@@ -2554,7 +2554,7 @@ const wGen = wpComponent(
   'Generator of the view types',
   '[Component: renderer-react]',
   'Writes the prop maps of new sidecars and the types of the props.',
-  { w: 270, x: 578 },
+  { w: 270, x: 578, y: WP_ROW(3) + 12 },
 )
 const wStorage = wpComponent(
   RIGHT,
@@ -2714,7 +2714,7 @@ const wTaskStorage = wpComponent(
   '[Component: construct-manager]',
   'Keeps the facts of the task results in tasks.json.',
 )
-const WP_TASK_STORAGE_LANE = 1030
+const WP_TASK_STORAGE_LANE = 1046
 // The pnpm process stands outside the group, above the package storage.
 const wPnpm = el(
   'container',
@@ -2754,11 +2754,11 @@ const WP_LANE = {
   storage: 535,
   product: 574,
   link: 525,
-  model: 858,
+  model: 860,
   startHostLow: 301,
-  bridge: 896,
-  hostUp: 916,
-  startHost: 936,
+  bridge: 936,
+  hostUp: 950,
+  startHost: 965,
   image: 507,
   taskBytes: 655,
   blobsEnd: 800,
@@ -2775,14 +2775,14 @@ const WP_WIDTH = WP_SECRETS_X + WP_SECRETS_W + 24
 const WP_VIEW_LANE_Y = 42
 const WP_VIEW_LANE_X = 1450
 const WP_GROUP_W = WP_CODE_X + CARD_W + 40 - 24
-const WP_BLOBS_LANE_X = 956
+const WP_BLOBS_LANE_X = 979
 const WP_MID = (row) => WP_ROW(row) + CARD_H + 48
 
 const componentsWorkbenchProcess = {
   name: 'components-workbench-process',
   title: 'Component diagram: the workbench process',
   description:
-    'The workbench process has fourteen components, and starts the code check process and the pnpm process. The Vite development server reads and writes the secret store, one file of the user outside the group, and no process gives a value to the page. The script host and the launcher read the secrets of a task from the secret store. Each one gives only the declared values to its task process over IPC, and applies the secret guard to what that process sends. The start script checks the product scripts with the launcher, starts the tool server, the workbench construct, and the Vite development server, and attaches the construct manager with the launcher. The agent process outside the process calls the tools of the tool server as an MCP client with a bearer token. The agent subsystem reads the wishes and rewinds from the workbench construct, sends the reports and the rewinds to it, opens and closes the wish sessions of the tool server, and starts and stops the agent process. The tool server reads the model and the code, and sends the changes of both through a port of the workbench construct. It reads the views folders and the scripts folders only for a check of code and for a file that is not state. It reads the guide and the system prompt in the files of its store. The tool server keeps the bytes of an image in the storage subsystems. The page gets page code and bytes, and sends imported files, to the Vite development server over HTTP, and connects to the hub and to each product construct through it. The Vite development server answers POST /import and keeps the imported bytes in the storage subsystems. The Vite development server passes the link and the requests for /bytes/<hash> to the workbench construct, answers /constructs/<id>/bytes/<hash> from the bytes of the product construct and of the workbench construct, and passes the link of each product construct to its product construct process, outside the boundary. The storage subsystems read and watch the model folder and the product model folder, write the definition files, state.json, the asset files, and the byte files of each one, and send the model to the workbench construct. They also write the bytes of each hash to the hidden byte stores, outside the boundary, and read them from there. The construct manager reads the product and the construct list from the workbench construct, and starts, stops, and updates the product constructs through the launcher. The tool server starts and stops each play-test construct through the launcher. The launcher starts, stops, and reaches each product construct process through a child process link, and gives it bytes. The generator of the view types reads the definitions from the workbench construct. The start script starts the script host. The script host starts the script bridge and the workbench script process, outside the boundary, through a child process with an IPC channel, and sends the start and reload inputs to the workbench construct. The script host also starts the task process, outside the boundary, through a child process with an IPC channel, starts, stops, and sends the tasks to it, and keeps the bytes of a task in the storage subsystems. The launcher starts, stops, and relays the tasks to a task process, and writes the bytes of a product task to the hidden byte stores. The task process runs the tasks with --allow-net, serves no link, and has no connection to the hub. The workbench construct calls the script bridge once for each input with the parts store and bytes, and with a product also the parts product and product-bytes. A workbench script reads and writes a component of the product through a reference. The workbench process never loads a workbench script. The tool server starts and stops the code check process, outside the boundary, through a child process with an IPC channel, and sends the code of a check to it. The code check process checks the code in a worker thread. The tool server starts the pnpm process to read the metadata of a package, and reads the entry points and the types of the installed packages in the project packages in the file system. The code storages keep the code files of the views folders and the scripts folders in agreement with the code parts of the workbench construct. A code storage sends a hand edit to the workbench construct as an input, writes each change of a code part to the files, moves each file that it overwrites or removes to .wishem/replaced/ of the model folder or of the product model folder, and loads no script. The task storage restores the result facts to the workbench construct at the start, reads the part tasks from it, and reads and writes .wishem/tasks.json of the model folder.',
+    'The workbench process has fourteen components, and starts the code check process and the pnpm process. The Vite development server reads and writes the secret store, one file of the user outside the group, and no process gives a value to the page. The script host and the launcher read the secrets of a task from the secret store. Each one gives only the declared values to its task process over IPC, and applies the secret guard to what that process sends. The start script checks the product scripts with the launcher, starts the tool server, the workbench construct, and the Vite development server, and attaches the construct manager with the launcher. The agent process outside the process calls the tools of the tool server as an MCP client with a bearer token. The agent subsystem reads the wishes and rewinds from the workbench construct, sends the reports and the rewinds to it, opens and closes the wish sessions of the tool server, and starts and stops the agent process. The tool server reads the model and the code, and sends the changes of both through a port of the workbench construct. It reads the views folders and the scripts folders only for a check of code and for a file that is not state. It reads the guide and the system prompt in the files of its store. The tool server keeps the bytes of an image in the storage subsystems. The page gets page code and bytes, and sends imported files, to the Vite development server over HTTP, and connects to the hub and to each product construct through it. The Vite development server answers POST /import and keeps the imported bytes in the storage subsystems. The Vite development server passes the link and the requests for /bytes/<hash> to the workbench construct, answers /constructs/<id>/bytes/<hash> from the bytes of the product construct and of the workbench construct, and passes the link of each product construct to its product construct process, outside the boundary. The storage subsystems read and watch the model folder and the product model folder, write the definition files, state.json, the asset files, and the byte files of each one, and send the model and the paths of the asset files to the workbench construct. They also write the bytes of each hash to the hidden byte stores, outside the boundary, and read them from there. The construct manager reads the product and the construct list from the workbench construct, and starts, stops, and updates the product constructs through the launcher. The tool server starts and stops each play-test construct through the launcher. The launcher starts, stops, and reaches each product construct process through a child process link, and gives it bytes. The generator of the view types reads the definitions from the workbench construct. The start script starts the script host. The script host starts the script bridge and the workbench script process, outside the boundary, through a child process with an IPC channel, and sends the start and reload inputs to the workbench construct. The script host also starts the task process, outside the boundary, through a child process with an IPC channel, starts, stops, and sends the tasks to it, and keeps the bytes of a task in the storage subsystems. The launcher starts, stops, and relays the tasks to a task process, and writes the bytes of a product task to the hidden byte stores. The task process runs the tasks with --allow-net, serves no link, and has no connection to the hub. The workbench construct calls the script bridge once for each input with the parts store and bytes, and with a product also the parts product and product-bytes. A workbench script reads and writes a component of the product through a reference. The workbench process never loads a workbench script. The tool server starts and stops the code check process, outside the boundary, through a child process with an IPC channel, and sends the code of a check to it. The code check process checks the code in a worker thread. The tool server starts the pnpm process to read the metadata of a package, and reads the entry points and the types of the installed packages in the project packages in the file system. The code storages keep the code files of the views folders and the scripts folders in agreement with the code parts of the workbench construct. A code storage sends a hand edit to the workbench construct as an input, writes each change of a code part to the files, moves each file that it overwrites or removes to .wishem/replaced/ of the model folder or of the product model folder, and loads no script. The task storage restores the result facts to the workbench construct at the start, reads the part tasks from it, and reads and writes .wishem/tasks.json of the model folder.',
   width: WP_WIDTH,
   height: WP_LEGEND_Y + LEGEND_H + 24,
   items: [
@@ -2860,8 +2860,8 @@ const componentsWorkbenchProcess = {
       rel(
         'quiet',
         [left(wPkgStorage, WP_ROW(2) + 78), right(wConstruct, WP_ROW(2) + 78)],
-        'Sends hand\nedits and install\nreports, reads\nthe packages',
-        [970, WP_ROW(2) + 78],
+        'Sends hand\nedits, install\nreports, reads\nthe packages',
+        [1018, WP_ROW(2) + 78],
       ),
     ),
     rel(
@@ -3066,8 +3066,8 @@ const componentsWorkbenchProcess = {
         [WP_LANE.model, WP_ROW(2) + 100],
         right(wConstruct, WP_ROW(2) + 100),
       ],
-      'Sends\nthe model\n[port]',
-      [WP_LANE.model, WP_MID(3)],
+      'Sends the model\nand the paths of\nthe asset files\n[port]',
+      [WP_LANE.model, WP_ROW(2) + 170],
     ),
     rel('quiet', [bottom(wVite, WP_IMPORT_X), top(wStorage, WP_IMPORT_X)], 'Keeps\nimported\nbytes', [
       WP_IMPORT_X,
@@ -3134,7 +3134,7 @@ const componentsWorkbenchProcess = {
         right(wModel, WP_FOLDER_Y + 80),
       ],
       'Moves\nreplaced files\n[file system]',
-      [1030, WP_FOLDER_Y + 80],
+      [1052, WP_FOLDER_Y + 80],
     ),
     rel(
       'quiet',
