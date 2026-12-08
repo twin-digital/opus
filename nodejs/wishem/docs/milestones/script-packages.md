@@ -220,7 +220,7 @@ Send the wish of section 1 again, and select **Allow**. Sections 4, 6, and 7 nee
 - The writer did not use the npm registry for an install. The local registry serves the files that `npm install` got from it.
 - The writer did section 10 on a new project, not on the project of the earlier sections.
 - The writer did section 9 on a new project with only `simplex-noise`.
-- The writer saw the restart lines of section 3 with a program in place of the `claude` command. The program called the tools `addComponentType`, `addEntity`, `addPackage`, and `writeScript`.
+- The writer did not see the restart lines of section 3 with the real `claude` command. The writer used a program in its place. The program called the tools `addComponentType`, `addEntity`, `addPackage`, and `writeScript`.
 - The writer did not do the undo of a wish that adds a field. The test `product-construct.undo-field.test.ts` of `construct-manager` covers that undo.
 
 ## What the milestone did not build

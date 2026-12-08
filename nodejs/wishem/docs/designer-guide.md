@@ -514,7 +514,7 @@ wishem: the workbench scripts started again in the process 4377 to load png.
 
 Before this line, the terminal can show `wishem: the scripts cannot be loaded again: <file>: ... Restart the workbench to load <name>.` for the same save. When the line of the new process follows, you do nothing.
 
-The workbench does not start the scripts again while a task runs or while a workbench script has a fault. When a task ran at the install, save a workbench script after the task ends. When the new process cannot load the scripts, the terminal shows `wishem: the workbench scripts did not start again: <message>. The earlier process runs.` Correct the script and save it.
+The workbench does not start the scripts again while a task runs or while a workbench script has a fault. When a task ran at the install, save a workbench script after the task ends. When a script has a fault, correct it and save it, press `Resume`, and then save a workbench script again. When the correction imports the new package, `Resume` runs the earlier code, and the script can fail again. In that case, press Ctrl+C and start the workbench again. When the new process cannot load the scripts, the terminal shows `wishem: the workbench scripts did not start again: <message>. The earlier process runs.` Correct the script and save it.
 
 `Reinstall all` in the header installs each package again. It is disabled while an install runs.
 
