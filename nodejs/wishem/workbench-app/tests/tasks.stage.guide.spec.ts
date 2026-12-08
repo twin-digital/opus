@@ -45,7 +45,7 @@ test('steps 9 and 10: the stage stops a task, and a step back shows it interrupt
   // Step 9.
   await control('Run').click()
   await expect(generate).toBeVisible({ timeout: PLAY_MS })
-  await inspect(page, 'Product', 'Shot')
+  await inspect(page, 'Game', 'Shot')
   await setField(page, 'Shot', 'service', url)
   service.hold()
   const held = requestOf(service)

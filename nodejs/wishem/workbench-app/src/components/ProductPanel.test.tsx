@@ -382,7 +382,7 @@ describe('ProductPanel', () => {
     const GENERATOR_COMPONENT = 'c_4d5e6f7a-8b9c-4d0e-9f1a-3b4c5d6e7f8a'
     const SPRITE_COMPONENT = 'c_9d8c7b6a-5f4e-4d3c-8b2a-1f0e9d8c7b6a'
     const CAPTION_COMPONENT = 'c_1a2b3c4d-5e6f-4a7b-8c9d-0e1f2a3b4c5d'
-    const SPRITE_TEXT = 'Sprite · c_9d8c7b6a in asset a_5f0e1d2c'
+    const SPRITE_TEXT = 'Sprite · c_9d8c7b6a in asset Sprite · a_5f0e1d2c'
 
     type Requires = { name: string; type: 'bytes' | 'string'; accept?: string }[]
     const generatorType = (requires: Requires) => ({
@@ -462,30 +462,42 @@ describe('ProductPanel', () => {
         options: Array.from(group.querySelectorAll('option')).map((option) => option.textContent),
       }))
 
-    it('shows the select Model with the accessible name Model, at Product, above the list', () => {
+    it('shows the select Model with the accessible name Model, at Game, above the list', () => {
       draw()
       const trigger = modelTrigger()
       expect(trigger?.getAttribute('role')).toBe('combobox')
-      expect(trigger?.textContent).toBe('Product')
+      expect(trigger?.textContent).toBe('Game')
       const list = container.querySelector('nav')
       expect(list?.parentElement?.contains(trigger ?? null)).toBe(true)
       expect(trigger?.compareDocumentPosition(list as Element)).toBe(Node.DOCUMENT_POSITION_FOLLOWING)
     })
 
-    it('offers Product and Workbench, and reports the selection with onSource', () => {
+    it('offers Game and Workbench (tools), and reports the selection with onSource', () => {
       const onSource = vi.fn()
       draw({ onSource })
       pressElement(modelTrigger() as HTMLButtonElement)
       const choices = Array.from(document.querySelectorAll('[role="option"]'))
-      expect(choices.map((option) => option.textContent)).toEqual(['Product', 'Workbench'])
+      expect(choices.map((option) => option.textContent)).toEqual(['Game', 'Workbench (tools)'])
       pressElement(choices[1])
       expect(onSource).toHaveBeenCalledExactlyOnceWith('workbench')
     })
 
-    it('shows Workbench and the entities of the model of the panel when the source is workbench', () => {
+    it('shows Workbench (tools) and the entities of the model of the panel when the source is workbench', () => {
       drawWorkbench(workbench(IMAGE))
-      expect(modelTrigger()?.textContent).toBe('Workbench')
+      expect(modelTrigger()?.textContent).toBe('Workbench (tools)')
       expect(items().map((item) => item.textContent)).toEqual(['Generatore_5e6f7a8b'])
+    })
+
+    const warning = 'These are the entities of the workbench itself. A change here changes the tool and not the game.'
+
+    it('shows the callout at the top of the panel when the source is workbench', () => {
+      drawWorkbench(workbench(IMAGE))
+      expect(container.firstElementChild?.firstElementChild?.textContent).toBe(warning)
+    })
+
+    it('shows no callout when the source is product', () => {
+      draw()
+      expect(container.textContent).not.toContain(warning)
     })
 
     it('shows the zero state of the inspector with no selection of the workbench model', () => {
@@ -850,6 +862,136 @@ describe('ProductPanel', () => {
       expect(count()).toBe(8)
       expect(toggle()?.textContent).toBe('Show all 20')
       expect(toggle()?.getAttribute('aria-expanded')).toBe('false')
+    })
+  })
+
+  describe('names and asset files', () => {
+    const ROOM = 'ct_room'
+    const LINKS = 'ct_links'
+    const FIRST_ROOM = 'e_0a1b2c3d-0001'
+    const SECOND_ROOM = 'e_1b2c3d4e-0002'
+    const RING = 'a_3d4e5f60-0003'
+    const MOON = 'a_4e5f6071-0004'
+    const HASH = `sha256-${'7'.repeat(64)}`
+    const named: Model = {
+      definitions: [
+        { id: ROOM, label: 'Room', fields: [{ id: 'fld_name', label: 'Name', type: 'string' }] },
+        { id: 'ct_image', label: 'Image', fields: [] },
+        {
+          id: LINKS,
+          label: 'Links',
+          fields: [
+            { id: 'fld_rooms', label: 'rooms', type: 'reference-list' },
+            { id: 'fld_next', label: 'next', type: 'reference' },
+            { id: 'fld_picture', label: 'picture', type: 'asset' },
+            { id: 'fld_outputs', label: 'outputs', type: 'asset-list' },
+            { id: 'fld_images', label: 'images', type: 'image-list' },
+            { id: 'fld_target', label: 'target', type: 'component' },
+          ],
+        },
+      ],
+      assets: [
+        { id: RING, enabled: true, components: [comp(RING, 'ct_image')] },
+        { id: MOON, enabled: true, components: [comp(MOON, 'ct_image')] },
+      ],
+      entities: [
+        { id: FIRST_ROOM, enabled: true, components: [comp(FIRST_ROOM, ROOM, { fld_name: 'First room' })] },
+        {
+          id: SECOND_ROOM,
+          enabled: true,
+          components: [
+            comp(SECOND_ROOM, ROOM, { fld_name: 'Second room' }),
+            comp(SECOND_ROOM, LINKS, {
+              fld_rooms: [FIRST_ROOM],
+              fld_next: FIRST_ROOM,
+              fld_picture: RING,
+              fld_outputs: [RING],
+              fld_images: [{ image: HASH, candidate: RING, notes: {} }],
+            }),
+          ],
+        },
+      ],
+    }
+    const files = { product: { [RING]: ['assets/ring.png'], [MOON]: ['assets/moon.png'] } }
+    const drawNamed = (props: Partial<ProductPanelProps> = {}) => {
+      draw({
+        model: named,
+        scope: [{ store: 'product', model: named }],
+        selected: SECOND_ROOM,
+        onChange: () => Promise.resolve({ saved: true as const }),
+        files,
+        ...props,
+      })
+    }
+    const control = (name: string) =>
+      Array.from(container.querySelectorAll('label')).find((candidate) => candidate.textContent === name)
+        ?.control as HTMLSelectElement
+    const optionTexts = (select: HTMLSelectElement | null | undefined) =>
+      Array.from(select?.options ?? []).map((option) => option.textContent)
+    const addTo = (field: string) => container.querySelector<HTMLSelectElement>(`[aria-label="Add to ${field}"]`)
+    const labels = () =>
+      Array.from(container.querySelectorAll('[data-asset-label]')).map((element) => element.textContent)
+
+    it('shows the names in the list and the heading, and keeps the type labels of the groups', () => {
+      drawNamed()
+      expect(items().map((item) => item.textContent)).toEqual(['First roome_0a1b2c3d', 'Second roome_1b2c3d4e'])
+      expect(container.querySelector('h2')?.textContent).toBe('Second room')
+      expect(Array.from(container.querySelectorAll('legend')).map((legend) => legend.textContent)).toEqual([
+        expect.stringContaining('Room'),
+        expect.stringContaining('Links'),
+      ])
+      expect(container.querySelector('[aria-label^="Room "][aria-label$=" enabled"]')).not.toBeNull()
+    })
+
+    it('gives the Remove buttons the name or the text of the item', () => {
+      drawNamed()
+      expect(container.querySelector('button[aria-label="Remove First room · e_0a1b2c3d"]')).not.toBeNull()
+      expect(container.querySelector('button[aria-label="Remove ring · a_3d4e5f60"]')).not.toBeNull()
+    })
+
+    it('gives the names to the reference options', () => {
+      drawNamed()
+      expect(optionTexts(control('next'))).toContain('First room · e_0a1b2c3d')
+      expect(optionTexts(addTo('rooms'))).toEqual(['Second room · e_1b2c3d4e'])
+    })
+
+    it('gives the stems of the files to each place of an asset', () => {
+      drawNamed()
+      expect(labels()).toEqual(['ring', 'moon'])
+      expect(optionTexts(control('picture'))).toEqual(['ring · a_3d4e5f60', 'moon · a_4e5f6071'])
+      expect(optionTexts(addTo('outputs'))).toEqual(['moon · a_4e5f6071'])
+      expect(container.querySelector('ol [data-item]')?.textContent).toContain('ring')
+      expect(optionTexts(control('target'))).toContainEqual(expect.stringMatching(/in asset ring · a_3d4e5f60$/))
+      expect(optionTexts(control('target'))).toContainEqual(expect.stringMatching(/in First room · e_0a1b2c3d$/))
+    })
+
+    it('takes the files of the store of the model of the panel', () => {
+      drawNamed({
+        scope: [{ store: 'store', model: named }],
+        source: 'workbench',
+        files: { ...files, store: { [RING]: ['assets/star.png'] } },
+      })
+      expect(labels()).toEqual(['star', 'Image'])
+      expect(optionTexts(control('picture'))).toEqual(['star · a_3d4e5f60', 'Image · a_4e5f6071'])
+    })
+
+    it('shows the wait of a script together with the names of the entities and the assets', () => {
+      drawNamed({ waiting: [{ componentType: LINKS, text: 'The script Links waits.' }] })
+      expect(items().map((item) => item.querySelector('[data-entity-name]')?.textContent)).toEqual([
+        'First room',
+        'Second room',
+      ])
+      expect(items().map((item) => item.textContent.includes('Script waits'))).toEqual([false, true])
+      const callout = container.querySelector('[data-slot="title"]')
+      expect(callout?.parentElement?.textContent).toBe('Script waitsThe script Links waits.')
+      expect(callout?.closest('fieldset')?.querySelector('legend')?.textContent).toContain('Links')
+      expect(labels()).toEqual(['ring', 'moon'])
+      expect(optionTexts(control('picture'))).toEqual(['ring · a_3d4e5f60', 'moon · a_4e5f6071'])
+    })
+
+    it('shows the labels of the component types with no prop files', () => {
+      drawNamed({ files: undefined })
+      expect(labels()).toEqual(['Image', 'Image'])
     })
   })
 

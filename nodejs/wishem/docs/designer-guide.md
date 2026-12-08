@@ -150,7 +150,7 @@ The isolation of the agent has limits. The options `--restricted` and `--disable
 
 ## What you see
 
-The app bar shows the title `Wishem` and the button `Reset title`. Select the title to change it. The new title stays after you stop and start the workbench. Press `Reset title` to set the title to `Wishem` again. The product panel lists the entities of your product. A new project has none. The run area has the run controls. The stage shows the views of your product.
+The app bar shows the title `Wishem` and the button `Reset title`. Select the title to change it. The new title stays after you stop and start the workbench. Press `Reset title` to set the title to `Wishem` again. The product panel lists the entities of your product, each with its name and a short ID. A new project has none. To name your entities and assets, give a component type a field of the type `string` with the label `Name`, and set its value. An entity with no name shows the labels of its components. The run area has the run controls. The stage shows the views of your product.
 
 ## Make a wish
 
@@ -210,7 +210,7 @@ An import needs a component type for PNG images. A new project has the type `Ima
 The product has no component type for PNG images. Make the wish "Add an image type for PNG files", and then import the file again.
 ```
 
-The assets section is below the list of entities in the product panel. It shows one item for each of the last 8 assets of your product: a thumbnail, the labels of the components, a short ID, and the number of uses. The newest assets are last. The header shows the number of all assets. With more than 8 assets, a line above the items shows a count text such as `8 of 23 shown` and the button `Show all 23`. Press the button to see each asset. Then press `Show the last 8` to see the last 8 assets again. A use is a value of a field of the type `asset` that names the asset, an item of a field of the type `asset-list` that names it, or the `candidate` of an item of a field of the type `image-list`. Each item is one use.
+The assets section is below the list of entities in the product panel. It shows one item for each of the last 8 assets of your product: a thumbnail, a name, a short ID, and the number of uses. The name is the value of a `Name` field of the asset. With no such value, it is the name of the asset file with no extension, for example `iron-ring` for `assets/iron-ring.png`. With no asset file, it is the labels of the components. The newest assets are last. The header shows the number of all assets. With more than 8 assets, a line above the items shows a count text such as `8 of 23 shown` and the button `Show all 23`. Press the button to see each asset. Then press `Show the last 8` to see the last 8 assets again. A use is a value of a field of the type `asset` that names the asset, an item of a field of the type `asset-list` that names it, or the `candidate` of an item of a field of the type `image-list`. Each item is one use.
 
 Each file gets one result in the assets section, above the list. A result says `Imported` or says why Wishem did not import the file. You can import up to 20 files at one time. Press `Clear results` to remove the results.
 
@@ -227,7 +227,7 @@ Limits:
 - Wishem imports only PNG files, up to 32 MiB each. An image can have at most 16384 pixels on a side and at most 67 108 864 pixels in all.
 - An import of the same file again makes a second asset.
 - You cannot select the type of an asset, and you cannot rename or remove an asset in the panel.
-- The import needs the running workbench and a product. With the model `Workbench` selected in the panel, an import adds the asset to your product.
+- The import needs the running workbench and a product. With the model `Workbench (tools)` selected in the panel, an import adds the asset to your product.
 
 ## Where each part of your product goes
 

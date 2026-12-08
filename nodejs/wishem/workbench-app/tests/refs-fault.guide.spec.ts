@@ -59,7 +59,7 @@ test('does the steps 8 and 9: a product script through a removed target pauses, 
       NOW,
     )
   })
-  await selectModel(page, 'Product')
+  await selectModel(page, 'Game')
   await page.getByRole('button', { name: /^Portrait, Painter/ }).click()
   await settled(async () => {
     const callout = page.getByRole('group', { name: /^Painter/ })

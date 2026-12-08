@@ -3,9 +3,10 @@ import { renameSync, writeFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { constructInputs, type ConstructEntry, type ConstructList } from '@thrashplay/wishem-construct-manager'
 import type { Model } from '@thrashplay/wishem-core'
-import { openLink, webSocketChannel, type Port } from '@thrashplay/wishem-hub'
+import { webSocketChannel, type Port } from '@thrashplay/wishem-hub'
 import { IMAGE_BYTES_FIELD } from '@thrashplay/wishem-sample-product'
 import { e2eLink, e2eUrl } from './e2e-urls.js'
+import { openTestLink } from './test-link.js'
 
 // The helpers of the specs that share the server `--bytes`: the server, its asset file, and the end state.
 export const BASE = e2eUrl('bytes')
@@ -106,7 +107,7 @@ export const within = <T>(name: string, promise: Promise<T>, ms = WAIT_MS): Prom
  */
 export const openWorkbench = async () => {
   const socket = new WebSocket(LINK)
-  const opening = webSocketChannel(socket).then((channel) => openLink(channel, [{ id: 'guide', kind: 'input' }]))
+  const opening = webSocketChannel(socket).then((channel) => openTestLink(channel, [{ id: 'guide', kind: 'input' }]))
   let link
   try {
     link = await within('open of the workbench', opening, OPEN_MS)

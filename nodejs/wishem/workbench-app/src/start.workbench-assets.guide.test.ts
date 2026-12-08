@@ -9,10 +9,11 @@ import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { Client, StreamableHTTPClientTransport } from '@modelcontextprotocol/client'
 import { newWishId } from '@thrashplay/wishem-agent'
-import { storeInputs, type Model } from '@thrashplay/wishem-core'
+import { ASSET_FILES_ID, readAssetFilesPart, storeInputs, type Model } from '@thrashplay/wishem-core'
 import { hubInputs, openLink, webSocketChannel, type RemoteLink } from '@thrashplay/wishem-hub'
 import type { Construct } from '@thrashplay/wishem-host-nodejs'
 import { startWorkbench, type Workbench } from '../scripts/start.js'
+import { assetItems } from './components/assets.js'
 import { H2, RING2 } from './test/start-bytes-guide.js'
 
 const hostModule = vi.hoisted(() => ({ startConstruct: vi.fn() }))
@@ -223,6 +224,12 @@ describe('the test guide of the assets of the workbench model', () => {
   const blobOf = (model: string, hash: string) => join(model, '.wishem', 'blobs', hash)
   const filesOf = (model: string) => JSON.parse(readFileSync(join(model, 'asset-files.json'), 'utf8')) as unknown
 
+  /**
+   * The labels that the panel shows for the assets of the workbench model of a joined state.
+   */
+  const labelsOf = (state: Readonly<Record<string, unknown>>) =>
+    assetItems(state.store as Model, readAssetFilesPart(state[ASSET_FILES_ID])).map((item) => item.label)
+
   const assetFor = (model: string, id: string) => (stateOf(model).assets ?? []).find((asset) => asset.id === id)
 
   /**
@@ -310,8 +317,8 @@ describe('the test guide of the assets of the workbench model', () => {
     return { link, port, generatorType, outputs, hash2, second, entityId, component, list, listInState, reference }
   }
 
-  // Sum: start 15, connect 5, 3 calls 15, 2 waits 10. Timeout: 45 s plus 20 %.
-  it('step 1: a candidate of the workbench with a product', { timeout: 54_000 }, async () => {
+  // Sum: start 15, connect 5, 3 calls 15, 3 waits 15. Timeout: 50 s plus 20 %.
+  it('step 1: a candidate of the workbench with a product', { timeout: 60_000 }, async () => {
     const copy = makeCopy(true)
     const productBefore = walk(copy.product as string).map((file) => [file, readFileSync(file, 'utf8')])
     const started = await startAll(copy)
@@ -319,6 +326,10 @@ describe('the test guide of the assets of the workbench model', () => {
     expect((stateOf(copy.model).assets ?? []).map((asset) => asset.id)).toEqual([one.first])
     expect(readdirSync(join(copy.model, 'assets'))).toEqual(['first.png'])
     expect(JSON.stringify(filesOf(copy.model))).toContain('first.png')
+    await eventually(
+      () => JSON.stringify(labelsOf(started.construct.hub.read())) === JSON.stringify(['first']),
+      'the label first',
+    )
     expect(
       readFileSync(join(copy.model, 'assets', 'first.png'))
         .subarray(1, 4)
@@ -492,6 +503,7 @@ describe('the test guide of the assets of the workbench model', () => {
     expect(part.assets.map((asset) => asset.id)).toEqual([one.first, two.second])
     const listed = part.entities.find((item) => item.id === two.entityId)?.components[0]?.fields[two.outputs]
     expect(listed).toEqual([one.first, two.second])
+    expect(labelsOf(port.read())).toEqual(['first', 'second'])
     const entries = port.read().bytes as Record<string, unknown>
     expect(Object.hasOwn(entries, one.hash1)).toBe(true)
     expect(Object.hasOwn(entries, two.hash2)).toBe(true)

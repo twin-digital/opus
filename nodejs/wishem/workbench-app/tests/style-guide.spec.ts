@@ -537,19 +537,28 @@ test.describe('components section', only(IN_TEST), () => {
       expect((await callout.boundingBox())?.height ?? 0).toBeGreaterThan(lineHeight * 3)
     })
 
+    test(`${id}: the specimen of a valid component reference shows its owner as the asset text`, async ({ page }) => {
+      await open(page, `components-product-${theme}`)
+      const target = specimen(page, id, 'Field row, component').getByRole('combobox', { name: 'target' })
+      await expect(target.locator('option:checked')).toHaveText('Sprite · c_9d8c7b6a in asset Sprite · a_5f0e1d2c')
+    })
+
     test(`${id}: the specimen of the workbench model shows the select Model and the groups of the field`, async ({
       page,
     }) => {
       await open(page, `components-product-${theme}`)
       const panel = specimen(page, id, 'Product panel, workbench')
       const model = panel.getByRole('combobox', { name: 'Model' })
-      await expect(model).toHaveText('Workbench')
+      await expect(model).toHaveText('Workbench (tools)')
+      const callout = panel.getByText('These are the entities of the workbench itself.')
+      await expect(callout).toBeVisible()
+      expect((await callout.boundingBox())?.y ?? 0).toBeLessThan((await model.boundingBox())?.y ?? 0)
       const list = panel.getByRole('navigation', { name: 'Entities' })
       expect((await model.boundingBox())?.y ?? 0).toBeLessThan((await list.boundingBox())?.y ?? 0)
       const target = panel.getByRole('combobox', { name: 'target' })
       await expect(target.locator('optgroup')).toHaveCount(1)
       await expect(target.locator('optgroup')).toHaveAttribute('label', 'Product')
-      await expect(target.locator('option:checked')).toHaveText('Sprite · c_9d8c7b6a in asset a_5f0e1d2c')
+      await expect(target.locator('option:checked')).toHaveText('Sprite · c_9d8c7b6a in asset Sprite · a_5f0e1d2c')
     })
 
     test(`${id}: the product panel has the assets section, 288 pixels wide, below the list`, async ({ page }) => {

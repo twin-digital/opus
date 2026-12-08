@@ -42,6 +42,10 @@ export interface ModelBytes {
    */
   files: ReadonlyMap<string, string>
   /**
+   * The path of each name in `assets/`, also of a file of no value.
+   */
+  existing: ReadonlySet<string>
+  /**
    * The path of each byte file whose bytes agree with its hash, and that hash.
    */
   byteFiles: ReadonlyMap<string, string>
@@ -127,6 +131,8 @@ export const readModelBytes = async (folder: string, model: Model): Promise<Mode
     return cache.get(file)
   }
 
+  const assetNames = await readdir(assetsFolder).catch(() => [] as string[])
+
   // Step 1: the map and the file of each entry.
   const mapText = await readFile(path.join(folder, MAP_FILE), 'utf8').catch(() => undefined)
   let map: AssetFileEntry[] = []
@@ -193,9 +199,7 @@ export const readModelBytes = async (folder: string, model: Model): Promise<Mode
   const search = async () => {
     if (searched === undefined) {
       searched = new Map()
-      const names = (await readdir(assetsFolder).catch(() => [] as string[]))
-        .filter((name) => !name.startsWith('.'))
-        .sort()
+      const names = assetNames.filter((name) => !name.startsWith('.')).sort()
       for (const name of names) {
         const file = `${ASSETS_FOLDER}/${name}`
         const read = entryPaths.has(file) ? undefined : await readAsset(file)
@@ -315,5 +319,6 @@ export const readModelBytes = async (folder: string, model: Model): Promise<Mode
     })
   }
 
-  return { entries, files, byteFiles, map, edits, restores, problems, warnings }
+  const existing = new Set(assetNames.map((name) => `${ASSETS_FOLDER}/${name}`))
+  return { entries, files, existing, byteFiles, map, edits, restores, problems, warnings }
 }

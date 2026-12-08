@@ -163,6 +163,15 @@ describe('the system prompt', () => {
     )
   })
 
+  it('tells the agent to read the topic image-filters after the line of the topic tasks', async () => {
+    const lines = (await readSystemPrompt()).split('\n')
+    const tasks = lines.findIndex((line) => line.startsWith('- Read the topic `tasks` before you write a task.'))
+    expect(tasks).toBeGreaterThan(-1)
+    expect(lines[tasks + 1]).toBe(
+      '- Read the topic `image-filters` before you write a step of a chain of images (a repair, a measure, or a select).',
+    )
+  })
+
   it('gives the rules of the package tools', async () => {
     const prompt = await readSystemPrompt()
     expect(prompt).toContain('`addPackage`')
