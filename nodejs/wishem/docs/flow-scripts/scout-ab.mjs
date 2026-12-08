@@ -13,6 +13,7 @@ import { createHash, randomBytes, randomInt } from 'node:crypto'
 import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, renameSync, writeFileSync } from 'node:fs'
 import { join, relative } from 'node:path'
 import { pathToFileURL } from 'node:url'
+import { execGh } from './rate-limit.mjs'
 import { STATE_DIR } from './state-dir.mjs'
 
 export const RUNS = 8
@@ -38,8 +39,7 @@ const defaults = () => ({
       ),
     ).rows,
   post: (body) => {
-    execFileSync(
-      'gh',
+    execGh(
       ['api', '--method', 'POST', `repos/twin-digital/opus/issues/${TRACKING_ISSUE}/comments`, '-f', `body=${body}`],
       { env: { ...process.env, GH_ORG: 'twin-digital' }, stdio: ['ignore', 'ignore', 'pipe'] },
     )

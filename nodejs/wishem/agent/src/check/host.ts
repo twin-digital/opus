@@ -1,6 +1,6 @@
 import * as fs from 'node:fs'
 import { isBuiltin } from 'node:module'
-import { dirname, join, relative, sep } from 'node:path'
+import { basename, dirname, join, relative, sep } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { packageNameOf, type ScriptPackages } from '@thrashplay/wishem-scripts/node'
 import ts from 'typescript'
@@ -67,9 +67,41 @@ export const PERMITTED_PACKAGES: Record<CodeKind, readonly string[]> = {
   view: ['react', 'react/jsx-runtime', 'react-dom', '@thrashplay/wishem-renderer-react'],
 }
 
+/**
+ * The libs of the APIs that Node.js 24 and 26 have. A script runs on both.
+ */
+const SCRIPT_LIBS = ['es2025', 'esnext.array', 'esnext.disposable', 'esnext.error', 'esnext.sharedmemory'].map(
+  (name) => `lib.${name}.d.ts`,
+)
+
+const VIEW_LIBS = ['lib.esnext.d.ts', 'lib.dom.d.ts', 'lib.dom.iterable.d.ts']
+
+const LIB_FILE = /^lib(?:\..+)?\.d\.ts$/
+
+const loadedLibs = new Map<string, ReadonlySet<string>>()
+
+/**
+ * The names of the lib files that `SCRIPT_LIBS` loads, with each lib that they reference.
+ */
+const scriptLibsIn = (libFolder: string): ReadonlySet<string> => {
+  const known = loadedLibs.get(libFolder)
+  if (known) {
+    return known
+  }
+  const found = new Set(SCRIPT_LIBS)
+  // The loop also visits the names that it adds.
+  for (const name of found) {
+    for (const reference of ts.preProcessFile(nodeFs.readFile(join(libFolder, name)) ?? '').libReferenceDirectives) {
+      found.add(`lib.${reference.fileName}.d.ts`)
+    }
+  }
+  loadedLibs.set(libFolder, found)
+  return found
+}
+
 export const compilerOptions = (kind: CodeKind): ts.CompilerOptions => ({
   target: ts.ScriptTarget.ESNext,
-  lib: ['lib.esnext.d.ts', ...(kind === 'view' ? ['lib.dom.d.ts', 'lib.dom.iterable.d.ts'] : [])],
+  lib: kind === 'script' ? SCRIPT_LIBS : VIEW_LIBS,
   module: ts.ModuleKind.Preserve,
   moduleResolution: ts.ModuleResolutionKind.Bundler,
   strict: true,
@@ -257,10 +289,20 @@ export const createCheckHost = (input: HostInput): CheckHost => {
   }
   const isAllowed = (path: string): boolean =>
     isUnder(path, libFolder) || [...session.packageFolders].some((packageFolder) => isUnder(path, packageFolder))
+  const scriptLibs = kind === 'script' ? scriptLibsIn(libFolder) : undefined
+  const isRefusedLib = (path: string): boolean =>
+    scriptLibs !== undefined &&
+    dirname(path) === libFolder &&
+    LIB_FILE.test(basename(path)) &&
+    !scriptLibs.has(basename(path))
   const textOf = (path: string): string | undefined => {
     const inMemory = memory.get(path)
     if (inMemory !== undefined) {
       return inMemory
+    }
+    // A package can reference any lib. A script gets an empty file for a lib outside `SCRIPT_LIBS`.
+    if (isRefusedLib(path)) {
+      return ''
     }
     const answer = answerOf(path)
     if (answer !== undefined) {
@@ -480,10 +522,34 @@ export const createCheckHost = (input: HostInput): CheckHost => {
 const isCodeLike = (path: string): boolean => /\.(?:ts|tsx|mts|js|mjs|jsx)$/.test(path)
 
 /**
- * The ambient file of a script: `console` and the web globals of a task. Each declared global and member exists in a
- * task process on Node.js 24 and 26. No other global of Node.js or of a browser is declared.
+ * The `Intl.Locale` methods of Node.js 24. `lib.esnext.intl.d.ts` also loads `Temporal`.
  */
-export const AMBIENT_SCRIPT = `declare const console: {
+const INTL_LOCALE = `declare namespace Intl {
+  interface Locale {
+    getCalendars(): string[]
+    getCollations(): string[]
+    getHourCycles(): string[]
+    getNumberingSystems(): string[]
+    getTextInfo(): TextInfo
+    getTimeZones(): string[] | undefined
+    getWeekInfo(): WeekInfo
+  }
+  interface TextInfo {
+    direction?: 'ltr' | 'rtl'
+  }
+  interface WeekInfo {
+    firstDay: number
+    weekend: number[]
+  }
+}
+`
+
+/**
+ * The ambient file of a script: `console` and the web globals of a task. Each declared global and member exists in a
+ * task process on Node.js 24 and 26. No other global of Node.js or of a browser is declared. The file also declares the
+ * `Intl.Locale` methods.
+ */
+export const AMBIENT_SCRIPT = `${INTL_LOCALE}declare const console: {
   log(...data: unknown[]): void
   info(...data: unknown[]): void
   warn(...data: unknown[]): void
