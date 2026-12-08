@@ -10,7 +10,10 @@ const isRecord = (value: unknown): value is Record<string, unknown> => typeof va
  */
 export const writeInput = (store: ModelSubsystem<Model>, input: RecordedInput, write: StoreWrite): RecordedInput => {
   const inputs = storeInputs(store.id)
-  const made = write.type === 'set-field' ? inputs.setField(write.payload) : inputs.clearField(write.payload)
+  const made =
+    write.type === 'add-asset' ? inputs.addAsset(write.payload.asset)
+    : write.type === 'set-field' ? inputs.setField(write.payload)
+    : inputs.clearField(write.payload)
   return { ...input, type: made.type, payload: made.payload }
 }
 

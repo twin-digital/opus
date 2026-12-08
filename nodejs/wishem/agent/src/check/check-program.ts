@@ -20,13 +20,15 @@ import {
   type CodeKind,
   type CodeProblem,
   type CodeRequest,
+  type FileAnswer,
   type ResolveRequest,
 } from './problems.js'
 import { resolveSpecifiers } from './resolve-package.js'
+import { moduleFolderOf } from './module-folders.js'
 import { findNodeLoads, type NodeLoads } from './node-load.js'
 import { checkViewDefaultExport, viewProbe } from './view-default-export.js'
 import { findNeeds, type Answer } from './resolve.js'
-import { checkRules, hiddenTypeProblems, javaScriptProblems } from './rules.js'
+import { checkRules, hiddenTypeProblems, javaScriptProblems, sitesOf, twinProblems } from './rules.js'
 
 export interface RunningCheck {
   /**
@@ -34,9 +36,9 @@ export interface RunningCheck {
    */
   needs(): string[]
   /**
-   * The answers of the parent: a text, `true` (an asset), or `null` (no file).
+   * The answers of the parent.
    */
-  give(files: Readonly<Record<string, string | true | null>>): void
+  give(files: Readonly<Record<string, FileAnswer>>): void
   run(): CodeCheck
 }
 
@@ -62,8 +64,79 @@ export const GLOBAL_FETCH_PROBLEM =
  */
 const UNKNOWN_NAME_CODES = new Set([2304, 2339, 2551, 2552, 7017])
 
+/**
+ * The codes for an unknown `process`, and for an unknown name in a shorthand property.
+ */
+const UNKNOWN_PROCESS_CODES = new Set([2580, 2591, 18004])
+
 const isGlobalFetch = ({ code, file, start, length }: ts.Diagnostic): boolean =>
   UNKNOWN_NAME_CODES.has(code) && start !== undefined && file?.text.slice(start, start + (length ?? 0)) === 'fetch'
+
+/**
+ * The type of the value that a computed name destructures.
+ */
+const destructuredType = (checker: ts.TypeChecker, node: ts.Node, start: number): string | undefined => {
+  if (ts.isComputedPropertyName(node) && node.expression.getStart() === start) {
+    const pattern = node.parent.parent
+    const source =
+      ts.isObjectLiteralExpression(pattern) && ts.isBinaryExpression(pattern.parent) ? pattern.parent.right : pattern
+    return checker.typeToString(checker.getTypeAtLocation(source))
+  }
+  return ts.forEachChild(node, (child) => destructuredType(checker, child, start))
+}
+
+/**
+ * True for the diagnostic of a way to the global `fetch`, `process`, or `global`.
+ */
+const isRefusedGlobal = (checker: ts.TypeChecker, diagnostic: ts.Diagnostic): boolean => {
+  const { code, file, start, length } = diagnostic
+  if (!file || start === undefined) {
+    return false
+  }
+  const message = ts.flattenDiagnosticMessageText(diagnostic.messageText, '\n')
+  // A computed key of `globalThis` can name each global.
+  if (code === 7053 || code === 2537) {
+    return message.includes('typeof globalThis')
+  }
+  if (code === 2538) {
+    return destructuredType(checker, file, start) === 'typeof globalThis'
+  }
+  // A missing member counts only on `globalThis`: a JavaScript file has other missing members.
+  if (code === 2339 || code === 2551) {
+    return /^Property '(?:fetch|process|global)' /.test(message) && message.includes('typeof globalThis')
+  }
+  return (
+    (UNKNOWN_NAME_CODES.has(code) || UNKNOWN_PROCESS_CODES.has(code)) &&
+    ['fetch', 'process', 'global'].includes(file.text.slice(start, start + (length ?? 0)))
+  )
+}
+
+/**
+ * The problem of a link. `file` and `link` are paths in the scripts folder.
+ */
+const linkProblem = (file: string, link: string): CodeProblem => ({
+  file,
+  message: `${file}: the file is not state: ${link === file ? 'it is not a regular file' : `${link} is a link`}`,
+})
+
+/**
+ * The problems of the imports of one file that reach a `node_modules` folder below the scripts folder.
+ */
+const moduleProblems = (folder: string, from: string, text: string, packages?: ScriptPackages): CodeProblem[] => {
+  const file = ts.createSourceFile(from, text, ts.ScriptTarget.ESNext, false)
+  const source = packages ? `${packages.side}/package.json` : 'the package.json of its side'
+  return sitesOf(file).flatMap(({ specifier, literal }) => {
+    const copy = moduleFolderOf(folder, from, specifier)
+    if (copy === undefined) {
+      return []
+    }
+    const { line, character } = file.getLineAndCharacterOfPosition(literal.getStart(file))
+    const message = `The import "${specifier}" reaches the folder ${copy} in the scripts folder. A script imports a package only from ${source}.`
+    return [{ file: from, message, line: line + 1, column: character + 1 }]
+  })
+}
+
+const positionOf = ({ file, line, column }: CodeProblem): string => `${file}:${String(line)}:${String(column)}`
 
 const normalize = (path: string): string => posix.normalize(path.replaceAll('\\', '/')).replace(/^\.\//, '')
 
@@ -128,6 +201,8 @@ export const createCheckSession = (fs?: HostFs): CheckSession => {
       memory.set(genPath, text)
     }
     const answers = new Map<string, string | true | null>()
+    // Path below the root → the link on it.
+    const linked = new Map<string, string>()
 
     const lookup = (path: string): Answer => {
       const text = memory.get(join(root, path))
@@ -158,7 +233,12 @@ export const createCheckSession = (fs?: HostFs): CheckSession => {
       },
       give: (files) => {
         for (const [path, answer] of Object.entries(files)) {
-          answers.set(normalize(path), answer)
+          if (typeof answer === 'object' && answer !== null) {
+            linked.set(normalize(path), answer.link)
+            answers.set(normalize(path), true)
+          } else {
+            answers.set(normalize(path), answer)
+          }
         }
       },
       run: () => {
@@ -182,7 +262,8 @@ export const createCheckSession = (fs?: HostFs): CheckSession => {
         host.hasInvalidatedResolutions = () => true
         const oldProgram = oldPrograms.get(kind)
         const loads = nodeLoads()
-        const loadedSources = loads.files.filter((path) => /\.[cm]?[jt]s$/.test(path)).map((path) => join(root, path))
+        const loaded = loads.files.filter((path) => typeof lookup(path) === 'string')
+        const loadedSources = loaded.filter((path) => /\.[cm]?[jt]s$/.test(path)).map((path) => join(root, path))
         const program = ts.createProgram({
           rootNames: [ambientPath, codePath, ...(hasTypes ? [genPath, probePath] : []), ...loadedSources],
           options: compilerOptions(kind),
@@ -234,10 +315,44 @@ export const createCheckSession = (fs?: HostFs): CheckSession => {
                 (specifier) => host.resolveOne(specifier, join(root, path))?.resolvedFileName,
               )
             : []
-          return [...javaScript, ...hiddenTypeProblems({ kind, lookup }, path, shown, text)]
+          const twins = isView ? [] : twinProblems(lookup, path, shown, text)
+          return [...javaScript, ...twins, ...hiddenTypeProblems({ kind, lookup }, path, shown, text)]
         }
         const inProgram = new Set(checked.map((file) => file.fileName))
+        // TypeScript reports no unknown name in a JavaScript file, so a second program with `checkJs` finds the globals.
+        const javaScriptFiles = new Map<string, string>()
+        if (!isView) {
+          for (const { fileName } of checked.filter((file) => /\.[cm]?js$/.test(file.fileName))) {
+            javaScriptFiles.set(fileName, fileName)
+          }
+          for (const path of loaded.filter((path) => !inProgram.has(join(root, path)))) {
+            const copy = join(root, `${path}.__wishem__.js`)
+            memory.set(copy, String(lookup(path)))
+            javaScriptFiles.set(copy, join(root, path))
+          }
+        }
+        const globalProblems = (): CodeProblem[] => {
+          if (javaScriptFiles.size === 0) {
+            return []
+          }
+          const javaScript = ts.createProgram({
+            rootNames: [ambientPath, ...javaScriptFiles.keys()],
+            options: { ...compilerOptions(kind), checkJs: true },
+            host,
+          })
+          const checker = javaScript.getTypeChecker()
+          return [...javaScriptFiles].flatMap(([checkedName, fileName]) =>
+            javaScript
+              .getSemanticDiagnostics(javaScript.getSourceFile(checkedName))
+              .filter((diagnostic) => isRefusedGlobal(checker, diagnostic))
+              .map((diagnostic) => ({
+                ...problemOf(diagnostic),
+                file: relative(folder, fileName).split(sep).join('/'),
+              })),
+          )
+        }
         const imported = [
+          ...globalProblems(),
           ...checked
             .filter((file) => file.fileName !== codePath)
             .flatMap((file) => {
@@ -245,14 +360,15 @@ export const createCheckSession = (fs?: HostFs): CheckSession => {
               return rulesOfFile(path, file.text, !isView && /\.[cm]?js$/.test(path))
             }),
           // The files that Node.js runs as JavaScript and that TypeScript cannot read.
-          ...loads.files
+          ...loaded
             .filter((path) => !inProgram.has(join(root, path)))
             .flatMap((path) => rulesOfFile(path, String(lookup(path)), true)),
           ...loads.problems.map(({ path, ...problem }) => ({ file: shownOf(path), ...problem })),
         ]
         const syntax = checked.flatMap((file) => program.getSyntacticDiagnostics(file).map(problemOf))
         const problems: CodeProblem[] = [...sidecarProblems, ...rules.problems, ...imported, ...syntax]
-        if (syntax.length === 0 && hasTypes) {
+        // A file behind a link is not read, so the types are not complete.
+        if (syntax.length === 0 && hasTypes && linked.size === 0) {
           const semantic = checked.flatMap((file) =>
             program
               .getSemanticDiagnostics(file)
@@ -283,7 +399,24 @@ export const createCheckSession = (fs?: HostFs): CheckSession => {
             )
           }
         }
-        const finished = finishProblems(problems)
+        const links = new Map([...linked].map(([path, link]) => [shownOf(path), shownOf(link)]))
+        for (const file of request.links ?? []) {
+          links.set(file, file)
+        }
+        const sources = new Map([
+          ...checked.map((file) => [relative(folder, file.fileName).split(sep).join('/'), file.text] as const),
+          ...loaded.map((path) => [shownOf(path), String(lookup(path))] as const),
+          [codeFile, code],
+        ])
+        const modules =
+          isView ? [] : [...sources].flatMap(([from, text]) => moduleProblems(folder, from, text, packages))
+        const replaced = new Set(modules.map(positionOf))
+        const finished = finishProblems([
+          ...[...links].sort(([a], [b]) => a.localeCompare(b)).map(([file, link]) => linkProblem(file, link)),
+          ...modules,
+          // An import of a `node_modules` folder has one problem.
+          ...problems.filter((problem) => !replaced.has(positionOf(problem))),
+        ])
         return {
           problems: finished.problems,
           more: finished.more,

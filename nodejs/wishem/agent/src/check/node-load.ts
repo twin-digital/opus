@@ -1,5 +1,6 @@
 import { posix } from 'node:path'
 import ts from 'typescript'
+import { isInModules } from './problems.js'
 import { candidatesOf, importPath, isRelativeSpecifier, type Answer } from './resolve.js'
 import { isDeclarationPath, sitesOf, type Site } from './rules.js'
 
@@ -62,7 +63,11 @@ function* requirePaths(specifier: string, from: string, lookup: (path: string) =
 /**
  * The file that Node.js loads for a site with a relative specifier.
  */
-const targetOf = (site: Site, from: string, lookup: (path: string) => Answer): Target => {
+export const targetOf = (
+  site: Pick<Site, 'specifier' | 'isRequire'>,
+  from: string,
+  lookup: (path: string) => Answer,
+): Target => {
   let paths: Iterable<string>
   if (site.isRequire) {
     paths = requirePaths(site.specifier, from, lookup)
@@ -128,7 +133,11 @@ export const findNodeLoads = (entry: string, lookup: (path: string) => Answer): 
           report(`The file "${specifier}" is out of the folder.`)
         }
       } else if (target.kind === 'file') {
-        if (/\.(?:wasm|node)$/.test(target.path)) {
+        if (isInModules(target.path)) {
+          report(
+            `The file "${specifier}" is in a node_modules folder. A script imports a package only from the package.json of its side.`,
+          )
+        } else if (/\.(?:wasm|node)$/.test(target.path)) {
           report(`The check cannot read the file "${specifier}" that Node.js loads.`)
         } else if (isDeclarationPath(target.path)) {
           // `hiddenTypeProblems` reports a specifier that names the declaration file.

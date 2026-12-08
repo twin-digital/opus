@@ -144,7 +144,7 @@ const measurePage = async (
   const written = new Map<number, readonly string[]>()
   input.subscribe((event) => {
     if (event.type === 'applied' && event.input.type === 'time/advance') {
-      const { writes } = construct.hub.read().update as UpdatePart
+      const writes = (construct.hub.read().update as UpdatePart).writes.filter((write) => write.type !== 'add-asset')
       written.set(
         event.input.seq,
         writes.map(({ payload }) => payload.component),

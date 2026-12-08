@@ -69,6 +69,20 @@ const pictureFixture = (): Fixture =>
     ['image', 'bytes'],
   ])
 
+const assetsFixture = (): Fixture => {
+  const base = fixtureOf('b', [
+    ['prompt', 'string'],
+    ['service', 'string'],
+    ['target', 'component'],
+    ['outputs', 'asset-list'],
+    ['picked', 'asset'],
+  ])
+  const fields = base.definition.fields.map((field) =>
+    field.label === 'target' ? { ...field, requires: [{ name: 'bytes', type: 'bytes', accept: ['image/*'] }] } : field,
+  )
+  return { sidecar: base.sidecar, definition: { ...base.definition, fields } as ComponentTypeDefinition }
+}
+
 interface GuideCase {
   readonly file: string
   readonly kind: 'script' | 'view'
@@ -109,7 +123,7 @@ const GUIDES: readonly GuideCase[] = [
     kind: 'script',
     language: 'ts',
     name: 'Picture',
-    fixtures: [withSecrets(pictureFixture(), ['pixellab'])],
+    fixtures: [withSecrets(pictureFixture(), ['pixellab']), assetsFixture()],
   },
   {
     file: 'view-api.md',
@@ -178,7 +192,7 @@ describe.each(GUIDES)(
   },
 )
 
-describe('the ts example of guide/tasks.md', () => {
+describe('the first ts example of guide/tasks.md', () => {
   it(
     'takes the names of its secrets from the sidecar',
     async () => {

@@ -1,5 +1,25 @@
 # @thrashplay/wishem-three-renderers
 
+## 0.2.2
+
+### Patch Changes
+
+- dd3084c: Update the dependents of the packages that give the task guide and the wish of a picture maker.
+- 7493d98: The packages take the new versions of the Wishem packages that they depend on.
+- 31359a1: The code check reports a use of the global `fetch` or `process` in a JavaScript helper file of a script.
+- 527a524: Use the code check of `@thrashplay/wishem-agent` that applies the import rules to JavaScript files.
+- 1e88702: Update the dependents of the agent package for the `assets` topic of the agent guide.
+- 5fb522f: Use the code check of `@thrashplay/wishem-agent` that refuses code that can hide missing types.
+- Updated dependencies [7493d98]
+- Updated dependencies [7493d98]
+- Updated dependencies [7493d98]
+- Updated dependencies [7493d98]
+- Updated dependencies [7493d98]
+  - @thrashplay/wishem-scripts@0.4.0
+  - @thrashplay/wishem-construct-manager@0.4.0
+  - @thrashplay/wishem-renderer-react@0.3.1
+  - @thrashplay/wishem-sample-product@0.2.2
+
 ## 0.2.1
 
 ### Patch Changes

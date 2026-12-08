@@ -7,7 +7,7 @@ import type { FromProcess, ToProcess } from './messages.js'
 import { PROCESS_FILE, processArguments, processForkOptions } from './options.js'
 import type { CodeCheck, CodeKind, CodeProblem } from './problems.js'
 import { QueueError, createQueue } from './queue.js'
-import { createFileReader, listOthers, rootOf } from './read-files.js'
+import { createFileReader, listLinks, listOthers, rootOf } from './read-files.js'
 import type { FileReader } from './read-files.js'
 
 export type { CodeCheck, CodeKind, CodeProblem }
@@ -372,8 +372,10 @@ export const createCodeChecker = (options: CodeCheckerOptions = {}): CodeChecker
   ): Promise<CodeCheck> => {
     clearIdle()
     let others
+    let links: string[]
     try {
       others = await listOthers(kind, name, files)
+      links = await listLinks(kind, name, files)
     } catch (error) {
       throw new CodeCheckError('files', messageOf(error))
     }
@@ -395,6 +397,7 @@ export const createCodeChecker = (options: CodeCheckerOptions = {}): CodeChecker
           folder: files.folder,
           root: rootOf(files),
           others,
+          links,
           ...(files.packages === undefined ? {} : { viewPackages: files.packages }),
         },
       }),

@@ -126,6 +126,13 @@ describe('the keys of a handler result', () => {
     }
   })
 
+  it('fails the handler for the key newAssets, with no write of the handler', async () => {
+    const hub = await runWith({ count: 6, newAssets: [] })
+    expect(fault(hub)).toMatchObject({ message: 'The key "newAssets" is only for the result of a task.' })
+    expect(count(hub)).toBe(5)
+    expect((hub.read().store as Model).assets).toEqual([])
+  })
+
   it('accepts an object with no prototype', async () => {
     const { hub, input } = open(Object.assign(Object.create(null) as object, { count: 6 }))
     await input.submit({ type: 'update/start' })

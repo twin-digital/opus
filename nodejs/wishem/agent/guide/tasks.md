@@ -1,6 +1,6 @@
 # Tasks
 
-A task is an asynchronous handler of a script. A task can call a service on the network, and it returns its writes when it ends. This topic gives `task()`, the context of a task, the run and the end of a task, the status in a view, a chain of tasks, the network, and the secrets of a task.
+A task is an asynchronous handler of a script. A task can call a service on the network, and it returns its writes when it ends. This topic gives `task()`, the context of a task, the run and the end of a task, the status in a view, a chain of tasks, the network, the secrets of a task, and the new assets of a task.
 
 ## The handler
 
@@ -27,18 +27,20 @@ The context of a task has these members:
 - `signal`: an `AbortSignal`. It aborts when the task is stopped, when the time limit ends, and after a rewind to before the input that started the task. The requests of `fetch` abort with it.
 - `progress`: `progress(message)` shows a message of at most 200 characters in the entry of the task. A task sends at most one message each second.
 - `secrets`: a frozen object with exactly the secret names that the script declares, and their values. See "The secrets of a task".
+- `newId`: `newId('asset')` or `newId('component')` gives a new ID for an asset or a component of `newAssets`. A pure handler has no `newId`. See "New assets".
 
 The context has no `random`, and no handle on the hub. A task can read the clock and use `Math.random`, because the record holds its result and a replay does not run it again.
 
 ## The writes of a task
 
-A task returns its writes as a handler of `script-api` does: the own props, and `through` for a write through a reference. The writes apply as one recorded input, with the rules of the result of a handler. A task has no other way to change the model.
+A task returns its writes as a handler of `script-api` does: the own props, and `through` for a write through a reference. A task can also return new assets in `newAssets`. The writes apply as one recorded input, with the rules of the result of a handler. A task has no other way to change the model.
 
 The writes of a task result differ from the writes of a pure handler:
 
 - A write `through` sends `changed` to its target (see "A write through a reference" in the topic `script-api`).
 - A write `through` can enter a cycle (see "A chain of tasks").
 - A write that breaks a rule makes no fault, and the time does not pause.
+- Only a task result can hold `newAssets`, which adds assets (see "New assets").
 
 When a write breaks a rule, no write applies and the task is `failed` with the text of the problem. A task that returns no value, or `undefined`, writes nothing.
 
@@ -124,7 +126,7 @@ The check knows these web globals, and no others: `Response`, `Headers`, `AbortS
 
 Decode base64 with `atob`. Do not use `Uint8Array.fromBase64`, `toBase64`, or `Temporal` while Node.js 24 is supported. Node.js 24 does not have them.
 
-A script has no global `fetch`. The check refuses it, also as `globalThis.fetch`, with this problem:
+A script has no global `fetch`. The check refuses it in each script file and in each file of the folder that the script loads, also as `globalThis.fetch`, with this problem:
 
 ```text
 fetch is not a global of a script. A task uses the network with the fetch of its context: task(async (props, { fetch }) => ...).
@@ -225,3 +227,78 @@ export default {
 ```
 
 The check gives a wrong prop of a task the error TS2322 for an expression body and TS2345 for a block body. Correct it as any other problem of a check.
+
+## New assets
+
+A task adds assets with the key `newAssets` of its result. The value is a list of new assets.
+
+- An asset is `{ id, product?, enabled?, components }`. A component is `{ id, type, enabled?, fields }`.
+- `type` is the ID of a component type. The keys of `fields` are field IDs, not prop names.
+- Make each `id` with `newId` of the context.
+- An asset goes to the end of the assets of the model of the task. With `product: true`, it goes to the end of the assets of the product. Only a task of a workbench with a product can use `product: true`.
+- The model that gets the asset must define the component type of each component.
+- The new assets apply first, in the order of the list, then the own props, and then `through`. Thus the same result can refer to a new asset or a new component by its ID, in its own props and in `through`.
+- A new component gets no event.
+
+An asset that breaks a rule fails the task, and no write of the result applies. The error is the text of the refusal of the store, or one of these texts:
+
+- `The value of "newAssets" is not a list.`
+- `The item <index> of "newAssets" is not an asset: it needs a string "id" and a list "components".`
+- `The component <index> of the new asset <id> needs a string "id", a string "type", and an object "fields".`
+- `The ID <id> of a new asset or component is already in use.`
+- `The new asset <id> cannot go into the product: only a task of a workbench with a product can do this.`
+
+The record holds the result with its IDs. A rewind and a replay add the same assets with the same IDs. They run no task and make no new ID.
+
+This task of a workbench gets an image from a service. It keeps the image as a candidate asset of the workbench, and it adds an asset to the product. It then points `target` to the new component of the product, and writes the image through that reference.
+
+The sidecar is `{ "componentType": "ct_..." }`, and the props are:
+
+- `prompt` and `service` (`string`).
+- `target` (`component`): it requires `bytes` of the type `bytes` that accepts `image/*`.
+- `outputs` (`asset-list`) and `picked` (`asset`).
+
+`IMAGE` is a component type that the workbench and the product define. `IMAGE_BYTES` is its field `bytes`. Use the IDs of your project.
+
+```ts
+import { task } from '@thrashplay/wishem-scripts'
+import type { Script } from '@thrashplay/wishem-scripts'
+
+const IMAGE = 'ct_11111111-1111-4111-8111-111111111111'
+const IMAGE_BYTES = 'fld_11111111-1111-4111-8111-111111111111'
+
+interface Props {
+  readonly prompt: string | undefined
+  readonly service: string | undefined
+  readonly target: string | undefined
+  readonly outputs: readonly string[] | undefined
+  readonly picked: string | undefined
+}
+
+interface Refs {
+  readonly target: { readonly bytes: string | undefined }
+}
+
+export default {
+  generate: task(async ({ prompt, service, outputs }, { fetch, bytes, newId }) => {
+    const response = await fetch(service ?? '', { method: 'POST', body: prompt ?? '' })
+    if (!response.ok) {
+      throw new Error(`The service answered ${String(response.status)}.`)
+    }
+    const hash = await bytes.put(new Uint8Array(await response.arrayBuffer()), 'image/png')
+    const candidate = {
+      id: newId('asset'),
+      components: [{ id: newId('component'), type: IMAGE, fields: { [IMAGE_BYTES]: hash } }],
+    }
+    const part = { id: newId('component'), type: IMAGE, fields: {} }
+    const product = { id: newId('asset'), product: true, components: [part] }
+    return {
+      newAssets: [candidate, product],
+      outputs: [...(outputs ?? []), candidate.id],
+      picked: candidate.id,
+      target: part.id,
+      through: { target: { bytes: hash } },
+    }
+  }),
+} satisfies Script<Props, 'generate', Refs>
+```

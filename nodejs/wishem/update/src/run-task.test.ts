@@ -183,6 +183,7 @@ describe('runTask', () => {
         'entity',
         'event',
         'fetch',
+        'newId',
         'progress',
         'ref',
         'secrets',
@@ -193,6 +194,29 @@ describe('runTask', () => {
     expect(keys).not.toContain('submit')
     expect(keys).not.toContain('read')
     expect(keys).not.toContain('random')
+  })
+
+  it('gives a new random ID of each kind with newId', async () => {
+    let ids: string[] = []
+    await run(
+      asTask((_props, { newId }) => {
+        ids = [newId('asset'), newId('asset'), newId('component'), newId('component')]
+        return Promise.resolve(undefined)
+      }),
+    )
+    expect(ids[0]).toMatch(/^a_[0-9a-f-]{36}$/u)
+    expect(ids[1]).toMatch(/^a_[0-9a-f-]{36}$/u)
+    expect(ids[2]).toMatch(/^c_[0-9a-f-]{36}$/u)
+    expect(ids[3]).toMatch(/^c_[0-9a-f-]{36}$/u)
+    expect(new Set(ids).size).toBe(4)
+  })
+
+  it.each([
+    ['a Map', new Map()],
+    ['a function', () => 1],
+  ])('refuses a result whose newAssets holds %s', async (_name, held) => {
+    const outcome = await run(asTask(() => Promise.resolve({ newAssets: [held] } as never)))
+    expect(outcome).toEqual({ error: 'The task gives a value that is not JSON data.' })
   })
 
   it('reads the props of the mark, the event, the self, and the state of the mark', async () => {

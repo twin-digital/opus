@@ -37,7 +37,7 @@ export interface AttachedScriptHost {
 /**
  * The label of a field of a component, or the ID of the field.
  */
-const labelOf = (model: Model | undefined, write: StoreWrite): string => {
+const labelOf = (model: Model | undefined, write: Exclude<StoreWrite, { type: 'add-asset' }>): string => {
   if (model === undefined) {
     return write.payload.field
   }
@@ -107,12 +107,15 @@ export const attachScriptHost = async (
     }
     printed = part.writes
     for (const write of part.writes) {
+      const place = write.store === undefined ? '' : ` in the ${write.store}`
+      const cause = `(input ${String(input.seq)}, ${input.type})`
+      if (write.type === 'add-asset') {
+        print(`the script ${write.script} added the asset ${write.payload.asset.id}${place} ${cause}`)
+        continue
+      }
       const verb = write.type === 'set-field' ? 'set' : 'cleared'
       const label = labelOf(state[write.store ?? 'store'] as Model | undefined, write)
-      const place = write.store === undefined ? '' : ` in the ${write.store}`
-      print(
-        `the script ${write.script} ${verb} ${label} of ${write.payload.component}${place} (input ${String(input.seq)}, ${input.type})`,
-      )
+      print(`the script ${write.script} ${verb} ${label} of ${write.payload.component}${place} ${cause}`)
     }
   })
 

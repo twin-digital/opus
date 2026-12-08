@@ -3,7 +3,7 @@ import { dirname, join } from 'node:path'
 import type { ComponentTypeDefinition } from '@thrashplay/wishem-core'
 import ts from 'typescript'
 import { afterEach, describe, expect, it } from 'vitest'
-import { createCheckSession, startCheck } from './check-program.js'
+import { createCheckSession, GLOBAL_FETCH_PROBLEM, startCheck } from './check-program.js'
 import { nodeFs, type HostFs } from './host.js'
 import { installPackage, makeProject, touchLock } from './packages-test-support.js'
 import type { CodeCheck, CodeRequest } from './problems.js'
@@ -247,6 +247,88 @@ describe('startCheck', () => {
         'i.mjs': 'export const v = 1\n',
       }
       expect(check(`import { v } from './h.js'\nvoid v\n${GOOD}`, files).problems).toEqual([])
+    },
+    TIMEOUT,
+  )
+
+  it.each(['h.js', 'h.mjs'])(
+    'reports the global fetch and the global process in the helper %s',
+    (helper) => {
+      const files = {
+        [helper]:
+          "export const a = () => fetch('u')\nexport const b = () => globalThis.fetch('u')\nexport const c = () => process.getBuiltinModule('node:fs')\nexport const d = () => globalThis.process.getBuiltinModule('node:fs')\n",
+      }
+      const { problems } = check(`import './${helper}'\n${GOOD}`, files)
+      expect(
+        problems.map(({ file, line, column, code, message }) => [file, line, column, code, message.split('.')[0]]),
+      ).toEqual([
+        [helper, 1, 24, 'TS2304', 'fetch is not a global of a script'],
+        [helper, 2, 35, 'TS7017', 'fetch is not a global of a script'],
+        [helper, 3, 24, 'TS2591', "Cannot find name 'process'"],
+        [helper, 4, 35, 'TS7017', expect.stringContaining('globalThis')],
+      ])
+    },
+    TIMEOUT,
+  )
+
+  it(
+    'reports the global fetch in a file that TypeScript does not read for the path that Node.js loads',
+    () => {
+      const files = { x: "fetch('u')\n", 'x.ts': 'export {}\n', 'h.js': "import './x'\n" }
+      const { problems } = check(`import './h.js'\n${GOOD}`, files)
+      expect(problems).toContainEqual({ file: 'x', line: 1, column: 1, code: 'TS2304', message: GLOBAL_FETCH_PROBLEM })
+    },
+    TIMEOUT,
+  )
+
+  it(
+    'reports the global fetch and process with brackets in a JavaScript helper',
+    () => {
+      const files = { 'h.js': "export const a = globalThis['fetch']\nexport const b = globalThis['process']\n" }
+      const { problems } = check(`import './h.js'\n${GOOD}`, files)
+      expect(problems.map(({ line, code }) => [line, code])).toEqual([
+        [1, 'TS7053'],
+        [2, 'TS7053'],
+      ])
+    },
+    TIMEOUT,
+  )
+
+  it.each([
+    ["global.fetch('u')", 'TS2304'],
+    ['global.process', 'TS2304'],
+    ["global['fe' + 'tch']", 'TS2304'],
+    ['const { fetch: f } = global', 'TS2304'],
+    ['export const o = { global }', 'TS18004'],
+    ['globalThis.global', 'TS7017'],
+    ["globalThis['fe' + 'tch']('u')", 'TS7053'],
+    ['export const a = (k) => globalThis[k]', 'TS7053'],
+    ["globalThis['global']", 'TS7053'],
+    ['const { process: p } = globalThis', 'TS2339'],
+    ['const { global: g } = globalThis', 'TS2339'],
+    ["const { [`fe${'tch'}`]: f } = globalThis", 'TS2339'],
+    ["const { ['fe' + 'tch']: f } = globalThis", 'TS2537'],
+    ['export const a = (k) => { const { [k]: v } = globalThis; return v }', 'TS2538'],
+    ['export const a = (k) => { let v; ({ [k]: v } = globalThis); return v }', 'TS2538'],
+    ['const { ...r } = globalThis; r.fetch', 'TS2339'],
+    ["const { ...r } = globalThis; r['fe' + 'tch']", 'TS7053'],
+  ])(
+    'refuses a way to a refused global in a JavaScript helper: %s',
+    (line, code) => {
+      const { problems } = check(`import './h.js'\n${GOOD}`, { 'h.js': `${line}\nexport {}\n` })
+      expect(problems.map((problem) => [problem.file, problem.line, problem.code])).toEqual([['h.js', 1, code]])
+    },
+    TIMEOUT,
+  )
+
+  it(
+    'gives a JavaScript helper no other type problem',
+    () => {
+      const files = {
+        'h.js':
+          'export const download = (fetch, url) => fetch(url)\nconst process = { a: 1 }\nexport const n = process.a\nexport const o = process.fetch\nexport const p = missing + Math.nope\nconst global = {}\nexport const g = global.fetch\nexport const q = (k) => { const { [k]: v } = { a: 1 }; return v }\n',
+      }
+      expect(check(`import './h.js'\n${GOOD}`, files).problems).toEqual([])
     },
     TIMEOUT,
   )

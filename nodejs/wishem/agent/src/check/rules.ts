@@ -4,6 +4,7 @@ import { packageNameOf, type ScriptPackages } from '@thrashplay/wishem-scripts/n
 import ts from 'typescript'
 import { isAssetPath } from './assets.js'
 import { findNoCheck, PERMITTED_PACKAGES } from './host.js'
+import { targetOf } from './node-load.js'
 import type { CodeKind, CodeProblem } from './problems.js'
 import { isAbsoluteSpecifier, isRelativeSpecifier, resolveRelative, type Answer } from './resolve.js'
 
@@ -230,6 +231,70 @@ const relativeSpecifier = (from: string, path: string): string => {
  * True for a path that TypeScript reads as a declaration file.
  */
 export const isDeclarationPath = (path: string): boolean => /\.d\.(?:[cm]ts|(?:[^/]*\.)?ts)$/.test(path)
+
+const exists = (path: string, lookup: (path: string) => Answer): boolean => {
+  const answer = lookup(path)
+  return typeof answer === 'string' || answer === true
+}
+
+const twinOf = (stem: string, lookup: (path: string) => Answer): string | undefined =>
+  [`${stem}.ts`, `${stem}.tsx`].find((path) => exists(path, lookup))
+
+/**
+ * The text for a value import of a `.js` or `.jsx` file that has a `.ts` or `.tsx` file beside it.
+ */
+const twinMessage = (specifier: string, from: string, lookup: (path: string) => Answer): string | undefined => {
+  const named = posix.normalize(posix.join(posix.dirname(from), specifier))
+  const stem = /^(.*)\.jsx?$/.exec(named)?.[1]
+  const twin = stem !== undefined && exists(named, lookup) ? twinOf(stem, lookup) : undefined
+  if (twin === undefined) {
+    return undefined
+  }
+  const other = relativeSpecifier(from, twin)
+  return `"${specifier}" has the file "${other}" beside it: Node.js loads "${specifier}", and the check reads the types of "${other}". Import "${other}", or remove one of the two files.`
+}
+
+/**
+ * The text for a `require` of a path with no code ending that loads a `.js` file with a twin.
+ */
+const requireTwinMessage = (specifier: string, from: string, lookup: (path: string) => Answer): string | undefined => {
+  if (/\.(?:[cm]?js|jsx|json)$/.test(specifier)) {
+    return undefined
+  }
+  const target = targetOf({ specifier, isRequire: true }, from, lookup)
+  const stem = target.kind === 'file' ? /^(.*)\.js$/.exec(target.path)?.[1] : undefined
+  const twin = stem === undefined ? undefined : twinOf(stem, lookup)
+  if (stem === undefined || twin === undefined) {
+    return undefined
+  }
+  const loaded = relativeSpecifier(from, `${stem}.js`)
+  const other = relativeSpecifier(from, twin)
+  return `"${specifier}" loads "${loaded}", and the check reads the types of "${other}". Import "${other}", or remove one of the two files.`
+}
+
+/**
+ * The problems of the value imports of a helper file of a script that load a file with a twin.
+ */
+export const twinProblems = (
+  lookup: (path: string) => Answer,
+  path: string,
+  shown: string,
+  text: string,
+): CodeProblem[] => {
+  const file = ts.createSourceFile(path, text, ts.ScriptTarget.ESNext, false)
+  return sitesOf(file).flatMap(({ specifier, literal, isValue, isRequire }) => {
+    if (!isValue || !isRelativeSpecifier(specifier)) {
+      return []
+    }
+    const message =
+      twinMessage(specifier, path, lookup) ?? (isRequire ? requireTwinMessage(specifier, path, lookup) : undefined)
+    if (message === undefined) {
+      return []
+    }
+    const { line, character } = file.getLineAndCharacterOfPosition(literal.getStart(file))
+    return [{ file: shown, message, line: line + 1, column: character + 1 }]
+  })
+}
 
 /**
  * The comments that TypeScript obeys as `@ts-ignore` or `@ts-expect-error` (`commentDirectives` is not in the public
@@ -480,6 +545,10 @@ const loadMessage = (
   lookup: (path: string) => Answer,
   hasJsonAttribute: boolean,
 ): string | undefined => {
+  const twin = twinMessage(specifier, from, lookup)
+  if (twin !== undefined) {
+    return twin
+  }
   const named = posix.normalize(posix.join(posix.dirname(from), specifier))
   const namedAnswer = lookup(named)
   const target = typeof namedAnswer === 'string' && named !== resolved ? named : resolved
