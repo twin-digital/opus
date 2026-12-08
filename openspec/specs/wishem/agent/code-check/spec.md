@@ -226,9 +226,9 @@ A `require` in a helper file that loads one file, while the check reads the type
 - **WHEN** a JavaScript helper file has `require('./d')`, and the folder holds `d/index.js` and `d.ts`
 - **THEN** the result holds a problem at the specifier that names `./d/index.js` and `./d.ts`
 
-### Requirement: A require that Node.js loads is no missing module
+### Requirement: A load that Node.js does is no missing module
 
-A `require` of a relative path in a JavaScript helper file SHALL give no `Cannot find module` problem when Node.js finds a file for the path. This applies also when the check reads the types of no file for the path.
+A `require` or a value import of a relative path in a JavaScript helper file SHALL give no `Cannot find module` problem when Node.js finds a file for the path. For an import, the file has the extension `.js`, `.mjs`, or `.cjs`. This applies also when the check reads the types of no file for the path.
 
 #### Scenario: A require of a file with no types
 
@@ -239,6 +239,11 @@ A `require` of a relative path in a JavaScript helper file SHALL give no `Cannot
 
 - **WHEN** a JavaScript helper file has `require('./d')`, and the folder holds `d/index.js` and no other file for `./d`
 - **THEN** the result holds no problem for the `require`
+
+#### Scenario: An import of a file with no types
+
+- **WHEN** a JavaScript helper file has `import { v } from './k.cjs'` or `export { v } from './k.cjs'`, and the folder holds only `k.cjs`
+- **THEN** the result holds no problem for the import
 
 ### Requirement: The check of a view finds what the renderer refuses
 

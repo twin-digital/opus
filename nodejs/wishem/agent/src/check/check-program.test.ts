@@ -265,6 +265,26 @@ describe('startCheck', () => {
     TIMEOUT,
   )
 
+  it.each(["import { v } from './k.cjs'\nexport { v }\n", "export { v } from './k.cjs'\n"])(
+    'passes a helper with %j that Node.js loads',
+    (text) => {
+      const files = { 'h.js': text, 'k.cjs': 'exports.v = 1\n' }
+      expect(check(`import './h.js'\n${GOOD}`, files).problems).toEqual([])
+    },
+    TIMEOUT,
+  )
+
+  it(
+    'refuses an import that Node.js cannot load',
+    () => {
+      const files = { 'h.js': "import './gone.cjs'\n" }
+      expect(check(`import './h.js'\n${GOOD}`, files).problems.map((problem) => problem.message)).toEqual([
+        "Cannot find module './gone.cjs' or its corresponding type declarations.",
+      ])
+    },
+    TIMEOUT,
+  )
+
   it(
     'passes a JavaScript helper that imports a file of the folder and the value task',
     () => {
