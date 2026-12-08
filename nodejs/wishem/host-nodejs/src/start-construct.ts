@@ -132,6 +132,10 @@ export interface Construct {
    */
   readonly bytes: Readonly<Record<string, StoredBytes>>
   /**
+   * The package storage, with the option `packages`.
+   */
+  readonly packageStorage?: Pick<PackageStorage, 'loaded'>
+  /**
    * Stops the hub, waits for a running read or write, and closes the servers and the watch. Gives the same promise on each call.
    */
   close(): Promise<void>
@@ -492,6 +496,7 @@ export const startConstruct = async (options: ConstructOptions): Promise<Constru
     url: server.url,
     linkUrl: server.linkUrl,
     hub,
+    ...(packageStorages.length === 0 ? {} : { packageStorage: packageStorages[0] }),
     bytes: Object.fromEntries(
       storages.flatMap((storage, index) =>
         storage.bytes === undefined ? [] : [[index === 0 ? STORE_ID : PRODUCT_ID, storage.bytes] as const],

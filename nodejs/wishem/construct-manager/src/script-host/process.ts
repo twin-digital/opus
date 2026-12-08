@@ -11,10 +11,11 @@ import type { ScriptSet } from '@thrashplay/wishem-scripts'
 import { loadScriptSet } from '@thrashplay/wishem-scripts/node'
 import { handleScriptErrors, inLoadedScript, outOfScript } from '@thrashplay/wishem-scripts/script-errors'
 import { createRestartLibrary, createScriptLibrary, createUpdateSubsystem } from '@thrashplay/wishem-update'
-import type { ReloadResult, ScriptDigests, ScriptLibrary, ScriptsPort } from '@thrashplay/wishem-update'
+import type { ReloadResult, ScriptDigests, ScriptLibrary } from '@thrashplay/wishem-update'
 import type { ModelSubsystem } from '@thrashplay/wishem-hub'
 import type { UpdatePart } from '@thrashplay/wishem-update'
 import { watchProductScripts } from '../watch-product-scripts.js'
+import type { WatchPort } from '../watch-product-scripts.js'
 import { changedDigests } from './digests.js'
 import type { ApplyRequest, HostReply, HostRequest } from './protocol.js'
 
@@ -64,7 +65,7 @@ const refusedReload = (message: string): ReloadResult => ({
  * The scripts port of the watch: it asks the workbench process to submit each scan.
  * `first` is the loaded set and its version, which is lower than `library.latest` after some restarts.
  */
-const makePort = (library: ScriptLibrary, first: { set: ScriptSet; version: number }): ScriptsPort => {
+const makePort = (library: ScriptLibrary, first: { set: ScriptSet; version: number }): WatchPort => {
   let current = first
   return {
     onFault: () => () => undefined,
@@ -81,6 +82,7 @@ const makePort = (library: ScriptLibrary, first: { set: ScriptSet; version: numb
     reloaded: () => Promise.resolve(refusedReload('The script process cannot send a reloaded version.')),
     reloadFailed: async (message) => (await ask({ changed: [], error: message })) as SubmitResult,
     close: () => undefined,
+    unchanged: () => ask({ changed: [] }),
   }
 }
 
@@ -145,6 +147,7 @@ const onStart = async (message: Extract<HostRequest, { type: 'start' }>): Promis
         onLine: (text) => {
           send({ type: 'watch-line', text })
         },
+        reportUnchanged: true,
         ...(version === 1 ? {} : { firstVersion: version }),
         ...(message.quietMs === undefined ? {} : { quietMs: message.quietMs }),
         ...(message.warnEvery === undefined ? {} : { warnEvery: message.warnEvery }),

@@ -1,7 +1,7 @@
 // @vitest-environment node
 import { spawn, type ChildProcess } from 'node:child_process'
 import { cpSync, existsSync, mkdtempSync, symlinkSync } from 'node:fs'
-import { mkdir, rm } from 'node:fs/promises'
+import { mkdir, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -126,13 +126,13 @@ describe('the part packages of the workbench', { timeout: TEST_MS }, () => {
       }),
   })
 
-  const run = async (packages?: ProjectPackages) => {
+  const run = async (packages?: ProjectPackages, options: { scripts?: string; startTimeoutMs?: number } = {}) => {
     workbench = await startWorkbench({
       model,
       viewTypes: false,
       port: 0,
       hubPort: 0,
-      noScripts: true,
+      ...(options.scripts === undefined ? { noScripts: true } : options),
       log: (line) => {
         lines.push(line)
         notify()
@@ -309,6 +309,43 @@ describe('the part packages of the workbench', { timeout: TEST_MS }, () => {
       await until(() => partOf(construct)?.install.status === 'installed', 'the installed report')
       expect(partOf(construct)?.install).toEqual({ status: 'installed', restart: [{ side: 'product', name: 'noise' }] })
       expect(partOf(construct)?.installed.product).toEqual({ noise: '2.0.0' })
+    } finally {
+      link.close()
+    }
+  })
+
+  it('removes the workbench entry of restart after the restart of the workbench script process', async () => {
+    const scripts = join(project, 'workbench', 'scripts')
+    const script = join(scripts, 'Probe.ts')
+    const code = 'export default {}\n'
+    await writeFile(
+      join(scripts, 'Probe.script.json'),
+      JSON.stringify({ componentType: 'ct_11111111-1111-4111-8111-111111111111', props: {} }),
+    )
+    await writeFile(script, code)
+    const construct = await run(
+      fakePackages({ ok: true }, async () => {
+        await rm(join(project, 'workbench', 'node_modules', 'png'), { recursive: true, force: true })
+        await addPackage(project, { ...PNG, version: '2.0.0' })
+      }),
+      { scripts, startTimeoutMs: HOST_START_MS },
+    )
+    const link = await client(workbench as Workbench)
+    try {
+      await link.ports['page-input'].submit(packagesInputs.install())
+      await until(() => calls.length === 1, 'the install call')
+      calls[0]?.finish()
+      await until(() => partOf(construct)?.install.status === 'installed', 'the installed report')
+      expect(partOf(construct)?.install).toEqual({ status: 'installed', restart: [{ side: 'workbench', name: 'png' }] })
+
+      await writeFile(script, code)
+
+      await until(() => {
+        const install = partOf(construct)?.install
+        return install?.status === 'installed' && install.restart === undefined
+      }, 'the report with no restart')
+      expect(partOf(construct)?.installed.workbench).toEqual({ png: '2.0.0' })
+      expect(lines.filter((line) => line.startsWith('wishem: the workbench scripts started again'))).toHaveLength(1)
     } finally {
       link.close()
     }

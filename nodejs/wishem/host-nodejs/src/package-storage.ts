@@ -80,6 +80,10 @@ export interface ConstructPackages {
 }
 
 export interface PackageStorage {
+  /**
+   * Removes the entries of `side` from `restart` of the install status, with a new `packages/report`.
+   */
+  loaded(side: PackageSide): Promise<void>
   watch(): void
   close(): Promise<void>
 }
@@ -488,6 +492,14 @@ export const attachPackageStorage = (options: PackageStorageOptions): PackageSto
   })
 
   return {
+    loaded: async (side) => {
+      const { install, installed } = part()
+      if (install.status !== 'installed' || install.restart?.some((ref) => ref.side === side) !== true) {
+        return
+      }
+      const restart = install.restart.filter((ref) => ref.side !== side)
+      await report({ status: 'installed', ...(restart.length > 0 ? { restart } : {}) }, installed)
+    },
     watch: () => {
       watchFolder(root, 'pnpm-lock.yaml')
       watchFolder(path.join(root, 'workbench'), 'package.json')

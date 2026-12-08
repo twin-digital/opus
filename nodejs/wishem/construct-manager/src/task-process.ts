@@ -452,7 +452,7 @@ export const startTaskProcess = (options: TaskProcessOptions): TaskProcess => {
 
   const isClosed = (): boolean => closed
 
-  const runTask: TaskExecutor = async (request, signal, progress) => {
+  const startOne: TaskExecutor = async (request, signal, progress) => {
     if (closed) {
       return { error: 'The task process is closed.' }
     }
@@ -507,7 +507,7 @@ export const startTaskProcess = (options: TaskProcessOptions): TaskProcess => {
   const execute: TaskExecutor = async (request, signal, progress) => {
     running += 1
     try {
-      return await runTask(request, signal, progress)
+      return await startOne(request, signal, progress)
     } finally {
       running -= 1
       if (running === 0) {

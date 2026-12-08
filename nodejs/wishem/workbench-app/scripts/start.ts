@@ -57,6 +57,7 @@ import {
   PRODUCT_ID,
   repairCodeFolders,
   startConstruct,
+  type Construct,
   type AssetScan,
   type AssetWrite,
   type CodeFolders,
@@ -1071,6 +1072,7 @@ export const startWorkbench = async (options: WorkbenchOptions = {}): Promise<Wo
       }
     )
 
+  const started: { packageStorage?: Construct['packageStorage'] } = {}
   let construct
   try {
     construct = await startConstruct({
@@ -1106,6 +1108,9 @@ export const startWorkbench = async (options: WorkbenchOptions = {}): Promise<Wo
               onLine: log,
               ...(scripts === undefined ? {} : { codeDigest: digestOf(hub) }),
               ...(options.holdScriptsStart === undefined ? {} : { holdScriptsStart: options.holdScriptsStart }),
+              onRestart: () => {
+                void started.packageStorage?.loaded('workbench')
+              },
             })
           },
         }),
@@ -1127,6 +1132,7 @@ export const startWorkbench = async (options: WorkbenchOptions = {}): Promise<Wo
     throw error
   }
 
+  started.packageStorage = construct.packageStorage
   resolveTaskBytes(taskBytesOf(Object.values(construct.bytes)))
 
   // The task storage writes its last facts before the hub stops.

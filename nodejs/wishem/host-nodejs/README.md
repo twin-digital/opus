@@ -127,6 +127,7 @@ The option `packages` of `startConstruct` is a `ConstructPackages`. It makes the
 - **Report.** When the `package.json` texts equal the texts of the job, the storage sends `packages/lock` when the lockfile differs, and sends `packages/report` with `installed` or `failed`. Otherwise it sends nothing of that install and starts the job again with the files of the part. A `package.json` hand edit during the install goes as `packages/set-files` after the report.
 - **Rewind.** A rewind during an install waits for the install. A rewind that changes no file starts no job. The storage reports its last state again when the part holds a different one.
 - `close()` aborts the signal of a running install. The job ends with no report.
+- `loaded(side)` removes the entries of `side` from `restart` of the install status with a new `packages/report`. It sends nothing when the status is not `installed` or `restart` has no entry of `side`. `Construct.packageStorage` gives `loaded` of a construct with the option `packages`.
 - The link refuses `packages/set-files`, `packages/lock`, and `packages/report` for each client (`refusedInputs`). A client can send `packages/add`, `packages/remove`, and `packages/install`.
 - The options `holdInstall`, `onJob`, and `onSync` are for tests.
 - The package exports `attachPackageStorage`, `readPackageFiles`, and the types `ConstructPackages`, `PackageInstall`, `InstallOutcome`, `PnpmRun`, and `PackageStorage`.

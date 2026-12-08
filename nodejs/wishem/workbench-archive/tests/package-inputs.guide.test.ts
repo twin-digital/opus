@@ -42,6 +42,8 @@ const COUNT = 'ct_6af38bd9-a91d-49d9-9370-fa4e6c04769d'
 const COUNT_FIELD = 'fld_ef085a2e-22ef-4409-bac4-9cd5648d0705'
 const PNPM_LINE = 'wishem: install the packages with pnpm 11.25.0'
 const INSTALLED_LINE = 'wishem: the packages are installed'
+const SCRIPTS_LINE = 'wishem: workbench scripts run in the process '
+const RESTARTED_LINE = 'wishem: the workbench scripts started again in the process '
 const PAGE_LINE = 'wishem: workbench at '
 const PLAY_PROCESS = 'product-construct-process.js'
 
@@ -396,23 +398,36 @@ await test('the package inputs of a project, with bin/wishem.js and a local regi
     assert.equal(await playProcess(), playPid)
   })
 
-  await t.test('step 4: add png to the workbench', { timeout: budget(INSTALL_MS, TICK_MS, TICK_MS) }, async () => {
-    await add('png', 'latest', 'workbench')
-    assert.deepEqual(part().installed.workbench, { png: '1.0.0' })
-    const version = updateVersion(bar)
-    const script = join(workbenchFolder, 'scripts', 'AppBar.ts')
-    const appBar = (await readFile(script, 'utf8')).replace('(renames ?? 0) + 1', '(renames ?? 0) + bonus')
-    assert.match(appBar, /bonus/)
-    await writeFile(script, `import { bonus } from 'png'\n${appBar}`)
-    await reloaded(bar, version)
-    const renamesOf = () => numberOf(bar, RENAMES_FIELD) || 0
-    const renames = renamesOf()
-    const title = await bar.submit(
-      storeInputs().setField({ component: APP_BAR_COMPONENT, field: TITLE_FIELD, value: 'My game' }),
-    )
-    assert.equal(title.ok, true)
-    await until(bar, () => renamesOf() === renames + 1, 'the renames', TICK_MS)
-  })
+  await t.test(
+    'step 4: add png to the workbench',
+    { timeout: budget(INSTALL_MS, TICK_MS, TICK_MS, TICK_MS, STOP_MS) },
+    async () => {
+      const scriptsLine = workbench.lines.find((line) => line.startsWith(SCRIPTS_LINE))
+      const scriptsPid = Number(scriptsLine?.slice(SCRIPTS_LINE.length))
+      assert.ok(scriptsPid > 0, workbench.lines.join('\n'))
+      await add('png', 'latest', 'workbench')
+      assert.deepEqual(part().installed.workbench, { png: '1.0.0' })
+      const version = updateVersion(bar)
+      const script = join(workbenchFolder, 'scripts', 'AppBar.ts')
+      const appBar = (await readFile(script, 'utf8')).replace('(renames ?? 0) + 1', '(renames ?? 0) + bonus + 1')
+      assert.match(appBar, /bonus/)
+      await writeFile(script, `import { bonus } from 'png'\n${appBar}`)
+      const restarted = await waitForLine(workbench, RESTARTED_LINE, TICK_MS)
+      const [newPid, rest] = restarted.slice(RESTARTED_LINE.length).split(' to load ')
+      assert.equal(rest, 'png.', restarted)
+      assert.notEqual(Number(newPid), scriptsPid)
+      assert.equal(processGone(Number(newPid))(), undefined)
+      await waitFor('the end of the earlier script process', processGone(scriptsPid), STOP_MS)
+      await reloaded(bar, version)
+      const renamesOf = () => numberOf(bar, RENAMES_FIELD) || 0
+      const renames = renamesOf()
+      const title = await bar.submit(
+        storeInputs().setField({ component: APP_BAR_COMPONENT, field: TITLE_FIELD, value: 'My game' }),
+      )
+      assert.equal(title.ok, true)
+      await until(bar, () => renamesOf() === renames + 2, 'the renames', TICK_MS)
+    },
+  )
 
   await t.test('step 5: a product script cannot import png', { timeout: budget(CHECK_MS, STOP_MS) }, async () => {
     const scripts = join(product, 'scripts')

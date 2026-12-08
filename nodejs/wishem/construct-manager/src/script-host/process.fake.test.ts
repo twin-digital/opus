@@ -154,7 +154,8 @@ describe('the script process entry', () => {
     it('gives neither quietMs nor warnEvery to the watch when the message has none', async () => {
       await start()
       const options = hoisted.watchProductScripts.mock.calls[0]?.[3] as object
-      expect(Object.keys(options)).toEqual(['onLine'])
+      expect(Object.keys(options)).toEqual(['onLine', 'reportUnchanged'])
+      expect(options).toMatchObject({ reportUnchanged: true })
     })
 
     it('sends start-failed and ends with exit code 1 after 50 ms when the load fails', async () => {

@@ -3,7 +3,7 @@ import type { InputProblem, RecordedInput, SubmitResult } from '@thrashplay/wish
 import type { ReloadResult, ScriptDigests, TasksPart, UpdatePart } from '@thrashplay/wishem-update'
 
 /**
- * One scan of the scripts folder.
+ * One scan of the scripts folder. With no `version` and no `error`, a save changed no script.
  */
 export interface HostScan {
   /**
