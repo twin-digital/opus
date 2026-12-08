@@ -47,6 +47,8 @@ The field `batch` is the batch size. The field `list` is the list setting.
 
 The list setting selects the list that the generator pushes. The field `images` of the generator holds the list of `all` with each setting.
 
+This generator keeps its list in its own field `images`, and it writes that list. It does not read the list of the next step with `ref`.
+
 Before the first request, the task fails for a value that is not valid, with `The batch size is not an integer from 1 to 8.` or `The list setting is not "this batch" or "all".` One error of a request ends the task with no writes, also for the images that came before it.
 
 A list cannot go into the image of a product asset, so a select step is necessary. See "The select step".
@@ -392,7 +394,7 @@ The script of `Latest` is a task on `changed`. It runs when `images` or `target`
 
 With no item that has no note `dropped`, also for an empty list or no value, the task fails with `No image to select: the list has no image that is not dropped.` The product asset keeps its image.
 
-See the topic `image-filters` for the other forms of a step.
+See the topic `image-filters` for the other forms of a step. The image types of this topic have the field `bytes`. For a select step that writes into these types, use the name `bytes` in the requirement of `target`. Use the same name in its `Refs` and in `through`. Do this also when the example in `image-filters` uses `image`.
 
 ```ts
 import { task } from '@thrashplay/wishem-scripts'
