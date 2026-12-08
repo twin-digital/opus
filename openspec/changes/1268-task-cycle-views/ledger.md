@@ -10,3 +10,8 @@ Sublead apply1. Branch 1268-task-cycle-views. Plan head 7f167c122; merge of orig
 - The cycle error class is `TaskCycleError`. Its text is the text of the design.
 
 ## Tasks
+
+- T1: done. Implementer dff83b4d7. Review: 0 C, 0 I, 3 M (triage.md). Text-only fix cf23108d7, no re-review. One file more than the task list: the narrow test in `tests/style-guide.spec.ts`.
+- T2: implementer done (34fe44278, a47dc0052, af8c26594); review next.
+  - `Thumbnail` of `ui` has a fixed size of 48 pixels (D2 says 64).
+  - Task 3: with `hold()`, set `service` to `<url>?held` before step 3, or `Out of date` does not show. `startServer` of `tasks-support.ts` has no fixture option.
