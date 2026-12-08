@@ -1,5 +1,19 @@
 # @thrashplay/wishem-browser-server
 
+## 0.2.0
+
+### Minor Changes
+
+- 4c46330: `runPorts` of the subpath `run-ports` gives each test run its own ports.
+
+### Patch Changes
+
+- 4daa3f2: End each process of a browser test run when the run ends, also after a time limit or a signal, so that no server stays on its port.
+- 620997c: Give each test run its own temporary folder and remove it at the end. Remove the temporary folders that the tests of the Wishem packages and design-process leave.
+- d1d3e33: Make the strict temporary folder guard wait up to 5 s for entries to go away, and name the newest file and its age for each entry that stays.
+- f701cbb: Lint runs the rules of `@thrashplay/wishem-lint-rules`, and each doc comment of the package is on more than one line.
+- 4adbd86: The tests wait for events, not for fixed times. Each fixed wait that stays states its reason.
+
 ## 0.1.0
 
 ### Minor Changes

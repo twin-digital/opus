@@ -1,5 +1,54 @@
 # @thrashplay/wishem-renderer-pixi
 
+## 0.3.0
+
+### Minor Changes
+
+- d8c2186: Add `task`, `stopTask`, and `taskOf` to the tools of a view, and to the stubs.
+
+### Patch Changes
+
+- 6576e6c: Update the dependents of the packages that keep the code in the state. The documents describe the code parts, the code storages, and the replaced files.
+- b01fd46: Update the dependents of the task chains.
+- 620997c: Give each test run its own temporary folder and remove it at the end. Remove the temporary folders that the tests of the Wishem packages and design-process leave.
+- d1d3e33: Make the strict temporary folder guard wait up to 5 s for entries to go away, and name the newest file and its age for each entry that stays.
+- 66f8082: Give each attempt of the hub link 10 seconds to open and to get a welcome. After that, close the socket and connect again, so that a stalled handshake does not stop the retry loop.
+- f701cbb: Lint runs the rules of `@thrashplay/wishem-lint-rules`, and each doc comment of the package is on more than one line.
+- b6f51f9: Update the dependents of `@thrashplay/wishem-hub` for version 2 of the link protocol.
+- 95a7702: Update the dependents of the task runner.
+- 31f36d5: Update the dependents of the packages that add the declared secrets and the secret store.
+- 7045790: Update the dependents of the packages that add the field type `asset-list`.
+- 048598d: Update the dependents of the packages that keep the package files in the state.
+- 067484d: Update the dependents of the packages that add the field type `image-list`.
+- Updated dependencies [6576e6c]
+- Updated dependencies [6576e6c]
+- Updated dependencies [b01fd46]
+- Updated dependencies [b01fd46]
+- Updated dependencies [620997c]
+- Updated dependencies [d1d3e33]
+- Updated dependencies [66f8082]
+- Updated dependencies [f701cbb]
+- Updated dependencies [b6f51f9]
+- Updated dependencies [b6f51f9]
+- Updated dependencies [b6f51f9]
+- Updated dependencies [b6f51f9]
+- Updated dependencies [edabd3e]
+- Updated dependencies [edabd3e]
+- Updated dependencies [edabd3e]
+- Updated dependencies [edabd3e]
+- Updated dependencies [98c27b6]
+- Updated dependencies [95a7702]
+- Updated dependencies [95a7702]
+- Updated dependencies [31f36d5]
+- Updated dependencies [d8c2186]
+- Updated dependencies [7045790]
+- Updated dependencies [7045790]
+- Updated dependencies [048598d]
+- Updated dependencies [067484d]
+- Updated dependencies [b77d1d2]
+  - @thrashplay/wishem-core@0.3.0
+  - @thrashplay/wishem-hub@0.3.0
+
 ## 0.2.0
 
 ### Minor Changes
