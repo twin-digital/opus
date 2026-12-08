@@ -599,6 +599,34 @@ describe('tasks', () => {
     }
   })
 
+  it('names each item of the secrets of a task, with no text that says a part comes later', () => {
+    const body = text('tasks')
+    for (const word of [
+      '## The secrets of a task',
+      'See "The secrets of a task".',
+      '`secrets`',
+      '`writeScript`',
+      'Needs a key',
+      'Key of <name>',
+      '`context.secrets`',
+      '`Handlers`',
+      '`Secrets`',
+      'The secret "<name>" is not in the secret store.',
+      'The task result holds the value of the secret "<name>". The result is refused.',
+      '`[secret <name>]`',
+      'Base64, a split, or a change of case',
+      'The record, the joined state, and the files of the project hold no value of a key.',
+      'The guard does not check a request.',
+      '`WISHEM_SECRETS_FILE`',
+      '`README.txt`',
+    ]) {
+      expect(body, word).toContain(word)
+    }
+    for (const word of ['comes with #1272', 'not documented', 'The secrets of a script', 'fake-key']) {
+      expect(body, word).not.toContain(word)
+    }
+  })
+
   it('says how a task reads a secret, with the errors of the store', () => {
     const body = text('tasks')
     for (const word of [
@@ -667,10 +695,20 @@ describe('tasks', () => {
     const examples = blocksOf(body).filter((block) => block.language === 'ts')
     expect(examples).toHaveLength(1)
     expect(examples[0]?.text).toContain('atob(')
-    expect(examples[0]?.text).toMatch(/async \(\{ service \}, \{[^}]*\bfetch\b[^}]*\}\)/)
+    expect(examples[0]?.text).toMatch(/async \(\{ description, service \}, \{[^}]*\bfetch\b[^}]*\}\)/)
     expect(examples[0]?.text).toContain('await fetch(')
+    expect(examples[0]?.text).toContain('authorization: `Bearer ${secrets.pixellab}`')
+    expect(examples[0]?.text).toContain('image.base64.slice(')
     expect(examples[0]?.text).toContain('return { image:')
-    expect(examples[0]?.text).toContain("secrets['fake-image']")
+  })
+
+  it('names the sidecar and the props of the example', () => {
+    const body = text('tasks')
+    const start = body.indexOf('\n## Example\n')
+    const intro = body.slice(start, body.indexOf('```ts', start))
+    for (const word of ['"secrets": ["pixellab"]', '`description`', '`service`', '`image`', '`bytes`']) {
+      expect(intro, word).toContain(word)
+    }
   })
 })
 

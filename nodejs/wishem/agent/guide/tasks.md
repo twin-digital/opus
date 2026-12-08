@@ -1,6 +1,6 @@
 # Tasks
 
-A task is an asynchronous handler of a script. A task can call a service on the network, and it returns its writes when it ends. This topic gives `task()`, the context of a task, the run and the end of a task, the network, and the secrets that a script declares.
+A task is an asynchronous handler of a script. A task can call a service on the network, and it returns its writes when it ends. This topic gives `task()`, the context of a task, the run and the end of a task, the network, and the secrets of a task.
 
 ## The handler
 
@@ -26,7 +26,7 @@ The context of a task has these members:
 - `fetch`: sends an HTTP request. See "The network".
 - `signal`: an `AbortSignal`. It aborts when the task is stopped, when the time limit ends, and after a rewind to before the mark. The requests of `fetch` abort with it.
 - `progress`: `progress(message)` shows a message of at most 200 characters in the entry of the task. A task sends at most one message each second.
-- `secrets`: the values of the secrets that the script declares. See "The secrets of a script".
+- `secrets`: a frozen object with exactly the secret names that the script declares, and their values. See "The secrets of a task".
 
 The context has no `random`, and no handle on the hub. A task can read the clock and use `Math.random`, because the record holds its result and a replay does not run it again.
 
@@ -89,49 +89,7 @@ The rule has this reason. A global `fetch` of a script on the disk does differen
 - In a product construct on Node.js 25 or later, and in each process on Node.js 24, the request goes out, the record does not hold it, and a replay sends it again.
 - A top-level `await fetch(...)` runs at each load of the script.
 
-## Example
-
-This task asks a service for an image and stores it. The sidecar of the script declares the secret `fake-image`. The service answers with a base64 string:
-
-```ts
-import { task } from '@thrashplay/wishem-scripts'
-import type { Script } from '@thrashplay/wishem-scripts'
-
-interface Props {
-  readonly service: string | undefined
-  readonly image: string | undefined
-}
-
-const script: Script<Props, 'generate', Record<string, never>, 'fake-image'> = {
-  generate: task(
-    async ({ service }, { secrets, fetch, bytes, progress }) => {
-      progress('Asking the service')
-      const response = await fetch(service ?? '', {
-        method: 'POST',
-        headers: { authorization: `Bearer ${secrets['fake-image']}`, 'content-type': 'application/json' },
-        body: JSON.stringify({ description: 'a slime' }),
-      })
-      if (!response.ok) {
-        throw new Error(`The service answered ${String(response.status)}.`)
-      }
-      const { base64 } = (await response.json()) as { base64: string }
-      const binary = atob(base64)
-      const data = new Uint8Array(binary.length)
-      for (let index = 0; index < binary.length; index += 1) {
-        data[index] = binary.charCodeAt(index)
-      }
-      return { image: await bytes.put(data, 'image/png') }
-    },
-    { timeLimit: 30 },
-  ),
-}
-
-export default script
-```
-
-The check gives a wrong prop of a task the error TS2322 for an expression body and TS2345 for a block body. Correct it as any other problem of a check.
-
-## The secrets of a script
+## The secrets of a task
 
 A script declares the names of its secrets in its sidecar, in `secrets`. Declare them with `sidecar.secrets` of `writeScript`. `[]` removes them, and a write with no `secrets` keeps them. See the topic `sidecars`. A name is never a value.
 
@@ -141,11 +99,12 @@ A script declares the names of its secrets in its sidecar, in `secrets`. Declare
 ### How a task reads a secret
 
 - A task reads the value in `context.secrets`, for example `context.secrets['fake-image']`. The object is frozen and holds only the names that the sidecar of the script declares. A handler that is not a task has no `secrets`.
-- The generated type `Handlers` of `<Name>.script.gen.ts` holds the declared names, so the check refuses a name that the sidecar does not declare. Use `satisfies Handlers<'generate'>`, or give the names as the fourth type parameter of `Script`, as the example does. The third parameter of a script with no reference is `Record<string, never>`.
+- The generated type `Handlers` of `<Name>.script.gen.ts` holds the declared names in its type `Secrets`, so the check refuses a name that the sidecar does not declare. Use `satisfies Handlers<'generate'>`, or give the names as the fourth type parameter of `Script`, as the example does. The third parameter of a script with no reference is `Record<string, never>`.
 - Each run reads the secret store again. A replaced key works at the next run.
 - A task fails before its handler runs with `The secret "<name>" is not in the secret store.` when the store does not hold a declared name. A value of fewer than 8 characters, or with a control character or a line separator, gives `The secret "<name>" has no usable value.`
 - A store file that is not correct or that cannot be read also fails the task. The status of the task shows the error, with the path of the store file.
-- The workbench uses its own store, for its scripts and for the product construct. `wishem start` and a product build use the store of the user who runs them. A build holds no key.
+- The workbench uses its own store, for its scripts and for the product construct. `wishem start` and a product build use the store of the user who runs them. A build holds no key. Its `README.txt` gives the place of that store.
+- `WISHEM_SECRETS_FILE`, an absolute path, selects a different store file.
 
 ### The secret guard
 
@@ -156,9 +115,58 @@ Send a key only to the service that needs it. Wishem guards against a key that l
 - An error, a progress message, and a line of the terminal show `[secret <name>]` in place of a key.
 - The guard checks each key that the task process got since its start, also a key of a different task.
 
-The guard finds the exact text of a key, its URL-encoded text, and its JSON-escaped text. It finds no other form. Do not change the form of a key and then return it, store it, or show it.
+The guard finds the exact text of a key, its URL-encoded text, and its JSON-escaped text. It finds no other form. Base64, a split, or a change of case passes the guard. Do not change the form of a key and then return it, store it, or show it.
 
-The guard does not limit where a task sends a key:
+The record, the joined state, and the files of the project hold no value of a key.
+
+The guard does not check a request. It does not limit where a task sends a key:
 
 - A task has the full network and can send a value away. On Node.js 24 the permission model does not limit the network. On Node.js 26 a task process has `--allow-net`.
 - Code of a designer in a script can ask for each name of the store, and it can read the raw `run` message that carries the values. Wishem does not guard this (#1356).
+
+## Example
+
+This task makes an image with the endpoint of the topic `pixellab`. The field `service` holds the URL of the endpoint.
+
+The sidecar is `{ "componentType": "ct_...", "secrets": ["pixellab"] }`, and the props are `description` (`string`), `service` (`string`), and `image` (`bytes`).
+
+```ts
+import { task } from '@thrashplay/wishem-scripts'
+import type { Script } from '@thrashplay/wishem-scripts'
+
+interface Props {
+  readonly description: string | undefined
+  readonly service: string | undefined
+  readonly image: string | undefined
+}
+
+export default {
+  generate: task(
+    async ({ description, service }, { fetch, secrets, bytes, progress }) => {
+      progress('Asking the service')
+      const response = await fetch(service ?? '', {
+        method: 'POST',
+        headers: { authorization: `Bearer ${secrets.pixellab}`, 'content-type': 'application/json' },
+        body: JSON.stringify({
+          description: description ?? '',
+          image_size: { width: 64, height: 64 },
+          no_background: true,
+        }),
+      })
+      if (!response.ok) {
+        throw new Error(`The service answered ${String(response.status)}.`)
+      }
+      const { image } = (await response.json()) as { image: { base64: string } }
+      const binary = atob(image.base64.slice(image.base64.indexOf(',') + 1))
+      const data = new Uint8Array(binary.length)
+      for (let index = 0; index < binary.length; index += 1) {
+        data[index] = binary.charCodeAt(index)
+      }
+      return { image: await bytes.put(data, 'image/png') }
+    },
+    { timeLimit: 300 },
+  ),
+} satisfies Script<Props, 'generate', Record<string, never>, 'pixellab'>
+```
+
+The check gives a wrong prop of a task the error TS2322 for an expression body and TS2345 for a block body. Correct it as any other problem of a check.

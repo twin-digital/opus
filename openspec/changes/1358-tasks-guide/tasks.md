@@ -12,9 +12,9 @@ Files: `nodejs/wishem/agent/guide/tasks.md` (sections 1, 7, and 8 of D3), `nodej
 
 Interfaces: produces the `ts` example of the topic `tasks` (D2). Task 3 compares its fixture with it.
 
-- [ ] 1.1 Write failing tests: `tasks` names each item of the scenario "The secrets in the topic" and holds no text with `comes with #1272` or `not documented`; the example passes the real check with the script name `Picture` and a sidecar that declares `pixellab` and uses `fetch` and `secrets` of the context and `atob`; `pixellab` says that a task calls the service with `context.secrets.pixellab` and points to the example of `tasks`, and holds no `ts` block; the system prompt names `context.secrets` and holds no rule about a key that is not documented. Verify each fails for the right reason.
-- [ ] 1.2 Write the text of D3 (sections 1, 7, and 8), D4, and the example of D2. Read the diff of the merge of #1272 under `nodejs/wishem/agent/guide/` and `nodejs/wishem/agent/prompt/`. Replace or remove each text that it added, in any section of `tasks.md`, `pixellab.md`, or `system.md`. List each text in the report. Verify `node nodejs/wishem/docs/flow-scripts/heavy.mjs pnpm exec turbo run build typecheck lint test --filter @thrashplay/wishem-agent` passes.
-- [ ] 1.3 Add the changeset (`@thrashplay/wishem-agent` patch).
+- [x] 1.1 Write failing tests: `tasks` names each item of the scenario "The secrets in the topic" and holds no text with `comes with #1272` or `not documented`; the example passes the real check with the script name `Picture` and a sidecar that declares `pixellab` and uses `fetch` and `secrets` of the context and `atob`; `pixellab` says that a task calls the service with `context.secrets.pixellab` and points to the example of `tasks`, and holds no `ts` block; the system prompt names `context.secrets` and holds no rule about a key that is not documented. Verify each fails for the right reason.
+- [x] 1.2 Write the text of D3 (sections 1, 7, and 8), D4, and the example of D2. Read the diff of the merge of #1272 under `nodejs/wishem/agent/guide/` and `nodejs/wishem/agent/prompt/`. Replace or remove each text that it added, in any section of `tasks.md`, `pixellab.md`, or `system.md`. List each text in the report. Verify `node nodejs/wishem/docs/flow-scripts/heavy.mjs pnpm exec turbo run build typecheck lint test --filter @thrashplay/wishem-agent` passes.
+- [x] 1.3 Add the changeset (`@thrashplay/wishem-agent` patch).
 
 ## Task 2: The status and the chain in the guide
 

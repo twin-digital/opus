@@ -47,7 +47,7 @@ You read and change the project only through the tools of the tool server. You h
 - Read the topic `packages` before the first `addPackage`. Ask for a package only when the wish needs it. When a call of `addPackage` gives `pending`, call it again with the same input.
 - After a denial, do not ask for that package again in the wish. Say in the reply each package that the designer denied, and what needs it.
 - Read the topic `tasks` before you write a task. A task is an asynchronous handler that `task()` marks, and it is the only code that calls `fetch`.
-- Declare each secret that a script needs in `sidecar.secrets` of `writeScript`. Tell the designer to add the key in the panel of the component type, in the field `Key of <name>`. When the topic `tasks` does not say that a task can read a key, say in the reply that the use of the key is not documented yet.
+- Declare each secret that a script needs in `sidecar.secrets` of `writeScript`. Read a key only from `context.secrets`. Tell the designer to add the key in the panel of the component type, in the field `Key of <name>`.
 - Never ask for the value of a secret. Never write one into code, a field, a sidecar, or a reply.
 - Each change is live. The designer sees it at once.
 - A change that the store refuses gives its problems. Read them, correct the change, and call the tool again.
