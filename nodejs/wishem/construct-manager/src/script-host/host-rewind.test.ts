@@ -1,10 +1,11 @@
-import { rm } from 'node:fs/promises'
+import { readFile, rm } from 'node:fs/promises'
+import { join } from 'node:path'
 import { storeInputs } from '@thrashplay/wishem-core'
 import { hubInputs } from '@thrashplay/wishem-hub'
 import type { Hub } from '@thrashplay/wishem-hub'
 import type { UpdatePart } from '@thrashplay/wishem-update'
-import { afterEach, describe, expect, it } from 'vitest'
-import { C1, RENAMES, TITLE, makeModel, makeScripts, startWorkbench } from './attach-test-support.js'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { C1, RENAMES, TITLE, collector, makeModel, makeScripts, startWorkbench } from './attach-test-support.js'
 import type { Workbench } from './attach-test-support.js'
 import { untilNone } from './host-test-support.js'
 
@@ -17,6 +18,47 @@ interface Snapshot {
   renames: unknown
   update: UpdatePart
 }
+
+interface StoredState {
+  entities: { components: { fields: Record<string, unknown> }[] }[]
+}
+
+const fieldsOf = (state: StoredState): Record<string, unknown> => state.entities[0]?.components[0]?.fields ?? {}
+
+/**
+ * Keeps in `states` the state after each applied input of `hub`.
+ */
+const snapshots = (hub: Hub, states: Map<number, Snapshot>): void => {
+  const watcher = hub.attach({ id: 'watcher', kind: 'output' })
+  watcher.subscribe((event) => {
+    if (event.type !== 'applied') {
+      return
+    }
+    const state = watcher.read()
+    const fields = fieldsOf(state.store as StoredState)
+    states.set(event.input.seq, {
+      title: fields[TITLE],
+      renames: fields[RENAMES],
+      update: state.update as UpdatePart,
+    })
+  })
+}
+
+/**
+ * A script that ends its process at the 6th call of `changed`.
+ */
+const ENDS_AT_CALL_6 = `
+let calls = 0
+export default {
+  changed: (props) => {
+    calls += 1
+    if (calls === 6) {
+      process.exit(3)
+    }
+    return { renames: (props.renames ?? 0) + 1 }
+  },
+}
+`
 
 describe('a rewind with the script host', () => {
   let bench: Workbench | undefined
@@ -82,21 +124,7 @@ describe('a rewind with the script host', () => {
         host: { onLine: output.push },
         onHub: (started) => {
           hub = started
-          const watcher = started.attach({ id: 'watcher', kind: 'output' })
-          watcher.subscribe((event) => {
-            if (event.type !== 'applied') {
-              return
-            }
-            const state = watcher.read()
-            const fields =
-              (state.store as { entities: { components: { fields: Record<string, unknown> }[] }[] }).entities[0]
-                ?.components[0]?.fields ?? {}
-            states.set(event.input.seq, {
-              title: fields[TITLE],
-              renames: fields[RENAMES],
-              update: state.update as UpdatePart,
-            })
-          })
+          snapshots(started, states)
         },
       })
       const live = hub as Hub
@@ -147,6 +175,62 @@ describe('a rewind with the script host', () => {
       const record = live.record()
       expect(record.filter((input) => input.type === 'hub/rewind').map((input) => input.seq)).toEqual([5, 10, 11])
       expect(record.filter((input) => input.source === 'scripts' && input.seq > 7)).toEqual([])
+      expect(live.status).toBe('running')
+    },
+    TEST_LIMIT_MS,
+  )
+
+  it(
+    'restores the first run after the failure of the script process during a replay',
+    async () => {
+      scripts = await makeScripts(ENDS_AT_CALL_6)
+      const model = await makeModel()
+      folders.push(scripts, model)
+      let hub: Hub | undefined
+      const states = new Map<number, Snapshot>()
+      bench = await startWorkbench({
+        scripts,
+        model,
+        onHub: (started) => {
+          hub = started
+          snapshots(started, states)
+        },
+      })
+      const live = hub as Hub
+      const client = live.attach({ id: 'client', kind: 'input' })
+      const downs = collector<string>(WAIT_LIMIT_MS)
+      bench.host.onDown((message) => {
+        downs.push(message)
+      })
+      for (const title of ['T2', 'T3', 'T4', 'T5']) {
+        expect((await client.submit(storeInputs().setField({ component: C1, field: TITLE, value: title }))).ok).toBe(
+          true,
+        )
+      }
+      expect(states.get(5)).toMatchObject({ title: 'T5', renames: 4 })
+
+      // The replay of the input 3 is the 6th call.
+      expect(await client.submit(hubInputs.rewind(4))).toEqual({ ok: true, seq: 6 })
+      await downs.until(() => true)
+      expect(states.get(6)).toMatchObject({ title: 'T4', renames: 3 })
+      expect(states.get(6)?.update).toEqual(states.get(4)?.update)
+
+      expect(await client.submit(hubInputs.rewind(3))).toEqual({ ok: true, seq: 7 })
+      expect(states.get(7)).toMatchObject({ title: 'T3', renames: 2 })
+      expect(states.get(7)?.update).toEqual(states.get(3)?.update)
+      expect(states.get(7)?.update.fault).toBeNull()
+
+      await vi.waitFor(
+        async () => {
+          const stored = JSON.parse(await readFile(join(model, 'state.json'), 'utf8')) as StoredState
+          expect(fieldsOf(stored)).toMatchObject({ [TITLE]: 'T3', [RENAMES]: 2 })
+        },
+        { timeout: WAIT_LIMIT_MS, interval: 50 },
+      )
+
+      expect(downs.items).toEqual(['The workbench script process ended with the exit code 3.'])
+      expect(bench.lines.filter((line) => line.startsWith('wishem: the workbench scripts stopped:'))).toHaveLength(1)
+      expect(live.record().filter((input) => input.source === 'scripts' && input.seq > 5)).toEqual([])
       expect(live.status).toBe('running')
     },
     TEST_LIMIT_MS,
