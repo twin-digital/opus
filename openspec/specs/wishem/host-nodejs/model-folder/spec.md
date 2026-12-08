@@ -181,7 +181,11 @@ When the hub applies an input after which the entities of the store differ from 
 
 ### Requirement: A write loses no save of a person
 
-The storage subsystem SHALL write or remove `state.json` and each definition file, and SHALL write `asset-files.json` and each asset file, only when the file holds the text or the bytes that the storage subsystem last read from or wrote to it. Otherwise it SHALL leave the file, print one line, and read the model folder again, so that the saved version becomes an input. The storage subsystem SHALL write and remove a byte file with no such check (`wishem/host-nodejs/byte-storage`).
+The storage subsystem SHALL write or remove `state.json` and each definition file, and SHALL write each asset file, only when the file holds the text or the bytes that the storage subsystem last read from or wrote to it. Otherwise it SHALL leave the file, print one line, and read the saved version, so that it becomes an input.
+
+When `asset-files.json` or an asset file to remove holds different content, the storage subsystem SHALL keep that content in `.wishem/replaced/<time>-<4 hex>/` and SHALL write or remove the file. It SHALL try at most three times. When a person saves the file at each try, it SHALL leave the file and print one line.
+
+The storage subsystem SHALL write and remove a byte file with no such check (`wishem/host-nodejs/byte-storage`).
 
 #### Scenario: A save between the plan and the write of state.json
 
@@ -195,13 +199,23 @@ The storage subsystem SHALL write or remove `state.json` and each definition fil
 
 #### Scenario: The commit step
 
-- **WHEN** the storage subsystem writes a model file, an asset file, or `asset-files.json`, or removes a model file
-- **THEN** it uses the commit step of the code storage (`wishem/host-nodejs/code-storage`): it keeps a second name of the file with a hard link, compares that file with the last text or hash, and renames the new file over the path; the path always has a whole file; when the path has a newer file than the kept file, the kept file goes to `.wishem/replaced/` with one line that names it
+- **WHEN** the storage subsystem writes or removes a model file or an asset file, or writes `asset-files.json`
+- **THEN** it uses the commit step of the code storage (`wishem/host-nodejs/code-storage`): it for a write, it keeps a second name of the file with a hard link, compares that file with the last text or hash, and renames the new file over the path, so that the path always has a whole file; for a removal, it moves the file aside and compares it; when the path has a newer file than the kept file, the kept file goes to `.wishem/replaced/` with one line that names it
 
 #### Scenario: A save of an asset file between the plan and the write
 
 - **WHEN** a person saves an asset file after the storage subsystem plans its write and before the write replaces the file
 - **THEN** the file holds the version of the person, the storage subsystem reads the file again, and the store holds the bytes of the person; later write jobs go on
+
+#### Scenario: A save of asset-files.json between the plan and the write
+
+- **WHEN** a person saves `asset-files.json` once after the storage subsystem plans its write and before the write replaces the file
+- **THEN** `asset-files.json` holds the map of the storage subsystem, `model/asset-files.json` in the replaced folder holds the version of the person, and the terminal shows the line that names the copy
+
+#### Scenario: A save of an asset file between the plan and the removal
+
+- **WHEN** a person saves an asset file after the storage subsystem plans its removal and before the removal
+- **THEN** the file is removed, `assets/<name>` in the replaced folder holds the version of the person, and the terminal shows the line that names the copy
 
 #### Scenario: A byte file
 
@@ -238,7 +252,7 @@ When a read of the model folder replaces a part of the store that the model file
 
 ### Requirement: A write keeps the hand edit that it replaces
 
-When a write replaces `state.json`, a definition file, `asset-files.json`, or an asset file whose content came from a read of the folder (a hand edit), the storage subsystem SHALL keep the replaced file in a new folder `.wishem/replaced/<time>-<4 hex>/` and print one line that names the copy. A write that replaces a text that the storage subsystem wrote itself SHALL keep no copy.
+When a write replaces `state.json`, a definition file, `asset-files.json`, or an asset file whose content came from a read of the folder (a hand edit), or removes such a definition file or asset file, the storage subsystem SHALL keep that file in a new folder `.wishem/replaced/<time>-<4 hex>/` and print one line that names the copy. A write that replaces a text that the storage subsystem wrote itself SHALL keep no copy.
 
 #### Scenario: A rewind over a hand edit of state.json
 

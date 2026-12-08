@@ -396,17 +396,16 @@ describe('the storage subsystem and the byte files', () => {
         files: { 'assets/ring.png': B1, [`bytes/${H2}.png`]: B2 },
         hidden: [B1, B2],
       })
-      const order: string[] = []
+      const assetThere: boolean[] = []
       vi.mocked(rm).mockImplementation(async (target, options) => {
-        await actualFs.rm(target, options)
-        const name = path.relative(folder, String(target))
-        if (name.startsWith('assets/') || name.startsWith('bytes/')) {
-          order.push(name)
+        if (path.relative(folder, String(target)) === `bytes/${H2}.png`) {
+          assetThere.push(existsSync(at('assets/ring.png')))
         }
+        await actualFs.rm(target, options)
       })
       const entity = { id: E1, enabled: true, components: [title(E1, 'Hi'), steps(E1)] }
       await send(inputs.replaceModel({ ...store(), entities: [entity], assets: [] }))
-      expect(order).toEqual(['assets/ring.png', `bytes/${H2}.png`])
+      expect(assetThere).toEqual([false])
     })
 
     it('does not read again a byte file that it knows as correct', async () => {

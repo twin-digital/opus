@@ -259,4 +259,75 @@ describe('the writes of the asset files with real files', () => {
     expect(JSON.stringify(hub.read().store)).toContain(PERSON_HASH)
     expect(read(PATH1)).toEqual(PERSON)
   })
+
+  it('keeps a copy of an asset file that a person saves before its removal', async () => {
+    await start({
+      holdWrite: (paths) => {
+        if (paths.includes(PATH1)) {
+          fs.writeFileSync(file(PATH1), PERSON)
+        }
+        return Promise.resolve()
+      },
+    })
+    await submit(inputs.removeAsset(A1))
+    expect(fs.existsSync(file(PATH1))).toBe(false)
+    const [name] = fs.readdirSync(replaced())
+    const kept = path.join(replaced(), name, 'assets', path.basename(PATH1))
+    expect(new Uint8Array(fs.readFileSync(kept))).toEqual(PERSON)
+    expect(lines).toContain(`wishem: removed ${PATH1} (the file before it: ${kept})`)
+    expect(ends.at(-1)?.removed).toEqual([PATH1])
+    expect(leftovers()).toEqual([])
+  })
+
+  it('keeps a copy of a hand edit that the store holds, when the asset file is removed', async () => {
+    await start({ watch: true })
+    fs.writeFileSync(file(PATH1), PERSON)
+    await until(() => JSON.stringify(hub.read().store).includes(PERSON_HASH))
+    await submit(inputs.removeAsset(A1))
+    expect(fs.existsSync(file(PATH1))).toBe(false)
+    const [name] = fs.readdirSync(replaced())
+    expect(new Uint8Array(fs.readFileSync(path.join(replaced(), name, 'assets', path.basename(PATH1))))).toEqual(PERSON)
+  })
+
+  it('removes an asset file that no person changed, with no copy', async () => {
+    await start({})
+    await submit(inputs.removeAsset(A1))
+    expect(fs.existsSync(file(PATH1))).toBe(false)
+    expect(leftovers()).toEqual([])
+    expect(fs.existsSync(replaced())).toBe(false)
+  })
+
+  it('counts an asset file that a person removed first as removed', async () => {
+    await start({
+      holdWrite: (paths) => {
+        if (paths.includes(PATH1)) {
+          fs.rmSync(file(PATH1))
+        }
+        return Promise.resolve()
+      },
+    })
+    await submit(inputs.removeAsset(A1))
+    expect(ends.at(-1)?.removed).toEqual([PATH1])
+    expect(lines).toEqual([])
+    expect(fs.existsSync(replaced())).toBe(false)
+  })
+
+  it('leaves an asset file that a person saves before each try of its removal', async () => {
+    let saves = 0
+    await start({
+      holdWrite: (paths) => {
+        if (paths.includes(PATH1)) {
+          saves += 1
+          fs.writeFileSync(file(PATH1), gif(saves, 7))
+        }
+        return Promise.resolve()
+      },
+    })
+    await submit(inputs.removeAsset(A1))
+    expect(saves).toBe(3)
+    expect(read(PATH1)).toEqual(gif(3, 7))
+    expect(ends.at(-1)?.removed).toEqual([])
+    expect(lines).toContain(`wishem: ${PATH1} was edited by hand at the same time, so it is not removed`)
+    expect(leftovers()).toEqual([])
+  })
 })
