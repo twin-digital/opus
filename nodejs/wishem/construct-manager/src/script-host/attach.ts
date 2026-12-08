@@ -3,7 +3,7 @@ import type { Hub, SubmitResult } from '@thrashplay/wishem-hub'
 import { attachScripts, attachTaskRunner } from '@thrashplay/wishem-update'
 import type { ReloadResult, ScriptsPort, StoreWrite, TaskRunner, UpdatePart } from '@thrashplay/wishem-update'
 import { faultLine, waitLine } from '../product-construct.js'
-import type { HostScan, ScriptHost } from './host.js'
+import type { HostScan, HostScanMessage, ScriptHost } from './host.js'
 
 const UPDATE_ID = 'update'
 const UPDATE_START = 'update/start'
@@ -233,9 +233,13 @@ export const attachScriptHost = async (
     return result
   }
 
-  const handleScan = async (port: ScriptsPort, scan: HostScan): Promise<ReloadResult | SubmitResult> => {
+  const handleScan = async (port: ScriptsPort, scan: HostScanMessage): Promise<ReloadResult | SubmitResult> => {
     while (restarting !== undefined) {
       await restarting.catch(() => undefined)
+    }
+    // A restart retired the process of this scan.
+    if (!host.isCurrentScan(scan.scan)) {
+      return { ok: true, version: updatePart().version, changed: [] }
     }
     const names = packagesToLoad()
     if (names.length === 0) {

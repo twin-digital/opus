@@ -188,6 +188,8 @@ export interface ScriptHost {
   readonly pid: number // the current process
   /** The names of the packages of the side whose slot the current process does not read. */
   missingPackages(): string[]
+  /** True when the scan `scan` comes from the current script process. */
+  isCurrentScan(scan: number): boolean
   /** D6 steps 1 to 3; `from` is the version of the part. Resolves with the reload to submit, or rejects. */
   restart(
     from: number,
@@ -279,14 +281,15 @@ No new component and no token change. `RestartCallout` (`workbench-app/src/compo
 
 ## Failure Modes
 
-| Failure                                                                              | Result                                                                                                                     | Recovery                                    |
-| ------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------- |
-| The new process does not start in the start limit, or its load fails                 | D6 step 5: the old process runs, the line, the scan of the old process                                                     | The next load tries again                   |
-| The reload of the restart is refused (a write through a reference that is not valid) | The proxy keeps the old process; the refused line of today and the line of D6 step 5                                       | The next load tries again                   |
-| A task starts during the restart                                                     | It runs in the old task process to its end; the old task process then closes                                               | None                                        |
-| The old process ends during the restart                                              | The proxy goes down as today; the restart is abandoned                                                                     | Restart the workbench                       |
-| A rewind across the restart                                                          | Kept answers; `attachScriptHost` submits `update/reload` of the set of the new process (D6); an input before it is refused | None: the reload follows the rewind at once |
-| An install adds a link out of the project                                            | The workbench stops as today, before a restart                                                                             | As today                                    |
+| Failure                                                                              | Result                                                                                                                     | Recovery                                                                          |
+| ------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------- |
+| The new process does not start in the start limit, or its load fails                 | D6 step 5: the old process runs, the line, the scan of the old process                                                     | The next load tries again                                                         |
+| The reload of the restart is refused (a write through a reference that is not valid) | The proxy keeps the old process; the refused line of today and the line of D6 step 5                                       | The next load tries again                                                         |
+| A task starts during the restart                                                     | It runs in the old task process to its end; the old task process then closes                                               | None                                                                              |
+| The old process ends during the restart                                              | The proxy goes down as today; the restart is abandoned                                                                     | Restart the workbench                                                             |
+| A rewind across the restart                                                          | Kept answers; `attachScriptHost` submits `update/reload` of the set of the new process (D6); an input before it is refused | None when the part `update` holds no fault: the reload follows the rewind at once |
+| A rewind across the restart to a position where the part `update` holds a fault      | D7 refuses the reload of `attachScriptHost` with `notLoaded`; each input is refused                                        | Rewind to a position with no fault, or restart the workbench                      |
+| An install adds a link out of the project                                            | The workbench stops as today, before a restart                                                                             | As today                                                                          |
 
 The restart is not idempotent: each load with missing packages starts one restart. One restart runs at a time (a flag in `attachScriptHost`); a scan during a restart waits and then goes through the same check.
 

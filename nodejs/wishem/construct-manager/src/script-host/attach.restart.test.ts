@@ -7,7 +7,7 @@ import { createTime } from '@thrashplay/wishem-clock'
 import { createHub, hubInputs } from '@thrashplay/wishem-hub'
 import type { Port, SubmitResult } from '@thrashplay/wishem-hub'
 import { ensurePackageFolders } from '@thrashplay/wishem-scripts/node'
-import { createScriptLibrary, createUpdate } from '@thrashplay/wishem-update'
+import { createScriptLibrary, createUpdate, createVersionLibrary } from '@thrashplay/wishem-update'
 import type { UpdatePart } from '@thrashplay/wishem-update'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { attachScriptHost } from './attach.js'
@@ -576,6 +576,7 @@ describe('a restart whose reload is refused (fake host)', () => {
       missingPackages: () => ['png'],
       restart: () => Promise.resolve({ version: 9, digest: 'nine', changed: [], commit, abort: vi.fn() }),
       reloadFromDigests: () => undefined,
+      isCurrentScan: () => true,
       onScan: (listener: (message: HostScanMessage) => void) => {
         scan = listener
         return () => undefined
@@ -603,6 +604,110 @@ describe('a restart whose reload is refused (fake host)', () => {
       expect((client.read().update as UpdatePart).reloadError?.message).toBe('the load failed')
     } finally {
       attached.close()
+    }
+  })
+})
+
+describe('a scan during a restart (fake host)', () => {
+  /**
+   * Sends the scan 1, which starts a restart, and the scan 2 during it. Then calls `end`.
+   */
+  const open = async () => {
+    const set = (digest: string) => ({ scripts: [], digests: {}, digest })
+    const library = createVersionLibrary(
+      new Map([
+        [1, set('one')],
+        [9, set('nine')],
+      ]),
+    )
+    const hub = createHub({ subsystems: [createTime(), ...createUpdate({ store: createStore(), library })] })
+    const client = hub.attach({ id: 'client', kind: 'input' })
+    hub.start()
+    let scan: (message: HostScanMessage) => void = () => undefined
+    let resolve: () => void = () => undefined
+    let reject: (error: Error) => void = () => undefined
+    let switched = false
+    const restarted = new Promise<void>((done, fail) => {
+      resolve = done
+      reject = fail
+    })
+    const restart = vi.fn(async () => {
+      await restarted
+      return { version: 9, digest: 'nine', changed: [], commit: vi.fn(), abort: vi.fn() }
+    })
+    const scanned = vi.fn()
+    const lines: string[] = []
+    const noop = () => () => undefined
+    const host = {
+      state: 'running',
+      get pid() {
+        return switched ? 2 : 1
+      },
+      tasks: { running: 0, execute: () => Promise.resolve({ result: undefined }) },
+      missingPackages: () => (switched ? [] : ['png']),
+      restart,
+      reloadFromDigests: () => undefined,
+      isCurrentScan: (n: number) => n > (switched ? 2 : 0),
+      onScan: (listener: (message: HostScanMessage) => void) => {
+        scan = listener
+        return () => undefined
+      },
+      onWatchLine: noop,
+      onDown: noop,
+      onRefused: noop,
+      scanned,
+    } as unknown as ScriptHost
+    const attached = await attachScriptHost(hub, host, { onLine: (line) => lines.push(line) })
+    scan({ scan: 1, changed: [], error: 'first' })
+    await vi.waitFor(
+      () => {
+        expect(restart).toHaveBeenCalled()
+      },
+      { timeout: WAIT_MS },
+    )
+    scan({ scan: 2, changed: [], error: 'second (old process)' })
+    const end = async (error?: Error): Promise<void> => {
+      if (error === undefined) {
+        switched = true
+        resolve()
+      } else {
+        reject(error)
+      }
+      await vi.waitFor(
+        () => {
+          expect(scanned).toHaveBeenCalledTimes(2)
+        },
+        { timeout: WAIT_MS },
+      )
+    }
+    const part = () => client.read().update as UpdatePart
+    return { hub, attached, lines, part, end }
+  }
+
+  it('submits nothing for the scan of the process that the restart retired', async () => {
+    const run = await open()
+    try {
+      await run.end()
+      expect(run.part()).toMatchObject({ version: 9, reloadError: null })
+      const types = run.hub.record().map((input) => input.type)
+      expect(types).toContain('update/reload')
+      expect(types).not.toContain('update/reload-failed')
+      expect(run.lines).toEqual([
+        'wishem: the workbench scripts started again in the process 2 to load png.',
+        'wishem: the scripts are loaded again (version 9)',
+      ])
+    } finally {
+      run.attached.close()
+    }
+  })
+
+  it('submits the scan after a restart that fails', async () => {
+    const run = await open()
+    try {
+      await run.end(new Error('no start'))
+      expect(run.part().reloadError?.message).toBe('second (old process)')
+    } finally {
+      run.attached.close()
     }
   })
 })

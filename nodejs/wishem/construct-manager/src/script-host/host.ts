@@ -130,6 +130,10 @@ export interface ScriptHost {
    */
   missingPackages(): string[]
   /**
+   * True when the scan `scan` comes from the current script process.
+   */
+  isCurrentScan(scan: number): boolean
+  /**
    * Starts a new script process and sends the next `update/reload` of the proxy to it.
    * `from` is the version of the part `update`: `changed` compares with it.
    * Rejects with the message of the failure.
@@ -489,6 +493,8 @@ export const startScriptHost = async (options: ScriptHostOptions): Promise<Scrip
     }
   }
 
+  const isCurrentScan = (scan: number): boolean => scan > scanBase
+
   return {
     get pid() {
       return current.pid
@@ -502,6 +508,7 @@ export const startScriptHost = async (options: ScriptHostOptions): Promise<Scrip
       }
       return missingPackages(packages, current.readPaths)
     },
+    isCurrentScan,
     restart,
     reloadFromDigests: (version) => {
       if (closed || proxy.state === 'down' || !current.byDigests.has(version)) {
@@ -549,7 +556,7 @@ export const startScriptHost = async (options: ScriptHostOptions): Promise<Scrip
     },
     scanned: (scan, result) => {
       // The scan of an earlier process gets no answer.
-      if (scan > scanBase) {
+      if (isCurrentScan(scan)) {
         current.bridge.post({ type: 'scanned', scan: scan - scanBase, result })
       }
     },

@@ -85,6 +85,7 @@ const fakeHost = () => {
     onDown: keep(downs),
     onRefused: keep(refusals),
     scanned,
+    isCurrentScan: () => true,
     tasks: { execute: () => Promise.resolve({ result: undefined }) },
   } as unknown as ScriptHost
   return {

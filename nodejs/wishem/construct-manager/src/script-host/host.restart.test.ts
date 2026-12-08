@@ -219,7 +219,9 @@ describe('the restart of the script host', () => {
       await run.take(2)
       await addPackage(root, PNG)
       await write(pngCode(0))
-      expect((await run.failedLoad()).error).toContain('The package png was installed after the start')
+      const failed = await run.failedLoad()
+      expect(failed.error).toContain('The package png was installed after the start')
+      expect(host.isCurrentScan(failed.scan)).toBe(true)
       expect(host.reloadFromDigests(2)).toBeUndefined()
 
       const old = host.pid
@@ -229,6 +231,7 @@ describe('the restart of the script host', () => {
       run.reload(next)
       next.commit()
       expect(host.pid).not.toBe(old)
+      expect(host.isCurrentScan(failed.scan)).toBe(false)
       expect(run.part()).toMatchObject({ version: 3, digest: next.digest })
       await untilDead([old], WAIT_MS)
       expect(alive(old)).toBe(false)
@@ -239,6 +242,7 @@ describe('the restart of the script host', () => {
 
       await write(pngCode(1))
       const scan = await run.take(4)
+      expect(host.isCurrentScan(scan.scan)).toBe(true)
       expect(run.go()).toBe(8)
       await run.watched.until((line) => line === 'the scripts are loaded again (version 4): Widget')
       expect(host.reloadFromDigests(2)).toEqual({ version: 4, digest: scan.digest, changed: ['Widget'] })
