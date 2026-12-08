@@ -135,6 +135,15 @@ The list of the context in the topic `tasks` SHALL name `eachImage` and the topi
 
 ## MODIFIED Requirements
 
+### Requirement: guide with no argument gives the list of topics
+
+The tool `guide` with no `topic` SHALL give each topic in the order of the names: the name, the title, and the first paragraph after the title as the summary. It SHALL read the folder at each call.
+
+#### Scenario: The first topics
+
+- **WHEN** a client calls `guide` with no argument
+- **THEN** the result names the topics `assets`, `generators`, `image-filters`, `model-contract`, `packages`, `pixellab`, `renderers`, `script-api`, `sidecars`, `tasks`, `view-api`, and `workbench-and-product`, in that order, each with its title and its summary
+
 ### Requirement: guide with a topic gives the text of that topic
 
 The tool `guide` with `topic` SHALL give the full text of the file of that topic as the text content of the result, with no JSON encoding. The `structuredContent` SHALL be `{ topic, text }`. For a topic that does not exist, or a name that is not a topic name, it SHALL give an error result that names each topic.
