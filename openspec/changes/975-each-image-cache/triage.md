@@ -8,3 +8,10 @@ T3-M1 | M | topic omits that other PNG formats pass unchanged | fixed | 35fb76ab
 T3-M2 | M | summary says each step uses eachImage | fixed | 35fb76ab, re-reviewed
 T3-M3 | M | three empty-list requirement clauses have no failing test | fixed | ruling R4: three text checks, break check seen
 T4-M1 | M | report plain runs are not all in heavy log | fixed | reviewer added 2 plain passes; the log has 3
+I1 | I | delta spec of the guide has no MODIFIED requirement for the topic list | fixed | ruling R1, 3b8a88eb4
+I2 | I | main is not merged, 6 files conflict | fixed | ruling R2, d76530229
+M1 | M | design.md other work is old; context list of tasks has no eachImage | fixed | ruling R3, 3b8a88eb4
+M2 | M | topic image-filters does not point to the topic generators | fixed | ruling R4, c423f4024 and 3b2eb5fb2
+M3 | M | ledger lines are missing | accepted | ruling R5: the lead agent writes the ledger lines
+M4 | M | page has no product panel with no --product | accepted | ruling R6: intended behavior
+M5 | M | review-gate.mjs fails outside the gate worktree | accepted | ruling R7: fault of the gate tool

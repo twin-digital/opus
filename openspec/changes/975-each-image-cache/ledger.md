@@ -24,3 +24,11 @@ Sublead apply1. Branch 975-each-image-cache. Merge of origin/main at 1c87ac41 (9
 - Ruling (rulings3 R2, R3, R4): fixed in 8ec82783e. The final review of 8048fc9c8 covers this wave.
 - Gate at 8048fc9c8: pass (9 steps, 1 changed: step 3 of the test guide uses --product).
 - Final review of 8048fc9c8: 0 C, 2 I, 5 M. Ruling (rulings-final R1 to R7): see reports/975/rulings-final.txt.
+- Ruling: rulings-final R1: the delta spec of the guide modifies the requirement with the topic list (I1). Fixed.
+- Ruling: rulings-final R2: merge origin/main and resolve the 6 conflicts (I2). Fixed.
+- Ruling: rulings-final R3: add `eachImage` to the context list of the requirement of the topic `tasks`, and correct design.md (M1). Fixed.
+- Ruling: rulings-final R4: the topic `image-filters` points to the topic `generators` (M2). Fixed.
+- Ruling: rulings-final R5: accept M3; the lead agent writes the ledger lines.
+- Ruling: rulings-final R6: accept M4; no product panel with no `--product` is intended.
+- Ruling: rulings-final R7: accept M5; the brief of a final reviewer names the gate worktree.
+- Scoped re-review of 3b2eb5fb2: approved.
