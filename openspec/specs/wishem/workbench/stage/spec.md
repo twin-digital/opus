@@ -66,7 +66,7 @@ The page SHALL load the React views of the product that the workbench page serve
 
 When a view of the product throws while it draws, the stage SHALL show `ViewError` with the file of the view and the message in the place of that component. The page SHALL draw each other component, and each other part of the page SHALL stay usable. The requirements "A view that throws shows an error state", "The error state goes after a correction", and "The page announces a view that cannot be drawn" of `wishem/renderer-html/page` SHALL apply to a view of the product.
 
-When a file of a product view that threw changes, the page SHALL load again with no action of the person.
+After a person saves a repair of a module of a product view, the stage SHALL draw the view with no action of the person and with no reload of the page.
 
 #### Scenario: A view of the product throws
 
@@ -76,7 +76,12 @@ When a file of a product view that threw changes, the page SHALL load again with
 #### Scenario: A repair after a reload of the page
 
 - **WHEN** the stage shows the error state of `Count` after a reload of the page, and a person saves a `Count.tsx` that draws while `play` is paused
-- **THEN** the stage draws the view `Count`, and `play` keeps its state
+- **THEN** the stage draws the view `Count`, `play` keeps its state, and the page does not load again
+
+#### Scenario: A repair of a component module
+
+- **WHEN** `Count.tsx` imports the component module `Badge.tsx`, the stage shows the error state of `Count` after a reload of the page because `Badge` throws, and a person saves a `Badge.tsx` that draws
+- **THEN** the stage draws the view `Count`, and the page does not load again
 
 ### Requirement: A view on the stage sends a custom event to the product construct
 
@@ -179,6 +184,32 @@ The stage SHALL scale the picture down by the factor `max(0.5, min(1, free width
 
 - **WHEN** a view on the stage has the focus and handles the key `ArrowDown`, and the stage is scrolled
 - **THEN** the view gets the key and the scroll position of the stage does not change
+
+### Requirement: The stage is a closed area
+
+The picture SHALL be the containing block of each element of a view with `position: absolute` or `position: fixed`. The top left corner of the picture SHALL be the origin of these elements. All views SHALL share this coordinate space. The picture SHALL be at least 178 px high. The stage frame SHALL clip the content of the views. No `z-index` of a view SHALL put an element above an element of the workbench outside the picture, or above the note of the stage. An element that reaches past the right edge or the bottom edge of the picture SHALL count for the size of the picture in "The stage keeps the full game reachable". The stage SHALL NOT scroll to the part of an element that is left of or above the origin.
+
+These limits apply. The closed area does not include an element that a view puts outside its own tree (for example with `createPortal` to `document.body`). It does not include an element of the top layer of the browser: a modal `dialog`, a `popover`, or a full screen element. It does not include the global CSS of a view. The units `vw` and `vh` give the size of the window. A change of size that only a CSS animation makes does not change the factor.
+
+#### Scenario: Two positioned views
+
+- **WHEN** two views on the stage each draw an element with `position: absolute`, at 200, 120 and at 360, 150
+- **THEN** each element is in the stage at its position from the top left corner of the picture, and the entity list is not covered
+
+#### Scenario: A fixed element
+
+- **WHEN** a view draws an element with `position: fixed; top: 0; left: 0`
+- **THEN** the element is at the top left corner of the picture, in the stage
+
+#### Scenario: A high z-index
+
+- **WHEN** a view draws a fixed element with `z-index: 9999` that is larger than the window
+- **THEN** the app bar, the run controls, and the undo check of the wish dock stay on top
+
+#### Scenario: A far element
+
+- **WHEN** a view draws an element at 3000, 3000
+- **THEN** the page does not scroll, and the stage scrolls to the element
 
 ### Requirement: The page reaches the bytes through the workbench process
 
