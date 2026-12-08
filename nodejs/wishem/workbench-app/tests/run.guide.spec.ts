@@ -105,8 +105,8 @@ test.afterEach(async () => {
 test('step 2: the page before a run shows the run bar and the zero state of the stage', async ({ page }) => {
   await page.goto('/')
   const { status, stage, area } = parts(page)
-  await expect(status).toHaveText('Not running')
-  await expect(stage).toContainText('Not running. Press Run to start the product.')
+  await expect(status).toHaveText('Stopped')
+  await expect(stage).toContainText('Stopped. Press Run to start the product.')
   await expect(area).not.toContainText('Tick')
   await expectEnabled(page, ['Run'])
   await expect(page.getByRole('navigation', { name: 'Entities' })).toBeVisible()

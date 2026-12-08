@@ -112,10 +112,10 @@ describe('StageFrame', () => {
   })
 
   it('with a message, shows the zero state with the label Stage and the message', () => {
-    const texts = Array.from(
-      render({ message: 'Not running. Press Run to start the product.' }).querySelectorAll('p'),
-    ).map((p) => p.textContent)
-    expect(texts).toEqual(['Stage', 'Not running. Press Run to start the product.'])
+    const texts = Array.from(render({ message: 'Stopped. Press Run to start the product.' }).querySelectorAll('p')).map(
+      (p) => p.textContent,
+    )
+    expect(texts).toEqual(['Stage', 'Stopped. Press Run to start the product.'])
   })
 
   it('with a message, shows no picture and no note', () => {

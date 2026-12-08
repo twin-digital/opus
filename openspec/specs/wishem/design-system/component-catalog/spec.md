@@ -863,7 +863,7 @@ The stage frame SHALL be a region with the name `Stage` on `ground`, with a 1-pi
 
 #### Scenario: No picture
 
-- **WHEN** the stage frame gets the text `Not running. Press Run to start the product.` and no picture
+- **WHEN** the stage frame gets the text `Stopped. Press Run to start the product.` and no picture
 - **THEN** it shows the zero state with the label `Stage` and that text
 
 ### Requirement: The run controls are in the style guide
@@ -873,7 +873,7 @@ The components section of the style guide SHALL show the button, the run bar, an
 #### Scenario: The specimens of the run controls
 
 - **WHEN** a person opens the components section
-- **THEN** it shows, in light mode and in dark mode, the specimens "Button", "Button, maker", "Button, disabled", "Run bar, not running", "Run bar, starting", "Run bar, running", "Run bar, paused", "Run bar, paused at the start", "Run bar, failed", "Run bar, not done", "Run bar, no link", "Stage, not running", "Stage, connecting", "Stage, no views", "Stage, not reachable", "Stage, a picture", "Stage, refused input", "Stage, a picture scaled to fit", and "Stage, a picture larger than the stage"
+- **THEN** it shows, in light mode and in dark mode, the specimens "Button", "Button, maker", "Button, disabled", "Run bar, stopped", "Run bar, starting", "Run bar, running", "Run bar, paused", "Run bar, paused at the start", "Run bar, failed", "Run bar, not done", "Run bar, no link", "Stage, stopped", "Stage, connecting", "Stage, no views", "Stage, not reachable", "Stage, a picture", "Stage, refused input", "Stage, a picture scaled to fit", and "Stage, a picture larger than the stage"
 
 ### Requirement: A button can have an accessible name
 
