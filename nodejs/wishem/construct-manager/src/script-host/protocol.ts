@@ -1,6 +1,6 @@
 import type { ByteIndexPart, Model } from '@thrashplay/wishem-core'
 import type { InputProblem, RecordedInput, SubmitResult } from '@thrashplay/wishem-hub'
-import type { ReloadResult, TasksPart, UpdatePart } from '@thrashplay/wishem-update'
+import type { ReloadResult, ScriptDigests, TasksPart, UpdatePart } from '@thrashplay/wishem-update'
 
 /**
  * One scan of the scripts folder.
@@ -66,7 +66,23 @@ export type HostRequest =
       byteIndex?: string
       quietMs?: number
       warnEvery?: number
+      /**
+       * The versions of the process before a restart. With it, the process waits for `watch` to watch the folder.
+       */
+      earlier?: [number, ScriptDigests][]
+      /**
+       * The version of the part `update` at a restart: `changed` of `ready` compares with it.
+       */
+      from?: number
     }
+  /**
+   * Asks for the digests of each version of the library.
+   */
+  | { id: number; type: 'versions' }
+  /**
+   * Starts the watch of a process that started with `earlier`.
+   */
+  | { type: 'watch' }
   /**
    * The result of the submit of the scan `scan`.
    */
@@ -77,7 +93,23 @@ export type HostRequest =
  * What the script process sends to the workbench process.
  */
 export type HostReply =
-  | { type: 'ready'; initial: UpdatePart; inputs: readonly string[]; pid: number }
+  | {
+      type: 'ready'
+      initial: UpdatePart
+      inputs: readonly string[]
+      pid: number
+      /**
+       * The version of the loaded set.
+       */
+      version: number
+      digest: string
+      digests: Readonly<Record<string, string>>
+      /**
+       * The names of the scripts that differ from the version `from` of `start`.
+       */
+      changed: readonly string[]
+    }
+  | { id: number; type: 'versions'; versions: [number, ScriptDigests][] }
   | { type: 'start-failed'; message: string }
   | { id: number; type: 'part'; part: UpdatePart }
   | { id: number; type: 'same' }

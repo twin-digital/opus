@@ -132,7 +132,18 @@ describe('the script process entry', () => {
   describe('start', () => {
     it('sends ready with the initial part, the inputs, and the PID', async () => {
       await start()
-      expect(sent).toEqual([{ type: 'ready', initial: { n: 0 }, inputs: ['x/y'], pid: process.pid }])
+      expect(sent).toEqual([
+        {
+          type: 'ready',
+          initial: { n: 0 },
+          inputs: ['x/y'],
+          pid: process.pid,
+          version: 1,
+          digest: 'v1',
+          digests: {},
+          changed: [],
+        },
+      ])
     })
 
     it('gives quietMs and warnEvery to the watch when the message has them', async () => {

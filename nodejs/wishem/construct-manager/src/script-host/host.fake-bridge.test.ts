@@ -33,7 +33,16 @@ vi.mock('./proxy.js', () => ({
   },
 }))
 
-const READY: HostReply = { type: 'ready', pid: 4242, initial: {} as never, inputs: [] }
+const READY: HostReply = {
+  type: 'ready',
+  pid: 4242,
+  initial: {} as never,
+  inputs: [],
+  version: 1,
+  digest: 'v1',
+  digests: {},
+  changed: [],
+}
 
 describe('startScriptHost with a fake bridge', () => {
   const hosts: ScriptHost[] = []

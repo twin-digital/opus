@@ -196,6 +196,7 @@ export interface AttachScriptHostOptions {
 type HostRequest =
   | /* today */ { type: 'versions'; id: number }
   | { type: 'start'; /* today */ earlier?: [number, ScriptDigests][]; from?: number }
+  | { type: 'watch' } // starts the watch of a process that started with `earlier` (D6 step 4)
 type HostReply =
   | /* today */ { type: 'versions'; id: number; versions: [number, ScriptDigests][] }
   | {
