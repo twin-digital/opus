@@ -3,8 +3,8 @@
  * Runs steps 1 to 9 of the test guide of the change 1268-task-cycle-views at the data level: real processes, through
  * the link. The clicks of the guide are link inputs. The restart is a SIGTERM to the process group of the workbench.
  * Limits: 2 starts of 30 s (expected 8 s), the service start 5 s (under 1 s), 9 task waits of 10 s (2 s), 15 inputs of
- * 3 s (under 1 s), the held request 10 s (1 s), 1 stop 15 s (3 s), the client run 30 s (5 s), the warning line 10 s
- * (1 s), and the file wait 10 s (1 s). The sum is 275 s; the test timeout is 300 s.
+ * 3 s (under 1 s), the write of the key 3 s (under 1 s), the held request 10 s (1 s), 1 stop 15 s (3 s), the client run
+ * 30 s (5 s), the warning line 10 s (1 s), and the file wait 10 s (1 s). The sum is 278 s; the test timeout is 300 s.
  */
 import { spawn, type ChildProcess } from 'node:child_process'
 import { cpSync, mkdtempSync, readFileSync, rmSync, watch } from 'node:fs'
@@ -300,7 +300,7 @@ describe('the test guide: the milestone of the tasks', () => {
     await send(first.hub, 'generate')
     await stateWhen(first.hub, () => entryOf(first.hub, G)?.status === 'failed', 'the run with no key')
     expect(entryOf(first.hub, G)?.error).toBe(MISSING)
-    await createSecretStore({ file: secretsFile() }).set('fake-image', KEY)
+    await within(createSecretStore({ file: secretsFile() }).set('fake-image', KEY), 'the write of the key', INPUT_MS)
 
     // Step 2: the chain of two tasks.
     await setField(first.hub, G, G_SERVICE, url)

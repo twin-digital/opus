@@ -1,7 +1,8 @@
 // @vitest-environment node
 /**
  * Runs `scripts/link-rewind.ts` as a child process against an in-process construct with a scripted history.
- * Limits: the start of the construct 10 s (expected 1 s) and the client run 30 s (5 s, and 12 s with no answer).
+ * Limits: the start of the construct 10 s (expected 1 s), each input and each listen 3 s (under 1 s), the close of the
+ * construct 5 s (under 1 s), and the client run 30 s (5 s). The run with no answer has 40 s (12 s).
  */
 import { spawn, type ChildProcess } from 'node:child_process'
 import { cpSync, mkdtempSync, rmSync } from 'node:fs'
@@ -22,6 +23,10 @@ const USAGE = 'Usage: node link-rewind.ts --component <id> [--url <link>]'
 
 const START_MS = 10_000
 const RUN_MS = 30_000
+const NO_ANSWER_MS = 40_000
+const INPUT_MS = 3000
+const LISTEN_MS = 3000
+const CLOSE_MS = 5000
 const TEST_MS = 60_000
 
 /**
@@ -48,11 +53,15 @@ const within = <T>(promise: Promise<T>, what: string, ms: number) =>
   })
 
 const listen = (server: Server) =>
-  new Promise<string>((resolve) => {
-    server.listen(0, '127.0.0.1', () => {
-      resolve(`ws://127.0.0.1:${String((server.address() as AddressInfo).port)}/link`)
-    })
-  })
+  within(
+    new Promise<string>((resolve) => {
+      server.listen(0, '127.0.0.1', () => {
+        resolve(`ws://127.0.0.1:${String((server.address() as AddressInfo).port)}/link`)
+      })
+    }),
+    'the listen',
+    LISTEN_MS,
+  )
 
 describe('link-rewind', () => {
   let folder = ''
@@ -65,12 +74,15 @@ describe('link-rewind', () => {
 
   afterEach(async () => {
     children.splice(0).forEach((child) => child.kill('SIGKILL'))
-    await construct?.close()
-    construct = undefined
-    rmSync(folder, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 })
+    try {
+      await within(construct?.close() ?? Promise.resolve(), 'the close of the construct', CLOSE_MS)
+    } finally {
+      construct = undefined
+      rmSync(folder, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 })
+    }
   })
 
-  const run = (args: string[]) => {
+  const run = (args: string[], ms = RUN_MS) => {
     const child = spawn('node', [client, ...args], { stdio: ['ignore', 'pipe', 'pipe'] })
     children.push(child)
     let output = ''
@@ -84,7 +96,7 @@ describe('link-rewind', () => {
         resolve({ code, lines: output.split('\n').filter((line) => line !== '') })
       })
     })
-    return within(done, `the client: ${args.join(' ')}`, RUN_MS)
+    return within(done, `the client: ${args.join(' ')}`, ms)
   }
 
   const start = async () => {
@@ -97,7 +109,7 @@ describe('link-rewind', () => {
     construct = started
     const port = started.hub.attach({ id: 'history', kind: 'input' })
     const submit = async (input: Input) => {
-      const result = await port.submit(input)
+      const result = await within(port.submit(input), `the input ${input.type}`, INPUT_MS)
       if (!result.ok) {
         throw new Error(`refused: ${input.type}`)
       }
@@ -163,7 +175,7 @@ describe('link-rewind', () => {
     const server = createServer((socket) => sockets.push(socket))
     const url = await listen(server)
     try {
-      const result = await run(['--url', url, '--component', G])
+      const result = await run(['--url', url, '--component', G], NO_ANSWER_MS)
       expect(result).toEqual({ code: 1, lines: ['link-rewind: no answer in 10 s'] })
     } finally {
       sockets.forEach((socket) => socket.destroy())

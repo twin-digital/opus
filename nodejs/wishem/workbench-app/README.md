@@ -471,7 +471,7 @@ The panel `Settings` shows in the scrolling column of the main area, after the p
 
 Each password field has `type="password"`, `autocomplete="new-password"`, `spellcheck="false"`, and `autocapitalize="off"`. The page sends the text as typed, with no trim.
 
-The e2e mode `--secrets` has the fixture `tests/fixtures/secrets/workbench` and the sample product. Each e2e mode has its own secret store file in `.e2e-<mode>-secrets-<id>/`. The mode `--tasks` keeps its file in the folder of its project.
+The e2e mode `--secrets` has the fixture `tests/fixtures/secrets/workbench` and the sample product. The mode `--tasks` keeps its secret store file in the folder of its project. Each other e2e mode has its own secret store file in `.e2e-<mode>-secrets-<id>/`.
 
 The e2e mode `--project-views` starts the workbench with a project views folder and no scripts. The model is a copy of `tests/fixtures/project-views/model` in `.e2e-project-views-model/`, and the project views are a copy of `tests/fixtures/project-views/views` in `.e2e-project-views-views/`. The server removes both folders and makes them again at each start. `.e2e-project-views-wb-views/` stays empty. The folder `tests/fixtures/project-views/extra/` holds the files that a test copies into the views folder (`Lamp` and `AppBar`), and `tests/fixtures/project-views/calls/check-note.json` holds the calls of `call-tools.ts` for the check of a view. `tests/project-views-link.ts` is a client of the link with `mark()` and `rewind(seq)`. It also has a command line: `node tests/project-views-link.ts <link> mark` prints the sequence number, and `... rewind <seq>` rewinds.
 
@@ -480,11 +480,11 @@ The e2e mode `--tasks` starts the workbench and the product of a project. The op
 The option `--tasks-fixture <name>` selects the fixture of the project:
 
 - `tasks-status` (default): the fixture `tests/fixtures/tasks-status`.
-- `tasks-milestone`: the workbench of the fixture `tests/fixtures/tasks-milestone` and the product of `tasks-status`. The workbench has a component `Generator`, which needs the secret `fake-image`, and a component `Trim`, which its field `target` refers to.
+- `tasks-milestone`: the workbench of the fixture `tests/fixtures/tasks-milestone` and the product of `tasks-status`. The workbench has a component `Generator` and a component `Trim`. `Generator` needs the secret `fake-image`. The field `target` of `Generator` refers to `Trim`.
 
 A different name, or the option with no `--tasks`, prints one line and exits with code 2.
 
-The server copies the fixture only when the folder has no `workbench/model`, so a start with the same folder keeps its state. The secret store of the mode is `store/secrets.json` of the folder. A restart with the same folder keeps the secrets. The server does not remove the folder of `--tasks-root`.
+The server copies the fixture only when the folder has no `workbench/model/state.json`. The copy overwrites no file. A start with the same folder keeps its state. The secret store of the mode is `store/secrets.json` of the folder. A restart with the same folder keeps the secrets. The server does not remove the folder of `--tasks-root`.
 
 ## Rewind and replay a task result
 
@@ -514,6 +514,7 @@ A rewind runs no task, so no request goes to a service.
 | 1         | The component has no task entry. The script sends no input. | `link-rewind: the component <id> has no task entry`          |
 | 1         | The workbench refused a rewind.                             | `link-rewind: the rewind was refused: <reason> <problems>`   |
 | 1         | The open or a rewind has no answer in 10 seconds.           | `link-rewind: no answer in 10 s`                             |
+| 1         | The link closes before a rewind has its answer.             | `link-rewind: The link is closed.`                           |
 | 2         | The options are not correct.                                | `Usage: node link-rewind.ts --component <id> [--url <link>]` |
 
 When the second rewind fails, the workbench stays at the rewound state.

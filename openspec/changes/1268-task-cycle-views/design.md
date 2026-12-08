@@ -53,7 +53,7 @@ Each view imports `TaskStatus` and `Thumbnail` from `@thrashplay/wishem-ui`. One
 
 - Values: `tasks-status` (default, the behavior of #951) and `tasks-milestone`. Each other value prints `e2e-server: --tasks-fixture must be tasks-status or tasks-milestone` and exits with code 2 before any folder is made. The option outside the mode `--tasks` gives the same exit with `e2e-server: --tasks-fixture needs --tasks`.
 - The mode copies `tests/fixtures/<name>/workbench/` to the tasks root as #951 does. When `tests/fixtures/<name>/product/` does not exist, it copies `product/` of `tasks-status`.
-- The mode copies the fixture only when `<root>/model` does not exist. It never overwrites the model, scripts, or views of an existing root, and never removes or overwrites `<root>/store/`.
+- The mode copies the fixture only when `<root>/workbench/model/state.json` does not exist. The copy overwrites no file. The mode never overwrites the model, scripts, or views of an existing root, and never removes or overwrites `<root>/store/`.
 - In the mode `--tasks`, the secret store is `<tasks root>/store/secrets.json` (the folder `store/` is made by the mode), and not `.e2e-tasks-secrets-<id>/`. With `--tasks-root`, the folder stays after the stop, so a restart keeps the key. With no `--tasks-root`, the root is the new folder of #951, which the server removes.
 - The port stays 4208. No new route. The header comment and the usage line name the option.
 

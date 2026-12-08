@@ -29,17 +29,22 @@ The view of `Generator` and the view of `Trim` SHALL each show `TaskStatus` of t
 
 ### Requirement: The e2e mode selects the fixture of the tasks
 
-The mode `--tasks` of `scripts/e2e-server.ts` SHALL take the option `--tasks-fixture <name>`, with the values `tasks-status` (the default) and `tasks-milestone`. It SHALL copy the workbench folders of that fixture to the tasks root, and the product folders of `tasks-status` when the fixture has no product folder. It SHALL copy the fixture only when `<tasks root>/model` does not exist, and SHALL NOT remove or overwrite `<tasks root>/store/`. The port SHALL stay 4208.
+The mode `--tasks` of `scripts/e2e-server.ts` SHALL take the option `--tasks-fixture <name>`, with the values `tasks-status` (the default) and `tasks-milestone`. It SHALL copy the workbench folders of that fixture to `<tasks root>/workbench/`, and its product folders to `<tasks root>/product/`. When the fixture has no product folder, it SHALL copy the product folders of `tasks-status`. It SHALL copy the fixture only when `<tasks root>/workbench/model/state.json` does not exist, and SHALL NOT overwrite a file. It SHALL NOT remove or overwrite `<tasks root>/store/`. The page SHALL be on the port of `--port`.
 
 #### Scenario: The fixture of the milestone
 
-- **WHEN** a test runs `node scripts/e2e-server.ts --tasks --tasks-fixture tasks-milestone --tasks-root <folder>`
-- **THEN** the workbench model in `<folder>` holds `Generator` and `Trim`, and the page is at `http://127.0.0.1:4208`
+- **WHEN** a test runs `node scripts/e2e-server.ts --tasks --tasks-fixture tasks-milestone --tasks-root <folder> --port <port>`
+- **THEN** the workbench model in `<folder>/workbench/model` holds `Generator` and `Trim`, and the page is at `http://127.0.0.1:<port>`
 
 #### Scenario: A start with an existing root
 
 - **WHEN** the mode starts with a `--tasks-root` that holds a changed model and a store file
 - **THEN** the model and the store file do not change
+
+#### Scenario: A root with a file of facts only
+
+- **WHEN** the mode starts with a `--tasks-root` that holds only `workbench/model/.wishem/tasks.json`
+- **THEN** the server copies the fixture, and the file of facts does not change
 
 #### Scenario: A name that is not known
 
@@ -85,7 +90,7 @@ The test `start.tasks-milestone.guide.test.ts` SHALL start the workbench on the 
 
 ### Requirement: Two Playwright specs do steps 1 to 9 in the browser
 
-`tests/tasks.milestone.guide.spec.ts` SHALL do steps 1 to 5 and `tests/tasks.cycle.guide.spec.ts` SHALL do steps 6 to 9, each with its own server of the mode `--tasks --tasks-fixture tasks-milestone` on port 4208 and its own tasks root.
+`tests/tasks.milestone.guide.spec.ts` SHALL do steps 1 to 5 and `tests/tasks.cycle.guide.spec.ts` SHALL do steps 6 to 9, each with its own server of the mode `--tasks --tasks-fixture tasks-milestone` on the port of `e2eUrl('tasks')` and its own tasks root.
 
 #### Scenario: The cycle in the browser
 

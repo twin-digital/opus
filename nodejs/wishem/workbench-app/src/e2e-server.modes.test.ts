@@ -324,6 +324,22 @@ describe('e2e-server --tasks-fixture', () => {
     expect(lines).toContain(`wishem: secret store at ${resolve(folder, 'store', 'secrets.json')}`)
   })
 
+  it(
+    'copies the fixture into a root that holds only a facts file, and keeps that file',
+    { timeout: 50_000 },
+    async () => {
+      const facts = resolve(folder, 'workbench', 'model', '.wishem', 'tasks.json')
+      mkdirSync(resolve(facts, '..'), { recursive: true })
+      writeFileSync(facts, '{')
+      await startAndStop(['--tasks', '--tasks-root', folder])
+      expect(json(folder, 'workbench', 'model', 'state.json')).toEqual(
+        json(fixtures, 'tasks-status', 'workbench', 'model', 'state.json'),
+      )
+      expect(existsSync(resolve(folder, 'workbench', 'scripts', 'Generator.ts'))).toBe(true)
+      expect(readFileSync(facts, 'utf8')).toBe('{')
+    },
+  )
+
   it('keeps a changed model and the store file of a root at each start', { timeout: 95_000 }, async () => {
     const args = ['--tasks', '--tasks-fixture', 'tasks-milestone', '--tasks-root', folder]
     const store = resolve(folder, 'store', 'secrets.json')

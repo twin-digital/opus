@@ -71,7 +71,7 @@
 // With `--tasks`, the workbench runs a project (a workbench and a product with their models, scripts, and views) in the
 // folder of `--tasks-root`, or in a new folder `.e2e-tasks-<id>/`. `--tasks-fixture` selects the fixture of the folder
 // `tests/fixtures/`: `tasks-status` (default) or `tasks-milestone`, which uses the product of `tasks-status`. The server
-// copies the fixture only when the folder has no `workbench/model`, so a start with the same folder keeps its state.
+// copies the fixture only when the folder has no `workbench/model/state.json`, and overwrites no file.
 // The secret store is `store/secrets.json` of that folder. The server does not remove the folder of `--tasks-root`.
 // `playwright.config.ts` starts no server of this mode: each spec starts its own.
 // Each other mode has its own secret store in a new folder `.e2e-<mode>-secrets-<id>/`.
@@ -397,7 +397,7 @@ if (withProjectViews) {
 }
 if (!withTasks) {
   await cp(modelFolder, copy, { recursive: true })
-} else if (!existsSync(tasksFolders.model)) {
+} else if (!existsSync(resolve(tasksFolders.model, 'state.json'))) {
   const fixture = resolve(root, 'tests', 'fixtures', tasksFixture)
   const ownProduct = resolve(fixture, 'product')
   const product = existsSync(ownProduct) ? ownProduct : resolve(root, 'tests', 'fixtures', 'tasks-status', 'product')
