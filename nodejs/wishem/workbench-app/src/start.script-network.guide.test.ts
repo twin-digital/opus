@@ -4,10 +4,12 @@
  * with the `fetch` of its context, through the tool server of the workbench, with real processes and the in-process fake
  * image service.
  *
- * Expected times (Node.js 24, local): start 8 s, each call under 1 s, reload 2 s, failed task 2 s.
- * Limits: start 30 s (2 starts), call 10 s (7 calls and 2 connects), reload 20 s, failed task 10 s, log entry 5 s,
- * close 20 s (2 workbenches and the service), no process 10 s. The sum of the waits of the test is 255 s, and its
- * timeout is 300 s.
+ * Expected times (Node.js 24, local): start of the workbench 8 s, start of the service under 1 s, each call under 1 s,
+ * reload 2 s, log entry 2 s, failed task 2 s, each close under 5 s, no process under 1 s.
+ * Limits: start of the workbench 30 s (2 starts), start of the service 5 s, call 10 s (7 calls and 2 connects), reload
+ * 20 s, log entry 10 s, failed task 10 s, close 20 s (2 workbenches and the service), no process 10 s. The sum of the
+ * waits of the test is 265 s, and its timeout is 300 s. The waits of the hook have a sum of 60 s, and its timeout is
+ * 75 s.
  */
 import { cpSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -22,11 +24,14 @@ import { startGuide, untilNoProcess, type Guide, type GuideFolders } from './tes
 import { within } from './test/start-bytes-guide.js'
 
 const START_MS = 30_000
+const SERVICE_START_MS = 5_000
 const CALL_MS = 10_000
 const RELOAD_MS = 20_000
 const FAILED_TASK_MS = 10_000
-const LOG_MS = 5_000
+const LOG_MS = 10_000
 const CLOSE_MS = 20_000
+// A close that also waits for a start that passed its limit.
+const LATE_CLOSE_MS = START_MS + CLOSE_MS
 const NO_PROCESS_MS = 10_000
 const TEST_MS = 300_000
 const HOOK_MS = 75_000
@@ -60,8 +65,8 @@ const filesUnder = (folder: string): string[] =>
 describe('the test guide of the script network', () => {
   let root = ''
   let folders: GuideFolders | undefined
-  let service: FakeImageService | undefined
-  let running: { guide: Guide; client?: Client } | undefined
+  let service: Promise<FakeImageService> | undefined
+  let running: { starting: Promise<Guide>; client?: Client } | undefined
 
   beforeEach(() => {
     root = mkdtempSync(join(tmpdir(), 'wishem-script-network-'))
@@ -89,16 +94,21 @@ describe('the test guide of the script network', () => {
   /**
    * Closes the client and the workbench that run.
    */
-  const stop = async () => {
+  const stop = async (ms = CLOSE_MS) => {
     const current = running
     running = undefined
     if (current !== undefined) {
       await within(
         Promise.resolve(current.client?.close())
           .catch(() => undefined)
-          .then(() => current.guide.close()),
+          .then(() =>
+            current.starting.then(
+              (guide) => guide.close(),
+              () => undefined,
+            ),
+          ),
         'the close of the workbench',
-        CLOSE_MS,
+        ms,
       )
     }
   }
@@ -106,14 +116,18 @@ describe('the test guide of the script network', () => {
   const closeService = async () => {
     const current = service
     service = undefined
-    await within(current?.close() ?? Promise.resolve(), 'the close of the service', CLOSE_MS)
+    const closed = current?.then(
+      (fake) => fake.close(),
+      () => undefined,
+    )
+    await within(closed ?? Promise.resolve(), 'the close of the service', CLOSE_MS)
   }
 
   afterEach(async () => {
     try {
-      await stop()
-      await closeService()
+      const closes = await Promise.allSettled([stop(LATE_CLOSE_MS), closeService()])
       expect(await untilNoProcess(root, NO_PROCESS_MS)).toEqual([])
+      expect(closes.flatMap((close) => (close.status === 'rejected' ? [close.reason as unknown] : []))).toEqual([])
     } finally {
       folders = undefined
       rmSync(root, { recursive: true, force: true })
@@ -124,15 +138,14 @@ describe('the test guide of the script network', () => {
    * Starts the workbench and connects a client to a new wish session of its tool server.
    */
   const start = async () => {
-    const guide = await within(
-      startGuide(folders as GuideFolders, { secretsFile: join(root, 'secrets.json') }),
-      'the start of the workbench',
-      START_MS,
-    )
-    running = { guide }
+    const current: NonNullable<typeof running> = {
+      starting: startGuide(folders as GuideFolders, { secretsFile: join(root, 'secrets.json') }),
+    }
+    running = current
+    const guide = await within(current.starting, 'the start of the workbench', START_MS)
     const session = guide.workbench.tools.openSession(newWishId())
     const client = new Client({ name: 'script-network-guide', version: '1.0.0' })
-    running.client = client
+    current.client = client
     await within(
       client.connect(
         new StreamableHTTPClientTransport(new URL(session.url), {
@@ -183,8 +196,8 @@ describe('the test guide of the script network', () => {
       const { wb, wbs } = folders as GuideFolders
 
       // Step 1: the fake image service. The URL of its path goes into `write-1.json`.
-      const fake = await startFakeImageService({ key: KEY, port: 0 })
-      service = fake
+      service = startFakeImageService({ key: KEY, port: 0 })
+      const fake = await within(service, 'the start of the service', SERVICE_START_MS)
 
       // Step 2: the checks and the write of `write-1.json`. No request goes out.
       const first = await start()
