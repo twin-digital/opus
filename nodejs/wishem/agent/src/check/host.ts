@@ -590,13 +590,6 @@ interface Response {
   text(): Promise<string>
 }
 declare var Response: { prototype: Response }
-interface RequestInit {
-  method?: string
-  headers?: Headers | Record<string, string> | [string, string][]
-  body?: string | Uint8Array | URLSearchParams
-  signal?: AbortSignal | null
-}
-declare function fetch(input: string | URL, init?: RequestInit): Promise<Response>
 interface URL {
   href: string
   readonly origin: string

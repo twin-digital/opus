@@ -16,12 +16,12 @@ The guide SHALL hold the topic `tasks`. It SHALL give `task(handler, options?)` 
 
 ### Requirement: The topic tasks gives the network behavior and the declared secrets
 
-The topic `tasks` SHALL say that a task uses the network only with the `fetch` of its context and the web globals that the check knows, that a task can read the clock and use `Math.random` because its result is recorded, and that a sidecar declares secrets with `sidecar.secrets` of `writeScript`. It SHALL say that the workbench shows `Needs a key` for a declared secret that the store does not hold, and that the text of how a task reads a secret comes with #1272 and #1358.
+The topic `tasks` SHALL say that a task uses the network only with the `fetch` of its context and the web globals that the check knows, that a task can read the clock and use `Math.random` because its result is recorded, and that a sidecar declares secrets with `sidecar.secrets` of `writeScript`. It SHALL say that the workbench shows `Needs a key` for a declared secret that the store does not hold.
 
 #### Scenario: The secrets in the topic
 
 - **WHEN** an agent reads `tasks`
-- **THEN** the topic names `secrets`, `writeScript`, `Needs a key`, and the field `Key of <name>`, says that the text of how a task reads a secret comes with #1272 and #1358, does not say whether the context has a group `secrets`, and holds no example value of a secret
+- **THEN** the topic names `secrets`, `writeScript`, `Needs a key`, and the field `Key of <name>`, and holds no value of a secret
 
 ### Requirement: The topic tasks gives the behavior of fetch outside a task
 

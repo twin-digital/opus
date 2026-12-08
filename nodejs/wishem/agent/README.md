@@ -220,7 +220,9 @@ A script in a project (`<root>/<side>/scripts` with `<root>/pnpm-workspace.yaml`
 
 A script imports the types and the value `task` of `@thrashplay/wishem-scripts`. The value import has one form: `import { task } from '@thrashplay/wishem-scripts'`, with type-only items allowed. Each other value form is the problem `Import only types and the value "task" of "@thrashplay/wishem-scripts".`
 
-The check of a script declares `console` and the web globals of a task: `fetch`, `Response`, `Headers`, `AbortController`, `AbortSignal`, `URL`, `URLSearchParams`, `TextEncoder`, `TextDecoder`, `atob`, and `btoa`. The declarations are in `AMBIENT_SCRIPT` of `src/check/host.ts`. No other global of Node.js or of a browser is declared, so `process`, `Buffer`, `setTimeout`, and `document` are unknown names. The check does not refuse `fetch` outside `task(...)`.
+The check of a script declares `console` and the web globals of a task: `Response`, `Headers`, `AbortController`, `AbortSignal`, `URL`, `URLSearchParams`, `TextEncoder`, `TextDecoder`, `atob`, and `btoa`. The declarations are in `AMBIENT_SCRIPT` of `src/check/host.ts`. No other global of Node.js or of a browser is declared, so `fetch`, `process`, `Buffer`, `setTimeout`, and `document` are unknown names.
+
+A task uses the network with the `fetch` of its context. For a use of the global `fetch` in a script or in a helper file of its folder, also as `globalThis.fetch`, the problem has the text `GLOBAL_FETCH_PROBLEM` of `src/check/check-program.ts`, with the code of TypeScript.
 
 The test `src/check/task-globals.process.test.ts` reads the declared names from `AMBIENT_SCRIPT`. It runs a task in a task process of `@thrashplay/wishem-construct-manager` and checks that each declared global and member exists. Run it on Node.js 24 and on Node.js 26.
 
