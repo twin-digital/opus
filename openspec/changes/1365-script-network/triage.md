@@ -10,3 +10,8 @@ T1-M9 | M | microtask queued before return can send a request | deferred | follo
 T2-M1 | M | global fetch in a .js helper file passes the check | deferred | follow-up: design choice for the lead; the check reads no JS types
 T2-M2 | M | a user member named fetch gets the global fetch text | deferred | follow-up: the code agrees with D3; a change of D3 is for the lead
 T2-M3 | M | no test shows that the view check is unchanged | fixed | ca3dafe44
+T3-M1 | M | guide names the Examples task, fixtures differ | fixed | 14f1fbaae
+T3-M2 | M | log entry limit below 3 times expected | fixed | 14f1fbaae
+T3-M3 | M | a start that passes its limit is not closed | fixed | 14f1fbaae
+T3-M4 | M | a failed stop skips the service close | fixed | 14f1fbaae
+T3-M5 | M | new sentence splits the call list of step 2 | fixed | 634079095, text only
