@@ -6,6 +6,7 @@
  * Limits: the start 24 s (expected 8 s), 8 calls of 4 s (under 1 s), the reload 6 s (2 s), 2 task waits of 8 s (2 s),
  * out of date 4 s (1 s), 2 rewinds of 4 s (1 s), the replay 12 s (3 s), the stop 15 s (3 s), and no process 10 s (1 s).
  * The sum is 127 s, and the test timeout is 150 s.
+ * Each `guide.until` in a `within` has a shorter limit (6 s or 3 s), so that a hang shows the last terminal lines.
  */
 import { execFile } from 'node:child_process'
 import { createHash } from 'node:crypto'
@@ -44,8 +45,11 @@ const START_MS = 24_000
 const CALL_MS = 4000
 const RELOAD_MS = 6000
 const TASK_MS = 8000
+const TASK_UNTIL_MS = 6000
 const OUT_OF_DATE_MS = 4000
+const OUT_OF_DATE_UNTIL_MS = 3000
 const REWIND_MS = 4000
+const REWIND_UNTIL_MS = 3000
 const REPLAY_MS = 12_000
 const STOP_MS = 15_000
 const NO_PROCESS_MS = 10_000
@@ -281,7 +285,7 @@ describe('the test guide: the example of the topic generators', () => {
             await guide.until(
               () => entry()?.seq === seq && entry()?.status !== 'working' && taskLines('ended') === run,
               'the end of generate',
-              TASK_MS,
+              TASK_UNTIL_MS,
             )
             return seq
           })(),
@@ -322,7 +326,7 @@ describe('the test guide: the example of the topic generators', () => {
         (async () => {
           const set = storeInputs().setField({ component: G, field: F_PROMPT, value: 'a small blue fox' })
           expect(await link.input.submit(set)).toMatchObject({ ok: true })
-          await guide.until(() => entry()?.outOfDate === true, 'out of date', OUT_OF_DATE_MS)
+          await guide.until(() => entry()?.outOfDate === true, 'out of date', OUT_OF_DATE_UNTIL_MS)
         })(),
         OUT_OF_DATE_MS,
         'the change of the prompt',
@@ -353,7 +357,7 @@ describe('the test guide: the example of the topic generators', () => {
           const result = await link.input.submit(hubInputs.rewind(mark - 1))
           expect(result).toMatchObject({ ok: true })
           rewound = result.ok ? result.seq : -1
-          await guide.until(() => productBytes(P) === H1, 'the rewind', REWIND_MS)
+          await guide.until(() => productBytes(P) === H1, 'the rewind', REWIND_UNTIL_MS)
         })(),
         REWIND_MS,
         'the rewind',
@@ -363,7 +367,7 @@ describe('the test guide: the example of the topic generators', () => {
       await within(
         (async () => {
           expect(await link.input.submit(hubInputs.rewind(rewound - 1))).toMatchObject({ ok: true })
-          await guide.until(() => productBytes(P) === H2, 'the rewind back', REWIND_MS)
+          await guide.until(() => productBytes(P) === H2, 'the rewind back', REWIND_UNTIL_MS)
         })(),
         REWIND_MS,
         'the rewind back',
