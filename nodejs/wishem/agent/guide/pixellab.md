@@ -4,7 +4,7 @@ PixelLab is the outside service that makes pixel-art images from a text descript
 
 ## Where the call runs
 
-A handler of a script has no secret, and on Node.js 26 it has no network. Make the call in a task: a handler that `task()` of `@thrashplay/wishem-scripts` marks. Declare the secret in the key `secrets` of the sidecar, for example `["pixellab"]`. The task reads the API token in `context.secrets`. This topic gives no `ts` example of a call.
+A handler of a script has no secret, and on Node.js 26 it has no network. Make the call in a task: a handler that `task()` of `@thrashplay/wishem-scripts` marks. Only a task calls PixelLab, with the `fetch` of its context. Declare the secret `pixellab` in `sidecar.secrets` of `writeScript`. The task reads the API token in `context.secrets.pixellab`. The designer adds the key in the panel of the component type, in the field `Key of pixellab`. Give the task a time limit of some minutes, for example `timeLimit: 300`. The example of the topic `tasks` is a call of this endpoint. This topic gives no `ts` example of a call.
 
 ## The request
 

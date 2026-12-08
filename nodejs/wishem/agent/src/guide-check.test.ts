@@ -62,11 +62,22 @@ const listFixture = (): Fixture => {
   return { sidecar: base.sidecar, definition: { ...base.definition, fields } as ComponentTypeDefinition }
 }
 
+const pictureFixture = (): Fixture =>
+  fixtureOf('9', [
+    ['description', 'string'],
+    ['service', 'string'],
+    ['image', 'bytes'],
+  ])
+
 interface GuideCase {
   readonly file: string
   readonly kind: 'script' | 'view'
   readonly language: 'ts' | 'tsx'
   readonly fixtures: readonly Fixture[]
+  /**
+   * The name of the script or of the view. Default: `Example`.
+   */
+  readonly name?: string
   /**
    * The check gets the map of the toolkit of a workbench view.
    */
@@ -97,15 +108,8 @@ const GUIDES: readonly GuideCase[] = [
     file: 'tasks.md',
     kind: 'script',
     language: 'ts',
-    fixtures: [
-      withSecrets(
-        fixtureOf('9', [
-          ['service', 'string'],
-          ['image', 'bytes'],
-        ]),
-        ['fake-image'],
-      ),
-    ],
+    name: 'Picture',
+    fixtures: [withSecrets(pictureFixture(), ['pixellab'])],
   },
   {
     file: 'view-api.md',
@@ -147,25 +151,43 @@ afterAll(async () => {
   await rm(base, { recursive: true, force: true })
 })
 
-describe.each(GUIDES)('the $language examples of guide/$file', ({ file, kind, language, fixtures, toolkit }) => {
+describe.each(GUIDES)(
+  'the $language examples of guide/$file',
+  ({ file, kind, language, fixtures, toolkit, name = 'Example' }) => {
+    it(
+      'give no problem in the real check process',
+      async () => {
+        const examples = blocksOf(await guideText(file)).filter((block) => block.language === language)
+        expect(examples).toHaveLength(fixtures.length)
+        for (const [index, example] of examples.entries()) {
+          const { sidecar, definition } = fixtures[index]
+          const full = kind === 'view' ? { ...sidecar, kind: 'react' } : sidecar
+          const result = await checker.checkCode(kind, name, example.text, JSON.stringify(full), [definition], {
+            folder: join(base, kind === 'view' ? 'views' : 'scripts'),
+            ...(toolkit === true ? { packages: toolkitMap } : {}),
+          })
+          expect({ file, line: example.line, problems: result.problems }).toEqual({
+            file,
+            line: example.line,
+            problems: [],
+          })
+        }
+      },
+      TIMEOUT,
+    )
+  },
+)
+
+describe('the ts example of guide/tasks.md', () => {
   it(
-    'give no problem in the real check process',
+    'takes the names of its secrets from the sidecar',
     async () => {
-      const examples = blocksOf(await guideText(file)).filter((block) => block.language === language)
-      expect(examples).toHaveLength(fixtures.length)
-      for (const [index, example] of examples.entries()) {
-        const { sidecar, definition } = fixtures[index]
-        const full = kind === 'view' ? { ...sidecar, kind: 'react' } : sidecar
-        const result = await checker.checkCode(kind, 'Example', example.text, JSON.stringify(full), [definition], {
-          folder: join(base, kind === 'view' ? 'views' : 'scripts'),
-          ...(toolkit === true ? { packages: toolkitMap } : {}),
-        })
-        expect({ file, line: example.line, problems: result.problems }).toEqual({
-          file,
-          line: example.line,
-          problems: [],
-        })
-      }
+      const [example] = blocksOf(await guideText('tasks.md')).filter((block) => block.language === 'ts')
+      const { sidecar, definition } = pictureFixture()
+      const result = await checker.checkCode('script', 'Picture', example.text, JSON.stringify(sidecar), [definition], {
+        folder: join(base, 'scripts'),
+      })
+      expect(JSON.stringify(result.problems)).toContain('pixellab')
     },
     TIMEOUT,
   )
