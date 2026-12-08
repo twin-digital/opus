@@ -1744,11 +1744,31 @@ describe('FieldRow', () => {
       )
     const tokens = (element: Element | undefined) => Array.from(element?.classList ?? [])
     const MONO = ['font-mono', 'text-label', 'font-medium', 'uppercase']
+    const COLOUR_UTILITY =
+      /(?:^|:)!?(?:text|bg|border(?:-[trblxyse])?|ring(?:-offset)?|outline|fill|stroke|decoration|shadow|accent|caret|divide|placeholder|from|via|to)-(.+)$/
+    const COLOUR_PROPERTY = /(?:^|:)!?\[(?:color|background(?:-color)?|border(?:-[a-z]+)?-color|fill|stroke):(?!var\()/
+    const PALETTE =
+      /^(?:(?:white|black)(?:$|\/)|(?:slate|gray|zinc|neutral|stone|red|orange|amber|yellow|lime|green|emerald|teal|cyan|sky|blue|indigo|violet|purple|fuchsia|pink|rose)-\d)/
     /**
-     * A class of an arbitrary colour or of a colour of the default palette.
+     * The parts of an arbitrary value that are not a colour literal: variables, mixes, lengths, and separators.
      */
-    const RAW_COLOUR =
-      /(?:^|:)(?:text|bg|border(?:-[trblxy])?|ring|outline|fill|stroke|decoration|shadow|accent|caret)-(?:\[(?:#|rgb|hsl|hwb|lab|lch|oklab|oklch|color:)|(?:white|black)(?:$|\/)|(?:slate|gray|zinc|neutral|stone|red|orange|amber|yellow|lime|green|emerald|teal|cyan|sky|blue|indigo|violet|purple|fuchsia|pink|rose)-\d)/
+    const NOT_A_COLOUR =
+      /^(?:length|color):|var\(--[\w-]+\)|color-mix\(in_[a-z]+|calc\(|transparent|inset|(?<![#a-z\d])-?\d*\.?\d+(?:px|rem|em|%)?|[(),_+*/-]/g
+    /**
+     * True for a class with a colour of the default palette or with a colour literal in an arbitrary value.
+     */
+    const isRawColour = (name: string) => {
+      const value = COLOUR_UTILITY.exec(name)?.[1]
+      if (value?.startsWith('[')) {
+        return value.slice(1, value.lastIndexOf(']')).replace(NOT_A_COLOUR, '') !== ''
+      }
+      return COLOUR_PROPERTY.test(name) || (value !== undefined && PALETTE.test(value))
+    }
+    const expectNoRawColour = () => {
+      const classes = Array.from(container.querySelectorAll('*')).flatMap((element) => tokens(element))
+      expect(classes.filter(isRawColour)).toEqual([])
+      expect(container.querySelector('[style*="color"], [style*="background"]')).toBeNull()
+    }
 
     it('shows the type label and an item with a thumbnail for each image', () => {
       draw(props(two))
@@ -1854,9 +1874,39 @@ describe('FieldRow', () => {
       ['images that are not shown', props(two, { bytesUrl: undefined })],
     ])('has no raw colour with %s', (_name, drawn) => {
       draw(drawn)
-      const classes = Array.from(container.querySelectorAll('*')).flatMap((element) => tokens(element))
-      expect(classes.filter((token) => RAW_COLOUR.test(token))).toEqual([])
-      expect(container.querySelector('[style*="color"], [style*="background"]')).toBeNull()
+      expectNoRawColour()
+    })
+
+    it('has no raw colour with a long list', () => {
+      draw(props(Array.from({ length: 20 }, () => ({ image: H1, notes: {} }))))
+      expect(clearButton()?.textContent).toBe('Show all 20')
+      expectNoRawColour()
+    })
+
+    it.each([
+      'text-[red]',
+      'text-[#000]',
+      'bg-[color-mix(in_srgb,red_8%,var(--surface))]',
+      'bg-[rebeccapurple]',
+      'border-t-[#fff]',
+      'hover:text-[rgb(0_0_0)]',
+      'shadow-[0_0_1px_red]',
+      '[color:red]',
+      'bg-red-500',
+      'text-white/50',
+    ])('reads %s as a raw colour', (name) => {
+      expect(isRawColour(name)).toBe(true)
+    })
+
+    it.each([
+      'text-fg',
+      'text-ui',
+      'border-control-border',
+      'text-[0.8rem]',
+      'bg-[var(--color-surface)]',
+      'bg-[color-mix(in_srgb,var(--fg)_8%,var(--surface))]',
+    ])('does not read %s as a raw colour', (name) => {
+      expect(isRawColour(name)).toBe(false)
     })
 
     it('lets a long note value wrap beside the thumbnail in a narrow column', () => {
@@ -1866,7 +1916,9 @@ describe('FieldRow', () => {
       expect(beside).toBeDefined()
       expect(tokens(beside)).not.toContain('flex-wrap')
       expect(tokens(item)).toContain('min-w-0')
+      expect(tokens(beside)).toContain('min-w-0')
       expect(tokens(beside?.lastElementChild ?? undefined)).toContain('min-w-0')
+      expect(tokens(list()?.parentElement ?? undefined)).toContain('min-w-0')
       const columns = tokens(item.querySelector('dl') ?? undefined).filter((token) => token.includes('grid-cols'))
       expect(columns).toEqual(['@lg:grid-cols-[auto_minmax(0,1fr)]'])
       item.querySelectorAll('dd').forEach((value) => {
