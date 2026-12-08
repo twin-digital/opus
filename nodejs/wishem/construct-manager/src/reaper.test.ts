@@ -48,7 +48,9 @@ describe('the code of the reaper process', () => {
     signal: string | number | undefined
   }
 
-  /** Runs the code with a fake process and gives one tick of its interval. */
+  /**
+   * Runs the code with a fake process and gives one tick of its interval.
+   */
   const tick = (gone: readonly number[], denied: readonly number[] = []) => {
     hoisted.spawn.mockReset()
     hoisted.spawn.mockReturnValue(fakeChild())

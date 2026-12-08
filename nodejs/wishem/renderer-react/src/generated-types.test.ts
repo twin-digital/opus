@@ -2,7 +2,9 @@
 import { expect, it } from 'vitest'
 import { stubViewTools, type ViewTools } from './view-tools.js'
 
-/** The form of a generated file for a component type with a string, a boolean, a number, a bytes, an asset, and a component field. */
+/**
+ * The form of a generated file for a component type with a string, a boolean, a number, a bytes, an asset, and a component field.
+ */
 interface Values {
   readonly title: string
   readonly done: boolean
@@ -21,7 +23,9 @@ interface Props extends Readonly<Partial<Values>> {
 const takesText = (_text: string) => undefined
 const takesNumber = (_number: number) => undefined
 
-/** Never called. The type check reads it. */
+/**
+ * Never called. The type check reads it.
+ */
 export const typeChecks = (props: Props) => {
   void props.wishem.setField('title', 'a')
   void props.wishem.setField('done', true)

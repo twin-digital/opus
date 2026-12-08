@@ -1,11 +1,15 @@
 import type { Input, JoinedState, RecordedInput, RejectionReason, SubmitResult } from '../types.js'
 
-/** The version of the protocol of the link. */
+/**
+ * The version of the protocol of the link.
+ */
 export const LINK_PROTOCOL_VERSION = 1
 
 export type RefusalReason = 'malformed' | 'version' | 'id-in-use' | 'unsupported' | 'stopped'
 
-/** The status of a hub that a `welcome` message can hold. */
+/**
+ * The status of a hub that a `welcome` message can hold.
+ */
 export type WelcomeStatus = 'created' | 'running'
 
 export type ClientMessage =
@@ -19,7 +23,9 @@ export type HubMessage =
   | { t: 'applied'; input: RecordedInput; parts: Record<string, unknown> }
   | { t: 'result'; request: number; result?: SubmitResult; error?: string }
 
-/** The result of a reader: a known message, or the type of a message that the reader does not know. */
+/**
+ * The result of a reader: a known message, or the type of a message that the reader does not know.
+ */
 export type Parsed<Message> =
   { readonly kind: 'message'; readonly message: Message } | { readonly kind: 'unknown'; readonly t: string }
 

@@ -137,9 +137,13 @@ const withPackages = values.packages === true
 const withAgentPackages = values['agent-packages'] === true
 const withSecrets = values.secrets === true
 const withProjectViews = values['project-views'] === true
-/** The modes with the fake install of the packages. */
+/**
+ * The modes with the fake install of the packages.
+ */
 const withPackageProject = withPackages || withAgentPackages
-/** The modes that run the adapter of the wish box with its routes. */
+/**
+ * The modes that run the adapter of the wish box with its routes.
+ */
 const withWishAdapter = withWishBox || withTypePanel || withStageFit
 const withRun = values.run === true || withStageSend || withRefsWrite
 const withProductCode =
@@ -162,7 +166,9 @@ const withProduct =
   withImageList ||
   withPackageProject
 
-/** The port of the page. `playwright.config.ts` uses the same numbers. */
+/**
+ * The port of the page. `playwright.config.ts` uses the same numbers.
+ */
 const PAGE_PORT =
   values.port !== undefined ? Number(values.port)
   : withProjectViews ? 4207
@@ -249,9 +255,13 @@ const agentPackagesFolders = {
   views: withAgentPackages ? owned(await mkdtemp(resolve(root, '.e2e-agent-packages-views-'))) : '',
   project: withAgentPackages ? owned(await mkdtemp(resolve(root, '.e2e-agent-packages-project-'))) : '',
 }
-/** The folders of the mode with the fake install. */
+/**
+ * The folders of the mode with the fake install.
+ */
 const projectFolders = withAgentPackages ? agentPackagesFolders : packagesFolders
-/** The folders of the mode of the adapter. */
+/**
+ * The folders of the mode of the adapter.
+ */
 const adapterFolders =
   withStageFit ? stageFitFolders
   : withTypePanel ? typePanelFolders
@@ -630,7 +640,9 @@ const versionOfRange = (range: string): string => {
 }
 const FAKE_CODE = 'export const step = () => 2\n'
 const FAKE_TYPES = 'export declare function step(): number\n'
-/** The fake registry of `--agent-packages`. */
+/**
+ * The fake registry of `--agent-packages`.
+ */
 const fakeView = ({ name }: { name: string }) => {
   const sizes = new Map([
     ['typed', 20_000],

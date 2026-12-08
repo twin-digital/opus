@@ -10,7 +10,9 @@ interface SidecarArgument {
   readonly secrets?: readonly string[]
 }
 
-/** The texts of the files of a role in a code part. The file name is the key. */
+/**
+ * The texts of the files of a role in a code part. The file name is the key.
+ */
 export const codeTexts = (part: CodePart, role: CodeRole): Record<string, string> => {
   const prefix = `${role}/`
   return Object.fromEntries(
@@ -23,7 +25,9 @@ export const codeTexts = (part: CodePart, role: CodeRole): Record<string, string
 const isObject = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value)
 
-/** The object of a sidecar text. `{}` when there is no text, or it does not parse to an object. */
+/**
+ * The object of a sidecar text. `{}` when there is no text, or it does not parse to an object.
+ */
 export const parseSidecarObject = (text: string | undefined): Record<string, unknown> => {
   if (text === undefined) {
     return {}
@@ -96,7 +100,9 @@ const sidecarEntries = <T>(
   return found
 }
 
-/** The scripts and the views of a code part, from their sidecars. */
+/**
+ * The scripts and the views of a code part, from their sidecars.
+ */
 export const readCodeSidecars = (part: CodePart): FolderContents => {
   const warnings: string[] = []
   const scripts = sidecarEntries(part, 'scripts', '.script.json', parseScriptSidecar, warnings)

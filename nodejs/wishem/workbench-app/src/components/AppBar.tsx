@@ -10,21 +10,33 @@ const FAILED = 'The workbench failed to apply the change.'
 type Phase = 'read' | 'edit' | 'saving' | 'not-saved'
 
 export interface AppBarProps {
-  /** The identity of the application. Drawn in lowercase. */
+  /**
+   * The identity of the application. Drawn in lowercase.
+   */
   title: string
-  /** With no value, the title is a heading and not a control. */
+  /**
+   * With no value, the title is a heading and not a control.
+   */
   onRename?: (title: string) => Promise<RenameOutcome>
-  /** With no value, the bar has no button `Reset title`. */
+  /**
+   * With no value, the bar has no button `Reset title`.
+   */
   onResetTitle?: () => Promise<ResetOutcome>
-  /** The first state of the button `Reset title`, for the style guide. */
+  /**
+   * The first state of the button `Reset title`, for the style guide.
+   */
   initialReset?: { state: 'saving' } | { state: 'not-reset'; reason: string }
-  /** The first state, for the style guide and the tests. */
+  /**
+   * The first state, for the style guide and the tests.
+   */
   initial?: { state: 'edit' | 'saving' | 'not-saved'; draft: string; reason?: string }
 }
 
 const titleClass = 'min-w-0 truncate font-display text-xl font-extrabold tracking-[-0.02em]'
 
-/** The bar at the top of the workbench. It shows the title, with a full stop in the maker color. */
+/**
+ * The bar at the top of the workbench. It shows the title, with a full stop in the maker color.
+ */
 export const AppBar = ({ title, onRename, onResetTitle, initialReset, initial }: AppBarProps) => {
   const [phase, setPhase] = useState<Phase>(initial?.state ?? 'read')
   const [draft, setDraft] = useState(initial?.draft ?? '')

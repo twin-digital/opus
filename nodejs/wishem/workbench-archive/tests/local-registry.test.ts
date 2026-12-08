@@ -46,7 +46,9 @@ interface Document {
   time: Record<string, string>
 }
 
-/** The files of a ustar archive: the name and the text of each regular file. */
+/**
+ * The files of a ustar archive: the name and the text of each regular file.
+ */
 const untar = (gz: Buffer): Record<string, string> => {
   const tar = gunzipSync(gz)
   const files: Record<string, string> = {}
@@ -59,7 +61,9 @@ const untar = (gz: Buffer): Record<string, string> => {
   return files
 }
 
-/** A project as `wishem new` writes it, with `product/package.json` that has `dependencies`. */
+/**
+ * A project as `wishem new` writes it, with `product/package.json` that has `dependencies`.
+ */
 const project = async (dependencies: Record<string, string>) => {
   const root = await tempFolder()
   await mkdir(join(root, 'workbench'))

@@ -3,7 +3,9 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { startClock, type ClockOptions } from './clock.js'
 import { TIME_ID, createTime, timeInputs, type TimePart } from './time.js'
 
-/** A timer that the test calls, and a source of real time that the test sets. */
+/**
+ * A timer that the test calls, and a source of real time that the test sets.
+ */
 const setup = (options: ClockOptions & { running?: boolean } = {}) => {
   let callback: (() => void) | undefined
   let interval: number | undefined
@@ -28,7 +30,9 @@ const setup = (options: ClockOptions & { running?: boolean } = {}) => {
     clock,
     controls,
     part: () => hub.read()[TIME_ID] as TimePart,
-    /** Moves real time and calls the timer one time. */
+    /**
+     * Moves real time and calls the timer one time.
+     */
     fire: (advanceMs: number) => {
       time += advanceMs
       if (!callback) {
@@ -408,7 +412,9 @@ describe('startClock', () => {
 })
 
 describe('startClock and the start of the hub', () => {
-  /** A clock that the test starts, on a hub that the test starts. */
+  /**
+   * A clock that the test starts, on a hub that the test starts.
+   */
   const setupBeforeStart = () => {
     let callback: (() => void) | undefined
     let time = 1_000_000

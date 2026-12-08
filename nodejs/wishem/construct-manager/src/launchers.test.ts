@@ -31,7 +31,9 @@ const { checkProductScripts, childProcessLauncher } = await import('./launchers.
 
 type SendCallback = (error: Error | null) => void
 
-/** A child process that records its calls. `kill` ends it with `disconnect` and `close`. */
+/**
+ * A child process that records its calls. `kill` ends it with `disconnect` and `close`.
+ */
 const makeChild = (
   onSend: (message: { t: string }, callback: SendCallback | undefined, child: EventEmitter) => void,
 ) => {
@@ -59,20 +61,32 @@ const model = (await readModelFolder(MODEL_FOLDER)).data as Model
 const start = { id: 'play', model, running: true }
 
 interface LiveChildOptions {
-  /** Answers each ping with a pong. */
+  /**
+   * Answers each ping with a pong.
+   */
   answerPing?: boolean
-  /** Ends on a stop message. */
+  /**
+   * Ends on a stop message.
+   */
   answerStop?: boolean
-  /** Drops the link messages of the parent. */
+  /**
+   * Drops the link messages of the parent.
+   */
   mute?: boolean
-  /** Sends `failed` to a serve message. */
+  /**
+   * Sends `failed` to a serve message.
+   */
   failServe?: boolean
-  /** The time before `ready`. */
+  /**
+   * The time before `ready`.
+   */
   readyDelayMs?: number
   streams?: boolean
 }
 
-/** A child process that runs the link side of a product construct in this process. */
+/**
+ * A child process that runs the link side of a product construct in this process.
+ */
 const makeLiveChild = (options: LiveChildOptions = {}) => {
   const state = { answerPing: true, answerStop: true, mute: false, failServe: false, readyDelayMs: 0, ...options }
   const child = new EventEmitter() as EventEmitter & Record<string, unknown>

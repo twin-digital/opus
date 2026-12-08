@@ -11,13 +11,21 @@ const SCRIPTS_ID = 'scripts'
 const REWIND = 'hub/rewind'
 
 export interface AttachScriptHostOptions {
-  /** Gets each line, with the prefix `wishem: `. Default: `console.log`. */
+  /**
+   * Gets each line, with the prefix `wishem: `. Default: `console.log`.
+   */
   onLine?: (line: string) => void
-  /** For tests: called when a scan message arrives, before its input is submitted. `submitted` is the submit. */
+  /**
+   * For tests: called when a scan message arrives, before its input is submitted. `submitted` is the submit.
+   */
   onScan?: (scan: HostScan & { submitted?: Promise<unknown> }) => void
-  /** For tests: `update/start` waits for this promise. */
+  /**
+   * For tests: `update/start` waits for this promise.
+   */
   holdScriptsStart?: Promise<void>
-  /** The digest of the scripts of the code of the state. See `AttachScriptsOptions.codeDigest`. Default: none. */
+  /**
+   * The digest of the scripts of the code of the state. See `AttachScriptsOptions.codeDigest`. Default: none.
+   */
   codeDigest?: () => string | undefined
 }
 
@@ -26,7 +34,9 @@ export interface AttachedScriptHost {
   close(): void
 }
 
-/** The label of a field of a component, or the ID of the field. */
+/**
+ * The label of a field of a component, or the ID of the field.
+ */
 const labelOf = (model: Model | undefined, write: StoreWrite): string => {
   if (model === undefined) {
     return write.payload.field

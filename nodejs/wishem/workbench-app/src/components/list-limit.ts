@@ -1,12 +1,20 @@
-/** The most items that a list control shows when the designer has not asked for all of them. */
+/**
+ * The most items that a list control shows when the designer has not asked for all of them.
+ */
 export const LIST_LIMIT = 8
 
 export interface ShownItems<T> {
-  /** The items to draw, in the order of the value. */
+  /**
+   * The items to draw, in the order of the value.
+   */
   readonly shown: readonly T[]
-  /** The index in the value of the first shown item. */
+  /**
+   * The index in the value of the first shown item.
+   */
   readonly first: number
-  /** True when the value holds more than LIST_LIMIT items. */
+  /**
+   * True when the value holds more than LIST_LIMIT items.
+   */
   readonly long: boolean
 }
 

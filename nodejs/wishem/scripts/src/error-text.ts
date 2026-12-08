@@ -1,4 +1,6 @@
-/** The text of an error that has no readable text. */
+/**
+ * The text of an error that has no readable text.
+ */
 export const NO_TEXT = 'The error has no text.'
 
 /**

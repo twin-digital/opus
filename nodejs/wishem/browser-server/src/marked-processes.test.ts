@@ -5,7 +5,9 @@ import { endMarkedProcesses, findMarkedProcesses } from './marked-processes.js'
 
 const started: ChildProcess[] = []
 
-/** Starts a process with the mark. It writes `ready` and then waits; with `ignoreTerm` it ignores SIGTERM. */
+/**
+ * Starts a process with the mark. It writes `ready` and then waits; with `ignoreTerm` it ignores SIGTERM.
+ */
 const start = async (entry: string, ignoreTerm: boolean) => {
   const script = `${ignoreTerm ? "process.on('SIGTERM', () => {});" : ''} console.log('ready'); setInterval(() => {}, 1000)`
   const child = spawn(process.execPath, ['-e', script], {

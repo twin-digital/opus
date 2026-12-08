@@ -51,7 +51,9 @@ const rejected = (result: SubmitResult) => {
   return result
 }
 
-/** Adds a wish and reports its end with `changes`. */
+/**
+ * Adds a wish and reports its end with `changes`.
+ */
 const finished = async (s: Setup, n: number, changes: number, status: WishStatus = 'done') => {
   await s.page.submit(agentInputs.wish({ wish: id(n), text: `wish ${n}` }))
   await s.runner.submit(report(id(n), status, { changes, reply: `reply ${n}` }))

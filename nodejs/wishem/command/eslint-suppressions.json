@@ -1,0 +1,72 @@
+{
+  "src/cli.asset-components.guide.test.ts": {
+    "wishem/one-line-comment": {
+      "count": 1
+    }
+  },
+  "src/cli.assets.guide.test.ts": {
+    "wishem/no-fixed-wait": {
+      "count": 1
+    }
+  },
+  "src/cli.constructs.guide.test.ts": {
+    "wishem/no-fixed-wait": {
+      "count": 1
+    }
+  },
+  "src/cli.guide.test.ts": {
+    "wishem/no-fixed-wait": {
+      "count": 2
+    }
+  },
+  "src/cli.live-values.guide.test.ts": {
+    "wishem/one-line-comment": {
+      "count": 1
+    }
+  },
+  "src/cli.product-scripts.guide.test.ts": {
+    "wishem/no-fixed-wait": {
+      "count": 1
+    }
+  },
+  "src/cli.refs.guide.test.ts": {
+    "wishem/no-fixed-wait": {
+      "count": 1
+    }
+  },
+  "src/cli.reload.guide.test.ts": {
+    "wishem/no-fixed-wait": {
+      "count": 1
+    }
+  },
+  "src/cli.serve-bytes-play.guide.test.ts": {
+    "wishem/one-line-comment": {
+      "count": 1
+    }
+  },
+  "src/cli.signal.test.ts": {
+    "wishem/no-fixed-wait": {
+      "count": 1
+    }
+  },
+  "src/cli.test.ts": {
+    "wishem/no-fixed-wait": {
+      "count": 1
+    }
+  },
+  "src/test/bytes-guide.ts": {
+    "wishem/no-fixed-wait": {
+      "count": 1
+    }
+  },
+  "src/test/process-gone.test.ts": {
+    "wishem/no-fixed-wait": {
+      "count": 1
+    }
+  },
+  "test-support/reap.test.ts": {
+    "wishem/no-fixed-wait": {
+      "count": 1
+    }
+  }
+}

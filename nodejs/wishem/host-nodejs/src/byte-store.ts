@@ -9,23 +9,31 @@ import type { InputProblem, RejectionReason } from '@thrashplay/wishem-hub'
 import { contentHash } from './content-hash.js'
 
 export interface PutBytesOptions {
-  /** The media type that the writer knows. A media type of the bytes of an image wins. */
+  /**
+   * The media type that the writer knows. A media type of the bytes of an image wins.
+   */
   mediaType?: string
-  /** The name of the asset file of a hash that gets a file first, for example `iron-ring`. */
+  /**
+   * The name of the asset file of a hash that gets a file first, for example `iron-ring`.
+   */
   name?: string
 }
 
 export type PutBytesResult =
   { ok: true; hash: string; entry: ByteEntry } | { ok: false; reason: RejectionReason; problems: InputProblem[] }
 
-/** The bytes API of a store: the hidden store and the byte index of one model folder. */
+/**
+ * The bytes API of a store: the hidden store and the byte index of one model folder.
+ */
 export interface StoredBytes {
   /**
    * Writes the bytes to the hidden store, and sends the `add` input of the byte index when it has no entry for the hash.
    * Equal bytes give the same hash and at most one `add`.
    */
   put(data: Uint8Array, options?: PutBytesOptions): Promise<PutBytesResult>
-  /** The bytes of a hash, or `undefined` when the hidden store does not have them. */
+  /**
+   * The bytes of a hash, or `undefined` when the hidden store does not have them.
+   */
   read(hash: string): Promise<Uint8Array | undefined>
   /**
    * The asset file of a `bytes` value of an asset, for example `assets/iron-ring.png`. `undefined`: the value has none.
@@ -34,24 +42,36 @@ export interface StoredBytes {
 }
 
 export interface ByteStoreOptions {
-  /** The model folder. */
+  /**
+   * The model folder.
+   */
   folder: string
-  /** Called when a file of the hidden store does not agree with its name. */
+  /**
+   * Called when a file of the hidden store does not agree with its name.
+   */
   onWarning?: (problem: Problem) => void
 }
 
 export interface ByteStore {
-  /** Writes the bytes in one step to `.wishem/blobs/<hash>`, unless the file exists. Gives the hash. */
+  /**
+   * Writes the bytes in one step to `.wishem/blobs/<hash>`, unless the file exists. Gives the hash.
+   */
   write(data: Uint8Array): Promise<string>
-  /** The bytes of a hash, or `undefined` when there is no correct file. */
+  /**
+   * The bytes of a hash, or `undefined` when there is no correct file.
+   */
   read(hash: string): Promise<Uint8Array | undefined>
-  /** Whether `.wishem/blobs/<hash>` exists. */
+  /**
+   * Whether `.wishem/blobs/<hash>` exists.
+   */
   has(hash: string): Promise<boolean>
 }
 
 const BLOBS = path.join('.wishem', 'blobs')
 
-/** The hidden store of one model folder: a local cache of bytes by content hash. It never changes a file. */
+/**
+ * The hidden store of one model folder: a local cache of bytes by content hash. It never changes a file.
+ */
 export const createByteStore = ({ folder, onWarning }: ByteStoreOptions): ByteStore => {
   const blobs = path.join(folder, BLOBS)
 

@@ -11,7 +11,9 @@ export const problemLine = ({ message, path }: InputProblem): string =>
   path === undefined ? `- ${message}` : `- ${message} (at ${path.join('.')})`
 
 export interface SubmitOptions {
-  /** Runs after the hold and the check of the session, before the input. An error result sends no input. */
+  /**
+   * Runs after the hold and the check of the session, before the input. An error result sends no input.
+   */
   readonly verify?: () => ToolResult | undefined
 }
 

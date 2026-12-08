@@ -6,7 +6,9 @@ import type { QueryArgs } from './schemas.js'
 import { resolveTarget } from './target.js'
 import type { Target, Tool, ToolContext, ToolResult } from './types.js'
 
-/** One line for each component reference that is not valid. The workbench uses the product as a target. */
+/**
+ * One line for each component reference that is not valid. The workbench uses the product as a target.
+ */
 const referenceWarnings = (
   context: ToolContext,
   target: Target,
@@ -155,5 +157,7 @@ const run = (context: ToolContext, args: QueryArgs): ToolResult => {
   }
 }
 
-/** The model of a target, with the scripts and the views of its component types. */
+/**
+ * The model of a target, with the scripts and the views of its component types.
+ */
 export const query: Tool<QueryArgs> = (context, args) => Promise.resolve(run(context, args))

@@ -64,6 +64,7 @@ Repository of all public works developed by Twin Digital.
 - [@thrashplay/wishem-fake-image-service](./nodejs/wishem/fake-image-service): A local HTTP service that stands in for PixelLab in Wishem tests and test guides. Needs a key, gives one known PNG, and logs each request.
 - [@thrashplay/wishem-host-nodejs](./nodejs/wishem/host-nodejs): Runs a Wishem construct in a Node.js process. Reads and writes a model folder and serves the link of the hub over local WebSocket.
 - [@thrashplay/wishem-hub](./nodejs/wishem/hub): The hub of a Wishem construct. Joins the joined state, orders the inputs, and keeps the record. Runs with no Node.js API.
+- [@thrashplay/wishem-lint-rules](./nodejs/wishem/lint-rules): The ESLint rules of Wishem for the faults that the reviews find again and again: a doc comment on one line, an inline comment of more than one line, a fixed wait in a test, and time limits that do not fit the test timeout.
 - [@thrashplay/wishem-pixi-page](./nodejs/wishem/pixi-page): The PixiJS page of Wishem: a page that draws the sample construct through the link, and its page server.
 - [@thrashplay/wishem-product-build](./nodejs/wishem/product-build): The product build of Wishem: the product process that an end user runs with node run.mjs.
 - [@thrashplay/wishem-renderer-godot](./nodejs/wishem/renderer-godot): The Godot renderer of Wishem: a Godot project that draws a construct through the link, and the runner that runs it in Docker.

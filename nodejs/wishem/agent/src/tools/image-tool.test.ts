@@ -42,7 +42,9 @@ interface Call {
   options: PutBytesOptions | undefined
 }
 
-/** A byte writer that records its calls and describes bytes as the byte storage does. */
+/**
+ * A byte writer that records its calls and describes bytes as the byte storage does.
+ */
 const fakeWriter = (override?: () => Promise<PutBytesResult>) => {
   const calls: Call[] = []
   const writer: ByteWriter = {
