@@ -44,10 +44,10 @@ Read: design.md D8, "Tests and fixtures", "The test guide", "Package Impact", "R
 Files: `workbench-app`: `scripts/e2e-server.ts` (mode `--names`, option `--names-root`, the comment block), `tests/fixtures/names/` (new, D8), `tests/e2e-urls.ts`, `playwright.config.ts`, `tests/names.guide.spec.ts` (new), `tests/asset-list.guide.spec.ts`, `tests/image-list.guide.spec.ts`, `tests/refs.guide.spec.ts`, `README.md` (the project `names`); `.changeset/1434-04-dependents.md`
 Interfaces: consumes Tasks 2 and 3.
 
-- [ ] 4.1 Add the fixture and the mode `--names` (D8). Start it once by hand with a `mktemp -d` root and check step 1 of the test guide.
-- [ ] 4.2 Write `names.guide.spec.ts` for steps 1 to 8 of the test guide, with its own server start and stop as in `tests/tasks-support.ts`. Add the project `names` and the server name. Run the project 5 times (3 plain, 2 under load) with `heavy.mjs`, and report each result line. Break the code once (for example `assetLabel` with no stem), show the failing run, and restore it. Check that no server process stays after each run.
-- [ ] 4.3 Update the texts of `asset-list.guide.spec.ts`, `image-list.guide.spec.ts`, and `refs.guide.spec.ts` to the new rule. Run the projects `asset-list`, `image-list`, `refs`, `bytes`, `import`, and `product` once each, and report each failure.
-- [ ] 4.4 Add the changeset of the dependents (patch of each package that depends on `core`, `host-nodejs`, or `workbench-app` and has no changeset of this change). Run `node nodejs/wishem/docs/architecture/render.mjs --check`, and build, typecheck, lint, and test with the filter `...@thrashplay/wishem-workbench-app` with `heavy.mjs`.
+- [x] 4.1 Add the fixture and the mode `--names` (D8). Start it once by hand with a `mktemp -d` root and check step 1 of the test guide.
+- [x] 4.2 Write `names.guide.spec.ts` for steps 1 to 8 of the test guide, with its own server start and stop as in `tests/tasks-support.ts`. Add the project `names` and the server name. Run the project 5 times (3 plain, 2 under load) with `heavy.mjs`, and report each result line. Break the code once (for example `assetLabel` with no stem), show the failing run, and restore it. Check that no server process stays after each run.
+- [x] 4.3 Update the texts of `asset-list.guide.spec.ts`, `image-list.guide.spec.ts`, and `refs.guide.spec.ts` to the new rule. Run the projects `asset-list`, `image-list`, `refs`, `bytes`, `import`, and `product` once each, and report each failure.
+- [x] 4.4 Add the changeset of the dependents (patch of each package that depends on `core`, `host-nodejs`, or `workbench-app` and has no changeset of this change). Run `node nodejs/wishem/docs/architecture/render.mjs --check`, and build, typecheck, lint, and test with the filter `...@thrashplay/wishem-workbench-app` with `heavy.mjs`.
 
 ## Workflow follow-up
 

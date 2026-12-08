@@ -1,5 +1,5 @@
 // Starts the workbench for the browser tests, on a copy of the model folder in `.e2e-model/`.
-// Usage: node e2e-server.ts [--product | --run | --list | --refs | --refs-write | --scripts | --stage-send | --bytes | --import | --agent-ring | --write-tools | --wish-box | --type-panel | --asset-list | --image-list | --stage-fit | --packages | --agent-packages | --secrets | --project-views | --tasks | --task-wish] [--port <number>] [--model-copy <folder>] [--tasks-root <folder>] [--tasks-fixture tasks-status|tasks-milestone] [--service <URL>]
+// Usage: node e2e-server.ts [--product | --run | --list | --refs | --refs-write | --scripts | --stage-send | --bytes | --import | --agent-ring | --write-tools | --wish-box | --type-panel | --asset-list | --image-list | --stage-fit | --packages | --agent-packages | --secrets | --project-views | --tasks | --task-wish | --names] [--port <number>] [--model-copy <folder>] [--tasks-root <folder>] [--tasks-fixture tasks-status|tasks-milestone] [--names-root <folder>] [--service <URL>]
 // With `--product`, the workbench mounts a copy of the sample product from `.e2e-product/`, and its model is in
 // `.e2e-product-model/`.
 // With `--list`, the workbench mounts a copy of the fixture product `tests/fixtures/list-product` (a deck of cards) from
@@ -80,6 +80,11 @@
 // `.e2e-task-wish-product-<id>/`. The agent is `createWishBoxAdapter` with `tests/fixtures/task-wish/wishes.json`, with
 // the URL of `--service` (an image service, necessary) in place of `<SERVICE>`. It has the routes of `--wish-box`.
 // `playwright.config.ts` starts no server of this mode: its spec starts its own.
+// With `--names`, the workbench model is `workbench/model` and the product model is `product/model` of the folder of
+// `--names-root`, or of a new folder `.e2e-names-<id>/`. The server copies the fixture `tests/fixtures/names` only when
+// the folder has no `product/model/state.json`, and overwrites no file. It does not remove the folder of
+// `--names-root`. No product scripts and no product views run. `playwright.config.ts` starts no server of this mode:
+// its spec starts its own.
 // Each other mode has its own secret store in a new folder `.e2e-<mode>-secrets-<id>/`.
 // Each mode has its own Vite cache in a new folder `.e2e-<mode>-vite-cache-<id>/`.
 // A folder with `<id>` in its name is new for each start. The server removes it when it ends, also when the start fails
@@ -91,7 +96,7 @@
 // in `.e2e-scripts-model/`.
 // Each server has its own empty folder of workbench views in `.e2e-<mode>-wb-views/` (the page draws the built-in views
 // of `src/views/` itself), made new at each start, with the mode `base`,
-// `product`, `list`, `refs`, `refs-write`, `scripts`, `stage`, `bytes`, `import`, `agent-ring`, `write-tools`, `wish-box`, `type-panel`, `stage-fit`, `asset-list`, `image-list`, `packages`, `agent-packages`, `secrets`, `project-views`, `tasks`, `task-wish`, or `run`.
+// `product`, `list`, `refs`, `refs-write`, `scripts`, `stage`, `bytes`, `import`, `agent-ring`, `write-tools`, `wish-box`, `type-panel`, `stage-fit`, `asset-list`, `image-list`, `packages`, `agent-packages`, `secrets`, `project-views`, `tasks`, `task-wish`, `names`, or `run`.
 // With `--stage-send`, the workbench mounts a copy of the sample product from `.e2e-stage-product/`, with the scripts
 // and the views of the sample product copied to `.e2e-stage-scripts/` and `.e2e-stage-views/`, and the fixture files of
 // `tests/fixtures/stage-send/` (a handler `reset` and a view with a button) copied over `Count.ts` and `Count.tsx`. Its
@@ -135,6 +140,8 @@ const { values } = parseArgs({
     'tasks-fixture': { type: 'string' },
     'task-wish': { type: 'boolean' },
     service: { type: 'string' },
+    names: { type: 'boolean' },
+    'names-root': { type: 'string' },
     port: { type: 'string' },
     'model-copy': { type: 'string' },
   },
@@ -156,6 +163,7 @@ const withSecrets = values.secrets === true
 const withProjectViews = values['project-views'] === true
 const withTasks = values.tasks === true
 const withTaskWish = values['task-wish'] === true
+const withNames = values.names === true
 const refuse = (line: string): never => {
   console.log(line)
   process.exit(2)
@@ -245,6 +253,15 @@ const tasksFolders = {
   productScripts: resolve(tasksRoot, 'product', 'scripts'),
   productViews: resolve(tasksRoot, 'product', 'views'),
 }
+// The folder of the project of `--names`, with the model folders of its two sides.
+const namesRoot =
+  !withNames ? ''
+  : values['names-root'] !== undefined ? resolve(values['names-root'])
+  : owned(await mkdtemp(resolve(root, '.e2e-names-')))
+const namesFolders = {
+  model: resolve(namesRoot, 'workbench', 'model'),
+  product: resolve(namesRoot, 'product', 'model'),
+}
 const wishBoxFolders = {
   model: withWishBox ? owned(await mkdtemp(resolve(root, '.e2e-wish-box-model-'))) : '',
   product: withWishBox ? owned(await mkdtemp(resolve(root, '.e2e-wish-box-product-'))) : '',
@@ -306,6 +323,7 @@ const copy = resolve(
   root,
   values['model-copy'] !== undefined ? resolve(values['model-copy'])
   : withTasks ? tasksFolders.model
+  : withNames ? namesFolders.model
   : withPackageProject ? projectFolders.model
   : withProjectViews ? '.e2e-project-views-model'
   : withSecrets ? '.e2e-secrets-model'
@@ -376,6 +394,7 @@ const scriptsCopy = resolve(
 // The views of the workbench: an empty folder for each mode, so that no rewind writes a file of `src/views/`.
 const modeName =
   withTasks ? 'tasks'
+  : withNames ? 'names'
   : withTaskWish ? 'task-wish'
   : withAgentPackages ? 'agent-packages'
   : withProjectViews ? 'project-views'
@@ -423,6 +442,10 @@ if (withProjectViews) {
 }
 if (withTaskWish) {
   await cp(resolve(root, 'tests', 'fixtures', 'task-wish', 'wb'), copy, { recursive: true })
+} else if (withNames) {
+  if (!existsSync(resolve(namesFolders.product, 'state.json'))) {
+    await cp(resolve(root, 'tests', 'fixtures', 'names'), namesRoot, { recursive: true, force: false })
+  }
 } else if (!withTasks) {
   await cp(modelFolder, copy, { recursive: true })
 } else if (!existsSync(resolve(tasksFolders.model, 'state.json'))) {
@@ -786,6 +809,7 @@ const workbench = await startWorkbench({
       productViews: tasksFolders.productViews,
     }
   : {}),
+  ...(withNames ? { product: namesFolders.product } : {}),
   ...(withTaskWish ? { views: taskWishFolders.views, scripts: taskWishFolders.scripts } : {}),
   port: PAGE_PORT,
   hubPort: 0,

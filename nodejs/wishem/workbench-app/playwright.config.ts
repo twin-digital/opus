@@ -323,6 +323,16 @@ const config = defineConfig({
       },
     },
     {
+      name: 'names',
+      testMatch: 'names.guide.spec.ts',
+      use: {
+        ...devices['Desktop Chrome'],
+        // The spec starts its own server on this port.
+        baseURL: e2eUrl('names'),
+        connectOptions: { wsEndpoint, exposeNetwork: '<loopback>' },
+      },
+    },
+    {
       name: 'run',
       testMatch: 'run.guide.spec.ts',
       use: {
