@@ -1,5 +1,5 @@
-import { createTime, timeInputs } from '@thrashplay/wishem-clock'
-import { createStore } from '@thrashplay/wishem-core'
+import { createTime, timeInputs, type TimePart } from '@thrashplay/wishem-clock'
+import { createStore, type Model } from '@thrashplay/wishem-core'
 import { createChannelPair, createHub, openLink, serveLink, type HubMessage, type Input } from '@thrashplay/wishem-hub'
 import { createUpdate, UPDATE_SEND, UPDATE_START, type UpdatePart } from '@thrashplay/wishem-update'
 import { fullSizeIds, fullSizeModel, moverScript, oneMoverModel } from './full-size.ts'
@@ -22,6 +22,14 @@ export const linkSizeCases: readonly LinkSizeCase[] = [
 ].flatMap(({ kind, limit }) => [50, 33, 16].map((step) => ({ kind, step, limit })))
 
 export interface LinkSizeResult {
+  /**
+   * The number of entities of the model of the hub.
+   */
+  readonly entities: number
+  /**
+   * The time of the construct after the last tick, in milliseconds.
+   */
+  readonly now: number
   /**
    * The bytes of the `applied` message of each tick after `update/start`.
    */
@@ -101,10 +109,12 @@ export const measureLinkSize = async ({ kind, step }: LinkSizeCase): Promise<Lin
   }
   await submit({ type: UPDATE_SEND, payload: { component: fullSizeIds.movers[0], name: 'ping' } })
   await tick()
+  const entities = (hub.read().store as Model).entities.length
+  const { now } = hub.read().time as TimePart
   link.close()
   hub.stop()
 
   const ticks = sizes.slice(0, TICKS)
   const afterSend = sizes[TICKS]
-  return { ticks, afterSend, largest: Math.max(...sizes), fields, differences }
+  return { entities, now, ticks, afterSend, largest: Math.max(...sizes), fields, differences }
 }

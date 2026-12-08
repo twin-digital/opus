@@ -34,6 +34,10 @@ describe('The link message of a tick of the full size is small', () => {
   it.each(linkSizeCases)('A tick after an update/send input: $kind, $step ms', async (entry) => {
     const result = await measureLinkSize(entry)
 
+    expect(result.entities).toBe(95)
+    expect(result.now).toBe(102 * entry.step)
+    // A tick after a send holds each write whole, so it is much larger than a usual tick.
+    expect(result.afterSend).toBeGreaterThan(1.5 * result.ticks[100])
     expect(result.afterSend).toBeLessThan(entry.limit)
     expect(result.largest).toBe(Math.max(...result.ticks, result.afterSend))
   })
