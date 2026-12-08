@@ -63,29 +63,6 @@ node nodejs/wishem/docs/flow-scripts/finish-change.mjs <change> [--specs-checked
 - **The script does not** force push, delete a branch, remove a file outside the change, skip a failed check, or write the text of the pull request, the changesets, the rulings, or the follow-up issues.
 - Run the tests with `node nodejs/wishem/docs/flow-scripts/heavy.mjs node --test nodejs/wishem/docs/flow-scripts/finish-change.test.mjs`.
 
-## mutate.mjs
-
-`mutate.mjs` lists the mechanical mutations of source files. It writes the list in the format of the runner of the `break-test` skill. It does not run a test and does not write a source file.
-
-```bash
-node nodejs/wishem/docs/flow-scripts/mutate.mjs <file>... [--out <path>] [--kind <kind>]... [--max <n>] [--force]
-```
-
-- **Files.** Each file is a source file of the working tree. The path is relative to the current folder. Give all files in one call. The script lists a file that two names give one time. The script supports `.ts`, `.tsx`, `.js`, `.jsx`, `.mts`, `.cts`, `.mjs`, and `.cjs`. It refuses other types (for example `.gd`, `.cs`, and `.css`), a missing file, a folder, a test file, a declaration file, a file with a syntax error, a file outside the working tree, and a file in `node_modules`, `dist`, or `.superpowers`.
-- **List.** The default list is `.superpowers/break-test/mutations.json`. It is a JSON array of `{ id, file, find, replace, note }`. `file` is relative to the root of the working tree. `--out` gives a different path inside `.superpowers/`, relative to the current folder. The script refuses a path outside it. It refuses an existing list unless you give `--force`.
-- **Output safety.** The script refuses an output that is a symbolic link (also a dangling one), an output with more than one hard link, and a parent folder that is a symbolic link or is not a folder. It refuses each name that the runner uses in `.superpowers/break-test/`: `state.json`, `results.jsonl`, `current.json`, `run.pid`, and `output`. It writes a temporary file in the same folder, then renames it.
-- **Git.** Each git call ignores all `GIT_*` variables. The root is the working tree of the current folder.
-- **Find.** `find` occurs one time in the file, or the entry has `occurrence`. When the changed text is not unique, `find` is the whole line. When the line is not unique, the entry has `occurrence`, as the runner defines it.
-- **IDs.** An ID has the form `<file name>:<kind>:<hash>`. The hash comes from the file path, the line, the column in the line, and the replacement. It stays the same when other lines change.
-- **Kinds.** In the order of preference: `guard`, `negate`, `logical`, `nullish`, `equality`, `compare`, `number`, `boolean`, `early-return`, `call`, `catch`, `finally`, `await`, `error-code`. `--kind` keeps the named kinds.
-- **Not listed.** Text of a message, a comment, a log call, a type, an import, a flag `ok`, a `catch` block that ends with `return` or `throw`, an `await` whose value is used, and a condition that narrows a type when the function uses the narrowed name after the condition. A condition narrows a type when it has `typeof`, `instanceof`, `in`, a call named `isX` or `hasX` (not `Number.isX` or `Object.hasX`), a comparison with `null` or `void 0`, a comparison of a name with `undefined`, `true`, `false`, or a string that is not empty, or a bare name. The script also leaves out some valid conditions, because it cannot tell them from the conditions that narrow a type.
-- **Limit.** The list has at most 90 mutations for each file (`--max`). With more, the script takes one mutation of each kind in turn, in the order above, and in a fixed order within a kind. It prints the number that it left out.
-- **Invalid mutations.** The script has no type checker. Some listed mutations can still fail the type check. The runner marks them `NOT VALID` when you give it `--valid`. A `NOT VALID` entry is not a result.
-- **Summary.** The script prints one line for each file: the count for each kind and the number left out.
-- **Exit codes.** 0 for a list. 2 for a usage error or a refusal.
-- **Use.** Run `init` of the runner with `--valid`, then `run`, `verify`, and `report` on the list. The list does not replace the judgment of the agent: the agent adds the breaks that a script cannot express and decides for each survivor. The agent writes the mutations of a file type that the script does not support, such as `.gd` and `.cs`, by hand.
-- Run the tests with `node nodejs/wishem/docs/flow-scripts/heavy.mjs node --test nodejs/wishem/docs/flow-scripts/mutate.test.mjs`.
-
 ## check-change.mjs
 
 `check-change.mjs` runs the checks of a change in parts and writes a receipt. Run it from the root of the worktree, with no pipe. An unknown flag, a single-dash argument, or a stray argument gives exit code 2. `--flag=value` works as `--flag value`.

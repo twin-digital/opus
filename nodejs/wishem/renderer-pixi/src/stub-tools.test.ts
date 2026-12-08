@@ -1,6 +1,7 @@
 import { Container, Texture } from 'pixi.js'
 import { describe, expect, it } from 'vitest'
-import type { Component } from '@thrashplay/wishem-core'
+import { IDLE_TASK } from '@thrashplay/wishem-core'
+import type { Component, TaskView } from '@thrashplay/wishem-core'
 import { stubPixiViewTools } from './index.js'
 import type { PixiView, TextureState } from './index.js'
 
@@ -25,6 +26,41 @@ describe('stubPixiViewTools', () => {
     expect(onlyTexture.assetComponent('a_x', 'ct_x')).toBeUndefined()
     expect(onlyAsset.assetComponent('a_x', 'ct_x')).toBe(component)
     expect(onlyAsset.texture(HASH)).toEqual({ status: 'failed' })
+  })
+})
+
+describe('the tasks of stubPixiViewTools', () => {
+  const working: TaskView = { ...IDLE_TASK, status: 'working', event: 'generate' }
+
+  it('gives IDLE_TASK, no task of a component, and an accepted stop by default', async () => {
+    const stub = stubPixiViewTools()
+
+    expect(stub.task).toBe(IDLE_TASK)
+    expect(stub.taskOf('c_x')).toBeUndefined()
+    expect(stub.calls).toEqual([])
+    expect(await stub.stopTask()).toEqual({ ok: true, seq: 1 })
+  })
+
+  it('gives the task and the results of taskOf that the test selects, and keeps the images', () => {
+    const state: TextureState = { status: 'loading' }
+    const stub = stubPixiViewTools(
+      { texture: () => state },
+      { task: working, taskOf: (component) => (component === 'c_x' ? working : undefined) },
+    )
+
+    expect(stub.task).toBe(working)
+    expect(stub.taskOf('c_x')).toBe(working)
+    expect(stub.taskOf('c_y')).toBeUndefined()
+    expect(stub.texture(HASH)).toBe(state)
+  })
+
+  it('records each stopTask, and gives the selected outcome', async () => {
+    const outcome = { ok: false, reason: 'invalid', problems: [{ message: 'No.' }] } as const
+    const stub = stubPixiViewTools({}, { outcome })
+
+    expect(await stub.stopTask()).toBe(outcome)
+    expect(await stub.stopTask()).toBe(outcome)
+    expect(stub.calls).toEqual([{ kind: 'stopTask' }, { kind: 'stopTask' }])
   })
 })
 

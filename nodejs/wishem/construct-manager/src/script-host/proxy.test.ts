@@ -187,6 +187,19 @@ describe('the proxy of the update subsystem', () => {
     expect(proxy.update.apply(initial, input(2), context({ store: model }))).toBe(next)
   })
 
+  it('gives made of the taskResult of the answer part, and sends made of an entry in the part tasks', () => {
+    const made = { fields: ['fld_22222222-2222-4222-8222-222222222222'], hash: 'fnv1a64-0123456789abcdef' }
+    const next: UpdatePart = { ...initial, taskResult: { seq: 1, component: C1, error: null, cycle: null, made } }
+    const { proxy, requests } = make((request) => ({
+      kind: 'reply',
+      reply: { id: request.id, type: 'part', part: next },
+    }))
+    const tasks = { [C1]: { status: 'idle', seq: 1, made, outOfDate: true } }
+    const part = proxy.update.apply(initial, input(2, 'tasks/result'), context({ store: model, tasks }))
+    expect(part.taskResult?.made).toEqual(made)
+    expect(requests[0]?.state).toEqual({ store: model, tasks })
+  })
+
   it('throws InputRefusedError with the problems for the answer refused', () => {
     const { proxy } = make((request) => ({
       kind: 'reply',
@@ -294,7 +307,7 @@ describe('the proxy of the update subsystem', () => {
     const part = proxy.update.apply(initial, result, context({ store: model }))
     const message = 'The workbench script process ended with the signal SIGKILL.'
     expect(part.fault).toMatchObject({ event: 'tasks/result', message })
-    expect(part.taskResult).toEqual({ seq: 1, component: C1, error: message, cycle: null })
+    expect(part.taskResult).toEqual({ seq: 1, component: C1, error: message, cycle: null, made: null })
     expect(part.writes).toEqual([])
   })
 

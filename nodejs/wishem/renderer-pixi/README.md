@@ -13,15 +13,16 @@ The page that uses the package does this:
 - It makes the port. The port is a direct port of a hub in the same process, or a remote port of a link.
 - It holds the view files and the sidecars, and it calls `collectViews` to make the table of views.
 - It makes the PixiJS application, and it gives `app.stage` and `app.screen` to the renderer.
+- It gives an input port as `input` when a view can stop a task.
 - It closes the port.
 
 The renderer does this:
 
-- It reads the part `store` through `read` and `subscribe` only.
+- It reads the parts `store` and `tasks` through `read` and `subscribe` only.
 - It adds one root container to the stage, and it keeps one display object for each drawn component in that root.
-- It sets the display objects again when the part `store` is a different object.
+- It sets the display objects again when the part `store` or the part `tasks` is a different object. A new part `tasks` makes and removes no display object.
 
-The renderer sends no input, attaches no subsystem, and does not close the port. It does not draw. The PixiJS application draws the stage on each frame.
+The renderer sends an input only when a view calls `tools.stopTask()`, and only through the port `input`. It attaches no subsystem, and does not close a port. It does not draw. The PixiJS application draws the stage on each frame.
 
 `pixi.js` is a peer dependency. The page and the package must use one copy of PixiJS.
 
@@ -30,7 +31,7 @@ The renderer sends no input, attaches no subsystem, and does not close the port.
 A view file `<name>.ts` has a default export with two functions:
 
 - `create()` makes the display object of one component. The renderer calls it one time for each component.
-- `update(display, props, viewport, tools)` sets each property of the object from the props, the viewport, and the tools. A view with fewer parameters also works. See "Images".
+- `update(display, props, viewport, tools)` sets each property of the object from the props, the viewport, and the tools. A view with fewer parameters also works. See "Images" and "The task of a component".
 
 The sidecar of the view file is `<name>.view.json`:
 
@@ -57,7 +58,7 @@ A file with the name `*.test.ts` is never a view file.
 
 ## Images
 
-The fourth argument of `update` has two functions:
+The fourth argument of `update` has two functions for images:
 
 - `tools.assetComponent(asset, componentType)` gives the first enabled component of the type in the enabled asset, or no value.
 - `tools.texture(hash)` gives the state of the texture of a content hash: `{ status: 'loading' }`, `{ status: 'ready', texture }`, or `{ status: 'failed' }`. A value that is not a hash gives `failed`, with no request and no error. A call after the `update` that got the tools throws.
@@ -88,7 +89,28 @@ Limits: a body of at most 32 MiB, a side of 1 to 4096 pixels, 4 loads at one tim
 
 PixiJS draws no image of the type `image/svg+xml`: its state is `failed`, and the error says that PixiJS cannot draw an SVG image and that the React renderer can.
 
-In a test, `stubPixiViewTools(images?)` makes the tools. The default `assetComponent` gives no value, and the default `texture` gives `failed`.
+In a test, `stubPixiViewTools(images?, tasks?)` makes the tools. The default `assetComponent` gives no value, and the default `texture` gives `failed`.
+
+## The task of a component
+
+The fourth argument of `update` also has these members:
+
+- `tools.task` is the `TaskView` of the component of the view: `status` (`idle`, `working`, `failed`, or `interrupted`), `event`, `error`, `progress`, `outOfDate`, and `cycle`. A component with no task, and a construct with no part `tasks`, give `IDLE_TASK` of `@thrashplay/wishem-core`.
+- `tools.stopTask()` sends `tasks/stop` for the component of the view and gives the outcome: `{ ok: true, seq }` or `{ ok: false, reason, problems }`. The promise never rejects. With no port `input`, the reason is `not-permitted`.
+- `tools.taskOf(component)` gives the `TaskView` of the component with that ID, or no value for an argument that is not a string.
+
+`stopTask` and `taskOf` are valid also after the `update` that got the tools, so a pointer handler can call them. `taskOf` reads the part `tasks` at the call.
+
+```ts
+update: (button, _props, _viewport, tools) => {
+  button.visible = tools.task.status === 'working'
+  button.eventMode = 'static'
+  button.removeAllListeners('pointertap')
+  button.on('pointertap', () => void tools.stopTask())
+}
+```
+
+In a test, the argument `tasks` of `stubPixiViewTools` gives `task` (default `IDLE_TASK`), `taskOf` (default: no value), and `outcome` of `stopTask` (default `{ ok: true, seq: 1 }`). The list `calls` of the stub holds one `{ kind: 'stopTask' }` for each call.
 
 ## The order and `enabled`
 
@@ -128,7 +150,7 @@ The renderer writes no warning when the joined state has no part `store`.
 
 ## Errors of a view
 
-When `create` or `update` throws, the renderer hides the display object (or makes none), gives the error to `onError`, and continues with the other views. The default `onError` writes the error to `console.error`. The next different part `store` calls the view again.
+When `create` or `update` throws, the renderer hides the display object (or makes none), gives the error to `onError`, and continues with the other views. The default `onError` writes the error to `console.error`. The next different part `store` or part `tasks` calls `update` again. Only a different part `store` calls a failed `create` again.
 
 ## The stop
 

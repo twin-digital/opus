@@ -183,6 +183,14 @@ const waitingTwo = async () => {
 const entry = (o: { tasks: () => TasksPart }, id: string): TaskEntry => o.tasks()[id]
 
 describe('the pending mark of a second path', () => {
+  it('keeps made of the result at a promotion', async () => {
+    const o = await waiting()
+    await o.result(D, { result: { image: 'd' } })
+    expect(entry(o, D)).toMatchObject({ status: 'working', path: [A, C, D], outOfDate: false })
+    expect(entry(o, D).made).not.toBeNull()
+    expect(entry(o, D).made).toBe(o.part().taskResult?.made)
+  })
+
   it('runs D two times with the two paths', async () => {
     const o = open({ links: DIAMOND })
     await o.prepare()

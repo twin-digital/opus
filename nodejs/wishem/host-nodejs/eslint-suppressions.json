@@ -4,11 +4,6 @@
       "count": 1
     }
   },
-  "src/code-storage.failures.test.ts": {
-    "wishem/limits-fit-timeout": {
-      "count": 1
-    }
-  },
   "src/code-storage.replaced.test.ts": {
     "wishem/no-fixed-wait": {
       "count": 1

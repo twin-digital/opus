@@ -4,6 +4,7 @@ import * as root from './index.js'
 describe('the root entry', () => {
   it('exports the renderer, the table of views, the warnings, the sidecar, the names of props, and the stub of the tools', () => {
     expect(Object.keys(root).sort()).toEqual([
+      'IDLE_TASK',
       'REACT_KIND',
       'RESERVED_PROP_NAMES',
       'Renderer',

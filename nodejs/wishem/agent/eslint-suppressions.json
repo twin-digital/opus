@@ -2,9 +2,6 @@
   "src/adapters/claude.test.ts": {
     "wishem/no-fixed-wait": {
       "count": 1
-    },
-    "wishem/limits-fit-timeout": {
-      "count": 3
     }
   },
   "src/check/checker.child.ts": {
@@ -14,9 +11,6 @@
   },
   "src/check/checker.process.test.ts": {
     "wishem/no-fixed-wait": {
-      "count": 1
-    },
-    "wishem/limits-fit-timeout": {
       "count": 1
     }
   },

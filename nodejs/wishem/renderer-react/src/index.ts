@@ -9,4 +9,14 @@ export type { PropMap, Sidecar } from './sidecar.js'
 export { fieldName, mappedProps, newPropMap, propNames } from './field-names.js'
 export type { MapProblem, NameProblem, PropNames } from './field-names.js'
 export { RESERVED_PROP_NAMES, sendInput, stubViewTools } from './view-tools.js'
-export type { InputOutcome, InputPort, StubImages, ViewTools, ViewToolsCall, ViewToolsStub } from './view-tools.js'
+export type {
+  InputOutcome,
+  InputPort,
+  StubImages,
+  StubTasks,
+  ViewTools,
+  ViewToolsCall,
+  ViewToolsStub,
+} from './view-tools.js'
+export { IDLE_TASK } from '@thrashplay/wishem-core'
+export type { TaskView } from '@thrashplay/wishem-core'

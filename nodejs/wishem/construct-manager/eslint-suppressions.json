@@ -49,11 +49,6 @@
       "count": 1
     }
   },
-  "src/launchers.tasks.test.ts": {
-    "wishem/limits-fit-timeout": {
-      "count": 1
-    }
-  },
   "src/launchers.test.ts": {
     "wishem/no-fixed-wait": {
       "count": 1
@@ -76,11 +71,6 @@
   },
   "src/product-construct.reload.test.ts": {
     "wishem/no-fixed-wait": {
-      "count": 1
-    }
-  },
-  "src/product-construct.tasks.test.ts": {
-    "wishem/limits-fit-timeout": {
       "count": 1
     }
   },
