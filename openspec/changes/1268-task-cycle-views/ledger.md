@@ -17,4 +17,5 @@ Sublead apply1. Branch 1268-task-cycle-views. Plan head 7f167c122; merge of orig
 - T3: done. Implementer ac292aa88, f03be6fb1. Review: 4 M. Fix 586cf38b1, re-review: 0 findings.
   - The timeouts of the specs are 480 s and 360 s (the sums of the wait limits).
   - Tests of `@thrashplay/wishem` and `three-renderers`: not run (Godot rule). Node.js 24: not run: not installed.
+- Gate: merged origin/main, wrote the changesets, and corrected D3 and D5.
 - Each task is done. Next (lead): break-tests as the flow requires, the gate runner (changesets, archive), and the final review.

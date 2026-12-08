@@ -4,7 +4,7 @@
 
 See proposal.md for the reason. The **Agreed** items of #948 bind this design. The outline and the rulings of the lead are in `/workspace/.agent/wishem/reports/1268/` (`plan/1268-outline.txt`, `ruling.txt`). The options of the UI, the alternatives, and the facts that the planner checked are in `design-record.md`.
 
-**Base.** The change applies after #951 (`951-task-status`) and #1272 (`1272-task-secrets`) merge. Base of the plan: `origin/main` `bfa7e8fc`. From #951 it uses: `TaskView` and `taskView` of `core`, `wishem.task`, `wishem.stopTask()`, and `wishem.taskOf()` of `renderer-react`, `TaskStatus` and its group `tasks` in the style guide (its Task 5), the task storage (`.wishem/tasks.json`), the e2e mode `--tasks` on port 4208 with `--tasks-root`, `tests/tasks-support.ts`, and the fixture `tests/fixtures/tasks-status/`. From #1272 it uses `context.secrets`, `SECRET_MISSING`, and the secret guard.
+**Base.** The change applies after #951 (`951-task-status`) and #1272 (`1272-task-secrets`) merge. Base of the plan: `origin/main` `bfa7e8fc`. From #951 it uses: `TaskView` and `taskView` of `core`, `wishem.task`, `wishem.stopTask()`, and `wishem.taskOf()` of `renderer-react`, `TaskStatus` and its group `tasks` in the style guide (its Task 5), the task storage (`.wishem/tasks.json`), the e2e mode `--tasks` with `--tasks-root`, `tests/tasks-support.ts`, and the fixture `tests/fixtures/tasks-status/`. From #1272 it uses `context.secrets`, `SECRET_MISSING`, and the secret guard.
 
 ## Goals / Non-Goals
 
@@ -55,7 +55,7 @@ Each view imports `TaskStatus` and `Thumbnail` from `@thrashplay/wishem-ui`. One
 - The mode copies `tests/fixtures/<name>/workbench/` to the tasks root as #951 does. When `tests/fixtures/<name>/product/` does not exist, it copies `product/` of `tasks-status`.
 - The mode copies the fixture only when `<root>/workbench/model/state.json` does not exist. The copy overwrites no file. The mode never overwrites the model, scripts, or views of an existing root, and never removes or overwrites `<root>/store/`.
 - In the mode `--tasks`, the secret store is `<tasks root>/store/secrets.json` (the folder `store/` is made by the mode), and not `.e2e-tasks-secrets-<id>/`. With `--tasks-root`, the folder stays after the stop, so a restart keeps the key. With no `--tasks-root`, the root is the new folder of #951, which the server removes.
-- The port stays 4208. No new route. The header comment and the usage line name the option.
+- The mode has no fixed port: a spec uses the port of `e2eUrl('tasks')`. No new route. The header comment and the usage line name the option.
 
 ### D4. The link client of the rewind
 
@@ -79,7 +79,7 @@ A rejection prints `link-rewind: the rewind was refused: <reason> <problems JSON
 - Step 6: runs `link-rewind.ts` as a child process with `--url` and `--component <G>`, reads its lines, and checks the restored values against the current values (`round`, `outOfDate`), the part `tasks` after the replay, and `requests().length` of the service before and after.
 - Step 9: `store/set-field` of `next` of `Trim`, then `generate`; checks both entries (`cycle` `[G, T, G]`), and waits for the warning line after `generate`, with no check of its order.
 
-Limits: 2 starts of 30 s (expected 8 s), the service start 5 s (under 1 s), 9 task waits of 10 s (2 s), 14 inputs of 3 s (under 1 s), the held request 10 s (1 s), 1 stop 15 s (3 s), the client run 30 s (5 s), the warning line 10 s (1 s), the file wait 10 s (1 s). The sum is 60 + 5 + 90 + 42 + 10 + 15 + 30 + 10 + 10 = 272 s; the test timeout is 300 s. The test kills each process group that it started, also on a failure, and closes the service.
+Limits: 2 starts of 30 s (expected 8 s), the service start 5 s (under 1 s), 9 task waits of 10 s (2 s), 15 inputs of 3 s (under 1 s), the write of the key 3 s (under 1 s), the held request 10 s (1 s), 1 stop 15 s (3 s), the client run 30 s (5 s), the warning line 10 s (1 s), the file wait 10 s (1 s). The sum is 60 + 5 + 90 + 45 + 3 + 10 + 15 + 30 + 10 + 10 = 278 s; the test timeout is 300 s. The test kills each process group that it started, also on a failure, and closes the service.
 
 A test of a rewind uses restored values that differ from the current values (`round` 1 and 2, `outOfDate` `true` and `false`).
 
