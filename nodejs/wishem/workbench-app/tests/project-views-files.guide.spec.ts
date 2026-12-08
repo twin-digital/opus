@@ -6,19 +6,24 @@ import { surviveReload } from './survive-reload.js'
 import { writeOnce } from './write-script.js'
 import { e2eLink } from './e2e-urls.js'
 
-// Steps 6, 7, and 9 of "The test guide" of the change 1275 (project views), with the server `--project-views`.
+// The server is `--project-views`. The steps are those of "The test guide" of the change 1275 (project views).
+// The first test runs steps 6, 7, and 9. The second test runs the throw of step 4 and the repair of step 5, with a load
+// of the page between them.
 // A mark on `window` proves a load: a load of the page clears it.
-// Limits: the load of the page LOAD_MS (15 s, expected 3 s); each wait for a text or an error state TEXT_MS (10 s,
-// expected 2 s); a check of a state that the last wait already shows NOW_MS (2 s); each wait for a new page load
-// RELOAD_MS (15 s, expected 3 s); the connect of the link client CONNECT_MS (10 s, expected 1 s); the rewind REWIND_MS
-// (10 s, expected 1 s).
-// The sum of the waits is 15 + 10 (heading) + 4 x 15 + 2 x 2 (step 6) + 5 x 15 + 3 x 2 (step 7) + 10 + 10 + 10 + 10 +
-// 15 (step 9) = 220 s. The timeout of the test is 300 s.
+// Limits: each load of the page LOAD_MS (15 s, expected 3 s); each wait for a text or an error state TEXT_MS (10 s,
+// expected 2 s); a check of a state that the last wait already shows NOW_MS (2 s); each wait for a new page load or for
+// its result RELOAD_MS (15 s, expected 3 s); the connect, the mark, and the rewind of the link client 10 s each
+// (expected 1 s).
+// First test: 15 + 2 x 10 (start) + 4 x 15 + 2 x 2 (step 6) + 6 x 15 + 2 x 2 (step 7) + 5 x 10 (step 9) = 243 s. The
+// timeout is TEST_MS (300 s).
+// Second test: 2 x 15 (loads) + 4 x 10 (texts and error states) + 2 (check) = 72 s. The timeout is REPAIR_TEST_MS
+// (120 s).
 const LOAD_MS = 15_000
 const TEXT_MS = 10_000
 const NOW_MS = 2_000
 const RELOAD_MS = 15_000
 const TEST_MS = 300_000
+const REPAIR_TEST_MS = 120_000
 const LINK_URL = e2eLink('project-views')
 test.use({ actionTimeout: TEXT_MS, navigationTimeout: LOAD_MS })
 const expect = baseExpect.configure({ timeout: TEXT_MS })
@@ -128,6 +133,7 @@ test('steps 6, 7, and 9: the page loads again for a file that it cannot follow, 
 })
 
 test('a view of the project that throws on the first load draws again after its repair', async ({ page }) => {
+  test.setTimeout(REPAIR_TEST_MS)
   const group = page.getByRole('group', { name: 'The view Note.tsx cannot be drawn.' })
   const note = page.getByText('Note: First note')
   await page.goto('/')
