@@ -859,7 +859,7 @@ The status of the run bar SHALL use `success-text` for `Running`, `warning-text`
 
 ### Requirement: The stage frame
 
-The stage frame SHALL be a region with the name `Stage` on `ground`, with a 1-pixel border in `line` and the radius of 4 pixels. It SHALL hold the picture that it gets, or the zero state with the label `Stage` and the text that it gets. Its picture SHALL NOT get a color, a font, or a size from the frame.
+The stage frame SHALL be a region with the name `Stage` on `ground`, with a 1-pixel border in `line` and the radius of 4 pixels. It SHALL hold the picture that it gets, or the zero state with the label `Stage` and the text that it gets. Its picture SHALL NOT get a color, a font, or a size from the frame. A scale of the picture by the stage frame is not a size from the frame: the picture keeps its layout size.
 
 #### Scenario: No picture
 
