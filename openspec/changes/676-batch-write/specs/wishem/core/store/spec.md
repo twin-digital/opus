@@ -36,7 +36,7 @@ The input `write-fields` SHALL hold a list `writes`. Each item SHALL be a `set-f
 
 ### Requirement: A refused write refuses the whole list
 
-When the store refuses a write of the list, it SHALL refuse the whole input with the problems of the first refused write, and the part SHALL be the same object as before. A problem path that starts with `payload` SHALL start with `payload`, `writes`, and the index of the write. Each other problem path SHALL stay the same.
+When the store refuses a write of the list, it SHALL refuse the whole input with the problems of the first refused write, and the part SHALL be the same object as before. A problem path that starts with `payload` SHALL start with `payload`, `writes`, the index of the write, and `payload`. Each other problem path SHALL stay the same.
 
 #### Scenario: A refused write in the list
 
@@ -46,7 +46,7 @@ When the store refuses a write of the list, it SHALL refuse the whole input with
 #### Scenario: A component that does not exist
 
 - **WHEN** the second write of the list names a component that no component of the model has
-- **THEN** the store refuses the input with a problem at the path `payload`, `writes`, 1, `component`
+- **THEN** the store refuses the input with a problem at the path `payload`, `writes`, 1, `payload`, `component`
 
 #### Scenario: A payload with no list
 

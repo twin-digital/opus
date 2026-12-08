@@ -45,7 +45,7 @@ The check of the byte index (`checkBytes`) runs after each input as now. The ear
 - The store applies the writes in order, each with `checkWrite` (D1), to one working model. A later write reads the earlier writes.
 - The result is equal to the result of the writes as single inputs in the same order. An owner or a component that no write changes is the same object as before. The store copies each changed owner one time and freezes the result one time.
 - When no write changes a value, the part is the same object.
-- When a write is refused, the store refuses the whole input, and the part does not change. The problems are the problems of the first refused write. A path that starts with `payload` becomes `payload`, `writes`, the index of the write, and the rest of the path. A path of the model (`entities`, ...) stays the same.
+- When a write is refused, the store refuses the whole input, and the part does not change. The problems are the problems of the first refused write. A path that starts with `payload` becomes `payload`, `writes`, the index of the write, `payload`, and the rest of the path. An item with no `payload` object gives a problem at `payload`, `writes`, the index, `payload`. A path of the model (`entities`, ...) stays the same.
 - A payload with no `writes` list, or an item with a type that is not `set-field` or `clear-field`, is refused with a problem at `payload`, `writes` or at `payload`, `writes`, the index, `type`. An empty list keeps the part.
 - With a byte index: when each write is a scalar write of D1, `checkBytes` runs one time after the last write, with the part before the input as `before`. Else it runs after each write, with the model before that write, as for single inputs. Reason: a scalar write changes no hash, and the byte index does not change during one input, so one check gives the same result. The problems of the one check have the paths of the model, as for a single input.
 
@@ -99,7 +99,7 @@ await port.submit(storeInputs().writeFields({ writes: [set(x, 56), set(y, 'far')
 // x stays 12.
 ```
 
-A write at the index 1 that names a component that does not exist gives a problem at `['payload', 'writes', 1, 'component']`.
+A write at the index 1 that names a component that does not exist gives a problem at `['payload', 'writes', 1, 'payload', 'component']`.
 
 ## Failure Modes
 
