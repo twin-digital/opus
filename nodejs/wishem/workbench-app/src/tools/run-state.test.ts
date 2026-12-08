@@ -16,9 +16,9 @@ const time = (ticks: number, running = true) => ({ now: ticks * 50, ticks, runni
 const enabled = (...controls: RunControl[]) => new Set(controls)
 
 describe('runState', () => {
-  it('has the status Not running and only Run with no entry', () => {
+  it('has the status Stopped and only Run with no entry', () => {
     const state = runState({ canSend: true })
-    expect(state.status).toBe('Not running')
+    expect(state.status).toBe('Stopped')
     expect(state.enabled).toEqual(enabled('run'))
     expect(state.readout).toBeUndefined()
   })

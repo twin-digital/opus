@@ -13,6 +13,10 @@ export { GUIDE_FOLDER, GuideTopicError, listGuideTopics, readGuideTopic } from '
 export type { GuideTopic } from './guide.js'
 export type {
   ByteWriter,
+  GameReader,
+  ReadGameFault,
+  ReadGameResult,
+  ReadGameWaiting,
   PutBytesOptions,
   PackageView,
   PlayTestConstruct,

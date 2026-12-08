@@ -127,7 +127,7 @@ export const RunTool = ({ port, input, productViews, stage }: RunToolProps): Rea
     if (stage.state === 'off') {
       return entry?.status === 'pending' || entry?.status === 'running' ?
           <StageFrame message='Connecting to the product.' />
-        : <StageFrame message='Not running. Press Run to start the product.' />
+        : <StageFrame message='Stopped. Press Run to start the product.' />
     }
     if (stage.state === 'connecting') {
       return <StageFrame message='Connecting to the product.' />

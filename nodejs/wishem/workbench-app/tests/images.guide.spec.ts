@@ -311,7 +311,7 @@ test('steps 5 and 6: a step back keeps the new image, and a stop with a run show
 
     // Step 6: a stop shows the zero state, and a run shows the image of the file.
     await control(page, 'Stop').click({ timeout: WAIT_MS })
-    await expect(page.locator(STAGE)).toContainText('Not running. Press Run to start the product.', {
+    await expect(page.locator(STAGE)).toContainText('Stopped. Press Run to start the product.', {
       timeout: WAIT_MS,
     })
     expect(await picture(page)).toBeNull()
@@ -371,7 +371,7 @@ test('step 8: a failed load draws nothing, and a new URL or a new link draws aga
 
     // A stop and a run make a new link, and the image draws.
     await control(page, 'Stop').click({ timeout: WAIT_MS })
-    await expect(page.locator(STAGE)).toContainText('Not running. Press Run to start the product.', {
+    await expect(page.locator(STAGE)).toContainText('Stopped. Press Run to start the product.', {
       timeout: WAIT_MS,
     })
     await control(page, 'Run').click({ timeout: WAIT_MS })

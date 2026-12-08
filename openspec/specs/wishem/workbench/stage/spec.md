@@ -41,7 +41,7 @@ A change of the part `product` of the workbench SHALL show on the stage after th
 
 ### Requirement: The stage shows a state when it has no picture
 
-The stage SHALL show a zero state with the label `Stage` when it has no picture: `Not running. Press Run to start the product.` when `play` does not run, `Connecting to the product.` before the first `welcome` of its link, and `The product has no React views.` when the page has no React views of the product. When the link of the stage is down, the stage SHALL keep the last picture and SHALL show `The product is not reachable. The page tries again.`
+The stage SHALL show a zero state with the label `Stage` when it has no picture: `Stopped. Press Run to start the product.` when `play` does not run, `Connecting to the product.` before the first `welcome` of its link, and `The product has no React views.` when the page has no React views of the product. When the link of the stage is down, the stage SHALL keep the last picture and SHALL show `The product is not reachable. The page tries again.`
 
 #### Scenario: No product views
 
@@ -51,7 +51,7 @@ The stage SHALL show a zero state with the label `Stage` when it has no picture:
 #### Scenario: Before a run
 
 - **WHEN** `play` is not in the list
-- **THEN** the stage shows `Not running. Press Run to start the product.`
+- **THEN** the stage shows `Stopped. Press Run to start the product.`
 
 ### Requirement: The React views of the product follow their files
 
@@ -184,6 +184,32 @@ The stage SHALL scale the picture down by the factor `max(0.5, min(1, free width
 
 - **WHEN** a view on the stage has the focus and handles the key `ArrowDown`, and the stage is scrolled
 - **THEN** the view gets the key and the scroll position of the stage does not change
+
+### Requirement: The stage is a closed area
+
+The picture SHALL be the containing block of each element of a view with `position: absolute` or `position: fixed`. The top left corner of the picture SHALL be the origin of these elements. All views SHALL share this coordinate space. The picture SHALL be at least 178 px high. The stage frame SHALL clip the content of the views. No `z-index` of a view SHALL put an element above an element of the workbench outside the picture, or above the note of the stage. An element that reaches past the right edge or the bottom edge of the picture SHALL count for the size of the picture in "The stage keeps the full game reachable". The stage SHALL NOT scroll to the part of an element that is left of or above the origin.
+
+These limits apply. The closed area does not include an element that a view puts outside its own tree (for example with `createPortal` to `document.body`). It does not include an element of the top layer of the browser: a modal `dialog`, a `popover`, or a full screen element. It does not include the global CSS of a view. The units `vw` and `vh` give the size of the window. A change of size that only a CSS animation makes does not change the factor.
+
+#### Scenario: Two positioned views
+
+- **WHEN** two views on the stage each draw an element with `position: absolute`, at 200, 120 and at 360, 150
+- **THEN** each element is in the stage at its position from the top left corner of the picture, and the entity list is not covered
+
+#### Scenario: A fixed element
+
+- **WHEN** a view draws an element with `position: fixed; top: 0; left: 0`
+- **THEN** the element is at the top left corner of the picture, in the stage
+
+#### Scenario: A high z-index
+
+- **WHEN** a view draws a fixed element with `z-index: 9999` that is larger than the window
+- **THEN** the app bar, the run controls, and the undo check of the wish dock stay on top
+
+#### Scenario: A far element
+
+- **WHEN** a view draws an element at 3000, 3000
+- **THEN** the page does not scroll, and the stage scrolls to the element
 
 ### Requirement: The page reaches the bytes through the workbench process
 

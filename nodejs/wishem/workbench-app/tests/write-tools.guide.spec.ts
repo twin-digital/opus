@@ -81,7 +81,7 @@ test('steps 1 and 4: the page shows Total after the writes, and the first text a
 
     // Step 4: a rewind to `P`. The page shows the first text with no edit of a person.
     expect(await within('the rewind', port.submit(hubInputs.rewind(P)), WAIT_MS)).toMatchObject({ ok: true })
-    await expect(status(page)).toHaveText('Not running', { timeout: WAIT_MS })
+    await expect(status(page)).toHaveText('Stopped', { timeout: WAIT_MS })
     await runAndPause(page)
     await expect(stage).toContainText(/Count \d/, { timeout: WAIT_MS })
     await expect(stage).not.toContainText('Total', { timeout: WAIT_MS })
