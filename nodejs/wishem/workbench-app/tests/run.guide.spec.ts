@@ -7,6 +7,7 @@ import { constructInputs, type ConstructEntry, type ConstructList } from '@thras
 import { hubInputs, openLink, webSocketChannel, type Port, type RecordedInput } from '@thrashplay/wishem-hub'
 import { COLOR_FIELD, COLOR_TYPE, COUNT_FIELD, COUNTER_TYPE } from '@thrashplay/wishem-sample-product'
 import { e2eLink, e2eUrl } from './e2e-urls.js'
+import { writeOnce } from './write-script.js'
 
 const productFolder = join(import.meta.dirname, '..', '.e2e-run-product')
 const statePath = join(productFolder, 'state.json')
@@ -443,7 +444,7 @@ test('a view of the product that throws shows the error box until the file is re
   expect(broken).not.toBe(original)
   const failure = stage.getByRole('group', { name: 'The view Count.tsx cannot be drawn.' })
   try {
-    await writeFile(countViewPath, broken)
+    await writeOnce(countViewPath, broken)
     await expect(failure).toBeVisible()
     await expect(picture).toBeVisible()
 
@@ -455,20 +456,20 @@ test('a view of the product that throws shows the error box until the file is re
     await expect.poll(tick).toBe(1)
     await expect(failure).toBeVisible()
 
-    await writeFile(countViewPath, original)
+    await writeOnce(countViewPath, original)
     await expect(stage).toContainText('Count 1')
     await expect(failure).toHaveCount(0)
     expect(await isMarked(page)).toBe(true)
 
     // The watcher drops a change that follows another change of the file within 50 ms.
     await expect(async () => {
-      await writeFile(countViewPath, broken)
+      await writeOnce(countViewPath, broken)
       await expect(failure).toBeVisible({ timeout: 1000 })
     }).toPass({ timeout: 10_000 })
     await control('Stop').click()
     await expect(status).toHaveText('Stopped')
   } finally {
-    await writeFile(countViewPath, original)
+    await writeOnce(countViewPath, original)
   }
 })
 
@@ -484,19 +485,19 @@ test('a component module of a product view that throws draws again after its rep
     `const Badge = ({ count }: { count: number }) => <p>${text}</p>\nexport default Badge\n`
   const failure = stage.getByRole('group', { name: 'The view Count.tsx cannot be drawn.' })
   try {
-    await writeFile(badgeViewPath, badge('Badge {(undefined as any).value}'))
-    await writeFile(countViewPath, importing)
+    await writeOnce(badgeViewPath, badge('Badge {(undefined as any).value}'))
+    await writeOnce(countViewPath, importing)
     await expect(failure).toBeVisible()
     await page.reload()
     await expect(failure).toBeVisible()
     await markPage(page)
 
-    await writeFile(badgeViewPath, badge('Badge {count}'))
+    await writeOnce(badgeViewPath, badge('Badge {count}'))
     await expect(stage).toContainText('Badge 0')
     await expect(failure).toHaveCount(0)
     expect(await isMarked(page)).toBe(true)
   } finally {
-    await writeFile(countViewPath, original)
+    await writeOnce(countViewPath, original)
     await rm(badgeViewPath, { force: true })
   }
 })
