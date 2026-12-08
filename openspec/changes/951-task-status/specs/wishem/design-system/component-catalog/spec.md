@@ -23,7 +23,7 @@ The general components of the catalog SHALL be in the package `@thrashplay/wishe
 
 ### Requirement: The task status
 
-The package `@thrashplay/wishem-ui` SHALL have `TaskStatus`, which shows one `TaskView`. It SHALL show a badge for the status (Idle `neutral`, Working `info` with the spinner, Failed `danger`, Interrupted `warning`), the badge `Out of date` (`warning`) when `outOfDate` is `true`, the event, the progress while it works, the error, and `Stop` while it works and `onStop` exists. It SHALL use only the tokens and the components of the catalog, and add no token.
+The package `@thrashplay/wishem-ui` SHALL have `TaskStatus`, which shows one `TaskView`. It SHALL show a badge for the status (Idle `neutral`, Working `info` with the spinner, Failed `danger`, Interrupted `warning`), the badge `Out of date` (`warning`) when `outOfDate` is `true`, the event when the status is not `idle`, the progress while it works, the error, and `Stop` while it works and `onStop` exists. It SHALL use only the tokens and the components of the catalog, and add no token.
 
 #### Scenario: A working task
 
@@ -39,6 +39,11 @@ The package `@thrashplay/wishem-ui` SHALL have `TaskStatus`, which shows one `Ta
 
 - **WHEN** the person presses `Stop`, and `onStop` gives a rejection
 - **THEN** `Stop` shows the loading state until the outcome, and then the text `The task is not stopped.` with the text of the outcome, in the element with `role="status"`
+
+#### Scenario: The refusal text goes
+
+- **WHEN** the refusal text shows, and the status of the task changes or the person presses `Stop` again
+- **THEN** the refusal text goes
 
 #### Scenario: Reduced motion
 

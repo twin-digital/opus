@@ -77,3 +77,8 @@ Sublead apply1. Branch 951-task-status. Plan head 6ef93b01; merge of origin/main
 - T5: implemented (bd076d4b, c8a0bd90, 043de526, 7628e826, edc2698b). Report .superpowers/5-implementer.txt. Two plan faults in the test guide (P1: the service URL has no path; P2: step 10 cannot be done as written). Review next.
 - T5: review (0 C, 3 I, 8 M), fix e3354997, re-review (0). T5 done. Tasks 1 to 5 are done.
 - Open for the lead: P1 and P2 (test guide steps 4 and 10), T5-M2 to T5-M5, T5-M8; choices that the spec does not state: a new status or press removes the refusal text (C2), `display: contents` on the live region (C5).
+
+## Gate
+
+- Rulings R1 to R5, R7, and R8 of the review of Task 5 are applied (text only).
+- Ruling: R6 (T5-M8): deferred to #1475 (the package view clips the sixth card of layer 3).
