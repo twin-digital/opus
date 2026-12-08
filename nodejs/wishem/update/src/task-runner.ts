@@ -19,7 +19,9 @@ const REWIND = 'hub/rewind'
 const BYTES_ADD = 'bytes/add'
 const PROGRESS_LIMIT = 200
 
-/** Runs the code of a task. It resolves the outcome, and never needs to reject. */
+/**
+ * Runs the code of a task. It resolves the outcome, and never needs to reject.
+ */
 export type TaskExecutor = (
   request: TaskRequest,
   signal: TaskSignal,
@@ -33,13 +35,19 @@ export interface TaskRunnerOptions {
    * Each run gets one of the last two lines. It shows the outcome that the hub applied for the result of the run.
    */
   onLine?: (line: string) => void
-  /** The period of the progress throttle in milliseconds. Default 1000. */
+  /**
+   * The period of the progress throttle in milliseconds. Default 1000.
+   */
   progressMs?: number
-  /** Starts a timer and gives the function that cancels it. Default: `setTimeout`. */
+  /**
+   * Starts a timer and gives the function that cancels it. Default: `setTimeout`.
+   */
   setTimer?: (ms: number, run: () => void) => () => void
 }
 
-/** The payload of `bytes/add`. */
+/**
+ * The payload of `bytes/add`.
+ */
 export interface BytesAddPayload {
   hash: string
   mediaType: string
@@ -49,13 +57,19 @@ export interface BytesAddPayload {
 }
 
 export interface TaskRunner {
-  /** Submits `bytes/add` from the port `task-runner`. It resolves after the hub applies it, and rejects when the hub refuses it. */
+  /**
+   * Submits `bytes/add` from the port `task-runner`. It resolves after the hub applies it, and rejects when the hub refuses it.
+   */
   addBytes(payload: BytesAddPayload): Promise<void>
-  /** Aborts each running task, and closes the ports. */
+  /**
+   * Aborts each running task, and closes the ports.
+   */
   close(): void
 }
 
-/** One running task. */
+/**
+ * One running task.
+ */
 interface Run {
   readonly component: Id
   readonly seq: number
@@ -63,11 +77,17 @@ interface Run {
   live: boolean
   cancelLimit: () => void
   cancelCooldown: () => void
-  /** True from a sent progress message until the cooldown timer ends. */
+  /**
+   * True from a sent progress message until the cooldown timer ends.
+   */
   cooling: boolean
-  /** The waiting message. */
+  /**
+   * The waiting message.
+   */
   pending: string | undefined
-  /** The last sent message. */
+  /**
+   * The last sent message.
+   */
   sent: string | null
 }
 
@@ -101,7 +121,9 @@ export const attachTaskRunner = (hub: Pick<Hub, 'attach'>, options: TaskRunnerOp
   const setTimer = options.setTimer ?? defaultTimer
   const runs = new Map<Id, Run>()
   const interrupting = new Set<string>()
-  /** The label of each run that waits for the applied outcome of its result. */
+  /**
+   * The label of each run that waits for the applied outcome of its result.
+   */
   const reports = new Map<string, string>()
   let closed = false
 
@@ -152,7 +174,9 @@ export const attachTaskRunner = (hub: Pick<Hub, 'attach'>, options: TaskRunnerOp
       }, none)
   }
 
-  /** Prints the one line of a run from the outcome that the hub applied. */
+  /**
+   * Prints the one line of a run from the outcome that the hub applied.
+   */
   const report = (state: Record<string, unknown>, payload: unknown) => {
     const { component, seq } = (payload ?? {}) as { component?: Id; seq?: number }
     if (component === undefined || seq === undefined) {
@@ -235,7 +259,9 @@ export const attachTaskRunner = (hub: Pick<Hub, 'attach'>, options: TaskRunnerOp
     )
   }
 
-  /** Aborts each run whose entry is not `working` with its `seq`. */
+  /**
+   * Aborts each run whose entry is not `working` with its `seq`.
+   */
   const abortStale = (state: TasksPart) => {
     for (const run of [...runs.values()]) {
       const entry = state[run.component] as TaskEntry | undefined

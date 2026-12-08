@@ -50,33 +50,53 @@ export { ReferenceWriteError, TaskCycleError } from './through.js'
 
 export interface UpdateOptions {
   store: ModelSubsystem<Model>
-  /** Default: none. Makes a library with one version and the digest `""`. Not with `library`. */
+  /**
+   * Default: none. Makes a library with one version and the digest `""`. Not with `library`.
+   */
   scripts?: readonly LoadedScript[]
-  /** The sets of scripts of the process. The first part has its version 1. */
+  /**
+   * The sets of scripts of the process. The first part has its version 1.
+   */
   library?: ScriptLibrary
-  /** The ID of a byte index that is earlier in the order of the hub. Default: none. Gives `context.bytes` its entries. */
+  /**
+   * The ID of a byte index that is earlier in the order of the hub. Default: none. Gives `context.bytes` its entries.
+   */
   byteIndex?: string
-  /** Runs the code of a script (handler, reads of its result, text of its error). Default: `(script, body) => body()`. */
+  /**
+   * Runs the code of a script (handler, reads of its result, text of its error). Default: `(script, body) => body()`.
+   */
   inScript?: <T>(script: LoadedScript, body: () => T) => T
-  /** The other stores whose models a `component` field of the store can name, in the order of the scope. Default: none. */
+  /**
+   * The other stores whose models a `component` field of the store can name, in the order of the scope. Default: none.
+   */
   targets?: readonly ModelSubsystem<Model>[]
-  /** What an error of a write through a reference does: a fault (default), or a refusal of the input. */
+  /**
+   * What an error of a write through a reference does: a fault (default), or a refusal of the input.
+   */
   invalidReference?: 'fault' | 'refuse'
 }
 
-/** The payload of `update/reload`. */
+/**
+ * The payload of `update/reload`.
+ */
 export interface ReloadPayload {
   readonly version: number
-  /** The digest of the set of that version in the process that sent the input. */
+  /**
+   * The digest of the set of that version in the process that sent the input.
+   */
   readonly digest: string
 }
 
-/** The payload of `update/reload-failed`. */
+/**
+ * The payload of `update/reload-failed`.
+ */
 export interface ReloadFailedPayload {
   readonly message: string
 }
 
-/** The scripts of one version, by the type of their component. */
+/**
+ * The scripts of one version, by the type of their component.
+ */
 interface View {
   readonly version: number
   readonly digest: string
@@ -84,7 +104,9 @@ interface View {
   readonly propMapOf: (componentType: Id) => PropMap | undefined
 }
 
-/** The facts of one tick. */
+/**
+ * The facts of one tick.
+ */
 interface Tick {
   readonly ms: number
   readonly ticks: number
@@ -115,7 +137,9 @@ const nativePrototypeOf = Reflect.getPrototypeOf
 // eslint-disable-next-line @typescript-eslint/unbound-method
 const nativeToString = Object.prototype.toString
 
-/** True when the built-in `toString` names the value an object (a class instance too). It can throw. */
+/**
+ * True when the built-in `toString` names the value an object (a class instance too). It can throw.
+ */
 const isObjectResult = (value: unknown): value is Record<string, unknown> =>
   nativeApply(nativeToString, value, []) === '[object Object]'
 
@@ -194,7 +218,9 @@ const readTick = (input: RecordedInput, context: ApplyContext): Tick => {
 const sameList = (a: readonly string[], b: readonly string[]) =>
   a.length === b.length && a.every((value, index) => value === b[index])
 
-/** The error as a `ReferenceWriteError`, or `undefined` for another value, also one that throws at `instanceof`. */
+/**
+ * The error as a `ReferenceWriteError`, or `undefined` for another value, also one that throws at `instanceof`.
+ */
 const referenceWriteOf = (error: unknown): ReferenceWriteError | undefined => {
   try {
     return error instanceof ReferenceWriteError ? error : undefined
@@ -242,7 +268,9 @@ export const createUpdateSubsystem = (options: UpdateOptions): ModelSubsystem<Up
 
   const tasksOf = (context: ApplyContext): TasksPart => (context.read()[TASKS_ID] ?? {}) as TasksPart
 
-  /** Runs the handlers of the events of one input. Gives the model, the writes, and the marks, or the first fault. */
+  /**
+   * Runs the handlers of the events of one input. Gives the model, the writes, and the marks, or the first fault.
+   */
   const runHandlers = (
     events: readonly ComponentEvent[],
     start: Model,
@@ -372,7 +400,9 @@ export const createUpdateSubsystem = (options: UpdateOptions): ModelSubsystem<Up
 
   const holdMessage = (fault: ScriptFault) => `A fault of the script ${fault.script} holds the construct.`
 
-  /** The input of the store while a fault is held: no handler, and `missed` keeps the change. */
+  /**
+   * The input of the store while a fault is held: no handler, and `missed` keeps the change.
+   */
   const hold = (
     part: UpdatePart,
     fault: ScriptFault,
@@ -412,7 +442,9 @@ export const createUpdateSubsystem = (options: UpdateOptions): ModelSubsystem<Up
     return { ...part, started, missed: next, writes: [] }
   }
 
-  /** `time/set-running` with `running: true` while a fault is held: sends the held events. */
+  /**
+   * `time/set-running` with `running: true` while a fault is held: sends the held events.
+   */
   const clear = (part: UpdatePart, input: RecordedInput, context: ApplyContext, view: View): UpdatePart => {
     const model = context.read()[store.id] as Model
     const missed = part.missed ?? { live: [], changed: {}, reloaded: [], corrected: [] }
@@ -442,7 +474,9 @@ export const createUpdateSubsystem = (options: UpdateOptions): ModelSubsystem<Up
     return { ...part, started, fault: null, missed: null, writes: handled.writes, marks: handled.marks }
   }
 
-  /** `update/send`: runs the handler of a custom name for one component, or marks it as a task. */
+  /**
+   * `update/send`: runs the handler of a custom name for one component, or marks it as a task.
+   */
   const send = (part: UpdatePart, input: RecordedInput, context: ApplyContext, view: View): UpdatePart => {
     const model = context.read()[store.id] as Model
     const event = sendEvent(input.payload, model, part.begun, view.scripts, tasksOf(context))
@@ -462,7 +496,9 @@ export const createUpdateSubsystem = (options: UpdateOptions): ModelSubsystem<Up
     return { ...part, writes: handled.writes, marks: handled.marks }
   }
 
-  /** `tasks/result`: applies the result of a task as the writes of one input. Gives the outcome in `taskResult`. */
+  /**
+   * `tasks/result`: applies the result of a task as the writes of one input. Gives the outcome in `taskResult`.
+   */
   const taskResult = (part: UpdatePart, input: RecordedInput, context: ApplyContext, view: View): UpdatePart => {
     const payload = input.payload
     if (!isRecord(payload) || typeof payload.component !== 'string') {
@@ -583,7 +619,9 @@ export const createUpdateSubsystem = (options: UpdateOptions): ModelSubsystem<Up
     return done(null, handled.writes, handled.marks)
   }
 
-  /** Checks the payload of `update/reload`. Gives the new set and the names of the changed scripts. */
+  /**
+   * Checks the payload of `update/reload`. Gives the new set and the names of the changed scripts.
+   */
   const resolveReload = (part: UpdatePart, current: ScriptSet, input: RecordedInput) => {
     const payload = input.payload
     if (!isRecord(payload) || typeof payload.version !== 'number' || typeof payload.digest !== 'string') {
@@ -600,7 +638,9 @@ export const createUpdateSubsystem = (options: UpdateOptions): ModelSubsystem<Up
     return { version: payload.version, next, names }
   }
 
-  /** The held names of the changed props, by the prop map of the new code (through the fields). */
+  /**
+   * The held names of the changed props, by the prop map of the new code (through the fields).
+   */
   const renamed = (
     changed: MissedEvents['changed'],
     current: ScriptSet,
@@ -633,7 +673,9 @@ export const createUpdateSubsystem = (options: UpdateOptions): ModelSubsystem<Up
     return isEqual(result, changed) ? changed : result
   }
 
-  /** `update/reload` while a fault is held: the code changes, no handler runs, and `missed.reloaded` and `missed.corrected` keep the names. */
+  /**
+   * `update/reload` while a fault is held: the code changes, no handler runs, and `missed.reloaded` and `missed.corrected` keep the names.
+   */
   const holdReload = (
     part: UpdatePart,
     current: ScriptSet,
@@ -658,7 +700,9 @@ export const createUpdateSubsystem = (options: UpdateOptions): ModelSubsystem<Up
     }
   }
 
-  /** `update/reload`: the handlers of `reload` of the new version run for the components of the changed scripts. */
+  /**
+   * `update/reload`: the handlers of `reload` of the new version run for the components of the changed scripts.
+   */
   const reload = (part: UpdatePart, current: ScriptSet, input: RecordedInput, context: ApplyContext): UpdatePart => {
     const { version, next, names } = resolveReload(part, current, input)
     const types = new Set(
@@ -688,7 +732,9 @@ export const createUpdateSubsystem = (options: UpdateOptions): ModelSubsystem<Up
     return { ...base, writes: handled.writes, marks: handled.marks }
   }
 
-  /** `update/reload-failed`: no handler runs, and the code stays. */
+  /**
+   * `update/reload-failed`: no handler runs, and the code stays.
+   */
   const reloadFailed = (part: UpdatePart, input: RecordedInput): UpdatePart => {
     const payload = input.payload
     if (!isRecord(payload) || typeof payload.message !== 'string') {

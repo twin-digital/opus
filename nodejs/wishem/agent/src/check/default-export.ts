@@ -2,7 +2,9 @@ import { SCRIPT_EVENTS, isCustomEventName } from '@thrashplay/wishem-scripts'
 import ts from 'typescript'
 import type { CodeProblem } from './problems.js'
 
-/** The text of the probe of a script: it checks the default export against the handlers of the script. */
+/**
+ * The text of the probe of a script: it checks the default export against the handlers of the script.
+ */
 export const scriptProbe = (name: string): string => {
   const known = SCRIPT_EVENTS.map((event) => `'${event}'`).join(' | ')
   return [
@@ -22,7 +24,9 @@ export interface DefaultExportInput {
   name: string
   codePath: string
   probePath: string
-  /** The names of the prop map. */
+  /**
+   * The names of the prop map.
+   */
   propNames: ReadonlySet<string>
 }
 
@@ -35,7 +39,9 @@ const constituents = (type: ts.Type): ts.Type[] => (type.isUnion() ? type.types 
 
 const isAny = (type: ts.Type): boolean => (type.flags & (ts.TypeFlags.Any | ts.TypeFlags.Unknown)) !== 0
 
-/** Checks the default export of the code of a script with the checker, and then with the probe. */
+/**
+ * Checks the default export of the code of a script with the checker, and then with the probe.
+ */
 export const checkScriptDefaultExport = (input: DefaultExportInput): CodeProblem[] => {
   const { program, name, codePath, probePath, propNames } = input
   const checker = program.getTypeChecker()

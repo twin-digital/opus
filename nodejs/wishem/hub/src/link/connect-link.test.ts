@@ -29,13 +29,17 @@ type Mode = 'open' | 'fail' | 'manual'
 
 type Handler = (event: { data?: unknown }) => void
 
-/** A socket that joins the client to `serveLink` of a hub. */
+/**
+ * A socket that joins the client to `serveLink` of a hub.
+ */
 class FakeSocket implements WebSocketLike {
   readyState = 0
   closeCalls = 0
   readonly sent: string[] = []
   held = false
-  /** A socket that ends only when the hub side ends it. */
+  /**
+   * A socket that ends only when the hub side ends it.
+   */
   lazy = false
   private readonly handlers: Record<string, Handler[]> = {}
   private readonly heldMessages: string[] = []
@@ -104,7 +108,9 @@ class FakeSocket implements WebSocketLike {
     this.emit('close')
   }
 
-  /** The hub side ends the link. */
+  /**
+   * The hub side ends the link.
+   */
   drop = () => {
     this.server?.close()
   }

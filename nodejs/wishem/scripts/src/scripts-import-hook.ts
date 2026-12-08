@@ -5,7 +5,9 @@ const SPECIFIER = '@thrashplay/wishem-scripts'
 
 let registered = false
 
-/** The root entry that sits next to this file: `index.ts` in the sources and `index.js` in the build. */
+/**
+ * The root entry that sits next to this file: `index.ts` in the sources and `index.js` in the build.
+ */
 const rootEntryUrl = (): string =>
   new URL(`./index${import.meta.url.endsWith('.ts') ? '.ts' : '.js'}`, import.meta.url).href
 

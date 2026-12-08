@@ -7,7 +7,9 @@ const URL = 'ws://127.0.0.1:4750/link'
 
 const failure = (code: string, message = code) => Object.assign(new Error(message), { code })
 
-/** A proxy with a listener that stands for the Vite handler. */
+/**
+ * A proxy with a listener that stands for the Vite handler.
+ */
 const setup = () => {
   const lines: string[] = []
   const vite: Error[] = []
@@ -19,7 +21,9 @@ const setup = () => {
     const result = proxy.emit('error', error, {}, { end: () => sockets.push('end') })
     return { sockets, result }
   }
-  /** A link that opened; the socket of the construct. */
+  /**
+   * A link that opened; the socket of the construct.
+   */
   const open = () => {
     const target = Object.assign(new EventEmitter(), { errored: null as Error | null })
     proxy.emit('open', target)
@@ -123,7 +127,9 @@ describe('quietLinkErrors', () => {
   })
 
   describe('the error of the page socket', () => {
-    /** The listener for `proxyReqWs` stands for the one of Vite. */
+    /**
+     * The listener for `proxyReqWs` stands for the one of Vite.
+     */
     const withPage = () => {
       const setupResult = setup()
       const seen: Error[] = []

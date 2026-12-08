@@ -9,10 +9,14 @@ const CONSTRUCT_MANAGER =
 const ALLOWED_CONSTRUCT_MANAGER =
   /^(?:product-construct|ids|reaper|task-process|task-process-child|script-process|process-bytes)\.(?:ts|js)$/
 
-/** Removes the plugin mark of a module ID: a leading NUL and a query. */
+/**
+ * Removes the plugin mark of a module ID: a leading NUL and a query.
+ */
 export const cleanModuleId = (id: string): string => id.replace(/^\0/, '').replace(/\?.*$/, '')
 
-/** Gives the first module ID that is a module of the workbench, or undefined. */
+/**
+ * Gives the first module ID that is a module of the workbench, or undefined.
+ */
 export const findWorkbenchModule = (ids: readonly string[]): string | undefined =>
   ids.map(cleanModuleId).find((id) => {
     if (WORKBENCH.test(id) || id.includes('/node_modules/vite/')) {
@@ -81,11 +85,17 @@ export const wishemRoot = (here: string = real(import.meta.dirname)): string => 
 }
 
 export interface ProjectModuleOptions {
-  /** The product views folder. */
+  /**
+   * The product views folder.
+   */
   views?: string | undefined
-  /** True for the page bundle: no module of a product package, and no absolute module outside the project and Wishem. */
+  /**
+   * True for the page bundle: no module of a product package, and no absolute module outside the project and Wishem.
+   */
   page?: boolean | undefined
-  /** The root of Wishem. Default: `wishemRoot()`. */
+  /**
+   * The root of Wishem. Default: `wishemRoot()`.
+   */
   wishemRoot?: string | undefined
 }
 

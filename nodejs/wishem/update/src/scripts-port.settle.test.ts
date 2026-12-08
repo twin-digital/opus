@@ -19,7 +19,9 @@ const model: Model = {
   entities: [{ id: E1, enabled: true, components: [{ id: C1, type: THING, enabled: true, fields: { [COUNT]: 0 } }] }],
 }
 
-/** Ends the turn, so that each settled promise of the turn has run. */
+/**
+ * Ends the turn, so that each settled promise of the turn has run.
+ */
 const nextTurn = () =>
   new Promise<void>((resolve) => {
     setTimeout(resolve, 0)
@@ -80,7 +82,9 @@ const update = (hub: Hub) => hub.read()[UPDATE_ID] as UpdatePart
 const types = (hub: Hub) => hub.record().map((input) => `${input.source}:${input.type}`)
 const starts = (hub: Hub) => types(hub).filter((type) => type === `scripts:${UPDATE_START}`)
 
-/** Attaches a port while the hub refuses (or rejects) its start. The listener ends a loop of starts after 5 faults. */
+/**
+ * Attaches a port while the hub refuses (or rejects) its start. The listener ends a loop of starts after 5 faults.
+ */
 const attachRefused = (world: ReturnType<typeof build>, mode: 'refusing' | 'rejecting' = 'refusing') => {
   const faults: ScriptFault[] = []
   world.gate[mode] = true
@@ -176,7 +180,9 @@ describe('the retry of a start that the hub refuses or rejects', () => {
 })
 
 describe('the pause that the hub refuses or rejects', () => {
-  /** Runs a tick that faults. The hub settles the pause of the port with the gate in the mode. */
+  /**
+   * Runs a tick that faults. The hub settles the pause of the port with the gate in the mode.
+   */
   const run = async (mode: 'refusing' | 'rejecting') => {
     const world = build()
     const port = attachScripts(world.hub)

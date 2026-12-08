@@ -13,7 +13,9 @@ import { createProductHub, startProductConstruct } from './product-construct.js'
 import type { ProductConstruct } from './product-construct.js'
 import { untilApplied } from './script-host/attach-test-support.js'
 
-/** `LoadedScript.handlers` has no type for a task, so a test casts it. */
+/**
+ * `LoadedScript.handlers` has no type for a task, so a test casts it.
+ */
 const asTask = (...args: Parameters<typeof task>) => task(...args) as unknown as Handler<Record<string, PropValue>>
 
 const KEY = 'fake-key-5f2c'
@@ -56,7 +58,9 @@ const scriptOf = (handlers: LoadedScript['handlers']): LoadedScript => ({
   handlers,
 })
 
-/** A timer that the test calls. */
+/**
+ * A timer that the test calls.
+ */
 const makeClock = () => {
   let callback: (() => void) | undefined
   let time = 0
@@ -158,7 +162,9 @@ describe('the tasks of a product construct', () => {
     TEST_MS,
   )
 
-  /** Starts a construct whose executor fetches from the service and adds the entry with `addBytes`. */
+  /**
+   * Starts a construct whose executor fetches from the service and adds the entry with `addBytes`.
+   */
   const openImage = async () => {
     service = await startFakeImageService({ key: KEY })
     const { url } = service

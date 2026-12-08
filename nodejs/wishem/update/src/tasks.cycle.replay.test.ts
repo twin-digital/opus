@@ -11,7 +11,9 @@ import { attachTaskRunner, type TaskExecutor, type TaskRequest } from './task-ru
 import { createTasks } from './tasks.js'
 import { createUpdateSubsystem, createWritesStore } from './update.js'
 
-/** `LoadedScript.handlers` has no type for a task, so a test casts it. */
+/**
+ * `LoadedScript.handlers` has no type for a task, so a test casts it.
+ */
 const asTask = (...args: Parameters<typeof task>) => task(...args) as unknown as Handler<Record<string, PropValue>>
 
 const STAGE = 'ct_11111111-1111-4111-8111-111111111111'
@@ -63,7 +65,9 @@ interface Call {
   readonly end: (outcome: TaskOutcome) => void
 }
 
-/** An executor that holds each task until the test ends it. */
+/**
+ * An executor that holds each task until the test ends it.
+ */
 const held = () => {
   const calls: Call[] = []
   const waiting: { component: string; count: number; resolve: (call: Call) => void }[] = []
@@ -76,7 +80,9 @@ const held = () => {
         waiter.resolve(callsOf(waiter.component)[waiter.count - 1])
       }
     })
-  /** Resolves with the nth call of the component, when it exists. */
+  /**
+   * Resolves with the nth call of the component, when it exists.
+   */
   const call = (component: string, count: number): Promise<Call> => {
     const existing = callsOf(component)[count - 1] as Call | undefined
     return existing === undefined ?
@@ -137,7 +143,9 @@ const open = (links: readonly Link[], record?: HubRecord) => {
 
 let probes = 0
 
-/** Resolves when the state satisfies the test after an event. Call it before the action. */
+/**
+ * Resolves when the state satisfies the test after an event. Call it before the action.
+ */
 const when = (hub: Hub, test: () => boolean): Promise<void> =>
   new Promise((resolve) => {
     const probe = hub.attach({ id: `replay-probe-${String(probes++)}`, kind: 'output' })
@@ -166,7 +174,9 @@ const DIAMOND: readonly Link[] = [
   [C, NEXT, D],
 ]
 
-/** The cycle of two until the result of B is refused. */
+/**
+ * The cycle of two until the result of B is refused.
+ */
 const cycleOfTwo = async () => {
   const o = open(CYCLE)
   await o.prepare()
@@ -180,7 +190,9 @@ const cycleOfTwo = async () => {
   return o
 }
 
-/** The diamond until D works with one pending mark. */
+/**
+ * The diamond until D works with one pending mark.
+ */
 const waitingDiamond = async () => {
   const o = open(DIAMOND)
   await o.prepare()
@@ -265,7 +277,9 @@ describe('a rewind after a refused cycle', () => {
 })
 
 describe('a rewind with a pending mark', () => {
-  /** D works (run 1), and the result of C gives D one pending mark. The result of D gives `seen` 5. */
+  /**
+   * D works (run 1), and the result of C gives D one pending mark. The result of D gives `seen` 5.
+   */
   const queued = async () => {
     const o = open([[C, NEXT, D]])
     await o.prepare()

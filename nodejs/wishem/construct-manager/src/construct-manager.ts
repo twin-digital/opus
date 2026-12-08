@@ -19,18 +19,28 @@ import type { LaunchedConstruct, ProductConstructLauncher } from './launchers.js
 import { productChanges } from './product-changes.js'
 
 export interface ConstructManagerOptions {
-  /** The workbench hub. It runs, and it has the parts `product` and `constructs`. */
+  /**
+   * The workbench hub. It runs, and it has the parts `product` and `constructs`.
+   */
   hub: Hub
-  /** Starts each product construct. Default: `childProcessLauncher()`. */
+  /**
+   * Starts each product construct. Default: `childProcessLauncher()`.
+   */
   launch?: ProductConstructLauncher
-  /** Default: write to the terminal. */
+  /**
+   * Default: write to the terminal.
+   */
   log?: (line: string) => void
 }
 
 export interface ConstructManager {
-  /** The product constructs that run, by ID. */
+  /**
+   * The product constructs that run, by ID.
+   */
   readonly running: ReadonlyMap<string, LaunchedConstruct>
-  /** Stops each product construct and closes the two ports. Gives the same promise on each call. */
+  /**
+   * Stops each product construct and closes the two ports. Gives the same promise on each call.
+   */
   close(): Promise<void>
 }
 
@@ -38,17 +48,29 @@ interface Live {
   readonly construct: LaunchedConstruct
   readonly input: Port
   readonly reader: Port
-  /** The `startSeq` of the entry when the construct started. */
+  /**
+   * The `startSeq` of the entry when the construct started.
+   */
   readonly startSeq: number
-  /** The product model that the construct manager last gave to the construct. */
+  /**
+   * The product model that the construct manager last gave to the construct.
+   */
   given: Model
-  /** The product model that the construct applied: `given` after the result of the last input of a change. */
+  /**
+   * The product model that the construct applied: `given` after the result of the last input of a change.
+   */
   applied: Model
-  /** The product model of the construct at its start. */
+  /**
+   * The product model of the construct at its start.
+   */
   readonly initial: Model
-  /** One item for each applied `time/advance`: its sequence number and the product model that the construct applied before it. */
+  /**
+   * One item for each applied `time/advance`: its sequence number and the product model that the construct applied before it.
+   */
   readonly ticks: TickItem[]
-  /** One item for each sent change: the sequence number of its last input and the product model it gave. */
+  /**
+   * One item for each sent change: the sequence number of its last input and the product model it gave.
+   */
   readonly changes: ChangeItem[]
 }
 
@@ -65,7 +87,9 @@ interface ChangeItem {
 const SEND = `${CONSTRUCTS_ID}/send`
 const REWIND = `${CONSTRUCTS_ID}/rewind`
 
-/** The limit of the tick history. */
+/**
+ * The limit of the tick history.
+ */
 const MAX_TICKS = 100000
 
 const logToTerminal = (line: string): void => {
@@ -80,11 +104,15 @@ const listOf = (state: JoinedState): Readonly<Record<string, ConstructEntry>> =>
 const timeStateOf = (construct: LaunchedConstruct): TimeState =>
   (construct.reader.read().time as TimePart).running ? 'running' : 'paused'
 
-/** The part `product-bytes` of the workbench, or `undefined` when the workbench has no byte index. */
+/**
+ * The part `product-bytes` of the workbench, or `undefined` when the workbench has no byte index.
+ */
 const bytesPartOf = (state: JoinedState): ByteIndexPart | undefined =>
   Object.hasOwn(state, PRODUCT_BYTES_ID) ? (state[PRODUCT_BYTES_ID] as ByteIndexPart) : undefined
 
-/** The `bytes/add` inputs for each entry of `wanted` that the part `bytes` of the construct does not hold. */
+/**
+ * The `bytes/add` inputs for each entry of `wanted` that the part `bytes` of the construct does not hold.
+ */
 const missingBytes = (construct: LaunchedConstruct, wanted: ByteIndexPart | undefined): Input[] => {
   const held = construct.reader.read().bytes as ByteIndexPart | undefined
   if (wanted === undefined || held === undefined) {
@@ -99,7 +127,9 @@ const missingBytes = (construct: LaunchedConstruct, wanted: ByteIndexPart | unde
 const problemsOf = (result: Extract<SubmitResult, { ok: false }>): string =>
   result.problems.length === 0 ? result.reason : result.problems.map((problem) => problem.message).join('; ')
 
-/** Attaches `construct-manager` and `construct-manager-reader` to the hub. Throws when an ID is in use. */
+/**
+ * Attaches `construct-manager` and `construct-manager-reader` to the hub. Throws when an ID is in use.
+ */
 export const attachConstructManager = (options: ConstructManagerOptions): ConstructManager => {
   const { hub } = options
   const log = options.log ?? logToTerminal

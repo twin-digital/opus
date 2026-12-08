@@ -34,7 +34,9 @@ describe('exportGodotPack after a stop signal', () => {
     }
   })
 
-  /** Waits until the output matches the pattern. */
+  /**
+   * Waits until the output matches the pattern.
+   */
   const until = async (state: { text: string }, pattern: RegExp) => {
     for (let i = 0; i < 100 && !pattern.test(state.text); i += 1) {
       await new Promise((resolve) => setTimeout(resolve, 50))
@@ -42,7 +44,9 @@ describe('exportGodotPack after a stop signal', () => {
     expect(state.text).toMatch(pattern)
   }
 
-  /** Starts the fixture and waits for its hold point. */
+  /**
+   * Starts the fixture and waits for its hold point.
+   */
   const startExport = async (mode?: string) => {
     const args = [FIXTURE, join(work, 'views'), join(work, 'out', 'product.pck'), ...(mode === undefined ? [] : [mode])]
     const started = spawn(process.execPath, args, { stdio: ['ignore', 'pipe', 'inherit'] })

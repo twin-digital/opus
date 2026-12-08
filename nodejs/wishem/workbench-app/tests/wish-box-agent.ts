@@ -13,22 +13,32 @@ export interface WishBoxScript {
   waitAfter?: number
 }
 
-/** The scripts by the text of the wish. */
+/**
+ * The scripts by the text of the wish.
+ */
 export type WishBoxScripts = Record<string, WishBoxScript>
 
-/** A request that the adapter kept: the request with no `tools` field. */
+/**
+ * A request that the adapter kept: the request with no `tools` field.
+ */
 export type KeptRequest = Omit<WishRequest, 'tools'>
 
-/** A connection to the tool server of one wish. */
+/**
+ * A connection to the tool server of one wish.
+ */
 export interface Connection {
   call: Send
   close: () => Promise<void>
 }
 
 export interface WishBoxOptions {
-  /** Gets each request that the adapter runs, with no `tools` field. */
+  /**
+   * Gets each request that the adapter runs, with no `tools` field.
+   */
   onRequest?: (request: KeptRequest) => void
-  /** Connects to the tool server of a wish. The default is a client of the MCP server. */
+  /**
+   * Connects to the tool server of a wish. The default is a client of the MCP server.
+   */
   connect?: (request: WishRequest) => Promise<Connection>
 }
 

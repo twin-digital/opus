@@ -19,7 +19,9 @@ import type {
 } from './types.js'
 
 interface PortEntry {
-  /** Each registration is one object, so one function can register two times. */
+  /**
+   * Each registration is one object, so one function can register two times.
+   */
   registrations: Set<{ listener: (event: HubEvent) => void }>
   closed: boolean
 }
@@ -148,7 +150,9 @@ const validateRecord = (record: HubRecord, subsystems: readonly ModelSubsystem[]
   })
 }
 
-/** Copies the payload as JSON data and freezes the copy. Throws when JSON cannot hold the payload. */
+/**
+ * Copies the payload as JSON data and freezes the copy. Throws when JSON cannot hold the payload.
+ */
 const copyPayload = (payload: unknown): unknown => {
   if (payload === undefined) {
     return null
@@ -247,7 +251,9 @@ export const createHub = (options: HubOptions): Hub => {
     }
   }
 
-  /** A checkpoint is a valid start when each rewind in the record after it has a target at or after it. */
+  /**
+   * A checkpoint is a valid start when each rewind in the record after it has a target at or after it.
+   */
   const isValidStart = (checkpoint: Checkpoint) =>
     record.every(
       (input) =>
@@ -266,7 +272,9 @@ export const createHub = (options: HubOptions): Hub => {
     checkpoints.splice(0, index)
   }
 
-  /** Gives one input to the subsystems that declare its type. Returns the new joined state. */
+  /**
+   * Gives one input to the subsystems that declare its type. Returns the new joined state.
+   */
   const applyTo = (state: JoinedState, recorded: RecordedInput): JoinedState => {
     const next: Record<string, unknown> = { ...state }
     for (const subsystem of subsystems) {
@@ -277,7 +285,9 @@ export const createHub = (options: HubOptions): Hub => {
     return Object.freeze(next)
   }
 
-  /** Records an accepted input, makes `state` the joined state, and keeps the checkpoints and the limit. */
+  /**
+   * Records an accepted input, makes `state` the joined state, and keeps the checkpoints and the limit.
+   */
   const commit = (recorded: RecordedInput, state: JoinedState, forceCheckpoint: boolean) => {
     joined = state
     record.push(recorded)

@@ -1,9 +1,13 @@
-/** A reference `$n.path` does not resolve. The message names the reference and the call. */
+/**
+ * A reference `$n.path` does not resolve. The message names the reference and the call.
+ */
 export class UnresolvedReference extends Error {}
 
 const REFERENCE = /^\$(\d+)\.([^.]+(?:\.[^.]+)*)$/
 
-/** The results of the calls that are done, by the number of the call (the first call is 1). */
+/**
+ * The results of the calls that are done, by the number of the call (the first call is 1).
+ */
 export type Results = Map<number, unknown>
 
 const resolveReference = (reference: string, current: number, results: Results): unknown => {

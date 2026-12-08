@@ -10,11 +10,15 @@ import { usePart } from './use-part.js'
 
 export interface ScriptFaultProps {
   port: PortReader
-  /** With no value, `Resume` is disabled. */
+  /**
+   * With no value, `Resume` is disabled.
+   */
   input: InputPort | undefined
 }
 
-/** The script of a fault of the script process. */
+/**
+ * The script of a fault of the script process.
+ */
 const WORKBENCH_SCRIPTS = 'workbench scripts'
 
 const componentName = (model: Model | undefined, id: string): string => {
@@ -24,19 +28,31 @@ const componentName = (model: Model | undefined, id: string): string => {
 }
 
 export interface ScriptFaultCalloutProps {
-  /** The line of the fault. */
+  /**
+   * The line of the fault.
+   */
   text: string
-  /** The name of the component. */
+  /**
+   * The name of the component.
+   */
   component?: string
-  /** Shows the loading state of `Resume`. */
+  /**
+   * Shows the loading state of `Resume`.
+   */
   busy?: boolean
-  /** A line under the button. */
+  /**
+   * A line under the button.
+   */
   line?: string
-  /** With no value, the callout has no button. */
+  /**
+   * With no value, the callout has no button.
+   */
   onResume?: () => void
 }
 
-/** The callout of a fault of a workbench script, with no state. */
+/**
+ * The callout of a fault of a workbench script, with no state.
+ */
 export const ScriptFaultCallout = ({ text, component, busy = false, line, onResume }: ScriptFaultCalloutProps) => (
   <div role='alert' className='border-b border-line px-4 py-3'>
     <Callout variant='danger' title='Script error'>
@@ -58,7 +74,9 @@ export const ScriptFaultCallout = ({ text, component, busy = false, line, onResu
   </div>
 )
 
-/** The callout of a fault of a workbench script. It draws nothing when the part `update` holds no fault. */
+/**
+ * The callout of a fault of a workbench script. It draws nothing when the part `update` holds no fault.
+ */
 export const ScriptFault = ({ port, input }: ScriptFaultProps): ReactNode => {
   const update = usePart(port, 'update') as UpdatePart | undefined
   const model = usePart(port, 'store') as Model | undefined

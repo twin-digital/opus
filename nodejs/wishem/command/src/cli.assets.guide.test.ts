@@ -63,11 +63,15 @@ interface StateFile {
 
 const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))
 
-/** The limit of a wait: at least 3 times the expected time of less than 0.2 seconds. */
+/**
+ * The limit of a wait: at least 3 times the expected time of less than 0.2 seconds.
+ */
 const WAIT_MS = 5000
 const STAY_WAIT_MS = 5000
 const EXIT_WAIT_MS = 15000
-/** More than the sum of the waits of one `afterEach`. */
+/**
+ * More than the sum of the waits of one `afterEach`.
+ */
 const HOOK_TIMEOUT_MS = 60000
 
 const until = async (check: () => boolean, describeState: () => string, ms = WAIT_MS) => {
@@ -94,7 +98,9 @@ const withinLimit = async <T>(promise: Promise<T>, ms: number, describeState: ()
   }
 }
 
-/** The processes of the command that stay alive and are not zombies. */
+/**
+ * The processes of the command that stay alive and are not zombies.
+ */
 const alive = (pid: number) => {
   try {
     process.kill(pid, 0)

@@ -47,9 +47,13 @@ interface Spy {
   adapter: AgentAdapter
   requests: WishRequest[]
   finished: () => number
-  /** Resolves when the adapter received a request. */
+  /**
+   * Resolves when the adapter received a request.
+   */
   started: Promise<WishRequest>
-  /** Resolves when the first run of the adapter ended. */
+  /**
+   * Resolves when the first run of the adapter ended.
+   */
   ended: Promise<void>
 }
 

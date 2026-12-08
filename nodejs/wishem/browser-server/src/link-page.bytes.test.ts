@@ -14,11 +14,15 @@ const OTHER = `sha256-${'b'.repeat(64)}`
 const BYTES = Buffer.from('bytes of the construct')
 const LONG_CACHE = 'public, max-age=31536000, immutable'
 const WAIT_MS = 10000
-/** Above the sum of the waits of the longest test (4 fetches, 40 s). */
+/**
+ * Above the sum of the waits of the longest test (4 fetches, 40 s).
+ */
 const TEST_MS = 60000
 vi.setConfig({ testTimeout: TEST_MS })
 
-/** Stands for the bytes handler of a construct on the hub port: the statuses and headers of its responses. */
+/**
+ * Stands for the bytes handler of a construct on the hub port: the statuses and headers of its responses.
+ */
 const bytesServer = () =>
   createServer((request, response) => {
     const found = request.url === `/bytes/${HASH}`

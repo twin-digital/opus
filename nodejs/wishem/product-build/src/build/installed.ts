@@ -16,7 +16,9 @@ const isLink = (path: string): boolean => {
   }
 }
 
-/** The line of a package of `dependencies` that the workbench did not install. */
+/**
+ * The line of a package of `dependencies` that the workbench did not install.
+ */
 export const notInstalledLine = (name: string): string =>
   `wishem: the package ${name} of product/package.json is not installed. Start the workbench to install the packages, then build again.`
 
@@ -37,7 +39,9 @@ export const notInstalledLines = (scriptsFolder: string): string[] => {
     .map(notInstalledLine)
 }
 
-/** The line of a link that leads out of the project. */
+/**
+ * The line of a link that leads out of the project.
+ */
 export const outsideLinkLine = (path: string, target: string): string =>
   `wishem: the link ${path} leads to ${target}, which is outside the project. A build bundles no file outside the project.`
 

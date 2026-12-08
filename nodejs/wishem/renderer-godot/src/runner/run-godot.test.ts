@@ -8,7 +8,9 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { DOCKER_REQUIRED_MESSAGE, type ChildProcessLike, type DockerCli } from './docker.js'
 import { runGodot, type GodotRun } from './run-godot.js'
 
-/** A child process that ends when its stdin ends or when it is killed. */
+/**
+ * A child process that ends when its stdin ends or when it is killed.
+ */
 class FakeChild extends EventEmitter implements ChildProcessLike {
   readonly stdin = new PassThrough()
   readonly stdout = new PassThrough()

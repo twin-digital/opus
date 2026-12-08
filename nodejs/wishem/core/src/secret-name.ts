@@ -1,6 +1,8 @@
 const RULE = 'Use 1 to 64 characters: a to z, 0 to 9, and "-", with no "-" first.'
 
-/** The form of a secret name: 1 to 64 characters, each `a-z`, `0-9`, or `-`, with no `-` first. */
+/**
+ * The form of a secret name: 1 to 64 characters, each `a-z`, `0-9`, or `-`, with no `-` first.
+ */
 export const SECRET_NAME_PATTERN = /^[a-z0-9][a-z0-9-]{0,63}$/
 
 /**

@@ -8,7 +8,9 @@ const SECRET = 'wishem-reload-test-secret-2b9d'
 describe('a reloaded script runs with the permission model of its process (reads, child process, worker)', () => {
   const fixture = useReloadFixture()
 
-  /** Starts a script that reads nothing, changes it to `reload`, and gives the state after the reload. */
+  /**
+   * Starts a script that reads nothing, changes it to `reload`, and gives the state after the reload.
+   */
   const reloadWith = async (reload: string, head = '') => {
     const construct = await fixture.start(script('start: () => undefined'))
     await writeFile(join(await fixture.folder(), 'secret.txt'), SECRET)

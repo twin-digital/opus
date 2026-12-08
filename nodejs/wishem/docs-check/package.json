@@ -47,6 +47,7 @@
     "@thrashplay/wishem-fake-image-service": "workspace:*",
     "@thrashplay/wishem-host-nodejs": "workspace:*",
     "@thrashplay/wishem-hub": "workspace:*",
+    "@thrashplay/wishem-lint-rules": "workspace:*",
     "@thrashplay/wishem-pixi-page": "workspace:*",
     "@thrashplay/wishem-product-build": "workspace:*",
     "@thrashplay/wishem-renderer-godot": "workspace:*",
