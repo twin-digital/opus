@@ -95,7 +95,7 @@ Result: the last line is `wishem: workbench at http://127.0.0.1:5173/`. Open tha
 
    Result: the turn shows `Undone`. The panel `Packages` shows `No packages.` for the product. The new script is not in `game/product/scripts/`. The color of the box stops. It keeps the last value until you select **Stop** and **Run**.
 
-**Known fault (#1567).** When the wish also added a field to the component type `Color`, the product pauses with `The script Color failed at the event time/advance: The component type "Color" has no field with the ID "fld_...". The construct has the new code. Press Resume to continue.` Select **Resume**. The count goes up again.
+When the wish also added a field to the component type `Color`, the product does not pause. The script `Color` waits while its sidecar names the removed field. The terminal can show a line with `the script Color waits for the field fld_... of the prop "..."`. The wait ends when the product loads the code of the undo. The count goes up.
 
 ## 3. A package of the workbench
 
@@ -218,7 +218,7 @@ Send the wish of section 1 again, and select **Allow**. Sections 4, 6, and 7 nee
 - The writer did not use the npm registry for an install. The local registry serves the files that `npm install` got from it.
 - The writer did section 10 on a new project, not on the project of the earlier sections.
 - The writer did section 9 on a new project with only `simplex-noise`.
-- The writer did not do the undo of #1567 and its **Resume** with the wish of section 1. A wish that names a new field showed them.
+- The writer did not do the undo of a wish that adds a field. The test `product-construct.undo-field.test.ts` of `construct-manager` covers that undo.
 
 ## What the milestone did not build
 

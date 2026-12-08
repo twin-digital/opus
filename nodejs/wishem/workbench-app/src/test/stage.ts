@@ -50,6 +50,7 @@ export const updatePart = (fault: ScriptFault | null, patch: Partial<UpdatePart>
   reloadError: null,
   marks: [],
   taskResult: null,
+  waiting: [],
   ...patch,
 })
 

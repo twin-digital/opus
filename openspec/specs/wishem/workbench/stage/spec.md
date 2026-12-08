@@ -62,6 +62,22 @@ The page SHALL load the React views of the product that the workbench page serve
 - **WHEN** `play` runs on the stage, and a person saves a change to `nodejs/wishem/sample-product/views/react/Count.tsx`
 - **THEN** the stage shows the change, and the controls keep their state
 
+### Requirement: A view of the product that throws shows an error state
+
+When a view of the product throws while it draws, the stage SHALL show `ViewError` with the file of the view and the message in the place of that component. The page SHALL draw each other component, and each other part of the page SHALL stay usable. The requirements "A view that throws shows an error state", "The error state goes after a correction", and "The page announces a view that cannot be drawn" of `wishem/renderer-html/page` SHALL apply to a view of the product.
+
+When a file of a product view that threw changes, the page SHALL load again with no action of the person.
+
+#### Scenario: A view of the product throws
+
+- **WHEN** `play` runs on the stage, and a person saves a `Count.tsx` that reads a property of `undefined`
+- **THEN** the stage shows `The view Count.tsx cannot be drawn.`, the other views draw, and the button `Stop` stops `play`
+
+#### Scenario: A repair after a reload of the page
+
+- **WHEN** the stage shows the error state of `Count` after a reload of the page, and a person saves a `Count.tsx` that draws while `play` is paused
+- **THEN** the stage draws the view `Count`, and `play` keeps its state
+
 ### Requirement: A view on the stage sends a custom event to the product construct
 
 The stage SHALL give the React renderer an input port that accepts only `update/send` and `tasks/stop`. The port SHALL send each of them to `play` as `constructs/send` through the link of the workbench, and SHALL reject each other input type with `not-permitted`. The link of the stage SHALL keep no input subsystem. The outcome of `wishem.send` and of `wishem.stopTask` SHALL be the result of the product construct. The record of `play` SHALL hold the input with the source `construct-manager`.

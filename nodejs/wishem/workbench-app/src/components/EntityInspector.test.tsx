@@ -784,4 +784,36 @@ describe('EntityInspector', () => {
       expect(onClear).toHaveBeenCalledExactlyOnceWith('c_snap', 'fld_images')
     })
   })
+
+  describe('a waiting script', () => {
+    const waits = { [COLOR_COMPONENT]: 'The script Color waits.' }
+    const fault = { component: COLOR_COMPONENT, text: 'The script Color failed at the event time/advance: boom' }
+    const groups = () => Array.from(container.querySelectorAll('fieldset'))
+    const titles = (group: Element) => Array.from(group.querySelectorAll('[data-slot="title"]'))
+
+    it('shows the callout Script waits in the groups of the waiting components only, with no alert', () => {
+      draw({ waits })
+      const [colorGroup, counterGroup] = groups()
+      const [title] = titles(colorGroup)
+      expect(title.parentElement?.textContent).toBe('Script waitsThe script Color waits.')
+      expect(title.parentElement?.className).toContain('border-s-warning')
+      expect(titles(counterGroup)).toHaveLength(0)
+      expect(container.querySelector('[role="alert"]')).toBeNull()
+    })
+
+    it('puts the callout after the check box Enabled and before the rows', () => {
+      draw({ waits })
+      const group = groups()[0]
+      const box = group.querySelector('input[type="checkbox"]') as Element
+      const callout = titles(group)[0].parentElement as Element
+      const row = group.querySelector('textarea') as Element
+      expect(box.compareDocumentPosition(callout) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+      expect(callout.compareDocumentPosition(row) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    })
+
+    it('puts the callout Script waits after the callout Script error', () => {
+      draw({ waits, fault })
+      expect(titles(groups()[0]).map((title) => title.textContent)).toEqual(['Script error', 'Script waits'])
+    })
+  })
 })
