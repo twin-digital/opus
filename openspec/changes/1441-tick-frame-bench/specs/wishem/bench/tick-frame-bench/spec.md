@@ -141,6 +141,11 @@ The report SHALL hold one line for each of these items, with `needed` or `not ne
 - **WHEN** the limit 2 is `not valid`
 - **THEN** the line of the PixiJS stage, the line of the limit 3, and the line of the draw between two ticks say `not decided (limit 2 not valid)`, and `bench:report` ends with exit code 1
 
+#### Scenario: The step of 16 ms is not valid
+
+- **WHEN** the limit 2 is `fail`, the tick time at 16 ms passes the limit 1, and the production case of 16 ms has a tick that is not valid and a 95th percentile below 8 ms
+- **THEN** the line of the limit 3 and the line of the draw between two ticks say `not decided (the step of 16 ms is not valid)`, and `bench:report` ends with exit code 1
+
 ### Requirement: The report names the computer and holds no private text
 
 The report SHALL name the model of the processor, the number of cores, the Node.js version, the browser version, the date, and the commit of the run. It SHALL hold no host name and no path of a computer. The views, the page, and the report SHALL hold no file and no text of a game of the owner.
