@@ -8,7 +8,9 @@ import { createByteStore } from './byte-store.js'
 import { contentHash } from './content-hash.js'
 import { describeBytes } from './describe-bytes.js'
 
-/** The entry of the map `asset-files.json` for one `bytes` value of an asset. */
+/**
+ * The entry of the map `asset-files.json` for one `bytes` value of an asset.
+ */
 export interface AssetFileEntry {
   path: string
   asset: string
@@ -16,37 +18,61 @@ export interface AssetFileEntry {
   field: string
 }
 
-/** An asset file that changed while no construct ran. */
+/**
+ * An asset file that changed while no construct ran.
+ */
 export interface AssetFileEdit {
   path: string
-  /** The hash of the new bytes of the file. */
+  /**
+   * The hash of the new bytes of the file.
+   */
   hash: string
 }
 
-/** The result of the read of the asset files for a first model. */
+/**
+ * The result of the read of the asset files for a first model.
+ */
 export interface ModelBytes {
-  /** The entry of each hash of the model that has bytes. */
+  /**
+   * The entry of each hash of the model that has bytes.
+   */
   entries: ByteIndexPart
-  /** The hash of each path of `assets/` that is the file of a value. For an edit, the hash of `state.json`. */
+  /**
+   * The hash of each path of `assets/` that is the file of a value. For an edit, the hash of `state.json`.
+   */
   files: ReadonlyMap<string, string>
-  /** The path of each byte file whose bytes agree with its hash, and that hash. */
+  /**
+   * The path of each byte file whose bytes agree with its hash, and that hash.
+   */
   byteFiles: ReadonlyMap<string, string>
-  /** The entries of `asset-files.json` that name a `bytes` value of the model. */
+  /**
+   * The entries of `asset-files.json` that name a `bytes` value of the model.
+   */
   map: AssetFileEntry[]
-  /** The asset files that changed while no construct ran. */
+  /**
+   * The asset files that changed while no construct ran.
+   */
   edits: AssetFileEdit[]
-  /** The entries whose file does not exist and whose bytes are in the hidden store. */
+  /**
+   * The entries whose file does not exist and whose bytes are in the hidden store.
+   */
   restores: AssetFileEntry[]
-  /** The missing asset files whose bytes are nowhere, and the hashes with no bytes. */
+  /**
+   * The missing asset files whose bytes are nowhere, and the hashes with no bytes.
+   */
   problems: Problem[]
-  /** The files of the hidden store that do not agree with their name. */
+  /**
+   * The files of the hidden store that do not agree with their name.
+   */
   warnings: Problem[]
 }
 
 const STATE_FILE = 'state.json'
 const MAP_FILE = 'asset-files.json'
 
-/** A `bytes` value, or an item image, of a component of an entity or an asset. */
+/**
+ * A `bytes` value, or an item image, of a component of an entity or an asset.
+ */
 type Value = ModelHash
 
 const isValueOf = (value: Value, entry: AssetFileEntry) =>
@@ -55,7 +81,9 @@ const isValueOf = (value: Value, entry: AssetFileEntry) =>
   value.componentId === entry.component &&
   value.fieldId === entry.field
 
-/** Bytes that a file holds. */
+/**
+ * Bytes that a file holds.
+ */
 interface Source {
   data: Uint8Array
   extension: string
@@ -64,7 +92,9 @@ interface Source {
 interface MissingFile {
   entry: AssetFileEntry
   value: Value
-  /** The place of the entry in the list of the file. */
+  /**
+   * The place of the entry in the list of the file.
+   */
   index: number
 }
 
@@ -176,7 +206,9 @@ export const readModelBytes = async (folder: string, model: Model): Promise<Mode
     }
     return searched
   }
-  /** Finds the file of a hash, and keeps it as a file of a value. */
+  /**
+   * Finds the file of a hash, and keeps it as a file of a value.
+   */
   const findFile = async (hash: string) => {
     const known = [...files].find(([file, held]) => held === hash && !editPaths.has(file))
     const file = known?.[0] ?? (await search()).get(hash)

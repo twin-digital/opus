@@ -19,7 +19,9 @@ const H2 = 'sha256-41ac191451363711c1db22216e91eed834d33e80357885581766ab2ffc200
 const WAIT = 10_000
 test.setTimeout(672_000)
 
-/** Rejects when `promise` does not settle in `WAIT` ms. */
+/**
+ * Rejects when `promise` does not settle in `WAIT` ms.
+ */
 const within = async <T>(name: string, promise: Promise<T>): Promise<T> => {
   let timer: NodeJS.Timeout | undefined
   try {
@@ -42,7 +44,9 @@ interface Client {
   close: () => void
 }
 
-/** Opens a link client and keeps each applied input. */
+/**
+ * Opens a link client and keeps each applied input.
+ */
 const connect = async (): Promise<Client> => {
   const socket = new WebSocket(LINK)
   const link = await within(
@@ -65,7 +69,9 @@ const connect = async (): Promise<Client> => {
   }
 }
 
-/** The `state.json` of the model folder of this run: the newest folder that the server made. */
+/**
+ * The `state.json` of the model folder of this run: the newest folder that the server made.
+ */
 const modelState = () => {
   const folders = readdirSync(ROOT)
     .filter((name) => name.startsWith('.e2e-image-list-model-'))
@@ -74,7 +80,9 @@ const modelState = () => {
   return join(folders[0] ?? ROOT, 'state.json')
 }
 
-/** The list `images` of the component `snap` in the `state.json` of the workbench model. */
+/**
+ * The list `images` of the component `snap` in the `state.json` of the workbench model.
+ */
 const imagesInFile = async (): Promise<unknown[]> => {
   const state = JSON.parse(await within('the read of state.json', readLive(modelState()))) as {
     entities: { components: { id: string; fields: Record<string, unknown> }[] }[]
@@ -84,7 +92,9 @@ const imagesInFile = async (): Promise<unknown[]> => {
   return value as unknown[]
 }
 
-/** Item `k` has `H1` for an odd `k`, `H2` for an even `k`, no candidate, and the notes `{ n: k }`. */
+/**
+ * Item `k` has `H1` for an odd `k`, `H2` for an even `k`, no candidate, and the notes `{ n: k }`.
+ */
 const imageItems = (count: number) =>
   Array.from({ length: count }, (_, index) => ({ image: (index + 1) % 2 === 1 ? H1 : H2, notes: { n: index + 1 } }))
 

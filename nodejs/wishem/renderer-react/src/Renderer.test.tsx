@@ -31,7 +31,9 @@ const inputs = storeInputs()
 
 const componentIds = new Map<string, string>()
 
-/** A stable component ID for one component type of one entity. */
+/**
+ * A stable component ID for one component type of one entity.
+ */
 const cid = (entity: string, type: string): string => {
   const key = `${entity}|${type}`
   const known = componentIds.get(key)
@@ -73,7 +75,9 @@ const counter: ModelSubsystem<{ count: number }> = {
   apply: (part) => ({ count: part.count + 1 }),
 }
 
-/** A hub that holds the model, with an input port and an output port. */
+/**
+ * A hub that holds the model, with an input port and an output port.
+ */
 const startWorld = (model: Model) => {
   const hub = createHub({ subsystems: [createStore({ model }), counter] })
   hub.start()
@@ -87,7 +91,9 @@ const setTitle = async (input: Port, entity: string, value: string) => {
   expect(result.ok).toBe(true)
 }
 
-/** A port that counts the listeners that are registered on it. */
+/**
+ * A port that counts the listeners that are registered on it.
+ */
 const counting = (port: PortReader) => {
   let active = 0
   return {
@@ -120,7 +126,9 @@ const viewA = ({ title }: ViewProps) => (
 interface ViewSource {
   name: string
   componentType: string
-  /** With no value, the map of the component type in `DEFAULT_PROPS`. */
+  /**
+   * With no value, the map of the component type in `DEFAULT_PROPS`.
+   */
   props?: PropMap
   view: (props: ViewProps) => unknown
 }

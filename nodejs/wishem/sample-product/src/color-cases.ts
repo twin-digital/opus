@@ -1,22 +1,34 @@
 import type { FieldValue } from '@thrashplay/wishem-core'
 import { COLORS } from './colors.js'
 
-/** The color that a view of the sample product draws for no value and for a value that is not `#rrggbb`. */
+/**
+ * The color that a view of the sample product draws for no value and for a value that is not `#rrggbb`.
+ */
 export const FALLBACK_COLOR = '#ff00ff'
 
-/** One value of the field `color` and the color that a view draws for it. */
+/**
+ * One value of the field `color` and the color that a view draws for it.
+ */
 export interface ColorCase {
-  /** Unique in the table. */
+  /**
+   * Unique in the table.
+   */
   readonly name: string
-  /** No key for "no value". */
+  /**
+   * No key for "no value".
+   */
   readonly value?: FieldValue
-  /** `#rrggbb` in lower case. */
+  /**
+   * `#rrggbb` in lower case.
+   */
   readonly color: string
 }
 
 const fallback = (name: string, value: FieldValue): ColorCase => ({ name, value, color: FALLBACK_COLOR })
 
-/** Each case that the tests of the `ClearColor` views check. */
+/**
+ * Each case that the tests of the `ClearColor` views check.
+ */
 export const COLOR_CASES: readonly ColorCase[] = [
   ...COLORS.map((color): ColorCase => ({ name: `color ${color}`, value: color, color })),
   { name: 'black', value: '#000000', color: '#000000' },

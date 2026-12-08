@@ -145,7 +145,9 @@ const BIN = join(import.meta.dirname, '..', '..', 'bin', 'wishem.js')
 const INSTALLED = 'wishem: the packages are installed'
 const STARTS = 'The workbench starts with the packages that node_modules holds.'
 
-/** A real install takes about 2 seconds. Each wait is far longer, and shorter than the test timeout. */
+/**
+ * A real install takes about 2 seconds. Each wait is far longer, and shorter than the test timeout.
+ */
 const TEST_MS = 60_000
 const WAIT_MS = 20_000
 
@@ -190,7 +192,9 @@ const temp = async () => {
   return folder
 }
 
-/** A port on which nothing listens. */
+/**
+ * A port on which nothing listens.
+ */
 const closedPort = (): Promise<number> =>
   new Promise((resolve, reject) => {
     const server = createServer()
@@ -226,7 +230,9 @@ describe('the start of the workbench with pnpm', () => {
     }
   })
 
-  /** A project of an earlier version: two model folders and no workspace file. */
+  /**
+   * A project of an earlier version: two model folders and no workspace file.
+   */
   const earlierProject = async (gitignore?: string) => {
     const root = await temp()
     await mkdir(join(root, 'workbench', 'model'), { recursive: true })
@@ -257,7 +263,9 @@ describe('the start of the workbench with pnpm', () => {
     return { outcome, lines, links, first }
   }
 
-  /** Listens on a Unix socket. The test pnpm tells there that it holds. */
+  /**
+   * Listens on a Unix socket. The test pnpm tells there that it holds.
+   */
   const holds = async () => {
     const path = join(await temp(), 'events.sock')
     let resolveHold: (pid: number) => void = () => undefined
@@ -480,7 +488,9 @@ describe('the start of the workbench with pnpm', () => {
   })
 
   describe.skipIf(nodeVersionProblem(process.versions.node) !== undefined)('wishem workbench as a process', () => {
-    /** Starts `wishem workbench` in its own process group. */
+    /**
+     * Starts `wishem workbench` in its own process group.
+     */
     const startWorkbench = (root: string) => {
       const lines: string[] = []
       const child = spawn(process.execPath, [BIN, 'workbench', root, '--port', '0', '--hub-port', '0'], {

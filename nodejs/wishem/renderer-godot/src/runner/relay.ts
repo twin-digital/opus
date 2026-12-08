@@ -3,20 +3,26 @@ import type { ChildProcessLike } from './docker.ts'
 
 export interface RelayOptions {
   hubPort: number
-  /** Starts one relay in the container. */
+  /**
+   * Starts one relay in the container.
+   */
   spawnInner: () => ChildProcessLike
   onError?: (error: unknown) => void
 }
 
 export interface Relay {
-  /** Ends the current connection and starts no new relay. Gives the same promise on each call. */
+  /**
+   * Ends the current connection and starts no new relay. Gives the same promise on each call.
+   */
   close(): Promise<void>
 }
 
 const KILL_AFTER_MS = 1000
 const RESTART_DELAY_MS = 50
 
-/** Ends the stdin of the inner relay, which ends it, and kills it when it stays. Resolves at its exit. */
+/**
+ * Ends the stdin of the inner relay, which ends it, and kills it when it stays. Resolves at its exit.
+ */
 const stopInner = (inner: ChildProcessLike, exited: Promise<void>): Promise<void> => {
   try {
     inner.stdin.end()

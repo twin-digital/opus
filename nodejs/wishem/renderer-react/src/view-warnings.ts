@@ -7,11 +7,17 @@ export interface ViewWarning {
   kind: 'component-type-not-defined' | 'field-not-defined' | 'reserved-name' | 'reference-cycle'
   sidecar: string
   componentType: Id
-  /** One field for `field-not-defined` and `reference-cycle`. */
+  /**
+   * One field for `field-not-defined` and `reference-cycle`.
+   */
   fields?: [Id, Id] | [Id]
-  /** Set for `field-not-defined` and `reserved-name`. */
+  /**
+   * Set for `field-not-defined` and `reserved-name`.
+   */
   name?: string
-  /** Set for `reference-cycle`: the entity that holds, and the entity that it names. */
+  /**
+   * Set for `reference-cycle`: the entity that holds, and the entity that it names.
+   */
   entities?: [Id, Id]
 }
 
@@ -26,7 +32,9 @@ const compareWarnings = (a: ViewWarning, b: ViewWarning): number =>
   compare(a.name ?? '', b.name ?? '') ||
   compare(a.kind, b.kind)
 
-/** The result is sorted by sidecar, component type, and name. */
+/**
+ * The result is sorted by sidecar, component type, and name.
+ */
 export const viewWarnings = (views: ViewTable, definitions: readonly ComponentTypeDefinition[]): ViewWarning[] => {
   const definitionsById = new Map(definitions.map((definition) => [definition.id, definition]))
   const warnings: ViewWarning[] = []
@@ -49,7 +57,9 @@ export const viewWarnings = (views: ViewTable, definitions: readonly ComponentTy
   return warnings.sort(compareWarnings)
 }
 
-/** The warnings of the cycles of held entities, one for each distinct sidecar, field, holder, and entity, sorted as `viewWarnings` sorts. */
+/**
+ * The warnings of the cycles of held entities, one for each distinct sidecar, field, holder, and entity, sorted as `viewWarnings` sorts.
+ */
 export const holdWarnings = (views: ViewTable, model: Model): ViewWarning[] => {
   const distinct = new Map<string, ViewWarning>()
   for (const { sidecar, componentType, field, holder, entity } of findHolds(views, model).cycles) {
@@ -64,7 +74,9 @@ export const holdWarnings = (views: ViewTable, model: Model): ViewWarning[] => {
   return [...distinct.values()].sort(compareWarnings)
 }
 
-/** One line for the browser console. */
+/**
+ * One line for the browser console.
+ */
 export const describeWarning = (warning: ViewWarning): string => {
   const { kind, sidecar, componentType, fields, name, entities } = warning
   switch (kind) {

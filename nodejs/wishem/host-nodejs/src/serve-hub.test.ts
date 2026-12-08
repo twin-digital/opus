@@ -74,7 +74,9 @@ describe('serveHub', () => {
     return link
   }
 
-  /** Gives the `welcome` message that the hub sends for a hello. */
+  /**
+   * Gives the `welcome` message that the hub sends for a hello.
+   */
   const welcomeOf = async (server: HubServer) => {
     const socket = new WebSocket(server.linkUrl)
     sockets.push(socket)

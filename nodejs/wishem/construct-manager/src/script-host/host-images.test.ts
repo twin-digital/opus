@@ -24,7 +24,9 @@ const HOOK_LIMIT_MS = 6000
 const STEP_LIMIT_MS = 5000
 const EXPECTED_LINES = ['images: e3b0c4,ba7816', 'list: TypeError', 'item: TypeError', 'notes: TypeError']
 
-/** Rejects when the promise does not settle within its own limit. */
+/**
+ * Rejects when the promise does not settle within its own limit.
+ */
 const within = async <T>(promise: Promise<T>, limitMs: number, label: string): Promise<T> => {
   let timer: NodeJS.Timeout | undefined
   const limit = new Promise<never>((_resolve, reject) => {

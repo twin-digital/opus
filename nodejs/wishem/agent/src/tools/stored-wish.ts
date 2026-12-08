@@ -11,13 +11,21 @@ import { resolveTarget } from './target.js'
 import type { Target, ToolContext } from './types.js'
 
 export interface StoredWishSidecar {
-  /** The name of the script, for the refusal text. */
+  /**
+   * The name of the script, for the refusal text.
+   */
   readonly name: string
-  /** The component type of the written sidecar. */
+  /**
+   * The component type of the written sidecar.
+   */
   readonly componentType: string | undefined
-  /** The value of the key `wish` in the sidecar of the state. */
+  /**
+   * The value of the key `wish` in the sidecar of the state.
+   */
   readonly stateWish: unknown
-  /** True when the state has no sidecar for the script. */
+  /**
+   * True when the state has no sidecar for the script.
+   */
   readonly isNewScript?: boolean
 }
 

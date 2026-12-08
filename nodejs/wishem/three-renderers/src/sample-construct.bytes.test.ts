@@ -18,7 +18,9 @@ const SAMPLE_MODEL = fileURLToPath(new URL('../../sample-product/model', import.
 
 const bytesOf = (base64: string) => new Uint8Array(Buffer.from(base64, 'base64'))
 const hashOf = (data: Uint8Array) => `sha256-${createHash('sha256').update(data).digest('hex')}`
-/** PNG files of 2 by 2 and of 3 by 1 pixels. */
+/**
+ * PNG files of 2 by 2 and of 3 by 1 pixels.
+ */
 const RING = bytesOf(
   'iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAIAAAD91JpzAAAAEklEQVR42mM4sUDjxAINBggFAC5OBkHZQ0R9AAAAAElFTkSuQmCC',
 )
@@ -36,7 +38,9 @@ const ENTITY = 'e_c0d5e6f1-7a82-4b93-a104-5d6e7f8091a2'
 const ENTITY_COMPONENT = 'c_4e5f6a7b-8c9d-4e0f-9a1b-2c3d4e5f6a7b'
 
 const WAIT_MS = 10000
-/** Above the sum of the waits of the longest test (3 fetches, 30 s, and the start). */
+/**
+ * Above the sum of the waits of the longest test (3 fetches, 30 s, and the start).
+ */
 const TEST_MS = 60000
 vi.setConfig({ testTimeout: TEST_MS })
 const LONG_CACHE = 'public, max-age=31536000, immutable'
@@ -68,7 +72,9 @@ const freePort = () =>
     })
   })
 
-/** Each file of a folder, with its content, for a compare before and after. */
+/**
+ * Each file of a folder, with its content, for a compare before and after.
+ */
 const snapshot = async (folder: string) => {
   const files: Record<string, string> = {}
   for (const name of await readdir(folder, { recursive: true, withFileTypes: true })) {
@@ -132,7 +138,9 @@ describe('the bytes of the sample construct', () => {
     }
   }
 
-  /** Adds an entity with a value of the type Image. */
+  /**
+   * Adds an entity with a value of the type Image.
+   */
   const addEntityValue = async (entityHash: string) => {
     const state = JSON.parse(await readFile(path.join(folder, 'state.json'), 'utf8')) as {
       entities: unknown[]
@@ -294,7 +302,9 @@ describe('the bytes of the sample construct', () => {
   })
 
   describe('a model folder that the start rejects', () => {
-    /** Starts at a free port. Checks the message, that no file changed, and that the port is not open. */
+    /**
+     * Starts at a free port. Checks the message, that no file changed, and that the port is not open.
+     */
     const rejects = async (message: RegExp) => {
       const before = await snapshot(folder)
       const port = await freePort()

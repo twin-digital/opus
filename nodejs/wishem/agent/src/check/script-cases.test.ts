@@ -186,7 +186,9 @@ const checkTaskScript = (code: string): Promise<CodeCheck> =>
     () => Promise.resolve(null),
   )
 
-/** A task whose body is `body`. The task gets `props`, `signal`, and `bytes`. */
+/**
+ * A task whose body is `body`. The task gets `props`, `signal`, and `bytes`.
+ */
 const taskOf = (body: string): string =>
   `${TASK_IMPORTS}export default {\n  'time/advance': task(async (props, { signal, bytes }) => {\n${body}\n    return { color: props.color }\n  }),\n} satisfies Handlers\n`
 

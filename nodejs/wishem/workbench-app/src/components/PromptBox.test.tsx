@@ -3,7 +3,9 @@ import { describe, expect, it, vi } from 'vitest'
 import { useRender } from '../test/render.js'
 import { PromptBox, type PromptBoxProps } from './PromptBox.js'
 
-/** Types into a text area as a person does, through the native value setter. */
+/**
+ * Types into a text area as a person does, through the native value setter.
+ */
 const type = (area: HTMLTextAreaElement, value: string) => {
   act(() => {
     Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value')?.set?.call(area, value)

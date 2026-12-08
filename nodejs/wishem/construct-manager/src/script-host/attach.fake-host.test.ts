@@ -14,7 +14,9 @@ const settle = (): Promise<void> =>
 
 const WRITE: StoreWrite = { type: 'set-field', script: 'S', payload: { component: 'c1', field: 'f1', value: 1 } }
 
-/** A hub with a part `update` and ports that record their use. */
+/**
+ * A hub with a part `update` and ports that record their use.
+ */
 const fakeHub = (mode: StartMode = 'applies') => {
   const part = { writes: [] as readonly StoreWrite[], fault: null, begun: false, version: 1, digest: 'd' }
   const state = { update: part }
@@ -62,7 +64,9 @@ const fakeHub = (mode: StartMode = 'applies') => {
   return { hub: hub as unknown as Hub, part, emit, attachedIds, closedIds, submitted, state, raw: hub }
 }
 
-/** A host that keeps its listeners and the results of the scans. */
+/**
+ * A host that keeps its listeners and the results of the scans.
+ */
 const fakeHost = () => {
   const scans = new Set<(scan: HostScanMessage) => void>()
   const lines = new Set<(line: string) => void>()

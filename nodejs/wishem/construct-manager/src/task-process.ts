@@ -14,14 +14,18 @@ const ENTRY_FILE = fileURLToPath(new URL('../dist/task-process-entry.js', import
 const DEFAULT_STOP_MS = 5000
 const MAX_BYTES = 32 * 1024 * 1024
 
-/** The messages of the parent to the task process. */
+/**
+ * The messages of the parent to the task process.
+ */
 export type ToTaskProcess =
   | { t: 'init'; targets: readonly string[] }
   | { t: 'run'; task: number; request: TaskRequest }
   | { t: 'stop'; task: number }
   | { t: 'bytes-answer'; request: number; hash?: string; base64?: string; error?: string }
 
-/** The messages of the task process to the parent. */
+/**
+ * The messages of the task process to the parent.
+ */
 export type FromTaskProcess =
   | { t: 'progress'; task: number; message: string }
   | { t: 'bytes-put'; task: number; request: number; base64: string; mediaType: string }
@@ -29,30 +33,52 @@ export type FromTaskProcess =
   | { t: 'done'; task: number; outcome: TaskOutcome }
 
 export interface TaskProcessOptions {
-  /** The scripts folder. Absent for an entry with its own code. */
+  /**
+   * The scripts folder. Absent for an entry with its own code.
+   */
   folder?: string
   links?: readonly PackageLink[]
-  /** The IDs of the target stores of the construct. The process gives them to `runTask`. Default: none. */
+  /**
+   * The IDs of the target stores of the construct. The process gives them to `runTask`. Default: none.
+   */
   targets?: readonly string[]
-  /** The byte services of the place of the parent. */
+  /**
+   * The byte services of the place of the parent.
+   */
   bytes: () => Promise<TaskBytes>
-  /** The file that the process runs. Default: the task process entry of construct-manager. */
+  /**
+   * The file that the process runs. Default: the task process entry of construct-manager.
+   */
   entry?: string
-  /** The arguments of the entry. Default: the scripts folder, when there is one. */
+  /**
+   * The arguments of the entry. Default: the scripts folder, when there is one.
+   */
   args?: readonly string[]
-  /** Default: the flags of `scriptProcessOptions(folder, { link: false, net: true })`. */
+  /**
+   * Default: the flags of `scriptProcessOptions(folder, { link: false, net: true })`.
+   */
   execArgv?: readonly string[]
-  /** Gets each line that the process writes, except the warning of `--allow-net`. */
+  /**
+   * Gets each line that the process writes, except the warning of `--allow-net`.
+   */
   onLine?: (line: string) => void
-  /** The milliseconds that a stopped task has to give `done` before the process is killed. Default 5000. */
+  /**
+   * The milliseconds that a stopped task has to give `done` before the process is killed. Default 5000.
+   */
   stopMs?: number
 }
 
-/** A task process that starts at its first task. */
+/**
+ * A task process that starts at its first task.
+ */
 export interface TaskProcess {
-  /** Runs a task in the process. It starts the process at the first call and never rejects. */
+  /**
+   * Runs a task in the process. It starts the process at the first call and never rejects.
+   */
   execute: TaskExecutor
-  /** Kills the process and resolves when it has ended. Each open task fails. */
+  /**
+   * Kills the process and resolves when it has ended. Each open task fails.
+   */
   close(): Promise<void>
 }
 
@@ -65,7 +91,9 @@ interface OpenTask {
 const WARNING = 'ExperimentalWarning: The flag --allow-net is under experimental phase'
 const WARNING_HINT = '(Use `node --trace-warnings'
 
-/** A filter that drops the warning of `--allow-net` and its hint line, and passes each other line. */
+/**
+ * A filter that drops the warning of `--allow-net` and its hint line, and passes each other line.
+ */
 const warningFilter = (pass: (line: string) => void): ((line: string) => void) => {
   let hint = false
   return (line) => {
@@ -79,7 +107,9 @@ const warningFilter = (pass: (line: string) => void): ((line: string) => void) =
   }
 }
 
-/** The environment of a task process with its own flags: empty, or only `SystemRoot` on Windows. */
+/**
+ * The environment of a task process with its own flags: empty, or only `SystemRoot` on Windows.
+ */
 const systemEnv = (): Record<string, string> =>
   process.platform === 'win32' && process.env.SystemRoot !== undefined ? { SystemRoot: process.env.SystemRoot } : {}
 

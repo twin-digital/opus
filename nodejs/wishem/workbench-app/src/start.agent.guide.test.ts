@@ -82,7 +82,9 @@ describe('the workbench runs wishes: the test guide', () => {
 
   const scripted = (name: string) => start({ agent: createScriptedAdapter(scriptOf(name)) })
 
-  /** Starts with the fake command. The file `fake` is a copy of the script of the fake with a record. */
+  /**
+   * Starts with the fake command. The file `fake` is a copy of the script of the fake with a record.
+   */
   const withFake = async (name: string) => {
     const copy = copyFakeScript(join(FAKES, name), scratch)
     process.env.WISHEM_FAKE_CLAUDE = copy.script
@@ -123,7 +125,9 @@ describe('the workbench runs wishes: the test guide', () => {
       WAIT_MS,
     )
 
-  /** Waits until the wish has `count` accepted inputs of code or model (the hold point of a wish that waits). */
+  /**
+   * Waits until the wish has `count` accepted inputs of code or model (the hold point of a wish that waits).
+   */
   const untilChanges = (guide: Guide, driven: Driven, wish: string, count: number) =>
     guide.until(
       () => driven.workbench.applied.filter((input) => input.source === wish).length >= count,
@@ -131,7 +135,9 @@ describe('the workbench runs wishes: the test guide', () => {
       WAIT_MS,
     )
 
-  /** Waits until `play` runs the scripts that are in the folder now (a reload of an earlier change does not count). */
+  /**
+   * Waits until `play` runs the scripts that are in the folder now (a reload of an earlier change does not count).
+   */
   const untilLoaded = async (guide: Guide, driven: Driven) => {
     const { digest } = await readScriptDigests(folders.scripts)
     await guide.until(
@@ -141,7 +147,9 @@ describe('the workbench runs wishes: the test guide', () => {
     )
   }
 
-  /** Step 1: a wish with the three changes of the script `flicker`. */
+  /**
+   * Step 1: a wish with the three changes of the script `flicker`.
+   */
   const step1 = async (guide: Guide, driven: Driven, wish: string) => {
     const countTs = join(folders.scripts, 'Count.ts')
     const from = guide.syncs.length

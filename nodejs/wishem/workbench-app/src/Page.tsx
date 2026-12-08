@@ -18,16 +18,24 @@ import { useStageLink, type StageState } from './tools/use-stage-link.js'
 import { useWideLayout } from './use-wide-layout.js'
 
 export interface PageProps {
-  /** No value before the first link. */
+  /**
+   * No value before the first link.
+   */
   port: PagePort | undefined
-  /** The port for the inputs of the views. No value before the first link. */
+  /**
+   * The port for the inputs of the views. No value before the first link.
+   */
   input: InputPort | undefined
   views: ViewTable
-  /** The React views of the product, for the stage. */
+  /**
+   * The React views of the product, for the stage.
+   */
   productViews: ProductViews | undefined
 }
 
-/** The component type panel that is open. */
+/**
+ * The component type panel that is open.
+ */
 interface OpenType {
   target: PanelModel
   type: Id
@@ -74,7 +82,9 @@ interface ContentProps extends Omit<BelowProps, 'stage'> {
   productViews: ProductViews | undefined
 }
 
-/** The product panel, the Packages panel, and the Settings panel, with the run area beside them when the port reads a part `constructs`. */
+/**
+ * The product panel, the Packages panel, and the Settings panel, with the run area beside them when the port reads a part `constructs`.
+ */
 const Content = ({ port, input, productViews, selection, onSelection, open, onOpen }: ContentProps) => {
   const constructs = usePart(port, 'constructs') as ConstructList | undefined
   const hasRun = constructs !== undefined
@@ -134,11 +144,15 @@ interface DockProps {
   selection: readonly string[]
 }
 
-/** The wish dock when the port reads a part `agent`. */
+/**
+ * The wish dock when the port reads a part `agent`.
+ */
 const Dock = ({ port, input, selection }: DockProps) =>
   usePart(port, 'agent') === undefined ? null : <WishTool port={port} input={input} selection={selection} />
 
-/** One column: the pictures of the views, the main area, then the wish dock. */
+/**
+ * One column: the pictures of the views, the main area, then the wish dock.
+ */
 export const Page = ({ port, input, views, productViews }: PageProps) => {
   const [selection, setSelection] = useState<readonly string[]>([])
   const [open, setOpen] = useState<OpenType>()

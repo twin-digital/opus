@@ -3,18 +3,30 @@ import { Button } from '@thrashplay/wishem-ui'
 import { LIST_LIMIT } from './list-limit.js'
 
 export interface LongListLineProps {
-  /** The ID of the row. The line sets the IDs `<id>-shown` and refers to `<id>-items`. */
+  /**
+   * The ID of the row. The line sets the IDs `<id>-shown` and refers to `<id>-items`.
+   */
   readonly id: string
-  /** The number of items in the value. */
+  /**
+   * The number of items in the value.
+   */
   readonly count: number
-  /** The number of shown items. */
+  /**
+   * The number of shown items.
+   */
   readonly shown: number
-  /** True when the control shows each item. */
+  /**
+   * True when the control shows each item.
+   */
   readonly open: boolean
-  /** The label of the field, for the accessible name. */
+  /**
+   * The label of the field, for the accessible name.
+   */
   readonly label: string
   readonly onToggle: () => void
-  /** Called when the button unmounts while it has the focus. */
+  /**
+   * Called when the button unmounts while it has the focus.
+   */
   readonly onFocusLost: () => void
 }
 

@@ -443,7 +443,9 @@ describe('wishem command', () => {
     )
 
     describe('the test lines of the asset files', () => {
-      /** Resolves at the data event after which the output holds the text. */
+      /**
+       * Resolves at the data event after which the output holds the text.
+       */
       const line = (process_: Run, text: string, ms = 10000) =>
         new Promise<void>((resolve, reject) => {
           const timer = setTimeout(() => {

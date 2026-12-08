@@ -34,7 +34,9 @@ const untilGone = async (pid: number, ms = 4000): Promise<void> => {
   }
 }
 
-/** Rejects when the check does not end in 21 seconds. */
+/**
+ * Rejects when the check does not end in 21 seconds.
+ */
 const within = async <T>(promise: Promise<T>): Promise<T> => {
   let timer: NodeJS.Timeout | undefined
   try {

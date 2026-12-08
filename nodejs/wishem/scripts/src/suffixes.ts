@@ -1,5 +1,9 @@
-/** The suffix of the sidecar file of a script. */
+/**
+ * The suffix of the sidecar file of a script.
+ */
 export const SIDECAR_SUFFIX = '.script.json'
 
-/** The suffix of a generated file of the types of a script. */
+/**
+ * The suffix of a generated file of the types of a script.
+ */
 export const GENERATED_SUFFIX = '.script.gen.ts'
