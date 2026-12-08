@@ -1145,7 +1145,7 @@ const NOT_READS = [
 const repoPaths = (text) =>
   [...text.matchAll(/(wishemPath\(\s*)?['"`]([^'"`\n]+)['"`]/g)]
     .filter(([, call, literal]) => /^\.\./.test(literal) || (call !== undefined && /^[\w-]+\//.test(literal)))
-    .filter(([, , literal]) => !/\.[cm]?[jt]sx?$/.test(literal))
+    .filter(([, , literal]) => !(literal.startsWith('..') && /\.[cm]?[jt]sx?$/.test(literal)))
     .map(([, , literal]) => literal)
 
 test('a quoted path is a repository path only with `..` or as the argument of wishemPath', () => {
@@ -1156,8 +1156,20 @@ test('a quoted path is a repository path only with `..` or as the argument of wi
     "wishemPath('sample-product/scripts')",
     "wishemPath(\n  'workbench/model/',\n)",
     "wishemPath('sample-product/scripts/Count.ts')",
+    "from '../../core/src/index.js'",
   ].join('\n')
-  assert.deepEqual(repoPaths(text), ['../../workbench/scripts', 'sample-product/scripts', 'workbench/model/'])
+  assert.deepEqual(repoPaths(text), [
+    '../../workbench/scripts',
+    'sample-product/scripts',
+    'workbench/model/',
+    'sample-product/scripts/Count.ts',
+  ])
+})
+
+test('a change of the refs fixtures of workbench-app runs the tests of command', () => {
+  const file = 'nodejs/wishem/workbench-app/tests/fixtures/refs/model/model.json'
+  const readers = READERS.filter(([pattern]) => pattern.test(file)).flatMap(([, names]) => names)
+  assert.deepEqual(readers, ['@thrashplay/wishem-command'])
 })
 
 test('each read of a test or helper across packages is a dependency or in READERS', () => {
