@@ -1,11 +1,12 @@
 import AxeBuilder from '@axe-core/playwright'
-import { expect as baseExpect, test, type Page } from '@playwright/test'
+import { expect as baseExpect, test, type Locator, type Page } from '@playwright/test'
 import { constructInputs, type ConstructEntry, type ConstructList } from '@thrashplay/wishem-construct-manager'
 import type { Model } from '@thrashplay/wishem-core'
 import { openLink, webSocketChannel, type Input, type Port, type RecordedInput } from '@thrashplay/wishem-hub'
 import { MOVE_X_FIELD, RUNNER_COMPONENT, X_FIELD } from '@thrashplay/wishem-sample-product'
 import { readFile, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
+import { within } from './bytes-support.js'
 import { e2eLink, e2eUrl } from './e2e-urls.js'
 
 /**
@@ -82,9 +83,46 @@ interface Play {
   close: () => void
 }
 
+let linkCount = 0
+
+/**
+ * Opens a link with one port in `WAIT_MS`. A link that opens after the limit is closed.
+ */
+const openWithin = async (name: string, url: string, kind: 'input' | 'output') => {
+  // The hub frees the ID of a closed link after it sees the close, so each link has its own ID.
+  linkCount += 1
+  const id = `input-map-guide-${String(linkCount)}`
+  const socket = new WebSocket(url)
+  const opening = webSocketChannel(socket).then((channel) => openLink(channel, [{ id, kind }]))
+  try {
+    const link = await within(name, opening, WAIT_MS)
+    const port: Port = link.ports[id]
+    return { link, port }
+  } catch (error) {
+    socket.close()
+    void opening.then(
+      (late) => {
+        late.close()
+      },
+      () => undefined,
+    )
+    throw error
+  }
+}
+
+const keyDown = (page: Page, key: string) => within(`the key down of ${key}`, page.keyboard.down(key), WAIT_MS)
+const keyUp = (page: Page, key: string) => within(`the key up of ${key}`, page.keyboard.up(key), WAIT_MS)
+const keyPress = (page: Page, key: string) => within(`the key press of ${key}`, page.keyboard.press(key), WAIT_MS)
+
+const scrollTopOf = (area: Locator) =>
+  within(
+    'the scroll position of the stage',
+    area.evaluate((node) => node.scrollTop),
+    WAIT_MS,
+  )
+
 const openPlay = async (url: string): Promise<Play> => {
-  const link = await openLink(await webSocketChannel(new WebSocket(url)), [{ id: 'probe', kind: 'output' }])
-  const port = link.ports.probe
+  const { link, port } = await openWithin('the link of play', url, 'output')
   const applied: RecordedInput[] = []
   port.subscribe((event) => {
     if (event.type === 'applied') {
@@ -122,10 +160,11 @@ interface Session {
 }
 
 const openSession = async (): Promise<Session> => {
-  const workbench = await openLink(await webSocketChannel(new WebSocket(e2eLink('input-map'))), [
-    { id: 'guide', kind: 'input' },
-  ])
-  const manager = workbench.ports.guide
+  const { link: workbench, port: manager } = await openWithin(
+    'the link of the workbench',
+    e2eLink('input-map'),
+    'input',
+  )
   const entry = (): ConstructEntry | undefined =>
     (manager.read().constructs as ConstructList | undefined)?.constructs.play
   const links: Play[] = []
@@ -138,17 +177,23 @@ const openSession = async (): Promise<Session> => {
       return play
     },
     send: async (input) => {
-      await manager.submit(constructInputs.send('play', input))
+      await within(`the send of ${input.type}`, manager.submit(constructInputs.send('play', input)), WAIT_MS)
     },
     end: async () => {
       links.forEach((play) => {
         play.close()
       })
-      if (entry() !== undefined && entry()?.status !== 'stopped') {
-        await manager.submit(constructInputs.stop('play'))
-        await until(manager, 'play stopped', () => entry()?.status === 'stopped').catch(() => undefined)
+      try {
+        if (entry() !== undefined && entry()?.status !== 'stopped') {
+          await within('the stop of play', manager.submit(constructInputs.stop('play')), WAIT_MS)
+          await until(manager, 'play stopped', () => entry()?.status === 'stopped')
+        }
+      } catch (error) {
+        // A throw here replaces the error of the test.
+        console.warn(error)
+      } finally {
+        workbench.close()
       }
-      workbench.close()
     },
   }
 }
@@ -174,9 +219,9 @@ const pause = async (page: Page) => {
  */
 const tap = async (page: Page, play: Play, key: string) => {
   const count = play.sends().length
-  await page.keyboard.down(key)
+  await keyDown(page, key)
   await until(play.port, `the press of ${key}`, () => play.sends().length === count + 1)
-  await page.keyboard.up(key)
+  await keyUp(page, key)
   await until(play.port, `the release of ${key}`, () => play.sends().length === count + 2)
 }
 
@@ -211,8 +256,8 @@ test('a product with no input map works as before, and a view that reads the key
         await expect(stage(page)).not.toHaveAttribute('tabindex')
 
         await picture.click()
-        await page.keyboard.press('Space')
-        await page.keyboard.press('ArrowRight')
+        await keyPress(page, 'Space')
+        await keyPress(page, 'ArrowRight')
         await expect(picture).toHaveAttribute('data-keys', 'Space;ArrowRight;')
 
         // The tick comes after each send that a key made.
@@ -245,9 +290,10 @@ test('steps 2 to 11: the stage takes the keys of the input map', async ({ page }
     await expect(area).not.toBeFocused()
 
     // Step 3: the wish writes the map, and the stage takes the keys with no reload.
-    await page.evaluate(() => {
+    const marked = page.evaluate(() => {
       document.body.dataset.sameLoad = 'true'
     })
+    await within('the mark of the page load', marked, WAIT_MS)
     await wishBox(page).fill(WISH)
     await wishBox(page).press('Enter')
     await expect(dock(page)).toContainText(REPLY)
@@ -259,7 +305,7 @@ test('steps 2 to 11: the stage takes the keys of the input map', async ({ page }
     await area.click()
     await expect(area).toBeFocused()
     expect(await area.boundingBox()).toEqual(before)
-    const look = await area.evaluate((node) => {
+    const looked = area.evaluate((node) => {
       const probe = document.createElement('span')
       probe.style.color = 'var(--maker-text)'
       node.parentElement?.append(probe)
@@ -268,22 +314,24 @@ test('steps 2 to 11: the stage takes the keys of the input map', async ({ page }
       const { borderTopColor, boxShadow } = getComputedStyle(node)
       return { maker, borderTopColor, boxShadow }
     })
+    const look = await within('the look of the stage', looked, WAIT_MS)
     expect(look.borderTopColor).toBe(look.maker)
     expect(look.boxShadow).toContain(`${look.maker} 0px 0px 0px 1px inset`)
-    const axe = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa']).analyze()
+    const builder = new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])
+    const axe = await within('the axe scan', builder.analyze(), WAIT_MS)
     expect(axe.violations).toEqual([])
 
     // Step 5: 18 ticks of 50 ms with the right key held give x 63.
     const first = play.applied.length
     const { ticks } = play.port.read().time as { ticks: number }
-    await page.keyboard.down('ArrowRight')
+    await keyDown(page, 'ArrowRight')
     await until(play.port, 'the right key in the fields', () => fieldsOf(play.port)[MOVE_X_FIELD] === 1)
     for (let tick = 0; tick < 18; tick += 1) {
       await session.send({ type: 'time/advance', payload: { ms: STEP_MS } })
     }
     await until(play.port, '18 ticks', () => (play.port.read().time as { ticks: number }).ticks === ticks + 18)
     await expect(shown).toHaveText(line('63.0', '1,0', false, 0))
-    await page.keyboard.up('ArrowRight')
+    await keyUp(page, 'ArrowRight')
     await expect(shown).toHaveText(line('63.0', '0,0', false, 0))
     await until(play.port, 'the release', () => play.sends().length === 2)
     expect(play.applied.slice(first).map(({ type, payload }) => [type, payload])).toEqual([
@@ -291,19 +339,20 @@ test('steps 2 to 11: the stage takes the keys of the input map', async ({ page }
       ...Array.from({ length: 18 }, () => ['time/advance', { ms: STEP_MS }]),
       ['update/send', { component: RUNNER_COMPONENT, name: 'player-input', values: values(0, 0) }],
     ])
-    expect(await page.evaluate(() => window.scrollY)).toBe(0)
+    const scrollY = page.evaluate(() => window.scrollY)
+    expect(await within('the scroll position of the page', scrollY, WAIT_MS)).toBe(0)
 
     // Step 6: a diagonal has the length 1, and two opposite keys give 0.
-    await page.keyboard.down('ArrowUp')
-    await page.keyboard.down('ArrowRight')
+    await keyDown(page, 'ArrowUp')
+    await keyDown(page, 'ArrowRight')
     await expect(shown).toHaveText(line('63.0', '0.71,-0.71', false, 0))
-    await page.keyboard.up('ArrowUp')
+    await keyUp(page, 'ArrowUp')
     await expect(shown).toHaveText(line('63.0', '1,0', false, 0))
-    await page.keyboard.down('ArrowLeft')
+    await keyDown(page, 'ArrowLeft')
     await expect(shown).toHaveText(line('63.0', '0,0', false, 0))
-    await page.keyboard.up('ArrowRight')
+    await keyUp(page, 'ArrowRight')
     await expect(shown).toHaveText(line('63.0', '-1,0', false, 0))
-    await page.keyboard.up('ArrowLeft')
+    await keyUp(page, 'ArrowLeft')
     await expect(shown).toHaveText(line('63.0', '0,0', false, 0))
 
     // Step 7: two presses of Space give two swings.
@@ -314,11 +363,11 @@ test('steps 2 to 11: the stage takes the keys of the input map', async ({ page }
 
     // A key that is held for 2 seconds of the game, with repeats, gives one send.
     const held = play.sends().length
-    await page.keyboard.down('ArrowRight')
+    await keyDown(page, 'ArrowRight')
     await until(play.port, 'the held key', () => play.sends().length === held + 1)
     const start = (play.port.read().time as { ticks: number }).ticks
     for (let tick = 0; tick < 40; tick += 1) {
-      await page.keyboard.down('ArrowRight')
+      await keyDown(page, 'ArrowRight')
       await session.send({ type: 'time/advance', payload: { ms: STEP_MS } })
     }
     await until(play.port, '40 ticks', () => (play.port.read().time as { ticks: number }).ticks === start + 40)
@@ -329,7 +378,7 @@ test('steps 2 to 11: the stage takes the keys of the input map', async ({ page }
     await wishBox(page).click()
     await expect(shown).toHaveText(line('203.0', '0,0', false, 2))
     await until(play.port, 'the released values', () => play.sends().length === held + 2)
-    await page.keyboard.up('ArrowRight')
+    await keyUp(page, 'ArrowRight')
     await wishBox(page).press('ArrowRight')
     await wishBox(page).press('Space')
     await wishBox(page).pressSequentially('Space and arrows')
@@ -343,20 +392,22 @@ test('steps 2 to 11: the stage takes the keys of the input map', async ({ page }
 
     // Step 9: Tab reaches the stage and leaves it, and a held key is released.
     await control(page, 'Stop').focus()
-    for (
-      let press = 0;
-      press < TAB_LIMIT && !(await area.evaluate((node) => node === document.activeElement));
-      press += 1
-    ) {
-      await page.keyboard.press('Tab')
+    const focused = () =>
+      within(
+        'the focus of the stage',
+        area.evaluate((node) => node === document.activeElement),
+        WAIT_MS,
+      )
+    for (let press = 0; press < TAB_LIMIT && !(await focused()); press += 1) {
+      await keyPress(page, 'Tab')
     }
     await expect(area).toBeFocused()
-    await page.keyboard.down('ArrowRight')
+    await keyDown(page, 'ArrowRight')
     await expect(shown).toHaveText(line('203.0', '1,0', false, 2))
-    await page.keyboard.press('Tab')
+    await keyPress(page, 'Tab')
     await expect(area).not.toBeFocused()
     await expect(shown).toHaveText(line('203.0', '0,0', false, 2))
-    await page.keyboard.up('ArrowRight')
+    await keyUp(page, 'ArrowRight')
 
     // Step 10: a hand edit of the file that the wish wrote.
     const file = join(await viewsFolder(), 'Runner.input.json')
@@ -367,7 +418,7 @@ test('steps 2 to 11: the stage takes the keys of the input map', async ({ page }
     await expect(area).not.toHaveAttribute('tabindex')
     const unused = play.sends().length
     await area.click()
-    await page.keyboard.press('Space')
+    await keyPress(page, 'Space')
     await writeFile(file, written.replace('"Space"', '"KeyJ"'))
     await expect(area).not.toContainText('The input map')
     await expect(area).toHaveAttribute('tabindex', '0')
@@ -408,16 +459,16 @@ test('a key of the input map does not scroll a stage that overflows, and PageDow
         await expect.poll(() => area.evaluate((node) => node.scrollHeight - node.clientHeight)).toBeGreaterThan(0)
         await area.click()
         await expect(area).toBeFocused()
-        expect(await area.evaluate((node) => node.scrollTop)).toBe(0)
+        expect(await scrollTopOf(area)).toBe(0)
 
-        await page.keyboard.down('ArrowDown')
+        await keyDown(page, 'ArrowDown')
         await until(play.port, 'the down key', () => play.sends().length === 1)
-        await page.keyboard.up('ArrowDown')
+        await keyUp(page, 'ArrowDown')
         await until(play.port, 'the release of the down key', () => play.sends().length === 2)
         expect(play.sends()).toEqual([values(0, 1), values(0, 0)])
-        expect(await area.evaluate((node) => node.scrollTop)).toBe(0)
+        expect(await scrollTopOf(area)).toBe(0)
 
-        await page.keyboard.press('PageDown')
+        await keyPress(page, 'PageDown')
         await expect.poll(() => area.evaluate((node) => node.scrollTop)).toBeGreaterThan(0)
         expect(play.sends()).toHaveLength(2)
       } finally {
