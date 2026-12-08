@@ -547,7 +547,9 @@ The argument `sidecar` of `checkScript` SHALL take the optional `secrets`, a lis
 
 ### Requirement: The check refuses a global fetch
 
-For each use of the global `fetch` in a script or in a TypeScript helper file of its folder, also as `globalThis.fetch`, the check SHALL give one problem at the name with the text `fetch is not a global of a script. A task uses the network with the fetch of its context: task(async (props, { fetch }) => ...).` and the code of the TypeScript error.
+For each use of the global `fetch` in a script or in a helper file of its folder (TypeScript or JavaScript), also as `globalThis.fetch`, the check SHALL give one problem at the name with the text `fetch is not a global of a script. A task uses the network with the fetch of its context: task(async (props, { fetch }) => ...).` and the code of the TypeScript error.
+
+In a JavaScript helper file, a use of the global `process` or `global`, and a computed key of `globalThis` that TypeScript cannot resolve to a declared global, SHALL also be problems. Each of these problems has the message and the code of the TypeScript error. The type check SHALL give a JavaScript helper file no other problem.
 
 #### Scenario: Top-level code
 
@@ -573,6 +575,11 @@ For each use of the global `fetch` in a script or in a TypeScript helper file of
 
 - **WHEN** a pure handler declares `const fetch = (n: number) => n + 1` and calls `fetch(1)`
 - **THEN** the result holds no problem for `fetch`
+
+#### Scenario: A JavaScript helper
+
+- **WHEN** a script imports a `.js` helper file that calls `fetch(url)` and `process.getBuiltinModule('node:fs')`
+- **THEN** the result holds `passes: false`, one problem at `fetch` with the text of this requirement and the code `TS2304`, and one problem at `process` with the code `TS2591`
 
 ### Requirement: The check of a script refuses new assets in a pure handler
 
