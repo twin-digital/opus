@@ -8,15 +8,7 @@ Each write of a handler goes through `store.apply` two times: in the write sessi
 
 `setField` and `clearField` of `core/src/store.ts` call `withFields`, which runs `validateModel` on the whole model (`check`) and freezes the result.
 
-## The profile of one tick
-
-Node.js 26.13.1, commit 655ddef12, 2026-12-08: `startBenchConstruct({ stepMs: 16, running: false })` with no link client, 1,000 ticks after 200 ticks, sampled each 50 µs. Tick time: median 10.39 ms, 95th percentile 10.73 ms. The full table and the prototypes are in `design-record.md`.
-
-- **The model validation (`validateModel`) takes 87.2 % of the tick.** It runs 36 times in each tick: 18 times in the write session of the update subsystem (45.7 %) and 18 times in the wrapped store (45.6 %). One call takes 0.24 ms.
-- In `validateModel`, `checkId` takes 29.7 % of the tick, mostly `new RegExp` for each ID. The component references (`indexComponents`, `findComponentCycles`) take 14.8 %.
-- All other work takes 12.8 %: `componentOf` of the update subsystem 3.0 %, the garbage collector 1.8 %, `deepFreeze` 1.3 %, and each other function less than 1 %.
-
-Prototypes (95th percentile at 16 ms, no client): a batch in the wrapped store with one check for each batch, 8.97 ms to 9.44 ms; also one check for each result of a handler, 5.26 ms to 6.02 ms; no check of the whole model for a number, 1.14 ms. So a batch write alone does not reach the limit 1. A scalar write cannot make the model incorrect, so D1 removes the check of the whole model for it. D2 and D3 are the batch write of the issue.
+The profile of one tick and the prototypes are in `design-record.md`. `validateModel` takes 87 % of the tick. A scalar write without that check gives a 95th percentile of 1.14 ms. A batch write alone does not reach the limit 1. So D1 removes the check for a scalar write, and D2 and D3 are the batch write of the issue.
 
 ## Goals / Non-Goals
 
@@ -55,7 +47,7 @@ The check of the byte index (`checkBytes`) runs after each input as now. The ear
 - When no write changes a value, the part is the same object.
 - When a write is refused, the store refuses the whole input, and the part does not change. The problems are the problems of the first refused write. A path that starts with `payload` becomes `payload`, `writes`, the index of the write, and the rest of the path. A path of the model (`entities`, ...) stays the same.
 - A payload with no `writes` list, or an item with a type that is not `set-field` or `clear-field`, is refused with a problem at `payload`, `writes` or at `payload`, `writes`, the index, `type`. An empty list keeps the part.
-- With a byte index: when each write is a scalar write of D1, `checkBytes` runs one time after the last write, with the part before the input as `before`. Else it runs after each write, with the model before that write, as for single inputs. Reason: a scalar write changes no hash, and the byte index does not change during one input, so one check gives the same result. A refusal of the one check names the first write.
+- With a byte index: when each write is a scalar write of D1, `checkBytes` runs one time after the last write, with the part before the input as `before`. Else it runs after each write, with the model before that write, as for single inputs. Reason: a scalar write changes no hash, and the byte index does not change during one input, so one check gives the same result. The problems of the one check have the paths of the model, as for a single input.
 
 ### D3: The wrapped store applies the writes of one input as one input
 
@@ -69,7 +61,7 @@ The check of the byte index (`checkBytes`) runs after each input as now. The ear
 
 ### D5: The report and the documents
 
-After D1 to D3, the bench runs the 9 cases again, and `bench:report` writes `smooth-motion-measurement.md`. No code of the bench changes. The bench README keeps its text. `docs/concepts.md`, item "The cost of a tick": add one sentence with the 95th percentile of the new report at 16 ms and the date.
+After D1 to D3, the bench runs the 9 cases again, and `bench:report` writes `smooth-motion-measurement.md`. No code of the bench changes. The bench README keeps its text. `docs/concepts.md`, item "The cost of a tick": change the link text to the date of the new report, and add one sentence with its 95th percentile at 16 ms with one link client.
 
 ## Interfaces
 
@@ -77,10 +69,11 @@ After D1 to D3, the bench runs the 9 cases again, and `bench:report` writes `smo
 
 ```ts
 export type FieldWrite =
-  { type: 'set-field'; payload: SetFieldPayload } | { type: 'clear-field'; payload: ClearFieldPayload }
+  | { readonly type: 'set-field'; readonly payload: SetFieldPayload }
+  | { readonly type: 'clear-field'; readonly payload: ClearFieldPayload }
 
 export interface WriteFieldsPayload {
-  writes: FieldWrite[]
+  readonly writes: readonly FieldWrite[]
 }
 
 export interface StoreInputs {
@@ -116,18 +109,39 @@ A write at the index 1 that names a component that does not exist gives a proble
 | A handler writes a value that the store refuses | The write session refuses it as now: a fault of the script, and the input keeps no write. | As now (`update/resume`).        |
 | A replay or a rewind                            | `write-fields` is in the record. A replay applies the same writes in the same order.      | None needed.                     |
 
-An input of the hub applies one time, so a batch has no partial effect: the store gives one new part or refuses.
+A batch has no partial effect: the store gives one new part or refuses. `write-fields`, `set-field`, and `clear-field` are idempotent: each write sets or clears one value, so a second application of the same input does not change the part. A hub applies each input one time, and a replay applies the record in order.
 
 ## Package Impact
 
-| Package                                            | Published or private | Bump  | Why                                                                          |
-| -------------------------------------------------- | -------------------- | ----- | ---------------------------------------------------------------------------- |
-| `@thrashplay/wishem-core`                          | private              | minor | The input `write-fields`, `FieldWrite`, `WriteFieldsPayload`, `writeFields`. |
-| `@thrashplay/wishem-core`                          | private              | patch | The check of a scalar write, and the patterns of D4 (a second changeset).    |
-| `@thrashplay/wishem-update`                        | private              | patch | The wrapped store applies one `write-fields` input (D3).                     |
-| Each package that depends on `core` or on `update` | private              | patch | One changeset for all the dependents.                                        |
+| Package                                | Published or private | Bump  | Why                       |
+| -------------------------------------- | -------------------- | ----- | ------------------------- |
+| `@thrashplay/wishem-core`              | private              | minor | The input `write-fields`. |
+| `@thrashplay/wishem-core`              | private              | patch | D1.                       |
+| `@thrashplay/wishem-core`              | private              | patch | D4.                       |
+| `@thrashplay/wishem-update`            | private              | patch | D3.                       |
+| `@thrashplay/wishem`                   | private              | patch | Dependent.                |
+| `@thrashplay/wishem-agent`             | private              | patch | Dependent.                |
+| `@thrashplay/wishem-bench`             | private              | patch | Dependent.                |
+| `@thrashplay/wishem-clock`             | private              | patch | Dependent.                |
+| `@thrashplay/wishem-command`           | private              | patch | Dependent.                |
+| `@thrashplay/wishem-construct-manager` | private              | patch | Dependent.                |
+| `@thrashplay/wishem-docs-check`        | private              | patch | Dependent.                |
+| `@thrashplay/wishem-host-nodejs`       | private              | patch | Dependent.                |
+| `@thrashplay/wishem-pixi-page`         | private              | patch | Dependent.                |
+| `@thrashplay/wishem-product-build`     | private              | patch | Dependent.                |
+| `@thrashplay/wishem-renderer-godot`    | private              | patch | Dependent.                |
+| `@thrashplay/wishem-renderer-pixi`     | private              | patch | Dependent.                |
+| `@thrashplay/wishem-renderer-react`    | private              | patch | Dependent.                |
+| `@thrashplay/wishem-sample-product`    | private              | patch | Dependent.                |
+| `@thrashplay/wishem-scripts`           | private              | patch | Dependent.                |
+| `@thrashplay/wishem-three-renderers`   | private              | patch | Dependent.                |
+| `@thrashplay/wishem-ui`                | private              | patch | Dependent.                |
+| `@thrashplay/wishem-workbench`         | private              | patch | Dependent.                |
+| `@thrashplay/wishem-workbench-app`     | private              | patch | Dependent.                |
 
-`@thrashplay/wishem-bench` gets one new test file (Task 3) and depends on `core` and `update`, so it is in the changeset of the dependents. The documents in `docs/` belong to no package. No package is published, and no change is breaking.
+Changesets: `676-01-core-write-fields` (`core`, minor), `676-02-core-scalar-check` (`core`, D1), `676-05-validate-model-patterns` (`core`, D4), `676-03-update-write-fields` (`update`), and `676-04-dependents` (each dependent). Each dependent depends on `core` or on `update`. `bench` also gets a new test file (Task 3).
+
+The documents in `docs/` belong to no package. No package is published, and no change is breaking.
 
 ## Tests and fixtures
 
@@ -141,7 +155,7 @@ Task 1, in `core`:
 
 Task 2, in `update`:
 
-- `src/write-store.test.ts`: the scenarios of the modified requirement. A spy store records the inputs that the wrapped store applies: one `store/write-fields` for a tick with three writes, none for a tick with no write, and one input for each write for a stand-in store without `write-fields`.
+- `src/write-store.test.ts`: the scenarios of the new requirement of `wishem/update/update-subsystem`. A spy store records the inputs that the wrapped store applies: one `store/write-fields` for a tick with three writes, none for a tick with no write, and one input for each write for a stand-in store without `write-fields`.
 - The current tests of a fault (`fault.test.ts`) and of the order of the writes pass with no change. The test "A value of the wrong type" keeps its message.
 
 Task 3, in `bench`:

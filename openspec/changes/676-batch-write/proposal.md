@@ -9,7 +9,7 @@ milestone: https://github.com/twin-digital/opus/milestone/37
 
 The limit 1 of `nodejs/wishem/docs/milestones/smooth-motion-measurement.md` is a tick below 4 ms (95th percentile, one link client, each step). The report of 2026-12-08 gives 10.91 ms at 16 ms, so the limit fails. The owner approved this issue on 2026-12-08 (#1440), with the profile of one tick as the first step.
 
-The profile of one tick of the model of the full size is in design.md "The profile of one tick". The check of the whole model (`validateModel`) takes 87 % of the tick. The store runs it one time for each write, and each write of a handler goes through the store two times: one time in the write session of the update subsystem, and one time in the wrapped store. A tick of 9 movers makes 18 writes, so the tick runs 36 checks of the whole model.
+The profile of one tick of the model of the full size is in design-record.md "The full profile of one tick". The check of the whole model (`validateModel`) takes 87 % of the tick. The store runs it one time for each write, and each write of a handler goes through the store two times: one time in the write session of the update subsystem, and one time in the wrapped store. A tick of 9 movers makes 18 writes, so the tick runs 36 checks of the whole model.
 
 A batch write alone does not reach the limit. A prototype with one check of the model for each batch in the wrapped store gives a 95th percentile of 9.0 ms to 9.4 ms. The other 18 checks stay in the write session, because each handler must read the writes before it and a refused write is the fault of its handler. A prototype that skips the check of the whole model for a number value gives 1.14 ms.
 

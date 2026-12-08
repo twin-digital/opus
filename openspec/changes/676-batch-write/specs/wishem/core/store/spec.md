@@ -2,7 +2,7 @@
 
 ### Requirement: An input writes a list of field values
 
-The input `write-fields` SHALL hold a list `writes`. Each item SHALL be a `set-field` write or a `clear-field` write, with the payload of that input. The store SHALL apply the writes in order, and a write SHALL read the writes before it. The part after the input SHALL be equal to the part after the same writes as single inputs in the same order. When no write changes a value, the part SHALL be the same object as before. When the store refuses a write of the list, it SHALL refuse the whole input with the problems of the first refused write, and the part SHALL be the same object as before. A problem path that starts with `payload` SHALL start with `payload`, `writes`, and the index of the write. Each other problem path SHALL stay the same. `storeInputs(id).writeFields({ writes })` SHALL make the input.
+The input `write-fields` SHALL hold a list `writes`. Each item SHALL be a `set-field` write or a `clear-field` write, with the payload of that input. The store SHALL apply the writes in order, and a write SHALL read the writes before it. The part after the input SHALL be equal to the part after the same writes as single inputs in the same order. When no write changes a value, the part SHALL be the same object as before. `storeInputs(id).writeFields({ writes })` SHALL make the input.
 
 #### Scenario: Two writes through the hub
 
@@ -24,6 +24,20 @@ The input `write-fields` SHALL hold a list `writes`. Each item SHALL be a `set-f
 - **WHEN** each write of the list sets the value that the field already holds
 - **THEN** the part is the same object as before
 
+#### Scenario: An empty list
+
+- **WHEN** the store gets `write-fields` with an empty list
+- **THEN** the part is the same object as before
+
+#### Scenario: The other entities
+
+- **WHEN** a reader keeps the part, and the store applies a list that writes two components of one entity
+- **THEN** the earlier part holds the earlier values, and each other entity is the same object in the two parts
+
+### Requirement: A refused write refuses the whole list
+
+When the store refuses a write of the list, it SHALL refuse the whole input with the problems of the first refused write, and the part SHALL be the same object as before. A problem path that starts with `payload` SHALL start with `payload`, `writes`, and the index of the write. Each other problem path SHALL stay the same.
+
 #### Scenario: A refused write in the list
 
 - **WHEN** the list sets `x` to 56 and then sets the `number` field `y` to `"far"`
@@ -38,16 +52,6 @@ The input `write-fields` SHALL hold a list `writes`. Each item SHALL be a `set-f
 
 - **WHEN** the store gets `write-fields` with no `writes` list, or with an item whose type is `add-entity`
 - **THEN** the store refuses the input with a problem at `payload`, `writes`, or at `payload`, `writes`, the index of the item, `type`
-
-#### Scenario: An empty list
-
-- **WHEN** the store gets `write-fields` with an empty list
-- **THEN** the part is the same object as before
-
-#### Scenario: The other entities
-
-- **WHEN** a reader keeps the part, and the store applies a list that writes two components of one entity
-- **THEN** the earlier part holds the earlier values, and each other entity is the same object in the two parts
 
 ### Requirement: A scalar write needs no check of the whole model
 

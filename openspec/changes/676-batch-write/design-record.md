@@ -7,7 +7,7 @@ This file holds the text that no implementer needs. The design is in `design.md`
 - Parts: the store (`core`), the wrapped store (`update`), and the run of the bench with the documents.
 - Seams: the input type `<id>/write-fields` and `storeInputs(id).writeFields` between `core` and `update`. The report file between this change and #1556.
 - Tasks: 1. The check of a scalar write and the input `write-fields` (core). 2. The wrapped store applies one `write-fields` input (update). 3. The batch through the link, the run of the bench, and the documents (bench).
-- Dependencies: Task 2 and Task 3 need Task 1. Task 3 measures Task 1 and Task 2. No part can merge alone with an effect on the limit 1, so the plan is one change.
+- Dependencies: Task 2 and Task 3 need Task 1. Task 3 measures Task 1 and Task 2. D1 alone is below the limit 1 in the prototype (no client: p95 1.14 ms), so Task 1 is an independent part. The plan stays one change (rule 3 of "The size of a plan"): the issue names the batch write, the outline has 3 small tasks, and a second change repeats a final review stage, a pull request, and the run of the bench.
 
 ## The full profile of one tick
 
@@ -35,12 +35,12 @@ The bench on the same commit (`bench --kind tick --step 16`): one link client, m
 
 Each prototype changed only the built files, at step 16 ms, with no client, for 1,000 ticks. The files were restored after the runs.
 
-| Option                                                                                    | Checks in each tick | Median ms   | p95 ms      |
-| ----------------------------------------------------------------------------------------- | ------------------- | ----------- | ----------- |
-| Now                                                                                       | 36                  | 10.39       | 10.73       |
-| A batch in the wrapped store: one check for each batch (3 runs)                           | 19                  | 6.05 – 6.33 | 8.97 – 9.44 |
-| Also one check for each result of a handler in the write session (2 runs)                 | 10                  | 3.84 – 4.19 | 5.26 – 6.02 |
-| No check of the whole model for a write of a finite number (the check of D1 with no type) | 0                   | 0.89        | 1.14        |
+| Option                                                                                                  | Checks in each tick | Median ms   | p95 ms      |
+| ------------------------------------------------------------------------------------------------------- | ------------------- | ----------- | ----------- |
+| Now                                                                                                     | 36                  | 10.39       | 10.73       |
+| A batch in the wrapped store: one check for each batch (3 runs)                                         | 19                  | 6.05 – 6.33 | 8.97 – 9.44 |
+| Also one check for each result of a handler in the write session (2 runs)                               | 10                  | 3.84 – 4.19 | 5.26 – 6.02 |
+| No check of the whole model for a write of a finite number (the check of D1 with no type, and no batch) | 0                   | 0.89        | 1.14        |
 
 So a batch write alone does not reach the limit 1. The time is in the check of the whole model at each write, and a scalar write cannot make the model incorrect. D1 removes that check for a scalar write. D2 and D3 are the batch write of the issue.
 
@@ -59,4 +59,5 @@ So a batch write alone does not reach the limit 1. The time is in the check of t
 ## Open work in the same files
 
 - #1058 (a list value with `toJSON` or a Proxy in the result of a handler ends the process): it touches the path of a write of a handler. D1 applies only to `string`, `number`, and `boolean` values, which are primitives. A list value still goes through `validateModel`, which copies it. This change does not fix #1058 and does not make it worse.
-- #1434 (two entities and nine assets with the same name in the product panel) and #1558 (the Godot UI test of the workbench archive): no shared file. This change runs no Godot test.
+- #1567 (draft PR #1581: a script waits while its component type lacks a field of its prop map): it changes `update/src/update.ts`, `part.ts`, the `update` README, and a different requirement of `wishem/update/update-subsystem`. It shares the `update` README with Task 2. D1 keeps the checks of `locate` first, so the refusal of a write to a missing field keeps its message. The change that merges second rebases the README.
+- #1434 (two entities and nine assets with the same name in the product panel): no shared file. This change runs no Godot test.
