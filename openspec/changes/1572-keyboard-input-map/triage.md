@@ -32,3 +32,4 @@ T4-M13 | M | the case refusal repeats the name for Runner.INPUT.json | deferred 
 T5-M1 | M | the playTest prompt line says the view sends keys | fixed | text-only commit 5965d193d
 T5-M2 | M | view-api sends a key direction from a view | fixed | text-only commit 5965d193d
 T5-M3 | M | sidecars names fewer ignored controls than the code | fixed | text-only commit 5965d193d
+T6-M1 | M | some waits of the guide spec have no limit | fixed | commit 883c54aae, re-review approved

@@ -52,3 +52,5 @@ Rulings on the stop at Task 4 (2026-12-08). The design, the specs, and the tasks
 - Task 6: not closed. Implemented in `8ebf97605` to `ada581184`. Boxes 6.1 to 6.4 are checked. Not reviewed.
 - Stop: exit code 124. The full project `style-guide` of `test:ui` does not fit in one run of `heavy.mjs` (`--shard` does not split one spec file without `--fully-parallel`). The locks at that time were of other sessions.
 - Next: run the rest of `style-guide` in shards, as `check-change.mjs` does, and the projects `script-waits`, `code`, `order`, `refs`, `refs-write`, `refs-play`, and `refs-fault`. Then check box 6.5, review Task 6, and do Task 7.
+- The lead: exit code 75 or 124 of `heavy.mjs` is not a stop. Split the command or retry.
+- Task 6: closed. `test:ui` of `workbench-app` passed in parts (`834f43f05`). The review correction is in `883c54aae`, and the re-review approved it.
