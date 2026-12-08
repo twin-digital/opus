@@ -784,3 +784,12 @@ The component diagram of the workbench process SHALL show a relationship from th
 
 - **WHEN** the tool server starts a play-test construct with the launcher for a call of `playTest`, and stops it at the end of the play-test
 - **THEN** the component diagram shows a relationship from the tool server to the launcher with the label "Starts and stops each play-test construct"
+
+### Requirement: The diagrams show the read of the game by the tool server
+
+The component diagram of the workbench process SHALL show a relationship from the tool server to the construct manager for the tool `readGame`. The table of the components SHALL say that the tool `readGame` reads the state of `play` through the construct manager and sends no input.
+
+#### Scenario: The tool server reads the game
+
+- **WHEN** the tool server reads the state of `play` for a call of `readGame`
+- **THEN** the component diagram shows a relationship from the tool server to the construct manager with the label "Reads the state of play"
