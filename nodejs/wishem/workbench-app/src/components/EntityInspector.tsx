@@ -62,6 +62,10 @@ export interface EntityInspectorProps {
    */
   fault?: { component: Id; text: string }
   /**
+   * The text of the callout `Script waits`, by component ID.
+   */
+  waits?: Readonly<Record<Id, string>>
+  /**
    * With a value, the label of each component type is a button that calls it.
    */
   onOpenType?: (component: Id, type: Id) => void
@@ -186,6 +190,7 @@ export const EntityInspector = ({
   onSetComponentEnabled,
   initialFlag,
   fault,
+  waits,
   onOpenType,
   bytesUrl,
 }: EntityInspectorProps) => {
@@ -237,6 +242,13 @@ export const EntityInspector = ({
             <div className='px-4 py-1'>
               <Callout variant='danger' title='Script error'>
                 {fault.text}
+              </Callout>
+            </div>
+          )}
+          {waits?.[id] !== undefined && (
+            <div className='px-4 py-1'>
+              <Callout variant='warning' title='Script waits'>
+                {waits[id]}
               </Callout>
             </div>
           )}

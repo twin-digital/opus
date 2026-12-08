@@ -2,7 +2,7 @@ import type { Model } from '@thrashplay/wishem-core'
 import type { Hub, SubmitResult } from '@thrashplay/wishem-hub'
 import { attachScripts, attachTaskRunner } from '@thrashplay/wishem-update'
 import type { ReloadResult, ScriptsPort, StoreWrite, TaskRunner, UpdatePart } from '@thrashplay/wishem-update'
-import { faultLine } from '../product-construct.js'
+import { faultLine, waitLine } from '../product-construct.js'
 import type { HostScan, ScriptHost } from './host.js'
 
 const UPDATE_ID = 'update'
@@ -42,8 +42,8 @@ const labelOf = (model: Model | undefined, write: Exclude<StoreWrite, { type: 'a
     return write.payload.field
   }
   const { component, field } = write.payload
-  const type = model.entities
-    .flatMap((entity) => entity.components)
+  const type = [...model.entities, ...model.assets]
+    .flatMap((owner) => owner.components)
     .find((candidate) => candidate.id === component)?.type
   const label = model.definitions
     .find((definition) => definition.id === type)
@@ -58,7 +58,7 @@ const refused = (message: string): Extract<SubmitResult, { ok: false }> => ({
 })
 
 /**
- * Attaches `attachScripts(hub, { onFault })`, connects the scan messages and the failure of the host to it, answers each
+ * Attaches `attachScripts(hub, { onFault, onWait })`, connects the scan messages and the failure of the host to it, answers each
  * scan with `scanned`, and prints the lines of the terminal. With no hold, the port submits `update/start` before this
  * function returns. Resolves after `update/start` is applied. Closes the port when the host goes down.
  */
@@ -179,6 +179,9 @@ export const attachScriptHost = async (
         if (fault.script === UPDATE_ID) {
           started()
         }
+      },
+      onWait: (item) => {
+        print(waitLine(item))
       },
     })
   } catch (error) {

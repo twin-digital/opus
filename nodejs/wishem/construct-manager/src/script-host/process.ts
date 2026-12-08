@@ -62,6 +62,7 @@ const refusedReload = (message: string): ReloadResult => ({
  */
 const makePort = (library: ReturnType<typeof createScriptLibrary>): ScriptsPort => ({
   onFault: () => () => undefined,
+  onWait: () => () => undefined,
   reload: async (set: ScriptSet) => {
     const changed = changedScripts(library.get(library.latest) as ScriptSet, set)
     const version = changed.length === 0 ? library.latest : library.add(set)

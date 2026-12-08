@@ -72,6 +72,10 @@ export interface ProductPanelProps {
    */
   fault?: { entity: Id; component: Id; text: string }
   /**
+   * The scripts that wait: the component type of each, and the text for the callout.
+   */
+  waiting?: readonly { componentType: Id; text: string }[]
+  /**
    * With a value, the label of a component type in the inspector opens that type.
    */
   onOpenType?: (component: Id, type: Id) => void
@@ -92,14 +96,17 @@ export const ProductPanel = ({
   onChange,
   onClear,
   fault,
+  waiting = [],
   onOpenType,
 }: ProductPanelProps) => {
+  const waitTexts = new Map(waiting.map((wait) => [wait.componentType, wait.text]))
   const items = model.entities.map((entity) => ({
     id: entity.id,
     name: entityName(entity, model.definitions),
     shortId: shortId(entity.id),
     enabled: entity.enabled,
     scriptError: fault?.entity === entity.id,
+    scriptWaits: entity.components.some((component) => waitTexts.has(component.type)),
   }))
   const options: ReferenceOption[] = items.map((item) => ({ id: item.id, text: `${item.name} · ${item.shortId}` }))
 
@@ -163,6 +170,12 @@ export const ProductPanel = ({
         key={entity?.id}
         entity={inspected}
         fault={fault && { component: fault.component, text: fault.text }}
+        waits={Object.fromEntries(
+          (entity?.components ?? []).flatMap((component): [Id, string][] => {
+            const text = waitTexts.get(component.type)
+            return text === undefined ? [] : [[component.id, text]]
+          }),
+        )}
         options={options}
         onOpenType={onOpenType}
         bytesUrl={bytesUrl}
