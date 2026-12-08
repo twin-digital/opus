@@ -257,9 +257,9 @@ describe('attachScriptHost with the product', () => {
   /**
    * A hub of the workbench with the store `product`, and a host that only has the listeners.
    */
-  const open = async () => {
+  const open = async (target: Model = productModel) => {
     const store = createStore({ model: workbenchModel })
-    const product = createStore({ id: 'product', model: productModel })
+    const product = createStore({ id: 'product', model: target })
     const refusals = new Set<Refusal>()
     const real = createUpdateSubsystem({
       store,
@@ -329,6 +329,20 @@ describe('attachScriptHost with the product', () => {
     expect(lines.filter((line) => line.includes('in the product'))).toEqual([
       `wishem: the script Generator set image of ${C_SPRITE} in the product (input ${String(seq)}, store/set-field)`,
       `wishem: the script Generator cleared image of ${C_SPRITE} in the product (input ${String(clearSeq)}, store/set-field)`,
+    ])
+  })
+
+  it('prints the label of a field of a product asset', async () => {
+    const { hub, client, lines, attached } = await open({
+      ...productModel,
+      entities: [],
+      assets: productModel.entities.map((entity) => ({ ...entity, id: 'a_7f8a9b0c-1d2e-4f3a-9b4c-5d6e7f8a9b0c' })),
+    })
+    await client.submit(setPrompt('a'))
+    const seq = hub.seq
+    attached.close()
+    expect(lines.filter((line) => line.includes('in the product'))).toEqual([
+      `wishem: the script Generator set image of ${C_SPRITE} in the product (input ${String(seq)}, store/set-field)`,
     ])
   })
 
