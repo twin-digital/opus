@@ -7,6 +7,7 @@ import { Client, StreamableHTTPClientTransport } from '@modelcontextprotocol/cli
 import { newWishId, readGuideTopic } from '@thrashplay/wishem-agent'
 import { resolveArguments, UnresolvedReference, type Results } from '../src/test/call-references.ts'
 import { OPTION_SPEC, optionsFromValues, runWorkbench, type Workbench } from './start.ts'
+import { toolCallOf } from './tool-call.ts'
 import { topicCalls, TopicCallsError } from './topic-calls.ts'
 
 export interface ToolCall {
@@ -47,17 +48,16 @@ export const parseCalls = (text: string, file: string): ToolCall[] => {
     throw new CallsFileError(`the calls file ${file} is not a list of calls`)
   }
   return data.map((item: unknown, index) => {
-    const entry = item as { tool?: unknown; arguments?: unknown } | null
-    if (typeof entry !== 'object' || entry === null || Array.isArray(entry) || typeof entry.tool !== 'string') {
+    const call = toolCallOf(item)
+    if (call === 'tool') {
       throw new CallsFileError(`the calls file ${file} is not correct: item ${String(index + 1)} has no "tool"`)
     }
-    const args = entry.arguments ?? {}
-    if (typeof args !== 'object' || Array.isArray(args)) {
+    if (call === 'arguments') {
       throw new CallsFileError(
         `the calls file ${file} is not correct: item ${String(index + 1)} has no object "arguments"`,
       )
     }
-    return { tool: entry.tool, arguments: args as Record<string, unknown> }
+    return call
   })
 }
 
@@ -183,6 +183,9 @@ const main = async () => {
     options = optionsFromValues(values)
     if (values.topic !== undefined && values.calls !== undefined) {
       throw new CallsFileError('--topic and --calls cannot be used together')
+    }
+    if (values.topic === undefined && values.service !== undefined) {
+      throw new CallsFileError('--service needs --topic')
     }
     calls = values.topic === undefined ? callsOfFile(values.calls) : await callsOfTopic(values.topic, values.service)
   } catch (error) {

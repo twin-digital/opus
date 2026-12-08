@@ -114,6 +114,20 @@ describe('the errors of topicCalls', () => {
     expect(failure(topicOf({}))).toBe(message)
   })
 
+  it.each([
+    ['a list', [1]],
+    ['a text', 'x'],
+    ['a number', 1],
+  ])('refuses a call with arguments that are %s', (_what, args) => {
+    expect(failure(topicOf([{ tool: 'query', arguments: args }]))).toBe(
+      'has a json block in the section "The calls" that is not a list of calls',
+    )
+  })
+
+  it('gives an empty object for a call with no arguments', () => {
+    expect(topicCalls(topicOf([{ tool: 'query' }]), SERVICE)).toEqual([{ tool: 'query', arguments: {} }])
+  })
+
   it('refuses a placeholder of a block that the topic does not have', () => {
     expect(failure(topicOf(writeCall))).toBe('has no ts block')
   })

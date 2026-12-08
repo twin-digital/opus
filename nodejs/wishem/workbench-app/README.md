@@ -297,17 +297,22 @@ The test `src/call-tools.guide.test.ts` runs this script as a child process with
 - The `ts` and `tsx` blocks of the topic replace the code placeholders. Each ID in a block becomes a reference to the call that its comment names.
 - `--service` replaces the address `http://127.0.0.1:5383/v2/create-image-pixen` of the fake image service.
 
-The topic `generators` has such a section. Its calls build an image generator in a workbench:
+The topic `generators` has such a section. Its calls build an image generator in a workbench. These commands make an empty workbench model, an empty product model, and empty scripts and views folders, then send the calls:
 
-```
+```sh
+W=$(mktemp -d)
+mkdir "$W/wb" "$W/wbs" "$W/wbv" "$W/product"
+echo '{ "entities": [] }' > "$W/wb/state.json"
+echo '{ "entities": [] }' > "$W/product/state.json"
 pnpm --filter @thrashplay/wishem-workbench-app exec node scripts/call-tools.ts \
   --topic generators --service http://127.0.0.1:5383/v2/create-image-pixen \
-  --model /tmp/try/wb --scripts /tmp/try/wbs --views /tmp/try/wbv --product /tmp/try/product
+  --model "$W/wb" --scripts "$W/wbs" --views "$W/wbv" --product "$W/product" --port 0 --hub-port 0
 ```
 
 The script prints one line that names the problem, starts no workbench, and ends with exit code 1 when:
 
 - `--topic` is given together with `--calls`, or with no `--service`;
+- `--service` is given with no `--topic`;
 - no topic has the name;
 - the topic does not give its calls, for example `wishem: the topic assets has no section "The calls"`.
 

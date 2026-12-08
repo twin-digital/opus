@@ -1,5 +1,6 @@
 // Reads the tool calls of a guide topic, for call-tools.ts.
 import type { ToolCall } from './call-tools.ts'
+import { toolCallOf } from './tool-call.ts'
 
 const FAKE_SERVICE = 'http://127.0.0.1:5383/v2/create-image-pixen'
 const VALUE_PLACEHOLDER = /^<([\w.]+) of call (\d+)>$/
@@ -32,11 +33,11 @@ const listedCalls = (block: string): ToolCall[] => {
   } catch {
     data = undefined
   }
-  const isCall = (item: unknown) => typeof (item as Partial<ToolCall> | null)?.tool === 'string'
-  if (!Array.isArray(data) || !data.every(isCall)) {
+  const calls = Array.isArray(data) ? data.map(toolCallOf) : undefined
+  if (!calls?.every((call) => typeof call === 'object')) {
     throw new TopicCallsError('has a json block in the section "The calls" that is not a list of calls')
   }
-  return data as ToolCall[]
+  return calls
 }
 
 const referenceLine = (line: string): string => {

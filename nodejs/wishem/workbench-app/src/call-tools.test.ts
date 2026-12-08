@@ -228,12 +228,18 @@ describe('call-tools.ts as a process', () => {
       line: 'wishem: --topic and --calls cannot be used together',
     },
     { what: '--topic with no --service', args: ['--topic', 'generators'], line: 'wishem: --topic needs --service' },
+    {
+      what: '--service with no --topic',
+      args: ['--service', 'http://127.0.0.1:9/', '--calls', 'calls.json'],
+      line: 'wishem: --service needs --topic',
+    },
   ])(
     'refuses $what with one line and exit code 1, and starts no workbench',
     { timeout: 30000 },
     async ({ args, line }) => {
       folder = mkdtempSync(join(tmpdir(), 'call-tools-'))
-      const child = spawn('node', [script, ...args, '--port', '0', '--hub-port', '0'], {
+      const folders = ['model', 'scripts', 'views', 'product'].flatMap((name) => [`--${name}`, join(folder, name)])
+      const child = spawn('node', [script, ...args, ...folders, '--port', '0', '--hub-port', '0'], {
         stdio: ['ignore', 'pipe', 'pipe'],
         detached: true,
       })
