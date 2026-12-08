@@ -68,10 +68,10 @@ A name never changes after the generator writes it. A new label of a field chang
 
 The generator also writes the types of the props, next to each sidecar:
 
-| File                   | Content                                                                |
-| ---------------------- | ---------------------------------------------------------------------- |
-| `<name>.view.gen.ts`   | `Values` and `Props` of a React view. `Props` has the member `wishem`. |
-| `<Name>.script.gen.ts` | `Props` and `Handlers` of a script. `Handlers` is `Script<Props>`.     |
+| File                   | Content                                                                                                                                                         |
+| ---------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `<name>.view.gen.ts`   | `Values` and `Props` of a React view. `Props` has the member `wishem`.                                                                                          |
+| `<Name>.script.gen.ts` | `Props`, `Refs`, `Secrets`, and `Handlers` of a script. `Handlers` is `Script<Props, Custom, Refs, Secrets>`. `Secrets` is the union of the names in `secrets`. |
 
 The header of a generated file says that the generator wrote it. The file only names the current label of a field in a comment, so a new label changes only the comment.
 
