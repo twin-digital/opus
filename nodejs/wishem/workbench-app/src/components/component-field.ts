@@ -7,26 +7,27 @@ import {
   type FieldValue,
   type ReferenceScope,
 } from '@thrashplay/wishem-core'
+import { assetText, pathsOf, type AssetFilesByStore } from './assets.js'
 import { entityName, shortId } from './entity-name.js'
 import type { ComponentOption, ComponentOptionGroup, ReferenceState } from './FieldRow.js'
 
 const GROUP_LABELS = ['Workbench', 'Product'] as const
 
-/**
- * For example `Sprite · c_9d8c7b6a in asset a_5f0e1d2c`.
- */
-const optionText = (scope: ReferenceScope, target: ComponentTarget): string => {
-  const head = `${target.definition.label} · ${shortId(target.component.id)}`
-  if (target.ownerKind === 'asset') {
-    return `${head} in asset ${shortId(target.owner.id)}`
-  }
-  const model = scope.find(({ model: candidate }) => candidate.entities.includes(target.owner))?.model
-  const name = entityName(target.owner, model?.definitions ?? [])
-  return `${head} in ${name} · ${shortId(target.owner.id)}`
-}
-
 const groupIndex = (scope: ReferenceScope, target: ComponentTarget): number =>
   scope.findIndex(({ model }) => (target.ownerKind === 'asset' ? model.assets : model.entities).includes(target.owner))
+
+/**
+ * For example `Sprite · c_9d8c7b6a in asset hero · a_5f0e1d2c`.
+ */
+const optionText = (scope: ReferenceScope, target: ComponentTarget, files?: AssetFilesByStore): string => {
+  const head = `${target.definition.label} · ${shortId(target.component.id)}`
+  const { definitions } = scope[groupIndex(scope, target)].model
+  if (target.ownerKind === 'asset') {
+    const paths = pathsOf(files?.[target.store], target.owner.id)
+    return `${head} in asset ${assetText(target.owner, definitions, paths)}`
+  }
+  return `${head} in ${entityName(target.owner, definitions)} · ${shortId(target.owner.id)}`
+}
 
 /**
  * The options and the state of the value of a `component` field.
@@ -35,10 +36,11 @@ export const componentFieldView = (
   scope: ReferenceScope,
   field: FieldDefinition,
   value: FieldValue | undefined,
+  files?: AssetFilesByStore,
 ): { groups: ComponentOptionGroup[]; reference?: ReferenceState } => {
   const buckets = scope.map((): ComponentOption[] => [])
   for (const target of componentTargets(scope, field)) {
-    buckets[groupIndex(scope, target)]?.push({ id: target.component.id, text: optionText(scope, target) })
+    buckets[groupIndex(scope, target)]?.push({ id: target.component.id, text: optionText(scope, target, files) })
   }
   const groups = buckets.flatMap((options, index): ComponentOptionGroup[] => {
     if (options.length === 0) {
@@ -51,7 +53,7 @@ export const componentFieldView = (
   }
   const check = checkComponentReference(scope, field, value)
   if (check.ok) {
-    return { groups, reference: { text: optionText(scope, check.target) } }
+    return { groups, reference: { text: optionText(scope, check.target, files) } }
   }
   if (check.reason === 'no-target') {
     return {
@@ -62,7 +64,7 @@ export const componentFieldView = (
       },
     }
   }
-  const text = optionText(scope, check.target)
+  const text = optionText(scope, check.target, files)
   const label = `${check.target.definition.label} · ${shortId(check.target.component.id)}`
   return {
     groups,

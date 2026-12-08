@@ -243,9 +243,8 @@ describe('workbench page', () => {
   it('fetches the list of the product views at the start', async () => {
     await import('./main.js')
     await vi.waitFor(() => {
-      expect(FakeWebSocket.instances).toHaveLength(1)
+      expect(fetchMock).toHaveBeenCalledWith('/@wishem/product-views.json')
     })
-    expect(fetchMock).toHaveBeenCalledWith('/@wishem/product-views.json')
   })
 
   it('renders the zero state and opens the link while the list of the product views is not loaded', async () => {
@@ -495,6 +494,7 @@ describe('workbench page with project views', () => {
       onAfterUpdate: (next: (paths: readonly string[]) => void) => {
         listener = next
       },
+      startFastRefresh: () => Promise.resolve(),
     }))
     const reload = vi.fn()
     vi.stubGlobal('location', {
@@ -536,16 +536,18 @@ describe('workbench page with a product view that throws', () => {
   afterEach(() => {
     vi.unstubAllGlobals()
     vi.doUnmock('./tools/product-views.js')
+    vi.doUnmock('./tools/project-views.js')
     vi.doUnmock('./hot.js')
     vi.restoreAllMocks()
   })
 
-  it('shows the error box on the stage, keeps the page, and loads again when the file changes', async () => {
+  it('shows the error box on the stage, keeps the page, and does not load again when the file changes', async () => {
     let listener: ((paths: readonly string[]) => void) | undefined
     vi.doMock('./hot.js', () => ({
       onAfterUpdate: (next: (paths: readonly string[]) => void) => {
         listener = next
       },
+      startFastRefresh: () => Promise.resolve(),
     }))
     const reload = vi.fn()
     vi.stubGlobal('location', {
@@ -560,7 +562,7 @@ describe('workbench page with a product view that throws', () => {
     }
     const views = projectTable('Note', CT_NOTE, { text: FLD_NOTE }, broken)
     vi.doMock('./tools/product-views.js', () => ({
-      loadProductViews: () => Promise.resolve({ views, urls: new Map([['Note.tsx', '/@fs/p/Note.tsx']]) }),
+      loadProductViews: () => Promise.resolve({ views }),
     }))
 
     await import('./main.js')
@@ -597,11 +599,34 @@ describe('workbench page with a product view that throws', () => {
     })
     expect(error).toHaveBeenCalledExactlyOnceWith('wishem: the view Note.tsx failed: The note is broken.')
 
-    listener?.(['/@fs/p/Other.tsx', '/@fs/p/MyNote.tsx'])
-    expect(reload).not.toHaveBeenCalled()
-    listener?.(['/@fs/q/Note.tsx'])
-    expect(reload).not.toHaveBeenCalled()
     listener?.(['/@fs/p/Note.tsx?t=17'])
-    expect(reload).toHaveBeenCalledOnce()
+    expect(reload).not.toHaveBeenCalled()
+  })
+
+  it('loads the views of the product and of the project after Fast Refresh starts', async () => {
+    let started: () => void = () => undefined
+    vi.doMock('./hot.js', () => ({
+      onAfterUpdate: () => undefined,
+      startFastRefresh: () =>
+        new Promise<void>((done) => {
+          started = done
+        }),
+    }))
+    const loadProductViews = vi.fn(() => Promise.resolve({ views: new Map() }))
+    const loadProjectViews = vi.fn(() => Promise.resolve({ views: new Map(), failed: new Set() }))
+    vi.doMock('./tools/product-views.js', () => ({ loadProductViews }))
+    vi.doMock('./tools/project-views.js', () => ({ loadProjectViews }))
+
+    await import('./main.js')
+    await vi.waitFor(() => {
+      expect(FakeWebSocket.instances).toHaveLength(1)
+    })
+    expect(loadProductViews).not.toHaveBeenCalled()
+    expect(loadProjectViews).not.toHaveBeenCalled()
+    started()
+    await vi.waitFor(() => {
+      expect(loadProductViews).toHaveBeenCalledOnce()
+      expect(loadProjectViews).toHaveBeenCalledOnce()
+    })
   })
 })

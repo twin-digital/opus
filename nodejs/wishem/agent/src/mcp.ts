@@ -28,6 +28,7 @@ import {
   playTestSchema,
   putImageSchema,
   querySchema,
+  readGameSchema,
   replySchema,
   readScriptSchema,
   readViewSchema,
@@ -47,6 +48,7 @@ import { putImage } from './tools/image-tool.js'
 import { playTest } from './tools/play-test.js'
 import { query } from './tools/query.js'
 import { readScript, readView } from './tools/read-code.js'
+import { readGame } from './tools/read-game.js'
 import { reply } from './tools/reply.js'
 import type { Tool, ToolContext, ToolResult } from './tools/types.js'
 import { writeScript, writeView } from './tools/write-code.js'
@@ -248,6 +250,14 @@ const TOOLS = [
       'Runs the product in a new construct with no clock, from the authored model, and changes nothing in the project. Each step is set, send, or advance. The step send takes values, which the handler reads as context.event.values. Gives the values of the components of read after the start and after each advance, each fault, each task that a step started (a play-test runs no task), and stopped when the run ended early.',
     schema: playTestSchema,
     run: playTest,
+    readOnly: true,
+  }),
+  defineTool({
+    name: 'readGame',
+    description:
+      'Reads the game that the designer plays now, and changes nothing. Gives the time, the values of the components of read, the held fault or null, and waiting: each script that waits for a missing field. Gives an error when the game does not run.',
+    schema: readGameSchema,
+    run: readGame,
     readOnly: true,
   }),
   defineTool({

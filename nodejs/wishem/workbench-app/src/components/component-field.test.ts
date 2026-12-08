@@ -66,7 +66,10 @@ describe('componentFieldView', () => {
   it('groups the options of a field of the workbench under Product, and shows no empty group', () => {
     const { groups } = componentFieldView(workbenchScope, target, undefined)
     expect(groups).toEqual([
-      { label: 'Product', options: [{ id: SPRITE_COMPONENT, text: 'Sprite · c_9d8c7b6a in asset a_5f0e1d2c' }] },
+      {
+        label: 'Product',
+        options: [{ id: SPRITE_COMPONENT, text: 'Sprite · c_9d8c7b6a in asset Sprite · a_5f0e1d2c' }],
+      },
     ])
   })
 
@@ -82,7 +85,9 @@ describe('componentFieldView', () => {
 
   it('gives a field of the product one group with no label', () => {
     const { groups } = componentFieldView(productScope, target, undefined)
-    expect(groups).toEqual([{ options: [{ id: SPRITE_COMPONENT, text: 'Sprite · c_9d8c7b6a in asset a_5f0e1d2c' }] }])
+    expect(groups).toEqual([
+      { options: [{ id: SPRITE_COMPONENT, text: 'Sprite · c_9d8c7b6a in asset Sprite · a_5f0e1d2c' }] },
+    ])
     expect('label' in groups[0]).toBe(false)
   })
 
@@ -91,7 +96,7 @@ describe('componentFieldView', () => {
     expect(groups[0].options.map(({ text }) => text)).toEqual([
       'Counter · c_2b3c4d5e in Counter, Caption · e_99969ed3',
       'Caption · c_1a2b3c4d in Counter, Caption · e_99969ed3',
-      'Sprite · c_9d8c7b6a in asset a_5f0e1d2c',
+      'Sprite · c_9d8c7b6a in asset Sprite · a_5f0e1d2c',
     ])
   })
 
@@ -101,7 +106,7 @@ describe('componentFieldView', () => {
 
   it('gives the option text and no problem for a valid value', () => {
     expect(componentFieldView(workbenchScope, target, SPRITE_COMPONENT).reference).toEqual({
-      text: 'Sprite · c_9d8c7b6a in asset a_5f0e1d2c',
+      text: 'Sprite · c_9d8c7b6a in asset Sprite · a_5f0e1d2c',
     })
   })
 
@@ -118,5 +123,44 @@ describe('componentFieldView', () => {
       problem:
         'The reference is not valid: Caption · c_1a2b3c4d has no field "image" of the type "bytes" that accepts "image/*". Select a different component.',
     })
+  })
+})
+
+describe('componentFieldView with names and asset files', () => {
+  const files = { product: { [ASSET]: ['assets/hero.png'] } }
+  const optionTexts = (view: ReturnType<typeof componentFieldView>) =>
+    view.groups.flatMap((group) => group.options.map(({ text }) => text))
+
+  it('gives the owner of an asset its text with the stem of its file', () => {
+    const view = componentFieldView(productScope, target, SPRITE_COMPONENT, files)
+    expect(optionTexts(view)).toEqual(['Sprite · c_9d8c7b6a in asset hero · a_5f0e1d2c'])
+    expect(view.reference).toEqual({ text: 'Sprite · c_9d8c7b6a in asset hero · a_5f0e1d2c' })
+  })
+
+  it('reads the files of the store of the owner only', () => {
+    const view = componentFieldView(workbenchScope, target, undefined, {
+      store: { [ASSET]: ['assets/wrong.png'] },
+      ...files,
+    })
+    expect(optionTexts(view)).toEqual(['Sprite · c_9d8c7b6a in asset hero · a_5f0e1d2c'])
+    expect(optionTexts(componentFieldView(workbenchScope, target, undefined, { store: files.product }))).toEqual([
+      'Sprite · c_9d8c7b6a in asset Sprite · a_5f0e1d2c',
+    ])
+  })
+
+  it('gives the owner of an entity its name', () => {
+    const named = {
+      definitions: [{ id: CAPTION, label: 'Caption', fields: [{ id: 'fld_cap', label: 'Name', type: 'string' }] }],
+      assets: [],
+      entities: [
+        {
+          id: ENTITY,
+          enabled: true,
+          components: [{ id: CAPTION_COMPONENT, type: CAPTION, enabled: true, fields: { fld_cap: 'First room' } }],
+        },
+      ],
+    } as unknown as Model
+    const view = componentFieldView([{ store: 'product', model: named }], anyTarget, undefined)
+    expect(optionTexts(view)).toEqual(['Caption · c_1a2b3c4d in First room · e_99969ed3'])
   })
 })

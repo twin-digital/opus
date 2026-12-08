@@ -164,6 +164,12 @@ Terms in each group are in alphabetical order.
 
 ## Generated things
 
+**Candidate** (**Agreed**, the owner, 2026-11-29, #954): One result of a generator: a workbench asset with an image component and a **Generation component**. The generator keeps each candidate.
+
+**Generation component** (**Agreed**, the owner, 2026-11-29, #954): The component of a candidate that records how the image was made: the prompt, the settings, the service, the time, and the seed when the service gives one.
+
+**Generator** (**Agreed**, the owner, 2026-11-29, #954): A component of the workbench that asks an outside service for an image, keeps each result as a **candidate**, and pushes the result into the product. The product does not refer to the generator.
+
 **Hand edit**: A direct change by the designer to a generated thing, such as a drag. A save of a code file in a text editor is also a hand edit. The code storage sends it as an input.
 
 **Managed execution** (**Proposed**): The work that the agent does around a run of an asset prompt: select the kind of reapply, find what the run affects, keep IDs, and report errors.
@@ -313,6 +319,8 @@ Terms in each group are in alphabetical order.
 **Guide topic** (**Proposed**): One Markdown file in the folder `guide/` of the package `agent`. The tool `guide` lists the topics and gives the text of one topic. The name of a topic is the name of its file with no `.md`.
 
 **Play-test** (**Proposed**): A run of the product that the agent starts with the tool `playTest`. The tool gives the steps to a new product construct with no clock and no tasks, gives the values and the faults, and closes the construct. A play-test changes nothing in the project.
+
+**Read of the game** (**Proposed**): A call of the tool `readGame` of the agent. It gives the time, the values of the listed components, the held fault, and the waiting scripts of the product construct `play`, from one state. It sends no input.
 
 **Stored wish**: The text of the wish that made the script of a component type. It is in the key `wish` of the script sidecar, with the key `by` (`designer` or `agent`). The key `wishCode` of the sidecar holds the code mark: the hash of the stored wish and the code. The status of the script is `From wish` when the code mark agrees with the stored wish and the code, and `Hand-written` when it does not.
 

@@ -3,13 +3,17 @@ import { spawn, type ChildProcess } from 'node:child_process'
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { afterEach, describe, expect, it } from 'vitest'
+import type { ConstructEntry, PassResult } from '@thrashplay/wishem-construct-manager'
+import type { Hub, HubEvent, Input, IoSubsystem, Port, SubmitResult } from '@thrashplay/wishem-hub'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import {
   CallsFileError,
   callThroughClient,
   formatLine,
+  inputSender,
   parseCalls,
   runCalls,
+  type CallItem,
   type CallResult,
   type Send,
   type ToolCall,
@@ -53,6 +57,268 @@ const run = async (calls: ToolCall[], results: CallResult[]) => {
 const ok = (structured: unknown): CallResult => ({ isError: false, text: '', structured })
 const call = (tool: string, args: Record<string, unknown> = {}): ToolCall => ({ tool, arguments: args })
 
+/**
+ * A workbench hub with one input port. A test sets the construct list, and each set is one applied event.
+ */
+const fakeHub = (answer: (input: Input) => SubmitResult = () => ({ ok: true, seq: 7 })) => {
+  let constructs: Record<string, Partial<ConstructEntry>> = {}
+  const listeners = new Set<(event: HubEvent) => void>()
+  const attached: IoSubsystem[] = []
+  const submitted: Input[] = []
+  const log: string[] = []
+  let onSubscribe: () => void = () => undefined
+  const hub: Pick<Hub, 'attach'> = {
+    attach: (subsystem) => {
+      attached.push(subsystem)
+      const port: Port = {
+        subsystem,
+        read: () => ({ constructs: { constructs } }),
+        subscribe: (listener) => {
+          listeners.add(listener)
+          onSubscribe()
+          return () => {
+            listeners.delete(listener)
+          }
+        },
+        submit: (input) => {
+          submitted.push(input)
+          return Promise.resolve(answer(input))
+        },
+        close: () => {
+          log.push('closed')
+        },
+      }
+      return port
+    },
+  }
+  return {
+    hub,
+    attached,
+    submitted,
+    log,
+    listeners,
+    set: (entry: Partial<ConstructEntry>) => {
+      constructs = { play: entry }
+      for (const listener of [...listeners]) {
+        listener({ type: 'applied', input: { seq: 8, source: 'x', type: 'constructs/report', payload: null } })
+      }
+    },
+    /**
+     * Resolves when the sender starts to wait.
+     */
+    waits: () =>
+      new Promise<void>((resolve) => {
+        onSubscribe = resolve
+      }),
+  }
+}
+
+const START: Input = { type: 'constructs/start', payload: { construct: 'play', running: false } }
+const STOP: Input = { type: 'constructs/stop', payload: { construct: 'play' } }
+const SEND: Input = { type: 'constructs/send', payload: { construct: 'play', input: { type: 'time/advance' } } }
+
+const sentEntry = (seq: number, result: PassResult): Partial<ConstructEntry> => ({
+  status: 'running',
+  lastSend: { seq, result },
+})
+
+const accepted: CallResult = { isError: false, text: '', structured: { seq: 7 } }
+const failure = (text: string): CallResult => ({ isError: true, text })
+
+/**
+ * Sends the input and returns when the sender waits.
+ */
+const sendAndWait = async (fake: ReturnType<typeof fakeHub>, input: Input) => {
+  const subscribed = fake.waits()
+  const done = inputSender(fake.hub).send(input)
+  await within(subscribed, 1000, () => 'the wait of the sender')
+  return { done }
+}
+
+/**
+ * Applies an entry that must not end the wait. The end of a wait removes its listener at once.
+ */
+const setAndExpectWait = (fake: ReturnType<typeof fakeHub>, entry: Partial<ConstructEntry>) => {
+  fake.set(entry)
+  expect(fake.listeners.size).toBe(1)
+}
+
+describe('an item input', () => {
+  afterEach(() => {
+    vi.useRealTimers()
+  })
+
+  it('is sent to the hub, and prints its line with the sequence number', async () => {
+    const fake = fakeHub()
+    const lines: string[] = []
+    const input = { type: 'x/y', payload: { a: 1 } }
+    const { send, sent } = fakeSend([])
+    await runCalls(
+      [{ input }, call('query', { at: '$1.seq' })],
+      send,
+      (line) => lines.push(line),
+      inputSender(fake.hub),
+    )
+
+    expect(fake.submitted).toEqual([input])
+    expect(lines[0]).toBe('wishem: call 1 input: ok {"seq":7}')
+    expect(sent[0]?.args).toEqual({ at: 7 })
+  })
+
+  it('resolves a reference in its payload', async () => {
+    const fake = fakeHub()
+    const { send } = fakeSend([ok({ id: 'c_1' })])
+    await runCalls(
+      [call('a'), { input: { type: 'x/y', payload: { component: '$1.id' } } }],
+      send,
+      () => undefined,
+      inputSender(fake.hub),
+    )
+
+    expect(fake.submitted).toEqual([{ type: 'x/y', payload: { component: 'c_1' } }])
+  })
+
+  it('attaches one input port at the first item, and closes it before the end line', async () => {
+    const fake = fakeHub()
+    const { send } = fakeSend([])
+    const input = { type: 'x/y' }
+    await callThroughClient(
+      { hub: fake.hub } as Workbench,
+      [call('guide'), { input }, { input }],
+      (line) => fake.log.push(line),
+      () => Promise.resolve(send),
+    )
+
+    expect(fake.attached).toEqual([{ id: 'call-tools', kind: 'input' }])
+    expect(fake.log.slice(-2)).toEqual(['closed', 'wishem: the calls are done'])
+  })
+
+  it('attaches no port with no item input', () => {
+    const fake = fakeHub()
+    inputSender(fake.hub).close()
+
+    expect(fake.attached).toEqual([])
+  })
+
+  it('gives the problems of a refusal, or its reason, and waits for nothing', async () => {
+    const problems = fakeHub(() => ({
+      ok: false,
+      reason: 'invalid',
+      problems: [{ message: 'No such construct.' }, { message: 'Bad payload.' }],
+    }))
+    const unknown = fakeHub(() => ({ ok: false, reason: 'unknown-type', problems: [] }))
+
+    expect(await inputSender(problems.hub).send(STOP)).toEqual(failure('No such construct. Bad payload.'))
+    expect(await inputSender(unknown.hub).send({ type: 'x/y' })).toEqual(failure('unknown-type'))
+  })
+
+  it('waits after constructs/start until the construct of this start runs', async () => {
+    const fake = fakeHub()
+    fake.set({ startSeq: 7, status: 'pending' })
+    const { done } = await sendAndWait(fake, START)
+    setAndExpectWait(fake, { startSeq: 7, status: 'pending' })
+    fake.set({ startSeq: 7, status: 'running' })
+
+    expect(await within(done, 1000, () => 'the start')).toEqual(accepted)
+    expect(fake.listeners.size).toBe(0)
+  })
+
+  it('gives the message of a start that failed', async () => {
+    const fake = fakeHub()
+    fake.set({ startSeq: 7, status: 'pending' })
+    const { done } = await sendAndWait(fake, START)
+    setAndExpectWait(fake, { startSeq: 7, status: 'pending' })
+    fake.set({ startSeq: 7, status: 'failed', message: 'the process ended' })
+
+    expect(await within(done, 1000, () => 'the start')).toEqual(failure('the process ended'))
+  })
+
+  it('says at once that the construct already runs when the entry has a different startSeq', async () => {
+    const fake = fakeHub()
+    fake.set({ startSeq: 3, status: 'running' })
+    const done = inputSender(fake.hub).send(START)
+
+    expect(await within(done, 1000, () => 'the start')).toEqual(failure('The construct play already runs.'))
+    expect(fake.listeners.size).toBe(0)
+  })
+
+  it('ends the wait of a start when a later entry has a different startSeq', async () => {
+    const fake = fakeHub()
+    fake.set({ startSeq: 7, status: 'pending' })
+    const { done } = await sendAndWait(fake, START)
+    setAndExpectWait(fake, { startSeq: 7, status: 'pending' })
+    fake.set({ startSeq: 9, status: 'pending' })
+
+    expect(await within(done, 1000, () => 'the start')).toEqual(failure('The construct play already runs.'))
+  })
+
+  it.each(['stopped', 'failed'] as const)('waits after constructs/stop until the construct is %s', async (status) => {
+    const fake = fakeHub()
+    fake.set({ want: 'stopped', status: 'running' })
+    const { done } = await sendAndWait(fake, STOP)
+    setAndExpectWait(fake, { want: 'stopped', status: 'running' })
+    fake.set({ want: 'stopped', status })
+
+    expect(await within(done, 1000, () => 'the stop')).toEqual(accepted)
+    expect(fake.listeners.size).toBe(0)
+  })
+
+  it('ends the wait of a stop at once for an entry that failed', async () => {
+    const fake = fakeHub()
+    fake.set({ want: 'stopped', status: 'failed', message: 'gone' })
+    const done = inputSender(fake.hub).send(STOP)
+
+    expect(await within(done, 1000, () => 'the stop')).toEqual(accepted)
+  })
+
+  it('waits after constructs/send until the lastSend of this input', async () => {
+    const fake = fakeHub()
+    fake.set(sentEntry(5, { ok: true, seq: 1 }))
+    const { done } = await sendAndWait(fake, SEND)
+    setAndExpectWait(fake, { status: 'running' })
+    setAndExpectWait(fake, sentEntry(5, { ok: true, seq: 1 }))
+    fake.set(sentEntry(7, { ok: true, seq: 2 }))
+
+    expect(await within(done, 1000, () => 'the send')).toEqual(accepted)
+    expect(fake.listeners.size).toBe(0)
+  })
+
+  it.each([
+    [{ ok: false, reason: 'invalid', problems: [{ message: 'No handler.' }] }, 'No handler.'],
+    [{ ok: false, reason: 'error', message: 'The link closed.' }, 'The link closed.'],
+  ] as const)('gives the text of a send that the construct did not accept: %o', async (result, text) => {
+    const fake = fakeHub()
+    fake.set({ status: 'running' })
+    const { done } = await sendAndWait(fake, SEND)
+    // The refusal of a different input.
+    setAndExpectWait(fake, sentEntry(5, result as PassResult))
+    fake.set(sentEntry(7, result as PassResult))
+
+    expect(await within(done, 1000, () => 'the send')).toEqual(failure(text))
+  })
+
+  it.each([
+    [START, { startSeq: 7, status: 'pending' }, 'The construct play did not start in 30 s.'],
+    [STOP, { status: 'running' }, 'The construct play did not stop in 30 s.'],
+    [SEND, { status: 'running' }, 'The construct play did not report the input in 30 s.'],
+  ] as const)('ends the wait of %o after 30 seconds', async (input, entry, text) => {
+    vi.useFakeTimers()
+    const fake = fakeHub()
+    fake.set(entry)
+    const state: { result?: CallResult } = {}
+    void inputSender(fake.hub)
+      .send(input)
+      .then((result) => (state.result = result))
+    await vi.advanceTimersByTimeAsync(29_999)
+    setAndExpectWait(fake, entry)
+    expect(state.result).toBeUndefined()
+    await vi.advanceTimersByTimeAsync(1)
+
+    expect(state.result).toEqual(failure(text))
+    expect(fake.listeners.size).toBe(0)
+  })
+})
+
 describe('callThroughClient', () => {
   const workbench = {} as Workbench
 
@@ -92,6 +358,22 @@ describe('parseCalls', () => {
 
   it('refuses a list item with no tool', () => {
     expect(() => parseCalls('[{"tool":"guide"},{"arguments":{}}]', '/x/c.json')).toThrow(/item 2 has no "tool"/)
+  })
+
+  it('accepts an item input', () => {
+    const items: CallItem[] = parseCalls('[{"input":{"type":"constructs/stop","payload":{"construct":"play"}}}]', 'f')
+
+    expect(items).toEqual([{ input: STOP }])
+  })
+
+  it('refuses an item with neither "tool" nor "input"', () => {
+    expect(() => parseCalls('[{"arguments":{}}]', '/x/c.json')).toThrow(/item 1 has no "tool" and no "input"/)
+  })
+
+  it('refuses an input with no string "type"', () => {
+    expect(() => parseCalls('[{"input":{"payload":{}}}]', '/x/c.json')).toThrow(
+      /item 1 has no object "input" with a string "type"/,
+    )
   })
 
   it('reads a correct file, with arguments that default to an empty object', () => {
@@ -213,6 +495,46 @@ describe('call-tools.ts as a process', () => {
       expect(code).toBe(1)
       expect(text).toContain(file)
       expect(text).not.toContain('tool server')
+    },
+  )
+
+  it.each([
+    {
+      what: 'a topic with no calls',
+      args: ['--topic', 'assets', '--service', 'http://127.0.0.1:9/'],
+      line: 'wishem: the topic assets has no section "The calls"',
+    },
+    {
+      what: '--topic together with --calls',
+      args: ['--topic', 'generators', '--service', 'http://127.0.0.1:9/', '--calls', 'calls.json'],
+      line: 'wishem: --topic and --calls cannot be used together',
+    },
+    { what: '--topic with no --service', args: ['--topic', 'generators'], line: 'wishem: --topic needs --service' },
+    {
+      what: '--service with no --topic',
+      args: ['--service', 'http://127.0.0.1:9/', '--calls', 'calls.json'],
+      line: 'wishem: --service needs --topic',
+    },
+  ])(
+    'refuses $what with one line and exit code 1, and starts no workbench',
+    { timeout: 30000 },
+    async ({ args, line }) => {
+      folder = mkdtempSync(join(tmpdir(), 'call-tools-'))
+      const folders = ['model', 'scripts', 'views', 'product'].flatMap((name) => [`--${name}`, join(folder, name)])
+      const child = spawn('node', [script, ...args, ...folders, '--port', '0', '--hub-port', '0'], {
+        stdio: ['ignore', 'pipe', 'pipe'],
+        detached: true,
+      })
+      children.push(child)
+      let out = ''
+      let errors = ''
+      child.stdout.on('data', (chunk: Buffer) => (out += chunk.toString()))
+      child.stderr.on('data', (chunk: Buffer) => (errors += chunk.toString()))
+      const exit = new Promise<number | null>((resolve) => child.once('close', resolve))
+      const code = await within(exit, 15000, () => `the exit:\n${out}${errors}`)
+
+      expect(code).toBe(1)
+      expect(out).toBe(`${line}\n`)
     },
   )
 })

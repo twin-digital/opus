@@ -3,9 +3,10 @@ import { resolve } from 'node:path'
 import { expect, test, type Page } from '@playwright/test'
 import { constructInputs, type ConstructEntry, type ConstructList } from '@thrashplay/wishem-construct-manager'
 import type { Model } from '@thrashplay/wishem-core'
-import { hubInputs, openLink, webSocketChannel, type Port } from '@thrashplay/wishem-hub'
+import { hubInputs, webSocketChannel, type Port } from '@thrashplay/wishem-hub'
 import { FETCH_MS, WAIT_MS, until, within } from './bytes-support.js'
 import { e2eLink, e2eUrl } from './e2e-urls.js'
+import { openTestLink } from './test-link.js'
 
 // Steps 3 and 4 of "The test guide" of the change 901: the stage draws the SVG ring and, after a rewind, the PNG ring.
 // The server `--agent-ring` sends the calls of `fixtures/asset-calls.json` after its start. The expected time of a wait is less than 1 second.
@@ -98,7 +99,7 @@ const expectRing = async (page: Page, hash: string) => {
  */
 const openWorkbench = async () => {
   const socket = new WebSocket(LINK)
-  const opening = webSocketChannel(socket).then((channel) => openLink(channel, [{ id: 'guide', kind: 'input' }]))
+  const opening = webSocketChannel(socket).then((channel) => openTestLink(channel, [{ id: 'guide', kind: 'input' }]))
   try {
     const link = await within('open of the workbench', opening)
     const port: Port = link.ports.guide
@@ -142,7 +143,7 @@ test('steps 3 and 4: the stage draws the SVG ring, and a rewind gives the PNG ri
     expect(await within('the rewind', port.submit(hubInputs.rewind(ring.s10 - 1)), WAIT_MS)).toMatchObject({ ok: true })
     await until(port, 'the PNG hash in the asset', () => assetHash(port) === ring.png)
     // The rewind also undoes the run, which came after call 10.
-    await expect(status(page)).toHaveText('Not running', { timeout: WAIT_MS })
+    await expect(status(page)).toHaveText('Stopped', { timeout: WAIT_MS })
     await runAndPause(page)
     await expectRing(page, ring.png)
     const assets = resolve(ring.product, 'assets')

@@ -27,7 +27,7 @@ The tool `guide` with no `topic` SHALL give each topic in the order of the names
 #### Scenario: The first topics
 
 - **WHEN** a client calls `guide` with no argument
-- **THEN** the result names the topics `assets`, `model-contract`, `packages`, `pixellab`, `renderers`, `script-api`, `sidecars`, `tasks`, `view-api`, and `workbench-and-product`, in that order, each with its title and its summary
+- **THEN** the result names the topics `assets`, `generators`, `image-filters`, `model-contract`, `packages`, `pixellab`, `renderers`, `script-api`, `sidecars`, `tasks`, `view-api`, and `workbench-and-product`, in that order, each with its title and its summary
 
 ### Requirement: guide with a topic gives the text of that topic
 
@@ -41,7 +41,7 @@ The tool `guide` with `topic` SHALL give the full text of the file of that topic
 #### Scenario: A topic that does not exist
 
 - **WHEN** a client calls `guide` with `topic` set to `physics`
-- **THEN** the result is an error result with the text `No guide topic has the name "physics". The topics are: assets, model-contract, packages, pixellab, renderers, script-api, sidecars, tasks, view-api, workbench-and-product.`
+- **THEN** the result is an error result with the text `No guide topic has the name "physics". The topics are: assets, generators, image-filters, model-contract, packages, pixellab, renderers, script-api, sidecars, tasks, view-api, workbench-and-product.`
 
 #### Scenario: A name with a path
 
@@ -429,7 +429,7 @@ The topic `view-api` SHALL say, in its rules of a view, that a React view of the
 
 ### Requirement: The topic tasks gives a task handler and its context
 
-The guide SHALL hold the topic `tasks`. It SHALL give `task(handler, options?)` with the value import, `timeLimit` (1 to 3600 seconds, default 120), the props as they were at the event, the context (`event`, `self`, the lookups, `ref`, `bytes.put`, `bytes.get`, `fetch`, `secrets`, `signal`, `progress`, and `newId`), and the rule that a task returns its writes in the form of a handler result and `newAssets`, which apply as one recorded input.
+The guide SHALL hold the topic `tasks`. It SHALL give `task(handler, options?)` with the value import, `timeLimit` (1 to 3600 seconds, default 120), the props as they were at the event, the context (`event`, `self`, the lookups, `ref`, `bytes.put`, `bytes.get`, `fetch`, `secrets`, `signal`, `progress`, `newId`, and `eachImage`), and the rule that a task returns its writes in the form of a handler result and `newAssets`, which apply as one recorded input.
 
 #### Scenario: The context and the writes
 
@@ -642,3 +642,225 @@ The topic `script-api` SHALL say that `newAssets` is a reserved name of a prop m
 
 - **WHEN** an agent reads `script-api`
 - **THEN** the item of the reserved name names `through` and `newAssets`, and the text names the topic `tasks`
+
+### Requirement: The topic generators gives the pattern of a generator
+
+The guide SHALL hold the topic `generators`. It SHALL give the generator component of the workbench, each result as a candidate (a workbench asset with an image component and a Generation component), the fields `outputs` and `picked`, the push through a `component` field, and the new product asset at the first result.
+
+#### Scenario: The parts of the pattern
+
+- **WHEN** a test reads the topic `generators`
+- **THEN** it names `outputs`, `picked`, `target`, `Generation`, `newAssets`, `product: true`, `through`, and the secret `pixellab`, and it says that each candidate is kept and that a generation gives one result, that the bytes have no provenance and the write of the hash gives it, and that the push writes each other field of the image component that the target has with the same name and type
+
+#### Scenario: When the service is called
+
+- **WHEN** a test reads the topic `generators`
+- **THEN** it says that only the task `generate` calls the service, that a rewind and a replay never call it, that a change of the prompt or of a setting makes the generator out of date, and that the product does not refer to the generator
+
+### Requirement: The topic generators gives the calls of a complete example
+
+The topic `generators` SHALL hold one `json` block with the tool calls that build the example generator: the image types, the type `Generation`, the type `Generator`, `writeScript` with the sidecar secret `pixellab`, `writeView`, and `addEntity`. A value from an earlier result SHALL have the form `<path of call n>`.
+
+#### Scenario: The order of the calls
+
+- **WHEN** a test reads the `json` block of the calls
+- **THEN** the tools are `addComponentType` (four times), `writeScript`, `writeView`, and `addEntity`, in that order, and the sidecar of `writeScript` has `"secrets": ["pixellab"]`
+
+#### Scenario: The code of the calls
+
+- **WHEN** a test reads the `code` of `writeScript` and of `writeView` in the block
+- **THEN** each is a placeholder that names the `ts` block or the `tsx` block of the topic
+
+### Requirement: The script and the view of the topic generators pass the real check process
+
+The `ts` block of the topic `generators` SHALL give no problem in the real check process as the script of the type `Generator` with its sidecar. The `tsx` block SHALL give no problem as its workbench view, with the toolkit.
+
+#### Scenario: The check of the example
+
+- **WHEN** the tests of `@thrashplay/wishem-agent` check the `ts` block and the `tsx` block of `generators` with a fixture of the type `Generator`
+- **THEN** each check gives no problem
+
+#### Scenario: A wrong secret name
+
+- **WHEN** the check gets the `ts` block with a sidecar that declares no secret
+- **THEN** the check gives a problem that names `pixellab`
+
+### Requirement: The example of the topic generators follows the rule of the stored wish
+
+The `writeScript` call of the example SHALL give the argument `wish`, the whole description of the script in the words of the designer. The topic SHALL say that a change of a generator from the panel of its type gives no `wish`.
+
+#### Scenario: The argument wish
+
+- **WHEN** a test reads the `writeScript` call of the example
+- **THEN** it has a `wish` of 1 to 20000 characters, and the topic says that a call from the panel of the type gives no `wish`
+
+#### Scenario: The call with no wish
+
+- **WHEN** the test with real processes sends the `writeScript` call of the example with no `wish`
+- **THEN** the tool server refuses it, and the next call with `wish` writes the script
+
+### Requirement: The example of the topic generators runs in the workbench
+
+With a workbench, the fake image service, and the key of `pixellab` in the secret store, the calls of the topic SHALL build a generator whose task `generate` keeps each result as a candidate, adds one product asset at the first result, and pushes each result into it. The test SHALL pass on Node.js 24 and Node.js 26.
+
+#### Scenario: Two generations
+
+- **WHEN** the test sends `generate`, changes the prompt, and sends `generate` again, with the fake image service in the mode `sequence`
+- **THEN** the service logs 2 requests with `auth` `ok` and the status 200, `outputs` holds the 2 candidates in order, `picked` is the second, the product has one new asset, and its image holds the hash of the second PNG
+
+#### Scenario: The candidate
+
+- **WHEN** the first `generate` ends
+- **THEN** the candidate has an image component with the hash of the first PNG, and a Generation component with the prompt, the settings, the service, and the time, and with no seed
+
+#### Scenario: Out of date
+
+- **WHEN** the test changes the prompt after the first `generate`
+- **THEN** the task entry has `outOfDate` `true`, the product asset is not changed, and the service gets no request
+
+#### Scenario: A rewind and a replay
+
+- **WHEN** the test rewinds to the input before the second `generate`, and a new hub replays the record
+- **THEN** `picked` is the first candidate and the product image holds the first hash after the rewind, the replay gives the same models, and the service gets no new request
+
+### Requirement: The system prompt points to the topic generators
+
+The system prompt SHALL tell the agent to read the topic `generators` before it builds a generator.
+
+#### Scenario: The line of the prompt
+
+- **WHEN** a test reads `prompt/system.md`
+- **THEN** it names the topic `generators` in a rule about a generator
+
+### Requirement: The topic image-filters gives the steps of a chain of images
+
+The guide SHALL hold the topic `image-filters` with the title `Image filters`. It SHALL give a step of a chain of images, its three forms **repair**, **measure**, and **select**, its items, and the push chain.
+
+#### Scenario: A step and its items
+
+- **WHEN** an agent reads the sections `A step` and `The items`
+- **THEN** they give a step as a workbench component type with a task on `changed`, with the fields `images` (`image-list`), the option fields, and `target` (`component` with a requirement), the three forms, the item form `{ image, candidate?, notes }`, the reserved note `dropped`, and that a step keeps `candidate`
+
+#### Scenario: The push chain
+
+- **WHEN** an agent reads the section `The push chain`
+- **THEN** it says that the generator pushes into the first step, that each step pushes its list through `target`, that a select step pushes one image into a `bytes` field, and that a list cannot go into a field of one image
+
+#### Scenario: The runs of a chain
+
+- **WHEN** an agent reads the section `The push chain`
+- **THEN** it says that a write through a reference in a task result sends `changed` to its target, that a change of an option field runs the step again on its images and each step after it with no call of the generator, and that an equal list gives no write
+
+#### Scenario: A cycle of targets
+
+- **WHEN** an agent reads the section `The push chain`
+- **THEN** it says that a cycle of targets gives a warning, and that a write that enters its own path fails the task with `The write through the reference "target" enters a cycle: <cycle>.`
+
+#### Scenario: The sections
+
+- **WHEN** an agent calls `guide` with the topic `image-filters`
+- **THEN** the text has the sections `A step`, `The items`, `The push chain`, `eachImage`, `PNG files`, `A repair step`, `A measure step`, and `A select step`, in this order, and names `dropped`, `candidate`, `changed`, `target`, and the topic `tasks`
+
+### Requirement: The topic image-filters gives eachImage and its cache
+
+The topic `image-filters` SHALL give `eachImage(items, fn, options?)`, its cache, the rule for `fn`, and the line of a run with the counts.
+
+#### Scenario: The call
+
+- **WHEN** an agent reads the section `eachImage`
+- **THEN** it gives the result of `fn` (`image`, `notes`, `drop`), that a dropped item passes, the order, each error text, and the line `ended (eachImage: <run> run, <cached> from the cache)`
+
+#### Scenario: The life of a value
+
+- **WHEN** an agent reads the section `eachImage`
+- **THEN** it gives the parts of the cache key, that a hit does not get or decode the image, that the cache lives only as long as its task process, and that a replay uses the recorded task results and not the cache
+
+#### Scenario: The difference from the rule of a task
+
+- **WHEN** an agent reads the rule for `fn`
+- **THEN** it says that `fn` depends only on the image and the option fields, that a task can read the clock and use `Math.random` because its result is recorded, and that `fn` cannot, because a hit gives the stored result again
+
+#### Scenario: The cache
+
+- **WHEN** an agent reads the section `eachImage`
+- **THEN** it holds `The note "dropped" is reserved. Give drop to drop an image.`, `from the cache`, the words `task process`, `replay`, and `restart`, and the rule that `fn` does not read `ref`, the event values, a secret, the clock, or `Math.random`
+
+### Requirement: The topic image-filters gives the PNG files of a workbench package
+
+The topic `image-filters` SHALL say that a step reads and writes PNG files with the package `fast-png` of the side `workbench`, that the agent adds it with `addPackage` (`name` `fast-png`, `range` `^8.0.0`, `side` `workbench`), the members of `decode` and of `encode` that the examples use, that a step checks `channels` and `depth` before it reads pixels, and that a script has no `Buffer`. It SHALL say that the platform has no image API.
+
+#### Scenario: The package
+
+- **WHEN** an agent reads the section `PNG files`
+- **THEN** it names `addPackage`, `fast-png`, `^8.0.0`, `workbench`, `decode`, `encode`, `channels`, and `depth`
+
+### Requirement: The topic image-filters gives the rule of an empty list
+
+The topic `image-filters` SHALL say that a measure step keeps each item and marks a dropped item with the note `dropped`, that a select step looks only at the items with no note `dropped`, and that with no such item it throws `No image to select: the list has no image that is not dropped.`, so its task is `failed` with that text, it pushes nothing, and the target keeps its last image.
+
+#### Scenario: The empty list
+
+- **WHEN** an agent reads the section `A select step`
+- **THEN** it holds `No image to select: the list has no image that is not dropped.` and says that the target keeps its last image
+
+### Requirement: The examples of the topic image-filters pass the type check against fast-png
+
+The topic `image-filters` SHALL have three `ts` blocks, in this order: the repair step `Snap`, the measure step `Fill`, and the select step `Best`. The tests of `@thrashplay/wishem-agent` SHALL check them with the real types of `fast-png`.
+
+#### Scenario: The form of a block
+
+- **WHEN** a test reads the three blocks
+- **THEN** each starts with the line `// fixture package`, imports `task` and types from `@thrashplay/wishem-scripts`, and has one task on `changed`; `Snap` and `Fill` call `eachImage` and import `decode` from `fast-png`, and `Snap` also imports `encode`
+
+#### Scenario: The project of the check
+
+- **WHEN** `guide-check.test.ts` checks the three blocks
+- **THEN** it uses the folder `workbench/scripts` of a project with the real `fast-png`, and the fields of the design for each block
+
+#### Scenario: The three examples
+
+- **WHEN** the tests of `@thrashplay/wishem-agent` check the three blocks
+- **THEN** each block gives no problem
+
+#### Scenario: An example with a type error
+
+- **WHEN** a copy of `Snap` writes a string into `images` of the target
+- **THEN** the check gives a problem
+
+### Requirement: The examples of the topic image-filters run as a chain against the fake image service
+
+A test of `@thrashplay/wishem-workbench-app` with real processes SHALL run the three blocks of the topic `image-filters` as a chain against the fake image service, and SHALL do steps 3 to 9 of the test guide of the design at the data level.
+
+#### Scenario: The project of the chain
+
+- **WHEN** the test makes its project
+- **THEN** it writes the three blocks as the scripts `Snap`, `Fill`, and `Best` of the fixture project `image-filters`, with a copy of the real `fast-png`, and runs the chain `Source`, `Snap`, `Fill`, `Best`, and `Sprite` with `images` `sequence`
+
+#### Scenario: The checks of the chain
+
+- **WHEN** the test does the steps
+- **THEN** it checks the counts of each line of `eachImage`, the image of `Sprite`, the notes of `Best`, the failed select of an empty list, the number of requests of the service after a rewind, a replay, and a restart, and the empty cache after a restart
+
+#### Scenario: More images with the cache
+
+- **WHEN** `Source` generates 2 images, and then 2 more
+- **THEN** the second run of `Snap` prints `(eachImage: 2 run, 2 from the cache)`, and the service has 4 requests
+
+#### Scenario: A change of the palette
+
+- **WHEN** `palette` of `Snap` becomes `#ef4444 #22c55e`
+- **THEN** `Snap` prints `(eachImage: 4 run, 0 from the cache)`, `Fill` prints `(eachImage: 2 run, 2 from the cache)`, the service has 4 requests, and `image` of `Sprite` is the hash of the red square
+
+#### Scenario: Each image dropped
+
+- **WHEN** `minFill` of `Fill` becomes `0.6`
+- **THEN** the task of `Best` is `failed` with `No image to select: the list has no image that is not dropped.`, and `image` of `Sprite` does not change
+
+### Requirement: The topic tasks and the system prompt point to the topic image-filters
+
+The list of the context in the topic `tasks` SHALL name `eachImage` and the topic `image-filters`. The system prompt SHALL tell the agent to read the topic `image-filters` before it writes a step of a chain of images.
+
+#### Scenario: The pointers
+
+- **WHEN** an agent reads the topic `tasks` and the system prompt
+- **THEN** both name `image-filters`, and the topic `tasks` names `eachImage`

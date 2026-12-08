@@ -792,10 +792,12 @@ describe('the start script of the workbench', () => {
           )
           expect(Object.keys(reader.read()).sort()).toEqual([
             'agent',
+            'asset-files',
             'bytes',
             'code',
             'constructs',
             'product',
+            'product-asset-files',
             'product-bytes',
             'store',
           ])
@@ -961,10 +963,12 @@ describe('the start script of the workbench', () => {
           ])
           expect(Object.keys(reader.read()).sort()).toEqual([
             'agent',
+            'asset-files',
             'bytes',
             'code',
             'constructs',
             'product',
+            'product-asset-files',
             'product-bytes',
             'product-code',
             'store',
@@ -1687,10 +1691,12 @@ describe('the start script of the workbench', () => {
       try {
         expect(Object.keys(workbench.reader.read()).sort()).toEqual([
           'agent',
+          'asset-files',
           'bytes',
           'code',
           'constructs',
           'product',
+          'product-asset-files',
           'product-bytes',
           'product-code',
           'store',

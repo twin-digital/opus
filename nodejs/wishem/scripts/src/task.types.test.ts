@@ -1,6 +1,7 @@
 import { fileURLToPath } from 'node:url'
 import ts from 'typescript'
 import { describe, expect, expectTypeOf, it } from 'vitest'
+import type { EachImage, EachImageOptions, ImageListItem, ImageResult } from './index.js'
 import { task, type Task, type TaskBytes, type TaskContext, type TaskFetch, type TaskResponse } from './task.js'
 import type { CustomEvent, Script, ScriptEvent } from './types.js'
 
@@ -199,6 +200,63 @@ describe('the fetch of a task', () => {
       },
     } satisfies Handlers<'generate'>
     expectTypeOf(script.generate).toBeFunction()
+  })
+})
+
+// The item type of the generated `Props` of an `image-list` field.
+interface Item {
+  readonly image: string
+  readonly candidate?: string
+  readonly notes: Readonly<Record<string, string | number | boolean>>
+}
+
+interface ListProps {
+  readonly images: readonly Item[] | undefined
+}
+
+interface ListRefs {
+  readonly target: { readonly images: readonly Item[] | undefined }
+}
+
+type ListHandlers = Script<ListProps, never, ListRefs>
+
+describe('the types of eachImage', () => {
+  it('has the item type of the generated Props of an image-list field', () => {
+    expectTypeOf<ImageListItem>().toEqualTypeOf<Item>()
+    expectTypeOf<TaskContext['eachImage']>().toEqualTypeOf<EachImage>()
+    expectTypeOf<Parameters<EachImage>[2]>().toEqualTypeOf<EachImageOptions | undefined>()
+    expectTypeOf<ReturnType<Parameters<EachImage>[1]>>().toEqualTypeOf<ImageResult | Promise<ImageResult>>()
+  })
+
+  it('accepts a task that pushes a list', () => {
+    const script = {
+      changed: task(async ({ images }, { eachImage }) => ({
+        through: { target: { images: await eachImage(images, () => ({ notes: { seen: true } })) } },
+      })),
+    } satisfies ListHandlers
+    expectTypeOf(script.changed).toBeFunction()
+  })
+
+  it('rejects a result with a hash for an image', () => {
+    const script = {
+      changed: task(async ({ images }, { eachImage }) => {
+        // @ts-expect-error -- `image` is bytes, not a hash
+        await eachImage(images, () => ({ image: 'H1' }))
+        return undefined
+      }),
+    } satisfies ListHandlers
+    expectTypeOf(script.changed).toBeFunction()
+  })
+
+  it('gives a pure handler no eachImage', () => {
+    const script = {
+      changed: (_props, context) => {
+        // @ts-expect-error -- ScriptContext has no eachImage
+        void context.eachImage
+        return undefined
+      },
+    } satisfies ListHandlers
+    expectTypeOf(script.changed).toBeFunction()
   })
 })
 

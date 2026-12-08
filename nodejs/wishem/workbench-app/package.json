@@ -62,6 +62,7 @@
     "eslint": "catalog:",
     "eslint-config-prettier": "catalog:",
     "eslint-plugin-react-hooks": "^7.0.0",
+    "fast-png": "catalog:",
     "globals": "catalog:",
     "jsdom": "^30.0.0",
     "prettier": "catalog:",

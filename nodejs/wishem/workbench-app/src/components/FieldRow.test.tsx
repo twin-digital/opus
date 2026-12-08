@@ -1537,7 +1537,7 @@ describe('FieldRow', () => {
     const component: FieldDefinition = { id: 'f_component', label: 'target', type: 'component' }
     const SPRITE = 'c_9d8c7b6a-5f4e-4d3c-8b2a-1f0e9d8c7b6a'
     const OTHER = 'c_1a2b3c4d-5e6f-4a7b-8c9d-0e1f2a3b4c5d'
-    const SPRITE_TEXT = 'Sprite · c_9d8c7b6a in asset a_5f0e1d2c'
+    const SPRITE_TEXT = 'Sprite · c_9d8c7b6a in asset Sprite · a_5f0e1d2c'
     const OTHER_TEXT = 'Caption · c_1a2b3c4d in Counter · e_99969ed3'
     const groups = [
       { label: 'Workbench', options: [{ id: OTHER, text: OTHER_TEXT }] },

@@ -185,7 +185,7 @@ describe('the test guide of the asset tools', () => {
     return { child, exit, line, output: () => output }
   }
 
-  // Sum: start 15, connect 5, 10 calls 50, wait 5, rewind 5, wait 5, rewind 5, wait 5, close 10.
+  // Sum: start 15, connect 5, 10 calls 50, wait 5, wait 5, connect 5, rewind 5, wait 5, wait 5, rewind 5, wait 5, close 10.
   it('steps 1, 2, 4, and 5: the calls, the asset files, and two rewinds', { timeout: 150_000 }, async () => {
     const { workbench, construct, wish, client } = await startAll()
     const before = construct.hub.record().length
@@ -241,8 +241,14 @@ describe('the test guide of the asset tools', () => {
     const s10 = structured(10).seq as number
     expect(s10 - 1).toBeGreaterThan(s4)
 
+    // The storage subsystem sends the paths at the end of a write job, so their place in the record varies.
+    const isPaths = (input: { type: string }) => input.type === 'product-asset-files/set'
+    await eventually(() => construct.hub.record().slice(before).some(isPaths), 'the set of the paths')
+
     // Each input of a change has the wish ID as its source, and putImage sends none.
-    const inputs = construct.hub.record().slice(before)
+    const recorded = construct.hub.record().slice(before)
+    expect(new Set(recorded.filter(isPaths).map((input) => input.source))).toEqual(new Set(['product-files']))
+    const inputs = recorded.filter((input) => !isPaths(input))
     expect(inputs.map((input) => input.type)).toEqual([
       'product-bytes/add',
       'product/add-asset',

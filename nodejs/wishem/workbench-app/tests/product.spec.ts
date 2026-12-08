@@ -3,7 +3,7 @@ import { expect, test, type Page } from '@playwright/test'
 import { readFile, rm, writeFile } from 'node:fs/promises'
 import { readLive } from './read-live.js'
 import { join } from 'node:path'
-import { hubInputs, openLink, webSocketChannel, type RecordedInput } from '@thrashplay/wishem-hub'
+import { hubInputs, webSocketChannel, type RecordedInput } from '@thrashplay/wishem-hub'
 import {
   COLOR_COMPONENT,
   COLOR_FIELD,
@@ -14,6 +14,7 @@ import {
   SAMPLE_ENTITY,
 } from '@thrashplay/wishem-sample-product'
 import { e2eLink } from './e2e-urls.js'
+import { openTestLink } from './test-link.js'
 
 const productFolder = join(import.meta.dirname, '..', '.e2e-product')
 const statePath = join(productFolder, 'state.json')
@@ -55,7 +56,7 @@ const countInFile = async (): Promise<unknown> => {
  * Opens a link whose input port records each input that the hub applies.
  */
 const watchLink = async () => {
-  const link = await openLink(await webSocketChannel(new WebSocket(e2eLink('product'))), [
+  const link = await openTestLink(await webSocketChannel(new WebSocket(e2eLink('product'))), [
     { id: 'e2e-watch', kind: 'input' },
   ])
   const port = link.ports['e2e-watch']

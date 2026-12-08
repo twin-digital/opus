@@ -1,8 +1,9 @@
 // Runs the steps 7 to 9 of the test guide of the change 973-image-list-field on the server `--image-list`.
 import { expect, test, type Locator, type Page } from '@playwright/test'
 import type { Model } from '@thrashplay/wishem-core'
-import { hubInputs, openLink, webSocketChannel, type Port, type RecordedInput } from '@thrashplay/wishem-hub'
+import { hubInputs, webSocketChannel, type Port, type RecordedInput } from '@thrashplay/wishem-hub'
 import { e2eLink } from './e2e-urls.js'
+import { openTestLink } from './test-link.js'
 
 const LINK = e2eLink('image-list')
 const SNAP = 'c_6fffffff-0000-4000-8000-000000000006'
@@ -51,7 +52,7 @@ const connect = async (): Promise<Client> => {
   const socket = new WebSocket(LINK)
   const link = await within(
     'the link',
-    webSocketChannel(socket).then((channel) => openLink(channel, [{ id: 'e2e-image-list', kind: 'input' }])),
+    webSocketChannel(socket).then((channel) => openTestLink(channel, [{ id: 'e2e-image-list', kind: 'input' }])),
   )
   const port = link.ports['e2e-image-list']
   const applied: RecordedInput[] = []
@@ -97,7 +98,7 @@ test('steps 7 to 9: a list of images in the panel of the workbench model', async
     await expect(items(page)).toHaveCount(2, { timeout: WAIT })
     const first = items(page).nth(0)
     const second = items(page).nth(1)
-    await expect(first).toContainText('Image', { timeout: WAIT })
+    await expect(first).toContainText('first', { timeout: WAIT })
     await expect(first).toContainText('a_1fffffff', { timeout: WAIT })
     await expect(first).toContainText('no notes', { timeout: WAIT })
     await expect(second).toContainText('no candidate', { timeout: WAIT })
