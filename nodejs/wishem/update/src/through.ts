@@ -14,13 +14,19 @@ import {
 import type { LoadedScript, RefProps } from '@thrashplay/wishem-scripts'
 import type { StoreWrite } from './part.js'
 
-/** The error of a write through a reference that is not valid. */
+/**
+ * The error of a write through a reference that is not valid.
+ */
 export class ReferenceWriteError extends Error {
   override name = 'ReferenceWriteError' as const
   readonly prop: string
-  /** The kind of the reason. */
+  /**
+   * The kind of the reason.
+   */
   readonly reason: 'no-value' | 'no-target' | 'requirement'
-  /** The text of the reason. */
+  /**
+   * The text of the reason.
+   */
   readonly detail: string
 
   constructor(prop: string, reason: ReferenceWriteError['reason'], detail: string) {
@@ -50,7 +56,9 @@ export class TaskCycleError extends Error {
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value)
 
-/** The `component` field of the prop. Throws for a prop that is not a `component` field. */
+/**
+ * The `component` field of the prop. Throws for a prop that is not a `component` field.
+ */
 const componentField = (script: LoadedScript, definition: ComponentTypeDefinition, prop: string): FieldDefinition => {
   const id = Object.hasOwn(script.props, prop) ? script.props[prop] : undefined
   const field = definition.fields.find((candidate) => candidate.id === id)
@@ -65,11 +73,15 @@ const freezeItem = (item: unknown) =>
     Object.freeze({ ...item, ...(isRecord(item.notes) ? { notes: Object.freeze({ ...item.notes }) } : {}) })
   : item
 
-/** A frozen copy of a list, with a frozen copy of each object item and of its `notes`. */
+/**
+ * A frozen copy of a list, with a frozen copy of each object item and of its `notes`.
+ */
 const freezeValue = (value: FieldValue | undefined): FieldValue | undefined =>
   Array.isArray(value) ? (Object.freeze((value as readonly unknown[]).map(freezeItem)) as FieldValue) : value
 
-/** The read `ref` of the context of one handler. */
+/**
+ * The read `ref` of the context of one handler.
+ */
 export const createRef =
   (scope: ReferenceScope, script: LoadedScript, definition: ComponentTypeDefinition, component: Component) =>
   (name: string): RefProps | undefined => {

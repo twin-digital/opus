@@ -151,7 +151,7 @@ While the script runs, it keeps the generated files of the views current. It run
 
 The page address serves the bytes of a hash at two paths. `GET /bytes/<hash>` reaches the construct of the workbench through the Vite proxy. `GET /constructs/<id>/bytes/<hash>` is answered by the plugin in `scripts/product-bytes.ts`, for a running product construct `<id>`. Both paths give the same headers as the handler `createBytesHandler` of `host-nodejs`: the response of a hash is cacheable with no limit (`Cache-Control: public, max-age=31536000, immutable`), and it has a `Content-Security-Policy` with `sandbox`. The plugin reads the bytes from the hidden store of the product, and the media type of the part `product-bytes` of the workbench wins over the one of the product construct. It answers `404` with `no-store` for an ID with no running product construct, and `503` when a read fails. A page gets the URL of a hash with `bytesUrl` of its remote port.
 
-The option `plugins` of `startWorkbench` adds Vite plugins to the page server. The options `onAssetScan` and `onAssetWrite` give a test the events of the asset files.
+The option `plugins` of `startWorkbench` adds Vite plugins to the page server. The option `onAssetScan` gives a test the scans of the asset files. The option `onAssetWrite` gives it the writes of the asset files and the byte files.
 
 ### Import of a PNG file
 
@@ -480,6 +480,18 @@ Run each command from the root of the repository. Use Node.js 26. Copy the fixtu
 9. Step back in the stage to the input `bytes/add` of the task of step 8. This input comes after the mark of the task and before its result. The field `image` of `Shot` is `H1`. The entry of `Shot` is `interrupted`. The file `/tmp/fake.log` has no new line.
 
 Stop the processes of steps 1 and 3 with Ctrl+C when you finish.
+
+## Test the task tools
+
+The fixture `tests/fixtures/task-tools/` has an empty workbench model `wb/` and three calls files for the tool server: `write-1.json`, `write-2.json`, and `rewrite.json`. The calls add the component types `Fetcher` and `Keyed`, check and write a task script, and write a script that declares the secret `fake-image`.
+
+The automated test `src/start.task-tools.guide.test.ts` does steps 1 to 6 of the test guide of the task tools. It starts the fake image service with the key `fake-key-5f2c` on a free port, and it starts the workbench with real script processes. The test sends the calls through a client of the tool server. It checks the result of each call, and checks that the task of `Fetcher` fails with `The service answered 401.` because the task sends no key. It also checks the sidecar of `Keyed` after a hand edit and after a write with `sidecar.secrets` set to `[]`. It checks the sidecar and the route `/@wishem/secrets`. It does not open the page, so the panel `Needs a key` has its own tests (`ComponentTypePanel`). At the end, it checks that no file of the workbench holds the key. The owner step, with the real model, is manual.
+
+Run the test on Node.js 24 and on Node.js 26:
+
+```sh
+pnpm --filter @thrashplay/wishem-workbench-app exec vitest run src/start.task-tools.guide.test.ts
+```
 
 ## Start the style guide
 

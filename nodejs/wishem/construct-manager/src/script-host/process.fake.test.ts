@@ -56,7 +56,9 @@ describe('the script process entry', () => {
     vi.unstubAllGlobals()
   })
 
-  /** Loads the entry with a stand-in for the global `process`. The real `process` stays as it is. */
+  /**
+   * Loads the entry with a stand-in for the global `process`. The real `process` stays as it is.
+   */
   const load = async (options: { send?: boolean; connected?: boolean } = {}) => {
     const exit = vi.fn()
     const overrides: Record<string, unknown> = {

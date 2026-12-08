@@ -7,7 +7,9 @@ import { NOISE, makeLayout } from './script-packages-support.js'
 
 const walks = vi.hoisted(() => ({ count: 0 }))
 
-/** One walk of `outsideLinks` lists the folder `node_modules/.pnpm` once. */
+/**
+ * One walk of `outsideLinks` lists the folder `node_modules/.pnpm` once.
+ */
 vi.mock('node:fs', async (importOriginal) => {
   const original = await importOriginal<typeof import('node:fs')>()
   return {

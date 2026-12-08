@@ -34,7 +34,9 @@ interface Run {
   exit: Promise<number | null>
 }
 
-/** Resolves when `check` is true. Rejects after `ms` with the state. */
+/**
+ * Resolves when `check` is true. Rejects after `ms` with the state.
+ */
 const until = async (check: () => boolean, describeState: () => string, ms: number) => {
   const deadline = Date.now() + ms
   while (!check()) {
@@ -45,7 +47,9 @@ const until = async (check: () => boolean, describeState: () => string, ms: numb
   }
 }
 
-/** True when the process exists and is not a zombie. */
+/**
+ * True when the process exists and is not a zombie.
+ */
 const alive = (pid: number) => {
   try {
     process.kill(pid, 0)
@@ -59,7 +63,9 @@ const alive = (pid: number) => {
   }
 }
 
-/** The CPU time of the process in clock ticks. */
+/**
+ * The CPU time of the process in clock ticks.
+ */
 const cpuTicks = (pid: number) => {
   try {
     const stat = readFileSync(`/proc/${String(pid)}/stat`, 'utf8')
@@ -70,7 +76,9 @@ const cpuTicks = (pid: number) => {
   }
 }
 
-/** The IDs of the processes that hold the pattern in their command line. */
+/**
+ * The IDs of the processes that hold the pattern in their command line.
+ */
 const processesOf = (pattern: string): number[] =>
   spawnSync('pgrep', ['-f', pattern], { encoding: 'utf8' })
     .stdout.split('\n')
@@ -126,7 +134,9 @@ describe('the start script with the workbench scripts, as a process', () => {
     return { link, scriptPid: Number(pid) }
   }
 
-  /** The reaper of the script process has the IDs of the two processes at the end of its command line. */
+  /**
+   * The reaper of the script process has the IDs of the two processes at the end of its command line.
+   */
   const reapersOf = (workbenchPid: number, scriptPid: number) =>
     processesOf(` ${String(workbenchPid)} ${String(scriptPid)}$`)
 

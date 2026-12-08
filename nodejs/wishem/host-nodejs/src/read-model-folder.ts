@@ -3,13 +3,21 @@ import path from 'node:path'
 import type { Problem } from '@thrashplay/wishem-core'
 
 export interface ModelFolderResult {
-  /** The data to give to the core. Absent when a file cannot be read or parsed. */
+  /**
+   * The data to give to the core. Absent when a file cannot be read or parsed.
+   */
   data?: unknown
-  /** Problems of files: a missing `state.json`, or text that is not valid JSON. */
+  /**
+   * Problems of files: a missing `state.json`, or text that is not valid JSON.
+   */
   problems: Problem[]
-  /** The file of each item of `definitions`, in the same order. Empty when `data` is absent. */
+  /**
+   * The file of each item of `definitions`, in the same order. Empty when `data` is absent.
+   */
   definitionFiles: string[]
-  /** The text of each file that the read parsed, by file, relative to the model folder. */
+  /**
+   * The text of each file that the read parsed, by file, relative to the model folder.
+   */
   texts: Map<string, string>
 }
 
@@ -49,7 +57,9 @@ const readJson = async (folder: string, source: string): Promise<Parsed> => {
   }
 }
 
-/** Reads `definitions/*.json` and `state.json` of a model folder into the data for a core. */
+/**
+ * Reads `definitions/*.json` and `state.json` of a model folder into the data for a core.
+ */
 export const readModelFolder = async (folder: string): Promise<ModelFolderResult> => {
   const failure = (...problems: Problem[]): ModelFolderResult => ({
     problems,
@@ -95,7 +105,9 @@ export const readModelFolder = async (folder: string): Promise<ModelFolderResult
   }
 }
 
-/** Sets `source` on each problem from the core, by the `path` of the problem. */
+/**
+ * Sets `source` on each problem from the core, by the `path` of the problem.
+ */
 export const withSource = (problems: Problem[], result: Pick<ModelFolderResult, 'definitionFiles'>): Problem[] =>
   problems.map((problem) => {
     const [section, index] = problem.path
@@ -112,7 +124,9 @@ export const withSource = (problems: Problem[], result: Pick<ModelFolderResult, 
     return problem
   })
 
-/** Sets each `source` to an absolute path. A source is relative to `folder`, or is `folder` itself. */
+/**
+ * Sets each `source` to an absolute path. A source is relative to `folder`, or is `folder` itself.
+ */
 export const toAbsoluteSources = (problems: Problem[], folder: string): Problem[] =>
   problems.map((problem) =>
     problem.source === undefined ? problem

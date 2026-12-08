@@ -22,7 +22,9 @@ const HASH = `sha256-${'a'.repeat(64)}`
 
 const hubs: Hub[] = []
 
-/** The files of the code parts. A part with files replaces the part made from the folders. */
+/**
+ * The files of the code parts. A part with files replaces the part made from the folders.
+ */
 interface PartFiles {
   workbench?: CodePart
   product?: CodePart
@@ -315,7 +317,9 @@ describe('the assets', () => {
     ...overrides,
   })
 
-  /** A context whose hub holds the model as the product, the workbench as `store`, and the byte indexes. */
+  /**
+   * A context whose hub holds the model as the product, the workbench as `store`, and the byte indexes.
+   */
   const indexed = (product: Model, indexes: Record<string, ByteIndexPart>, workbench: Model = MODEL): ToolContext => {
     const hub = createHub({
       subsystems: [

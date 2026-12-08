@@ -1,7 +1,9 @@
 import { Callout } from '@thrashplay/wishem-ui'
 
 export interface ViewErrorProps {
-  /** The file name of the view, for example `Note.tsx`. */
+  /**
+   * The file name of the view, for example `Note.tsx`.
+   */
   file: string
   message: string
 }

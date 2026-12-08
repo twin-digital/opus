@@ -27,7 +27,9 @@ describe('the stop of the code storage', () => {
   const stopLine = (name: string, folder = state.rig.scripts) =>
     `wishem: the process stops, and ${file(name, folder)} does not hold the last change of the code`
 
-  /** A hold at `holdWrite` that the test ends. */
+  /**
+   * A hold at `holdWrite` that the test ends.
+   */
   const holder = () => {
     const state2 = { release: (() => undefined) as () => void, reached: Promise.resolve() }
     let reach: () => void = () => undefined

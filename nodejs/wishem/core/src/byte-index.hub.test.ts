@@ -10,7 +10,9 @@ const H2 = 'sha256-41ac191451363711c1db22216e91eed834d33e80357885581766ab2ffc200
 const RING: ByteEntry = { mediaType: 'image/png', size: 75, width: 2, height: 2 }
 const RING2: ByteEntry = { mediaType: 'image/png', size: 70, width: 3, height: 1 }
 
-/** The checkpoint interval is larger than the number of inputs, so no rewind target is a checkpoint. */
+/**
+ * The checkpoint interval is larger than the number of inputs, so no rewind target is a checkpoint.
+ */
 const start = (record?: HubRecord) => {
   const hub = createHub({
     subsystems: [createByteIndex({ id: 'bytes', entries: { [H1]: RING } })],

@@ -7,26 +7,40 @@ export const KILL_AFTER_MS = 5000
 
 export interface GodotRun {
   child: ChildProcess
-  /** Resolves with the exit code of the program (1 for a signal). */
+  /**
+   * Resolves with the exit code of the program (1 for a signal).
+   */
   ended: Promise<number>
-  /** Sends SIGTERM, then SIGKILL after `killAfterMs`. Resolves when the program ended. */
+  /**
+   * Sends SIGTERM, then SIGKILL after `killAfterMs`. Resolves when the program ended.
+   */
   stop(): Promise<void>
 }
 
 export interface StartGodotOptions {
-  /** The program. */
+  /**
+   * The program.
+   */
   command: string
-  /** The arguments that the end user gave after `--`. */
+  /**
+   * The arguments that the end user gave after `--`.
+   */
   args: readonly string[]
-  /** The folder of the build. The pack is `godot/product.pck` in it. */
+  /**
+   * The folder of the build. The pack is `godot/product.pck` in it.
+   */
   root: string
   linkUrl: string
   log: (line: string) => void
-  /** The time in milliseconds between SIGTERM and SIGKILL. Default 5000. */
+  /**
+   * The time in milliseconds between SIGTERM and SIGKILL. Default 5000.
+   */
   killAfterMs?: number
 }
 
-/** An error of the start of the Godot application, with a message for the end user. */
+/**
+ * An error of the start of the Godot application, with a message for the end user.
+ */
 export class GodotStartError extends Error {
   constructor(message: string) {
     super(message)
@@ -34,7 +48,9 @@ export class GodotStartError extends Error {
   }
 }
 
-/** Starts the Godot application with the pack of the build and the address of the link. Shows each line of it. */
+/**
+ * Starts the Godot application with the pack of the build and the address of the link. Shows each line of it.
+ */
 export const startGodot = async (options: StartGodotOptions): Promise<GodotRun> => {
   const { log } = options
   const args = [

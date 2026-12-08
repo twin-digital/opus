@@ -21,7 +21,9 @@ const hashOf = async (path: string) =>
     .update(await readFile(path))
     .digest('hex')
 
-/** The kind or the hash of each entry under `path`, and of `path` itself. */
+/**
+ * The kind or the hash of each entry under `path`, and of `path` itself.
+ */
 const snapshot = async (path: string): Promise<Record<string, string>> => {
   const info = await lstat(path).catch(() => undefined)
   if (info === undefined) {
@@ -53,7 +55,9 @@ describe('buildProduct with replace when the build fails', () => {
     ...extra,
   })
 
-  /** Builds an earlier build and gives the snapshot of its folder and its archive. */
+  /**
+   * Builds an earlier build and gives the snapshot of its folder and its archive.
+   */
   const earlier = async (name: string) => {
     const built = await buildProduct(options(name, { replace: false }))
     await writeFile(join(built.folder, 'my-notes.txt'), 'notes')

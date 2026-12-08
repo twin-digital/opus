@@ -15,7 +15,9 @@ const MODEL_FOLDER = fileURLToPath(new URL('../../sample-product/model', import.
 
 const SECRET = 'wishem-packages-model-secret-4d1e'
 
-/** The limit of a wait: at least 3 times the expected time of less than 5 seconds. */
+/**
+ * The limit of a wait: at least 3 times the expected time of less than 5 seconds.
+ */
 const WAIT_MS = 15000
 const TEST_MS = 40000
 
@@ -53,7 +55,9 @@ const within = async <T>(promise: Promise<T>, what: string): Promise<T> => {
   }
 }
 
-/** The text of the script `Probe` with the handler `start`: `body` is its code, `head` holds the imports. */
+/**
+ * The text of the script `Probe` with the handler `start`: `body` is its code, `head` holds the imports.
+ */
 const probe = (body: string, head = '') => `${head}\nexport default { start: () => { ${body} } }\n`
 
 describe('the packages of the side in the script processes of a project', () => {
@@ -95,7 +99,9 @@ describe('the packages of the side in the script processes of a project', () => 
     await writeFile(join(scripts, 'Probe.ts'), code)
   }
 
-  /** Starts the construct `play` for the scripts folder, and gives the process. */
+  /**
+   * Starts the construct `play` for the scripts folder, and gives the process.
+   */
   const play = async (scripts: string): Promise<LaunchedConstruct> => {
     const construct = await within(
       childProcessLauncher({ productScripts: scripts })(

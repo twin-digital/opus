@@ -373,7 +373,9 @@ const renamesOf = (request: ApplyRequest): number => {
 }
 
 describe('the down policy with a real hub', () => {
-  /** A fake process: each rename adds 1 to `renames`. The input 8 times out. */
+  /**
+   * A fake process: each rename adds 1 to `renames`. The input 8 times out.
+   */
   const open = () => {
     const calls: number[] = []
     const store = createStore({ model })
@@ -408,7 +410,9 @@ describe('the down policy with a real hub', () => {
     return { hub, port, proxy, calls, fields, part }
   }
 
-  /** The history: start (1), T2 to T7 (2 to 7), then T8 (the failure) and T9. */
+  /**
+   * The history: start (1), T2 to T7 (2 to 7), then T8 (the failure) and T9.
+   */
   const history = async () => {
     const run = open()
     await run.port.submit({ type: 'update/start', payload: null })

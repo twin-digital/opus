@@ -44,7 +44,9 @@ describe('code storage with a real watch', () => {
     return rig
   }
 
-  /** Waits for the quiet job that took the paths, then for a known later input. */
+  /**
+   * Waits for the quiet job that took the paths, then for a known later input.
+   */
   const settled = async (rig: Rig, check: () => boolean) => {
     await rig.until(check)
     await rig.tick()

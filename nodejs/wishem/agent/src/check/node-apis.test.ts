@@ -8,7 +8,9 @@ import type { CodeCheck } from './problems.js'
 
 const TIMEOUT = 30_000
 
-/** APIs that Node.js 24 does not have. */
+/**
+ * APIs that Node.js 24 does not have.
+ */
 const MISSING = [
   'Temporal',
   'Date.prototype.toTemporalInstant',
@@ -21,7 +23,9 @@ const MISSING = [
   'Symbol.metadata',
 ]
 
-/** APIs that Node.js 24 and 26 have. */
+/**
+ * APIs that Node.js 24 and 26 have.
+ */
 const PRESENT = [
   'Array.fromAsync',
   'Atomics.pause',
@@ -36,7 +40,9 @@ const PRESENT = [
   'Symbol.asyncDispose',
 ]
 
-/** The methods of `Intl.Locale` that Node.js 24 and 26 have. */
+/**
+ * The methods of `Intl.Locale` that Node.js 24 and 26 have.
+ */
 const LOCALE_METHODS = [
   'getCalendars',
   'getCollations',
@@ -110,7 +116,9 @@ describe('the APIs of a script with a package', () => {
     }
   })
 
-  /** Checks a script that imports a package whose types start with `directives`. */
+  /**
+   * Checks a script that imports a package whose types start with `directives`.
+   */
   const checkWithPackage = (directives: string, names: readonly string[]): CodeCheck => {
     const root = makeProject({ product: { dependencies: ['noise'] } })
     roots.push(root)

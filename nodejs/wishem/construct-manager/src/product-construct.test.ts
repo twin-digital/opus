@@ -28,7 +28,9 @@ beforeAll(async () => {
   scripts = await loadScripts(SCRIPTS_FOLDER)
 })
 
-/** A timer that the test calls, and a source of real time that the test sets. */
+/**
+ * A timer that the test calls, and a source of real time that the test sets.
+ */
 const makeClock = () => {
   let callback: (() => void) | undefined
   const intervals: number[] = []
@@ -47,7 +49,9 @@ const makeClock = () => {
   return {
     timer,
     now: () => time,
-    /** Moves real time by `ms` and calls the timer one time. */
+    /**
+     * Moves real time by `ms` and calls the timer one time.
+     */
     fire: (ms: number) => {
       time += ms
       callback?.()

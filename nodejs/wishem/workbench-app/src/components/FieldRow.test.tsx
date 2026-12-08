@@ -1587,13 +1587,20 @@ describe('FieldRow', () => {
     const list = () => container.querySelector('ol')
     const items = () => Array.from(container.querySelectorAll('[data-item]'))
     const clearButton = () => container.querySelector<HTMLButtonElement>('button')
-    /** The element of the item with this own text. */
+    /**
+     * The element of the item with this own text.
+     */
     const textOf = (item: Element | undefined, text: string) =>
       Array.from(item?.querySelectorAll('span, dt, dd') ?? []).find(
         (element) => element.children.length === 0 && element.textContent === text,
       )
     const tokens = (element: Element | undefined) => Array.from(element?.classList ?? [])
     const MONO = ['font-mono', 'text-label', 'font-medium', 'uppercase']
+    /**
+     * A class of an arbitrary colour or of a colour of the default palette.
+     */
+    const RAW_COLOUR =
+      /(?:^|:)(?:text|bg|border(?:-[trblxy])?|ring|outline|fill|stroke|decoration|shadow|accent|caret)-(?:\[(?:#|rgb|hsl|hwb|lab|lch|oklab|oklch|color:)|(?:white|black)(?:$|\/)|(?:slate|gray|zinc|neutral|stone|red|orange|amber|yellow|lime|green|emerald|teal|cyan|sky|blue|indigo|violet|purple|fuchsia|pink|rose)-\d)/
 
     it('shows the type label and an item with a thumbnail for each image', () => {
       draw(props(two))
@@ -1689,6 +1696,36 @@ describe('FieldRow', () => {
       expect(list()?.getAttribute('aria-labelledby')).toBe(label?.id)
       expect(label?.textContent).toBe('images')
       expect(clearButton()?.getAttribute('aria-label')).toBe('Clear images')
+    })
+
+    it.each([
+      ['items', props(two)],
+      ['an empty list', props([])],
+      ['no value', props(undefined)],
+      ['a clear that is not saved', props(two, { initial: { state: 'not-cleared', reason: 'No.' } })],
+      ['images that are not shown', props(two, { bytesUrl: undefined })],
+    ])('has no raw colour with %s', (_name, drawn) => {
+      draw(drawn)
+      const classes = Array.from(container.querySelectorAll('*')).flatMap((element) => tokens(element))
+      expect(classes.filter((token) => RAW_COLOUR.test(token))).toEqual([])
+      expect(container.querySelector('[style*="color"], [style*="background"]')).toBeNull()
+    })
+
+    it('lets a long note value wrap beside the thumbnail in a narrow column', () => {
+      draw(props(two))
+      const item = items()[1]
+      const beside = item.querySelector('img')?.closest('.flex.items-start') ?? undefined
+      expect(beside).toBeDefined()
+      expect(tokens(beside)).not.toContain('flex-wrap')
+      expect(tokens(item)).toContain('min-w-0')
+      expect(tokens(beside?.lastElementChild ?? undefined)).toContain('min-w-0')
+      const columns = tokens(item.querySelector('dl') ?? undefined).filter((token) => token.includes('grid-cols'))
+      expect(columns).toEqual(['@lg:grid-cols-[auto_minmax(0,1fr)]'])
+      item.querySelectorAll('dd').forEach((value) => {
+        expect(tokens(value)).toEqual(expect.arrayContaining(['min-w-0', 'break-words']))
+      })
+      const control = list()?.parentElement?.parentElement ?? undefined
+      expect(tokens(control)).toEqual(expect.arrayContaining(['col-span-2', '@lg:col-span-1', 'min-w-0']))
     })
 
     it('has the marker classes of an ordered list', () => {

@@ -22,8 +22,7 @@ import {
 } from './support.ts'
 import type { Proc } from './support.ts'
 
-// Measured: the writer 0.65 s locally and 4.5 s with a CPU load of 5 times, the install 40 s in CI, the start of the workbench 2 s, the crawl 1 s.
-const WRITE_MS = 60_000
+// Measured: the install 40 s in CI, the start of the workbench 2 s, the crawl 1 s.
 const INSTALL_MS = 120_000
 const COMMAND_MS = 15_000
 const START_MS = 30_000
@@ -116,7 +115,7 @@ const setup = async (t: Pick<TestContext, 'diagnostic'>) => {
   project = join(work, 'my-game')
   root = join(prefix, 'lib', 'node_modules', '@thrashplay', 'wishem')
   wishem = join(prefix, 'bin', 'wishem')
-  const written = await writeArchive(t, 'the writer', ['--version', '0.1.0-test', '--out', out], WRITE_MS)
+  const written = await writeArchive(t, 'the writer', ['--version', '0.1.0-test', '--out', out])
   assert.equal(written.code, 0, written.lines.join('\n'))
   const installStarted = Date.now()
   const install = await run(
@@ -154,10 +153,14 @@ const connect = async (address: string): Promise<Link> => {
   return hub.openLink(await hub.webSocketChannel(socket), [{ id: `guide-${String(linkCount)}`, kind: 'input' }])
 }
 
-/** The link client of an address: the first port of the link. */
+/**
+ * The link client of an address: the first port of the link.
+ */
 const port = (link: Link): Port => Object.values(link.ports)[0]
 
-/** Resolves when `check` is true: now, and after each event of the port. Fails after `ms`. */
+/**
+ * Resolves when `check` is true: now, and after each event of the port. Fails after `ms`.
+ */
 const partWhen = (reader: Port, check: () => boolean, what: string, ms: number) =>
   new Promise<void>((resolve, reject) => {
     if (check()) {
@@ -177,7 +180,9 @@ const partWhen = (reader: Port, check: () => boolean, what: string, ms: number) 
     })
   })
 
-/** The line of the workbench script process, with its process ID. */
+/**
+ * The line of the workbench script process, with its process ID.
+ */
 const PROCESS_LINE = /^wishem: workbench scripts run in the process \d+$/
 
 const lineWith = (proc: Proc, prefix: string) => () => proc.lines.find((line) => line.startsWith(prefix))
@@ -212,7 +217,9 @@ const addressesOf = async (proc: Proc) => {
   return { page, ws: page.replace('http:', 'ws:') }
 }
 
-/** Gets a URL and gives the status and the text. */
+/**
+ * Gets a URL and gives the status and the text.
+ */
 const get = async (url: string) => {
   const response = await fetch(url)
   return { status: response.status, text: await response.text() }
@@ -224,7 +231,9 @@ const MODULE = /^(?:[./].*\.(?:[cm]?[jt]sx?|css|json)(?:\?.*)?|\/@.*)$/
 const COMMENT = /\/\*[\s\S]*?\*\//g
 const IMPORT = /(?:\bfrom\s*|\bimport\s*\(?\s*|\bimport\s+)["']([^"']+)["']/g
 
-/** Gets the page and each module that it imports, through the page server. */
+/**
+ * Gets the page and each module that it imports, through the page server.
+ */
 const crawl = async (page: string) => {
   const html = await get(page)
   assert.equal(html.status, 200)
@@ -678,7 +687,9 @@ await test('the project of the installed workbench', async (t) => {
       const first = readFileSync(file, 'utf8')
       const edit = `${first}\n// edited by hand\n`
       assert.notEqual(edit, first)
-      /** The name, the bytes, the inode number, and the modification time of each entry of the folder. */
+      /**
+       * The name, the bytes, the inode number, and the modification time of each entry of the folder.
+       */
       const listing = () =>
         readdirSync(views)
           .sort()

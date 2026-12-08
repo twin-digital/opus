@@ -44,15 +44,23 @@ const scripts = (label = 'v1', value = 100, breaks = false): ScriptSet => {
 }
 
 interface RunOptions {
-  /** Loads the version 2 before the rewinds. */
+  /**
+   * Loads the version 2 before the rewinds.
+   */
   reload?: boolean
-  /** The handler `start` throws. */
+  /**
+   * The handler `start` throws.
+   */
   breaks?: boolean
-  /** Submits the rewinds in the listener of the last advance, so that they queue in one drain. */
+  /**
+   * Submits the rewinds in the listener of the last advance, so that they queue in one drain.
+   */
   inListener?: boolean
 }
 
-/** Runs a real hub with three advances of different length, then submits the rewinds in one turn. */
+/**
+ * Runs a real hub with three advances of different length, then submits the rewinds in one turn.
+ */
 const runFull = async (targets: readonly number[], options: RunOptions = {}) => {
   const library = createScriptLibrary(scripts('v1', 100, options.breaks))
   const hub = createHub({
@@ -90,7 +98,9 @@ const runFull = async (targets: readonly number[], options: RunOptions = {}) => 
 
 const run = async (targets: readonly number[], options: RunOptions = {}) => (await runFull(targets, options)).state
 
-/** The state after one rewind to 0: the update subsystem is begun and has run the handler `start`. */
+/**
+ * The state after one rewind to 0: the update subsystem is begun and has run the handler `start`.
+ */
 const afterOneRewind = async (options: RunOptions = {}) => {
   const one = await run([0], options)
   expect(one[UPDATE_ID]).toMatchObject({ begun: true, started: [C1] })

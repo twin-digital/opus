@@ -45,6 +45,7 @@
     "@eslint/js": "catalog:",
     "@thrashplay/wishem-host-nodejs": "workspace:*",
     "@thrashplay/wishem-hub": "workspace:*",
+    "@thrashplay/wishem-lint-rules": "workspace:*",
     "@thrashplay/wishem-update": "workspace:*",
     "@twin-digital/eslint-config": "workspace:*",
     "@twin-digital/opus-scripts": "workspace:*",

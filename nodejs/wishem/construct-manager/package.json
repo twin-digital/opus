@@ -53,6 +53,7 @@
   "devDependencies": {
     "@eslint/js": "catalog:",
     "@thrashplay/wishem-fake-image-service": "workspace:*",
+    "@thrashplay/wishem-lint-rules": "workspace:*",
     "@thrashplay/wishem-sample-product": "workspace:*",
     "@twin-digital/eslint-config": "workspace:*",
     "@twin-digital/opus-scripts": "workspace:*",
