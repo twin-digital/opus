@@ -33,3 +33,9 @@ T5-M1 | M | the playTest prompt line says the view sends keys | fixed | text-onl
 T5-M2 | M | view-api sends a key direction from a view | fixed | text-only commit 5965d193d
 T5-M3 | M | sidecars names fewer ignored controls than the code | fixed | text-only commit 5965d193d
 T6-M1 | M | some waits of the guide spec have no limit | fixed | commit 883c54aae, re-review approved
+T7-M1 | M | task 7.1 text expects the wrong second map line | deferred | follow-up: the final review, per the lead
+T7-M2 | M | an editor lock link stops the build with ENOENT | deferred | follow-up: the final review, per the lead
+T7-M3 | M | no test fails when the map list is not stable | deferred | follow-up: the final review, per the lead
+T7-M4 | M | no test fails without printable on map lines | deferred | follow-up: the final review, per the lead
+T7-M5 | M | wait limits of one page test equal its timeout | deferred | follow-up: the final review, per the lead
+T7-M6 | M | the README gives a wrong guide step number | deferred | follow-up: the final review, per the lead

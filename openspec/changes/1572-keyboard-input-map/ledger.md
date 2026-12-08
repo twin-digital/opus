@@ -55,3 +55,7 @@ Rulings on the stop at Task 4 (2026-12-08). The design, the specs, and the tasks
 - The lead: exit code 75 or 124 of `heavy.mjs` is not a stop. Split the command or retry.
 - Task 6: closed. `test:ui` of `workbench-app` passed in parts (`834f43f05`). The review correction is in `883c54aae`, and the re-review approved it.
 - Merged `main` (`3706d8ee8`) with conflicts in `StageFrame.tsx` and two baselines. The delta of `component-catalog` uses the word "Stopped" of `main`. The review of the integration had no finding.
+- Task 7: not closed. Implemented in `1022d3e11` to `6c6e7c55a`. The review approved the code (6 Minor findings). Boxes 7.1 to 7.3 are checked.
+- Blocked: the GitHub credentials are stalled and `docker info` fails. Not run: `page`, `images`, `start`, and `godot` of `test:ui` of `product-build`.
+- Next: run these, check box 7.4, and push. Then the gate runner and the final review.
+- To confirm in the final review: the builder gives `The component type <id> does not exist.` for an unknown component type.
