@@ -11,10 +11,10 @@ Read: design.md "Context", D1, D2, D4, "Interfaces", "Examples", "Tests and fixt
 Files: `core`: `src/store.ts`, `src/validate-model.ts`, `src/index.ts` (export the types `FieldWrite` and `WriteFieldsPayload`), `src/store.test.ts`, `src/store.write-check.test.ts` (new), `src/store.hub.test.ts`, `README.md` (the table of the inputs: twenty inputs, the row of `store/write-fields`, one sentence about the check of a scalar write, and `writeFields` in the list of the functions of `storeInputs(id)`)
 Interfaces: produces `FieldWrite`, `WriteFieldsPayload`, `storeInputs(id).writeFields`, and the input type `<id>/write-fields` (Task 2 and Task 3 use them).
 
-- [ ] 1.1 Write the tests of "Tests and fixtures" for Task 1 first: the scenarios of the five requirements, the comparison with the check of the whole model, and the spy on `validateModel`. Write the literal messages and paths of the refused cases from a run of the current code. Show the failing run.
-- [ ] 1.2 Write `checkWrite` (D1) and use it in `set-field` and `clear-field`. Then write the input `write-fields` (D2) with one working model, one copy of each changed owner, and one freeze.
-- [ ] 1.3 Write D4 in `validate-model.ts`. The tests of `validate-model.test.ts` pass with no change.
-- [ ] 1.4 Do a break check: make `checkWrite` accept a number in a `string` field with no check. The comparison test fails. Restore the code, and report the failing line. Update the README. Run build, typecheck, lint, and test of `@thrashplay/wishem-core`.
+- [x] 1.1 Write the tests of "Tests and fixtures" for Task 1 first: the scenarios of the five requirements, the comparison with the check of the whole model, and the spy on `validateModel`. Write the literal messages and paths of the refused cases from a run of the current code. Show the failing run.
+- [x] 1.2 Write `checkWrite` (D1) and use it in `set-field` and `clear-field`. Then write the input `write-fields` (D2) with one working model, one copy of each changed owner, and one freeze.
+- [x] 1.3 Write D4 in `validate-model.ts`. The tests of `validate-model.test.ts` pass with no change.
+- [x] 1.4 Do a break check: make `checkWrite` accept a number in a `string` field with no check. The comparison test fails. Restore the code, and report the failing line. Update the README. Run build, typecheck, lint, and test of `@thrashplay/wishem-core`.
 
 ## Task 2: The wrapped store applies the writes of one input as one input
 
