@@ -377,6 +377,34 @@ describe('the arrows of the package dependency view, with the real document', ()
   }
 })
 
+describe('the cards of the package dependency view, with the real document', () => {
+  const rects = (svg: string, radius: number, attribute = '') =>
+    [...svg.matchAll(/<rect x="([\d.]+)" y="([\d.]+)" width="([\d.]+)" height="([\d.]+)" rx="(\d+)"([^>]*)/g)]
+      .filter((match) => Number(match[5]) === radius && match[6].includes(attribute))
+      .map((match) => {
+        const [x, y, w, h] = match.slice(1, 5).map(Number)
+        return { x, y, right: x + w, bottom: y + h }
+      })
+
+  for (const theme of ['light', 'dark']) {
+    it(`holds each card in a band and on the page (${theme})`, () => {
+      const svg = readFileSync(join(architectureFolder, `packages-${theme}.svg`), 'utf8')
+      const width = Number(/<svg [^>]*width="(\d+)"/.exec(svg)?.[1])
+      const bands = rects(svg, 14)
+      const cards = rects(svg, 12, 'url(#shadow)')
+      expect(cards.length).toBeGreaterThan(0)
+      const outside = cards.filter(
+        (card) =>
+          card.right > width ||
+          !bands.some(
+            (band) => card.x >= band.x && card.right <= band.right && card.y >= band.y && card.bottom <= band.bottom,
+          ),
+      )
+      expect(outside).toEqual([])
+    })
+  }
+})
+
 describe('render.mjs, the arrows of the package dependency view', () => {
   it('names the files that a new runtime dependency makes out of date, and writes an arrow without --check', () => {
     const fixture = makeFixture()
@@ -567,6 +595,14 @@ describe('render.mjs, the checks of the routes', () => {
       'const trackIndex = (',
       'const trackIndex = () => ({ index: 0, insert: false })\nconst unusedTrackIndex = (',
       /The arrows \S+ -> \S+ and \S+ -> \S+ share a line/,
+    )
+  })
+
+  it('fails when a card is outside its band', () => {
+    expectRouteFailure(
+      'w: GRID.left + GRID.columns * (GRID.cardW + GRID.gutter)',
+      'w: GRID.left + (GRID.columns - 1) * (GRID.cardW + GRID.gutter)',
+      /The card \S+ is outside the band of the layer "[^"]+"/,
     )
   })
 
