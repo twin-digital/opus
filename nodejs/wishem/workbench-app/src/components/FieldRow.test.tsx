@@ -61,21 +61,26 @@ describe('FieldRow', () => {
     })
   }
   const text = () => container.querySelector<HTMLInputElement>('input[type="text"]')
+  const area = () => container.querySelector('textarea')
+  /**
+   * The control that takes text: an input, or the text area of a `string` field.
+   */
+  const entry = () => text() ?? area()
   const box = () => container.querySelector<HTMLInputElement>('input[type="checkbox"]')
   const select = () => container.querySelector<HTMLSelectElement>('select')
   const alert = () => container.querySelector('[role="alert"]')
   const type = (value: string) => {
     act(() => {
-      const input = text()
+      const input = entry()
       if (input) {
-        Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set?.call(input, value)
+        Object.getOwnPropertyDescriptor(Object.getPrototypeOf(input), 'value')?.set?.call(input, value)
         input.dispatchEvent(new Event('input', { bubbles: true }))
       }
     })
   }
   const press = (key: string) => {
     act(() => {
-      text()?.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true }))
+      entry()?.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true }))
     })
   }
   const choose = (id: string) => {
@@ -93,6 +98,149 @@ describe('FieldRow', () => {
     })
   }
 
+  describe('a string with line breaks', () => {
+    const notes: FieldDefinition = { id: 'f_notes', label: 'notes', type: 'string' }
+    const lines = 'abc\ndef\nghi'
+    const typeArea = (value: string) => {
+      act(() => {
+        const element = area()
+        if (element) {
+          Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value')?.set?.call(element, value)
+          element.dispatchEvent(new Event('input', { bubbles: true }))
+        }
+      })
+    }
+    const pressArea = (key: string, shiftKey = false) => {
+      const event = new KeyboardEvent('keydown', { key, shiftKey, bubbles: true, cancelable: true })
+      act(() => {
+        area()?.dispatchEvent(event)
+      })
+      return event
+    }
+
+    it('shows the value in a text area named by the label', () => {
+      draw({ field: notes, value: lines, onChange: accept })
+      expect(area()?.value).toBe(lines)
+      expect(area()?.labels[0]?.textContent).toBe('notes')
+      expect(text()).toBeNull()
+    })
+
+    it('commits an edit of one character with Enter and keeps each line break', async () => {
+      const onChange = vi.fn(accept)
+      draw({ field: notes, value: lines, onChange })
+      typeArea('abc\ndXf\nghi')
+      expect(pressArea('Enter').defaultPrevented).toBe(true)
+      await flush()
+      expect(onChange).toHaveBeenCalledExactlyOnceWith('abc\ndXf\nghi')
+    })
+
+    it('commits when the focus leaves the text area', async () => {
+      const onChange = vi.fn(accept)
+      draw({ field: notes, value: lines, onChange })
+      act(() => {
+        area()?.focus()
+      })
+      typeArea('abc\ndXf\nghi')
+      act(() => {
+        area()?.blur()
+      })
+      await flush()
+      expect(onChange).toHaveBeenCalledExactlyOnceWith('abc\ndXf\nghi')
+    })
+
+    it('leaves Shift+Enter to the text area and sends nothing', () => {
+      const onChange = vi.fn(accept)
+      draw({ field: notes, value: lines, onChange })
+      typeArea(`${lines}\n`)
+      expect(pressArea('Enter', true).defaultPrevented).toBe(false)
+      expect(onChange).not.toHaveBeenCalled()
+    })
+
+    it('restores the value with Escape', () => {
+      const onChange = vi.fn(accept)
+      draw({ field: notes, value: lines, onChange })
+      typeArea('x')
+      pressArea('Escape')
+      expect(area()?.value).toBe(lines)
+      expect(onChange).not.toHaveBeenCalled()
+    })
+
+    it('keeps CR LF line breaks', async () => {
+      const onChange = vi.fn(accept)
+      draw({ field: notes, value: 'abc\r\ndef', onChange })
+      typeArea('abc\ndXf')
+      pressArea('Enter')
+      await flush()
+      expect(onChange).toHaveBeenCalledExactlyOnceWith('abc\r\ndXf')
+    })
+
+    it('sends nothing for CR LF text that is equal to the value', () => {
+      const onChange = vi.fn(accept)
+      draw({ field: notes, value: 'abc\r\ndef', onChange })
+      typeArea('abc\ndeX')
+      typeArea('abc\ndef')
+      pressArea('Enter')
+      expect(onChange).not.toHaveBeenCalled()
+    })
+
+    it('sends nothing for a lone CR value after an edit that is reverted', () => {
+      const onChange = vi.fn(accept)
+      draw({ field: notes, value: 'abc\rdef', onChange })
+      typeArea('abc\ndeX')
+      typeArea('abc\ndef')
+      pressArea('Enter')
+      expect(onChange).not.toHaveBeenCalled()
+    })
+
+    it('writes CR LF for an edit of a value with LF and CR LF line breaks', async () => {
+      const onChange = vi.fn(accept)
+      draw({ field: notes, value: 'a\nb\r\nc', onChange })
+      typeArea('a\nb\nX')
+      pressArea('Enter')
+      await flush()
+      expect(onChange).toHaveBeenCalledExactlyOnceWith('a\r\nb\r\nX')
+    })
+
+    it('has one row for each line of the value, from 1 to 12 rows', () => {
+      draw({ field: notes, value: 'abc', onChange: accept })
+      expect(area()?.rows).toBe(1)
+      draw({ field: notes, value: lines, onChange: accept })
+      expect(area()?.rows).toBe(3)
+      draw({ field: notes, value: 'x\n'.repeat(20), onChange: accept })
+      expect(area()?.rows).toBe(12)
+    })
+
+    it('adds the first line break with Shift+Enter and commits it with Enter', async () => {
+      const onChange = vi.fn(accept)
+      draw({ field: notes, value: 'abc', onChange })
+      expect(area()).not.toBeNull()
+      expect(pressArea('Enter', true).defaultPrevented).toBe(false)
+      // jsdom does not insert the break of the key.
+      typeArea('abc\ndef')
+      pressArea('Enter')
+      await flush()
+      expect(onChange).toHaveBeenCalledExactlyOnceWith('abc\ndef')
+    })
+
+    it('keeps the line break of a paste into an empty field', async () => {
+      const onChange = vi.fn(accept)
+      draw({ field: notes, value: undefined, onChange })
+      typeArea('ab\ncd')
+      pressArea('Enter')
+      await flush()
+      expect(onChange).toHaveBeenCalledExactlyOnceWith('ab\ncd')
+    })
+
+    it('keeps the same text area after a rerender with a value of one line', () => {
+      draw({ field: notes, value: 'abc', onChange: accept })
+      const first = area()
+      expect(first).not.toBeNull()
+      draw({ field: notes, value: 'xyz', onChange: accept })
+      expect(area()).toBe(first)
+      expect(area()?.value).toBe('xyz')
+    })
+  })
+
   describe('controls', () => {
     it('shows the label, the mono type, and a text field named by the label for a number', () => {
       draw({ field: count, value: 0, onChange: accept })
@@ -104,10 +252,10 @@ describe('FieldRow', () => {
       expect(text()?.getAttribute('inputmode')).toBe('decimal')
     })
 
-    it('shows a string value in a text field', () => {
+    it('shows a string value in a text area', () => {
       draw({ field: color, value: '#1d4ed8', onChange: accept })
-      expect(text()?.value).toBe('#1d4ed8')
-      expect(text()?.getAttribute('inputmode')).toBeNull()
+      expect(area()?.value).toBe('#1d4ed8')
+      expect(area()?.getAttribute('inputmode')).toBeNull()
     })
 
     it('shows a boolean as a check box named by the label', () => {
@@ -126,7 +274,7 @@ describe('FieldRow', () => {
     it('shows the mono label no value for a field with no value, and an empty field', () => {
       draw({ field: color, value: undefined, onChange: accept })
       expect(container.textContent).toContain('no value')
-      expect(text()?.value).toBe('')
+      expect(area()?.value).toBe('')
     })
 
     it('shows no label no value for a field with a value', () => {
@@ -150,8 +298,8 @@ describe('FieldRow', () => {
 
     it('disables each control with no change function and shows the value', () => {
       draw({ field: color, value: 'x' })
-      expect(text()?.disabled).toBe(true)
-      expect(text()?.value).toBe('x')
+      expect(area()?.disabled).toBe(true)
+      expect(area()?.value).toBe('x')
       draw({ field: on, value: true })
       expect(box()?.disabled).toBe(true)
       expect(box()?.checked).toBe(true)
@@ -165,27 +313,27 @@ describe('FieldRow', () => {
       const onChange = vi.fn(accept)
       draw({ field: color, value: 'a', onChange })
       act(() => {
-        text()?.focus()
+        area()?.focus()
       })
       type(' b ')
       press('Enter')
       await flush()
       expect(onChange).toHaveBeenCalledTimes(1)
       expect(onChange).toHaveBeenCalledWith(' b ')
-      expect(document.activeElement).toBe(text())
+      expect(document.activeElement).toBe(area())
     })
 
     it('commits once when Enter is followed by the move of the focus', async () => {
       const onChange = vi.fn(accept)
       draw({ field: color, value: 'a', onChange })
       act(() => {
-        text()?.focus()
+        area()?.focus()
       })
       type('b')
       press('Enter')
       await flush()
       act(() => {
-        text()?.blur()
+        area()?.blur()
       })
       await flush()
       expect(onChange).toHaveBeenCalledTimes(1)
@@ -195,11 +343,11 @@ describe('FieldRow', () => {
       const onChange = vi.fn(accept)
       draw({ field: color, value: 'a', onChange })
       act(() => {
-        text()?.focus()
+        area()?.focus()
       })
       type('b')
       act(() => {
-        text()?.blur()
+        area()?.blur()
       })
       await flush()
       expect(onChange).toHaveBeenCalledTimes(1)
@@ -219,14 +367,14 @@ describe('FieldRow', () => {
       const onChange = vi.fn(accept)
       draw({ field: color, value: 'a', onChange })
       act(() => {
-        text()?.focus()
+        area()?.focus()
       })
       type('zzz')
       press('Escape')
-      expect(text()?.value).toBe('a')
-      expect(document.activeElement).toBe(text())
+      expect(area()?.value).toBe('a')
+      expect(document.activeElement).toBe(area())
       act(() => {
-        text()?.blur()
+        area()?.blur()
       })
       expect(onChange).not.toHaveBeenCalled()
     })
@@ -267,14 +415,14 @@ describe('FieldRow', () => {
     it('shows the value that the prop gives while the designer has no draft', () => {
       draw({ field: color, value: 'a', onChange: accept })
       draw({ field: color, value: 'b', onChange: accept })
-      expect(text()?.value).toBe('b')
+      expect(area()?.value).toBe('b')
     })
 
     it('keeps a draft when the prop value changes', () => {
       draw({ field: color, value: 'a', onChange: accept })
       type('mine')
       draw({ field: color, value: 'b', onChange: accept })
-      expect(text()?.value).toBe('mine')
+      expect(area()?.value).toBe('mine')
     })
 
     it('shows the value of the part after an accepted change', async () => {
@@ -283,7 +431,7 @@ describe('FieldRow', () => {
       press('Enter')
       await flush()
       draw({ field: color, value: 'c', onChange: accept })
-      expect(text()?.value).toBe('c')
+      expect(area()?.value).toBe('c')
     })
   })
 
@@ -315,13 +463,13 @@ describe('FieldRow', () => {
       draw({ field: color, value: 'a', onChange: () => pending.promise })
       type('b')
       press('Enter')
-      expect(text()?.readOnly).toBe(true)
-      expect(text()?.getAttribute('aria-busy')).toBe('true')
+      expect(area()?.readOnly).toBe(true)
+      expect(area()?.getAttribute('aria-busy')).toBe('true')
       expect(container.textContent).toContain('Saving')
       pending.resolve(saved)
       await flush()
-      expect(text()?.readOnly).toBe(false)
-      expect(text()?.getAttribute('aria-busy')).toBeNull()
+      expect(area()?.readOnly).toBe(false)
+      expect(area()?.getAttribute('aria-busy')).toBeNull()
       expect(container.textContent).not.toContain('Saving')
     })
 
@@ -333,7 +481,7 @@ describe('FieldRow', () => {
       press('Enter')
       press('Escape')
       expect(onChange).toHaveBeenCalledTimes(1)
-      expect(text()?.value).toBe('b')
+      expect(area()?.value).toBe('b')
     })
 
     it('disables a check box and a select while they save', () => {
@@ -355,8 +503,8 @@ describe('FieldRow', () => {
       press('Enter')
       await flush()
       expect(alert()?.textContent).toBe('The value is not saved. The workbench does not run.')
-      expect(text()?.value).toBe('mine')
-      expect(text()?.readOnly).toBe(false)
+      expect(area()?.value).toBe('mine')
+      expect(area()?.readOnly).toBe(false)
     })
 
     it('keeps the choice of a check box after a rejection', async () => {
@@ -391,7 +539,7 @@ describe('FieldRow', () => {
       await flush()
       press('Escape')
       expect(alert()).toBeNull()
-      expect(text()?.value).toBe('a')
+      expect(area()?.value).toBe('a')
     })
 
     it('shows a general line when onChange rejects', async () => {
@@ -607,7 +755,7 @@ describe('FieldRow', () => {
       draw({ field: color, value: 'x', onChange: accept, onClear: () => pending.promise })
       clickClear()
       expect(container.textContent).toContain('Saving')
-      expect(text()?.getAttribute('aria-busy')).toBe('true')
+      expect(area()?.getAttribute('aria-busy')).toBe('true')
       expect(clearButton()?.getAttribute('aria-disabled')).toBe('true')
       pending.resolve(saved)
       await flush()
@@ -632,7 +780,7 @@ describe('FieldRow', () => {
       await flush()
       draw({ field: color, value: undefined, onChange: accept, onClear: accept })
       expect(alert()).toBeNull()
-      expect(text()?.value).toBe('')
+      expect(area()?.value).toBe('')
       expect(clearButton()?.getAttribute('aria-disabled')).toBe('true')
       expect(document.activeElement).toBe(clearButton())
     })
@@ -647,7 +795,7 @@ describe('FieldRow', () => {
       clickClear()
       await flush()
       expect(alert()?.textContent).toBe('The value is not cleared. The workbench does not run.')
-      expect(text()?.value).toBe('x')
+      expect(area()?.value).toBe('x')
       expect(clearButton()?.getAttribute('aria-disabled')).toBeNull()
     })
 
@@ -729,11 +877,11 @@ describe('FieldRow', () => {
       const onClear = vi.fn(accept)
       draw({ field: color, value: 'a', onChange: () => pending.promise, onClear })
       act(() => {
-        text()?.focus()
+        area()?.focus()
       })
       type('b')
       act(() => {
-        text()?.blur()
+        area()?.blur()
       })
       expect(clearButton()?.getAttribute('aria-disabled')).toBe('true')
       clickClear()

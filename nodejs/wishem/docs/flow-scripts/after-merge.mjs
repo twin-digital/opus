@@ -10,7 +10,8 @@ import { execFileSync, spawnSync } from 'node:child_process'
 import { existsSync, lstatSync, readdirSync, realpathSync } from 'node:fs'
 import { dirname, join, relative, resolve, sep } from 'node:path'
 import { pathToFileURL } from 'node:url'
-import { setStatus } from './board.mjs'
+import { readItems, setStatus } from './board.mjs'
+import { execGh } from './rate-limit.mjs'
 
 const REPO = 'twin-digital/opus'
 const RUN_WAIT_MS = 60_000
@@ -37,7 +38,7 @@ export const defaults = () => ({
   now: () => Date.now(),
   sleep: (ms) => new Promise((done) => setTimeout(done, ms)),
   gh: (args) =>
-    execFileSync('gh', args, {
+    execGh(args, {
       env: { ...process.env, GH_ORG: 'twin-digital' },
       encoding: 'utf8',
       maxBuffer: 64 * 1024 * 1024,
@@ -202,11 +203,8 @@ export const afterMerge = async (argv, overrides = {}) => {
   out.push(`pull request ${options.pr} merged ${String(pull.merge_commit_sha).slice(0, 8)}`)
 
   try {
-    const items = JSON.parse(
-      deps.gh(['project', 'item-list', '6', '--owner', 'twin-digital', '--format', 'json', '--limit', '2000']),
-    ).items
     for (const issue of options.issues) {
-      const item = items.find((entry) => String(entry.content?.number) === issue && entry.content?.repository === REPO)
+      const item = readItems(issue, deps.gh).find((entry) => entry.project === 6)
       if (!item) {
         out.push(`no board item for #${issue}`)
         code = 1
