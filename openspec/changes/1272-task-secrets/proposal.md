@@ -29,6 +29,7 @@ A task calls a service that needs a key. #950 added the secret store and the dec
 ### Modified Capabilities
 
 - `wishem/scripts/script-contract`: the generated `Handlers` type gives the declared secrets to the context of a task.
+- `wishem/agent/guide`: the topic `pixellab` says that the call is in a task that reads a declared secret.
 - `wishem/architecture/diagrams`: the secret store has relationships from the product process, the Wishem command process, the script host, and the launcher.
 
 ## Impact

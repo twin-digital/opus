@@ -124,12 +124,18 @@ describe('the topic pixellab: the parts of the API', () => {
 })
 
 describe('the topic pixellab: where the call runs', () => {
-  it('says that a handler has no network and no secret, names #948, and has no ts block', () => {
+  it('says that a handler has no secret and no network on Node.js 26, and has no ts block', () => {
     const body = section('Where the call runs')
-    expect(body).toMatch(/handler[^.]*no network/)
-    expect(body).toMatch(/no secret/)
-    expect(body).toContain('#948')
+    expect(body).toContain('A handler of a script has no secret, and on Node.js 26 it has no network.')
     expect(blocksOf(text).filter((block) => block.language === 'ts' || block.language === 'tsx')).toEqual([])
+  })
+
+  it('sends the call to a task that reads a declared secret', () => {
+    const body = section('Where the call runs')
+    expect(body).toContain('Make the call in a task')
+    expect(body).toContain('`task()` of `@thrashplay/wishem-scripts`')
+    expect(body).toContain('in the key `secrets` of the sidecar')
+    expect(body).toContain('`context.secrets`')
   })
 })
 

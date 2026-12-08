@@ -169,12 +169,7 @@ The parent SHALL refuse a put whose bytes or media type hold the UTF-8 bytes of 
 
 ### Requirement: A message of the task process cannot make the parent throw
 
-Each handler of a message of the task process SHALL be total: it SHALL never throw out of the listener of the parent. A message that is not a plain object, a `done` with an outcome that is not a plain object, and a message of an unknown type or of a task that is not open SHALL be dropped or SHALL give `{ error }`. When the guard throws, the parent SHALL refuse the message with a fixed text that holds no value. The guard SHALL walk a result without recursion. A `bytes-put` whose `base64` or `mediaType` is not a string SHALL answer `error` with `The put message is not valid. The put is refused.`, and a `bytes-get` whose `hash` is not a string SHALL answer `error` with `The get message is not valid. The get is refused.`; neither SHALL call the byte service. When `add` throws in `execute`, the task SHALL end with `{ error: SECRET_GUARD_FAILED }` and no `run` SHALL be sent.
-
-#### Scenario: A put with no data
-
-- **WHEN** a task process sends `bytes-put` with no `base64`
-- **THEN** the put rejects with `The put message is not valid. The put is refused.` and no file is written under `.wishem/blobs/`
+Each handler of a message of the task process SHALL be total: it SHALL never throw out of the listener of the parent. A message that is not a plain object, a `done` with an outcome that is not a plain object, and a message of an unknown type or of a task that is not open SHALL be dropped or SHALL give `{ error }`. When the guard throws, the parent SHALL refuse the message with a fixed text that holds no value. The guard SHALL walk a result without recursion.
 
 #### Scenario: A forged done
 
@@ -195,6 +190,15 @@ Each handler of a message of the task process SHALL be total: it SHALL never thr
 
 - **WHEN** the task process sends a progress message that is an object that holds a value
 - **THEN** the parent masks `String(message)` and passes the text on
+
+### Requirement: The parent refuses a message that it cannot use
+
+A `bytes-put` whose `base64` or `mediaType` is not a string SHALL answer `error` with `The put message is not valid. The put is refused.`, and a `bytes-get` whose `hash` is not a string SHALL answer `error` with `The get message is not valid. The get is refused.`; neither SHALL call the byte service. When `add` throws in `execute`, the task SHALL end with `{ error: SECRET_GUARD_FAILED }` and no `run` SHALL be sent.
+
+#### Scenario: A put with no data
+
+- **WHEN** a task process sends `bytes-put` with no `base64`
+- **THEN** the put rejects with `The put message is not valid. The put is refused.` and no file is written under `.wishem/blobs/`
 
 ### Requirement: The record, the joined state, and the project hold no value
 
