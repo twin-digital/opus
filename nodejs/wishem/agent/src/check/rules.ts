@@ -206,6 +206,49 @@ const relativeSpecifier = (from: string, path: string): string => {
 }
 
 /**
+ * True for a path that TypeScript reads as a declaration file.
+ */
+const isDeclarationPath = (path: string): boolean => /\.d\.(?:[cm]ts|(?:[^/]*\.)?ts)$/.test(path)
+
+/**
+ * The comments that TypeScript obeys as `@ts-ignore` or `@ts-expect-error` (`commentDirectives` is not in the public
+ * types).
+ */
+const commentDirectivesOf = (file: ts.SourceFile): readonly { range: ts.TextRange }[] =>
+  (file as { commentDirectives?: { range: ts.TextRange }[] }).commentDirectives ?? []
+
+/**
+ * The problems of one file that can hide the missing types of an import. `path` is below the root. `shown` is the file
+ * name in each problem.
+ */
+export const hiddenTypeProblems = (
+  { kind, lookup }: Pick<RulesInput, 'kind' | 'lookup'>,
+  path: string,
+  shown: string,
+  text: string,
+): CodeProblem[] => {
+  const file = ts.createSourceFile(path, text, ts.ScriptTarget.ESNext, false)
+  const at = (position: number, message: string): CodeProblem => {
+    const { line, character } = file.getLineAndCharacterOfPosition(position)
+    return { file: shown, message, line: line + 1, column: character + 1 }
+  }
+  const imports = sitesOf(file).flatMap(({ specifier, literal }) => {
+    if (!isRelativeSpecifier(specifier)) {
+      return []
+    }
+    const result = resolveRelative(specifier, path, kind, lookup)
+    return result.kind === 'found' && isDeclarationPath(result.path) ?
+        [at(literal.getStart(file), `The declaration file "${specifier}" cannot be imported.`)]
+      : []
+  })
+  const comments = commentDirectivesOf(file).map(({ range }) => {
+    const name = /@ts-(?:ignore|expect-error)/.exec(text.slice(range.pos, range.end))?.[0] ?? '@ts-ignore'
+    return at(range.pos, `${name} is not permitted.`)
+  })
+  return [...imports, ...comments]
+}
+
+/**
  * The rules of D6 for the checked code. Each problem has a position and no TypeScript code.
  */
 export const checkRules = (input: RulesInput): RulesResult => {
@@ -251,7 +294,7 @@ export const checkRules = (input: RulesInput): RulesResult => {
         drop()
       } else if (kind === 'view' && result.kind === 'missing' && isAssetPath(specifier)) {
         assetProblems.push({ ...at(position, `The file "${specifier}" does not exist.`), code: 'TS2307' })
-      } else if (kind === 'script' && site.isValue && result.kind === 'found') {
+      } else if (kind === 'script' && site.isValue && result.kind === 'found' && !isDeclarationPath(result.path)) {
         const message = loadMessage(specifier, fileName, result.path, lookup, site.hasJsonAttribute)
         if (message !== undefined) {
           loadProblems.push(at(position, message))
@@ -299,6 +342,8 @@ export const checkRules = (input: RulesInput): RulesResult => {
   if (noCheck) {
     directiveProblems.push(at(noCheck.pos, '@ts-nocheck is not permitted.'))
   }
+
+  directiveProblems.push(...hiddenTypeProblems(input, fileName, posix.basename(fileName), text))
 
   const sameType: CodeProblem[] = []
   if (componentType !== undefined) {
