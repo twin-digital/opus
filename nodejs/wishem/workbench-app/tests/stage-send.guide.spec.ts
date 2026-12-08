@@ -141,3 +141,41 @@ test('step 11: a product view on the stage that sets a field gets a visible mess
     workbench.close()
   }
 })
+
+test('a product view on the stage sends add with a value', async ({ page }) => {
+  const workbench = await openLink(await webSocketChannel(new WebSocket(LINK)), [{ id: 'guide', kind: 'input' }])
+  const manager: Port = workbench.ports.guide
+  const entry = () => (manager.read().constructs as ConstructList).constructs.play as ConstructEntry | undefined
+  let probe: Awaited<ReturnType<typeof openLink>> | undefined
+  try {
+    await page.goto('/')
+    const area = page.getByRole('complementary', { name: 'Run' })
+    const stage = area.getByRole('region', { name: 'Stage' })
+    const control = (name: string) =>
+      area.getByRole('toolbar', { name: 'Product controls' }).getByRole('button', { name, exact: true })
+    await control('Run').click()
+    await until(manager, 'play runs with a link', () => entry()?.status === 'running' && entry()?.link !== undefined)
+    probe = await openLink(await webSocketChannel(new WebSocket(entry()?.link ?? '')), [
+      { id: 'probe', kind: 'output' },
+    ])
+    const play = probe.ports.probe
+    await until(play, 'a count of 1 or more', () => countOf(play) >= 1)
+    await control('Pause').click()
+    await until(play, 'play paused', () => (play.read().time as { running: boolean } | undefined)?.running === false)
+    const before = countOf(play)
+    const shown = stage.locator('p', { hasText: /^Count \d+$/ })
+    await expect(shown).toHaveText(`Count ${before}`, { timeout: WAIT_MS })
+
+    await stage.getByRole('button', { name: 'Add 5', exact: true }).click()
+    await expect(shown).toHaveText(`Count ${before + 5}`, { timeout: WAIT_MS })
+    expect(countOf(play)).toBe(before + 5)
+    await expect(area.getByRole('status', { name: 'Stage message' })).toBeEmpty()
+  } finally {
+    probe?.close()
+    if (entry() !== undefined && entry()?.status !== 'stopped') {
+      await manager.submit(constructInputs.stop('play'))
+      await until(manager, 'play stopped', () => entry()?.status === 'stopped').catch(() => undefined)
+    }
+    workbench.close()
+  }
+})
