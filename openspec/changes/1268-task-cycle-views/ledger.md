@@ -14,6 +14,7 @@ Sublead apply1. Branch 1268-task-cycle-views. Plan head 7f167c122; merge of orig
 - T1: done. Implementer dff83b4d7. Review: 0 C, 0 I, 3 M (triage.md). Text-only fix cf23108d7, no re-review. One file more than the task list: the narrow test in `tests/style-guide.spec.ts`.
 - T2: done. Implementer 34fe44278, a47dc0052, af8c26594. Review: 1 C, 4 M (apply1 stopped). Fix 1615c524d, re-review: 0 findings; each spec of the project `tasks` passed.
   - `Thumbnail` of `ui` has a fixed size of 48 pixels (D2 says 64).
-- T3: next.
-  - With `hold()`, set `service` to `<url>?held` before step 3, or `Out of date` does not show. `startServer` of `tasks-support.ts` has no fixture option.
-  - Run one spec with `test:ui --project=tasks <spec file>`.
+- T3: done. Implementer ac292aa88, f03be6fb1. Review: 4 M. Fix 586cf38b1, re-review: 0 findings.
+  - The timeouts of the specs are 480 s and 360 s (the sums of the wait limits).
+  - Tests of `@thrashplay/wishem` and `three-renderers`: not run (Godot rule). Node.js 24: not run: not installed.
+- Each task is done. Next (lead): break-tests as the flow requires, the gate runner (changesets, archive), and the final review.
