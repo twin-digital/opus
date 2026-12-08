@@ -34,7 +34,7 @@ A step keeps `candidate` of each item. `eachImage` does this for you.
 
 Each step pushes into the next step with a write through `target`:
 
-1. The generator of image generation, the component whose task gets images from an image service, pushes its images into `images` of the first step. See the topics `pixellab` and `tasks`.
+1. The generator of image generation, the component whose task gets images from an image service, pushes its images into `images` of the first step. See the topics `pixellab` and `tasks`. See the topic `generators`.
 2. Each repair step and measure step pushes its list through `target` into `images` of the next step. The requirement of `target` is `images` of the type `image-list`.
 3. A select step pushes one image into a `bytes` field. The requirement of its `target` is `image` of the type `bytes`.
 
