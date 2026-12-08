@@ -709,7 +709,6 @@ describe('tasks', () => {
     const body = text('tasks')
     expect(body).toMatch(/Do not use `Uint8Array\.fromBase64`, `toBase64`, or `Temporal`/)
     const examples = blocksOf(body).filter((block) => block.language === 'ts')
-    expect(examples).toHaveLength(1)
     expect(examples[0]?.text).toContain('atob(')
     expect(examples[0]?.text).toMatch(/async \(\{ description, service \}, \{[^}]*\bfetch\b[^}]*\}\)/)
     expect(examples[0]?.text).toContain('await fetch(')
@@ -836,10 +835,11 @@ describe('tasks: a chain of tasks', () => {
   it('gives the differences of the writes of a task as one list', () => {
     const writes = sectionOf(text('tasks'), 'The writes of a task')
     const items = writes.split('\n').filter((line) => line.startsWith('- '))
-    expect(items).toHaveLength(3)
+    expect(items).toHaveLength(4)
     expect(items[0]).toContain('sends `changed` to its target')
     expect(items[1]).toContain('can enter a cycle')
     expect(items[2]).toContain('makes no fault, and the time does not pause')
+    expect(items[3]).toContain('`newAssets`')
   })
 })
 
@@ -904,5 +904,83 @@ describe('script-api: the exception of a task', () => {
     expect(body).toContain(GLOBAL_FETCH_PROBLEM)
     expect(body).toContain('`TaskFetch`')
     expect(body).not.toContain('Code that is not a task can call `fetch`')
+  })
+})
+
+describe('tasks: new assets', () => {
+  const REFUSAL =
+    'The new asset <id> cannot go into the product: only a task of a workbench with a product can do this.'
+  const between = (body: string, from: string, to: string): string => {
+    const start = body.indexOf(from)
+    expect(start, from).toBeGreaterThanOrEqual(0)
+    const end = body.indexOf(to, start + from.length)
+    expect(end, to).toBeGreaterThan(start)
+    return body.slice(start, end)
+  }
+  const section = (): string => {
+    const body = text('tasks')
+    const start = body.indexOf('\n## New assets\n')
+    expect(start).toBeGreaterThan(body.indexOf('\n## Example\n'))
+    return body.slice(start)
+  }
+
+  it('gives newId in the context and newAssets in the writes', () => {
+    const body = text('tasks')
+    expect(between(body, '## The context of a task', '## The writes of a task')).toContain('- `newId`:')
+    expect(between(body, '## The writes of a task', 'differ from')).toContain('`newAssets`')
+  })
+
+  it('names newAssets in the list of the differences', () => {
+    const list = between(text('tasks'), 'differ from the writes of a pure handler:', 'When a write breaks a rule')
+    expect(list).toContain('`newAssets`')
+  })
+
+  it('gives the form, product: true, the order, the refusals, and the replay in the last section', () => {
+    const body = section()
+    expect(body.slice(1)).not.toContain('\n## ')
+    for (const word of [
+      '`{ id, product?, enabled?, components }`',
+      '`{ id, type, enabled?, fields }`',
+      '`product: true`',
+      '`newId`',
+      'The new assets apply first, in the order of the list, then the own props, and then `through`.',
+      'no write of the result applies',
+      'The value of "newAssets" is not a list.',
+      'The item <index> of "newAssets" is not an asset: it needs a string "id" and a list "components".',
+      'The component <index> of the new asset <id> needs a string "id", a string "type", and an object "fields".',
+      'The ID <id> of a new asset or component is already in use.',
+      REFUSAL,
+      'add the same assets with the same IDs',
+    ]) {
+      expect(body, word).toContain(word)
+    }
+  })
+
+  it('has one ts example that adds a candidate and a product asset', () => {
+    const examples = blocksOf(section()).filter((block) => block.language === 'ts')
+    expect(examples).toHaveLength(1)
+    for (const word of [
+      'newAssets: [candidate, product]',
+      'product: true',
+      "newId('asset')",
+      'outputs: [',
+      'picked: candidate.id',
+      'target: ',
+      'through: { target: { bytes: hash } }',
+    ]) {
+      expect(examples[0]?.text, word).toContain(word)
+    }
+  })
+})
+
+describe('script-api: the reserved key newAssets', () => {
+  it('names through and newAssets in one item, with the fault and the topic tasks', () => {
+    const item = text('script-api')
+      .split('\n')
+      .find((line) => line.startsWith('- ') && line.includes('reserved name'))
+    expect(item).toContain('`through`')
+    expect(item).toContain('`newAssets`')
+    expect(item).toContain('The key "newAssets" is only for the result of a task.')
+    expect(item).toContain('the topic `tasks`')
   })
 })
