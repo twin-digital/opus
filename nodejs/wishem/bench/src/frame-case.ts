@@ -93,7 +93,12 @@ const servePage = async (mode: FrameMode, outDir: string, defer: Defer): Promise
     defer('the close of the page server', () => server.close())
   }
   if (mode === 'production') {
-    await build({ ...config, build: { outDir, emptyOutDir: true } })
+    try {
+      await build({ ...config, build: { outDir, emptyOutDir: true } })
+    } finally {
+      // A build that ends after the cleanup writes the folder again. This step then runs at once.
+      defer('the removal of the built page', () => rm(outDir, { recursive: true, force: true }))
+    }
     const server = await preview({ ...config, build: { outDir }, preview: listen })
     closeLater(server)
     return addressOf(server.httpServer)
