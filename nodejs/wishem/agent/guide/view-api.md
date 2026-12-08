@@ -233,7 +233,7 @@ export default {
 } satisfies Script<Props, 'place-mark'>
 ```
 
-An input with a value, for example a direction, uses `wishem.send(name, values)`. The handler reads `context.event.values` (see the topic `script-api`).
+A click or a pointer input with a value, for example a direction, uses `wishem.send(name, values)`. The handler reads `context.event.values` (see the topic `script-api`).
 
 - Send one event with values, and not one event name for each value.
 - Send an event only when a value changes, not at each frame and not at each move of the pointer.

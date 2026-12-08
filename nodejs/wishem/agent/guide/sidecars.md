@@ -161,8 +161,8 @@ A key name is a `KeyboardEvent.code`. It names a position of the keyboard, not a
 ### What the player holds
 
 - The keys act while the game has the focus. When the focus leaves, the game sends the released values: `false` for a button, and `0` for an axis and a direction.
-- A key in a text box or a `select` does not act.
-- While Control or Meta is held, a press of a different key does not act. Do not use `ControlLeft` or `ControlRight` for an action that the player holds together with other keys.
+- A key does not act while an `input`, a `textarea`, a `select`, or editable content has the focus. A release of a held key counts.
+- While Control or Meta is held, a press of a key other than `ControlLeft` and `ControlRight` does not act. Do not use `ControlLeft` or `ControlRight` for an action that the player holds together with other keys.
 
 ### The tools
 
