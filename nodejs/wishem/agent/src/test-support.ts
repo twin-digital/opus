@@ -39,10 +39,9 @@ const WISHEM = new URL('../../', import.meta.url)
 export const wishemPath = (relative: string): string => fileURLToPath(new URL(relative, WISHEM))
 
 /**
- * The model of the sample product, read from its model folder.
+ * The model of a model folder with no asset.
  */
-export const sampleProductModel = async (): Promise<Model> => {
-  const folder = wishemPath('sample-product/model/')
+export const modelOf = async (folder: string): Promise<Model> => {
   const names = (await readdir(join(folder, 'definitions'))).sort()
   const definitions = await Promise.all(
     names.map(async (name) => JSON.parse(await readFile(join(folder, 'definitions', name), 'utf8')) as unknown),
@@ -50,6 +49,11 @@ export const sampleProductModel = async (): Promise<Model> => {
   const state = JSON.parse(await readFile(join(folder, 'state.json'), 'utf8')) as { entities: unknown[] }
   return { assets: [], definitions, entities: state.entities } as Model
 }
+
+/**
+ * The model of the sample product, read from its model folder.
+ */
+export const sampleProductModel = (): Promise<Model> => modelOf(wishemPath('sample-product/model/'))
 
 const loadRole = (folder: string | undefined, role: CodeRole): Record<string, string> => {
   const files: Record<string, string> = {}

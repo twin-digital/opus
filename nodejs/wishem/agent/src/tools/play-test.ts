@@ -1,5 +1,8 @@
-import { storeInputs } from '@thrashplay/wishem-core'
-import type { ByteIndexPart, Model } from '@thrashplay/wishem-core'
+import { readdir, readFile } from 'node:fs/promises'
+import { join } from 'node:path'
+import { setTimeout as delay } from 'node:timers/promises'
+import { isCodeFileName, storeInputs } from '@thrashplay/wishem-core'
+import type { ByteIndexPart, CodePart, Model } from '@thrashplay/wishem-core'
 import type { Input, InputProblem } from '@thrashplay/wishem-hub'
 import { SESSION_CLOSED } from './change.js'
 import type { PlayTestArgs } from './schemas.js'
@@ -16,6 +19,9 @@ import type {
 
 const CANNOT_RUN = 'This workbench cannot run a play-test.'
 const BUSY = 'A play-test runs. Call playTest again after it ends.'
+const NOT_WRITTEN = 'The script files of the product are not written yet. Call playTest again.'
+const DEFAULT_FILES_LIMIT_MS = 5000
+const FILES_POLL_MS = 50
 const MAX_TICKS = 10_000
 const MAX_FAULTS = 20
 const DEFAULT_LIMIT_MS = 60_000
@@ -250,6 +256,52 @@ const runSteps = async (
 }
 
 /**
+ * Tells whether the script files of the folder are the `scripts/` entries of the code part, with the same texts.
+ */
+const holdsCode = async (folder: string, part: CodePart): Promise<boolean> => {
+  try {
+    const entries = await readdir(folder, { withFileTypes: true }).catch((error: unknown) => {
+      if ((error as NodeJS.ErrnoException).code === 'ENOENT') {
+        return []
+      }
+      throw error
+    })
+    const files = entries.filter((entry) => entry.isFile() && isCodeFileName('scripts', entry.name))
+    if (files.length !== Object.keys(part).filter((path) => path.startsWith('scripts/')).length) {
+      return false
+    }
+    for (const { name } of files) {
+      if ((await readFile(join(folder, name), 'utf8')) !== part[`scripts/${name}`]) {
+        return false
+      }
+    }
+    return true
+  } catch {
+    // A file can change during the read.
+    return false
+  }
+}
+
+/**
+ * Waits until the product scripts folder holds the code of the state. Gives `false` after the limit.
+ * Gives `true` at once with no scripts folder or no code part.
+ */
+const filesWritten = async (context: ToolContext, limitMs: number, signal: AbortSignal): Promise<boolean> => {
+  const folder = context.folders.product?.scripts
+  const deadline = performance.now() + limitMs
+  for (;;) {
+    const part = context.port.read()[context.codeParts.product] as CodePart | undefined
+    const written = folder === undefined || part === undefined || (await holdsCode(folder, part))
+    signal.throwIfAborted()
+    if (written || performance.now() >= deadline) {
+      return written
+    }
+    // An abort ends the delay, and the next check throws.
+    await delay(FILES_POLL_MS, undefined, { signal }).catch(() => undefined)
+  }
+}
+
+/**
  * Launches the construct of one play-test, runs the steps, and closes the construct.
  */
 const launchAndRun = async (
@@ -266,6 +318,9 @@ const launchAndRun = async (
   }
   let construct: PlayTestConstruct
   try {
+    if (!(await filesWritten(context, options.filesLimitMs ?? DEFAULT_FILES_LIMIT_MS, controller.signal))) {
+      return { ok: false, text: NOT_WRITTEN }
+    }
     construct = await options.launch(
       {
         id,

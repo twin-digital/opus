@@ -451,6 +451,8 @@ One call ends after about 240 seconds (`callLimitMs`). When the designer has not
 
 The construct has the ID `play-test-<n>` (`n` counts from 1 for each tool server), the authored product model, the byte index of the product, no clock, and no task runner. The input port of the steps has the wish ID.
 
+Before the launch, the tool waits until the product scripts folder (`folders.product.scripts`) has the code of the state. Each `scripts/` entry of the code part of the product must have a file with the same text, and the folder must have no other script file (`isCodeFileName` of `core`). The tool checks each 50 ms for at most 5 seconds. With no scripts folder or no code part, it does not wait.
+
 The arguments are `steps` and `read`. A step is one of:
 
 - `{ "set": { component, field, value } }`: one input `store/set-field`.
@@ -512,9 +514,12 @@ Error results, with no construct:
 - `The product has no component of an entity with the ID <id>.`
 - `The steps have <n> ticks. The limit is 10000.`
 - `A play-test runs. Call playTest again after it ends.`
+- `The script files of the product are not written yet. Call playTest again.` after the 5 seconds of the wait.
 - The MCP error for arguments that the schema refuses.
 
 A launch that fails gives an error with the message of the launcher. A close of the wish session ends the call with `The wish session is closed.` Each call closes its construct before it ends. `ToolServer.close()` waits until the construct of a running play-test is closed. `playTest` has `readOnlyHint: true`.
+
+The folder `fixtures/play-test/` holds the product of the tests: the model folder `model/` and the folder `scripts/`. A hero has a `Body` at `x` 0, a `Sword` that targets the `Body` of a creature, and a `Beacon`. The creature has a `Body` at `x` 5. `Body` sets `mood` from `random()` at each tick. `swing` of `Sword` defeats the target at the next tick when the two `x` values differ by 1 or less. `ping` of `Beacon` is a task that gets an image from a service. `Beacon.ts` holds the placeholder URL `http://fake-image.invalid`. A test writes the URL of its fake image service into its copy.
 
 ## The tool reply
 
