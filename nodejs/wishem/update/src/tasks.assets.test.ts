@@ -207,7 +207,9 @@ describe('the new assets of a task result', () => {
     frames.push({ image: H, notes: {} })
     expect(fieldsOf(o.own(), K1)).toEqual({ [FRAMES]: [{ image: H, notes: {} }] })
     const [write] = o.part().writes
-    expect(write.type === 'add-asset' && write.payload.asset.components[0].fields[FRAMES]).toEqual([{ image: H, notes: {} }])
+    expect(write.type === 'add-asset' && write.payload.asset.components[0].fields[FRAMES]).toEqual([
+      { image: H, notes: {} },
+    ])
   })
 
   it('sends no event for a new component', async () => {

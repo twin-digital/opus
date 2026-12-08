@@ -18,6 +18,7 @@ import type { TaskEntry } from './part.js'
 import { createRef } from './through.js'
 
 declare const AbortSignal: { any: (signals: TaskSignal[]) => TaskSignal }
+declare const crypto: { randomUUID: () => string }
 
 /**
  * What a task gives: the result (no value for a task with no writes), or the text of an error.
@@ -200,7 +201,7 @@ export const runTask = async (
     fetch,
     signal: services.signal,
     progress: services.progress,
-    newId: (kind: 'asset' | 'component') => `${kind === 'asset' ? 'a' : 'c'}_${globalThis.crypto.randomUUID()}`,
+    newId: (kind: 'asset' | 'component') => `${kind === 'asset' ? 'a' : 'c'}_${crypto.randomUUID()}`,
   })
 
   let value: unknown
