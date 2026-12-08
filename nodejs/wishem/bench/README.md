@@ -48,7 +48,7 @@ A relative `--out` starts at the folder of the package. An option or a value tha
 
 ### The tick case
 
-The tick time is the time from the send of one `time/advance` to its result. The case starts the product construct of the model of the full size with the script `Mover` and a stopped clock (`startBenchConstruct`, `src/construct.ts`), in the process of the bench. It measures two constructs, one after the other: one with one client of the link, then one with no client. The client reads the message of each tick before the next tick starts.
+The tick time is the time from the send of one `time/advance` to its result. The case starts the product construct of `@thrashplay/wishem-construct-manager` in the process of the bench (`startBenchConstruct`, `src/construct.ts`), with the model of the full size, the script `Mover`, and a stopped clock. It measures two constructs, one after the other: one with one client of the link, then one with no client. The client reads the message of each tick before the next tick starts.
 
 For each construct, the script prints the median, the 95th percentile, and the maximum (`stats`). The 95th percentile is the sample at the position `ceil(0.95 × n)` of the sorted samples.
 
@@ -59,7 +59,8 @@ The name is `<kind>-<mode>-<step>.json`, for example `tick-node-50.json`. The ty
 - `counts`: the entities, the tiles, and the moved components
 - `samples`: the milliseconds of each measured tick. For a tick case, `main` is the construct with one link client, and `second` is the construct with no client.
 - `notValid`: 0 for a tick case
-- `environment`: the processor, the number of cores, and the version of Node.js
+- `environment`: the processor, the number of cores that the bench can use, and the version of Node.js
+- `loadAverage`: `os.loadavg()` at the start of the case
 - `commit` and `date`
 
 The numbers depend on the computer and its load.

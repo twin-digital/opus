@@ -1,3 +1,4 @@
+import { loadavg } from 'node:os'
 import { timeInputs } from '@thrashplay/wishem-clock'
 import type { ProductConstruct } from '@thrashplay/wishem-construct-manager/node'
 import type { Model } from '@thrashplay/wishem-core'
@@ -166,6 +167,7 @@ export const runTickCase = async ({
   waitMs = 30_000,
 }: TickCaseOptions): Promise<TickCase> => {
   const options = { stepMs, ticks, discard, waitMs }
+  const loadAverage = loadavg()
   const linked = await measure(options, true)
   const alone = await measure(options, false)
   return {
@@ -177,6 +179,7 @@ export const runTickCase = async ({
       samples: { main: linked.samples, second: alone.samples },
       notValid: 0,
       environment: environment(),
+      loadAverage,
       ...runStamp(),
     },
     linked: {

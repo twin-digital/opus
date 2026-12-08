@@ -1,5 +1,5 @@
 import { execFileSync } from 'node:child_process'
-import { cpus } from 'node:os'
+import { availableParallelism, cpus } from 'node:os'
 import { fileURLToPath } from 'node:url'
 import type { Model } from '@thrashplay/wishem-core'
 import { fullSizeIds } from './full-size.ts'
@@ -40,6 +40,10 @@ export interface ResultFile {
   readonly samples: { readonly main: readonly number[]; readonly second: readonly number[] }
   readonly notValid: number
   readonly environment: Environment
+  /**
+   * `os.loadavg()` at the start of the case: 1, 5, and 15 minutes.
+   */
+  readonly loadAverage: readonly number[]
   readonly commit: string
   /**
    * The day in UTC, for example `2026-12-08`.
@@ -55,7 +59,7 @@ export const resultFileName = ({ kind, mode, stepMs }: Pick<ResultFile, 'kind' |
 
 export const environment = (): Environment => ({
   cpu: cpus()[0].model,
-  cores: cpus().length,
+  cores: availableParallelism(),
   node: process.version,
 })
 
