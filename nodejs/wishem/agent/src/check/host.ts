@@ -4,6 +4,7 @@ import { basename, dirname, join, relative, sep } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { packageNameOf, type ScriptPackages } from '@thrashplay/wishem-scripts/node'
 import ts from 'typescript'
+import { moduleFolderOf } from './module-folders.js'
 import type { CodeKind } from './problems.js'
 import { isAbsoluteSpecifier, isRelativeSpecifier, resolveRelative, type Answer } from './resolve.js'
 
@@ -418,6 +419,10 @@ export const createCheckHost = (input: HostInput): CheckHost => {
           isExternalLibraryImport: false,
           resolvedUsingTsExtension: /\.(?:ts|tsx|mts)$/.test(name) && !name.endsWith('.d.ts'),
         }
+      }
+      const from = relative(folder, containingFile).split(sep).join('/')
+      if (kind === 'script' && moduleFolderOf(folder, from, name) !== undefined) {
+        return undefined
       }
       if (permitted.includes(name)) {
         return resolvePackage(name, agentFile)

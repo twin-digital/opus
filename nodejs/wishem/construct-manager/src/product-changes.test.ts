@@ -885,6 +885,14 @@ describe('productChanges', () => {
       expect(isEqual(await applied(before, productChanges(before, after)), after)).toBe(true)
     })
 
+    it('adds an asset whose component holds a hash before the set-field of a kept component', async () => {
+      const before = modelOf([hero], [ring])
+      const after = modelOf([owner(E_1, { asset: A_GEM })], [ring, gem])
+      const inputs = [addAsset(gem), set(E_1, CT_USE, F_ASSET, A_GEM)]
+      expect(productChanges(before, after)).toEqual(inputs)
+      expect(isEqual(await applied(before, productChanges(before, after)), after)).toBe(true)
+    })
+
     it('gives no input for equal models with assets', () => {
       expect(productChanges(modelOf([hero], [ring]), structuredClone(modelOf([hero], [ring])))).toEqual([])
     })

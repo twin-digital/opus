@@ -39,6 +39,40 @@ const constituents = (type: ts.Type): ts.Type[] => (type.isUnion() ? type.types 
 
 const isAny = (type: ts.Type): boolean => (type.flags & (ts.TypeFlags.Any | ts.TypeFlags.Unknown)) !== 0
 
+const nameOf = (checker: ts.TypeChecker, name: ts.PropertyName): string | undefined => {
+  if (!ts.isComputedPropertyName(name)) {
+    return name.text
+  }
+  const key = checker.getTypeAtLocation(name.expression)
+  return key.isStringLiteral() ? key.value : undefined
+}
+
+/**
+ * The inferred return type of each function of the object literal that initializes the variable `target`.
+ */
+const inferredResults = (checker: ts.TypeChecker, target: ts.Symbol): [string, ts.Type][] => {
+  const variable = target.valueDeclaration
+  let value = variable && ts.isVariableDeclaration(variable) ? variable.initializer : undefined
+  while (
+    value &&
+    (ts.isParenthesizedExpression(value) || ts.isSatisfiesExpression(value) || ts.isAsExpression(value))
+  ) {
+    value = value.expression
+  }
+  if (!value || !ts.isObjectLiteralExpression(value)) {
+    return []
+  }
+  return value.properties.flatMap((property): [string, ts.Type][] => {
+    const handler = ts.isPropertyAssignment(property) ? property.initializer : property
+    if (!ts.isArrowFunction(handler) && !ts.isFunctionExpression(handler) && !ts.isMethodDeclaration(handler)) {
+      return []
+    }
+    const key = property.name && nameOf(checker, property.name)
+    const signature = checker.getSignatureFromDeclaration(handler)
+    return key === undefined || !signature ? [] : [[key, signature.getReturnType()]]
+  })
+}
+
 /**
  * Checks the default export of the code of a script with the checker, and then with the probe.
  */
@@ -65,8 +99,25 @@ export const checkScriptDefaultExport = (input: DefaultExportInput): CodeProblem
   }
   const target = exported.flags & ts.SymbolFlags.Alias ? checker.getAliasedSymbol(exported) : exported
   const type = checker.getTypeOfSymbolAtLocation(target, declaration)
+  const resultProblems: CodeProblem[] = []
+  const adders = new Set<string>()
+  // A task returns a `Promise`, which has no `newAssets`.
+  const checkNewAssets = (key: string, result: ts.Type): void => {
+    if (!adders.has(key) && isObjectLike(result) && checker.getPropertyOfType(result, 'newAssets') !== undefined) {
+      adders.add(key)
+      resultProblems.push(at(declaration, `The handler "${key}" returns "newAssets", but only a task can add assets.`))
+    }
+  }
+  const checkInferred = (): void => {
+    for (const [key, returned] of inferredResults(checker, target)) {
+      for (const result of constituents(returned)) {
+        checkNewAssets(key, result)
+      }
+    }
+  }
   if (isAny(type)) {
-    return []
+    checkInferred()
+    return resultProblems
   }
   const members = constituents(type)
   if (
@@ -78,7 +129,6 @@ export const checkScriptDefaultExport = (input: DefaultExportInput): CodeProblem
 
   const problems: CodeProblem[] = []
   const properties = members.flatMap((member) => checker.getPropertiesOfType(member))
-  const resultProblems: CodeProblem[] = []
   for (const property of properties) {
     const key = property.name
     const handler = checker.getNonNullableType(checker.getTypeOfSymbolAtLocation(property, declaration))
@@ -100,7 +150,11 @@ export const checkScriptDefaultExport = (input: DefaultExportInput): CodeProblem
     for (const member of handlerMembers) {
       for (const signature of member.getCallSignatures()) {
         for (const result of constituents(signature.getReturnType())) {
-          if (!isObjectLike(result) || checker.getIndexInfosOfType(result).length > 0) {
+          if (!isObjectLike(result)) {
+            continue
+          }
+          checkNewAssets(key, result)
+          if (checker.getIndexInfosOfType(result).length > 0) {
             continue
           }
           for (const prop of checker.getPropertiesOfType(result)) {
@@ -109,6 +163,7 @@ export const checkScriptDefaultExport = (input: DefaultExportInput): CodeProblem
               (prop.flags & ts.SymbolFlags.Property) === 0 ||
               own.startsWith('__@') ||
               own === 'through' ||
+              own === 'newAssets' ||
               propNames.has(own) ||
               seen.has(own)
             ) {
@@ -126,6 +181,7 @@ export const checkScriptDefaultExport = (input: DefaultExportInput): CodeProblem
       }
     }
   }
+  checkInferred()
   problems.push(...resultProblems)
   if (problems.length > 0) {
     return problems

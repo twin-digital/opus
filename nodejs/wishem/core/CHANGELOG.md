@@ -1,5 +1,44 @@
 # @thrashplay/wishem-core
 
+## 0.3.0
+
+### Minor Changes
+
+- 6576e6c: Add the code part (`createCode`): a model subsystem that holds the text of the code files, with the input `set-files`.
+- b01fd46: Give one validation warning for each cycle of component references.
+- b01fd46: Add `describeComponentCycle`, which names the components of a cycle of references.
+- edabd3e: The input `add-component` takes `asset` in place of `entity` and adds a component to an asset.
+- edabd3e: The input `remove-component` removes a component of an asset. An unknown ID gives the problem `No component has the ID "<ID>"`.
+- edabd3e: The input `remove-field` also removes the values of the field from the components of the assets.
+- edabd3e: The input `remove-component-type` also refuses the removal of a component type that a component of an asset has.
+- 98c27b6: The store applies the new input `replace-definitions`. It replaces the definitions and keeps the values of each field that stays the same.
+- 31f36d5: Add the rule of a secret name (`secretNameProblem`) and the key `secrets` of a script sidecar (`parseSecretNames`, `LoadedScript.secrets`). The generator writes the type `Secrets` for a sidecar that declares secrets.
+- d8c2186: Add `taskView`, `TaskView`, `IDLE_TASK`, and the names of the inputs of the tasks.
+- 7045790: Add the field type `asset-list`, a list of asset IDs. The inputs `add-reference` and `remove-reference` work on it.
+- 048598d: Add the part `packages` (`createPackages`) with the inputs `packagesInputs` and the rules of a package name, a range, and a side.
+- 067484d: Add the field type `image-list` (a list of image items), the type `ImageItem`, and `modelHashes`. The store checks the image of each item with the byte index.
+
+### Patch Changes
+
+- 620997c: Give each test run its own temporary folder and remove it at the end. Remove the temporary folders that the tests of the Wishem packages and design-process leave.
+- d1d3e33: Make the strict temporary folder guard wait up to 5 s for entries to go away, and name the newest file and its age for each entry that stays.
+- 66f8082: Give each attempt of the hub link 10 seconds to open and to get a welcome. After that, close the socket and connect again, so that a stalled handshake does not stop the retry loop.
+- f701cbb: Lint runs the rules of `@thrashplay/wishem-lint-rules`, and each doc comment of the package is on more than one line.
+- b6f51f9: Update the dependents of `@thrashplay/wishem-hub` for version 2 of the link protocol.
+- 95a7702: Update the dependents of the task runner.
+- 7045790: Find the field definition of each value and the asset of each use with a map. The time of `validateModel` grows with the size of the model.
+- Updated dependencies [6576e6c]
+- Updated dependencies [620997c]
+- Updated dependencies [d1d3e33]
+- Updated dependencies [66f8082]
+- Updated dependencies [f701cbb]
+- Updated dependencies [b6f51f9]
+- Updated dependencies [b6f51f9]
+- Updated dependencies [b6f51f9]
+- Updated dependencies [95a7702]
+- Updated dependencies [b77d1d2]
+  - @thrashplay/wishem-hub@0.3.0
+
 ## 0.2.0
 
 ### Minor Changes

@@ -105,18 +105,20 @@ The app bar shows the button `Reset title` (`onResetTitle` of `AppBar`). The vie
 
 The script prints these lines:
 
-| Line                                                                                            | When                                         |
-| ----------------------------------------------------------------------------------------------- | -------------------------------------------- |
-| `wishem: scripts <absolute path>`                                                               | After the model line                         |
-| `wishem: workbench scripts run in the process <pid>`                                            | After the child process loads the folder     |
-| `wishem: scripts: <line>`                                                                       | A line that a script writes with `console.*` |
-| `wishem: the script <name> failed at the event <event>: <message>`                              | A new fault of a handler                     |
-| `wishem: the script <name> set <label> of <component ID> (input <seq>, <type>)`                 | A write of a handler, not after a rewind     |
-| `wishem: the script <name> set <label> of <component ID> in the product (input <seq>, <type>)`  | A write of a handler into the product        |
-| `wishem: <message> The input <type> is refused.`                                                | A refused write through a reference          |
-| `wishem: the scripts are loaded again (version <n>): <names>`                                   | A change to the folder that loads            |
-| `wishem: the scripts cannot be loaded again: <message>`                                         | A change to the folder that fails            |
-| `wishem: the workbench scripts stopped: <message>. Restart the workbench to run scripts again.` | The child process failed                     |
+| Line                                                                                            | When                                             |
+| ----------------------------------------------------------------------------------------------- | ------------------------------------------------ |
+| `wishem: scripts <absolute path>`                                                               | After the model line                             |
+| `wishem: workbench scripts run in the process <pid>`                                            | After the child process loads the folder         |
+| `wishem: scripts: <line>`                                                                       | A line that a script writes with `console.*`     |
+| `wishem: the script <name> failed at the event <event>: <message>`                              | A new fault of a handler                         |
+| `wishem: the script <name> set <label> of <component ID> (input <seq>, <type>)`                 | A write of a handler, not after a rewind         |
+| `wishem: the script <name> set <label> of <component ID> in the product (input <seq>, <type>)`  | A write of a handler into the product            |
+| `wishem: the script <name> added the asset <asset ID> (input <seq>, <type>)`                    | A new asset of a task result, not after a rewind |
+| `wishem: the script <name> added the asset <asset ID> in the product (input <seq>, <type>)`     | A new asset of a task result in the product      |
+| `wishem: <message> The input <type> is refused.`                                                | A refused write through a reference              |
+| `wishem: the scripts are loaded again (version <n>): <names>`                                   | A change to the folder that loads                |
+| `wishem: the scripts cannot be loaded again: <message>`                                         | A change to the folder that fails                |
+| `wishem: the workbench scripts stopped: <message>. Restart the workbench to run scripts again.` | The child process failed                         |
 
 The standard output and the standard error of the child process go to the terminal as raw text. The stop closes the script host after the construct: a `close` message to the child process, then `SIGKILL` after 5 seconds. When the workbench process ends with `SIGKILL`, the child process ends, and a reaper kills it also when a handler blocks it.
 
@@ -563,6 +565,36 @@ The automated test `src/start.script-network.guide.test.ts` does steps 1 to 4 of
 pnpm --filter @thrashplay/wishem-workbench-app exec vitest run src/start.script-network.guide.test.ts
 ```
 
+## Test the wish of a picture maker
+
+The fixture `tests/fixtures/task-wish/` has an empty workbench model `wb/` and the file `wishes.json` with the calls of the wish `make a picture maker`. The calls add the component type `Picture`, write its script and its view, and add one entity. The placeholder `<SERVICE>` is the URL of the fake image service.
+
+The script of the calls is the `ts` example of the topic `tasks` of the agent guide. The test `src/task-wish.fixture.test.ts` checks that the two texts are equal.
+
+The automated test `src/start.task-wish.guide.test.ts` does steps 3 to 7 of the test guide of the change `1358-tasks-guide`. It starts the fake image service with the key `fake-key-5f2c` on a free port, and it sends the calls to the tool server of the workbench. It checks that `generate` fails with no key and sends no request. It sets the key with the route `/@wishem/secrets/pixellab`, and checks the picture and one request. A change of `description` makes the picture out of date. At the end, it checks that no file of the project folders and no terminal line holds the key.
+
+```sh
+pnpm --filter @thrashplay/wishem-workbench-app exec vitest run src/task-wish.fixture.test.ts src/start.task-wish.guide.test.ts
+```
+
+To do the wish in the page, start an image service, then start the server `--task-wish` with its URL:
+
+```sh
+pnpm --filter @thrashplay/wishem-workbench-app exec node scripts/e2e-server.ts --task-wish --service <URL>
+```
+
+The server takes the port of `--port` (default: the system selects a port) and prints `wishem: workbench at <page URL>`. The option `--service` is necessary. The server puts that URL in place of `<SERVICE>` in the calls. The agent is the scripted adapter with `wishes.json`, and no real model runs. The workbench model is a copy of `wb/`, the scripts and the views folders are empty, and the product is a copy of the model of the sample product. These folders are `.e2e-task-wish-{model,product,scripts,views}-<id>/`. The server has its own secret store, and `/__wish-requests` answers the four folders. It removes the folders when it stops.
+
+## Test the new assets of a task
+
+The fixture `tests/fixtures/task-assets/` has a workbench model with a `Generator`, the script `Generator`, and its view with the buttons `generate` and `broken`. The task `generate` asks the fake image service for an image. It adds a candidate asset to the workbench, adds one asset to the product at the first run, and writes the image to that asset. The task `broken` returns a product asset with a type that the product does not define, so no write of its result applies. The product is a copy of the model of the sample product. The field `service` of the fixture is the fake image service on port 5383.
+
+The automated test `src/start.task-assets.guide.test.ts` does steps 3 to 8 of the test guide of the change `1557-task-adds-assets`, with real processes, the fake image service on a free port, and the product construct `play`. It sends link inputs in place of the clicks and of `link-rewind.ts`. It also replays the record in a new hub.
+
+```sh
+pnpm --filter @thrashplay/wishem-workbench-app exec vitest run src/start.task-assets.guide.test.ts
+```
+
 ## Start the style guide
 
 ```
@@ -624,6 +656,7 @@ When the host is a loopback name (`localhost`, `127.x.x.x`, or `::1`), the scrip
 - `project-views` runs `tests/project-views.guide.spec.ts` on the server `scripts/e2e-server.ts --project-views`. The file runs one test with the steps 2 to 5 and 8 of the test guide of the change `1275-project-views`: a project view with the badge of `@thrashplay/wishem-ui` and a class that only the project folder gives, a hot update with no page load, the error state of a view that throws, and the replacement of the app bar. It checks with axe the error state in light mode and in dark mode. The class is built from parts in code, so no file of the repository holds it. The test also fetches the CSS of the server `workbench`, so the run needs that server too (`WISHEM_E2E_SERVERS=project-views,workbench`).
 - `project-views-files` runs `tests/project-views-files.guide.spec.ts` on the same server `--project-views`. The file runs one test with the steps 6, 7, and 9: a view with an import that does not resolve, the add and the removal of a view file and of a sidecar, and a rewind to a `MARK`. A mark on `window` shows that a page load happens or does not happen. Each test restores the files of the views folder.
 - `tasks` runs `tests/tasks.status.guide.spec.ts`, `tests/tasks.restart.guide.spec.ts`, `tests/tasks.failed.guide.spec.ts`, `tests/tasks.invalid.guide.spec.ts`, and `tests/tasks.stage.guide.spec.ts`: the steps 2 to 10 of the test guide of the change `951-task-status`. It also runs `tests/tasks.milestone.guide.spec.ts` (steps 1 to 5, with a restart) and `tests/tasks.cycle.guide.spec.ts` (steps 6 to 9, with `scripts/link-rewind.ts`): the test guide of the change `1268-task-cycle-views` on the fixture `tasks-milestone`. Each spec starts its own server `--tasks` in its own process group, and the fake image service in the spec process (`tests/tasks-support.ts`). It stops the server and removes its folder, also when it fails. Run them with `WISHEM_E2E_SERVERS=none` and `--project tasks`.
+- `task-wish` runs `tests/task-wish.guide.spec.ts`: the steps 2 to 7 of the test guide of the change `1358-tasks-guide` (see "Test the wish of a picture maker"). The spec starts the fake image service in its process and its own server `--task-wish` (`tests/tasks-support.ts`). Run it with `WISHEM_E2E_SERVERS=none` and `--project task-wish`.
 - `run` runs `tests/run.guide.spec.ts`. The browser opens the page of the workbench with the sample product, its scripts, and its views of the server `run` (`scripts/e2e-server.ts --run`, with the folders `.e2e-run-model/`, `.e2e-run-product/`, `.e2e-run-scripts/`, and `.e2e-run-views/`; `.e2e-run-scripts/` holds the scripts of the sample product, `.e2e-run-views/` holds the view files of the sample product with no test file, and ESLint ignores each `.e2e-*` folder). The tests run, pause, step, and step back `play`.
 - `scripts` runs `tests/scripts.guide.spec.ts` on the same server `--run`. The test runs `play`, writes a `Color.ts` that throws from the third tick into `.e2e-run-scripts/`, and checks the line of the fault, the badge, and the callout. Then it presses `Resume` (the fault comes again), restores the script, and presses `Stop` and `Run`. At last it disables the `Color` component, steps two times, enables it again, and checks that the script got no tick in between. The test writes each script in one step (a temporary file in `.e2e-run-write/`, then a rename), and waits for each reload with `data-scripts-version` before it presses `Stop` and `Run`. The test restores the original `Color.ts` in a `finally` block and after each test.
 - `reload` runs `tests/reload.guide.spec.ts` on the same server `--run`. It has the steps 2 and 3 of the test guide of the change `844-script-reload`: a changed `Count.ts` runs in the running construct with the count kept, and a `Step back` and a `Step` run the code of the version at the tick.

@@ -1,0 +1,55 @@
+[
+  {
+    "tool": "putImage",
+    "arguments": {
+      "target": "product",
+      "name": "iron-ring",
+      "pixels": {
+        "palette": { ".": "transparent", "a": "#8a8f98", "b": "#5b6068" },
+        "rows": [
+          ".......bb.......",
+          "....bbbbbbbb....",
+          "...bbbaaaabbb...",
+          "..bbaaaaaaaabb..",
+          ".bbaaabbbbaaabb.",
+          ".bbaab....baabb.",
+          ".baab......baab.",
+          "bbaab......baabb",
+          "bbaab......baabb",
+          ".baab......baab.",
+          ".bbaab....baabb.",
+          ".bbaaabbbbaaabb.",
+          "..bbaaaaaaaabb..",
+          "...bbbaaaabbb...",
+          "....bbbbbbbb....",
+          ".......bb......."
+        ],
+        "scale": 4
+      }
+    }
+  },
+  {
+    "tool": "addAsset",
+    "arguments": {
+      "target": "product",
+      "components": [
+        {
+          "type": "ct_2835dcbe-2648-4881-90d5-75a8893d41c2",
+          "fields": { "fld_88820135-b958-4773-8066-73a2691fafa5": "$1.hash" }
+        }
+      ]
+    }
+  },
+  {
+    "tool": "addEntity",
+    "arguments": {
+      "target": "product",
+      "components": [
+        {
+          "type": "ct_c3a7dd89-41cb-4497-bd4f-d1ccb03bdc93",
+          "fields": { "fld_f2d89e57-4d4d-40a1-83b6-872b605cb182": "$2.asset" }
+        }
+      ]
+    }
+  }
+]

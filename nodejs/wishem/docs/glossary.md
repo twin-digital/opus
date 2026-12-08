@@ -26,7 +26,7 @@ Terms in each group are in alphabetical order.
 
 **Mount** (**Proposed**): To put the model of a product in the workbench construct. The product model is the store `product` of the workbench construct. The store validates it alone, and it refers to nothing of the workbench. A storage subsystem of its own keeps it.
 
-**Package request** (**Proposed**): The question that the agent sends to the designer when it calls `addPackage`. It names the package, the side, the version, the range, the size, the number of dependencies, and the install script of the package itself. The designer selects **Allow** or **Deny**. A request that has no answer in 10 minutes expires. A wish has one open request at a time. The part `agent` holds it, and the record holds the metadata and the answer (`agent/ask` and `agent/approve`).
+**Package request** (**Proposed**): The question that the agent sends to the designer when it calls `addPackage`. It names the package, the side, the version, the range, the size, the number of dependencies, and the install script of the package itself. The agent adds no package without the approval of the designer, who selects **Allow** or **Deny** (**Agreed**). A request that has no answer in 10 minutes expires. A wish has one open request at a time. The part `agent` holds it, and the record holds the metadata and the answer (`agent/ask` and `agent/approve`).
 
 **Pinned pnpm** (**Agreed**): The pnpm of the npm package `pnpm` with an exact version, which `@thrashplay/wishem` depends on. The workbench runs its `bin/pnpm.mjs` with its own Node.js, and finds it from its own module location, not with `PATH`. The designer installs no package manager.
 
@@ -292,7 +292,7 @@ Terms in each group are in alphabetical order.
 
 **Task process** (**Proposed**, #949): The Node.js child process that runs the tasks. The workbench process starts one for the workbench scripts and one for each product construct process. The product process of a build starts one for the build. It runs with the permission model of Node.js and `--allow-net`. It serves no link and has no connection to the hub. Only a task process runs task code with network access, and a task uses it with the `fetch` of its context. On Node.js 26, the workbench script process has no network. On Node.js 24, the permission model does not limit the network. The parent of the task process gives it the values of the declared secrets with each run, and applies the **secret guard** to its messages.
 
-**Task result** (**Proposed**, #949): The outcome of a task: the writes that the handler returns, or an error. The **task runner** sends it as the input `tasks/result`. The update subsystem applies the writes with the usual checks. A result for a task that is not working is refused.
+**Task result** (**Proposed**, #949): The outcome of a task: the writes and the new assets that the handler returns, or an error. The **task runner** sends it as the input `tasks/result`. The update subsystem applies the writes with the usual checks. A result for a task that is not working is refused.
 
 **Task runner** (**Proposed**, #949): The input and output subsystems that attach to a hub (`attachTaskRunner` of `update`). The runner starts each new task in a **task process**, passes the progress, enforces the time limit, and sends the **task result**. Each place attaches it before `update/start`: the script host in the workbench, `startProductConstruct` in a product construct, and `construct.mjs` in a build.
 

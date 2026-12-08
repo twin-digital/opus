@@ -1,7 +1,7 @@
 {
   "private": true,
   "name": "@thrashplay/wishem-browser-server",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "The browser server and the page server that the Wishem packages with a browser test share.",
   "type": "module",
   "exports": {

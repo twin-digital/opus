@@ -18,6 +18,7 @@ import type { TaskEntry } from './part.js'
 import { createRef } from './through.js'
 
 declare const AbortSignal: { any: (signals: TaskSignal[]) => TaskSignal }
+declare const crypto: { randomUUID: () => string }
 
 /**
  * What a task gives: the result (no value for a task with no writes), or the text of an error.
@@ -120,8 +121,9 @@ const checkResult = (value: unknown): TaskOutcome => {
 }
 
 /**
- * Runs the handler of one task. The context reads the joined state of the request, and takes `bytes`, `signal`, and
- * `progress` from the services. The context has no `random`, no handle on the hub, and no lookup `bytes(hash)`.
+ * Runs the handler of one task. The context reads the joined state of the request, takes `bytes`, `signal`, and
+ * `progress` from the services, and makes random IDs with `newId`. The context has no `random`, no handle on the hub,
+ * and no lookup `bytes(hash)`.
  *
  * `fetch` of the context calls `services.fetch` with a signal that aborts with the signal of the task or of the call.
  * After the handler settles, it sends no request and rejects with `TASK_ENDED`.
@@ -200,6 +202,7 @@ export const runTask = async (
     fetch,
     signal: services.signal,
     progress: services.progress,
+    newId: (kind: 'asset' | 'component') => `${kind === 'asset' ? 'a' : 'c'}_${crypto.randomUUID()}`,
   })
 
   let value: unknown

@@ -109,6 +109,45 @@ export type HandlerResult<P, R extends object = ScriptRefs> =
   string extends keyof P ? Readonly<Record<string, PropValue | Through<R>>> & { readonly through?: Through<R> }
   : Partial<P> & { readonly through?: Through<R> }
 
+/**
+ * A component of a new asset. The keys of `fields` are field IDs.
+ */
+export interface ResultAssetComponent {
+  readonly id: string
+  readonly type: string
+  readonly enabled?: boolean
+  readonly fields: Readonly<Record<string, Exclude<PropValue, undefined>>>
+}
+
+/**
+ * A new asset of the result of a task.
+ */
+export interface ResultAsset {
+  readonly id: string
+  /**
+   * `true`: the asset goes into the product. Only a task of a workbench with a product.
+   */
+  readonly product?: boolean
+  readonly enabled?: boolean
+  readonly components: readonly ResultAssetComponent[]
+}
+
+/**
+ * The result of a task: a `HandlerResult` that can also hold new assets.
+ *
+ * ```ts
+ * const id = newId('asset')
+ * return { newAssets: [{ id, components: [{ id: newId('component'), type: IMAGE, fields: { [F_IMAGE]: hash } }] }] }
+ * ```
+ */
+export type TaskResult<P, R extends object = ScriptRefs> =
+  string extends keyof P ?
+    Readonly<Record<string, PropValue | Through<R> | readonly ResultAsset[]>> & {
+      readonly through?: Through<R>
+      readonly newAssets?: readonly ResultAsset[]
+    }
+  : HandlerResult<P, R> & { readonly newAssets?: readonly ResultAsset[] }
+
 export type Handler<P, E extends ScriptEvent | CustomEvent = ScriptEvent, R extends object = ScriptRefs> = (
   props: Readonly<P>,
   context: ScriptContext<E, R>,

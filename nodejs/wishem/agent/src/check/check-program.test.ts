@@ -3,7 +3,7 @@ import { dirname, join } from 'node:path'
 import type { ComponentTypeDefinition } from '@thrashplay/wishem-core'
 import ts from 'typescript'
 import { afterEach, describe, expect, it } from 'vitest'
-import { createCheckSession, startCheck } from './check-program.js'
+import { createCheckSession, GLOBAL_FETCH_PROBLEM, startCheck } from './check-program.js'
 import { nodeFs, type HostFs } from './host.js'
 import { installPackage, makeProject, touchLock } from './packages-test-support.js'
 import type { CodeCheck, CodeRequest } from './problems.js'
@@ -152,6 +152,183 @@ describe('startCheck', () => {
         { file: 'A.script.json', message: `A.script.json: the component type ${COLOR} has no definition` },
       ])
       expect(result.types).toBeUndefined()
+    },
+    TIMEOUT,
+  )
+
+  it(
+    'refuses a comment that drops a type problem in an imported file',
+    () => {
+      const files = { 'h.ts': "export const v = 1\n// @ts-ignore\nimport 'node:fs'\n" }
+      expect(check(`import { v } from './h.ts'\nvoid v\n${GOOD}`, files).problems).toEqual([
+        { file: 'h.ts', message: '@ts-ignore is not permitted.', line: 2, column: 1 },
+      ])
+    },
+    TIMEOUT,
+  )
+
+  it(
+    'refuses the import of a declaration file in the code and in an imported file',
+    () => {
+      const files = {
+        'm.d.ts': "declare module 'plain'\n",
+        'h.ts': "import './m.d.ts'\nexport const v = 1\n",
+      }
+      const message = 'The declaration file "./m.d.ts" cannot be imported.'
+      expect(check(`import './m.d.ts'\n${GOOD}`, files).problems).toEqual([
+        { file: 'A.ts', message, line: 1, column: 8 },
+      ])
+      expect(check(`import { v } from './h.ts'\nvoid v\n${GOOD}`, files).problems).toEqual([
+        { file: 'h.ts', message, line: 1, column: 8 },
+      ])
+    },
+    TIMEOUT,
+  )
+
+  it.each(['js', 'mjs'])(
+    'refuses a module, an unknown package, and a value of a type package in a .%s helper',
+    (ending) => {
+      const helper = `h.${ending}`
+      const files = {
+        [helper]:
+          "export * from 'node:fs'\nexport const load = () => import('left-pad')\nexport { isTask } from '@thrashplay/wishem-scripts'\n",
+      }
+      expect(check(`import './${helper}'\n${GOOD}`, files).problems).toEqual([
+        {
+          file: helper,
+          message: `The module "node:fs" cannot be imported. A script imports only files of its folder, and the types and the value "task" of @thrashplay/wishem-scripts.`,
+          line: 1,
+          column: 15,
+        },
+        {
+          file: helper,
+          message: `The module "left-pad" cannot be imported. A script imports only files of its folder, and the types and the value "task" of @thrashplay/wishem-scripts.`,
+          line: 2,
+          column: 34,
+        },
+        {
+          file: helper,
+          message: 'Import only types and the value "task" of "@thrashplay/wishem-scripts".',
+          line: 3,
+          column: 24,
+        },
+      ])
+    },
+    TIMEOUT,
+  )
+
+  it(
+    'refuses a require, a path out of the folder, and a file that does not resolve in a JavaScript helper',
+    () => {
+      const files = {
+        'h.ts': "export * from './i.js'\n",
+        'i.js': "require('node:fs')\nimport '../secret.js'\nimport '/etc/hostname'\nimport './x.cjs'\n",
+      }
+      const { problems } = check(`import './h.ts'\n${GOOD}`, files)
+      expect(problems.map((problem) => [problem.file, problem.line, problem.message])).toEqual([
+        [
+          'i.js',
+          1,
+          `The module "node:fs" cannot be imported. A script imports only files of its folder, and the types and the value "task" of @thrashplay/wishem-scripts.`,
+        ],
+        ['i.js', 2, 'The file "../secret.js" is out of the folder.'],
+        ['i.js', 3, 'The file "/etc/hostname" is out of the folder.'],
+        ['i.js', 4, "Cannot find module './x.cjs' or its corresponding type declarations."],
+      ])
+    },
+    TIMEOUT,
+  )
+
+  it(
+    'passes a JavaScript helper that imports a file of the folder and the value task',
+    () => {
+      const files = {
+        'h.js': "import { task } from '@thrashplay/wishem-scripts'\nexport { v } from './i.mjs'\nexport { task }\n",
+        'i.mjs': 'export const v = 1\n',
+      }
+      expect(check(`import { v } from './h.js'\nvoid v\n${GOOD}`, files).problems).toEqual([])
+    },
+    TIMEOUT,
+  )
+
+  it.each(['h.js', 'h.mjs'])(
+    'reports the global fetch and the global process in the helper %s',
+    (helper) => {
+      const files = {
+        [helper]:
+          "export const a = () => fetch('u')\nexport const b = () => globalThis.fetch('u')\nexport const c = () => process.getBuiltinModule('node:fs')\nexport const d = () => globalThis.process.getBuiltinModule('node:fs')\n",
+      }
+      const { problems } = check(`import './${helper}'\n${GOOD}`, files)
+      expect(
+        problems.map(({ file, line, column, code, message }) => [file, line, column, code, message.split('.')[0]]),
+      ).toEqual([
+        [helper, 1, 24, 'TS2304', 'fetch is not a global of a script'],
+        [helper, 2, 35, 'TS7017', 'fetch is not a global of a script'],
+        [helper, 3, 24, 'TS2591', "Cannot find name 'process'"],
+        [helper, 4, 35, 'TS7017', expect.stringContaining('globalThis')],
+      ])
+    },
+    TIMEOUT,
+  )
+
+  it(
+    'reports the global fetch in a file that TypeScript does not read for the path that Node.js loads',
+    () => {
+      const files = { x: "fetch('u')\n", 'x.ts': 'export {}\n', 'h.js': "import './x'\n" }
+      const { problems } = check(`import './h.js'\n${GOOD}`, files)
+      expect(problems).toContainEqual({ file: 'x', line: 1, column: 1, code: 'TS2304', message: GLOBAL_FETCH_PROBLEM })
+    },
+    TIMEOUT,
+  )
+
+  it(
+    'reports the global fetch and process with brackets in a JavaScript helper',
+    () => {
+      const files = { 'h.js': "export const a = globalThis['fetch']\nexport const b = globalThis['process']\n" }
+      const { problems } = check(`import './h.js'\n${GOOD}`, files)
+      expect(problems.map(({ line, code }) => [line, code])).toEqual([
+        [1, 'TS7053'],
+        [2, 'TS7053'],
+      ])
+    },
+    TIMEOUT,
+  )
+
+  it.each([
+    ["global.fetch('u')", 'TS2304'],
+    ['global.process', 'TS2304'],
+    ["global['fe' + 'tch']", 'TS2304'],
+    ['const { fetch: f } = global', 'TS2304'],
+    ['export const o = { global }', 'TS18004'],
+    ['globalThis.global', 'TS7017'],
+    ["globalThis['fe' + 'tch']('u')", 'TS7053'],
+    ['export const a = (k) => globalThis[k]', 'TS7053'],
+    ["globalThis['global']", 'TS7053'],
+    ['const { process: p } = globalThis', 'TS2339'],
+    ['const { global: g } = globalThis', 'TS2339'],
+    ["const { [`fe${'tch'}`]: f } = globalThis", 'TS2339'],
+    ["const { ['fe' + 'tch']: f } = globalThis", 'TS2537'],
+    ['export const a = (k) => { const { [k]: v } = globalThis; return v }', 'TS2538'],
+    ['export const a = (k) => { let v; ({ [k]: v } = globalThis); return v }', 'TS2538'],
+    ['const { ...r } = globalThis; r.fetch', 'TS2339'],
+    ["const { ...r } = globalThis; r['fe' + 'tch']", 'TS7053'],
+  ])(
+    'refuses a way to a refused global in a JavaScript helper: %s',
+    (line, code) => {
+      const { problems } = check(`import './h.js'\n${GOOD}`, { 'h.js': `${line}\nexport {}\n` })
+      expect(problems.map((problem) => [problem.file, problem.line, problem.code])).toEqual([['h.js', 1, code]])
+    },
+    TIMEOUT,
+  )
+
+  it(
+    'gives a JavaScript helper no other type problem',
+    () => {
+      const files = {
+        'h.js':
+          'export const download = (fetch, url) => fetch(url)\nconst process = { a: 1 }\nexport const n = process.a\nexport const o = process.fetch\nexport const p = missing + Math.nope\nconst global = {}\nexport const g = global.fetch\nexport const q = (k) => { const { [k]: v } = { a: 1 }; return v }\n',
+      }
+      expect(check(`import './h.js'\n${GOOD}`, files).problems).toEqual([])
     },
     TIMEOUT,
   )
@@ -308,14 +485,19 @@ describe('the packages of the side of a script', () => {
     roots.push(root)
     return root
   }
-  const checkIn = (root: string, code: string, start: Start = startCheck): CodeCheck => {
+  const checkIn = (
+    root: string,
+    code: string,
+    start: Start = startCheck,
+    files: Record<string, string> = {},
+  ): CodeCheck => {
     const running = start(requestOf(code, { folder: join(root, 'product', 'scripts'), root }))
     for (let round = 0; round < 20; round++) {
       const needs = running.needs()
       if (needs.length === 0) {
         break
       }
-      running.give(Object.fromEntries(needs.map((path) => [path, null])))
+      running.give(Object.fromEntries(needs.map((path) => [path, files[path.replace('product/scripts/', '')] ?? null])))
     }
     return running.run()
   }
@@ -367,6 +549,81 @@ describe('the packages of the side of a script', () => {
       expect(problems).toHaveLength(1)
       expect(problems[0]).toMatchObject({ file: 'A.ts', code: 'TS7016' })
       expect(problems[0].message).toContain('plain')
+    },
+    TIMEOUT,
+  )
+
+  it(
+    'applies the package rules to a JavaScript helper',
+    () => {
+      const root = project({
+        product: { dependencies: ['noise', 'plain', 'gone'], devDependencies: ['dev'] },
+        workbench: { dependencies: ['png'] },
+      })
+      installPackage(root, 'product', 'noise')
+      installPackage(root, 'product', 'plain', 'plain')
+      installPackage(root, 'product', 'dev')
+      const helper = ['noise', 'plain', 'gone', 'dev', 'png'].map((name) => `export * from '${name}'\n`).join('')
+      const code = `import './h.js'\n${HEAD}export default {} satisfies Handlers\n`
+      const { problems } = checkIn(root, code, startCheck, { 'h.js': helper })
+      expect(problems).toEqual([
+        {
+          file: 'h.js',
+          message: "Could not find a declaration file for module 'plain'.",
+          line: 2,
+          column: 15,
+          code: 'TS7016',
+        },
+        {
+          file: 'h.js',
+          message: "Cannot find module 'gone' or its corresponding type declarations.",
+          line: 3,
+          column: 15,
+          code: 'TS2307',
+        },
+        {
+          file: 'h.js',
+          message:
+            'Import only types of "dev": it is in devDependencies of product/package.json. Move it to dependencies to import a value.',
+          line: 4,
+          column: 15,
+        },
+        {
+          file: 'h.js',
+          message:
+            'The package "png" belongs to the workbench. A product script imports only the packages of product/package.json.',
+          line: 5,
+          column: 15,
+        },
+      ])
+    },
+    TIMEOUT,
+  )
+
+  it(
+    'keeps the types of an import that has a value problem, and not of one that has a package problem',
+    () => {
+      const root = project({ product: { devDependencies: ['dev'] }, workbench: { dependencies: ['png'] } })
+      const code = `import { v } from 'dev'\nimport { w } from 'png'\nvoid v\nvoid w\n${HEAD}export default {} satisfies Handlers\n`
+      const { problems } = checkIn(root, code)
+      expect(problems.map((problem) => [problem.line, problem.code])).toEqual([
+        [2, undefined],
+        [1, undefined],
+        [1, 'TS2307'],
+      ])
+    },
+    TIMEOUT,
+  )
+
+  it.each(['// @ts-ignore', '// @ts-expect-error', '/* @ts-ignore */'])(
+    'refuses %s before the import of a package with no types',
+    (comment) => {
+      const root = project({ product: { dependencies: ['plain'] } })
+      installPackage(root, 'product', 'plain', 'plain')
+      const { problems } = checkIn(root, `${comment}\n${importOf('plain')}`)
+      expect(problems.map((problem) => problem.message)).toEqual([
+        `${/@[\w-]+/.exec(comment)?.[0] ?? ''} is not permitted.`,
+      ])
     },
     TIMEOUT,
   )

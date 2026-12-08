@@ -309,7 +309,7 @@ export const removePackageSchema = z.object({
 export type RemovePackageArgs = z.infer<typeof removePackageSchema>
 
 const STEP_FORMS =
-  'A step is exactly one of { "set": { component, field, value } }, { "send": { component, name } }, or { "advance": { ticks } } with an integer ticks from 1 to 1000.'
+  'A step is exactly one of { "set": { component, field, value } }, { "send": { component, name, values? } }, or { "advance": { ticks } } with an integer ticks from 1 to 1000.'
 
 const stepOptions = [
   z.strictObject({
@@ -319,8 +319,16 @@ const stepOptions = [
   }),
   z.strictObject({
     send: z
-      .object({ component: idSchema('the component'), name: z.string().describe('The name of a custom event.') })
-      .describe('Sends a custom event with no values to the script of a component.'),
+      .object({
+        component: idSchema('the component'),
+        name: z.string().describe('The name of a custom event.'),
+        // The update subsystem checks the values.
+        values: z
+          .unknown()
+          .optional()
+          .describe('The values of the event: an object of numbers, texts, and booleans. The handler reads them.'),
+      })
+      .describe('Sends a custom event to the script of a component.'),
   }),
   z.strictObject({
     advance: z

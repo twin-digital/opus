@@ -1,5 +1,13 @@
 # @thrashplay/launchpad-sim
 
+## 0.2.25
+
+### Patch Changes
+
+- Updated dependencies [620997c]
+- Updated dependencies [d1d3e33]
+  - @thrashplay/music@0.10.3
+
 ## 0.2.24
 
 ### Patch Changes

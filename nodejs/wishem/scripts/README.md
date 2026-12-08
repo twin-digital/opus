@@ -24,7 +24,7 @@ A code file name follows the rule `isCodeFileName('scripts', name)` of `@thrashp
 }
 ```
 
-The prop map maps the name of each prop to the ID of a field. Each name matches `^[A-Za-z][A-Za-z0-9]*$`. The name `through` is reserved: a prop map that holds it is an error (`<file>: the prop map has the reserved name "through"`). `parseScriptSidecar(file, value)` returns the sidecar, or throws a `ScriptError` that starts with the name of the file.
+The prop map maps the name of each prop to the ID of a field. Each name matches `^[A-Za-z][A-Za-z0-9]*$`. The names `through` and `newAssets` are reserved: a prop map that holds one of them is an error (for example `<file>: the prop map has the reserved name "through"`). `parseScriptSidecar(file, value)` returns the sidecar, or throws a `ScriptError` that starts with the name of the file.
 
 ### The secrets
 
@@ -171,7 +171,7 @@ export default {
 - `isTask(value)`: `true` for a function with a correct mark. `taskOptions(value)` gives the options, or `undefined`.
 - `taskNames(script)`: the names of the task handlers of a loaded script.
 - `taskWarnings(scripts)`: one line for each script with a task on `time/advance`: `the script <name> runs a task at each tick of time/advance`.
-- `Task`, `TaskHandler`, `TaskContext`, `TaskBytes`, `TaskFetch`, `TaskRequestInit`, `TaskResponse`, `TaskOptions`, and `TaskSignal`: the types. The context of a task has the lookups (but `bytes` is `TaskBytes`), `event`, `self`, `ref`, `fetch`, `signal`, `progress(message)`, and `secrets`. `TaskSignal` is the global `AbortSignal` in a project that declares it (the library `DOM`, or `@types/node`). Else it is `{ readonly aborted: boolean }`.
+- `Task`, `TaskHandler`, `TaskContext`, `TaskBytes`, `TaskFetch`, `TaskRequestInit`, `TaskResponse`, `TaskOptions`, and `TaskSignal`: the types. The context of a task has the lookups (but `bytes` is `TaskBytes`), `event`, `self`, `ref`, `fetch`, `signal`, `progress(message)`, `secrets`, and `newId`. `TaskSignal` is the global `AbortSignal` in a project that declares it (the library `DOM`, or `@types/node`). Else it is `{ readonly aborted: boolean }`.
 - `Script` and the generated `Handlers` accept `Handler | Task` for each key.
 - A task uses the network with `context.fetch` (`TaskFetch`). The input is a string or a `URL`. The options are `TaskRequestInit`: `method`, `headers`, `body`, and `signal`. The result is a promise of `TaskResponse`: the global `Response` in a project that declares it, else an object with `ok`, `status`, `statusText`, `url`, `arrayBuffer()`, `json()`, and `text()`. A stop, the time limit, a rewind that ends the run, and the `signal` of the call abort the request. After the task ends, a call rejects and sends no request. A pure handler has no `fetch`.
 - A helper file that sends a request gets the `fetch` of the task as a parameter of the type `TaskFetch`.
@@ -181,6 +181,25 @@ export default {
 `checkScripts` keeps the task as the handler of its key. `LoadedScript` has no new field.
 
 A script file, or a helper file of the same load, that imports `@thrashplay/wishem-scripts` gets the root entry of the loader. A resolve hook does this when `readScriptSources` runs. The folder of the project needs no `node_modules` and no dependency on the package for this import.
+
+### The result of a task
+
+A task returns `TaskResult<Props, Refs>` or no value. `TaskResult` is `HandlerResult` with the optional key `newAssets`, a list of new assets. The result of a pure handler has no `newAssets`.
+
+```ts
+generate: task(async (props, { bytes, newId }) => {
+  const hash = await bytes.put(data, 'image/png')
+  const id = newId('asset')
+  return {
+    newAssets: [{ id, components: [{ id: newId('component'), type: IMAGE, fields: { [F_IMAGE]: hash } }] }],
+  }
+})
+```
+
+- `ResultAsset` is `{ id, product?, enabled?, components }`. `product: true` puts the asset into the product. Only a task of a workbench with a product can use it.
+- `ResultAssetComponent` is `{ id, type, enabled?, fields }`. The keys of `fields` are field IDs.
+- `context.newId(kind)` gives a new ID. `kind` is `'asset'` or `'component'`. A pure handler has no `newId`.
+- The result refers to a new asset or component by its ID, in its props and in `through`.
 
 ## The context
 
@@ -298,7 +317,7 @@ scriptTypesLines(result).forEach((line) => console.log(line))
 
 `generateScriptTypes` writes `<Name>.script.gen.ts` for each sidecar whose component type has a definition. The file exports `Props`, with one read-only member for each name of the prop map whose field the definition has, and `Handlers<Custom extends string = never>`, which is `Script<Props, Custom, Refs>`, and `Refs`, with one member for each `component` prop, in the order of the map (`readonly target: { readonly image: string | undefined }`). A `component` field with no requirement gives `Record<string, never>`, and a script with no `component` prop has `Refs = Record<string, never>`. `Script<P, Custom, R>` types `ref(name)` and the key `through` with the names of `R`. A `component` field has the type `string | undefined`: the ID of a component, or no value. An `image-list` field has the type `readonly { readonly image: string; readonly candidate?: string; readonly notes: Readonly<Record<string, string | number | boolean>> }[] | undefined`: the items in order, or no value. A requirement item of the type `image-list` has the same type. The generated file writes the item type in place and imports only `Script`. A handler gets the list, each item, and its `notes` frozen. The header names `command`. A script imports `Handlers` with `import type { Handlers } from './Color.script.gen.js'` and ends its default export with `satisfies Handlers`. A script with custom names lists them: `satisfies Handlers<'reset-title'>`.
 
-- A sidecar with no `props` gets the prop map of the labels of the fields, with the rule of the view sidecars. The generator never changes a map that exists. A label that gives no usable name, or the reserved name `through`, is an error, and the generator writes no map for that sidecar.
+- A sidecar with no `props` gets the prop map of the labels of the fields, with the rule of the view sidecars. The generator never changes a map that exists. A label that gives no usable name, or the reserved name `through` or `newAssets`, is an error, and the generator writes no map for that sidecar.
 - A sidecar that declares secrets also gets the type `Secrets` in its generated file: the union of the names as string literal types, in the order of the sidecar (`export type Secrets = 'fake-image' | 'retro-diffusion'`). This holds for a new sidecar with no `props` too. A bad name is an error. A sidecar with no secrets gives a file with no `Secrets`. The generator keeps the key `secrets` when it writes a sidecar again.
 - A generated file with no sidecar is removed.
 - A component type with no definition gives a warning, and no file is written.

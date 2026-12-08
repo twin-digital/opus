@@ -1,5 +1,68 @@
 # @thrashplay/wishem-scripts
 
+## 0.4.0
+
+### Minor Changes
+
+- 7493d98: The result of a task can hold new assets (`newAssets`). The package exports the types `TaskResult`, `ResultAsset`, and `ResultAssetComponent`.
+- 7493d98: The context of a task has `newId`.
+- 7493d98: A prop map cannot hold the name `newAssets`.
+
+## 0.3.0
+
+### Minor Changes
+
+- 6576e6c: Use one rule for the code file names of a scripts folder (`isCodeFileName`) in the digests, the watch, and the loader. Add `digestScriptFiles` and `codeDigests`.
+- 0dbc5f9: Give a task the declared secrets. `TaskContext` has `secrets`, and the type parameter `S` of `Script`, `Task`, `TaskHandler`, and `task` lists the declared names. The generated `Handlers` passes `Secrets` to `Script`. The mark of a task holds the declared names in `secrets`. `runTask` gives `context.secrets` and fails the task with `SECRET_MISSING` when a declared name has no value. The message `run` of a task process holds `secrets`.
+- cab0af3: Give a task `fetch` in its context. A stop, the time limit, and a rewind abort its requests, and it sends no request after the task ends.
+- 86b2797: A custom event carries values of the types `EventValue` and `EventValues`. `SendPayload` has the optional key `values`, and `CustomEvent` has the key `values` (a breaking change for a value of the type `CustomEvent`).
+- 86b2797: Add `eventValuesProblem` and `EVENT_VALUE_LIMITS` to check the values of a custom event.
+- 4af2210: Add the stored wish of a script: `StoredWish`, `parseStoredWish`, `codeMark`, and `wishCodeMark`. The tool `writeScript` sets the stored wish and the code mark, `readScript` warns about a hand edit, and a wish from a component type panel stores the wish of the designer before the agent starts. The script `Color` of the sample product has a stored wish.
+- 95a7702: Add `task()`, the task types, `taskNames`, `taskWarnings`, and the resolve hook for the import of `task` in a script.
+- 31f36d5: Add the rule of a secret name (`secretNameProblem`) and the key `secrets` of a script sidecar (`parseSecretNames`, `LoadedScript.secrets`). The generator writes the type `Secrets` for a sidecar that declares secrets.
+- 7045790: Give an `asset-list` field the type `readonly string[]` in the generated types of scripts and views.
+- b804b20: The scripts of a project import the packages of their side. `scriptProcessOptions` adds the package read paths of the side for a scripts folder of a project, and a link out of the project removes them. A link at `<side>/node_modules` or at `node_modules/.pnpm` counts as a link out of the project, at any target. One start walks the links once. `wishem workbench` makes the package folders and warns about each such link. `wishem build` stops for a product with `dependencies`.
+- 048598d: Add `installedVersions`, which gives the installed version of each package of each side.
+- 048598d: Add `packageImports`, which lists the packages that a script text imports.
+- 0dba777: Bundle only the files of the product. `scripts` gets `sidePackageFolders` and `packageFolderOf` in the entry `node`. `wishem build` refuses an import of a product script or of a product package that leads to a file outside the scripts folder and the product packages (also an import with a query), keeps product packages out of the page bundle, refuses other files of the project in a bundle, and stops for a link out of the project.
+- 0dba777: Name the package when the check of the product scripts fails in its code. A `ScriptError` of a load error has `packageFolder`. The check process sends it, `checkProductScripts` gives it, and `wishem build` prints the package line before the line of the check.
+- 067484d: Give an `image-list` prop the type of a list of items in the script types, and give a handler a frozen list of frozen items.
+
+### Patch Changes
+
+- b01fd46: Update the dependents of the task chains.
+- 0dbc5f9: Add the secret guard to the parent of a task process. The option `readSecrets` reads the declared secrets at each run, and the message `run` gives them to the task process. The guard refuses a result, a put, or a get that holds a value, and replaces a value in an error, a progress message, and a line. Each handler of a message of the task process is total. A value with a control character, a line separator, or a lone surrogate is not usable. `handleScriptErrors` takes an optional `mask` for the error text before the cut, and the task process masks its secrets with it.
+- 620997c: Give each test run its own temporary folder and remove it at the end. Remove the temporary folders that the tests of the Wishem packages and design-process leave.
+- 494b2a7: `loadScriptSet` gives the digests of the content that it loaded. A save during a load does not stop a later reload.
+- d1d3e33: Make the strict temporary folder guard wait up to 5 s for entries to go away, and name the newest file and its age for each entry that stays.
+- f701cbb: Lint runs the rules of `@thrashplay/wishem-lint-rules`, and each doc comment of the package is on more than one line.
+- 4adbd86: The tests wait for events, not for fixed times. Each fixed wait that stays states its reason.
+- d0c11ce: The check and the write of a script or a view give no warning for a field that the prop map does not name. The generator gives that warning.
+- b6f51f9: Update the dependency `@thrashplay/wishem-core`.
+- d8c2186: Update the dependents of the packages that add the status of a task.
+- b77d1d2: Give the type-check tests a limit of 30 s so that a slow CI runner does not time them out.
+- Updated dependencies [6576e6c]
+- Updated dependencies [b01fd46]
+- Updated dependencies [b01fd46]
+- Updated dependencies [620997c]
+- Updated dependencies [d1d3e33]
+- Updated dependencies [66f8082]
+- Updated dependencies [f701cbb]
+- Updated dependencies [b6f51f9]
+- Updated dependencies [edabd3e]
+- Updated dependencies [edabd3e]
+- Updated dependencies [edabd3e]
+- Updated dependencies [edabd3e]
+- Updated dependencies [98c27b6]
+- Updated dependencies [95a7702]
+- Updated dependencies [31f36d5]
+- Updated dependencies [d8c2186]
+- Updated dependencies [7045790]
+- Updated dependencies [7045790]
+- Updated dependencies [048598d]
+- Updated dependencies [067484d]
+  - @thrashplay/wishem-core@0.3.0
+
 ## 0.2.0
 
 ### Minor Changes
