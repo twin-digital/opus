@@ -11,3 +11,7 @@ Sublead apply1. Branch 1358-tasks-guide. Merge of origin/main at 36ce2505 (no co
 ## Rulings
 
 - Ruling: the two main requirements stay true. Task 1 keeps the text `context.secrets['fake-image']`, the #1356 facts, and the Node.js network facts of the topic; only the `ts` example changes to `pixellab` — "follow main" — a later spec change removes the second secret name.
+
+## Tasks
+
+- T1: done (commit 46b2f31a, review: spec pass, 0 findings). The example uses `satisfies Script<Props, 'generate', Record<string, never>, 'pixellab'>` (D2 fallback: `guide-examples.test.ts` has no generated file). Task 3 compares with the block of the topic, not the D2 listing.
