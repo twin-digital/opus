@@ -13,4 +13,4 @@ Plan of #1616, draft PR #1632.
 - Ruling: R7 (F7): Task 2 needs Task 1. Task 2 names the tests that fail until a later task.
 - Ruling: R8 (F8): D7 stays. The review issue of the milestone records it.
 - Ruling: R9 (F9): the link server of the old process closes with no stop of the hub.
-- Ruling: plan fixer: the first scan after `thaw` or `busy` sends no `scanned`. Without this, R2 and R5 together repeat a failed restart with no end. Cost if wrong: a save in the restart window waits for the next save to start the restart.
+- Ruling: R10: the first scan after `thaw` or `busy` sends no `scanned`. The watch of the old process scans at `busy`, the pending names stay, and Tasks 3 and 4 test this. Without this, R2 and R5 together repeat a failed restart with no end. Cost if wrong: a save in the restart window waits for the next save to start the restart.
