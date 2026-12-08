@@ -567,6 +567,9 @@ const prune = (io, key) => {
   if (!existsSync(logsDir)) return
   for (const folder of readdirSync(logsDir)) {
     if (!KEY_NAME.test(folder) || folder === key) continue
+    // A run holds the lock of its key while it works.
+    const pid = Number.parseInt(readLog(join(io.receiptsDir, `${folder}.json.lock`)), 10)
+    if (Number.isInteger(pid) && io.isAlive(pid)) continue
     for (const name of readdirSync(join(logsDir, folder))) {
       if (LOG_NAME.test(name) && stale(join(logsDir, folder, name))) unlinkSync(join(logsDir, folder, name))
     }

@@ -21,7 +21,7 @@ func _examples() -> Dictionary:
 
 
 func _applied(seq: int, parts: Dictionary = {}, type := "t") -> Dictionary:
-	return {"t": "applied", "input": {"seq": seq, "source": "x", "type": type, "payload": null}, "parts": parts}
+	return {"t": "applied", "input": {"seq": seq, "source": "x", "type": type, "payload": null}, "parts": parts, "patches": {}}
 
 
 func _ids_replaced(hello: Dictionary, example: Dictionary) -> Dictionary:
@@ -75,6 +75,17 @@ func test_the_full_example_message_by_message() -> void:
 	rewind_result["request"] = 2
 	h.receive(rewind_result)
 	assert_equal(rewind.result, {"ok": true, "seq": 5})
+	assert_equal(h.down_count, 0)
+
+
+func test_the_example_with_a_patch() -> void:
+	var examples := _examples()
+	var h := Fake.Harness.new()
+	h.connect_socket()
+	h.receive(examples["welcome"])
+	var ports: Array = h.linked_events[0]
+	h.receive(examples["appliedPatch"])
+	assert_equal(ports[0].read(), {"counter": {"count": 8.0}})
 	assert_equal(h.down_count, 0)
 
 

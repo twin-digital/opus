@@ -293,8 +293,8 @@ node nodejs/wishem/docs/milestones/a1-construct/raw-link.mjs --once
 Result in terminal 2 (the second line is long, and this guide cuts it):
 
 ```text
-sent: {"t":"hello","protocol":1,"subsystems":[{"id":"raw-12345","kind":"input"}]}
-received: {"t":"welcome","protocol":1,"status":"running","seq":0,"state":{"store":{"definitions":[{"id":"ct_3f2a9c1e-8b47-4d0a-9e51-6c2f7a1b0d34","label":"AppBar", ...
+sent: {"t":"hello","protocol":2,"subsystems":[{"id":"raw-12345","kind":"input"}]}
+received: {"t":"welcome","protocol":2,"status":"running","seq":0,"state":{"bytes":{},"store":{"definitions":[{"id":"ct_3f2a9c1e-8b47-4d0a-9e51-6c2f7a1b0d34","label":"AppBar", ...
 closed: code 1005
 ```
 
@@ -306,7 +306,7 @@ The number in `raw-12345` is the number of the process. It is different each tim
 node nodejs/wishem/docs/milestones/a1-construct/raw-link.mjs --once --send '{"type":"store/add-entity","payload":{"entity":{"id":"e_11111111-1111-4111-8111-111111111111","components":[{"id":"c_11111111-1111-4111-8111-111111111111","type":"ct_3f2a9c1e-8b47-4d0a-9e51-6c2f7a1b0d34","fields":{"fld_b81d04e7-2c6f-4a39-8d15-0e9a7f3c5b62":"Second"}}]}}}'
 ```
 
-Result: the program prints the line that it sent, and then two received lines. The first starts with `received: {"t":"applied","input":{"seq":1,"source":"raw-` and holds the whole new model in `parts`. The second is:
+Result: the program prints the line that it sent, and then two received lines. The first starts with `received: {"t":"applied","input":{"seq":1,"source":"raw-` and holds `"parts":{}` and, in `patches`, a patch of the part `store` with the new entity. The second is:
 
 ```text
 received: {"t":"result","request":1,"result":{"ok":true,"seq":1}}
@@ -335,7 +335,7 @@ A protocol version that the hub does not support:
 ```sh
 node -e '
 const s = new WebSocket("ws://127.0.0.1:4747/link")
-s.onopen = () => s.send(JSON.stringify({ t: "hello", protocol: 2, subsystems: [{ id: "x", kind: "output" }] }))
+s.onopen = () => s.send(JSON.stringify({ t: "hello", protocol: 1, subsystems: [{ id: "x", kind: "output" }] }))
 s.onmessage = (e) => console.log(e.data)
 s.onclose = () => console.log("closed")
 '
@@ -344,11 +344,11 @@ s.onclose = () => console.log("closed")
 Result:
 
 ```text
-{"t":"refused","reason":"version","message":"The hub supports protocol version 1, not 2.","supported":[1]}
+{"t":"refused","reason":"version","message":"The hub supports protocol version 2, not 1.","supported":[2]}
 closed
 ```
 
-A subsystem of the kind `model`: replace `protocol: 2` with `protocol: 1` and `kind: "output"` with `kind: "model"`. Result:
+A subsystem of the kind `model`: replace `protocol: 1` with `protocol: 2` and `kind: "output"` with `kind: "model"`. Result:
 
 ```text
 {"t":"refused","reason":"unsupported","message":"A subsystem of the kind model is not supported."}
@@ -363,7 +363,7 @@ Run this command. It opens two links with the ID `x`:
 
 ```sh
 node -e '
-const open = (n) => { const s = new WebSocket("ws://127.0.0.1:4747/link"); s.onopen = () => s.send(JSON.stringify({ t: "hello", protocol: 1, subsystems: [{ id: "x", kind: "output" }] })); s.onmessage = (e) => console.log(n, e.data.slice(0, 60)); return s }
+const open = (n) => { const s = new WebSocket("ws://127.0.0.1:4747/link"); s.onopen = () => s.send(JSON.stringify({ t: "hello", protocol: 2, subsystems: [{ id: "x", kind: "output" }] })); s.onmessage = (e) => console.log(n, e.data.slice(0, 60)); return s }
 open("first"); setTimeout(() => open("second"), 300); setTimeout(() => process.exit(0), 800)
 '
 ```
@@ -371,7 +371,7 @@ open("first"); setTimeout(() => open("second"), 300); setTimeout(() => process.e
 Result:
 
 ```text
-first {"t":"welcome","protocol":1,"status":"running","seq":2,"stat
+first {"t":"welcome","protocol":2,"status":"running","seq":2,"stat
 second {"t":"refused","reason":"id-in-use","message":"A subsystem I
 ```
 

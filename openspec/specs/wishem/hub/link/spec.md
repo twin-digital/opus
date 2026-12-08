@@ -17,11 +17,11 @@ A link SHALL use one connection that carries text messages in order in each dire
 
 ### Requirement: The client starts a link with a hello message
 
-The first message of the client SHALL be `hello`. It SHALL hold the version of the protocol and the list of the subsystems of the client, each with an ID and a kind. The version of this protocol SHALL be 1. The hub side SHALL attach each subsystem to the hub and SHALL answer with one `welcome` message.
+The first message of the client SHALL be `hello`. It SHALL hold the version of the protocol and the list of the subsystems of the client, each with an ID and a kind. The version of this protocol SHALL be 2. The hub side SHALL attach each subsystem to the hub and SHALL answer with one `welcome` message.
 
 #### Scenario: A page with two subsystems
 
-- **WHEN** a client sends `hello` with version 1 and the subsystems `page` (output) and `page-controls` (input)
+- **WHEN** a client sends `hello` with version 2 and the subsystems `page` (output) and `page-controls` (input)
 - **THEN** the two subsystems are attached to the hub, and the client gets one `welcome` message
 
 #### Scenario: A message before the hello
@@ -44,8 +44,8 @@ The hub side SHALL answer a `hello` that it cannot serve with a `refused` messag
 
 #### Scenario: A client with a newer protocol
 
-- **WHEN** a client sends `hello` with version 2
-- **THEN** the client gets `refused` with the reason `version` and the list `[1]`, and the connection closes
+- **WHEN** a client sends `hello` with version 3
+- **THEN** the client gets `refused` with the reason `version` and the list `[2]`, and the connection closes
 
 #### Scenario: One ID of two is in use
 
@@ -78,17 +78,27 @@ The hub side SHALL send one `event` message for the `started` event and for the 
 
 ### Requirement: An applied message holds the input and the parts that changed
 
-An `applied` message SHALL hold the recorded input and each part of the joined state that is not the same object as in the last state that the hub side sent on this link. It SHALL hold no other part. A part in the message MAY have a value that is equal to its last value. A rewind SHALL reach the client as an `applied` message with the input `hub/rewind`, so a client of version 1 SHALL get the state after a rewind with no other message.
+An `applied` message SHALL hold the recorded input, the object `parts`, and the object `patches`. For each part that is not the same object as in the last state that the hub side sent on this link, the message SHALL hold the whole part in `parts`, or a patch in `patches`, or nothing when the value is equal to its last value. It SHALL hold no other part, and no ID in the two objects. A rewind SHALL reach the client as an `applied` message with the input `hub/rewind`, with no other message.
 
 #### Scenario: An input changes one part of two
 
 - **WHEN** the joined state has the parts `store` and `time`, and an input changes only `time`
-- **THEN** the `applied` message holds the input and the part `time`, and it does not hold `store`
+- **THEN** the `applied` message holds the input and the part `time` in `parts` or in `patches`, and it does not hold `store`
 
 #### Scenario: A rewind on a link
 
 - **WHEN** a client has a link, the hub accepted the inputs 1 to 4, and then the hub accepts a rewind to the input 2
 - **THEN** the client gets an `applied` message with the sequence number 5 and the input `hub/rewind`, the link stays open, and a read of the remote port gives the joined state after the input 2
+
+#### Scenario: One field of a large part changes
+
+- **WHEN** the part `store` holds 95 entities, and an input changes one field of one component
+- **THEN** the `applied` message holds a patch of `store` with the new value of that field, and it holds no other entity
+
+#### Scenario: A new object with equal values
+
+- **WHEN** an input gives a part a new object whose JSON text is equal to the JSON text of the last one
+- **THEN** the `applied` message holds the input, and `parts` and `patches` do not hold that part
 
 ### Requirement: The client sends inputs with a request number
 
@@ -167,8 +177,13 @@ The code that opens a link SHALL get a failure with the reason and the text of t
 
 #### Scenario: A welcome with a different version
 
-- **WHEN** a remote port that sent version 1 gets a welcome message with version 2
+- **WHEN** a remote port that sent version 2 gets a welcome message with version 3
 - **THEN** the remote port closes the connection, and the code that opened the link gets a failure
+
+#### Scenario: A hub side with the old protocol
+
+- **WHEN** a remote port sends `hello` with version 2 to a hub side that supports only version 1
+- **THEN** the code that opened the link gets a failure with the reason `version`, the list `[1]`, and the text of the `refused` message
 
 ### Requirement: The link runs on a WebSocket and in memory
 
@@ -201,7 +216,7 @@ The package SHALL hold a document of the protocol. The document SHALL give each 
 #### Scenario: A JSON parser that gives only floating-point numbers
 
 - **WHEN** the JSON parser of a client gives each number as a floating-point number
-- **THEN** the document says that each number of version 1 is an integer, and that a client converts it to an integer before it compares or sends it
+- **THEN** the document says that each number of the protocol (a version, a sequence number, a request number, and the length `n` of a patch) is an integer, and that a client converts it to an integer before it compares or sends it
 
 ### Requirement: A client connects again after a link ends
 
@@ -365,3 +380,146 @@ A program that serves a link SHALL be able to name input types that the link ref
 
 - **WHEN** a server names no type
 - **THEN** a client can send each input as before
+
+### Requirement: The hub side supports only version 2
+
+The hub side SHALL support only version 2 of the protocol. The text of a refusal with the reason `version` SHALL name the version that the hub side supports and the version of the `hello`.
+
+#### Scenario: A client with the old protocol
+
+- **WHEN** a client sends `hello` with version 1
+- **THEN** the client gets `refused` with the reason `version`, the list `[2]`, and the text `The hub supports protocol version 2, not 1.`, the hub attaches no subsystem, and the connection closes
+
+### Requirement: The document of the protocol gives the patch
+
+The document of the protocol SHALL give each key of a patch, the order in which a client applies the keys, each patch that is malformed, and one example of each key. Each example SHALL be a value that the tests of the package and the tests of the Godot remote port also use.
+
+#### Scenario: The examples of a patch
+
+- **WHEN** a test applies each patch example of the document to its state before
+- **THEN** the result has the JSON text of the state after of that example
+
+#### Scenario: A malformed example
+
+- **WHEN** a test applies each malformed patch example of the document
+- **THEN** each one gives an error, and the state before does not change
+
+### Requirement: A patch holds the changes of one part
+
+A patch SHALL be a JSON object with one or more of the keys `n`, `d`, `p`, and `s`, and no other key. It SHALL apply to an object or to an array. `n` SHALL be the new length of an array. `d` SHALL list the keys that an object loses. `p` SHALL hold a patch for each child that is an object or an array. `s` SHALL hold the new value of each key or index. A client SHALL apply `n`, then `d`, then `p`, then `s`.
+
+#### Scenario: A field of a component
+
+- **WHEN** a client holds a part `{ "entities": [{ "id": "e1", "fields": { "x": 1, "y": 2 } }] }` and gets the patch `{ "p": { "entities": { "p": { "0": { "p": { "fields": { "s": { "x": 5 } } } } } } } }`
+- **THEN** the part is `{ "entities": [{ "id": "e1", "fields": { "x": 5, "y": 2 } }] }`
+
+#### Scenario: A key is removed and a key is added
+
+- **WHEN** a client holds `{ "a": 1, "b": 2 }` and gets the patch `{ "d": ["a"], "s": { "c": 3 } }`
+- **THEN** the part is `{ "b": 2, "c": 3 }`, with the keys in this order
+
+#### Scenario: A list grows
+
+- **WHEN** a client holds `{ "log": ["a", "b"] }` and gets the patch `{ "p": { "log": { "n": 3, "s": { "2": "c" } } } }`
+- **THEN** the part is `{ "log": ["a", "b", "c"] }`
+
+#### Scenario: A list gets shorter
+
+- **WHEN** a client holds `{ "log": ["a", "b", "c"] }` and gets the patch `{ "p": { "log": { "n": 1 } } }`
+- **THEN** the part is `{ "log": ["a"] }`
+
+### Requirement: The keys and the indexes of a patch
+
+An index SHALL be a text of decimal digits with no leading zero, and SHALL be less than the length of the array after `n`. A key SHALL be in only one of `d`, `p`, and `s`. A key of `d` or `p` SHALL exist in the target. A new key in `s` SHALL be added after the other keys, in the order of `s`. For a new key of decimal digits, the hub side SHALL instead send the object whole, and a client MAY close the connection. Each new place of a longer array SHALL get its value from `s`.
+
+#### Scenario: Two new keys
+
+- **WHEN** a client holds `{ "a": 1 }` and gets the patch `{ "s": { "c": 3, "b": 2 } }`
+- **THEN** the part is `{ "a": 1, "c": 3, "b": 2 }`, with the keys in this order
+
+#### Scenario: A value of an existing key
+
+- **WHEN** a client holds `{ "a": 1, "b": 2 }` and gets the patch `{ "s": { "a": 9 } }`
+- **THEN** the part is `{ "a": 9, "b": 2 }`, with the keys in this order
+
+#### Scenario: A list in a list
+
+- **WHEN** a client holds `{ "grid": [[1, 2], [3, 4]] }` and gets the patch `{ "p": { "grid": { "p": { "1": { "s": { "0": 7 } } } } } }`
+- **THEN** the part is `{ "grid": [[1, 2], [7, 4]] }`
+
+#### Scenario: A new key of decimal digits
+
+- **WHEN** an input changes a part from `{ "a": 1 }` to an object that also has the key `"1"`
+- **THEN** the `applied` message holds the part whole in `parts`, and `patches` does not hold it
+
+### Requirement: The state of a remote port has the JSON text of the state of the hub
+
+After each `applied` message, for each part, the JSON text of the part of the remote port SHALL be equal to the JSON text of the part of the hub after that input, with the same order of the keys of each object. This SHALL apply to a part that came whole, to a part that came as a patch, and to a part that the message did not hold. The hub side MAY send a whole part in place of a patch at each time.
+
+#### Scenario: 1,000 random inputs
+
+- **WHEN** a client has a link, and the hub accepts 1,000 random inputs that add, change, move, and remove values at each depth of two parts, with rewinds between them
+- **THEN** after each input, the JSON text of each part of the remote port is equal to the JSON text of the part of the hub
+
+#### Scenario: A key in the middle
+
+- **WHEN** an input gives the object `{ "a": 1, "c": 3 }` of a part the keys `a`, `b`, `c` in this order
+- **THEN** the remote port holds an object with the keys `a`, `b`, `c` in this order
+
+#### Scenario: A part changes its kind
+
+- **WHEN** a part is an object, and an input makes it an array
+- **THEN** the `applied` message holds the part in `parts`, and the remote port holds the array
+
+#### Scenario: A rewind of a large part
+
+- **WHEN** a client has a link to a hub with a part of 95 entities, the hub accepts 20 inputs that change fields, add an entity, and remove an entity, and then a rewind to the input 3
+- **THEN** the JSON text of each part of the remote port is equal to the JSON text of the part of the hub after the input 3
+
+### Requirement: A remote port keeps each object that a message did not change
+
+A remote port SHALL keep the joined state immutable. For a patch, the remote port SHALL make a new object for the part and for each object and array on the way to a changed value, and SHALL keep each other object and array of the part as the same object. A part that an `applied` message does not hold SHALL stay the same object. A state that a reader got before the message SHALL NOT change.
+
+#### Scenario: Two entities and one change
+
+- **WHEN** the part `store` of a remote port holds two entities, and a patch changes one field of the first entity
+- **THEN** a read gives a new object for `store` and for the first entity, the same object as before for the second entity, and each object is frozen
+
+#### Scenario: A reader keeps an old state
+
+- **WHEN** a reader holds the joined state of the input 4, and the remote port applies the patch of the input 5
+- **THEN** the state that the reader holds is equal to the state of the input 4
+
+### Requirement: A remote port closes the connection for a patch that it cannot apply
+
+A remote port SHALL close the connection and treat the link as ended when an `applied` message has no object `parts` or no object `patches`, when one ID is in the two, when the client has no part for a patch, or when a patch or its target breaks a rule of the requirements "A patch holds the changes of one part" and "The keys and the indexes of a patch". A number `n` that is not an integer from 0 to 2^53 - 1 SHALL break the rule. The remote port SHALL NOT change its state for such a message.
+
+#### Scenario: A patch for a key that does not exist
+
+- **WHEN** a remote port holds the part `{ "a": { "x": 1 } }` and gets an `applied` message with the patch `{ "p": { "b": { "s": { "x": 2 } } } }`
+- **THEN** the remote port closes the connection, reports that the link ended, and a read gives `{ "a": { "x": 1 } }`
+
+#### Scenario: An index past the end
+
+- **WHEN** a remote port holds the part `{ "list": [1, 2] }` and gets the patch `{ "p": { "list": { "s": { "2": 3 } } } }`
+- **THEN** the remote port closes the connection and reports that the link ended
+
+#### Scenario: A longer list with a hole
+
+- **WHEN** a remote port holds the part `{ "list": [1] }` and gets the patch `{ "p": { "list": { "n": 3, "s": { "2": 3 } } } }`
+- **THEN** the remote port closes the connection and reports that the link ended
+
+#### Scenario: An unknown key of a patch
+
+- **WHEN** a remote port gets a patch `{ "x": 1 }`
+- **THEN** the remote port closes the connection and reports that the link ended
+
+#### Scenario: An applied message of version 1
+
+- **WHEN** a remote port gets an `applied` message with `parts` and no `patches`
+- **THEN** the remote port closes the connection and reports that the link ended
+
+#### Scenario: A new link after a bad patch
+
+- **WHEN** a client that connects again gets a patch that it cannot apply
+- **THEN** the client opens a new link, and the `welcome` message gives it the full joined state

@@ -44,7 +44,7 @@ class FakeWebSocket {
   }
 
   welcome = (store: unknown) => {
-    this.emit('message', JSON.stringify({ t: 'welcome', protocol: 1, status: 'running', seq: 0, state: { store } }))
+    this.emit('message', JSON.stringify({ t: 'welcome', protocol: 2, status: 'running', seq: 0, state: { store } }))
   }
 }
 

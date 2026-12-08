@@ -1,9 +1,10 @@
 import type { Input, JoinedState, RecordedInput, RejectionReason, SubmitResult } from '../types.js'
+import type { Patch } from './patch.js'
 
 /**
  * The version of the protocol of the link.
  */
-export const LINK_PROTOCOL_VERSION = 1
+export const LINK_PROTOCOL_VERSION = 2
 
 export type RefusalReason = 'malformed' | 'version' | 'id-in-use' | 'unsupported' | 'stopped'
 
@@ -20,7 +21,7 @@ export type HubMessage =
   | { t: 'welcome'; protocol: number; status: WelcomeStatus; seq: number; state: JoinedState }
   | { t: 'refused'; reason: RefusalReason; message: string; supported?: number[] }
   | { t: 'event'; event: 'started' | 'stopping' }
-  | { t: 'applied'; input: RecordedInput; parts: Record<string, unknown> }
+  | { t: 'applied'; input: RecordedInput; parts: Record<string, unknown>; patches: Record<string, Patch> }
   | { t: 'result'; request: number; result?: SubmitResult; error?: string }
 
 /**
@@ -79,7 +80,8 @@ const isRefused = (fields: Fields) =>
 
 const isEvent = (fields: Fields) => fields.event === 'started' || fields.event === 'stopping'
 
-const isApplied = (fields: Fields) => isRecordedInput(fields.input) && isFields(fields.parts)
+const isApplied = (fields: Fields) =>
+  isRecordedInput(fields.input) && isFields(fields.parts) && isFields(fields.patches)
 
 const isSubmitResult = (value: unknown) =>
   isFields(value) &&

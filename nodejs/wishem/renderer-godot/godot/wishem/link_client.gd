@@ -10,6 +10,7 @@ signal down
 signal refused(reason: String, message: String)
 
 const Messages = preload("res://wishem/link_messages.gd")
+const LinkPatch = preload("res://wishem/link_patch.gd")
 const RemotePort = preload("res://wishem/remote_port.gd")
 # Same reasons as REJECTIONS in hub/src/link/messages.ts.
 const REJECTIONS: Array[String] = ["not-permitted", "not-running", "unknown-type", "invalid"]
@@ -217,7 +218,8 @@ func _handle_linked(message: Dictionary) -> void:
 func _apply(message: Dictionary) -> void:
 	var input: Variant = message.get("input")
 	var parts: Variant = message.get("parts")
-	if typeof(input) != TYPE_DICTIONARY or typeof(parts) != TYPE_DICTIONARY:
+	var patches: Variant = message.get("patches")
+	if typeof(input) != TYPE_DICTIONARY or typeof(parts) != TYPE_DICTIONARY or typeof(patches) != TYPE_DICTIONARY:
 		_end_link(true)
 		return
 	var recorded: Dictionary = (input as Dictionary).duplicate()
@@ -225,13 +227,28 @@ func _apply(message: Dictionary) -> void:
 	if seq == null or seq != _seq + 1:
 		_end_link(true)
 		return
+	var state: Variant = _next_state(parts, patches)
+	if state == null:
+		_end_link(true)
+		return
 	_seq = seq
 	recorded["seq"] = seq
-	var state := _link.state.duplicate()
-	for key: Variant in parts:
-		state[key] = parts[key]
 	_link.state = state
 	_dispatch({"type": "applied", "input": recorded})
+
+
+## Gives the joined state after the message, or `null` when a patch does not apply.
+func _next_state(parts: Dictionary, patches: Dictionary) -> Variant:
+	var state := _link.state.duplicate()
+	for id: Variant in patches:
+		if not _link.state.has(id) or parts.has(id):
+			return null
+		var result := LinkPatch.apply(_link.state[id], patches[id])
+		if not result["ok"]:
+			return null
+		state[id] = result["value"]
+	state.merge(parts, true)
+	return state
 
 
 func _event(message: Dictionary) -> void:

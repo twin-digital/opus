@@ -288,7 +288,7 @@ export const welcome = (address: string) =>
       socket.send(
         JSON.stringify({
           t: 'hello',
-          protocol: 1,
+          protocol: 2,
           subsystems: [{ id, kind: 'input' }],
         }),
       )

@@ -12,7 +12,7 @@ func test_hello_has_the_keys_of_the_document() -> void:
 	var message := Messages.hello([{"id": "page", "kind": "output"}, {"id": "page-controls", "kind": "input"}])
 	assert_equal(message.keys(), ["t", "protocol", "subsystems"])
 	assert_equal(message["t"], "hello")
-	assert_equal(message["protocol"], 1)
+	assert_equal(message["protocol"], 2)
 	assert_equal(message["subsystems"].size(), 2)
 	assert_equal(message["subsystems"][1], {"id": "page-controls", "kind": "input"})
 

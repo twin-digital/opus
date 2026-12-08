@@ -4,6 +4,8 @@ import type { Hub, HubEvent, JoinedState, Port, SubmitResult } from '../types.js
 import type { Channel } from './channel.js'
 import { LINK_PROTOCOL_VERSION, parseClientMessage } from './messages.js'
 import type { ClientMessage, HubMessage, RefusalReason } from './messages.js'
+import { diffValue } from './patch.js'
+import type { Patch } from './patch.js'
 
 const assertNever = (event: never): never => {
   throw new Error(`The hub event is not handled: ${JSON.stringify(event)}`)
@@ -74,14 +76,18 @@ export const serveLink = (hub: Hub, channel: Channel, options: ServeLinkOptions 
     shutdown()
   }
 
-  const changedParts = (state: JoinedState) => {
+  const changesSince = (state: JoinedState) => {
     const parts: Record<string, unknown> = {}
-    for (const [key, part] of Object.entries(state)) {
-      if (!(key in lastSent) || lastSent[key] !== part) {
-        parts[key] = part
+    const patches: Record<string, Patch> = {}
+    for (const [id, part] of Object.entries(state)) {
+      const change = Object.hasOwn(lastSent, id) ? diffValue(lastSent[id], part) : 'whole'
+      if (change === 'whole') {
+        parts[id] = part
+      } else if (change !== undefined) {
+        patches[id] = change
       }
     }
-    return parts
+    return { parts, patches }
   }
 
   const onEvent = (event: HubEvent) => {
@@ -94,7 +100,7 @@ export const serveLink = (hub: Hub, channel: Channel, options: ServeLinkOptions 
         break
       case 'applied': {
         const state = hub.read()
-        send({ t: 'applied', input: event.input, parts: changedParts(state) })
+        send({ t: 'applied', input: event.input, ...changesSince(state) })
         lastSent = state
         break
       }

@@ -1,4 +1,4 @@
-import { existsSync, mkdirSync, readdirSync, readFileSync, unlinkSync, watch, writeFileSync } from 'node:fs'
+import { existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, unlinkSync, watch, writeFileSync } from 'node:fs'
 import type { FSWatcher } from 'node:fs'
 import { lstat, mkdir, readdir, readFile, rm } from 'node:fs/promises'
 import path from 'node:path'
@@ -701,30 +701,20 @@ export const attachModelFolderStorage = (options: ModelFolderStorageOptions): Mo
       throw error
     }
     const result = prepared.commit()
+    const newerLine = (place: string) =>
+      `wishem: ${displayName(file)} has a newer file, so the file of a ${content === null ? 'removal' : 'write'} that did not end is in ${place}`
     if (result.aside !== undefined) {
       log(`wishem: cannot put back ${displayName(file)}: no way to put it back worked. The file is ${result.aside}`)
     }
     if (result.result === 'failed') {
       if (result.moved !== undefined) {
-        keepMovedFile(
-          result.moved,
-          file,
-          role,
-          (place) =>
-            `wishem: ${displayName(file)} has a newer file, so the file of a write that did not end is in ${place}`,
-        )
+        keepMovedFile(result.moved, file, role, newerLine)
       }
       throw result.error ?? new Error('the write failed')
     }
     if (result.result === 'edit') {
       if (result.moved !== undefined) {
-        keepMovedFile(
-          result.moved,
-          file,
-          role,
-          (place) =>
-            `wishem: ${displayName(file)} has a newer file, so the file of a write that did not end is in ${place}`,
-        )
+        keepMovedFile(result.moved, file, role, newerLine)
       }
       return 'edit'
     }
@@ -734,7 +724,8 @@ export const attachModelFolderStorage = (options: ModelFolderStorageOptions): Mo
           result.moved,
           file,
           role,
-          (kept) => `wishem: wrote ${displayName(file)} (the file before it: ${kept})`,
+          (kept) =>
+            `wishem: ${content === null ? 'removed' : 'wrote'} ${displayName(file)} (the file before it: ${kept})`,
         )
         if (place !== undefined) {
           const replacedFolder = path.dirname(path.dirname(place))
@@ -937,15 +928,57 @@ export const attachModelFolderStorage = (options: ModelFolderStorageOptions): Mo
   }
 
   /**
+   * Removes one asset file with the commit step. A save of a person goes to the replaced folder.
+   * A symbolic link is removed, and its target stays.
+   * Gives `false` when a person saves the file at each try.
+   */
+  const removeAsset = async (target: string): Promise<boolean> => {
+    let expected = table?.files.get(target)
+    let hand = handFiles.has(target)
+    for (let attempt = 0; attempt < 3; attempt += 1) {
+      const absolute = path.join(folder, target)
+      if (lstatSync(absolute, { throwIfNoEntry: false })?.isSymbolicLink() === true) {
+        unlinkSync(absolute)
+        return true
+      }
+      const result = await commitChange({
+        file: target,
+        content: null,
+        expected,
+        hashed: true,
+        hand,
+        role: 'assets',
+      })
+      if (result === 'done') {
+        return true
+      }
+      const data = await readFile(path.join(folder, target)).catch((error: unknown) => {
+        if ((error as NodeJS.ErrnoException).code === 'ENOENT') {
+          return undefined
+        }
+        throw error
+      })
+      if (data === undefined) {
+        return true
+      }
+      expected = contentHash(data)
+      hand = true
+    }
+    log(`wishem: ${displayName(target)} was edited by hand at the same time, so it is not removed`)
+    return false
+  }
+
+  /**
    * Step 7 of the write job (D7).
    */
   const removeAssets = async (plan: AssetPlan, removed: string[]) => {
     for (const target of plan.removes) {
       try {
-        await rm(path.join(folder, target), { force: true })
-        table?.files.delete(target)
-        handFiles.delete(target)
-        removed.push(target)
+        if (await removeAsset(target)) {
+          table?.files.delete(target)
+          handFiles.delete(target)
+          removed.push(target)
+        }
       } catch (error) {
         log(`wishem: cannot remove ${displayName(target)}: ${describeError(error)}`)
       }
