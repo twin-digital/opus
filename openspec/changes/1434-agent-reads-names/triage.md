@@ -8,3 +8,5 @@ T2-M4 | M | diagram line lies on the border of a label | fixed | label wrapped, 
 T3-I1 | I | component-catalog spec and specimen keep the old owner text | fixed | MODIFIED delta block, specimen, screenshots, re-reviewed
 T3-M1 | M | closed select cuts the asset short ID, no ellipsis | deferred | follow-up issue for the lead to create
 T3-M2 | M | design.md differs from the result in three places | fixed | design.md corrected, re-reviewed
+T4-I1 | I | wrap and Remove checks ran before the long name | fixed | name set before the checks, re-reviewed
+T4-M1 | M | design text names third, product shows first | fixed | design.md corrected, same bytes share one file

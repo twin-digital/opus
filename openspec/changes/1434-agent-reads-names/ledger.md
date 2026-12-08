@@ -16,3 +16,5 @@ Ruling: groupPaths leaves out a path that the core rule refuses (T2-I1; design D
 Merge of main with PR #1581: fe5b9b4, 0d22d08 (wait and names test), dcc1210 (screenshots). Conflicts resolved, both behaviors kept.
 Ruling: the product-panel owner text `in asset <asset text>` binds the component-catalog scenario (MODIFIED block, screenshots 98d9d01), against design "no screenshot changes" and the step 3.3 text - cost if wrong: one revert.
 Task 3: complete (commits 0593661..98d9d01, review clean after one fix, 1 Minor deferred).
+Task 4: complete (commits ab8e2e8..2440335, review clean after one fix).
+Open for the lead: gate runner and final review; follow-ups (T3-M1; backslash name in asset-files.json refuses the map at the next start; a start removes a second asset file with equal bytes; flaky src/start.test.ts:1115; workbench-app README project count); the owner has not seen the changed component diagram.
