@@ -4,6 +4,7 @@
 export class UnresolvedReference extends Error {}
 
 const REFERENCE = /^\$(\d+)\.([^.]+(?:\.[^.]+)*)$/
+const PART = /\{\{(\$\d+(?:\.[^.{}\s]+)+)\}\}/g
 
 /**
  * The results of the calls that are done, by the number of the call (the first call is 1).
@@ -34,11 +35,16 @@ const resolveReference = (reference: string, current: number, results: Results):
   return value
 }
 
+const textOf = (value: unknown): string => (typeof value === 'string' ? value : JSON.stringify(value))
+
 const resolveString = (text: string, current: number, results: Results): unknown => {
   if (text.startsWith('$$')) {
     return text.slice(1)
   }
-  return resolveReference(text, current, results)
+  if (REFERENCE.test(text)) {
+    return resolveReference(text, current, results)
+  }
+  return text.replace(PART, (_part, reference: string) => textOf(resolveReference(reference, current, results)))
 }
 
 const resolveValue = (value: unknown, current: number, results: Results): unknown => {
@@ -52,10 +58,7 @@ const resolveValue = (value: unknown, current: number, results: Results): unknow
     return Object.fromEntries(
       Object.entries(value).map(([key, item]) => {
         const resolved = resolveString(key, current, results)
-        return [
-          typeof resolved === 'string' ? resolved : JSON.stringify(resolved),
-          resolveValue(item, current, results),
-        ]
+        return [textOf(resolved), resolveValue(item, current, results)]
       }),
     )
   }
@@ -64,8 +67,8 @@ const resolveValue = (value: unknown, current: number, results: Results): unknow
 
 /**
  * Resolves the references in the arguments of call `current`. A text `$n.path` gives the value at `path` in the
- * result of the earlier call `n`. A text that starts with `$$` gives the same text with one `$`. Throws
- * `UnresolvedReference`.
+ * result of the earlier call `n`. A part `{{$n.path}}` of a longer text gives that value as text (JSON for a value
+ * that is not a string). A text that starts with `$$` gives the same text with one `$`. Throws `UnresolvedReference`.
  */
 export const resolveArguments = (
   args: Record<string, unknown>,

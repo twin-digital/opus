@@ -264,11 +264,12 @@ The tool `guide` reads the folder at each call. With no `topic`, it gives the na
 
 ## The first topics
 
-The guide has ten topics:
+The guide has eleven topics:
 
 | Topic                   | Content                                                                   |
 | ----------------------- | ------------------------------------------------------------------------- |
 | `assets`                | The assets, the three layers, the tool `putImage`, and an example.        |
+| `generators`            | The pattern of a generator, and a complete image generator.               |
 | `model-contract`        | The model, the assets, the IDs, the field types, and the component field. |
 | `packages`              | The package tools, the approval, the install script, and the types.       |
 | `pixellab`              | The PixelLab image API, its decisions, and its facts.                     |

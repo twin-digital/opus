@@ -142,7 +142,7 @@ test('steps 3 and 4: the stage draws the SVG ring, and a rewind gives the PNG ri
     expect(await within('the rewind', port.submit(hubInputs.rewind(ring.s10 - 1)), WAIT_MS)).toMatchObject({ ok: true })
     await until(port, 'the PNG hash in the asset', () => assetHash(port) === ring.png)
     // The rewind also undoes the run, which came after call 10.
-    await expect(status(page)).toHaveText('Not running', { timeout: WAIT_MS })
+    await expect(status(page)).toHaveText('Stopped', { timeout: WAIT_MS })
     await runAndPause(page)
     await expectRing(page, ring.png)
     const assets = resolve(ring.product, 'assets')

@@ -85,15 +85,15 @@ wishem: link at ws://127.0.0.1:4747/link
 wishem: workbench at http://127.0.0.1:5173/
 ```
 
-Open `http://127.0.0.1:5173/`. Result: the page has the list of the things of the product with two items, `Counter, Color` and the short ID `e_99969ed3`. The inspector says "Select an entity to change it." The run area at the right says "Not running" and has the button Run. The stage says "Not running. Press Run to start the product."
+Open `http://127.0.0.1:5173/`. Result: the page has the list of the things of the product with two items, `Counter, Color` and the short ID `e_99969ed3`. The inspector says "Select an entity to change it." The run area at the right says "Stopped" and has the button Run. The stage says "Stopped. Press Run to start the product."
 
 Script, terminal 2: `print`. Result:
 
 ```text
 entities: Counter, Color e_99969ed3
 inspector: Select an entity to change it.
-run: Not running tick - - [run]
-stage: ; Not running. Press Run to start the product.
+run: Stopped tick - - [run]
+stage: ; Stopped. Press Run to start the product.
 ```
 
 The picture `nodejs/wishem/docs/milestones/a4-workbench/workbench.png` shows the page with a paused product and a selected entity.
@@ -157,7 +157,7 @@ Each control sends an input to the workbench. The status, the tick, and the time
 2. `step step`. Result: the tick is 14, the time is 0.70 s, and the stage says `Color #15803d; Count 21`.
 3. `back`. Result: `run: Paused tick 13 0.65 s [stop resume step back]` and `stage: Color #b91c1c; Count 20`.
 4. `resume wait:600 pause`. Result: the status goes to Running and back to Paused. The tick is higher than 13 (the writer got 25), and the count is the first count plus the tick (32).
-5. `stop`. Result: `run: Stopped tick - - [run]` and `stage: ; Not running. Press Run to start the product.` Terminal 1 prints `wishem: construct play stopped`.
+5. `stop`. Result: `run: Stopped tick - - [run]` and `stage: ; Stopped. Press Run to start the product.` Terminal 1 prints `wishem: construct play stopped`.
 6. `run`. Result: `run: Starting tick - - [stop]` and the stage says "Connecting to the product." Then the product construct runs from tick 0, with the count of the file. Terminal 1 prints a new process ID and a new link port.
 7. After step 5, the list of the enabled controls has only `run`.
 

@@ -1,14 +1,17 @@
-// Starts the workbench, opens one wish session, and sends the tool calls and the inputs of a file.
-// Usage: node call-tools.ts --calls <file> [the options of start.ts]
+// Starts the workbench, opens one wish session, and sends the tool calls and the inputs of a file, or the tool calls of
+// a guide topic.
+// Usage: node call-tools.ts (--calls <file> | --topic <name> --service <url>) [the options of start.ts]
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { parseArgs } from 'node:util'
 import { Client, StreamableHTTPClientTransport } from '@modelcontextprotocol/client'
-import { newWishId } from '@thrashplay/wishem-agent'
+import { newWishId, readGuideTopic } from '@thrashplay/wishem-agent'
 import { CONSTRUCTS_ID, type ConstructList, type PassResult } from '@thrashplay/wishem-construct-manager'
 import type { Hub, Input, Port, SubmitResult } from '@thrashplay/wishem-hub'
 import { resolveArguments, UnresolvedReference, type Results } from '../src/test/call-references.ts'
 import { OPTION_SPEC, optionsFromValues, runWorkbench, type Workbench } from './start.ts'
+import { toolCallOf } from './tool-call.ts'
+import { topicCalls, TopicCallsError } from './topic-calls.ts'
 
 export interface ToolCall {
   tool: string
@@ -136,7 +139,7 @@ export const inputSender = (hub: Pick<Hub, 'attach'>): InputSender => {
 }
 
 /**
- * The calls file is not correct. The message names the file.
+ * The source of the calls is not correct. The message names the file, the topic, or the option.
  */
 export class CallsFileError extends Error {}
 
@@ -156,25 +159,22 @@ export const parseCalls = (text: string, file: string): CallItem[] => {
   return data.map((item: unknown, index) => {
     const wrong = (what: string) =>
       new CallsFileError(`the calls file ${file} is not correct: item ${String(index + 1)} ${what}`)
-    const entry = item as { tool?: unknown; arguments?: unknown; input?: unknown } | null
-    if (typeof entry !== 'object' || entry === null || Array.isArray(entry)) {
-      throw wrong('has no "tool" and no "input"')
-    }
-    if (typeof entry.tool !== 'string') {
-      if (entry.input === undefined) {
-        throw wrong('has no "tool" and no "input"')
-      }
-      const input: Partial<Input> | null = entry.input
-      if (typeof input?.type !== 'string') {
-        throw wrong('has no object "input" with a string "type"')
-      }
-      return { input: input as Input }
-    }
-    const args = entry.arguments ?? {}
-    if (typeof args !== 'object' || Array.isArray(args)) {
+    const call = toolCallOf(item)
+    if (call === 'arguments') {
       throw wrong('has no object "arguments"')
     }
-    return { tool: entry.tool, arguments: args as Record<string, unknown> }
+    if (call !== 'tool') {
+      return call
+    }
+    const entry = item as { input?: unknown } | null
+    if (typeof entry !== 'object' || entry === null || Array.isArray(entry) || entry.input === undefined) {
+      throw wrong('has no "tool" and no "input"')
+    }
+    const input: Partial<Input> | null = entry.input
+    if (typeof input?.type !== 'string') {
+      throw wrong('has no object "input" with a string "type"')
+    }
+    return { input: input as Input }
   })
 }
 
@@ -269,23 +269,50 @@ export const callThroughClient = async (
   return 0
 }
 
+const callsOfFile = (value: string | undefined): CallItem[] => {
+  if (value === undefined || value === '') {
+    throw new CallsFileError('--calls needs a file')
+  }
+  const file = resolve(process.env.INIT_CWD ?? process.cwd(), value)
+  let text: string
+  try {
+    text = readFileSync(file, 'utf8')
+  } catch {
+    throw new CallsFileError(`the calls file ${file} cannot be read`)
+  }
+  return parseCalls(text, file)
+}
+
+const callsOfTopic = async (topic: string, service: string | undefined): Promise<ToolCall[]> => {
+  if (service === undefined || service === '') {
+    throw new CallsFileError('--topic needs --service')
+  }
+  const text = await readGuideTopic(topic)
+  try {
+    return topicCalls(text, service)
+  } catch (error) {
+    if (!(error instanceof TopicCallsError)) {
+      throw error
+    }
+    throw new CallsFileError(`the topic ${topic} ${error.message}`)
+  }
+}
+
 const main = async () => {
   let calls: CallItem[]
   let options
   try {
-    const { values } = parseArgs({ options: { ...OPTION_SPEC, calls: { type: 'string' } } })
+    const { values } = parseArgs({
+      options: { ...OPTION_SPEC, calls: { type: 'string' }, topic: { type: 'string' }, service: { type: 'string' } },
+    })
     options = optionsFromValues(values)
-    if (values.calls === undefined || values.calls === '') {
-      throw new CallsFileError('--calls needs a file')
+    if (values.topic !== undefined && values.calls !== undefined) {
+      throw new CallsFileError('--topic and --calls cannot be used together')
     }
-    const file = resolve(process.env.INIT_CWD ?? process.cwd(), values.calls)
-    let text: string
-    try {
-      text = readFileSync(file, 'utf8')
-    } catch {
-      throw new CallsFileError(`the calls file ${file} cannot be read`)
+    if (values.topic === undefined && values.service !== undefined) {
+      throw new CallsFileError('--service needs --topic')
     }
-    calls = parseCalls(text, file)
+    calls = values.topic === undefined ? callsOfFile(values.calls) : await callsOfTopic(values.topic, values.service)
   } catch (error) {
     console.log(`wishem: ${error instanceof Error ? error.message : String(error)}`)
     process.exit(1)
