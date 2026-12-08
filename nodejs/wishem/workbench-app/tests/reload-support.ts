@@ -14,6 +14,8 @@ export const COUNT_PATH = join(root, '.e2e-run-scripts', 'Count.ts')
 export const COLOR_PATH = join(root, '.e2e-run-scripts', 'Color.ts')
 export const ORIGINAL_COUNT = join(sample, 'scripts', 'Count.ts')
 export const ORIGINAL_COLOR = join(sample, 'scripts', 'Color.ts')
+export const COLOR_SIDECAR_PATH = join(root, '.e2e-run-scripts', 'Color.script.json')
+export const ORIGINAL_COLOR_SIDECAR = join(sample, 'scripts', 'Color.script.json')
 const statePath = join(root, '.e2e-run-product', 'state.json')
 const originalState = join(sample, 'model', 'state.json')
 const LINK = e2eLink('run')
@@ -50,6 +52,7 @@ export const reset = async () => {
     }
     await copyOnce(ORIGINAL_COUNT, COUNT_PATH)
     await copyOnce(ORIGINAL_COLOR, COLOR_PATH)
+    await copyOnce(ORIGINAL_COLOR_SIDECAR, COLOR_SIDECAR_PATH)
     const state = await readFile(originalState, 'utf8')
     await writeFile(statePath, state)
     // The known event: the part `product` of the link holds the restored entities.
