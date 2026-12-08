@@ -507,6 +507,19 @@ describe('stubViewTools', () => {
     expect(calls).toStrictEqual([{ kind: 'send', name: 'move', values: { x: 1, y: 0 } }])
   })
 
+  it('records the values of the time of the call', async () => {
+    const { tools, calls } = stubViewTools()
+    const values = { x: 1 }
+    await tools.send('move', values)
+    values.x = -1
+    await tools.send('move', values)
+
+    expect(calls).toStrictEqual([
+      { kind: 'send', name: 'move', values: { x: 1 } },
+      { kind: 'send', name: 'move', values: { x: -1 } },
+    ])
+  })
+
   it('records no key values for a send with no values', async () => {
     const { tools, calls } = stubViewTools()
     await tools.send('reset-title')

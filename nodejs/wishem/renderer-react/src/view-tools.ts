@@ -225,7 +225,8 @@ export const stubViewTools = <Values extends object = Readonly<Record<string, Fi
   return {
     tools: {
       setField: (name, value) => record({ kind: 'setField', name, value: value as FieldValue }),
-      send: (name, values) => record(values === undefined ? { kind: 'send', name } : { kind: 'send', name, values }),
+      send: (name, values) =>
+        record(values === undefined ? { kind: 'send', name } : { kind: 'send', name, values: { ...values } }),
       submit: (input) => record({ kind: 'submit', input }),
       assetComponent: (asset, componentType) => images?.assetComponent?.(asset, componentType),
       bytesUrl: (hash) => images?.bytesUrl?.(hash),

@@ -118,7 +118,7 @@ render(<AppBarView title='Wishem' wishem={tools} />)
 expect(calls).toEqual([{ kind: 'setField', name: 'title', value: 'Wishem studio' }])
 ```
 
-A call of `wishem.send('reset-title')` records `{ kind: 'send', name: 'reset-title' }`. A call of `wishem.send('move', { x: 1, y: 0 })` records `{ kind: 'send', name: 'move', values: { x: 1, y: 0 } }`. The stub does not check the values. A call of `wishem.stopTask()` records `{ kind: 'stopTask' }`.
+A call of `wishem.send('reset-title')` records `{ kind: 'send', name: 'reset-title' }`. A call of `wishem.send('move', { x: 1, y: 0 })` records `{ kind: 'send', name: 'move', values: { x: 1, y: 0 } }`. The stub records a copy of the values, and does not check them. A call of `wishem.stopTask()` records `{ kind: 'stopTask' }`.
 
 The argument of `stubViewTools` is an outcome, or a function that gives an outcome or a promise for a call. With no argument, the outcome is `{ ok: true, seq: <number of the call> }`.
 
