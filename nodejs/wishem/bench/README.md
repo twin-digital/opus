@@ -68,7 +68,11 @@ The case (`runFrameCase`, `src/frame-case.ts`) runs the construct and the page s
 | `production`  | A build of Vite, served with `preview`       |
 | `development` | The development server of Vite, as the stage |
 
-The page checks that each commit draws its tick: the commit changes `data-x` of the first mover to the `x` of that tick. A tick with no commit of its own, or with a commit that fails the check, is not valid and has no sample.
+The page checks that each commit draws its tick: the commit changes `data-x` of the first mover to the `x` of that tick. A tick with no commit of its own, or with a commit that fails the check, is not valid and has no sample. A tick of the construct that does not reach the page, between the first and the last measured tick, is also not valid.
+
+The line of a frame case gives two causes: `lost` (the ticks that did not reach the page) and `drawn before the probe` (the changes of `data-x` in a commit that the probe did not see, in the whole run).
+
+The start of a case (the construct, the page server, the browser, and the page) has a limit of 60 seconds. Each later wait and each close has its own limit. A close that fails does not stop the other closes.
 
 Without `WISHEM_BROWSER_WS_ENDPOINT`, the script `bench` starts the browser server (`scripts/browser-server.ts`) and runs the frame cases under it.
 

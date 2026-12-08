@@ -56,12 +56,39 @@ describe('the samples of a frame case', () => {
     6: { at: 606, valid: true },
   }
 
+  // The sequence number of each tick that the construct applied.
+  const applied = [1, 2, 3, 4, 5, 6]
+
   it('gives the time of each valid tick after the discarded ticks, and counts each other tick as not valid', () => {
     // Tick 4 failed the check, and tick 5 has no commit of its own. Tick 6 is after the measured ticks.
-    expect(frameSamples({ arrivals, commits }, 1, 4)).toEqual({ seqs: [2, 3, 4, 5], samples: [3, 4], notValid: 2 })
+    expect(frameSamples({ arrivals, commits }, 1, 4, applied)).toEqual({
+      seqs: [2, 3, 4, 5],
+      samples: [3, 4],
+      notValid: 2,
+      lost: 0,
+    })
+  })
+
+  it('counts as not valid each tick of the construct that is missing between the first and the last measured tick', () => {
+    // The page got no message for the ticks 3, 4, and 6. The input 5 is not a tick.
+    const gaps = [1, 2, 7, 8].map((seq) => ({ seq, at: seq * 100, x: seq }))
+    const valid = Object.fromEntries(gaps.map(({ seq, at }) => [seq, { at: at + 1, valid: true }]))
+
+    expect(frameSamples({ arrivals: gaps, commits: valid }, 1, 2, [1, 2, 3, 4, 6, 7, 8])).toEqual({
+      seqs: [2, 7],
+      samples: [1, 1],
+      notValid: 3,
+      lost: 3,
+    })
+  })
+
+  it('does not count a missing tick before the first or after the last measured tick', () => {
+    const gaps = [1, 3, 4, 6].map((seq) => ({ seq, at: seq * 100, x: seq }))
+
+    expect(frameSamples({ arrivals: gaps, commits }, 1, 2, applied).lost).toBe(0)
   })
 
   it('throws when the page holds too few ticks', () => {
-    expect(() => frameSamples({ arrivals, commits }, 1, 6)).toThrow('The page holds 6 ticks, not 7.')
+    expect(() => frameSamples({ arrivals, commits }, 1, 6, applied)).toThrow('The page holds 6 ticks, not 7.')
   })
 })

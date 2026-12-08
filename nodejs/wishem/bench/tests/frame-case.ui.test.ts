@@ -12,9 +12,11 @@ for (const mode of ['production', 'development'] as const) {
   await test(`the frame case of 50 ms with the ${mode} page`, { timeout: TEST_MS }, async () => {
     assert.ok(endpoint, 'WISHEM_BROWSER_WS_ENDPOINT is set. Run the test with "test:ui".')
 
-    const { result, drawn, dev } = await runFrameCase({ mode, stepMs: 50, ticks: 30, discard: 5, endpoint })
+    const options = { mode, stepMs: 50, ticks: 30, discard: 5, endpoint }
+    const { result, drawn, dev, lost, drawnBeforeProbe } = await runFrameCase(options)
 
     assert.equal(result.notValid, 0)
+    assert.deepEqual({ lost, drawnBeforeProbe }, { lost: 0, drawnBeforeProbe: 0 })
     assert.equal(result.samples.main.length, 30)
     assert.deepEqual(result.samples.second, [])
     assert.equal(

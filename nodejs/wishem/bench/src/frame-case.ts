@@ -11,6 +11,7 @@ import type { UpdatePart } from '@thrashplay/wishem-update'
 import react from '@vitejs/plugin-react'
 import { build, createServer, defaultClientConditions, preview, type InlineConfig } from 'vite'
 import { startBenchConstruct } from './construct.ts'
+import { within, withCleanup, type Defer } from './limits.ts'
 import { frameSamples } from './page/check-commit.ts'
 import { countsOf, environment, runStamp, type ResultFile } from './results.ts'
 
@@ -49,25 +50,36 @@ export interface FrameCase {
    * True for the development page.
    */
   readonly dev: boolean
+  /**
+   * The ticks of `notValid` that did not reach the page.
+   */
+  readonly lost: number
+  /**
+   * `PageData.drawnBeforeProbe` of the whole run.
+   */
+  readonly drawnBeforeProbe: number
 }
 
 const PACKAGE_DIR = fileURLToPath(new URL('..', import.meta.url))
 const ADDRESS = '127.0.0.1'
 /**
- * The limit of the start of the page. A start takes about 10 s at most.
+ * The limit of the whole start: the construct, the page server, the browser, and the page. It takes 10 s at most.
  */
 const START_MS = 60_000
+/**
+ * The limit of one call after the start, and of one cleanup step. Each takes less than 1 s.
+ */
+const CALL_MS = 10_000
+/**
+ * Lets a Playwright call report its own timeout first.
+ */
+const GRACE_MS = 1000
 const POLL_MS = 250
-
-interface PageServer {
-  readonly url: string
-  close(): Promise<void>
-}
 
 const addressOf = (server: { address(): unknown } | null): string =>
   `http://${ADDRESS}:${String((server?.address() as AddressInfo).port)}/`
 
-const servePage = async (mode: FrameMode, outDir: string): Promise<PageServer> => {
+const servePage = async (mode: FrameMode, outDir: string, defer: Defer): Promise<string> => {
   const config: InlineConfig = {
     root: PACKAGE_DIR,
     configFile: false,
@@ -77,10 +89,14 @@ const servePage = async (mode: FrameMode, outDir: string): Promise<PageServer> =
     resolve: { conditions: ['source', ...defaultClientConditions] },
   }
   const listen = { host: ADDRESS, port: 0, strictPort: true }
+  const closeLater = (server: { close(): Promise<void> }) => {
+    defer('the close of the page server', () => server.close())
+  }
   if (mode === 'production') {
     await build({ ...config, build: { outDir, emptyOutDir: true } })
     const server = await preview({ ...config, build: { outDir }, preview: listen })
-    return { url: addressOf(server.httpServer), close: () => server.close() }
+    closeLater(server)
+    return addressOf(server.httpServer)
   }
   const server = await createServer({
     ...config,
@@ -88,13 +104,9 @@ const servePage = async (mode: FrameMode, outDir: string): Promise<PageServer> =
     // With no WebSocket, the page cannot reload for a dependency that the server finds late.
     optimizeDeps: { include: ['react', 'react-dom/client', 'react/jsx-dev-runtime'] },
   })
-  try {
-    await server.listen()
-  } catch (error) {
-    await server.close()
-    throw error
-  }
-  return { url: addressOf(server.httpServer), close: () => server.close() }
+  closeLater(server)
+  await server.listen()
+  return addressOf(server.httpServer)
 }
 
 /**
@@ -105,11 +117,16 @@ const measurePage = async (
   pageUrl: string,
   construct: ProductConstruct,
   { stepMs, ticks, discard }: Required<Pick<FrameCaseOptions, 'stepMs' | 'ticks' | 'discard'>>,
-  deadline: number,
+  remaining: () => number,
+  defer: Defer,
 ) => {
-  const remaining = () => Math.max(1, deadline - Date.now())
-  const context = await browser.newContext({ viewport: { width: 640, height: 320 } })
-  const page = await context.newPage()
+  const context = await within(
+    'the new browser context',
+    remaining(),
+    browser.newContext({ viewport: { width: 640, height: 320 } }),
+  )
+  defer('the close of the browser context', () => context.close())
+  const page = await within('the new page', remaining(), context.newPage())
   const faults: string[] = []
   page.on('pageerror', (error) => faults.push(error.message))
   page.on('console', (message) => {
@@ -130,38 +147,54 @@ const measurePage = async (
     }
   })
   const setRunning = async (running: boolean) => {
-    const result = await input.submit(timeInputs.setRunning(running))
+    const result = await within('the input of the clock', CALL_MS, input.submit(timeInputs.setRunning(running)))
     if (!result.ok) {
       throw new Error(`The hub refused the clock: ${result.reason}.`)
     }
   }
   try {
-    await page.goto(`${pageUrl}?link=${encodeURIComponent(construct.linkUrl)}`, { timeout: remaining() })
-    await page.waitForFunction(
-      () => document.querySelector('[data-tile]') !== null && document.querySelector('[data-mover]') !== null,
-      undefined,
-      { timeout: remaining(), polling: POLL_MS },
+    const url = `${pageUrl}?link=${encodeURIComponent(construct.linkUrl)}`
+    await within('the load of the page', remaining() + GRACE_MS, page.goto(url, { timeout: remaining() }))
+    await within(
+      'the first drawing of the page',
+      remaining() + GRACE_MS,
+      page.waitForFunction(
+        () => document.querySelector('[data-tile]') !== null && document.querySelector('[data-mover]') !== null,
+        undefined,
+        { timeout: remaining(), polling: POLL_MS },
+      ),
     )
-    const drawn = await page.evaluate(() => ({
-      tiles: document.querySelectorAll('[data-tile]').length,
-      movers: document.querySelectorAll('[data-mover]').length,
-    }))
+    const drawn = await within(
+      'the count of the elements',
+      remaining(),
+      page.evaluate(() => ({
+        tiles: document.querySelectorAll('[data-tile]').length,
+        movers: document.querySelectorAll('[data-mover]').length,
+      })),
+    )
     await setRunning(true)
+    const samplesMs = 3 * (discard + ticks) * stepMs + 30_000
     // A poll at an interval: a poll at each frame adds work to the page.
-    await page.waitForFunction((count) => (window.__wishemBench?.arrivals.length ?? 0) >= count, discard + ticks, {
-      timeout: 3 * (discard + ticks) * stepMs + 30_000,
-      polling: POLL_MS,
-    })
+    await within(
+      'the wait for the samples',
+      samplesMs + GRACE_MS,
+      page.waitForFunction((count) => (window.__wishemBench?.arrivals.length ?? 0) >= count, discard + ticks, {
+        timeout: samplesMs,
+        polling: POLL_MS,
+      }),
+    )
     await setRunning(false)
-    const data = await page.evaluate(() => window.__wishemBench)
+    const data = await within(
+      'the read of the measurements',
+      CALL_MS,
+      page.evaluate(() => window.__wishemBench),
+    )
     if (data === undefined) {
       throw new Error('The page holds no measurement.')
     }
     return { data, drawn, written }
   } catch (error) {
     throw new Error([(error as Error).message, ...faults].join('\n'), { cause: error })
-  } finally {
-    await context.close()
   }
 }
 
@@ -169,29 +202,56 @@ const measurePage = async (
  * Measures the time from the message of a tick to the end of the React commit that draws it. Opens no window, and
  * closes the browser connection, the page server, and the construct.
  */
-export const runFrameCase = async ({
+export const runFrameCase = ({
   stepMs,
   mode,
   endpoint,
   ticks = 1000,
   discard = 100,
-}: FrameCaseOptions): Promise<FrameCase> => {
-  const loadAverage = loadavg()
-  const nodeEnv = process.env.NODE_ENV
-  // Vite keeps a value that is set. A build sets it, and the next development page would get the production React.
-  process.env.NODE_ENV = mode
-  const outDir = await mkdtemp(path.join(tmpdir(), 'wishem-bench-page-'))
-  let construct: ProductConstruct | undefined
-  let server: PageServer | undefined
-  let browser: Browser | undefined
-  try {
-    construct = await startBenchConstruct({ stepMs, running: false })
+}: FrameCaseOptions): Promise<FrameCase> =>
+  withCleanup(CALL_MS, async (defer) => {
+    const loadAverage = loadavg()
     const deadline = Date.now() + START_MS
-    server = await servePage(mode, outDir)
-    browser = await chromium.connect(endpoint, { exposeNetwork: '<loopback>', timeout: START_MS })
+    const remaining = () => Math.max(1, deadline - Date.now())
+    const nodeEnv = process.env.NODE_ENV
+    // Vite keeps a value that is set. A build sets it, and the next development page would get the production React.
+    process.env.NODE_ENV = mode
+    defer('the restore of NODE_ENV', () => {
+      if (nodeEnv === undefined) {
+        delete process.env.NODE_ENV
+      } else {
+        process.env.NODE_ENV = nodeEnv
+      }
+    })
+    // Each resource defers its close when it exists, also when it comes after the limit of its wait.
+    const outDir = await within(
+      'the temporary folder',
+      remaining(),
+      mkdtemp(path.join(tmpdir(), 'wishem-bench-page-')).then((folder) => {
+        defer('the removal of the temporary folder', () => rm(folder, { recursive: true, force: true }))
+        return folder
+      }),
+    )
+    const construct = await within(
+      'the start of the construct',
+      remaining(),
+      startBenchConstruct({ stepMs, running: false }).then((started) => {
+        defer('the close of the construct', () => started.close())
+        return started
+      }),
+    )
+    const pageUrl = await within('the start of the page server', remaining(), servePage(mode, outDir, defer))
+    const browser = await within(
+      'the connection to the browser',
+      remaining() + GRACE_MS,
+      chromium.connect(endpoint, { exposeNetwork: '<loopback>', timeout: remaining() }).then((connected) => {
+        defer('the close of the browser connection', () => connected.close())
+        return connected
+      }),
+    )
     const options = { stepMs, ticks, discard }
-    const { data, drawn, written } = await measurePage(browser, server.url, construct, options, deadline)
-    const { seqs, samples, notValid } = frameSamples(data, discard, ticks)
+    const { data, drawn, written } = await measurePage(browser, pageUrl, construct, options, remaining, defer)
+    const { seqs, samples, notValid, lost } = frameSamples(data, discard, ticks, written.keys())
     const moved = new Set(seqs.flatMap((seq) => written.get(seq) ?? []))
     return {
       result: {
@@ -207,16 +267,7 @@ export const runFrameCase = async ({
       },
       drawn,
       dev: data.dev,
+      lost,
+      drawnBeforeProbe: data.drawnBeforeProbe,
     }
-  } finally {
-    await browser?.close()
-    await server?.close()
-    await construct?.close()
-    await rm(outDir, { recursive: true, force: true })
-    if (nodeEnv === undefined) {
-      delete process.env.NODE_ENV
-    } else {
-      process.env.NODE_ENV = nodeEnv
-    }
-  }
-}
+  })

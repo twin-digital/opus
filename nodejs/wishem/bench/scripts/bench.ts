@@ -104,8 +104,10 @@ const runFrameCases = async ({ steps, modes, out, ticks, discard }: Options, end
   const { runFrameCase } = await import('../src/frame-case.ts')
   for (const stepMs of steps) {
     for (const mode of modes) {
-      const { result } = await runFrameCase({ stepMs, mode, endpoint, ticks, discard })
-      console.log(`${line('frame', stepMs, mode, result.samples.main)}, not valid: ${String(result.notValid)}`)
+      const { result, lost, drawnBeforeProbe } = await runFrameCase({ stepMs, mode, endpoint, ticks, discard })
+      const causes = `lost: ${String(lost)}, drawn before the probe: ${String(drawnBeforeProbe)}`
+      const numbersLine = line('frame', stepMs, mode, result.samples.main)
+      console.log(`${numbersLine}, not valid: ${String(result.notValid)} (${causes})`)
       await write(out, result)
     }
   }

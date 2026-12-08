@@ -50,11 +50,15 @@ export const checkCommit = ({ pending, domX, tickX }: CommitCheck): boolean =>
 /**
  * Gives the frame time of each valid tick of the `ticks` ticks after the first `discard` ticks. A tick with no
  * commit, or with a commit that is not valid, has no sample.
+ *
+ * `applied` holds the sequence number of each tick of the construct. A tick that is between the first and the last
+ * measured tick, and that did not reach the page, is `lost` and is not valid.
  */
 export const frameSamples = (
   { arrivals, commits }: Pick<PageData, 'arrivals' | 'commits'>,
   discard: number,
   ticks: number,
+  applied: Iterable<number>,
 ) => {
   if (arrivals.length < discard + ticks) {
     throw new Error(`The page holds ${String(arrivals.length)} ticks, not ${String(discard + ticks)}.`)
@@ -64,5 +68,10 @@ export const frameSamples = (
     const commit = commits[seq] as Commit | undefined
     return commit?.valid === true ? [commit.at - at] : []
   })
-  return { seqs: measured.map(({ seq }) => seq), samples, notValid: measured.length - samples.length }
+  const seqs = measured.map(({ seq }) => seq)
+  const arrived = new Set(seqs)
+  const first = seqs[0]
+  const last = seqs[seqs.length - 1]
+  const lost = [...applied].filter((seq) => seq > first && seq < last && !arrived.has(seq)).length
+  return { seqs, samples, notValid: measured.length - samples.length + lost, lost }
 }

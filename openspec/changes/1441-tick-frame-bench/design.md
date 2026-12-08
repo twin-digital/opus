@@ -54,7 +54,7 @@ This is a decision of the planner that the owner can change: the issue does not 
 
 ### D5: The views
 
-- `src/views/Room.tsx` with `Room.view.json`: it draws nothing when `shown` is not `true`. For the shown room it draws one `div` for each tile (`data-tile`), in a CSS grid of 40 columns with cells of 16 × 16 logical pixels, with a class for each of the 4 tile characters.
+- `src/views/Room.tsx` with `Room.view.json`: it draws nothing when `shown` is not `true`. For the shown room it draws one `div` for each tile (`data-tile`), in a CSS grid of 40 columns with cells of 16 × 16 logical pixels, with a class for each of the 2 tile characters of the model (`#` and `.`).
 - `src/views/Mover.tsx` with `Mover.view.json`: one `div` of 16 × 16 logical pixels with `data-mover`, `data-x`, and the position as a CSS `transform`.
 - The things have no view. The issue asks for a view of the room and a view of each thing that moves.
 - The table of views comes from the function of `@thrashplay/wishem-renderer-react` that `three-renderers/src/main.tsx` uses.
