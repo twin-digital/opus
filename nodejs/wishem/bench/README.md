@@ -34,15 +34,16 @@ pnpm exec turbo run build --filter @thrashplay/wishem-bench
 pnpm --filter @thrashplay/wishem-bench bench --kind tick --step 16
 ```
 
-The script `bench` measures the tick time, opens no window, and writes one result file for each case. With no option, it runs the cases of the steps 50, 33, and 16 ms.
+The script `bench` measures the tick time and the frame time, opens no window, and writes one result file for each case. With no option, it runs 9 cases: the tick time at the steps 50, 33, and 16 ms, and then the frame time at each step in the two modes. The frame cases need Docker.
 
-| Option      | Value                                        | Default    |
-| ----------- | -------------------------------------------- | ---------- |
-| `--kind`    | `tick`                                       | `tick`     |
-| `--step`    | `50`, `33`, or `16`                          | each step  |
-| `--out`     | The folder of the result files               | `.results` |
-| `--ticks`   | The number of measured ticks                 | 1,000      |
-| `--discard` | The number of ticks before the measured ones | 100        |
+| Option      | Value                                                       | Default    |
+| ----------- | ----------------------------------------------------------- | ---------- |
+| `--kind`    | `tick` or `frame`                                           | each kind  |
+| `--step`    | `50`, `33`, or `16`                                         | each step  |
+| `--mode`    | `production` or `development`. It selects frame cases only. | each mode  |
+| `--out`     | The folder of the result files                              | `.results` |
+| `--ticks`   | The number of measured ticks                                | 1,000      |
+| `--discard` | The number of ticks before the measured ones                | 100        |
 
 A relative `--out` starts at the folder of the package. An option or a value that is not known gives exit code 2.
 
@@ -52,14 +53,39 @@ The tick time is the time from the send of one `time/advance` to its result. The
 
 For each construct, the script prints the median, the 95th percentile, and the maximum (`stats`). The 95th percentile is the sample at the position `ceil(0.95 × n)` of the sorted samples.
 
+### The frame case
+
+```sh
+pnpm --filter @thrashplay/wishem-bench bench --kind frame --step 50 --mode production
+```
+
+The frame time is the time from the dispatch of the `message` event of a tick to the end of the React commit that draws that tick. It does not hold the style, the layout, and the paint of the browser after the commit.
+
+The case (`runFrameCase`, `src/frame-case.ts`) runs the construct and the page server in the process of the bench, and draws the page in the pinned browser of `@thrashplay/wishem-browser-server`. The browser runs on the Docker host, which can be a different computer, and has no GPU. The page (`index.html`, `src/page/`) draws the 800 tiles of the shown room and the 9 movers with the views in `src/views/`. The clock of the construct starts after the page draws them.
+
+| Mode          | The page                                     |
+| ------------- | -------------------------------------------- |
+| `production`  | A build of Vite, served with `preview`       |
+| `development` | The development server of Vite, as the stage |
+
+The page checks that each commit draws its tick: the commit changes `data-x` of the first mover to the `x` of that tick. A tick with no commit of its own, or with a commit that fails the check, is not valid and has no sample.
+
+Without `WISHEM_BROWSER_WS_ENDPOINT`, the script `bench` starts the browser server (`scripts/browser-server.ts`) and runs the frame cases under it.
+
+```sh
+pnpm --filter @thrashplay/wishem-bench test:ui
+```
+
+The script `test:ui` runs a short frame case in each mode. Build the package first.
+
 ### The result file
 
 The name is `<kind>-<mode>-<step>.json`, for example `tick-node-50.json`. The type is `ResultFile` (`src/results.ts`). The file holds:
 
 - `counts`: the entities, the tiles, and the moved components
-- `samples`: the milliseconds of each measured tick. For a tick case, `main` is the construct with one link client, and `second` is the construct with no client.
-- `notValid`: 0 for a tick case
-- `environment`: the processor, the number of cores that the bench can use, and the version of Node.js
+- `samples`: the milliseconds of each measured tick. For a tick case, `main` is the construct with one link client, and `second` is the construct with no client. For a frame case, `main` holds each valid tick, and `second` is empty.
+- `notValid`: the number of measured ticks that are not valid. It is 0 for a tick case.
+- `environment`: the processor, the number of cores that the bench can use, and the version of Node.js, each of the computer that runs the bench. A frame case also gives the version of the browser.
 - `loadAverage`: `os.loadavg()` at the start of the case
 - `commit` and `date`
 

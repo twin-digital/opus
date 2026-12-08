@@ -1,13 +1,17 @@
-// Runs the selected cases of the bench and writes one result file for each. Exit code 2 for a wrong option.
+// Runs the selected cases of the bench, with the frame cases under `browser-server.ts`. A wrong option: exit code 2.
+import { spawn } from 'node:child_process'
 import { mkdir, writeFile } from 'node:fs/promises'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { parseArgs } from 'node:util'
-import { resultFileName } from '../src/results.ts'
+import type { FrameMode } from '../src/frame-case.ts'
+import { resultFileName, type ResultFile } from '../src/results.ts'
 import { stats } from '../src/stats.ts'
 import { runTickCase } from '../src/tick-case.ts'
 
 const STEPS = [50, 33, 16]
+const KINDS = ['tick', 'frame']
+const MODES: readonly FrameMode[] = ['production', 'development']
 const RESULTS_FOLDER = fileURLToPath(new URL('../.results', import.meta.url))
 const REPOSITORY = fileURLToPath(new URL('../../../..', import.meta.url))
 
@@ -26,31 +30,50 @@ const readOptions = () => {
     options: {
       kind: { type: 'string' },
       step: { type: 'string' },
+      mode: { type: 'string' },
       out: { type: 'string' },
       ticks: { type: 'string' },
       discard: { type: 'string' },
     },
   })
-  if (values.kind !== undefined && values.kind !== 'tick') {
-    throw new Error(`the kind ${values.kind} is not tick`)
+  if (values.kind !== undefined && !KINDS.includes(values.kind)) {
+    throw new Error(`the kind ${values.kind} is not tick or frame`)
   }
   const steps = values.step === undefined ? STEPS : STEPS.filter((step) => String(step) === values.step)
   if (steps.length === 0) {
     throw new Error(`the step ${String(values.step)} is not 50, 33, or 16`)
   }
+  const modes = values.mode === undefined ? MODES : MODES.filter((mode) => mode === values.mode)
+  if (modes.length === 0) {
+    throw new Error(`the mode ${String(values.mode)} is not production or development`)
+  }
+  if (values.kind === 'tick' && values.mode !== undefined) {
+    throw new Error('a tick case has no mode')
+  }
   return {
+    // A mode selects frame cases only.
+    tick: values.kind !== 'frame' && values.mode === undefined,
+    frame: values.kind !== 'tick',
     steps,
+    modes,
     out: path.resolve(values.out ?? RESULTS_FOLDER),
     ticks: wholeNumber(values.ticks, 1, 'ticks'),
     discard: wholeNumber(values.discard, 0, 'discarded ticks'),
   }
 }
 
-const line = (stepMs: number, label: string, samples: readonly number[]): string => {
+type Options = ReturnType<typeof readOptions>
+
+const numbers = (samples: readonly number[]): string => {
+  if (samples.length === 0) {
+    return 'no sample'
+  }
   const { median, p95, max } = stats(samples)
-  const numbers = `median ${median.toFixed(2)} ms, p95 ${p95.toFixed(2)} ms, max ${max.toFixed(2)} ms`
-  return `bench: tick, ${String(stepMs)} ms, ${label}: ${numbers} (${String(samples.length)} ticks)`
+  return `median ${median.toFixed(2)} ms, p95 ${p95.toFixed(2)} ms, max ${max.toFixed(2)} ms`
 }
+
+const line = (kind: string, stepMs: number, label: string, samples: readonly number[]): string =>
+  `bench: ${kind}, ${String(stepMs)} ms, ${label}: ${numbers(samples)} (${String(samples.length)} ticks)`
 
 /**
  * The path from the root of the repository, or the full path of a file outside it.
@@ -60,7 +83,64 @@ const shown = (file: string): string => {
   return relative.startsWith('..') ? file : relative
 }
 
-let options: ReturnType<typeof readOptions>
+const write = async (out: string, result: ResultFile) => {
+  await mkdir(out, { recursive: true })
+  const file = path.join(out, resultFileName(result))
+  await writeFile(file, `${JSON.stringify(result, null, 2)}\n`)
+  console.log(`bench: wrote ${shown(file)}`)
+}
+
+const runTickCases = async ({ steps, out, ticks, discard }: Options) => {
+  for (const stepMs of steps) {
+    const { result } = await runTickCase({ stepMs, ticks, discard })
+    console.log(line('tick', stepMs, 'one link client', result.samples.main))
+    console.log(line('tick', stepMs, 'no client', result.samples.second))
+    await write(out, result)
+  }
+}
+
+const runFrameCases = async ({ steps, modes, out, ticks, discard }: Options, endpoint: string) => {
+  // Vite and Playwright load only for a frame case.
+  const { runFrameCase } = await import('../src/frame-case.ts')
+  for (const stepMs of steps) {
+    for (const mode of modes) {
+      const { result } = await runFrameCase({ stepMs, mode, endpoint, ticks, discard })
+      console.log(`${line('frame', stepMs, mode, result.samples.main)}, not valid: ${String(result.notValid)}`)
+      await write(out, result)
+    }
+  }
+}
+
+/**
+ * Runs the frame cases of this script with the browser server, and gives the exit code.
+ */
+const runWithBrowser = ({ steps, modes, out, ticks, discard }: Options): Promise<number> => {
+  const script = (name: string) => fileURLToPath(new URL(name, import.meta.url))
+  const args = [
+    script('browser-server.ts'),
+    process.execPath,
+    script('bench.ts'),
+    '--kind=frame',
+    `--out=${out}`,
+    ...(steps.length === 1 ? [`--step=${String(steps[0])}`] : []),
+    ...(modes.length === 1 ? [`--mode=${modes[0]}`] : []),
+    ...(ticks === undefined ? [] : [`--ticks=${String(ticks)}`]),
+    ...(discard === undefined ? [] : [`--discard=${String(discard)}`]),
+  ]
+  const child = spawn(process.execPath, args, { stdio: 'inherit' })
+  // The child gets the signal and removes the container. This process waits for it.
+  for (const signal of ['SIGHUP', 'SIGINT', 'SIGTERM'] as const) {
+    process.on(signal, () => child.kill(signal))
+  }
+  return new Promise((resolve, reject) => {
+    child.once('error', reject)
+    child.once('exit', (code) => {
+      resolve(code ?? 1)
+    })
+  })
+}
+
+let options: Options
 try {
   options = readOptions()
 } catch (error) {
@@ -68,13 +148,14 @@ try {
   process.exit(2)
 }
 
-const { steps, out, ticks, discard } = options
-for (const stepMs of steps) {
-  const { result } = await runTickCase({ stepMs, ticks, discard })
-  console.log(line(stepMs, 'one link client', result.samples.main))
-  console.log(line(stepMs, 'no client', result.samples.second))
-  await mkdir(out, { recursive: true })
-  const file = path.join(out, resultFileName(result))
-  await writeFile(file, `${JSON.stringify(result, null, 2)}\n`)
-  console.log(`bench: wrote ${shown(file)}`)
+if (options.tick) {
+  await runTickCases(options)
+}
+if (options.frame) {
+  const endpoint = process.env.WISHEM_BROWSER_WS_ENDPOINT
+  if (endpoint === undefined) {
+    process.exitCode = await runWithBrowser(options)
+  } else {
+    await runFrameCases(options, endpoint)
+  }
 }

@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { loadavg } from 'node:os'
 import { describe, expect, it, vi } from 'vitest'
 import { startBenchConstruct } from './construct.ts'
