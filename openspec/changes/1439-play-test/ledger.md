@@ -6,3 +6,4 @@ Ruling: no task runs in a play-test; a fake task runner is a new issue only when
 
 - Start: plan head bcb0b27e, merge of main 2064f58e.
 - Task 1 done: 58eaf827, fix e3b5a3b4. Review 4 findings, re-review 0. See triage.md.
+- Task 2 done: 8dfa818b, fix 24d41ac70. Review 8 Minor, re-review 0. For the lead: T2-M2 spec sentence, T2-M7.
