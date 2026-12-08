@@ -95,8 +95,8 @@ describe('viewSidecarTypes', () => {
     expect(result.hasDefinition).toBe(true)
     expect(result.componentType).toBe(APP_BAR)
     expect(result.kind).toBe('react')
-    expect(result.warnings).toHaveLength(1)
-    expect(result.warnings[0]).toContain(`the field ${OTHER} ("size")`)
+    expect(result.unnamedFieldWarnings).toHaveLength(1)
+    expect(result.unnamedFieldWarnings?.[0]).toContain(`the field ${OTHER} ("size")`)
   })
 
   it('gives an error for a label that gives a reserved name', () => {
@@ -129,10 +129,11 @@ describe('viewSidecarTypes', () => {
     expect(result.text).toBeDefined()
   })
 
-  it('gives a warning for a field that the map does not name', () => {
+  it('gives the warning of a field that the map does not name apart from the other warnings', () => {
     const text = json({ kind: 'react', componentType: APP_BAR, props: { title: TITLE } })
     const result = viewSidecarTypes(FILE, text, [appBar('title', 'extra')], COMMAND)
-    expect(result.warnings).toEqual([
+    expect(result.warnings).toEqual([])
+    expect(result.unnamedFieldWarnings).toEqual([
       `${FILE}: the field ${OTHER} ("extra") of the component type ${APP_BAR} has no name in the prop map, so the view does not get it. Add a name to "props" to give it to the view.`,
     ])
   })
