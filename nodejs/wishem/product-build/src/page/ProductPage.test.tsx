@@ -175,9 +175,12 @@ describe('ProductPage', () => {
 
   const waitForSocket = async (index: number) => {
     await act(async () => {
-      for (let i = 0; i < 20 && FakeWebSocket.instances.length <= index; i += 1) {
-        await new Promise((r) => setTimeout(r, 5))
-      }
+      await vi.waitFor(
+        () => {
+          expect(FakeWebSocket.instances.length).toBeGreaterThan(index)
+        },
+        { timeout: 2_000, interval: 5 },
+      )
     })
   }
 
@@ -349,7 +352,9 @@ describe('ProductPage', () => {
         await Promise.resolve()
       })
       await act(async () => {
-        await new Promise((r) => setTimeout(r, 10))
+        await vi.waitFor(() => {
+          expect(spy).toHaveBeenCalled()
+        })
       })
 
       expect(spy).toHaveBeenCalledWith('wishem: the hub refused the link (version). Not supported.')

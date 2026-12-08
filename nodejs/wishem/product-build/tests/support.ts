@@ -111,6 +111,7 @@ export const tempFolder = async (): Promise<string> => {
   return folder
 }
 
+// eslint-disable-next-line wishem/no-fixed-wait -- quiet windows, and the retry interval of `waitFor` (node:test has none)
 export const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))
 
 /**
@@ -223,6 +224,8 @@ export interface Client {
   close(): void
 }
 
+const SUBMIT_MS = 10_000
+
 /**
  * Opens a link to the product process and reads the parts `store` and `time`.
  */
@@ -255,8 +258,9 @@ export const openClient = async (url: string): Promise<Client> => {
       const count = components.flatMap(({ fields }) => Object.values(fields).filter((v) => typeof v === 'number'))
       return { color: color[0], count: count[0], ticks: state.time.ticks }
     },
-    advance: async (ms) => (await input.submit(timeInputs.advance(ms))).ok,
-    setRunning: async (running) => (await input.submit(timeInputs.setRunning(running))).ok,
+    advance: async (ms) => (await within('the advance', input.submit(timeInputs.advance(ms)), SUBMIT_MS)).ok,
+    setRunning: async (running) =>
+      (await within('the change of the time', input.submit(timeInputs.setRunning(running)), SUBMIT_MS)).ok,
     mark: () => seen.length,
     applied: (match, mark, ms) =>
       within(

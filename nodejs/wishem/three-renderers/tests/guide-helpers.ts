@@ -40,6 +40,7 @@ export interface Renderer {
   picture(): Promise<Buffer>
 }
 
+// eslint-disable-next-line wishem/no-fixed-wait -- quiet windows, a time limit, and the retry interval of `waitFor`
 export const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))
 
 export const waitFor = async <T>(what: string, find: () => T | undefined | Promise<T | undefined>, ms: number) => {

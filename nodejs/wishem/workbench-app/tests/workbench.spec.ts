@@ -118,6 +118,7 @@ test('the heading of the app bar is inside an element that has the entity ID', a
 test('text that is not valid JSON keeps the title, and a correct file shows the new title', async ({ page }) => {
   await writeState('{ "entities": [')
   // Waits for the construct to read the file, so that a wrong change of the picture can show.
+  // eslint-disable-next-line wishem/no-fixed-wait -- a quiet window: the test proves that nothing happens
   await page.waitForTimeout(500)
   await expect(heading(page, 'Wishem')).toBeVisible()
   await writeState(stateOf({ id: ENTITY, title: 'Hello' }))
@@ -148,6 +149,7 @@ test('two labels that give one name give no warning and no change of the props, 
     }),
   )
   // Waits for the construct to read the definition, so that a wrong change of the picture can show.
+  // eslint-disable-next-line wishem/no-fixed-wait -- a quiet window: the test proves that nothing happens
   await page.waitForTimeout(500)
   await expect(heading(page, 'Wishem')).toBeVisible()
   // The title still follows the state, so the map keeps the name "title".
@@ -169,11 +171,13 @@ test('a change of the label of the title field to heading keeps the title, and a
 
   await relabel('heading')
   // Waits for the construct to read the definition, so that a wrong change of the picture can show.
+  // eslint-disable-next-line wishem/no-fixed-wait -- a quiet window: the test proves that nothing happens
   await page.waitForTimeout(500)
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Wishem.')
   await writeState(stateOf({ id: ENTITY, title: 'Kept' }))
   await expect(heading(page, 'Kept')).toBeVisible()
   await relabel('title')
+  // eslint-disable-next-line wishem/no-fixed-wait -- a quiet window: the test proves that nothing happens
   await page.waitForTimeout(500)
   await expect(heading(page, 'Kept')).toBeVisible()
   await writeState(stateOf({ id: ENTITY, title: 'Restored' }))

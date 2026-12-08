@@ -1,3 +1,4 @@
+import { expect } from '@playwright/test'
 import { readFile } from 'node:fs/promises'
 
 const WAIT_MS = 5_000
@@ -8,15 +9,19 @@ const WAIT_MS = 5_000
  * A read in that short window finds no file, so the read retries on `ENOENT` for a few seconds.
  */
 export const readLive = async (path: string): Promise<string> => {
-  const deadline = Date.now() + WAIT_MS
-  for (;;) {
-    try {
-      return await readFile(path, 'utf8')
-    } catch (error) {
-      if ((error as NodeJS.ErrnoException).code !== 'ENOENT' || Date.now() > deadline) {
-        throw error
-      }
-      await new Promise((done) => setTimeout(done, 20))
-    }
-  }
+  let content = ''
+  await expect
+    .poll(
+      async () => {
+        try {
+          content = await readFile(path, 'utf8')
+          return 'read'
+        } catch (error) {
+          return (error as NodeJS.ErrnoException).code
+        }
+      },
+      { timeout: WAIT_MS, intervals: [20] },
+    )
+    .toBe('read')
+  return content
 }

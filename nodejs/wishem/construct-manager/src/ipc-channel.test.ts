@@ -68,8 +68,9 @@ describe('ipcChannel', () => {
     }, 0)
     emitter.emit('message', { t: 'link', texts: ['a', 'b', 'c'] })
     expect(seen).toEqual(['a', 'b', 'c'])
-    await new Promise((resolve) => setTimeout(resolve, 10))
-    expect(seen).toEqual(['a', 'b', 'c', 'timer'])
+    await vi.waitFor(() => {
+      expect(seen).toEqual(['a', 'b', 'c', 'timer'])
+    })
   })
 
   it('holds a message until the listener exists', () => {

@@ -55,6 +55,7 @@ afterEach(async () => {
  * Resolves after `ms`. Only for a window in which no event must happen.
  */
 const quiet = (ms: number): Promise<void> =>
+  // eslint-disable-next-line wishem/no-fixed-wait -- for quiet windows only, which have no event
   new Promise((resolve) => {
     setTimeout(resolve, ms)
   })

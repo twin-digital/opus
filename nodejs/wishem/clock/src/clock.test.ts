@@ -312,6 +312,7 @@ describe('startClock', () => {
     try {
       time = 100
       callback?.()
+      // eslint-disable-next-line wishem/no-fixed-wait -- a quiet window: the test proves that nothing happens
       await new Promise((resolve) => setTimeout(resolve, 10))
       expect(submits).toBe(2)
       expect(unhandled).toEqual([])

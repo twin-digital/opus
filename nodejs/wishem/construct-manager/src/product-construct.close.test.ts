@@ -15,13 +15,14 @@ const MODEL: Model = { assets: [], definitions: [], entities: [] }
  * Waits until `check` is true. The limit is `LIMIT`.
  */
 const eventually = async (check: () => boolean, what: string) => {
-  const deadline = Date.now() + LIMIT
-  while (!check()) {
-    if (Date.now() > deadline) {
-      throw new Error(`timeout: ${what}`)
-    }
-    await new Promise((resolve) => setTimeout(resolve, 2))
-  }
+  await vi.waitFor(
+    () => {
+      if (!check()) {
+        throw new Error(`timeout: ${what}`)
+      }
+    },
+    { timeout: LIMIT, interval: 2 },
+  )
 }
 
 const deferred = () => {

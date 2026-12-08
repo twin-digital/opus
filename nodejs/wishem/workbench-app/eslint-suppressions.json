@@ -30,9 +30,6 @@
     }
   },
   "src/call-tools.guide.test.ts": {
-    "wishem/no-fixed-wait": {
-      "count": 1
-    },
     "wishem/one-line-comment": {
       "count": 1
     }
@@ -68,9 +65,6 @@
     }
   },
   "src/start.chains.guide.test.ts": {
-    "wishem/no-fixed-wait": {
-      "count": 1
-    },
     "wishem/one-line-comment": {
       "count": 1
     }
@@ -82,11 +76,6 @@
   },
   "src/start.check.guide.test.ts": {
     "wishem/one-line-comment": {
-      "count": 1
-    }
-  },
-  "src/start.child.guide.test.ts": {
-    "wishem/no-fixed-wait": {
       "count": 1
     }
   },
@@ -105,15 +94,7 @@
       "count": 1
     }
   },
-  "src/start.guide.test.ts": {
-    "wishem/no-fixed-wait": {
-      "count": 1
-    }
-  },
   "src/start.image-list.guide.test.ts": {
-    "wishem/no-fixed-wait": {
-      "count": 1
-    },
     "wishem/one-line-comment": {
       "count": 1
     }
@@ -128,46 +109,13 @@
       "count": 1
     }
   },
-  "src/start.optimizer-close.test.ts": {
-    "wishem/no-fixed-wait": {
-      "count": 4
-    }
-  },
-  "src/start.packages.test.ts": {
-    "wishem/no-fixed-wait": {
-      "count": 1
-    }
-  },
-  "src/start.project-views.test.ts": {
-    "wishem/no-fixed-wait": {
-      "count": 1
-    }
-  },
   "src/start.put-image.test.ts": {
     "wishem/one-line-comment": {
       "count": 1
     }
   },
-  "src/start.refs-refuse.test.ts": {
-    "wishem/no-fixed-wait": {
-      "count": 4
-    }
-  },
-  "src/start.refs.test.ts": {
-    "wishem/no-fixed-wait": {
-      "count": 2
-    }
-  },
   "src/start.scripts.child.test.ts": {
-    "wishem/no-fixed-wait": {
-      "count": 2
-    },
     "wishem/one-line-comment": {
-      "count": 1
-    }
-  },
-  "src/start.scripts.test.ts": {
-    "wishem/no-fixed-wait": {
       "count": 1
     }
   },
@@ -182,25 +130,12 @@
     }
   },
   "src/start.tasks.guide.test.ts": {
-    "wishem/no-fixed-wait": {
-      "count": 1
-    },
     "wishem/one-line-comment": {
       "count": 1
-    }
-  },
-  "src/start.test.ts": {
-    "wishem/no-fixed-wait": {
-      "count": 5
     }
   },
   "src/start.type-panel.guide.test.ts": {
     "wishem/one-line-comment": {
-      "count": 1
-    }
-  },
-  "src/start.view-packages.test.ts": {
-    "wishem/no-fixed-wait": {
       "count": 1
     }
   },
@@ -224,28 +159,8 @@
       "count": 1
     }
   },
-  "src/static-server.test.ts": {
-    "wishem/no-fixed-wait": {
-      "count": 1
-    }
-  },
-  "src/test/code-guide.ts": {
-    "wishem/no-fixed-wait": {
-      "count": 1
-    }
-  },
   "src/test/eventsource-types.d.ts": {
     "wishem/one-line-comment": {
-      "count": 1
-    }
-  },
-  "src/test/process-gone.test.ts": {
-    "wishem/no-fixed-wait": {
-      "count": 1
-    }
-  },
-  "src/test/process-gone.ts": {
-    "wishem/no-fixed-wait": {
       "count": 1
     }
   },
@@ -289,24 +204,9 @@
       "count": 1
     }
   },
-  "tests/order-enabled.guide.spec.ts": {
-    "wishem/no-fixed-wait": {
-      "count": 1
-    }
-  },
   "tests/packages.guide.spec.ts": {
     "wishem/one-line-comment": {
       "count": 1
-    }
-  },
-  "tests/product-list.spec.ts": {
-    "wishem/no-fixed-wait": {
-      "count": 1
-    }
-  },
-  "tests/product.spec.ts": {
-    "wishem/no-fixed-wait": {
-      "count": 2
     }
   },
   "tests/project-views-files.guide.spec.ts": {
@@ -316,11 +216,6 @@
   },
   "tests/project-views.guide.spec.ts": {
     "wishem/one-line-comment": {
-      "count": 1
-    }
-  },
-  "tests/read-live.ts": {
-    "wishem/no-fixed-wait": {
       "count": 1
     }
   },
@@ -344,24 +239,9 @@
       "count": 3
     }
   },
-  "tests/reload-support.ts": {
-    "wishem/no-fixed-wait": {
-      "count": 1
-    }
-  },
   "tests/reload.guide.spec.ts": {
     "wishem/one-line-comment": {
       "count": 3
-    }
-  },
-  "tests/run.guide.spec.ts": {
-    "wishem/no-fixed-wait": {
-      "count": 2
-    }
-  },
-  "tests/scripts.guide.spec.ts": {
-    "wishem/no-fixed-wait": {
-      "count": 1
     }
   },
   "tests/secrets.guide.spec.ts": {
@@ -384,11 +264,6 @@
       "count": 1
     }
   },
-  "tests/style-guide.spec.ts": {
-    "wishem/no-fixed-wait": {
-      "count": 2
-    }
-  },
   "tests/type-panel.guide.spec.ts": {
     "wishem/one-line-comment": {
       "count": 1
@@ -402,11 +277,6 @@
   "tests/workbench-scripts.guide.spec.ts": {
     "wishem/one-line-comment": {
       "count": 2
-    }
-  },
-  "tests/workbench.spec.ts": {
-    "wishem/no-fixed-wait": {
-      "count": 4
     }
   },
   "tests/write-tools.guide.spec.ts": {

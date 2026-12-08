@@ -82,13 +82,14 @@ const alive = (pid: number): boolean => {
  * Rejects after `ms`.
  */
 const untilGone = async (pid: number, ms = 4000): Promise<void> => {
-  const end = Date.now() + ms
-  while (alive(pid)) {
-    if (Date.now() > end) {
-      throw new Error(`The process ${String(pid)} was not gone in ${String(ms)} ms.`)
-    }
-    await new Promise<void>((resolve) => setTimeout(resolve, 20))
-  }
+  await vi.waitFor(
+    () => {
+      if (alive(pid)) {
+        throw new Error(`The process ${String(pid)} was not gone in ${String(ms)} ms.`)
+      }
+    },
+    { timeout: ms, interval: 20 },
+  )
 }
 
 const H1 = 'sha256-e10544b438d900eec0fafef3aac64a68857cd189e4ba24d0a84985931bcdd228'
@@ -349,6 +350,7 @@ describe('the product construct process', () => {
     await setup()
     const construct = await launch({ stepMs: 60000 })
     const before = countOf(construct.reader.read())
+    // eslint-disable-next-line wishem/no-fixed-wait -- a quiet window: the test proves that nothing happens
     await new Promise((resolve) => setTimeout(resolve, 400))
     expect(countOf(construct.reader.read())).toBe(before)
   })
@@ -531,6 +533,7 @@ describe('the product construct process', () => {
         { timeout: WAIT_LIMIT_MS },
       )
       // A second fault line, if any, comes within a few steps of 50 ms.
+      // eslint-disable-next-line wishem/no-fixed-wait -- a quiet window: the test proves that nothing happens
       await new Promise((resolve) => setTimeout(resolve, 300))
       expect(lines.filter((line) => line.includes('failed at the event'))).toEqual([
         'the script Counter failed at the event time/advance: boom',
@@ -777,13 +780,14 @@ describe('the output streams of the product construct process', () => {
       }
     })
     child.send({ t: 'start', id: 'play', model, running: true, stepMs: 50, productScripts: folder })
-    const deadline = Date.now() + WAIT_LIMIT_MS
-    while (!err.includes('has an asynchronous error: late')) {
-      if (Date.now() > deadline) {
-        throw new Error(`No error line on the standard error. Out: ${out} Err: ${err}`)
-      }
-      await new Promise((resolve) => setTimeout(resolve, 10))
-    }
+    await vi.waitFor(
+      () => {
+        if (!err.includes('has an asynchronous error: late')) {
+          throw new Error(`No error line on the standard error. Out: ${out} Err: ${err}`)
+        }
+      },
+      { timeout: WAIT_LIMIT_MS, interval: 10 },
+    )
     expect(out).not.toContain('asynchronous error')
   })
 })

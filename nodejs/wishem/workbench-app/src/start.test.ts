@@ -84,13 +84,14 @@ interface Run {
 }
 
 const until = async (check: () => boolean, describeState: () => string, ms = 20000) => {
-  const deadline = Date.now() + ms
-  while (!check()) {
-    if (Date.now() > deadline) {
-      throw new Error(`timeout: ${describeState()}`)
-    }
-    await new Promise((resolve) => setTimeout(resolve, 25))
-  }
+  await vi.waitFor(
+    () => {
+      if (!check()) {
+        throw new Error(`timeout: ${describeState()}`)
+      }
+    },
+    { timeout: ms, interval: 25 },
+  )
 }
 
 const freePort = () =>
@@ -660,6 +661,7 @@ describe('the start script of the workbench', () => {
               () => exits.length > 0,
               () => 'no exit',
             )
+            // eslint-disable-next-line wishem/no-fixed-wait -- a quiet window: the test proves that nothing happens
             await new Promise((resolve) => setTimeout(resolve, 300))
 
             expect(Object.keys(handlers).sort()).toEqual(['SIGINT', 'SIGTERM'])
@@ -1280,6 +1282,7 @@ describe('the start script of the workbench', () => {
         expect(await readStore(link)).toContain('"heading"')
       })
       // The sidecar has no event to wait for. A short wait gives a wrong write time to happen.
+      // eslint-disable-next-line wishem/no-fixed-wait -- a quiet window: the test proves that nothing happens
       await new Promise((resolve) => setTimeout(resolve, 300))
 
       expect(readGenerated()).toBe('stale\n')
@@ -1357,6 +1360,7 @@ describe('the start script of the workbench', () => {
           props: { title: TITLE, renames: 'fld_9c4e7a21-5b36-4f08-a1d2-3e8b6c0f7d45' },
         })
         // The write of the sidecar starts one more run. A second line would come in a short time.
+        // eslint-disable-next-line wishem/no-fixed-wait -- a quiet window: the test proves that nothing happens
         await new Promise((resolve) => setTimeout(resolve, 1000))
         expect(
           run
@@ -1748,13 +1752,14 @@ describe('the start script of the workbench', () => {
         return (await get(`/@fs${file}`, `${step}: file`)).text()
       }
       const waitFor = async (text: string) => {
-        const deadline = Date.now() + 10000
-        while (!(await module(`wait for ${text}`)).includes(text)) {
-          if (Date.now() > deadline) {
-            throw new Error(`timeout: the module has no ${text}`)
-          }
-          await new Promise((resolve) => setTimeout(resolve, 10))
-        }
+        await vi.waitFor(
+          async () => {
+            if (!(await module(`wait for ${text}`)).includes(text)) {
+              throw new Error(`timeout: the module has no ${text}`)
+            }
+          },
+          { timeout: 10000, interval: 10 },
+        )
       }
       await waitFor('start')
 

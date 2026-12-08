@@ -10,7 +10,7 @@ import { loadScripts } from '@thrashplay/wishem-scripts/node'
 import { task } from '@thrashplay/wishem-scripts'
 import type { LoadedScript } from '@thrashplay/wishem-scripts'
 import type { HubEvent, RemoteLink } from '@thrashplay/wishem-hub'
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { RING, RING2, RING2_HASH, RING_HASH } from './asset-product.js'
 import { makeFixtureBuild } from './fixture-build.js'
 import { PAGE_INPUT_SUFFIX, PAGE_PREFIX, PAGE_VIEW_SUFFIX } from '../link-ids.js'
@@ -51,13 +51,14 @@ const start = async (root: string, options: Partial<Parameters<typeof startProdu
 }
 
 const until = async (check: () => boolean, describeState: () => string, ms = WAIT_MS) => {
-  const deadline = Date.now() + ms
-  while (!check()) {
-    if (Date.now() > deadline) {
-      throw new Error(`timeout: ${describeState()}`)
-    }
-    await new Promise((resolve) => setTimeout(resolve, 20))
-  }
+  await vi.waitFor(
+    () => {
+      if (!check()) {
+        throw new Error(`timeout: ${describeState()}`)
+      }
+    },
+    { timeout: ms, interval: 20 },
+  )
 }
 
 const connect = async (product: ProductProcess) => {
@@ -135,6 +136,7 @@ const watchPause = (link: RemoteLink): (() => boolean) => {
  * The window in which a pause must not come (a pause comes in under 100 ms).
  */
 const NO_PAUSE_MS = 300
+// eslint-disable-next-line wishem/no-fixed-wait -- a quiet window: the test proves that nothing happens
 const quiet = () => new Promise((resolve) => setTimeout(resolve, NO_PAUSE_MS))
 
 const portOf = (url: string) => Number(new URL(url).port)
@@ -228,6 +230,7 @@ describe('startProductProcess', () => {
     const { product, lines } = await start(await build(), { paused: true })
     const link = await connect(product)
 
+    // eslint-disable-next-line wishem/no-fixed-wait -- a quiet window: the test proves that nothing happens
     await new Promise((resolve) => setTimeout(resolve, 1500))
 
     expect((link.ports.viewer.read()[TIME_ID] as TimePart).ticks).toBe(0)
@@ -349,6 +352,7 @@ describe('the start mode of the product process', () => {
       const { product, lines } = await start(await build())
       const link = await connect(product)
 
+      // eslint-disable-next-line wishem/no-fixed-wait -- a quiet window: the test proves that nothing happens
       await new Promise((resolve) => setTimeout(resolve, NO_TICK_MS))
 
       expect(timeOf(link)).toMatchObject({ ticks: 0, running: false })
@@ -819,6 +823,7 @@ describe('the clock and the scripts of the product process', () => {
     const { product } = await start(await build({ stepMs: 100_000, page: false }))
     const link = await connect(product)
 
+    // eslint-disable-next-line wishem/no-fixed-wait -- a quiet window: the test proves that nothing happens
     await new Promise((resolve) => setTimeout(resolve, 700))
 
     expect((link.ports.viewer.read()[TIME_ID] as TimePart).ticks).toBe(0)

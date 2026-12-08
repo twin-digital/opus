@@ -1,6 +1,6 @@
 import { writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { script, updateOf, useReloadFixture } from './script-permissions.reload-support.js'
 
 const SECRET = 'wishem-reload-test-secret-2b9d'
@@ -56,13 +56,14 @@ describe('a reloaded script runs with the permission model of its process (reads
         'Probe.ts',
         script('start: () => undefined', `import { readFileSync } from 'node:fs'\nreadFileSync(${path}, 'utf8')`),
       )
-      const deadline = Date.now() + 15000
-      while (updateOf(construct.reader.read()).reloadError === null) {
-        if (Date.now() > deadline) {
-          throw new Error('timeout: the failed reload')
-        }
-        await new Promise((resolve) => setTimeout(resolve, 10))
-      }
+      await vi.waitFor(
+        () => {
+          if (updateOf(construct.reader.read()).reloadError === null) {
+            throw new Error('timeout: the failed reload')
+          }
+        },
+        { timeout: 15000, interval: 10 },
+      )
       const state = construct.reader.read()
       expect(updateOf(state).reloadError?.message).toContain('ERR_ACCESS_DENIED')
       expect(updateOf(state).reloadError?.message).toContain('Probe.ts')

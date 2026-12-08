@@ -1,7 +1,0 @@
-{
-  "src/clock.test.ts": {
-    "wishem/no-fixed-wait": {
-      "count": 1
-    }
-  }
-}

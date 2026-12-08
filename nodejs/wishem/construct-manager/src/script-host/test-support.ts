@@ -1,3 +1,4 @@
+import { vi } from 'vitest'
 import { fileURLToPath } from 'node:url'
 import { scriptProcessOptions } from '../script-process.js'
 import { startBridge } from './call-sync.js'
@@ -44,10 +45,17 @@ export const alive = (pid: number): boolean => {
  * Waits at most `limitMs` until none of the processes `pids` is alive.
  */
 export const untilDead = async (pids: readonly number[], limitMs: number): Promise<void> => {
-  const end = Date.now() + limitMs
-  while (pids.some(alive) && Date.now() < end) {
-    await new Promise((resolve) => setTimeout(resolve, 100))
-  }
+  // The assertion of the result reports a passed time limit.
+  await vi
+    .waitFor(
+      () => {
+        if (pids.some(alive)) {
+          throw new Error('not yet')
+        }
+      },
+      { timeout: limitMs, interval: 100 },
+    )
+    .catch(() => undefined)
 }
 
 /**

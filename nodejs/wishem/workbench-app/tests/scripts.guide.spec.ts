@@ -41,16 +41,11 @@ const WAIT = { timeout: 15_000 }
 test.use({ actionTimeout: 15_000, navigationTimeout: 15_000 })
 test.describe.configure({ timeout: 60_000 })
 
+// eslint-disable-next-line wishem/no-fixed-wait -- the hub watcher gives no event for the restore
 const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))
 
 const poll = async (name: string, check: () => boolean, ms = 15_000) => {
-  const deadline = Date.now() + ms
-  while (!check()) {
-    if (Date.now() > deadline) {
-      throw new Error(`Timeout of ${ms} ms while waiting for: ${name}`)
-    }
-    await wait(25)
-  }
+  await expect.poll(check, { message: name, timeout: ms, intervals: [25] }).toBe(true)
 }
 
 /**

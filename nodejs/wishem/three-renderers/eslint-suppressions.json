@@ -14,31 +14,6 @@
       "count": 1
     }
   },
-  "src/ReactPage.test.tsx": {
-    "wishem/no-fixed-wait": {
-      "count": 1
-    }
-  },
-  "src/construct-command.test.ts": {
-    "wishem/no-fixed-wait": {
-      "count": 1
-    }
-  },
-  "src/react-page.test.ts": {
-    "wishem/no-fixed-wait": {
-      "count": 2
-    }
-  },
-  "src/sample-construct.test.ts": {
-    "wishem/no-fixed-wait": {
-      "count": 1
-    }
-  },
-  "tests/guide-helpers.ts": {
-    "wishem/no-fixed-wait": {
-      "count": 1
-    }
-  },
   "tests/images.guide.ui.test.ts": {
     "wishem/one-line-comment": {
       "count": 1

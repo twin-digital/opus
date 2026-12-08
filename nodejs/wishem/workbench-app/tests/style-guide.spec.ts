@@ -1269,6 +1269,7 @@ test.describe('select', only('components-forms'), () => {
     const openAndMeasure = async (page: Page, button: Locator, top: number) => {
       await button.click()
       await expect(button).toHaveAttribute('aria-expanded', 'true')
+      // eslint-disable-next-line wishem/no-fixed-wait -- the scroll of the open specimens has no event
       await page.waitForTimeout(300)
       await placeTrigger(page, button, top)
       const list = page.locator(`[id="${(await button.getAttribute('aria-controls')) ?? ''}"]`)
@@ -1277,6 +1278,7 @@ test.describe('select', only('components-forms'), () => {
       await expect
         .poll(async () => {
           const first = await list.boundingBox()
+          // eslint-disable-next-line wishem/no-fixed-wait -- the time between two samples of the menu box
           await page.waitForTimeout(50)
           const second = await list.boundingBox()
           return JSON.stringify(first) === JSON.stringify(second)

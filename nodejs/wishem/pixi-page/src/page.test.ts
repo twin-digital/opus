@@ -162,6 +162,7 @@ describe('startPage', () => {
     link.close()
     handlers().onDown()
     press(keys, '.')
+    // eslint-disable-next-line wishem/no-fixed-wait -- a quiet window: the test proves that nothing happens
     await new Promise((resolve) => setTimeout(resolve, 10))
 
     expect(statuses.at(-1)).toEqual({ state: 'down', link: 1 })
@@ -220,6 +221,7 @@ describe('startPage', () => {
 
       page.stop()
       press(keys, '.')
+      // eslint-disable-next-line wishem/no-fixed-wait -- a quiet window: the test proves that nothing happens
       await new Promise((resolve) => setTimeout(resolve, 10))
 
       expect(close).toHaveBeenCalledTimes(1)

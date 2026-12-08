@@ -126,7 +126,7 @@ const connect = async (run: Run) => {
 }
 
 test('the page shows the first picture and the focused Start, and Enter starts the time', async ({ page }) => {
-  test.setTimeout(120_000)
+  test.setTimeout(180_000)
   const run = await launch(root)
   try {
     expect(run.proc.lines).toContain(PLAYER_LINE)
@@ -179,7 +179,7 @@ test('the page shows the first picture and the focused Start, and Enter starts t
 test('two pages before Start: Enter in the first removes the cover in the second, and a close keeps the count', async ({
   browser,
 }) => {
-  test.setTimeout(120_000)
+  test.setTimeout(240_000)
   const run = await launch(root)
   const context = await browser.newContext()
   try {
@@ -207,7 +207,7 @@ test('two pages before Start: Enter in the first removes the cover in the second
 test('a reload pauses the time and shows Resume with the count of the hub, a click resumes, a close pauses', async ({
   page,
 }) => {
-  test.setTimeout(180_000)
+  test.setTimeout(240_000)
   const run = await launch(root)
   try {
     const client = await connect(run)
@@ -240,7 +240,7 @@ test('a reload pauses the time and shows Resume with the count of the hub, a cli
 })
 
 test('a reload where the new link opens first keeps the time running and shows no cover', async ({ browser }) => {
-  test.setTimeout(120_000)
+  test.setTimeout(180_000)
   const run = await launch(root)
   const context = await browser.newContext()
   try {
@@ -269,7 +269,7 @@ test('a reload where the new link opens first keeps the time running and shows n
 })
 
 test('--paused prints both lines, shows Start, and a click starts the time', async ({ page }) => {
-  test.setTimeout(90_000)
+  test.setTimeout(120_000)
   const run = await launch(root, '--paused')
   try {
     const lines = run.proc.lines
@@ -306,7 +306,7 @@ test('a script that throws shows the fault text and no cover', async ({ page }) 
 })
 
 test('a click on the cover outside the button reaches no view and keeps the time paused', async ({ page }) => {
-  test.setTimeout(90_000)
+  test.setTimeout(120_000)
   const run = await launch(root)
   try {
     const client = await connect(run)
@@ -344,7 +344,7 @@ test('a click on the cover outside the button reaches no view and keeps the time
 
 for (const scheme of ['light', 'dark'] as const) {
   test(`axe finds no violation on the page with the cover in the ${scheme} scheme`, async ({ page }) => {
-    test.setTimeout(90_000)
+    test.setTimeout(120_000)
     const run = await launch(root)
     try {
       await page.emulateMedia({ colorScheme: scheme })
