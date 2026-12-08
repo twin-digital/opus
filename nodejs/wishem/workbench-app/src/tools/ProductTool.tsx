@@ -1,6 +1,21 @@
-import type { Id, Model } from '@thrashplay/wishem-core'
+import {
+  ASSET_FILES_ID,
+  PRODUCT_ASSET_FILES_ID,
+  readAssetFilesPart,
+  type Id,
+  type Model,
+} from '@thrashplay/wishem-core'
 import { sendInput, type InputPort } from '@thrashplay/wishem-renderer-react'
-import { useCallback, useEffect, useLayoutEffect, useRef, useState, type FocusEvent, type ReactNode } from 'react'
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  type FocusEvent,
+  type ReactNode,
+} from 'react'
 import type { ChangeOutcome } from '../components/FieldRow.js'
 import { DropOverlay } from '../components/DropOverlay.js'
 import { ProductPanel, type PanelModel } from '../components/ProductPanel.js'
@@ -53,6 +68,12 @@ const toChange = (outcome: Awaited<ReturnType<typeof sendInput>>, subject = 'the
 export const ProductTool = ({ port, input, stage, onSelection, onOpenType }: ProductToolProps): ReactNode => {
   const product = usePart(port, 'product') as Model | undefined
   const workbench = usePart(port, 'store') as Model | undefined
+  const workbenchPaths = usePart(port, ASSET_FILES_ID)
+  const productPaths = usePart(port, PRODUCT_ASSET_FILES_ID)
+  const files = useMemo(
+    () => ({ store: readAssetFilesPart(workbenchPaths), product: readAssetFilesPart(productPaths) }),
+    [workbenchPaths, productPaths],
+  )
   const rawFault = useScriptFault(stage)
   const [selected, setSelected] = useState<Id>()
   const [source, setSource] = useState<PanelModel>('product')
@@ -122,6 +143,7 @@ export const ProductTool = ({ port, input, stage, onSelection, onOpenType }: Pro
     >
       <ProductPanel
         model={model}
+        files={files}
         bytesUrl={bytesUrl}
         imports={imported.controls}
         scope={

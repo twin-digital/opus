@@ -32,10 +32,10 @@ Read: design.md "Context", D1, D2, D7, D9, "Interfaces", "UI", "Package Impact",
 Files: `workbench-app`: `src/components/entity-name.ts`, `src/components/assets.ts`, `src/components/asset-field.ts`, `src/components/asset-list-field.ts`, `src/components/component-field.ts`, `src/components/ProductPanel.tsx`, `src/tools/ProductTool.tsx`, and the unit tests of each (`entity-name.test.ts`, `assets.test.ts`, `asset-field.test.ts`, `asset-list-field.test.ts`, `component-field.test.ts`, `ProductPanel.test.tsx`, `ProductTool.test.tsx`, `ProductTool.assets.test.tsx`), `src/start.workbench-assets.guide.test.ts`, `README.md` ("The product panel"); `nodejs/wishem/docs/designer-guide.md`; `.changeset/1434-03-panel-names.md`
 Interfaces: consumes `readAssetFilesPart` and the IDs of Task 1, and the parts of Task 2. Produces the texts of the spec (Task 4 checks them in a browser).
 
-- [ ] 3.1 Write the unit tests of D1 and D2 and of each scenario of the ADDED requirements of the spec `wishem/workbench/product-panel` that a unit test can show first, show the failing run, then change `entity-name.ts` and `assets.ts`.
-- [ ] 3.2 Write the tests of the field views, `ProductPanel`, and `ProductTool` first, show the failing run, then change the files of D7. Update `start.workbench-assets.guide.test.ts`, run it 5 times (3 plain, 2 under load), and report each result line.
-- [ ] 3.3 Check that the style guide specimens do not change: run `heavy.mjs pnpm exec turbo run test:ui --filter @thrashplay/wishem-workbench-app -- --project=style-guide` and report that no screenshot changed.
-- [ ] 3.4 Update the README and the designer guide (D9). Add the changeset (minor of `@thrashplay/wishem-workbench-app`). Run build, typecheck, lint, and test of `@thrashplay/wishem-workbench-app` with `heavy.mjs`.
+- [x] 3.1 Write the unit tests of D1 and D2 and of each scenario of the ADDED requirements of the spec `wishem/workbench/product-panel` that a unit test can show first, show the failing run, then change `entity-name.ts` and `assets.ts`.
+- [x] 3.2 Write the tests of the field views, `ProductPanel`, and `ProductTool` first, show the failing run, then change the files of D7. Update `start.workbench-assets.guide.test.ts`, run it 5 times (3 plain, 2 under load), and report each result line.
+- [x] 3.3 Check that the style guide specimens do not change: run `heavy.mjs pnpm exec turbo run test:ui --filter @thrashplay/wishem-workbench-app -- --project=style-guide` and report that no screenshot changed.
+- [x] 3.4 Update the README and the designer guide (D9). Add the changeset (minor of `@thrashplay/wishem-workbench-app`). Run build, typecheck, lint, and test of `@thrashplay/wishem-workbench-app` with `heavy.mjs`.
 
 ## Task 4: The test guide in the browser
 

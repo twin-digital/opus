@@ -547,7 +547,7 @@ test.describe('components section', only(IN_TEST), () => {
       const target = panel.getByRole('combobox', { name: 'target' })
       await expect(target.locator('optgroup')).toHaveCount(1)
       await expect(target.locator('optgroup')).toHaveAttribute('label', 'Product')
-      await expect(target.locator('option:checked')).toHaveText('Sprite · c_9d8c7b6a in asset a_5f0e1d2c')
+      await expect(target.locator('option:checked')).toHaveText('Sprite · c_9d8c7b6a in asset Sprite · a_5f0e1d2c')
     })
 
     test(`${id}: the product panel has the assets section, 288 pixels wide, below the list`, async ({ page }) => {

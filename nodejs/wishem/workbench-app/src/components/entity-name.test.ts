@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { ComponentTypeDefinition, Entity } from '@thrashplay/wishem-core'
 import { COLOR_FIELD, COLOR_TYPE, COUNT_FIELD, COUNTER_TYPE, SAMPLE_ENTITY } from '@thrashplay/wishem-sample-product'
-import { entityName, shortId } from './entity-name.js'
+import { entityName, fileStem, nameOf, shortId } from './entity-name.js'
 import { comp } from '../test/components.js'
 
 const definitions: ComponentTypeDefinition[] = [
@@ -76,5 +76,120 @@ describe('shortId', () => {
 
   it('keeps a short ID as it is', () => {
     expect(shortId('e_1')).toBe('e_1')
+  })
+})
+
+const ROOM: ComponentTypeDefinition = {
+  id: 'ct_room',
+  label: 'Room',
+  fields: [{ id: 'fld_name', label: 'Name', type: 'string' }],
+}
+const DOOR: ComponentTypeDefinition = { id: 'ct_door', label: 'Door', fields: [] }
+const part = (id: string, type: string, fields: Record<string, string | number> = {}, enabled = true) => ({
+  id,
+  type,
+  enabled,
+  fields,
+})
+const owner = (...components: Entity['components']): Entity => ({ id: 'e_1', enabled: true, components })
+const typed = (id: string, ...fields: ComponentTypeDefinition['fields']): ComponentTypeDefinition => ({
+  id,
+  label: id,
+  fields,
+})
+
+describe('nameOf', () => {
+  it('gives the value of the string field Name with no spaces at its ends', () => {
+    expect(nameOf(owner(part('c_1', 'ct_room', { fld_name: '  First room ' })), [ROOM])).toBe('First room')
+  })
+
+  it('ignores the case and the spaces of the label', () => {
+    const type = typed('ct_a', { id: 'fld_a', label: '  nAmE ', type: 'string' })
+    expect(nameOf(owner(part('c_1', 'ct_a', { fld_a: 'Hall' })), [type])).toBe('Hall')
+  })
+
+  it('takes the string field, not a number field with the label Name', () => {
+    const type = typed(
+      'ct_a',
+      { id: 'fld_n', label: 'Name', type: 'number' },
+      { id: 'fld_s', label: 'name', type: 'string' },
+    )
+    expect(nameOf(owner(part('c_1', 'ct_a', { fld_n: 'seven', fld_s: 'Hall' })), [type])).toBe('Hall')
+  })
+
+  it('gives nothing for a string field with a different label', () => {
+    const type = typed('ct_a', { id: 'fld_a', label: 'Names', type: 'string' })
+    expect(nameOf(owner(part('c_1', 'ct_a', { fld_a: 'Hall' })), [type])).toBeUndefined()
+  })
+
+  it('gives nothing for no value, a value of only spaces, and a value that is not a string', () => {
+    expect(nameOf(owner(part('c_1', 'ct_room')), [ROOM])).toBeUndefined()
+    expect(nameOf(owner(part('c_1', 'ct_room', { fld_name: '   ' })), [ROOM])).toBeUndefined()
+    expect(nameOf(owner(part('c_1', 'ct_room', { fld_name: 3 })), [ROOM])).toBeUndefined()
+  })
+
+  it('goes on to the next component after an empty value', () => {
+    const entity = owner(part('c_1', 'ct_room', { fld_name: ' ' }), part('c_2', 'ct_room', { fld_name: 'Second room' }))
+    expect(nameOf(entity, [ROOM])).toBe('Second room')
+  })
+
+  it('takes the first match in the order of the components', () => {
+    const other = typed('ct_b', { id: 'fld_b', label: 'Name', type: 'string' })
+    const entity = owner(part('c_1', 'ct_b', { fld_b: 'B' }), part('c_2', 'ct_room', { fld_name: 'A' }))
+    expect(nameOf(entity, [ROOM, other])).toBe('B')
+  })
+
+  it('takes the first match in the order of the fields of the type', () => {
+    const type = typed(
+      'ct_a',
+      { id: 'fld_x', label: 'Name', type: 'string' },
+      { id: 'fld_y', label: 'Name', type: 'string' },
+    )
+    expect(nameOf(owner(part('c_1', 'ct_a', { fld_y: 'Y', fld_x: 'X' })), [type])).toBe('X')
+  })
+
+  it('counts a disabled component', () => {
+    expect(nameOf(owner(part('c_1', 'ct_room', { fld_name: 'Hall' }, false)), [ROOM])).toBe('Hall')
+  })
+
+  it('skips a component whose type has no definition', () => {
+    const entity = owner(part('c_1', 'ct_unknown', { fld_name: 'Lost' }), part('c_2', 'ct_room', { fld_name: 'Hall' }))
+    expect(nameOf(entity, [ROOM])).toBe('Hall')
+  })
+})
+
+describe('entityName with a name', () => {
+  it('gives the names of two rooms', () => {
+    expect(entityName(owner(part('c_1', 'ct_room', { fld_name: 'First room' })), [ROOM])).toBe('First room')
+    expect(entityName(owner(part('c_2', 'ct_room', { fld_name: 'Second room' })), [ROOM])).toBe('Second room')
+  })
+
+  it('gives the label of the type for a name of only spaces', () => {
+    expect(entityName(owner(part('c_1', 'ct_room', { fld_name: '   ' })), [ROOM])).toBe('Room')
+  })
+
+  it('gives the name in place of all labels', () => {
+    const entity = owner(part('c_1', 'ct_door'), part('c_2', 'ct_room', { fld_name: 'Hall' }))
+    expect(entityName(entity, [ROOM, DOOR])).toBe('Hall')
+  })
+
+  it('gives Door for an entity with no name field', () => {
+    expect(entityName(owner(part('c_1', 'ct_door')), [DOOR])).toBe('Door')
+  })
+})
+
+describe('fileStem', () => {
+  it.each([
+    ['assets/iron-ring.png', 'iron-ring'],
+    ['assets/my.ring.png', 'my.ring'],
+    ['assets/ring', 'ring'],
+    ['assets/.ring', '.ring'],
+  ])('gives the stem of %s', (path, stem) => {
+    expect(fileStem(path)).toBe(stem)
+  })
+
+  it('gives nothing for an empty stem', () => {
+    expect(fileStem('assets/')).toBeUndefined()
+    expect(fileStem('')).toBeUndefined()
   })
 })
