@@ -69,6 +69,48 @@ describe('StageFrame', () => {
     })
   })
 
+  it('makes the picture the containing block and the stacking context of each positioned element', () => {
+    const area = render({ children: <span id='picture' /> }).querySelector('#picture')?.parentElement
+    for (const name of ['relative', 'isolate', '[translate:0]', 'min-h-[178px]']) {
+      expect(area?.classList.contains(name), name).toBe(true)
+    }
+  })
+
+  it('draws the note above the picture', () => {
+    const note = render({ note: 'The link is down.' }).querySelector('p')
+    expect(note?.classList.contains('relative')).toBe(true)
+    expect(note?.classList.contains('z-10')).toBe(true)
+  })
+
+  it('gives the box the height of a positioned element that reaches past the layout of the picture', () => {
+    ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
+    const spies = [
+      vi.spyOn(HTMLElement.prototype, 'scrollHeight', 'get').mockReturnValue(300),
+      vi.spyOn(HTMLElement.prototype, 'scrollWidth', 'get').mockReturnValue(100),
+      vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockReturnValue(178),
+      vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockReturnValue(600),
+      vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockReturnValue({ height: 500 } as DOMRect),
+    ]
+    const container = document.createElement('div')
+    const root = createRoot(container)
+    act(() => {
+      root.render(
+        <StageFrame>
+          <span id='picture' />
+        </StageFrame>,
+      )
+    })
+    const box = container.querySelector('#picture')?.parentElement?.parentElement
+    expect(box?.style.height).toBe('300px')
+    expect(box?.style.width).toBe('')
+    act(() => {
+      root.unmount()
+    })
+    spies.forEach((spy) => {
+      spy.mockRestore()
+    })
+  })
+
   it('with a message, shows the zero state with the label Stage and the message', () => {
     const texts = Array.from(
       render({ message: 'Not running. Press Run to start the product.' }).querySelectorAll('p'),

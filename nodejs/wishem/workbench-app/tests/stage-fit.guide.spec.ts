@@ -4,6 +4,7 @@ import { join } from 'node:path'
 import { e2eUrl } from './e2e-urls.js'
 
 // A game in the stage, in a window of 1500 by 950 pixels: wide, tall after long replies, short, and with no focus.
+// Also the closed area of the stage: positioned elements of the views.
 // The server `--stage-fit` runs a scripted adapter. Each test writes a view over the view `Count`, and restores it.
 // 6 waits of 20 seconds, 3 wishes, and the wait for the Run area (the limit READY_MS, expected under 2 seconds): the timeout is 220 seconds.
 test.setTimeout(220_000)
@@ -241,5 +242,155 @@ test('a game with no focusable element is reachable by keyboard to scroll', asyn
     await expect.poll(() => area.evaluate((node) => node.scrollTop)).toBeGreaterThan(0)
     await page.keyboard.press('ArrowRight')
     await expect.poll(() => area.evaluate((node) => node.scrollLeft)).toBeGreaterThan(0)
+  })
+})
+
+const PLACE = { x: 200, y: 120 }
+const OTHER_PLACE = { x: 360, y: 150 }
+const FAR = 3000
+
+/**
+ * A view of the product that draws one element with the style.
+ */
+const placedView = (name: string, style: string) =>
+  `const ${name} = () => <div data-placed='${name}' style={{ ${style} }}>${name}</div>
+
+export default ${name}
+`
+
+const absoluteAt = ({ x, y }: { x: number; y: number }) => `position: 'absolute', left: ${String(x)}, top: ${String(y)}`
+
+const placed = (page: Page, name: string) => stage(page).locator(`[data-placed='${name}']`)
+
+const picture = (page: Page) => stage(page).locator('> div > div')
+
+/**
+ * Writes the views `Count` and `ClearColor` with the styles, runs the body, and restores both views.
+ */
+const withPlaced = async (page: Page, styles: { Count: string; ClearColor: string }, body: () => Promise<void>) => {
+  const folder = await folderOfViews()
+  const files = Object.entries(styles).map(([name, style]) => ({
+    name,
+    path: join(folder, `${name}.tsx`),
+    view: placedView(name, style),
+  }))
+  const originals = await Promise.all(files.map(({ path }) => readFile(path, 'utf8')))
+  try {
+    await Promise.all(files.map(({ path, view }) => writeFile(path, view)))
+    await page.goto('/')
+    await expect(control(page, 'Run').or(control(page, 'Stop'))).toBeVisible({ timeout: READY_MS })
+    if ((await control(page, 'Run').count()) > 0) {
+      await control(page, 'Run').click()
+    }
+    for (const { name } of files) {
+      await expect(placed(page, name).first()).toBeAttached()
+    }
+    await body()
+  } finally {
+    await Promise.all(files.map(({ path }, index) => writeFile(path, originals[index])))
+  }
+}
+
+const expectInside = async (inner: Locator, outer: Locator) => {
+  const a = await boxOf(inner)
+  const b = await boxOf(outer)
+  expect(a.x).toBeGreaterThanOrEqual(b.x)
+  expect(a.y).toBeGreaterThanOrEqual(b.y)
+  expect(a.x + a.width).toBeLessThanOrEqual(b.x + b.width)
+  expect(a.y + a.height).toBeLessThanOrEqual(b.y + b.height)
+}
+
+const offsetOf = async (inner: Locator, outer: Locator) => {
+  const a = await boxOf(inner)
+  const b = await boxOf(outer)
+  return { x: Math.round(a.x - b.x), y: Math.round(a.y - b.y) }
+}
+
+/**
+ * True when the element is the top element at its own center.
+ */
+const onTop = (target: Locator) =>
+  target.evaluate((node) => {
+    const { x, y, width, height } = node.getBoundingClientRect()
+    return node.contains(document.elementFromPoint(x + width / 2, y + height / 2))
+  })
+
+test('positioned elements of two views share the origin of the picture', async ({ page }) => {
+  await withPlaced(page, { Count: absoluteAt(PLACE), ClearColor: absoluteAt(OTHER_PLACE) }, async () => {
+    const first = placed(page, 'Count').first()
+    const second = placed(page, 'ClearColor').first()
+    await expect.poll(() => offsetOf(first, picture(page))).toEqual(PLACE)
+    expect(await offsetOf(second, picture(page))).toEqual(OTHER_PLACE)
+    await expectInside(first, stage(page))
+    await expectInside(second, stage(page))
+    await expect.poll(() => overflowOf(stage(page))).toEqual({ high: false, wide: false })
+  })
+})
+
+test('a fixed element stays in the stage', async ({ page }) => {
+  const style = "position: 'fixed', top: 0, left: 0"
+  await withPlaced(page, { Count: style, ClearColor: absoluteAt(PLACE) }, async () => {
+    const fixed = placed(page, 'Count').first()
+    await expect.poll(() => offsetOf(fixed, picture(page))).toEqual({ x: 0, y: 0 })
+    await expectInside(fixed, stage(page))
+  })
+})
+
+test('an element far outside the picture does not scroll the page, and the stage scrolls to it', async ({ page }) => {
+  await withPlaced(page, { Count: absoluteAt({ x: FAR, y: FAR }), ClearColor: absoluteAt(PLACE) }, async () => {
+    const area = stage(page)
+    await expect.poll(() => overflowOf(area)).toEqual({ high: true, wide: true })
+    expect(
+      await page.evaluate(() => ({
+        wide: document.documentElement.scrollWidth > window.innerWidth,
+        high: document.documentElement.scrollHeight > window.innerHeight,
+      })),
+    ).toEqual({ wide: false, high: false })
+    await area.evaluate((node) => {
+      node.scrollTop = node.scrollHeight
+      node.scrollLeft = node.scrollWidth
+    })
+    await expectInside(placed(page, 'Count').first(), area)
+  })
+})
+
+// The last test: its wish changes the product of the server.
+test('an element with a high z-index covers no control of the workbench', async ({ page }) => {
+  const cover =
+    "position: 'fixed', left: -2000, top: -2000, width: 6000, height: 6000, zIndex: 9999, background: '#a00'"
+  await withPlaced(page, { Count: cover, ClearColor: absoluteAt(PLACE) }, async () => {
+    const pause = control(page, 'Pause').or(control(page, 'Resume'))
+    await expect(pause).toBeEnabled()
+    expect(await onTop(pause), 'Pause or Resume').toBe(true)
+    expect(await onTop(control(page, 'Stop')), 'Stop').toBe(true)
+    expect(await onTop(page.getByRole('banner').getByRole('heading')), 'app bar').toBe(true)
+
+    // The undo check of the wish dock.
+    const { folders } = (await (
+      await fetch(`${BASE}/__wish-requests`, { signal: AbortSignal.timeout(WAIT_MS) })
+    ).json()) as { folders: { scripts: string } }
+    const wish = dock(page).getByRole('textbox', { name: 'Wish' })
+    await wish.fill('make the color fill flicker')
+    await wish.press('Enter')
+    await expect(turns(page).last()).toContainText('The color fill flickers.')
+    const undo = dock(page).getByRole('button', { name: 'Undo last wish' })
+    await expect(undo).toBeEnabled()
+    // A hand edit is a later change when the code storage took it.
+    const syncs = async (count: number) =>
+      (
+        (await (
+          await fetch(`${BASE}/__wish-box-syncs?path=scripts%2FCount.ts&count=${String(count)}`, {
+            signal: AbortSignal.timeout(WAIT_MS),
+          })
+        ).json()) as { count: number }
+      ).count
+    const before = await syncs(0)
+    await writeFile(join(folders.scripts, 'Count.ts'), '// hand edit\n')
+    await syncs(before + 1)
+    const check = dock(page).getByText('The undo also removes later changes')
+    await undo.click()
+    await expect(check).toBeVisible()
+    expect(await onTop(check), 'undo check').toBe(true)
+    expect(await onTop(dock(page).getByRole('button', { name: 'Undo all' })), 'Undo all').toBe(true)
   })
 })
