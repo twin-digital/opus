@@ -2,9 +2,9 @@
 /**
  * Runs steps 3 to 7 of the test guide of the change 1358-tasks-guide with real processes and the in-process fake image
  * service. The calls of the wish go to the tool server, and the click and the edit are link inputs.
- * Limits: the start 30 s (expected 8 s), 8 calls of 10 s (under 1 s), 2 task waits of 10 s (2 s), the key 5 s (under
- * 1 s), out of date 10 s (1 s), the close 20 s (3 s), and no process 10 s (1 s). The sum is 175 s, and the test timeout
- * is 240 s.
+ * Limits: the start 30 s (expected 8 s), 8 calls of 10 s (under 1 s), the reload 10 s (2 s), 3 sends of 5 s (under 1 s),
+ * 2 task waits of 10 s (2 s), the key 5 s (under 1 s), out of date 10 s (1 s), the close 20 s (3 s), and no process 10 s
+ * (1 s). The sum is 200 s, and the test timeout is 240 s.
  */
 import { cpSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs'
 import { request as httpRequest } from 'node:http'
@@ -24,6 +24,8 @@ import { alive, untilGone } from './test/process-gone.js'
 
 const START_MS = 30_000
 const CALL_MS = 10_000
+const RELOAD_MS = 10_000
+const SEND_MS = 5000
 const TASK_MS = 10_000
 const KEY_MS = 5000
 const OUT_OF_DATE_MS = 10_000
@@ -119,21 +121,28 @@ describe('the test guide of the wish of a picture maker', () => {
   afterEach(async () => {
     const started = [...new Set([...processesOf(root), ...wishemChildren()])]
     try {
-      await within(
-        (async () => {
-          await Promise.all(clients.splice(0).map((client) => client.close().catch(() => undefined)))
-          const guide = await starting?.catch(() => undefined)
-          await guide?.close()
-          await service?.close()
-        })(),
+      const closed = await within(
+        Promise.allSettled([
+          ...clients.splice(0).map((client) => client.close().catch(() => undefined)),
+          starting?.then(
+            (guide) => guide.close(),
+            () => undefined,
+          ),
+          service?.close(),
+        ]),
         CLOSE_MS,
         'the close',
       )
+      expect(closed.filter((result) => result.status === 'rejected')).toEqual([])
       await Promise.all(started.map((pid) => untilGone(pid, NO_PROCESS_MS)))
       expect(processesOf(root)).toEqual([])
     } finally {
-      for (const pid of [...started, ...processesOf(root)].filter(alive)) {
-        process.kill(pid, 'SIGKILL')
+      for (const pid of [...new Set([...started, ...processesOf(root), ...wishemChildren()])].filter(alive)) {
+        try {
+          process.kill(pid, 'SIGKILL')
+        } catch {
+          // The process is gone.
+        }
       }
       starting = undefined
       service = undefined
@@ -217,26 +226,23 @@ describe('the test guide of the wish of a picture maker', () => {
        * Sends `generate`, and waits until the entry of that run ends.
        */
       const generate = async () => {
-        const sent = await link.input.submit({ type: 'update/send', payload: { component, name: 'generate' } })
+        const sent = await within(
+          link.input.submit({ type: 'update/send', payload: { component, name: 'generate' } }),
+          SEND_MS,
+          'the send of generate',
+        )
         expect(sent).toMatchObject({ ok: true })
         const seq = sent.ok ? sent.seq : -1
         await guide.until(() => entry()?.seq === seq && entry()?.status !== 'working', 'the end of generate', TASK_MS)
       }
 
-      // Step 4: the store has no key, so the task fails and sends no request.
-      await within(
-        (async () => {
-          // A send before the reload of the script finds no handler.
-          await guide.until(
-            () => guide.lines.some((line) => /the scripts are loaded again \(version \d+\).*\bPicture\b/.test(line)),
-            'the reload line of Picture',
-            TASK_MS,
-          )
-          await generate()
-        })(),
-        TASK_MS,
-        'the failed task',
+      // Step 4: the store has no key, so the task fails with no request. A send before the reload finds no handler.
+      await guide.until(
+        () => guide.lines.some((line) => /the scripts are loaded again \(version \d+\).*\bPicture\b/.test(line)),
+        'the reload line of Picture',
+        RELOAD_MS,
       )
+      await generate()
       expect(entry()).toMatchObject({ status: 'failed', error: MISSING })
       expect(fake.requests()).toEqual([])
 
@@ -244,22 +250,16 @@ describe('the test guide of the wish of a picture maker', () => {
       const saved = await within(putKey(guide.workbench.pageUrl, 'pixellab', KEY), KEY_MS, 'the key')
       expect(saved.status).toBe(200)
       expect(saved.text).not.toContain('fake-key')
-      await within(generate(), TASK_MS, 'the task with the key')
+      await generate()
       expect(entry()).toMatchObject({ status: 'idle', error: null, outOfDate: false })
       expect(imageOf()).toBe(FAKE_PNG_HASH)
       expect(fake.requests()).toHaveLength(1)
       expect(fake.requests()[0]).toMatchObject({ auth: 'ok', status: 200 })
 
       // Step 6: a change of the description makes the picture out of date.
-      await within(
-        (async () => {
-          const set = storeInputs().setField({ component, field: description, value: 'a bat' })
-          expect(await link.input.submit(set)).toMatchObject({ ok: true })
-          await guide.until(() => entry()?.outOfDate === true, 'out of date', OUT_OF_DATE_MS)
-        })(),
-        OUT_OF_DATE_MS,
-        'out of date',
-      )
+      const set = storeInputs().setField({ component, field: description, value: 'a bat' })
+      expect(await within(link.input.submit(set), SEND_MS, 'the send of the description')).toMatchObject({ ok: true })
+      await guide.until(() => entry()?.outOfDate === true, 'out of date', OUT_OF_DATE_MS)
       expect(fake.requests()).toHaveLength(1)
 
       // Step 7: the stop. No file of a folder and no line holds a key.
