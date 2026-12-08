@@ -1,4 +1,4 @@
-import { errorText, type ScriptSet, type TaskBytes } from '@thrashplay/wishem-scripts'
+import { errorText, type ScriptSet, type TaskBytes, type TaskFetch } from '@thrashplay/wishem-scripts'
 import { inLoadedScript } from '@thrashplay/wishem-scripts/script-errors'
 import { runTask } from '@thrashplay/wishem-update/run-task'
 import type { TaskOutcome, TaskRequest } from '@thrashplay/wishem-update'
@@ -82,6 +82,8 @@ export const serveTasks = (load: (digest: string) => Promise<ScriptSet>, guard?:
       request,
       {
         bytes: bytesOf(task),
+        // eslint-disable-next-line @typescript-eslint/no-unnecessary-type-assertion -- a project with `DOM` needs it
+        fetch: globalThis.fetch as TaskFetch,
         signal: controller.signal,
         secrets,
         progress: (message) => {

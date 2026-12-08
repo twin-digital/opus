@@ -1,8 +1,16 @@
 import type { Model } from '@thrashplay/wishem-core'
-import { task, type Handler, type LoadedScript, type PropValue } from '@thrashplay/wishem-scripts'
+import {
+  task,
+  type Handler,
+  type LoadedScript,
+  type PropValue,
+  type TaskContext,
+  type TaskFetch,
+  type TaskResponse,
+} from '@thrashplay/wishem-scripts'
 import { describe, expect, it, vi } from 'vitest'
 import type { TaskEntry } from './part.js'
-import { SECRET_MISSING, runTask, type TaskRequest, type TaskServices } from './run-task.js'
+import { SECRET_MISSING, TASK_ENDED, runTask, type TaskRequest, type TaskServices } from './run-task.js'
 
 /**
  * `LoadedScript.handlers` has no type for a task, so a test casts it.
@@ -87,6 +95,7 @@ const scriptOf = (generate: LoadedScript['handlers'][string]): LoadedScript => (
 
 const servicesOf = (): TaskServices => ({
   bytes: { put: () => Promise.resolve(H1), get: () => Promise.resolve(undefined) },
+  fetch: () => Promise.reject(new Error('no network in this test')),
   signal: new AbortController().signal,
   progress: () => undefined,
 })
@@ -173,6 +182,7 @@ describe('runTask', () => {
         'entitiesWith',
         'entity',
         'event',
+        'fetch',
         'progress',
         'ref',
         'secrets',
@@ -265,6 +275,7 @@ describe('runTask', () => {
     const progress = vi.fn()
     const services: TaskServices = {
       bytes: { put, get: () => Promise.resolve(undefined) },
+      fetch: servicesOf().fetch,
       signal: new AbortController().signal,
       progress,
     }
@@ -350,5 +361,72 @@ describe('runTask', () => {
     })
     expect(seen).toContain('cat')
     expect(seen).not.toContain('dog')
+  })
+})
+
+describe('the fetch of a task', () => {
+  const RESPONSE = { ok: true } as unknown as TaskResponse
+
+  /**
+   * Services with a fake `fetch`, and the controller of the signal of the task.
+   */
+  const faked = () => {
+    const controller = new AbortController()
+    const fetch = vi.fn<TaskFetch>(() => Promise.resolve(RESPONSE))
+    return { controller, fetch, services: { ...servicesOf(), fetch, signal: controller.signal } }
+  }
+
+  const using = async (services: TaskServices, body: (context: TaskContext) => Promise<void>) =>
+    run(
+      asTask(async (_props, context) => {
+        await body(context as unknown as TaskContext)
+        return undefined
+      }),
+      services,
+    )
+
+  it('gives the input, the options, and the response of services.fetch', async () => {
+    const { fetch, services } = faked()
+    let response: unknown
+    const outcome = await using(services, async (context) => {
+      response = await context.fetch('http://localhost/a', { method: 'POST', body: 'b' })
+    })
+    expect(outcome).toEqual({ result: undefined })
+    expect(response).toBe(RESPONSE)
+    expect(fetch).toHaveBeenCalledWith('http://localhost/a', { method: 'POST', body: 'b', signal: services.signal })
+  })
+
+  it('gives the signal of the task to a call with no signal', async () => {
+    const { fetch, services } = faked()
+    await using(services, async (context) => {
+      await context.fetch('http://localhost/a')
+    })
+    expect(fetch.mock.calls[0]?.[1]?.signal).toBe(services.signal)
+  })
+
+  it.each(['task', 'call'] as const)('aborts the signal of a call when the signal of the %s aborts', async (which) => {
+    const { controller, fetch, services } = faked()
+    const own = new AbortController()
+    const outcome = await using(services, async (context) => {
+      await context.fetch('http://localhost/a', { signal: own.signal })
+      const joined = fetch.mock.calls[0]?.[1]?.signal as AbortSignal
+      expect(joined.aborted).toBe(false)
+      ;(which === 'task' ? controller : own).abort()
+      expect(joined.aborted).toBe(true)
+    })
+    expect(outcome).toEqual({ result: undefined })
+    expect(controller.signal.aborted).toBe(which === 'task')
+  })
+
+  it.each(['returns', 'throws'])('rejects a call after a handler that %s, with no request', async (end) => {
+    const { fetch, services } = faked()
+    let kept: TaskContext | undefined
+    await using(services, (context) => {
+      kept = context
+      return end === 'throws' ? Promise.reject(new Error('boom')) : Promise.resolve()
+    })
+    await expect(kept?.fetch('http://localhost/a')).rejects.toThrow(TASK_ENDED)
+    expect(TASK_ENDED).toBe('The task ended, so it cannot use the network.')
+    expect(fetch).not.toHaveBeenCalled()
   })
 })

@@ -156,9 +156,9 @@ import type { Handlers } from './Generator.script.gen.ts'
 
 export default {
   generate: task(
-    async (props, { bytes, signal, progress }) => {
+    async (props, { bytes, fetch, progress }) => {
       progress('Start')
-      const data = new Uint8Array(await (await fetch('https://example.com/a.png', { signal })).arrayBuffer())
+      const data = new Uint8Array(await (await fetch('https://example.com/a.png')).arrayBuffer())
       return { image: await bytes.put(data, 'image/png') }
     },
     { timeLimit: 300 },
@@ -171,8 +171,10 @@ export default {
 - `isTask(value)`: `true` for a function with a correct mark. `taskOptions(value)` gives the options, or `undefined`.
 - `taskNames(script)`: the names of the task handlers of a loaded script.
 - `taskWarnings(scripts)`: one line for each script with a task on `time/advance`: `the script <name> runs a task at each tick of time/advance`.
-- `Task`, `TaskHandler`, `TaskContext`, `TaskBytes`, `TaskOptions`, and `TaskSignal`: the types. The context of a task has the lookups (but `bytes` is `TaskBytes`), `event`, `self`, `ref`, `signal`, `progress(message)`, and `secrets`. `TaskSignal` is the global `AbortSignal` in a project that declares it (the library `DOM`, or `@types/node`). Else it is `{ readonly aborted: boolean }`.
+- `Task`, `TaskHandler`, `TaskContext`, `TaskBytes`, `TaskFetch`, `TaskRequestInit`, `TaskResponse`, `TaskOptions`, and `TaskSignal`: the types. The context of a task has the lookups (but `bytes` is `TaskBytes`), `event`, `self`, `ref`, `fetch`, `signal`, `progress(message)`, and `secrets`. `TaskSignal` is the global `AbortSignal` in a project that declares it (the library `DOM`, or `@types/node`). Else it is `{ readonly aborted: boolean }`.
 - `Script` and the generated `Handlers` accept `Handler | Task` for each key.
+- A task uses the network with `context.fetch` (`TaskFetch`). The input is a string or a `URL`. The options are `TaskRequestInit`: `method`, `headers`, `body`, and `signal`. The result is a promise of `TaskResponse`: the global `Response` in a project that declares it, else an object with `ok`, `status`, `statusText`, `url`, `arrayBuffer()`, `json()`, and `text()`. A stop, the time limit, a rewind that ends the run, and the `signal` of the call abort the request. After the task ends, a call rejects and sends no request. A pure handler has no `fetch`.
+- A helper file that sends a request gets the `fetch` of the task as a parameter of the type `TaskFetch`.
 - `context.secrets` holds the values of the secrets that the sidecar of the script declares, by name. It is a frozen object. A script with no declared secret gets an empty object. A pure handler has no `secrets`.
 - The type parameter `S` (default `never`) is the last parameter of `TaskContext`, `TaskHandler`, `Task`, `task`, and `Script`. It is the union of the declared names. `context.secrets` has the type `Readonly<Record<S, string>>`, so a name that the sidecar does not declare is a type error. For a sidecar with secrets, the generated `Handlers` passes `Secrets` to `Script`: `Script<Props, Custom, Refs, Secrets>`.
 

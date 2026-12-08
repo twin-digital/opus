@@ -10,11 +10,14 @@ import {
   type ScriptSelf,
   type TaskBytes,
   type TaskContext,
+  type TaskFetch,
   type TaskSignal,
 } from '@thrashplay/wishem-scripts'
 import { frozenValues } from './event-values.js'
 import type { TaskEntry } from './part.js'
 import { createRef } from './through.js'
+
+declare const AbortSignal: { any: (signals: TaskSignal[]) => TaskSignal }
 
 /**
  * What a task gives: the result (no value for a task with no writes), or the text of an error.
@@ -36,6 +39,10 @@ export interface TaskRequest {
 export interface TaskServices {
   bytes: TaskBytes
   /**
+   * The raw `fetch` of the process. `runTask` adds the signal of the task.
+   */
+  fetch: TaskFetch
+  /**
    * The `AbortSignal` of the runtime.
    */
   signal: TaskSignal
@@ -50,6 +57,11 @@ export interface TaskServices {
  * The error text of a declared secret that the secret store does not hold.
  */
 export const SECRET_MISSING = (name: string): string => `The secret "${name}" is not in the secret store.`
+
+/**
+ * The error text of a `fetch` of a context whose task ended.
+ */
+export const TASK_ENDED = 'The task ended, so it cannot use the network.'
 
 export interface RunTaskOptions {
   /**
@@ -111,6 +123,9 @@ const checkResult = (value: unknown): TaskOutcome => {
  * Runs the handler of one task. The context reads the joined state of the request, and takes `bytes`, `signal`, and
  * `progress` from the services. The context has no `random`, no handle on the hub, and no lookup `bytes(hash)`.
  *
+ * `fetch` of the context calls `services.fetch` with a signal that aborts with the signal of the task or of the call.
+ * After the handler settles, it sends no request and rejects with `TASK_ENDED`.
+ *
  * A thrown value gives `{ error }` with its text. A result that is not `undefined` or an object that a JSON copy
  * gives back unchanged gives `{ error }` with the text `The task gives a value that is not JSON data.`
  */
@@ -161,6 +176,15 @@ export const runTask = async (
     (candidate) => candidate.id === script.componentType,
   ) ?? { id: script.componentType, label: script.componentType, fields: [] }
   const self: ScriptSelf = Object.freeze({ component, entity: mark.entity, componentType: script.componentType })
+  let ended = false
+  const fetch: TaskFetch = (input, init) => {
+    if (ended) {
+      return Promise.reject(new Error(TASK_ENDED))
+    }
+    const own = init?.signal
+    const signal = own === undefined ? services.signal : AbortSignal.any([services.signal, own])
+    return services.fetch(input, { ...init, signal })
+  }
   const context: TaskContext<ScriptEvent | CustomEvent, ScriptRefs, string> = Object.freeze({
     entity: (id: Id) => lookups.entity(id),
     component: (id: Id) => lookups.component(id),
@@ -172,6 +196,7 @@ export const runTask = async (
     ref: current === undefined ? () => undefined : createRef(scope, script, definition, current),
     bytes: services.bytes,
     secrets: Object.freeze(secrets),
+    fetch,
     signal: services.signal,
     progress: services.progress,
   })
@@ -181,6 +206,8 @@ export const runTask = async (
     value = await inScript(script, () => handler(mark.props, context as never) as unknown)
   } catch (error) {
     return { error: inScript(script, () => errorText(error)) }
+  } finally {
+    ended = true
   }
   return inScript(script, () => checkResult(value))
 }

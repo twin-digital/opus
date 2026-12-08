@@ -302,7 +302,12 @@ describe('a task process', () => {
       if (script === undefined) {
         throw new Error('The fixture has no script.')
       }
-      const services = { bytes: await fakeBytes()(), signal: new AbortController().signal, progress: () => undefined }
+      const services = {
+        bytes: await fakeBytes()(),
+        fetch: globalThis.fetch,
+        signal: new AbortController().signal,
+        progress: () => undefined,
+      }
       const inConstruct = await runTask(script, request, services, { targets: ['product'] })
       expect(inConstruct).toEqual({ result: { target: { name: 'slime' } } })
 

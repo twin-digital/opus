@@ -31,6 +31,42 @@ export interface TaskOptions {
 export type TaskSignal =
   typeof globalThis extends { AbortSignal: { prototype: infer S } } ? S : { readonly aborted: boolean }
 
+/**
+ * The instance type of the global `Name` when the project declares it, else `F`.
+ */
+type GlobalInstance<Name extends string, F> = typeof globalThis extends Record<Name, { prototype: infer I }> ? I : F
+
+/**
+ * The global `Response` when the project declares it, else an object with these members.
+ */
+export type TaskResponse = GlobalInstance<
+  'Response',
+  {
+    readonly ok: boolean
+    readonly status: number
+    readonly statusText: string
+    readonly url: string
+    arrayBuffer(): Promise<ArrayBuffer>
+    json(): Promise<unknown>
+    text(): Promise<string>
+  }
+>
+
+export interface TaskRequestInit {
+  readonly method?: string
+  readonly headers?: Readonly<Record<string, string>> | [string, string][]
+  readonly body?: string | Uint8Array | GlobalInstance<'URLSearchParams', never>
+  /**
+   * Aborts the request. The signal of the task also aborts it.
+   */
+  readonly signal?: TaskSignal
+}
+
+/**
+ * The `fetch` of the context of a task.
+ */
+export type TaskFetch = (input: string | GlobalInstance<'URL', never>, init?: TaskRequestInit) => Promise<TaskResponse>
+
 export interface TaskBytes {
   /**
    * Stores the bytes and gives their content hash.
@@ -58,6 +94,10 @@ export interface TaskContext<
    * The values of the secrets that the sidecar of the script declares, by name. A pure handler has no `secrets`.
    */
   readonly secrets: Readonly<Record<S, string>>
+  /**
+   * Sends an HTTP request. A stop, the time limit, and a rewind abort it. Rejects after the task ends.
+   */
+  readonly fetch: TaskFetch
   readonly signal: TaskSignal
   progress(message: string): void
 }

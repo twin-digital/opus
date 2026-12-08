@@ -14,11 +14,10 @@ export default {
   }),
   generate: task<Props>(
     async ({ service, prompt }, context) => {
-      const { signal, bytes } = context
+      const { fetch, bytes } = context
       context.progress('Asking the service')
       const response = await fetch(service ?? '', {
         method: 'POST',
-        signal,
         headers: { authorization: 'Bearer test-key', 'content-type': 'application/json' },
         body: JSON.stringify({ description: prompt, image_size: { width: 32, height: 32 } }),
       })
