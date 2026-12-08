@@ -96,6 +96,6 @@ describe('StageFrame', () => {
     const note = container.querySelector('p')
     expect(note?.textContent).toBe('The link is down.')
     expect(note?.classList.contains('text-fg-muted')).toBe(true)
-    expect(container.querySelector('#picture')?.parentElement?.nextElementSibling).toBe(note)
+    expect(container.querySelector('#picture')?.parentElement?.parentElement?.nextElementSibling).toBe(note)
   })
 })
