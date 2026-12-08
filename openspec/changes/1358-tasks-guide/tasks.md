@@ -22,9 +22,9 @@ Read: D3, "Other work and open bugs"; spec `wishem/agent/guide` (requirements "T
 
 Files: `nodejs/wishem/agent/guide/tasks.md` (sections 2 to 5 of D3), `nodejs/wishem/agent/src/guide-topics.test.ts`; `.changeset/1358-02-task-status-chain-guide.md`
 
-- [ ] 2.1 Write failing tests: `tasks` names each item of the scenarios "The status in the topic" and "The chain in the topic"; it holds no `except one`, no `(#1358)`, and no `The full text of a chain of tasks comes`; the text of a stop, an interrupt, and a held fault that empty the pending marks is in the section "A chain of tasks"; the cycle text says that only a write that changes a field enters a cycle; the warning text equals the message of `validate-model.ts` with its placeholders. Verify each fails for the right reason.
-- [ ] 2.2 Write sections 2 to 5 of D3. Check each fact against the spec `wishem/update/tasks` and the topic `view-api` of `main`, and report each difference that you find. Verify `node nodejs/wishem/docs/flow-scripts/heavy.mjs pnpm exec turbo run build typecheck lint test --filter @thrashplay/wishem-agent` passes.
-- [ ] 2.3 Add the changeset (`@thrashplay/wishem-agent` patch).
+- [x] 2.1 Write failing tests: `tasks` names each item of the scenarios "The status in the topic" and "The chain in the topic"; it holds no `except one`, no `(#1358)`, and no `The full text of a chain of tasks comes`; the text of a stop, an interrupt, and a held fault that empty the pending marks is in the section "A chain of tasks"; the cycle text says that only a write that changes a field enters a cycle; the warning text equals the message of `validate-model.ts` with its placeholders. Verify each fails for the right reason.
+- [x] 2.2 Write sections 2 to 5 of D3. Check each fact against the spec `wishem/update/tasks` and the topic `view-api` of `main`, and report each difference that you find. Verify `node nodejs/wishem/docs/flow-scripts/heavy.mjs pnpm exec turbo run build typecheck lint test --filter @thrashplay/wishem-agent` passes.
+- [x] 2.3 Add the changeset (`@thrashplay/wishem-agent` patch).
 
 ## Task 3: The calls of the wish and the real-process test
 

@@ -1,6 +1,6 @@
 import { readdir, readFile } from 'node:fs/promises'
 import { join } from 'node:path'
-import { FIELD_TYPES } from '@thrashplay/wishem-core'
+import { FIELD_TYPES, validateModel } from '@thrashplay/wishem-core'
 import { EVENT_VALUE_LIMITS, SCRIPT_EVENTS } from '@thrashplay/wishem-scripts'
 import { beforeAll, describe, expect, it } from 'vitest'
 import { GLOBAL_FETCH_PROBLEM } from './check/check-program.js'
@@ -709,6 +709,120 @@ describe('tasks', () => {
     for (const word of ['"secrets": ["pixellab"]', '`description`', '`service`', '`image`', '`bytes`']) {
       expect(intro, word).toContain(word)
     }
+  })
+})
+
+const sectionOf = (body: string, title: string): string =>
+  body.split(/^## /m).find((part) => part.startsWith(`${title}\n`)) ?? ''
+
+/**
+ * The warning of `validateModel` for a component that refers to itself, with placeholders for its values.
+ */
+const cycleWarningForm = (): string => {
+  const type = 'ct_aaaaaaaa-0000-4000-8000-000000000001'
+  const field = 'fld_aaaaaaaa-0000-4000-8000-000000000002'
+  const component = 'c_cccccccc-0000-4000-8000-000000000003'
+  const result = validateModel({
+    definitions: [{ id: type, label: 'Step', fields: [{ id: field, label: 'next', type: 'component' }] }],
+    entities: [
+      {
+        id: 'e_eeeeeeee-0000-4000-8000-000000000004',
+        components: [{ id: component, type, fields: { [field]: component } }],
+      },
+    ],
+    assets: [],
+  })
+  const message = result.ok ? (result.warnings[0]?.message ?? '') : ''
+  return message
+    .replace(/^.* refers to the component/, '<thing> refers to the component')
+    .replace(component, '<via>')
+    .replace(/cycle: .*$/, 'cycle: <cycle>')
+}
+
+describe('tasks: the status in a view', () => {
+  const section = () => sectionOf(text('tasks'), 'The status in a view')
+
+  it('names the members of a view, TaskStatus, outOfDate, the file, and view-api, with no code block', () => {
+    for (const word of [
+      '`wishem.task`',
+      '`wishem.stopTask()`',
+      '`wishem.taskOf(component)`',
+      '`TaskStatus` of `@thrashplay/wishem-ui`',
+      '`outOfDate`',
+      '`.wishem/tasks.json`',
+      'the topic `view-api`',
+    ]) {
+      expect(section(), word).toContain(word)
+    }
+    expect(section()).not.toContain('```')
+  })
+
+  it('says what makes a component out of date, and where the fact stays', () => {
+    expect(section()).toMatch(/successful result records the props that it was made from/)
+    expect(section()).toMatch(/change of one of these props[^.]*out of date[^.]*until the next successful result/)
+    expect(section()).toMatch(/recorded value again/)
+    expect(section()).toMatch(/run that fails keeps/)
+    expect(section()).toMatch(/workbench keeps[^\n]*across a restart/)
+    expect(section()).toMatch(/product construct starts with no status/)
+  })
+})
+
+describe('tasks: a chain of tasks', () => {
+  const section = () => sectionOf(text('tasks'), 'A chain of tasks')
+
+  it('holds no text that says that the chain text comes later', () => {
+    for (const word of ['except one', '#1358', 'The full text of a chain of tasks comes']) {
+      expect(text('tasks'), word).not.toContain(word)
+    }
+  })
+
+  it('names changed, path, cycle, the error of a cycle, and the pending marks', () => {
+    for (const word of [
+      '`changed`',
+      '`path`',
+      '`cycle`',
+      'The write through the reference "<prop>" enters a cycle: <cycle>.',
+      'pending mark',
+    ]) {
+      expect(section(), word).toContain(word)
+    }
+  })
+
+  it('holds the warning of the validation in the words of validateModel', () => {
+    const warning = cycleWarningForm()
+    expect(warning).toBe('<thing> refers to the component "<via>", and the component references make a cycle: <cycle>')
+    expect(section()).toContain(warning)
+    expect(section()).toContain('It is not an error')
+  })
+
+  it('gives the rules of a chain', () => {
+    expect(section()).toMatch(/component of the task gets no `changed` from its own result/)
+    expect(section()).toMatch(/write `through` of a pure handler sends no `changed`/)
+    expect(section()).toMatch(/Only a write that changes a field of a component on the path enters a cycle\./)
+    expect(section()).toMatch(
+      /ends with a result, an error, a write problem, or a cycle, the first pending mark starts/,
+    )
+    expect(section()).toMatch(/keeps `cycle`/)
+    expect(section()).toMatch(/Two paths to one component run it two times\./)
+    expect(section()).toMatch(/A chain has no depth limit/)
+  })
+
+  it('says what empties the pending marks', () => {
+    expect(section()).toMatch(
+      /A stop, an interrupt, and a fault that the construct holds when the result comes empty the pending marks/,
+    )
+    expect(section()).toMatch(/rewind that ends the run also drops them/)
+    expect(section()).toMatch(
+      /fault that a handler of a target makes in the same input also empties `pending`[^.]*`idle`, not `failed`/,
+    )
+  })
+
+  it('gives the differences of the writes of a task as one list', () => {
+    const writes = sectionOf(text('tasks'), 'The writes of a task')
+    const items = writes.split('\n').filter((line) => line.startsWith('- '))
+    expect(items).toHaveLength(2)
+    expect(items[0]).toContain('sends `changed` to its target')
+    expect(items[1]).toContain('can enter a cycle')
   })
 })
 

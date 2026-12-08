@@ -1,6 +1,6 @@
 # Tasks
 
-A task is an asynchronous handler of a script. A task can call a service on the network, and it returns its writes when it ends. This topic gives `task()`, the context of a task, the run and the end of a task, the network, and the secrets of a task.
+A task is an asynchronous handler of a script. A task can call a service on the network, and it returns its writes when it ends. This topic gives `task()`, the context of a task, the run and the end of a task, the status in a view, a chain of tasks, the network, and the secrets of a task.
 
 ## The handler
 
@@ -32,9 +32,12 @@ The context has no `random`, and no handle on the hub. A task can read the clock
 
 ## The writes of a task
 
-A task returns its writes as a handler of `script-api` does: the own props, and `through` for a write through a reference. The writes apply as one recorded input, with the rules of the result of a handler, except one: a write `through` of a task result sends `changed` to its target (see "A write through a reference" in the topic `script-api`). A task has no other way to change the model.
+A task returns its writes as a handler of `script-api` does: the own props, and `through` for a write through a reference. The writes apply as one recorded input, with the rules of the result of a handler. A task has no other way to change the model.
 
-A write `through` into a component that is on the path of the task result enters a cycle. The path is the chain of tasks that led to this task, and it holds the task component. No write applies, and the task is `failed` with the text `The write through the reference "<prop>" enters a cycle: <cycle>.` The full text of a chain of tasks comes with #1358.
+A write `through` of a task result differs from a write `through` of a pure handler:
+
+- It sends `changed` to its target (see "A write through a reference" in the topic `script-api`).
+- It can enter a cycle (see "A chain of tasks").
 
 When a write breaks a rule, no write applies and the task is `failed` with the text of the problem. A task that returns no value, or `undefined`, writes nothing.
 
@@ -47,8 +50,6 @@ The part `tasks` of the model holds one entry for each component that had a task
 - `failed`: the task ended with an error. The entry holds the text as `error`. An error that the handler throws, a stop, and the time limit end a task with no writes. The texts of a stop and of the time limit are `The task was stopped.` and `The task did not end in <n> seconds.`
 - `interrupted`: a rewind or a restart left a task that no runner runs. The text is `The task was interrupted.`
 
-With a chain of tasks (#1358), three facts differ. A target of a refused write gets an entry with the status `idle` and the event `null`. When a task ends and its entry has a pending mark, the pending mark starts at once, so the entry stays `working` with `error` `null`. A task that starts from a pending mark reads the model after the input that starts it.
-
 The rules of a run:
 
 - One task runs for each component at a time. While the entry is `working`, an `update/send` for a task of that component gets the refusal `The task of the component <ID> is working.`
@@ -56,6 +57,59 @@ The rules of a run:
 - A task on `time/advance` runs at each tick. The host prints the warning `the script <name> runs a task at each tick of time/advance`. Use a task on `time/advance` only with a good reason.
 - A rewind and a replay run no task again. The record holds the result of each task, so a replay applies it and sends no request.
 - The log of the workbench has the lines `wishem: the task <event> of <component> started`, `ended`, and `failed: <error>`.
+
+## The status in a view
+
+A React view reads and stops a task with the prop `wishem`:
+
+- `wishem.task` is the `TaskView` of the component of the view.
+- `wishem.stopTask()` stops the task of the component of the view.
+- `wishem.taskOf(component)` gives the `TaskView` of the component with that ID.
+
+A view of the workbench can show a `TaskView` with `TaskStatus` of `@thrashplay/wishem-ui`. Give it the prop `task`. With the prop `onStop`, for example `wishem.stopTask`, it has a button `Stop` while the task works.
+
+See the topic `view-api` for the fields of a `TaskView` and for the code of a view. See the topic `renderers` for a PixiJS view and a Godot view.
+
+### Out of date
+
+- A successful result records the props that it was made from. These are the props of the task, without the props that the result writes on its own component.
+- A change of one of these props makes the component out of date (`outOfDate` is `true`) until the next successful result. `outOfDate` is also `false` when each of these props has its recorded value again.
+- A run that fails keeps the recorded props and `outOfDate`. An interrupted run also keeps them.
+- The workbench keeps the recorded props in `.wishem/tasks.json` of its model folder, so `outOfDate` stays across a restart. The file holds no status.
+- A product construct starts with no status.
+
+## A chain of tasks
+
+A task result can start a task of a different component. That task can start a further task.
+
+- A write `through` of a task result sends `changed` to each started, enabled target whose fields it changed, with the names of the changed props. The target is in the same model as the task: a write of the workbench into the product sends no `changed`.
+- The component of the task gets no `changed` from its own result.
+- A write `through` of a pure handler sends no `changed`.
+- A write of the value that a field holds sends no `changed`.
+
+### The path and a cycle
+
+The `path` of a task is the list of the components from the first input to this task. A task that starts from the `changed` of a task result has the path of that result and then its own component.
+
+A write `through` that changes a field of a component on the path is refused with `The write through the reference "<prop>" enters a cycle: <cycle>.` No write of the result applies, the task is `failed`, and `cycle` of its entry is the path and the target. Only a write that changes a field of a component on the path enters a cycle. A write of the value that the field holds is not refused.
+
+The target of a refused write keeps its status and gets the same `cycle`. A target with no entry gets one with the status `idle` and the event `null`. A view reads the list with `wishem.task.cycle` or `wishem.taskOf`. The next task of a component sets its `cycle` to `null`, but a task from a pending mark keeps `cycle`.
+
+### Pending marks
+
+A `changed` from a task result to a task handler of a `working` component waits in `pending` of its entry, as a pending mark.
+
+- When the task ends with a result, an error, a write problem, or a cycle, the first pending mark starts in the same input. The entry stays `working` with `error` `null`.
+- The new task has the event and the props of its pending mark. Its lookups read the model after the input that starts it.
+- A stop, an interrupt, and a fault that the construct holds when the result comes empty the pending marks, and no task starts.
+- A rewind that ends the run also drops them.
+- A fault that a handler of a target makes in the same input also empties `pending`, and the entry is then `idle`, not `failed`. The writes of the result stay. At the resume, the `changed` of the target starts a new path.
+
+Two paths to one component run it two times. A chain has no depth limit, because a path never holds a component two times.
+
+### The warning of the validation
+
+The validation gives the warning `<thing> refers to the component "<via>", and the component references make a cycle: <cycle>` when `component` references make a cycle. It is not an error, because a reference can be only for reads.
 
 ## The network
 
