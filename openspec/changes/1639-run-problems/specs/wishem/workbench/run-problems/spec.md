@@ -17,7 +17,7 @@ The page SHALL make the rows of the run from the parts `update` and `tasks` of t
 
 ### Requirement: A fault of a script is a row
 
-While the part `update` holds a fault, the panel SHALL show one row with the severity `error`, the source `run`, the message `The script <script> failed at the event <event>: <message>`, the file `<script>.ts`, the line of the fault when it has one, and the thing of the kind `component` with the label `Entity <short ID> · <label of the type>`. The row SHALL leave when the fault is cleared, and when the product stops.
+While the part `update` holds a fault, the panel SHALL show one row with the severity `error`, the source `run`, the message `The script <script> failed at the event <event>: <message>`, and the line of the fault when it has one. When the fault has an entity, the row SHALL have the file `<script>.ts` and the thing of the kind `component` with the label `Entity <short ID> · <label of the type>`. The row SHALL leave when the fault is cleared, and when the product stops.
 
 #### Scenario: A script throws at a custom event
 
@@ -33,6 +33,11 @@ While the part `update` holds a fault, the panel SHALL show one row with the sev
 
 - **WHEN** the panel shows the row of the fault, and the person presses Stop
 - **THEN** the row leaves
+
+#### Scenario: A fault with no entity
+
+- **WHEN** the script host of the product gives a fault with the entity `''`
+- **THEN** the panel shows the row with `Error` and the message, with no file and no thing
 
 ### Requirement: A script that waits is a row
 
@@ -50,7 +55,7 @@ For each script that waits for a field, the panel SHALL show one row with the se
 
 ### Requirement: A task that fails is a row
 
-For each entry of the part `tasks` with the status `failed`, the panel SHALL show one row with the severity `error`, the source `task`, the message `The task of the script <script> failed: <error>` (or `The task of the script <script> failed.` with no error), the file `<script>.ts`, and the thing of the kind `component`. The row SHALL leave when the entry has a different status, and when the product stops. The status `interrupted` SHALL give no row.
+For each entry of the part `tasks` with the status `failed`, the panel SHALL show one row with the severity `error`, the source `task`, the message `The task of the script <script> failed: <error>` (or `The task of the script <script> failed.` with no error), the file `<script>.ts`, and the thing of the kind `component`. The row SHALL leave when the entry has a different status, and when the product stops. The status `interrupted`, and a task that its view stopped, SHALL give no row.
 
 #### Scenario: A task throws
 
@@ -62,9 +67,14 @@ For each entry of the part `tasks` with the status `failed`, the panel SHALL sho
 - **WHEN** the panel shows the row of the failed task, and the person presses Stop
 - **THEN** the row leaves
 
+#### Scenario: A task that its view stops
+
+- **WHEN** the task of the script `Job` runs, and the view of `Job` stops it
+- **THEN** the panel shows no row for the task, and the tab count does not change
+
 ### Requirement: The run state Failed is a row
 
-When the entry `play` of the part `constructs` has the status `failed` and a message, the panel SHALL show one row with the severity `error`, the source `run`, and that message, with no file and no thing, except when a different row holds the same fault: its message is in the message of the entry, and its file, when it has one, is also in it. The row SHALL leave when the entry leaves the status `failed`.
+When the entry `play` of the part `constructs` has the status `failed` and a message, the panel SHALL show one row with the severity `error`, the source `run`, and that message, with no file and no thing, except when a different row holds the same fault: after each path in the two texts becomes its last name, its message is in the message of the entry, and its file, when it has one, is also in it. The row SHALL leave when the entry leaves the status `failed`.
 
 #### Scenario: A product that cannot start
 

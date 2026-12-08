@@ -23,7 +23,7 @@ Non-goals: a row for `reloadError` (D7); the faults of the workbench scripts (#1
 
 ### D1: The fault has the line of the throw
 
-`ScriptFault` gets `line?: number`. In the `catch` of a handler, inside `inScript`, the update subsystem calls `errorLine(error, `${script.name}.ts`)` (`update/src/error-line.ts`, new). It reads `stack` of the error when the error is an object, and takes the first frame whose URL ends with `/<name>.ts?load=<digits>:<line>:<column>`. The line is an integer from 1. In each other case (no `stack`, a `stack` that is not text, a getter that throws, no such frame) there is no line. The frame of a helper file does not match, so a throw in a helper file gives the line of the call in the script. The stack text goes nowhere: only the number goes into the part. The column is left out (design-record.md).
+`ScriptFault` gets `line?: number`. The line is the line of the first frame of the stack in `<script>.ts`: the line where the error object was made. For `throw new Error(...)`, it is the line of the throw. In the `catch` of a handler, inside `inScript`, the update subsystem calls `errorLine(error, `${script.name}.ts`)` (`update/src/error-line.ts`, new). It reads `stack` of the error when the error is an object, and takes the first frame whose URL ends with `/<name>.ts?load=<digits>:<line>:<column>`. The line is an integer from 1. In each other case (no `stack`, a `stack` that is not text, a getter that throws, no such frame) there is no line. The frame of a helper file does not match, so a throw in a helper file gives the line of the call in the script. The stack text goes nowhere: only the number goes into the part. The column is left out (design-record.md).
 
 The fault of a write through a reference, of a refused write, and of the proxy of the script host has no line. The line is derived state, not a part of the record: a replay with the same code gives the same line, and a build with a different stack form gives no line.
 
@@ -37,11 +37,11 @@ The page makes the rows. The workbench process does not keep them. `runProblemRo
 | each item of `update.waiting`                  | `warning` | `run`             | `waitText(wait, <label of the type>)`             | `<script>.script.json` | none         | `component-type` (D3)                         |
 | each entry of `tasks` with the status `failed` | `error`   | `task`            | `The task of the script <script> failed: <error>` | `<script>.ts`          | none         | `component`: entity, component, its type (D3) |
 
-A failed entry with no `error` gives `The task of the script <script> failed.` The status `interrupted` gives no row. No part `update` and no part `tasks` give no row. The fault of the proxy of the script host (`entity` `''`) gives the row with no thing and no file.
+A failed entry with no `error` gives `The task of the script <script> failed.` The status `interrupted` gives no row. A failed entry whose `error` is `TASK_STOPPED` of `update` gives no row: a view stopped the task with `tasks/stop`. No part `update` and no part `tasks` give no row. The fault of the proxy of the script host (`entity` `''`) gives the row with no thing and no file.
 
 ### D3: The thing and the label
 
-The thing uses the part `product` of the workbench (`Model`). The component type of a component is `type` of the component in `entities[].components[]`. The labels follow D7 of #1636: `Entity <first 10 characters of the entity ID> · <label of the component type>` for a component, and `<label of the component type>` for a component type. A component type with no definition gives its first 10 characters in place of the label. A component that the model does not have gives the thing with no `componentType` and the label `Entity <short ID>`. `waitText` gets the same label of the component type, so the row and the callout say the same text.
+The thing uses the part `product` of the workbench (`Model`). The component type of a component is `type` of the component in `entities[].components[]`. The labels follow D7 of #1636: `Entity <first 10 characters of the entity ID> · <label of the component type>` for a component, and `<label of the component type>` for a component type. A component type with no definition gives its first 10 characters in place of the label. A component that the model does not have gives the thing with no `componentType` and the label `Entity <short ID>`. `waitText` gets the label as the callout of `ProductTool` gets it: the label of the definition, or the full component type ID when there is no definition. Thus the row and the callout say the same text. Only the label of the thing uses the first 10 characters.
 
 ### D4: When a row leaves
 
@@ -55,11 +55,11 @@ With the stage state `down` (the link is lost while the construct runs), the las
 
 ### D5: One stage link for the page
 
-`Page` calls `useStageLink('play', ...)` one time and gives the state to `Content` and to `useRunProblems`. `Content` gets the prop `stage` and opens no link. `Page` reads the part `constructs` with `usePart(port ?? NO_PORT, 'constructs')`, because a hook runs also with no port.
+`Page` calls `useStageLink('play', ...)` one time and gives the state to `Content` and to `useRunProblems`. `Content` gets the prop `stage` and opens no link. `Page` reads the part `constructs` with `usePart(port ?? NO_PORT, 'constructs')`, because a hook runs also with no port. `Page` gives `runRows` and `failure` to the component of #1636 that calls `useProblems` (see Interfaces).
 
 ### D6: The row of the run state Failed
 
-`failedRunMessage(entry)` gives `withoutPaths(entry.message)` when the entry `play` has the status `failed` and a message, else nothing. `withRunFailure(problems, message)` adds one row (`error`, source `run`, the message, no file, no thing) after the join, except when a row of `problems` holds the same fault: its `message` is in the text of the failure, and its `file`, when it has one, is also in the text. Reason: #1637 gives a row of the key `scripts` for the script load fault that is also the message of `Failed`. The row leaves when the entry leaves the status `failed` (Run, or Stop).
+`failedRunMessage(entry)` gives `withoutPaths(entry.message)` when the entry `play` has the status `failed` and a message, else nothing. `withRunFailure(problems, message)` adds one row (`error`, source `run`, the message, no file, no thing) after the join, except when a row of `problems` holds the same fault: after each path in the two texts becomes its last name, its `message` is in the text of the failure, and its `file`, when it has one, is also in the text. A path here is a token with `/` or `\` that is absolute or relative (for example `../node_modules/p/x.js`), with the ends of D8. Reason: #1637 gives a row of the key `scripts` for the script load fault that is also the message of `Failed`. The row leaves when the entry leaves the status `failed` (Run, or Stop).
 
 ### D7: No row for reloadError
 
@@ -71,17 +71,21 @@ The part `update` has `reloadError` while the product runs. This change adds no 
 
 ## Interfaces
 
-### `update` (`src/part.ts`, `src/error-line.ts`)
+### `update` (`src/part.ts`, `src/error-line.ts`, `src/tasks.ts`)
 
 ```ts
 export interface ScriptFault {
   // ...each member that exists
-  /** The line of the throw in `<script>.ts`, from 1. No value when the stack names no frame of the code file. */
+  /** The line of the first frame of the stack in `<script>.ts`, from 1 (for `throw new Error(...)`, the line of the throw). No value when the stack names no frame of the code file. */
   readonly line?: number
 }
 /** The line of the first frame of `stack` in the code file `file` of a load of a scripts folder. */
 export const errorLine: (error: unknown, file: string) => number | undefined
+/** The `error` of a task entry that `tasks/stop` stopped. */
+export const TASK_STOPPED = 'The task was stopped.'
 ```
+
+`src/tasks.ts` uses `TASK_STOPPED` in place of its constant `STOPPED`. `src/index.ts` exports `TASK_STOPPED`.
 
 `errorLine` is internal: `src/index.ts` does not export it.
 
@@ -90,6 +94,7 @@ export const errorLine: (error: unknown, file: string) => number | undefined
 ```ts
 import type { ConstructEntry } from '@thrashplay/wishem-construct-manager'
 import type { Model, ProductProblem } from '@thrashplay/wishem-core'
+import type { PortReader } from '@thrashplay/wishem-renderer-react'
 import type { TasksPart, UpdatePart } from '@thrashplay/wishem-update'
 
 export const withoutPaths: (text: string) => string
@@ -103,11 +108,11 @@ export const withRunFailure: (
   problems: readonly ProductProblem[],
   failure: string | undefined,
 ) => readonly ProductProblem[]
-/** The rows of the stage link; the same array object while the parts do not change. */
-export const useRunProblems: (port: PagePort, stage: StageState) => readonly ProductProblem[]
+/** The rows of the stage link; the same array object while the parts do not change. Reads the part `product` with `port ?? NO_PORT`. */
+export const useRunProblems: (port: PortReader | undefined, stage: StageState) => readonly ProductProblem[]
 ```
 
-`Page` gives `useRunProblems(port, stage)` to `useProblems` as a page list, and gives the result to `withRunFailure` with `failedRunMessage(constructs?.constructs.play)`. `withRunFailure` gives the same array object when it adds no row.
+`Page` computes `runRows = useRunProblems(port, stage)` and `failure = failedRunMessage(constructs?.constructs.play)`, and gives both as props to the component of #1636 that calls `useProblems` (D9 of #1636); step 2.3 names it. That component calls `useProblems(port, [runRows])`, then `withRunFailure(<that list>, failure)`, and gives this one list to `ProblemsPanel` and to `countProblems` of the tab `Problems`. Thus the panel and the tab count use the same rows. `withRunFailure` gives the same array object when it adds no row.
 
 ## Data model
 
@@ -282,7 +287,7 @@ The fixture is a new product with three component types and one entity of each: 
 ## Risks / Trade-offs
 
 - [The stack form of a different runtime] → No frame matches, and the row has no line. A build that runs the scripts in a browser gives no line.
-- [`withRunFailure` and #1637 give two rows for one fault when the two texts change a path in different ways] → D6 compares the message and the file. A path in a load fault is rare; two rows then are visible and harmless.
+- [A message of a different fault has the same last names] → `withRunFailure` leaves out the row of `Failed`; the row of #1637 stays, so the fault shows.
 - [The stage link opens in `Page`] → The link and its state do not change; only the place of the call changes (D5). The Playwright projects `run`, `reload-faults`, and `script-waits` run in step 3.
 
 ## Migration Plan
