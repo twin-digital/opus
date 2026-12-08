@@ -102,7 +102,7 @@ describe('ProductTool', () => {
   }
   const type = (input: HTMLInputElement, value: string) => {
     act(() => {
-      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set?.call(input, value)
+      Object.getOwnPropertyDescriptor(Object.getPrototypeOf(input), 'value')?.set?.call(input, value)
       input.dispatchEvent(new Event('input', { bubbles: true }))
     })
   }
