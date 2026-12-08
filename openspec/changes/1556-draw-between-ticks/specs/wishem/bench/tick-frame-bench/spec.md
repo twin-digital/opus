@@ -30,7 +30,7 @@ The frame case SHALL draw the model with the React renderer in the pinned browse
 
 ### Requirement: The report compares the results with three limits
 
-The report of `bench:report` SHALL hold one line for each limit with the limit, the measured value, and `pass` or `fail`. The limit 1 (tick) SHALL pass when the 95th percentile of the tick time with one link client is below 4 ms at each step. The limit 2 (frame) SHALL pass when, at each step, the sum of the 95th percentile of the tick commits and the 95th percentile of the frame commits of the production page is below 8 ms. The limit 3 (motion) SHALL pass when the 95th percentile of the motion of the production page is 2 logical pixels or less at each step. The line of a limit that fails SHALL give the worst step and its value. The lines of the limits 2 and 3 SHALL also give the values of the development page, which decide no limit.
+The report of `bench:report` SHALL hold one line for each limit with the limit, the measured value, and `pass` or `fail`. The limit 1 (tick) SHALL pass when the 95th percentile of the tick time with one link client is below 4 ms at each step. The limit 2 (frame) SHALL pass when, at each step, the sum of the 95th percentile of the tick commits and the 95th percentile of the frame commits of the production page is below 8 ms. The value of the limit 3 (motion) at a step SHALL be the larger of the 95th percentile of the motion of the production page and of the development page. The limit 3 SHALL pass when this value is 2 logical pixels or less at each step. The line of a limit that fails SHALL give the worst step and its value. The line of the limit 2 SHALL also give the values of the development page, which decide no limit.
 
 #### Scenario: Each step passes
 
@@ -60,6 +60,11 @@ The report of `bench:report` SHALL hold one line for each limit with the limit, 
 #### Scenario: A motion above the limit
 
 - **WHEN** the motion is 2.4 logical pixels at 50 ms and below 2 at the other steps
+- **THEN** the limit 3 has `fail` with `2.40 logical pixels at 50 ms`
+
+#### Scenario: A motion above the limit on the development page only
+
+- **WHEN** the motion at 50 ms is 2.4 logical pixels on the development page and 1.2 on the production page, and each other motion is below 2
 - **THEN** the limit 3 has `fail` with `2.40 logical pixels at 50 ms`
 
 #### Scenario: A case is missing
@@ -97,14 +102,14 @@ The report SHALL hold one line for each of these items, with `needed` or `not ne
 
 #### Scenario: The motion of a step is not measured
 
-- **WHEN** the production case of 16 ms holds no motion sample
+- **WHEN** the production case or the development case of 16 ms holds no motion sample
 - **THEN** the line of the limit 3 says `not decided (no motion at 16 ms)`, and `bench:report` ends with exit code 1
 
 ## ADDED Requirements
 
 ### Requirement: The page measures the motion between two frames
 
-During the measured ticks, the page SHALL read the drawn position (`data-x` and `data-y`) of the first mover at each frame of the browser, in its own frame loop. A motion sample SHALL be the distance in logical pixels between the positions of two frames in a sequence. The result file of a frame case SHALL hold the motion samples. The result SHALL give the median, the 95th percentile, and the maximum of the motion, with the rule of the 95th percentile of the other samples.
+During the measured ticks, the page SHALL read the drawn position (`data-x` and `data-y`) of the first mover at each frame of the browser, in its own frame loop. A motion sample SHALL be the distance between the positions of two frames in a sequence. The result file of a frame case SHALL hold the motion samples. The result SHALL give the median, the 95th percentile, and the maximum of the motion, with the rule of the 95th percentile of the other samples. The motion values are in logical pixels.
 
 #### Scenario: The samples of a run
 

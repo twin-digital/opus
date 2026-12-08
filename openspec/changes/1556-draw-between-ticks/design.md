@@ -8,7 +8,7 @@ The React renderer (`renderer-react/src/Renderer.tsx`) reads the part `store` an
 
 The frame case of the bench checks that the commit of a tick draws the `x` of that tick. With a draw between two ticks, the commit of a tick draws the old position, so the check must use a field that jumps.
 
-No open issue of the type `Bug` touches the files of this change (#1058, #1434, and #1558 are the open bugs of Wishem; none is in `core`, `agent`, `renderer-react`, `bench`, or the tests of the stage and of the product page).
+No open issue of the type `Bug` of Wishem touches the files of this change (checked 2026-12-08).
 
 ## Goals / Non-Goals
 
@@ -48,7 +48,7 @@ The topic `model-contract` gets a paragraph after the paragraph of `accept`. The
 
 ### D3: When the renderer starts a blend
 
-The renderer keeps the last state that it read: the model, the time point (`now` and `ticks` of the part `time`), and one blend for each smooth value that moves. A blend is `{ from, to, start, length }`. The value at the time `t` is `from + (to - from) × min(1, (t - start) / length)`.
+The renderer keeps the last state that it read: the model, the time point (`now` and `ticks` of the part `time`), and one blend for each smooth value that moves. A blend is `{ from, to, start, length }`. The value at the time `t` is `from + (to - from) × min(1, max(0, (t - start) / length))`.
 
 At each event of the port, when the part `store` or the part `time` is a different object, the renderer reads the arrival time `at = frames.now()` and makes the next state:
 
@@ -58,7 +58,7 @@ At each event of the port, when the part `store` or the part `time` is a differe
    - If `v === w`: keep the blend of the value, if it has one.
    - If `v !== w` and the new state is the next tick: start a blend from `drawn(w, at)` to `v`, with `start = at` and `length = new now - last now`. `drawn` is the value of the running blend at `at`, or `w`.
    - Else: no blend. The view gets `v` at once.
-3. A blend that ended (`at >= start + length`) is removed.
+3. A blend that ended (`at >= start + length`) is removed. A blend whose field is no longer smooth, or whose component is gone, is removed.
 
 A new port, a new prop `views`, or a new frame source starts with no last state, so its first picture draws each value at once. A component of an asset never moves: the renderer does not draw assets.
 
@@ -78,11 +78,11 @@ export interface FrameSource {
 
 `browserFrames` uses `performance.now()`, `requestAnimationFrame`, and `cancelAnimationFrame`. The time of the callback and `now()` have the same origin.
 
-The motion state lives in a small external store in `renderer-react` (`src/motion.ts`), made for each port, views, and frame source. It subscribes to the port, makes the next state of D3 at each event, and has a second store, the frame time. While one blend or more has not ended, it keeps one frame request. At each callback it sets the frame time to the time of the callback, removes the blends that ended, and asks again only when a blend remains. When the last blend ends, the frame time is set to the end, so that each view gets the value of the model.
+The motion state lives in a small external store in `renderer-react` (`src/motion.ts`), made for each port, views, and frame source. It makes the next state of D3 at each event of the port, and has a second store, the frame time. The `Renderer` reads the model from the motion store, and the part `tasks` from the port with its own `useSyncExternalStore`. So one `Renderer` has two listeners on the port. While one blend or more has not ended, it keeps one frame request. At each callback it sets the frame time to the time of the callback, removes the blends that ended, and asks again only when a blend remains. When the last blend ends, the frame time is set to the end, so that each view gets the value of the model.
 
 `ViewHost` of a component with a blend reads the frame time with `useSyncExternalStore`. React commits an update of `useSyncExternalStore` in the same task as the frame callback, so the commit is before the paint of that frame. `ViewHost` computes each blended prop at the frame time. Each other `ViewHost` does not subscribe to the frame time.
 
-The motion store cancels its request when the renderer unmounts or when the port, the views, or the frame source changes. With no blend, it makes no request.
+The motion store subscribes to the port when it gets its first listener. When it loses its last listener, it unsubscribes and cancels its frame request. So StrictMode, an unmount, and a change of the port, the views, or the frame source leave no listener. `read()` gives the state of the port also before the first listener. With no blend, the store makes no request.
 
 ### D5: A view with the same props is not called again
 
@@ -99,7 +99,7 @@ The frame case starts the construct with `moverScript({ frame: true })` (a new o
 The page (`src/page/`):
 
 - **Tick commit.** `stampSocket` reads `frame` of the first mover from the message (the field `frame` in place of `x`). `checkCommit` compares `data-frame` with the `frame` of the tick, and needs a mutation record of `data-frame` in the commit. The rest of `frameSamples` stays.
-- **Frame commit.** `stampFrames(source, onStart)` wraps `browserFrames`: it calls `onStart(performance.now())` before the callback of the renderer. The page gives it to `Renderer` as `frames`. `CommitProbe` also subscribes to it, so it commits in the same commit as the views. In its layout effect, when a frame start waits, it adds `{ at: start, ms: now - start }` to `PageData.frameCommits` and clears the start.
+- **Frame commit.** `stampFrames(source, onStart)` wraps `browserFrames`: it calls `onStart(performance.now())` before the callback of the renderer. The page gives it to `Renderer` as `frames`. In `onStart`, `stampFrames` sets a store of the page (the frame start). `CommitProbe` reads that store with `useSyncExternalStore`, so it commits in the same flush as the views. In its layout effect, when a frame start waits, it adds `{ at: start, ms: now - start }` to `PageData.frameCommits` and clears the start.
 - **Motion.** `startMotionProbe(data)` runs the frame loop of the page (`requestAnimationFrame`) and adds `{ at, x, y }` of the first mover (from `data-x` and `data-y`) to `PageData.positions` at each frame.
 - `frameCommitSamples` and `motionSamples` keep the entries whose `at` is from the arrival of the first measured tick to the arrival of the last measured tick. A motion sample is `Math.hypot(x2 - x1, y2 - y1)` of two positions in a sequence.
 
@@ -113,8 +113,8 @@ The test `tests/frame-case.ui.test.ts` also checks: `samples.second` and `motion
 
 - The frame table has the columns `Step`, `Page`, `Tick commit: median`, `p95`, `Max`, `Frame commit: median`, `p95`, `Max`, `Motion: median`, `p95`, `Max`, `Samples`, `Not valid`, `Load average`, `Runs`. A motion number is in logical pixels with 2 decimals.
 - The limit 2 at a step is `p95(tick commit) + p95(frame commit)` of the production page. The worst step decides. The line gives the sum and its two parts.
-- The limit 3 at a step is `p95(motion)` of the production page. It passes at 2.00 or less. It does not depend on the limits 1 and 2. A production case with no motion sample gives `not decided (no motion at <step> ms)` and exit code 1.
-- The lines of the limits 2 and 3 each have a sub-line with the values of the development page (the stage). It decides no limit.
+- The limit 3 at a step is the larger of `p95(motion)` of the production page and of the development page. It passes at 2.00 or less. It does not depend on the limits 1 and 2. A case of either page with no motion sample gives `not decided (no motion at <step> ms)` and exit code 1.
+- The line of the limit 2 has a sub-line with the values of the development page (the stage). The sub-line decides no limit.
 - For a case with more runs, the run with the median of the value of the limit 2 is kept, as before.
 - The held work has two lines: #676 and the PixiJS stage. The line of the draw between two ticks is removed.
 - The text above the frame table defines the tick commit, the frame commit, and the motion. It keeps the sentences about the arrival of a tick, the end of the commit, and the valid ticks.
@@ -126,7 +126,7 @@ Two copies of one small product, in `workbench-app/tests/fixtures/motion/product
 
 - `model/definitions/ct_<uuid>.json`: the type `Ball` with `x` (`number`, `smooth: true`) and `speed` (`number`).
 - `model/state.json`: one entity with a `Ball` component, `x` `0` and `speed` `60`.
-- `scripts/Roll.ts` and `Roll.script.json`: at `time/advance { ms }`, `x` moves by `speed × ms / 1000` (3 at 50 ms). At 0 and at 300 it turns (the sign of `speed` changes). Each value is a multiple of 3.
+- `scripts/Roll.ts` and `Roll.script.json`: at `time/advance { ms }`, `x` moves by `speed × ms / 1000` (3 at 50 ms). When `x <= 0`, `speed` becomes `+|speed|`. When `x >= 300`, `speed` becomes `-|speed|`. Each value is a multiple of 3.
 - `views/Ball.tsx` and `Ball.view.json`: `<div data-ball data-x={x} style={{ transform: translateX(x px) }} />` with `role='img'` and `aria-label='Ball'`.
 
 `workbench-app/tests/fixtures/motion/workbench/` is a copy of the workbench of `tasks-status`. `scripts/e2e-server.ts` accepts `--tasks-fixture motion`. The IDs are new UUIDs. No file or text of a game of the owner.
@@ -196,7 +196,15 @@ export const nextMotion: (
   time: TimePoint | undefined,
   at: number,
 ) => MotionState
+/** `from + (to - from) × min(1, max(0, (time - start) / length))` */
 export const valueAt: (blend: Blend, time: number) => number
+export interface MotionStore {
+  subscribe(listener: () => void): () => void
+  read(): MotionState
+  subscribeFrame(listener: () => void): () => void
+  readFrame(): number
+  close(): void
+}
 export const createMotionStore: (port: PortReader, frames: FrameSource) => MotionStore
 ```
 
@@ -339,14 +347,14 @@ The held work of the report:
 | Each other dependent of `core`           | private              | patch | The type `FieldDefinition` has a new optional key. One changeset for the dependents. |
 | Each other dependent of `renderer-react` | private              | patch | The behavior of `Renderer` changes. Same changeset as the dependents of `core`.      |
 
-The dependents of `core` are `agent`, `bench`, `clock`, `command`, `construct-manager`, `docs-check`, `host-nodejs`, `pixi-page`, `product-build`, `renderer-godot`, `renderer-pixi`, `renderer-react`, `sample-product`, `scripts`, `three-renderers`, `ui`, `update`, `workbench`, `workbench-app`, and `workbench-archive`. The changesets: one for each row with its own change (`core`, `agent`, `renderer-react`, `bench`) and one patch changeset for each other dependent. No change breaks a caller: the new keys and props are optional.
+The dependents of `core` are `agent`, `bench`, `clock`, `command`, `construct-manager`, `docs-check`, `host-nodejs`, `pixi-page`, `product-build`, `renderer-godot`, `renderer-pixi`, `renderer-react`, `sample-product`, `scripts`, `three-renderers`, `ui`, `update`, `workbench`, `workbench-app`, and `workbench-archive`. The changesets: one or more for each row with its own change (`core`, `agent`, `renderer-react`, `bench`) and one patch changeset for all other dependents. No change breaks a caller: the new keys and props are optional.
 
 ## Tests and fixtures
 
 - `core/src/validate-model.test.ts`: each scenario of "A number field can be smooth". `core/src/store.test.ts`: each scenario of "A change of the key smooth keeps the values".
 - `agent/src/tools/*.test.ts` (next to the tests of `accept`): each scenario of "The agent can make a smooth field". The guide check (`Each code example of the guide passes the type check`) covers an example with `smooth`.
 - `renderer-react/src/motion.test.ts`: `nextMotion` and `valueAt` for each scenario of the two requirements of the blend, with fixed times. The step back uses a history in which the restored `x` (3) differs from the drawn value and from the value before (6).
-- `renderer-react/src/Renderer.motion.test.tsx`: a direct hub with the store, `createTime`, and a fake frame source. Each scenario of "The renderer draws a smooth value between two ticks", "A smooth value jumps…", "The renderer asks for a frame only while a value moves", and "A page can give the frame source" (the default: a spy on `requestAnimationFrame` of jsdom). `Renderer.test.tsx`: the scenarios of "A view with the same props is not called again" and the new scenario of "The picture follows the part store".
+- `renderer-react/src/Renderer.motion.test.tsx`: a direct hub with a time subsystem of the test (id `time`, part `{ now, ticks, running }`, input `time/advance`), a wrapper of `createStore` with the id `store` that also applies `time/advance` and sets `x`, and a fake frame source. Each scenario of "The renderer draws a smooth value between two ticks", "A smooth value jumps…", "The renderer asks for a frame only while a value moves", and "A page can give the frame source" (the default: a spy on `requestAnimationFrame` of jsdom). `Renderer.test.tsx`: the scenarios of "A view with the same props is not called again" and the new scenario of "The picture follows the part store".
 - `bench`: `full-size.test.ts` (the definitions), `check-commit.test.ts` (the check with `frame`, `frameCommitSamples`, `motionSamples` with a window), `stamp-socket.test.ts` (`frame`), `report.test.ts` (each scenario of the modified requirements), `frame-case.ui.test.ts` (D6).
 - `workbench-app/tests/tasks.motion.guide.spec.ts` (project `tasks`, own server with `--tasks-fixture motion`): the steps 2 to 7 of the test guide.
 - `product-build/tests/motion.page.ui.test.ts` (in `testMatch` of `playwright.config.ts`): the steps 8 and 9 of the test guide.
@@ -383,8 +391,8 @@ To read the drawn values in the browser, paste this in the console of the page. 
 5. Press `Resume`. Edit `"$ROOT"/product/model/definitions/<id of Ball>.json` and remove `"smooth": true`. Save. After 2 seconds, paste the snippet. Result: `values` is at most `ticks` plus 1, and each value is a multiple of 3. The tick of the controls goes on (no new start). Put `"smooth": true` back. After 2 seconds the snippet gives `values` greater than `ticks` again.
 6. Press `Pause`. Set `x` of the ball to `150` in `"$ROOT"/product/model/state.json`. Save. Within 2 seconds the stage draws `150`. Paste the snippet. Result: `values 1`, the value `150`.
 7. Press `Resume` for 2 seconds, then `Stop`, then `Run`. Paste the snippet at once. Result: the first value is `150`, the `x` of the product model. Stop the server with Ctrl+C. `pgrep -af e2e-server` shows no process of this run.
-8. From the root, `OUT=$(mktemp -d)`, then `node nodejs/wishem/command/dist/cli.js build --product nodejs/wishem/product-build/tests/fixtures/motion/model --product-scripts nodejs/wishem/product-build/tests/fixtures/motion/scripts --product-views nodejs/wishem/product-build/tests/fixtures/motion/views --name motion --step-ms 50 --out "$OUT"`. Extract the archive in `"$OUT"` and run `node run.mjs --port 0` in the extracted folder. Open the address that it prints, and paste the snippet (the page has no tick text, so `ticks` is `NaN`). Result: `values` is about 60, and some values are not a multiple of 3.
-9. Stop `run.mjs` with Ctrl+C, and start it again with `--port <the port of step 8>`. The page connects again with no reload. Paste the snippet at once. Result: the first value is `0`, the `x` of the product model.
+8. From the root, `OUT=$(mktemp -d)`, then `node nodejs/wishem/command/dist/cli.js build --product nodejs/wishem/product-build/tests/fixtures/motion/model --product-scripts nodejs/wishem/product-build/tests/fixtures/motion/scripts --product-views nodejs/wishem/product-build/tests/fixtures/motion/views --name motion --step-ms 50 --out "$OUT"`. Extract the archive in `"$OUT"` and run `node run.mjs --port 0` in the extracted folder. Open the address that it prints. Press `Start`. Paste the snippet (the page has no tick text, so `ticks` is `NaN`). Result: `values` is about 60, and some values are not a multiple of 3.
+9. Stop `run.mjs` with Ctrl+C, and start it again with `--port <the port of step 8>`. The page connects again with no reload. Paste the snippet at once. The page shows `Start`, because the new process is paused. Result: the first value is `0`, the `x` of the product model. Press `Start`, and paste the snippet. Result: `values` is about 60 again.
 10. Run the bench (each command in its own slot, from the root): `pnpm --filter @thrashplay/wishem-bench bench --kind frame --step 16 --mode production`. Result: a line with the tick commit, the frame commit, and the motion (median, p95, max), `not valid: 0`, and `bench: wrote ... frame-production-16.json`. The file has a non-empty `motion`.
 11. Run the other 8 cases and `pnpm --filter @thrashplay/wishem-bench bench:report --in .results --out ../docs/milestones/smooth-motion-measurement.md`. Result: three limit lines as in "Examples", with `pass` for the limits 2 and 3, and two lines of held work. `grep -c "$(hostname)" nodejs/wishem/docs/milestones/smooth-motion-measurement.md` gives 0.
 
@@ -403,7 +411,7 @@ The steps 2 to 7 are `workbench-app/tests/tasks.motion.guide.spec.ts`. The steps
 
 - D1: the key is `smooth: true` on a `number` field, not a new field type.
 - D3: a blend starts from the drawn value, takes the length of one tick, and draws a far jump in one tick as a fast motion. A product puts a far jump (a teleport) in a field that is not smooth.
-- D7: the limit 2 adds the two 95th percentiles. The limit 3 uses the distance on the two axes, and only the production page decides it.
+- D7: the limit 2 adds the two 95th percentiles. The limit 3 uses the distance on the two axes.
 
 ## Risks / Trade-offs
 

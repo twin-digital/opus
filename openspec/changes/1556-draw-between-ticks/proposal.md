@@ -18,7 +18,7 @@ The React renderer draws a value only when a tick arrives. A sprite at 70 logica
 - The page can give the renderer a frame source. The default is `requestAnimationFrame` of the browser. The stage of the workbench and the page of a product build use the default.
 - A view whose props and tools are the same objects is not called again.
 - The bench marks `x` and `y` of a mover as smooth. The frame case measures the commit of each tick, the commit of each frame, and the motion of the first mover between two frames.
-- The report has a new frame table. The limit 2 adds the 95th percentile of the tick commit and of the frame commit. The limit 3 is the 95th percentile of the motion. The report holds the new numbers. It has two lines of held work: #676 and the PixiJS stage.
+- The report has a new frame table. The limit 2 adds the 95th percentile of the tick commit and of the frame commit. The limit 3 is the 95th percentile of the motion, on the worse of the production page and the development page. The report holds the new numbers. It has two lines of held work: #676 and the PixiJS stage.
 - A fixture product with a moving ball checks the stage of the workbench and the page of a product build with real processes.
 
 ## Capabilities

@@ -6,7 +6,7 @@ The page of a product build SHALL draw a smooth field of the product between two
 
 #### Scenario: A moving ball in a build
 
-- **WHEN** the end user opens the page of a running build of a product whose script moves the smooth field `x` of a ball by 3 at each tick of 50 ms
+- **WHEN** the end user opens the page of a running build of a product whose script moves the smooth field `x` of a ball by 3 at each tick of 50 ms, and the end user pressed Start
 - **THEN** in one second the page draws more different values of `x` than the number of ticks in that second, and some of them are not a multiple of 3
 
 #### Scenario: The product process starts again
