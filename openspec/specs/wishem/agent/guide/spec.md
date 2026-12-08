@@ -419,17 +419,17 @@ The topic `view-api` SHALL say, in its rules of a view, that a React view of the
 
 ### Requirement: The topic tasks gives a task handler and its context
 
-The guide SHALL hold the topic `tasks`. It SHALL give `task(handler, options?)` with the value import, `timeLimit` (1 to 3600 seconds, default 120), the props as they were at the event, the context (`event`, `self`, the lookups, `ref`, `bytes.put`, `bytes.get`, `signal`, and `progress`), and the rule that a task returns its writes in the form of a handler result, which apply as one recorded input.
+The guide SHALL hold the topic `tasks`. It SHALL give `task(handler, options?)` with the value import, `timeLimit` (1 to 3600 seconds, default 120), the props as they were at the event, the context (`event`, `self`, the lookups, `ref`, `bytes.put`, `bytes.get`, `fetch`, `signal`, and `progress`), and the rule that a task returns its writes in the form of a handler result, which apply as one recorded input.
 
 #### Scenario: The context and the writes
 
 - **WHEN** an agent reads `tasks`
-- **THEN** the topic names `task`, `timeLimit`, `bytes.put`, `bytes.get`, `signal`, `progress`, and `through`, and says that a task has no other way to change the model
+- **THEN** the topic names `task`, `timeLimit`, `bytes.put`, `bytes.get`, `fetch`, `signal`, `progress`, and `through`, and says that a task has no other way to change the model
 
 #### Scenario: The example of a task
 
 - **WHEN** a test gives the `ts` example of `tasks` to the check, with a sidecar and a definition with the fields `service` and `image`
-- **THEN** the check gives no problem, and the example calls `fetch` with the `signal` of the context and returns a write of `image`
+- **THEN** the check gives no problem, and the example calls the `fetch` of the context and returns a write of `image`
 
 ### Requirement: The topic tasks gives the run of a task
 
@@ -442,7 +442,7 @@ The topic `tasks` SHALL give the statuses `working`, `idle`, `failed`, and `inte
 
 ### Requirement: The topic tasks gives the network behavior and the declared secrets
 
-The topic `tasks` SHALL say that a task uses the network and the web globals that the check knows, that a task can read the clock and use `Math.random` because its result is recorded, and that a sidecar declares secrets with `sidecar.secrets` of `writeScript`. It SHALL say that the workbench shows `Needs a key` for a declared secret that the store does not hold.
+The topic `tasks` SHALL say that a task uses the network only with the `fetch` of its context and the web globals that the check knows, that a task can read the clock and use `Math.random` because its result is recorded, and that a sidecar declares secrets with `sidecar.secrets` of `writeScript`. It SHALL say that the workbench shows `Needs a key` for a declared secret that the store does not hold.
 
 #### Scenario: The secrets in the topic
 
@@ -451,12 +451,12 @@ The topic `tasks` SHALL say that a task uses the network and the web globals tha
 
 ### Requirement: The topic tasks gives the behavior of fetch outside a task
 
-The topics `tasks` and `script-api` SHALL say, for each host (the workbench, a product construct, the record and replay, and Node.js 24 and 26), what happens when code that is not a task calls `fetch`.
+The topics `tasks` and `script-api` SHALL say that a script has no global `fetch`, that the check refuses it with its problem text, and that a helper gets the `fetch` of the task as an argument of the type `TaskFetch`. The topic `tasks` SHALL say, for each host, what a global `fetch` of a script on the disk does, as the reason of the rule.
 
 #### Scenario: Code that is not a task calls fetch
 
 - **WHEN** an agent reads `tasks` and the paragraph of the synchronous handler in `script-api`
-- **THEN** the text says that such code passes the check; that in the workbench on Node.js 26 the call fails with `ERR_ACCESS_DENIED` and the workbench shows only the line `the script <name> has an asynchronous error`; that in a product construct on Node.js 25 or later and in each process on Node.js 24 the request goes out, the record does not hold it, and a replay sends it again; and that top-level `await fetch(...)` runs at each load
+- **THEN** the text says that the check refuses a global `fetch`, names `TaskFetch`, and says that in the workbench on Node.js 26 the call fails with `ERR_ACCESS_DENIED`, that in a product construct on Node.js 25 or later and in each process on Node.js 24 the request goes out, the record does not hold it, and a replay sends it again, and that top-level code runs at each load
 
 ### Requirement: The topic tasks decodes base64 with atob
 
