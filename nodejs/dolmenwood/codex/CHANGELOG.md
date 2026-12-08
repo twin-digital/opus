@@ -1,5 +1,13 @@
 # @twin-digital/codex
 
+## 0.3.7
+
+### Patch Changes
+
+- Updated dependencies [620997c]
+- Updated dependencies [d1d3e33]
+  - @twin-digital/dolmenwood@0.3.5
+
 ## 0.3.6
 
 ### Patch Changes
