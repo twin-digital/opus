@@ -101,7 +101,7 @@ The warnings of `checkScript`, `checkView`, `writeScript`, and `writeView` SHALL
 
 The check of a script SHALL give a problem for syntax that Node.js cannot strip, a type import with no `import type`, a value import of a file with a path that Node.js does not load, a default export that is not an object of handlers, a handler that is not a function, a handler name that is not correct, an `async` handler, and a second script of one component type. The text for a fault of the load SHALL be the text of the load.
 
-A value import of a `.js` or `.jsx` file that has a `.ts` or `.tsx` file of the same name beside it SHALL be a problem in each file of the folder that the check reads. A `require` of a path with no ending that loads such a `.js` file SHALL be the same problem. The text SHALL name both files.
+A value import of a `.js` or `.jsx` file that has a `.ts` or `.tsx` file of the same name beside it SHALL be a problem in each file of the folder that the check reads. The text SHALL name both files.
 
 A link in the scripts folder SHALL be a problem for each path that the check reads through it, at the file or at a parent folder, and the check SHALL read no file through it. Each top-level code file name of the scripts folder that is a link SHALL be a problem, also when no code imports it. A file that an argument or a text replaces is not read from the folder. While an import reaches a link, the check SHALL give no type problem. A link to a file out of the folder that the code imports gives the error result of "A link out of the folder".
 
@@ -184,6 +184,47 @@ A link in the scripts folder SHALL be a problem for each path that the check rea
 
 - **WHEN** the code declares its own type of the props, equal to the generated type, and annotates the handlers with `Script<Props>`
 - **THEN** the result holds `passes: true`
+
+### Requirement: A helper file of a script names a path that Node.js loads
+
+A helper file is a file of the folder, other than the checked code, that the check reads as code. A value import or a `require` of a relative path in a helper file SHALL be a problem at the specifier when the check reads the types of a file for the path, and Node.js finds no file for the path. The text SHALL name the path and the file that the check reads. A type import SHALL be no problem of this rule.
+
+An `import` in a helper file of a file that Node.js finds and cannot load SHALL be a problem at the specifier with the text of the load. This applies to a `.json` file with no `with { type: 'json' }`, and to a `.tsx` or `.jsx` file.
+
+#### Scenario: A value import of a missing file in a helper file
+
+- **WHEN** the folder holds `k.ts` and no `k.js`, and a helper file has a static or dynamic value import or an export from of `./k.js`
+- **THEN** the result holds a problem at the specifier in the helper file with the text `Node.js does not load "./k.js". Use the path "./k.ts".`
+
+#### Scenario: A path with no ending that Node.js cannot load
+
+- **WHEN** the folder holds `k.ts` and no other file for `./k`, and a JavaScript helper file has an export from `./k` or a `require` of `./k`
+- **THEN** the result holds a problem at the specifier with the text `Node.js does not load "./k". Use the path "./k.ts".`
+
+#### Scenario: A type import of a missing file in a helper file
+
+- **WHEN** the folder holds `k.ts` and no `k.js`, and a helper file has `import type` of `./k.js`
+- **THEN** the result holds no problem for the import
+
+#### Scenario: An import of a JSON file in a helper file
+
+- **WHEN** a helper file has a static or dynamic `import` of `./k.json` with no `with { type: 'json' }`
+- **THEN** the result holds a problem in the helper file with the text `Node.js loads "./k.json" only with { type: 'json' }.`
+- **AND** an `import` with the attribute, or a `require('./k.json')`, gives no problem of this rule
+
+### Requirement: A require in a helper file loads the file that the check reads
+
+A `require` in a helper file that loads one file, while the check reads the types of a different file, SHALL be a problem at the specifier. The text SHALL name both files.
+
+#### Scenario: A require that loads a different file
+
+- **WHEN** a JavaScript helper file has `require('./k')`, and the folder holds `k.json` and `k.ts`
+- **THEN** the result holds a problem at the specifier that says that `./k` loads `./k.json` and that the check reads the types of `./k.ts`
+
+#### Scenario: A require that loads the index file of a folder
+
+- **WHEN** a JavaScript helper file has `require('./d')`, and the folder holds `d/index.js` and `d.ts`
+- **THEN** the result holds a problem at the specifier that names `./d/index.js` and `./d.ts`
 
 ### Requirement: The check of a view finds what the renderer refuses
 
