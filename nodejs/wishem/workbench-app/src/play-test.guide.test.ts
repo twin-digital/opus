@@ -133,6 +133,7 @@ describe('the test guide of a play-test', () => {
       cpSync(join(sample, part), join(folder, part), { recursive: true })
     }
     const before = hashes(folder)
+    expect(before).not.toEqual([])
     const productArgs = [
       '--product',
       join(folder, 'model'),
@@ -193,6 +194,7 @@ describe('the test guide of a play-test', () => {
     expect(fault.faults).toHaveLength(2)
     expect(fault.faults[0]).toMatchObject(expected)
     expect(fault.faults[1]).toMatchObject(expected)
+    expect(countOf(fault.start)).toBe(5)
     expect(countOf(fault.steps[0]?.values ?? [])).toBe(countOf(fault.start))
     expect(faulted.filter((line) => line === FAULT_LINE)).toHaveLength(2)
 
