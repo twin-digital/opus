@@ -146,7 +146,7 @@ Limits (expected time): the start 24 s (8 s), each of 8 calls 4 s (under 1 s), t
 
 - PR #1566 (#975) plans a new guide topic. It can add a link to the topic `image-filters`. Meeting points: the MODIFIED error text, the list scenario of the requirement "guide with no argument gives the list of topics", `agent/src/guide-topics.test.ts`, `agent/src/guide-pixellab.test.ts`, `agent/src/guide-check.test.ts`, `workbench-app/src/call-tools.guide.test.ts`, `prompt/system.md`, and the table and the count of topics in the README. The change that merges second merges `main` and adds the other name in each place.
 - #974 depends on this change (D8). #957 decides a failed push and writes the test guide of the milestone.
-- Open bugs: #1588 (a write into a field of a product asset prints the field ID) changes the text of a line of the push, which no expected result of this change names; #1587 (the script check does not read each file that Node.js loads) does not touch a one-file script. This change fixes neither.
+- Open bugs: #1588 (a write into a field of a product asset prints the field ID) changes the text of a line of the push, whose label no expected result of this change names; #1587 (the script check does not read each file that Node.js loads) does not touch a one-file script. This change fixes neither.
 
 ## Risks / Trade-offs
 

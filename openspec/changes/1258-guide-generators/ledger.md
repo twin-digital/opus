@@ -1,6 +1,9 @@
 # Ledger of 1258-guide-generators
 
 Ruling: R1 The topic list of `call-tools.guide.test.ts` and of each other test that lists the topic names changes in Task 1.1, not in Task 2.1. The Task 1.3 command keeps `--filter ...@thrashplay/wishem-agent`.
+Ruling: task1-R1 T1-I1 is a plan fault in design D4, fixed by the ruling: D4 and the `tsx` block use a stable `bytesUrl` from `useCallback` with the dependency `[wishem.bytesUrl]`, and D4 lists the import `useCallback` of `react`.
+Ruling: task1-R2 Fix T1-I2, T1-M1, T1-M2, T1-M3, T1-M4, and T1-M6 in the same round. For T1-M5, add one line of clarification to the guide only; the glossary entries Generator and Prop map do not change.
+Ruling: 974-R3 (finding I4 of the plan review of #974) Test guide step 5 adds a line `the script Generator set ... of <component of P> in the product` with no label text (#1588). Step 7 expects no new line `added the asset ... in the product`. The automated test checks these lines only by prefix.
 
 ## State
 
