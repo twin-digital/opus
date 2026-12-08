@@ -1,4 +1,12 @@
-import type { Component, ComponentTypeDefinition, Entity, FieldType, FieldValue, Id, Model } from '@thrashplay/wishem-core'
+import type {
+  Component,
+  ComponentTypeDefinition,
+  Entity,
+  FieldType,
+  FieldValue,
+  Id,
+  Model,
+} from '@thrashplay/wishem-core'
 import type { LoadedScript } from '@thrashplay/wishem-scripts'
 
 /**

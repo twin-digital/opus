@@ -3728,6 +3728,9 @@ importers:
       '@thrashplay/wishem-agent':
         specifier: workspace:*
         version: link:../agent
+      '@thrashplay/wishem-bench':
+        specifier: workspace:*
+        version: link:../bench
       '@thrashplay/wishem-browser-server':
         specifier: workspace:*
         version: link:../browser-server

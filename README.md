@@ -55,6 +55,7 @@ Repository of all public works developed by Twin Digital.
 - [@thrashplay/music](./nodejs/music/music): MIDI music games for the Novation Launchpad Mini Mk3: device drivers, a small program engine, and musical exercises.
 - [@twin-digital/design-process](./nodejs/plan/design-process): Validator, projection, backlog, and fold tools for the twin-digital incremental design process.
 - [@thrashplay/wishem-agent](./nodejs/wishem/agent): The tool server of the Wishem agent: an MCP endpoint on the loopback address through which the agent reads and changes the project, and the guide that the agent reads.
+- [@thrashplay/wishem-bench](./nodejs/wishem/bench): The model of the full size of Wishem and the measurements that use it.
 - [@thrashplay/wishem-browser-server](./nodejs/wishem/browser-server): The browser server and the page server that the Wishem packages with a browser test share.
 - [@thrashplay/wishem-clock](./nodejs/wishem/clock): The time subsystem and the clock of a Wishem construct. Runs with no Node.js API.
 - [@thrashplay/wishem-command](./nodejs/wishem/command): The wishem command of Wishem. Runs a construct for a model folder, and runs the product constructs of a mounted product.

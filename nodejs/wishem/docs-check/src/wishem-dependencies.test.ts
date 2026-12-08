@@ -7,7 +7,8 @@ const wishemFolder = join(architectureFolder, '..', '..')
 const LAUNCHER = '@thrashplay/wishem'
 const DOCS_CHECK = '@thrashplay/wishem-docs-check'
 const LINT_RULES = '@thrashplay/wishem-lint-rules'
-const TOOLS = [DOCS_CHECK, LINT_RULES]
+const BENCH = '@thrashplay/wishem-bench'
+const TOOLS = [DOCS_CHECK, LINT_RULES, BENCH]
 
 interface Manifest {
   name: string
@@ -31,7 +32,7 @@ const launcher = manifests.find((manifest) => manifest.name === LAUNCHER)
 const dependencies = launcher?.dependencies ?? {}
 
 describe('the dependencies of @thrashplay/wishem', () => {
-  it('@thrashplay/wishem depends on each Wishem package except docs-check and lint-rules', () => {
+  it('@thrashplay/wishem depends on each Wishem package except docs-check, lint-rules, and bench', () => {
     expect(launcher, `${LAUNCHER} has no package.json`).toBeDefined()
     const missing = manifests
       .map((manifest) => manifest.name)
@@ -48,8 +49,9 @@ describe('the dependencies of @thrashplay/wishem', () => {
     expect(wrong, `the range is not workspace:*: ${wrong.join(', ')}`).toEqual([])
   })
 
-  it('the dependencies do not name docs-check or lint-rules', () => {
+  it('the dependencies do not name docs-check, lint-rules, or bench', () => {
     expect(Object.keys(dependencies)).not.toContain(DOCS_CHECK)
     expect(Object.keys(dependencies)).not.toContain(LINT_RULES)
+    expect(Object.keys(dependencies)).not.toContain(BENCH)
   })
 })

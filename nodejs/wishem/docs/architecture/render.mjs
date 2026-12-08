@@ -3308,7 +3308,7 @@ const packageLayers = [
   },
   { name: 'Commands', packages: ['command', 'product-build'] },
   { name: 'Applications', packages: ['workbench', 'workbench-app', 'pixi-page', 'three-renderers'] },
-  { name: 'Checks and releases', packages: ['browser-server', 'docs-check', 'fake-image-service', 'lint-rules'] },
+  { name: 'Checks and releases', packages: ['bench', 'browser-server', 'docs-check', 'fake-image-service', 'lint-rules'] },
 ]
 
 const PACKAGE_PREFIX = '@thrashplay/wishem-'
