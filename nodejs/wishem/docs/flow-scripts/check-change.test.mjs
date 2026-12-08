@@ -970,6 +970,28 @@ test('run removes old receipts and logs of its own name form, and no other file'
   cleanup(world)
 })
 
+test('run keeps the logs of a run in work, and removes those of a stopped run', async () => {
+  for (const alive of [true, false]) {
+    const world = makeWorld()
+    world.now = Date.now()
+    world.alive = alive
+    const logs = join(world.receiptsDir, 'logs')
+    const empty = join(logs, '12345678-123456789abc')
+    const log = join(logs, '23456789-123456789abc', '@t_a__build.log')
+    mkdirSync(empty, { recursive: true })
+    mkdirSync(dirname(log))
+    writeFileSync(log, 'x')
+    const long = (world.now - 8 * 86_400_000) / 1000
+    utimesSync(log, long, long)
+    for (const key of ['12345678-123456789abc', '23456789-123456789abc'])
+      writeFileSync(join(world.receiptsDir, `${key}.json.lock`), '999')
+    await main(['run', '--packages', '@t/d'], world.io)
+    assert.equal(existsSync(empty), alive)
+    assert.equal(existsSync(log), alive)
+    cleanup(world)
+  }
+})
+
 test('a tree that is dirty before a part stops the run with no part run', async () => {
   const world = makeWorld()
   let statusCalls = 0
