@@ -1,6 +1,6 @@
 # Image filters
 
-An image filter is one step of a chain of images. A step is a **repair**, a **measure**, or a **select**. A step uses `eachImage` of the context of a task to work on each image of a list, with a cache.
+An image filter is one step of a chain of images. A step is a **repair**, a **measure**, or a **select**. A repair step and a measure step use `eachImage` of the context of a task to work on each image of a list, with a cache.
 
 ## A step
 
@@ -133,7 +133,7 @@ Check `channels === 4 && depth === 8` before you read pixels. Then `data` holds 
 
 ## A repair step
 
-`Snap` changes each visible pixel to the nearest color of a palette. It notes the number of changed pixels as `snapped`. The fields of its component type are:
+`Snap` changes each visible pixel to the nearest color of a palette. It notes the number of changed pixels as `snapped`. An image that is not RGBA with 8 bits gives `{}`: it passes unchanged, with no note and no drop. The fields of its component type are:
 
 - `images` (`image-list`).
 - `palette` (`string`): colors `#rrggbb`, split by spaces or commas.
@@ -200,7 +200,7 @@ export default {
 
 ## A measure step
 
-`Fill` measures the share of the visible pixels of each image as the note `fill`, in percent. It drops an image whose share is too low. The fields of its component type are:
+`Fill` measures the share of the visible pixels of each image as the note `fill`, in percent. It drops an image whose share is too low. An image that is not RGBA with 8 bits gives `{}`: it passes unchanged, with no note and no drop. The fields of its component type are:
 
 - `images` (`image-list`).
 - `minFill` (`number`): a share from 0 to 1. The default of the script is 0.6.
@@ -256,7 +256,9 @@ export default {
 - `images` (`image-list`).
 - `target` (`component`): it requires `image` of the type `bytes`.
 
-A select step looks only at the items with no note `dropped`. When it has no such item, also for `[]` or no value, it throws `No image to select: the list has no image that is not dropped.` The task is then `failed` with that text, and the panel and the view of the step show it. The step pushes nothing. The target keeps its last image.
+A select step looks only at the items with no note `dropped`. When it has no such item, also for `[]` or no value, it throws `No image to select: the list has no image that is not dropped.` The task is then `failed` with that text. The step pushes nothing. The target keeps its last image.
+
+Show the status of the task in a view of the step: give `wishem.task` to `TaskStatus`. See the topic `tasks`, "The status in a view".
 
 ```ts
 // fixture package

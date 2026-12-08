@@ -1089,6 +1089,95 @@ describe('image-filters', () => {
     expect(select).toContain('`failed`')
   })
 
+  it.each([
+    ['a step', 'A step', 'A step is a component type of the workbench with a task on `changed`.'],
+    ['the images field', 'A step', '- `images` (`image-list`): the input of the step.'],
+    ['the option fields', 'A step', '- The option fields: the settings of the step, for example a number or a string.'],
+    [
+      'the target field',
+      'A step',
+      '- `target` (`component`): the component that gets the output of the step. It has a requirement',
+    ],
+    ['repair', 'A step', '- A **repair** step changes images.'],
+    ['measure', 'A step', '- A **measure** step gives notes to each image, and can drop an image.'],
+    ['select', 'A step', '- A **select** step takes one image of the list.'],
+    ['the item form', 'The items', 'An item of an `image-list` value is `{ image, candidate?, notes }`:'],
+    ['the reserved note', 'The items', 'The note `dropped` is reserved.'],
+    ['candidate', 'The items', 'A step keeps `candidate` of each item.'],
+    ['the generator pushes', 'The push chain', 'pushes its images into `images` of the first step.'],
+    [
+      'each step pushes',
+      'The push chain',
+      'Each repair step and measure step pushes its list through `target` into `images` of the next step.',
+    ],
+    ['a select step pushes', 'The push chain', 'A select step pushes one image into a `bytes` field.'],
+    [
+      'a write sends changed',
+      'The push chain',
+      'A write through a reference in a task result sends `changed` to its target',
+    ],
+    [
+      'an option change',
+      'The push chain',
+      'The step runs again on its images, and each step after it that gets a new list also runs.',
+    ],
+    ['no call of the generator', 'The push chain', 'The generator is not called.'],
+    ['an equal list', 'The push chain', 'An equal list gives no write.'],
+    ['the warning of a cycle', 'The push chain', 'A cycle of targets gives a warning of the validation.'],
+    ['the result image', 'eachImage', '- `image`: the bytes of a new image, a `Uint8Array`.'],
+    ['the result notes', 'eachImage', '- `notes`: notes to add.'],
+    ['the result drop', 'eachImage', '- `drop`: the reason to drop the item.'],
+    ['the order', 'eachImage', 'The result is a new list in the order of `items`.'],
+    [
+      'a dropped item passes',
+      'eachImage',
+      'An input item with the note `dropped` goes into the result with no change and no call of `fn`.',
+    ],
+    [
+      'key: the script',
+      'eachImage',
+      '- The name of the script, and the digest of its file, its sidecar, and the helper files of its folder.',
+    ],
+    ['key: the event', 'eachImage', '- The event of the task.'],
+    ['key: the call', 'eachImage', '- The position of the `eachImage` call in the run.'],
+    ['key: the media type', 'eachImage', '- The media type.'],
+    ['key: the image', 'eachImage', '- The hash of the input image.'],
+    [
+      'key: the option fields',
+      'eachImage',
+      '- The name and the value of each prop that is not an `image-list` field or a `component` field.',
+    ],
+    [
+      'a hit',
+      'eachImage',
+      'For an item in the cache, `eachImage` does not get the image, does not call `fn`, and does not decode the image.',
+    ],
+    ['the life of the cache', 'eachImage', 'The cache lives only as long as its task process.'],
+    ['a replay', 'eachImage', 'A replay uses the recorded task results and not the cache.'],
+    ['what fn depends on', 'eachImage', 'The result of `fn` must depend only on the image and the option fields.'],
+    ['fn cannot', 'eachImage', '`fn` cannot, because a hit gives the stored result again.'],
+    ['the check of the pixels', 'PNG files', 'Check `channels === 4 && depth === 8` before you read pixels.'],
+    [
+      'not RGBA',
+      'A repair step',
+      'An image that is not RGBA with 8 bits gives `{}`: it passes unchanged, with no note and no drop.',
+    ],
+    [
+      'not RGBA',
+      'A measure step',
+      'An image that is not RGBA with 8 bits gives `{}`: it passes unchanged, with no note and no drop.',
+    ],
+    ['the empty list', 'A select step', 'it throws `No image to select: the list has no image that is not dropped.`'],
+    [
+      'the status in a view',
+      'A select step',
+      'Show the status of the task in a view of the step: give `wishem.task` to `TaskStatus`.',
+    ],
+    ['the pointer to tasks', 'A select step', 'See the topic `tasks`, "The status in a view".'],
+  ])('%s: the section %s holds %s', (_clause, section, sentence) => {
+    expect(sectionOf(text('image-filters'), section)).toContain(sentence)
+  })
+
   it('has a pointer in the context list of the topic tasks', () => {
     expect(sectionOf(text('tasks'), 'The context of a task')).toContain(
       '- `eachImage`: `eachImage(items, fn, options?)` runs `fn` on each image of a list, with a cache. See the topic `image-filters`.',
