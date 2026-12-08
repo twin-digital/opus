@@ -20,3 +20,5 @@ T3-M1 | M | wait limits add up to the test timeout | fixed | c5d30550d
 T3-M2 | M | rejected script file gives retry text, names no file | deferred | follow-up, changes the spec text, for the lead
 T3-M3 | M | model is read before the file wait | deferred | follow-up, design does not settle it, for the lead
 T3-M4 | M | two folder cases of the wait have no test | fixed | c5d30550d
+T4-M1 | M | unchanged-count check passes with undefined counts | fixed | e4643b904
+T4-M2 | M | no delta spec for the new diagram relationship | fixed | e4643b904
