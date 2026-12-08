@@ -211,6 +211,26 @@ const hub = createHub({
 normalizeMediaType('Image/PNG; x=1') // 'image/png'
 ```
 
+## The part of the asset files
+
+The part of the asset files is a model subsystem. Its part is a frozen record from an asset ID to a list of the paths of its asset files. It holds no bytes. The part uses no Node.js API. A construct has the part `asset-files` (`ASSET_FILES_ID`) and the part `product-asset-files` (`PRODUCT_ASSET_FILES_ID`).
+
+`createAssetFilesPart({ id, paths? })` makes the subsystem. It throws a `ModelError` when the first paths are not correct. The one input is `<id>/set`, with `{ paths }`. `assetFilesInputs(id).set(paths)` makes it, and `setAssetFilesType(id)` gives the type.
+
+- The input replaces the whole part.
+- An input with the same asset IDs and the same lists in the same order gives the same part object.
+- A refused input does not change the part. The reason is `invalid`, and each problem has its path in the payload.
+
+`assetFilesProblems(paths)` gives the problems of a value. A correct value is a plain object. Each key is a string that is not empty. Each value is a list of one path or more. Each path is `assets/<name>`, with no folder in `<name>` and no `.` at the start of `<name>`. A list holds a path one time.
+
+`readAssetFilesPart(value)` gives `value` when it has no problem, else `{}`. Use it to read a part from the link.
+
+```ts
+const hub = createHub({ subsystems: [createAssetFilesPart({ id: ASSET_FILES_ID })] })
+await form.submit(assetFilesInputs(ASSET_FILES_ID).set({ [asset]: ['assets/ring.png'] }))
+readAssetFilesPart({ [asset]: ['../state.json'] }) // {}
+```
+
 ## The code part
 
 The code part is a model subsystem. Its part is a frozen flat map from the path of a code file to its text. A path is `scripts/<file>` or `views/<file>`, with no sub-folder. The part uses no Node.js API.
@@ -281,6 +301,7 @@ secretNameProblem(7) // 'A secret name is text. Use 1 to 64 characters: a to z, 
 - `createStore(options)`: makes the store, a model subsystem for a hub. See "The store".
 - `storeInputs(id)`: gives the functions that make the inputs of a store.
 - `createByteIndex(options)`, `byteIndexInputs(id)`, `normalizeMediaType(text)`, `bytesProblems(model, index, indexId, before?)`, and `modelHashes(model)`: the byte index. See "The byte index".
+- `createAssetFilesPart(options)`, `assetFilesInputs(id)`, `setAssetFilesType(id)`, `assetFilesProblems(paths)`, `readAssetFilesPart(value)`, `ASSET_FILES_ID`, `PRODUCT_ASSET_FILES_ID`, and the types `AssetFilesPart` and `SetAssetFilesPayload`: the part of the asset files. See "The part of the asset files".
 - `createCode(options)`, `codeInputs(id)`, `setFilesType(id)`, `isCodeFileName(role, name)`, `isCodePath(path)`, and `CODE_LIMITS`: the code part. See "The code part".
 - `createPackages(options)`, `packagesInputs`, `packageNameProblem`, `rangeProblem`, `sideProblem`, `manifestEntries`, `manifestProblems`, `PACKAGE_LIMITS`, `PACKAGES_ID`, and `PACKAGES_FILES_ID`: the part packages. See "The part packages".
 - `secretNameProblem(name)` and `SECRET_NAME_PATTERN`: the rule of a secret name. See "The rule of a secret name".

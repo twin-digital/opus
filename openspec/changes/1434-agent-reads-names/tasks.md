@@ -9,8 +9,8 @@ Read: design.md "Context", D3, "Interfaces", "Data Model", "Package Impact", "Te
 Files: `core`: `src/asset-files-part.ts` (new), `src/asset-files-part.test.ts` (new), `src/index.ts`, `src/index.test.ts` (the exports), `README.md` (the part, next to "The byte index"); `.changeset/1434-01-core-asset-files-part.md`
 Interfaces: produces `ASSET_FILES_ID`, `PRODUCT_ASSET_FILES_ID`, `AssetFilesPart`, `SetAssetFilesPayload`, `setAssetFilesType`, `createAssetFilesPart`, `assetFilesInputs`, `assetFilesProblems`, `readAssetFilesPart` (Tasks 2 and 3 use them).
 
-- [ ] 1.1 Write the tests of "Tests and fixtures" (`core`) first, show the failing run, then write `asset-files-part.ts` and the exports. Verify with `heavy.mjs pnpm exec turbo run test --filter @thrashplay/wishem-core`.
-- [ ] 1.2 Update `core/README.md`. Add the changeset (minor of `@thrashplay/wishem-core`). Run build, typecheck, and lint of `@thrashplay/wishem-core` with `heavy.mjs`.
+- [x] 1.1 Write the tests of "Tests and fixtures" (`core`) first, show the failing run, then write `asset-files-part.ts` and the exports. Verify with `heavy.mjs pnpm exec turbo run test --filter @thrashplay/wishem-core`.
+- [x] 1.2 Update `core/README.md`. Add the changeset (minor of `@thrashplay/wishem-core`). Run build, typecheck, and lint of `@thrashplay/wishem-core` with `heavy.mjs`.
 
 ## Task 2: The storage subsystem publishes the paths
 
