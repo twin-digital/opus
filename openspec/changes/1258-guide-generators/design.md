@@ -54,7 +54,7 @@ The `tsx` block imports `useCallback` of `react`, and `Button`, `TaskStatus`, `T
 
 1. `addComponentType` product `Image`; 2. `addComponentType` workbench `Image`; 3. `addComponentType` workbench `Generation`; 4. `addComponentType` workbench `Generator` (`target` with `"requires": [{ "name": "bytes", "type": "bytes", "accept": "image/*" }]`, and `outputs` with `"requires": "<componentType of call 3>"`); 5. `writeScript` workbench `Generator`, `"code": "<the ts block of this topic>"`, `sidecar` `{ "componentType": "<componentType of call 4>", "secrets": ["pixellab"] }`, `wish`; 6. `writeView` workbench `Generator`, `"code": "<the tsx block of this topic>"`, `sidecar.componentType`; 7. `addEntity` workbench with one `Generator` component, `fields` keyed `"<fields.0 of call 4>"` …, with the values `prompt` `"a small red fox"`, `service` `http://127.0.0.1:5383/v2/create-image-pixen`, `width` `64`, `height` `64`, and `transparent` `true`, and no value for `target`, `outputs`, and `picked`.
 
-The text says: skip call 1 or 2 when the model has an image type (`query`), and use its ID; the address is the fake image service of the test guide, and the address of PixelLab is in the topic `pixellab`; `<path of call n>` is a value of the result of call `n`, as in the topic `assets`.
+The text says: call `query` first; skip call 1 only when the product has an image type with a field `bytes` of the type `bytes` that accepts `image/*`; skip call 2 only when the workbench has an image type with a field `bytes` of the type `bytes` that accepts `image/png`; use the IDs of that type and of its field `bytes` in each place that names the skipped call; the address is the fake image service of the test guide, and the address of PixelLab is in the topic `pixellab`; `<path of call n>` is a value of the result of call `n`, as in the topic `assets`.
 
 ### D6. The calls of a topic in `call-tools.ts`
 
@@ -65,7 +65,7 @@ The text says: skip call 1 or 2 when the model has an image type (`query`), and 
 
 ### D7. The rule of `wish`
 
-The `writeScript` call has `wish`: "The generator asks the image service for an image of its prompt, keeps each image as a candidate, and pushes the last image into the image of the product." `## The wish argument` gives the rule of `workbench-and-product` for a generator: a wish from the wish box gives `wish`; a wish from the panel of the type `Generator` gives none.
+The `writeScript` call has `wish`: "The generator asks the image service for an image of its prompt, keeps each image as a candidate, and pushes the last image into the image of the product." `## The wish argument` gives the rule of `workbench-and-product` for a generator: a wish from the wish box gives `wish` only when the script of the type `Generator` has no stored wish of the designer; a wish from the panel of the type `Generator` gives none.
 
 ### D8. The seam of #974
 

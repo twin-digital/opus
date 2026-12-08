@@ -182,6 +182,22 @@ describe('a change of a generator', () => {
   })
 })
 
+const WORKBENCH_IMAGE = ['workbench', 'Image']
+const GENERATION_TYPE = ['workbench', 'Generation']
+
+// The target and the label of the component type of each ID constant.
+const TYPE_OF_CONSTANT = new Map([
+  ['PRODUCT_IMAGE', ['product', 'Image']],
+  ['IMAGE', WORKBENCH_IMAGE],
+  ['IMAGE_BYTES', WORKBENCH_IMAGE],
+  ['GENERATION', GENERATION_TYPE],
+  ['PROMPT', GENERATION_TYPE],
+  ['SETTINGS', GENERATION_TYPE],
+  ['SERVICE', GENERATION_TYPE],
+  ['TIME', GENERATION_TYPE],
+  ['SEED', GENERATION_TYPE],
+])
+
 describe('the IDs of the code of the topic generators', () => {
   it.each(['ts', 'tsx'])('each have the comment of their source in the %s block', (language) => {
     const code = blocksOf(body).find((block) => block.language === language)?.text ?? ''
@@ -196,6 +212,7 @@ describe('the IDs of the code of the topic generators', () => {
       expect(path === 'componentType', line).toBe(kind === 'ct')
       const call = calls()[Number(number) - 1]
       expect(call.tool, line).toBe('addComponentType')
+      expect([call.arguments.target, call.arguments.label], line).toEqual(TYPE_OF_CONSTANT.get(name))
       if (path !== 'componentType') {
         const label = name.split('_').at(-1)?.toLowerCase()
         expect(call.arguments.fields?.[Number(index)]?.label, line).toBe(label)
