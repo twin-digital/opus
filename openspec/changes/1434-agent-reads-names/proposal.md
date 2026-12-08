@@ -32,6 +32,7 @@ None.
 
 - `wishem/workbench/product-panel`: the name rule, the parts that the panel reads, and the text of each place that shows an entity or an asset.
 - `wishem/host-nodejs/byte-storage`: the parts `asset-files` and `product-asset-files`, when they change, and that no client of the link writes them.
+- `wishem/host-nodejs/server`: the order of the subsystems of the hub includes the two parts of the asset files.
 - `wishem/design-system/component-catalog`: the asset list, the field row of a list of assets, and the candidate text of a list of images show the label of the asset.
 
 `wishem/workbench/construct-manager` does not change: a product construct gets no part of the asset files, and its part list does not change.

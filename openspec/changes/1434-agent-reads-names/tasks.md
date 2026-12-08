@@ -14,7 +14,7 @@ Interfaces: produces `ASSET_FILES_ID`, `PRODUCT_ASSET_FILES_ID`, `AssetFilesPart
 
 ## Task 2: The storage subsystem publishes the paths
 
-Read: design.md "Context", D3, D4, D5, D6, D9, "Interfaces", "The flow", "Failure Modes", "Package Impact", "Tests and fixtures", "Open work in the same files", "Risks / Trade-offs"; spec `wishem/host-nodejs/byte-storage` (all)
+Read: design.md "Context", D3, D4, D5, D6, D9, "Interfaces", "The flow", "Failure Modes", "Package Impact", "Tests and fixtures", "Open work in the same files", "Risks / Trade-offs"; spec `wishem/host-nodejs/byte-storage` (all); spec `wishem/host-nodejs/server` ("startConstruct can wrap the store")
 
 Files: `host-nodejs`: `src/asset-files.ts` (`groupPaths`, `firstAssetPaths`), `src/asset-files.test.ts`, `src/model-folder-storage.ts` (option `assetFilesPart`, the `set` at the end of a write job), `src/start-construct.ts` (the parts, the order, `refusedInputs`), `src/start-construct.asset-files.test.ts` (new), `src/index.ts` (re-export of the IDs), each existing test of `host-nodejs` that lists the parts in order or counts the inputs after an asset change, `README.md` (D9); `workbench-app`: `src/test/replay-record.ts`; `nodejs/wishem/docs/architecture/README.md` and `render.mjs`, and the SVG files of the component diagram of the workbench process (D9); `.changeset/1434-02-host-asset-files-parts.md`
 Interfaces: consumes Task 1. Produces the parts `asset-files` and `product-asset-files` in the joined state of the workbench construct (Tasks 3 and 4 read them).
@@ -32,14 +32,14 @@ Read: design.md "Context", D1, D2, D7, D9, "Interfaces", "UI", "Package Impact",
 Files: `workbench-app`: `src/components/entity-name.ts`, `src/components/assets.ts`, `src/components/asset-field.ts`, `src/components/asset-list-field.ts`, `src/components/component-field.ts`, `src/components/ProductPanel.tsx`, `src/tools/ProductTool.tsx`, and the unit tests of each (`entity-name.test.ts`, `assets.test.ts`, `asset-field.test.ts`, `asset-list-field.test.ts`, `component-field.test.ts`, `ProductPanel.test.tsx`, `ProductTool.test.tsx`, `ProductTool.assets.test.tsx`), `src/start.workbench-assets.guide.test.ts`, `README.md` ("The product panel"); `nodejs/wishem/docs/designer-guide.md`; `.changeset/1434-03-panel-names.md`
 Interfaces: consumes `readAssetFilesPart` and the IDs of Task 1, and the parts of Task 2. Produces the texts of the spec (Task 4 checks them in a browser).
 
-- [ ] 3.1 Write the unit tests of D1 and D2 and of each scenario of "The name of an entity and the text of an asset" that a unit test can show first, show the failing run, then change `entity-name.ts` and `assets.ts`.
+- [ ] 3.1 Write the unit tests of D1 and D2 and of each scenario of the ADDED requirements of the spec `wishem/workbench/product-panel` that a unit test can show first, show the failing run, then change `entity-name.ts` and `assets.ts`.
 - [ ] 3.2 Write the tests of the field views, `ProductPanel`, and `ProductTool` first, show the failing run, then change the files of D7. Update `start.workbench-assets.guide.test.ts`, run it 5 times (3 plain, 2 under load), and report each result line.
 - [ ] 3.3 Check that the style guide specimens do not change: run `heavy.mjs pnpm exec turbo run test:ui --filter @thrashplay/wishem-workbench-app -- --project=style-guide` and report that no screenshot changed.
 - [ ] 3.4 Update the README and the designer guide (D9). Add the changeset (minor of `@thrashplay/wishem-workbench-app`). Run build, typecheck, lint, and test of `@thrashplay/wishem-workbench-app` with `heavy.mjs`.
 
 ## Task 4: The test guide in the browser
 
-Read: design.md D8, "Tests and fixtures", "The test guide", "Package Impact", "Risks / Trade-offs"; spec `wishem/workbench/product-panel` ("The name of an entity and the text of an asset")
+Read: design.md D8, "Tests and fixtures", "The test guide", "Package Impact", "Risks / Trade-offs"; spec `wishem/workbench/product-panel` ("The name field of an entity and of an asset", "The name of an entity and the text of an asset", "The label of an asset", "The places that show the name of an entity", "The places that show the label or the text of an asset", "The Remove buttons and the labels of component types")
 
 Files: `workbench-app`: `scripts/e2e-server.ts` (mode `--names`, option `--names-root`, the comment block), `tests/fixtures/names/` (new, D8), `tests/e2e-urls.ts`, `playwright.config.ts`, `tests/names.guide.spec.ts` (new), `tests/asset-list.guide.spec.ts`, `tests/image-list.guide.spec.ts`, `tests/refs.guide.spec.ts`, `README.md` (the project `names`); `.changeset/1434-04-dependents.md`
 Interfaces: consumes Tasks 2 and 3.
