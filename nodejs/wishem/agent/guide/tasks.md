@@ -124,7 +124,7 @@ The check knows these web globals, and no others: `Response`, `Headers`, `AbortS
 
 Decode base64 with `atob`. Do not use `Uint8Array.fromBase64`, `toBase64`, or `Temporal` while Node.js 24 is supported. Node.js 24 does not have them.
 
-A script has no global `fetch`. The check refuses it in each script file and helper file (`.ts`, `.js`, `.mjs`), also as `globalThis.fetch`, with this problem:
+A script has no global `fetch`. The check refuses it in each script file and in each file of the folder that the script loads, also as `globalThis.fetch`, with this problem:
 
 ```text
 fetch is not a global of a script. A task uses the network with the fetch of its context: task(async (props, { fetch }) => ...).

@@ -71,21 +71,42 @@ const isGlobalFetch = ({ code, file, start, length }: ts.Diagnostic): boolean =>
   UNKNOWN_NAME_CODES.has(code) && start !== undefined && file?.text.slice(start, start + (length ?? 0)) === 'fetch'
 
 /**
- * True for the diagnostic of a use of the global `fetch` or `process`.
+ * The type of the value that a computed name destructures.
  */
-const isRefusedGlobal = ({ code, file, start, length, messageText }: ts.Diagnostic): boolean => {
-  const message = ts.flattenDiagnosticMessageText(messageText, '\n')
-  // `globalThis['fetch']`: the span is the whole expression.
-  if (code === 7053) {
-    return /Property '(?:fetch|process)' does not exist on type 'typeof globalThis'/.test(message)
+const destructuredType = (checker: ts.TypeChecker, node: ts.Node, start: number): string | undefined => {
+  if (ts.isComputedPropertyName(node) && node.expression.getStart() === start) {
+    const pattern = node.parent.parent
+    const source =
+      ts.isObjectLiteralExpression(pattern) && ts.isBinaryExpression(pattern.parent) ? pattern.parent.right : pattern
+    return checker.typeToString(checker.getTypeAtLocation(source))
   }
-  if (start === undefined || !['fetch', 'process'].includes(file?.text.slice(start, start + (length ?? 0)) ?? '')) {
+  return ts.forEachChild(node, (child) => destructuredType(checker, child, start))
+}
+
+/**
+ * True for the diagnostic of a way to the global `fetch`, `process`, or `global`.
+ */
+const isRefusedGlobal = (checker: ts.TypeChecker, diagnostic: ts.Diagnostic): boolean => {
+  const { code, file, start, length } = diagnostic
+  if (!file || start === undefined) {
     return false
   }
+  const message = ts.flattenDiagnosticMessageText(diagnostic.messageText, '\n')
+  // A computed key of `globalThis` can name each global.
+  if (code === 7053 || code === 2537) {
+    return message.includes('typeof globalThis')
+  }
+  if (code === 2538) {
+    return destructuredType(checker, file, start) === 'typeof globalThis'
+  }
   // A missing member counts only on `globalThis`: a JavaScript file has other missing members.
-  return code === 2339 || code === 2551 ?
-      message.includes('typeof globalThis')
-    : UNKNOWN_NAME_CODES.has(code) || UNKNOWN_PROCESS_CODES.has(code)
+  if (code === 2339 || code === 2551) {
+    return /^Property '(?:fetch|process|global)' /.test(message) && message.includes('typeof globalThis')
+  }
+  return (
+    (UNKNOWN_NAME_CODES.has(code) || UNKNOWN_PROCESS_CODES.has(code)) &&
+    ['fetch', 'process', 'global'].includes(file.text.slice(start, start + (length ?? 0)))
+  )
 }
 
 const normalize = (path: string): string => posix.normalize(path.replaceAll('\\', '/')).replace(/^\.\//, '')
@@ -281,10 +302,11 @@ export const createCheckSession = (fs?: HostFs): CheckSession => {
             options: { ...compilerOptions(kind), checkJs: true },
             host,
           })
+          const checker = javaScript.getTypeChecker()
           return [...javaScriptFiles].flatMap(([checkedName, fileName]) =>
             javaScript
               .getSemanticDiagnostics(javaScript.getSourceFile(checkedName))
-              .filter(isRefusedGlobal)
+              .filter((diagnostic) => isRefusedGlobal(checker, diagnostic))
               .map((diagnostic) => ({
                 ...problemOf(diagnostic),
                 file: relative(folder, fileName).split(sep).join('/'),

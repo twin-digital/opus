@@ -259,11 +259,13 @@ describe('startCheck', () => {
           "export const a = () => fetch('u')\nexport const b = () => globalThis.fetch('u')\nexport const c = () => process.getBuiltinModule('node:fs')\nexport const d = () => globalThis.process.getBuiltinModule('node:fs')\n",
       }
       const { problems } = check(`import './${helper}'\n${GOOD}`, files)
-      expect(problems.map(({ file, line, code, message }) => [file, line, code, message.split('.')[0]])).toEqual([
-        [helper, 1, 'TS2304', 'fetch is not a global of a script'],
-        [helper, 2, 'TS7017', 'fetch is not a global of a script'],
-        [helper, 3, 'TS2591', "Cannot find name 'process'"],
-        [helper, 4, expect.any(String), expect.stringContaining('globalThis')],
+      expect(
+        problems.map(({ file, line, column, code, message }) => [file, line, column, code, message.split('.')[0]]),
+      ).toEqual([
+        [helper, 1, 24, 'TS2304', 'fetch is not a global of a script'],
+        [helper, 2, 35, 'TS7017', 'fetch is not a global of a script'],
+        [helper, 3, 24, 'TS2591', "Cannot find name 'process'"],
+        [helper, 4, 35, 'TS7017', expect.stringContaining('globalThis')],
       ])
     },
     TIMEOUT,
@@ -292,12 +294,39 @@ describe('startCheck', () => {
     TIMEOUT,
   )
 
+  it.each([
+    ["global.fetch('u')", 'TS2304'],
+    ['global.process', 'TS2304'],
+    ["global['fe' + 'tch']", 'TS2304'],
+    ['const { fetch: f } = global', 'TS2304'],
+    ['export const o = { global }', 'TS18004'],
+    ['globalThis.global', 'TS7017'],
+    ["globalThis['fe' + 'tch']('u')", 'TS7053'],
+    ['export const a = (k) => globalThis[k]', 'TS7053'],
+    ["globalThis['global']", 'TS7053'],
+    ['const { process: p } = globalThis', 'TS2339'],
+    ['const { global: g } = globalThis', 'TS2339'],
+    ["const { [`fe${'tch'}`]: f } = globalThis", 'TS2339'],
+    ["const { ['fe' + 'tch']: f } = globalThis", 'TS2537'],
+    ['export const a = (k) => { const { [k]: v } = globalThis; return v }', 'TS2538'],
+    ['export const a = (k) => { let v; ({ [k]: v } = globalThis); return v }', 'TS2538'],
+    ['const { ...r } = globalThis; r.fetch', 'TS2339'],
+    ["const { ...r } = globalThis; r['fe' + 'tch']", 'TS7053'],
+  ])(
+    'refuses a way to a refused global in a JavaScript helper: %s',
+    (line, code) => {
+      const { problems } = check(`import './h.js'\n${GOOD}`, { 'h.js': `${line}\nexport {}\n` })
+      expect(problems.map((problem) => [problem.file, problem.line, problem.code])).toEqual([['h.js', 1, code]])
+    },
+    TIMEOUT,
+  )
+
   it(
     'gives a JavaScript helper no other type problem',
     () => {
       const files = {
         'h.js':
-          'export const download = (fetch, url) => fetch(url)\nconst process = { a: 1 }\nexport const n = process.a\nexport const o = process.fetch\nexport const p = missing + Math.nope\n',
+          'export const download = (fetch, url) => fetch(url)\nconst process = { a: 1 }\nexport const n = process.a\nexport const o = process.fetch\nexport const p = missing + Math.nope\nconst global = {}\nexport const g = global.fetch\nexport const q = (k) => { const { [k]: v } = { a: 1 }; return v }\n',
       }
       expect(check(`import './h.js'\n${GOOD}`, files).problems).toEqual([])
     },
