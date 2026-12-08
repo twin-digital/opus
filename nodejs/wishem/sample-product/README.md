@@ -63,16 +63,16 @@ The folder `fixtures/input-map/` is a second product, for the tests of an input 
 
 The model has one entity with one `Runner` component. At the start, `x` and `swings` are `0`, and the other fields have no value.
 
-| Name                   | ID                                         | Constant              |
-| ---------------------- | ------------------------------------------ | --------------------- |
-| `Runner`               | `ct_9a1c5e20-4b7d-4f3a-8e61-2d0c7b5a9f14`  | `RUNNER_TYPE`         |
-| `moveX` (number)       | `fld_3ae88b11-fbcb-4cea-8af6-892060dd0ce2` | `RUNNER_MOVE_X_FIELD` |
-| `moveY` (number)       | `fld_db3e69cb-6080-4a15-ae70-3dd581f07ada` | `RUNNER_MOVE_Y_FIELD` |
-| `x` (number)           | `fld_94485246-271f-4586-9b0c-f6952f768e70` | `RUNNER_X_FIELD`      |
-| `sword` (boolean)      | `fld_c80528cc-281d-45cf-8854-a73977370b26` | `RUNNER_SWORD_FIELD`  |
-| `swings` (number)      | `fld_6ae7a66e-eda0-4551-99f3-c32aecc420f0` | `RUNNER_SWINGS_FIELD` |
-| The entity             | `e_5f25cd25-8d6d-4ef9-8fa0-0babbaccaae2`   | `RUNNER_ENTITY`       |
-| The `Runner` component | `c_0ea59f3b-c758-4a76-b0e5-423f3c4d6195`   | `RUNNER_COMPONENT`    |
+| Name                   | ID                                         | Constant           |
+| ---------------------- | ------------------------------------------ | ------------------ |
+| `Runner`               | `ct_9a1c5e20-4b7d-4f3a-8e61-2d0c7b5a9f14`  | `RUNNER_TYPE`      |
+| `moveX` (number)       | `fld_3ae88b11-fbcb-4cea-8af6-892060dd0ce2` | `MOVE_X_FIELD`     |
+| `moveY` (number)       | `fld_db3e69cb-6080-4a15-ae70-3dd581f07ada` | `MOVE_Y_FIELD`     |
+| `x` (number)           | `fld_94485246-271f-4586-9b0c-f6952f768e70` | `X_FIELD`          |
+| `sword` (boolean)      | `fld_c80528cc-281d-45cf-8854-a73977370b26` | `SWORD_FIELD`      |
+| `swings` (number)      | `fld_6ae7a66e-eda0-4551-99f3-c32aecc420f0` | `SWINGS_FIELD`     |
+| The entity             | `e_5f25cd25-8d6d-4ef9-8fa0-0babbaccaae2`   | `RUNNER_ENTITY`    |
+| The `Runner` component | `c_0ea59f3b-c758-4a76-b0e5-423f3c4d6195`   | `RUNNER_COMPONENT` |
 
 - The script `Runner` writes `moveX`, `moveY`, and `sword` from the values of the event `player-input`. It adds 1 to `swings` when `sword` changes to `true`. At each `time/advance`, it adds `70 × moveX × ms / 1000` to `x`.
 - The view `Runner` shows the fields, for example `x 0.0 · move 0,0 · sword false · swings 0`.

@@ -147,7 +147,7 @@ export default {
   'time/advance': ({ x, moveX }, { event }) => ({
     x: (typeof x === 'number' ? x : 0) + (typeof moveX === 'number' ? moveX : 0) * 70 * (event.ms / 1000),
   }),
-} satisfies Handlers
+} satisfies Handlers<'player-input'>
 ```
 
 The files of the fixture hold no time: `state.json` of a model folder holds only `entities` and `assets`. The construct of the product gives the part `time`, with the step 50 ms (the default) and `running` `true` after **Run** on the stage.

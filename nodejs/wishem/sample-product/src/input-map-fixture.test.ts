@@ -11,14 +11,14 @@ import { createElement, type ComponentType } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it } from 'vitest'
 import {
+  MOVE_X_FIELD,
+  MOVE_Y_FIELD,
   RUNNER_COMPONENT,
   RUNNER_ENTITY,
-  RUNNER_MOVE_X_FIELD,
-  RUNNER_MOVE_Y_FIELD,
-  RUNNER_SWINGS_FIELD,
-  RUNNER_SWORD_FIELD,
   RUNNER_TYPE,
-  RUNNER_X_FIELD,
+  SWINGS_FIELD,
+  SWORD_FIELD,
+  X_FIELD,
 } from './index.js'
 
 const folder = resolve(import.meta.dirname, '..', 'fixtures', 'input-map')
@@ -34,11 +34,11 @@ const readModel = async (): Promise<Model> => {
 }
 
 const FIELDS = {
-  moveX: RUNNER_MOVE_X_FIELD,
-  moveY: RUNNER_MOVE_Y_FIELD,
-  x: RUNNER_X_FIELD,
-  sword: RUNNER_SWORD_FIELD,
-  swings: RUNNER_SWINGS_FIELD,
+  moveX: MOVE_X_FIELD,
+  moveY: MOVE_Y_FIELD,
+  x: X_FIELD,
+  sword: SWORD_FIELD,
+  swings: SWINGS_FIELD,
 }
 
 const open = async (record?: HubRecord): Promise<Hub> => {
@@ -87,11 +87,11 @@ describe('The sample product holds the fixture input-map', () => {
         id: RUNNER_TYPE,
         label: 'Runner',
         fields: [
-          { id: RUNNER_MOVE_X_FIELD, label: 'moveX', type: 'number' },
-          { id: RUNNER_MOVE_Y_FIELD, label: 'moveY', type: 'number' },
-          { id: RUNNER_X_FIELD, label: 'x', type: 'number' },
-          { id: RUNNER_SWORD_FIELD, label: 'sword', type: 'boolean' },
-          { id: RUNNER_SWINGS_FIELD, label: 'swings', type: 'number' },
+          { id: MOVE_X_FIELD, label: 'moveX', type: 'number' },
+          { id: MOVE_Y_FIELD, label: 'moveY', type: 'number' },
+          { id: X_FIELD, label: 'x', type: 'number' },
+          { id: SWORD_FIELD, label: 'sword', type: 'boolean' },
+          { id: SWINGS_FIELD, label: 'swings', type: 'number' },
         ],
       },
     ])
@@ -105,7 +105,7 @@ describe('The sample product holds the fixture input-map', () => {
               id: RUNNER_COMPONENT,
               type: RUNNER_TYPE,
               enabled: true,
-              fields: { [RUNNER_X_FIELD]: 0, [RUNNER_SWINGS_FIELD]: 0 },
+              fields: { [X_FIELD]: 0, [SWINGS_FIELD]: 0 },
             },
           ],
         },
@@ -172,13 +172,13 @@ describe('The root entry exports the IDs of the fixture', () => {
 describe('The script of the fixture puts the values into the fields', () => {
   it('900 ms, and A replay with no keyboard', async () => {
     const { hub, send, ticks } = await start()
-    expect(fieldsOf(hub)?.[RUNNER_X_FIELD]).toBe(0)
+    expect(fieldsOf(hub)?.[X_FIELD]).toBe(0)
     await send({ moveX: 1, moveY: 0, sword: false })
     await ticks(18)
     await send({ moveX: 0, moveY: 0, sword: false })
-    expect(fieldsOf(hub)?.[RUNNER_X_FIELD]).toBe(63)
+    expect(fieldsOf(hub)?.[X_FIELD]).toBe(63)
     await ticks(2)
-    expect(fieldsOf(hub)?.[RUNNER_X_FIELD]).toBe(63)
+    expect(fieldsOf(hub)?.[X_FIELD]).toBe(63)
 
     await send({ moveX: -1, moveY: 1, sword: true })
     await ticks(6)
@@ -192,7 +192,7 @@ describe('The script of the fixture puts the values into the fields', () => {
     const { hub, send } = await start()
     const sword = async (value: boolean) => {
       await send({ moveX: 0, moveY: 0, sword: value })
-      return fieldsOf(hub)?.[RUNNER_SWINGS_FIELD]
+      return fieldsOf(hub)?.[SWINGS_FIELD]
     }
     expect(await sword(true)).toBe(1)
     expect(await sword(true)).toBe(1)

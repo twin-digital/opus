@@ -15,17 +15,17 @@ describe('the root entry', () => {
       'COUNT_FIELD',
       'IMAGE_BYTES_FIELD',
       'IMAGE_TYPE',
+      'MOVE_X_FIELD',
+      'MOVE_Y_FIELD',
       'RUNNER_COMPONENT',
       'RUNNER_ENTITY',
-      'RUNNER_MOVE_X_FIELD',
-      'RUNNER_MOVE_Y_FIELD',
-      'RUNNER_SWINGS_FIELD',
-      'RUNNER_SWORD_FIELD',
       'RUNNER_TYPE',
-      'RUNNER_X_FIELD',
       'SAMPLE_ENTITY',
       'SPRITE_IMAGE_FIELD',
       'SPRITE_TYPE',
+      'SWINGS_FIELD',
+      'SWORD_FIELD',
+      'X_FIELD',
     ])
   })
 
