@@ -115,6 +115,29 @@ const sendViews = collectViews(
   { './Generate.tsx': { default: Generate } },
 )
 
+/**
+ * A view with a button that sends a direction.
+ */
+const Move = ({ wishem }: { count: number; wishem: ViewTools }) => (
+  <button
+    type='button'
+    onClick={() => {
+      void wishem.send('move', { x: 1, y: 0 })
+    }}
+  >
+    Right
+  </button>
+)
+
+const moveViews = collectViews(
+  {
+    './Move.view.json': {
+      default: { kind: 'react', componentType: typeId, props: { count: 'fld_ef085a2e-22ef-4409-bac4-9cd5648d0705' } },
+    },
+  },
+  { './Move.tsx': { default: Move } },
+)
+
 const views = collectViews(
   {
     './Count.view.json': {
@@ -273,6 +296,25 @@ describe('ProductPage', () => {
       .filter(({ t }) => t === 'submit')
     expect(submits).toHaveLength(1)
     expect(submits[0]?.input).toEqual({ type: 'update/send', payload: { component: componentId, name: 'generate' } })
+  })
+
+  it('submits update/send with the values when a view calls wishem.send with values', async () => {
+    await draw(moveViews)
+    await welcome(0, 3)
+
+    await act(async () => {
+      button()?.click()
+      await Promise.resolve()
+    })
+
+    const submits = socket(0)
+      .sent.map((text) => JSON.parse(text) as { t: string; input?: { type: string; payload: unknown } })
+      .filter(({ t }) => t === 'submit')
+    expect(submits).toHaveLength(1)
+    expect(submits[0]?.input).toEqual({
+      type: 'update/send',
+      payload: { component: componentId, name: 'move', values: { x: 1, y: 0 } },
+    })
   })
 
   it('draws the picture of a new welcome after a loss, with no reload', async () => {

@@ -307,6 +307,65 @@ describe('send', () => {
     ])
   })
 
+  const sendHub = () => {
+    const hub = createHub({
+      subsystems: [{ id: 'update', inputs: ['update/send'], initial: {}, apply: (part: object) => part }],
+    })
+    hub.start()
+    return { hub, input: hub.attach({ id: 'tester', kind: 'input' }) }
+  }
+
+  it('sends the values of a direction in the payload', async () => {
+    const { hub, input } = sendHub()
+
+    expect((await toolsFor(input).send('move', { x: 1, y: 0 })).ok).toBe(true)
+    expect(hub.record()).toEqual([
+      expect.objectContaining({
+        type: 'update/send',
+        payload: { component: cid(E1, CT), name: 'move', values: { x: 1, y: 0 } },
+      }),
+    ])
+  })
+
+  it('gives invalid with the problem of the check for a value that is an object, and sends no input', async () => {
+    const { hub, input } = sendHub()
+    const outcome = await toolsFor(input).send('move', { position: { x: 1 } } as never)
+
+    expect(outcome).toEqual({
+      ok: false,
+      reason: 'invalid',
+      problems: [
+        {
+          message: 'The value "position" of the event is not a number, a text, or a boolean.',
+          path: ['values', 'position'],
+        },
+      ],
+    })
+    expect(hub.record()).toEqual([])
+  })
+
+  it('gives invalid for the values null, and sends no input', async () => {
+    const { hub, input } = sendHub()
+
+    expect(await toolsFor(input).send('move', null as never)).toMatchObject({ ok: false, reason: 'invalid' })
+    expect(hub.record()).toEqual([])
+  })
+
+  it('sends a payload with no key values for a call with no values', async () => {
+    const calls: Input[] = []
+    const port: InputPort = {
+      submit: (message) => {
+        calls.push(message)
+        return Promise.resolve({ ok: true, seq: 1 })
+      },
+    }
+    await toolsFor(port).send('move')
+    await toolsFor(port).send('move', undefined)
+
+    const payload = { component: cid(E1, CT), name: 'move' }
+    expect(calls.map((call) => call.payload)).toStrictEqual([payload, payload])
+  })
+
   it('gives not-permitted with no input port', async () => {
     expect(await toolsFor(undefined).send('reset-title')).toEqual({ ok: false, reason: 'not-permitted', problems: [] })
   })
@@ -439,6 +498,33 @@ describe('stubViewTools', () => {
       { kind: 'send', name: 'reset-title' },
     ]
     expect(calls).toEqual(expected)
+  })
+
+  it('records the values of a direction', async () => {
+    const { tools, calls } = stubViewTools()
+    await tools.send('move', { x: 1, y: 0 })
+
+    expect(calls).toStrictEqual([{ kind: 'send', name: 'move', values: { x: 1, y: 0 } }])
+  })
+
+  it('records the values of the time of the call', async () => {
+    const { tools, calls } = stubViewTools()
+    const values = { x: 1 }
+    await tools.send('move', values)
+    values.x = -1
+    await tools.send('move', values)
+
+    expect(calls).toStrictEqual([
+      { kind: 'send', name: 'move', values: { x: 1 } },
+      { kind: 'send', name: 'move', values: { x: -1 } },
+    ])
+  })
+
+  it('records no key values for a send with no values', async () => {
+    const { tools, calls } = stubViewTools()
+    await tools.send('reset-title')
+
+    expect(calls).toStrictEqual([{ kind: 'send', name: 'reset-title' }])
   })
 
   it('gives the outcome that the test selects for send', async () => {

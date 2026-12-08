@@ -245,7 +245,7 @@ const TOOLS = [
   defineTool({
     name: 'playTest',
     description:
-      'Runs the product in a new construct with no clock, from the authored model, and changes nothing in the project. Each step is set, send, or advance. Gives the values of the components of read after the start and after each advance, each fault, each task that a step started (a play-test runs no task), and stopped when the run ended early.',
+      'Runs the product in a new construct with no clock, from the authored model, and changes nothing in the project. Each step is set, send, or advance. The step send sends no values: for a handler that reads them, event.values is empty. Gives the values of the components of read after the start and after each advance, each fault, each task that a step started (a play-test runs no task), and stopped when the run ended early.',
     schema: playTestSchema,
     run: playTest,
     readOnly: true,

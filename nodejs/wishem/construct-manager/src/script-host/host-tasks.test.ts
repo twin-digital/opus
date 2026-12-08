@@ -342,6 +342,44 @@ describe('the workbench tasks of the script host', () => {
   )
 
   it(
+    'gives a task a frozen null-prototype object of values, also with no values',
+    async () => {
+      const code = `
+const task = (handler) => Object.assign(handler, { [Symbol.for('wishem.task')]: { timeLimit: 20 } })
+export default {
+  generate: task(async (_props, { event }) => ({
+    title: JSON.stringify({
+      values: event.values,
+      nullPrototype: Object.getPrototypeOf(event.values) === null,
+      frozen: Object.isFrozen(event) && Object.isFrozen(event.values),
+      toString: typeof event.values.toString,
+    }),
+  })),
+}
+`
+      const { hub, client } = await open(
+        () => code,
+        () => Promise.resolve(fakeBytes()),
+      )
+      // At least 3 times the expected time of about 1 second.
+      const seenMs = 8000
+      const seenFor = async (values?: Record<string, number>): Promise<unknown> => {
+        const sent = await client.submit({
+          type: 'update/send',
+          payload: { component: C1, name: 'generate', ...(values === undefined ? {} : { values }) },
+        })
+        const seq = sent.ok ? sent.seq : Number.POSITIVE_INFINITY
+        await untilApplied(hub, (recorded) => recorded.type === 'tasks/result' && recorded.seq > seq, seenMs)
+        return JSON.parse(String(fieldOf(hub, TITLE)))
+      }
+      const seen = { nullPrototype: true, frozen: true, toString: 'undefined' }
+      expect(await seenFor({ size: 64 })).toEqual({ ...seen, values: { size: 64 } })
+      expect(await seenFor()).toEqual({ ...seen, values: {} })
+    },
+    TEST_MS,
+  )
+
+  it(
     'runs a task on start one time, and the put waits until taskBytes resolves after the start',
     async () => {
       const gate = deferred<TaskBytes>()

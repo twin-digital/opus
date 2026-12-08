@@ -1,29 +1,29 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1468 2964" width="1468" height="2964" role="img" aria-labelledby="title desc">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 2964" width="1600" height="2964" role="img" aria-labelledby="title desc">
 <title id="title">Package dependency view: Wishem</title>
 <desc id="desc">The view shows 24 packages in 6 layers: layer 1 (Hub), layer 2 (Model and subsystems), layer 3 (Hosts, renderers, and products), layer 4 (Commands), layer 5 (Applications), layer 6 (Checks and releases). Layer 1 is at the bottom and layer 6 is at the top. Each of the 70 arrows goes down from a package to a package that it uses at run time, in dependencies or peerDependencies. A package uses only packages in its own layer or in a lower layer. The line Tests with on a card names the packages that its package has only in devDependencies.</desc>
 <defs><filter id="shadow" x="-10%" y="-10%" width="120%" height="130%"><feDropShadow dx="0" dy="1" stdDeviation="2" flood-color="#17172a" flood-opacity="0.12"/></filter></defs>
-<rect width="1468" height="2964" fill="#f7f7fa"/>
+<rect width="1600" height="2964" fill="#f7f7fa"/>
 <text x="24" y="36" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif" font-weight="600" font-size="18" fill="#1c1c2e" text-anchor="start">Package dependency view: Wishem</text>
-<rect x="24" y="64" width="1420" height="279" rx="14" fill="#eaecf2" stroke="#c4c4cf" stroke-width="1.5"/>
+<rect x="24" y="64" width="1552" height="279" rx="14" fill="#eaecf2" stroke="#c4c4cf" stroke-width="1.5"/>
 <text x="40" y="88" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif" font-weight="600" font-size="12" fill="#5b5b70" text-anchor="start">Layer 6:</text>
 <text x="40" y="104" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif" font-weight="600" font-size="12" fill="#5b5b70" text-anchor="start">Checks and</text>
 <text x="40" y="120" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif" font-weight="600" font-size="12" fill="#5b5b70" text-anchor="start">releases</text>
-<rect x="24" y="357" width="1420" height="568" rx="14" fill="#eaecf2" stroke="#c4c4cf" stroke-width="1.5"/>
+<rect x="24" y="357" width="1552" height="568" rx="14" fill="#eaecf2" stroke="#c4c4cf" stroke-width="1.5"/>
 <text x="40" y="381" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif" font-weight="600" font-size="12" fill="#5b5b70" text-anchor="start">Layer 5:</text>
 <text x="40" y="397" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif" font-weight="600" font-size="12" fill="#5b5b70" text-anchor="start">Applications</text>
-<rect x="24" y="939" width="1420" height="420" rx="14" fill="#eaecf2" stroke="#c4c4cf" stroke-width="1.5"/>
+<rect x="24" y="939" width="1552" height="420" rx="14" fill="#eaecf2" stroke="#c4c4cf" stroke-width="1.5"/>
 <text x="40" y="963" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif" font-weight="600" font-size="12" fill="#5b5b70" text-anchor="start">Layer 4:</text>
 <text x="40" y="979" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif" font-weight="600" font-size="12" fill="#5b5b70" text-anchor="start">Commands</text>
-<rect x="24" y="1373" width="1420" height="620" rx="14" fill="#eaecf2" stroke="#c4c4cf" stroke-width="1.5"/>
+<rect x="24" y="1373" width="1552" height="620" rx="14" fill="#eaecf2" stroke="#c4c4cf" stroke-width="1.5"/>
 <text x="40" y="1397" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif" font-weight="600" font-size="12" fill="#5b5b70" text-anchor="start">Layer 3:</text>
 <text x="40" y="1413" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif" font-weight="600" font-size="12" fill="#5b5b70" text-anchor="start">Hosts,</text>
 <text x="40" y="1429" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif" font-weight="600" font-size="12" fill="#5b5b70" text-anchor="start">renderers,</text>
 <text x="40" y="1445" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif" font-weight="600" font-size="12" fill="#5b5b70" text-anchor="start">and products</text>
-<rect x="24" y="2007" width="1420" height="777" rx="14" fill="#eaecf2" stroke="#c4c4cf" stroke-width="1.5"/>
+<rect x="24" y="2007" width="1552" height="777" rx="14" fill="#eaecf2" stroke="#c4c4cf" stroke-width="1.5"/>
 <text x="40" y="2031" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif" font-weight="600" font-size="12" fill="#5b5b70" text-anchor="start">Layer 2:</text>
 <text x="40" y="2047" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif" font-weight="600" font-size="12" fill="#5b5b70" text-anchor="start">Model and</text>
 <text x="40" y="2063" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif" font-weight="600" font-size="12" fill="#5b5b70" text-anchor="start">subsystems</text>
-<rect x="24" y="2798" width="1420" height="84" rx="14" fill="#eaecf2" stroke="#c4c4cf" stroke-width="1.5"/>
+<rect x="24" y="2798" width="1552" height="84" rx="14" fill="#eaecf2" stroke="#c4c4cf" stroke-width="1.5"/>
 <text x="40" y="2822" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif" font-weight="600" font-size="12" fill="#5b5b70" text-anchor="start">Layer 1: Hub</text>
 <rect x="386" y="78" width="190" height="56" rx="12" fill="#ffffff" stroke="#c4c4cf" filter="url(#shadow)"/>
 <text x="394" y="108" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif" font-weight="600" font-size="15" fill="#1c1c2e" text-anchor="start">bench</text>
@@ -462,7 +462,7 @@
 <path d="M396.83 482 L396.83 500 Q396.83 510 386.83 510 L258 510 Q248 510 248 520 L248 624" fill="none" stroke="#5b5b70" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
 <polygon points="248,634 242.5,623 253.5,623" fill="#5b5b70" stroke="#5b5b70" stroke-width="1" stroke-linejoin="round"/>
 </g>
-<rect x="24" y="2896" width="1420" height="44" rx="12" fill="#ffffff" stroke="#c4c4cf"/>
+<rect x="24" y="2896" width="1552" height="44" rx="12" fill="#ffffff" stroke="#c4c4cf"/>
 <text x="40" y="2922.5" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif" font-weight="600" font-size="12" fill="#3f5682" text-anchor="start">Legend</text>
 <rect x="100.64" y="2910" width="26" height="16" rx="5" fill="#eaecf2" stroke="#c4c4cf" stroke-width="1.5"/>
 <text x="134.64" y="2922.5" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif" font-weight="400" font-size="12" fill="#5b5b70" text-anchor="start">Layer</text>

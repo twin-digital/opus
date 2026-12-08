@@ -5,6 +5,7 @@ describe('the root entry', () => {
   it('gives the values of the contract of a script', () => {
     expect(Object.keys(api).sort()).toEqual(
       [
+        'EVENT_VALUE_LIMITS',
         'MAX_SECRETS',
         'SCRIPT_EVENTS',
         'SCRIPT_RESERVED_PROP_NAMES',
@@ -18,6 +19,7 @@ describe('the root entry', () => {
         'codeMark',
         'createRandom',
         'errorText',
+        'eventValuesProblem',
         'isCustomEventName',
         'isTask',
         'packageImports',

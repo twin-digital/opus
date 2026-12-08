@@ -1,15 +1,19 @@
 import { enabledComponents, isEqual, type Id, type Model, type PropMap } from '@thrashplay/wishem-core'
-import type { ScriptEventType } from '@thrashplay/wishem-scripts'
+import type { EventValues } from '@thrashplay/wishem-scripts'
 
 /**
- * One event for one component. `props` is set for `changed`.
+ * One event for one component. `props` is set for `changed`. `values` can be set for a custom name.
  */
 export interface ComponentEvent {
-  readonly event: ScriptEventType
+  /**
+   * An event name or a custom name.
+   */
+  readonly event: string
   readonly entity: Id
   readonly component: Id
   readonly componentType: Id
   readonly props?: readonly string[]
+  readonly values?: EventValues
 }
 
 export interface EventRuleInput {

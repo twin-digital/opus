@@ -88,7 +88,7 @@ export default TitleView
 Each view gets the prop `wishem` with the functions `setField`, `send`, `submit`, `stopTask`, `assetComponent`, `bytesUrl`, and `taskOf`, and the value `task` (see "The task of a component"). The functions `setField`, `send`, `submit`, and `stopTask` send an input:
 
 - `wishem.setField(name, value)` sends one change for the field that the prop map gives for that name, in the component of the view. The view gives no ID. A name that the map does not have gives the outcome `invalid`, and sends nothing.
-- `wishem.send(name)` sends the custom event `name` for the component of the view. A name that is not a custom name gives the outcome `invalid`, and sends nothing.
+- `wishem.send(name, values)` sends the custom event `name` for the component of the view. The argument `values` is optional: an object with at most 16 values. A key has letters and digits, starts with a letter, and has at most 32 characters. A value is a finite number, a boolean, or a text of at most 256 characters. The JSON text of the object has at most 2048 bytes. A name that is not a custom name, or values that are not correct, give the outcome `invalid`, and send nothing.
 - `wishem.submit(input)` sends an input as it is.
 - `wishem.stopTask()` stops the task of the component of the view.
 
@@ -229,6 +229,70 @@ export default {
 } satisfies Script<Props, 'place-mark'>
 ```
 
+An input with a value, for example a direction, uses `wishem.send(name, values)`. The handler reads `context.event.values` (see the topic `script-api`).
+
+- Send one event with values, and not one event name for each value.
+- Send an event only when a value changes, not at each frame and not at each repeat of a key.
+- The handler of the custom name writes the values to fields. The handler of `time/advance` moves the thing.
+
+This view sends the custom event `move` with the direction of the arrow keys. Its button gets the keys while it has the focus:
+
+```tsx
+import { useRef } from 'react'
+import type { ViewTools } from '@thrashplay/wishem-renderer-react'
+
+const DIRECTIONS: Readonly<Partial<Record<string, readonly [x: number, y: number]>>> = {
+  ArrowLeft: [-1, 0],
+  ArrowRight: [1, 0],
+  ArrowUp: [0, -1],
+  ArrowDown: [0, 1],
+}
+
+interface Props {
+  wishem: ViewTools<Record<string, never>>
+}
+
+const Pad = ({ wishem }: Props) => {
+  const held = useRef<string[]>([])
+  const sent = useRef({ x: 0, y: 0 })
+  // The last key that is still held gives the direction.
+  const move = () => {
+    const [x, y] = DIRECTIONS[held.current.at(-1) ?? ''] ?? [0, 0]
+    if (x !== sent.current.x || y !== sent.current.y) {
+      sent.current = { x, y }
+      void wishem.send('move', { x, y })
+    }
+  }
+
+  return (
+    <button
+      type='button'
+      onKeyDown={(event) => {
+        if (DIRECTIONS[event.key]) {
+          event.preventDefault()
+          if (!held.current.includes(event.key)) {
+            held.current.push(event.key)
+          }
+          move()
+        }
+      }}
+      onKeyUp={(event) => {
+        held.current = held.current.filter((key) => key !== event.key)
+        move()
+      }}
+      onBlur={() => {
+        held.current = []
+        move()
+      }}
+    >
+      Move
+    </button>
+  )
+}
+
+export default Pad
+```
+
 ## The task of a component
 
 A handler of a script can start a task, for example a request to a service. A view reads the status of a task, and can stop the task:
@@ -289,11 +353,20 @@ export default Status
 
 ## A pointer position
 
-The stage can show a view scaled down. Compute a pointer position in game pixels: use `offsetX` and `offsetY` of the element that gets the event, or divide by `rect.width / offsetWidth`:
+The stage can show a view scaled down. Compute a pointer position in game pixels from `clientX`, `clientY`, and the rectangle of the element of the handler (`currentTarget`). This is correct when the pointer is over a child element. Do not use `offsetX` and `offsetY` for an element that has child elements. They are relative to the element under the pointer.
 
 ```text
-const x = (event.clientX - rect.left) / (rect.width / event.currentTarget.offsetWidth)
+import type { MouseEvent } from 'react'
+
+const pointOf = (event: MouseEvent<HTMLElement>) => {
+  const element = event.currentTarget
+  const rect = element.getBoundingClientRect()
+  const scale = rect.width / element.offsetWidth
+  return { x: (event.clientX - rect.left) / scale, y: (event.clientY - rect.top) / scale }
+}
 ```
+
+The position is relative to the left top corner of the border of the element of the handler.
 
 ## A nested entity
 

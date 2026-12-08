@@ -141,7 +141,7 @@ The stage SHALL scale the picture down by the factor `max(0.5, min(1, free width
 
 #### Scenario: A pointer position in a scaled view
 
-- **WHEN** the stage shows a view at a factor less than 1, and a person clicks a point of the view
+- **WHEN** the stage shows a view at a factor less than 1, and a person clicks a point of the view where no child element is
 - **THEN** `offsetX` and `offsetY` of the event give that point in the pixels of the view
 
 #### Scenario: A game that is taller than the stage after long replies
@@ -250,3 +250,17 @@ The stage SHALL draw the image of the asset of each `Sprite` component of `play`
 
 - **WHEN** the workbench stops and starts again with the same folders, and the page connects again
 - **THEN** after the start of `play` the stage shows the image of the model, with no reload by hand
+
+### Requirement: A view on the stage sends the values of a custom event
+
+The input port of the stage SHALL send an `update/send` with values to `play` as it is. The record of `play` SHALL hold the values in the payload. The stage SHALL need no other input type for a value of a player input.
+
+#### Scenario: A button that sends a number
+
+- **WHEN** `play` runs, the count is 3, and a product view on the stage calls `wishem.send('add', { by: 5 })`, and the script of its component type has the handler `add` that adds `context.event.values.by` to the count
+- **THEN** the outcome is accepted, the record of `play` holds `update/send` with the name `add` and the values `{ by: 5 }`, and the stage shows the count 8
+
+#### Scenario: Values that are not correct
+
+- **WHEN** a product view on the stage sends `update/send` with the values `{ by: [5] }` through `wishem.submit`
+- **THEN** the outcome is a rejection with the reason `invalid` and the problem of the product construct, and the count does not change

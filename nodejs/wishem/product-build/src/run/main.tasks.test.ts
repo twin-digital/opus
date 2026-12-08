@@ -123,8 +123,11 @@ const open = async (build: RunBuild) => {
   )
   const linkUrl = linkOf(product.output()) ?? ''
   const link = await connectWithInput(linkUrl)
-  const send = (name: string) =>
-    link.ports.input.submit({ type: 'update/send', payload: { component: TASK_COMPONENT, name } })
+  const send = (name: string, values?: Record<string, number>) =>
+    link.ports.input.submit({
+      type: 'update/send',
+      payload: { component: TASK_COMPONENT, name, ...(values === undefined ? {} : { values }) },
+    })
   return { product, link, applied: collect(link), send, http: linkUrl.replace(/^ws:/, 'http:').replace(/\/link$/, '') }
 }
 
@@ -170,6 +173,21 @@ describe('run.mjs of a build with a task and no asset', () => {
       expect(await names(noAsset.folder)).toEqual(before)
     },
   )
+
+  it('gives a task a frozen null-prototype object of values', { timeout: TEST_MS }, async () => {
+    const { link, applied, send } = await open(noAsset)
+    const seenFor = async (values?: Record<string, number>): Promise<unknown> => {
+      const sent = await send('inspect', values)
+      expect(sent).toMatchObject({ ok: true })
+      const seq = sent.ok ? sent.seq : Number.POSITIVE_INFINITY
+      await applied.until((input) => input.type === 'tasks/result' && input.seq > seq)
+      return JSON.parse(String(fieldOf(link, TASK_NOTE)))
+    }
+    const seen = { nullPrototype: true, frozen: true, toString: 'undefined' }
+
+    expect(await seenFor({ size: 64 })).toEqual({ ...seen, values: { size: 64 } })
+    expect(await seenFor()).toEqual({ ...seen, values: {} })
+  })
 
   it('kills the task process of a blocked task when run.mjs is killed', { timeout: TEST_MS }, async () => {
     const { product, applied, send } = await open(noAsset)

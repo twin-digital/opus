@@ -70,7 +70,7 @@ Terms in each group are in alphabetical order.
 
 **Content hash**: `sha256-` and 64 hexadecimal digits in lowercase. The value of a `bytes` field. It names bytes that do not change.
 
-**Custom event** (**Proposed**): An event of a script with a custom name. A custom name has lowercase letters, digits, and hyphens, and it is not the name of an event of a construct. A view sends it with `wishem.send(name)`. The input `update/send` carries it. The update subsystem runs the handler of that name for the component of the view only.
+**Custom event** (**Proposed**): An event of a script with a custom name. A custom name has lowercase letters, digits, and hyphens, and it is not the name of an event of a construct. The event can carry values: numbers, texts, and booleans. A view sends it with `wishem.send(name, values)`. The input `update/send` carries the name and the values. The update subsystem runs the handler of that name for the component of the view only.
 
 **Definitions**: The declared kinds in a model: component types, entity definitions, and relations. They say what can exist. The registry reports them.
 

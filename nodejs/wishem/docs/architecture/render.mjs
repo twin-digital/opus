@@ -592,8 +592,9 @@ const legend = (c, item) => {
 // Package dependency view: bands and cards
 // ---------------------------------------------------------------------------
 
-const BAND = { x: 24, w: 1420, top: 64, pad: 14, spacing: 14 }
 const GRID = { columns: 6, left: 124, cardW: 190, gutter: 48 }
+// The band holds each column and one gutter at its right.
+const BAND = { x: 24, w: GRID.left + GRID.columns * (GRID.cardW + GRID.gutter), top: 64, pad: 14, spacing: 14 }
 const ROUTE = {
   portGap: 11,
   stagger: 5,
@@ -3688,6 +3689,16 @@ const shareLine = ([[ax, ay], [bx, by]], [[cx, cy], [dx, dy]]) => {
   return false
 }
 
+/** Fails the run when a card is not inside the band that holds its top edge. */
+const checkCards = (cards, bands) => {
+  for (const card of cards) {
+    const item = bands.find((entry) => card.y >= entry.y && card.y < entry.y + entry.h)
+    if (card.x < item.x || card.x + card.w > item.x + item.w || card.y + card.h > item.y + item.h) {
+      throw new Error(`The card ${card.name} is outside the band of the layer "${item.layerName}"`)
+    }
+  }
+}
+
 /** Fails the run when a route goes up, crosses a card or a label, or shares a line with another route. */
 const checkRoutes = (routes, cards, bands) => {
   for (const route of routes) {
@@ -3962,6 +3973,7 @@ const packagesDiagram = (packages, layerOf) => {
     route.points = points
     return { kind: 'arrow', tone: 'uses', width: 2, points, uses: { from: route.edge.from, to: route.edge.to } }
   })
+  checkCards(cards, bandItems)
   checkRoutes(routes, cards, bandItems)
 
   const names = packageLayers.map((layer, index) => `layer ${String(index + 1)} (${layer.name})`).join(', ')

@@ -1,4 +1,4 @@
-import { describe, expectTypeOf, it } from 'vitest'
+import { describe, expect, expectTypeOf, it } from 'vitest'
 import type { CustomEvent, Handler, Script, ScriptContext } from './types.js'
 
 interface Props {
@@ -41,6 +41,18 @@ describe('Script with custom names', () => {
 
   it('types the context of a custom event', () => {
     expectTypeOf<ScriptContext<CustomEvent<'generate'>>['event']>().toEqualTypeOf<CustomEvent<'generate'>>()
+  })
+
+  it('gives the type of a value of a custom event, which a handler narrows', () => {
+    const script = {
+      move: (_props, context) => {
+        expectTypeOf(context.event.values.x).toEqualTypeOf<string | number | boolean | undefined>()
+        const { x } = context.event.values
+        return typeof x === 'number' ? { moveX: x } : undefined
+      },
+    } satisfies Script<{ readonly moveX: number | undefined }, 'move'>
+    const context = { event: { type: 'move', values: { x: 1, y: 0 } } } as unknown as ScriptContext<CustomEvent<'move'>>
+    expect(script.move({ moveX: undefined }, context)).toEqual({ moveX: 1 })
   })
 
   it('has no custom member by default', () => {

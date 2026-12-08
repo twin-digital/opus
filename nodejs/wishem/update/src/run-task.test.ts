@@ -60,7 +60,7 @@ const product: Model = {
 const entry: TaskEntry = {
   entity: E1,
   script: 'Generator',
-  event: { type: 'generate' },
+  event: { type: 'generate', values: {} },
   props: { image: H1, prompt: 'cat', target: C_SPRITE },
   version: 1,
   digest: 'd1',
@@ -196,7 +196,7 @@ describe('runTask', () => {
     )
     expect(seen).toEqual([
       entry.props,
-      { type: 'generate' },
+      { type: 'generate', values: {} },
       { component: C1, entity: E1, componentType: GEN },
       { image: H1, prompt: 'cat', target: C_SPRITE },
       E1,
@@ -307,7 +307,7 @@ describe('runTask', () => {
 
   it('gives the no-handler error for an event named like a property of Object.prototype', async () => {
     const script = scriptOf(asTask(() => Promise.resolve(undefined)))
-    const mark = { ...entry, event: { type: 'toString' } }
+    const mark = { ...entry, event: { type: 'toString', values: {} } }
     expect(await runTask(script, { ...request, mark }, servicesOf())).toEqual({
       error: 'The script Generator has no handler for the event "toString".',
     })

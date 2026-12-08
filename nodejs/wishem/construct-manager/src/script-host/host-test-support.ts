@@ -49,6 +49,10 @@ export default {
   },
   changed: () => ({ count: 7 }),
   reset: () => ({ title: 'reset' }),
+  move: (_props, { event }) => ({
+    count: event.values.x,
+    title: String(Object.getPrototypeOf(event.values) === null),
+  }),
   boom: () => {
     throw new Error('boom')
   },
@@ -87,7 +91,8 @@ export const input = (type: string, payload: unknown = null): RecordedInput => (
   payload,
 })
 
-export const send = (name: string): RecordedInput => input('update/send', { component: C1, name })
+export const send = (name: string, values?: Record<string, string | number | boolean>): RecordedInput =>
+  input('update/send', { component: C1, name, ...(values === undefined ? {} : { values }) })
 
 export const context = (store: Model = MODEL) => ({ read: () => ({ store }) })
 

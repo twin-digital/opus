@@ -12,7 +12,13 @@ import {
   type TaskView,
 } from '@thrashplay/wishem-core'
 import { LinkClosedError, type Input, type InputProblem, type Port, type RejectionReason } from '@thrashplay/wishem-hub'
-import { isCustomEventName, SEND_INPUT, type SendPayload } from '@thrashplay/wishem-scripts'
+import {
+  eventValuesProblem,
+  isCustomEventName,
+  SEND_INPUT,
+  type EventValues,
+  type SendPayload,
+} from '@thrashplay/wishem-scripts'
 import { mappedProps, RESERVED_PROP_NAMES } from './field-names.js'
 import type { PropMap } from './sidecar.js'
 
@@ -44,8 +50,9 @@ export interface ViewTools<Values extends object = Readonly<Record<string, Field
   setField<Name extends keyof Values & string>(name: Name, value: Values[Name]): Promise<InputOutcome>
   /**
    * Sends `update/send` for the component of the view. The name must be a custom name.
+   * Values that `eventValuesProblem` refuses give the outcome `invalid`.
    */
-  send(name: string): Promise<InputOutcome>
+  send(name: string, values?: EventValues): Promise<InputOutcome>
   submit(input: Input): Promise<InputOutcome>
   /**
    * The first enabled component of the type in the enabled asset.
@@ -73,7 +80,7 @@ export interface ViewTools<Values extends object = Readonly<Record<string, Field
 
 export type ViewToolsCall =
   | { readonly kind: 'setField'; readonly name: string; readonly value: FieldValue }
-  | { readonly kind: 'send'; readonly name: string }
+  | { readonly kind: 'send'; readonly name: string; readonly values?: EventValues }
   | { readonly kind: 'submit'; readonly input: Input }
   | { readonly kind: 'stopTask' }
 
@@ -173,11 +180,15 @@ export const createViewTools = ({
       const payload: SetFieldPayload = { component, field, value }
       return sendInput(input, { type: 'store/set-field', payload })
     },
-    send: (name) => {
+    send: (name, values) => {
       if (!isCustomEventName(name)) {
         return Promise.resolve(rejection('invalid', [{ message: `"${name}" is not a custom event name` }]))
       }
-      const payload: SendPayload = { component, name }
+      const problem = values === undefined ? undefined : eventValuesProblem(values)
+      if (problem) {
+        return Promise.resolve(rejection('invalid', [problem]))
+      }
+      const payload: SendPayload = values === undefined ? { component, name } : { component, name, values }
       return sendInput(input, { type: SEND_INPUT, payload })
     },
     submit: (message) => sendInput(input, message),
@@ -214,7 +225,8 @@ export const stubViewTools = <Values extends object = Readonly<Record<string, Fi
   return {
     tools: {
       setField: (name, value) => record({ kind: 'setField', name, value: value as FieldValue }),
-      send: (name) => record({ kind: 'send', name }),
+      send: (name, values) =>
+        record(values === undefined ? { kind: 'send', name } : { kind: 'send', name, values: { ...values } }),
       submit: (input) => record({ kind: 'submit', input }),
       assetComponent: (asset, componentType) => images?.assetComponent?.(asset, componentType),
       bytesUrl: (hash) => images?.bytesUrl?.(hash),

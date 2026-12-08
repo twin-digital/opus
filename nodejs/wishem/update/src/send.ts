@@ -1,6 +1,14 @@
 import { enabledComponents, type Id, type Model } from '@thrashplay/wishem-core'
 import { InputRefusedError } from '@thrashplay/wishem-hub'
-import { isCustomEventName, isTask, type LoadedScript, type SendPayload } from '@thrashplay/wishem-scripts'
+import {
+  eventValuesProblem,
+  isCustomEventName,
+  isTask,
+  type EventValues,
+  type LoadedScript,
+  type SendPayload,
+} from '@thrashplay/wishem-scripts'
+import { frozenValues } from './event-values.js'
 import type { ComponentEvent } from './events.js'
 import type { TaskEntry, TasksPart } from './part.js'
 
@@ -32,6 +40,11 @@ export const sendEvent = (
   if (!isCustomEventName(name)) {
     throw refuse(`The name "${name}" is not a custom name.`, ['payload', 'name'])
   }
+  const hasValues = Object.hasOwn(payload, 'values')
+  const problem = hasValues ? eventValuesProblem(payload.values) : undefined
+  if (problem !== undefined) {
+    throw refuse(problem.message, ['payload', ...problem.path])
+  }
   const entity = model.entities.find((candidate) => candidate.components.some((c) => c.id === id))
   const component = entity?.components.find((c) => c.id === id)
   if (entity === undefined || component === undefined) {
@@ -53,6 +66,11 @@ export const sendEvent = (
   if (isTask(script.handlers[name]) && (tasks[id] as TaskEntry | undefined)?.status === 'working') {
     throw refuse(`The task of the component ${id} is working.`, ['payload', 'component'])
   }
-  // The runner reads the handler by this key.
-  return { event: name as ComponentEvent['event'], entity: entity.id, component: id, componentType: component.type }
+  return {
+    event: name,
+    entity: entity.id,
+    component: id,
+    componentType: component.type,
+    ...(hasValues ? { values: frozenValues(payload.values as EventValues) } : {}),
+  }
 }
