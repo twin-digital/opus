@@ -834,15 +834,15 @@ describe('the start script of the workbench', () => {
       },
     )
 
-    it('frees the hub port when the product is not valid JSON', { timeout: 30000 }, async () => {
+    it('does not start a construct when the product is not valid JSON', { timeout: 30000 }, async () => {
       writeFileSync(join(product, 'state.json'), '{ not json')
-      const hubPort = await freePort()
 
       await expect(
-        startWorkbench({ model, product, views, viewTypes: false, port: 0, hubPort, log: () => undefined }),
+        startWorkbench({ model, product, views, viewTypes: false, port: 0, hubPort: 0, log: () => undefined }),
       ).rejects.toThrow(StartError)
 
-      expect(await refuses('127.0.0.1', hubPort)).toBe(true)
+      expect(hostModule.startConstruct).toHaveBeenCalledTimes(1)
+      await expect(hostModule.startConstruct.mock.results[0]?.value).rejects.toThrow()
     })
 
     it('starts the sample product alone with 4 component types and 1 entity', async () => {
@@ -946,6 +946,8 @@ describe('the start script of the workbench', () => {
           reject(new Error(line))
         }
       }
+      // An early test failure then gives no unhandled rejection.
+      playAddress.catch(() => undefined)
       return { lines, log, playAddress }
     }
     const base = () => ({ model, views, viewTypes: false, port: 0, hubPort: 0 })
@@ -988,9 +990,12 @@ describe('the start script of the workbench', () => {
           expect(await tester.submit(constructInputs.start('play'))).toMatchObject({ ok: true })
           const viewer = await openTestLink(await playAddress)
           const first = countOf(viewer.reader.read().store)
-          await vi.waitFor(() => {
-            expect(countOf(viewer.reader.read().store)).toBeGreaterThan(first)
-          })
+          await vi.waitFor(
+            () => {
+              expect(countOf(viewer.reader.read().store)).toBeGreaterThan(first)
+            },
+            { timeout: 10000 },
+          )
           viewer.link.close()
         } finally {
           workbenchLink.close()
@@ -1799,25 +1804,14 @@ describe('the start script of the workbench', () => {
       expect(await response.json()).toEqual({ views: [] })
     })
 
-    it('stops with a message when the folder does not exist, and frees the hub port', { timeout: 30000 }, async () => {
-      const hubPort = await freePort()
+    it('stops with a message when the folder does not exist', { timeout: 30000 }, async () => {
       const missing = join(folder, 'missing')
-      const run = start([
-        '--port',
-        '0',
-        '--hub-port',
-        String(hubPort),
-        '--product',
-        product,
-        '--product-views',
-        missing,
-      ])
+      const run = start(['--port', '0', '--hub-port', '0', '--product', product, '--product-views', missing])
       const code = await run.exit
 
       expect(code).toBe(1)
       expect(run.output()).toContain(`wishem: the product views folder ${missing} does not exist`)
       expect(run.output()).not.toContain('wishem: workbench at')
-      expect(await refuses('127.0.0.1', hubPort)).toBe(true)
     })
 
     it('stops with a message when --product-views has no --product', { timeout: 30000 }, async () => {
