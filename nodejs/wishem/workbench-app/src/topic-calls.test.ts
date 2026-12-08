@@ -138,4 +138,9 @@ describe('the errors of topicCalls', () => {
   ])('refuses a %s value with no comment', (_prefix, line) => {
     expect(failure(topicOf(writeCall, fence('ts', line)))).toBe(`has an ID with no comment of its call: ${line}`)
   })
+
+  it('refuses a line with two IDs', () => {
+    const line = `const A = ['ct_${ID}', 'fld_${ID}'] // componentType of call 1`
+    expect(failure(topicOf(writeCall, fence('ts', line)))).toBe(`has two or more IDs on one line: ${line}`)
+  })
 })

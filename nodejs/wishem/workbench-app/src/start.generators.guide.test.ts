@@ -306,7 +306,11 @@ describe('the test guide: the example of the topic generators', () => {
       expect(added()).toHaveLength(2)
       expect(added()[0]).toContain(`added the asset ${A1} (`)
       expect(added()[1]).toContain(`added the asset ${P} in the product`)
-      expect(linesStarting('wishem: the script Generator set ').filter((line) => line.includes(part))).toHaveLength(1)
+      expect(linesStarting('wishem: the script Generator set ').filter((line) => line.includes(part))).toEqual([
+        expect.stringMatching(
+          new RegExp(`^wishem: the script Generator set bytes of ${part} in the product \\(input \\d+, [\\w/-]+\\)$`),
+        ),
+      ])
       expect(fake.requests()).toMatchObject([{ auth: 'ok', status: 200 }])
       expect(fieldsOf()).toMatchObject({ [F_OUTPUTS]: [A1], [F_PICKED]: A1, [F_TARGET]: part })
       expect(productBytes(P)).toBe(H1)

@@ -41,8 +41,12 @@ const listedCalls = (block: string): ToolCall[] => {
 }
 
 const referenceLine = (line: string): string => {
-  if (line.search(QUOTED_ID) === -1) {
+  const ids = line.match(QUOTED_ID)
+  if (ids === null) {
     return line
+  }
+  if (ids.length > 1) {
+    throw new TopicCallsError(`has two or more IDs on one line: ${line.trim()}`)
   }
   const source = SOURCE_COMMENT.exec(line)
   if (source === null) {
