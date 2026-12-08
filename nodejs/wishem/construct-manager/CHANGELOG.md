@@ -1,5 +1,23 @@
 # @thrashplay/wishem-construct-manager
 
+## 0.4.0
+
+### Minor Changes
+
+- 7493d98: The script host prints one line for each new asset of a task result.
+
+### Patch Changes
+
+- Updated dependencies [7493d98]
+- Updated dependencies [7493d98]
+- Updated dependencies [7493d98]
+- Updated dependencies [7493d98]
+- Updated dependencies [7493d98]
+- Updated dependencies [7493d98]
+- Updated dependencies [7493d98]
+  - @thrashplay/wishem-scripts@0.4.0
+  - @thrashplay/wishem-update@0.4.0
+
 ## 0.3.0
 
 ### Minor Changes

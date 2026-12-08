@@ -1,5 +1,56 @@
 # @thrashplay/wishem
 
+## 0.4.1
+
+### Patch Changes
+
+- dd3084c: Update the dependents of the packages that give the task guide and the wish of a picture maker.
+- 7493d98: The packages take the new versions of the Wishem packages that they depend on.
+- 31359a1: The code check reports a use of the global `fetch` or `process` in a JavaScript helper file of a script.
+- 527a524: Use the code check of `@thrashplay/wishem-agent` that applies the import rules to JavaScript files.
+- 0b92169: The agent asks for a known npm package in place of its own code. The guide says that a new script in a running product gets `reload` and not `start`, that no tool writes a `.d.ts` file, and that an added package had the approval of the designer.
+- 1e88702: Update the dependents of the agent package for the `assets` topic of the agent guide.
+- 5fb522f: Use the code check of `@thrashplay/wishem-agent` that refuses code that can hide missing types.
+- Updated dependencies [dd3084c]
+- Updated dependencies [dd3084c]
+- Updated dependencies [dd3084c]
+- Updated dependencies [dd3084c]
+- Updated dependencies [dd3084c]
+- Updated dependencies [dd3084c]
+- Updated dependencies [7493d98]
+- Updated dependencies [7493d98]
+- Updated dependencies [7493d98]
+- Updated dependencies [7493d98]
+- Updated dependencies [7493d98]
+- Updated dependencies [7493d98]
+- Updated dependencies [7493d98]
+- Updated dependencies [7493d98]
+- Updated dependencies [7493d98]
+- Updated dependencies [7493d98]
+- Updated dependencies [7493d98]
+- Updated dependencies [31359a1]
+- Updated dependencies [527a524]
+- Updated dependencies [527a524]
+- Updated dependencies [0b92169]
+- Updated dependencies [1e88702]
+- Updated dependencies [1e88702]
+- Updated dependencies [5fb522f]
+- Updated dependencies [5fb522f]
+- Updated dependencies [5fb522f]
+  - @thrashplay/wishem-agent@0.4.0
+  - @thrashplay/wishem-workbench-app@0.3.1
+  - @thrashplay/wishem-three-renderers@0.2.2
+  - @thrashplay/wishem-scripts@0.4.0
+  - @thrashplay/wishem-update@0.4.0
+  - @thrashplay/wishem-construct-manager@0.4.0
+  - @thrashplay/wishem-command@0.3.1
+  - @thrashplay/wishem-pixi-page@0.1.3
+  - @thrashplay/wishem-product-build@0.3.1
+  - @thrashplay/wishem-renderer-godot@0.3.1
+  - @thrashplay/wishem-renderer-react@0.3.1
+  - @thrashplay/wishem-sample-product@0.2.2
+  - @thrashplay/wishem-workbench@0.2.2
+
 ## 0.4.0
 
 ### Minor Changes

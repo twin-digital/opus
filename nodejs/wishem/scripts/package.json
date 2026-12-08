@@ -1,7 +1,7 @@
 {
   "private": true,
   "name": "@thrashplay/wishem-scripts",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "description": "The contract of a Wishem script: the types, the check, the lookups, and random. The root entry runs with no Node.js API.",
   "type": "module",
   "exports": {

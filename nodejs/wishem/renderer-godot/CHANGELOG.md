@@ -1,5 +1,11 @@
 # @thrashplay/wishem-renderer-godot
 
+## 0.3.1
+
+### Patch Changes
+
+- 7493d98: The packages take the new versions of the Wishem packages that they depend on.
+
 ## 0.3.0
 
 ### Minor Changes

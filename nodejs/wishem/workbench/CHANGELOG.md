@@ -1,5 +1,17 @@
 # @thrashplay/wishem-workbench
 
+## 0.2.2
+
+### Patch Changes
+
+- 7493d98: The packages take the new versions of the Wishem packages that they depend on.
+- Updated dependencies [7493d98]
+- Updated dependencies [7493d98]
+- Updated dependencies [7493d98]
+- Updated dependencies [7493d98]
+  - @thrashplay/wishem-scripts@0.4.0
+  - @thrashplay/wishem-command@0.3.1
+
 ## 0.2.1
 
 ### Patch Changes

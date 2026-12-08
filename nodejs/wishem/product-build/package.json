@@ -1,7 +1,7 @@
 {
   "private": true,
   "name": "@thrashplay/wishem-product-build",
-  "version": "0.3.0",
+  "version": "0.3.1",
   "description": "The product build of Wishem: the product process that an end user runs with node run.mjs.",
   "type": "module",
   "exports": {

@@ -45,6 +45,12 @@ export interface CodeCheck {
 /**
  * What the check gets for one check.
  */
+/**
+ * The answer for a path: a text, `true` (a file that the check does not read as text), `null` (no file), or the link
+ * on a path of a script.
+ */
+export type FileAnswer = string | true | null | { readonly link: string }
+
 export interface CodeRequest {
   kind: CodeKind
   name: string
@@ -54,6 +60,10 @@ export interface CodeRequest {
   folder: string
   root: string
   others: readonly { name: string; componentType: Id }[]
+  /**
+   * The code files of the scripts folder that are links.
+   */
+  links?: readonly string[]
   /**
    * Package name → real package folder that a view imports. No value: a view imports no such package.
    */
@@ -70,6 +80,11 @@ export interface ResolveRequest {
   folder: string
   specifiers: readonly string[]
 }
+
+/**
+ * True for a path with a `node_modules` segment.
+ */
+export const isInModules = (path: string): boolean => path.split('/').includes('node_modules')
 
 export const MAX_PROBLEMS = 50
 export const MAX_MESSAGE = 1000
