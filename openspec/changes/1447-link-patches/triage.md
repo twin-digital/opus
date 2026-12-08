@@ -7,3 +7,9 @@ T3-I1 | I | main spec core/store is false with version 2 | fixed | 86de2b15 adds
 T3-M1 | M | diagram and texts still say the changed parts | fixed | 86de2b15, re-reviewed
 T3-M2 | M | welcome line of a1 guide lacks bytes | fixed | 86de2b15, re-reviewed
 T3-M3 | M | a2 guide still says version 1 | fixed | 86de2b15, re-reviewed
+T4-I1 | I | no test proves the tick after update/send | fixed | 072b5afe3, re-reviewed
+T4-M1 | M | no test fails with a wrong tick step | fixed | 072b5afe3, re-reviewed
+T4-M2 | M | render.mjs is not Prettier formatted | fixed | 072b5afe3, re-reviewed
+T4-M3 | M | test guide step 5 needs a build first | fixed | 072b5afe3, re-reviewed
+T4-M4 | M | bench does not set erasableSyntaxOnly | fixed | 072b5afe3, re-reviewed
+T4-M5 | M | a construct process of a review still runs | fixed | the sublead stopped PID 1442423
