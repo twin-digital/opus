@@ -38,9 +38,9 @@ describe('readSystemPrompt', () => {
 })
 
 describe('the system prompt', () => {
-  it('says that the step send of playTest sends no values', async () => {
+  it('says that the step send of playTest takes values', async () => {
     expect(await readSystemPrompt()).toContain(
-      'The step `send` of `playTest` sends no values: for a handler that reads them, `event.values` is empty',
+      'The step `send` of `playTest` takes `values`, which the handler reads as `context.event.values`',
     )
   })
 
@@ -139,6 +139,12 @@ describe('the system prompt', () => {
     const writesValue = /\b(write|put|store|copy|save)\b[^.]*\b(value of|key value|the key\b|the secret\b)/i
     expect(sentences.filter((sentence) => asksForValue.test(sentence) && /secret|key/i.test(sentence))).toEqual([])
     expect(sentences.filter((sentence) => writesValue.test(sentence))).toEqual([])
+  })
+
+  it('tells the agent to ask for a known package in place of its own code', async () => {
+    expect(await readSystemPrompt()).toContain(
+      'When a wish needs work that a known npm package does, for example smooth noise, the PNG format, or path search, ask for that package with `addPackage`. Do not write that work yourself.',
+    )
   })
 
   it('gives the rules of the package tools', async () => {

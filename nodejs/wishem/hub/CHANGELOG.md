@@ -1,5 +1,23 @@
 # @thrashplay/wishem-hub
 
+## 0.3.0
+
+### Minor Changes
+
+- 6576e6c: Add the option `refusedInputs` of `serveLink`. A client of the link gets the rejection `not-permitted` for an input with a named type.
+- b6f51f9: The subpath `link/patch` holds the patch of a part (`Patch`, `diffValue`, `applyPatch`, and `PatchError`), and `link/examples` holds the patch examples.
+- b6f51f9: The joined state of a remote port is frozen at each depth, and each object that an `applied` message does not change stays the same object.
+- b6f51f9: The link protocol has version 2, in which an `applied` message holds the changes of the parts as whole parts or as patches. The hub side and a remote port support no other version.
+
+### Patch Changes
+
+- 620997c: Give each test run its own temporary folder and remove it at the end. Remove the temporary folders that the tests of the Wishem packages and design-process leave.
+- d1d3e33: Make the strict temporary folder guard wait up to 5 s for entries to go away, and name the newest file and its age for each entry that stays.
+- 66f8082: Give each attempt of the hub link 10 seconds to open and to get a welcome. After that, close the socket and connect again, so that a stalled handshake does not stop the retry loop.
+- f701cbb: Lint runs the rules of `@thrashplay/wishem-lint-rules`, and each doc comment of the package is on more than one line.
+- 95a7702: The link refuses `tasks/result`, `tasks/progress`, and `tasks/interrupt` from each client. The names module of the hub uses literal patterns.
+- b77d1d2: Give the type-check tests a limit of 30 s so that a slow CI runner does not time them out.
+
 ## 0.2.0
 
 ### Minor Changes

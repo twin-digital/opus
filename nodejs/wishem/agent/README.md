@@ -458,7 +458,7 @@ Before the launch, the tool waits until the product scripts folder (`folders.pro
 The arguments are `steps` and `read`. A step is one of:
 
 - `{ "set": { component, field, value } }`: one input `store/set-field`.
-- `{ "send": { component, name } }`: one input `update/send` with the custom event `name`.
+- `{ "send": { component, name, values? } }`: one input `update/send` with the custom event `name` and, when the step has them, `values`. The handler reads them as `context.event.values`. The update subsystem checks them (`eventValuesProblem` of `@thrashplay/wishem-scripts`). Values that are not correct give a refused step.
 - `{ "advance": { ticks } }`: `ticks` inputs `time/advance`, each with the step length of the part `time` (`stepMs`, default 50).
 
 `read` lists component IDs of entities of the product. At most 200 steps, 20 components in `read`, 1 to 1000 ticks in one `advance`, and 10000 ticks in all.

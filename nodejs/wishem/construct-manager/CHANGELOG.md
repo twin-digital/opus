@@ -1,5 +1,143 @@
 # @thrashplay/wishem-construct-manager
 
+## 0.3.0
+
+### Minor Changes
+
+- 6576e6c: Add the option `codeDigest` of `attachScripts` and of `attachScriptHost`. A rewind with a `codeDigest` runs no `reload` handler of code that the rewind undoes.
+- 6576e6c: Add `createVersionLibrary` to `update`, and `recordedLibrary` and `codeVersions` to `construct-manager`. A process with no scripts folder can replay a record that has code.
+- 188e9f7: Add the option `onLinkSubsystems` of `startProductConstruct`. It gets the IDs of the subsystems that the clients of the link hold.
+- 0dbc5f9: Add the secret guard to the parent of a task process. The option `readSecrets` reads the declared secrets at each run, and the message `run` gives them to the task process. The guard refuses a result, a put, or a get that holds a value, and replaces a value in an error, a progress message, and a line. Each handler of a message of the task process is total. A value with a control character, a line separator, or a lone surrogate is not usable. `handleScriptErrors` takes an optional `mask` for the error text before the cut, and the task process masks its secrets with it.
+- 0dbc5f9: A task of a workbench script or of a product script gets its declared secrets in the workbench and in `wishem start`.
+  
+  - `userSecretReader` of `host-nodejs/secret-store` reads the secret store of the user.
+  - `startScriptHost` and `childProcessLauncher` have the option `readSecrets`.
+  - The workbench uses its own secret store. `wishem start` uses the store of the user.
+  - The architecture document shows the readers of the secret store.
+- cab0af3: Give a task `fetch` in its context. A stop, the time limit, and a rewind abort its requests, and it sends no request after the task ends.
+- 9aaeea3: Add the play-test launch: `ProductConstructStart.playTest` starts a product construct with no clock, no watch, and no tasks, and `startProductConstruct` gets the option `clock`.
+- 98c27b6: A change of the product model keeps the live values of a running product construct. `productChanges` gives `replace-definitions`, `add-component`, and `remove-component` inputs, and gives `replace-model` only when the order of the owners or of the kept components changes, when a kept component gets a different type, or when an added component reuses a component ID.
+- 95a7702: Add the task process with the option `net`, the task runner of the script host and of a product construct, and the bytes of a task over IPC.
+- d8c2186: Keep the facts of the task results in `.wishem/tasks.json`, also in an installed workbench. The link of the workbench refuses `tasks/restore`.
+- 7045790: Make `productChanges` wait for the assets of an `asset-list` value, and clear the value before a removal that it blocks.
+- b804b20: The scripts of a project import the packages of their side. `scriptProcessOptions` adds the package read paths of the side for a scripts folder of a project, and a link out of the project removes them. A link at `<side>/node_modules` or at `node_modules/.pnpm` counts as a link out of the project, at any target. One start walks the links once. `wishem workbench` makes the package folders and warns about each such link. `wishem build` stops for a product with `dependencies`.
+- 0dba777: Name the package when the check of the product scripts fails in its code. A `ScriptError` of a load error has `packageFolder`. The check process sends it, `checkProductScripts` gives it, and `wishem build` prints the package line before the line of the check.
+- 067484d: Make `productChanges` send an `image-list` value after the assets that its items name as `candidate`.
+
+### Patch Changes
+
+- 6043d9f: Resume the time when a rewind removes the fault before the pause of the scripts port applies, so one turn gives the same result as separate turns.
+- d5efed1: Write the asset files and `asset-files.json` with the commit step, so a save of a person is not lost. Keep a copy of a hand edit that a rewind replaces. Repair the asset files after a crash.
+- 25ec09c: While the workbench runs, it refuses each install when `.npmrc` of the root of the project differs from the file at the start.
+- b01fd46: Give the task outcome of the update proxy the field `cycle`.
+- a472710: Update the dependents of the packages that add the byte files.
+- 0dbc5f9: Give a task the declared secrets. `TaskContext` has `secrets`, and the type parameter `S` of `Script`, `Task`, `TaskHandler`, and `task` lists the declared names. The generated `Handlers` passes `Secrets` to `Script`. The mark of a task holds the declared names in `secrets`. `runTask` gives `context.secrets` and fails the task with `SECRET_MISSING` when a declared name has no value. The message `run` of a task process holds `secrets`.
+- 620997c: Give each test run its own temporary folder and remove it at the end. Remove the temporary folders that the tests of the Wishem packages and design-process leave.
+- 5a225b8: A removal of an asset file keeps a save of a person in `.wishem/replaced/`.
+- 494b2a7: `loadScriptSet` gives the digests of the content that it loaded. A save during a load does not stop a later reload.
+- d1d3e33: Make the strict temporary folder guard wait up to 5 s for entries to go away, and name the newest file and its age for each entry that stays.
+- 66f8082: Give each attempt of the hub link 10 seconds to open and to get a welcome. After that, close the socket and connect again, so that a stalled handshake does not stop the retry loop.
+- f701cbb: Lint runs the rules of `@thrashplay/wishem-lint-rules`, and each doc comment of the package is on more than one line.
+- 4adbd86: The tests wait for events, not for fixed times. Each fixed wait that stays states its reason.
+- 9a8ff56: The time limits of the waits in the task tests of the construct manager fit the test timeouts.
+- 13a64f4: The bridge of the script host gives the last messages and the end of the child when it closes.
+- 86b2797: The mark of a task and the context of a task script have the values of the custom event that starts the task.
+- b6f51f9: Update the dependents of `@thrashplay/wishem-hub` for version 2 of the link protocol.
+- 4af2210: Add the stored wish of a script: `StoredWish`, `parseStoredWish`, `codeMark`, and `wishCodeMark`. The tool `writeScript` sets the stored wish and the code mark, `readScript` warns about a hand edit, and a wish from a component type panel stores the wish of the designer before the agent starts. The script `Color` of the sample product has a stored wish.
+- 31f36d5: Update the dependents of the packages that add the declared secrets and the secret store.
+- 048598d: Update the dependents of the packages that keep the package files in the state.
+- 0dba777: Build a product with packages. `wishem build` bundles the product packages that the product scripts import into `construct.mjs`, names them in `THIRD-PARTY-NOTICES.txt`, and stops with the reason `packages` when a package of `dependencies` is not installed by the workbench. Extend the layout helper `script-packages-support` of `construct-manager` (a `LICENSE` in each package, the links of a package, scoped names, and a `version` option).
+- ff7b179: Keep the answer of the first run of an input when the workbench script process fails during a replay.
+- 681315d: Wait for events with generous limits in the tests of the construct manager.
+- Updated dependencies [6576e6c]
+- Updated dependencies [6576e6c]
+- Updated dependencies [6576e6c]
+- Updated dependencies [6576e6c]
+- Updated dependencies [6576e6c]
+- Updated dependencies [6576e6c]
+- Updated dependencies [6576e6c]
+- Updated dependencies [18d315e]
+- Updated dependencies [a224289]
+- Updated dependencies [6043d9f]
+- Updated dependencies [7f57589]
+- Updated dependencies [d5efed1]
+- Updated dependencies [25ec09c]
+- Updated dependencies [87321f6]
+- Updated dependencies [b01fd46]
+- Updated dependencies [b01fd46]
+- Updated dependencies [b01fd46]
+- Updated dependencies [b01fd46]
+- Updated dependencies [b01fd46]
+- Updated dependencies [b01fd46]
+- Updated dependencies [b01fd46]
+- Updated dependencies [a472710]
+- Updated dependencies [0dbc5f9]
+- Updated dependencies [0dbc5f9]
+- Updated dependencies [0dbc5f9]
+- Updated dependencies [620997c]
+- Updated dependencies [5a225b8]
+- Updated dependencies [494b2a7]
+- Updated dependencies [d1d3e33]
+- Updated dependencies [66f8082]
+- Updated dependencies [cab0af3]
+- Updated dependencies [f701cbb]
+- Updated dependencies [4adbd86]
+- Updated dependencies [9a8ff56]
+- Updated dependencies [b89cb65]
+- Updated dependencies [d0c11ce]
+- Updated dependencies [86b2797]
+- Updated dependencies [86b2797]
+- Updated dependencies [86b2797]
+- Updated dependencies [86b2797]
+- Updated dependencies [86b2797]
+- Updated dependencies [b6f51f9]
+- Updated dependencies [b6f51f9]
+- Updated dependencies [b6f51f9]
+- Updated dependencies [b6f51f9]
+- Updated dependencies [b6f51f9]
+- Updated dependencies [4af2210]
+- Updated dependencies [edabd3e]
+- Updated dependencies [edabd3e]
+- Updated dependencies [edabd3e]
+- Updated dependencies [edabd3e]
+- Updated dependencies [98c27b6]
+- Updated dependencies [95a7702]
+- Updated dependencies [95a7702]
+- Updated dependencies [95a7702]
+- Updated dependencies [95a7702]
+- Updated dependencies [31f36d5]
+- Updated dependencies [31f36d5]
+- Updated dependencies [31f36d5]
+- Updated dependencies [d8c2186]
+- Updated dependencies [d8c2186]
+- Updated dependencies [d8c2186]
+- Updated dependencies [d8c2186]
+- Updated dependencies [7045790]
+- Updated dependencies [7045790]
+- Updated dependencies [7045790]
+- Updated dependencies [7045790]
+- Updated dependencies [b804b20]
+- Updated dependencies [048598d]
+- Updated dependencies [048598d]
+- Updated dependencies [048598d]
+- Updated dependencies [048598d]
+- Updated dependencies [048598d]
+- Updated dependencies [0dba777]
+- Updated dependencies [0dba777]
+- Updated dependencies [067484d]
+- Updated dependencies [067484d]
+- Updated dependencies [067484d]
+- Updated dependencies [067484d]
+- Updated dependencies [067484d]
+- Updated dependencies [b77d1d2]
+- Updated dependencies [d5fc3f2]
+  - @thrashplay/wishem-core@0.3.0
+  - @thrashplay/wishem-scripts@0.3.0
+  - @thrashplay/wishem-hub@0.3.0
+  - @thrashplay/wishem-host-nodejs@0.3.0
+  - @thrashplay/wishem-update@0.3.0
+  - @thrashplay/wishem-clock@0.1.2
+
 ## 0.2.0
 
 ### Minor Changes

@@ -4,13 +4,23 @@
 // Limits: start 15 s, connect 5 s, tool call 5 s, wait for a file 5 s, rewind 5 s, close 10 s.
 // The expected time of each step is less than 1 second. The timeout of each test is the sum of its limits plus 20 %.
 import { spawnSync } from 'node:child_process'
-import { cpSync, existsSync, mkdtempSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs'
+import {
+  cpSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  renameSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { Client, StreamableHTTPClientTransport } from '@modelcontextprotocol/client'
 import { newWishId } from '@thrashplay/wishem-agent'
-import type { ImageItem, Model } from '@thrashplay/wishem-core'
+import { storeInputs, type ImageItem, type Model } from '@thrashplay/wishem-core'
 import { hubInputs, openLink, webSocketChannel, type RecordedInput, type RemoteLink } from '@thrashplay/wishem-hub'
 import { startWorkbench, type Workbench } from '../scripts/start.js'
 import { H1, H2 } from './test/start-bytes-guide.js'
@@ -54,6 +64,7 @@ type Fields = Record<string, unknown>
 
 interface State {
   entities: { id: string; components: { id: string; fields: Fields }[] }[]
+  assets: { id: string; components: { id: string; fields: Fields }[] }[]
 }
 
 /**
@@ -292,6 +303,25 @@ describe('the test guide of a list of images', () => {
     expect(started.storePart().entities.map((entity) => entity.id)).toContain(SELECT_ENTITY)
   })
 
+  // The sum and the timeout are those of step 1.
+  it('step 1: the images of the items alone give the entries of their hashes', { timeout: 36_000 }, async () => {
+    // No `bytes` value names H1 or H2, and only the byte files hold their bytes.
+    const state = stateOf()
+    const assetComponents = state.assets.flatMap((asset) => asset.components)
+    const still = state.entities.flatMap((entity) => entity.components).filter((item) => item.id === STILL_COMPONENT)
+    for (const component of [...assetComponents, ...still]) {
+      component.fields = {}
+    }
+    writeFileSync(join(model, 'state.json'), `${JSON.stringify(state, null, 2)}\n`)
+    mkdirSync(join(model, 'bytes'))
+    renameSync(join(model, 'assets', 'first.png'), join(model, 'bytes', `${H1}.png`))
+    renameSync(join(model, 'assets', 'second.png'), join(model, 'bytes', `${H2}.png`))
+    rmSync(join(model, 'asset-files.json'))
+    const started = await startAll()
+    expect(Object.keys(started.bytesPart()).sort()).toEqual([H1, H2].sort())
+    expect(lines.filter((line) => /warn/i.test(line))).toEqual([])
+  })
+
   // Sum: step 1 (30), 2 calls 10, 2 file waits 10. Timeout: 50 s plus 20 %.
   it('step 2: putImage keeps the blob, and setField sets the items', { timeout: 60_000 }, async () => {
     const started = await startAll()
@@ -300,8 +330,8 @@ describe('the test guide of a list of images', () => {
     expect(Object.keys(started.bytesPart())).toContain(hash3)
   })
 
-  // Sum: step 2 (50), 4 calls 20. Timeout: 70 s plus 20 %.
-  it('step 3: setField refuses a wrong item, and removeAsset refuses a used asset', { timeout: 84_000 }, async () => {
+  // Sum: step 2 (50), 4 calls 20, 1 submit 5. Timeout: 75 s plus 20 %.
+  it('step 3: setField refuses a wrong item, and removeAsset refuses a used asset', { timeout: 90_000 }, async () => {
     const started = await startAll()
     await stepTwo(started)
     const inputs = started.applied.length
@@ -312,6 +342,12 @@ describe('the test guide of a list of images', () => {
     const noNotes = await setImages(started, [{ image: H1 }])
     expect(noNotes.isError).toBe(true)
     expect(noNotes.text).toContain('setField')
+    // The schema of the tool refuses the item first, so the link gives it to the store.
+    const stored = await started.submit(
+      storeInputs().setField({ component: SNAP, field: IMAGES, value: [{ image: H1 }] as unknown as ImageItem[] }),
+    )
+    expect(stored.ok).toBe(false)
+    expect(JSON.stringify(stored.problems)).toContain('has no \\"notes\\" object')
     const wrongCandidate = await setImages(started, [{ image: H1, candidate: SELECT_ENTITY, notes: {} }])
     expect(wrongCandidate.isError).toBe(true)
     expect(wrongCandidate.text).toContain('a_')

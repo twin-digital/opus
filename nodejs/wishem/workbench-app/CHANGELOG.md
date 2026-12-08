@@ -1,5 +1,265 @@
 # @thrashplay/wishem-workbench-app
 
+## 0.3.0
+
+### Minor Changes
+
+- 6576e6c: Keep the code of the workbench and of the product in the state: the parts `code` and `product-code`, the repair of the code folders at the start, and the option `writeViews`.
+- 80aa2d4: Add the tools `writeScript` and `writeView`: each checks the code with the state, then writes the code and the sidecar as one `set-files` input of the wish. The `start` script marks the views of an installed workbench as only read.
+- 3bf028f: The e2e server mode `--tasks` has the option `--tasks-fixture`, and keeps its secret store in the tasks root.
+- 3bf028f: Add the link client `scripts/link-rewind.ts`, which rewinds the workbench to the state before a task and replays it.
+- 0dbc5f9: A task of a workbench script or of a product script gets its declared secrets in the workbench and in `wishem start`.
+  
+  - `userSecretReader` of `host-nodejs/secret-store` reads the secret store of the user.
+  - `startScriptHost` and `childProcessLauncher` have the option `readSecrets`.
+  - The workbench uses its own secret store. `wishem start` uses the store of the user.
+  - The architecture document shows the readers of the secret store.
+- 0fcfceb: Show the project views on the page: list, load, merge, and reload.
+- 0fcfceb: Let a project view import the toolkit, and scan the classes of the project views.
+- 0fcfceb: Add the guard, the notice, and `ViewError` for a view that cannot be drawn.
+- a0d975d: Show the last 8 items of an image list and of an asset list in the product panel. A line above a long list shows the count text and the button `Show all <count>` or `Show the last 8`. Add the group `long-lists` to the style guide.
+- d55114d: The assets section of the workbench shows the last 8 assets, with a button that shows all assets.
+- 9aaeea3: The workbench runs play-tests: with a product, the `start` script gives the launcher of the construct manager to the tool server.
+- c400c48: The workbench runs wishes with the agent subsystem. The start script keeps the wish list, attaches the agent subsystem after the tool server, and has the test options `agent` and `claudeCommand`.
+- 7a943fb: Add the wish box to the workbench page: the region `Wishes` with the conversation, `Undo last wish`, and the undo check. `ProductTool` reports its selection with `onSelection`.
+- 4af2210: Add the component type panel to the workbench page: the fields, the status of the script (`No script`, `From wish`, `Hand-written`, or `Error`), the views, and the tabs `Wish` and `Code`. The catalog has the new components `Tabs` and `ScriptStatusBadge`. The end-to-end server has the mode `--type-panel` (port 4200).
+- 95a7702: Add the part `tasks` and the byte services of a task to the `start` script, and the test guide test of the tasks.
+- 31f36d5: Add the secret store (`@thrashplay/wishem-host-nodejs/secret-store`) and the routes `/@wishem/secrets` of the workbench. The start prints the line `wishem: secret store at <file>`, and the option `secretsFile` and the variable `WISHEM_SECRETS_FILE` set the file. The architecture document shows the secret store.
+- 31f36d5: Add the panel Settings with the group Secrets (names, Replace, Remove) and the row Secrets of the component type panel with the badges Stored and Needs a key and a form for each missing key. The architecture document shows the Settings panel in the component diagram of the page.
+- d8c2186: Add the group `tasks` of the style guide and the e2e mode `--tasks`. The stage takes the stop of a task.
+- 7045790: Show an `asset-list` field in the product panel as a list of its assets, each with a thumbnail, with the buttons `Add` and `Remove`. The assets section counts each list item as a use. The style guide shows the field row in each state. The e2e mode `--asset-list` runs the test guide.
+- 048598d: Run the install of the packages from the workbench start: the start install, the installs while the workbench runs, and the stop after a link out of the project.
+- 048598d: Add the components of the Packages panel: the package list, the add package form, the remove check, the install status, and the panel. Show them in the style guide.
+- 048598d: Add the panel `Packages` to the workbench page. The page shows the packages of each side, an add form, a remove check that names the scripts that import the package, and the install state.
+- 81351ca: The launcher reads the metadata of a package with `pnpm view` (`viewPackage`), and the workbench gives it to the tool server.
+- 81351ca: Add the limit of a package request (10 minutes, `approvalLimitMs`), the pause of the time limit of a wish during a request, and `MCP_TOOL_TIMEOUT` for the Claude command.
+- 81351ca: Add the package request in the wish dock: the badge `Waiting for you`, the buttons `Allow` and `Deny`, and a line for each answered request.
+- 81351ca: Add the test guide of the package tools as automated tests: a guide test of the launcher and a browser test with the mode `--agent-packages`.
+- 067484d: Show the field type `image-list` in the product panel: a numbered list of images with the candidate and the notes of each item, a use count for each candidate, a test mode `--image-list`, and the guide tests of the type.
+
+### Patch Changes
+
+- 36cfe33: Show a disabled option for the selected component that no group lists, so the select does not show a component that nobody selected.
+- 6576e6c: Refuse a view file that the code part does not hold as state (a link, a file above the limit, not UTF-8, U+0000): the page server does not serve it, the product view list leaves it out, and the start script prints one line that names the file and the reason.
+- 80aa2d4: Add the test guide of the tools `writeScript` and `writeView`: a test with real processes, the mode `--write-tools` of the end-to-end server, and a browser test. Update the documents of the tool server.
+- 4daa3f2: End each process of a browser test run when the run ends, also after a time limit or a signal, so that no server stays on its port.
+- 18d315e: Fix `describeBytes`. It now checks the full signature of a PNG and a JPEG. Bytes with a wrong signature are no image.
+- 6043d9f: Resume the time when a rewind removes the fault before the pause of the scripts port applies, so one turn gives the same result as separate turns.
+- 34c1bc3: Start the page server again when another process takes the free port that Vite probed for `--port 0`, so that the start does not stop with exit code 1.
+- d5efed1: Write the asset files and `asset-files.json` with the commit step, so a save of a person is not lost. Keep a copy of a hand edit that a rewind replaces. Repair the asset files after a crash.
+- 32765b2: End a wish as stopped when a stop comes during the store of the wish, before the adapter starts. Show no hover colour on a disabled tab.
+- 9faae5a: Give each test file its own Vite dependency cache folder, so parallel test files do not fail on `node_modules/.vite/deps`.
+- eb831d6: Show a message below the stage when the stage refuses an input, and tell the agent in the guide and the system prompt to use `wishem.send` with a handler for each player input of a product view.
+- 4851c04: The stage scrolls in both directions when the game is larger than the stage, and keeps a minimum height. A short game keeps the height of the game. The stage is a keyboard stop when its game overflows and has no focusable element. The full game is reachable after long replies in the wish dock. The test of the stage fit runs on its own server.
+- dd506db: Show the replies of the agent in the wish dock as formatted text (Markdown). Raw HTML shows as text, only `http` and `https` links open, and images do not load.
+- 4fb20f9: Keep the stored wish of a component type and the status of its script true to the code. A wish from the wish box can replace the stored wish of the agent, and needs to for a new script and when it changes the code of such a script. A write of new code with no new stored wish keeps the earlier code mark, so a script with no stored wish shows `Hand-written`.
+- 25ec09c: While the workbench runs, it refuses each install when `.npmrc` of the root of the project differs from the file at the start.
+- b01fd46: Update the dependents of the task chains.
+- 2064f58: A package request that arrives while a wish ends starts no timer. A refused answer to a package request keeps the focus on its button. Add tests of the package tools.
+- 3bf028f: The style guide shows the cycle states of `TaskStatus`.
+- a472710: Write the byte files of a model folder to `bytes/`, so that a clone of a project from git starts.
+- 0dbc5f9: Add the test of the test guide of the secrets of tasks.
+- 0fcfceb: Use `@thrashplay/wishem-ui` in the page and in the style guide.
+- d3ef9ae: Tests hold the colour tokens and the narrow column layout of the image list row.
+- 40dd526: A test holds the store rule that an image list item has `notes`.
+- 40dd526: A test holds that the images of image list items alone give their byte entries.
+- 40dd526: Tests hold more cases of the colour tokens and the narrow column layout of the image list row.
+- 620997c: Give each test run its own temporary folder and remove it at the end. Remove the temporary folders that the tests of the Wishem packages and design-process leave.
+- 5a225b8: A removal of an asset file keeps a save of a person in `.wishem/replaced/`.
+- d1d3e33: Make the strict temporary folder guard wait up to 5 s for entries to go away, and name the newest file and its age for each entry that stays.
+- 66f8082: Give each attempt of the hub link 10 seconds to open and to get a welcome. After that, close the socket and connect again, so that a stalled handshake does not stop the retry loop.
+- cab0af3: Give a task `fetch` in its context. A stop, the time limit, and a rewind abort its requests, and it sends no request after the task ends.
+- cab0af3: Refuse a global `fetch` in the check of a script, with a problem that names the `fetch` of the task context. The guide tells the agent to use that `fetch`.
+- cab0af3: Add the test of the test guide of the script network, with its calls files.
+- 316d75c: When the workbench has the option `cacheDir`, the close waits for the dependency optimizer. The optimizer writes no file in that folder after the close.
+- f701cbb: Lint runs the rules of `@thrashplay/wishem-lint-rules`, and each doc comment of the package is on more than one line.
+- 2aec38a: Add tests for the dependency optimizer wait on a failed start and for a request during the close.
+- 4adbd86: The tests wait for events, not for fixed times. Each fixed wait that stays states its reason.
+- 9a8ff56: The time limits of the waits in the tests of the workbench application fit the test timeouts.
+- 4c46330: Two worktrees can run the browser tests at the same time: each run selects its own ports.
+- 754ce53: When the product has no component type for PNG images, the result of an import tells the designer which wish to make.
+- b89cb65: The agent reads the name of an imported asset: the tool `query` gives the asset file of each `bytes` value of an asset in the key `file`.
+- 40802aa: The stage scales down a game that is larger than the stage, to a factor of 0.5 at the least. The view guide of the agent tells a view to compute a pointer position in game pixels.
+- 86b2797: A product view on the stage can send the values of a custom event to the product construct, for example `wishem.send('add', { by: 5 })`.
+- b6f51f9: Update the dependents of `@thrashplay/wishem-hub` for version 2 of the link protocol.
+- 835b27d: Update the Wishem dependencies for the values of the step `send` of `playTest`.
+- 48c498e: The style guide page draws only the sections and the groups of specimens that the query parameter `only` names. A browser test of the style guide loads only the scopes that it uses, and a run with `--project` starts only the e2e servers of the selected projects.
+- a114674: Add the asset tools of the agent. The tool `putImage` keeps an image from a grid of pixels or from SVG text. The tools `addAsset` and `removeAsset` change the assets. The tools `addComponent` and `setEnabled` work on an asset. The tool `query` gives the assets. The guide has the topic `assets`.
+- 98c27b6: A change of the product model keeps the live values of a running product construct. `productChanges` gives `replace-definitions`, `add-component`, and `remove-component` inputs, and gives `replace-model` only when the order of the owners or of the kept components changes, when a kept component gets a different type, or when an added component reuses a component ID.
+- a85c061: Add the guide topic `tasks`. The topic gives `task()`, the context of a task, the run of a task, the network, and the secrets that a script declares. The system prompt gives the rules of a task and of a secret. `script-api` gives the behavior of `fetch` outside a task. The workbench app has a test guide for the task tools.
+- 78f705b: Change the text of an unknown guide topic in a test. The list of topics names `pixellab`.
+- b804b20: The scripts of a project import the packages of their side. `scriptProcessOptions` adds the package read paths of the side for a scripts folder of a project, and a link out of the project removes them. A link at `<side>/node_modules` or at `node_modules/.pnpm` counts as a link out of the project, at any target. One start walks the links once. `wishem workbench` makes the package folders and warns about each such link. `wishem build` stops for a product with `dependencies`.
+- ff7b179: The same change across packages: uses the update proxy of `@thrashplay/wishem-construct-manager`.
+- ca1f187: The guide test of the code waits for the write of `state.json` before it compares the folders.
+- 7583a00: Show Stop for a running wish of the component type panel after the panel opens again, and give the type button of each inspector a unique description id.
+- cb25639: The guide test of the agent waits for the write of `state.json` before it compares the model folder.
+- 890d0c9: Each string field of the inspector keeps its line breaks.
+- b326637: An e2e server removes its new folders when it ends, also when its start fails or a signal arrives during the start.
+- Updated dependencies [6576e6c]
+- Updated dependencies [6576e6c]
+- Updated dependencies [6576e6c]
+- Updated dependencies [6576e6c]
+- Updated dependencies [6576e6c]
+- Updated dependencies [6576e6c]
+- Updated dependencies [6576e6c]
+- Updated dependencies [80aa2d4]
+- Updated dependencies [80aa2d4]
+- Updated dependencies [18d315e]
+- Updated dependencies [a224289]
+- Updated dependencies [6043d9f]
+- Updated dependencies [b8aeb75]
+- Updated dependencies [7f57589]
+- Updated dependencies [d5efed1]
+- Updated dependencies [32765b2]
+- Updated dependencies [eb831d6]
+- Updated dependencies [188e9f7]
+- Updated dependencies [4fb20f9]
+- Updated dependencies [25ec09c]
+- Updated dependencies [87321f6]
+- Updated dependencies [b01fd46]
+- Updated dependencies [b01fd46]
+- Updated dependencies [b01fd46]
+- Updated dependencies [b01fd46]
+- Updated dependencies [b01fd46]
+- Updated dependencies [b01fd46]
+- Updated dependencies [b01fd46]
+- Updated dependencies [b01fd46]
+- Updated dependencies [b01fd46]
+- Updated dependencies [2064f58]
+- Updated dependencies [3bf028f]
+- Updated dependencies [3bf028f]
+- Updated dependencies [a472710]
+- Updated dependencies [a472710]
+- Updated dependencies [0dbc5f9]
+- Updated dependencies [0dbc5f9]
+- Updated dependencies [0dbc5f9]
+- Updated dependencies [0dbc5f9]
+- Updated dependencies [0fcfceb]
+- Updated dependencies [0fcfceb]
+- Updated dependencies [d3ef9ae]
+- Updated dependencies [d3ef9ae]
+- Updated dependencies [620997c]
+- Updated dependencies [5a225b8]
+- Updated dependencies [494b2a7]
+- Updated dependencies [d1d3e33]
+- Updated dependencies [a0d975d]
+- Updated dependencies [66f8082]
+- Updated dependencies [5a3dc8a]
+- Updated dependencies [cab0af3]
+- Updated dependencies [cab0af3]
+- Updated dependencies [cab0af3]
+- Updated dependencies [f701cbb]
+- Updated dependencies [4adbd86]
+- Updated dependencies [9a8ff56]
+- Updated dependencies [9a8ff56]
+- Updated dependencies [9a8ff56]
+- Updated dependencies [13a64f4]
+- Updated dependencies [754ce53]
+- Updated dependencies [b89cb65]
+- Updated dependencies [017afad]
+- Updated dependencies [40802aa]
+- Updated dependencies [d0c11ce]
+- Updated dependencies [9aaeea3]
+- Updated dependencies [9aaeea3]
+- Updated dependencies [9aaeea3]
+- Updated dependencies [86b2797]
+- Updated dependencies [86b2797]
+- Updated dependencies [86b2797]
+- Updated dependencies [86b2797]
+- Updated dependencies [86b2797]
+- Updated dependencies [86b2797]
+- Updated dependencies [86b2797]
+- Updated dependencies [86b2797]
+- Updated dependencies [86b2797]
+- Updated dependencies [86b2797]
+- Updated dependencies [b6f51f9]
+- Updated dependencies [b6f51f9]
+- Updated dependencies [b6f51f9]
+- Updated dependencies [b6f51f9]
+- Updated dependencies [b6f51f9]
+- Updated dependencies [835b27d]
+- Updated dependencies [aad6f1a]
+- Updated dependencies [c400c48]
+- Updated dependencies [c400c48]
+- Updated dependencies [c400c48]
+- Updated dependencies [7a943fb]
+- Updated dependencies [4af2210]
+- Updated dependencies [a114674]
+- Updated dependencies [edabd3e]
+- Updated dependencies [edabd3e]
+- Updated dependencies [edabd3e]
+- Updated dependencies [edabd3e]
+- Updated dependencies [edabd3e]
+- Updated dependencies [98c27b6]
+- Updated dependencies [98c27b6]
+- Updated dependencies [98c27b6]
+- Updated dependencies [95a7702]
+- Updated dependencies [95a7702]
+- Updated dependencies [95a7702]
+- Updated dependencies [95a7702]
+- Updated dependencies [95a7702]
+- Updated dependencies [31f36d5]
+- Updated dependencies [31f36d5]
+- Updated dependencies [31f36d5]
+- Updated dependencies [d8c2186]
+- Updated dependencies [d8c2186]
+- Updated dependencies [d8c2186]
+- Updated dependencies [d8c2186]
+- Updated dependencies [d8c2186]
+- Updated dependencies [d8c2186]
+- Updated dependencies [d8c2186]
+- Updated dependencies [a85c061]
+- Updated dependencies [a85c061]
+- Updated dependencies [a85c061]
+- Updated dependencies [7045790]
+- Updated dependencies [7045790]
+- Updated dependencies [7045790]
+- Updated dependencies [7045790]
+- Updated dependencies [7045790]
+- Updated dependencies [7045790]
+- Updated dependencies [78f705b]
+- Updated dependencies [b804b20]
+- Updated dependencies [b804b20]
+- Updated dependencies [048598d]
+- Updated dependencies [048598d]
+- Updated dependencies [048598d]
+- Updated dependencies [048598d]
+- Updated dependencies [048598d]
+- Updated dependencies [048598d]
+- Updated dependencies [0dba777]
+- Updated dependencies [0dba777]
+- Updated dependencies [0dba777]
+- Updated dependencies [81351ca]
+- Updated dependencies [81351ca]
+- Updated dependencies [81351ca]
+- Updated dependencies [81351ca]
+- Updated dependencies [81351ca]
+- Updated dependencies [81351ca]
+- Updated dependencies [067484d]
+- Updated dependencies [067484d]
+- Updated dependencies [067484d]
+- Updated dependencies [067484d]
+- Updated dependencies [067484d]
+- Updated dependencies [067484d]
+- Updated dependencies [067484d]
+- Updated dependencies [067484d]
+- Updated dependencies [ff7b179]
+- Updated dependencies [b77d1d2]
+- Updated dependencies [d5fc3f2]
+- Updated dependencies [ff7b179]
+- Updated dependencies [681315d]
+  - @thrashplay/wishem-core@0.3.0
+  - @thrashplay/wishem-scripts@0.3.0
+  - @thrashplay/wishem-hub@0.3.0
+  - @thrashplay/wishem-host-nodejs@0.3.0
+  - @thrashplay/wishem-update@0.3.0
+  - @thrashplay/wishem-construct-manager@0.3.0
+  - @thrashplay/wishem-agent@0.3.0
+  - @thrashplay/wishem-clock@0.1.2
+  - @thrashplay/wishem-renderer-react@0.3.0
+  - @thrashplay/wishem-workbench@0.2.1
+  - @thrashplay/wishem-ui@0.1.0
+
 ## 0.2.0
 
 ### Minor Changes
