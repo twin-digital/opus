@@ -1,6 +1,6 @@
 # Tasks
 
-Each implementer writes each test before its code and shows the failing run. Run each build, lint, type check, and test with `node nodejs/wishem/docs/flow-scripts/heavy.mjs`, with a turbo filter for the packages of the task. Use no port from 4771 to 4773. Commit and push with `--no-verify`. Follow the rules of `@thrashplay/wishem-lint-rules`: each doc comment on more than one line, each inline comment on one line, no fixed wait, and the time limits of each test below its timeout. Each test with a browser or a real process keeps the margin rule of "Tests and fixtures", and the implementer runs it 5 times (3 plain, 2 with `node nodejs/wishem/docs/flow-scripts/heavy.mjs node nodejs/wishem/docs/flow-scripts/under-load.mjs <command>`) and reports the 5 result lines. #1572 must be on `main`. Merge `main` before each task and report each conflict. Add one changeset for each task, with each package of the task and each dependent (see "Package Impact").
+Each implementer writes each test before its code and shows the failing run. Run each build, lint, type check, and test with `node nodejs/wishem/docs/flow-scripts/heavy.mjs`, with a turbo filter for the packages of the task. Use no port from 4771 to 4773. Commit and push with `--no-verify`. Follow the rules of `@thrashplay/wishem-lint-rules`: each doc comment on more than one line, each inline comment on one line, no fixed wait, and the time limits of each test below its timeout. Each test with a browser or a real process keeps the margin rule of "Tests and fixtures", and the implementer runs it 5 times (3 plain, 2 with `node nodejs/wishem/docs/flow-scripts/heavy.mjs node nodejs/wishem/docs/flow-scripts/under-load.mjs <command>`) and reports the 5 result lines. #1572 must be on `main`. Merge `main` before each task and report each conflict. Add one changeset for each task, with each package of the task and each dependent that `check-change.mjs` names.
 
 Order: Task 1, 2, 3, 4, 5, 6. Task 2 and Task 3 need Task 1. Task 4 needs Task 1 and Task 3. Task 5 and Task 6 need Task 2 and Task 3.
 
@@ -9,11 +9,11 @@ Order: Task 1, 2, 3, 4, 5, 6. Task 2 and Task 3 need Task 1. Task 4 needs Task 1
 Read: design.md "Context", D1, D2, D3, D4, D5, D7, "Interfaces", "Tests and fixtures"; spec `wishem/renderer-html/input-map` "An action can name gamepad sources", "The names of the gamepad buttons", "The rules of the gamepad sources", "The value of a stick", "The order of the sources of a value", "The value gamepad"
 
 Files: `renderer-react`: `src/input-map.ts`, `src/input-map.test.ts`, `src/index.ts`, `src/index.test.ts`, `README.md` (section "The input map": the gamepad sources); `.changeset/1573-01-gamepad-sources.md`
-Interfaces: produces `GAMEPAD_BUTTONS`, `GAMEPAD_VALUE`, `STICK_STEP`, `DEFAULT_DEAD_ZONE`, the three `Gamepad*Sources` types, `GamepadSnapshot`, `InputState.gamepad`, `usesGamepad`, `actionValues(map, state, previous)`, `axisValue`, `stickValue` (Task 2, 3, 4 use them). Consumes the input map of #1572.
+Interfaces: produces `GAMEPAD_BUTTONS`, `GAMEPAD_VALUE`, `STICK_STEP`, `DEFAULT_DEAD_ZONE`, the three `Gamepad*Sources` types, `GamepadSnapshot`, `InputState.gamepad`, `usesGamepad`, `StickSteps`, `stickSteps`, `actionValues(map, state, sticks)`, `axisValue`, `stickValue` (Task 2, 3, 4 use them). Consumes the input map of #1572.
 
-- [ ] 1.1 Write the tests first: each scenario of the six requirements; each problem of D7 with its path; `valueNames` with and without a gamepad source (a map of #1572 gives the same names); `axisValue` and `stickValue` at 0.2, 0.6, 1, −1, a diagonal, a dead zone of 0 and the default; a slow move from 0 to 1 in steps of 0.01 gives each step once; a shake of ±0.01 around 0.5625 gives no change; D4 for an axis and a direction; `releasedValues` with `gamepad` `false`. Show the failing run.
+- [ ] 1.1 Write the tests first: each scenario of the six requirements; each problem of D7 with its path; `valueNames` with and without a gamepad source (a map of #1572 gives the same names); `axisValue` and `stickValue` at 0.2, 0.6, 1, −1, a diagonal, a dead zone of 0 and the default; a slow move from 0 to 1 in steps of 0.01 gives each step once; a shake of ±0.01 around 0.5625 gives no change; keys on a diagonal, then a release with the stick at a scaled 0.72 gives 0.75; a key at 1, then a release with the stick at a scaled 0.93 (stick steps computed while the key is held, from 0) gives 0.875; `stickSteps` with no gamepad gives `{}`; D4 for an axis and a direction; a held up key with the stick at `(1, 0)` gives `moveX` `0` and `moveY` `-1`; `releasedValues` with `gamepad` `false`. Show the failing run.
 - [ ] 1.2 Write the code of D1–D5 and D7, and export it. Verify: the tests of 1.1, each test of #1572 in `input-map.test.ts`, and the test of the root entry pass.
-- [ ] 1.3 Write the README text and the changeset (minor of `@thrashplay/wishem-renderer-react`). Verify: build, typecheck, lint, and test of `@thrashplay/wishem-renderer-react` pass.
+- [ ] 1.3 Write the README text and the changeset (minor of `@thrashplay/wishem-renderer-react` and each dependent that `check-change.mjs` names). Verify: build, typecheck, lint, and test of `@thrashplay/wishem-renderer-react` pass.
 
 ## Task 2: The player input subsystem reads the gamepad
 
@@ -24,7 +24,7 @@ Interfaces: consumes Task 1. Produces the frame loop in `attachPlayerInput` (no 
 
 - [ ] 2.1 Write the tests first (jsdom, a fake `navigator.getGamepads`, fake timers for `requestAnimationFrame`): each scenario of the two requirements and each case of "Tests and fixtures" for `player-input.test.ts` and `fake-gamepad.test.ts`. The release tests push the stick and press a button first. Show the failing run.
 - [ ] 2.2 Write the frame loop of D6 and the fake of D8. Verify: the tests of 2.1 and each test of #1572 in `player-input.test.ts` pass.
-- [ ] 2.3 Write the README sections, the text of `concepts.md` and `glossary.md`, and the changeset (minor of `@thrashplay/wishem-renderer-react`). Verify: build, typecheck, lint, and test of `@thrashplay/wishem-renderer-react` pass.
+- [ ] 2.3 Write the README sections, the text of `concepts.md` and `glossary.md`, and the changeset (minor of `@thrashplay/wishem-renderer-react` and each dependent that `check-change.mjs` names). Verify: build, typecheck, lint, and test of `@thrashplay/wishem-renderer-react` pass.
 
 ## Task 3: The fixture input-map gets gamepad sources
 
@@ -35,7 +35,7 @@ Interfaces: consumes Task 1 (the rules check the map in the test). Produces the 
 
 - [ ] 3.1 Write the tests first: each scenario of the spec, with the restored values of the scenario "A replay of gamepad values" different from the values before. Show the failing run.
 - [ ] 3.2 Change the fixture (D9). Make the field ID with the ID rules of `core`. Verify: the tests of 3.1 and the type check of the fixture script pass.
-- [ ] 3.3 Update each test of #1572 that names the values or the fields of the fixture, and the README. Write the changeset (minor of `@thrashplay/wishem-sample-product`). Verify: build, typecheck, lint, and test of `@thrashplay/wishem-sample-product` pass, and the tests of each updated file pass.
+- [ ] 3.3 Update each test of #1572 that names the values or the fields of the fixture, and the README. Write the changeset (minor of `@thrashplay/wishem-sample-product` and each dependent that `check-change.mjs` names). Verify: build, typecheck, lint, and test of `@thrashplay/wishem-sample-product` pass, and the tests of each updated file pass.
 
 ## Task 4: The agent check and the guide of the gamepad sources
 
@@ -45,8 +45,8 @@ Files: `agent`: `src/tools/input-map.test.ts`, `guide/sidecars.md`, `src/guide-t
 Interfaces: consumes Task 1 (`inputMapProblems` checks the example of the topic) and Task 3 (the fixture map).
 
 - [ ] 4.1 Write the tests first: each scenario of `wishem/agent/input-map-tools` and of `wishem/agent/guide`. Show the failing run of the guide tests. The check tests pass with no change of code: report them as the proof of AC 10.
-- [ ] 4.2 Write the gamepad text of the section "The input map" of `sidecars`: the member `gamepad`, the table of D2, the sticks, the dead zone, D3, D4, D5, the rules of D7, the press that a browser needs, and the `send` step with a gamepad. Verify: the tests of 4.1 and the type check of the guide examples pass, and each existing test of the topic passes.
-- [ ] 4.3 Write the changeset (patch of `@thrashplay/wishem-agent`). Verify: lint and test of `@thrashplay/wishem-agent` pass.
+- [ ] 4.2 Write the gamepad text of the section "The input map" of `sidecars`: the member `gamepad`, the table of D2, the sticks, the dead zone, D3, D4, D5, the rules of D7, the press that a browser needs, the `send` step with a gamepad, that the whole vector of a direction comes from one source, and the line "No `Controller ready`: open the console. A gamepad with no standard mapping is not read." Verify: the tests of 4.1 and the type check of the guide examples pass, and each existing test of the topic passes.
+- [ ] 4.3 Write the changeset (patch of `@thrashplay/wishem-agent` and each dependent that `check-change.mjs` names). Verify: lint and test of `@thrashplay/wishem-agent` pass.
 
 ## Task 5: The stage reads the gamepad
 
@@ -56,7 +56,7 @@ Files: `workbench-app`: `tests/fixtures/input-map/scripts.json` (the wish `add t
 Interfaces: consumes Task 2 (`fake-gamepad.js`) and Task 3 (the fixture and `expected-fields-gamepad.json`).
 
 - [ ] 5.1 Write `tests/gamepad.guide.spec.ts` (see "Tests and fixtures"; the steps 3–11 of "The test guide" in order). Show a failing run with the frame loop of `attachPlayerInput` removed, and restore it. Run the project 5 times and report the 5 result lines.
-- [ ] 5.2 Do steps 1–12 of "The test guide" and report each result. Write the README line and the changeset (patch of `@thrashplay/wishem-workbench-app`). Verify: build, typecheck, lint, test, and `test:ui` of `@thrashplay/wishem-workbench-app` pass.
+- [ ] 5.2 Do steps 1–12 of "The test guide" and report each result. Write the README line and the changeset (patch of `@thrashplay/wishem-workbench-app` and each dependent that `check-change.mjs` names). Verify: build, typecheck, lint, test, and `test:ui` of `@thrashplay/wishem-workbench-app` pass.
 
 ## Task 6: The page of a build reads the gamepad
 
@@ -66,7 +66,7 @@ Files: `product-build`: `tests/gamepad.page.ui.test.ts`; `nodejs/wishem/docs/mil
 Interfaces: consumes Task 2 (`fake-gamepad.js`) and Task 3 (the fixture and `expected-fields-gamepad.json`).
 
 - [ ] 6.1 Write `tests/gamepad.page.ui.test.ts` (see "Tests and fixtures"). Show a failing run with the frame loop of `attachPlayerInput` removed, and restore it. Run it 5 times and report the 5 result lines.
-- [ ] 6.2 Do steps 13–16 of "The test guide" and report each result. Write the milestone test guide and the changeset (patch of `@thrashplay/wishem-product-build`, `@thrashplay/wishem-command`, and `@thrashplay/wishem`). Verify: build, typecheck, lint, test, and `test:ui` of `@thrashplay/wishem-product-build` pass.
+- [ ] 6.2 Do steps 13–16 of "The test guide" and report each result. Write the milestone test guide (the real-controller step has the line "No `Controller ready`: open the console. A gamepad with no standard mapping is not read.") and the changeset (patch of `@thrashplay/wishem-product-build`, `@thrashplay/wishem-command`, and `@thrashplay/wishem` and each dependent that `check-change.mjs` names). Verify: build, typecheck, lint, test, and `test:ui` of `@thrashplay/wishem-product-build` pass.
 
 ## Workflow follow-up
 

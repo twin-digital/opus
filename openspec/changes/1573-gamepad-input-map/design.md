@@ -79,14 +79,14 @@ Rescale, then steps of 1/8, then hysteresis.
 
 - Axis (one stick axis `v`, dead zone `d`, default `DEFAULT_DEAD_ZONE` 0.25): `|v| <= d` gives 0, else `sign(v) × min(1, (|v| − d) / (1 − d))`.
 - Direction (stick `(x, y)`): the length `m = hypot(x, y)`. `m <= d` gives `(0, 0)`, else each part is multiplied by `min(1, (m − d) / (1 − d)) / m`. A radial dead zone keeps the angle of a diagonal.
-- Steps: each scaled part goes to the nearest multiple of `STICK_STEP` (1/8), clamped to −1 and 1. Hysteresis: the step changes only when `|scaled − previous| > 5/64`, where `previous` is the value of the last event (the point of change is 1/64 past the middle of two steps). A stick that shakes at the middle of two steps sends nothing.
+- Steps: each scaled part goes to the nearest multiple of `STICK_STEP` (1/8), clamped to −1 and 1. Hysteresis: the step changes only when `|scaled − last| > 5/64`, where `last` is the last step that this stick gave (`StickSteps`), not the value of the last event (the point of change is 1/64 past the middle of two steps). A stick that shakes at the middle of two steps sends nothing. The stick steps are computed at each frame, also when a key or a button gives the value.
 - Results: 0.2 gives 0; 0.6 gives 0.5 (0.467 to the nearest step); 1 gives 1. A full diagonal gives `(0.75, 0.75)` (the length is 1.06; a direction of keys gives exactly 1).
 - Rescale: chosen, as the game of #1382. With no rescale, the value jumps from 0 to 0.25 at the edge of the dead zone, and the smallest walk is a quarter of the speed. Rejected: no rescale (the report of #1381).
 - The step is fixed. Rejected: a step for each map. No game needs it, and a map member is easy to add later.
 
 ### D4: The order of the sources
 
-For an axis and a direction, the value is the value of the first source in the order keys, gamepad buttons, stick that is not zero (for a direction: not `(0, 0)`). Keys and buttons of a direction give `x = right − left`, `y = down − up`, with `Math.SQRT1_2` on a diagonal, as #1572 D1. A button action is `true` when one of its keys or gamepad buttons is pressed.
+For an axis and a direction, the value is the value of the first source in the order keys, gamepad buttons, stick that is not zero (for a direction: not `(0, 0)`). Keys and buttons of a direction give `x = right − left`, `y = down − up`, with `Math.SQRT1_2` on a diagonal, as #1572 D1. A button action is `true` when one of its keys or gamepad buttons is pressed. For a direction, both values SHALL come from the first source whose vector is not (0, 0).
 
 - Reason: a digital source is an intent of the player, and the stick of a hand that holds the controller is often a little off. The issue asks that the D-pad wins over the stick. The keys come first for the same reason. Rejected: the sum of the sources, clamped to 1. A stick at 0.3 and a left key would give an odd value.
 
@@ -102,8 +102,8 @@ For an axis and a direction, the value is the value of the first source in the o
 - When one of the maps has a gamepad source (`usesGamepad`), `attachPlayerInput` starts a loop of `requestAnimationFrame`. The stop function cancels it.
 - At each frame: when the element does not hold `document.activeElement`, or `document.visibilityState` is not `visible`, the frame does nothing. Else it calls `navigator.getGamepads()` (looked up at each frame, so a fake that a person sets in the console works), takes the first entry that is not `null`, has `connected` `true`, and has `mapping` `'standard'`, and makes a `GamepadSnapshot`. No such entry: no snapshot.
 - Which gamepad: the lowest index of the standard mapping, at each frame. Rejected: the gamepad of the last press. It needs a memory of each gamepad, and one player is the scope of the milestone.
-- Another mapping: the subsystem does not read it, and writes `console.warn` one time for each `id`: `wishem: the gamepad "<id>" has no standard mapping. The player input does not read it.` Rejected: a guess of the layout. The buttons of such a gamepad have no known positions.
-- The frame computes `actionValues(map, { keys, gamepad }, previous)` for each map, and sends an event to each enabled component (#1572 D3) only when a value differs from the last event of the map. A key event uses the snapshot of the last frame.
+- Another mapping: the subsystem does not read it, and writes `console.warn` one time for each `id`: `wishem: the gamepad "<id>" has no standard mapping. The player input does not read it.` Rejected: a guess of the layout. The buttons of such a gamepad have no known positions. The guide topic `sidecars` and the milestone test guide say: No `Controller ready`: open the console. A gamepad with no standard mapping is not read.
+- For each map, the frame computes `sticks = stickSteps(map, snapshot, memory)`, keeps `sticks` as the memory of the map, then calls `actionValues(map, { keys, gamepad }, sticks)`. The memory is set to `{}` at each release of #1572 D5 and when the gamepad goes away. The frame sends an event to each enabled component (#1572 D3) only when a value differs from the last event of the map. A key event uses the snapshot of the last frame. The subsystem clears the snapshot at each release of #1572 D5 and at each frame that does nothing.
 - The gamepad goes away: the next frame has no snapshot, so the gamepad sources give their released values and `gamepad` is `false`. This sends one event. The keys that are held keep their values.
 - The focus leaves: #1572 D5 sends the released values (with `gamepad` `false`). The frames then do nothing. When the focus comes back, the next frame sends `gamepad` `true` and the stick values. The window `blur` of #1572 D5 releases the values, and the next frame reads the gamepad again, because the element still holds the focus.
 - `navigator.getGamepads` that does not exist gives no snapshot. A call that throws gives no snapshot and one `console.warn` line: `wishem: the page cannot read gamepads: <message>`.
@@ -120,7 +120,7 @@ For an axis and a direction, the value is the value of the first source in the o
 - `The key "<member>" is not a valid member of gamepad sources.` (path of the member)
 - `The button "<name>" is in more than one place.`
 - `The stick <name> is in more than one place.` (`Left` holds `LeftX` and `LeftY`)
-- `The action name "gamepad" is the name of the gamepad value.` (only when the map has a gamepad source)
+- `The action name "gamepad" is the name of the gamepad value.` (only when the map has a gamepad source; path `actions.gamepad`). It replaces the value-name problem of #1572 R1 for the same name.
 - An empty list of buttons: `The list of buttons is empty.`
 - The count of values includes `gamepad`: `The input map gives 17 values. The limit is 16.`
 
@@ -201,16 +201,20 @@ export interface InputState {
   readonly gamepad?: GamepadSnapshot
 }
 export const usesGamepad: (map: InputMap) => boolean
-/** `previous`: the values of the last event of the map, for the hysteresis of D3. */
-export const actionValues: (map: InputMap, state: InputState, previous?: EventValues) => EventValues
-/** D3 for one axis value. */
-export const axisValue: (value: number, deadZone: number, previous: number) => number
-/** D3 for a stick of a direction. */
+/** The last step of each stick, by action: a number for an axis, a pair for a direction. */
+export type StickSteps = Readonly<Record<string, number | readonly [number, number]>>
+/** D3 for each stick of the map. No gamepad gives {}. */
+export const stickSteps: (map: InputMap, gamepad: GamepadSnapshot | undefined, last: StickSteps) => StickSteps
+/** `sticks`: the result of `stickSteps` for this frame. */
+export const actionValues: (map: InputMap, state: InputState, sticks?: StickSteps) => EventValues
+/** D3 for one axis value. `last`: the last step of this stick. */
+export const axisValue: (value: number, deadZone: number, last: number) => number
+/** D3 for a stick of a direction. `last`: the last step of this stick. */
 export const stickValue: (
   x: number,
   y: number,
   deadZone: number,
-  previous: readonly [number, number],
+  last: readonly [number, number],
 ) => readonly [number, number]
 ```
 
@@ -218,7 +222,7 @@ export const stickValue: (
 
 ## Data Model
 
-New types: `GamepadButtonSources`, `GamepadAxisSources`, `GamepadDirectionSources`, `GamepadSnapshot`. Modified: `InputAction` (member `gamepad`), `InputState` (member `gamepad`). No persisted schema: the input map is a code file. The model of the fixture gets the field `pad`.
+New types: `GamepadButtonSources`, `GamepadAxisSources`, `GamepadDirectionSources`, `GamepadSnapshot`, `StickSteps`. Modified: `InputAction` (member `gamepad`), `InputState` (member `gamepad`). No persisted schema: the input map is a code file. The model of the fixture gets the field `pad`.
 
 ```mermaid
 classDiagram
@@ -257,7 +261,7 @@ sequenceDiagram
     K->>K: element holds the focus and the page is visible?
     K->>G: getGamepads()
     G-->>K: first connected gamepad with the standard mapping
-    K->>K: snapshot; actionValues(map, state, previous)
+    K->>K: snapshot<br/>sticks = stickSteps(map, snapshot, memory)<br/>memory = sticks<br/>actionValues(map, { keys, gamepad }, sticks)
     alt a value changed
       K->>I: submit update/send {values with gamepad true}
       I->>H: constructs/send or link input
@@ -268,6 +272,7 @@ sequenceDiagram
   Note over G,K: the gamepad goes away
   K->>G: getGamepads()
   G-->>K: no gamepad
+  K->>K: sticks = stickSteps(map, undefined, memory)<br/>memory = sticks<br/>actionValues(map, { keys }, sticks)
   K->>I: submit update/send {released gamepad values, gamepad false}
   I-->>K: refused (link down)
   K->>K: console.error one line (#1572 D7)
@@ -353,8 +358,8 @@ No new package, process, store, or dependency between packages. The C4 levels do
 
 The margin rule applies to each test with a browser or a real process: each wait has its own limit of at least 3 times the expected time, each limit is less than the test timeout, the `finally` block stops `play` (or the build process) and closes the links, and no process stays. The implementer runs each new or changed test of this kind 5 times (3 plain, 2 with `under-load.mjs`) and reports the 5 result lines. No fixed wait: a hold of 2 seconds waits for 40 applied `time/advance` inputs.
 
-- `renderer-react/src/input-map.test.ts`: each problem of D7 with its path; `valueNames` with and without a gamepad source; `axisValue` and `stickValue` (0.2, 0.6, 1, −1, a diagonal, the dead zone 0, the default 0.25); the hysteresis: a slow move from 0 to 1 in steps of 0.01 gives each step once, and a shake of ±0.01 around 0.5625 gives no change; the order of D4 for an axis and a direction; a button with two gamepad buttons; `releasedValues` with `gamepad` `false`.
-- `renderer-react/src/player-input.test.ts` (jsdom, a fake `navigator.getGamepads`, fake timers for `requestAnimationFrame`): a held stick for 120 frames sends one event; a connect sends `gamepad` `true`; a disconnect while the stick is at 1 sends one event with `moveX` `0` and `gamepad` `false`; no poll while the focus is outside, and the next frame after the focus comes back sends; the lowest index of the standard mapping; one warning for another mapping over 10 frames; a `getGamepads` that throws; no gamepad: the keys give the values of #1572; the stop cancels the frame loop. The restored-values rule: each release test pushes the stick and presses a button first, so each released value differs from the value before.
+- `renderer-react/src/input-map.test.ts`: each problem of D7 with its path; `valueNames` with and without a gamepad source; `axisValue` and `stickValue` (0.2, 0.6, 1, −1, a diagonal, the dead zone 0, the default 0.25); the hysteresis: a slow move from 0 to 1 in steps of 0.01 gives each step once, and a shake of ±0.01 around 0.5625 gives no change; keys on a diagonal, then a release with the stick at a scaled 0.72 gives 0.75; a key at 1, then a release with the stick at a scaled 0.93 (stick steps computed while the key is held, from 0) gives 0.875; `stickSteps` with no gamepad gives `{}`; the order of D4 for an axis and a direction; a button with two gamepad buttons; `releasedValues` with `gamepad` `false`.
+- `renderer-react/src/player-input.test.ts` (jsdom, a fake `navigator.getGamepads`, fake timers for `requestAnimationFrame`): a held stick for 120 frames sends one event; a connect sends `gamepad` `true`; a disconnect while the stick is at 1 sends one event with `moveX` `0` and `gamepad` `false`; no poll while the focus is outside, and the next frame after the focus comes back sends; the lowest index of the standard mapping; one warning for another mapping over 10 frames; a `getGamepads` that throws; no gamepad: the keys give the values of #1572; the stop cancels the frame loop; after the focus comes back, a key event before the first frame sends `gamepad` `false` and no stick value. The restored-values rule: each release test pushes the stick and presses a button first, so each released value differs from the value before.
 - `renderer-react/src/fake-gamepad.test.ts`: the names of the file equal `GAMEPAD_BUTTONS`; `connect`, `set`, `disconnect` change the result of `navigator.getGamepads()`.
 - `sample-product/src/input-map-fixture.test.ts`: the map passes the rules and gives four values; the scenario "A replay of gamepad values"; the existing scenarios still pass.
 - `agent/src/tools/input-map.test.ts`: each scenario of the gamepad requirement; `agent/src/guide-topics.test.ts`: the scenarios of the topic.
@@ -375,7 +380,7 @@ Each result is the result after the change. Port 4797 and 4798 are examples: use
 7. Run `wishemFakeGamepad.set({ pressed: ['FaceDown'] })`, then `set({ pressed: ['FaceDown', 'FaceLeft'] })`, then `set({ pressed: ['FaceLeft'] })`. Result: `sword true · swings 1` after each of the three. Run `set({ pressed: [] })`. Result: `sword false`.
 8. Run `wishemFakeGamepad.disconnect()` while the stick is at 1. Result: `move 0,0`, `Controller ready` goes, and `x` stops.
 9. Run `wishemFakeGamepad.connect()` and `set({ axes: [0.6, 0, 0, 0] })`. Click the wish box. Result: `move 0,0` and no `Controller ready`. Click the stage. Result: `move 0.5,0 · … · Controller ready`.
-10. In an editor, open `nodejs/wishem/workbench-app/.e2e-input-map-views-<id>/Runner.input.json` (one folder matches). Change `"deadZone": 0.25` to `0.7` and save. Result: `move 0,0`, with no reload. Change it to `2` and save. Result: the note `The input map Runner is not correct: The dead zone 2 is not from 0 to less than 1.` shows below the stage. Change it to `0.25` and save. Result: the note goes, and `move 0.5,0`.
+10. In an editor, open `nodejs/wishem/workbench-app/.e2e-input-map-views-<id>/Runner.input.json` (one folder matches). Change `"deadZone": 0.25` to `0.7` and save. Go back to the browser window and read the stage text. Result: `move 0,0`, with no reload. Change it to `2` and save. Go back to the browser window and read the stage text. Result: the note `The input map Runner is not correct: The dead zone 2 is not from 0 to less than 1.` shows below the stage. Change it to `0.25` and save. Go back to the browser window and read the stage text. Result: the note goes, and `move 0.5,0`.
 11. Press **Stop**, then **Run**, then **Resume**. Click the stage, and run `wishemFakeGamepad.set({ axes: [1, 0, 0, 0] })`. Result: `move 1,0 · … · Controller ready`.
 12. Stop terminal 1 with Ctrl+C. Result: the process ends and leaves no process.
 13. Build the fixture: `pnpm --filter @thrashplay/wishem-workbench exec wishem build --product "$F/model" --product-scripts "$F/scripts" --product-views "$F/views" --name runner --out "$WORK/out/runner"`. Result: exit code 0 and the line `wishem: build at /.../out/runner`.

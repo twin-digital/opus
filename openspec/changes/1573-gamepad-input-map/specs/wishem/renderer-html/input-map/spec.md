@@ -44,9 +44,14 @@ The member `gamepad` SHALL hold at least one source and no unknown member. A but
 - **WHEN** `FaceDown` is a gamepad button of the actions `jump` and `sword`
 - **THEN** the input map has the problem `The button "FaceDown" is in more than one place.`
 
+#### Scenario: An action with the name of the gamepad value
+
+- **WHEN** a map with a gamepad source has the button action `gamepad`
+- **THEN** the input map has one problem `The action name "gamepad" is the name of the gamepad value.` with the path `actions.gamepad`, and no other problem for that name
+
 ### Requirement: The value of a stick
 
-A stick value SHALL be 0 inside the dead zone (default 0.25). Outside it, the value SHALL be scaled from the edge of the dead zone to 1, and rounded to the nearest step of 1/8. A direction SHALL use the length of the stick vector for the dead zone and the scale. A step SHALL change only when the scaled value is more than 5/64 from the current step.
+A stick value SHALL be 0 inside the dead zone (default 0.25). Outside it, the value SHALL be scaled from the edge of the dead zone to 1, and rounded to the nearest step of 1/8. A direction SHALL use the length of the stick vector for the dead zone and the scale. A step SHALL change only when the scaled value is more than 5/64 from the last step of that stick. The last step of a stick SHALL be 0 when the stick is in the dead zone, at each release, and when the gamepad goes away. The keys and the gamepad buttons SHALL NOT change it.
 
 #### Scenario: The dead zone
 
@@ -63,9 +68,19 @@ A stick value SHALL be 0 inside the dead zone (default 0.25). Outside it, the va
 - **WHEN** the stick moves from 0 to 1 in small changes at each frame
 - **THEN** the subsystem sends at most one event for each step
 
+#### Scenario: A release of the keys with the stick pushed
+
+- **WHEN** the player holds `ArrowUp` and `ArrowRight`, the stick of `move` is at a scaled `(0.72, 0)` and its last step is `0.75`, and the player releases the keys
+- **THEN** `moveX` is `0.75`
+
 ### Requirement: The order of the sources of a value
 
-For an axis and a direction, the value SHALL come from the first source that gives a value that is not zero, in this order: the keys, the gamepad buttons, the stick. A button value SHALL be `true` when one of its keys or gamepad buttons is pressed.
+For an axis and a direction, the value SHALL come from the first source that gives a value that is not zero, in this order: the keys, the gamepad buttons, the stick. A button value SHALL be `true` when one of its keys or gamepad buttons is pressed. For a direction, both values SHALL come from the first source whose vector is not (0, 0).
+
+#### Scenario: A direction takes both values from one source
+
+- **WHEN** the player holds `ArrowUp` and the stick of `move` is at `(1, 0)`
+- **THEN** `moveX` is `0` and `moveY` is `-1`
 
 #### Scenario: The D-pad wins over the stick
 
