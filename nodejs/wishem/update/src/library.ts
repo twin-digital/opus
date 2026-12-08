@@ -70,7 +70,6 @@ export const createRestartLibrary = (earlier: ReadonlyMap<number, ScriptDigests>
   const same = [...kept].filter(([, digests]) => digests.digest === set.digest).map(([version]) => version)
   const version = same.length === 0 ? last + 1 : Math.max(...same)
   const library = libraryOf(new Map([[version, frozen(set)]]), Math.max(last, version))
-  // A spread copies the value of the getter `latest`.
   return Object.assign(library, { digestsOf: (wanted: number) => kept.get(wanted) })
 }
 
