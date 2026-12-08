@@ -59,6 +59,12 @@ describe('createFileReader', () => {
     expect(await reader().answer(['missing.ts'])).toEqual({ 'missing.ts': null })
   })
 
+  it('answers null for a folder and for a path below a file', async () => {
+    await mkdir(join(folder, 'd'))
+    await writeFile(join(folder, 'k'), 'disk')
+    expect(await reader().answer(['d', 'k/package.json'])).toEqual({ d: null, 'k/package.json': null })
+  })
+
   it('ignores a text for the generated file', async () => {
     await writeFile(join(folder, 'Color.script.gen.ts'), 'disk')
     expect(await reader({ texts: { 'Color.script.gen.ts': 'text' } }).answer(['Color.script.gen.ts'])).toEqual({
