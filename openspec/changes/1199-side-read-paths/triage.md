@@ -13,3 +13,6 @@ T4-M1 | M | restart compares with a stale version after a rewind | fixed | resta
 T4-M2 | M | README says the earlier process always continues | fixed | 7b497faa
 T4-M3 | M | no test of the start limit or an early end | fixed | 7b497faa
 T4-M4 | M | README gives restart with no parameter | fixed | text only, 202132b20
+T5-M1 | M | new architecture sentence splits the failure paragraph | fixed | text only, in Task 6
+T5-M2 | M | restart during a running install keeps the callout entry | deferred | follow-up #1694
+T5-M3 | M | restart with no switch keeps the closed version | deferred | follow-up #1694

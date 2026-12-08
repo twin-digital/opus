@@ -38,3 +38,5 @@
 - Ruling: R6 untested packages verified in 5.4
 - `origin/main` with #1645 is merged (`07a2092f2`).
 - CI of `3db3a09ee` failed in two jobs. Task 5 fixes both: `build-product.test.ts` (`run.mjs` holds the name `runTask` of `task-process.ts`), and step 4 of `package-inputs.guide.test.ts` (no reload of a script).
+- Task 5 done: `0424cf680`, `1dbc4dfcd`. Review approved. Both CI failures of `3db3a09ee` are fixed. T5-M2 and T5-M3 are in #1694. Task 6 fixes T5-M1.
+- Choices of Task 5: the port of `watchProductScripts` has the optional method `unchanged()`; `Construct.packageStorage` gives `loaded` to `start.ts`; `attachScriptHost` prints the line `the scripts are loaded again` after the restart line.
