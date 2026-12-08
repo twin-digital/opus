@@ -39,4 +39,4 @@ None.
 - `@thrashplay/wishem-host-nodejs`: the package storage removes the workbench entries of the install status after a restart.
 - `@thrashplay/wishem-workbench-app` and `@thrashplay/wishem` (`workbench-archive`): the callout `New versions`, the tests of the test guide, the READMEs.
 - Docs: `nodejs/wishem/docs/designer-guide.md`, `nodejs/wishem/docs/milestones/script-packages.md`.
-- Draft PR #1581 (#1567) changes some of the same files. It merges before the apply (see design "Changes of the same files").
+- PR #1581 (#1567) changed some of the same files. It is merged on `main`, and the branch of this change holds it (see design "Changes of the same files").

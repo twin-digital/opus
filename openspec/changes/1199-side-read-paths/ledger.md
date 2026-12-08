@@ -18,3 +18,4 @@
 - STOP, plan fault in D3: under the slot grants, `sidePackageFolders` in the script process never holds a package whose slot is not granted, because `isStorePackageFolder` reads that folder. So the text of the spec never applies.
 - Proposed correction (needs a ruling): follow the links of `<side>/node_modules` and of each readable slot, and do not read a target. The text of the spec applies when this walk reaches the package folder of the denied `resource`.
 - The only caller of `packageReadPaths` outside `scripts` is `script-process.ts`. It passes `{ all: true }` until Task 2.
+- Ruling (Task 1 escalation): R1, D3 uses a walk of the links that reads no target (`linkedPackageFolders`, `deniedFolder`). R2, accept the edits of `index.test.ts` and `script-process.ts`. R3, correct the plan text about #1581, and keep M1.
