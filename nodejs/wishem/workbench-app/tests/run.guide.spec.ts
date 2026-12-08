@@ -460,8 +460,11 @@ test('a view of the product that throws shows the error box until the file is re
     await expect(failure).toHaveCount(0)
     expect(await isMarked(page)).toBe(true)
 
-    await writeFile(countViewPath, broken)
-    await expect(failure).toBeVisible()
+    // The watcher drops a change that follows another change of the file within 50 ms.
+    await expect(async () => {
+      await writeFile(countViewPath, broken)
+      await expect(failure).toBeVisible({ timeout: 1000 })
+    }).toPass({ timeout: 10_000 })
     await control('Stop').click()
     await expect(status).toHaveText('Stopped')
   } finally {
