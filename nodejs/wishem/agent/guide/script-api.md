@@ -72,7 +72,7 @@ Correct each problem of a check, and call `checkScript` again. Tell the designer
 
 ## The events
 
-A script handles these events. A component gets at most one event for each input.
+A script handles these events. A component gets at most one event for each input. A component of a type whose script waits gets no event (see "A wait"). This exception applies to each statement in this topic that a component gets an event.
 
 | Event          | The handler runs when                                                                                                                                                 | `event`                                           |
 | -------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------- |
@@ -226,7 +226,7 @@ A write through a reference that is not valid is an error of the handler. A refe
 
 ## The events that a change tool causes
 
-A change of the target `product` goes to the running product construct. The construct gives these events:
+A change of the target `product` goes to the running product construct. A component of a type whose script waits gets no event, in each case of this section (see "A wait"). For each other component, the construct gives these events:
 
 - `addEntity` and `addComponent`: `start` for each new component that is live. A new component that is disabled gets `start` when it is live the first time. A component of a type whose script waits gets no `start` (see "A wait").
 - `addComponentType` and `addField`: no event for a component. The product construct gets the new definitions. A kept component gets `changed` only for a mapped prop whose value changed.
