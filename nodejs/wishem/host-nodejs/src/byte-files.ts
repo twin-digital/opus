@@ -18,11 +18,15 @@ export const byteFileHashes = (model: Model): ReadonlySet<string> =>
       .map((value) => value.hash),
   )
 
-/** For example `bytes/sha256-….png`. */
+/**
+ * For example `bytes/sha256-….png`.
+ */
 export const byteFileName = (hash: string, mediaType: string): string =>
   `${BYTE_FILES_FOLDER}/${hash}${extensionOf(mediaType)}`
 
-/** The hash of a file name of `bytes/`: the text before its first dot. `undefined` for any other name. */
+/**
+ * The hash of a file name of `bytes/`: the text before its first dot. `undefined` for any other name.
+ */
 export const byteFileHash = (name: string): string | undefined => {
   if (name.startsWith('.')) {
     return undefined
@@ -31,7 +35,9 @@ export const byteFileHash = (name: string): string | undefined => {
   return isBytesHash(hash) ? hash : undefined
 }
 
-/** The sorted names in `bytes/`, or `undefined` when the folder cannot be read. */
+/**
+ * The sorted names in `bytes/`, or `undefined` when the folder cannot be read.
+ */
 export const readByteFolder = async (folder: string): Promise<string[] | undefined> =>
   readdir(path.join(folder, BYTE_FILES_FOLDER)).then(
     (names) => names.sort(),
@@ -91,7 +97,9 @@ export const readFirstByteFile = async (
   return undefined
 }
 
-/** The bytes and the path of the first byte file of the hash whose bytes agree with it. */
+/**
+ * The bytes and the path of the first byte file of the hash whose bytes agree with it.
+ */
 export const readByteFile = async (
   folder: string,
   hash: string,
@@ -101,7 +109,9 @@ export const readByteFile = async (
   return readFirstByteFile(folder, files, hash, onWarning)
 }
 
-/** Writes the bytes in one step to `file` (relative to the folder). Makes `bytes/`. */
+/**
+ * Writes the bytes in one step to `file` (relative to the folder). Makes `bytes/`.
+ */
 export const writeByteFile = async (folder: string, file: string, data: Uint8Array): Promise<void> => {
   const target = path.join(folder, file)
   await mkdir(path.dirname(target), { recursive: true })

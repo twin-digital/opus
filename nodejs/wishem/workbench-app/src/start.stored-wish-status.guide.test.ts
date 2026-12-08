@@ -108,7 +108,9 @@ describe('the stored wish and the status of a script after a wish from the wish 
       fault: undefined,
     })
 
-  /** Sends a wish from the wish box and waits until it is done. */
+  /**
+   * Sends a wish from the wish box and waits until it is done.
+   */
   const wishBox = async (guide: Guide, driven: Driven, text: string) => {
     const wish = newWishId()
     const result = await driven.workbench.input.submit(agentInputs.wish({ wish, text, place: { kind: 'wish-box' } }))

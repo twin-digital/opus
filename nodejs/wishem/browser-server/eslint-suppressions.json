@@ -1,0 +1,7 @@
+{
+  "src/marked-processes.test.ts": {
+    "wishem/no-fixed-wait": {
+      "count": 1
+    }
+  }
+}

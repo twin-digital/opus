@@ -40,10 +40,14 @@ const until = async (check: () => boolean, describeState: () => string, ms = 150
   }
 }
 
-/** The pids that the text names. */
+/**
+ * The pids that the text names.
+ */
 const pidsIn = (text: string): number[] => [...text.matchAll(/: pid (\d+)/g)].map((match) => Number(match[1]))
 
-/** Waits for the end of the command; fails with the output after the limit. */
+/**
+ * Waits for the end of the command; fails with the output after the limit.
+ */
 const ended = async (run: Run, ms = 30000) => {
   let timer: NodeJS.Timeout | undefined
   const limit = new Promise<never>((_resolve, reject) => {
@@ -74,7 +78,9 @@ describe('the command loads the product scripts', () => {
   const runs: Run[] = []
   const clients: Client[] = []
 
-  /** Writes `Count.ts`. It writes its process ID when it loads. `handlers` is the body of the default export. */
+  /**
+   * Writes `Count.ts`. It writes its process ID when it loads. `handlers` is the body of the default export.
+   */
   const writeCount = (handlers: string) => {
     // One step: a temporary file outside the folder of the scripts, and a rename.
     writeFileSync(
@@ -86,7 +92,9 @@ describe('the command loads the product scripts', () => {
 
   const reloadsOf = (run: Run) => [...run.output().matchAll(/the scripts are loaded again/g)].length
 
-  /** Writes `Count.ts` while a construct runs, and waits for the reload of the construct. */
+  /**
+   * Writes `Count.ts` while a construct runs, and waits for the reload of the construct.
+   */
   const writeCountAndWait = async (run: Run, handlers: string) => {
     const before = reloadsOf(run)
     writeCount(handlers)
@@ -134,7 +142,9 @@ describe('the command loads the product scripts', () => {
     return { run, address }
   }
 
-  /** Runs the command with the arguments until it ends. */
+  /**
+   * Runs the command with the arguments until it ends.
+   */
   const failed = async (args: string[], ms?: number) => {
     const run = start(args)
     const exit = await ended(run, ms)

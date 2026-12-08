@@ -10,44 +10,70 @@ declare function clearTimeout(handle: unknown): void
 declare const crypto: { getRandomValues: (array: Uint8Array) => Uint8Array }
 
 export interface LinkClientSubsystem {
-  /** The ID of the subsystem is `<prefix>-<16 hex><suffix>`. The ID stays the same for each link until a refusal with `id-in-use`. */
+  /**
+   * The ID of the subsystem is `<prefix>-<16 hex><suffix>`. The ID stays the same for each link until a refusal with `id-in-use`.
+   */
   prefix: string
-  /** Default: empty. */
+  /**
+   * Default: empty.
+   */
   suffix?: string
   kind: 'input' | 'output'
 }
 
 export interface ConnectLinkOptions {
-  /** For example `ws://127.0.0.1:5174/link`. */
+  /**
+   * For example `ws://127.0.0.1:5174/link`.
+   */
   url: string
   createSocket: (url: string) => WebSocketLike
-  /** One or more. */
+  /**
+   * One or more.
+   */
   subsystems: readonly LinkClientSubsystem[]
-  /** Called after each `welcome`, with one remote port for each subsystem, in the order of `subsystems`. */
+  /**
+   * Called after each `welcome`, with one remote port for each subsystem, in the order of `subsystems`.
+   */
   onLink: (ports: readonly RemotePort[]) => void
-  /** Called one time when the client has no link: after the first attempt fails, or after a link ends. Not called after `close()`. */
+  /**
+   * Called one time when the client has no link: after the first attempt fails, or after a link ends. Not called after `close()`.
+   */
   onDown?: () => void
-  /** Called one time for each period with no link, for the first refusal. */
+  /**
+   * Called one time for each period with no link, for the first refusal.
+   */
   onRefused?: (error: LinkRefusedError) => void
-  /** Gets each error of a listener of the link, of `onLink`, and of `onDown`. */
+  /**
+   * Gets each error of a listener of the link, of `onLink`, and of `onDown`.
+   */
   onError?: (error: unknown) => void
-  /** Default 500. */
+  /**
+   * Default 500.
+   */
   firstDelayMs?: number
-  /** Default 5000. */
+  /**
+   * Default 5000.
+   */
   maxDelayMs?: number
-  /** The longest time for the open of the socket and the `welcome`. After it, the client closes the socket and tries again. Default 10000. */
+  /**
+   * The longest time for the open of the socket and the `welcome`. After it, the client closes the socket and tries again. Default 10000.
+   */
   handshakeMs?: number
 }
 
 export interface LinkClient {
-  /** Closes the link and opens no new one. A second call does nothing. */
+  /**
+   * Closes the link and opens no new one. A second call does nothing.
+   */
   close(): void
 }
 
 const makeHex = () =>
   Array.from(crypto.getRandomValues(new Uint8Array(8)), (byte) => byte.toString(16).padStart(2, '0')).join('')
 
-/** Opens a link at once, and opens a new link after each end, until `close()`. */
+/**
+ * Opens a link at once, and opens a new link after each end, until `close()`.
+ */
 export const connectLink = (options: ConnectLinkOptions): LinkClient => {
   const {
     url,

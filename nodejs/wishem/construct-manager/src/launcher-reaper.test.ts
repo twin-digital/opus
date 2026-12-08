@@ -20,7 +20,9 @@ const alive = (pid: number): boolean => {
   }
 }
 
-/** Resolves with the value after the line `prefix value`, rejects after `limitMs`. */
+/**
+ * Resolves with the value after the line `prefix value`, rejects after `limitMs`.
+ */
 const lineOf = (parent: ChildProcess, prefix: string, limitMs: number): Promise<string> =>
   new Promise((resolve, reject) => {
     let text = ''

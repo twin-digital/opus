@@ -22,7 +22,9 @@ const GREEN = '#15803d'
 
 const componentIds = new Map<string, string>()
 
-/** A stable component ID for one component type of one entity. */
+/**
+ * A stable component ID for one component type of one entity.
+ */
 const cid = (entity: string, type: string): string => {
   const key = `${entity}|${type}`
   const known = componentIds.get(key)
@@ -61,7 +63,9 @@ interface TestView extends PixiView<ViewProps, Sprite> {
   update: ReturnType<typeof vi.fn<(display: Sprite, props: ViewProps, viewport: Viewport) => void>>
 }
 
-/** The color of a test view as a string. Throws when the value is not a string. */
+/**
+ * The color of a test view as a string. Throws when the value is not a string.
+ */
 const colorOf = (value: ViewProps['color']): string => {
   if (typeof value !== 'string') {
     throw new Error(`Expected a string color, got ${JSON.stringify(value)}`)
@@ -69,7 +73,9 @@ const colorOf = (value: ViewProps['color']): string => {
   return value
 }
 
-/** A view that makes a sprite and sets its tint, width, and height. A component with no color is hidden. */
+/**
+ * A view that makes a sprite and sets its tint, width, and height. A component with no color is hidden.
+ */
 const makeView = (): TestView => ({
   create: vi.fn(() => new Sprite(Texture.WHITE)),
   update: vi.fn((display: Sprite, props: ViewProps, viewport: Viewport) => {
@@ -85,7 +91,9 @@ const makeView = (): TestView => ({
 const tableOf = (view: PixiView, props: Record<string, string> = { color: COLOR_FIELD }): ViewTable =>
   new Map([[CLEAR_COLOR, { sidecar: 'ClearColor.view.json', componentType: CLEAR_COLOR, props, view }]])
 
-/** The display objects of the one renderer on the stage. */
+/**
+ * The display objects of the one renderer on the stage.
+ */
 const objectsOf = (stage: Container, index = 0): Container[] => [...stage.children[index].children]
 
 const tintsOf = (stage: Container, index = 0): number[] =>
@@ -95,7 +103,9 @@ const hex = (color: string): number => Number.parseInt(color.slice(1), 16)
 
 const VIEWPORT: Viewport = { width: 100, height: 50 }
 
-/** A hub with the store, an input port, and an output port. */
+/**
+ * A hub with the store, an input port, and an output port.
+ */
 const makeHub = (model: Model, extra: ModelSubsystem[] = []) => {
   const hub = createHub({ subsystems: [createStore({ model }), ...extra] })
   const editor = hub.attach({ id: 'editor', kind: 'input' })
@@ -104,7 +114,9 @@ const makeHub = (model: Model, extra: ModelSubsystem[] = []) => {
   return { hub, editor, screen }
 }
 
-/** A port that the test controls. It calls a snapshot of the listeners, in order. */
+/**
+ * A port that the test controls. It calls a snapshot of the listeners, in order.
+ */
 const fakePort = (read: () => JoinedState) => {
   const listeners: ((event: HubEvent) => void)[] = []
   const port: PortReader = {

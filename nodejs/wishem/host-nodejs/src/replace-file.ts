@@ -329,7 +329,9 @@ export interface MoveToKeep {
   moved: string
   target: string
   folder: string
-  /** The name of the folder in the replaced folder: a code role, or `model` or `definitions`. */
+  /**
+   * The name of the folder in the replaced folder: a code role, or `model` or `definitions`.
+   */
   role: string
   modelFolder: string
 }

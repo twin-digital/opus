@@ -9,7 +9,9 @@ const freezeItem = (item: unknown) =>
     Object.freeze({ ...item, ...(isRecord(item.notes) ? { notes: Object.freeze({ ...item.notes }) } : {}) })
   : item
 
-/** A frozen copy of a list, with a frozen copy of each object item and of its `notes`. */
+/**
+ * A frozen copy of a list, with a frozen copy of each object item and of its `notes`.
+ */
 const freezeValue = (value: unknown): PropValue =>
   Array.isArray(value) ?
     (Object.freeze((value as readonly unknown[]).map(freezeItem)) as PropValue)

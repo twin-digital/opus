@@ -29,7 +29,9 @@ export interface PackagesToolProps {
 const NO_CODE: CodePart = {}
 const FIRST_FORM: AddPackageFormValues = { name: '', range: 'latest', side: 'product' }
 
-/** The paths `scripts/<file>` of the code whose text imports the package, in the order of the paths. */
+/**
+ * The paths `scripts/<file>` of the code whose text imports the package, in the order of the paths.
+ */
 const importingScripts = (code: CodePart, name: string): string[] =>
   Object.keys(code)
     .filter((path) => path.startsWith('scripts/') && packageImports(code[path] ?? '').includes(name))

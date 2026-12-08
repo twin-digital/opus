@@ -1,6 +1,8 @@
 import { secretNameProblem } from '@thrashplay/wishem-core'
 
-/** The most secrets that one script sidecar declares. */
+/**
+ * The most secrets that one script sidecar declares.
+ */
 export const MAX_SECRETS = 16
 
 const lowerFirst = (text: string): string => text.charAt(0).toLowerCase() + text.slice(1)

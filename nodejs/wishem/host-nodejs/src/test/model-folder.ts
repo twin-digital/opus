@@ -3,7 +3,9 @@ import path from 'node:path'
 
 import { validateModel } from '@thrashplay/wishem-core'
 
-/** Reads and validates a model folder in one synchronous step. */
+/**
+ * Reads and validates a model folder in one synchronous step.
+ */
 export const readFolderSync = (folder: string) => {
   const names = readdirSync(path.join(folder, 'definitions'))
     .filter((name) => name.endsWith('.json'))

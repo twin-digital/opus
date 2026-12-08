@@ -3,7 +3,9 @@ import { hubInputs, openLink, webSocketChannel, type Port } from '@thrashplay/wi
 
 const APP_BAR_COMPONENT = 'c_5d1f8a3e-2b7c-4d90-8e6a-9f4b3c2d1e05'
 const TITLE = 'fld_b81d04e7-2c6f-4a39-8d15-0e9a7f3c5b62'
-/** The limit of the connect and of each submit: at least 3 times the expected time of 1 second. */
+/**
+ * The limit of the connect and of each submit: at least 3 times the expected time of 1 second.
+ */
 const LIMIT_MS = 10_000
 
 const within = <T>(what: string, promise: Promise<T>) =>
@@ -30,7 +32,9 @@ export const openProjectViewsLink = async (url: string) => {
     close: () => {
       link.close()
     },
-    /** A `set-field` that writes the title `Wishem` again. It gives the `seq` of the position. */
+    /**
+     * A `set-field` that writes the title `Wishem` again. It gives the `seq` of the position.
+     */
     mark: async () => {
       const result = await within(
         'mark',
@@ -53,7 +57,9 @@ export const openProjectViewsLink = async (url: string) => {
   }
 }
 
-/** The command line: `<link> mark` prints the `seq`, and `<link> rewind <seq>` rewinds. */
+/**
+ * The command line: `<link> mark` prints the `seq`, and `<link> rewind <seq>` rewinds.
+ */
 const main = async (args: (string | undefined)[]) => {
   const [url, command, argument] = args
   const valid = command === 'mark' || (command === 'rewind' && /^[0-9]+$/.test(argument ?? ''))
