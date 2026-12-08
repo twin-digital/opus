@@ -141,6 +141,19 @@ The update subsystem refuses `update/reload` when the library has no set of the 
 
 Before each input, the update subsystem gets the set of `version` of the part from the library, and runs the handlers of that set. Thus a rewind and a replay in the same process run the code of each position. A replay in a process that has no such version, or has other code for it, fails with a `ReplayError` at the first input that applies with that version. A set with no digests has the digest `""`, so a replay cannot tell two such sets apart.
 
+### The library of a process that starts again
+
+`createRestartLibrary(earlier, set)` is the library of a process that starts again. `earlier` is a map from each version of the earlier process to its `ScriptDigests`: `digest` (the digest of the set) and `digests` (one digest for each name of a script). The library holds each of these versions only by its digests. `set` gets the earlier version with the same set digest (the highest one when more than one version has it), else the version after the last earlier version. `get(version)` gives a set only for the version of `set` and for each added version. `digestsOf(version)` gives the digests of an earlier version. `latest` is the highest version, and `add` gives the version after it. When `set` has a version below `latest`, `get(latest)` gives `undefined`.
+
+```ts
+const library = createRestartLibrary(new Map([[1, { digest: 'd1', digests: { Count: 'a' } }]]), setOf(2, 'd2'))
+library.latest // 2
+library.get(1) // undefined
+library.digestsOf?.(1) // { digest: 'd1', digests: { Count: 'a' } }
+```
+
+When the part `update` has a version that the library holds only by its digests, the update subsystem applies `update/reload` of a version that has a set. The changed scripts are the scripts whose digest differs between `digests` of the earlier version and the new set. A script that waits and does not change keeps its item in `waiting`. The subsystem refuses each other input, and a reload while the part holds a fault, with `The version <n> of the scripts is not loaded in this process.` It refuses the reload with `The version <n> of the scripts in this process is not the version of the record.` when the digest of the part differs from `digest` of the earlier version. A refused input does not change the part.
+
 ## update/start
 
 `attachScripts(hub)` attaches the input subsystem `scripts` to a running hub and sends `update/start`. The input is in the record, so a rewind and a replay run the `start` handlers again at the same position. `random()` in a handler gives the same values in a replay, because its seed is the sequence number of the input and the component ID.
