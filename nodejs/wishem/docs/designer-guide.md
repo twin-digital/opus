@@ -504,7 +504,17 @@ To remove a package, press `Remove` on its row. The row shows a check with the s
 
 You can also change `workbench/package.json` or `product/package.json` with a text editor. The badge then shows `Needs install` and the panel shows `A package file changed on the disk.` Press `Install` to install the packages.
 
-When an install fails, the badge shows `Install failed`, and the callout `The install failed` shows the message and the lines of pnpm. When the install changes the version of a package, the callout `New versions` names it. Press `Stop` and `Run` to load a new version in the product. Restart the workbench to load a new version in the workbench scripts.
+When an install fails, the badge shows `Install failed`, and the callout `The install failed` shows the message and the lines of pnpm. When the install changes the version of a package, the callout `New versions` names it. Press `Stop` and `Run` to load a new version in the product. Save a workbench script to load a new version in the workbench scripts.
+
+After an install that adds a package to the workbench or changes a version, the next load of the workbench scripts starts them again in a new process. You do not restart the workbench, and the values stay. The terminal shows this line:
+
+```
+wishem: the workbench scripts started again in the process 4377 to load png.
+```
+
+Before this line, the terminal can show `wishem: the scripts cannot be loaded again: <file>: ... Restart the workbench to load <name>.` for the same save. When the line of the new process follows, you do nothing.
+
+The workbench does not start the scripts again while a task runs or while a workbench script has a fault. When a task ran at the install, save a workbench script after the task ends. When the new process cannot load the scripts, the terminal shows `wishem: the workbench scripts did not start again: <message>. The earlier process runs.` Correct the script and save it.
 
 `Reinstall all` in the header installs each package again. It is disabled while an install runs.
 
