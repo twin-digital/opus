@@ -1,11 +1,11 @@
-import { readdir, stat } from 'node:fs/promises'
+import { lstat, readdir, stat } from 'node:fs/promises'
 import { isAbsolute, join, posix, relative, sep } from 'node:path'
-import type { Id } from '@thrashplay/wishem-core'
+import { isCodeFileName, type Id } from '@thrashplay/wishem-core'
 import { parseScriptSidecar } from '@thrashplay/wishem-scripts'
 import { FolderError, codeFileExists, isCodeName, parseViewSidecar, readCodeFile } from '../tools/folders.js'
 import { isAssetPath } from './assets.js'
 import type { CodeFiles } from './checker.js'
-import type { CodeKind } from './problems.js'
+import { isInModules, type CodeKind, type FileAnswer } from './problems.js'
 
 /**
  * The limits of the files that a check reads, in files and bytes.
@@ -17,10 +17,7 @@ export const FILE_LIMITS = {
   sidecarBytes: 65536,
 } as const
 
-/**
- * The answer for a path: a text, `true` (an asset that exists), or `null` (no file).
- */
-export type FileAnswer = string | true | null
+export type { FileAnswer }
 
 export interface FileReaderInput {
   readonly kind: CodeKind
@@ -74,6 +71,36 @@ const isFolderPath = async (path: string): Promise<boolean> => {
   } catch (error) {
     return (error as NodeJS.ErrnoException).code === 'ENOTDIR'
   }
+}
+
+const isLink = async (path: string): Promise<boolean> => {
+  try {
+    return (await lstat(path)).isSymbolicLink()
+  } catch {
+    return false
+  }
+}
+
+const isFile = async (path: string): Promise<boolean> => {
+  try {
+    return (await stat(path)).isFile()
+  } catch {
+    return false
+  }
+}
+
+/**
+ * The first part of `path`, from `root` down, that is a link.
+ */
+const linkOn = async (root: string, path: string): Promise<string | undefined> => {
+  const segments = path.split('/')
+  for (let length = 1; length <= segments.length; length += 1) {
+    const part = segments.slice(0, length).join('/')
+    if (await isLink(join(root, part))) {
+      return part
+    }
+  }
+  return undefined
 }
 
 /**
@@ -142,6 +169,16 @@ export const createFileReader = (input: FileReaderInput): FileReader => {
     if (await isFolderPath(join(root, path))) {
       return null
     }
+    if (kind === 'script') {
+      if (isInModules(path)) {
+        return (await isFile(join(root, path))) ? true : null
+      }
+      const link = await linkOn(root, path)
+      if (link !== undefined) {
+        // `codeFileExists` throws for a link out of the folder.
+        return (await codeFileExists(root, path)) || link === path ? { link } : null
+      }
+    }
     const text = await readCodeFile(root, path, FILE_LIMITS.fileBytes)
     if (text === undefined) {
       return null
@@ -173,6 +210,23 @@ const listNames = async (folder: string): Promise<string[]> => {
 }
 
 /**
+ * The code files of a scripts folder that are links, except the files that the arguments and the texts replace.
+ */
+export const listLinks = async (kind: CodeKind, name: string, files: CodeFiles): Promise<string[]> => {
+  if (kind !== 'script') {
+    return []
+  }
+  const replaced = new Set([`${name}.ts`, `${name}.script.json`, ...Object.keys(files.texts ?? {})])
+  const links: string[] = []
+  for (const file of (await listNames(files.folder)).sort()) {
+    if (isCodeFileName('scripts', file) && !replaced.has(file) && (await isLink(join(files.folder, file)))) {
+      links.push(file)
+    }
+  }
+  return links
+}
+
+/**
  * The sidecars of the folder, with the texts over them, except the sidecar of `name`. A sidecar that does not parse,
  * a script sidecar with no `props`, and a view sidecar of another kind than `react` are left out.
  */
@@ -197,7 +251,7 @@ export const listOthers = async (
       if (text !== null && Buffer.byteLength(text) > FILE_LIMITS.sidecarBytes) {
         throw new FolderError(`The file ${file} has more than ${String(FILE_LIMITS.sidecarBytes)} bytes.`)
       }
-    } else {
+    } else if (kind !== 'script' || !(await isLink(join(files.folder, file)))) {
       text = await readCodeFile(files.folder, file, FILE_LIMITS.sidecarBytes)
     }
     if (text === null || text === undefined) {

@@ -1,5 +1,43 @@
 # @thrashplay/wishem-workbench-app
 
+## 0.3.1
+
+### Patch Changes
+
+- dd3084c: Tests run the task example of the agent guide in a workbench with the fake image service, through the calls of the wish `make a picture maker`.
+- dd3084c: The browser test server has the mode `--task-wish`, which runs the wish `make a picture maker` with the image service of the option `--service`.
+- 7493d98: The packages take the new versions of the Wishem packages that they depend on.
+- 31359a1: The code check reports a use of the global `fetch` or `process` in a JavaScript helper file of a script.
+- 527a524: Use the code check of `@thrashplay/wishem-agent` that applies the import rules to JavaScript files.
+- 1e88702: Update the dependents of the agent package for the `assets` topic of the agent guide.
+- 5fb522f: Use the code check of `@thrashplay/wishem-agent` that refuses code that can hide missing types.
+- Updated dependencies [dd3084c]
+- Updated dependencies [dd3084c]
+- Updated dependencies [dd3084c]
+- Updated dependencies [7493d98]
+- Updated dependencies [7493d98]
+- Updated dependencies [7493d98]
+- Updated dependencies [7493d98]
+- Updated dependencies [7493d98]
+- Updated dependencies [7493d98]
+- Updated dependencies [7493d98]
+- Updated dependencies [7493d98]
+- Updated dependencies [7493d98]
+- Updated dependencies [7493d98]
+- Updated dependencies [7493d98]
+- Updated dependencies [31359a1]
+- Updated dependencies [527a524]
+- Updated dependencies [0b92169]
+- Updated dependencies [1e88702]
+- Updated dependencies [5fb522f]
+- Updated dependencies [5fb522f]
+  - @thrashplay/wishem-agent@0.4.0
+  - @thrashplay/wishem-scripts@0.4.0
+  - @thrashplay/wishem-update@0.4.0
+  - @thrashplay/wishem-construct-manager@0.4.0
+  - @thrashplay/wishem-renderer-react@0.3.1
+  - @thrashplay/wishem-workbench@0.2.2
+
 ## 0.3.0
 
 ### Minor Changes

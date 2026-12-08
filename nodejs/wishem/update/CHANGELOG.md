@@ -1,5 +1,21 @@
 # @thrashplay/wishem-update
 
+## 0.4.0
+
+### Minor Changes
+
+- 7493d98: A task result adds the new assets of `newAssets` to the model, or to the product with `product: true`, before its other writes.
+- 7493d98: `runTask` gives `newId` in the context of a task.
+- 7493d98: `StoreWrite` has the variant `add-asset`.
+- 7493d98: `scriptWrites` gives the writes of fields only.
+
+### Patch Changes
+
+- Updated dependencies [7493d98]
+- Updated dependencies [7493d98]
+- Updated dependencies [7493d98]
+  - @thrashplay/wishem-scripts@0.4.0
+
 ## 0.3.0
 
 ### Minor Changes

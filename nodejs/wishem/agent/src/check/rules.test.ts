@@ -167,8 +167,10 @@ describe('the load of a file of the folder', () => {
     expect(messagesOf("import x from './table.json' with { type: 'json' }", { 'table.json': '{}' })).toEqual([])
   })
 
-  it('accepts a js file that exists beside a ts file of the same name', () => {
-    expect(messagesOf("import './h.js'", { 'h.js': '', 'h.ts': '' })).toEqual([])
+  it('refuses a js file that exists beside a ts file of the same name', () => {
+    expect(messagesOf("import './h.js'", { 'h.js': '', 'h.ts': '' })).toEqual([
+      '"./h.js" has the file "./h.ts" beside it: Node.js loads "./h.js", and the check reads the types of "./h.ts". Import "./h.ts", or remove one of the two files.',
+    ])
   })
 
   it('applies to export from and a dynamic import, and not to a type import', () => {
