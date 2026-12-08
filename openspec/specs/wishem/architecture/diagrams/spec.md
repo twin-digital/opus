@@ -675,7 +675,7 @@ The container diagram SHALL show that the workbench process starts the pnpm proc
 
 ### Requirement: The diagrams show the secret store
 
-The container diagram SHALL show the container "Secret store [file]" outside each project, with a relationship from the workbench process "Reads and writes the secrets [file system]" and a relationship from the designer "Edits [text editor]". The component diagram of the workbench process SHALL show the secret store outside the boundary and a relationship from the Vite development server to it with the same label.
+The container diagram SHALL show the container "Secret store [file]" outside each project, with relationships from the workbench process "Reads and writes the secrets [file system]", from the designer "Edits [text editor]", and from the product process and the Wishem command process "Reads the secrets of a task [file system]". The component diagram of the workbench process SHALL show the store, with relationships from the Vite development server, the script host, and the launcher.
 
 #### Scenario: The container diagram
 
@@ -686,6 +686,16 @@ The container diagram SHALL show the container "Secret store [file]" outside eac
 
 - **WHEN** a person reads the component diagram of the workbench process
 - **THEN** the row of the Vite development server names the routes `/@wishem/secrets`, and the diagram shows the relationship to the secret store
+
+#### Scenario: The secrets of a task in the container diagram
+
+- **WHEN** a person reads the container diagram and its table after the product process and the Wishem command process read the secrets of their tasks
+- **THEN** it shows a relationship from the product process to the secret store and a relationship from the Wishem command process to the secret store, each with the label "Reads the secrets of a task [file system]", the rows of the product process, the Wishem command process, and the two task processes say that only the parent reads the store and that a task process gets only the declared values over IPC, and `node nodejs/wishem/docs/architecture/render.mjs --check` passes
+
+#### Scenario: The secrets of a task in the component diagram of the workbench process
+
+- **WHEN** a person reads the component diagram of the workbench process after the script host and the launcher read the secrets of their tasks
+- **THEN** it shows a relationship from the script host and a relationship from the launcher to the secret store, each with the label "Reads the secrets of a task [file system]", and the rows of the script host and the launcher name the secret guard
 
 ### Requirement: The entity diagram of the secret store
 
