@@ -17,3 +17,9 @@ Review of Task 1 (2026-12-08).
 - Task 1: closed. Implemented in `5118679f2`, corrected in `76b2b9b7e`, and the re-review approved the corrections.
 - Stop: plan fault T1-I2. D10 and Task 4 give no rule for the name of an input map in `checkInputMap` and `writeInputMap`. The lead decides it, and T1-M4 (D9 and Task 7) with it.
 - Next after the ruling: Task 2. Tasks 2 to 7 are not started. Tasks 2 and 3 do not depend on the ruling.
+
+Rulings on the stop (2026-12-08). The design, the specs, and the tasks hold them.
+
+- Ruling: R1 of the re-review of Task 1 (T1-I2). `readInputMap`, `checkInputMap`, and `writeInputMap` refuse a name that does not match `^[A-Za-z][A-Za-z0-9]*$`, before each check group. The second map check counts only maps whose name matches that rule.
+- Ruling: R2 of the re-review of Task 1 (T1-M4). `buildProduct` takes the problems of `collectInputMaps`, then checks the component type of each map against the model.
+- Ruling: R3 of the re-review of Task 1 is one line of the design of #1573, on its branch. It is not work of this change.

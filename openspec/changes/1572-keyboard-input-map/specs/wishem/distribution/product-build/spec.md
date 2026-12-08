@@ -22,3 +22,8 @@ The builder SHALL check each input map of the views folder with the rules of an 
 
 - **WHEN** `Runner.input.json` has the key `Tab`
 - **THEN** the command prints `wishem: the input map Runner is not correct: The key "Tab" is not a valid key name.`, writes no file, and ends with exit code 1
+
+#### Scenario: A wrong file name
+
+- **WHEN** the views folder holds only `player-input.input.json` with the content of the fixture map
+- **THEN** the command prints `wishem: the input map player-input is not correct: The name "player-input" is not a valid name.`, writes no file, and ends with exit code 1

@@ -22,12 +22,17 @@ The tool `readInputMap` SHALL take `target` and `name`, and give the text of `vi
 
 ### Requirement: checkInputMap checks an input map and writes nothing
 
-The tool `checkInputMap` SHALL take `target`, `name`, and `inputMap` (an object), check the map with the rules of an input map and with the state of the target, and give `passes` and the list of the problems, each with a message and a path. It SHALL write nothing.
+The tool `checkInputMap` SHALL take `target`, `name`, and `inputMap` (an object), check the map with the rules of an input map and with the state of the target, and give `passes` and the list of the problems, each with a message and a path. It SHALL write nothing. A `name` that does not match `^[A-Za-z][A-Za-z0-9]*$` SHALL give the error result `The name "<name>" is not correct. A name matches ^[A-Za-z][A-Za-z0-9]*$.` from each of the three tools.
 
 #### Scenario: A correct map
 
 - **WHEN** a client checks the input map of the fixture `input-map` for the product
 - **THEN** `passes` is `true`, the problem list is empty, and the record of the hub has no new input
+
+#### Scenario: A wrong name
+
+- **WHEN** a client writes the input map of the fixture with the name `player-input`
+- **THEN** the result is the error result `The name "player-input" is not correct. A name matches ^[A-Za-z][A-Za-z0-9]*$.`, and the record has no new input
 
 ### Requirement: The check names each problem of an input map
 
