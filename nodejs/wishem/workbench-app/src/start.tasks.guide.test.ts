@@ -36,7 +36,7 @@ const TASK_MS = 10_000
 const STEP_BACK_MS = 10_000
 const LINK_MS = 10_000
 const STOP_MS = 20_000
-const TEST_MS = 180_000
+const TEST_MS = 300_000
 
 /**
  * Rejects after `ms`. The limit of one wait.

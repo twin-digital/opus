@@ -15,10 +15,10 @@
     }
   },
   "src/build/build-product.test.ts": {
-    "wishem/one-line-comment": {
+    "wishem/no-fixed-wait": {
       "count": 1
     },
-    "wishem/no-fixed-wait": {
+    "wishem/one-line-comment": {
       "count": 1
     }
   },
@@ -68,19 +68,19 @@
     }
   },
   "src/run/main.godot.test.ts": {
-    "wishem/one-line-comment": {
+    "wishem/no-fixed-wait": {
       "count": 1
     },
-    "wishem/no-fixed-wait": {
+    "wishem/one-line-comment": {
       "count": 1
     }
   },
   "src/run/main.player.test.ts": {
-    "wishem/one-line-comment": {
-      "count": 1
-    },
     "wishem/no-fixed-wait": {
       "count": 2
+    },
+    "wishem/one-line-comment": {
+      "count": 1
     }
   },
   "src/run/main.script-errors.test.ts": {
@@ -94,10 +94,10 @@
     }
   },
   "src/run/main.stop.test.ts": {
-    "wishem/one-line-comment": {
+    "wishem/no-fixed-wait": {
       "count": 1
     },
-    "wishem/no-fixed-wait": {
+    "wishem/one-line-comment": {
       "count": 1
     }
   },
@@ -117,10 +117,10 @@
     }
   },
   "src/run/main.usage.test.ts": {
-    "wishem/one-line-comment": {
+    "wishem/no-fixed-wait": {
       "count": 1
     },
-    "wishem/no-fixed-wait": {
+    "wishem/one-line-comment": {
       "count": 1
     }
   },
@@ -134,32 +134,14 @@
       "count": 2
     }
   },
-  "tests/build.guide.test.ts": {
-    "wishem/limits-fit-timeout": {
-      "count": 1
-    }
-  },
-  "tests/godot.ui.test.ts": {
-    "wishem/limits-fit-timeout": {
-      "count": 1
-    }
-  },
   "tests/images.page.ui.test.ts": {
     "wishem/one-line-comment": {
-      "count": 1
-    }
-  },
-  "tests/page.ui.test.ts": {
-    "wishem/limits-fit-timeout": {
       "count": 1
     }
   },
   "tests/start.page.ui.test.ts": {
     "wishem/one-line-comment": {
       "count": 1
-    },
-    "wishem/limits-fit-timeout": {
-      "count": 2
     }
   },
   "tests/support.ts": {
