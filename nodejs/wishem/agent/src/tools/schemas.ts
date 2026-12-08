@@ -320,7 +320,7 @@ const stepOptions = [
   z.strictObject({
     send: z
       .object({ component: idSchema('the component'), name: z.string().describe('The name of a custom event.') })
-      .describe('Sends a custom event to the script of a component.'),
+      .describe('Sends a custom event with no values to the script of a component.'),
   }),
   z.strictObject({
     advance: z

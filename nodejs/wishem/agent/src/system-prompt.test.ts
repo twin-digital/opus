@@ -38,6 +38,12 @@ describe('readSystemPrompt', () => {
 })
 
 describe('the system prompt', () => {
+  it('says that the step send of playTest sends no values', async () => {
+    expect(await readSystemPrompt()).toContain(
+      'The step `send` of `playTest` sends no values: for a handler that reads them, `event.values` is empty',
+    )
+  })
+
   it('names each tool of the tool server in backticks', async () => {
     const prompt = await readSystemPrompt()
     for (const name of TOOL_NAMES) {

@@ -87,7 +87,7 @@ A component is live when the component and its entity are enabled. A handler run
 
 The handlers run after the change, for each entity in the order of the entities, and for one entity for each component in its order. A handler gets the props after the writes of the handlers before it.
 
-A key of the default export that is not the name of an event or a custom name is kept, and the product never calls it.
+A key of the default export must be the name of an event or a custom name. The check refuses each other key.
 
 ## The values of a custom event
 

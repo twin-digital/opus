@@ -253,8 +253,11 @@ interface Props {
 }
 
 const Pad = ({ wishem }: Props) => {
+  const held = useRef<string[]>([])
   const sent = useRef({ x: 0, y: 0 })
-  const move = (x: number, y: number) => {
+  // The last key that is still held gives the direction.
+  const move = () => {
+    const [x, y] = DIRECTIONS[held.current.at(-1) ?? ''] ?? [0, 0]
     if (x !== sent.current.x || y !== sent.current.y) {
       sent.current = { x, y }
       void wishem.send('move', { x, y })
@@ -265,20 +268,21 @@ const Pad = ({ wishem }: Props) => {
     <button
       type='button'
       onKeyDown={(event) => {
-        const direction = DIRECTIONS[event.key]
-        if (direction) {
+        if (DIRECTIONS[event.key]) {
           event.preventDefault()
-          move(...direction)
+          if (!held.current.includes(event.key)) {
+            held.current.push(event.key)
+          }
+          move()
         }
       }}
       onKeyUp={(event) => {
-        const direction = DIRECTIONS[event.key]
-        if (direction?.[0] === sent.current.x && direction[1] === sent.current.y) {
-          move(0, 0)
-        }
+        held.current = held.current.filter((key) => key !== event.key)
+        move()
       }}
       onBlur={() => {
-        move(0, 0)
+        held.current = []
+        move()
       }}
     >
       Move
