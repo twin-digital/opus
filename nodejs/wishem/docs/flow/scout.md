@@ -2,7 +2,7 @@
 
 No scout runs before a planner. No other step of the flow starts a scout. A planner finds the places in the code itself.
 
-The scripts stay:
+These scripts are in the repository. No step of the flow runs them:
 
 - [`flow-scripts/scout/`](../flow-scripts/scout/) holds the scout. It finds the places in the repository that answer "where" questions about a piece of work.
 - [`scout-ab.mjs`](../flow-scripts/scout-ab.mjs) holds the state of a paired trial of the scout.
