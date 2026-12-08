@@ -72,7 +72,7 @@ Interfaces: consumes Task 1 (`collectInputMaps`), Task 2 (`usePlayerInput`), Tas
 - [x] 6.2 Write the code of D8 and the UI. Verify: the tests of 6.1 and each existing test of `RunTool` and `StageFrame` pass.
 - [x] 6.3 Add the two specimens "Stage, taking keys" and "Stage, an input map that is not correct" in light and dark, update the baselines with the command of the style guide, and run the screenshot and axe tests of the style guide. Verify: they pass.
 - [x] 6.4 Write the e2e mode with the scripted adapter and `tests/input-map.guide.spec.ts` (AC 1–6, 8, 12, 13; the wish that writes the map, the hand edit of that file, **Stop** then **Run**; the overflow case with ArrowDown and PageDown; see "Tests and fixtures"). Show a failing run with the call of `usePlayerInput` removed, and restore it. Run the project 5 times and report the 5 result lines.
-- [ ] 6.5 Do steps 1–12 of "The test guide" and report each result. Write the README text, the row "Stage" of the architecture document, and the changeset (minor of `@thrashplay/wishem-workbench-app`, patch of `@thrashplay/wishem`). Verify: build, typecheck, lint, test, and `test:ui` of `@thrashplay/wishem-workbench-app` pass, and `node nodejs/wishem/docs/architecture/render.mjs --check` passes.
+- [x] 6.5 Do steps 1–12 of "The test guide" and report each result. Write the README text, the row "Stage" of the architecture document, and the changeset (minor of `@thrashplay/wishem-workbench-app`, patch of `@thrashplay/wishem`). Verify: build, typecheck, lint, test, and `test:ui` of `@thrashplay/wishem-workbench-app` pass, and `node nodejs/wishem/docs/architecture/render.mjs --check` passes.
 
 ## Task 7: The page of a build takes the keys
 
