@@ -2,9 +2,10 @@ import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { expect, test, type BrowserContext, type Page } from '@playwright/test'
 import { constructInputs, type ConstructEntry, type ConstructList } from '@thrashplay/wishem-construct-manager'
-import { hubInputs, openLink, webSocketChannel, type Port } from '@thrashplay/wishem-hub'
+import { hubInputs, webSocketChannel, type Port } from '@thrashplay/wishem-hub'
 import { surviveReload } from './survive-reload.js'
 import { ASSETS, H1, H2, LINK, RING, RING2, assetHash, putRing, until as untilIn } from './bytes-support.js'
+import { openTestLink } from './test-link.js'
 
 // Steps 2 to 6 and 8 of "The test guide": the stage draws the image of an asset.
 // The requests and the routes use the path of the stage, `/constructs/play/bytes/<hash>`, because the thumbnails of the assets section request `/bytes/<hash>`.
@@ -66,7 +67,7 @@ const openBounded = async () => {
   try {
     const link = await bounded(
       'open of the workbench',
-      webSocketChannel(socket).then((channel) => openLink(channel, [{ id: 'guide', kind: 'input' }])),
+      webSocketChannel(socket).then((channel) => openTestLink(channel, [{ id: 'guide', kind: 'input' }])),
       (late) => {
         late.close()
       },

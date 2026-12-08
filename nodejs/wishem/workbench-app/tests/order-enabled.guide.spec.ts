@@ -4,16 +4,10 @@ import { readLive } from './read-live.js'
 import { join } from 'node:path'
 import { isEqual } from '@thrashplay/wishem-core'
 import { constructInputs, type ConstructEntry, type ConstructList } from '@thrashplay/wishem-construct-manager'
-import {
-  hubInputs,
-  openLink,
-  webSocketChannel,
-  type Input,
-  type Port,
-  type RecordedInput,
-} from '@thrashplay/wishem-hub'
+import { hubInputs, webSocketChannel, type Input, type Port, type RecordedInput } from '@thrashplay/wishem-hub'
 import { COLOR_COMPONENT, COLOR_FIELD, COLOR_TYPE, COUNTER_COMPONENT } from '@thrashplay/wishem-sample-product'
 import { e2eLink } from './e2e-urls.js'
+import { openTestLink } from './test-link.js'
 
 const statePath = join(import.meta.dirname, '..', '.e2e-run-product', 'state.json')
 const originalPath = join(import.meta.dirname, '..', '..', 'sample-product', 'model', 'state.json')
@@ -56,20 +50,15 @@ const within = async <T>(name: string, promise: Promise<T>, ms = 15_000) => {
   }
 }
 
-let links = 0
-
 /**
  * A link client of the workbench, with an input port.
  */
 const workbenchLink = async () => {
-  // Each link has its own ID: the hub frees the ID of a closed link after it sees the close.
-  links += 1
-  const id = `order-guide-${String(process.pid)}-${String(links)}`
   const link = await within(
     'the link to the workbench',
-    openLink(await webSocketChannel(new WebSocket(LINK)), [{ id, kind: 'input' }]),
+    openTestLink(await webSocketChannel(new WebSocket(LINK)), [{ id: 'order-guide', kind: 'input' }]),
   )
-  const port: Port = link.ports[id]
+  const port: Port = link.ports['order-guide']
   const submit = (input: Input) => within(`the result of the input ${input.type}`, port.submit(input))
   const entry = () => (port.read().constructs as ConstructList).constructs.play as ConstructEntry | undefined
   return { link, port, entry, submit }

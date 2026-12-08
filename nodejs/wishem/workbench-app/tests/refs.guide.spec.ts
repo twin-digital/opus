@@ -5,8 +5,9 @@ import { mkdir, readFile, rename, writeFile } from 'node:fs/promises'
 import { readLive } from './read-live.js'
 import { join } from 'node:path'
 import { isEqual, type Model } from '@thrashplay/wishem-core'
-import { hubInputs, openLink, webSocketChannel, type Port, type RecordedInput } from '@thrashplay/wishem-hub'
+import { hubInputs, webSocketChannel, type Port, type RecordedInput } from '@thrashplay/wishem-hub'
 import { e2eLink } from './e2e-urls.js'
+import { openTestLink } from './test-link.js'
 
 const root = join(import.meta.dirname, '..')
 const fixture = join(import.meta.dirname, 'fixtures', 'refs')
@@ -76,7 +77,7 @@ const reasonLines = (page: Page) => page.locator('p[id$="-problem"]').allTextCon
 let linkClient: { close: () => void; port: Port; applied: RecordedInput[] } | undefined
 
 const connect = async () => {
-  const link = await openLink(await webSocketChannel(new WebSocket(LINK)), [{ id: 'e2e-refs', kind: 'input' }])
+  const link = await openTestLink(await webSocketChannel(new WebSocket(LINK)), [{ id: 'e2e-refs', kind: 'input' }])
   const port = link.ports['e2e-refs']
   const applied: RecordedInput[] = []
   port.subscribe((event) => {
@@ -115,7 +116,9 @@ const within = async <T>(name: string, promise: Promise<T>, ms = WAIT) => {
  * Writes the fixture files again and waits until the hub holds them.
  */
 const restore = async () => {
-  const link = await openLink(await webSocketChannel(new WebSocket(LINK)), [{ id: 'e2e-refs-reset', kind: 'input' }])
+  const link = await openTestLink(await webSocketChannel(new WebSocket(LINK)), [
+    { id: 'e2e-refs-reset', kind: 'input' },
+  ])
   const port = link.ports['e2e-refs-reset']
   try {
     const modelState = await fixtureFile('model', 'state.json')
