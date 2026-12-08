@@ -1,3 +1,4 @@
+import { describeComponentCycle } from '@thrashplay/wishem-core'
 import { IDLE_TASK, stubViewTools, type TaskView, type ViewTools } from '@thrashplay/wishem-renderer-react'
 import { Button, TaskStatus, type TaskStatusProps } from '@thrashplay/wishem-ui'
 import { useEffect, useRef } from 'react'
@@ -15,6 +16,17 @@ const stopped: TaskView = { ...idle, status: 'failed', error: 'The task was stop
 const interrupted: TaskView = { ...idle, status: 'interrupted', error: 'The task was interrupted.' }
 const outOfDate: TaskView = { ...idle, outOfDate: true }
 const failedOutOfDate: TaskView = { ...failed, error: 'The service answered 404.', outOfDate: true }
+
+const FIRST = 'c_1a6e3f90-5b2d-4c81-9e47-0d8a2f6b1c35'
+const CYCLE = [FIRST, 'c_7f20b4d8-91ac-4e36-8b05-c2e9a1f47d68', 'c_b3d95c12-4f8e-4a07-a6d1-58c0e7b29f4a', FIRST]
+
+const cycled: TaskView = { ...idle, cycle: CYCLE }
+const failedCycle: TaskView = {
+  ...failed,
+  event: 'changed',
+  error: `The write through the reference "next" enters a cycle: ${describeComponentCycle(CYCLE)}.`,
+  cycle: CYCLE,
+}
 
 const stop: NonNullable<TaskStatusProps['onStop']> = () => Promise.resolve({ ok: true })
 const noAnswer: NonNullable<TaskStatusProps['onStop']> = () => new Promise(() => undefined)
@@ -113,6 +125,17 @@ export const TaskSpecimens = () => (
     </Specimen>
     <Specimen label='Task status, no stop'>
       <Status task={withProgress} />
+    </Specimen>
+    <Specimen label='Task status, cycle'>
+      <Status task={cycled} onStop={stop} />
+    </Specimen>
+    <Specimen label='Task status, cycle and failed'>
+      <Status task={failedCycle} onStop={stop} />
+    </Specimen>
+    <Specimen label='Task status, cycle, narrow'>
+      <div className='w-80 max-w-full' data-testid='task-cycle-narrow'>
+        <Status task={cycled} onStop={stop} />
+      </div>
     </Specimen>
     <Specimen label='Task view, working'>{generator(withProgress)}</Specimen>
     <Specimen label='Task view, failed'>{generator(failed)}</Specimen>

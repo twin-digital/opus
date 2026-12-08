@@ -1,7 +1,8 @@
-import { spawn } from 'node:child_process'
-import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { spawn, type ChildProcess } from 'node:child_process'
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
 import { resolve } from 'node:path'
-import { describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 
 const root = resolve(import.meta.dirname, '..')
 const source = readFileSync(resolve(root, 'scripts', 'e2e-server.ts'), 'utf8')
@@ -238,4 +239,137 @@ describe('e2e-server signal handlers', () => {
       expect(handler).toBeLessThan(firstFolder)
     }
   })
+})
+
+describe('e2e-server --tasks-fixture', () => {
+  const START_MS = 30_000
+  const CLOSE_MS = 15_000
+  const REFUSE_MS = 15_000
+  const fixtures = resolve(root, 'tests', 'fixtures')
+  const children: ChildProcess[] = []
+  let folder = ''
+
+  beforeEach(() => {
+    folder = mkdtempSync(resolve(tmpdir(), 'e2e-tasks-fixture-'))
+  })
+
+  afterEach(() => {
+    for (const child of children.splice(0)) {
+      try {
+        process.kill(-(child.pid as number), 'SIGKILL')
+      } catch {
+        // The group is gone.
+      }
+    }
+    rmSync(folder, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 })
+  })
+
+  const within = <T>(promise: Promise<T>, what: string, ms: number) =>
+    new Promise<T>((done, fail) => {
+      const timer = setTimeout(() => {
+        fail(new Error(`no ${what} in ${String(ms)} ms`))
+      }, ms)
+      promise.then(done, fail).finally(() => {
+        clearTimeout(timer)
+      })
+    })
+
+  const run = (args: string[]) => {
+    const child = spawn('node', [resolve(root, 'scripts', 'e2e-server.ts'), '--port', '0', ...args], {
+      cwd: root,
+      stdio: ['ignore', 'pipe', 'pipe'],
+      detached: true,
+    })
+    children.push(child)
+    let output = ''
+    const exit = new Promise<number | null>((done) => child.once('close', done))
+    const ready = new Promise<void>((done, fail) => {
+      const onData = (chunk: Buffer) => {
+        output += chunk.toString()
+        if (/^wishem: workbench at \S+$/m.test(output)) {
+          done()
+        }
+      }
+      child.stdout.on('data', onData)
+      child.stderr.on('data', onData)
+      void exit.then(() => {
+        fail(new Error(`the server stopped: ${output}`))
+      })
+    })
+    ready.catch(() => undefined)
+    return { child, exit, ready, lines: () => output.split('\n') }
+  }
+
+  const startAndStop = async (args: string[]) => {
+    const server = run(args)
+    await within(server.ready, 'start', START_MS)
+    process.kill(-(server.child.pid as number), 'SIGTERM')
+    await within(server.exit, 'close', CLOSE_MS)
+    return server.lines()
+  }
+
+  const json = (...path: string[]) => JSON.parse(readFileSync(resolve(...path), 'utf8')) as unknown
+
+  it('copies the fixture of the milestone and the product of tasks-status', { timeout: 50_000 }, async () => {
+    const lines = await startAndStop(['--tasks', '--tasks-fixture', 'tasks-milestone', '--tasks-root', folder])
+    expect(readdirSync(resolve(folder, 'workbench', 'model', 'definitions')).sort()).toEqual([
+      'generator.json',
+      'trim.json',
+    ])
+    expect(existsSync(resolve(folder, 'workbench', 'scripts', 'Trim.ts'))).toBe(true)
+    expect(existsSync(resolve(folder, 'workbench', 'views', 'Trim.tsx'))).toBe(true)
+    expect(json(folder, 'product', 'model', 'state.json')).toEqual(
+      json(fixtures, 'tasks-status', 'product', 'model', 'state.json'),
+    )
+    expect(lines).toContain(`wishem: secret store at ${resolve(folder, 'store', 'secrets.json')}`)
+  })
+
+  it(
+    'copies the fixture into a root that holds only a facts file, and keeps that file',
+    { timeout: 50_000 },
+    async () => {
+      const facts = resolve(folder, 'workbench', 'model', '.wishem', 'tasks.json')
+      mkdirSync(resolve(facts, '..'), { recursive: true })
+      writeFileSync(facts, '{')
+      await startAndStop(['--tasks', '--tasks-root', folder])
+      expect(json(folder, 'workbench', 'model', 'state.json')).toEqual(
+        json(fixtures, 'tasks-status', 'workbench', 'model', 'state.json'),
+      )
+      expect(existsSync(resolve(folder, 'workbench', 'scripts', 'Generator.ts'))).toBe(true)
+      expect(readFileSync(facts, 'utf8')).toBe('{')
+    },
+  )
+
+  it('keeps a changed model and the store file of a root at each start', { timeout: 95_000 }, async () => {
+    const args = ['--tasks', '--tasks-fixture', 'tasks-milestone', '--tasks-root', folder]
+    const store = resolve(folder, 'store', 'secrets.json')
+    mkdirSync(resolve(folder, 'store'), { mode: 0o700 })
+    const secrets = `${JSON.stringify({ version: 1, secrets: { 'fake-image': 'kept' } })}\n`
+    writeFileSync(store, secrets, { mode: 0o600 })
+    await startAndStop(args)
+    const state = resolve(folder, 'workbench', 'model', 'state.json')
+    const changed = readFileSync(state, 'utf8').replace('"a slime"', '"a changed slime"')
+    expect(changed).toContain('a changed slime')
+    writeFileSync(state, changed)
+    await startAndStop(args)
+    expect(readFileSync(state, 'utf8')).toContain('"a changed slime"')
+    expect(readFileSync(store, 'utf8')).toBe(secrets)
+  })
+
+  it.each([
+    [['--tasks', '--tasks-fixture', 'other'], 'e2e-server: --tasks-fixture must be tasks-status or tasks-milestone'],
+    [['--tasks-fixture', 'tasks-milestone'], 'e2e-server: --tasks-fixture needs --tasks'],
+  ])(
+    'exits with 2 and makes no folder for %j',
+    async (args, line) => {
+      const tasksRoot = resolve(folder, 'never')
+      const server = run([...args, '--tasks-root', tasksRoot])
+      expect(await within(server.exit, 'exit', REFUSE_MS)).toBe(2)
+      expect(server.lines()).toContain(line)
+      expect(existsSync(tasksRoot)).toBe(false)
+      expect(source.indexOf(line)).toBeGreaterThan(-1)
+      expect(source.indexOf(line)).toBeLessThan(source.indexOf('await mkdtemp('))
+    },
+    25_000,
+  )
 })

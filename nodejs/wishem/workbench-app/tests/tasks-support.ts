@@ -1,6 +1,7 @@
 /**
- * The server `--tasks`, the fake image service, and the page of the specs `tasks.*.guide.spec.ts`.
- * Each spec starts its own server in its own process group, on its own copy of the fixture `tasks-status`.
+ * The server `--tasks`, the fake image service, the link client, and the page of the specs `tasks.*.guide.spec.ts`.
+ * Each spec starts its own server in its own process group, on its own copy of the fixture `tasks-status` or
+ * `tasks-milestone`.
  */
 import { expect as baseExpect, test as baseTest, type Locator, type Page } from '@playwright/test'
 import { spawn, type ChildProcess } from 'node:child_process'
@@ -9,6 +10,7 @@ import { mkdtemp, rm } from 'node:fs/promises'
 import { join } from 'node:path'
 import { FAKE_IMAGE_PATH, startFakeImageService } from '@thrashplay/wishem-fake-image-service'
 import type { FakeImageService } from '@thrashplay/wishem-fake-image-service'
+import { createSecretStore } from '@thrashplay/wishem-host-nodejs/secret-store'
 import { e2eUrl } from './e2e-urls.ts'
 
 export const START_MS = 45_000
@@ -21,6 +23,7 @@ export const FILE_MS = 10_000
 export const LINE_MS = 10_000
 export const PLAY_MS = 20_000
 export const BACK_MS = 10_000
+export const CLIENT_MS = 30_000
 // Each click, fill, read, and immediate expect (expected under 1 s).
 export const QUICK_MS = 3000
 export const TEST_MS = 300_000
@@ -34,6 +37,12 @@ const root = join(import.meta.dirname, '..')
  * The component of `Generator`.
  */
 export const C = 'c_5e6f7a8b-9c0d-4e1f-8a2b-4c5d6e7f8a9b'
+
+/**
+ * The components of `Generator` and `Trim` of the fixture `tasks-milestone`.
+ */
+export const G = 'c_2a7f4c19-8e53-4b06-9d12-c5e0a8f3b764'
+export const T = 'c_e8b35d02-4a91-4f7c-a6e8-0d1c9b52f3a7'
 
 export const INVALID_LINE = 'wishem: .wishem/tasks.json is not valid, so it is ignored'
 
@@ -57,6 +66,14 @@ export interface TasksServer {
    */
   lines: () => string[]
   /**
+   * The URL of the line `wishem: link at`.
+   */
+  linkUrl: () => string
+  /**
+   * Resolves when the output has a line that passes `check`: now, or later.
+   */
+  line: (check: (line: string) => boolean) => Promise<void>
+  /**
    * Stops the process group with SIGTERM, and waits for the exit.
    */
   stop: () => Promise<void>
@@ -67,11 +84,15 @@ export interface Tasks {
    * The folder of the project. Each start of one test uses it.
    */
   folder: string
-  start: () => Promise<TasksServer>
+  start: (fixture?: 'tasks-milestone') => Promise<TasksServer>
   /**
    * Starts the fake image service of the test. `url` is the address of its image route.
    */
-  startService: () => Promise<{ service: FakeImageService; url: string; missing: string }>
+  startService: (key?: string) => Promise<{ service: FakeImageService; url: string; missing: string }>
+  /**
+   * Runs `scripts/link-rewind.ts` for a component, and gives its exit code and its lines.
+   */
+  rewind: (linkUrl: string, component: string) => Promise<{ code: number | null; lines: string[] }>
 }
 
 const signalGroup = (child: ChildProcess, signal: NodeJS.Signals) => {
@@ -84,14 +105,17 @@ const signalGroup = (child: ChildProcess, signal: NodeJS.Signals) => {
   }
 }
 
-const startServer = async (folder: string, children: ChildProcess[]): Promise<TasksServer> => {
-  const { port } = new URL(e2eUrl('tasks'))
-  const child = spawn('node', ['scripts/e2e-server.ts', '--tasks', '--tasks-root', folder, '--port', port], {
-    cwd: root,
-    stdio: ['ignore', 'pipe', 'pipe'],
-    detached: true,
-  })
+const spawnNode = (args: string[], children: ChildProcess[]) => {
+  const child = spawn('node', args, { cwd: root, stdio: ['ignore', 'pipe', 'pipe'], detached: true })
   children.push(child)
+  return child
+}
+
+const startServer = async (folder: string, children: ChildProcess[], fixture?: string): Promise<TasksServer> => {
+  const { port } = new URL(e2eUrl('tasks'))
+  const option = fixture === undefined ? [] : ['--tasks-fixture', fixture]
+  const args = ['scripts/e2e-server.ts', '--tasks', '--tasks-root', folder, '--port', port, ...option]
+  const child = spawnNode(args, children)
   let output = ''
   const exit = new Promise<void>((resolve) => {
     child.once('close', () => {
@@ -114,11 +138,57 @@ const startServer = async (folder: string, children: ChildProcess[]): Promise<Ta
   await within(ready, 'start of the server', START_MS)
   return {
     lines: () => output.split('\n'),
+    linkUrl: () => {
+      const url = /^wishem: link at (\S+)$/m.exec(output)?.[1]
+      if (url === undefined) {
+        throw new Error(`No line of the link:\n${output}`)
+      }
+      return url
+    },
+    line: async (check) => {
+      let off: () => void = () => undefined
+      const found = new Promise<void>((resolve) => {
+        const read = () => {
+          if (output.split('\n').some(check)) {
+            resolve()
+          }
+        }
+        // These listeners run after the listeners that add each chunk to `output`.
+        child.stdout.on('data', read)
+        child.stderr.on('data', read)
+        off = () => {
+          child.stdout.off('data', read)
+          child.stderr.off('data', read)
+        }
+        read()
+      })
+      try {
+        await within(found, 'line of the server', LINE_MS)
+      } finally {
+        off()
+      }
+    },
     stop: async () => {
       signalGroup(child, 'SIGTERM')
       await within(exit, 'stop of the server', STOP_MS)
     },
   }
+}
+
+const rewindClient = (linkUrl: string, component: string, children: ChildProcess[]) => {
+  const child = spawnNode(['scripts/link-rewind.ts', '--url', linkUrl, '--component', component], children)
+  let output = ''
+  const onData = (chunk: Buffer) => {
+    output += chunk.toString()
+  }
+  child.stdout.on('data', onData)
+  child.stderr.on('data', onData)
+  const done = new Promise<{ code: number | null; lines: string[] }>((resolve) => {
+    child.once('close', (code) => {
+      resolve({ code, lines: output.split('\n').filter((line) => line !== '') })
+    })
+  })
+  return within(done, 'end of the link client', CLIENT_MS)
 }
 
 export const test = baseTest.extend<{ tasks: Tasks }>({
@@ -130,11 +200,12 @@ export const test = baseTest.extend<{ tasks: Tasks }>({
     try {
       await use({
         folder,
-        start: () => startServer(folder, children),
-        startService: async () => {
-          service = await within(startFakeImageService({ key: 'test-key' }), 'start of the service', SERVICE_MS)
+        start: (fixture) => startServer(folder, children, fixture),
+        startService: async (key = 'test-key') => {
+          service = await within(startFakeImageService({ key }), 'start of the service', SERVICE_MS)
           return { service, url: `${service.url}${FAKE_IMAGE_PATH}`, missing: `${service.url}/missing` }
         },
+        rewind: (linkUrl, component) => rewindClient(linkUrl, component, children),
       })
     } finally {
       for (const child of children) {
@@ -160,6 +231,14 @@ export const test = baseTest.extend<{ tasks: Tasks }>({
 export const factsFile = (folder: string) => join(folder, 'workbench', 'model', '.wishem', 'tasks.json')
 
 /**
+ * Writes a key into the secret store of the server of this folder.
+ */
+export const writeKey = (folder: string, name: string, value: string) => {
+  const store = createSecretStore({ file: join(folder, 'store', 'secrets.json') })
+  return within(store.set(name, value), 'write of the key', FILE_MS)
+}
+
+/**
  * The facts of the file, or `undefined` for no file or a text that is not JSON.
  */
 export const factsOf = (folder: string): Record<string, unknown> | undefined => {
@@ -171,13 +250,13 @@ export const factsOf = (folder: string): Record<string, unknown> | undefined => 
 }
 
 /**
- * Waits until the file holds a fact for `Generator`: now, and after each change in its folder.
+ * Waits until the file holds a fact for the component: now, and after each change in its folder.
  */
-export const factWritten = async (folder: string) => {
+export const factWritten = async (folder: string, component = C) => {
   let close: () => void = () => undefined
   const written = new Promise<void>((resolve) => {
     const check = () => {
-      if (factsOf(folder)?.[C] !== undefined) {
+      if (factsOf(folder)?.[component] !== undefined) {
         resolve()
       }
     }
@@ -202,15 +281,20 @@ export const requestOf = (service: FakeImageService) => {
   return () => within(next, 'request at the service', REQUEST_MS)
 }
 
-export const open = async (page: Page) => {
+/**
+ * The view of a component.
+ */
+export const view = (page: Page, component: string) => page.locator(`[data-wishem-component="${component}"]`)
+
+export const open = async (page: Page, component = C) => {
   await page.goto('/', { timeout: PAGE_MS })
-  await expect(generator(page).getByRole('status')).toBeVisible({ timeout: PAGE_MS })
+  await expect(view(page, component).getByRole('status')).toBeVisible({ timeout: PAGE_MS })
 }
 
 /**
  * The view of the component of `Generator`.
  */
-export const generator = (page: Page) => page.locator(`[data-wishem-component="${C}"]`)
+export const generator = (page: Page) => view(page, C)
 
 /**
  * The badges, the error, and the refusal of the status of `Generator`.
@@ -222,7 +306,7 @@ export const generate = (page: Page) => generator(page).getByRole('button', { na
 /**
  * Selects the model and the one entity of a type in the product panel.
  */
-export const inspect = async (page: Page, model: 'Workbench' | 'Product', type: 'Generator' | 'Shot') => {
+export const inspect = async (page: Page, model: 'Workbench' | 'Product', type: 'Generator' | 'Shot' | 'Trim') => {
   await page.getByRole('combobox', { name: 'Model' }).click()
   await page.getByRole('option', { name: model }).click()
   await page.getByRole('button', { name: new RegExp(`^${type}`) }).click()

@@ -1,5 +1,5 @@
 // Starts the workbench for the browser tests, on a copy of the model folder in `.e2e-model/`.
-// Usage: node e2e-server.ts [--product | --run | --list | --refs | --refs-write | --scripts | --stage-send | --bytes | --import | --agent-ring | --write-tools | --wish-box | --type-panel | --asset-list | --image-list | --stage-fit | --packages | --agent-packages | --secrets | --project-views | --tasks] [--port <number>] [--model-copy <folder>] [--tasks-root <folder>]
+// Usage: node e2e-server.ts [--product | --run | --list | --refs | --refs-write | --scripts | --stage-send | --bytes | --import | --agent-ring | --write-tools | --wish-box | --type-panel | --asset-list | --image-list | --stage-fit | --packages | --agent-packages | --secrets | --project-views | --tasks] [--port <number>] [--model-copy <folder>] [--tasks-root <folder>] [--tasks-fixture tasks-status|tasks-milestone]
 // With `--product`, the workbench mounts a copy of the sample product from `.e2e-product/`, and its model is in
 // `.e2e-product-model/`.
 // With `--list`, the workbench mounts a copy of the fixture product `tests/fixtures/list-product` (a deck of cards) from
@@ -68,12 +68,13 @@
 // With `--project-views`, the workbench model is the fixture `tests/fixtures/project-views/model` in
 // `.e2e-project-views-model/`, and the project views are the fixture `views` in `.e2e-project-views-views/`. Each start
 // removes both folders and makes them again. No scripts run. `.e2e-project-views-wb-views/` stays empty.
-// With `--tasks`, the workbench runs the project of the fixture `tests/fixtures/tasks-status` (a workbench and a product
-// with their models, scripts, and views) in the folder of `--tasks-root`, or in a new folder `.e2e-tasks-<id>/`. The
-// server copies each file of the fixture that the folder does not have, so a start with the same folder keeps its state.
-// The server does not remove the folder of `--tasks-root`. `playwright.config.ts` starts no server of this mode: each
-// spec starts its own.
-// Each mode has its own secret store in a new folder `.e2e-<mode>-secrets-<id>/`.
+// With `--tasks`, the workbench runs a project (a workbench and a product with their models, scripts, and views) in the
+// folder of `--tasks-root`, or in a new folder `.e2e-tasks-<id>/`. `--tasks-fixture` selects the fixture of the folder
+// `tests/fixtures/`: `tasks-status` (default) or `tasks-milestone`, which uses the product of `tasks-status`. The server
+// copies the fixture only when the folder has no `workbench/model/state.json`, and overwrites no file.
+// The secret store is `store/secrets.json` of that folder. The server does not remove the folder of `--tasks-root`.
+// `playwright.config.ts` starts no server of this mode: each spec starts its own.
+// Each other mode has its own secret store in a new folder `.e2e-<mode>-secrets-<id>/`.
 // Each mode has its own Vite cache in a new folder `.e2e-<mode>-vite-cache-<id>/`.
 // A folder with `<id>` in its name is new for each start. The server removes it when it ends, also when the start fails
 // or SIGINT or SIGTERM arrives during the start.
@@ -90,7 +91,7 @@
 // `tests/fixtures/stage-send/` (a handler `reset` and a view with a button) copied over `Count.ts` and `Count.tsx`. Its
 // model is in `.e2e-stage-model/`.
 import type { Plugin } from 'vite'
-import { readFileSync, rmSync } from 'node:fs'
+import { existsSync, readFileSync, rmSync } from 'node:fs'
 import { cp, mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { resolve } from 'node:path'
 import { parseArgs } from 'node:util'
@@ -124,6 +125,7 @@ const { values } = parseArgs({
     'project-views': { type: 'boolean' },
     tasks: { type: 'boolean' },
     'tasks-root': { type: 'string' },
+    'tasks-fixture': { type: 'string' },
     port: { type: 'string' },
     'model-copy': { type: 'string' },
   },
@@ -144,6 +146,17 @@ const withAgentPackages = values['agent-packages'] === true
 const withSecrets = values.secrets === true
 const withProjectViews = values['project-views'] === true
 const withTasks = values.tasks === true
+const refuse = (line: string): never => {
+  console.log(line)
+  process.exit(2)
+}
+const tasksFixture = values['tasks-fixture'] ?? 'tasks-status'
+if (!['tasks-status', 'tasks-milestone'].includes(tasksFixture)) {
+  refuse('e2e-server: --tasks-fixture must be tasks-status or tasks-milestone')
+}
+if (values['tasks-fixture'] !== undefined && !withTasks) {
+  refuse('e2e-server: --tasks-fixture needs --tasks')
+}
 /**
  * The modes with the fake install of the packages.
  */
@@ -363,8 +376,12 @@ const workbenchViewsCopy = resolve(root, `.e2e-${modeName}-wb-views`)
 // The project views of `--project-views`: made again from the fixture at each start.
 const projectModelCopy = resolve(root, '.e2e-project-views-model')
 const projectViewsCopy = resolve(root, '.e2e-project-views-views')
-// The secret store of the mode: a new folder for each start, so no test reads or writes the store of the user.
-const secretsFolder = owned(await mkdtemp(resolve(root, `.e2e-${modeName}-secrets-`)))
+// The secret store of the mode is never the store of the user. `--tasks` keeps it in the folder of the project.
+const secretsFolder =
+  withTasks ? resolve(tasksRoot, 'store') : owned(await mkdtemp(resolve(root, `.e2e-${modeName}-secrets-`)))
+if (withTasks) {
+  await mkdir(secretsFolder, { recursive: true, mode: 0o700 })
+}
 const secretsFile = resolve(secretsFolder, 'secrets.json')
 // Each server has its own Vite cache folder. Servers and test tasks that run at the same time do not share `node_modules/.vite`.
 const viteCacheFolder = owned(await mkdtemp(resolve(root, `.e2e-${modeName}-vite-cache-`)))
@@ -378,11 +395,15 @@ if (withProjectViews) {
   await rm(projectModelCopy, { recursive: true, force: true })
   await rm(projectViewsCopy, { recursive: true, force: true })
 }
-if (withTasks) {
-  // Keeps each file that the folder has.
-  await cp(resolve(root, 'tests', 'fixtures', 'tasks-status'), tasksRoot, { recursive: true, force: false })
-} else {
+if (!withTasks) {
   await cp(modelFolder, copy, { recursive: true })
+} else if (!existsSync(resolve(tasksFolders.model, 'state.json'))) {
+  const fixture = resolve(root, 'tests', 'fixtures', tasksFixture)
+  const ownProduct = resolve(fixture, 'product')
+  const product = existsSync(ownProduct) ? ownProduct : resolve(root, 'tests', 'fixtures', 'tasks-status', 'product')
+  const options = { recursive: true, force: false }
+  await cp(resolve(fixture, 'workbench'), resolve(tasksRoot, 'workbench'), options)
+  await cp(product, resolve(tasksRoot, 'product'), options)
 }
 await rm(workbenchViewsCopy, { recursive: true, force: true })
 await mkdir(workbenchViewsCopy, { recursive: true })

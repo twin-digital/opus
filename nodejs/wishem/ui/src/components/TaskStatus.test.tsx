@@ -88,6 +88,37 @@ describe('TaskStatus', () => {
     expect(live()?.textContent).toBe(`${name}Out of date${error ?? ''}`)
   })
 
+  const cycle = ['c_a1', 'c_b2', 'c_a1']
+  const cycleLine = 'A chain of tasks makes a cycle: c_a1 -> c_b2 -> c_a1'
+
+  it('shows the Cycle badge and the cycle line in the live region for an idle target', () => {
+    view.draw(<TaskStatus task={task({ cycle })} />)
+    expect(badge('Cycle')?.classList.contains('text-warning-text')).toBe(true)
+    expect(live()?.textContent).toBe(`IdleCycle${cycleLine}`)
+    expect(root().textContent).toBe(`IdleCycle${cycleLine}`)
+    expect(live()?.querySelector('p')?.classList.contains('text-fg')).toBe(true)
+  })
+
+  it('shows the Cycle badge and the error one time, with no cycle line, for a failed task', () => {
+    const error = 'The write through the reference "next" enters a cycle: c_a1 -> c_b2 -> c_a1.'
+    view.draw(<TaskStatus task={task({ status: 'failed', event: 'changed', error, cycle })} />)
+    expect(live()?.textContent).toBe(`FailedCycle${error}`)
+    expect(root().textContent).not.toContain('A chain of tasks makes a cycle')
+  })
+
+  it.each([
+    ['null', null],
+    ['empty', []],
+  ] as const)('shows no Cycle badge and no cycle line when the cycle is %s', (_name, ids) => {
+    view.draw(<TaskStatus task={task({ cycle: ids })} />)
+    expect(root().textContent).toBe('Idle')
+  })
+
+  it('puts the Cycle badge after Out of date', () => {
+    view.draw(<TaskStatus task={task({ outOfDate: true, cycle })} />)
+    expect(live()?.textContent).toBe(`IdleOut of dateCycle${cycleLine}`)
+  })
+
   it('has no Stop with no onStop', () => {
     view.draw(<TaskStatus task={working} />)
     expect(button()).toBeNull()

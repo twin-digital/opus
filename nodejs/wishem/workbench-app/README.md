@@ -471,11 +471,55 @@ The panel `Settings` shows in the scrolling column of the main area, after the p
 
 Each password field has `type="password"`, `autocomplete="new-password"`, `spellcheck="false"`, and `autocapitalize="off"`. The page sends the text as typed, with no trim.
 
-The e2e mode `--secrets` has the fixture `tests/fixtures/secrets/workbench` and the sample product. Each e2e mode has its own secret store file in `.e2e-<mode>-secrets-<id>/`.
+The e2e mode `--secrets` has the fixture `tests/fixtures/secrets/workbench` and the sample product. The mode `--tasks` keeps its secret store file in the folder of its project. Each other e2e mode has its own secret store file in `.e2e-<mode>-secrets-<id>/`.
 
 The e2e mode `--project-views` starts the workbench with a project views folder and no scripts. The model is a copy of `tests/fixtures/project-views/model` in `.e2e-project-views-model/`, and the project views are a copy of `tests/fixtures/project-views/views` in `.e2e-project-views-views/`. The server removes both folders and makes them again at each start. `.e2e-project-views-wb-views/` stays empty. The folder `tests/fixtures/project-views/extra/` holds the files that a test copies into the views folder (`Lamp` and `AppBar`), and `tests/fixtures/project-views/calls/check-note.json` holds the calls of `call-tools.ts` for the check of a view. `tests/project-views-link.ts` is a client of the link with `mark()` and `rewind(seq)`. It also has a command line: `node tests/project-views-link.ts <link> mark` prints the sequence number, and `... rewind <seq>` rewinds.
 
-The e2e mode `--tasks` starts the workbench and the product of the fixture `tests/fixtures/tasks-status`. The option `--tasks-root <folder>` gives the folder of the project. The server copies each file of the fixture that the folder does not have, so a start with the same folder keeps its state. The server does not remove that folder. With no option, the server uses a new folder `.e2e-tasks-<id>/` and removes it when it stops. `playwright.config.ts` starts no server of this mode.
+The e2e mode `--tasks` starts the workbench and the product of a project. The option `--tasks-root <folder>` gives the folder of the project. With no option, the server uses a new folder `.e2e-tasks-<id>/` and removes it when it stops. `playwright.config.ts` starts no server of this mode.
+
+The option `--tasks-fixture <name>` selects the fixture of the project:
+
+- `tasks-status` (default): the fixture `tests/fixtures/tasks-status`.
+- `tasks-milestone`: the workbench of the fixture `tests/fixtures/tasks-milestone` and the product of `tasks-status`. The workbench has a component `Generator` and a component `Trim`. `Generator` needs the secret `fake-image`. The field `target` of `Generator` refers to `Trim`.
+
+A different name, or the option with no `--tasks`, prints one line and exits with code 2.
+
+The server copies the fixture only when the folder has no `workbench/model/state.json`. The copy overwrites no file. A start with the same folder keeps its state. The secret store of the mode is `store/secrets.json` of the folder. A restart with the same folder keeps the secrets. The server does not remove the folder of `--tasks-root`.
+
+## Rewind and replay a task result
+
+The script `scripts/link-rewind.ts` rewinds a workbench to the input before the task mark of a component, and then replays it, through the link:
+
+```sh
+node nodejs/wishem/workbench-app/scripts/link-rewind.ts --component <id> --url <link>
+```
+
+`<link>` is the URL of the line `wishem: link at`. The default is `ws://127.0.0.1:4747/link`. For each of the two rewinds, the script prints the target and the number of its input, the fields of the component by field ID, and its task:
+
+```text
+rewound to 2 (input 8)
+fields: {"fld_…":"a slime, blue","fld_…":1}
+task: {"status":"idle","error":null,"outOfDate":true}
+replayed to 7 (input 9)
+fields: {"fld_…":"a slime, blue","fld_…":2}
+task: {"status":"idle","error":null,"outOfDate":false}
+```
+
+A rewind runs no task, so no request goes to a service.
+
+| Exit code | Meaning                                                     | Line                                                         |
+| --------- | ----------------------------------------------------------- | ------------------------------------------------------------ |
+| 0         | The workbench accepted both rewinds.                        | the six lines above                                          |
+| 1         | The link does not open.                                     | `link-rewind: cannot open the link <url>: <message>`         |
+| 1         | The component has no task entry. The script sends no input. | `link-rewind: the component <id> has no task entry`          |
+| 1         | The workbench refused a rewind.                             | `link-rewind: the rewind was refused: <reason> <problems>`   |
+| 1         | The open or a rewind has no answer in 10 seconds.           | `link-rewind: no answer in 10 s`                             |
+| 1         | The link closes before a rewind has its answer.             | `link-rewind: The link is closed.`                           |
+| 2         | The options are not correct.                                | `Usage: node link-rewind.ts --component <id> [--url <link>]` |
+
+When the second rewind fails, the workbench stays at the rewound state.
+
+The automated test `src/start.tasks-milestone.guide.test.ts` runs the steps of the test guide of the change `1268-task-cycle-views` on the fixture `tasks-milestone`, with real processes and the script.
 
 ## Test the tasks by hand
 
@@ -579,7 +623,7 @@ When the host is a loopback name (`localhost`, `127.x.x.x`, or `::1`), the scrip
 - `agent-packages` runs `tests/agent-packages.guide.spec.ts` on the server `scripts/e2e-server.ts --agent-packages`. The file runs one test with the steps 1 to 4 and 7 of the test guide of the change `971-agent-package-tools`: the empty panel, the request with its metadata, Allow with the keys Tab and Enter (focus goes back to the prompt box), the badge `Install script` and Deny, and Stop during the wait. Each wait has its own limit of 20 seconds.
 - `project-views` runs `tests/project-views.guide.spec.ts` on the server `scripts/e2e-server.ts --project-views`. The file runs one test with the steps 2 to 5 and 8 of the test guide of the change `1275-project-views`: a project view with the badge of `@thrashplay/wishem-ui` and a class that only the project folder gives, a hot update with no page load, the error state of a view that throws, and the replacement of the app bar. It checks with axe the error state in light mode and in dark mode. The class is built from parts in code, so no file of the repository holds it. The test also fetches the CSS of the server `workbench`, so the run needs that server too (`WISHEM_E2E_SERVERS=project-views,workbench`).
 - `project-views-files` runs `tests/project-views-files.guide.spec.ts` on the same server `--project-views`. The file runs one test with the steps 6, 7, and 9: a view with an import that does not resolve, the add and the removal of a view file and of a sidecar, and a rewind to a `MARK`. A mark on `window` shows that a page load happens or does not happen. Each test restores the files of the views folder.
-- `tasks` runs `tests/tasks.status.guide.spec.ts`, `tests/tasks.restart.guide.spec.ts`, `tests/tasks.failed.guide.spec.ts`, `tests/tasks.invalid.guide.spec.ts`, and `tests/tasks.stage.guide.spec.ts`: the steps 2 to 10 of the test guide of the change `951-task-status`. Each spec starts its own server `--tasks` in its own process group, and the fake image service in its own process (`tests/tasks-support.ts`). It stops the server and removes its folder, also when it fails. Run them with `WISHEM_E2E_SERVERS=none` and `--project tasks`.
+- `tasks` runs `tests/tasks.status.guide.spec.ts`, `tests/tasks.restart.guide.spec.ts`, `tests/tasks.failed.guide.spec.ts`, `tests/tasks.invalid.guide.spec.ts`, and `tests/tasks.stage.guide.spec.ts`: the steps 2 to 10 of the test guide of the change `951-task-status`. It also runs `tests/tasks.milestone.guide.spec.ts` (steps 1 to 5, with a restart) and `tests/tasks.cycle.guide.spec.ts` (steps 6 to 9, with `scripts/link-rewind.ts`): the test guide of the change `1268-task-cycle-views` on the fixture `tasks-milestone`. Each spec starts its own server `--tasks` in its own process group, and the fake image service in the spec process (`tests/tasks-support.ts`). It stops the server and removes its folder, also when it fails. Run them with `WISHEM_E2E_SERVERS=none` and `--project tasks`.
 - `run` runs `tests/run.guide.spec.ts`. The browser opens the page of the workbench with the sample product, its scripts, and its views of the server `run` (`scripts/e2e-server.ts --run`, with the folders `.e2e-run-model/`, `.e2e-run-product/`, `.e2e-run-scripts/`, and `.e2e-run-views/`; `.e2e-run-scripts/` holds the scripts of the sample product, `.e2e-run-views/` holds the view files of the sample product with no test file, and ESLint ignores each `.e2e-*` folder). The tests run, pause, step, and step back `play`.
 - `scripts` runs `tests/scripts.guide.spec.ts` on the same server `--run`. The test runs `play`, writes a `Color.ts` that throws from the third tick into `.e2e-run-scripts/`, and checks the line of the fault, the badge, and the callout. Then it presses `Resume` (the fault comes again), restores the script, and presses `Stop` and `Run`. At last it disables the `Color` component, steps two times, enables it again, and checks that the script got no tick in between. The test writes each script in one step (a temporary file in `.e2e-run-write/`, then a rename), and waits for each reload with `data-scripts-version` before it presses `Stop` and `Run`. The test restores the original `Color.ts` in a `finally` block and after each test.
 - `reload` runs `tests/reload.guide.spec.ts` on the same server `--run`. It has the steps 2 and 3 of the test guide of the change `844-script-reload`: a changed `Count.ts` runs in the running construct with the count kept, and a `Step back` and a `Step` run the code of the version at the tick.
