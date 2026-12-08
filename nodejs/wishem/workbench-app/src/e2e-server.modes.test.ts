@@ -508,7 +508,7 @@ describe('e2e-server --task-wish', () => {
     expect(Object.values(folders).filter((folder) => existsSync(folder))).toEqual([])
   })
 
-  it('listens on the port of --port', { timeout: 50_000 }, async () => {
+  it('fails and names the port of --port when the port is in use', { timeout: 50_000 }, async () => {
     // The test holds the port, so the failed start names it.
     const holder = createServer()
     await new Promise<void>((done) => holder.listen(0, '127.0.0.1', done))
