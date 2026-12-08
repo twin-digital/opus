@@ -9,7 +9,8 @@ import {
 } from '@thrashplay/wishem-core'
 import type { ApplyContext, ModelSubsystem, RecordedInput } from '@thrashplay/wishem-hub'
 import type { LoadedScript } from '@thrashplay/wishem-scripts'
-import type { StoreWrite } from './part.js'
+import type { StoreWrite, TaskEntry, TaskMade } from './part.js'
+import { propsHash } from './props-hash.js'
 import { throughWrites } from './through.js'
 import { writeInput } from './write-store.js'
 
@@ -135,5 +136,40 @@ export const writeResult = (
     for (const write of throughWrites(session.scope(), script, definition, after, result.through, path)) {
       session.apply(write)
     }
+  }
+}
+
+/**
+ * What a successful result was made from: the sorted field IDs of the props of the mark that the prop map of `script`
+ * has and that `result` does not write on the own component, and the hash of their values in the mark. `null` when
+ * `script` is not known.
+ */
+export const madeOf = (
+  entry: Pick<TaskEntry, 'props'>,
+  script: LoadedScript | undefined,
+  result: Record<string, unknown> | undefined,
+): TaskMade | null => {
+  if (script === undefined) {
+    return null
+  }
+  const pairs = Object.entries(entry.props)
+    .filter(
+      ([name]) =>
+        Object.hasOwn(script.props, name) &&
+        !(result !== undefined && name !== 'through' && Object.hasOwn(result, name)),
+    )
+    .map(([name, value]) => [script.props[name], value] as const)
+    .sort(([left], [right]) =>
+      left < right ? -1
+      : left > right ? 1
+      : 0,
+    )
+  const fields = pairs.map(([field]) => field)
+  return {
+    fields,
+    hash: propsHash(
+      fields,
+      pairs.map(([, value]) => value as FieldValue),
+    ),
   }
 }

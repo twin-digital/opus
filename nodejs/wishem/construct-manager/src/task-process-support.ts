@@ -84,6 +84,8 @@ export const requestOf = async (
     status: 'working',
     error: null,
     progress: null,
+    made: null,
+    outOfDate: false,
   }
   return { component: COMPONENT, mark, state: {} }
 }

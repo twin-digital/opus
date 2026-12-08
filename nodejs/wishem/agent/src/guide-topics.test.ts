@@ -489,6 +489,23 @@ describe('asset-list in the guide', () => {
   })
 })
 
+describe('renderers: the status of a task', () => {
+  it('names the tools of a task in the row of pixi', () => {
+    const row = /^\| `pixi` .*$/m.exec(text('renderers'))?.[0] ?? ''
+    for (const member of ['`task`', '`stopTask()`', '`taskOf(component)`']) {
+      expect(row, member).toContain(member)
+    }
+  })
+
+  it('says in the section of Godot that a Godot view gets no status of a task', () => {
+    const section =
+      text('renderers')
+        .split(/^## /m)
+        .find((part) => part.startsWith('Godot')) ?? ''
+    expect(section).toContain('A Godot view gets no status of a task.')
+  })
+})
+
 describe('image-list in the guide', () => {
   it('model-contract has one row for each field type, and the row image-list names the item keys', () => {
     const body = text('model-contract')

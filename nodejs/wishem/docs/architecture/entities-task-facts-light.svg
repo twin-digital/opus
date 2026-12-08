@@ -1,0 +1,42 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 270" width="960" height="270" role="img" aria-labelledby="title desc">
+<title id="title">Entity diagram: the task facts</title>
+<desc id="desc">The file .wishem/tasks.json of the model folder of the workbench has one entity. TaskFact has the primary key Component.id and the keys fields and hash. A component of the model folder has zero or one TaskFact, which holds the facts of its last successful task result. The file is local and holds no value of a field.</desc>
+<defs><filter id="shadow" x="-10%" y="-10%" width="120%" height="130%"><feDropShadow dx="0" dy="1" stdDeviation="2" flood-color="#17172a" flood-opacity="0.12"/></filter></defs>
+<rect width="960" height="270" fill="#f7f7fa"/>
+<text x="24" y="36" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif" font-weight="600" font-size="18" fill="#1c1c2e" text-anchor="start">Entity diagram: the task facts</text>
+<rect x="48" y="72" width="290" height="64" rx="12" fill="#ffffff" stroke="#c4c4cf" filter="url(#shadow)"/>
+<text x="60" y="96" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif" font-weight="600" font-size="15" fill="#1c1c2e" text-anchor="start">Component</text>
+<path d="M48 108 h290" stroke="#c4c4cf"/>
+<text x="60" y="124" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif" font-weight="600" font-size="12" fill="#3f5682" text-anchor="start">PK</text>
+<text x="112" y="124" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif" font-weight="400" font-size="12" fill="#1c1c2e" text-anchor="start">id</text>
+<rect x="590" y="72" width="290" height="104" rx="12" fill="#ffffff" stroke="#c4c4cf" filter="url(#shadow)"/>
+<text x="602" y="96" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif" font-weight="600" font-size="15" fill="#1c1c2e" text-anchor="start">TaskFact</text>
+<path d="M590 108 h290" stroke="#c4c4cf"/>
+<text x="602" y="124" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif" font-weight="600" font-size="12" fill="#3f5682" text-anchor="start">PK, FK</text>
+<text x="654" y="124" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif" font-weight="400" font-size="12" fill="#1c1c2e" text-anchor="start">Component.id</text>
+<text x="602" y="144" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif" font-weight="600" font-size="12" fill="#3f5682" text-anchor="start"></text>
+<text x="654" y="144" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif" font-weight="400" font-size="12" fill="#1c1c2e" text-anchor="start">fields</text>
+<text x="602" y="164" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif" font-weight="600" font-size="12" fill="#3f5682" text-anchor="start"></text>
+<text x="654" y="164" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif" font-weight="400" font-size="12" fill="#1c1c2e" text-anchor="start">hash</text>
+<path d="M338 104 L590 104" fill="none" stroke="#85859a" stroke-width="2"/>
+<path d="M348 97 L348 111 M354 97 L354 111" fill="none" stroke="#85859a" stroke-width="2" stroke-linecap="round"/>
+<path d="M580 111 L580 97" fill="none" stroke="#85859a" stroke-width="2" stroke-linecap="round"/>
+<circle cx="570" cy="104" r="4.5" fill="#f7f7fa" stroke="#85859a" stroke-width="2" stroke-linecap="round"/>
+<rect x="370.2" y="92" width="187.6" height="24" rx="12" fill="#ffffff" stroke="#85859a"/>
+<text x="464" y="108.5" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif" font-weight="500" font-size="12" fill="#5b5b70" text-anchor="middle">Has the result facts of</text>
+<rect x="24" y="202" width="912" height="44" rx="12" fill="#ffffff" stroke="#c4c4cf"/>
+<text x="40" y="228.5" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif" font-weight="600" font-size="12" fill="#3f5682" text-anchor="start">Legend</text>
+<rect x="100.64" y="216" width="26" height="16" rx="5" fill="#ffffff" stroke="#c4c4cf"/>
+<text x="134.64" y="228.5" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif" font-weight="400" font-size="12" fill="#5b5b70" text-anchor="start">Entity</text>
+<text x="195.84" y="228.5" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif" font-weight="600" font-size="12" fill="#3f5682" text-anchor="start">PK</text>
+<text x="229.84" y="228.5" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif" font-weight="400" font-size="12" fill="#5b5b70" text-anchor="start">Primary key</text>
+<text x="327.04" y="228.5" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif" font-weight="600" font-size="12" fill="#3f5682" text-anchor="start">FK</text>
+<text x="361.04" y="228.5" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif" font-weight="400" font-size="12" fill="#5b5b70" text-anchor="start">Foreign key</text>
+<path d="M458.24 224 L484.24 224" stroke="#85859a" stroke-width="2"/>
+<path d="M474.24 231 L474.24 217 M468.24 231 L468.24 217" fill="none" stroke="#85859a" stroke-width="2" stroke-linecap="round"/>
+<text x="492.24" y="228.5" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif" font-weight="400" font-size="12" fill="#5b5b70" text-anchor="start">One</text>
+<path d="M531.84 224 L557.84 224" stroke="#85859a" stroke-width="2"/>
+<path d="M547.84 231 L547.84 217" fill="none" stroke="#85859a" stroke-width="2" stroke-linecap="round"/>
+<circle cx="537.84" cy="224" r="4.5" fill="#f7f7fa" stroke="#85859a" stroke-width="2" stroke-linecap="round"/>
+<text x="565.84" y="228.5" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif" font-weight="400" font-size="12" fill="#5b5b70" text-anchor="start">Zero or one</text>
+</svg>

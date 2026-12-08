@@ -81,7 +81,9 @@ const taskOutcome = (input: RecordedInput, error: string): UpdatePart['taskResul
     return undefined
   }
   const { component, seq } = payload as { component?: unknown; seq?: unknown }
-  return typeof component === 'string' && typeof seq === 'number' ? { seq, component, error, cycle: null } : undefined
+  return typeof component === 'string' && typeof seq === 'number' ?
+      { seq, component, error, cycle: null, made: null }
+    : undefined
 }
 
 /**

@@ -255,6 +255,14 @@ await page.submit(packagesInputs.add({ name: 'simplex-noise', range: '^4.0.0', s
 packageNameProblem('--registry=http://evil') // 'The name "--registry=http://evil" is not the name of an npm package.'
 ```
 
+## The status of a task
+
+The part `tasks` of a construct holds one entry for each component that had a task. `taskView(tasks, component)` reads the entry as a frozen `TaskView`: `status` (`idle`, `working`, `failed`, or `interrupted`), `event` (the type of the event, or `null`), `error`, `progress`, `outOfDate`, and `cycle` (the IDs of the components of a refused cycle, or `null`). A part or a component with no entry gives `IDLE_TASK`. A status that is not one of the four gives `idle`. One entry object gives one view object. The package also exports the names `TASKS_ID`, `TASKS_STOP`, and `TASKS_RESTORE`.
+
+```ts
+const { status, error } = taskView(port.read().tasks, component)
+```
+
 ## The rule of a secret name
 
 `secretNameProblem(name)` gives a message, or `undefined` for a correct name. A correct name matches `SECRET_NAME_PATTERN` (`^[a-z0-9][a-z0-9-]{0,63}$`): 1 to 64 characters, each a lowercase letter, a number, or `-`, with no `-` first. The text for a name that is not a string does not hold the entry.
@@ -278,6 +286,7 @@ secretNameProblem(7) // 'A secret name is text. Use 1 to 64 characters: a to z, 
 - `secretNameProblem(name)` and `SECRET_NAME_PATTERN`: the rule of a secret name. See "The rule of a secret name".
 - `enabledComponents(owner)`: gives the enabled components of an enabled entity or asset, in their order.
 - `assetComponent(model, asset, componentType)`: gives the first enabled component of the type of an enabled asset, or `undefined`.
+- `taskView(tasks, component)`, `IDLE_TASK`, `TASKS_ID`, `TASKS_STOP`, `TASKS_RESTORE`, and the types `TaskView` and `TaskViewStatus`: the status of a task. See "The status of a task".
 - `isBytesHash(value)`: tells whether a value is a content hash.
 - `isMediaTypePattern(value)`: tells whether a value is `<type>/<subtype>`, `<type>/*`, or `*/*` in lowercase.
 - `acceptsMediaType(accept, mediaType)`: tells whether one item of the list `accept` matches a media type.

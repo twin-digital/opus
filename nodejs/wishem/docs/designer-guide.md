@@ -61,7 +61,7 @@ Three limits can stop you on this path.
 
 - A wish that ends as `Stopped` with the line `No change was made.` changed nothing, so there is nothing to undo. Send the wish again, or send a changed wish.
 - A second build to the same `--out` stops. Add `--replace`, or select another `--out` (see "Build again").
-- The stage takes only input that a view sends with `wishem.send`. The message `The stage takes only custom events. Ask the agent to use a custom event for this input.` shows below the stage for each other input (see "A click in the stage does nothing").
+- The stage takes only input that a view sends with `wishem.send` or `wishem.stopTask()`. The message `The stage takes only custom events and the stop of a task. Ask the agent to use a custom event for this input.` shows below the stage for each other input (see "A click in the stage does nothing").
 
 ## Make a project
 
@@ -302,11 +302,39 @@ A view calls `wishem.send(name)` to send a custom event. The name has lowercase 
 
 If the workbench refuses the event, a line shows below the bar. Example: `The title is not reset. A fault of the script AppBar holds the construct.`
 
+### The status of a task
+
+A script can have a task: a handler that can take a long time, for example a request to an image service. A view reads the status of the task of its component in `wishem.task`, and it stops the task with `wishem.stopTask()`.
+
+A view of the workbench can show the status with the component `TaskStatus` of `@thrashplay/wishem-ui`:
+
+```tsx
+import type { ViewTools } from '@thrashplay/wishem-renderer-react'
+import { TaskStatus } from '@thrashplay/wishem-ui'
+
+const Status = ({ wishem }: { wishem: ViewTools }) => <TaskStatus task={wishem.task} onStop={wishem.stopTask} />
+
+export default Status
+```
+
+A view of your product cannot import `@thrashplay/wishem-ui`. It shows the values of `wishem.task` itself.
+
+`TaskStatus` shows one of these badges:
+
+- `Idle`: no task runs.
+- `Working`: the task runs. The text beside the badge gives the event and the progress of the task.
+- `Failed`: the task failed. The text below gives the reason. A task that you stop shows `The task was stopped.`
+- `Interrupted`: a rewind or a restart ended the task. The task does not start again by itself.
+
+The badge `Out of date` shows when a value that the last result was made from is now different. Run the task again to get a new result. When you put the old value back, the badge goes. The workbench keeps this mark after a restart, in `.wishem/tasks.json` of `workbench/model/`. A product in the stage or in a build starts with no mark.
+
+While the task works, `TaskStatus` shows `Stop`. If the workbench refuses the stop, the text `The task is not stopped.` shows with the reason.
+
 ### A click in the stage does nothing
 
-A view of your product in the stage takes only custom events. A custom event is `wishem.send(name)` with a handler of the same name in the script of the component type. The stage refuses each other input of a view, so the click does nothing.
+A view of your product in the stage takes only custom events and the stop of a task. A custom event is `wishem.send(name)` with a handler of the same name in the script of the component type. The stop of a task is `wishem.stopTask()`. The stage refuses each other input of a view, so the click does nothing.
 
-When the stage refuses an input, a message shows below the stage: `The stage takes only custom events. Ask the agent to use a custom event for this input.` The message stays until the next refusal or until the product stops. It does not take the focus from the game.
+When the stage refuses an input, a message shows below the stage: `The stage takes only custom events and the stop of a task. Ask the agent to use a custom event for this input.` The message stays until the next refusal or until the product stops. It does not take the focus from the game.
 
 When a click does nothing, send this wish: `Use a custom event for the click.` The agent then changes the view to send a custom event and writes the handler. The game works in the stage and in a build.
 

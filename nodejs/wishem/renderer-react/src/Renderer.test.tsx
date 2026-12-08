@@ -210,12 +210,12 @@ describe('Renderer', () => {
       const newPort = counting(second.output)
 
       draw(oldPort)
-      expect(oldPort.listeners()).toBe(1)
+      expect(oldPort.listeners()).toBe(2)
       draw(newPort)
 
       expect(wrappers()[0]?.textContent).toBe('title:Second')
       expect(oldPort.listeners()).toBe(0)
-      expect(newPort.listeners()).toBe(1)
+      expect(newPort.listeners()).toBe(2)
 
       await act(async () => {
         await setTitle(first.input, E1, 'Changed')
@@ -254,7 +254,7 @@ describe('Renderer', () => {
         },
       }
       draw(port)
-      expect(port.listeners()).toBe(1)
+      expect(port.listeners()).toBe(2)
 
       act(() => {
         root.render(null)
@@ -312,14 +312,14 @@ describe('Renderer', () => {
         root.render(<Renderer port={port} views={views} />)
         otherRoot.render(<Renderer port={port} views={views} />)
       })
-      expect(port.listeners()).toBe(2)
+      expect(port.listeners()).toBe(4)
       expect(other.textContent).toBe('title:Onetitle:Two')
       expect(container.textContent).toBe('title:Onetitle:Two')
 
       act(() => {
         otherRoot.unmount()
       })
-      expect(port.listeners()).toBe(1)
+      expect(port.listeners()).toBe(2)
       act(() => {
         root.render(null)
       })
@@ -327,7 +327,7 @@ describe('Renderer', () => {
       other.remove()
     })
 
-    it('has one listener of the renderer after the mount in StrictMode', () => {
+    it('has one listener for each part that it reads after the mount in StrictMode', () => {
       const { output } = startWorld(baseModel())
       const port = counting(output)
       act(() => {
@@ -337,7 +337,7 @@ describe('Renderer', () => {
           </StrictMode>,
         )
       })
-      expect(port.listeners()).toBe(1)
+      expect(port.listeners()).toBe(2)
       expect(wrappers()).toHaveLength(2)
     })
 
