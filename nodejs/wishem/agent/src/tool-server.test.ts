@@ -47,7 +47,7 @@ describe('the address', () => {
 })
 
 describe('tools/list', () => {
-  it('names the twenty-six tools, with their annotations', async () => {
+  it('names the twenty-nine tools, with their annotations', async () => {
     const connection = await connect(fixture.server.openSession(newWishId()))
     try {
       const { tools } = await connection.client.listTools()
@@ -60,6 +60,9 @@ describe('tools/list', () => {
         'checkView',
         'writeScript',
         'writeView',
+        'readInputMap',
+        'checkInputMap',
+        'writeInputMap',
         'addComponentType',
         'removeComponentType',
         'addField',
@@ -82,12 +85,14 @@ describe('tools/list', () => {
       expect(tools.map((tool) => tool.name)).toEqual(names)
       expect(TOOL_NAMES).toEqual(names)
       for (const tool of tools) {
-        const reads = names.indexOf(tool.name) < 6 || ['playTest', 'reply'].includes(tool.name)
+        const reads =
+          names.indexOf(tool.name) < 6 || ['readInputMap', 'checkInputMap', 'playTest', 'reply'].includes(tool.name)
         const removes = tool.name.startsWith('remove')
+        const writes = ['writeScript', 'writeView', 'writeInputMap']
         expect(tool.annotations?.readOnlyHint === true).toBe(reads)
         expect(tool.annotations?.destructiveHint).toBe(reads ? undefined : removes)
         expect(tool.annotations?.idempotentHint === true).toBe(
-          ['writeScript', 'writeView', 'setField', 'clearField', 'setEnabled', 'putImage'].includes(tool.name),
+          [...writes, 'setField', 'clearField', 'setEnabled', 'putImage'].includes(tool.name),
         )
       }
     } finally {

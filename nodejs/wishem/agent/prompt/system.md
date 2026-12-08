@@ -12,6 +12,9 @@ You read and change the project only through the tools of the tool server. You h
 - `checkView`: checks the code of a view, and writes nothing.
 - `writeScript`: checks the code of a script, and writes the code and the sidecar when the check finds no problem.
 - `writeView`: checks the code of a view, and writes the code and the sidecar when the check finds no problem.
+- `readInputMap`: reads an input map of the game: which keys give which values of a custom event.
+- `checkInputMap`: checks an input map, and writes nothing.
+- `writeInputMap`: checks an input map, and writes it when the check finds no problem.
 - `addComponentType`: adds a component type, with its fields.
 - `removeComponentType`: removes a component type.
 - `addField`: adds a field to a component type.

@@ -48,18 +48,78 @@ const nameOf = (checker: ts.TypeChecker, name: ts.PropertyName): string | undefi
 }
 
 /**
- * The inferred return type of each function of the object literal that initializes the variable `target`.
+ * The object literal of an expression, behind parentheses, `satisfies`, and `as`.
  */
-const inferredResults = (checker: ts.TypeChecker, target: ts.Symbol): [string, ts.Type][] => {
-  const variable = target.valueDeclaration
-  let value = variable && ts.isVariableDeclaration(variable) ? variable.initializer : undefined
+const objectLiteral = (expression: ts.Expression | undefined): ts.ObjectLiteralExpression | undefined => {
+  let value = expression
   while (
     value &&
     (ts.isParenthesizedExpression(value) || ts.isSatisfiesExpression(value) || ts.isAsExpression(value))
   ) {
     value = value.expression
   }
-  if (!value || !ts.isObjectLiteralExpression(value)) {
+  return value && ts.isObjectLiteralExpression(value) ? value : undefined
+}
+
+const initializerOf = (target: ts.Symbol): ts.Expression | undefined => {
+  const variable = target.valueDeclaration
+  return variable && ts.isVariableDeclaration(variable) ? variable.initializer : undefined
+}
+
+const defaultExportOf = (checker: ts.TypeChecker, file: ts.SourceFile) => {
+  const moduleSymbol = checker.getSymbolAtLocation(file)
+  const exported =
+    moduleSymbol ? checker.getExportsOfModule(moduleSymbol).find((symbol) => symbol.name === 'default') : undefined
+  const declaration = exported?.declarations?.[0]
+  if (!exported || !declaration) {
+    return undefined
+  }
+  const target = exported.flags & ts.SymbolFlags.Alias ? checker.getAliasedSymbol(exported) : exported
+  return { declaration, target, type: checker.getTypeOfSymbolAtLocation(target, declaration) }
+}
+
+const isHandlerObject = (checker: ts.TypeChecker, type: ts.Type): boolean =>
+  constituents(type).every(
+    (member) =>
+      isObjectLike(member) &&
+      member.getCallSignatures().length === 0 &&
+      !checker.isArrayType(member) &&
+      !checker.isTupleType(member),
+  )
+
+/**
+ * The keys of the default export of a script, in the order of the code. A script with problems also gives them.
+ */
+export const scriptHandlerNames = (program: ts.Program, codePath: string): string[] => {
+  const checker = program.getTypeChecker()
+  const file = program.getSourceFile(codePath)
+  const found = file && defaultExportOf(checker, file)
+  if (!found) {
+    return []
+  }
+  const { declaration, target, type } = found
+  if (isAny(type)) {
+    const expression = ts.isExportAssignment(declaration) ? declaration.expression : initializerOf(target)
+    return (objectLiteral(expression)?.properties ?? []).flatMap((property) => {
+      const key = property.name && nameOf(checker, property.name)
+      return key === undefined ? [] : [key]
+    })
+  }
+  if (!isHandlerObject(checker, type)) {
+    return []
+  }
+  const names = constituents(type).flatMap((member) =>
+    checker.getPropertiesOfType(member).map((property) => property.name),
+  )
+  return [...new Set(names)]
+}
+
+/**
+ * The inferred return type of each function of the object literal that initializes the variable `target`.
+ */
+const inferredResults = (checker: ts.TypeChecker, target: ts.Symbol): [string, ts.Type][] => {
+  const value = objectLiteral(initializerOf(target))
+  if (!value) {
     return []
   }
   return value.properties.flatMap((property): [string, ts.Type][] => {
@@ -89,16 +149,13 @@ export const checkScriptDefaultExport = (input: DefaultExportInput): CodeProblem
     return { file: label, message, line: position.line + 1, column: position.character + 1, ...(code ? { code } : {}) }
   }
 
-  const moduleSymbol = checker.getSymbolAtLocation(file)
-  const exported =
-    moduleSymbol ? checker.getExportsOfModule(moduleSymbol).find((symbol) => symbol.name === 'default') : undefined
-  const declaration = exported?.declarations?.[0]
-  const notObject = at(declaration, `${label}: the default export is not an object of handlers`)
-  if (!exported || !declaration) {
-    return [{ file: label, message: notObject.message }]
+  const found = defaultExportOf(checker, file)
+  const message = `${label}: the default export is not an object of handlers`
+  if (!found) {
+    return [{ file: label, message }]
   }
-  const target = exported.flags & ts.SymbolFlags.Alias ? checker.getAliasedSymbol(exported) : exported
-  const type = checker.getTypeOfSymbolAtLocation(target, declaration)
+  const { declaration, target, type } = found
+  const notObject = at(declaration, message)
   const resultProblems: CodeProblem[] = []
   const adders = new Set<string>()
   // A task returns a `Promise`, which has no `newAssets`.
@@ -119,16 +176,12 @@ export const checkScriptDefaultExport = (input: DefaultExportInput): CodeProblem
     checkInferred()
     return resultProblems
   }
-  const members = constituents(type)
-  if (
-    !members.every((member) => isObjectLike(member) && member.getCallSignatures().length === 0) ||
-    members.some((member) => checker.isArrayType(member) || checker.isTupleType(member))
-  ) {
+  if (!isHandlerObject(checker, type)) {
     return [notObject]
   }
 
   const problems: CodeProblem[] = []
-  const properties = members.flatMap((member) => checker.getPropertiesOfType(member))
+  const properties = constituents(type).flatMap((member) => checker.getPropertiesOfType(member))
   for (const property of properties) {
     const key = property.name
     const handler = checker.getNonNullableType(checker.getTypeOfSymbolAtLocation(property, declaration))

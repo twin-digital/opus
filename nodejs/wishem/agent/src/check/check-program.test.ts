@@ -715,3 +715,53 @@ describe('the packages of the side of a script', () => {
     TIMEOUT,
   )
 })
+
+describe('the handlers of a check', () => {
+  const custom = (object: string) => `${HEAD}export default ${object} satisfies Handlers<'player-input' | 'jump'>\n`
+
+  it(
+    'gives the keys of the default export of a script, in the order of the code',
+    () => {
+      const code = custom("{ 'player-input': () => ({}), 'time/advance': () => ({}), start: () => ({}) }")
+      expect(check(code).handlers).toEqual(['player-input', 'time/advance', 'start'])
+    },
+    TIMEOUT,
+  )
+
+  it(
+    'gives them for a script with a type problem',
+    () => {
+      const result = check(custom('{ jump: () => ({ color: 1 }) }'))
+      expect(result.problems).not.toEqual([])
+      expect(result.handlers).toEqual(['jump'])
+    },
+    TIMEOUT,
+  )
+
+  it(
+    'gives them for a default export of the type any, and with a sidecar problem',
+    () => {
+      expect(check('export default { jump: () => undefined } as any\n').handlers).toEqual(['jump'])
+      expect(check('export default { jump: () => undefined }\n', {}, { sidecar: '{' }).handlers).toEqual(['jump'])
+    },
+    TIMEOUT,
+  )
+
+  it(
+    'gives an empty list for a default export that is not an object of handlers',
+    () => {
+      expect(check('export default [1]\n').handlers).toEqual([])
+      expect(check('export const x = 1\n').handlers).toEqual([])
+    },
+    TIMEOUT,
+  )
+
+  it(
+    'gives no value for a view',
+    () => {
+      const sidecar = JSON.stringify({ kind: 'react', componentType: COLOR, props: { color: COLOR_FIELD } })
+      expect(check('export default () => null\n', {}, { kind: 'view', sidecar })).not.toHaveProperty('handlers')
+    },
+    TIMEOUT,
+  )
+})

@@ -46,9 +46,9 @@ Interfaces: consumes Task 1 (`inputMapProblems`, `collectInputMaps`) and the fix
 
 Merge `main` before this task starts (#1602 and #1603, see "Open work in the same files"). Import the rules from `@thrashplay/wishem-renderer-react/input-map`.
 
-- [ ] 4.1 Write the tests first: `handlers` of a script check (the order of the code; no value for a view; a script with a type problem still gives them); each scenario of `wishem/agent/input-map-tools`; each problem of AC 11 of the issue with its message and path (component type, key name, action name, 17 values, event name with no handler); a type with no script; a second map; a wrong name for each of the three tools (no input in the record); a map `Old-Runner.input.json` of the same type in the code part does not block the write of `Runner`; the unchanged write; the workbench target; the new tool list. Show the failing run.
-- [ ] 4.2 Add `handlers` to the script check, and write the three tools and their schemas (D10). Register them in `src/mcp.ts` after `writeView`. Verify: the tests of 4.1 pass, and each existing test of the code checker still passes.
-- [ ] 4.3 Write the README and the changeset (minor of `@thrashplay/wishem-agent`, and a patch of each dependent that `check-change.mjs` names). Verify: build, typecheck, lint, and test of `@thrashplay/wishem-agent` pass.
+- [x] 4.1 Write the tests first: `handlers` of a script check (the order of the code; no value for a view; a script with a type problem still gives them); each scenario of `wishem/agent/input-map-tools`; each problem of AC 11 of the issue with its message and path (component type, key name, action name, 17 values, event name with no handler); a type with no script; a second map; a wrong name for each of the three tools (no input in the record); a map `Old-Runner.input.json` of the same type in the code part does not block the write of `Runner`; the unchanged write; the workbench target; the new tool list. Show the failing run.
+- [x] 4.2 Add `handlers` to the script check, and write the three tools and their schemas (D10). Register them in `src/mcp.ts` after `writeView`. Verify: the tests of 4.1 pass, and each existing test of the code checker still passes.
+- [x] 4.3 Write the README and the changeset (minor of `@thrashplay/wishem-agent`, and a patch of each dependent that `check-change.mjs` names). Verify: build, typecheck, lint, and test of `@thrashplay/wishem-agent` pass.
 
 ## Task 5: The guide, the system prompt, and the play-test of the values
 

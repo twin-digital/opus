@@ -10,7 +10,7 @@ The server accepts a client of the MCP revision 2026-07-28 and a client of a 202
 
 A tool is a function in `src/tools/`. It takes a plain object and gives a plain object. `src/mcp.ts` registers each tool on an `McpServer` with its Zod schema. The list of the tool names is `TOOL_NAMES`.
 
-Each result has one text content with the JSON of the result, and the same value as `structuredContent`. The exception is `guide` with a topic: its text content is the Markdown of the topic. An error result has `isError: true`.
+Each result has one text content with the JSON of the result, and the same value as `structuredContent`. The exceptions are `guide` with a topic, whose text content is the Markdown of the topic, and `writeInputMap` after a write, whose text content is one sentence. An error result has `isError: true`.
 
 ## Who can connect
 
@@ -205,7 +205,7 @@ No flag of `claude --help` removes the `CLAUDE.md` and rules files of the home f
 
 ## The code checker
 
-`createCodeChecker(options)` makes a `CodeChecker`. `checkCode(kind, name, code, sidecar, definitions, files)` checks the code of a script or of a React view, and gives a `CodeCheck`: the problems (at most 50), the number of other problems, the warnings of the generator, the prop map, and the text of the generated types. The checker needs no tool server and no hub. It writes no file and runs no code of the designer.
+`createCodeChecker(options)` makes a `CodeChecker`. `checkCode(kind, name, code, sidecar, definitions, files)` checks the code of a script or of a React view, and gives a `CodeCheck`: the problems (at most 50), the number of other problems, the warnings of the generator, the prop map, the text of the generated types, and, for a script, `handlers` (the keys of the default export, in the order of the code). The checker needs no tool server and no hub. It writes no file and runs no code of the designer.
 
 `files` has these fields:
 
@@ -374,6 +374,49 @@ Example of a write:
   "files": ["scripts/Count.ts", "scripts/Count.script.json"],
   "props": { "count": "fld_ef085a2e-22ef-4409-bac4-9cd5648d0705" },
   "warnings": []
+}
+```
+
+## The input map tools
+
+An input map says which keys of the player give which values of a custom event. It is the file `views/<name>.input.json` of the code part `product-code`. For the rules of its content, see `@thrashplay/wishem-renderer-react`.
+
+| Tool            | Arguments                    | Result                     |
+| --------------- | ---------------------------- | -------------------------- |
+| `readInputMap`  | `target`, `name`             | `text` and `inputMap`      |
+| `checkInputMap` | `target`, `name`, `inputMap` | `passes` and `problems`    |
+| `writeInputMap` | `target`, `name`, `inputMap` | `ok`, `seq` or `unchanged` |
+
+Each tool first refuses a `name` that does not match `^[A-Za-z][A-Za-z0-9]*$`. The target `workbench` gives `The workbench takes no player input. An input map is only for the product.`
+
+`readInputMap` reads only the code part. It gives no `inputMap` for a text that is not JSON. A name with no file gives `The input map <name> does not exist.`
+
+The check gives each problem with a `message` and a `path`. It stops after the first group that has a problem:
+
+1. The rules of the content (`inputMapProblems`).
+2. The model of the product has the component type.
+3. No other input map of the code part has the component type. A file with a name that is not correct does not count.
+4. The component type has a script.
+5. The script has a handler for `event`. The code checker reads the handlers from the script text of the code part. A script with other problems also gives its handlers.
+
+`checkInputMap` writes nothing. It has `readOnlyHint: true`.
+
+`writeInputMap` makes the same check. It sends one `set-files` input with the wish ID as the source. The text is JSON with two spaces, a last line break, and the keys `componentType`, `event`, and `actions` in this order. The text content of the result is `The input map <name> was written.` When the code part already has the text, the result is `{ ok, unchanged: true }` and the tool sends no input. A map with problems and a views folder that is only read give an error result. It has `destructiveHint: false` and `idempotentHint: true`.
+
+Example of a call:
+
+```json
+{
+  "tool": "writeInputMap",
+  "arguments": {
+    "target": "product",
+    "name": "Runner",
+    "inputMap": {
+      "componentType": "ct_9a1c5e20-4b7d-4f3a-8e61-2d0c7b5a9f14",
+      "event": "player-input",
+      "actions": { "sword": { "button": ["Space"] } }
+    }
+  }
 }
 ```
 
