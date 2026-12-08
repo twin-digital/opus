@@ -67,6 +67,11 @@ The guide SHALL hold the topics `model-contract` (the model, the assets, the IDs
 - **WHEN** an agent reads `script-api`
 - **THEN** the topic gives the events that each change tool causes in a running product construct, the rule for a component that gets a different type, and what a fault of a script does
 
+#### Scenario: A new script in a running product
+
+- **WHEN** an agent reads `script-api`
+- **THEN** the topic says that a component of a running product gets `reload` and not `start` for a new script, that `playTest` does not show this case, and that a script does not set a value only in `start`
+
 #### Scenario: The targets
 
 - **WHEN** an agent reads `workbench-and-product`
@@ -345,7 +350,7 @@ The topic `pixellab` SHALL hold exactly one `json` block of a request body, and 
 
 ### Requirement: The topic packages
 
-The guide SHALL hold the topic `packages`. It SHALL say that each side has its own packages, that `addPackage` waits for the approval of the designer, that a call can give `pending`, that a package with an install script can fail, and how to find the types.
+The guide SHALL hold the topic `packages`. It SHALL say that each side has its own packages, that `addPackage` waits for the approval of the designer, that a call can give `pending`, that a package with an install script can fail, and how to find the types. It SHALL say that a script cannot import a package that has no types and that the agent suggests a package that has types, and that a result of an add with no `unchanged` means that the designer selected **Allow**.
 
 #### Scenario: The topic
 
@@ -363,7 +368,7 @@ Each `ts` block of the topic `packages` that imports a package SHALL pass the ty
 
 ### Requirement: The system prompt gives the package tools
 
-The system prompt SHALL name `addPackage` and `removePackage`, SHALL tell the agent to read the topic `packages` before the first `addPackage`, to ask for a package only when the wish needs it, and to say each denied package in the reply.
+The system prompt SHALL name `addPackage` and `removePackage`, SHALL tell the agent to read the topic `packages` before the first `addPackage`, to ask for a package only when the wish needs it, and to say each denied package in the reply. The system prompt SHALL tell the agent that, for work that a known npm package does (for example smooth noise, the PNG format, or path search), it asks for the package and does not write that work itself.
 
 #### Scenario: The package rules
 

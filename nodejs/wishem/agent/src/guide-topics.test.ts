@@ -152,6 +152,15 @@ describe('script-api: live values', () => {
   })
 })
 
+describe('script-api: a new script in a running product', () => {
+  it('says that the component gets reload and not start, and that playTest does not show it', () => {
+    const body = text('script-api')
+    expect(body).toContain('the component gets `reload` and never `start`')
+    expect(body).toContain('A `playTest` runs a new construct, which sends `start`, so it does not show this case.')
+    expect(body).toContain('Do not set a value only in `start`')
+  })
+})
+
 describe('script-api: a write through a reference', () => {
   it('gives ref, through, the reserved name, the order, and the errors', () => {
     const body = text('script-api')
@@ -313,6 +322,13 @@ describe('packages', () => {
     expect(body).toMatch(/call `addPackage` again with the same input/i)
     expect(body).toMatch(/request shows only the install script of the package itself/)
     expect(body).toMatch(/`addPackage` with the same range[^.]*package that the side has/)
+  })
+
+  it('says that a script cannot import a package with no types, and that an added package had the Allow of the designer', () => {
+    const body = text('packages')
+    expect(body).toContain('a script cannot import the package')
+    expect(body).toContain('suggest a package that has types')
+    expect(body).toContain('A result with no `unchanged` means that the designer selected **Allow**.')
   })
 
   it('says that a removal can break a script, and to change the scripts in the same wish', () => {

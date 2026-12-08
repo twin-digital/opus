@@ -85,6 +85,8 @@ A script handles these events. A component gets at most one event for each input
 
 A component is live when the component and its entity are enabled. A handler runs only for a component that has a script. No handler runs before the input `update/start`. The product construct sends `update/start` when it starts, so each live component gets `start` then.
 
+**A new script in a running product.** A component that was live before its type had a script counts as started. When you add that script while the product runs, the component gets `reload` and never `start`. A `playTest` runs a new construct, which sends `start`, so it does not show this case. Do not set a value only in `start`: set it in `reload` too, or let `time/advance` use a default for a missing value.
+
 The handlers run after the change, for each entity in the order of the entities, and for one entity for each component in its order. A handler gets the props after the writes of the handlers before it.
 
 A key of the default export must be the name of an event or a custom name. The check refuses each other key.
