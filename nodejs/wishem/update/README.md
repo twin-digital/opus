@@ -151,9 +151,18 @@ While `fault` is not `null`:
 
 ## update/send and update/resume
 
-`update/send` has the payload `{ component, name }` (`SendPayload` of `@thrashplay/wishem-scripts`). It runs the handler `name` of the script of the component type for that component only (or marks it, when it is a task), with the event `{ type: name }` and `random()` of the sequence number of the input. The handler writes as for each other event. The input sends no `changed` event and no event to another component.
+`update/send` has the payload `{ component, name, values? }` (`SendPayload` of `@thrashplay/wishem-scripts`). It runs the handler `name` of the script of the component type for that component only (or marks it, when it is a task), with the event `{ type: name, values }` and `random()` of the sequence number of the input. The handler writes as for each other event. The input sends no `changed` event and no event to another component.
 
-The update subsystem refuses `update/send` with the reason `invalid` and no record when the payload is not correct, the name is not a custom name, the component is not in an entity (also in an asset), the component or its entity is disabled, `begun` is `false`, a fault is held, the component type has no script, the script has no handler of the name, or the handler is a task and the task of that component is working.
+`values` of the event is a frozen copy of `values` of the payload, with a null prototype. For a payload with no `values`, it is an empty object. The mark of a task and the entry in the part `tasks` hold the same event. `runTask` gives the task a frozen event whose `values` has a null prototype, also for a request that crossed a process boundary.
+
+```json
+{
+  "type": "update/send",
+  "payload": { "component": "c_5d1f8a3e-2b7c-4d90-8e6a-9f4b3c2d1e05", "name": "move", "values": { "x": 1, "y": 0 } }
+}
+```
+
+The update subsystem refuses `update/send` with the reason `invalid` and no record when the payload is not correct, the name is not a custom name, the values are not correct (`eventValuesProblem` of `@thrashplay/wishem-scripts`; the path of the problem starts with `payload`, `values`), the component is not in an entity (also in an asset), the component or its entity is disabled, `begun` is `false`, a fault is held, the component type has no script, the script has no handler of the name, or the handler is a task and the task of that component is working.
 
 `update/resume` clears a held fault with the rule of `time/set-running` with `running` `true`, and does not change the part `time`. With no held fault, it runs no handler and sets `writes` to an empty list. The part is the same object when `writes` is already empty.
 

@@ -121,7 +121,7 @@ describe('the marks of the update subsystem', () => {
         component: C1,
         entity: E1,
         script: 'Generator',
-        event: { type: 'generate' },
+        event: { type: 'generate', values: {} },
         props: { prompt: 'cat' },
         version: 1,
         digest: 'd1',
@@ -134,7 +134,7 @@ describe('the marks of the update subsystem', () => {
       status: 'working',
       script: 'Generator',
       entity: E1,
-      event: { type: 'generate' },
+      event: { type: 'generate', values: {} },
       props: { prompt: 'cat' },
       version: 1,
       digest: 'd1',
@@ -237,7 +237,7 @@ describe('the marks of the update subsystem', () => {
         await x.start()
         return x.send(C1, 'generate')
       })
-      expect(o.part().marks).toEqual([expect.objectContaining({ event: { type: 'generate' }, seq })])
+      expect(o.part().marks).toEqual([expect.objectContaining({ event: { type: 'generate', values: {} }, seq })])
     })
   })
 

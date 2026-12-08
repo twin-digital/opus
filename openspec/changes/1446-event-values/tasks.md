@@ -23,10 +23,10 @@ Read: design.md "Context", D1, D2, D3, "Examples", "Tests and fixtures", "Open w
 Files: `update`: `src/send.ts`, `src/events.ts`, `src/update.ts` (`eventOf`), the tests of `update/send` and of the marks, `README.md` (section "update/send and update/resume"); `construct-manager`: `src/script-host/host.test.ts`, `src/script-host/host-test-support.ts` (a helper `send(name, values)`); `.changeset/1446-02-update-send-values.md`
 Interfaces: consumes Task 1. Produces the event `{ type, values }` of a handler and of a mark.
 
-- [ ] 2.1 Write the tests first: each scenario of the two new requirements ("A handler sets a field from a value", "A replay with values" with three different values, "An input with no values", "A name of Object.prototype" as the test "values.toString is undefined", "A value that is an object", "Values that are a list", "Too many values"), and the two scenarios of the task requirement. Show the failing run.
-- [ ] 2.2 Change `send.ts`, `events.ts`, and `eventOf` (D3). Each existing test of `update/send` still passes with no change of its expected payload.
-- [ ] 2.3 Add the test of `host.test.ts`: an `update/send` with values reaches a handler of the workbench script process. It is a test with a real process: each wait has its own limit of at least 3 times the expected time, and no process is left. Run it 5 times (3 plain, 2 with `under-load.mjs`) and report the result lines.
-- [ ] 2.4 Update the README. Add the changeset (minor of `@thrashplay/wishem-update`, patch of `@thrashplay/wishem-construct-manager`). Run build, typecheck, lint, and test of the two packages.
+- [x] 2.1 Write the tests first: each scenario of the two new requirements ("A handler sets a field from a value", "A replay with values" with three different values, "An input with no values", "A name of Object.prototype" as the test "values.toString is undefined", "A value that is an object", "Values that are a list", "Too many values"), and the two scenarios of the task requirement. Show the failing run.
+- [x] 2.2 Change `send.ts`, `events.ts`, and `eventOf` (D3). Each existing test of `update/send` still passes with no change of its expected payload.
+- [x] 2.3 Add the test of `host.test.ts`: an `update/send` with values reaches a handler of the workbench script process. It is a test with a real process: each wait has its own limit of at least 3 times the expected time, and no process is left. Run it 5 times (3 plain, 2 with `under-load.mjs`) and report the result lines.
+- [x] 2.4 Update the README. Add the changeset (minor of `@thrashplay/wishem-update`, patch of `@thrashplay/wishem-construct-manager`). Run build, typecheck, lint, and test of the two packages.
 
 ## Task 3: wishem.send(name, values) and the stub
 

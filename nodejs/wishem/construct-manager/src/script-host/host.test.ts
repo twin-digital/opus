@@ -60,6 +60,18 @@ describe('startScriptHost', () => {
     ])
   }, 10_000)
 
+  it('gives the values of update/send to a handler of the script process', async () => {
+    const host = await startScriptHost({ folder: await scripts(), startTimeoutMs: 9000, onLine: () => undefined })
+    hosts.push(host)
+    const started = host.update.apply(host.update.initial, input('update/start'), context())
+    const moved = host.update.apply(started, send('move', { x: 3 }), context())
+    expect(moved.fault).toBeNull()
+    expect(moved.writes).toMatchObject([
+      { type: 'set-field', payload: { component: C1, field: COUNT, value: 3 } },
+      { type: 'set-field', payload: { component: C1, field: TITLE, value: 'true' } },
+    ])
+  }, 20_000)
+
   it('gives a script the entry of a hash from the byte index when the host has byteIndex', async () => {
     const hash = 'sha256-e10544b438d900eec0fafef3aac64a68857cd189e4ba24d0a84985931bcdd228'
     const code = `export default { probe: (_props, context) => ({ count: context.bytes('${hash}')?.width }) }`
