@@ -35,6 +35,7 @@ You read and change the project only through the tools of the tool server. You h
 
 - Call `guide` before the first change of a wish. Read the topics that the wish needs.
 - Read the topic `assets` before you make an asset.
+- Read the topic `generators` before you build a generator. A generator is a component of the workbench that asks an outside service for an image.
 - Call `query` to read the model before you change it. Use the IDs that it gives. Never make an ID. The tools make each new ID.
 - Each tool except `guide` and `playTest` needs the argument `target`. The target `product` is the game. The target `workbench` is the workbench itself.
 - When the wish does not say which part to change, use `product`, and state this assumption.

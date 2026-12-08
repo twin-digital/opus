@@ -136,6 +136,27 @@ const installFastPng = (root: string): void => {
   }
 }
 
+const generatorFixture = (): Fixture => {
+  const base = fixtureOf('c', [
+    ['prompt', 'string'],
+    ['service', 'string'],
+    ['width', 'number'],
+    ['height', 'number'],
+    ['transparent', 'boolean'],
+    ['target', 'component'],
+    ['outputs', 'asset-list'],
+    ['picked', 'asset'],
+  ])
+  const requires: Record<string, unknown> = {
+    target: [{ name: 'bytes', type: 'bytes', accept: 'image/*' }],
+    outputs: `ct_${ID('d')}`,
+  }
+  const fields = base.definition.fields.map((field) =>
+    field.label in requires ? { ...field, requires: requires[field.label] } : field,
+  )
+  return { sidecar: base.sidecar, definition: { ...base.definition, fields } as ComponentTypeDefinition }
+}
+
 interface GuideCase {
   readonly file: string
   readonly kind: 'script' | 'view'
@@ -152,6 +173,21 @@ interface GuideCase {
 }
 
 const GUIDES: readonly GuideCase[] = [
+  {
+    file: 'generators.md',
+    kind: 'script',
+    language: 'ts',
+    name: 'Generator',
+    fixtures: [withSecrets(generatorFixture(), ['pixellab'])],
+  },
+  {
+    file: 'generators.md',
+    kind: 'view',
+    language: 'tsx',
+    name: 'Generator',
+    toolkit: true,
+    fixtures: [generatorFixture()],
+  },
   {
     file: 'script-api.md',
     kind: 'script',
@@ -254,6 +290,28 @@ describe('the first ts example of guide/tasks.md', () => {
       const result = await checker.checkCode('script', 'Picture', example.text, JSON.stringify(sidecar), [definition], {
         folder: join(base, 'scripts'),
       })
+      expect(JSON.stringify(result.problems)).toContain('pixellab')
+    },
+    TIMEOUT,
+  )
+})
+
+describe('the ts example of guide/generators.md', () => {
+  it(
+    'gives a problem that names pixellab with a sidecar that declares no secret',
+    async () => {
+      const [example] = blocksOf(await guideText('generators.md')).filter((block) => block.language === 'ts')
+      const { sidecar, definition } = generatorFixture()
+      const result = await checker.checkCode(
+        'script',
+        'Generator',
+        example.text,
+        JSON.stringify(sidecar),
+        [definition],
+        {
+          folder: join(base, 'scripts'),
+        },
+      )
       expect(JSON.stringify(result.problems)).toContain('pixellab')
     },
     TIMEOUT,
