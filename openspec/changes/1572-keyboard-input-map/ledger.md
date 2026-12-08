@@ -48,3 +48,4 @@ Rulings on the stop at Task 4 (2026-12-08). The design, the specs, and the tasks
 - Ruling: R12. The Task 5 prompt test asserts the full rule sentence of D11.
 - Task 2: closed again. R10 and R11 are in `9cb8378aa`, and the re-review approved them. T2-M7 (AltGr) is open for the lead.
 - Task 4: closed. The rulings are in `19c7d7be4`, the test corrections are in `2cfb9fca3`, and the re-review approved them. T4-M12 and T4-M13 are open for the lead.
+- Task 5: closed. Implemented in `c70e27869`, text corrections in `5965d193d` (text only, no re-review).

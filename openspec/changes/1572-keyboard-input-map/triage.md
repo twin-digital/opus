@@ -29,3 +29,6 @@ T4-I3 | I | the disk read test cannot fail | fixed | commit 2cfb9fca3, re-review
 T4-M11 | M | no test of a hand edit while the check runs | fixed | commit 2cfb9fca3, re-review approved
 T4-M12 | M | a hand edit equal to the new text gives unchanged | deferred | follow-up: the lead decides the D10 text
 T4-M13 | M | the case refusal repeats the name for Runner.INPUT.json | deferred | follow-up: the lead decides the message
+T5-M1 | M | the playTest prompt line says the view sends keys | fixed | text-only commit 5965d193d
+T5-M2 | M | view-api sends a key direction from a view | fixed | text-only commit 5965d193d
+T5-M3 | M | sidecars names fewer ignored controls than the code | fixed | text-only commit 5965d193d
