@@ -63,7 +63,11 @@ function* requirePaths(specifier: string, from: string, lookup: (path: string) =
 /**
  * The file that Node.js loads for a site with a relative specifier.
  */
-const targetOf = (site: Site, from: string, lookup: (path: string) => Answer): Target => {
+export const targetOf = (
+  site: Pick<Site, 'specifier' | 'isRequire'>,
+  from: string,
+  lookup: (path: string) => Answer,
+): Target => {
   let paths: Iterable<string>
   if (site.isRequire) {
     paths = requirePaths(site.specifier, from, lookup)

@@ -89,6 +89,18 @@ describe('a node_modules folder below the scripts folder', () => {
     TEST_TIMEOUT,
   )
 
+  it.each(['js', 'json', 'node'])(
+    'is a problem for a require of a file node_modules/<name>.%s',
+    async (ending) => {
+      write(`node_modules/noise.${ending}`, '1\n')
+      write('h.js', "module.exports = require('noise')\n")
+      expect(await messagesOf(using("import value from './h.js'"))).toEqual([
+        copyProblem('noise', `node_modules/noise.${ending}`, 'h.js'),
+      ])
+    },
+    TEST_TIMEOUT,
+  )
+
   it(
     'is a problem for a relative path',
     async () => {
@@ -204,6 +216,23 @@ describe('a .js file beside a .ts file', () => {
     async (helper, text) => {
       write(helper, text)
       expect(await messagesOf(using(`import { value } from './${helper}'`))).toContainEqual(twin(helper))
+    },
+    TEST_TIMEOUT,
+  )
+
+  it.each([
+    ['./k', 'k'],
+    ['./d', 'd/index'],
+  ])(
+    'is a problem for a require of %s in a helper file',
+    async (specifier, stem) => {
+      write(`${stem}.ts`, "export const value: string = 'a'\n")
+      write(`${stem}.js`, 'exports.value = 1\n')
+      write('h.js', `exports.value = require('${specifier}').value\n`)
+      expect(await messagesOf(using("import { value } from './h.js'"))).toContainEqual({
+        file: 'h.js',
+        message: `"${specifier}" loads "./${stem}.js", and the check reads the types of "./${stem}.ts". Import "./${stem}.ts", or remove one of the two files.`,
+      })
     },
     TEST_TIMEOUT,
   )

@@ -101,7 +101,7 @@ The warnings of `checkScript`, `checkView`, `writeScript`, and `writeView` SHALL
 
 The check of a script SHALL give a problem for syntax that Node.js cannot strip, a type import with no `import type`, a value import of a file with a path that Node.js does not load, a default export that is not an object of handlers, a handler that is not a function, a handler name that is not correct, an `async` handler, and a second script of one component type. The text for a fault of the load SHALL be the text of the load.
 
-A value import of a `.js` or `.jsx` file that has a `.ts` or `.tsx` file of the same name beside it SHALL be a problem in each file of the folder that the check reads. The text SHALL name both files.
+A value import of a `.js` or `.jsx` file that has a `.ts` or `.tsx` file of the same name beside it SHALL be a problem in each file of the folder that the check reads. A `require` of a path with no ending that loads such a `.js` file SHALL be the same problem. The text SHALL name both files.
 
 A link in the scripts folder SHALL be a problem for each path that the check reads through it, at the file or at a parent folder, and the check SHALL read no file through it. Each top-level code file name of the scripts folder that is a link SHALL be a problem, also when no code imports it. A file that an argument or a text replaces is not read from the folder. While an import reaches a link, the check SHALL give no type problem. A link to a file out of the folder that the code imports gives the error result of "A link out of the folder".
 
@@ -117,7 +117,7 @@ A link in the scripts folder SHALL be a problem for each path that the check rea
 
 #### Scenario: A .js file beside a .ts file
 
-- **WHEN** the code, or a helper file of the folder, has a value import of `./k.js`, and the folder holds `k.js` and `k.ts`
+- **WHEN** the code, or a helper file of the folder, has a value import of `./k.js` or a `require` of `./k`, and the folder holds `k.js` and `k.ts`
 - **THEN** the result holds a problem at the specifier that names `./k.js` and `./k.ts`, and says to import `./k.ts` or to remove one of the two files
 
 #### Scenario: A type import beside a .js file
@@ -221,7 +221,7 @@ The check of a view SHALL check the JSX and the default export of the code as a 
 
 ### Requirement: Code reaches only its folder and the type packages
 
-A script SHALL import only files of its folder, types and `task` of `@thrashplay/wishem-scripts`, and the packages of its side. A view SHALL import only `react`, `react-dom`, files of its folder, and types of `@thrashplay/wishem-renderer-react`. A view of the workbench page SHALL also import files of the source folder of the page and `@thrashplay/wishem-ui`. Each other import, a reference directive, `// @ts-nocheck`, a `@ts-ignore` or `@ts-expect-error` comment, and the import of a declaration file of the folder SHALL be a problem. The two comments and the import SHALL also be a problem in each file of the folder that the code imports. An import of a script, or of a file of its folder, that reaches a `node_modules` folder below the scripts folder SHALL be a problem: a script imports a package only from the `package.json` of its side. For a bare import, such a folder is `node_modules/<name>`, with or without types, beside the importing file or in a folder above it, up to the scripts folder. The check SHALL read no file of that folder. The check SHALL read no other file because of the code.
+A script SHALL import only files of its folder, types and `task` of `@thrashplay/wishem-scripts`, and the packages of its side. A view SHALL import only `react`, `react-dom`, files of its folder, and types of `@thrashplay/wishem-renderer-react`. A view of the workbench page SHALL also import files of the source folder of the page and `@thrashplay/wishem-ui`. Each other import, a reference directive, `// @ts-nocheck`, a `@ts-ignore` or `@ts-expect-error` comment, and the import of a declaration file of the folder SHALL be a problem. The two comments and the import SHALL also be a problem in each file of the folder that the code imports. An import of a script, or of a file of its folder, that reaches a `node_modules` folder below the scripts folder SHALL be a problem: a script imports a package only from the `package.json` of its side. For a bare import, such an entry is the folder `node_modules/<name>` or the file `node_modules/<name>.js`, `.json`, or `.node`, with or without types, beside the importing file or in a folder above it, up to the scripts folder. The check SHALL read no file of that entry. The check SHALL read no other file because of the code.
 
 #### Scenario: A Node.js module
 
@@ -257,6 +257,11 @@ A script SHALL import only files of its folder, types and `task` of `@thrashplay
 
 - **WHEN** a product script imports `noise`, a package of its side, and the scripts folder has `node_modules/noise` with only JavaScript files
 - **THEN** the result holds the same problem, and the check does not pass with the types of the side
+
+#### Scenario: A require of a package file in the scripts folder
+
+- **WHEN** a JavaScript helper file of a product script has `require('noise')`, a package of its side, and the scripts folder has the file `node_modules/noise.js`
+- **THEN** the result holds one problem at the specifier, which names `node_modules/noise.js` and `product/package.json`
 
 #### Scenario: A relative path into node_modules
 

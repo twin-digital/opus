@@ -16,7 +16,8 @@ const isEntry = (path: string): boolean => {
 }
 
 /**
- * The `node_modules` folder below the scripts folder that an import reaches, as a path in the scripts folder.
+ * The folder or file of a `node_modules` folder below the scripts folder that an import reaches, as a path in the scripts
+ * folder.
  * `from` is the path of the importing file in the scripts folder.
  */
 export const moduleFolderOf = (folder: string, from: string, specifier: string): string | undefined => {
@@ -43,8 +44,10 @@ export const moduleFolderOf = (folder: string, from: string, specifier: string):
     if (shown.startsWith('..')) {
       return undefined
     }
-    if (isEntry(copy)) {
-      return shown
+    // A `require` also loads a file of the package name.
+    const ending = ['', '.js', '.json', '.node'].find((ending) => isEntry(`${copy}${ending}`))
+    if (ending !== undefined) {
+      return `${shown}${ending}`
     }
   }
 }
