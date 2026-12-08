@@ -7,7 +7,9 @@ export interface ProductViews {
 
 export interface LoadProductViewsOptions {
   fetch?: typeof fetch
-  /** Default: a dynamic `import()`. */
+  /**
+   * Default: a dynamic `import()`.
+   */
   load?: (url: string) => Promise<unknown>
 }
 
@@ -40,7 +42,9 @@ const pairsOf = (body: unknown): Pair[] | undefined => {
   return pairs
 }
 
-/** Fetches the list of the views of the product, imports each file, and collects the views. A 404 gives an empty table. */
+/**
+ * Fetches the list of the views of the product, imports each file, and collects the views. A 404 gives an empty table.
+ */
 export const loadProductViews = async (options: LoadProductViewsOptions = {}): Promise<ProductViews> => {
   const { fetch: fetchList = (url) => fetch(url), load = (url) => import(/* @vite-ignore */ url) } = options
   try {

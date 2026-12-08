@@ -39,7 +39,9 @@ interface Probe {
   readonly checker: CodeChecker
   readonly started: number[]
   readonly exits: { pid: number; code: number | null; signal: string | null }[]
-  /** Resolves at the exit event of the process, or rejects after the wait limit. */
+  /**
+   * Resolves at the exit event of the process, or rejects after the wait limit.
+   */
   exited(pid: number): Promise<void>
 }
 
@@ -446,9 +448,13 @@ interface ProgramEvent {
 interface Program {
   readonly child: ChildProcess
   readonly events: ProgramEvent[]
-  /** Resolves with the first event that fits, or rejects after `limitMs`. */
+  /**
+   * Resolves with the first event that fits, or rejects after `limitMs`.
+   */
   waitFor(match: (event: ProgramEvent) => boolean, limitMs: number): Promise<ProgramEvent>
-  /** Resolves at the exit event of the program. */
+  /**
+   * Resolves at the exit event of the program.
+   */
   readonly exited: Promise<string | null>
 }
 
@@ -460,7 +466,9 @@ afterEach(() => {
   }
 })
 
-/** Starts `checker.child.ts`; `viaSh` opens the core limit of the shell to its hard limit. */
+/**
+ * Starts `checker.child.ts`; `viaSh` opens the core limit of the shell to its hard limit.
+ */
 const startProgram = (args: string[], options: { cwd: string; viaSh?: boolean; mode?: string }): Program => {
   const command = options.viaSh === true ? 'sh' : process.execPath
   const modeArgs = options.mode === undefined ? [] : [options.mode]
@@ -641,7 +649,9 @@ const isAlive = async (pid: number): Promise<boolean> => {
   }
 }
 
-/** Waits until a process of a killed program is gone. Rejects after `limitMs`. */
+/**
+ * Waits until a process of a killed program is gone. Rejects after `limitMs`.
+ */
 const untilGone = async (pid: number, limitMs: number): Promise<void> => {
   const end = Date.now() + limitMs
   while (await isAlive(pid)) {

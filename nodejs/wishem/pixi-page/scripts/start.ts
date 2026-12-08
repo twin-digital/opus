@@ -6,7 +6,9 @@ import type { LinkPageOptions, LinkPageStart } from '@thrashplay/wishem-browser-
 
 export { StartError }
 
-/** The default port of the page is 5174. The default port of the sample construct is 4750. */
+/**
+ * The default port of the page is 5174. The default port of the sample construct is 4750.
+ */
 export type PixiStartOptions = LinkPageOptions
 export type PixiStart = LinkPageStart
 

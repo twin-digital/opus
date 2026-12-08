@@ -6,7 +6,9 @@ import { withoutStorageFiles } from '../archive/copy-rules.js'
 import { ProjectError, projectPaths, type ProjectPaths } from './project-paths.js'
 import { writeWorkspace } from './workspace.js'
 
-/** Quotes a path for a shell. */
+/**
+ * Quotes a path for a shell.
+ */
 export const quote = (path: string) => (/^[\w./@%+=:,-]+$/.test(path) ? path : `'${path.replaceAll("'", "'\\''")}'`)
 
 const readme = (root: string, name: string) =>
@@ -25,7 +27,9 @@ const readme = (root: string, name: string) =>
     '',
   ].join('\n')
 
-/** Writes the files of a project into `staging`. */
+/**
+ * Writes the files of a project into `staging`.
+ */
 export const writeLayout = async (staging: string, root: string) => {
   await mkdir(join(staging, 'product', 'model', 'definitions'), { recursive: true })
   await mkdir(join(staging, 'product', 'views', 'react'), { recursive: true })
@@ -40,7 +44,9 @@ export const writeLayout = async (staging: string, root: string) => {
 
 const errorCode = (error: unknown) => (error instanceof Error ? (error as NodeJS.ErrnoException).code : undefined)
 
-/** Removes the folders from `from` up to `top`, as far as they are empty. */
+/**
+ * Removes the folders from `from` up to `top`, as far as they are empty.
+ */
 const removeEmptyFolders = async (from: string, top: string) => {
   for (let folder = from; ; folder = dirname(folder)) {
     try {
@@ -54,7 +60,9 @@ const removeEmptyFolders = async (from: string, top: string) => {
   }
 }
 
-/** Writes a new project with `write`. For the tests: the public form is `newProject`. */
+/**
+ * Writes a new project with `write`. For the tests: the public form is `newProject`.
+ */
 export const newProjectWith = async (
   write: (staging: string, root: string) => Promise<void>,
   folder: string,
@@ -91,5 +99,7 @@ export const newProjectWith = async (
   return projectPaths(root)
 }
 
-/** Writes a new project with an empty product. Rejects with `exists` for a folder that is not empty or not a folder. */
+/**
+ * Writes a new project with an empty product. Rejects with `exists` for a folder that is not empty or not a folder.
+ */
 export const newProject = (folder: string): Promise<ProjectPaths> => newProjectWith(writeLayout, folder)

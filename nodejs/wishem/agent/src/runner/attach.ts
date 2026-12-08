@@ -70,6 +70,10 @@ interface Run {
   session: WishSession
   reason?: Reason
   /**
+   * The adapter returned, so no request starts a timer.
+   */
+  ending?: boolean
+  /**
    * The timer of the time limit of the wish. It is off while a request waits.
    */
   wishTimer?: NodeJS.Timeout
@@ -258,7 +262,7 @@ export const attachAgent = (options: AgentOptions): AgentRunner => {
    * Pauses the time limit of the wish and starts the limit of the request.
    */
   const startRequest = (current: Run, seq: number): void => {
-    if (current.requestSeq !== undefined || current.reason !== undefined) {
+    if (current.requestSeq !== undefined || current.reason !== undefined || current.ending) {
       return
     }
     clearTimeout(current.wishTimer)
@@ -329,7 +333,6 @@ export const attachAgent = (options: AgentOptions): AgentRunner => {
       }
     }
     const used: string[] = []
-    let ending = false
     let reports: Promise<void> = Promise.resolve()
     log(`wishem: agent: wish ${wish} started`)
     const request: WishRequest = {
@@ -349,7 +352,7 @@ export const attachAgent = (options: AgentOptions): AgentRunner => {
         result = await adapter.run(request, {
           signal: controller.signal,
           onEvent: (event) => {
-            if (ending) {
+            if (current.ending) {
               return
             }
             used.push(event.name)
@@ -367,7 +370,7 @@ export const attachAgent = (options: AgentOptions): AgentRunner => {
     } catch (error) {
       result = { ok: false, problem: { code: 'failed', message: messageOf(error) } }
     }
-    ending = true
+    current.ending = true
     clearTimeout(current.wishTimer)
     clearTimeout(current.requestTimer)
     current.requestSeq = undefined

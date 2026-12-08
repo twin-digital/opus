@@ -49,7 +49,9 @@ const within = <T>(promise: Promise<T>, ms: number, what: string) => {
   })
 }
 
-/** The calls of a fixture file, with each placeholder `<NAME>` of `values` put in. */
+/**
+ * The calls of a fixture file, with each placeholder `<NAME>` of `values` put in.
+ */
 const callsOf = (name: string, values: Record<string, string> = {}): ToolCall[] => {
   const file = join(FIXTURES, name)
   const text = Object.entries(values).reduce(
@@ -64,7 +66,9 @@ const filesUnder = (folder: string): string[] =>
     entry.isDirectory() ? filesUnder(join(folder, entry.name)) : [join(folder, entry.name)],
   )
 
-/** One GET of a route of the page. */
+/**
+ * One GET of a route of the page.
+ */
 const get = (page: string, path: string) =>
   new Promise<{ status: number; text: string }>((resolve, reject) => {
     const request = httpRequest(

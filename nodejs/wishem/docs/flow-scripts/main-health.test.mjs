@@ -96,13 +96,13 @@ test('a cancelled run between the failed runs does not break the row of 3', () =
 
 test('slotRule gives the reserved slots of each state', () => {
   assert.deepEqual(slotRule('stable', 4), { reserved: 1, stability: 'at least 1', features: 'the rest' })
-  assert.deepEqual(slotRule('unstable', 4), { reserved: 2, stability: 'at least 2', features: 'at most 2' })
+  assert.deepEqual(slotRule('unstable', 4), { reserved: 2, stability: 'at least 2', features: 'the rest' })
   assert.deepEqual(slotRule('broken', 4), { reserved: 4, stability: 'all', features: 'none new' })
 })
 test('healthLine prints the state and the slot split', () => {
   assert.equal(
     healthLine({ state: 'unstable', failed: 4, total: 10 }, 4),
-    'MAIN unstable: 4 of the last 10 runs failed; CI Stability slots: at least 2; feature slots: at most 2',
+    'MAIN unstable: 4 of the last 10 runs failed; CI Stability slots: at least 2; feature slots: the rest',
   )
   assert.match(
     healthLine({ state: 'broken', failed: 3, total: 9, sameTest: 'a.test.ts > x' }, 4),

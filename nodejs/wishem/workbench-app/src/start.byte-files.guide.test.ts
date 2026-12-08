@@ -43,7 +43,9 @@ const H5 = `sha256-${createHash('sha256').update(SVG).digest('hex')}`
 const ATTRIBUTES = '.gitattributes'
 const DISAGREE = 'the bytes do not agree with the hash, so they are ignored'
 
-/** Rejects when the promise does not settle in `ms`. */
+/**
+ * Rejects when the promise does not settle in `ms`.
+ */
 const within = <T>(promise: Promise<T>, ms: number, what: string) => {
   let timer: NodeJS.Timeout | undefined
   const limit = new Promise<never>((_resolve, reject) => {
@@ -56,7 +58,9 @@ const within = <T>(promise: Promise<T>, ms: number, what: string) => {
   })
 }
 
-/** Runs `git` with no configuration of the machine or of the user. A later `-c` of `args` wins. */
+/**
+ * Runs `git` with no configuration of the machine or of the user. A later `-c` of `args` wins.
+ */
 const git = (cwd: string, ...args: string[]) =>
   new Promise<void>((resolve, reject) => {
     const env = Object.fromEntries(Object.entries(process.env).filter(([name]) => !name.startsWith('GIT_')))
@@ -86,7 +90,9 @@ const git = (cwd: string, ...args: string[]) =>
     )
   })
 
-/** The IDs of the processes that hold `text` in their command line. */
+/**
+ * The IDs of the processes that hold `text` in their command line.
+ */
 const processesOf = (text: string): number[] =>
   spawnSync('pgrep', ['-f', text], { encoding: 'utf8' })
     .stdout.split('\n')
@@ -110,7 +116,9 @@ describe('the test guide of the byte files', () => {
   const stateText = (root: string) => readFileSync(join(modelOf(root), 'state.json'), 'utf8')
   const blobOf = (root: string, hash: string) => join(modelOf(root), '.wishem', 'blobs', hash)
   const byteFile = (root: string, name: string) => readFileSync(join(bytesFolder(root), name))
-  /** The names in `bytes/` without `.gitattributes`, sorted. */
+  /**
+   * The names in `bytes/` without `.gitattributes`, sorted.
+   */
   const byteNames = (root: string) =>
     readdirSync(bytesFolder(root))
       .filter((name) => name !== ATTRIBUTES)
@@ -151,7 +159,9 @@ describe('the test guide of the byte files', () => {
     }
   }, HOOK_MS)
 
-  /** Resolves when `check` holds: now, after each idle storage, and after each event of a link. */
+  /**
+   * Resolves when `check` holds: now, after each idle storage, and after each event of a link.
+   */
   const eventually = (check: () => boolean, what: string) => {
     let test: () => void = () => undefined
     return within(
@@ -177,7 +187,9 @@ describe('the test guide of the byte files', () => {
     })
   }
 
-  /** Starts the workbench with the folders of `root`, with a tool client and a link client. */
+  /**
+   * Starts the workbench with the folders of `root`, with a tool client and a link client.
+   */
   const startAll = async (root: string) => {
     const closers: (() => unknown)[] = []
     let closing: Promise<void> | undefined
@@ -271,7 +283,9 @@ describe('the test guide of the byte files', () => {
       workbench,
       lines,
       applied,
-      /** True after the first write job of the store `store`. */
+      /**
+       * True after the first write job of the store `store`.
+       */
       wrote: () => jobs > 0,
       putImage,
       setField,

@@ -25,7 +25,9 @@ const typeId = (definition as { id: string }).id
 const views = collectAppViews()
 const appBar = views.get(typeId)
 
-/** A started hub whose store holds the base model of the workbench. */
+/**
+ * A started hub whose store holds the base model of the workbench.
+ */
 const baseHub = (): Hub => {
   const hub = createHub({
     subsystems: [createStore({ model: { definitions: [definition], entities: state.entities } })],

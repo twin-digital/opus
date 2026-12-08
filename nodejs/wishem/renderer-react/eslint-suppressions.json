@@ -1,0 +1,17 @@
+{
+  "eslint.config.d/50-react.js": {
+    "wishem/one-line-comment": {
+      "count": 1
+    }
+  },
+  "eslint.config.d/60-no-node.js": {
+    "wishem/one-line-comment": {
+      "count": 1
+    }
+  },
+  "src/view-tools.test.ts": {
+    "wishem/no-fixed-wait": {
+      "count": 1
+    }
+  }
+}

@@ -15,7 +15,9 @@ const workbenchModel = path.join(packageRoot, '..', 'workbench', 'model')
 const sampleModel = path.join(packageRoot, '..', 'sample-product', 'model')
 const sampleScripts = path.join(packageRoot, '..', 'sample-product', 'scripts')
 
-/** Each wait has its own limit: at least 3 times the expected time. */
+/**
+ * Each wait has its own limit: at least 3 times the expected time.
+ */
 const START_MS = 15000
 const RELOAD_MS = 10000
 const STEP_MS = 5000
@@ -67,7 +69,9 @@ describe('the command loads a changed script again while play runs', () => {
   const runs: Run[] = []
   const clients: Client[] = []
 
-  /** Writes `Count.ts` in one step. It prints its process ID when it loads. */
+  /**
+   * Writes `Count.ts` in one step. It prints its process ID when it loads.
+   */
   const writeStep = (step: number) => {
     const temporary = path.join(folder, 'Count.ts.tmp')
     writeFileSync(

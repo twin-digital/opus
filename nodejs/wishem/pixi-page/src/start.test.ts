@@ -20,8 +20,12 @@ vi.mock('vite', async (importActual) => {
 
 const script = join(import.meta.dirname, '..', 'scripts', 'start.ts')
 
-/** Opens a link at the address with one output subsystem. */
-/** The WebSocket of Node.js, whose second argument can set headers. */
+/**
+ * Opens a link at the address with one output subsystem.
+ */
+/**
+ * The WebSocket of Node.js, whose second argument can set headers.
+ */
 const NodeWebSocket = WebSocket as unknown as new (
   address: string,
   options?: { headers: Record<string, string> },
@@ -36,7 +40,9 @@ const openOutput = async (address: string, origin?: string) => {
   return { link, port: link.ports[id] }
 }
 
-/** The status code of a request for a link upgrade with the given `Origin`. */
+/**
+ * The status code of a request for a link upgrade with the given `Origin`.
+ */
 const upgradeStatus = (url: string, origin: string) =>
   new Promise<number>((resolve, reject) => {
     const req = request(url, {
@@ -180,7 +186,9 @@ describe('startPixi', () => {
     expect(await upgradeStatus(new URL('link', started.pageUrl).href, 'https://example.com')).toBe(403)
   })
 
-  /** Opens a WebSocket to /link of the page and waits until it ends. */
+  /**
+   * Opens a WebSocket to /link of the page and waits until it ends.
+   */
   const openThroughPage = (started: PixiStart) =>
     new Promise<void>((resolve) => {
       const socket = new NodeWebSocket(new URL('link', started.pageUrl.replace('http:', 'ws:')).href, {
@@ -370,7 +378,9 @@ describe('the start script', () => {
     return { child, output: () => text, exit }
   }
 
-  /** Waits until the output holds the text, or the script ends. */
+  /**
+   * Waits until the output holds the text, or the script ends.
+   */
   const printed = async (started: ReturnType<typeof run>, text: string) => {
     await until(
       () => started.output().includes(text) || started.child.exitCode !== null,

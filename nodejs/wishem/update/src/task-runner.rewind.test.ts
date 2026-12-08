@@ -10,7 +10,9 @@ import { attachTaskRunner, type TaskExecutor, type TaskRequest } from './task-ru
 import { createTasks, type TasksPart } from './tasks.js'
 import { UPDATE_SEND, UPDATE_START, createUpdate } from './update.js'
 
-/** `LoadedScript.handlers` has no type for a task, so a test casts it. */
+/**
+ * `LoadedScript.handlers` has no type for a task, so a test casts it.
+ */
 const asTask = (...args: Parameters<typeof task>) => task(...args) as unknown as Handler<Record<string, PropValue>>
 
 const H1 = 'sha256-e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855'
@@ -113,10 +115,14 @@ const open = (record?: HubRecord, late = false) => {
   return { hub, runner, input, before, calls, submitted, tasks, types, image, send, recordOf }
 }
 
-/** Runs the pending microtasks of the runner. */
+/**
+ * Runs the pending microtasks of the runner.
+ */
 const settle = () => new Promise<void>((resolve) => setImmediate(resolve))
 
-/** A hub that ran one task to its result `H2`, with an input between the mark and the result. */
+/**
+ * A hub that ran one task to its result `H2`, with an input between the mark and the result.
+ */
 const ended = async () => {
   const o = open()
   await o.input.submit({ type: UPDATE_START })

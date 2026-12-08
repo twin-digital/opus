@@ -36,12 +36,16 @@ interface Run {
   child: ChildProcess
   output: () => string
   exit: Promise<number | null>
-  /** Resolves when `count` lines hold `text` (a line that includes it): now, and after each new chunk. */
+  /**
+   * Resolves when `count` lines hold `text` (a line that includes it): now, and after each new chunk.
+   */
   lineWhen: (text: string, count: number, ms: number) => Promise<void>
   countOf: (text: string) => number
 }
 
-/** Rejects after `ms`. The limit of one wait. */
+/**
+ * Rejects after `ms`. The limit of one wait.
+ */
 const within = <T>(promise: Promise<T>, what: string, ms: number) =>
   new Promise<T>((resolve, reject) => {
     const timer = setTimeout(() => {
@@ -52,7 +56,9 @@ const within = <T>(promise: Promise<T>, what: string, ms: number) =>
     })
   })
 
-/** Resolves when `check` holds for the state of the port: now, and after each event. */
+/**
+ * Resolves when `check` holds for the state of the port: now, and after each event.
+ */
 const stateWhen = (port: Port, check: (state: Record<string, unknown>) => boolean, what: string, ms: number) => {
   let off: () => void = () => undefined
   return within(
@@ -82,7 +88,9 @@ const fieldOf = (port: Port, component: string, field: string): unknown => {
   return model.entities.flatMap((entity) => entity.components).find((item) => item.id === component)?.fields[field]
 }
 
-/** The pids of the processes whose command line holds `folder`. */
+/**
+ * The pids of the processes whose command line holds `folder`.
+ */
 const processesOf = (folder: string) =>
   readdirSync('/proc')
     .filter((name) => /^\d+$/.test(name) && Number(name) !== process.pid)
@@ -95,7 +103,9 @@ const processesOf = (folder: string) =>
     })
     .map(Number)
 
-/** Resolves with the pids that still run after the stop, at most after `ms`. */
+/**
+ * Resolves with the pids that still run after the stop, at most after `ms`.
+ */
 const leftAfter = async (folder: string, ms: number) => {
   const deadline = Date.now() + ms
   let left = processesOf(folder)
@@ -112,7 +122,9 @@ describe('the test guide: a chain of tasks and a cycle', () => {
   const runs: Run[] = []
   const closers: (() => void)[] = []
 
-  /** Starts the workbench in its own process group. */
+  /**
+   * Starts the workbench in its own process group.
+   */
   const start = (): Run => {
     const child = spawn(
       'node',
@@ -172,7 +184,9 @@ describe('the test guide: a chain of tasks and a cycle', () => {
     return run
   }
 
-  /** Sends SIGTERM to the process group and waits for the exit. Exit code 0 is not expected (#1188). */
+  /**
+   * Sends SIGTERM to the process group and waits for the exit. Exit code 0 is not expected (#1188).
+   */
   const stop = async (run: Run) => {
     if (run.child.pid !== undefined) {
       process.kill(-run.child.pid, 'SIGTERM')

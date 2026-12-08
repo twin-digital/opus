@@ -51,7 +51,9 @@ const untilGone = async (pid: number, ms = 4000): Promise<void> => {
   }
 }
 
-/** Rejects when the promise does not settle in `WAIT_MS`. */
+/**
+ * Rejects when the promise does not settle in `WAIT_MS`.
+ */
 const within = <T>(promise: Promise<T>): Promise<T> => {
   let timer: NodeJS.Timeout | undefined
   const limit = new Promise<never>((_resolve, reject) => {
@@ -70,7 +72,9 @@ interface Held {
   reject: (error: Error) => void
 }
 
-/** A `readBytes` that holds each read until the test settles it. */
+/**
+ * A `readBytes` that holds each read until the test settles it.
+ */
 const makeHold = () => {
   const reads: Held[] = []
   const waiting: { count: number; wake: () => void }[] = []
@@ -81,7 +85,9 @@ const makeHold = () => {
         entry.wake()
       }
     })
-  /** Resolves when `readBytes` got `count` calls. */
+  /**
+   * Resolves when `readBytes` got `count` calls.
+   */
   const calls = (count: number) =>
     reads.length >= count ?
       Promise.resolve()
@@ -114,7 +120,9 @@ describe('the bytes of a product construct process', () => {
     }
   }
 
-  /** Resolves when a line that `test` accepts exists. */
+  /**
+   * Resolves when a line that `test` accepts exists.
+   */
   const lineWhere = (test: (line: string) => boolean) =>
     lines.some(test) ?
       Promise.resolve()
@@ -123,7 +131,9 @@ describe('the bytes of a product construct process', () => {
   const answerLine = (request: number) => (line: string) =>
     line.startsWith(`ANSWER {"t":"bytes-answer","request":${request}`)
 
-  /** The product scripts folder with a script whose `start` sends each request of `sends` and writes a line for each answer. */
+  /**
+   * The product scripts folder with a script whose `start` sends each request of `sends` and writes a line for each answer.
+   */
   const writeScripts = async (sends: object[]) => {
     folder = await mkdtemp(join(tmpdir(), 'wishem-bytes-'))
     const scripts = join(folder, 'scripts')

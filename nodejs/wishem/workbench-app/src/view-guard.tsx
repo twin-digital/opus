@@ -21,17 +21,23 @@ export const mergeViews = (builtIn: ViewTable, project: ViewTable): ViewTable =>
 
 type OnFailure = (file: string, message: string) => void
 
-/** The reports of one view: the messages that the guard wrote and the messages that `onFailure` got. */
+/**
+ * The reports of one view: the messages that the guard wrote and the messages that `onFailure` got.
+ */
 interface Reports {
   file: string
   onFailure: OnFailure | undefined
-  /** Message → whether `onFailure` got it. */
+  /**
+   * Message → whether `onFailure` got it.
+   */
   reported: Map<string, boolean>
 }
 
 const caught = new WeakSet<object>()
 
-/** Whether a boundary of the guard caught the error, so that the guard reported it. */
+/**
+ * Whether a boundary of the guard caught the error, so that the guard reported it.
+ */
 export const isGuardedError = (error: unknown): boolean =>
   typeof error === 'object' && error !== null && caught.has(error)
 
@@ -106,7 +112,9 @@ interface BoundaryState {
   view: ComponentType<ViewProps>
 }
 
-/** Draws the view, and `ViewError` after a throw. It draws the view again when a field prop or the view changes. */
+/**
+ * Draws the view, and `ViewError` after a throw. It draws the view again when a field prop or the view changes.
+ */
 class Boundary extends Component<BoundaryProps, BoundaryState> {
   state: BoundaryState = { error: undefined, failed: false, fields: this.props.fields, view: this.props.view }
 

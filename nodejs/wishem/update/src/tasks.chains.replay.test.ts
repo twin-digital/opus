@@ -10,7 +10,9 @@ import { attachTaskRunner, type TaskExecutor } from './task-runner.js'
 import { createTasks, type TasksPart } from './tasks.js'
 import { UPDATE_SEND, UPDATE_START, createUpdate } from './update.js'
 
-/** `LoadedScript.handlers` has no type for a task, so a test casts it. */
+/**
+ * `LoadedScript.handlers` has no type for a task, so a test casts it.
+ */
 const asTask = (...args: Parameters<typeof task>) => task(...args) as unknown as Handler<Record<string, PropValue>>
 
 const STAGE = 'ct_44444444-4444-4444-8444-444444444444'
@@ -88,7 +90,9 @@ const open = (ran: string[], record?: HubRecord) => {
 
 let probes = 0
 
-/** Resolves when the state satisfies the test after an event. Call it before the action. */
+/**
+ * Resolves when the state satisfies the test after an event. Call it before the action.
+ */
 const when = (hub: Hub, test: () => boolean): Promise<void> =>
   new Promise((resolve) => {
     const probe = hub.attach({ id: `chain-probe-${String(probes++)}`, kind: 'output' })

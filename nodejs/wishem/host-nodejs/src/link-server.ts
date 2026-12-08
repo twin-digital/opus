@@ -11,7 +11,9 @@ const LOCAL_HOSTS = new Set(['127.0.0.1', 'localhost', '[::1]'])
 
 const pathOf = (request: IncomingMessage) => (request.url ?? '/').split('?')[0] ?? '/'
 
-/** True for no origin, and for an origin whose host name is 127.0.0.1, localhost, or [::1]. */
+/**
+ * True for no origin, and for an origin whose host name is 127.0.0.1, localhost, or [::1].
+ */
 export const isAllowedOrigin = (origin: string | undefined): boolean => {
   if (origin === undefined) {
     return true
@@ -23,7 +25,9 @@ export const isAllowedOrigin = (origin: string | undefined): boolean => {
   }
 }
 
-/** Answers a plain HTTP request with status 404 and a JSON `error` message. */
+/**
+ * Answers a plain HTTP request with status 404 and a JSON `error` message.
+ */
 export const respondNotFound = (request: IncomingMessage, response: ServerResponse): void => {
   response.writeHead(404, { 'Content-Type': 'application/json' })
   response.end(JSON.stringify({ error: `No such path: ${pathOf(request)}` }))
@@ -37,7 +41,9 @@ const refuseUpgrade = (socket: Duplex, status: string) => {
 }
 
 export interface LinkServer {
-  /** Closes each open socket, and terminates a socket that stays open for one second. Gives the same promise on each call. */
+  /**
+   * Closes each open socket, and terminates a socket that stays open for one second. Gives the same promise on each call.
+   */
   close(): Promise<void>
 }
 

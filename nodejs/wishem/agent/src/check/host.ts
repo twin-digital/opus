@@ -7,7 +7,9 @@ import ts from 'typescript'
 import type { CodeKind } from './problems.js'
 import { isAbsoluteSpecifier, isRelativeSpecifier, resolveRelative, type Answer } from './resolve.js'
 
-/** The file system that the check reads for the lib folder and the packages. */
+/**
+ * The file system that the check reads for the lib folder and the packages.
+ */
 export interface HostFs {
   readFile(path: string): string | undefined
   fileExists(path: string): boolean
@@ -57,7 +59,9 @@ export const nodeFs: HostFs = {
   },
 }
 
-/** The permitted packages of each kind. */
+/**
+ * The permitted packages of each kind.
+ */
 export const PERMITTED_PACKAGES: Record<CodeKind, readonly string[]> = {
   script: ['@thrashplay/wishem-scripts'],
   view: ['react', 'react/jsx-runtime', 'react-dom', '@thrashplay/wishem-renderer-react'],
@@ -131,14 +135,22 @@ export interface HostInput {
   kind: CodeKind
   root: string
   folder: string
-  /** The files in memory, by absolute path: the code, the generated file, the probe, the ambient files. */
+  /**
+   * The files in memory, by absolute path: the code, the generated file, the probe, the ambient files.
+   */
   memory: ReadonlyMap<string, string>
-  /** The answers of the parent, by the path below `root` with `/`. */
+  /**
+   * The answers of the parent, by the path below `root` with `/`.
+   */
   answers: ReadonlyMap<string, string | true | null>
   session: HostSession
-  /** The packages of the side of a script in a project. */
+  /**
+   * The packages of the side of a script in a project.
+   */
   packages?: ScriptPackages
-  /** Package name → real package folder that a view imports. */
+  /**
+   * Package name → real package folder that a view imports.
+   */
   viewPackages?: Readonly<Record<string, string>>
 }
 
@@ -161,7 +173,9 @@ const extensionOf = (path: string): ts.Extension =>
 
 const NO_CHECK = /^\/\/\/?\s*@ts-nocheck\s*$/
 
-/** The range of the `@ts-nocheck` line comment in the header of a text, matched as TypeScript matches it. */
+/**
+ * The range of the `@ts-nocheck` line comment in the header of a text, matched as TypeScript matches it.
+ */
 export const findNoCheck = (text: string): { pos: number; end: number } | undefined =>
   (ts.getLeadingCommentRanges(text, 0) ?? []).find((range) => NO_CHECK.test(text.slice(range.pos, range.end)))
 
@@ -201,7 +215,9 @@ export interface CheckHost extends ts.CompilerHost {
   readonly resolveOne: (name: string, containingFile: string) => ts.ResolvedModuleFull | undefined
 }
 
-/** The host of one check: the files in memory, the answers, the lib folder, and the folders of reached packages. */
+/**
+ * The host of one check: the files in memory, the answers, the lib folder, and the folders of reached packages.
+ */
 export const createCheckHost = (input: HostInput): CheckHost => {
   const { kind, root, folder, memory, answers, session, packages, viewPackages } = input
   const options = compilerOptions(kind)
@@ -277,7 +293,9 @@ export const createCheckHost = (input: HostInput): CheckHost => {
   const packageOf = (path: string): string | undefined =>
     [...session.packageFolders].find((packageFolder) => isUnder(path, packageFolder))
 
-  /** The real folders of the own package `name`: its folder and its `@types` folder in `<side>/node_modules`. */
+  /**
+   * The real folders of the own package `name`: its folder and its `@types` folder in `<side>/node_modules`.
+   */
   const ownFolders = (name: string): string[] => {
     if (packages === undefined) {
       return []
@@ -308,11 +326,15 @@ export const createCheckHost = (input: HostInput): CheckHost => {
     return resolved
   }
 
-  /** The path of a resolution before TypeScript follows a link (`originalPath` is not in the public types). */
+  /**
+   * The path of a resolution before TypeScript follows a link (`originalPath` is not in the public types).
+   */
   const linkedPath = (resolved: ts.ResolvedModuleFull): string =>
     (resolved as { originalPath?: string }).originalPath ?? resolved.resolvedFileName
 
-  /** A package in the virtual store imports only packages that its own slot links, below the project. */
+  /**
+   * A package in the virtual store imports only packages that its own slot links, below the project.
+   */
   const withinSlot = (containingFile: string, resolved: ts.ResolvedModuleFull): boolean => {
     if (packages === undefined) {
       return true

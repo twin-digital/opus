@@ -1,6 +1,8 @@
 import { act } from 'react'
 
-/** Presses a pointer on an element as a person does. */
+/**
+ * Presses a pointer on an element as a person does.
+ */
 export const pressElement = (element: Element): void => {
   act(() => {
     for (const type of ['pointerdown', 'mousedown', 'pointerup', 'mouseup', 'click']) {

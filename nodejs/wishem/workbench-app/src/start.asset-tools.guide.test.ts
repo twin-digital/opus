@@ -92,7 +92,9 @@ describe('the test guide of the asset tools', () => {
     }
   }
 
-  /** Resolves when `check` holds: now, and after each end of a write of the storage. */
+  /**
+   * Resolves when `check` holds: now, and after each end of a write of the storage.
+   */
   const eventually = (check: () => boolean, what: string) =>
     within(
       new Promise<void>((resolve) => {

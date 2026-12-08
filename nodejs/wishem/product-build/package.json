@@ -57,6 +57,7 @@
     "@playwright/test": "catalog:",
     "@thrashplay/wishem-clock": "workspace:*",
     "@thrashplay/wishem-fake-image-service": "workspace:*",
+    "@thrashplay/wishem-lint-rules": "workspace:*",
     "@thrashplay/wishem-sample-product": "workspace:*",
     "@thrashplay/wishem-update": "workspace:*",
     "@twin-digital/eslint-config": "workspace:*",
