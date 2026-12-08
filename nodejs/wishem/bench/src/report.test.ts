@@ -143,15 +143,6 @@ describe('the three limits', () => {
     expect(lines(results)[2]).toContain('limit 3 (motion of 2 logical pixels or less): pass')
   })
 
-  it('does not decide the limit 3 when the limit 2 fails and the step of 16 ms is not valid', () => {
-    const results = replaced(
-      nine({ production: { 50: 9, 33: 5, 16: 5 } }),
-      result('frame', 'production', 16, samples(5), { notValid: 2 }),
-    )
-
-    expect(lines(results)[2]).toBe('limit 3 (motion of 2 logical pixels or less): not decided (limit 2 not valid)')
-  })
-
   it('gives not valid for a production case with no sample', () => {
     const results = replaced(nine(), result('frame', 'production', 16, [], { notValid: 1000 }))
 
@@ -222,6 +213,7 @@ describe('the text of the report', () => {
       '11.00',
       '28.00',
       '1.50',
+      '20',
       '1.25, 2.50, 3.00',
       '1',
     ])
@@ -265,12 +257,13 @@ describe('the text of the report', () => {
       'The browser runs in a Docker container.',
       'The Docker host can be a different computer.',
       'The processor, the number of cores, and the load average describe the computer of the bench process.',
+      'The report does not name the processor or the load of the computer that drew the frames when that is a different computer.',
       'The browser has no window and no GPU.',
       'A frame time in the browser of a player can be lower.',
       'The arrival of a tick is the dispatch of the `message` event.',
       'The time that the main thread is busy before the dispatch is not in the sample.',
       'It does not hold the style, the layout, and the paint of the browser after the commit.',
-      'It is the difference of two separate runs, so it is not a stable number.',
+      'It is the difference of two separate constructs, measured one after the other, so it is not a stable number.',
     ]) {
       expect(text).toContain(sentence)
     }
@@ -302,7 +295,7 @@ describe('the text of the report', () => {
     expect(lines(results)[0]).toBe('limit 1 (tick below 4 ms): pass (3.90 ms at 16 ms)')
     const row = table(reportText(results), 'Tick time')[2]
     expect(row[2]).toBe('3.90')
-    expect(row.slice(8)).toEqual(['3.00, 3.00, 3.00', '3'])
+    expect(row.slice(9)).toEqual(['3.00, 3.00, 3.00', '3'])
   })
 
   it('adds the ticks that are not valid of each run of a case', () => {
@@ -370,6 +363,59 @@ describe('the report file', () => {
     expect(text).toContain('- The milestone for a PixiJS stage (#832, #945): not decided (limit 2 not valid).\n')
   })
 
+  const slow50 = { 50: 9, 33: 5, 16: 5 }
+  const production = (step: Step, p95: number, notValid: number) =>
+    result('frame', 'production', step, samples(p95), { notValid })
+  const BY_LIMIT_2 = 'not decided (limit 2 not valid)'
+  const BY_STEP_16 = 'not decided (the step of 16 ms is not valid)'
+  const STAGE = { pass: 'not needed (the limit 2 passes)', fail: 'needed (the limit 2 fails)', 'not valid': BY_LIMIT_2 }
+  const DRAW: Record<string, string> = { pass: 'not needed (the limit 3 passes)', fail: 'needed (the limit 3 fails)' }
+
+  it.each<[string, ResultFile[], keyof typeof STAGE, string, 0 | 1]>([
+    ['limit 2 pass, 16 ms valid', nine(), 'pass', 'pass', 0],
+    ['limit 2 not valid, 16 ms valid', replaced(nine(), production(33, 5, 1)), 'not valid', BY_LIMIT_2, 1],
+    ['limit 2 not valid, 16 ms not valid', replaced(nine(), production(16, 5, 1)), 'not valid', BY_LIMIT_2, 1],
+    ['limit 2 fail, 16 ms valid and below', nine({ production: slow50 }), 'fail', 'pass', 0],
+    ['limit 2 fail, 16 ms valid and not below', nine({ production: { 50: 5, 33: 5, 16: 9 } }), 'fail', 'fail', 0],
+    [
+      'limit 2 fail, 16 ms not valid',
+      replaced(nine({ production: slow50 }), production(16, 5, 2)),
+      'fail',
+      BY_STEP_16,
+      1,
+    ],
+    [
+      'limit 2 fail, 16 ms with no sample',
+      replaced(nine({ production: slow50 }), result('frame', 'production', 16, [], { notValid: 1000 })),
+      'fail',
+      BY_STEP_16,
+      1,
+    ],
+    ['limit 2 fail, 16 ms not valid and not below', replaced(nine(), production(16, 9, 2)), 'fail', 'fail', 0],
+    [
+      'limit 2 fail, 16 ms not valid, and its tick fails',
+      replaced(nine({ tick: { 50: 2, 33: 2, 16: 5 }, production: slow50 }), production(16, 5, 2)),
+      'fail',
+      'fail',
+      0,
+    ],
+  ])('gives lines that agree: %s', async (_name, results, limit2, limit3, exitCode) => {
+    await save(results)
+
+    const outcome = await writeReport({ inDir, outFile })
+
+    expect(outcome.lines[1]).toContain(`limit 2 (frame below 8 ms): ${limit2} (`)
+    expect(outcome.lines[2]).toContain(`or less): ${limit3}`)
+    expect(held(results).slice(1)).toEqual([
+      `The milestone for a PixiJS stage (#832, #945): ${STAGE[limit2]}.`,
+      `The React renderer draws between two ticks: ${DRAW[limit3] ?? limit3}.`,
+    ])
+    expect(outcome.exitCode).toBe(exitCode)
+    const text = await readFile(outFile, 'utf8')
+    expect(text.includes(BY_LIMIT_2)).toBe(limit2 === 'not valid')
+    expect(text.includes(BY_STEP_16)).toBe(limit3 === BY_STEP_16)
+  })
+
   it('reads the repeat runs of the folders run-<n>', async () => {
     await save(nine({ tick: each(3.5) }))
     await save([result('tick', 'node', 16, samples(5))], path.join(inDir, 'run-2'))
@@ -380,7 +426,7 @@ describe('the report file', () => {
 
     expect(outcome.lines[0]).toBe('limit 1 (tick below 4 ms): fail (4.50 ms at 16 ms)')
     const rows = table(await readFile(outFile, 'utf8'), 'Tick time')
-    expect(rows.map((row) => row[9])).toEqual(['1', '1', '3'])
+    expect(rows.map((row) => row[10])).toEqual(['1', '1', '3'])
   })
 
   it('holds no host name and no path of the computer', async () => {

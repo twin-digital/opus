@@ -1,4 +1,4 @@
-// Writes the report of the result files. Exit code 1: a missing case, or a limit 2 that is not valid.
+// Writes the report of the result files. Exit code 1: a missing case, or a limit that is not decided.
 import path from 'node:path'
 import { parseArgs } from 'node:util'
 import { writeReport } from '../src/report.ts'

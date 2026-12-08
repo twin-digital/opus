@@ -109,15 +109,15 @@ The script `bench:report` reads the 9 result files of `--in` and writes the Mark
 | 2, frame  | The 95th percentile of the production page is below 8 ms at each step |
 | 3, motion | The step of 16 ms passes the limits 1 and 2                           |
 
-A tick of a production case that is not valid gives the limit 2 `not valid` in place of `pass`.
+A tick of a production case that is not valid gives the limit 2 `not valid` in place of `pass`. Then the limit 3 is not decided. The limit 3 is also not decided when the limit 2 fails and the step of 16 ms is not valid.
 
 A case can have more runs. Put each one in a folder `run-<n>` of the folder of the results, for example with `--out .results/run-2`. The report keeps the run with the median 95th percentile and gives the number of runs.
 
-| Exit code | Meaning                                                                                       |
-| --------- | --------------------------------------------------------------------------------------------- |
-| 0         | The report is written                                                                         |
-| 1         | A case is missing and no report is written, or the report is written with a limit 2 not valid |
-| 2         | An option is wrong or missing                                                                 |
+| Exit code | Meaning                                                                                               |
+| --------- | ----------------------------------------------------------------------------------------------------- |
+| 0         | The report is written                                                                                 |
+| 1         | A case is missing and no report is written, or the report is written with a limit that is not decided |
+| 2         | An option is wrong or missing                                                                         |
 
 ## The size of a link message
 

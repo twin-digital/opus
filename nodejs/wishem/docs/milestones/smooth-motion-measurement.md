@@ -11,7 +11,7 @@ This report holds the measurements of `@thrashplay/wishem-bench` for the model o
 - Date: 2026-12-08
 - Commit: dd11bd2da
 
-The browser runs in a Docker container. The Docker host can be a different computer. The processor, the number of cores, and the load average describe the computer of the bench process. The browser has no window and no GPU. A frame time in the browser of a player can be lower. The numbers depend on the computers and their load.
+The browser runs in a Docker container. The Docker host can be a different computer. The processor, the number of cores, and the load average describe the computer of the bench process. The report does not name the processor or the load of the computer that drew the frames when that is a different computer. The browser has no window and no GPU. A frame time in the browser of a player can be lower. The numbers depend on the computers and their load.
 
 Each row holds the numbers of one run. For a case with more than one run, the row holds the run with the median 95th percentile, and `Runs` gives the number of runs. `Load average` holds the values for 1, 5, and 15 minutes at the start of that run. Each time is in milliseconds.
 
@@ -19,13 +19,13 @@ Each row holds the numbers of one run. For a case with more than one run, the ro
 
 The tick time is the time of one `time/advance` in a product construct.
 
-| Step  | One client: median | p95   | Max   | No client: median | p95   | Max   | Link part (p95) | Load average     | Runs |
-| ----- | ------------------ | ----- | ----- | ----------------- | ----- | ----- | --------------- | ---------------- | ---- |
-| 50 ms | 10.07              | 10.38 | 21.77 | 9.87              | 10.27 | 21.74 | 0.11            | 5.37, 4.42, 5.43 | 1    |
-| 33 ms | 10.20              | 10.84 | 27.12 | 10.01             | 10.73 | 29.31 | 0.11            | 4.03, 4.29, 5.29 | 1    |
-| 16 ms | 10.39              | 10.91 | 27.19 | 9.98              | 10.29 | 24.21 | 0.63            | 5.69, 4.65, 5.38 | 1    |
+| Step  | One client: median | p95   | Max   | No client: median | p95   | Max   | Link part (p95) | Samples | Load average     | Runs |
+| ----- | ------------------ | ----- | ----- | ----------------- | ----- | ----- | --------------- | ------- | ---------------- | ---- |
+| 50 ms | 10.07              | 10.38 | 21.77 | 9.87              | 10.27 | 21.74 | 0.11            | 1000    | 5.37, 4.42, 5.43 | 1    |
+| 33 ms | 10.20              | 10.84 | 27.12 | 10.01             | 10.73 | 29.31 | 0.11            | 1000    | 4.03, 4.29, 5.29 | 1    |
+| 16 ms | 10.39              | 10.91 | 27.19 | 9.98              | 10.29 | 24.21 | 0.63            | 1000    | 5.69, 4.65, 5.38 | 1    |
 
-The link part of a tick is the 95th percentile with one link client minus the 95th percentile with no client. It is the difference of two separate runs, so it is not a stable number.
+The link part of a tick is the 95th percentile with one link client minus the 95th percentile with no client. It is the difference of two separate constructs, measured one after the other, so it is not a stable number.
 
 ## Frame time
 
