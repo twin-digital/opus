@@ -9,3 +9,5 @@ Plan. Branch 1569-agent-reads-live-game. One fix round after the plan review.
 - Merged `origin/main` (#1581). The plan fits the code.
 - Task 1: done (8ddcd71d). Review: 0 Critical, 0 Important, 3 Minor (triage.md).
 - Next: Task 2. Its first commit fixes T1-M3. Set the option `game` only when a manager exists (step 2.2).
+- Task 2: done (a94bd6b6, 754b34e6, 57776505). Fixes 06f2d003 and eb3b000e (T2-M2 also changes design.md step 3). Re-review: all 6 fixed, 1 new Minor (T2-M4).
+- Next: the gate runner, then the final review. The owner must see the images of the workbench process component diagram.
