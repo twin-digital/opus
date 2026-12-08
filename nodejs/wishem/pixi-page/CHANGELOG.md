@@ -1,5 +1,11 @@
 # @thrashplay/wishem-pixi-page
 
+## 0.1.3
+
+### Patch Changes
+
+- 7493d98: The packages take the new versions of the Wishem packages that they depend on.
+
 ## 0.1.2
 
 ### Patch Changes
