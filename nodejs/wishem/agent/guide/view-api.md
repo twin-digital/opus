@@ -287,6 +287,14 @@ const Status = ({ source, wishem }: Props) => {
 export default Status
 ```
 
+## A pointer position
+
+The stage can show a view scaled down. Compute a pointer position in game pixels: use `offsetX` and `offsetY` of the element that gets the event, or divide by `rect.width / offsetWidth`:
+
+```text
+const x = (event.clientX - rect.left) / (rect.width / event.currentTarget.offsetWidth)
+```
+
 ## A nested entity
 
 The prop of a `reference` field is the picture of the entity that the field names. The view decides where it puts the picture. The prop of a `reference-list` field is a list with one picture for each ID of the value, in the order of the value.
