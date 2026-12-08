@@ -43,10 +43,10 @@ Read: design.md "Context", D1, D2, D3, D4, D6, D7, "Examples", "Other work and o
 Files: `nodejs/wishem/agent/guide/image-filters.md` (new), `agent/guide/tasks.md` (one item), `agent/prompt/system.md` (one line), `agent/src/guide-check.test.ts`, `agent/src/guide-topics.test.ts`, `agent/src/guide-pixellab.test.ts` and each other test that lists the topic names, `agent/src/system-prompt.test.ts`, `nodejs/wishem/agent/package.json` (devDependency `fast-png` `catalog:`), `pnpm-workspace.yaml` (catalog `fast-png: ^8.0.0`), `pnpm-lock.yaml`, `nodejs/wishem/agent/README.md` (the list of topics, when it has one).
 Interfaces: consumes `TaskContext.eachImage`, `ImageListItem`, and the line of D3 of Task 1; produces the topic `image-filters` and its three examples, which Task 4 runs.
 
-- [ ] 3.1 Add `fast-png` to the catalog and as a devDependency of `agent`, and install.
-- [ ] 3.2 Write the failing tests of D7: the describe of `guide-check.test.ts` (the copy of the real `fast-png`, `fflate`, and `iobuffer` into the pnpm layout of `makeProject`, the three fixtures, and the copy of `Snap` with a type error), the topic tests of `guide-topics.test.ts`, the topic lists, and the line of `system-prompt.test.ts`. Verify they fail.
-- [ ] 3.3 Write `image-filters.md` (D6), the item of `tasks.md`, and the line of the system prompt. Verify that the tests pass, and that `guide-examples.test.ts` skips the three blocks.
-- [ ] 3.4 Verify `node nodejs/wishem/docs/flow-scripts/heavy.mjs pnpm exec turbo run build typecheck lint test --filter @thrashplay/wishem-agent`.
+- [x] 3.1 Add `fast-png` to the catalog and as a devDependency of `agent`, and install.
+- [x] 3.2 Write the failing tests of D7: the describe of `guide-check.test.ts` (the copy of the real `fast-png`, `fflate`, and `iobuffer` into the pnpm layout of `makeProject`, the three fixtures, and the copy of `Snap` with a type error), the topic tests of `guide-topics.test.ts`, the topic lists, and the line of `system-prompt.test.ts`. Verify they fail.
+- [x] 3.3 Write `image-filters.md` (D6), the item of `tasks.md`, and the line of the system prompt. Verify that the tests pass, and that `guide-examples.test.ts` skips the three blocks.
+- [x] 3.4 Verify `node nodejs/wishem/docs/flow-scripts/heavy.mjs pnpm exec turbo run build typecheck lint test --filter @thrashplay/wishem-agent`.
 
 ## Task 4: The fixture image-filters and the chain test
 
