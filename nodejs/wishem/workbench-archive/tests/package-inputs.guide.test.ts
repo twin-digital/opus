@@ -46,6 +46,7 @@ const SCRIPTS_LINE = 'wishem: workbench scripts run in the process '
 const RESTARTED_LINE = 'wishem: the workbench scripts started again in the process '
 const PAGE_LINE = 'wishem: workbench at '
 const NOT_LOADED_LINE = 'wishem: the scripts cannot be loaded again: '
+const LOADED_LINE = 'wishem: the scripts are loaded again '
 const PLAY_PROCESS = 'product-construct-process.js'
 
 interface Port {
@@ -432,7 +433,7 @@ await test('the package inputs of a project, with bin/wishem.js and a local regi
 
   await t.test(
     'step 4b: a workbench script cannot read a package of the product by its path',
-    { timeout: budget(TICK_MS, TICK_MS) },
+    { timeout: budget(TICK_MS, TICK_MS, TICK_MS, TICK_MS) },
     async () => {
       const file = join(project, 'node_modules', '.pnpm', 'noise@1.0.0', 'node_modules', 'noise', 'package.json')
       assert.ok(existsSync(file), file)
@@ -453,11 +454,18 @@ await test('the package inputs of a project, with bin/wishem.js and a local regi
         line,
         `${NOT_LOADED_LINE}AppBar.ts: the code file cannot be loaded: ERR_ACCESS_DENIED: Access to this API has been restricted. Use --allow-fs-read to manage permissions.`,
       )
-      assert.ok(!printed().some((entry) => entry.startsWith(RESTARTED_LINE)), printed().join('\n'))
+      const reloadError = () => (bar.read().update as { reloadError: unknown }).reloadError
+      await until(bar, () => reloadError() !== null, 'the error of the refused read', TICK_MS)
 
       await writeFile(script, appBar)
-      const reloadError = () => (bar.read().update as { reloadError: unknown }).reloadError
-      await until(bar, () => reloadError() === null, 'the load of the restored script', TICK_MS)
+      // A restart of either save prints its line before this one.
+      await waitFor(
+        'the load of the restored script',
+        () => printed().find((entry) => entry.startsWith(LOADED_LINE)),
+        TICK_MS,
+      )
+      await until(bar, () => reloadError() === null, 'no error of the scripts', TICK_MS)
+      assert.ok(!printed().some((entry) => entry.startsWith(RESTARTED_LINE)), printed().join('\n'))
     },
   )
 
