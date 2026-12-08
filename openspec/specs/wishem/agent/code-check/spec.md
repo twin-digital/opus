@@ -226,6 +226,20 @@ A `require` in a helper file that loads one file, while the check reads the type
 - **WHEN** a JavaScript helper file has `require('./d')`, and the folder holds `d/index.js` and `d.ts`
 - **THEN** the result holds a problem at the specifier that names `./d/index.js` and `./d.ts`
 
+### Requirement: A require that Node.js loads is no missing module
+
+A `require` of a relative path in a JavaScript helper file SHALL give no `Cannot find module` problem when Node.js finds a file for the path. This applies also when the check reads the types of no file for the path.
+
+#### Scenario: A require of a file with no types
+
+- **WHEN** a JavaScript helper file has `require('./k.cjs')` or `require('./k')`, and the folder holds only `k.cjs`, or only `k.js`
+- **THEN** the result holds no problem for the `require`
+
+#### Scenario: A require of a folder
+
+- **WHEN** a JavaScript helper file has `require('./d')`, and the folder holds `d/index.js` and no other file for `./d`
+- **THEN** the result holds no problem for the `require`
+
 ### Requirement: The check of a view finds what the renderer refuses
 
 The check of a view SHALL check the JSX and the default export of the code as a React component of the generated props. It SHALL give a problem for a default export that is not a function, for a required prop that the prop map does not have, for a sidecar whose kind is not `react`, for a reserved prop name, and for a second React view of one component type. A view that declares its prop `wishem` as `ViewTools` with no names SHALL pass.
