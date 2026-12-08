@@ -46,6 +46,10 @@ const major = Number(process.versions.node.split('.')[0])
 const KEY = 'fake-key-5f2c'
 const TEST_MS = 90_000
 const WAIT_MS = 20_000
+/**
+ * The limit of one wait of the test of `eachImage`: more than 3 times its expected time of less than 3 seconds.
+ */
+const EACH_WAIT_MS = 10_000
 
 const IMAGE = 'ct_11111111-1111-4111-8111-111111111111'
 const PICTURE = 'fld_11111111-1111-4111-8111-111111111111'
@@ -102,6 +106,14 @@ const task = (handler) => Object.assign(handler, { [Symbol.for('wishem.task')]: 
 export default {
   put: task(async (_props, { bytes }) => ({ picture: await bytes.put(new Uint8Array([1, 2, 3]), 'application/octet-stream') })),
   'time/advance': task(async () => undefined),
+  each: task(async (_props, { bytes, eachImage }) => {
+    const items = []
+    for (const value of [1, 2]) {
+      items.push({ image: await bytes.put(new Uint8Array([value]), 'application/octet-stream'), notes: {} })
+    }
+    await eachImage(items, () => ({}))
+    return {}
+  }),
   pid: task(async () => ({ note: String(process.pid) })),
   small: task(async (_props, { bytes }) => {
     try {
@@ -174,7 +186,7 @@ describe('the tasks of a product construct process', () => {
   const open = async (
     options: {
       writeBytes?: false
-      lines?: string[]
+      lines?: Pick<string[], 'push'>
       code?: string
       write?: (data: Uint8Array) => Promise<string>
       /**
@@ -331,6 +343,22 @@ describe('the tasks of a product construct process', () => {
       const response = await fetch(url, { signal: AbortSignal.timeout(WAIT_MS) })
       expect(response.status).toBe(200)
       expect(new Uint8Array(await response.arrayBuffer())).toEqual(FAKE_PNG)
+    },
+    TEST_MS,
+  )
+
+  it(
+    'passes the counts of eachImage to the runner of the construct',
+    async () => {
+      const lines = collector<string>(EACH_WAIT_MS)
+      const { inputs, send } = await open({ lines: { push: (line) => (lines.push(line), 0) } })
+      expect((await send('each')).ok).toBe(true)
+      await within(
+        inputs.until((input) => input.type === 'tasks/result'),
+        EACH_WAIT_MS,
+      )
+      const ended = await lines.until((line) => line.includes(`the task each of ${C1} ended`))
+      expect(ended).toContain('ended (eachImage: 2 run, 0 from the cache)')
     },
     TEST_MS,
   )

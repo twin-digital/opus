@@ -169,6 +169,16 @@ const declaredSecrets = (request: TaskRequest): readonly string[] => {
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value)
 
+const isCount = (value: unknown): value is number => Number.isInteger(value) && (value as number) >= 0
+
+/**
+ * The `images` member of a success outcome: only two valid counts, or nothing.
+ */
+const countsOf = (images: unknown): { images?: { run: number; cached: number } } =>
+  isRecord(images) && isCount(images.run) && isCount(images.cached) ?
+    { images: { run: images.run, cached: images.cached } }
+  : {}
+
 /**
  * The outcome of a `done` message after the guard: a refused result, a masked error, or an invalid outcome.
  */
@@ -181,7 +191,9 @@ const guardedOutcome = (guard: SecretGuard, outcome: unknown): TaskOutcome => {
       return { error: guard.mask(String(outcome.error)) }
     }
     const name = guard.resultHolds(outcome.result)
-    return name === undefined ? { result: outcome.result as Record<string, unknown> } : { error: SECRET_REFUSAL(name) }
+    return name === undefined ?
+        { result: outcome.result as Record<string, unknown>, ...countsOf(outcome.images) }
+      : { error: SECRET_REFUSAL(name) }
   } catch {
     return { error: SECRET_GUARD_FAILED }
   }
