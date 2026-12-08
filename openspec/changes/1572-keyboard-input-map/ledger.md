@@ -23,3 +23,5 @@ Rulings on the stop (2026-12-08). The design, the specs, and the tasks hold them
 - Ruling: R1 of the re-review of Task 1 (T1-I2). `readInputMap`, `checkInputMap`, and `writeInputMap` refuse a name that does not match `^[A-Za-z][A-Za-z0-9]*$`, before each check group. The second map check counts only maps whose name matches that rule.
 - Ruling: R2 of the re-review of Task 1 (T1-M4). `buildProduct` takes the problems of `collectInputMaps`, then checks the component type of each map against the model.
 - Ruling: R3 of the re-review of Task 1 is one line of the design of #1573, on its branch. It is not work of this change.
+- Task 2: closed. Implemented in `93d72524e`, corrected in `349e79853`, and the re-review approved the corrections. T2-M1 and T2-M2 are open design points of D6 for the lead.
+- Note for Task 6 and Task 7: `usePlayerInput` needs a stable `maps` list, else it restarts and sends the released values.
