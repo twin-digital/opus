@@ -12,4 +12,4 @@
 '@thrashplay/wishem-workbench': patch
 ---
 
-The packages take the version of the construct manager that prints the line of a new asset.
+The packages take the new versions of the Wishem packages that they depend on.
