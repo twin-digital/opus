@@ -11,7 +11,7 @@ The package SHALL hold the fixture product `fixtures/input-map/` with `model/`, 
 
 ### Requirement: The root entry exports the IDs of the fixture
 
-The root entry SHALL export `RUNNER_TYPE`, `RUNNER_COMPONENT`, and the IDs of the five fields of the fixture, and no view and no Node.js API.
+The root entry SHALL export `RUNNER_TYPE`, `RUNNER_ENTITY`, `RUNNER_COMPONENT`, and the IDs of the five fields of the fixture, and no view and no Node.js API.
 
 #### Scenario: The IDs
 

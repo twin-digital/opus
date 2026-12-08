@@ -1,24 +1,23 @@
-## ADDED Requirements
-
-### Requirement: The stage frame that takes the keys
-
-A stage frame that takes the keys SHALL have `tabIndex` `0`. Focus SHALL change the color of its border to `maker-text` and draw a second pixel in the same color inside the border, for each focus, also after a click. The focus look SHALL NOT change the size of the frame.
-
-#### Scenario: Taking keys
-
-- **WHEN** a person clicks a stage frame that takes the keys
-- **THEN** the border is `maker-text`, a second pixel in `maker-text` is inside the border, and the frame has the same size as before
-
 ## MODIFIED Requirements
 
 ### Requirement: The stage frame
 
-The stage frame SHALL be a region with the name `Stage` on `ground`, with a 1-pixel border in `line` and the radius of 4 pixels. It SHALL hold the picture that it gets, or the zero state with the label `Stage` and the text that it gets. Its picture SHALL NOT get a color, a font, or a size from the frame. A scale of the picture by the stage frame is not a size from the frame: the picture keeps its layout size.
+The stage frame SHALL be a region with the name `Stage` on `ground`, with a 1-pixel border in `line` and the radius of 4 pixels. It SHALL hold the picture that it gets, or the zero state with the label `Stage` and the text that it gets. Its picture SHALL NOT get a color, a font, or a size from the frame. A scale of the picture by the stage frame is not a size from the frame: the picture keeps its layout size. With `takesKeys`, it SHALL have `tabIndex` `0` and a focus look. Notes form a list.
 
 #### Scenario: No picture
 
 - **WHEN** the stage frame gets the text `Not running. Press Run to start the product.` and no picture
 - **THEN** it shows the zero state with the label `Stage` and that text
+
+#### Scenario: Taking keys
+
+- **WHEN** a person clicks a stage frame that takes the keys
+- **THEN** the frame has `tabIndex` `0`, the border is `maker-text`, a second pixel in `maker-text` is inside the border (the focus look, for each focus), and the frame has the same size as before
+
+#### Scenario: Two notes
+
+- **WHEN** the stage frame gets a picture and two notes
+- **THEN** it shows the two lines in order, in one element below the picture
 
 ### Requirement: The run controls are in the style guide
 

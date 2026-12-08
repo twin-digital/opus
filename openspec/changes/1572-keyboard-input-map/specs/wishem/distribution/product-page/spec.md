@@ -2,7 +2,7 @@
 
 ### Requirement: The page of a build takes the keys of the input maps after Start
 
-The page of a product build SHALL run the keyboard input subsystem on the element of the views with the input maps of its bundle, and send each `update/send` through the input port of its link. The element of the views SHALL get the focus after `Start`, so the keys work with no click. While the cover shows, the page SHALL take no key of an input map.
+The page of a product build SHALL run the player input subsystem on the element of the views with the input maps of its bundle, and send each `update/send` through the input port of its link. The element of the views SHALL get the focus after `Start`, so the keys work with no click. While the cover shows, the page SHALL take no key of an input map.
 
 #### Scenario: The keys after Start
 
@@ -16,7 +16,7 @@ The page of a product build SHALL run the keyboard input subsystem on the elemen
 
 ### Requirement: The page of a build gives the same fields as the stage
 
-For the same steps of keys and ticks, the page of a build and the stage SHALL give the same fields.
+For the same steps of keys and ticks, the page of a build and the stage SHALL give the same fields. The field `x` depends on the real time of the page and is not compared.
 
 #### Scenario: The same steps
 

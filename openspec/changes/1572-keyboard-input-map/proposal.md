@@ -12,7 +12,7 @@ The keys of the player are not values that a script reads. After #1446, an event
 ## What Changes
 
 - A new kind of sidecar, the **input map**: the file `views/<Name>.input.json` in the product views folder. It names a component type, the name of one custom event, and the keys of each action. An action is a button (a boolean), an axis (`-1`, `0`, or `1`), or a direction (the two values `<action>X` and `<action>Y`, with the length 1 on a diagonal).
-- A new **keyboard input subsystem** of the page in `renderer-react`. It reads the keys while its element has the focus, and sends one `update/send` with the values of each action to each enabled component of the component type, only when a value changes. A key repeat sends nothing. When the focus leaves, it sends the released values one time. A key of the input map does not scroll the page. Each other key keeps its behavior.
+- A new **player input subsystem** of the page in `renderer-react`. It reads the keys while its element has the focus, and sends one `update/send` with the values of each action to each enabled component of the component type, only when a value changes. A key repeat sends nothing. When the focus leaves, it sends the released values one time. A key of the input map does not scroll the page. Each other key keeps its behavior.
 - The **stage** of the workbench reads the input maps from the part `product-code` and takes the keys while it has the focus. It shows the focus look of a text control while it takes the keys.
 - The **page of a product build** holds the input maps of the product in its bundle, and takes the keys after `Start`. The builder refuses an input map that is not correct.
 - The **agent** gets the tools `readInputMap`, `checkInputMap`, and `writeInputMap`. A write checks first and writes nothing when the check finds a problem. The check names each problem: a component type that does not exist, a key name that is not valid, an action name that is not a valid name of a value, more than 16 values, and an event name with no handler in the script.
@@ -25,7 +25,7 @@ The keys of the player are not values that a script reads. After #1446, an event
 
 ### New Capabilities
 
-- `wishem/renderer-html/input-map`: the file of an input map, its rules, the values of the actions, and the keyboard input subsystem of a page.
+- `wishem/renderer-html/input-map`: the file of an input map, its rules, the values of the actions, and the player input subsystem of a page.
 - `wishem/agent/input-map-tools`: the tools `readInputMap`, `checkInputMap`, and `writeInputMap`, and the problems of the check.
 
 ### Modified Capabilities
@@ -40,7 +40,7 @@ The keys of the player are not values that a script reads. After #1446, an event
 
 ## Impact
 
-- `renderer-react`: new modules `input-map.ts` and `keyboard-input.ts`, and their exports.
+- `renderer-react`: new modules `input-map.ts`, `player-input.ts`, and `use-player-input.ts`, and their exports.
 - `workbench-app`: `RunTool`, `StageFrame`, the style guide, the e2e server mode `--input-map`, and a Playwright test.
 - `product-build`: `page-config.ts` (a virtual module of the input maps), `build-product.ts` (the check of the input maps), `ProductPage`, and a Playwright test.
 - `agent`: the code checker gives the handler names of a script, three new tools, the guide, the system prompt.

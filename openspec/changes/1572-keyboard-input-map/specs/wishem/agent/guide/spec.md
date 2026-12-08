@@ -40,3 +40,14 @@ The system prompt SHALL say that the keys of the player go into an input map tha
 
 - **WHEN** a test reads the system prompt
 - **THEN** the text holds `writeInputMap` and `input map`
+
+## MODIFIED Requirements
+
+### Requirement: The system prompt gives the values of a custom event
+
+The system prompt SHALL say that a player input with a value from a click or a pointer input of a view uses `wishem.send(name, values)`, and that a key input uses the input map.
+
+#### Scenario: The system prompt
+
+- **WHEN** a test reads the system prompt
+- **THEN** the text holds `wishem.send(name, values)`

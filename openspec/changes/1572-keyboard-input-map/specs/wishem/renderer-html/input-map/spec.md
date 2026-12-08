@@ -2,7 +2,7 @@
 
 ## Purpose
 
-Defines the input map, a sidecar that names the keys of the actions of a component type, and the keyboard input subsystem of a page, which reads the keys and sends the values of the actions as one custom event.
+Defines the input map, a sidecar that names the keys of the actions of a component type, and the player input subsystem of a page, which reads the keys and sends the values of the actions as one custom event.
 
 ## ADDED Requirements
 
@@ -34,6 +34,11 @@ An action SHALL be one of `{ "button": keys }`, `{ "axis": { "negative": keys, "
 - **WHEN** the action `turn` is an axis with `negative` `["KeyQ"]` and `positive` `["KeyE"]`, and the player holds the two keys
 - **THEN** the value `turn` is `0`, and it is `1` after the release of `KeyQ`
 
+#### Scenario: Left and right together
+
+- **WHEN** the player holds the left key and the right key of the direction `move`
+- **THEN** `moveX` is `0`, and after the release of one of the two keys, `moveX` is the value of the other direction (`-1` for left, `1` for right)
+
 #### Scenario: A diagonal
 
 - **WHEN** the player holds the up key and the right key of the direction `move`
@@ -41,7 +46,16 @@ An action SHALL be one of `{ "button": keys }`, `{ "axis": { "negative": keys, "
 
 ### Requirement: The rules of an input map
 
-A key name SHALL be a `KeyboardEvent.code` of the list of valid key names: `KeyA` to `KeyZ`, `Digit0` to `Digit9`, `Numpad0` to `Numpad9`, the four arrow keys, `Space`, `Enter`, `NumpadEnter`, `Backspace`, the left and right `Shift`, `Control`, and `Alt`, and the punctuation keys. `Tab` and `Escape` SHALL NOT be valid. A key SHALL be in one place of the map only. A value name SHALL match `^[A-Za-z][A-Za-z0-9]*$` with at most 32 characters. A map SHALL give at most 16 values.
+A key name SHALL be a `KeyboardEvent.code` of this list of valid key names:
+
+```text
+KeyA–KeyZ Digit0–Digit9 Numpad0–Numpad9 ArrowUp ArrowDown ArrowLeft ArrowRight
+Space Enter NumpadEnter Backspace ShiftLeft ShiftRight ControlLeft ControlRight AltLeft AltRight
+Minus Equal BracketLeft BracketRight Backslash Semicolon Quote Backquote Comma Period Slash
+NumpadAdd NumpadSubtract NumpadMultiply NumpadDivide NumpadDecimal
+```
+
+`Tab` and `Escape` SHALL NOT be valid. A key SHALL be in one place of the map only. A value name SHALL match `^[A-Za-z][A-Za-z0-9]*$` with at most 32 characters. A map SHALL give at most 16 values.
 
 #### Scenario: A key that is not valid
 
@@ -58,9 +72,9 @@ A key name SHALL be a `KeyboardEvent.code` of the list of valid key names: `KeyA
 - **WHEN** `Space` is a key of the actions `jump` and `sword`
 - **THEN** the input map has the problem `The key "Space" is in more than one place.`
 
-### Requirement: The keyboard input subsystem sends the values when a value changes
+### Requirement: The player input subsystem sends the values when a value changes
 
-The keyboard input subsystem SHALL read the keys while its element has the focus. When a key of an input map changes a value of that map, it SHALL send one `update/send` with the event name and all the values of the map, to each enabled component of the component type in the part `store`. A key that changes no value, and a keydown of a key that is already held, SHALL send nothing.
+The player input subsystem SHALL read the keys while its element has the focus. When a key of an input map changes a value of that map, it SHALL send one `update/send` with the event name and all the values of the map, to each enabled component of the component type in the part `store`. A key that changes no value, and a keydown of a key that is already held, SHALL send nothing.
 
 #### Scenario: A held key
 
@@ -72,7 +86,7 @@ The keyboard input subsystem SHALL read the keys while its element has the focus
 - **WHEN** the store has no enabled component of the component type, and the player presses a key of the map
 - **THEN** the subsystem sends nothing
 
-### Requirement: The keyboard input subsystem sends the released values when the focus leaves
+### Requirement: The player input subsystem sends the released values when the focus leaves
 
 When the element loses the focus, the window loses the focus, or the subsystem stops, the subsystem SHALL forget the held keys. If a value was not at its released value (`false` or `0`), it SHALL send one `update/send` with the released values.
 
@@ -81,7 +95,7 @@ When the element loses the focus, the window loses the focus, or the subsystem s
 - **WHEN** the player holds the right key, and the focus moves out of the element
 - **THEN** the record gets one `update/send` with `moveX` `0`, and a later release of the key sends nothing
 
-### Requirement: The keyboard input subsystem keeps the other keys
+### Requirement: The player input subsystem keeps the other keys
 
 The subsystem SHALL prevent the default action of a keydown and a keyup of a key of an input map. It SHALL leave each other key alone. It SHALL ignore a key event whose target is a text control or an element that a person can edit, and a key event whose default action a view prevented.
 

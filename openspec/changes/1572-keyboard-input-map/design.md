@@ -76,7 +76,7 @@ A component type has at most one input map. A second map for the same type is a 
 
 ### D5: The pause and the focus
 
-The keyboard input subsystem does not read the time. It takes the keys while its element has the focus.
+The player input subsystem does not read the time. It takes the keys while its element has the focus.
 
 - On the stage, the keys work while the time is paused. A key changes the fields through its handler, and a step then moves the game. The program tests use this to hold a key for an exact number of ticks. A click on **Step** moves the focus out of the stage, so the held keys are released: this is the same rule as for each other loss of focus.
 - On the page of a build, a pause shows the cover. The `Start` button takes the focus, so `#root-views` loses it, and the subsystem sends the released values one time. While the cover shows, `#root-views` is `inert`, so no key reaches it.
@@ -90,23 +90,25 @@ The keyboard input subsystem does not read the time. It takes the keys while its
 - A key event with `defaultPrevented` `true`: nothing. A view that handles a key itself and calls `preventDefault` keeps that key. The subsystem listens in the bubble phase on its element, so the handler of the view runs first.
 - For a key of a map: `preventDefault` on `keydown` and on `keyup`, so `Space` and the arrows do not scroll. The subsystem does not stop the propagation.
 
-### D7: The keyboard input subsystem in renderer-react
+### D7: The player input subsystem in renderer-react
 
-The subsystem is a function of `renderer-react` with no React, and a hook for the two pages. It reads the part `store` through a `PortReader` and sends through an `InputPort`. It calls `submit` for each component in order and does not wait between two calls, so the order of the inputs is the order of the changes. A refused send gives one `console.error` line `wishem: the keyboard input was not sent: <reason>` and changes no state.
+The subsystem is a function of `renderer-react` with no React (`src/player-input.ts`), and a hook for the two pages in its own file (`src/use-player-input.ts`). Each input source of a page joins this one subsystem. It reads the part `store` through a `PortReader` and sends through an `InputPort`. It calls `submit` for each component in order and does not wait between two calls, so the order of the inputs is the order of the changes. A refused send gives one `console.error` line `wishem: the player input was not sent: <reason>` and changes no state.
 
 `collectInputMaps` makes the table from the files. It takes texts or parsed objects by path, so the stage gives it the texts of the part `product-code`, and the page gives it the imported JSON objects. A map with a problem is not in `maps`; it is in `problems` with its name.
+
+Node.js code (`agent` and `build-product.ts`) imports from `@thrashplay/wishem-renderer-react/input-map` (the package has the `./*` export), not from the root entry. `src/input-map.ts` imports no React and no DOM. The hook is not in `input-map.ts`.
 
 ### D8: The stage
 
 - `RunTool` reads the part `product-code` of the workbench port and keeps `views/*.input.json`. It calls `collectInputMaps` in a `useMemo` on the part, so a write of the agent or a hand edit applies at once, with no reload.
-- `StageFrame` gets the props `takesKeys` and `frameRef`. With `takesKeys`, the frame has `tabIndex` `0` and the focus look of a text control (see "UI"). `RunTool` sets `takesKeys` when the table has a map and the frame draws the product, and runs `useKeyboardInput` with the element of `frameRef`, the stage port, and the stage input (`createStageInput`).
-- `StageFrame` gets `notes` (a list of lines) in place of `note`. `RunTool` gives the line of the link that is down first, then one line for each input map with a problem: `The input map <Name> is not correct: <first problem>`.
+- `StageFrame` gets the props `takesKeys` and `frameRef`. With `takesKeys`, the frame has `tabIndex` `0` and the focus look of a text control (see "UI"). `RunTool` sets `takesKeys` when the table has a map and the frame draws the product, and runs `usePlayerInput` with the element of `frameRef`, the stage port, and the stage input (`createStageInput`). A key of an input map does not scroll the stage. Each other key (for example PageUp, PageDown, Home, End) scrolls it.
+- `StageFrame` gets `notes` (a list of lines) in place of `note`. `RunTool` gives the line of the link that is down first, then one line for each input map with a problem: `The input map <Name> is not correct: <first problem>`. All note lines are in one element below the picture (one element with a line for each note), because `fit()` measures only the next sibling of the picture box.
 - The wish box is outside the stage frame, so a key typed there never reaches the subsystem.
 
 ### D9: The page of a build
 
 - `page-config.ts` adds the virtual module `virtual:wishem-product-input-maps`. Its default export is `collectInputMaps(...)` of each `<Name>.input.json` of the views folder, imported as JSON. The bundle holds the maps; the page reads no file.
-- `main.tsx` gives `ProductPage` the prop `inputMaps` (the `maps` of the table). `ProductPage` runs `useKeyboardInput` on `#root-views` with the output port and the input port of its link.
+- `main.tsx` gives `ProductPage` the prop `inputMaps` (the `maps` of the table). `ProductPage` runs `usePlayerInput` on `#root-views` with the output port and the input port of its link.
 - `buildProduct` checks each input map before it writes a file: the rules (`inputMapProblems`), the component type in the model, and one map per type. A problem stops the build with the line `wishem: the input map <Name> is not correct: <message>` and exit code 1, as the other checks of the build.
 
 ### D10: The agent tools and the check
@@ -122,7 +124,7 @@ The subsystem is a function of `renderer-react` with no React, and a hook for th
 
 - `sidecars`: a new section "The input map" with D1, D2 (the list and the US labels), D3, D4, the limits, the three tools, and the `send` step of `playTest` with the values of the fixture.
 - `view-api`: the section "A player input" says that the keys of the player go into an input map (topic `sidecars`), and a view sends `wishem.send` for a click or a pointer. The example `Pad` becomes a view with four buttons that send `move` with `{ x, y }` at `pointerdown` and `{ x: 0, y: 0 }` at `pointerup` and `pointerleave`. It keeps the requirement "The topic view-api gives the values of a custom event".
-- System prompt: the rule of a player input says: "Put the keys of the player into an input map with `writeInputMap`, not into a view. Write the script with the handler first." The rest of the rule stays.
+- System prompt: the rule of a player input says: "Put the keys of the player into an input map with `writeInputMap`, not into a view. Write the script with the handler first." The text of `wishem.send(name)` and `wishem.send(name, values)` applies only to a click or a pointer input of a view: the words "a key" leave the rule. The rest of the rule stays.
 
 ### D12: The fixture `input-map`
 
@@ -146,11 +148,13 @@ export default {
 } satisfies Handlers
 ```
 
+The files of the fixture hold no time: `state.json` of a model folder holds only `entities` and `assets`. The construct of the product gives the part `time`, with the step 50 ms (the default) and `running` `true` after **Run** on the stage.
+
 The root entry exports `RUNNER_TYPE`, `RUNNER_COMPONENT`, `RUNNER_ENTITY`, and the five field IDs. The tests find the folder by its path in the repository, as they find the sample product now.
 
 ## Interfaces
 
-`renderer-react` (`src/input-map.ts`, root entry):
+`renderer-react` (`src/input-map.ts`, root entry and the subpath `/input-map`; no React, no DOM):
 
 ```ts
 import type { EventValues } from '@thrashplay/wishem-scripts'
@@ -185,7 +189,10 @@ export interface InputMapProblem {
 export const inputMapProblems: (value: unknown) => InputMapProblem[]
 /** The value names of a correct map, in the order of D1. */
 export const valueNames: (map: InputMap) => string[]
-export const actionValues: (map: InputMap, held: ReadonlySet<string>) => EventValues
+export interface InputState {
+  readonly keys: ReadonlySet<string>
+}
+export const actionValues: (map: InputMap, state: InputState) => EventValues
 export const releasedValues: (map: InputMap) => EventValues
 
 export interface NamedInputMap {
@@ -200,10 +207,10 @@ export interface InputMapTable {
 export const collectInputMaps: (files: Readonly<Record<string, unknown>>) => InputMapTable
 ```
 
-`renderer-react` (`src/keyboard-input.ts`, root entry):
+`renderer-react` (`src/player-input.ts`, root entry):
 
 ```ts
-export interface KeyboardInputOptions {
+export interface PlayerInputOptions {
   readonly element: HTMLElement
   readonly maps: readonly InputMap[]
   /** Reads the part `store`. */
@@ -211,9 +218,14 @@ export interface KeyboardInputOptions {
   readonly input: InputPort
 }
 /** Starts the subsystem. The function that it returns stops it and sends the released values. */
-export const attachKeyboardInput: (options: KeyboardInputOptions) => () => void
+export const attachPlayerInput: (options: PlayerInputOptions) => () => void
+```
+
+`renderer-react` (`src/use-player-input.ts`, root entry):
+
+```ts
 /** Attaches when the element, the port, and the input exist and `maps` is not empty. */
-export const useKeyboardInput: (
+export const usePlayerInput: (
   element: HTMLElement | null,
   maps: readonly InputMap[],
   port: PortReader | undefined,
@@ -307,7 +319,7 @@ classDiagram
 ```mermaid
 sequenceDiagram
   participant P as Person
-  participant K as Keyboard input subsystem (page)
+  participant K as Player input subsystem (page)
   participant I as Input port (stage or page link)
   participant H as Hub of play / of the build
   participant U as Update subsystem
@@ -409,7 +421,7 @@ The look follows the existing rule "Focus on a text control": the stage takes ty
 
 | Package             | Published | Bump  | Why                                                                                     |
 | ------------------- | --------- | ----- | --------------------------------------------------------------------------------------- |
-| `renderer-react`    | private   | minor | The input map, `collectInputMaps`, the keyboard input subsystem, `useKeyboardInput`.    |
+| `renderer-react`    | private   | minor | The input map, `collectInputMaps`, the player input subsystem, `usePlayerInput`.        |
 | `workbench-app`     | private   | minor | The stage takes the keys, `StageFrame` props, style guide, e2e mode `--input-map`.      |
 | `product-build`     | private   | minor | The virtual module of the maps, the check of the builder, `ProductPage` takes the keys. |
 | `agent`             | private   | minor | `handlers` of a script check, the three tools, the guide, the system prompt.            |
@@ -421,45 +433,48 @@ Each package of Wishem is private. No breaking change: a product with no input m
 
 ## Architecture
 
-No new package, process, store, or dependency between packages: `workbench-app`, `product-build`, and `agent` already import `renderer-react`, and `workbench-app` and `product-build` already have `sample-product` as a development dependency. The C4 levels do not change, and `render.mjs` needs no new run. The row "Stage" of the table in `docs/architecture/README.md` gets the words "and the keyboard input subsystem with the input maps of the part `product-code`". `docs/concepts.md` names the keyboard as an input subsystem: its text changes from **Proposed** to the built input map. `docs/glossary.md` gets **Input map**. The README files of `renderer-react`, `workbench-app`, `product-build`, `agent`, and `sample-product` give the new parts.
+No new package, process, store, or dependency between packages: `workbench-app`, `product-build`, and `agent` already import `renderer-react`, and `workbench-app` and `product-build` already have `sample-product` as a development dependency. The C4 levels do not change, and `render.mjs` needs no new run. The row "Stage" of the table in `docs/architecture/README.md` gets the words "and the player input subsystem with the input maps of the part `product-code`". `docs/concepts.md` names the keyboard as an input subsystem: its text changes from **Proposed** to the built input map. `docs/glossary.md` gets **Input map**. The README files of `renderer-react`, `workbench-app`, `product-build`, `agent`, and `sample-product` give the new parts.
 
 ## Tests and fixtures
 
 The margin rule applies to each test with a browser or a real process: each wait has its own limit of at least 3 times the expected time, each limit is less than the test timeout, the `finally` block stops `play` (or the build process) and closes the links, and no process stays. The implementer runs each new or changed test of this kind 5 times (3 plain, 2 with `under-load.mjs`) and reports the 5 result lines.
 
-- `renderer-react/src/input-map.test.ts`: each scenario of the rules, the values of each kind, the diagonal, both keys of an axis, a key in two places, 17 values, an unknown key, `collectInputMaps` with texts, objects, a text that is not JSON, and a second map of a type.
-- `renderer-react/src/keyboard-input.test.ts` (jsdom): one send for a press and one for the release; a repeat keydown sends nothing; `preventDefault` only for a mapped key; a text input target and a prevented event send nothing; `focusout` to outside, window `blur`, `visibilitychange`, and the stop send the released values once, and nothing when all values are released; two enabled components get two inputs in order; a disabled one gets none; no component sends nothing. The restored-values rule: the test of the release holds two keys first, so each released value differs from the value before.
+- `renderer-react/src/input-map.test.ts`: each scenario of the rules, the values of each kind, the diagonal, both keys of an axis, left and right of a direction, a key in two places, 17 values, an unknown key, `collectInputMaps` with texts, objects, a text that is not JSON, and a second map of a type.
+- `renderer-react/src/player-input.test.ts` (jsdom): one send for a press and one for the release; a repeat keydown sends nothing; `preventDefault` only for a mapped key; a text input target and a prevented event send nothing; `focusout` to outside, window `blur`, `visibilitychange`, and the stop send the released values once, and nothing when all values are released; two enabled components get two inputs in order; a disabled one gets none; no component sends nothing. The restored-values rule: the test of the release holds two keys first, so each released value differs from the value before.
 - `sample-product/src/input-map-fixture.test.ts`: the model and the map are correct; a hub with the time subsystem and the scripts of the fixture gives `x` `63` for the steps of the scenario "900 ms"; `createHub({ record })` gives the same fields; the press and the release of `sword` twice give `swings` `2`.
-- `workbench-app/tests/input-map.guide.spec.ts` (e2e mode `--input-map`, project `input-map`): AC 1–6, 8, 12, 13 on the stage. AC 1 is exact: the time is paused, the test holds `ArrowRight` with `page.keyboard.down`, sends 18 `time/advance` of 50 ms through the workbench link (`constructInputs.send('play', …)`), and waits for the 18th tick before the release. AC 5 counts the applied `update/send` inputs that a link to `play` sees. AC 6 types `ArrowRight Space` into the wish box. AC 13 runs axe on the page with the focused stage. The test collects the applied inputs of `play` from its link and checks that they hold only `update/send` and `time/advance` with the expected values (the replay of AC 9 is in `sample-product`).
+- `workbench-app/tests/input-map.guide.spec.ts` (e2e mode `--input-map`, project `input-map`): AC 1–6, 8, 12, 13 on the stage. The mode `--input-map` is an e2e server mode with the scripted adapter of the wish box (`createWishBoxAdapter`, as `--wish-box`) and the scripts of `tests/fixtures/input-map/scripts.json`. The product is a copy of the fixture `input-map` with no `Runner.input.json`, in the new folders `.e2e-input-map-{model,product,scripts,views}-<id>/`. The mode has the routes of `--wish-box`. The test does the steps of the test guide in order: (a) it types the wish `add the keys of the runner`, the scripted agent calls `writeInputMap`, and the stage takes the keys with no reload; (b) it changes a key in the `Runner.input.json` that the write made on the disk, and the stage uses the hand edit; (c) it presses **Stop**, then **Run**, and the edited map still works. For the scroll, the test makes the root element of its copy of `Runner.tsx` 1200 px high, so the scaled picture overflows: with the focus on the stage, ArrowDown sends the value and does not scroll the stage, and PageDown scrolls it. AC 1 is exact: the time is paused, the test holds `ArrowRight` with `page.keyboard.down`, sends 18 `time/advance` of 50 ms through the workbench link (`constructInputs.send('play', …)`), and waits for the 18th tick before the release. AC 5 counts the applied `update/send` inputs that a link to `play` sees. AC 6 types `ArrowRight Space` into the wish box. AC 13 runs axe on the page with the focused stage. The test collects the applied inputs of `play` from its link and checks that they hold only `update/send` and `time/advance` with the expected values (the replay of AC 9 is in `sample-product`).
 - `workbench-app` style guide: the two new specimens and their baselines.
 - `product-build/tests/input-map.page.ui.test.ts`: a build of the fixture, `run.mjs` on port 0, the page; `Start`, the steps of the scenario "The same steps", the same expected fields as the stage test (one table in the fixture folder, `expected-fields.json`), no scroll for `Space` and `ArrowDown`, Tab leaves the element of the views, and axe. `build-product.test.ts`: the refused map and a build with no map.
 - `product-build/src/page/ProductPage.test.tsx`: the keys after `Start` reach the input port; while the cover shows, no key reaches it.
 - `agent`: `check/default-export` gives `handlers`; `tools/input-map.test.ts` gives each problem of AC 11, the write as one input of the wish, the unchanged write, the workbench target; `tool-server.test.ts` gives the new list; `play-test.process.test.ts` gets one test: the fixture, a `send` step with `{ moveX: 1, moveY: 0, sword: false }`, 18 ticks, a `send` with the released values: `x` is `63` (AC 10); the guide tests of D11.
-- The implementer of a Playwright test that comes after its code removes the call of `attachKeyboardInput` for a moment, shows the failing run, and restores it.
+- The implementer of a Playwright test that comes after its code removes the call of `attachPlayerInput` for a moment, shows the failing run, and restores it.
 
 ## The test guide
 
 Each result is the result after the change. Port 4797 and 4798 are examples: use free ports that the table of `docs/flow/ports.md` does not hold, and no port from 4771 to 4773. `$F` is `$PWD/nodejs/wishem/sample-product/fixtures/input-map`, and `$WORK` is a new empty folder.
 
 1. Terminal 1: `cd nodejs/wishem/workbench-app && node scripts/e2e-server.ts --input-map --port 4797`. Result: the last line is `wishem: workbench at http://127.0.0.1:4797/`.
-2. Open the address. Press **Run**. Result: the stage shows `x 0.0 · move 0,0 · sword false · swings 0`.
-3. Click the stage. Result: the stage border shows the focus look (`maker-text`, two pixels).
-4. Hold the right arrow key for about one second, then release it. Result: `x` grows by about 70, `move` shows `1,0` while the key is held and `0,0` after, and the page does not scroll.
-5. Hold the up arrow key and the right arrow key together. Result: `move` shows `0.71,-0.71`. Release the up key. Result: `move` shows `1,0`. Release the right key.
-6. Press and release Space two times. Result: `swings 2`.
-7. Hold the right arrow key, and click the wish box while you hold it. Result: `move` shows `0,0`, and `x` stops. Type `Space and arrows` in the wish box. Result: no value on the stage changes.
-8. Press Tab until the stage has the focus, then press Tab again. Result: the focus goes to the stage, then to the next control.
-9. In an editor, open the copy of the input map, `nodejs/wishem/workbench-app/.e2e-input-map-views/Runner.input.json`. Change `"Space"` to `"Tab"` and save. Result: the note `The input map Runner is not correct: The key "Tab" is not a valid key name.` shows below the stage, and Space changes nothing. Change it to `"KeyJ"` and save. Result: the note goes, and J swings the sword, with no reload of the page.
-10. Stop terminal 1 with Ctrl+C. Result: the process ends and leaves no process.
-11. Build the fixture: `pnpm --filter @thrashplay/wishem-workbench exec wishem build --product "$F/model" --product-scripts "$F/scripts" --product-views "$F/views" --name runner --out "$WORK/out/runner"`. Result: exit code 0 and the line `wishem: build at /.../out/runner`.
-12. `node "$WORK/out/runner/run.mjs" --port 4798`, then open `http://127.0.0.1:4798/`. Press Enter. Result: `Start` goes. Repeat steps 4 to 6 with no click. Result: the same values as on the stage.
-13. Copy the fixture to `$WORK/bad`, put `"Tab"` into `$WORK/bad/views/Runner.input.json`, and build it as in step 11 with `--out "$WORK/out/bad"`. Result: the line `wishem: the input map Runner is not correct: The key "Tab" is not a valid key name.`, exit code 1, and no folder `$WORK/out/bad`.
-14. Programs: `WISHEM_E2E_SERVERS=input-map node nodejs/wishem/docs/flow-scripts/heavy.mjs pnpm --dir nodejs/wishem/workbench-app run test:ui --project=input-map`; then `node nodejs/wishem/docs/flow-scripts/heavy.mjs pnpm --dir nodejs/wishem/product-build exec node scripts/browser-server.ts playwright test tests/input-map.page.ui.test.ts`; then `node nodejs/wishem/docs/flow-scripts/heavy.mjs pnpm exec turbo run test --filter @thrashplay/wishem-sample-product --filter @thrashplay/wishem-agent --filter @thrashplay/wishem-renderer-react`. Result: each run ends with exit code 0 and no failed test.
+2. Open the address. Press **Run**. Result: the stage shows `x 0.0 · move 0,0 · sword false · swings 0`, and the run bar shows that the time runs. When the run bar shows that the time is paused, press **Resume**. The product has no input map, so a click on the stage shows no focus look.
+3. Type the wish `add the keys of the runner` into the wish box and send it. Result: the scripted agent calls `writeInputMap` and replies. The stage takes the keys with no reload of the page.
+4. Click the stage. Result: the stage border shows the focus look (`maker-text`, two pixels).
+5. Hold the right arrow key for about one second, then release it. Result: `x` grows by about 70, `move` shows `1,0` while the key is held and `0,0` after, and the page does not scroll.
+6. Hold the up arrow key and the right arrow key together. Result: `move` shows `0.71,-0.71`. Release the up key. Result: `move` shows `1,0`. Release the right key.
+7. Press and release Space two times. Result: `swings 2`.
+8. Hold the right arrow key, and click the wish box while you hold it. Result: `move` shows `0,0`, and `x` stops. Type `Space and arrows` in the wish box. Result: no value on the stage changes.
+9. Press Tab until the stage has the focus, then press Tab again. Result: the focus goes to the stage, then to the next control.
+10. In an editor, open the input map that the write made on the disk, `nodejs/wishem/workbench-app/.e2e-input-map-views-<id>/Runner.input.json` (one folder matches). Change `"Space"` to `"Tab"` and save. Result: the note `The input map Runner is not correct: The key "Tab" is not a valid key name.` shows below the stage, and Space changes nothing. Change it to `"KeyJ"` and save. Result: the note goes, and J swings the sword, with no reload of the page.
+11. Press **Stop**, then **Run**. When the run bar shows that the time is paused, press **Resume**. Click the stage, then press and release J. Result: `swings 1`, so the edited map works.
+12. Stop terminal 1 with Ctrl+C. Result: the process ends and leaves no process.
+13. Build the fixture: `pnpm --filter @thrashplay/wishem-workbench exec wishem build --product "$F/model" --product-scripts "$F/scripts" --product-views "$F/views" --name runner --out "$WORK/out/runner"`. Result: exit code 0 and the line `wishem: build at /.../out/runner`.
+14. `node "$WORK/out/runner/run.mjs" --port 4798`, then open `http://127.0.0.1:4798/`. Press Enter. Result: `Start` goes. Repeat steps 5 to 7 with no click. Result: the same values as on the stage.
+15. Copy the fixture to `$WORK/bad`, put `"Tab"` into `$WORK/bad/views/Runner.input.json`, and build it as in step 13 with `--out "$WORK/out/bad"`. Result: the line `wishem: the input map Runner is not correct: The key "Tab" is not a valid key name.`, exit code 1, and no folder `$WORK/out/bad`.
+16. Programs: `WISHEM_E2E_SERVERS=input-map node nodejs/wishem/docs/flow-scripts/heavy.mjs pnpm --dir nodejs/wishem/workbench-app run test:ui --project=input-map`; then `node nodejs/wishem/docs/flow-scripts/heavy.mjs pnpm --dir nodejs/wishem/product-build exec node scripts/browser-server.ts playwright test tests/input-map.page.ui.test.ts`; then `node nodejs/wishem/docs/flow-scripts/heavy.mjs pnpm exec turbo run test --filter @thrashplay/wishem-sample-product --filter @thrashplay/wishem-agent --filter @thrashplay/wishem-renderer-react`. Result: each run ends with exit code 0 and no failed test.
 
-Steps 2–9 are the test of step 14 for the stage (steps 4 and 7 with exact ticks), steps 11–13 are its tests for the build.
+Steps 2–11 are the test of step 16 for the stage (steps 5 and 8 with exact ticks), steps 13–15 are its tests for the build.
 
 ## Open work in the same files
 
+- #1602 (the script check passes a helper file whose value import names a missing `.js` file) and #1603 (the script check skips a specifier that is not a string literal) are open Bugs of the script check in `agent/src/check/`. This change does not fix them. Task 4 edits that folder: merge `main` before Task 4 starts.
 - No open issue of the type `Bug` names the stage keys, `StageFrame`, `ProductPage`, or the views list. #1567 (`fix(wishem)`, PR #1581) changes `workbench-app/README.md`, `product-build/README.md`, `docs/architecture/README.md`, and `agent/guide/script-api.md`. This change edits the first three: merge `main` before each task that edits them.
 - PR #1595 (#1556, the draw between two ticks) plans changes of `renderer-react` (`Renderer`), the stage, and the page of a build. Its plan adds requirements to `workbench/stage` and `distribution/product-page`, and no requirement that this change modifies. The code of the two changes can meet in `RunTool.tsx` and `ProductPage.tsx`.
 - PR #1601 (#1258) and PR #1566 (#975) add requirements to `agent/guide`; no requirement here is the same.
