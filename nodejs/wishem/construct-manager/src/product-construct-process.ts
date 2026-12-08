@@ -7,6 +7,7 @@ import { serveHub } from '@thrashplay/wishem-host-nodejs/serve-hub'
 import type { HubServer } from '@thrashplay/wishem-host-nodejs/serve-hub'
 import { serveLink } from '@thrashplay/wishem-hub'
 import type { Hub } from '@thrashplay/wishem-hub'
+import { TASKS_RESTORE } from '@thrashplay/wishem-core'
 import type { ByteIndexPart, Model } from '@thrashplay/wishem-core'
 import { loadScripts, loadScriptSet } from '@thrashplay/wishem-scripts/node'
 import { taskWarnings } from '@thrashplay/wishem-scripts'
@@ -197,6 +198,7 @@ const onServe = async (): Promise<void> => {
     const liveHub = hub
     server = await serveHub(hub, {
       port: 0,
+      refusedInputs: [TASKS_RESTORE],
       ...(requests === undefined ?
         {}
       : {

@@ -18,6 +18,7 @@ const groups = [
   'secrets',
   'wish-box',
   'views',
+  'tasks',
 ] as const
 const themes = ['light', 'dark'] as const
 
@@ -66,30 +67,62 @@ const fitViewport = async (page: Page, testId: string) => {
 }
 
 /**
- * Scrolls each image of the element into view, and waits for its `load`.
+ * Waits for the `load` of each image of the element. One call in the page starts the load of each lazy image.
  */
 const imagesLoaded = async (page: Page, testId: string) => {
   const images = page.getByTestId(testId).locator('img')
-  for (const image of await images.all()) {
-    await image.scrollIntoViewIfNeeded()
-    await expect.poll(async () => image.evaluate((e: HTMLImageElement) => e.complete && e.naturalWidth > 0)).toBe(true)
-  }
+  await expect
+    .poll(
+      async () =>
+        images.evaluateAll((elements) => {
+          const all = elements as HTMLImageElement[]
+          for (const image of all) {
+            image.loading = 'eager'
+          }
+          return all.every((image) => image.complete && image.naturalWidth > 0)
+        }),
+      { intervals: [25, 50, 100] },
+    )
+    .toBe(true)
 }
 
-test.beforeEach(async ({ page }) => {
-  await page.goto('/style-guide.html')
+/**
+ * The details of a test or of a group of tests that uses only the named scopes of the style guide.
+ * An ID names a section (`tokens`) or a group of specimens (`components-forms`), with or without a theme.
+ * The page then draws only these scopes. With no ID, the page draws each scope.
+ */
+const only = (...ids: string[]) => ({ annotation: { type: 'only', description: ids.join(',') } })
+
+/**
+ * The ID that `only` takes for a group of tests in which each test opens the page with `open`.
+ */
+const IN_TEST = 'in the test'
+
+/**
+ * Opens the style guide with only the named scopes, or with each scope when no ID is given.
+ */
+const open = async (page: Page, ...ids: string[]) => {
+  await page.goto(ids.length === 0 ? '/style-guide.html' : `/style-guide.html?only=${ids.join(',')}`)
   await page.evaluate(async () => document.fonts.ready)
+}
+
+test.beforeEach(async ({ page }, testInfo) => {
+  // The annotation nearest to the test is the last one.
+  const ids = testInfo.annotations.findLast((annotation) => annotation.type === 'only')?.description ?? ''
+  if (ids !== IN_TEST) {
+    await open(page, ...ids.split(',').filter((id) => id !== ''))
+  }
 })
 
 const checkScreenshotAndAccessibility = (id: string) => {
-  test(`${id}: screenshot`, async ({ page }) => {
+  test(`${id}: screenshot`, only(id), async ({ page }) => {
     await imagesLoaded(page, id)
     await isolate(page, id)
     await fitViewport(page, id)
     await expect(page.getByTestId(id)).toHaveScreenshot(`${id}.png`)
   })
 
-  test(`${id}: accessibility`, async ({ page }) => {
+  test(`${id}: accessibility`, only(id), async ({ page }) => {
     const results = await new AxeBuilder({ page })
       .include(`[data-testid="${id}"]`)
       // Base UI draws these focus guards in an open menu. They are hidden and focusable by design.
@@ -112,6 +145,32 @@ for (const group of groups) {
   }
 }
 
+// Each read of a specimen of a task (expected under 1 s).
+const SPECIMEN_MS = 3000
+
+test('the narrow view of a task wraps, keeps Stop in view, and needs no horizontal scroll', async ({ page }) => {
+  const column = page.getByTestId('components-tasks-light').getByTestId('task-view-narrow')
+  const stop = column.getByRole('button', { name: 'Stop the task generate' })
+  const limit = { timeout: SPECIMEN_MS }
+  const [outer, inner] = [await column.boundingBox(limit), await stop.boundingBox(limit)]
+  expect(outer?.width).toBe(320)
+  expect((inner?.x ?? 0) + (inner?.width ?? 0)).toBeLessThanOrEqual((outer?.x ?? 0) + 320)
+  expect(await column.evaluate((e) => e.scrollWidth - e.clientWidth, undefined, limit)).toBe(0)
+})
+
+test('the spinner of a working task does not turn with reduced motion', async ({ page }) => {
+  const spinner = page
+    .getByTestId('components-tasks-light')
+    .getByRole('region', { name: 'Task status, working', exact: true })
+    .locator('[data-spinner]')
+  const animation = () =>
+    spinner.evaluate((e) => getComputedStyle(e).animationName, undefined, { timeout: SPECIMEN_MS })
+  await page.emulateMedia({ reducedMotion: 'no-preference' })
+  expect(await animation()).toBe('spin')
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  expect(await animation()).toBe('none')
+})
+
 test('the page requests nothing from a different host', async ({ page, baseURL }) => {
   const hosts = new Set<string>()
   page.on('request', (request) => {
@@ -124,7 +183,7 @@ test('the page requests nothing from a different host', async ({ page, baseURL }
   expect([...hosts]).toEqual([new URL(baseURL ?? '').host])
 })
 
-test('a dark scope in a light page has the dark value of ground', async ({ page }) => {
+test('a dark scope in a light page has the dark value of ground', only('principles'), async ({ page }) => {
   await page.emulateMedia({ colorScheme: 'light' })
   const background = (testId: string) =>
     page.getByTestId(testId).evaluate((element) => getComputedStyle(element).backgroundColor)
@@ -132,7 +191,7 @@ test('a dark scope in a light page has the dark value of ground', async ({ page 
   expect(await background('principles-light')).toBe(GROUND.light)
 })
 
-test('a light scope in a dark page has the light value of ground', async ({ page }) => {
+test('a light scope in a dark page has the light value of ground', only('principles'), async ({ page }) => {
   await page.emulateMedia({ colorScheme: 'dark' })
   const background = (testId: string) =>
     page.getByTestId(testId).evaluate((element) => getComputedStyle(element).backgroundColor)
@@ -150,7 +209,7 @@ test('the page follows the color scheme of the system, with no reload', async ({
   expect(await background()).toBe(GROUND.light)
 })
 
-test('a palette color has the same value in each theme', async ({ page }) => {
+test('a palette color has the same value in each theme', only('tokens'), async ({ page }) => {
   const swatch = (testId: string) =>
     page
       .getByTestId(testId)
@@ -160,14 +219,14 @@ test('a palette color has the same value in each theme', async ({ page }) => {
   expect(await swatch('tokens-dark')).toBe('rgb(242, 169, 59)')
 })
 
-test('the swatch of on-fill has the color of night in each theme', async ({ page }) => {
+test('the swatch of on-fill has the color of night in each theme', only('tokens'), async ({ page }) => {
   for (const theme of themes) {
     const swatch = page.getByTestId(`tokens-${theme}`).locator('[data-token="on-fill"]')
     expect(await swatch.evaluate((e) => getComputedStyle(e).backgroundColor)).toBe('rgb(23, 23, 42)')
   }
 })
 
-test('the maker text role changes with the theme', async ({ page }) => {
+test('the maker text role changes with the theme', only('tokens'), async ({ page }) => {
   const color = (testId: string) =>
     page
       .getByTestId(testId)
@@ -208,7 +267,7 @@ test('the sections are in order, each has its name, and each shows light mode th
   expect(scopes).toEqual(titles.map(() => 'light,dark'))
 })
 
-test('a text color sample sits on ground', async ({ page }) => {
+test('a text color sample sits on ground', only('tokens'), async ({ page }) => {
   for (const theme of themes) {
     for (const token of ['fg', 'maker-text']) {
       const sample = page.getByTestId(`tokens-${theme}`).locator(`[data-token="${token}"]`)
@@ -227,7 +286,7 @@ test('the default text color is fg in each color scheme', async ({ page }) => {
   expect(await color()).toBe('rgb(236, 236, 243)')
 })
 
-test('the typography section uses the three typefaces', async ({ page }) => {
+test('the typography section uses the three typefaces', only('typography-light'), async ({ page }) => {
   const family = (selector: string) =>
     page
       .getByTestId('typography-light')
@@ -242,7 +301,7 @@ test('the typography section uses the three typefaces', async ({ page }) => {
   expect(await family('pre')).toMatch(/^"JetBrains Mono"/)
 })
 
-test.describe('components section', () => {
+test.describe('components section', only(IN_TEST), () => {
   const specimen = (page: Page, testId: string, label: string) =>
     page.getByTestId(testId).getByRole('region', { name: label, exact: true })
 
@@ -250,6 +309,7 @@ test.describe('components section', () => {
     const id = `components-${theme}`
 
     test(`${id}: the app bar is Ink with a lowercase display title and a maker full stop`, async ({ page }) => {
+      await open(page, `components-forms-${theme}`)
       const bar = specimen(page, id, 'App bar').locator('header')
       expect(await bar.evaluate((e) => getComputedStyle(e).backgroundColor)).toBe('rgb(23, 23, 42)')
       expect(await bar.evaluate((e) => getComputedStyle(e).height)).toBe('48px')
@@ -270,6 +330,7 @@ test.describe('components section', () => {
     test(`${id}: the specimens of the flags show the badge, the groups, and the states of the check box`, async ({
       page,
     }) => {
+      await open(page, `components-product-${theme}`)
       const badge = specimen(page, id, 'Entity list, disabled entity').getByRole('button', { name: /Disabled/ })
       await expect(badge).toBeVisible()
       const two = specimen(page, id, 'Inspector, two components of one type')
@@ -286,6 +347,7 @@ test.describe('components section', () => {
     })
 
     test(`${id}: the specimens of the script fault show the badge, the callout, and the line`, async ({ page }) => {
+      await open(page, `components-product-${theme}`, `components-run-${theme}`)
       const badge = specimen(page, id, 'Entity list, script fault').getByRole('button', { name: /Script error/ })
       await expect(badge).toHaveCount(1)
       const inspector = specimen(page, id, 'Inspector, script fault')
@@ -302,6 +364,7 @@ test.describe('components section', () => {
     })
 
     test(`${id}: the specimens of the reference fault show the line and the callout`, async ({ page }) => {
+      await open(page, `components-product-${theme}`, `components-run-${theme}`)
       const bar = specimen(page, id, 'Run bar, reference fault')
       await expect(bar.getByRole('status')).toHaveText('Paused')
       await expect(bar.getByRole('alert')).toHaveText(
@@ -316,6 +379,7 @@ test.describe('components section', () => {
     })
 
     test(`${id}: the specimens of the reload show the failed reload and the fault after a reload`, async ({ page }) => {
+      await open(page, `components-run-${theme}`)
       await expect(specimen(page, id, 'Run controls, failed reload').getByRole('alert')).toHaveText(
         "The scripts cannot be loaded again: Count.ts: the code file cannot be loaded: SyntaxError: Unexpected token '}'. The construct runs the earlier code.",
       )
@@ -327,6 +391,7 @@ test.describe('components section', () => {
     test(`${id}: the specimens of the workbench script show the button, the line, and the callout`, async ({
       page,
     }) => {
+      await open(page, `components-forms-${theme}`)
       const reset = specimen(page, id, 'App bar, reset title')
       await expect(reset.getByRole('button', { name: 'Reset title' })).toBeVisible()
       await expect(
@@ -352,6 +417,7 @@ test.describe('components section', () => {
     test(`${id}: the Reset title button on the night bar is readable at rest, on hover, and on press`, async ({
       page,
     }) => {
+      await open(page, `components-forms-${theme}`)
       const colorsOf = (locator: Locator) =>
         locator.evaluate((element) => {
           const toRgb = (value: string) => {
@@ -401,6 +467,7 @@ test.describe('components section', () => {
     test(`${id}: at 390 pixels the app bar and the callout of the workbench script need no horizontal scroll`, async ({
       page,
     }) => {
+      await open(page, `components-panels-${theme}`)
       const labels: Record<string, string> = {
         'app-bar-reset-narrow': 'App bar, reset title, narrow',
         'app-bar-reset-saving-narrow': 'App bar, reset title saving, narrow',
@@ -433,6 +500,7 @@ test.describe('components section', () => {
     test(`${id}: at 390 pixels the callout and the line of the fault wrap and the page needs no horizontal scroll`, async ({
       page,
     }) => {
+      await open(page, `components-panels-${theme}`)
       const labels: Record<string, string> = {
         'inspector-fault-narrow': 'Inspector, script fault, narrow',
         'run-bar-fault-narrow': 'Run bar, script fault, narrow',
@@ -460,6 +528,7 @@ test.describe('components section', () => {
     test(`${id}: the specimen of the workbench model shows the select Model and the groups of the field`, async ({
       page,
     }) => {
+      await open(page, `components-product-${theme}`)
       const panel = specimen(page, id, 'Product panel, workbench')
       const model = panel.getByRole('combobox', { name: 'Model' })
       await expect(model).toHaveText('Workbench')
@@ -472,6 +541,7 @@ test.describe('components section', () => {
     })
 
     test(`${id}: the product panel has the assets section, 288 pixels wide, below the list`, async ({ page }) => {
+      await open(page, `components-product-${theme}`)
       await imagesLoaded(page, id)
       const panel = specimen(page, id, 'Product panel')
       const list = panel.getByRole('navigation', { name: 'Entities' })
@@ -491,6 +561,7 @@ test.describe('components section', () => {
     })
 
     test(`${id}: the specimen of the workbench model shows the zero state in the assets section`, async ({ page }) => {
+      await open(page, `components-product-${theme}`)
       const assets = specimen(page, id, 'Product panel, workbench').getByRole('region', {
         name: 'Assets',
         exact: true,
@@ -499,6 +570,7 @@ test.describe('components section', () => {
     })
 
     test(`${id}: the import specimens show the button, the results, and the overlay`, async ({ page }) => {
+      await open(page, `components-assets-${theme}`)
       const idle = specimen(page, id, 'Import, idle')
       await expect(idle.getByRole('button', { name: 'Import PNG' })).toBeEnabled()
       await expect(idle.getByRole('status')).toHaveAttribute('aria-atomic', 'false')
@@ -533,6 +605,7 @@ test.describe('components section', () => {
     test(`${id}: at 390 pixels the import button and the results have the full width and need no horizontal scroll`, async ({
       page,
     }) => {
+      await open(page)
       await page.setViewportSize({ width: 390, height: 844 })
       const box = specimen(page, id, 'Import, results, narrow').getByTestId('import-results-narrow')
       await expect(box).toBeVisible()
@@ -549,6 +622,7 @@ test.describe('components section', () => {
     })
 
     test(`${id}: the product panel shows the import button in the assets section`, async ({ page }) => {
+      await open(page, `components-product-${theme}`)
       const assets = specimen(page, id, 'Product panel').getByRole('region', { name: 'Assets', exact: true })
       const button = assets.getByRole('button', { name: 'Import PNG' })
       await expect(button).toBeEnabled()
@@ -560,6 +634,7 @@ test.describe('components section', () => {
     })
 
     test(`${id}: the specimens of an asset field show a select with the states of a select`, async ({ page }) => {
+      await open(page, `components-product-${theme}`)
       const select = (label: string) => specimen(page, id, label).getByRole('combobox', { name: 'image' })
       await expect(select('Field row, asset')).toBeEnabled()
       await expect(select('Field row, asset').locator('option')).toHaveCount(2)
@@ -576,6 +651,7 @@ test.describe('components section', () => {
     })
 
     test(`${id}: the thumbnails show each state, and a wide image keeps its ratio`, async ({ page }) => {
+      await open(page, `components-assets-${theme}`)
       const thumbnails = specimen(page, id, 'Thumbnail')
       await imagesLoaded(page, id)
       await expect(thumbnails.getByTestId('thumbnail-none')).toHaveText('no image')
@@ -600,7 +676,9 @@ test.describe('components section', () => {
     })
 
     test(`${id}: a drag of a thumbnail starts no dragstart`, async ({ page }) => {
+      await open(page, `components-assets-${theme}`)
       await imagesLoaded(page, id)
+      await specimen(page, id, 'Thumbnail').getByTestId('thumbnail-wide').locator('img').scrollIntoViewIfNeeded()
       await page.evaluate(() => {
         ;(window as { dragstarts?: number }).dragstarts = 0
         window.addEventListener('dragstart', () => {
@@ -619,6 +697,7 @@ test.describe('components section', () => {
     })
 
     test(`${id}: the asset list shows the items, and the empty list shows the zero state`, async ({ page }) => {
+      await open(page, `components-assets-${theme}`)
       const list = specimen(page, id, 'Asset list')
       await expect(list.locator('[data-assets-header]')).toHaveText('Assets3')
       await expect(list.locator('li')).toHaveCount(3)
@@ -629,6 +708,7 @@ test.describe('components section', () => {
     })
 
     test(`${id}: at 390 pixels the asset list wraps a long label and needs no horizontal scroll`, async ({ page }) => {
+      await open(page)
       await page.setViewportSize({ width: 390, height: 844 })
       for (const [testId, label] of [
         ['asset-list-narrow', 'Asset list, narrow'],
@@ -647,6 +727,7 @@ test.describe('components section', () => {
     })
 
     test(`${id}: the specimens of a long list show the count text, the button, and the numbers`, async ({ page }) => {
+      await open(page, `components-long-lists-${theme}`)
       const list = (label: string) => specimen(page, id, label)
       const eight = list('Field row, image list, eight')
       await expect(eight.getByRole('button', { name: /^Show / })).toHaveCount(0)
@@ -677,6 +758,7 @@ test.describe('components section', () => {
     })
 
     test(`${id}: at 390 pixels the narrow specimens of a long list need no horizontal scroll`, async ({ page }) => {
+      await open(page)
       await page.setViewportSize({ width: 390, height: 844 })
       for (const [testId, label, name] of [
         ['image-list-long-narrow', 'Field row, image list, long, narrow', 'Show all 20 images'],
@@ -701,6 +783,7 @@ test.describe('components section', () => {
     test(`${id}: at 390 pixels the select Model is above the list and the panel needs no horizontal scroll`, async ({
       page,
     }) => {
+      await open(page)
       await page.setViewportSize({ width: 390, height: 844 })
       const panel = specimen(page, id, 'Product panel, workbench, narrow')
       await expect(panel).toBeVisible()
@@ -721,6 +804,7 @@ test.describe('components section', () => {
     })
 
     test(`${id}: a long title is cut with an ellipsis`, async ({ page }) => {
+      await open(page, `components-forms-${theme}`)
       const heading = specimen(page, id, 'App bar, long title').locator('h1')
       const cut = await heading.evaluate((e) => ({
         overflow: getComputedStyle(e).textOverflow,
@@ -732,6 +816,7 @@ test.describe('components section', () => {
     test(`${id}: the title field has the display typeface, no lowercase transform, and a maker caret`, async ({
       page,
     }) => {
+      await open(page, `components-forms-${theme}`)
       const field = specimen(page, id, 'App bar, edit').getByRole('textbox', { name: 'Title' })
       const style = await field.evaluate((e) => {
         const { fontFamily, textTransform, caretColor } = getComputedStyle(e)
@@ -746,6 +831,7 @@ test.describe('components section', () => {
     test(`${id}: the saving field is read-only and busy, and the label SAVING is in JetBrains Mono`, async ({
       page,
     }) => {
+      await open(page, `components-forms-${theme}`)
       const bar = specimen(page, id, 'App bar, saving')
       const field = bar.getByRole('textbox', { name: 'Title' })
       expect(await field.getAttribute('aria-busy')).toBe('true')
@@ -758,6 +844,7 @@ test.describe('components section', () => {
     test(`${id}: the line of a title that is not saved is danger-text on ground, with the role alert`, async ({
       page,
     }) => {
+      await open(page, `components-forms-${theme}`)
       const line = specimen(page, id, 'App bar, not saved').getByRole('alert')
       await expect(line).toHaveText('The title is not saved. The workbench does not run. Start it, and try again.')
       const style = await line.evaluate((e) => {
@@ -771,6 +858,7 @@ test.describe('components section', () => {
     })
 
     test(`${id}: the zero state is a centered mono label and text in fg-muted`, async ({ page }) => {
+      await open(page, `components-forms-${theme}`)
       const zero = specimen(page, id, 'Zero state')
       const label = zero.getByText('Workbench', { exact: true })
       const message = zero.getByText('Nothing to show yet.', { exact: true })
@@ -845,7 +933,7 @@ const DANGER_TEXT = { light: 'rgb(198, 40, 40)', dark: 'rgb(242, 102, 106)' }
 const MAKER_TEXT = { light: 'rgb(158, 91, 12)', dark: 'rgb(242, 169, 59)' }
 const CONTROL_BORDER = { light: 'rgb(133, 133, 154)', dark: 'rgb(107, 107, 136)' }
 
-test.describe('button, text controls, and checkbox', () => {
+test.describe('button, text controls, and checkbox', only('components-forms'), () => {
   for (const theme of themes) {
     const scope = (page: Page) => page.getByTestId(`components-${theme}`)
     const within = (page: Page, specimen: string, role: 'button' | 'textbox' | 'checkbox') =>
@@ -1010,7 +1098,7 @@ test.describe('button, text controls, and checkbox', () => {
   }
 })
 
-test.describe('select', () => {
+test.describe('select', only('components-forms'), () => {
   const SURFACE = { light: 'rgb(255, 255, 255)', dark: 'rgb(27, 27, 48)' }
 
   for (const theme of themes) {
@@ -1069,7 +1157,7 @@ test.describe('select', () => {
       expect(look.boxShadow).toContain(DANGER_TEXT[theme])
     })
 
-    test(`${theme}: the page scrolls with the menus open`, async ({ page }) => {
+    test(`${theme}: the page scrolls with the menus open`, only(), async ({ page }) => {
       await page.evaluate(() => {
         window.scrollTo(0, 200)
       })
@@ -1235,7 +1323,7 @@ test.describe('select', () => {
   }
 })
 
-test.describe('prompt box', () => {
+test.describe('prompt box', only('components-forms', 'components-panels'), () => {
   for (const theme of themes) {
     const scope = (page: Page) => page.getByTestId(`components-${theme}`)
     const area = (page: Page, specimen: string) => scope(page).getByTestId(specimen).getByRole('textbox')
@@ -1352,7 +1440,7 @@ test('the default text is Inter at 16 pixels', async ({ page }) => {
   expect(style.fontSize).toBe('16px')
 })
 
-test.describe('panel and content components', () => {
+test.describe('panel and content components', only('components-panels'), () => {
   for (const theme of themes) {
     const scope = (page: Page) => page.getByTestId(`components-${theme}`)
     const box = (page: Page, testId: string) => scope(page).getByTestId(testId)
@@ -1416,7 +1504,7 @@ test.describe('panel and content components', () => {
   }
 })
 
-test.describe('wish dock specimens', () => {
+test.describe('wish dock specimens', only('components-wish-box'), () => {
   const docks = [
     ['Wish dock, empty', false],
     ['Wish dock, working', false],
@@ -1479,7 +1567,7 @@ test.describe('wish dock specimens', () => {
   }
 })
 
-test.describe('formatted reply specimens', () => {
+test.describe('formatted reply specimens', only('components-wish-box'), () => {
   for (const theme of themes) {
     const specimen = (page: Page, name: string) =>
       page.getByTestId(`components-${theme}`).getByRole('region', { name, exact: true })
@@ -1520,7 +1608,7 @@ test.describe('formatted reply specimens', () => {
       expect(outline).not.toBe('none')
     })
 
-    test(`${theme}: at 320 pixels a long code line scrolls inside its block`, async ({ page }) => {
+    test(`${theme}: at 320 pixels a long code line scrolls inside its block`, only(), async ({ page }) => {
       const box = specimen(page, 'Wish turn, formatted reply, narrow')
       const block = box.locator('pre')
       const sizes = await block.evaluate((e) => ({ scroll: e.scrollWidth, client: e.clientWidth }))
@@ -1566,7 +1654,7 @@ test.describe('formatted reply specimens', () => {
   }
 })
 
-test.describe('tabs specimens', () => {
+test.describe('tabs specimens', only('components-tabs'), () => {
   const FG = { light: 'rgb(28, 28, 46)', dark: 'rgb(236, 236, 243)' }
   const ACCENT_TEXT = { light: 'rgb(63, 86, 130)', dark: 'rgb(194, 208, 234)' }
   const names = [
@@ -1664,7 +1752,7 @@ test.describe('tabs specimens', () => {
   }
 })
 
-test.describe('component type panel specimens', () => {
+test.describe('component type panel specimens', only('components-type-panel'), () => {
   const names = [
     'Script status',
     'Component type panel, wish',
@@ -1766,6 +1854,7 @@ test.describe('component type panel specimens', () => {
     })
 
     test(`${theme}: the narrow panel has 320 pixels, stacked rows, and no horizontal scroll`, async ({ page }) => {
+      await open(page)
       const narrow = scope(page).getByTestId('ctp-narrow')
       const outer = (await narrow.boundingBox())!
       expect(outer.width).toBe(320)
@@ -1806,7 +1895,7 @@ test.describe('component type panel specimens', () => {
   }
 })
 
-test.describe('type button specimens', () => {
+test.describe('type button specimens', only('components-product'), () => {
   const names = ['Inspector, type button', 'Inspector, type button, hover', 'Inspector, type button, focus'] as const
 
   for (const theme of themes) {
@@ -1853,7 +1942,7 @@ test.describe('type button specimens', () => {
   }
 })
 
-test.describe('package request specimens', () => {
+test.describe('package request specimens', only('components-wish-box'), () => {
   const names = [
     'Package request',
     'Package request, install script',
@@ -1947,7 +2036,7 @@ test.describe('package request specimens', () => {
   }
 })
 
-test.describe('secrets specimens', () => {
+test.describe('secrets specimens', only('components-secrets'), () => {
   const names = [
     'Secret key form',
     'Secret key form, refused',
@@ -2009,7 +2098,7 @@ test.describe('secrets specimens', () => {
   }
 })
 
-test.describe('views group', () => {
+test.describe('views group', only('components-views'), () => {
   for (const theme of themes) {
     const specimen = (page: Page, label: string) =>
       page.getByTestId(`components-views-${theme}`).getByRole('region', { name: label, exact: true })

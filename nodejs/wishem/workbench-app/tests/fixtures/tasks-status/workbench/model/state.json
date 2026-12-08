@@ -1,0 +1,19 @@
+{
+  "entities": [
+    {
+      "id": "e_4d5e6f7a-8b9c-4d0e-9f1a-3b4c5d6e7f8a",
+      "enabled": true,
+      "components": [
+        {
+          "id": "c_5e6f7a8b-9c0d-4e1f-8a2b-4c5d6e7f8a9b",
+          "type": "ct_6b1f0c2a-3d4e-4f5a-8b6c-7d8e9f0a1b2c",
+          "enabled": true,
+          "fields": {
+            "fld_4d5e6f7a-8b9c-4d0e-9f1a-2b3c4d5e6f7a": "a slime",
+            "fld_2b3c4d5e-6f7a-4b8c-9d0e-1f2a3b4c5d6e": "sha256-a32393543759cd58a1b5dbb5078eccd45fd69814cd60e3773e37e259f068e4ae"
+          }
+        }
+      ]
+    }
+  ]
+}

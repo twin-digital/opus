@@ -1,11 +1,15 @@
 import {
   assetComponent,
+  IDLE_TASK,
+  TASKS_STOP,
+  taskView,
   type Asset,
   type Component,
   type ComponentTypeDefinition,
   type FieldValue,
   type Id,
   type SetFieldPayload,
+  type TaskView,
 } from '@thrashplay/wishem-core'
 import { LinkClosedError, type Input, type InputProblem, type Port, type RejectionReason } from '@thrashplay/wishem-hub'
 import { isCustomEventName, SEND_INPUT, type SendPayload } from '@thrashplay/wishem-scripts'
@@ -52,12 +56,26 @@ export interface ViewTools<Values extends object = Readonly<Record<string, Field
    * The function is the same while the link is the same.
    */
   bytesUrl(hash: FieldValue | undefined): string | undefined
+  /**
+   * The status of the task of the component of the view.
+   */
+  readonly task: TaskView
+  /**
+   * Sends `tasks/stop` for the component of the view.
+   */
+  stopTask(): Promise<InputOutcome>
+  /**
+   * The status of the task of a component.
+   * Gives no value for an argument that is not a string.
+   */
+  taskOf(component: FieldValue | undefined): TaskView | undefined
 }
 
 export type ViewToolsCall =
   | { readonly kind: 'setField'; readonly name: string; readonly value: FieldValue }
   | { readonly kind: 'send'; readonly name: string }
   | { readonly kind: 'submit'; readonly input: Input }
+  | { readonly kind: 'stopTask' }
 
 export interface ViewToolsStub<Values extends object> {
   readonly tools: ViewTools<Values>
@@ -90,6 +108,11 @@ export interface ViewToolsTarget {
    * Default: gives no value.
    */
   bytesUrl?: ViewTools['bytesUrl']
+  /**
+   * The part `tasks` that the renderer draws.
+   * Default: none.
+   */
+  tasks?: unknown
 }
 
 /**
@@ -98,6 +121,14 @@ export interface ViewToolsTarget {
 export interface StubImages {
   assetComponent?: ViewTools['assetComponent']
   bytesUrl?: ViewTools['bytesUrl']
+}
+
+/**
+ * The values of the stub that give the status of a task.
+ */
+export interface StubTasks {
+  task?: TaskView
+  taskOf?: ViewTools['taskOf']
 }
 
 const rejection = (reason: Extract<InputOutcome, { ok: false }>['reason'], problems: InputProblem[] = []) =>
@@ -129,6 +160,7 @@ export const createViewTools = ({
   props,
   assets = [],
   bytesUrl,
+  tasks,
 }: ViewToolsTarget): ViewTools => {
   const fields = new Map(mappedProps(props, definition).props.map(({ name, field }) => [name, field.id]))
 
@@ -152,6 +184,9 @@ export const createViewTools = ({
     assetComponent: (asset, componentType) =>
       typeof asset === 'string' ? assetComponent({ assets }, asset, componentType) : undefined,
     bytesUrl: bytesUrl ?? noUrl,
+    task: taskView(tasks, component),
+    stopTask: () => sendInput(input, { type: TASKS_STOP, payload: { component } }),
+    taskOf: (other) => (typeof other === 'string' ? taskView(tasks, other) : undefined),
   }
 }
 
@@ -161,10 +196,12 @@ export const createViewTools = ({
  * `images` gives the results of `assetComponent` and `bytesUrl`.
  * Their default gives no value.
  * The stub records no call of them.
+ * `tasks` gives `task` (default: `IDLE_TASK`) and the results of `taskOf` (default: no value).
  */
 export const stubViewTools = <Values extends object = Readonly<Record<string, FieldValue>>>(
   outcome?: InputOutcome | ((call: ViewToolsCall) => InputOutcome | Promise<InputOutcome>),
   images?: StubImages,
+  tasks?: StubTasks,
 ): ViewToolsStub<Values> => {
   const calls: ViewToolsCall[] = []
   const record = (call: ViewToolsCall): Promise<InputOutcome> => {
@@ -181,6 +218,9 @@ export const stubViewTools = <Values extends object = Readonly<Record<string, Fi
       submit: (input) => record({ kind: 'submit', input }),
       assetComponent: (asset, componentType) => images?.assetComponent?.(asset, componentType),
       bytesUrl: (hash) => images?.bytesUrl?.(hash),
+      task: tasks?.task ?? IDLE_TASK,
+      stopTask: () => record({ kind: 'stopTask' }),
+      taskOf: (component) => tasks?.taskOf?.(component),
     },
     calls,
   }

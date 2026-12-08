@@ -4777,6 +4777,9 @@ importers:
       '@fontsource/jetbrains-mono':
         specifier: 'catalog:'
         version: 5.3.0
+      '@thrashplay/wishem-core':
+        specifier: workspace:*
+        version: link:../core
       tailwindcss:
         specifier: ^4.3.3
         version: 4.3.3

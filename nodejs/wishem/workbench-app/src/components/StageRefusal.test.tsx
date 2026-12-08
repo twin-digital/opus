@@ -24,7 +24,7 @@ describe('StageRefusal', () => {
     expect(region?.children).toHaveLength(1)
     expect(region?.textContent).toBe(STAGE_REFUSAL_TEXT)
     expect(STAGE_REFUSAL_TEXT).toBe(
-      'The stage takes only custom events. Ask the agent to use a custom event for this input.',
+      'The stage takes only custom events and the stop of a task. Ask the agent to use a custom event for this input.',
     )
     expect(region?.firstElementChild?.className).toContain('border-s-warning')
   })

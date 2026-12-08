@@ -257,6 +257,18 @@ describe('startProductConstruct', () => {
     expect(timeOf(construct.hub).ticks).toBe(1)
   })
 
+  it.each(['client', 'task-storage'])('refuses tasks/restore from a client with the ID %s', async (id) => {
+    const construct = await start(await setup())
+    const port = await open(construct, { id, kind: 'input' })
+    const result = await port.submit({ type: 'tasks/restore', payload: { facts: {} } })
+    expect(result).toEqual({
+      ok: false,
+      reason: 'not-permitted',
+      problems: [{ message: 'The link does not permit the input tasks/restore.' }],
+    })
+    expect(construct.hub.record().map((input) => input.type)).not.toContain('tasks/restore')
+  })
+
   it('lets the input port construct-manager rewind', async () => {
     const construct = await start(await setup())
     const manager = construct.hub.attach({ id: 'construct-manager', kind: 'input' })
