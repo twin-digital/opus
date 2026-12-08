@@ -142,6 +142,12 @@ describe('the system prompt', () => {
     expect(sentences.filter((sentence) => writesValue.test(sentence))).toEqual([])
   })
 
+  it('tells the agent to ask for a known package in place of its own code', async () => {
+    expect(await readSystemPrompt()).toContain(
+      'When a wish needs work that a known npm package does, for example smooth noise, the PNG format, or path search, ask for that package with `addPackage`. Do not write that work yourself.',
+    )
+  })
+
   it('gives the rules of the package tools', async () => {
     const prompt = await readSystemPrompt()
     expect(prompt).toContain('`addPackage`')

@@ -16,5 +16,6 @@ A test guide is the test plan of one milestone. It lists the new features of the
 | Player input             | [player-input.md](player-input.md)                       | none                       |
 | Play-test                | [play-test.md](play-test.md)                             | none                       |
 | Token use                | [token-use.md](token-use.md)                             | none                       |
+| Script packages          | [script-packages.md](script-packages.md)                 | none                       |
 
 [smooth-motion-measurement.md](smooth-motion-measurement.md) is not a test guide. It holds the measured tick time and frame time for the milestone Smooth motion.
