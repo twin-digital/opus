@@ -71,16 +71,20 @@ const problemsOf = (run: () => unknown): readonly InputProblem[] => {
 }
 
 /**
- * The result of the check of the whole model for the model with one field set, or cleared with no `value`.
+ * The result of the check of the whole model for the model with each field set, or cleared with no value.
  */
-const wholeCheck = (id: string, field: string, value?: FieldValue): Model => {
+const wholeCheck = (...changes: [id: string, field: string, value?: FieldValue][]): Model => {
   const next = model()
-  const target = [...next.entities, ...next.assets].flatMap((owner) => owner.components).find((item) => item.id === id)
-  if (target === undefined) {
-    throw new Error('No component')
+  for (const [id, field, value] of changes) {
+    const target = [...next.entities, ...next.assets]
+      .flatMap((owner) => owner.components)
+      .find((item) => item.id === id)
+    if (target === undefined) {
+      throw new Error('No component')
+    }
+    const { [field]: _cleared, ...rest } = target.fields
+    target.fields = value === undefined ? rest : { ...rest, [field]: value }
   }
-  const { [field]: _cleared, ...rest } = target.fields
-  target.fields = value === undefined ? rest : { ...rest, [field]: value }
   const result = validateModel(next)
   if (!result.ok) {
     throw new Error('The model is not correct')
@@ -111,7 +115,7 @@ describe('the same result as the check of the whole model', () => {
     ['number of an asset', KA, SIZE, 3],
   ])('gives the part of the check for a %s', (_name, id, field, value) => {
     const store = createStore({ model: model() })
-    const expected = wholeCheck(id, field, value)
+    const expected = wholeCheck([id, field, value])
     const single = apply(store, 'store/set-field', { component: id, field, value })
     const listed = apply(store, 'store/write-fields', { writes: [set(id, field, value)] })
     expect(isEqual(single, expected)).toBe(true)
@@ -124,7 +128,7 @@ describe('the same result as the check of the whole model', () => {
     ['boolean', LIT],
   ])('gives the part of the check for a cleared %s', (_name, field) => {
     const store = createStore({ model: model() })
-    const expected = wholeCheck(K, field)
+    const expected = wholeCheck([K, field])
     expect(isEqual(apply(store, 'store/clear-field', { component: K, field }), expected)).toBe(true)
     expect(isEqual(apply(store, 'store/write-fields', { writes: [clear(K, field)] }), expected)).toBe(true)
   })
@@ -162,8 +166,9 @@ describe('the calls of validateModel', () => {
   it('makes no call for a set-field of a number', () => {
     const store = createStore({ model: model() })
     vi.mocked(validateModel).mockClear()
-    apply(store, 'store/set-field', { component: K, field: SIZE, value: 3 })
+    const next = apply(store, 'store/set-field', { component: K, field: SIZE, value: 3 })
     expect(validateModel).toHaveBeenCalledTimes(0)
+    expect(next).toEqual(wholeCheck([K, SIZE, 3]))
   })
 
   it('makes no call for a clear-field of a number', () => {
@@ -179,8 +184,7 @@ describe('the calls of validateModel', () => {
     const writes = Array.from({ length: 18 }, (_, i) => set(i % 2 === 0 ? K : KA, SIZE, i + 2))
     const next = apply(store, 'store/write-fields', { writes })
     expect(validateModel).toHaveBeenCalledTimes(0)
-    expect(next.entities[0]?.components[0]?.fields[SIZE]).toBe(18)
-    expect(next.assets[0]?.components[0]?.fields[SIZE]).toBe(19)
+    expect(next).toEqual(wholeCheck([K, SIZE, 18], [KA, SIZE, 19]))
   })
 
   it.each([
@@ -208,5 +212,26 @@ describe('the checks of the byte index for a list', () => {
     const store = start()
     apply(store, 'store/write-fields', { writes: [set(K, SIZE, 3), set(K, OWNER, E), set(K, SIZE, 4)] }, joined)
     expect(bytesProblems).toHaveBeenCalledTimes(3)
+  })
+
+  const HASH = `sha256-${'2'.repeat(64)}`
+  const OTHER = 'fld_10000000-0000-4000-8000-000000000005'
+
+  it.each([
+    ['reference', E],
+    ['reference-list', [E]],
+    ['bytes', HASH],
+    ['asset', A],
+    ['asset-list', [A]],
+    ['image-list', [{ image: HASH, notes: {} }]],
+    ['component', KA],
+  ] as const)('checks after each write for a list with a clear of a field of the type %s', (type, value) => {
+    const typed = model()
+    typed.definitions[0]?.fields.push({ id: OTHER, label: 'other', type, ...(type === 'bytes' && { accept: ['*/*'] }) })
+    Object.assign(typed.entities[0]?.components[0]?.fields ?? {}, { [OTHER]: value })
+    const store = createStore({ model: typed, byteIndex: 'bytes' })
+    const index = { bytes: { [HASH]: { mediaType: 'image/png', size: 1 } } }
+    apply(store, 'store/write-fields', { writes: [clear(K, OTHER), set(K, SIZE, 3)] }, index)
+    expect(bytesProblems).toHaveBeenCalledTimes(2)
   })
 })

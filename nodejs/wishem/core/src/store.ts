@@ -598,6 +598,9 @@ const writeFields = (part: Model, payload: unknown, checkIndex?: CheckIndex): Mo
     return refuse('The payload has no "writes" list', ['payload', 'writes'])
   }
   const items = writes as unknown[]
+  if (items.length === 0) {
+    return part
+  }
   // A scalar write changes no hash, so a list of scalar writes needs one check of the byte index.
   const checkEach = checkIndex !== undefined && !items.every((item) => isScalarItem(part, item))
   const working: Model = { definitions: part.definitions, entities: part.entities, assets: part.assets }

@@ -3673,6 +3673,7 @@ describe('write-fields', () => {
     const H1 = 'sha256-e10544b438d900eec0fafef3aac64a68857cd189e4ba24d0a84985931bcdd228'
     const NONE = `sha256-${'0'.repeat(64)}`
     const RING = { mediaType: 'image/png', size: 75, width: 2, height: 2 }
+    const TEXT = `sha256-${'1'.repeat(64)}`
 
     const imageModel = (fields: Record<string, FieldValue>): Model => ({
       assets: [],
@@ -3691,7 +3692,7 @@ describe('write-fields', () => {
     })
     const startImages = (fields: Record<string, FieldValue>) => {
       const store = createStore({ model: imageModel(fields), byteIndex: 'bytes' })
-      const context = { read: () => ({ bytes: { [H1]: RING } }) }
+      const context = { read: () => ({ bytes: { [H1]: RING, [TEXT]: { mediaType: 'text/plain', size: 1 } } }) }
       return (type: string, payload: unknown) =>
         store.apply(store.initial, { seq: 1, source: 'test', type, payload }, context)
     }
@@ -3707,6 +3708,31 @@ describe('write-fields', () => {
         expect(refusal(() => run('store/set-field', item.payload)).problems).toEqual([noBytes])
       }
       expect(refusal(() => run('store/write-fields', { writes })).problems).toEqual([noBytes])
+    })
+
+    it.each([
+      ['lacks a hash of the model', { bytes: {} }],
+      ['is not in the joined state', {}],
+    ])('keeps the part for an empty list when the index %s', (_name, joined) => {
+      const store = createStore({ model: imageModel({ [BYTES]: NONE }), byteIndex: 'bytes' })
+      const input = { seq: 1, source: 'test', type: 'store/write-fields', payload: { writes: [] } }
+      expect(store.apply(store.initial, input, { read: () => joined })).toBe(store.initial)
+    })
+
+    it.each([
+      ['bytes', { [BYTES]: NONE }, BYTES, ['fields', BYTES]],
+      ['image-list', { [IMAGES]: [{ image: TEXT, notes: {} }] }, IMAGES, ['fields', IMAGES, 0, 'image']],
+    ])('checks the index before a later clear of the %s field', (_name, fields, field, end) => {
+      const run = startImages(fields)
+      const paths = [['entities', 0, 'components', 0, ...end]]
+      const first = set(HERO, SIZE, 1)
+      expect(refusal(() => run('store/set-field', first.payload)).problems.map((problem) => problem.path)).toEqual(
+        paths,
+      )
+      const writes = [first, clear(HERO, field)]
+      expect(refusal(() => run('store/write-fields', { writes })).problems.map((problem) => problem.path)).toEqual(
+        paths,
+      )
     })
 
     it('refuses a hash that the index lacks, also when a later write replaces it', () => {
