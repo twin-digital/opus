@@ -5,7 +5,7 @@ import { createStore } from '@thrashplay/wishem-core'
 import type { Model } from '@thrashplay/wishem-core'
 import { createHub, LINK_PROTOCOL_VERSION, openLink, webSocketChannel } from '@thrashplay/wishem-hub'
 import type { Hub, HubEvent, ModelSubsystem, RemoteLink } from '@thrashplay/wishem-hub'
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { serveHub } from './serve-hub.js'
 import type { HubServer, ServeHubOptions } from './serve-hub.js'
 
@@ -14,13 +14,14 @@ const model: Model = { assets: [], definitions: [], entities: [] }
 const makeHub = () => createHub({ subsystems: [createTime(), createStore({ model })] })
 
 const eventually = async (check: () => boolean, ms = 2000) => {
-  const deadline = Date.now() + ms
-  while (!check()) {
-    if (Date.now() > deadline) {
-      throw new Error('timeout')
-    }
-    await new Promise((resolve) => setTimeout(resolve, 20))
-  }
+  await vi.waitFor(
+    () => {
+      if (!check()) {
+        throw new Error('timeout')
+      }
+    },
+    { timeout: ms, interval: 20 },
+  )
 }
 
 const within = async <T>(promise: Promise<T>, ms: number, what: string): Promise<T> => {
@@ -74,7 +75,9 @@ describe('serveHub', () => {
     return link
   }
 
-  /** Gives the `welcome` message that the hub sends for a hello. */
+  /**
+   * Gives the `welcome` message that the hub sends for a hello.
+   */
   const welcomeOf = async (server: HubServer) => {
     const socket = new WebSocket(server.linkUrl)
     sockets.push(socket)

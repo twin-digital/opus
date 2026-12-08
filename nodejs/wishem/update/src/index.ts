@@ -23,13 +23,24 @@ export type {
   ScriptFault,
   StoreWrite,
   TaskEntry,
+  TaskMade,
   TaskMark,
+  TaskRestorePayload,
   TaskOutcomeRecord,
   TaskStatus,
   TasksPart,
   UpdatePart,
 } from './part.js'
-export { TASKS_ID, TASKS_INTERRUPT, TASKS_PROGRESS, TASKS_RESULT, TASKS_STOP } from './names.js'
+export {
+  TASKS_ID,
+  TASKS_INTERRUPT,
+  TASKS_PROGRESS,
+  TASKS_RESTORE,
+  TASKS_RESULT,
+  TASKS_STOP,
+  TASK_STORAGE_ID,
+} from './names.js'
+export { propsHash } from './props-hash.js'
 export { createTasks } from './tasks.js'
 export type {
   TaskInterruptPayload,

@@ -6,30 +6,28 @@ import { join } from 'node:path'
 import { constructInputs, type ConstructEntry, type ConstructList } from '@thrashplay/wishem-construct-manager'
 import { hubInputs, openLink, webSocketChannel, type Port, type RecordedInput } from '@thrashplay/wishem-hub'
 import { COLOR_FIELD, COLOR_TYPE, COUNT_FIELD, COUNTER_TYPE } from '@thrashplay/wishem-sample-product'
+import { e2eLink, e2eUrl } from './e2e-urls.js'
 
 const productFolder = join(import.meta.dirname, '..', '.e2e-run-product')
 const statePath = join(productFolder, 'state.json')
 const originalPath = join(import.meta.dirname, '..', '..', 'sample-product', 'model', 'state.json')
 const countViewPath = join(import.meta.dirname, '..', '.e2e-run-views', 'Count.tsx')
-const LINK = 'ws://127.0.0.1:4186/link'
-const NO_PRODUCT_PAGE = 'http://127.0.0.1:4180/'
+const LINK = e2eLink('run')
+const NO_PRODUCT_PAGE = `${e2eUrl('workbench')}/`
 const CONTROLS = ['Run', 'Stop', 'Pause', 'Resume', 'Step', 'Step back']
 
 const theme = ['light', 'dark'] as const
 
+// eslint-disable-next-line wishem/no-fixed-wait -- the hub watcher gives no event for the restore, or a quiet window
 const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))
 
 const poll = async (check: () => boolean, ms = 10_000) => {
-  const deadline = Date.now() + ms
-  while (!check()) {
-    if (Date.now() > deadline) {
-      throw new Error('timeout')
-    }
-    await wait(25)
-  }
+  await expect.poll(check, { timeout: ms, intervals: [25] }).toBe(true)
 }
 
-/** A link client of the workbench, with an input port. */
+/**
+ * A link client of the workbench, with an input port.
+ */
 const workbenchLink = async () => {
   const link = await openLink(await webSocketChannel(new WebSocket(LINK)), [{ id: 'guide', kind: 'input' }])
   const port: Port = link.ports.guide
@@ -37,7 +35,9 @@ const workbenchLink = async () => {
   return { link, port, entry }
 }
 
-/** Stops `play` and restores the model of the product. */
+/**
+ * Stops `play` and restores the model of the product.
+ */
 const reset = async () => {
   const { link, port, entry } = await workbenchLink()
   try {
@@ -53,7 +53,9 @@ const reset = async () => {
   }
 }
 
-/** Starts `play` with a link client, paused at the tick 0. */
+/**
+ * Starts `play` with a link client, paused at the tick 0.
+ */
 const startPaused = async () => {
   const { link, port, entry } = await workbenchLink()
   try {
@@ -133,6 +135,7 @@ test('steps 3, 4, 5: run, pause, step, and step back', async ({ page }) => {
   const pausedTick = await tick()
   const pausedCount = await count(stage)
   const pausedStage = await stage.textContent()
+  // eslint-disable-next-line wishem/no-fixed-wait -- a quiet window: the test proves that nothing happens
   await page.waitForTimeout(1000)
   expect(await tick()).toBe(pausedTick)
   expect(await stage.textContent()).toBe(pausedStage)

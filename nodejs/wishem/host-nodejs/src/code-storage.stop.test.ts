@@ -27,7 +27,9 @@ describe('the stop of the code storage', () => {
   const stopLine = (name: string, folder = state.rig.scripts) =>
     `wishem: the process stops, and ${file(name, folder)} does not hold the last change of the code`
 
-  /** A hold at `holdWrite` that the test ends. */
+  /**
+   * A hold at `holdWrite` that the test ends.
+   */
   const holder = () => {
     const state2 = { release: (() => undefined) as () => void, reached: Promise.resolve() }
     let reach: () => void = () => undefined
@@ -212,6 +214,7 @@ describe('the stop of the code storage', () => {
         ended = true
       })
       // A job that overlaps reaches holdWrite within this time: 20 times its usual time.
+      // eslint-disable-next-line wishem/no-fixed-wait -- a quiet window: the test proves that nothing happens
       await pause(200)
       expect(overlap).toBe(false)
       expect(ended).toBe(false)

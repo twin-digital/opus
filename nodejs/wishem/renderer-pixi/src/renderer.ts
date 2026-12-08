@@ -1,16 +1,27 @@
 import { Container } from 'pixi.js'
-import { assetComponent, enabledComponents, isBytesHash } from '@thrashplay/wishem-core'
+import { assetComponent, enabledComponents, isBytesHash, TASKS_STOP, taskView } from '@thrashplay/wishem-core'
 import type { Component, ComponentTypeDefinition, Id, Model } from '@thrashplay/wishem-core'
+import { LinkClosedError } from '@thrashplay/wishem-hub'
 import { createImageLoader } from './image-loader.js'
 import type { ImageLoader } from './image-loader.js'
 import { mappedProps } from './sidecar.js'
 import { createTextureCache } from './texture-cache.js'
-import type { DrawnComponent, PixiRenderer, PixiViewTools, RendererOptions, TextureState, ViewProps } from './types.js'
+import type {
+  DrawnComponent,
+  PixiInputOutcome,
+  PixiRenderer,
+  PixiViewTools,
+  RendererOptions,
+  TextureState,
+  ViewProps,
+} from './types.js'
 import { describeWarning, viewWarnings } from './view-warnings.js'
 
 interface Drawn extends DrawnComponent {
   display: Container
-  /** True after a failed update hid the object. */
+  /**
+   * True after a failed update hid the object.
+   */
   failed: boolean
   /**
    * The hashes that the last update asked for, or the asks of the last good update and of the last update.
@@ -50,7 +61,20 @@ const destroy = (display: Container): void => {
 
 const FAILED: TextureState = { status: 'failed' }
 
-/** Draws at once from `port.read()`, then after each event of the port. */
+const stopTask = async (input: RendererOptions['input'], component: Id): Promise<PixiInputOutcome> => {
+  if (!input) {
+    return { ok: false, reason: 'not-permitted', problems: [] }
+  }
+  try {
+    return await input.submit({ type: TASKS_STOP, payload: { component } })
+  } catch (error) {
+    return { ok: false, reason: error instanceof LinkClosedError ? 'unknown' : 'failed', problems: [] }
+  }
+}
+
+/**
+ * Draws at once from `port.read()`, then after each event of the port.
+ */
 export const startRenderer = (options: RendererOptions): PixiRenderer =>
   startRendererWith(options, { load: createImageLoader() })
 
@@ -71,10 +95,13 @@ export const startRendererWith = (options: RendererOptions, internals: RendererI
   const drawn = new Map<string, Drawn>()
   let order: Drawn[] = []
   let lastPart: unknown = NOT_READ
+  let lastTasks: unknown = NOT_READ
   let stopped = false
   let lastWarnings = ''
 
-  /** Writes the lines only when they differ from the last lines. */
+  /**
+   * Writes the lines only when they differ from the last lines.
+   */
   const warn = (definitions: readonly ComponentTypeDefinition[] | undefined): void => {
     const lines = definitions ? viewWarnings(views, definitions).map(describeWarning) : []
     const text = lines.join('\n')
@@ -86,7 +113,9 @@ export const startRendererWith = (options: RendererOptions, internals: RendererI
     }
   }
 
-  /** Returns no value when the view throws. */
+  /**
+   * Returns no value when the view throws.
+   */
   const attempt = <T>(run: () => T): { value: T } | undefined => {
     try {
       return { value: run() }
@@ -121,6 +150,9 @@ export const startRendererWith = (options: RendererOptions, internals: RendererI
     const progress = { loading: false }
     let ended = false
     const tools: PixiViewTools = {
+      task: taskView(port.read().tasks, item.component),
+      stopTask: () => stopTask(options.input, item.component),
+      taskOf: (component) => (typeof component === 'string' ? taskView(port.read().tasks, component) : undefined),
       assetComponent: (asset, componentType) =>
         typeof asset === 'string' ? assetComponent({ assets: part?.assets ?? [] }, asset, componentType) : undefined,
       texture: (hash) => {
@@ -154,12 +186,16 @@ export const startRendererWith = (options: RendererOptions, internals: RendererI
     if (stopped || root.destroyed) {
       return
     }
-    const part = port.read().store as Model | undefined
-    if (!force && part === lastPart) {
+    const state = port.read()
+    const part = state.store as Model | undefined
+    if (!force && part === lastPart && state.tasks === lastTasks) {
       return
     }
+    // A load of a texture and a new part `tasks` make no display object.
+    const updateOnly = force || part === lastPart
     lastPart = part
-    if (!force) {
+    lastTasks = state.tasks
+    if (!updateOnly) {
       warn(part?.definitions)
     }
 
@@ -177,7 +213,7 @@ export const startRendererWith = (options: RendererOptions, internals: RendererI
         wanted.add(key)
 
         let item = drawn.get(key)
-        if (!item && force) {
+        if (!item && updateOnly) {
           continue
         }
         if (!item) {

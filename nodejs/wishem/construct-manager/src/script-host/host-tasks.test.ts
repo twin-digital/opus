@@ -22,7 +22,9 @@ import type { ScriptHost } from './host.js'
 import { copyTaskScripts, product, requestOf, workbench } from '../task-process-support.js'
 import { C1, E1, MODEL, input, makeScripts, processesOf, send, untilNone } from './host-test-support.js'
 
-/** A task is a function with the registry symbol `wishem.task`. */
+/**
+ * A task is a function with the registry symbol `wishem.task`.
+ */
 const CODE = `
 const task = (handler) => Object.assign(handler, { [Symbol.for('wishem.task')]: { timeLimit: 5 } })
 export default {
@@ -30,7 +32,9 @@ export default {
 }
 `
 
-/** The limit of the start of the script process: at least 3 times the expected time of less than 3 seconds. */
+/**
+ * The limit of the start of the script process: at least 3 times the expected time of less than 3 seconds.
+ */
 const START_MS = 9000
 
 describe('the part tasks in the workbench script process', () => {
@@ -71,7 +75,16 @@ describe('the part tasks in the workbench script process', () => {
     const [mark] = marked.marks
     expect(mark).toMatchObject({ component: C1, entity: E1 })
     const { component: _component, ...rest } = mark
-    const entry: TaskEntry = { ...rest, status: 'working', pending: [], cycle: null, error: null, progress: null }
+    const entry: TaskEntry = {
+      ...rest,
+      status: 'working',
+      pending: [],
+      cycle: null,
+      error: null,
+      progress: null,
+      made: null,
+      outOfDate: false,
+    }
     const tasks: TasksPart = { [C1]: entry }
 
     let refused: unknown
@@ -91,7 +104,16 @@ describe('the part tasks in the workbench script process', () => {
       read(tasks),
     )
     expect(applied.fault).toBeNull()
-    expect(applied.taskResult).toEqual({ seq: entry.seq, component: C1, error: null, cycle: null })
+    expect(applied.taskResult).toEqual({
+      seq: entry.seq,
+      component: C1,
+      error: null,
+      cycle: null,
+      made: {
+        fields: ['fld_22222222-2222-4222-8222-222222222222'],
+        hash: expect.stringMatching(/^fnv1a64-[0-9a-f]{16}$/) as unknown,
+      },
+    })
     expect(applied.writes).toMatchObject([{ type: 'set-field', payload: { component: C1, value: 'made' } }])
   }, 60_000)
 })
@@ -101,10 +123,14 @@ const major = Number(process.versions.node.split('.')[0])
 const TEST_MS = 40_000
 const WAIT_MS = 15_000
 const HOOK_MS = 30_000
-/** The limit of a call while the task waits: at least 3 times its time of less than 1 second. */
+/**
+ * The limit of a call while the task waits: at least 3 times its time of less than 1 second.
+ */
 const CALL_MS = 5000
 
-/** A fake byte service of the workbench construct: `put` keeps the data under a fixed hash. */
+/**
+ * A fake byte service of the workbench construct: `put` keeps the data under a fixed hash.
+ */
 const fakeBytes = (puts: Uint8Array[] = []): TaskBytes => ({
   put: (data) => {
     puts.push(data)
@@ -113,7 +139,9 @@ const fakeBytes = (puts: Uint8Array[] = []): TaskBytes => ({
   get: () => Promise.resolve(undefined),
 })
 
-/** The scripts of the tasks. `url` is the image service. */
+/**
+ * The scripts of the tasks. `url` is the image service.
+ */
 const taskScripts = (url: string): string => `
 const task = (handler) => Object.assign(handler, { [Symbol.for('wishem.task')]: { timeLimit: 20 } })
 const fetchImage = async (bytes, signal) => {
@@ -136,7 +164,9 @@ export default {
 
 const taskScriptsNoStart = (url: string): string => taskScripts(url).replace(/ {2}start: task[^\n]*\n/, '')
 
-/** A promise that the test resolves by hand. */
+/**
+ * A promise that the test resolves by hand.
+ */
 const deferred = <T = void>() => {
   let resolve: (value: T) => void = () => undefined
   const promise = new Promise<T>((done) => {

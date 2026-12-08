@@ -1,0 +1,24 @@
+{
+  "$schema": "https://turbo.build/schema.json",
+  "extends": ["//"],
+  "tasks": {
+    "lint": {
+      "inputs": [
+        "eslint.config.js",
+        "eslint.config.d/**",
+        "eslint-suppressions.json",
+        "package.json",
+        "src/**",
+        "tests/**",
+        "scripts/**",
+        "fixtures/**"
+      ]
+    },
+    "test": {
+      "inputs": ["$TURBO_EXTENDS$", "fixtures/**"]
+    },
+    "typecheck": {
+      "inputs": ["$TURBO_EXTENDS$", "fixtures/**"]
+    }
+  }
+}

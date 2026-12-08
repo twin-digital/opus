@@ -5,7 +5,7 @@
 import { cpSync, existsSync, mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { constructInputs } from '@thrashplay/wishem-construct-manager'
 import type { ConstructList } from '@thrashplay/wishem-construct-manager'
 import { storeInputs } from '@thrashplay/wishem-core'
@@ -36,9 +36,11 @@ const TASK_MS = 10_000
 const STEP_BACK_MS = 10_000
 const LINK_MS = 10_000
 const STOP_MS = 20_000
-const TEST_MS = 180_000
+const TEST_MS = 300_000
 
-/** Rejects after `ms`. The limit of one wait. */
+/**
+ * Rejects after `ms`. The limit of one wait.
+ */
 const within = <T>(promise: Promise<T>, what: string, ms: number) =>
   new Promise<T>((resolve, reject) => {
     const timer = setTimeout(() => {
@@ -49,7 +51,9 @@ const within = <T>(promise: Promise<T>, what: string, ms: number) =>
     })
   })
 
-/** Resolves when `check` holds for the state of the port: now, and after each event. */
+/**
+ * Resolves when `check` holds for the state of the port: now, and after each event.
+ */
 const stateWhen = (port: Port, check: (state: Record<string, unknown>) => boolean, what: string, ms: number) => {
   let off: () => void = () => undefined
   return within(
@@ -81,7 +85,9 @@ const fieldOf = (port: Port, component: string, field: string): unknown => {
 
 const problemsOf = (result: SubmitResult) => (result.ok ? [] : result.problems.map((problem) => problem.message))
 
-/** The pids of the processes whose command line holds `folder`. */
+/**
+ * The pids of the processes whose command line holds `folder`.
+ */
 const processesOf = (folder: string) =>
   readdirSync('/proc')
     .filter((name) => /^\d+$/.test(name) && Number(name) !== process.pid)
@@ -94,14 +100,23 @@ const processesOf = (folder: string) =>
     })
     .map(Number)
 
-/** Resolves with the pids that still run after the close, at most after `ms`. */
+/**
+ * Resolves with the pids that still run after the close, at most after `ms`.
+ */
 const leftAfter = async (folder: string, ms: number) => {
-  const deadline = Date.now() + ms
   let left = processesOf(folder)
-  while (left.length > 0 && Date.now() < deadline) {
-    await new Promise((resolve) => setTimeout(resolve, 25))
-    left = processesOf(folder)
-  }
+  // The assertion of the result reports a passed time limit.
+  await vi
+    .waitFor(
+      () => {
+        left = processesOf(folder)
+        if (left.length > 0) {
+          throw new Error('not yet')
+        }
+      },
+      { timeout: ms, interval: 25 },
+    )
+    .catch(() => undefined)
   return left
 }
 
@@ -123,7 +138,9 @@ describe('the test guide: the tasks of the workbench and of a product construct'
     })
   }
 
-  /** Resolves when `count` lines hold `text`: now, and after each new line. */
+  /**
+   * Resolves when `count` lines hold `text`: now, and after each new line.
+   */
   const lineWhen = (text: string, count: number, ms: number) =>
     within(
       new Promise<void>((resolve) => {

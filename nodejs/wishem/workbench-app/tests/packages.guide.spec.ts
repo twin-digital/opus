@@ -2,6 +2,7 @@ import AxeBuilder from '@axe-core/playwright'
 import { expect as baseExpect, test, type Locator, type Page } from '@playwright/test'
 import { readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
+import { e2eUrl } from './e2e-urls.js'
 
 // Steps 1, 2, 6, 7, and 14 of "The test guide" of the change 969 (package inputs), with the fake install of the
 // server `--packages`, the callout of a failed install, `Reinstall all`, a page of 800 pixels, and the axe check.
@@ -13,7 +14,7 @@ const STATE_MS = 10_000
 test.use({ actionTimeout: STATE_MS, navigationTimeout: STATE_MS })
 const expect = baseExpect.configure({ timeout: STATE_MS })
 
-const BASE = 'http://127.0.0.1:4199'
+const BASE = e2eUrl('packages')
 
 interface Info {
   folders: { project: string; scripts: string }

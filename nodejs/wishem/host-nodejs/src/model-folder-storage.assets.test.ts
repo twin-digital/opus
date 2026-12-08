@@ -102,7 +102,9 @@ describe('the storage subsystem and the asset files', () => {
   const stateOnDisk = async () =>
     JSON.parse(await text('state.json')) as { entities: unknown[]; assets?: { id: string }[] }
 
-  /** Resolves with the next end of the write job of the asset files. */
+  /**
+   * Resolves with the next end of the write job of the asset files.
+   */
   const nextWrite = () =>
     new Promise<AssetWrite>((resolve, reject) => {
       const timer = setTimeout(() => {
@@ -116,7 +118,9 @@ describe('the storage subsystem and the asset files', () => {
       waiters.push(done)
     })
 
-  /** Submits an input, and waits for the end of its write job. */
+  /**
+   * Submits an input, and waits for the end of its write job.
+   */
   const send = async (input: Parameters<Port['submit']>[0]) => {
     const done = nextWrite()
     const result = await client.submit(input)
@@ -129,10 +133,14 @@ describe('the storage subsystem and the asset files', () => {
   const setImage = (owner: string, hash: string) =>
     inputs.setField({ component: cid(owner, CT_IMG), field: FLD_BYTES, value: hash })
 
-  /** Called after each commit of a model file, with the target and whether a file was placed. */
+  /**
+   * Called after each commit of a model file, with the target and whether a file was placed.
+   */
   let afterCommit: ((target: string, written: boolean) => void) | undefined
 
-  /** Called before each commit of a file, with the paths. */
+  /**
+   * Called before each commit of a file, with the paths.
+   */
   let holdHook: ((paths: readonly string[]) => Promise<void>) | undefined
 
   const note = async (step: string) => {
@@ -141,7 +149,9 @@ describe('the storage subsystem and the asset files', () => {
     folders.push({ step, ok: result.ok })
   }
 
-  /** Records each rename and removal of a file of the model folder, and a read of the folder after each. */
+  /**
+   * Records each rename and removal of a file of the model folder, and a read of the folder after each.
+   */
   const recordOrder = (after?: (step: string) => Promise<void>) => {
     afterCommit = (target, written) => {
       const step = path.relative(folder, target)
@@ -167,13 +177,19 @@ describe('the storage subsystem and the asset files', () => {
   }
 
   interface StartOptions {
-    /** The model has the asset `A1` with `RING` and its asset file. */
+    /**
+     * The model has the asset `A1` with `RING` and its asset file.
+     */
     withAsset?: boolean
-    /** The hidden store holds the bytes. Default `true`. */
+    /**
+     * The hidden store holds the bytes. Default `true`.
+     */
     hidden?: boolean
     byteIndex?: boolean
     watch?: boolean
-    /** The model has the component type with an `image-list` field. */
+    /**
+     * The model has the component type with an `image-list` field.
+     */
     withList?: boolean
   }
 
@@ -619,6 +635,16 @@ describe('the storage subsystem and the asset files', () => {
 
   describe('The put of bytes', () => {
     const data = new TextEncoder().encode('hello')
+
+    it('gives the asset file of a value, with the name of the put', async () => {
+      await start()
+      const kept = nextWrite()
+      await storage.bytes?.put(RING, { name: 'Hero' })
+      await kept
+      expect(storage.bytes?.fileOf(A1, cid(A1, CT_IMG), FLD_BYTES)).toBeUndefined()
+      await send(inputs.addAsset(asset(A1, RING_HASH)))
+      expect(storage.bytes?.fileOf(A1, cid(A1, CT_IMG), FLD_BYTES)).toBe('assets/hero.png')
+    })
 
     it('keeps the media type option and gives the same entry for a second put of the same bytes', async () => {
       await start()

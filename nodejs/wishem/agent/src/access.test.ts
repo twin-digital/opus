@@ -33,7 +33,9 @@ interface Reply {
   headers: Record<string, string | string[] | undefined>
 }
 
-/** Sends a raw request from the test process, with the headers that the test gives and no others of its own. */
+/**
+ * Sends a raw request from the test process, with the headers that the test gives and no others of its own.
+ */
 const send = (headers: Record<string, string>, body: unknown = PING): Promise<Reply> =>
   new Promise((resolve, reject) => {
     const text = JSON.stringify(body)

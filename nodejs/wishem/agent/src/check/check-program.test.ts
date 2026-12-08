@@ -68,6 +68,18 @@ describe('startCheck', () => {
     TIMEOUT,
   )
 
+  it(
+    'gives no warning for a field that the prop map does not name',
+    () => {
+      const size = { id: 'fld_00000000-0000-4000-8000-000000000001', label: 'size', type: 'number' }
+      const definitions = [{ ...definition, fields: [...definition.fields, size] } as ComponentTypeDefinition]
+      const result = check(GOOD, {}, { definitions })
+      expect(result.problems).toEqual([])
+      expect(result.warnings).toEqual([])
+    },
+    TIMEOUT,
+  )
+
   it('asks for the files that the code imports', () => {
     const running = startCheck(requestOf("import { v } from './h.ts'\nexport default {}"))
     expect(running.needs()).toEqual(['h.ts'])

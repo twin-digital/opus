@@ -8,7 +8,9 @@ import {
 
 export const VIEW_TYPES_COMMAND = 'pnpm --filter @thrashplay/wishem-workbench-app generate'
 
-/** Writes the types of the props of each view, with the command of the workbench in the header. */
+/**
+ * Writes the types of the props of each view, with the command of the workbench in the header.
+ */
 export const generateViewTypes = (options: Omit<ViewTypesOptions, 'command'>): Promise<ViewTypesResult> =>
   generate({ ...options, command: VIEW_TYPES_COMMAND })
 

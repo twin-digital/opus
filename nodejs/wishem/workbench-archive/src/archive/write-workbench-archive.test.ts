@@ -24,15 +24,21 @@ interface FixturePackage {
   name: string
   built?: boolean
   dependencies?: Record<string, string>
-  /** The version that the folder of the package resolves for each third-party dependency. */
+  /**
+   * The version that the folder of the package resolves for each third-party dependency.
+   */
   resolved?: Record<string, string>
-  /** Further files of the package folder, by relative path. */
+  /**
+   * Further files of the package folder, by relative path.
+   */
   files?: Record<string, string>
 }
 
 const writeJson = (file: string, value: unknown) => writeFile(file, JSON.stringify(value))
 
-/** A launcher package and the Wishem packages that it depends on, in a temporary folder. */
+/**
+ * A launcher package and the Wishem packages that it depends on, in a temporary folder.
+ */
 const fixture = async (
   packages: FixturePackage[],
   launcher: { dependencies?: Record<string, string>; resolved?: Record<string, string> } = {},

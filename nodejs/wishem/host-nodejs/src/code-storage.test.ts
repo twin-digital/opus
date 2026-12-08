@@ -44,7 +44,9 @@ describe('code storage with a real watch', () => {
     return rig
   }
 
-  /** Waits for the quiet job that took the paths, then for a known later input. */
+  /**
+   * Waits for the quiet job that took the paths, then for a known later input.
+   */
   const settled = async (rig: Rig, check: () => boolean) => {
     await rig.until(check)
     await rig.tick()
@@ -85,6 +87,7 @@ describe('code storage with a real watch', () => {
       const rig = await open({ scripts: { 'Color.ts': A } })
       for (let index = 0; index < 4; index += 1) {
         fs.writeFileSync(path.join(rig.scripts, 'Color.ts'), `save ${String(index)}\n`)
+        // eslint-disable-next-line wishem/no-fixed-wait -- the time between the saves is the subject of the test
         await new Promise((resolve) => setTimeout(resolve, QUIET * 0.4))
       }
       await settled(rig, () => rig.part()['scripts/Color.ts'] === 'save 3\n')

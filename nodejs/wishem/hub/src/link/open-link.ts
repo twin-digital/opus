@@ -3,11 +3,16 @@ import { bytesUrl } from './bytes-url.js'
 import type { Channel } from './channel.js'
 import { LINK_PROTOCOL_VERSION, parseHubMessage } from './messages.js'
 import type { HubMessage, RefusalReason } from './messages.js'
+import { applyPatch, PatchError } from './patch.js'
 
 export interface OpenLinkOptions {
-  /** Gets each error that a listener throws. */
+  /**
+   * Gets each error that a listener throws.
+   */
   onError?: (error: unknown) => void
-  /** The address of the link, for `bytesUrl`. Default: the link has no address. */
+  /**
+   * The address of the link, for `bytesUrl`. Default: the link has no address.
+   */
   url?: string
 }
 
@@ -184,13 +189,29 @@ export const openLink = async (
       }
     }
 
+    // Builds the full next state first, so a message that cannot apply changes nothing.
+    const nextState = ({ parts, patches }: Extract<HubMessage, { t: 'applied' }>): JoinedState => {
+      const patched = Object.entries(patches).map(([id, patch]) => {
+        if (!Object.hasOwn(state, id) || Object.hasOwn(parts, id)) {
+          throw new PatchError(`The message cannot patch the part "${id}".`)
+        }
+        return [id, applyPatch(state[id], patch)] as const
+      })
+      return Object.freeze({ ...state, ...deepFreeze(parts), ...Object.fromEntries(patched) })
+    }
+
     const onApplied = (message: Extract<HubMessage, { t: 'applied' }>) => {
       if (message.input.seq !== expectedSeq) {
         end()
         return
       }
+      try {
+        state = nextState(message)
+      } catch {
+        end()
+        return
+      }
       expectedSeq += 1
-      state = Object.freeze({ ...state, ...message.parts })
       emit({ type: 'applied', input: deepFreeze(message.input) })
     }
 
@@ -228,7 +249,7 @@ export const openLink = async (
         return
       }
       started = true
-      state = Object.freeze({ ...message.state })
+      state = deepFreeze(message.state)
       expectedSeq = message.seq + 1
       resolveOpen({
         ports: Object.freeze(Object.fromEntries(list.map((subsystem) => [subsystem.id, makePort(subsystem)]))),

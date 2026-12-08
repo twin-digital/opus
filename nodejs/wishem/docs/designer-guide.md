@@ -61,7 +61,7 @@ Three limits can stop you on this path.
 
 - A wish that ends as `Stopped` with the line `No change was made.` changed nothing, so there is nothing to undo. Send the wish again, or send a changed wish.
 - A second build to the same `--out` stops. Add `--replace`, or select another `--out` (see "Build again").
-- The stage takes only input that a view sends with `wishem.send`. The message `The stage takes only custom events. Ask the agent to use a custom event for this input.` shows below the stage for each other input (see "A click in the stage does nothing").
+- The stage takes only input that a view sends with `wishem.send` or `wishem.stopTask()`. The message `The stage takes only custom events and the stop of a task. Ask the agent to use a custom event for this input.` shows below the stage for each other input (see "A click in the stage does nothing").
 
 ## Make a project
 
@@ -89,7 +89,7 @@ my-game/
   workbench/model/            a copy of the model of the workbench
   workbench/scripts/          a copy of the scripts of the workbench (AppBar)
   product/package.json        the packages of your product scripts (none)
-  product/model/definitions/  the component types of your product (empty)
+  product/model/definitions/  the component types of your product (Image)
   product/model/state.json    the entities of your product (none)
   product/model/bytes/        files of entity values and image lists (not in a new project)
   product/views/react/        the React views of your product (empty)
@@ -118,7 +118,7 @@ wishem: product /home/ana/games/my-game/product/model
 wishem: product scripts /home/ana/games/my-game/product/scripts
 wishem: product views /home/ana/games/my-game/product/views/react
 wishem: workbench scripts run in the process 4242
-wishem: product: 0 component types, 0 entities
+wishem: product: 1 component type, 0 entities
 wishem: link at ws://127.0.0.1:4747/link
 wishem: tool server at http://127.0.0.1:43111/mcp
 wishem: workbench at http://127.0.0.1:5173/
@@ -204,7 +204,13 @@ You add PNG files to your product with an import. Use one of these two ways:
 - Drag the files from your file manager and drop them on the page of the workbench.
 - Press `Import PNG` in the assets section and select the files.
 
-The assets section is below the list of entities in the product panel. It shows one item for each asset of your product: a thumbnail, the labels of the components, a short ID, and the number of uses. A use is a value of a field of the type `asset` that names the asset, an item of a field of the type `asset-list` that names it, or the `candidate` of an item of a field of the type `image-list`. Each item is one use.
+An import needs a component type for PNG images. A new project has the type `Image` for PNG images. In a product without a type for PNG images, each file shows this result:
+
+```
+The product has no component type for PNG images. Make the wish "Add an image type for PNG files", and then import the file again.
+```
+
+The assets section is below the list of entities in the product panel. It shows one item for each of the last 8 assets of your product: a thumbnail, the labels of the components, a short ID, and the number of uses. The newest assets are last. The header shows the number of all assets. With more than 8 assets, a line above the items shows a count text such as `8 of 23 shown` and the button `Show all 23`. Press the button to see each asset. Then press `Show the last 8` to see the last 8 assets again. A use is a value of a field of the type `asset` that names the asset, an item of a field of the type `asset-list` that names it, or the `candidate` of an item of a field of the type `image-list`. Each item is one use.
 
 Each file gets one result in the assets section, above the list. A result says `Imported` or says why Wishem did not import the file. You can import up to 20 files at one time. Press `Clear results` to remove the results.
 
@@ -296,11 +302,39 @@ A view calls `wishem.send(name)` to send a custom event. The name has lowercase 
 
 If the workbench refuses the event, a line shows below the bar. Example: `The title is not reset. A fault of the script AppBar holds the construct.`
 
+### The status of a task
+
+A script can have a task: a handler that can take a long time, for example a request to an image service. A view reads the status of the task of its component in `wishem.task`, and it stops the task with `wishem.stopTask()`.
+
+A view of the workbench can show the status with the component `TaskStatus` of `@thrashplay/wishem-ui`:
+
+```tsx
+import type { ViewTools } from '@thrashplay/wishem-renderer-react'
+import { TaskStatus } from '@thrashplay/wishem-ui'
+
+const Status = ({ wishem }: { wishem: ViewTools }) => <TaskStatus task={wishem.task} onStop={wishem.stopTask} />
+
+export default Status
+```
+
+A view of your product cannot import `@thrashplay/wishem-ui`. It shows the values of `wishem.task` itself.
+
+`TaskStatus` shows one of these badges:
+
+- `Idle`: no task runs.
+- `Working`: the task runs. The text beside the badge gives the event and the progress of the task.
+- `Failed`: the task failed. The text below gives the reason. A task that you stop shows `The task was stopped.`
+- `Interrupted`: a rewind or a restart ended the task. The task does not start again by itself.
+
+The badge `Out of date` shows when a value that the last result was made from is now different. Run the task again to get a new result. When you put the old value back, the badge goes. The workbench keeps this mark after a restart, in `.wishem/tasks.json` of `workbench/model/`. A product in the stage or in a build starts with no mark.
+
+While the task works, `TaskStatus` shows `Stop`. If the workbench refuses the stop, the text `The task is not stopped.` shows with the reason.
+
 ### A click in the stage does nothing
 
-A view of your product in the stage takes only custom events. A custom event is `wishem.send(name)` with a handler of the same name in the script of the component type. The stage refuses each other input of a view, so the click does nothing.
+A view of your product in the stage takes only custom events and the stop of a task. A custom event is `wishem.send(name)` with a handler of the same name in the script of the component type. The stop of a task is `wishem.stopTask()`. The stage refuses each other input of a view, so the click does nothing.
 
-When the stage refuses an input, a message shows below the stage: `The stage takes only custom events. Ask the agent to use a custom event for this input.` The message stays until the next refusal or until the product stops. It does not take the focus from the game.
+When the stage refuses an input, a message shows below the stage: `The stage takes only custom events and the stop of a task. Ask the agent to use a custom event for this input.` The message stays until the next refusal or until the product stops. It does not take the focus from the game.
 
 When a click does nothing, send this wish: `Use a custom event for the click.` The agent then changes the view to send a custom event and writes the handler. The game works in the stage and in a build.
 
@@ -452,7 +486,7 @@ An install with no change takes about one second. The install writes `pnpm-lock.
 
 pnpm keeps the downloaded packages in the store of your user, which is the default store of pnpm. Wishem sets no other store. All projects of your user share it. An install with no network uses the packages that the store holds.
 
-pnpm reads the `.npmrc` files of your user and of the project. This sets the registry and the tokens. Wishem reads no `.npmrc`. pnpm gets the environment of the workbench, so the proxy variables of your shell apply.
+pnpm reads the `.npmrc` file of your user and the `.npmrc` of the root of the project. These files set the registry and the tokens. When the root `.npmrc` changes while the workbench runs, the workbench refuses each install. Restore the file, or restart the workbench. pnpm gets the environment of the workbench, so the proxy variables of your shell apply.
 
 ### No install script runs
 

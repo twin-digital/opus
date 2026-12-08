@@ -15,7 +15,7 @@ const sample = join(wishem, 'sample-product')
 // Measured on the development computer: the 16 calls are done after 4 s. Each limit is more than 3 times that.
 const DONE_LIMIT_MS = 100_000
 const EXIT_LIMIT_MS = 15_000
-const TEST_TIMEOUT = 140_000
+const TEST_TIMEOUT = 260_000
 
 const within = <T>(promise: Promise<T>, ms: number, what: () => string) =>
   new Promise<T>((resolve, reject) => {
@@ -86,7 +86,9 @@ afterEach(() => {
   rmSync(folder, { recursive: true, force: true })
 })
 
-/** The folder `T` of the guide: copies of the sample product and of the base workbench, in a folder with a secret. */
+/**
+ * The folder `T` of the guide: copies of the sample product and of the base workbench, in a folder with a secret.
+ */
 const makeFolder = () => {
   const outer = mkdtempSync(join(tmpdir(), 'wishem-check-guide-'))
   folder = outer

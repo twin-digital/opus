@@ -7,7 +7,7 @@ import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import type { Model } from '@thrashplay/wishem-core'
 import { openLink, webSocketChannel } from '@thrashplay/wishem-hub'
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { comp } from './test/components.js'
 
 const packageRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
@@ -50,13 +50,14 @@ const run = (args: string[], options: RunOptions = {}): Run => {
 }
 
 const until = async (check: () => boolean, ms = 4000) => {
-  const deadline = Date.now() + ms
-  while (!check()) {
-    if (Date.now() > deadline) {
-      throw new Error('timeout')
-    }
-    await new Promise((resolve) => setTimeout(resolve, 20))
-  }
+  await vi.waitFor(
+    () => {
+      if (!check()) {
+        throw new Error('timeout')
+      }
+    },
+    { timeout: ms, interval: 20 },
+  )
 }
 
 describe('wishem command', () => {
@@ -443,7 +444,9 @@ describe('wishem command', () => {
     )
 
     describe('the test lines of the asset files', () => {
-      /** Resolves at the data event after which the output holds the text. */
+      /**
+       * Resolves at the data event after which the output holds the text.
+       */
       const line = (process_: Run, text: string, ms = 10000) =>
         new Promise<void>((resolve, reject) => {
           const timer = setTimeout(() => {

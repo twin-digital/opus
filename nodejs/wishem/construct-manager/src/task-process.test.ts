@@ -15,12 +15,18 @@ import type { TaskProcess } from './task-process.js'
 const KEY = 'fake-key-5f2c'
 const major = Number(process.versions.node.split('.')[0])
 
-/** The limit of a test: at least 3 times its expected time of less than 5 seconds. */
+/**
+ * The limit of a test: at least 3 times its expected time of less than 5 seconds.
+ */
 const TEST_MS = 30_000
-/** The limit of one wait: shorter than the limit of the test. */
+/**
+ * The limit of one wait: shorter than the limit of the test.
+ */
 const WAIT_MS = 20_000
 
-/** Rejects when `promise` is not settled in `ms` milliseconds. */
+/**
+ * Rejects when `promise` is not settled in `ms` milliseconds.
+ */
 const within = async <T>(promise: Promise<T>, ms = WAIT_MS): Promise<T> => {
   let timer: NodeJS.Timeout | undefined
   try {
@@ -42,7 +48,9 @@ interface Puts {
   mediaType: string
 }
 
-/** A fake byte service: `put` keeps the data under a fixed hash, `get` reads it. */
+/**
+ * A fake byte service: `put` keeps the data under a fixed hash, `get` reads it.
+ */
 const fakeBytes = (puts: Puts[] = []): (() => Promise<TaskBytes>) => {
   const held = new Map<string, Uint8Array>()
   return () =>
@@ -162,6 +170,7 @@ describe('a task process', () => {
     async () => {
       const folder = folderOf()
       const task = start(folder)
+      // eslint-disable-next-line wishem/no-fixed-wait -- a quiet window: the test proves that nothing happens
       await new Promise((resolve) => setTimeout(resolve, 500))
       expect(processesOf(folder)).toEqual([])
       const outcome = await run(task, folder, 'pid')

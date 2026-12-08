@@ -31,7 +31,9 @@ const inputs = storeInputs()
 
 const componentIds = new Map<string, string>()
 
-/** A stable component ID for one component type of one entity. */
+/**
+ * A stable component ID for one component type of one entity.
+ */
 const cid = (entity: string, type: string): string => {
   const key = `${entity}|${type}`
   const known = componentIds.get(key)
@@ -73,7 +75,9 @@ const counter: ModelSubsystem<{ count: number }> = {
   apply: (part) => ({ count: part.count + 1 }),
 }
 
-/** A hub that holds the model, with an input port and an output port. */
+/**
+ * A hub that holds the model, with an input port and an output port.
+ */
 const startWorld = (model: Model) => {
   const hub = createHub({ subsystems: [createStore({ model }), counter] })
   hub.start()
@@ -87,7 +91,9 @@ const setTitle = async (input: Port, entity: string, value: string) => {
   expect(result.ok).toBe(true)
 }
 
-/** A port that counts the listeners that are registered on it. */
+/**
+ * A port that counts the listeners that are registered on it.
+ */
 const counting = (port: PortReader) => {
   let active = 0
   return {
@@ -120,7 +126,9 @@ const viewA = ({ title }: ViewProps) => (
 interface ViewSource {
   name: string
   componentType: string
-  /** With no value, the map of the component type in `DEFAULT_PROPS`. */
+  /**
+   * With no value, the map of the component type in `DEFAULT_PROPS`.
+   */
   props?: PropMap
   view: (props: ViewProps) => unknown
 }
@@ -202,12 +210,12 @@ describe('Renderer', () => {
       const newPort = counting(second.output)
 
       draw(oldPort)
-      expect(oldPort.listeners()).toBe(1)
+      expect(oldPort.listeners()).toBe(2)
       draw(newPort)
 
       expect(wrappers()[0]?.textContent).toBe('title:Second')
       expect(oldPort.listeners()).toBe(0)
-      expect(newPort.listeners()).toBe(1)
+      expect(newPort.listeners()).toBe(2)
 
       await act(async () => {
         await setTitle(first.input, E1, 'Changed')
@@ -246,7 +254,7 @@ describe('Renderer', () => {
         },
       }
       draw(port)
-      expect(port.listeners()).toBe(1)
+      expect(port.listeners()).toBe(2)
 
       act(() => {
         root.render(null)
@@ -304,14 +312,14 @@ describe('Renderer', () => {
         root.render(<Renderer port={port} views={views} />)
         otherRoot.render(<Renderer port={port} views={views} />)
       })
-      expect(port.listeners()).toBe(2)
+      expect(port.listeners()).toBe(4)
       expect(other.textContent).toBe('title:Onetitle:Two')
       expect(container.textContent).toBe('title:Onetitle:Two')
 
       act(() => {
         otherRoot.unmount()
       })
-      expect(port.listeners()).toBe(1)
+      expect(port.listeners()).toBe(2)
       act(() => {
         root.render(null)
       })
@@ -319,7 +327,7 @@ describe('Renderer', () => {
       other.remove()
     })
 
-    it('has one listener of the renderer after the mount in StrictMode', () => {
+    it('has one listener for each part that it reads after the mount in StrictMode', () => {
       const { output } = startWorld(baseModel())
       const port = counting(output)
       act(() => {
@@ -329,7 +337,7 @@ describe('Renderer', () => {
           </StrictMode>,
         )
       })
-      expect(port.listeners()).toBe(1)
+      expect(port.listeners()).toBe(2)
       expect(wrappers()).toHaveLength(2)
     })
 

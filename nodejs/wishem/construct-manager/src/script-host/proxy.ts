@@ -12,31 +12,53 @@ const WORKBENCH_SCRIPTS = 'workbench scripts'
 const NOT_RUNNING = 'The workbench script process is not running. Restart the workbench.'
 
 export interface UpdateProxyOptions {
-  /** The part `update` of the script process at its start. */
+  /**
+   * The part `update` of the script process at its start.
+   */
   initial: UpdatePart
-  /** The input types of the update subsystem of the script process. */
+  /**
+   * The input types of the update subsystem of the script process.
+   */
   inputs: readonly string[]
-  /** The ID of the byte index. With it, the request holds its part. */
+  /**
+   * The ID of the byte index. With it, the request holds its part.
+   */
   byteIndex?: string
-  /** The IDs of the other stores. With them, the request holds the part of each store and its byte index `<ID>-bytes`. */
+  /**
+   * The IDs of the other stores. With them, the request holds the part of each store and its byte index `<ID>-bytes`.
+   */
   targets?: readonly string[]
-  /** One synchronous call to the script process. */
+  /**
+   * One synchronous call to the script process.
+   */
   call: (request: ApplyRequest, limitMs: number) => CallResult<HostReply>
-  /** The limit of one call. */
+  /**
+   * The limit of one call.
+   */
   callTimeoutMs: number
-  /** Called one time, with the message of the failure, when the script process does not answer or ends. */
+  /**
+   * Called one time, with the message of the failure, when the script process does not answer or ends.
+   */
   onDown?: (message: string) => void
-  /** Called for each answer `refused`, before the proxy throws `InputRefusedError`. */
+  /**
+   * Called for each answer `refused`, before the proxy throws `InputRefusedError`.
+   */
   onRefused?: (input: RecordedInput, problems: readonly InputProblem[]) => void
 }
 
 export interface UpdateProxy {
-  /** A model subsystem with the ID `update`. */
+  /**
+   * A model subsystem with the ID `update`.
+   */
   readonly update: ModelSubsystem<UpdatePart>
   readonly state: 'running' | 'down'
-  /** The message of the failure, when `state` is `down`. */
+  /**
+   * The message of the failure, when `state` is `down`.
+   */
   readonly failure: string | undefined
-  /** Goes down at once, with no call, when the script process ended. Has no effect when the proxy is down. */
+  /**
+   * Goes down at once, with no call, when the script process ended. Has no effect when the proxy is down.
+   */
   ended(code: number | null, signal: string | null): void
 }
 
@@ -50,17 +72,23 @@ const endText = (code: number | null, signal: string | null): string =>
     `The workbench script process ended with the signal ${signal ?? 'unknown'}.`
   : `The workbench script process ended with the exit code ${code}.`
 
-/** The failed outcome of a `tasks/result` input, so that the entry of the task does not stay `working`. */
+/**
+ * The failed outcome of a `tasks/result` input, so that the entry of the task does not stay `working`.
+ */
 const taskOutcome = (input: RecordedInput, error: string): UpdatePart['taskResult'] | undefined => {
   const { payload } = input
   if (input.type !== TASKS_RESULT || typeof payload !== 'object' || payload === null) {
     return undefined
   }
   const { component, seq } = payload as { component?: unknown; seq?: unknown }
-  return typeof component === 'string' && typeof seq === 'number' ? { seq, component, error, cycle: null } : undefined
+  return typeof component === 'string' && typeof seq === 'number' ?
+      { seq, component, error, cycle: null, made: null }
+    : undefined
 }
 
-/** The proxy of the update subsystem: one synchronous call for each input, and the kept answers after a failure. */
+/**
+ * The proxy of the update subsystem: one synchronous call for each input, and the kept answers after a failure.
+ */
 export const createUpdateProxy = (options: UpdateProxyOptions): UpdateProxy => {
   const answers = new WeakMap<RecordedInput, UpdatePart>()
   let highest = 0
@@ -75,7 +103,9 @@ export const createUpdateProxy = (options: UpdateProxyOptions): UpdateProxy => {
 
   const refuse = () => new InputRefusedError([{ message: NOT_RUNNING }])
 
-  /** The part of an input that no handler ran for. */
+  /**
+   * The part of an input that no handler ran for.
+   */
   const faulted = (part: UpdatePart, input: RecordedInput, message: string): UpdatePart => {
     const fault = part.fault ?? {
       script: WORKBENCH_SCRIPTS,
@@ -114,6 +144,14 @@ export const createUpdateProxy = (options: UpdateProxyOptions): UpdateProxy => {
     return message
   }
 
+  /**
+   * Goes down. Gives the kept answer of the input, or keeps and gives a faulted part for an input with none.
+   */
+  const failed = (part: UpdatePart, input: RecordedInput, message: string): UpdatePart => {
+    const first = goDown(message)
+    return answers.get(input) ?? keep(input, faulted(part, input, first))
+  }
+
   const update: ModelSubsystem<UpdatePart> = {
     id: UPDATE_ID,
     inputs: options.inputs,
@@ -139,7 +177,7 @@ export const createUpdateProxy = (options: UpdateProxyOptions): UpdateProxy => {
             `The workbench script process did not answer in ${seconds(options.callTimeoutMs)}.`
           : result.kind === 'ended' ? endText(result.code, result.signal)
           : 'The workbench script process is closed.'
-        return keep(input, faulted(part, input, goDown(message)))
+        return failed(part, input, message)
       }
       const reply = result.reply
       switch (reply.type) {
@@ -151,12 +189,9 @@ export const createUpdateProxy = (options: UpdateProxyOptions): UpdateProxy => {
           options.onRefused?.(input, reply.problems)
           throw new InputRefusedError(reply.problems)
         case 'error':
-          return keep(input, faulted(part, input, goDown(reply.message)))
+          return failed(part, input, reply.message)
         default:
-          return keep(
-            input,
-            faulted(part, input, goDown(`The workbench script process gave the answer ${reply.type}.`)),
-          )
+          return failed(part, input, `The workbench script process gave the answer ${reply.type}.`)
       }
     },
   }

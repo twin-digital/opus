@@ -169,7 +169,9 @@ describe('run.mjs of a real build: the end of the construct process and of Godot
   })
 })
 
-/** The `pgrep` output for the processes whose command line holds `text`. */
+/**
+ * The `pgrep` output for the processes whose command line holds `text`.
+ */
 const processesOf = (text: string): string => {
   try {
     return execFileSync('pgrep', ['-f', text], { encoding: 'utf8' }).trim()

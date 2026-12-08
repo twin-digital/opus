@@ -30,7 +30,9 @@ const E1 = 'e_aaaaaaaa-0000-4000-8000-000000000021'
 
 const componentIds = new Map<string, string>()
 
-/** A stable component ID for one component type of one entity. */
+/**
+ * A stable component ID for one component type of one entity.
+ */
 const cid = (entity: string, type: string): string => {
   const key = `${entity}|${type}`
   const known = componentIds.get(key)
@@ -400,6 +402,7 @@ describe('stubViewTools', () => {
     void tools.setField('a', 'x').then(() => {
       settled = true
     })
+    // eslint-disable-next-line wishem/no-fixed-wait -- a quiet window: the test proves that nothing happens
     await new Promise((resolve) => setTimeout(resolve, 20))
     expect(settled).toBe(false)
   })

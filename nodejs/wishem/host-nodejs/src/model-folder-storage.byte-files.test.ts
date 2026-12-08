@@ -50,13 +50,19 @@ const A1 = 'a_5f0e1d2c-3b4a-4c5d-9e8f-7a6b5c4d3e2f'
 const LIMIT_MS = 4000
 const GIT_LIMIT_MS = 10_000
 
-/** The first image of the fixture `image-list`. */
+/**
+ * The first image of the fixture `image-list`.
+ */
 const B1 = RING
-/** The second image of the fixture `image-list`. */
+/**
+ * The second image of the fixture `image-list`.
+ */
 const B2 = RING2
 const B3 = gif(2, 3)
 const B4 = gif(3, 2)
-/** An SVG with `\r\n` line ends. */
+/**
+ * An SVG with `\r\n` line ends.
+ */
 const B5 = new TextEncoder().encode(
   '<svg xmlns="http://www.w3.org/2000/svg">\r\n<rect width="1" height="1"/>\r\n</svg>\r\n',
 )
@@ -84,18 +90,30 @@ const image = (owner: string, hash: string): Component => comp(owner, CT_IMG, { 
 const describeSvg = (data: Uint8Array) => describeBytes(data, { extension: '.svg' })
 
 interface StartOptions {
-  /** The images of the step component of the entity `E1`. Default: none. */
+  /**
+   * The images of the step component of the entity `E1`. Default: none.
+   */
   list?: string[]
-  /** A `bytes` value of the entity `E2`. */
+  /**
+   * A `bytes` value of the entity `E2`.
+   */
   value?: string
-  /** An asset with a `bytes` value. */
+  /**
+   * An asset with a `bytes` value.
+   */
   asset?: string
-  /** The files of the model folder before the start. */
+  /**
+   * The files of the model folder before the start.
+   */
   files?: Record<string, Uint8Array | string>
-  /** The bytes of the hidden store. */
+  /**
+   * The bytes of the hidden store.
+   */
   hidden?: Uint8Array[]
   byteIndex?: boolean
-  /** Starts the watch and waits for the first write job. Default `true`. */
+  /**
+   * Starts the watch and waits for the first write job. Default `true`.
+   */
   watch?: boolean
   holdWrite?: (paths: readonly string[]) => void
 }
@@ -130,7 +148,9 @@ describe('the storage subsystem and the byte files', () => {
 
   const reads = () => vi.mocked(readModelFolder).mock.calls.length
 
-  /** Resolves at the first idle of the storage subsystem where `done` is true. */
+  /**
+   * Resolves at the first idle of the storage subsystem where `done` is true.
+   */
   const nextIdle = (done: () => boolean = () => true) =>
     new Promise<void>((resolve, reject) => {
       const timer = setTimeout(() => {
@@ -147,7 +167,9 @@ describe('the storage subsystem and the byte files', () => {
       idlers.push(check)
     })
 
-  /** Resolves when the hub applies an input of the type. */
+  /**
+   * Resolves when the hub applies an input of the type.
+   */
   const applied = (type: string) =>
     new Promise<void>((resolve, reject) => {
       const timer = setTimeout(() => {
@@ -161,14 +183,18 @@ describe('the storage subsystem and the byte files', () => {
       })
     })
 
-  /** Makes each rename onto the file fail. */
+  /**
+   * Makes each rename onto the file fail.
+   */
   const failRename = (name: string) => {
     vi.mocked(rename).mockImplementation((from, to) =>
       String(to) === at(name) ? Promise.reject(new Error('disk full')) : actualFs.rename(from, to),
     )
   }
 
-  /** Resolves with the next end of a write job. */
+  /**
+   * Resolves with the next end of a write job.
+   */
   const nextWrite = () =>
     new Promise<AssetWrite>((resolve, reject) => {
       const timer = setTimeout(() => {
@@ -180,7 +206,9 @@ describe('the storage subsystem and the byte files', () => {
       })
     })
 
-  /** Submits an input, and waits for the end of the write job of its write. */
+  /**
+   * Submits an input, and waits for the end of the write job of its write.
+   */
   const send = async (input: Parameters<Port['submit']>[0]) => {
     const done = nextWrite()
     const result = await client.submit(input)
@@ -188,7 +216,9 @@ describe('the storage subsystem and the byte files', () => {
     return done
   }
 
-  /** Puts bytes in the hidden store and in the byte index. */
+  /**
+   * Puts bytes in the hidden store and in the byte index.
+   */
   const addBytes = async (data: Uint8Array, extension?: string) => {
     await createByteStore({ folder }).write(data)
     await send(bytesInputs.add({ hash: contentHash(data), ...describeBytes(data, { extension }) }))
@@ -396,17 +426,16 @@ describe('the storage subsystem and the byte files', () => {
         files: { 'assets/ring.png': B1, [`bytes/${H2}.png`]: B2 },
         hidden: [B1, B2],
       })
-      const order: string[] = []
+      const assetThere: boolean[] = []
       vi.mocked(rm).mockImplementation(async (target, options) => {
-        await actualFs.rm(target, options)
-        const name = path.relative(folder, String(target))
-        if (name.startsWith('assets/') || name.startsWith('bytes/')) {
-          order.push(name)
+        if (path.relative(folder, String(target)) === `bytes/${H2}.png`) {
+          assetThere.push(existsSync(at('assets/ring.png')))
         }
+        await actualFs.rm(target, options)
       })
       const entity = { id: E1, enabled: true, components: [title(E1, 'Hi'), steps(E1)] }
       await send(inputs.replaceModel({ ...store(), entities: [entity], assets: [] }))
-      expect(order).toEqual(['assets/ring.png', `bytes/${H2}.png`])
+      expect(assetThere).toEqual([false])
     })
 
     it('does not read again a byte file that it knows as correct', async () => {

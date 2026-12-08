@@ -200,6 +200,15 @@ The guide SHALL hold the topic `assets`. It SHALL give the collection `assets` i
 - **WHEN** an agent reads the topic `assets`
 - **THEN** the topic says that each model has the collection `assets`, that an asset of the workbench keeps its bytes in the workbench, and that a value names only an asset of its own model
 
+### Requirement: The guide and the system prompt say which files the designer can import
+
+The system prompt and the topic `assets` SHALL say that the import accepts only PNG files. They SHALL tell the agent that, for a wish that needs a different file of the designer, it says in its reply that the file cannot be imported, does not tell the designer to import it, and adds no component type for it.
+
+#### Scenario: A wish for music from a file
+
+- **WHEN** a test reads `prompt/system.md` and the topic `assets`
+- **THEN** each says that only a PNG file can be imported, names an audio file as a file that cannot be imported, and tells the agent not to tell the designer to import it
+
 ### Requirement: The system prompt and the topic model-contract name the asset tools
 
 The system prompt SHALL name the tools `putImage`, `addAsset`, and `removeAsset`, and SHALL tell the agent to read the topic `assets` before it makes an asset. The topic `model-contract` SHALL say that `addComponent` adds a component to an entity or to an asset.
@@ -480,3 +489,17 @@ The system prompt SHALL tell the agent to read the topic `tasks` before it write
 
 - **WHEN** a test reads `prompt/system.md`
 - **THEN** it names the topic `tasks`, `sidecar.secrets`, and `Key of <name>`, and holds the rule to tell the designer when the use of a key is not documented, and a rule that the agent never asks for the value of a secret and never writes one
+
+### Requirement: The guide gives the status of a task in a view
+
+The topic `view-api` SHALL give `wishem.task` with the fields of a `TaskView`, `wishem.stopTask()` with its outcomes, and `wishem.taskOf(component)`, with a view that shows the status and a button `Stop`. The topic `renderers` SHALL give the same three members in the tools of a PixiJS view, and SHALL say that a Godot view gets no status of a task. Each code example SHALL pass the type check of the guide.
+
+#### Scenario: The topic view-api
+
+- **WHEN** the agent calls `guide` with `view-api`
+- **THEN** the text names `task`, `stopTask`, `taskOf`, `IDLE_TASK`, the four statuses, and `outOfDate`, and its example passes the type check
+
+#### Scenario: The topic renderers
+
+- **WHEN** the agent calls `guide` with `renderers`
+- **THEN** the row of `pixi` names the tools of a task, and the section of Godot says that a Godot view gets no status of a task

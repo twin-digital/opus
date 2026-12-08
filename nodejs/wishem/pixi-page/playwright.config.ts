@@ -1,12 +1,14 @@
 import { defineConfig, devices } from '@playwright/test'
+import { runPorts } from '@thrashplay/wishem-browser-server/run-ports'
 
 const wsEndpoint = process.env.WISHEM_BROWSER_WS_ENDPOINT
 if (!wsEndpoint) {
   throw new Error('WISHEM_BROWSER_WS_ENDPOINT is not set. Run the tests with the "test:ui" script.')
 }
 
-// The page.`scripts/start.ts` serves it on the computer of the test runner.
-const PAGE_URL = 'http://127.0.0.1:4181/'
+// The page. `scripts/start.ts` serves it on the computer of the test runner. Each run gets its own ports.
+const ports = await runPorts(['page', 'hub'])
+const PAGE_URL = `http://127.0.0.1:${String(ports.page)}/`
 
 export default defineConfig({
   // The Vitest unit tests are in src/.
@@ -20,9 +22,9 @@ export default defineConfig({
   forbidOnly: !!process.env.CI,
   // The job uploads the HTML report when a test fails.
   reporter: process.env.CI ? [['list'], ['html', { open: 'never' }]] : 'list',
-  // The page server passes the link to the construct on port 4183. Each spec file starts the construct.
+  // The page server passes the link to the construct on the port `hub`. Each spec file starts the construct.
   webServer: {
-    command: 'node scripts/start.ts --port 4181 --hub-port 4183',
+    command: `node scripts/start.ts --port ${String(ports.page)} --hub-port ${String(ports.hub)}`,
     url: PAGE_URL,
     reuseExistingServer: false,
     gracefulShutdown: { signal: 'SIGTERM', timeout: 10_000 },

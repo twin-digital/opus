@@ -8,11 +8,14 @@ import { watchScripts, type ScriptsWatch } from './watch.js'
 const WAIT_MS = 5000
 
 const delay = (ms: number): Promise<void> =>
+  // eslint-disable-next-line wishem/no-fixed-wait -- for quiet windows only, which have no event
   new Promise((resolve) => {
     setTimeout(resolve, ms)
   })
 
-/** A queue whose `next` resolves with the next pushed value, in order. */
+/**
+ * A queue whose `next` resolves with the next pushed value, in order.
+ */
 const createQueue = <T>() => {
   const values: T[] = []
   const waiters: ((value: T) => void)[] = []

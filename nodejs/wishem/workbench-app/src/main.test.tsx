@@ -40,7 +40,7 @@ class FakeWebSocket {
   }
 
   welcome = (store: unknown) => {
-    this.emit('message', JSON.stringify({ t: 'welcome', protocol: 1, status: 'running', seq: 0, state: { store } }))
+    this.emit('message', JSON.stringify({ t: 'welcome', protocol: 2, status: 'running', seq: 0, state: { store } }))
   }
 }
 
@@ -268,7 +268,7 @@ describe('workbench page', () => {
       'message',
       JSON.stringify({
         t: 'welcome',
-        protocol: 1,
+        protocol: 2,
         status: 'running',
         seq: 0,
         state: { store: baseModel, constructs: { constructs: {} } },
@@ -317,7 +317,9 @@ const projectTable = (name: string, type: string, props: Record<string, string>,
     { [`./${name}.tsx`]: { default: view } },
   )
 
-/** Mocks the loader of the project views; the test calls `resolve` to end the load. */
+/**
+ * Mocks the loader of the project views; the test calls `resolve` to end the load.
+ */
 const mockProject = (views: ViewTable, failed: ReadonlySet<string> = new Set()) => {
   let resolve: () => void = () => undefined
   const loaded = new Promise<void>((done) => {

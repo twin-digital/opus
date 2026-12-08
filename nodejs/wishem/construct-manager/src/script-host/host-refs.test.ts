@@ -28,7 +28,9 @@ const LONG_TEST_LIMIT_MS = 28_000
 const HOOK_LIMIT_MS = 6000
 const START_LIMIT_MS = 5000
 
-/** Gives a promise its own limit, so a stuck wait fails with its name. */
+/**
+ * Gives a promise its own limit, so a stuck wait fails with its name.
+ */
 const within = async <T>(promise: Promise<T>, ms: number, what: string): Promise<T> => {
   let timer: NodeJS.Timeout | undefined
   const limit = new Promise<never>((_resolve, reject) => {

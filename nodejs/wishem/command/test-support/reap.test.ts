@@ -2,7 +2,7 @@
 import { spawn } from 'node:child_process'
 import type { ChildProcess } from 'node:child_process'
 import { join } from 'node:path'
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 
 const REAP = join(import.meta.dirname, 'reap.ts')
 // The owner prints its line in less than 1 s. The reaper polls once each second.
@@ -61,12 +61,19 @@ describe('reapWhenParentDies', () => {
     })
     expect(isAlive(group)).toBe(true)
 
+    const reaped: number = group
     started.kill('SIGKILL')
-
-    const deadline = Date.now() + REAP_MS
-    while (isAlive(group) && Date.now() < deadline) {
-      await new Promise((resolve) => setTimeout(resolve, 100))
-    }
+    // The assertion of the result reports a passed time limit.
+    await vi
+      .waitFor(
+        () => {
+          if (isAlive(reaped)) {
+            throw new Error('not yet')
+          }
+        },
+        { timeout: REAP_MS, interval: 100 },
+      )
+      .catch(() => undefined)
     expect(isAlive(group)).toBe(false)
   })
 })

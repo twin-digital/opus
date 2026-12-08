@@ -13,10 +13,11 @@ import {
   type RecordedInput,
 } from '@thrashplay/wishem-hub'
 import { COLOR_COMPONENT, COLOR_FIELD, COLOR_TYPE, COUNTER_COMPONENT } from '@thrashplay/wishem-sample-product'
+import { e2eLink } from './e2e-urls.js'
 
 const statePath = join(import.meta.dirname, '..', '.e2e-run-product', 'state.json')
 const originalPath = join(import.meta.dirname, '..', '..', 'sample-product', 'model', 'state.json')
-const LINK = 'ws://127.0.0.1:4186/link'
+const LINK = e2eLink('run')
 const SECOND_COLOR = 'c_5e0c2f6a-1d4b-4c8e-9a7f-3b2d1e0f9a8c'
 const SECOND_COLOR_VALUE = '#b91c1c'
 const ORDER = [COUNTER_COMPONENT, COLOR_COMPONENT, SECOND_COLOR]
@@ -34,19 +35,13 @@ interface StateFile {
   }[]
 }
 
-const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))
-
 const poll = async (name: string, check: () => boolean, ms = 15_000) => {
-  const deadline = Date.now() + ms
-  while (!check()) {
-    if (Date.now() > deadline) {
-      throw new Error(`Timeout of ${ms} ms while waiting for: ${name}`)
-    }
-    await wait(25)
-  }
+  await expect.poll(check, { message: name, timeout: ms, intervals: [25] }).toBe(true)
 }
 
-/** Gives a promise its own time limit, below the test timeout. */
+/**
+ * Gives a promise its own time limit, below the test timeout.
+ */
 const within = async <T>(name: string, promise: Promise<T>, ms = 15_000) => {
   let timer: NodeJS.Timeout | undefined
   const limit = new Promise<never>((_, reject) => {
@@ -63,7 +58,9 @@ const within = async <T>(name: string, promise: Promise<T>, ms = 15_000) => {
 
 let links = 0
 
-/** A link client of the workbench, with an input port. */
+/**
+ * A link client of the workbench, with an input port.
+ */
 const workbenchLink = async () => {
   // Each link has its own ID: the hub frees the ID of a closed link after it sees the close.
   links += 1
@@ -80,13 +77,17 @@ const workbenchLink = async () => {
 
 const readState = async () => JSON.parse(await readLive(statePath)) as StateFile
 
-/** The flags of `state.json`: the flag of the entity, and the flags of its components as `true true false`. */
+/**
+ * The flags of `state.json`: the flag of the entity, and the flags of its components as `true true false`.
+ */
 const flags = async () => {
   const entity = (await readState()).entities[0]
   return { entity: entity.enabled, components: entity.components.map((component) => component.enabled).join(' ') }
 }
 
-/** Writes the state of the guide: the sample model with a second `Color` component. */
+/**
+ * Writes the state of the guide: the sample model with a second `Color` component.
+ */
 const writeGuideState = async () => {
   const state = JSON.parse(await readFile(originalPath, 'utf8')) as StateFile
   state.entities[0].components.push({
@@ -98,7 +99,9 @@ const writeGuideState = async () => {
   await writeFile(statePath, `${JSON.stringify(state, null, 2)}\n`)
 }
 
-/** Stops `play` and restores the original `state.json`. */
+/**
+ * Stops `play` and restores the original `state.json`.
+ */
 const reset = async () => {
   const { link, port, entry, submit } = await workbenchLink()
   try {
@@ -143,7 +146,9 @@ const markIds = async (marked: Locator) =>
   marked.evaluateAll((all) => all.map((element) => (element as HTMLElement).dataset.wishemComponent))
 
 const checkbox = (page: Page, name: string) => page.getByRole('checkbox', { name, exact: true })
-/** Clicks the check box. The box keeps its state until the model changes, so the test waits for the new state. */
+/**
+ * Clicks the check box. The box keeps its state until the model changes, so the test waits for the new state.
+ */
 const toggle = async (page: Page, name: string, enabled: boolean) => {
   await checkbox(page, name).click()
   if (enabled) {
@@ -158,7 +163,9 @@ const COUNTER_BOX = 'Counter c_3b9f1d2e enabled'
 const FIRST_COLOR_BOX = 'Color c_8e2a5c71 enabled'
 const SECOND_COLOR_BOX = 'Color c_5e0c2f6a enabled'
 
-/** Opens the page with the guide state, selects the entity, then runs and pauses the product. */
+/**
+ * Opens the page with the guide state, selects the entity, then runs and pauses the product.
+ */
 const openPaused = async (page: Page) => {
   await writeGuideState()
   await page.goto('/')

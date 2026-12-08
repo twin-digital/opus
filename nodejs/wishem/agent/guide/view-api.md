@@ -85,11 +85,12 @@ export default TitleView
 
 ## The prop wishem
 
-Each view gets the prop `wishem` with the functions `setField`, `send`, `submit`, `assetComponent`, and `bytesUrl`. The functions `setField`, `send`, and `submit` send an input:
+Each view gets the prop `wishem` with the functions `setField`, `send`, `submit`, `stopTask`, `assetComponent`, `bytesUrl`, and `taskOf`, and the value `task` (see "The task of a component"). The functions `setField`, `send`, `submit`, and `stopTask` send an input:
 
 - `wishem.setField(name, value)` sends one change for the field that the prop map gives for that name, in the component of the view. The view gives no ID. A name that the map does not have gives the outcome `invalid`, and sends nothing.
 - `wishem.send(name)` sends the custom event `name` for the component of the view. A name that is not a custom name gives the outcome `invalid`, and sends nothing.
 - `wishem.submit(input)` sends an input as it is.
+- `wishem.stopTask()` stops the task of the component of the view.
 
 Each call gives a promise that never rejects. The promise has an outcome:
 
@@ -176,13 +177,13 @@ const Picture = ({ image, wishem }: Props) => {
 export default Picture
 ```
 
-A renderer with no input port gives `not-permitted` for each call that sends. The stage of the workbench takes only the custom event of `wishem.send`. See "A player input".
+A renderer with no input port gives `not-permitted` for each call that sends. The stage of the workbench takes only the custom event of `wishem.send` and the stop of `wishem.stopTask()`. See "A player input".
 
 ## A player input
 
 A player input is a click, a key, or a pointer event in a view of the product. A view sends each player input with `wishem.send(name)`. The script of the component type has a handler with the same name, and the handler changes the values. Then the game works on the stage and in a build.
 
-- Never use `wishem.setField` or `wishem.submit` for a player input. The stage takes only `update/send`. It refuses each other input with `not-permitted`, and the game does nothing.
+- Never use `wishem.setField` or `wishem.submit` for a player input. The stage takes only `update/send` and `tasks/stop`. It refuses each other input with `not-permitted`, and the game does nothing.
 - Write the view and the script in the same wish. A custom name has lowercase letters, digits, and hyphens.
 - Tell the designer which custom event each input uses.
 
@@ -226,6 +227,72 @@ interface Props {
 export default {
   'place-mark': ({ mark }) => (mark === undefined || mark === '' ? { mark: 'X' } : undefined),
 } satisfies Script<Props, 'place-mark'>
+```
+
+## The task of a component
+
+A handler of a script can start a task, for example a request to a service. A view reads the status of a task, and can stop the task:
+
+- `wishem.task` is the status of the task of the component of the view. It has these members:
+  - `status`: `'idle'`, `'working'`, `'failed'`, or `'interrupted'`.
+  - `event`: the type of the event of the task, or `null`.
+  - `error`: the text of the error, or `null`.
+  - `progress`: the last progress message, or `null`.
+  - `outOfDate`: `true` when a value that the last successful result was made from is different now.
+  - `cycle`: the IDs of the components of a cycle that refused a write, or `null`.
+- A component with no task gives `IDLE_TASK`: the status `'idle'`, `outOfDate` `false`, and `null` for each other member.
+- `wishem.stopTask()` stops the task of the component of the view. It gives an outcome as each call that sends. A task that does not work gives `{ ok: false, reason, problems }`.
+- `wishem.taskOf(component)` gives the status of the task of the component with that ID, for example the value of a `component` prop. It gives no value when the argument is not a string.
+
+The view draws again when a status changes.
+
+This view shows the status of its task and of the task of its source. It has a button `Stop` while its task works:
+
+```tsx
+import type { ViewTools } from '@thrashplay/wishem-renderer-react'
+
+interface Values {
+  source: string
+}
+
+interface Props {
+  source: string | undefined
+  wishem: ViewTools<Values>
+}
+
+const Status = ({ source, wishem }: Props) => {
+  const { status, error, progress, outOfDate } = wishem.task
+  return (
+    <p>
+      {status} {progress} {error} {outOfDate ? 'out of date' : null}
+      {wishem.taskOf(source)?.status === 'working' ? 'The source works.' : null}
+      {status === 'working' ?
+        <button
+          type='button'
+          onClick={() => {
+            void wishem.stopTask().then((outcome) => {
+              if (!outcome.ok) {
+                console.warn(`The task is not stopped: ${outcome.reason}`)
+              }
+            })
+          }}
+        >
+          Stop
+        </button>
+      : null}
+    </p>
+  )
+}
+
+export default Status
+```
+
+## A pointer position
+
+The stage can show a view scaled down. Compute a pointer position in game pixels: use `offsetX` and `offsetY` of the element that gets the event, or divide by `rect.width / offsetWidth`:
+
+```text
+const x = (event.clientX - rect.left) / (rect.width / event.currentTarget.offsetWidth)
 ```
 
 ## A nested entity

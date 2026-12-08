@@ -17,7 +17,9 @@ const TARGET_FIELD = 'fld_44444444-4444-4444-8444-444444444444'
 const SPRITE_NAME = 'fld_55555555-5555-4555-8555-555555555555'
 const C_SPRITE = 'c_33333333-3333-4333-8333-333333333333'
 
-/** A workbench model whose component refers to a component of the product model. */
+/**
+ * A workbench model whose component refers to a component of the product model.
+ */
 export const workbench: Model = {
   assets: [],
   definitions: [
@@ -48,14 +50,18 @@ export const product: Model = {
   ],
 }
 
-/** Copies the fixture folder of the task scripts to a new temporary folder. */
+/**
+ * Copies the fixture folder of the task scripts to a new temporary folder.
+ */
 export const copyTaskScripts = (): string => {
   const folder = realpathSync(mkdtempSync(join(tmpdir(), 'wishem-task-process-')))
   cpSync(FIXTURE, folder, { recursive: true })
   return folder
 }
 
-/** The request for the event `type` of the fixture script, with the digest of the scripts that `folder` holds now. */
+/**
+ * The request for the event `type` of the fixture script, with the digest of the scripts that `folder` holds now.
+ */
 export const requestOf = async (
   folder: string,
   type: string,
@@ -78,6 +84,8 @@ export const requestOf = async (
     status: 'working',
     error: null,
     progress: null,
+    made: null,
+    outOfDate: false,
   }
   return { component: COMPONENT, mark, state: {} }
 }

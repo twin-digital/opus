@@ -288,7 +288,7 @@ In terminal 2:
 ```sh
 node -e '
 const s = new WebSocket("ws://127.0.0.1:4747/link")
-s.onopen = () => s.send(JSON.stringify({ t: "hello", protocol: 1, subsystems: [{ id: "hub", kind: "input" }] }))
+s.onopen = () => s.send(JSON.stringify({ t: "hello", protocol: 2, subsystems: [{ id: "hub", kind: "input" }] }))
 s.onmessage = (e) => console.log(e.data)
 s.onclose = () => console.log("closed")
 '
@@ -305,7 +305,7 @@ Stop terminal 1 with Ctrl+C.
 
 ## 11. A rewind through the link
 
-A client of protocol version 1 sends `hub/rewind` like each other input. Each client of the link gets one `applied` message for it. The process that `wishem start` runs has the store and no clock, so the rewind returns the title. The process writes the old title to `state.json`.
+A client of protocol version 2 sends `hub/rewind` like each other input. Each client of the link gets one `applied` message for it. The process that `wishem start` runs has the store and no clock, so the rewind returns the title. The process writes the old title to `state.json`.
 
 Put the copy back (see "A copy of the model"). In terminal 1, start the construct:
 
@@ -524,5 +524,5 @@ You will not find these:
 - A replay in the `wishem` command, and a message of the link for the record or for a checkpoint. A client of the link cannot read the record. Replay is a function of the library.
 - A record limit in the `wishem` command. The process uses the defaults (a checkpoint after each 100 inputs and a limit of 100000 inputs).
 - A rewind of the definition files. The construct never writes a definition file. A rewind past a change of a definition holds the write of `state.json` (section 12).
-- A rewind of a model subsystem that is in a client of the link. Version 1 has no such subsystem.
+- A rewind of a model subsystem that is in a client of the link. Version 2 has no such subsystem.
 - A build to install. All packages are private, and the commands run from the repository.

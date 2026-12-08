@@ -99,12 +99,27 @@ jobs:
           TURBO_CONCURRENCY: 2
 
   # Screenshot and accessibility tests. browser-server.ts starts the pinned Playwright image with
-  # Docker, as on a development computer.
-  ui-tests:
+  # Docker, as on a development computer. Each part runs on its own runner. The job `ui-tests` gives the result.
+  ui-part:
+    name: ui-part (${{ matrix.part }})
     runs-on: ubuntu-latest
     permissions:
       contents: read
     timeout-minutes: 30
+    strategy:
+      # A failed part does not cancel the other parts.
+      fail-fast: false
+      matrix:
+        include:
+          # The style guide project of workbench-app. It uses no e2e server.
+          - part: style-guide
+            args: --filter=@thrashplay/wishem-workbench-app -- --project=style-guide
+          # Each other test of workbench-app.
+          - part: workbench
+            args: --filter=@thrashplay/wishem-workbench-app -- --grep-invert=style-guide\.spec\.ts
+          # Each other package.
+          - part: other
+            args: --filter=!@thrashplay/wishem-workbench-app
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -120,21 +135,50 @@ jobs:
           GITHUB_TOKEN: ${{ github.token }}
           FALLBACK_BASE: ${{ github.event.before }}
 
+      # Each part has its own turbo cache. With no cache of the part, it starts from the cache of `lint-build-test`.
+      # turbo keeps only a task that passed. The arguments of a part are in the hash of its tasks.
+      - name: Cache turbo outputs
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: .turbo/cache
+          key: turbo-ui-${{ matrix.part }}-${{ runner.os }}-${{ github.sha }}
+          restore-keys: |
+            turbo-ui-${{ matrix.part }}-${{ runner.os }}-
+            turbo-${{ runner.os }}-
+
       # A pull during the tests can stall their file writes.
       - name: Pull the Playwright image
         run: node nodejs/wishem/docs/flow-scripts/pull-playwright-image.mjs
 
-      - run: pnpm exec turbo run test:ui --affected --continue
+      # The shell splits PART_ARGS into words and keeps each backslash.
+      - run: pnpm exec turbo run test:ui --affected --continue $PART_ARGS
+        env:
+          PART_ARGS: ${{ matrix.args }}
 
+      # A cancelled part also keeps its report.
       - name: Upload the Playwright report
-        if: ${{ failure() }}
+        if: ${{ failure() || cancelled() }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: playwright-report
+          name: playwright-report-${{ matrix.part }}
           path: |
             nodejs/*/*/playwright-report/
             nodejs/*/*/test-results/
           if-no-files-found: ignore
+
+  # The check that the ruleset of `main` requires. It passes only when each part passed.
+  # `always()` is necessary: a job that is skipped counts as a check that passed.
+  ui-tests:
+    needs: ui-part
+    if: ${{ always() }}
+    runs-on: ubuntu-latest
+    permissions: {}
+    timeout-minutes: 5
+    steps:
+      - name: Check the result of the parts
+        run: test "$RESULT" = success
+        env:
+          RESULT: ${{ needs.ui-part.result }}
 
   # Release and deploy run as part of this workflow, on pushes to main only. Keeping them here
   # rather than on a `workflow_run` trigger is what makes fork pull requests structurally unable

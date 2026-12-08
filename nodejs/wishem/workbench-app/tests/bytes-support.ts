@@ -5,10 +5,11 @@ import { constructInputs, type ConstructEntry, type ConstructList } from '@thras
 import type { Model } from '@thrashplay/wishem-core'
 import { openLink, webSocketChannel, type Port } from '@thrashplay/wishem-hub'
 import { IMAGE_BYTES_FIELD } from '@thrashplay/wishem-sample-product'
+import { e2eLink, e2eUrl } from './e2e-urls.js'
 
 // The helpers of the specs that share the server `--bytes`: the server, its asset file, and the end state.
-export const BASE = 'http://127.0.0.1:4194'
-export const LINK = 'ws://127.0.0.1:4194/link'
+export const BASE = e2eUrl('bytes')
+export const LINK = e2eLink('bytes')
 /**
  * The limit of each wait that has no limit of its own. The expected time of each wait is less than 1 second.
  */

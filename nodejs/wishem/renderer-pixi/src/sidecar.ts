@@ -1,18 +1,24 @@
 import type { ComponentTypeDefinition, FieldDefinition, Id } from '@thrashplay/wishem-core'
 
-/** The name of each prop, mapped to the ID of a field. */
+/**
+ * The name of each prop, mapped to the ID of a field.
+ */
 export type PropMap = Readonly<Record<string, Id>>
 
 export interface Sidecar {
   kind: string
   componentType: Id
-  /** No value: the sidecar has no entry `props`. */
+  /**
+   * No value: the sidecar has no entry `props`.
+   */
   props?: PropMap
 }
 
 export const PIXI_KIND = 'pixi'
 
-/** True for a name of the form `^[A-Za-z][A-Za-z0-9]*$`. */
+/**
+ * True for a name of the form `^[A-Za-z][A-Za-z0-9]*$`.
+ */
 export const isPropName = (name: string): boolean => /^[A-Za-z][A-Za-z0-9]*$/.test(name)
 
 const isPropMap = (value: unknown): value is PropMap =>
@@ -21,7 +27,9 @@ const isPropMap = (value: unknown): value is PropMap =>
   !Array.isArray(value) &&
   Object.entries(value).every(([name, field]) => isPropName(name) && typeof field === 'string')
 
-/** No value: not a sidecar, or an entry `props` that is not a correct prop map. */
+/**
+ * No value: not a sidecar, or an entry `props` that is not a correct prop map.
+ */
 export const parseSidecar = (value: unknown): Sidecar | undefined => {
   if (typeof value !== 'object' || value === null || Array.isArray(value)) {
     return undefined
@@ -36,7 +44,9 @@ export const parseSidecar = (value: unknown): Sidecar | undefined => {
   return isPropMap(props) ? { kind, componentType, props: { ...props } } : undefined
 }
 
-/** The names of a map with their fields, in the order of the map. A name whose field does not exist is a problem. */
+/**
+ * The names of a map with their fields, in the order of the map. A name whose field does not exist is a problem.
+ */
 export const mappedProps = (
   props: PropMap,
   definition: ComponentTypeDefinition,

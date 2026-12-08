@@ -308,6 +308,8 @@ Terms in each group are in alphabetical order.
 
 **Guide topic** (**Proposed**): One Markdown file in the folder `guide/` of the package `agent`. The tool `guide` lists the topics and gives the text of one topic. The name of a topic is the name of its file with no `.md`.
 
+**Play-test** (**Proposed**): A run of the product that the agent starts with the tool `playTest`. The tool gives the steps to a new product construct with no clock and no tasks, gives the values and the faults, and closes the construct. A play-test changes nothing in the project.
+
 **Stored wish**: The text of the wish that made the script of a component type. It is in the key `wish` of the script sidecar, with the key `by` (`designer` or `agent`). The key `wishCode` of the sidecar holds the code mark: the hash of the stored wish and the code. The status of the script is `From wish` when the code mark agrees with the stored wish and the code, and `Hand-written` when it does not.
 
 **Tool**: A part of the designer's view of the product: a screen view, an inspector, a table, an overlay. A tool of the page reads the joined state and sends inputs through the ports of the page. (**Proposed**) This is not a tool of the agent, and it is not a view.

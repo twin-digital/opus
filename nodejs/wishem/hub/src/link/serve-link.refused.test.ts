@@ -58,7 +58,7 @@ const connect = (hub: Hub, options?: ServeLinkOptions) => {
 
 const joined = async (hub: Hub, options: ServeLinkOptions | undefined, ...subsystems: IoSubsystem[]) => {
   const link = connect(hub, options)
-  link.send({ t: 'hello', protocol: 1, subsystems })
+  link.send({ t: 'hello', protocol: 2, subsystems })
   await settle()
   expect(link.messages[0]?.t).toBe('welcome')
   return link

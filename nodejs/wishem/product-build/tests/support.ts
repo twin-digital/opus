@@ -19,10 +19,14 @@ export const EDIT_COLOR = '#7c3aed'
 
 export interface Proc {
   readonly child: ChildProcess
-  /** The lines of stdout and stderr, in the order of arrival. */
+  /**
+   * The lines of stdout and stderr, in the order of arrival.
+   */
   readonly lines: string[]
   readonly stderr: string[]
-  /** Resolves with the exit code (null after a kill by a signal). */
+  /**
+   * Resolves with the exit code (null after a kill by a signal).
+   */
   readonly exit: Promise<number | null>
   kill(signal?: NodeJS.Signals): void
 }
@@ -41,7 +45,9 @@ const killGroup = (pid: number, signal: NodeJS.Signals) => {
   }
 }
 
-/** Starts a program in its own process group. `cleanup` kills each group that is left. */
+/**
+ * Starts a program in its own process group. `cleanup` kills each group that is left.
+ */
 export const start = (command: string, args: string[], cwd?: string): Proc => {
   const child = spawn(command, args, { cwd, detached: true, stdio: ['ignore', 'pipe', 'pipe'] })
   const pid = child.pid
@@ -83,7 +89,9 @@ export const start = (command: string, args: string[], cwd?: string): Proc => {
   }
 }
 
-/** Kills each process group of the test, and removes each folder that `tempFolder` made. */
+/**
+ * Kills each process group of the test, and removes each folder that `tempFolder` made.
+ */
 export const cleanup = async () => {
   for (const pid of groups) {
     killGroup(pid, 'SIGKILL')
@@ -94,16 +102,21 @@ export const cleanup = async () => {
   }
 }
 
-/** A new folder in the temporary folder of the system, outside the repository. */
+/**
+ * A new folder in the temporary folder of the system, outside the repository.
+ */
 export const tempFolder = async (): Promise<string> => {
   const folder = await mkdtemp(join(tmpdir(), 'wishem-guide-'))
   folders.push(folder)
   return folder
 }
 
+// eslint-disable-next-line wishem/no-fixed-wait -- quiet windows, and the retry interval of `waitFor` (node:test has none)
 export const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))
 
-/** Polls until `find` gives a value. Each wait has its own limit. */
+/**
+ * Polls until `find` gives a value. Each wait has its own limit.
+ */
 export const waitFor = async <T>(what: string, find: () => T | undefined, ms: number): Promise<T> => {
   const deadline = Date.now() + ms
   for (;;) {
@@ -118,7 +131,9 @@ export const waitFor = async <T>(what: string, find: () => T | undefined, ms: nu
   }
 }
 
-/** Rejects when the promise does not settle in `ms`. */
+/**
+ * Rejects when the promise does not settle in `ms`.
+ */
 export const within = <T>(what: string, promise: Promise<T>, ms: number): Promise<T> =>
   new Promise<T>((resolve, reject) => {
     const timer = setTimeout(() => {
@@ -136,7 +151,9 @@ export const within = <T>(what: string, promise: Promise<T>, ms: number): Promis
     )
   })
 
-/** Runs `wishem build` for the sample product. Gives the process, which has ended. */
+/**
+ * Runs `wishem build` for the sample product. Gives the process, which has ended.
+ */
 export const buildSample = async (
   out: string,
   kind: 'page' | 'godot',
@@ -167,7 +184,9 @@ export const buildSample = async (
   return { code, lines: proc.lines, stderr: proc.stderr }
 }
 
-/** Extracts an archive with `tar`. */
+/**
+ * Extracts an archive with `tar`.
+ */
 export const extract = (archive: string, folder: string) => {
   const result = spawnSync('tar', ['-xzf', archive, '-C', folder], { encoding: 'utf8', timeout: 30_000 })
   if (result.status !== 0) {
@@ -205,7 +224,11 @@ export interface Client {
   close(): void
 }
 
-/** Opens a link to the product process and reads the parts `store` and `time`. */
+const SUBMIT_MS = 10_000
+
+/**
+ * Opens a link to the product process and reads the parts `store` and `time`.
+ */
 export const openClient = async (url: string): Promise<Client> => {
   const channel = await webSocketChannel(new WebSocket(url))
   const link = await openLink(channel, [
@@ -235,8 +258,9 @@ export const openClient = async (url: string): Promise<Client> => {
       const count = components.flatMap(({ fields }) => Object.values(fields).filter((v) => typeof v === 'number'))
       return { color: color[0], count: count[0], ticks: state.time.ticks }
     },
-    advance: async (ms) => (await input.submit(timeInputs.advance(ms))).ok,
-    setRunning: async (running) => (await input.submit(timeInputs.setRunning(running))).ok,
+    advance: async (ms) => (await within('the advance', input.submit(timeInputs.advance(ms)), SUBMIT_MS)).ok,
+    setRunning: async (running) =>
+      (await within('the change of the time', input.submit(timeInputs.setRunning(running)), SUBMIT_MS)).ok,
     mark: () => seen.length,
     applied: (match, mark, ms) =>
       within(
@@ -260,7 +284,9 @@ export const openClient = async (url: string): Promise<Client> => {
   }
 }
 
-/** The page URL and the link URL that a product process prints. */
+/**
+ * The page URL and the link URL that a product process prints.
+ */
 export const addresses = (lines: string[]): { page: string; link: string } | undefined => {
   const page = lines.find((line) => line.startsWith('wishem: page at '))?.slice('wishem: page at '.length)
   const link = lines.find((line) => line.startsWith('wishem: link at '))?.slice('wishem: link at '.length)

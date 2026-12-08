@@ -1,10 +1,15 @@
 import { writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { examples } from '@thrashplay/wishem-hub/link/examples'
+import { examples, malformedPatches, patchExamples } from '@thrashplay/wishem-hub/link/examples'
 
-const packageDir = join(dirname(fileURLToPath(import.meta.url)), '..')
-const target = join(packageDir, 'godot', 'tests', 'fixtures', 'link-examples.json')
+const fixtures = join(dirname(fileURLToPath(import.meta.url)), '..', 'godot', 'tests', 'fixtures')
 
-writeFileSync(target, `${JSON.stringify(examples, null, 2)}\n`)
-console.log(`Wrote ${target}`)
+const write = (name: string, value: unknown) => {
+  const target = join(fixtures, name)
+  writeFileSync(target, `${JSON.stringify(value, null, 2)}\n`)
+  console.log(`Wrote ${target}`)
+}
+
+write('link-examples.json', examples)
+write('patch-examples.json', { patchExamples, malformedPatches })

@@ -27,6 +27,7 @@ const PATH = `/twin-digital/opus/releases/download/%40thrashplay%2Fwishem%40${ve
 let server: Server | undefined
 
 // The parent test holds the two tests, so that its t.after runs after both.
+// eslint-disable-next-line wishem/limits-fit-timeout -- each subtest timeout holds the waits of its subtest
 await test('the release-assets script and its files', { timeout: 550_000 }, async (t) => {
   t.after(async () => {
     await cleanup()

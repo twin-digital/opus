@@ -1,6 +1,8 @@
 import type { ViewTools } from '@thrashplay/wishem-renderer-react'
 
-/** The color that the view draws for no value and for a value that is not `#rrggbb`. */
+/**
+ * The color that the view draws for no value and for a value that is not `#rrggbb`.
+ */
 const FALLBACK_COLOR = '#ff00ff'
 
 interface Props {

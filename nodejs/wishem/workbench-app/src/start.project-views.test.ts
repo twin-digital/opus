@@ -32,7 +32,9 @@ interface ListEntry {
   problem?: string
 }
 
-/** Removes a folder until it stays gone; the dependency optimizer of the server can write after the close. */
+/**
+ * Removes a folder until it stays gone; the dependency optimizer of the server can write after the close.
+ */
 const removeFolder = async (folder: string) => {
   const deadline = Date.now() + REMOVE_MS
   let goneSince = Number.POSITIVE_INFINITY
@@ -45,12 +47,15 @@ const removeFolder = async (folder: string) => {
     } else if (Date.now() - goneSince >= REMOVE_STABLE_MS) {
       return
     }
+    // eslint-disable-next-line wishem/no-fixed-wait -- the folder must stay gone, which has no event
     await new Promise((resolvePromise) => setTimeout(resolvePromise, REMOVE_POLL_MS))
   }
   rmSync(folder, { recursive: true, force: true })
 }
 
-/** A promise that rejects when the wait is longer than `ms`. */
+/**
+ * A promise that rejects when the wait is longer than `ms`.
+ */
 const within = <T>(what: string, promise: Promise<T>, ms: number) =>
   new Promise<T>((resolvePromise, reject) => {
     const timer = setTimeout(() => {
@@ -120,7 +125,9 @@ describe('the workbench views of a project on the page server', { timeout: TEST_
     return ((await response.json()) as { views: ListEntry[] }).views
   }
 
-  /** Opens the HMR socket and collects the messages that come after the connected message. */
+  /**
+   * Opens the HMR socket and collects the messages that come after the connected message.
+   */
   const openSocket = async () => {
     const socket = new WebSocket((workbench?.pageUrl ?? '').replace('http:', 'ws:'), 'vite-hmr')
     sockets.push(socket)
@@ -147,7 +154,9 @@ describe('the workbench views of a project on the page server', { timeout: TEST_
         }),
         ms,
       )
-    /** Saves the file again with new text until the message comes, because the watcher drops a change that follows a change within 50 ms. */
+    /**
+     * Saves the file again with new text until the message comes, because the watcher drops a change that follows a change within 50 ms.
+     */
     const save = async (what: string, file: string, text: (attempt: number) => string) => {
       for (let attempt = 1; attempt <= SAVE_ATTEMPTS; attempt += 1) {
         writeFileSync(file, text(attempt))

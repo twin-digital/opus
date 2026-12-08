@@ -9,7 +9,7 @@ const root = resolve(import.meta.dirname, '..')
 const RUN_MS = 60_000
 const TEST_MS = 90_000
 
-// No other test file starts these modes, so each new folder is from this run.
+// No other Vitest file starts these modes, but `test:ui` does: do not run the two at the same time in one checkout.
 const newFolders = (mode: string) =>
   readdirSync(root).filter((name) => new RegExp(`^\\.e2e-${mode}-(?:[a-z-]+-)?[A-Za-z0-9]{6}$`).test(name))
 
@@ -22,7 +22,7 @@ const run = (args: string[]) =>
   })
 
 describe('e2e-server with a start that fails', () => {
-  it.each(['list', 'write-tools', 'agent-ring', 'packages', 'agent-packages', 'asset-list'])(
+  it.each(['list', 'write-tools', 'agent-ring', 'packages', 'agent-packages', 'asset-list', 'tasks'])(
     'leaves no new folder of --%s when the workbench does not start',
     { timeout: TEST_MS },
     (mode) => {

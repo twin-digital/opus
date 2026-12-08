@@ -16,7 +16,9 @@ import {
 } from '../scripts/call-tools.js'
 import type { Workbench } from '../scripts/start.js'
 
-/** Rejects when the promise does not settle within the limit. */
+/**
+ * Rejects when the promise does not settle within the limit.
+ */
 const within = <T>(promise: Promise<T>, ms: number, what: () => string) =>
   new Promise<T>((resolve, reject) => {
     const timer = setTimeout(() => {
@@ -29,7 +31,9 @@ const within = <T>(promise: Promise<T>, ms: number, what: () => string) =>
 
 const script = join(import.meta.dirname, '..', 'scripts', 'call-tools.ts')
 
-/** A `send` that records each call and answers with the result of the same position. */
+/**
+ * A `send` that records each call and answers with the result of the same position.
+ */
 const fakeSend = (results: CallResult[]) => {
   const sent: { tool: string; args: Record<string, unknown> }[] = []
   const send: Send = (tool, args) => {

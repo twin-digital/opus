@@ -4,28 +4,48 @@ import { basename, dirname, resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { outsideLinks, packageReadPaths, scriptPackages, type PackageLink } from '@thrashplay/wishem-scripts/node'
 
-/** The fork options of a process that loads the scripts of a folder. */
+/**
+ * The fork options of a process that loads the scripts of a folder.
+ */
 export interface ScriptProcessOptions {
-  /** `--permission`, one `--allow-fs-read=<path>` for each read path, and `--allow-net` for a link or a task process on Node.js 25 or later. */
+  /**
+   * `--permission`, one `--allow-fs-read=<path>` for each read path, and `--allow-net` for a link or a task process on Node.js 25 or later.
+   */
   execArgv: string[]
-  /** Empty, or only `SystemRoot` on Windows. */
+  /**
+   * Empty, or only `SystemRoot` on Windows.
+   */
   env: Record<string, string>
 }
 
 export interface ScriptProcessContext {
-  /** `true` for a product construct process, which serves a link; `false` for a check. */
+  /**
+   * `true` for a product construct process, which serves a link; `false` for a check.
+   */
   link: boolean
-  /** `true` for a task process: it gets `--allow-net` on Node.js 25 or later with no link. Default: `false`. */
+  /**
+   * `true` for a task process: it gets `--allow-net` on Node.js 25 or later with no link. Default: `false`.
+   */
   net?: boolean
-  /** Default: `process.versions.node`. */
+  /**
+   * Default: `process.versions.node`.
+   */
   nodeVersion?: string
-  /** Default: `process.platform`. */
+  /**
+   * Default: `process.platform`.
+   */
   platform?: NodeJS.Platform
-  /** The environment of the parent. Default: `process.env`. */
+  /**
+   * The environment of the parent. Default: `process.env`.
+   */
   env?: NodeJS.ProcessEnv
-  /** The package.json of construct-manager. Default: the one of this package. */
+  /**
+   * The package.json of construct-manager. Default: the one of this package.
+   */
   packageJson?: string
-  /** The result of `projectLinks` for the project of the folder, kept for one start. Default: the call walks the folders. */
+  /**
+   * The result of `projectLinks` for the project of the folder, kept for one start. Default: the call walks the folders.
+   */
   links?: readonly PackageLink[]
 }
 
@@ -38,7 +58,9 @@ export const projectLinks = (folder: string | undefined): PackageLink[] | undefi
   return packages === undefined ? undefined : outsideLinks(packages.root)
 }
 
-/** Finds the package.json of `name` as seen from the package.json at `from`, or `undefined`. */
+/**
+ * Finds the package.json of `name` as seen from the package.json at `from`, or `undefined`.
+ */
 const findDependency = (name: string, from: string): string | undefined => {
   try {
     return findPackageJSON(name, pathToFileURL(from).href)
@@ -52,7 +74,9 @@ const readDependencies = (packageJson: string): string[] | undefined => {
   return parsed.dependencies === undefined ? undefined : Object.keys(parsed.dependencies)
 }
 
-/** The nearest `node_modules` folder that holds `folder`, or `undefined`. */
+/**
+ * The nearest `node_modules` folder that holds `folder`, or `undefined`.
+ */
 const enclosingNodeModules = (folder: string): string | undefined => {
   for (let current = dirname(folder); current !== dirname(current); current = dirname(current)) {
     if (basename(current) === 'node_modules') {
@@ -62,7 +86,9 @@ const enclosingNodeModules = (folder: string): string | undefined => {
   return undefined
 }
 
-/** The real path of `path`, or its absolute path when it does not exist. */
+/**
+ * The real path of `path`, or its absolute path when it does not exist.
+ */
 const realPathOf = (path: string): string => {
   try {
     return realpathSync(path)

@@ -10,11 +10,15 @@ export interface FixtureOptions {
   page?: boolean
   godot?: boolean
   stepMs?: number
-  /** The model holds an asset of `RING`, and the build holds `bytes.json` with its entry. */
+  /**
+   * The model holds an asset of `RING`, and the build holds `bytes.json` with its entry.
+   */
   asset?: boolean
 }
 
-/** Gives the path of a new build folder. The caller removes it. */
+/**
+ * Gives the path of a new build folder. The caller removes it.
+ */
 export const makeFixtureBuild = async (options: FixtureOptions = {}): Promise<string> => {
   const root = await mkdtemp(join(tmpdir(), 'wishem-build-'))
   const { page = true, godot = false, stepMs = 50, asset = false } = options

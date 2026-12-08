@@ -1,8 +1,7 @@
 import { expect, test } from '@playwright/test'
 import type { ProductConstruct } from '@thrashplay/wishem-construct-manager/node'
 import { startSampleConstruct } from './sample-construct.js'
-
-const HUB_PORT = 4183
+import { HUB_PORT } from './hub-port.js'
 
 let construct: ProductConstruct | undefined
 
@@ -32,6 +31,7 @@ test('the page draws the ticks of the construct and sends the keys through the l
   expect(Buffer.compare(tick0, tick1)).not.toBe(0)
 
   // Three intervals of the clock pass. The time is paused, so the picture stays.
+  // eslint-disable-next-line wishem/no-fixed-wait -- a quiet window: the test proves that nothing happens
   await page.waitForTimeout(1500)
   await expect(canvas).toHaveScreenshot('tick-1.png')
 

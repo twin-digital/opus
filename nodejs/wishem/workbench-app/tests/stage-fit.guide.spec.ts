@@ -1,8 +1,9 @@
 import { expect, test, type Locator, type Page } from '@playwright/test'
 import { readFile, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
+import { e2eUrl } from './e2e-urls.js'
 
-// A game in the stage, in a window of 1500 by 950 pixels: taller than the stage after long replies, short, and with no focus.
+// A game in the stage, in a window of 1500 by 950 pixels: wide, tall after long replies, short, and with no focus.
 // The server `--stage-fit` runs a scripted adapter. Each test writes a view over the view `Count`, and restores it.
 // 6 waits of 20 seconds, 3 wishes, and the wait for the Run area (the limit READY_MS, expected under 2 seconds): the timeout is 220 seconds.
 test.setTimeout(220_000)
@@ -10,23 +11,31 @@ const WAIT_MS = 20_000
 const READY_MS = 40_000
 test.use({ actionTimeout: WAIT_MS, navigationTimeout: WAIT_MS, viewport: { width: 1500, height: 950 } })
 
-const BASE = 'http://127.0.0.1:4201'
+const BASE = e2eUrl('stage-fit')
 const GAME_HEIGHT = 480
 const GAME_WIDTH = 900
 const SHORT_HEIGHT = 150
 const SHORT_WIDTH = 400
+const WIDE_WIDTH = 960
+const MIN_SCALE = 0.5
+const CLICK = { x: 700, y: 300 }
 // The padding (16 px) and the border (1 px) of the frame, on each side.
 const FRAME_EXTRA = 34
-// `--dock-max-height` at the window height 950: `min(26rem, 50vh)`.
+// `--dock-max-height` at a window height of 850 pixels or more: `min(26rem, 50vh)`.
 const DOCK_MAX = 416
 const STAGE_MIN = 240
 
 interface GameShape {
   height: number
   width: number
-  /** With true, the game takes the focus and handles keys. */
+  /**
+   * With true, the game takes the focus and handles keys.
+   */
   focusable: boolean
 }
+
+const CLICK_HANDLER =
+  'onClick={(event) => { event.currentTarget.dataset.at = [event.nativeEvent.offsetX, event.nativeEvent.offsetY].join() }}'
 
 const KEY_HANDLER =
   'onKeyDown={(event) => { event.preventDefault(); event.currentTarget.dataset.keys = String(Number(event.currentTarget.dataset.keys ?? 0) + 1) }}'
@@ -49,6 +58,7 @@ const Count = ({ count }: Props) =>
       ${focusable ? 'tabIndex={0}' : ''}
       style={{ position: 'relative', width: ${String(width)}, height: ${String(height)}, background: '#223' }}
       ${focusable ? KEY_HANDLER : ''}
+      ${CLICK_HANDLER}
     >
       <span data-game-bottom style={{ position: 'absolute', bottom: 0, right: 0, color: '#fff' }}>
         Bottom {count}
@@ -82,7 +92,9 @@ const boxOf = async (locator: Locator) => {
   return box
 }
 
-/** Writes the view of the game, opens the page, and runs the product when it does not run. */
+/**
+ * Writes the view of the game, opens the page, and runs the product when it does not run.
+ */
 const openWith = async (page: Page, shape: GameShape) => {
   await writeFile(join(await folderOfViews(), 'Count.tsx'), viewOf(shape))
   await page.goto('/')
@@ -95,7 +107,21 @@ const openWith = async (page: Page, shape: GameShape) => {
   return game
 }
 
-/** Runs the body, and restores the original view of `Count`. */
+/**
+ * The factor of the picture on the screen: the width of the game on the screen to its width in game pixels.
+ */
+const scaleOf = (game: Locator) =>
+  game.evaluate((node: HTMLElement) => node.getBoundingClientRect().width / node.offsetWidth)
+
+const overflowOf = (area: Locator) =>
+  area.evaluate((node) => ({
+    high: node.scrollHeight > node.clientHeight,
+    wide: node.scrollWidth > node.clientWidth,
+  }))
+
+/**
+ * Runs the body, and restores the original view of `Count`.
+ */
 const withView = async (body: () => Promise<void>) => {
   const path = join(await folderOfViews(), 'Count.tsx')
   const original = await readFile(path, 'utf8')
@@ -106,8 +132,32 @@ const withView = async (body: () => Promise<void>) => {
   }
 }
 
+test('a game that is wider than the stage is scaled down to fit', async ({ page }) => {
+  await withView(async () => {
+    const game = await openWith(page, { height: GAME_HEIGHT, width: WIDE_WIDTH, focusable: true })
+    const area = stage(page)
+    await expect.poll(() => overflowOf(area)).toEqual({ high: false, wide: false })
+    const factor = await scaleOf(game)
+    expect(factor).toBeGreaterThanOrEqual(MIN_SCALE)
+    expect(factor).toBeLessThan(1)
+    const stageBox = await boxOf(area)
+    const gameBox = await boxOf(game)
+    expect(gameBox.x + gameBox.width).toBeLessThanOrEqual(stageBox.x + stageBox.width)
+    expect(gameBox.y + gameBox.height).toBeLessThanOrEqual(stageBox.y + stageBox.height)
+
+    // A click at a game position reads that position in game pixels.
+    await page.mouse.click(gameBox.x + CLICK.x * factor, gameBox.y + CLICK.y * factor)
+    await expect(game).toHaveAttribute('data-at', /,/)
+    const [x, y] = ((await game.getAttribute('data-at')) ?? '').split(',').map(Number)
+    expect(Math.abs(x - CLICK.x)).toBeLessThanOrEqual(2)
+    expect(Math.abs(y - CLICK.y)).toBeLessThanOrEqual(2)
+  })
+})
+
 test('a game that is taller than the stage stays reachable after long replies', async ({ page }) => {
   await withView(async () => {
+    // A window of this height gives a stage that is lower than the picture at the minimum factor.
+    await page.setViewportSize({ width: 1500, height: 850 })
     const game = await openWith(page, { height: GAME_HEIGHT, width: GAME_WIDTH, focusable: true })
     await control(page, 'Pause').click()
     await expect(run(page).getByRole('status', { name: 'Run state' })).toHaveText('Paused')
@@ -130,12 +180,11 @@ test('a game that is taller than the stage stays reachable after long replies', 
     const stageBox = await boxOf(area)
     expect(stageBox.height).toBeGreaterThanOrEqual(STAGE_MIN)
     expect(stageBox.y + stageBox.height).toBeLessThanOrEqual(dockBox.y)
-    const sizes = await area.evaluate((node) => ({
-      overflow: [getComputedStyle(node).overflowX, getComputedStyle(node).overflowY],
-      high: node.scrollHeight > node.clientHeight,
-      wide: node.scrollWidth > node.clientWidth,
-    }))
-    expect(sizes).toEqual({ overflow: ['auto', 'auto'], high: true, wide: true })
+    // The stage shows the picture at the minimum factor, so that it scrolls down only.
+    await expect.poll(() => scaleOf(game)).toBeCloseTo(MIN_SCALE, 2)
+    expect(await overflowOf(area)).toEqual({ high: true, wide: false })
+    const overflow = await area.evaluate((node) => [getComputedStyle(node).overflowX, getComputedStyle(node).overflowY])
+    expect(overflow).toEqual(['auto', 'auto'])
 
     // The bottom and the right edge of the game are reachable by scroll.
     await area.evaluate((node) => {
@@ -164,7 +213,8 @@ test('a short game keeps the height of the game and does not stretch the stage',
   await withView(async () => {
     // A tall window gives the run area much free room.
     await page.setViewportSize({ width: 1500, height: 1300 })
-    await openWith(page, { height: SHORT_HEIGHT, width: SHORT_WIDTH, focusable: true })
+    const game = await openWith(page, { height: SHORT_HEIGHT, width: SHORT_WIDTH, focusable: true })
+    expect(await scaleOf(game)).toBe(1)
     const stageBox = await boxOf(stage(page))
     const asideBox = await boxOf(run(page))
     // The stage ends at its content: the game and the other views of the sample product.

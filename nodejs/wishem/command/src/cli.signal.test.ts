@@ -318,6 +318,7 @@ describe('the stop signal during the start of the wishem command', { timeout: TE
       await vi.waitFor(() => {
         expect(calls).toEqual(['manager'])
       }, WAIT)
+      // eslint-disable-next-line wishem/no-fixed-wait -- a quiet window: the test proves that nothing happens
       await new Promise((resolve) => setTimeout(resolve, 20))
       expect(calls).toEqual(['manager'])
       expect(exitCodes).toEqual([])

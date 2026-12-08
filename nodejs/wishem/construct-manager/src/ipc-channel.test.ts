@@ -3,7 +3,9 @@ import { describe, expect, it, vi } from 'vitest'
 import { ipcChannel } from './ipc-channel.js'
 import type { IpcEndpoint } from './ipc-channel.js'
 
-/** An endpoint that records the sent messages, and that the test can feed. */
+/**
+ * An endpoint that records the sent messages, and that the test can feed.
+ */
 const makeEndpoint = () => {
   const emitter = new EventEmitter()
   const sent: object[] = []
@@ -66,8 +68,9 @@ describe('ipcChannel', () => {
     }, 0)
     emitter.emit('message', { t: 'link', texts: ['a', 'b', 'c'] })
     expect(seen).toEqual(['a', 'b', 'c'])
-    await new Promise((resolve) => setTimeout(resolve, 10))
-    expect(seen).toEqual(['a', 'b', 'c', 'timer'])
+    await vi.waitFor(() => {
+      expect(seen).toEqual(['a', 'b', 'c', 'timer'])
+    })
   })
 
   it('holds a message until the listener exists', () => {

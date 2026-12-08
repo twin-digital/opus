@@ -3,10 +3,11 @@
 // The full log of a failed job goes to <out>/<run>-<job>.log (default .superpowers/ci/).
 // `--pr` uses the newest `CI/CD` run of the head of the pull request. `--wait` waits until the run ends.
 // Exit code: 0 when the run is green, 1 when not.
-import { execFileSync, spawnSync } from 'node:child_process'
+import { spawnSync } from 'node:child_process'
 import { mkdirSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { failureLines, isFailedJob } from './failure-lines.mjs'
+import { execGh } from './rate-limit.mjs'
 
 const REPO = 'twin-digital/opus'
 const env = { ...process.env, GH_ORG: 'twin-digital' }
@@ -28,7 +29,7 @@ if ((pr === undefined) === (run === undefined) || !Number.isInteger(max) || max 
 if (/\D/.test(pr ?? run)) usage()
 
 const gh = (...ghArgs) =>
-  execFileSync('gh', [...ghArgs, '-R', REPO], {
+  execGh([...ghArgs, '-R', REPO], {
     env,
     encoding: 'utf8',
     maxBuffer: 256 * 1024 * 1024,
@@ -38,7 +39,7 @@ const ghJson = (...ghArgs) => JSON.parse(gh(...ghArgs))
 
 try {
   if (pr !== undefined) {
-    const head = execFileSync('gh', ['api', `repos/${REPO}/pulls/${pr}`, '--jq', '.head.sha'], {
+    const head = execGh(['api', `repos/${REPO}/pulls/${pr}`, '--jq', '.head.sha'], {
       env,
       encoding: 'utf8',
       stdio: ['ignore', 'pipe', 'pipe'],

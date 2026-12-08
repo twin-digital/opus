@@ -158,6 +158,7 @@ describe('run.mjs of a real build: the stop', () => {
         () => !pidAlive(pid),
         () => started.output(),
       )
+      // eslint-disable-next-line wishem/no-fixed-wait -- the late signal is the subject of the test
       await new Promise((resolve) => setTimeout(resolve, LATE_SIGNAL_MS))
       started.child.kill('SIGINT')
 

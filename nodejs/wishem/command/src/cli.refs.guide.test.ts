@@ -3,7 +3,7 @@ import { spawn, type ChildProcess } from 'node:child_process'
 import { cpSync, mkdtempSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { hubInputs, openLink, webSocketChannel, type Port } from '@thrashplay/wishem-hub'
 import { untilGone } from './test/bytes-guide.js'
 
@@ -20,10 +20,14 @@ const SPRITE_COMPONENT = 'c_9d8c7b6a-5f4e-4d3c-8b2a-1f0e9d8c7b6a'
 const MISSING = 'c_00000000-0000-4000-8000-000000000000'
 const SAMPLE_ENTITY = 'e_99969ed3-f499-4dbb-bf6d-958db4542884'
 
-/** The limit of each wait. The measured time of a start is 0.1 second. */
+/**
+ * The limit of each wait. The measured time of a start is 0.1 second.
+ */
 const LIMIT = 10_000
 
-/** The limit of a wait for one answer or one exit. */
+/**
+ * The limit of a wait for one answer or one exit.
+ */
 const STEP_LIMIT = 5000
 
 interface Client {
@@ -37,19 +41,20 @@ interface Run {
   exit: Promise<number | null>
 }
 
-const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))
-
 const until = async (check: () => boolean, describeState: () => string, ms = LIMIT) => {
-  const deadline = Date.now() + ms
-  while (!check()) {
-    if (Date.now() > deadline) {
-      throw new Error(`timeout: ${describeState()}`)
-    }
-    await wait(25)
-  }
+  await vi.waitFor(
+    () => {
+      if (!check()) {
+        throw new Error(`timeout: ${describeState()}`)
+      }
+    },
+    { timeout: ms, interval: 25 },
+  )
 }
 
-/** Waits for the promise, and fails with the name of the wait at the limit. */
+/**
+ * Waits for the promise, and fails with the name of the wait at the limit.
+ */
 const within = async <T>(name: string, promise: Promise<T>, ms = STEP_LIMIT): Promise<T> => {
   let timer: NodeJS.Timeout | undefined
   const limit = new Promise<never>((_resolve, reject) => {
@@ -64,7 +69,9 @@ const within = async <T>(name: string, promise: Promise<T>, ms = STEP_LIMIT): Pr
   }
 }
 
-/** The value of the field `target` in a `state.json`, or `undefined`. */
+/**
+ * The value of the field `target` in a `state.json`, or `undefined`.
+ */
 const targetIn = (file: string): unknown => {
   const state = JSON.parse(readFileSync(file, 'utf8')) as {
     entities: { id: string; components: { fields: Record<string, unknown> }[] }[]

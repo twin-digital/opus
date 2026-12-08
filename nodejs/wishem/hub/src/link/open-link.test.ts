@@ -54,7 +54,9 @@ const settle = async () => {
   }
 }
 
-/** Tells at once if a promise has resolved. Does not wait for a promise that never resolves. */
+/**
+ * Tells at once if a promise has resolved. Does not wait for a promise that never resolves.
+ */
 const isResolved = async (promise: Promise<unknown>) =>
   Promise.race([promise.then(() => true), settle().then(() => false)])
 
@@ -75,7 +77,9 @@ const connectToHub = async (hub: Hub, subsystems: readonly IoSubsystem[] = [page
   return { link, client }
 }
 
-/** A client against a hub side that the test plays by hand. */
+/**
+ * A client against a hub side that the test plays by hand.
+ */
 const connectRaw = async (
   subsystems: readonly IoSubsystem[] = [page, controls],
   welcome: { seq?: number; state?: JoinedState } = {},
@@ -100,7 +104,7 @@ const connectRaw = async (
   }
   send({
     t: 'welcome',
-    protocol: 1,
+    protocol: 2,
     status: 'running',
     seq: welcome.seq ?? 0,
     state: welcome.state ?? { store: { fields: {} }, time: { ticks: 0 } },
@@ -114,13 +118,16 @@ const applied = (seq: number, parts: Record<string, unknown> = {}) => ({
   t: 'applied',
   input: { seq, source: 'other', type: 'x/y', payload: null },
   parts,
+  patches: {},
 })
 
 const throwValue = (value: unknown): never => {
   throw value
 }
 
-/** A channel that the test drives by calls. */
+/**
+ * A channel that the test drives by calls.
+ */
 const manualChannel = () => {
   let deliver: (text: string) => void = () => undefined
   let closeListener: () => void = () => undefined
@@ -159,7 +166,7 @@ const manualChannel = () => {
   }
 }
 
-const welcomeMessage = { t: 'welcome', protocol: 1, status: 'running', seq: 0, state: { time: { ticks: 0 } } }
+const welcomeMessage = { t: 'welcome', protocol: 2, status: 'running', seq: 0, state: { time: { ticks: 0 } } }
 
 describe('the start of a link', () => {
   it('sends hello at once with the protocol version and the subsystems', async () => {
@@ -171,7 +178,7 @@ describe('the start of a link', () => {
     expect(sent).toEqual([
       {
         t: 'hello',
-        protocol: 1,
+        protocol: 2,
         subsystems: [
           { id: 'page', kind: 'output' },
           { id: 'page-controls', kind: 'input' },
@@ -191,7 +198,7 @@ describe('the start of a link', () => {
   it.each([
     ['a refusal', { t: 'refused', reason: 'id-in-use', message: 'No.' }],
     ['a message that is not welcome', { t: 'event', event: 'started' }],
-    ['a welcome of a different protocol version', { ...welcomeMessage, protocol: 2 }],
+    ['a welcome of a different protocol version', { ...welcomeMessage, protocol: 3 }],
   ])('closes the channel one time for %s, also when more messages come', async (_name, message) => {
     const link = manualChannel()
     const opening = openLink(link.channel, [page])
@@ -306,7 +313,7 @@ describe('the start of a link', () => {
   it('closes the channel and rejects with a LinkClosedError for a welcome of a different protocol version', async () => {
     const manual = manualChannel()
     const opening = openLink(manual.channel, [page])
-    manual.deliver({ ...welcomeMessage, protocol: 2 })
+    manual.deliver({ ...welcomeMessage, protocol: 3 })
     await expect(opening).rejects.toBeInstanceOf(LinkClosedError)
     expect(manual.state.closes).toBe(1)
   })
@@ -780,7 +787,7 @@ describe('the end of a link', () => {
 
   it.each([
     ['text that is not JSON', 'not json'],
-    ['an applied message with no parts', { t: 'applied', input: { seq: 1, source: 'a', type: 'b' } }],
+    ['an applied message with no parts', { t: 'applied', input: { seq: 1, source: 'a', type: 'b' }, patches: {} }],
     ['a message with no type', { x: 1 }],
   ])('ends when it gets %s', async (_name, message) => {
     const { link, send, counts } = await connectRaw()

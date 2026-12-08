@@ -2,7 +2,7 @@
 import { mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { writeFakeGodot } from './fixture-build.js'
 import { GodotStartError, startGodot } from './godot.js'
 import type { GodotRun } from './godot.js'
@@ -22,13 +22,14 @@ afterEach(async () => {
 })
 
 const until = async (check: () => boolean, describeState: () => string, ms = WAIT_MS) => {
-  const deadline = Date.now() + ms
-  while (!check()) {
-    if (Date.now() > deadline) {
-      throw new Error(`timeout: ${describeState()}`)
-    }
-    await new Promise((resolve) => setTimeout(resolve, 20))
-  }
+  await vi.waitFor(
+    () => {
+      if (!check()) {
+        throw new Error(`timeout: ${describeState()}`)
+      }
+    },
+    { timeout: ms, interval: 20 },
+  )
 }
 
 const start = async (

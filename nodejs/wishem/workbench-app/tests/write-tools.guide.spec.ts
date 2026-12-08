@@ -2,6 +2,7 @@ import { expect, test, type Page } from '@playwright/test'
 import { constructInputs, type ConstructEntry, type ConstructList } from '@thrashplay/wishem-construct-manager'
 import { hubInputs, openLink, webSocketChannel, type Port } from '@thrashplay/wishem-hub'
 import { FETCH_MS, WAIT_MS, until, within } from './bytes-support.js'
+import { e2eLink, e2eUrl } from './e2e-urls.js'
 
 // Steps 1 and 4 of "The test guide" of the change 1015: the page shows the view that a wish wrote, and after a rewind to the
 // position before the wish it shows the first text of the view. The server `--write-tools` sends the calls of
@@ -12,8 +13,8 @@ import { FETCH_MS, WAIT_MS, until, within } from './bytes-support.js'
 test.setTimeout(190_000)
 const READY_MS = 40_000
 
-const BASE = 'http://127.0.0.1:4197'
-const LINK = 'ws://127.0.0.1:4197/link'
+const BASE = e2eUrl('write-tools')
+const LINK = e2eLink('write-tools')
 const STAGE = 'section[aria-label="Stage"]'
 
 const control = (page: Page, name: string) =>
@@ -25,7 +26,9 @@ const control = (page: Page, name: string) =>
 const status = (page: Page) =>
   page.getByRole('complementary', { name: 'Run' }).getByRole('status', { name: 'Run state' })
 
-/** Presses Run, and then Pause. */
+/**
+ * Presses Run, and then Pause.
+ */
 const runAndPause = async (page: Page) => {
   await control(page, 'Run').click({ timeout: WAIT_MS })
   await expect(status(page)).toHaveText('Running', { timeout: WAIT_MS })
@@ -33,7 +36,9 @@ const runAndPause = async (page: Page) => {
   await expect(status(page)).toHaveText('Paused', { timeout: WAIT_MS })
 }
 
-/** A link to the workbench with an input port. */
+/**
+ * A link to the workbench with an input port.
+ */
 const openWorkbench = async () => {
   const socket = new WebSocket(LINK)
   const opening = webSocketChannel(socket).then((channel) => openLink(channel, [{ id: 'guide', kind: 'input' }]))

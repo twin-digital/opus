@@ -502,7 +502,7 @@ These items are **Proposed**:
 - In the process of the hub, a port is direct calls.
 - Between processes, a **link** carries a port. A link is a versioned protocol of JSON messages on a WebSocket.
 - One link carries the subsystems of one process.
-- The side of the hub sends the joined state at the start. With each hub event, it sends the parts that changed. The other side sends inputs.
+- The side of the hub sends the joined state at the start. With each applied input, it sends each part that changed, as a whole part or as a patch of its changes. The other side sends inputs.
 - A process that does not hold that hub holds a **remote port**. The remote port keeps the link, and it gives the subsystems of that process the three operations of a port.
 - A remote port exists in TypeScript, for a page in a web browser, and in GDScript, for Godot. The package `renderer-godot` holds the remote port in GDScript.
 - A model subsystem in a process that does not hold that hub must apply each input and confirm it before the hub continues. The protocol reserves the messages for this case. The design has no such model subsystem.
@@ -526,7 +526,7 @@ These items are **Proposed**:
 - To a product construct, the construct manager is also an output subsystem and an input subsystem. A hub does not connect to a hub.
 - Only the construct manager can rewind a product construct. A rewind of the workbench is an undo of the authored state, and the product construct follows it.
 - A client steps a product construct back with the input `constructs/rewind`. The construct manager keeps a history of the ticks of each product construct. It rewinds the product construct to the state before an earlier tick. The product construct keeps its `running` value and the changes of the authored state that were made after that tick. A rewind or a replay of the workbench does not step the product construct back again.
-- The workbench page has the **run controls** and the **stage** for the product construct `play`. The run controls send each input through the input port of the page to the workbench construct, so the record of the workbench holds each action of the designer. The stage reads the product construct through its own link, at the path `/constructs/<id>/link` of the page address. It gives the views an input port that accepts only `update/send` and refuses each other input with `not-permitted`.
+- The workbench page has the **run controls** and the **stage** for the product construct `play`. The run controls send each input through the input port of the page to the workbench construct, so the record of the workbench holds each action of the designer. The stage reads the product construct through its own link, at the path `/constructs/<id>/link` of the page address. It gives the views an input port that accepts only `update/send` and `tasks/stop` and refuses each other input with `not-permitted`.
 - The agent connects to the workbench construct through a link.
 - The workbench construct has no clock and no part `time`. It has the record, so it has undo and rewind.
 - The workbench construct has the update subsystem when it has scripts. The workbench scripts run in the **workbench script process**, a Node.js child process of the workbench process. The workbench process holds a proxy for the update subsystem. The proxy runs no rule: it makes one call to the child process for each input and applies the answer. The child process runs with the permission model and has no link. (**Proposed**)

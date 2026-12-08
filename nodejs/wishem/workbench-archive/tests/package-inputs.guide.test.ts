@@ -25,7 +25,9 @@ const CHECK_MS = 30_000 // 5 s
 const STOP_MS = 15_000 // 3 s
 const COMMAND_MS = 5_000 // 0.1 s
 
-/** The `timeout` of a step: the sum of its waits plus 20 %. */
+/**
+ * The `timeout` of a step: the sum of its waits plus 20 %.
+ */
 const budget = (...waits: number[]) => Math.ceil(waits.reduce((sum, wait) => sum + wait, 0) * 1.2)
 
 const SAMPLE = join(REPO, 'nodejs', 'wishem', 'sample-product')
@@ -80,7 +82,9 @@ const processGone = (pid: number) => () => {
   }
 }
 
-/** Waits for a line and gives the output until then when the wait fails. */
+/**
+ * Waits for a line and gives the output until then when the wait fails.
+ */
 const waitForLine = async (proc: Proc, prefix: string, ms: number) =>
   waitFor(`the line ${prefix}`, lineWith(proc, prefix), ms).catch((error: unknown) => {
     throw new Error(`${String(error)}\n${proc.lines.join('\n')}`, { cause: error })
@@ -96,7 +100,9 @@ const stop = async (proc: Proc, signal: NodeJS.Signals = 'SIGTERM') => {
   await waitFor('no process left', groupGone(pid), STOP_MS)
 }
 
-/** Resolves when `check` is true now, or after an event of the port. Fails after `ms`. */
+/**
+ * Resolves when `check` is true now, or after an event of the port. Fails after `ms`.
+ */
 const until = async (reader: Port, check: () => boolean, what: string, ms: number): Promise<void> =>
   new Promise<void>((resolve, reject) => {
     if (check()) {
@@ -179,7 +185,9 @@ await test('the package inputs of a project, with bin/wishem.js and a local regi
     return link.ports.guide
   }
 
-  /** The process ID of the child of the workbench that runs the product scripts (`play`). */
+  /**
+   * The process ID of the child of the workbench that runs the product scripts (`play`).
+   */
   const playProcess = async (): Promise<number | undefined> => {
     const ps = await run('the process list', 'ps', ['-eo', 'pid=,ppid=,args='], COMMAND_MS)
     for (const line of ps.lines) {
@@ -193,7 +201,9 @@ await test('the package inputs of a project, with bin/wishem.js and a local regi
 
   const finished = () => status() === 'installed' || status() === 'failed'
 
-  /** Sends an input that starts an install, and waits for `running` and then the end. With `refuse`, it waits for `failed` with no `running`. */
+  /**
+   * Sends an input that starts an install, and waits for `running` and then the end. With `refuse`, it waits for `failed` with no `running`.
+   */
   const install = async (send: () => Promise<{ ok: boolean }>, refuse = false) => {
     const seen: InstallState['status'][] = []
     const off = bar.subscribe(() => {
@@ -232,7 +242,9 @@ await test('the package inputs of a project, with bin/wishem.js and a local regi
     return state
   }
 
-  /** A change of the file that the storage sees as a hand edit: waits for the status `needed`. */
+  /**
+   * A change of the file that the storage sees as a hand edit: waits for the status `needed`.
+   */
   const handEdit = async (file: string, text: string) => {
     await writeFile(file, text)
     await until(bar, () => status() === 'needed', 'the status needed', TICK_MS)

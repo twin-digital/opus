@@ -24,19 +24,27 @@ const C_GENERATOR = 'c_4d5e6f7a-8b9c-4d0e-9f1a-3b4c5d6e7f8a'
 const C_SPRITE = 'c_8e9f0a1b-2c3d-4e4f-8a5b-6c7d8e9f0a1b'
 const PROMPT = 'fld_6a7b8c9d-0e1f-4a2b-8c3d-4e5f6a7b8c9d'
 const IMAGE = 'fld_8d2f3e4a-5b6c-4d7e-9f8a-0b1c2d3e4f5a'
-/** The hashes of the two PNG files in `product/.wishem/blobs/` of the fixture. */
+/**
+ * The hashes of the two PNG files in `product/.wishem/blobs/` of the fixture.
+ */
 const H1 = 'sha256-a32393543759cd58a1b5dbb5078eccd45fd69814cd60e3773e37e259f068e4ae'
 const H2 = 'sha256-cfe82242eac1b52b5dd717913f0811d7d7c256d6261b41f8ade200c9afbe9184'
 
-/** The limit of the start of `startWorkbench`. */
+/**
+ * The limit of the start of `startWorkbench`.
+ */
 const START_LIMIT_MS = 10_000
-/** The limit of one step: an input and the write of the files that it changes. */
+/**
+ * The limit of one step: an input and the write of the files that it changes.
+ */
 const STEP_LIMIT_MS = 10_000
 const NONE_LIMIT_MS = 5000
 
 type Idle = 'store' | 'product'
 
-/** Rejects when the promise does not settle in `limitMs`. */
+/**
+ * Rejects when the promise does not settle in `limitMs`.
+ */
 const within = <T>(promise: Promise<T>, limitMs: number, what: string): Promise<T> => {
   let timer: NodeJS.Timeout | undefined
   const limit = new Promise<never>((_resolve, reject) => {
@@ -49,29 +57,49 @@ const within = <T>(promise: Promise<T>, limitMs: number, what: string): Promise<
   })
 }
 
-/** Waits at most `STEP_LIMIT_MS` until `read()` gives `expected`: an idle event can come before the write. */
+/**
+ * Waits at most `STEP_LIMIT_MS` until `read()` gives `expected`: an idle event can come before the write.
+ */
 const untilEqual = async <T>(read: () => T, expected: T) => {
-  const end = Date.now() + STEP_LIMIT_MS
-  while (read() !== expected && Date.now() < end) {
-    await new Promise((resolve) => setTimeout(resolve, 10))
-  }
+  // The assertion of the result reports a passed time limit.
+  await vi
+    .waitFor(
+      () => {
+        if (read() !== expected) {
+          throw new Error('not yet')
+        }
+      },
+      { timeout: STEP_LIMIT_MS, interval: 10 },
+    )
+    .catch(() => undefined)
 }
 
-/** The IDs of the processes that hold `text` in their command line. */
+/**
+ * The IDs of the processes that hold `text` in their command line.
+ */
 const processesOf = (text: string): number[] =>
   spawnSync('pgrep', ['-f', text], { encoding: 'utf8' })
     .stdout.split('\n')
     .filter((line) => line !== '')
     .map(Number)
 
-/** Waits at most `limitMs` until no process holds `text` in its command line. */
+/**
+ * Waits at most `limitMs` until no process holds `text` in its command line.
+ */
 const untilNone = async (text: string, limitMs: number): Promise<number[]> => {
-  const end = Date.now() + limitMs
   let found = processesOf(text)
-  while (found.length > 0 && Date.now() < end) {
-    await new Promise((resolve) => setTimeout(resolve, 100))
-    found = processesOf(text)
-  }
+  // The assertion of the result reports a passed time limit.
+  await vi
+    .waitFor(
+      () => {
+        found = processesOf(text)
+        if (found.length > 0) {
+          throw new Error('not yet')
+        }
+      },
+      { timeout: limitMs, interval: 100 },
+    )
+    .catch(() => undefined)
   return found
 }
 
@@ -112,7 +140,9 @@ describe('the workbench writes into the product store', () => {
   const idle: Record<Idle, number> = { store: 0, product: 0 }
   const waiters: { store: Idle; resolve: () => void }[] = []
 
-  /** Gives a promise that ends at the next call of `onStorageIdle` for the store. Make it before the input. */
+  /**
+   * Gives a promise that ends at the next call of `onStorageIdle` for the store. Make it before the input.
+   */
   const nextIdle = (store: Idle) =>
     new Promise<void>((resolve) => {
       waiters.push({ store, resolve })
@@ -187,7 +217,9 @@ describe('the workbench writes into the product store', () => {
       const input = link.ports['page-input']
       const reader = link.ports.reader
       const setPrompt = (value: string) => storeInputs().setField({ component: C_GENERATOR, field: PROMPT, value })
-      /** Sends an input, and waits for it and for the write of the files of the stores. */
+      /**
+       * Sends an input, and waits for it and for the write of the files of the stores.
+       */
       const step = async (what: string, send: () => ReturnType<typeof input.submit>, writes: readonly Idle[]) => {
         const done = writes.map(nextIdle)
         const result = await within(

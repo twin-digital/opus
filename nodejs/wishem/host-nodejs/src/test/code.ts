@@ -315,7 +315,9 @@ export const useControlled = () => {
     return state.rig
   }
 
-  /** Fires the watch of a file and the quiet timer, and waits for the job that follows. */
+  /**
+   * Fires the watch of a file and the quiet timer, and waits for the job that follows.
+   */
   const settle = async (folder: string, name: string | null = null, check?: () => boolean) => {
     const before = state.rig.syncs.length
     state.mock.fire(folder, name)
@@ -327,7 +329,9 @@ export const useControlled = () => {
     }
   }
 
-  /** Runs an action, waits for the job that follows, and then lets the quiet time pass. */
+  /**
+   * Runs an action, waits for the job that follows, and then lets the quiet time pass.
+   */
   const afterJob = async (action: () => Promise<unknown>) => {
     const count = state.rig.syncs.length
     await action()

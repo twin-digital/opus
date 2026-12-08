@@ -16,7 +16,9 @@ const press = (target: EventTarget, key: string) => {
   target.dispatchEvent(Object.assign(new Event('keydown', { cancelable: true }), { key }))
 }
 
-/** The sprite that the renderer made, or no value. */
+/**
+ * The sprite that the renderer made, or no value.
+ */
 const spriteOf = (stage: Container) => (stage.children[0] as Container | undefined)?.children[0] as Sprite | undefined
 
 const tintOf = (stage: Container) => spriteOf(stage)?.tint
@@ -45,7 +47,9 @@ describe('startPage', () => {
     return construct.hub
   }
 
-  /** The two ports of one link on a channel pair: the output port, then the input port. */
+  /**
+   * The two ports of one link on a channel pair: the output port, then the input port.
+   */
   const openPorts = async (hub: Hub, keysId = 'pixi-keys-test', screenId = `${keysId}-screen`) => {
     const [clientChannel, hubChannel] = createChannelPair()
     serveLink(hub, hubChannel)
@@ -57,7 +61,9 @@ describe('startPage', () => {
     return { link, ports: [link.ports[screenId], link.ports[keysId]] as const }
   }
 
-  /** A page whose connector the test controls. */
+  /**
+   * A page whose connector the test controls.
+   */
   const makePage = (overrides: Partial<PageOptions> = {}) => {
     const stage = new Container()
     const keys = new EventTarget()
@@ -156,6 +162,7 @@ describe('startPage', () => {
     link.close()
     handlers().onDown()
     press(keys, '.')
+    // eslint-disable-next-line wishem/no-fixed-wait -- a quiet window: the test proves that nothing happens
     await new Promise((resolve) => setTimeout(resolve, 10))
 
     expect(statuses.at(-1)).toEqual({ state: 'down', link: 1 })
@@ -214,6 +221,7 @@ describe('startPage', () => {
 
       page.stop()
       press(keys, '.')
+      // eslint-disable-next-line wishem/no-fixed-wait -- a quiet window: the test proves that nothing happens
       await new Promise((resolve) => setTimeout(resolve, 10))
 
       expect(close).toHaveBeenCalledTimes(1)

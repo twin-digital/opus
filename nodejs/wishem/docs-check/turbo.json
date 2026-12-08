@@ -1,0 +1,25 @@
+{
+  "$schema": "https://turbo.build/schema.json",
+  "extends": ["//"],
+  "tasks": {
+    "lint": {
+      "inputs": [
+        "eslint.config.js",
+        "eslint.config.d/**",
+        "eslint-suppressions.json",
+        "package.json",
+        "src/**",
+        "tests/**",
+        "scripts/**"
+      ]
+    },
+    "test": {
+      "inputs": [
+        "$TURBO_EXTENDS$",
+        "$TURBO_ROOT$/nodejs/wishem/*/tests/**",
+        "$TURBO_ROOT$/nodejs/wishem/*/vitest.config.ts",
+        "$TURBO_ROOT$/nodejs/wishem/*/vitest.config.d/**"
+      ]
+    }
+  }
+}

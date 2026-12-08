@@ -1,7 +1,7 @@
 import type { IncomingMessage, ServerResponse } from 'node:http'
 import { createTime, startClock } from '@thrashplay/wishem-clock'
 import type { Clock, ClockTimer } from '@thrashplay/wishem-clock'
-import { createByteIndex, createStore } from '@thrashplay/wishem-core'
+import { createByteIndex, createStore, TASKS_RESTORE } from '@thrashplay/wishem-core'
 import type { ByteIndexPart, Model } from '@thrashplay/wishem-core'
 import { withBytes } from '@thrashplay/wishem-host-nodejs/bytes-handler'
 import { serveHub } from '@thrashplay/wishem-host-nodejs/serve-hub'
@@ -15,27 +15,41 @@ import { CONSTRUCT_MANAGER_ID } from './ids.js'
 
 const DEFAULT_STEP_MS = 50
 
-/** Reads the bytes of a hash of the product. Gives `undefined` for no bytes. */
+/**
+ * Reads the bytes of a hash of the product. Gives `undefined` for no bytes.
+ */
 export type ReadBytes = (hash: string) => Promise<Uint8Array | undefined>
 
 export interface ProductConstructOptions {
-  /** The ID in the construct list. */
+  /**
+   * The ID in the construct list.
+   */
   id: string
   model: Model
-  /** The scripts of the product. With this option, `update/start` is the first input. Default: none. */
+  /**
+   * The scripts of the product. With this option, `update/start` is the first input. Default: none.
+   */
   scripts?: readonly LoadedScript[]
-  /** The sets of scripts of the process, with the same effect as `scripts`. Not with `scripts`. */
+  /**
+   * The sets of scripts of the process, with the same effect as `scripts`. Not with `scripts`.
+   */
   library?: ScriptLibrary
   /**
    * Starts the watch of the scripts. Called one time right after `attachScripts` (after the hold of the start).
    * `close()` of the construct closes the watch. Default: no watch.
    */
   startWatch?: (port: ScriptsPort) => Promise<{ close(): void }>
-  /** For tests: the start waits for this promise before `update/start`. */
+  /**
+   * For tests: the start waits for this promise before `update/start`.
+   */
   holdScriptsStart?: Promise<void>
-  /** Gets each fault line. Default: `console.error`. */
+  /**
+   * Gets each fault line. Default: `console.error`.
+   */
   onFaultLine?: (line: string) => void
-  /** The first `running` value of the part `time`. */
+  /**
+   * The first `running` value of the part `time`.
+   */
   running: boolean
   /**
    * Gets the IDs of the subsystems that the clients of the link hold, after each attach and each detach.
@@ -47,20 +61,34 @@ export interface ProductConstructOptions {
    * can add byte entries with `ProductConstruct.tasks.addBytes`. Default: no task runner.
    */
   execute?: TaskExecutor
-  /** The entries of the byte index. With it, the construct has the part `bytes`, and its store checks each hash. Default: no byte index. */
+  /**
+   * The entries of the byte index. With it, the construct has the part `bytes`, and its store checks each hash. Default: no byte index.
+   */
   bytes?: ByteIndexPart
-  /** Reads the bytes of a hash. With it, `/bytes/<hash>` on the port of the link answers each hash of the part `bytes`. Default: no bytes. */
+  /**
+   * Reads the bytes of a hash. With it, `/bytes/<hash>` on the port of the link answers each hash of the part `bytes`. Default: no bytes.
+   */
   readBytes?: ReadBytes
-  /** The port of the link. Default 0: the system selects a free port. */
+  /**
+   * The port of the link. Default 0: the system selects a free port.
+   */
   port?: number
   /**
    * Gives the server of the link each request that does not open a WebSocket. Default: status 404.
    * A handler that throws or rejects gives status 500.
    */
   handleRequest?: (request: IncomingMessage, response: ServerResponse) => void | Promise<void>
-  /** Default 50. */
+  /**
+   * Default 50.
+   */
   stepMs?: number
-  /** For tests. Default: `setInterval` and `Date.now`. */
+  /**
+   * Default `true`. With `false`, no clock starts.
+   */
+  clock?: boolean
+  /**
+   * For tests. Default: `setInterval` and `Date.now`.
+   */
   timer?: ClockTimer
   now?: () => number
   onError?: (error: unknown) => void
@@ -68,14 +96,22 @@ export interface ProductConstructOptions {
 
 export interface ProductConstruct {
   readonly id: string
-  /** For example `ws://127.0.0.1:41377/link`. */
+  /**
+   * For example `ws://127.0.0.1:41377/link`.
+   */
   readonly linkUrl: string
-  /** For example `http://127.0.0.1:41377`. */
+  /**
+   * For example `http://127.0.0.1:41377`.
+   */
   readonly url: string
   readonly hub: Hub
-  /** The task runner. Set with the option `execute`. */
+  /**
+   * The task runner. Set with the option `execute`.
+   */
   readonly tasks?: TaskRunner
-  /** Stops the clock, and stops the hub through the server, which closes each link and releases the port. Gives the same promise on each call. */
+  /**
+   * Stops the clock, and stops the hub through the server, which closes each link and releases the port. Gives the same promise on each call.
+   */
   close(): Promise<void>
 }
 
@@ -84,7 +120,9 @@ export interface ProductHubOptions {
   scripts?: readonly LoadedScript[]
   library?: ScriptLibrary
   running: boolean
-  /** The entries of the part `bytes`. Default: no byte index. */
+  /**
+   * The entries of the part `bytes`. Default: no byte index.
+   */
   bytes?: ByteIndexPart
   stepMs?: number
   onError?: (error: unknown) => void
@@ -96,7 +134,9 @@ export interface ProductClockOptions {
   now?: () => number
 }
 
-/** Makes a hub, not started, with the parts `time`, `update`, `store`, and `tasks`, and with `bytes` after `time` when `bytes` is set. Only the source `construct-manager` can rewind it. */
+/**
+ * Makes a hub, not started, with the parts `time`, `update`, `store`, and `tasks`, and with `bytes` after `time` when `bytes` is set. Only the source `construct-manager` can rewind it.
+ */
 export const createProductHub = (options: ProductHubOptions): Hub => {
   const stepMs = options.stepMs ?? DEFAULT_STEP_MS
   const byteIndex = options.bytes === undefined ? undefined : 'bytes'
@@ -119,11 +159,15 @@ export const createProductHub = (options: ProductHubOptions): Hub => {
   })
 }
 
-/** The line of a fault, for example `the script Count failed at the event time/advance: boom`. */
+/**
+ * The line of a fault, for example `the script Count failed at the event time/advance: boom`.
+ */
 export const faultLine = (fault: ScriptFault): string =>
   `the script ${fault.script} failed at the event ${fault.event}: ${fault.message}`
 
-/** Sends `update/start`, and gives each fault to `onLine`. Pauses the time while a fault is held. */
+/**
+ * Sends `update/start`, and gives each fault to `onLine`. Pauses the time while a fault is held.
+ */
 export const attachScriptsWithLines = (
   hub: Hub,
   onLine: (line: string) => void,
@@ -137,7 +181,9 @@ export const attachScriptsWithLines = (
   })
 }
 
-/** Starts a clock on a running hub. Throws when the clock cannot start, and then holds no port and no timer. */
+/**
+ * Starts a clock on a running hub. Throws when the clock cannot start, and then holds no port and no timer.
+ */
 export const startProductClock = (hub: Hub, options: ProductClockOptions = {}): { stop(): void } => {
   const clockPort = hub.attach({ id: 'clock', kind: 'input' })
   let clock: Clock
@@ -192,7 +238,7 @@ const closeWatch = async (watch: Promise<{ close(): void }> | undefined): Promis
 /**
  * Starts a hub with the parts `time`, `update`, `store`, and `tasks`, and `bytes` after `time` with the option `bytes`. The update subsystem runs the scripts.
  * With `scripts`, `update/start` is the first input, and a fault gives one line to `onFaultLine` and pauses the time.
- * Serves the link on the port `port` (default: a port that the system selects), and starts a clock.
+ * Serves the link on the port `port` (default: a port that the system selects), and starts a clock unless `clock` is `false`.
  * Only the source `construct-manager` can rewind the hub.
  * Rejects with the error of a step, and then holds no port and no timer.
  */
@@ -202,6 +248,7 @@ export const startProductConstruct = async (options: ProductConstructOptions): P
   const { onLinkSubsystems } = options
   const server = await serveHub(onLinkSubsystems === undefined ? hub : trackAttaches(hub, onLinkSubsystems), {
     port: options.port ?? 0,
+    refusedInputs: [TASKS_RESTORE],
     ...(readBytes === undefined ?
       handleRequest === undefined ?
         {}
@@ -237,7 +284,9 @@ export const startProductConstruct = async (options: ProductConstructOptions): P
         })
       }
     }
-    clock = startProductClock(hub, options)
+    if (options.clock !== false) {
+      clock = startProductClock(hub, options)
+    }
   }
   let held: Promise<void> | undefined
 

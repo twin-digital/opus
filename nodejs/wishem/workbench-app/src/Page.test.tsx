@@ -25,7 +25,9 @@ const typeId = (definition as { id: string }).id
 const views = collectAppViews()
 const appBar = views.get(typeId)
 
-/** A started hub whose store holds the base model of the workbench. */
+/**
+ * A started hub whose store holds the base model of the workbench.
+ */
 const baseHub = (): Hub => {
   const hub = createHub({
     subsystems: [createStore({ model: { definitions: [definition], entities: state.entities } })],
@@ -696,7 +698,7 @@ describe('Page', () => {
             'message',
             JSON.stringify({
               t: 'welcome',
-              protocol: 1,
+              protocol: 2,
               status: 'running',
               seq: 0,
               state: { time: { now: 150, ticks: 3, running: false }, update: updatePart(fault) },

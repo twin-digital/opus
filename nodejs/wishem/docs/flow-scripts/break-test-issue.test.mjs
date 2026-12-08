@@ -429,7 +429,14 @@ describe('changeMode', () => {
 })
 
 describe('defaults', () => {
-  const ITEM = (id, number, status) => ({ id, status, content: { number, repository: 'twin-digital/opus' } })
+  const NODE = (id, project, status) => ({
+    id,
+    project: { number: project, owner: { login: 'twin-digital' } },
+    fieldValueByName: status === undefined ? null : { name: status },
+  })
+  const ITEMS = (...nodes) => ({ data: { repository: { issue: { projectItems: { nodes } } } } })
+  const LINE = (number, title, state = 'open') =>
+    JSON.stringify({ number, title, state, body: 'b', url: 'u', type: 'Review' })
   const makeExec = (answer = {}) => {
     const calls = []
     const exec = (command, args, options = {}) => {
@@ -459,10 +466,9 @@ describe('defaults', () => {
     const { deps, calls } = build({
       'repos/twin-digital/opus/issues?':
         '{"number":9,"title":"Break-test: core","state":"open","body":"b","url":"u","type":"Review"}',
-      'item-list 6': { items: [ITEM('i6', 9, 'Todo')] },
-      'item-list 5': { items: [ITEM('i5', 9)] },
+      'number=9': ITEMS(NODE('i6', 6, 'Todo'), NODE('i5', 5)),
     })
-    const issues = deps.readIssues()
+    const issues = deps.readIssues(['Break-test: core'])
     const api = gh(calls).find((call) => call.args.some((arg) => arg.includes('/issues?')))
     assert.ok(api.args.includes('--paginate'))
     const url = api.args.find((arg) => arg.includes('/issues?'))
@@ -482,22 +488,40 @@ describe('defaults', () => {
       },
     ])
   })
-  test('readIssues reads both projects with the limit 2000', () => {
-    const { deps, calls } = build({ 'item-list': { items: [] } })
-    deps.readIssues()
-    const lists = gh(calls).filter((call) => call.args[1] === 'item-list')
-    assert.deepEqual(lists.map((call) => call.args[2]).toSorted(), ['5', '6'])
-    for (const call of lists) assert.equal(call.args[call.args.indexOf('--limit') + 1], '2000')
+  test('readIssues reads the items of the open issues with a given title only', () => {
+    const { deps, calls } = build({
+      'repos/twin-digital/opus/issues?': [
+        LINE(9, 'Break-test: core'),
+        LINE(10, 'Break-test: hub'),
+        LINE(11, 'Break-test: core', 'closed'),
+      ].join('\n'),
+      'api graphql': ITEMS(),
+    })
+    assert.equal(deps.readIssues(['Break-test: core']).length, 3)
+    const queries = gh(calls).filter((call) => call.args[1] === 'graphql')
+    assert.equal(queries.length, 1)
+    assert.ok(queries[0].args.includes('number=9'))
+    assert.equal(
+      gh(calls).some((call) => call.args.includes('item-list')),
+      false,
+    )
   })
   test('readIssues gives no status and no item to an issue that is not on the board', () => {
     const { deps } = build({
       'repos/twin-digital/opus/issues?': '{"number":9,"title":"t","state":"open","body":null,"url":"u","type":null}',
-      'item-list': { items: [ITEM('x', 10, 'Todo')] },
+      'api graphql': ITEMS(),
     })
-    const [issue] = deps.readIssues()
+    const [issue] = deps.readIssues(['t'])
     assert.equal(issue.status, undefined)
     assert.equal(issue.item6, undefined)
     assert.equal(issue.in5, false)
+  })
+  test('a refused call names the limit and the time of the reset', () => {
+    const { deps } = build({
+      'item-add': Object.assign(new Error('x'), { stderr: 'unknown owner type' }),
+      rateLimit: { data: { rateLimit: { limit: 5000, remaining: 0, resetAt: '2026-12-08T00:00:00Z' } } },
+    })
+    assert.throws(() => deps.addItem('6', 'u'), /0 of 5000 left, reset at 2026-12-08T00:00:00.000Z/)
   })
   test('readFiles uses pagination', () => {
     const { deps, calls } = build({ 'pulls/7/files': 'a\nb\n' })
@@ -589,7 +613,6 @@ describe('defaults', () => {
     const { deps, calls } = build({
       'pulls/7/files': 'nodejs/wishem/core/src/a.ts\n',
       'pulls/7': { merged: true, merge_commit_sha: SHA },
-      'item-list': { items: [] },
       [LS]: '040000 tree a\tnodejs/wishem/core\n040000 tree b\tnodejs/wishem/hub\n',
       [lsPackage('core')]: 'x',
       [lsPackage('hub')]: 'x',
@@ -607,24 +630,13 @@ describe('defaults', () => {
     }
   })
   test('readFiles drops removed files and readIssues drops pull requests', () => {
-    const { deps, calls } = build({ 'pulls/7/files': '', 'issues?': '', 'item-list': { items: [] } })
+    const { deps, calls } = build({ 'pulls/7/files': '', 'issues?': '' })
     deps.readFiles(7)
-    deps.readIssues()
+    deps.readIssues([])
     const jq = (call) => call.args[call.args.indexOf('--jq') + 1]
     const [files, issues] = gh(calls).filter((call) => call.args.includes('--jq'))
     assert.match(jq(files), /select\(\.status != "removed"\)/)
     assert.match(jq(issues), /select\(\.pull_request == null\)/)
-  })
-  test('readIssues matches the item by repository and number', () => {
-    const other = { id: 'x', status: 'Todo', content: { number: 9, repository: 'twin-digital/other' } }
-    const { deps } = build({
-      'repos/twin-digital/opus/issues?': '{"number":9,"title":"t","state":"open","body":"b","url":"u","type":"Review"}',
-      'item-list': { items: [other] },
-    })
-    const [issue] = deps.readIssues()
-    assert.equal(issue.status, undefined)
-    assert.equal(issue.item6, undefined)
-    assert.equal(issue.in5, false)
   })
   test('the root is read from the folder of the script', () => {
     const { exec, calls } = makeExec({ 'rev-parse --show-toplevel': '/the/root\n' })

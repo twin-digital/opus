@@ -53,7 +53,9 @@ const model: Model = {
   ],
 }
 
-/** The first tick writes `H1` through the reference, and each later tick writes `H2`. */
+/**
+ * The first tick writes `H1` through the reference, and each later tick writes `H2`.
+ */
 const script: LoadedScript = {
   name: 'Generator',
   componentType: GENERATOR,

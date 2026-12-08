@@ -1,9 +1,10 @@
-// Runs the steps 7 to 9 of the test guide of the change 973-image-list-field on the server `--image-list` (port 4205).
+// Runs the steps 7 to 9 of the test guide of the change 973-image-list-field on the server `--image-list`.
 import { expect, test, type Locator, type Page } from '@playwright/test'
 import type { Model } from '@thrashplay/wishem-core'
 import { hubInputs, openLink, webSocketChannel, type Port, type RecordedInput } from '@thrashplay/wishem-hub'
+import { e2eLink } from './e2e-urls.js'
 
-const LINK = 'ws://127.0.0.1:4205/link'
+const LINK = e2eLink('image-list')
 const SNAP = 'c_6fffffff-0000-4000-8000-000000000006'
 const IMAGES = 'fld_d4e5f6a7-b8c9-4d0e-9f1a-2b3c4d5e6f7a'
 const H2 = 'sha256-41ac191451363711c1db22216e91eed834d33e80357885581766ab2ffc2007d0'
@@ -17,7 +18,9 @@ const SOURCE = /^page-[0-9a-f]+-input$/
 const WAIT = 10_000
 test.setTimeout(540_000)
 
-/** Rejects when `promise` does not settle in `WAIT` ms. */
+/**
+ * Rejects when `promise` does not settle in `WAIT` ms.
+ */
 const within = async <T>(name: string, promise: Promise<T>): Promise<T> => {
   let timer: NodeJS.Timeout | undefined
   try {
@@ -41,7 +44,9 @@ interface Client {
   close: () => void
 }
 
-/** Opens a link client and keeps each applied input. */
+/**
+ * Opens a link client and keeps each applied input.
+ */
 const connect = async (): Promise<Client> => {
   const socket = new WebSocket(LINK)
   const link = await within(
@@ -67,13 +72,17 @@ const connect = async (): Promise<Client> => {
 
 const row = (page: Page) => page.getByRole('list', { name: 'images' })
 const items = (page: Page) => row(page).locator('[data-item]')
-/** The first `Step` entity of the list: `snap`. */
+/**
+ * The first `Step` entity of the list: `snap`.
+ */
 const snapOf = (page: Page) =>
   page.getByRole('navigation', { name: 'Entities' }).getByRole('button', { name: /^Step/ }).first()
 const clearOf = (page: Page) => page.getByRole('button', { name: 'Clear images' })
 const inputsOf = (client: Client, type: string) => client.applied.filter((input) => input.type === type)
 
-/** The width of the image of a thumbnail in pixels. */
+/**
+ * The width of the image of a thumbnail in pixels.
+ */
 const widthOf = (item: Locator) => item.locator('img').evaluate((image: HTMLImageElement) => image.naturalWidth)
 
 test('steps 7 to 9: a list of images in the panel of the workbench model', async ({ page }) => {

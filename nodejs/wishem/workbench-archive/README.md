@@ -49,7 +49,7 @@ The writer builds `scripts/start.js` of `workbench-app` with Vite (`src/archive/
 
 | Subcommand  | What it does                                                                                                                                                                    |
 | ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `new`       | `newProject` (`src/launcher/new-project.ts`) writes a project with an empty product, the scripts of the workbench, and the workspace files.                                     |
+| `new`       | `newProject` (`src/launcher/new-project.ts`) writes a project with the component type `Image` and no entity, the scripts of the workbench, and the workspace files.             |
 | `workbench` | `prepareProject` makes the project a workspace and installs its packages. Then `runWorkbench` of `workbench-app` runs with the paths that `projectPaths` gives for the project. |
 | `start`     | It runs through `@thrashplay/wishem-command/cli`.                                                                                                                               |
 | `build`     | It runs through `@thrashplay/wishem-command/cli`.                                                                                                                               |
@@ -66,12 +66,12 @@ wishem: scripts /home/ana/games/my-game/workbench/scripts
 wishem: product /home/ana/games/my-game/product/model
 wishem: product scripts /home/ana/games/my-game/product/scripts
 wishem: product views /home/ana/games/my-game/product/views/react
-wishem: product: 0 component types, 0 entities
+wishem: product: 1 component type, 0 entities
 wishem: link at ws://127.0.0.1:4747/link
 wishem: workbench at http://127.0.0.1:5173/
 ```
 
-A new project has `workbench/model/` and `workbench/scripts/` (copies of the model folder and of the scripts folder of the base workbench: `AppBar.ts`, `AppBar.script.json`, and `AppBar.script.gen.ts`, which the designer edits), the empty folders `product/model/definitions/`, `product/views/react/`, and `product/scripts/`, and the workspace files (see "The workspace and the install"). Its `README.txt` gives the command `wishem build --product product/model --product-scripts product/scripts --product-views product/views/react --name <name> --out build/<name>`.
+A new project has `workbench/model/` and `workbench/scripts/` (copies of the model folder and of the scripts folder of the base workbench: `AppBar.ts`, `AppBar.script.json`, and `AppBar.script.gen.ts`, which the designer edits), the file `product/model/definitions/ct_2835dcbe-2648-4881-90d5-75a8893d41c2.json` (the component type `Image`), `product/model/state.json` with no entity, the empty folders `product/views/react/` and `product/scripts/`, and the workspace files (see "The workspace and the install"). Its `README.txt` gives the command `wishem build --product product/model --product-scripts product/scripts --product-views product/views/react --name <name> --out build/<name>`.
 
 A model folder of a project can hold `assets/` (the asset files), `asset-files.json` (the map of the asset files), and `bytes/` (the byte files, which git holds). The hidden store of the bytes is `.wishem/blobs/` of the model folder. The `.gitignore` of a new project ignores `.wishem/`, `build/`, and `node_modules/`. The installed workbench holds the image reader (`image-size`) that finds the size of a picture.
 
@@ -115,7 +115,7 @@ pnpm build --filter "@thrashplay/wishem..."
 pnpm --filter @thrashplay/wishem release-assets
 ```
 
-The archive writer starts at the packages in `LAUNCHER_PACKAGES` (`src/archive/packages.ts`). `dependencies` of this package holds each Wishem package except `docs-check`, so a new version of a Wishem package gives this package a new version. The archive holds only the closure of `LAUNCHER_PACKAGES`. The test `src/wishem-dependencies.test.ts` of `docs-check` checks `dependencies`.
+The archive writer starts at the packages in `LAUNCHER_PACKAGES` (`src/archive/packages.ts`). `dependencies` of this package holds each Wishem package except `docs-check`, `lint-rules`, and `bench`, so a new version of a Wishem package gives this package a new version. The archive holds only the closure of `LAUNCHER_PACKAGES`. The test `src/wishem-dependencies.test.ts` of `docs-check` checks `dependencies`.
 
 ## The packages of the code check
 
