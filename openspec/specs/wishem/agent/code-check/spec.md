@@ -189,6 +189,8 @@ A link in the scripts folder SHALL be a problem for each path that the check rea
 
 A helper file is a file of the folder, other than the checked code, that the check reads as code. A value import or a `require` of a relative path in a helper file SHALL be a problem at the specifier when the check reads the types of a file for the path, and Node.js finds no file for the path. The text SHALL name the path and the file that the check reads. A type import SHALL be no problem of this rule.
 
+An `import` in a helper file of a file that Node.js finds and cannot load SHALL be a problem at the specifier with the text of the load. This applies to a `.json` file with no `with { type: 'json' }`, and to a `.tsx` or `.jsx` file.
+
 #### Scenario: A value import of a missing file in a helper file
 
 - **WHEN** the folder holds `k.ts` and no `k.js`, and a helper file has a static or dynamic value import or an export from of `./k.js`
@@ -203,6 +205,12 @@ A helper file is a file of the folder, other than the checked code, that the che
 
 - **WHEN** the folder holds `k.ts` and no `k.js`, and a helper file has `import type` of `./k.js`
 - **THEN** the result holds no problem for the import
+
+#### Scenario: An import of a JSON file in a helper file
+
+- **WHEN** a helper file has a static or dynamic `import` of `./k.json` with no `with { type: 'json' }`
+- **THEN** the result holds a problem in the helper file with the text `Node.js loads "./k.json" only with { type: 'json' }.`
+- **AND** an `import` with the attribute, or a `require('./k.json')`, gives no problem of this rule
 
 ### Requirement: A require in a helper file loads the file that the check reads
 

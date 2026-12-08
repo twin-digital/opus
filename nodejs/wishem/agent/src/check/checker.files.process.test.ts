@@ -320,3 +320,52 @@ describe('a require that loads another file than the check reads', () => {
     TEST_TIMEOUT,
   )
 })
+
+describe('an import in a helper file of a file that Node.js finds and cannot load', () => {
+  beforeEach(() => {
+    write('k.json', '{"value":"a"}')
+  })
+
+  it.each([
+    ['h.ts', "import data from './k.json'\nexport const value = data.value\n"],
+    ['h.mjs', "import data from './k.json'\nexport const value = data.value\n"],
+    ['h.ts', "export const value = (await import('./k.json')).default.value\n"],
+  ])(
+    'is a problem for a json file with no attribute in %s: %s',
+    async (helper, text) => {
+      write(helper, text)
+      expect(await messagesOf(using(`import { value } from './${helper}'`))).toContainEqual({
+        file: helper,
+        message: `Node.js loads "./k.json" only with { type: 'json' }.`,
+      })
+    },
+    TEST_TIMEOUT,
+  )
+
+  it.each([
+    ['h.ts', "import data from './k.json' with { type: 'json' }\nexport const value = data.value\n"],
+    ['h.ts', "export const value = (await import('./k.json', { with: { type: 'json' } })).default.value\n"],
+    ['h.js', "exports.value = require('./k.json').value\n"],
+  ])(
+    'is no problem of the load in %s: %s',
+    async (helper, text) => {
+      write(helper, text)
+      const messages = await messagesOf(using(`import { value } from './${helper}'`))
+      expect(messages.filter(({ message }) => /Node\.js|loads/.test(message))).toEqual([])
+    },
+    TEST_TIMEOUT,
+  )
+
+  it(
+    'is a problem for a .tsx file',
+    async () => {
+      write('t.tsx', "export const value: string = 'a'\n")
+      write('h.ts', "export { value } from './t.tsx'\n")
+      expect(await messagesOf(using("import { value } from './h.ts'"))).toContainEqual({
+        file: 'h.ts',
+        message: 'Node.js does not load "./t.tsx".',
+      })
+    },
+    TEST_TIMEOUT,
+  )
+})

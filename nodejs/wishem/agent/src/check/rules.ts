@@ -255,7 +255,7 @@ const twinMessage = (specifier: string, from: string, lookup: (path: string) => 
 }
 
 /**
- * The text for a value import of a helper file for which Node.js does not load the file that the check reads.
+ * The text for a value import of a helper file that Node.js does not load as the check reads it.
  */
 const helperMessage = (
   { specifier, isRequire, hasJsonAttribute }: Site,
@@ -271,11 +271,11 @@ const helperMessage = (
     return undefined
   }
   const target = targetOf({ specifier, isRequire }, from, lookup)
-  if (target.kind === 'none') {
+  // An `import` names one file, so only a `require` can load another one.
+  if (target.kind === 'none' || (!isRequire && target.kind === 'file')) {
     return loadMessage(specifier, from, read.path, lookup, hasJsonAttribute)
   }
-  // An `import` names one file, so only a `require` can load another one.
-  if (!isRequire || target.kind !== 'file' || target.path === read.path) {
+  if (target.kind !== 'file' || target.path === read.path) {
     return undefined
   }
   const loaded = relativeSpecifier(from, target.path)
