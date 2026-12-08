@@ -9,6 +9,7 @@ import type {
   ComponentOwner,
   ComponentTypeDefinition,
   FieldDefinition,
+  FieldType,
   FieldValue,
   Id,
   Model,
@@ -108,6 +109,20 @@ export interface ClearFieldPayload {
    * The ID of the field.
    */
   field: Id
+}
+
+/**
+ * One item of `write-fields`.
+ */
+export type FieldWrite =
+  | { readonly type: 'set-field'; readonly payload: SetFieldPayload }
+  | { readonly type: 'clear-field'; readonly payload: ClearFieldPayload }
+
+export interface WriteFieldsPayload {
+  /**
+   * The writes, in the order in which the store applies them.
+   */
+  readonly writes: readonly FieldWrite[]
 }
 
 export interface ReferencePayload {
@@ -216,6 +231,7 @@ export interface StoreInputs {
   removeEntity(entity: Id): Input
   setField(payload: SetFieldPayload): Input
   clearField(payload: ClearFieldPayload): Input
+  writeFields(payload: WriteFieldsPayload): Input
   addReference(payload: ReferencePayload): Input
   removeReference(payload: ReferencePayload): Input
   setEntityEnabled(payload: SetEntityEnabledPayload): Input
@@ -395,6 +411,7 @@ interface Target {
   owner: ComponentOwner
   component: Component
   field: string
+  definition: FieldDefinition
 }
 
 /**
@@ -442,13 +459,14 @@ const locate = (part: Model, payload: unknown, extraKeys: readonly string[]): Ta
   }
   const { component } = found
   const type = part.definitions.find((definition) => definition.id === component.type)
-  if (typeof field !== 'string' || type?.fields.some((definition) => definition.id === field) !== true) {
+  const definition = type?.fields.find((candidate) => candidate.id === field)
+  if (typeof field !== 'string' || definition === undefined) {
     return refuse(`The component type "${type?.label ?? component.type}" has no field with the ID "${String(field)}"`, [
       'payload',
       'field',
     ])
   }
-  return { ...found, fields, field }
+  return { ...found, fields, field, definition }
 }
 
 /**
@@ -461,34 +479,163 @@ const withOwner = (part: Model, list: OwnerList, index: number, owner: Component
 })
 
 /**
- * Gives the part with the component of the target replaced by a checked component that has `fields`.
+ * Gives the component of the target with `fields`, after the check of the whole model.
  */
-const withFields = (part: Model, { list, index, owner, component }: Target, fields: Record<Id, FieldValue>): Model => {
-  const swap = (replacement: Component): Component[] =>
-    owner.components.map((existing) => (existing.id === component.id ? replacement : existing))
-  const checked = check(withOwner(part, list, index, { ...owner, components: swap({ ...component, fields }) }))
-  const checkedComponent = checked[list][index].components.find((candidate) => candidate.id === component.id)
-  return deepFreeze(withOwner(part, list, index, { ...owner, components: swap(checkedComponent ?? component) }))
+const checkFields = (
+  part: Model,
+  { list, index, owner, component }: Target,
+  fields: Record<Id, FieldValue>,
+): Component => {
+  const components = owner.components.map((existing) => (existing === component ? { ...component, fields } : existing))
+  const checked = check(withOwner(part, list, index, { ...owner, components }))
+  return checked[list][index].components.find((candidate) => candidate.id === component.id) ?? component
 }
 
-const setField = (part: Model, payload: unknown): Model => {
-  const target = locate(part, payload, ['value'])
-  const { value } = target.fields
-  const { component } = target
-  if (Object.hasOwn(component.fields, target.field) && isEqual(component.fields[target.field], value)) {
-    return part
-  }
-  return withFields(part, target, { ...component.fields, [target.field]: value as FieldValue })
+/**
+ * Gives the frozen part with the component of the target replaced by `next`.
+ */
+const withComponent = (part: Model, { list, index, owner, component }: Target, next: Component): Model => {
+  const components = owner.components.map((existing) => (existing === component ? next : existing))
+  return deepFreeze(withOwner(part, list, index, { ...owner, components }))
 }
 
-const clearField = (part: Model, payload: unknown): Model => {
-  const target = locate(part, payload, [])
-  const { fields } = target.component
-  if (!Object.hasOwn(fields, target.field)) {
-    return part
+const withFields = (part: Model, target: Target, fields: Record<Id, FieldValue>): Model =>
+  withComponent(part, target, checkFields(part, target, fields))
+
+/**
+ * The field types whose values have no rule outside the field, with the test of a value.
+ */
+const SCALARS: Partial<Record<FieldType, (value: unknown) => boolean>> = {
+  string: (value) => typeof value === 'string',
+  number: (value) => Number.isFinite(value),
+  boolean: (value) => typeof value === 'boolean',
+}
+
+/**
+ * True when the write needs no check of the whole model.
+ */
+const isScalarWrite = (type: FieldWrite['type'], definition: FieldDefinition, value: unknown): boolean => {
+  const agrees = SCALARS[definition.type]
+  return agrees !== undefined && (type === 'clear-field' || agrees(value))
+}
+
+/**
+ * Checks one write. Gives the new component, or `undefined` when the write changes nothing.
+ */
+const checkWrite = (
+  part: Model,
+  type: FieldWrite['type'],
+  payload: unknown,
+): { target: Target; next: Component } | undefined => {
+  const target = locate(part, payload, type === 'set-field' ? ['value'] : [])
+  const { component, field, definition } = target
+  const held = Object.hasOwn(component.fields, field)
+  const value = target.fields.value as FieldValue
+  if (type === 'set-field' ? held && isEqual(component.fields[field], value) : !held) {
+    return undefined
   }
-  const { [target.field]: _cleared, ...rest } = fields
-  return withFields(part, target, rest)
+  const { [field]: _replaced, ...rest } = component.fields
+  const fields = type === 'set-field' ? { ...component.fields, [field]: value } : rest
+  const next = isScalarWrite(type, definition, value) ? { ...component, fields } : checkFields(part, target, fields)
+  return { target, next }
+}
+
+const writeField =
+  (type: FieldWrite['type']) =>
+  (part: Model, payload: unknown): Model => {
+    const change = checkWrite(part, type, payload)
+    return change === undefined ? part : withComponent(part, change.target, change.next)
+  }
+
+/**
+ * Throws the refusal of the byte index for the model `next` after the model `before`.
+ */
+type CheckIndex = (next: Model, before: Model) => void
+
+const isWriteType = (type: unknown): type is FieldWrite['type'] => type === 'set-field' || type === 'clear-field'
+
+const isScalarItem = (part: Model, item: unknown): boolean => {
+  if (!isRecord(item) || !isWriteType(item.type) || !isRecord(item.payload)) {
+    return false
+  }
+  const { component, field, value } = item.payload
+  const type = findComponent(part, component)?.component.type
+  const definition = part.definitions
+    .find((candidate) => candidate.id === type)
+    ?.fields.find((candidate) => candidate.id === field)
+  return definition !== undefined && isScalarWrite(item.type, definition, value)
+}
+
+/**
+ * Runs the check of one item, and moves each problem path of its payload below the item of the list.
+ */
+const atWrite = <T>(index: number, run: () => T): T => {
+  try {
+    return run()
+  } catch (error) {
+    if (!(error instanceof InputRefusedError)) {
+      throw error
+    }
+    throw new InputRefusedError(
+      error.problems.map((problem) =>
+        problem.path?.[0] === 'payload' ? { ...problem, path: ['payload', 'writes', index, ...problem.path] } : problem,
+      ),
+    )
+  }
+}
+
+/**
+ * Copies the lists, the owners, and their component lists, but not the components.
+ */
+const copyOwners = (part: Model): Model => {
+  const copy = (owner: ComponentOwner): ComponentOwner => ({ ...owner, components: [...owner.components] })
+  return { definitions: part.definitions, entities: part.entities.map(copy), assets: part.assets.map(copy) }
+}
+
+const writeFields = (part: Model, payload: unknown, checkIndex?: CheckIndex): Model => {
+  const { writes } = requirePayload(payload)
+  if (!Array.isArray(writes)) {
+    return refuse('The payload has no "writes" list', ['payload', 'writes'])
+  }
+  const items = writes as unknown[]
+  // A scalar write changes no hash, so a list of scalar writes needs one check of the byte index.
+  const checkEach = checkIndex !== undefined && !items.every((item) => isScalarItem(part, item))
+  const working: Model = { definitions: part.definitions, entities: part.entities, assets: part.assets }
+  const copied = new Set<ComponentOwner>()
+  items.forEach((item, position) => {
+    if (!isRecord(item) || !isWriteType(item.type)) {
+      return refuse('The write does not have the type "set-field" or "clear-field"', [
+        'payload',
+        'writes',
+        position,
+        'type',
+      ])
+    }
+    const { type, payload: body } = item
+    const before = checkEach ? copyOwners(working) : part
+    const change = atWrite(position, () => checkWrite(working, type, body))
+    if (change !== undefined) {
+      const { list, index, component } = change.target
+      if (working[list] === part[list]) {
+        working[list] = [...part[list]]
+      }
+      let owner = working[list][index]
+      if (!copied.has(owner)) {
+        owner = { ...owner, components: [...owner.components] }
+        copied.add(owner)
+        working[list][index] = owner
+      }
+      owner.components[owner.components.indexOf(component)] = change.next
+    }
+    if (checkEach) {
+      checkIndex(working, before)
+    }
+  })
+  const next = working.entities === part.entities && working.assets === part.assets ? part : deepFreeze(working)
+  if (!checkEach) {
+    checkIndex?.(next, part)
+  }
+  return next
 }
 
 const isIdList = (value: unknown): value is readonly Id[] =>
@@ -505,14 +652,12 @@ const LIST_KINDS = { 'reference-list': 'entity', 'asset-list': 'asset' } as cons
 const locateList = (part: Model, payload: unknown) => {
   const target = locate(part, payload, [])
   const reference = requireString(target.fields, 'reference')
-  const type = part.definitions
-    .find((definition) => definition.id === target.component.type)
-    ?.fields.find((definition) => definition.id === target.field)
-  if (type?.type !== 'reference-list' && type?.type !== 'asset-list') {
-    return refuse(
-      `The field "${type?.label ?? target.field}" does not have the type "reference-list" or "asset-list"`,
-      ['payload', 'field'],
-    )
+  const type = target.definition
+  if (type.type !== 'reference-list' && type.type !== 'asset-list') {
+    return refuse(`The field "${type.label}" does not have the type "reference-list" or "asset-list"`, [
+      'payload',
+      'field',
+    ])
   }
   const { fields } = target.component
   const value = Object.hasOwn(fields, target.field) ? fields[target.field] : undefined
@@ -852,14 +997,18 @@ const OPERATIONS = [
   'add-component',
   'remove-component',
   'replace-definitions',
+  'write-fields',
 ] as const
 
-const handlers: Record<(typeof OPERATIONS)[number], (part: Model, payload: unknown) => Model> = {
+type Handler = (part: Model, payload: unknown, checkIndex?: CheckIndex) => Model
+
+const handlers: Record<(typeof OPERATIONS)[number], Handler> = {
   'replace-model': replaceModel,
   'add-entity': addEntity,
   'remove-entity': removeEntity,
-  'set-field': setField,
-  'clear-field': clearField,
+  'set-field': writeField('set-field'),
+  'clear-field': writeField('clear-field'),
+  'write-fields': writeFields,
   'add-reference': addReference,
   'remove-reference': removeReference,
   'set-entity-enabled': setEntityEnabled,
@@ -910,9 +1059,17 @@ export const createStore = (options: StoreOptions = {}): ModelSubsystem<Model> =
       if (operation === undefined) {
         return refuse(`The store "${id}" does not apply the input type "${input.type}"`, ['type'])
       }
-      const next = handlers[operation](part, input.payload)
-      if (options.byteIndex !== undefined) {
-        checkBytes(next, context, options.byteIndex, id, part)
+      const { byteIndex } = options
+      const checkIndex: CheckIndex | undefined =
+        byteIndex === undefined ? undefined : (
+          (next, before) => {
+            checkBytes(next, context, byteIndex, id, before)
+          }
+        )
+      const next = handlers[operation](part, input.payload, checkIndex)
+      // The handler of write-fields checks the byte index itself.
+      if (operation !== 'write-fields') {
+        checkIndex?.(next, part)
       }
       return next
     },
@@ -931,6 +1088,7 @@ export const storeInputs = (id = 'store'): StoreInputs => ({
   removeEntity: (entity) => ({ type: `${id}/remove-entity`, payload: { entity } }),
   setField: (payload) => ({ type: `${id}/set-field`, payload }),
   clearField: (payload) => ({ type: `${id}/clear-field`, payload }),
+  writeFields: (payload) => ({ type: `${id}/write-fields`, payload }),
   addReference: (payload) => ({ type: `${id}/add-reference`, payload }),
   removeReference: (payload) => ({ type: `${id}/remove-reference`, payload }),
   setEntityEnabled: (payload) => ({ type: `${id}/set-entity-enabled`, payload }),
