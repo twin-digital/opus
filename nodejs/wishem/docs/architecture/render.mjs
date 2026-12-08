@@ -2756,7 +2756,7 @@ const WP_LANE = {
   link: 525,
   model: 860,
   startHostLow: 301,
-  bridge: 930,
+  bridge: 932,
   hostUp: 943,
   startHost: 965,
   image: 507,
@@ -3066,7 +3066,7 @@ const componentsWorkbenchProcess = {
         [WP_LANE.model, WP_ROW(2) + 100],
         right(wConstruct, WP_ROW(2) + 100),
       ],
-      'Sends the model\nand the paths of\nthe asset files\n[port]',
+      'Sends the model\nand the paths\nof the asset\nfiles [port]',
       [WP_LANE.model, WP_ROW(2) + 170],
     ),
     rel('quiet', [bottom(wVite, WP_IMPORT_X), top(wStorage, WP_IMPORT_X)], 'Keeps\nimported\nbytes', [

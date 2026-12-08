@@ -319,11 +319,11 @@
 <text x="700" y="768" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif" font-weight="400" font-size="12" fill="#a3a3b8" text-anchor="middle">[port]</text>
 <path d="M832 1022 L850 1022 Q860 1022 860 1012 L860 713 Q860 704 851 704 L842 704" fill="none" stroke="#6b6b88" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
 <polygon points="832,704 843,698.5 843,709.5" fill="#6b6b88" stroke="#6b6b88" stroke-width="1" stroke-linejoin="round"/>
-<rect x="791.4" y="739" width="137.2" height="70" rx="12" fill="#1b1b30" stroke="#6b6b88"/>
+<rect x="795" y="739" width="130" height="70" rx="12" fill="#1b1b30" stroke="#6b6b88"/>
 <text x="860" y="756" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif" font-weight="500" font-size="12" fill="#a3a3b8" text-anchor="middle">Sends the model</text>
-<text x="860" y="771" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif" font-weight="400" font-size="12" fill="#a3a3b8" text-anchor="middle">and the paths of</text>
-<text x="860" y="786" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif" font-weight="400" font-size="12" fill="#a3a3b8" text-anchor="middle">the asset files</text>
-<text x="860" y="801" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif" font-weight="400" font-size="12" fill="#a3a3b8" text-anchor="middle">[port]</text>
+<text x="860" y="771" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif" font-weight="400" font-size="12" fill="#a3a3b8" text-anchor="middle">and the paths</text>
+<text x="860" y="786" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif" font-weight="400" font-size="12" fill="#a3a3b8" text-anchor="middle">of the asset</text>
+<text x="860" y="801" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif" font-weight="400" font-size="12" fill="#a3a3b8" text-anchor="middle">files [port]</text>
 <path d="M567 508 L567 994" fill="none" stroke="#6b6b88" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
 <polygon points="567,1004 561.5,993 572.5,993" fill="#6b6b88" stroke="#6b6b88" stroke-width="1" stroke-linejoin="round"/>
 <rect x="527.2" y="728.5" width="79.6" height="55" rx="12" fill="#1b1b30" stroke="#6b6b88"/>
@@ -389,7 +389,7 @@
 <polygon points="426,1308 431.5,1319 420.5,1319" fill="#6b6b88" stroke="#6b6b88" stroke-width="1" stroke-linejoin="round"/>
 <rect x="328.6" y="1344" width="194.8" height="24" rx="12" fill="#1b1b30" stroke="#6b6b88"/>
 <text x="426" y="1360.5" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif" font-weight="500" font-size="12" fill="#a3a3b8" text-anchor="middle">Starts the worker thread</text>
-<path d="M832 664 L920 664 Q930 664 930 674 L930 1244 Q930 1254 920 1254 L558 1254" fill="none" stroke="#f2a93b" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M832 664 L922 664 Q932 664 932 674 L932 1244 Q932 1254 922 1254 L558 1254" fill="none" stroke="#f2a93b" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
 <polygon points="548,1254 559,1248.5 559,1259.5" fill="#f2a93b" stroke="#f2a93b" stroke-width="1" stroke-linejoin="round"/>
 <rect x="724.6" y="1226.5" width="122.8" height="55" rx="12" fill="#1b1b30" stroke="#f2a93b"/>
 <text x="786" y="1243.5" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif" font-weight="500" font-size="12" fill="#f2a93b" text-anchor="middle">Calls once for</text>
