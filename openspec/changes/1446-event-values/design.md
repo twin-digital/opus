@@ -86,7 +86,7 @@ The update subsystem and `wishem.send` both call it. Reason for the two places: 
 - `sendEvent` checks `values` after the check of the name, when the payload has the key: `eventValuesProblem(payload.values)`. For a problem it throws `InputRefusedError` with the message and the path `['payload', ...problem.path]`. A payload with `values: undefined` cannot arrive, because the hub copies the payload as JSON.
 - `ComponentEvent` gets `readonly values?: EventValues`. `sendEvent` sets it to a frozen copy of the values with a null prototype (`Object.freeze(Object.assign(Object.create(null), values))`), or to no value.
 - `eventOf` gives `Object.freeze({ type, values: event.values ?? EMPTY })` for a custom name, where `EMPTY` is one frozen empty object with a null prototype. The events of a construct do not change.
-- The mark of a task holds the result of `eventOf`, so the entry of the part `tasks` and the context of the task have the values with no other change.
+- The mark of a task holds the result of `eventOf`, so the entry of the part `tasks` has the values. A process boundary loses the null prototype and the freeze, so `runTask` makes the frozen object with a null prototype again for the context of the task.
 
 ### D4: The view tools
 
