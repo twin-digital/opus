@@ -46,6 +46,6 @@ Interfaces: consumes `WaitingScript` and `UpdatePart.waiting` of Task 1.
 
 ## Workflow follow-up
 
-- The final review runs build, typecheck, and test with the filter `...<package>` for each changed package, `test:ui` of `workbench-app` (the projects `style-guide`, `script-waits`, `reload-faults`, and `run`), `render.mjs --check`, and the steps of the test guide.
+- The final review runs build, typecheck, and test with the filter `...<package>` for each changed package, `test:ui` of `workbench-app` (the projects `style-guide`, `script-waits`, `reload`, `reload-faults`, `code`, and `run`), `render.mjs --check`, and the steps of the test guide.
 - Before the merge, rebase on `main`. When a change of "Open work in the same files" (design-record.md) merged first, do the checks that it names.
 - Archive the change, then finish the branch with `superpowers:finishing-a-development-branch`.
