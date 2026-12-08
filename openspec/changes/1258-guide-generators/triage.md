@@ -12,3 +12,5 @@ T2-I1 | I | README topic command fails as written | fixed | 0c3fc7ffa, re-review
 T2-M1 | M | refusal tests give no model folders | fixed | 0c3fc7ffa, re-review approved
 T2-M2 | M | topicCalls accepts bad arguments of a call | fixed | 0c3fc7ffa, re-review approved
 T2-M3 | M | --service with no --topic is ignored | fixed | 0c3fc7ffa, re-review approved
+T3-M1 | M | nested waits hide the last terminal lines | fixed | 29cca2eae, re-review approved
+T3-M2 | M | README sentence is too long | fixed | 29cca2eae, re-review approved
