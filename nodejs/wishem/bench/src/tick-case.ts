@@ -128,7 +128,7 @@ const measure = async (options: Required<TickCaseOptions>, withClient: boolean) 
       if (!result.ok) {
         throw new Error(`The hub refused a tick: ${result.reason}.`)
       }
-      const { writes } = construct.hub.read().update as UpdatePart
+      const writes = (construct.hub.read().update as UpdatePart).writes.filter((write) => write.type !== 'add-asset')
       fields.push(new Set(writes.map(({ payload }) => `${payload.component} ${payload.field}`)).size)
       if (count >= discard) {
         samples.push(time)

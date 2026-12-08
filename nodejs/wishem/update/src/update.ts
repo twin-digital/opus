@@ -575,7 +575,7 @@ export const createUpdateSubsystem = (options: UpdateOptions): ModelSubsystem<Up
     }
     const session = createWriteSession({ store, stores, targets, start: model, input, context })
     try {
-      writeResult(session, result, script, component, current, definition, entry.path)
+      writeResult(session, result, script, component, current, definition, entry.path, { newAssets: true })
     } catch (problem) {
       if (problem instanceof TaskCycleError) {
         return done(problem.message, [], NO_MARKS, problem.cycle)
@@ -584,9 +584,11 @@ export const createUpdateSubsystem = (options: UpdateOptions): ModelSubsystem<Up
     }
     const made = madeOf(entry, script, result)
     const written = new Set(
-      session.writes
-        .filter((write) => write.store === undefined && write.payload.component !== component)
-        .map((write) => write.payload.component),
+      session.writes.flatMap((write) =>
+        write.type !== 'add-asset' && write.store === undefined && write.payload.component !== component ?
+          [write.payload.component]
+        : [],
+      ),
     )
     const changed = Object.fromEntries(
       Object.entries(changedProps(model, session.model, view.propMapOf)).filter(([id]) => written.has(id)),

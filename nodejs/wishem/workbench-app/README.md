@@ -105,18 +105,20 @@ The app bar shows the button `Reset title` (`onResetTitle` of `AppBar`). The vie
 
 The script prints these lines:
 
-| Line                                                                                            | When                                         |
-| ----------------------------------------------------------------------------------------------- | -------------------------------------------- |
-| `wishem: scripts <absolute path>`                                                               | After the model line                         |
-| `wishem: workbench scripts run in the process <pid>`                                            | After the child process loads the folder     |
-| `wishem: scripts: <line>`                                                                       | A line that a script writes with `console.*` |
-| `wishem: the script <name> failed at the event <event>: <message>`                              | A new fault of a handler                     |
-| `wishem: the script <name> set <label> of <component ID> (input <seq>, <type>)`                 | A write of a handler, not after a rewind     |
-| `wishem: the script <name> set <label> of <component ID> in the product (input <seq>, <type>)`  | A write of a handler into the product        |
-| `wishem: <message> The input <type> is refused.`                                                | A refused write through a reference          |
-| `wishem: the scripts are loaded again (version <n>): <names>`                                   | A change to the folder that loads            |
-| `wishem: the scripts cannot be loaded again: <message>`                                         | A change to the folder that fails            |
-| `wishem: the workbench scripts stopped: <message>. Restart the workbench to run scripts again.` | The child process failed                     |
+| Line                                                                                            | When                                             |
+| ----------------------------------------------------------------------------------------------- | ------------------------------------------------ |
+| `wishem: scripts <absolute path>`                                                               | After the model line                             |
+| `wishem: workbench scripts run in the process <pid>`                                            | After the child process loads the folder         |
+| `wishem: scripts: <line>`                                                                       | A line that a script writes with `console.*`     |
+| `wishem: the script <name> failed at the event <event>: <message>`                              | A new fault of a handler                         |
+| `wishem: the script <name> set <label> of <component ID> (input <seq>, <type>)`                 | A write of a handler, not after a rewind         |
+| `wishem: the script <name> set <label> of <component ID> in the product (input <seq>, <type>)`  | A write of a handler into the product            |
+| `wishem: the script <name> added the asset <asset ID> (input <seq>, <type>)`                    | A new asset of a task result, not after a rewind |
+| `wishem: the script <name> added the asset <asset ID> in the product (input <seq>, <type>)`     | A new asset of a task result in the product      |
+| `wishem: <message> The input <type> is refused.`                                                | A refused write through a reference              |
+| `wishem: the scripts are loaded again (version <n>): <names>`                                   | A change to the folder that loads                |
+| `wishem: the scripts cannot be loaded again: <message>`                                         | A change to the folder that fails                |
+| `wishem: the workbench scripts stopped: <message>. Restart the workbench to run scripts again.` | The child process failed                         |
 
 The standard output and the standard error of the child process go to the terminal as raw text. The stop closes the script host after the construct: a `close` message to the child process, then `SIGKILL` after 5 seconds. When the workbench process ends with `SIGKILL`, the child process ends, and a reaper kills it also when a handler blocks it.
 
@@ -582,6 +584,16 @@ pnpm --filter @thrashplay/wishem-workbench-app exec node scripts/e2e-server.ts -
 ```
 
 The server takes the port of `--port` (default: the system selects a port) and prints `wishem: workbench at <page URL>`. The option `--service` is necessary. The server puts that URL in place of `<SERVICE>` in the calls. The agent is the scripted adapter with `wishes.json`, and no real model runs. The workbench model is a copy of `wb/`, the scripts and the views folders are empty, and the product is a copy of the model of the sample product. These folders are `.e2e-task-wish-{model,product,scripts,views}-<id>/`. The server has its own secret store, and `/__wish-requests` answers the four folders. It removes the folders when it stops.
+
+## Test the new assets of a task
+
+The fixture `tests/fixtures/task-assets/` has a workbench model with a `Generator`, the script `Generator`, and its view with the buttons `generate` and `broken`. The task `generate` asks the fake image service for an image. It adds a candidate asset to the workbench, adds one asset to the product at the first run, and writes the image to that asset. The task `broken` returns a product asset with a type that the product does not define, so no write of its result applies. The product is a copy of the model of the sample product. The field `service` of the fixture is the fake image service on port 5383.
+
+The automated test `src/start.task-assets.guide.test.ts` does steps 3 to 8 of the test guide of the change `1557-task-adds-assets`, with real processes, the fake image service on a free port, and the product construct `play`. It sends link inputs in place of the clicks and of `link-rewind.ts`. It also replays the record in a new hub.
+
+```sh
+pnpm --filter @thrashplay/wishem-workbench-app exec vitest run src/start.task-assets.guide.test.ts
+```
 
 ## Start the style guide
 

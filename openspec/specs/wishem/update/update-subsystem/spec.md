@@ -822,7 +822,7 @@ After each rewind that leaves `begun` `false` and no fault in the part `update`,
 
 ### Requirement: scriptWrites gives the script of each write
 
-`scriptWrites(part, store)` of `@thrashplay/wishem-update` SHALL give one item for each item of `writes` of the part `update`, in the order of `writes`, with `script`, `component`, `field`, and `value` (`undefined` for a `clear-field`), and `store`: the `store` of the write, or the argument `store` (default `store`) for a write with no `store`. It SHALL give an empty list for a part with no write.
+`scriptWrites(part, store)` of `@thrashplay/wishem-update` SHALL give one item for each `set-field` and `clear-field` item of `writes` of the part `update`, in the order of `writes`, with `script`, `component`, `field`, and `value` (`undefined` for a `clear-field`), and `store`: the `store` of the write, or the argument `store` (default `store`) for a write with no `store`. It SHALL give no item for an `add-asset` write. It SHALL give an empty list for a part with no write of a field.
 
 #### Scenario: A write of a script
 
@@ -843,6 +843,11 @@ After each rewind that leaves `begun` `false` and no fault in the part `update`,
 
 - **WHEN** the part `update` has one write with no `store`, and the caller gives no argument `store`
 - **THEN** the item of `scriptWrites` has `store: 'store'`
+
+#### Scenario: A new asset
+
+- **WHEN** the part `update` has one `add-asset` write and one `set-field` write
+- **THEN** `scriptWrites` gives one item, for the `set-field` write
 
 ### Requirement: The update subsystem can read a byte index
 
