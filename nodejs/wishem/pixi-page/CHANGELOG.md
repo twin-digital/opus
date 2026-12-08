@@ -1,5 +1,81 @@
 # @thrashplay/wishem-pixi-page
 
+## 0.1.3
+
+### Patch Changes
+
+- 7493d98: The packages take the new versions of the Wishem packages that they depend on.
+
+## 0.1.2
+
+### Patch Changes
+
+- 6576e6c: Update the dependents of the packages that keep the code in the state. The documents describe the code parts, the code storages, and the replaced files.
+- 4daa3f2: End each process of a browser test run when the run ends, also after a time limit or a signal, so that no server stays on its port.
+- d5efed1: Write the asset files and `asset-files.json` with the commit step, so a save of a person is not lost. Keep a copy of a hand edit that a rewind replaces. Repair the asset files after a crash.
+- 25ec09c: While the workbench runs, it refuses each install when `.npmrc` of the root of the project differs from the file at the start.
+- b01fd46: Update the dependents of the task chains.
+- a472710: The sample construct serves the bytes of the byte files.
+- 0dbc5f9: Update the dependents of the packages that give tasks their declared secrets.
+- 620997c: Give each test run its own temporary folder and remove it at the end. Remove the temporary folders that the tests of the Wishem packages and design-process leave.
+- 5a225b8: A removal of an asset file keeps a save of a person in `.wishem/replaced/`.
+- d1d3e33: Make the strict temporary folder guard wait up to 5 s for entries to go away, and name the newest file and its age for each entry that stays.
+- 66f8082: Give each attempt of the hub link 10 seconds to open and to get a welcome. After that, close the socket and connect again, so that a stalled handshake does not stop the retry loop.
+- cab0af3: Update the dependencies to the packages that give a task `fetch` in its context.
+- f701cbb: Lint runs the rules of `@thrashplay/wishem-lint-rules`, and each doc comment of the package is on more than one line.
+- 4adbd86: The tests wait for events, not for fixed times. Each fixed wait that stays states its reason.
+- 4c46330: Two worktrees can run the browser tests at the same time: each run selects its own ports.
+- 9aaeea3: Update the dependencies for the play-test.
+- 86b2797: Update the Wishem dependencies for the values of a custom event.
+- b6f51f9: Update the dependents of `@thrashplay/wishem-hub` for version 2 of the link protocol.
+- 4af2210: Add the stored wish of a script: `StoredWish`, `parseStoredWish`, `codeMark`, and `wishCodeMark`. The tool `writeScript` sets the stored wish and the code mark, `readScript` warns about a hand edit, and a wish from a component type panel stores the wish of the designer before the agent starts. The script `Color` of the sample product has a stored wish.
+- 95a7702: Update the dependents of the task runner.
+- 31f36d5: Update the dependents of the packages that add the declared secrets and the secret store.
+- d8c2186: Update the dependents of the packages that add the status of a task.
+- 7045790: Update the dependents of the packages that add the field type `asset-list`.
+- 048598d: Update the dependents of the packages that keep the package files in the state.
+- 067484d: Update the dependents of the packages that add the field type `image-list`.
+- ff7b179: The same change across packages: uses the update proxy of `@thrashplay/wishem-construct-manager`.
+- Updated dependencies [6576e6c]
+- Updated dependencies [6576e6c]
+- Updated dependencies [6576e6c]
+- Updated dependencies [b01fd46]
+- Updated dependencies [b01fd46]
+- Updated dependencies [b01fd46]
+- Updated dependencies [620997c]
+- Updated dependencies [d1d3e33]
+- Updated dependencies [66f8082]
+- Updated dependencies [f701cbb]
+- Updated dependencies [4adbd86]
+- Updated dependencies [b6f51f9]
+- Updated dependencies [b6f51f9]
+- Updated dependencies [b6f51f9]
+- Updated dependencies [b6f51f9]
+- Updated dependencies [edabd3e]
+- Updated dependencies [edabd3e]
+- Updated dependencies [edabd3e]
+- Updated dependencies [edabd3e]
+- Updated dependencies [98c27b6]
+- Updated dependencies [95a7702]
+- Updated dependencies [95a7702]
+- Updated dependencies [31f36d5]
+- Updated dependencies [31f36d5]
+- Updated dependencies [d8c2186]
+- Updated dependencies [d8c2186]
+- Updated dependencies [d8c2186]
+- Updated dependencies [7045790]
+- Updated dependencies [7045790]
+- Updated dependencies [7045790]
+- Updated dependencies [048598d]
+- Updated dependencies [048598d]
+- Updated dependencies [067484d]
+- Updated dependencies [067484d]
+- Updated dependencies [b77d1d2]
+  - @thrashplay/wishem-core@0.3.0
+  - @thrashplay/wishem-hub@0.3.0
+  - @thrashplay/wishem-clock@0.1.2
+  - @thrashplay/wishem-renderer-pixi@0.3.0
+
 ## 0.1.1
 
 ### Patch Changes

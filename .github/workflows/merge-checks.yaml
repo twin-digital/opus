@@ -59,6 +59,8 @@ jobs:
 
       # Fails on a changeset that names a package outside the workspace.
       - name: Fail if a changeset is invalid
+        # A Version Packages pull request has no changeset.
+        if: github.head_ref != 'changeset-release/main' || github.event.pull_request.head.repo.full_name != github.repository
         run: |
           git fetch --no-tags origin main:refs/remotes/origin/main
           pnpm exec changeset status --since=origin/main

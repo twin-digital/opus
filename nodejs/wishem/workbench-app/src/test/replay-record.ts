@@ -30,7 +30,8 @@ const hub = createHub({
     createByteIndex({ id: 'product-bytes', entries: state['product-bytes'] as ByteIndexPart }),
     createWritesStore(product, { owner: 'store', inputs: update.inputs }),
     createCode({ id: 'code', files: state.code as CodePart }),
-    createCode({ id: 'product-code', files: state['product-code'] as CodePart }),
+    // A workbench with no product script and no product view has no such part.
+    ...('product-code' in state ? [createCode({ id: 'product-code', files: state['product-code'] as CodePart })] : []),
     createConstructList(),
     createWishList(),
     createTasks({ inputs: update.inputs }),

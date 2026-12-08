@@ -1,7 +1,7 @@
 {
   "private": true,
   "name": "@twin-digital/rpg-core",
-  "version": "1.0.1",
+  "version": "1.0.2",
   "description": "Actor presets for Minecraft Bedrock adventures: spawn a named, durable NPC by preset name.",
   "license": "UNLICENSED",
   "type": "module",

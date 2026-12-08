@@ -1,4 +1,4 @@
-import type { ClearFieldPayload, Id, SetFieldPayload } from '@thrashplay/wishem-core'
+import type { ClearFieldPayload, Id, NewAsset, SetFieldPayload } from '@thrashplay/wishem-core'
 import type { CustomEvent, PropValue, ScriptEvent } from '@thrashplay/wishem-scripts'
 
 /**
@@ -29,6 +29,7 @@ export interface ScriptFault {
 export type StoreWrite = (
   | { readonly type: 'set-field'; readonly payload: SetFieldPayload }
   | { readonly type: 'clear-field'; readonly payload: ClearFieldPayload }
+  | { readonly type: 'add-asset'; readonly payload: { readonly asset: NewAsset } }
 ) & {
   /**
    * The name of the script of the handler that made the write.

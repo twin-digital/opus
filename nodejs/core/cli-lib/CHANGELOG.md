@@ -1,5 +1,13 @@
 # @twin-digital/cli-lib
 
+## 0.0.4
+
+### Patch Changes
+
+- Updated dependencies [620997c]
+- Updated dependencies [d1d3e33]
+  - @twin-digital/logger-lib@0.0.4
+
 ## 0.0.3
 
 ### Patch Changes

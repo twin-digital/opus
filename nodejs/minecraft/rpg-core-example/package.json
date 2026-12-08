@@ -1,7 +1,7 @@
 {
   "private": true,
   "name": "@twin-digital/rpg-core-example",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "description": "Worked example adventure for rpg-core: spawns every actor the product offers, carrying only its own story, triggers, and logic.",
   "license": "UNLICENSED",
   "author": "Sean Kleinjung <sean@twindigital.io>",

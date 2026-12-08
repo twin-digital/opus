@@ -4,8 +4,9 @@ import { createStore, storeInputs } from '@thrashplay/wishem-core'
 import type { Model } from '@thrashplay/wishem-core'
 import { InputRefusedError, createHub, hubInputs } from '@thrashplay/wishem-hub'
 import type { InputProblem, ModelSubsystem, Port, RecordedInput } from '@thrashplay/wishem-hub'
-import type { LoadedScript, ScriptSet } from '@thrashplay/wishem-scripts'
-import { createScriptLibrary, createUpdateSubsystem, createWritesStore } from '@thrashplay/wishem-update'
+import { task } from '@thrashplay/wishem-scripts'
+import type { Handler, LoadedScript, PropValue, ScriptSet } from '@thrashplay/wishem-scripts'
+import { createScriptLibrary, createTasks, createUpdateSubsystem, createWritesStore } from '@thrashplay/wishem-update'
 import type { UpdatePart } from '@thrashplay/wishem-update'
 import { afterEach, describe, expect, it } from 'vitest'
 import { attachScriptHost } from './attach.js'
@@ -367,5 +368,112 @@ describe('attachScriptHost with the product', () => {
       { message: 'No.', path: ['through', C_GENERATOR, 'target'] },
     ])
     expect(lines.filter((line) => line.includes('is refused'))).toEqual([])
+  })
+})
+
+const C_MAKER = 'c_3a1f6d2b-9c47-4e85-b0a3-7d5e1f8c2b96'
+const MAKER = 'ct_5b8e2c74-1a9d-4f36-8e0b-2c4a7d9f1e63'
+const CANDIDATE = 'a_1d4c7e9a-3b52-4f08-9a6c-8e0f2b5d7a14'
+const ADDED = 'a_8f2b5d7a-6c19-4e3d-b704-1a9e3c5f8d20'
+
+const newAsset = (id: string, component: string) => ({ id, components: [{ id: component, type: MAKER, fields: {} }] })
+
+const makerModel: Model = {
+  assets: [],
+  definitions: [{ id: MAKER, label: 'Generator', fields: [] }],
+  entities: [
+    {
+      id: 'e_4c9a1e7d-2f58-4b63-90d4-6e1b8a3c5f72',
+      enabled: true,
+      components: [{ id: C_MAKER, type: MAKER, enabled: true, fields: {} }],
+    },
+  ],
+}
+
+describe('attachScriptHost with the new assets of a task result', () => {
+  /**
+   * A hub with the store `product` and the tasks, and a host whose task gives one candidate and one product asset.
+   */
+  const open = async () => {
+    const maker: LoadedScript = {
+      name: 'Generator',
+      componentType: MAKER,
+      props: {},
+      handlers: { generate: task(() => Promise.resolve(undefined)) as unknown as Handler<Record<string, PropValue>> },
+    }
+    const store = createStore({ model: makerModel })
+    const product = createStore({ id: 'product', model: { ...makerModel, entities: [] } })
+    const update = createUpdateSubsystem({
+      store,
+      library: createScriptLibrary({ scripts: [maker], digests: { Generator: 'v1:Generator' }, digest: 'v1' }),
+      targets: [product],
+    })
+    const hub = createHub({
+      subsystems: [
+        update,
+        createWritesStore(store),
+        createWritesStore(product, { owner: 'store', inputs: update.inputs }),
+        createTasks({ inputs: update.inputs }),
+      ],
+      checkpointInterval: 1000,
+    })
+    const client = hub.attach({ id: 'client', kind: 'input' })
+    hub.start()
+    const result = {
+      newAssets: [
+        newAsset(CANDIDATE, 'c_6e1b8a3c-7d20-4a95-8c4f-3b9e5d1a7f08'),
+        { ...newAsset(ADDED, 'c_9d3f5a7c-0e82-4b16-a5d9-4f7c2e8b1a35'), product: true },
+      ],
+    }
+    const host = {
+      onScan: () => () => undefined,
+      onWatchLine: () => () => undefined,
+      onDown: () => () => undefined,
+      onRefused: () => () => undefined,
+      tasks: { execute: () => Promise.resolve({ result }) },
+    } as unknown as ScriptHost
+    const lines: string[] = []
+    let ended: () => void = () => undefined
+    const done = new Promise<void>((resolve) => {
+      ended = resolve
+    })
+    const attached = await attachScriptHost(hub, host, {
+      onLine: (line) => {
+        lines.push(line)
+        if (line.endsWith(' ended') || line.includes(' failed: ')) {
+          ended()
+        }
+      },
+    })
+    const added = () => lines.filter((line) => line.includes(' added the asset '))
+    const generate = async () => {
+      await client.submit({ type: 'update/send', payload: { component: C_MAKER, name: 'generate' } })
+      await done
+      return hub.record().findLast((input) => input.type === 'tasks/result')?.seq ?? -1
+    }
+    return { hub, client, lines, attached, added, generate }
+  }
+
+  it('prints one line for the candidate and one for the product asset', async () => {
+    const { added, generate, attached } = await open()
+    const seq = await generate()
+    attached.close()
+    expect(added()).toEqual([
+      `wishem: the script Generator added the asset ${CANDIDATE} (input ${String(seq)}, tasks/result)`,
+      `wishem: the script Generator added the asset ${ADDED} in the product (input ${String(seq)}, tasks/result)`,
+    ])
+  })
+
+  it('prints no line of an asset after a rewind', async () => {
+    const { hub, client, lines, added, generate, attached } = await open()
+    const seq = await generate()
+    const before = lines.length
+    await client.submit(hubInputs.rewind(seq - 1))
+    expect((hub.read().store as Model).assets).toEqual([])
+    await client.submit(hubInputs.rewind(seq))
+    expect((hub.read().store as Model).assets.map((asset) => asset.id)).toEqual([CANDIDATE])
+    attached.close()
+    expect(added()).toHaveLength(2)
+    expect(lines).toHaveLength(before)
   })
 })

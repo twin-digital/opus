@@ -318,6 +318,19 @@ describe('playTest with product construct processes', { timeout: TEST_MS }, () =
     expect(fieldOf(result, 0, COUNT_FIELD)).toBe(3)
   })
 
+  it('gives the values of a send step to the handler', async () => {
+    const product = await copyProduct('sample-product')
+    const code = 'export default { add: ({ count }, { event }) => ({ count: count + event.values.by }) }\n'
+    await writeFile(join(product.scripts, 'Count.ts'), code)
+    const { client } = await open(product, tracked(processLauncher(product)))
+    const add = { send: { component: COUNTER_COMPONENT, name: 'add', values: { by: 5 } } }
+    const result = await run(client, [add, advance(1)], [COUNTER_COMPONENT])
+
+    expect(result.stopped).toBeUndefined()
+    expect(result.faults).toEqual([])
+    expect(fieldOf(result, -1, COUNT_FIELD)).toBe(5)
+  })
+
   it.each([
     ['from x 4', [{ set: { component: HERO_BODY, field: X_FIELD, value: 4 } }], true],
     ['from x 0', [], false],

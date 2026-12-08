@@ -1,5 +1,15 @@
 # @twin-digital/repo-kit
 
+## 0.4.4
+
+### Patch Changes
+
+- 620997c: Give each test run its own temporary folder and remove it at the end. Remove the temporary folders that the tests of the Wishem packages and design-process leave.
+- d1d3e33: Make the strict temporary folder guard wait up to 5 s for entries to go away, and name the newest file and its age for each entry that stays.
+- Updated dependencies [620997c]
+- Updated dependencies [d1d3e33]
+  - @twin-digital/json-patch-x@0.3.3
+
 ## 0.4.3
 
 ### Patch Changes

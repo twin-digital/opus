@@ -1,5 +1,170 @@
 # @thrashplay/wishem-three-renderers
 
+## 0.2.2
+
+### Patch Changes
+
+- dd3084c: Update the dependents of the packages that give the task guide and the wish of a picture maker.
+- 7493d98: The packages take the new versions of the Wishem packages that they depend on.
+- 31359a1: The code check reports a use of the global `fetch` or `process` in a JavaScript helper file of a script.
+- 527a524: Use the code check of `@thrashplay/wishem-agent` that applies the import rules to JavaScript files.
+- 1e88702: Update the dependents of the agent package for the `assets` topic of the agent guide.
+- 5fb522f: Use the code check of `@thrashplay/wishem-agent` that refuses code that can hide missing types.
+- Updated dependencies [7493d98]
+- Updated dependencies [7493d98]
+- Updated dependencies [7493d98]
+- Updated dependencies [7493d98]
+- Updated dependencies [7493d98]
+  - @thrashplay/wishem-scripts@0.4.0
+  - @thrashplay/wishem-construct-manager@0.4.0
+  - @thrashplay/wishem-renderer-react@0.3.1
+  - @thrashplay/wishem-sample-product@0.2.2
+
+## 0.2.1
+
+### Patch Changes
+
+- 36cfe33: Show a disabled option for the selected component that no group lists, so the select does not show a component that nobody selected.
+- 6576e6c: Update the dependents of the packages that keep the code in the state. The documents describe the code parts, the code storages, and the replaced files.
+- 4daa3f2: End each process of a browser test run when the run ends, also after a time limit or a signal, so that no server stays on its port.
+- 34c1bc3: Start the page server again when another process takes the free port that Vite probed for `--port 0`, so that the start does not stop with exit code 1.
+- d5efed1: Write the asset files and `asset-files.json` with the commit step, so a save of a person is not lost. Keep a copy of a hand edit that a rewind replaces. Repair the asset files after a crash.
+- 32765b2: End a wish as stopped when a stop comes during the store of the wish, before the adapter starts. Show no hover colour on a disabled tab.
+- 25ec09c: While the workbench runs, it refuses each install when `.npmrc` of the root of the project differs from the file at the start.
+- b01fd46: Update the dependents of the task chains.
+- 3bf028f: Update the dependents of the packages that show a cycle of tasks.
+- a472710: The sample construct serves the bytes of the byte files.
+- 0dbc5f9: Update the dependents of the packages that give tasks their declared secrets.
+- 0fcfceb: Take the components of the dev dependency `workbench-app` from `@thrashplay/wishem-ui`.
+- 620997c: Give each test run its own temporary folder and remove it at the end. Remove the temporary folders that the tests of the Wishem packages and design-process leave.
+- 5a225b8: A removal of an asset file keeps a save of a person in `.wishem/replaced/`.
+- d1d3e33: Make the strict temporary folder guard wait up to 5 s for entries to go away, and name the newest file and its age for each entry that stays.
+- a0d975d: Update the dependents of `@thrashplay/wishem-workbench-app` and `@thrashplay/wishem-agent` for the long lists of the product panel.
+- d55114d: Update the dependents of `@thrashplay/wishem-workbench-app` for the long list of the assets section.
+- 66f8082: Give each attempt of the hub link 10 seconds to open and to get a welcome. After that, close the socket and connect again, so that a stalled handshake does not stop the retry loop.
+- cab0af3: Update the dependencies to the packages that give a task `fetch` in its context.
+- f701cbb: Lint runs the rules of `@thrashplay/wishem-lint-rules`, and each doc comment of the package is on more than one line.
+- 4adbd86: The tests wait for events, not for fixed times. Each fixed wait that stays states its reason.
+- 4c46330: Update the dependency on the browser tests tools.
+- 754ce53: When the product has no component type for PNG images, the result of an import tells the designer which wish to make.
+- 9aaeea3: Update the dependencies for the play-test.
+- 86b2797: Update the Wishem dependencies for the values of a custom event.
+- b6f51f9: Update the dependents of `@thrashplay/wishem-hub` for version 2 of the link protocol.
+- 835b27d: Update the Wishem dependencies for the values of the step `send` of `playTest`.
+- 4af2210: Add the stored wish of a script: `StoredWish`, `parseStoredWish`, `codeMark`, and `wishCodeMark`. The tool `writeScript` sets the stored wish and the code mark, `readScript` warns about a hand edit, and a wish from a component type panel stores the wish of the designer before the agent starts. The script `Color` of the sample product has a stored wish.
+- 95a7702: Update the dependents of the task runner.
+- 31f36d5: Update the dependents of the packages that add the declared secrets and the secret store.
+- d8c2186: Update the dependents of the packages that add the status of a task.
+- a85c061: Update the workbench app dependency.
+- 7045790: Update the dependents of the packages that add the field type `asset-list`.
+- 048598d: Update the dependents of the packages that keep the package files in the state.
+- 067484d: Update the dependents of the packages that add the field type `image-list`.
+- ff7b179: The same change across packages: uses the update proxy of `@thrashplay/wishem-construct-manager`.
+- 7583a00: Show Stop for a running wish of the component type panel after the panel opens again, and give the type button of each inspector a unique description id.
+- Updated dependencies [6576e6c]
+- Updated dependencies [6576e6c]
+- Updated dependencies [6576e6c]
+- Updated dependencies [6576e6c]
+- Updated dependencies [6576e6c]
+- Updated dependencies [6576e6c]
+- Updated dependencies [6576e6c]
+- Updated dependencies [18d315e]
+- Updated dependencies [a224289]
+- Updated dependencies [6043d9f]
+- Updated dependencies [7f57589]
+- Updated dependencies [d5efed1]
+- Updated dependencies [188e9f7]
+- Updated dependencies [25ec09c]
+- Updated dependencies [87321f6]
+- Updated dependencies [b01fd46]
+- Updated dependencies [b01fd46]
+- Updated dependencies [b01fd46]
+- Updated dependencies [b01fd46]
+- Updated dependencies [a472710]
+- Updated dependencies [a472710]
+- Updated dependencies [0dbc5f9]
+- Updated dependencies [0dbc5f9]
+- Updated dependencies [0dbc5f9]
+- Updated dependencies [0dbc5f9]
+- Updated dependencies [d3ef9ae]
+- Updated dependencies [620997c]
+- Updated dependencies [5a225b8]
+- Updated dependencies [494b2a7]
+- Updated dependencies [d1d3e33]
+- Updated dependencies [66f8082]
+- Updated dependencies [cab0af3]
+- Updated dependencies [cab0af3]
+- Updated dependencies [f701cbb]
+- Updated dependencies [4adbd86]
+- Updated dependencies [9a8ff56]
+- Updated dependencies [9a8ff56]
+- Updated dependencies [13a64f4]
+- Updated dependencies [b89cb65]
+- Updated dependencies [d0c11ce]
+- Updated dependencies [9aaeea3]
+- Updated dependencies [86b2797]
+- Updated dependencies [86b2797]
+- Updated dependencies [86b2797]
+- Updated dependencies [86b2797]
+- Updated dependencies [86b2797]
+- Updated dependencies [86b2797]
+- Updated dependencies [86b2797]
+- Updated dependencies [b6f51f9]
+- Updated dependencies [b6f51f9]
+- Updated dependencies [b6f51f9]
+- Updated dependencies [b6f51f9]
+- Updated dependencies [b6f51f9]
+- Updated dependencies [db493a8]
+- Updated dependencies [4af2210]
+- Updated dependencies [edabd3e]
+- Updated dependencies [edabd3e]
+- Updated dependencies [edabd3e]
+- Updated dependencies [edabd3e]
+- Updated dependencies [98c27b6]
+- Updated dependencies [98c27b6]
+- Updated dependencies [95a7702]
+- Updated dependencies [95a7702]
+- Updated dependencies [95a7702]
+- Updated dependencies [95a7702]
+- Updated dependencies [31f36d5]
+- Updated dependencies [31f36d5]
+- Updated dependencies [31f36d5]
+- Updated dependencies [d8c2186]
+- Updated dependencies [d8c2186]
+- Updated dependencies [d8c2186]
+- Updated dependencies [d8c2186]
+- Updated dependencies [7045790]
+- Updated dependencies [7045790]
+- Updated dependencies [7045790]
+- Updated dependencies [7045790]
+- Updated dependencies [7045790]
+- Updated dependencies [b804b20]
+- Updated dependencies [048598d]
+- Updated dependencies [048598d]
+- Updated dependencies [048598d]
+- Updated dependencies [048598d]
+- Updated dependencies [048598d]
+- Updated dependencies [0dba777]
+- Updated dependencies [0dba777]
+- Updated dependencies [0dba777]
+- Updated dependencies [067484d]
+- Updated dependencies [067484d]
+- Updated dependencies [067484d]
+- Updated dependencies [067484d]
+- Updated dependencies [067484d]
+- Updated dependencies [067484d]
+- Updated dependencies [b77d1d2]
+- Updated dependencies [d5fc3f2]
+- Updated dependencies [ff7b179]
+- Updated dependencies [681315d]
+  - @thrashplay/wishem-core@0.3.0
+  - @thrashplay/wishem-scripts@0.3.0
+  - @thrashplay/wishem-hub@0.3.0
+  - @thrashplay/wishem-host-nodejs@0.3.0
+  - @thrashplay/wishem-construct-manager@0.3.0
+  - @thrashplay/wishem-renderer-react@0.3.0
+  - @thrashplay/wishem-sample-product@0.2.1
+
 ## 0.2.0
 
 ### Minor Changes

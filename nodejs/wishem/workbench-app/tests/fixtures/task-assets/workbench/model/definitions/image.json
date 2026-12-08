@@ -1,0 +1,12 @@
+{
+  "id": "ct_f4a8d0c6-1e93-47b2-8d5a-7b0c3e9f2a14",
+  "label": "Image",
+  "fields": [
+    {
+      "id": "fld_d5b2e8f1-3a67-4c09-8f2d-0e9a7c4b6150",
+      "label": "bytes",
+      "type": "bytes",
+      "accept": ["image/png"]
+    }
+  ]
+}

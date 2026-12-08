@@ -1,5 +1,153 @@
 # @thrashplay/wishem-command
 
+## 0.3.1
+
+### Patch Changes
+
+- 7493d98: The packages take the new versions of the Wishem packages that they depend on.
+- Updated dependencies [7493d98]
+- Updated dependencies [7493d98]
+  - @thrashplay/wishem-construct-manager@0.4.0
+  - @thrashplay/wishem-product-build@0.3.1
+
+## 0.3.0
+
+### Minor Changes
+
+- 6098aa3: Add `wishem build --replace`. It replaces an earlier build after the checks pass. The message for an existing `--out` names the fix. `wishem build` refuses an `--out` that is a link. `--replace` refuses an input folder in `--out` and an `<out>.tar.gz` that is a folder.
+- 188e9f7: A product build with a page waits for the player: the time starts with `running` false, and the construct process pauses it when the last page link closes. `run.mjs` passes `--godot` to `construct.mjs`. A build with no page, and a run with `--godot`, start the time at once.
+- 188e9f7: The product page shows a cover with the button `Start` (or `Resume` after ticks) while the time is paused. A click, Enter, or Space starts the time. The page shows the text of a fault or of a refused start.
+- 0dbc5f9: A task of a workbench script or of a product script gets its declared secrets in the workbench and in `wishem start`.
+  
+  - `userSecretReader` of `host-nodejs/secret-store` reads the secret store of the user.
+  - `startScriptHost` and `childProcessLauncher` have the option `readSecrets`.
+  - The workbench uses its own secret store. `wishem start` uses the store of the user.
+  - The architecture document shows the readers of the secret store.
+
+### Patch Changes
+
+- 6576e6c: Update the dependents of the packages that keep the code in the state. The documents describe the code parts, the code storages, and the replaced files.
+- d5efed1: Write the asset files and `asset-files.json` with the commit step, so a save of a person is not lost. Keep a copy of a hand edit that a rewind replaces. Repair the asset files after a crash.
+- 6c0dc49: Keep the earlier build when a build with `--replace` fails. The build runs in `<out>.building` and replaces the earlier build with renames after every step passes. Refuse an `--out` folder in an input folder. The next build moves an earlier build back from `<out>.earlier` after a stop in the swap. The build removes `<out>.building` and `<out>.earlier` only when it made them. Refuse an input folder in `<out>.building` or `<out>.earlier`.
+- 25ec09c: While the workbench runs, it refuses each install when `.npmrc` of the root of the project differs from the file at the start.
+- b01fd46: Update the dependents of the task chains.
+- a472710: Write the byte files of a model folder to `bytes/`, so that a clone of a project from git starts.
+- 620997c: Give each test run its own temporary folder and remove it at the end. Remove the temporary folders that the tests of the Wishem packages and design-process leave.
+- 5a225b8: A removal of an asset file keeps a save of a person in `.wishem/replaced/`.
+- d1d3e33: Make the strict temporary folder guard wait up to 5 s for entries to go away, and name the newest file and its age for each entry that stays.
+- 66f8082: Give each attempt of the hub link 10 seconds to open and to get a welcome. After that, close the socket and connect again, so that a stalled handshake does not stop the retry loop.
+- 60e1543: Test that the socket of a killed construct is gone, so the step 9 test does not fail when another process takes the freed port.
+- cab0af3: Give a task `fetch` in its context. A stop, the time limit, and a rewind abort its requests, and it sends no request after the task ends.
+- f701cbb: Lint runs the rules of `@thrashplay/wishem-lint-rules`, and each doc comment of the package is on more than one line.
+- 4adbd86: The tests wait for events, not for fixed times. Each fixed wait that stays states its reason.
+- 9aaeea3: Update the dependencies for the play-test.
+- 86b2797: Update the Wishem dependencies for the values of a custom event.
+- b6f51f9: Update the dependents of `@thrashplay/wishem-hub` for version 2 of the link protocol.
+- 4af2210: Add the stored wish of a script: `StoredWish`, `parseStoredWish`, `codeMark`, and `wishCodeMark`. The tool `writeScript` sets the stored wish and the code mark, `readScript` warns about a hand edit, and a wish from a component type panel stores the wish of the designer before the agent starts. The script `Color` of the sample product has a stored wish.
+- 98c27b6: A change of the product model keeps the live values of a running product construct. `productChanges` gives `replace-definitions`, `add-component`, and `remove-component` inputs, and gives `replace-model` only when the order of the owners or of the kept components changes, when a kept component gets a different type, or when an added component reuses a component ID.
+- 95a7702: A task of a product script can put bytes in `wishem start --product --product-scripts`. The bytes go to the product model folder.
+- 31f36d5: Update the dependents of the packages that add the declared secrets and the secret store.
+- d8c2186: Update the dependents of the packages that add the status of a task.
+- 7045790: Update the dependents of the packages that add the field type `asset-list`.
+- b804b20: The scripts of a project import the packages of their side. `scriptProcessOptions` adds the package read paths of the side for a scripts folder of a project, and a link out of the project removes them. A link at `<side>/node_modules` or at `node_modules/.pnpm` counts as a link out of the project, at any target. One start walks the links once. `wishem workbench` makes the package folders and warns about each such link. `wishem build` stops for a product with `dependencies`.
+- 048598d: Update the dependents of the packages that keep the package files in the state.
+- 0dba777: Build a product with packages. `wishem build` bundles the product packages that the product scripts import into `construct.mjs`, names them in `THIRD-PARTY-NOTICES.txt`, and stops with the reason `packages` when a package of `dependencies` is not installed by the workbench. Extend the layout helper `script-packages-support` of `construct-manager` (a `LICENSE` in each package, the links of a package, scoped names, and a `version` option).
+- 067484d: Update the dependents of the packages that add the field type `image-list`.
+- ff7b179: The same change across packages: uses the update proxy of `@thrashplay/wishem-construct-manager`.
+- d008f4f: Limit the Wishem root of the page check of `wishem build` to the folder of the Wishem package.
+- Updated dependencies [6576e6c]
+- Updated dependencies [6576e6c]
+- Updated dependencies [6576e6c]
+- Updated dependencies [6576e6c]
+- Updated dependencies [6576e6c]
+- Updated dependencies [4daa3f2]
+- Updated dependencies [18d315e]
+- Updated dependencies [a224289]
+- Updated dependencies [6043d9f]
+- Updated dependencies [7f57589]
+- Updated dependencies [d5efed1]
+- Updated dependencies [6098aa3]
+- Updated dependencies [188e9f7]
+- Updated dependencies [188e9f7]
+- Updated dependencies [188e9f7]
+- Updated dependencies [6c0dc49]
+- Updated dependencies [25ec09c]
+- Updated dependencies [bba9358]
+- Updated dependencies [87321f6]
+- Updated dependencies [b01fd46]
+- Updated dependencies [b01fd46]
+- Updated dependencies [b01fd46]
+- Updated dependencies [b01fd46]
+- Updated dependencies [a472710]
+- Updated dependencies [a472710]
+- Updated dependencies [a472710]
+- Updated dependencies [0dbc5f9]
+- Updated dependencies [0dbc5f9]
+- Updated dependencies [0dbc5f9]
+- Updated dependencies [0dbc5f9]
+- Updated dependencies [620997c]
+- Updated dependencies [5a225b8]
+- Updated dependencies [494b2a7]
+- Updated dependencies [d1d3e33]
+- Updated dependencies [66f8082]
+- Updated dependencies [cab0af3]
+- Updated dependencies [f701cbb]
+- Updated dependencies [4adbd86]
+- Updated dependencies [9a8ff56]
+- Updated dependencies [9a8ff56]
+- Updated dependencies [9a8ff56]
+- Updated dependencies [13a64f4]
+- Updated dependencies [b89cb65]
+- Updated dependencies [9aaeea3]
+- Updated dependencies [9aaeea3]
+- Updated dependencies [86b2797]
+- Updated dependencies [86b2797]
+- Updated dependencies [b6f51f9]
+- Updated dependencies [8e09189]
+- Updated dependencies [4af2210]
+- Updated dependencies [edabd3e]
+- Updated dependencies [edabd3e]
+- Updated dependencies [edabd3e]
+- Updated dependencies [edabd3e]
+- Updated dependencies [98c27b6]
+- Updated dependencies [98c27b6]
+- Updated dependencies [95a7702]
+- Updated dependencies [95a7702]
+- Updated dependencies [95a7702]
+- Updated dependencies [95a7702]
+- Updated dependencies [31f36d5]
+- Updated dependencies [31f36d5]
+- Updated dependencies [31f36d5]
+- Updated dependencies [d8c2186]
+- Updated dependencies [d8c2186]
+- Updated dependencies [d8c2186]
+- Updated dependencies [7045790]
+- Updated dependencies [7045790]
+- Updated dependencies [7045790]
+- Updated dependencies [7045790]
+- Updated dependencies [b804b20]
+- Updated dependencies [048598d]
+- Updated dependencies [048598d]
+- Updated dependencies [048598d]
+- Updated dependencies [0dba777]
+- Updated dependencies [0dba777]
+- Updated dependencies [0dba777]
+- Updated dependencies [0dba777]
+- Updated dependencies [067484d]
+- Updated dependencies [067484d]
+- Updated dependencies [067484d]
+- Updated dependencies [067484d]
+- Updated dependencies [ff7b179]
+- Updated dependencies [e93e4bd]
+- Updated dependencies [d008f4f]
+- Updated dependencies [d5fc3f2]
+- Updated dependencies [ff7b179]
+- Updated dependencies [681315d]
+  - @thrashplay/wishem-core@0.3.0
+  - @thrashplay/wishem-host-nodejs@0.3.0
+  - @thrashplay/wishem-construct-manager@0.3.0
+  - @thrashplay/wishem-product-build@0.3.0
+
 ## 0.2.0
 
 ### Minor Changes

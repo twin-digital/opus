@@ -116,6 +116,19 @@ describe('writeInput', () => {
   })
 })
 
+describe('writeInput for a new asset', () => {
+  it('gives the add-asset input of the store', () => {
+    const store = createStore({ id: 'product', model: product })
+    const recorded: RecordedInput = { type: 'tasks/result', payload: {}, source: 'task-runner', seq: 7 }
+    const asset = { id: 'a_11111111-1111-4111-8111-111111111111', components: [] }
+    expect(writeInput(store, recorded, { type: 'add-asset', payload: { asset }, script: 'Generator' })).toEqual({
+      ...recorded,
+      type: 'product/add-asset',
+      payload: { asset },
+    })
+  })
+})
+
 describe('review: an input of the target store that update does not handle', () => {
   it('does not apply the writes of an earlier input again', async () => {
     const { hub, input, image } = open()

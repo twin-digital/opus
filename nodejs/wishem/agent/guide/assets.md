@@ -23,13 +23,13 @@ An asset has no name in the model. In the result of `query`, a `bytes` value of 
 
 An image has three layers. Each layer holds different data.
 
-| Layer | What it is                              | What it holds                                                                |
-| ----- | --------------------------------------- | ---------------------------------------------------------------------------- |
-| Bytes | The content of the file, such as a PNG  | Only the data. The model holds the hash, never the bytes.                    |
-| Asset | An item of `assets`                     | The settings of each use: its components, with the `bytes` field of the hash |
-| Use   | A component of an entity or of an asset | The settings of one use. Its `asset` field names the asset.                  |
+| Layer | What it is                              | What it holds                                                                          |
+| ----- | --------------------------------------- | -------------------------------------------------------------------------------------- |
+| Bytes | The content of the file, such as a PNG  | Only the data. The model holds the hash, never the bytes.                              |
+| Asset | An item of `assets`                     | Settings that are true in each use: its components, with the `bytes` field of the hash |
+| Use   | A component of an entity or of an asset | The settings of one use. Its `asset` field names the asset.                            |
 
-The bytes hold only the data. The asset holds the settings of each use. A component of an entity holds the settings of one use. An entity that draws an image has a component with an `asset` field. The value is the ID of the asset.
+The bytes hold only the data. The asset holds settings that are true in each use. A component of an entity holds the settings of one use. An entity that draws an image has a component with an `asset` field. The value is the ID of the asset.
 
 ## Files of the designer
 
@@ -55,7 +55,7 @@ The React renderer draws a PNG and an SVG image. PixiJS and Godot draw no SVG im
 
 These steps make an image asset and one use of it.
 
-1. Call `query` to read the component types. Find the type of the asset, with a `bytes` field that accepts the image (for example `image/*`). Use the type `Image` when the product has it. When no type has a `bytes` field that accepts the image, add a type like `Image` before you call `putImage`. That type has one field `bytes` of the type `bytes` that accepts `["image/*"]`. Find the type of the use, with an `asset` field.
+1. Call `query` to read the component types. Find the type of the asset, with a `bytes` field that accepts the image (for example `image/*`). Use the type `Image` when the product has it. When no type has a `bytes` field that accepts the image, add a type like `Image` before you call `putImage`. That type has one field `bytes` of the type `bytes` that accepts `["image/*"]`. Find the type of the use, with an `asset` field. When no type has an `asset` field, add a type with `addComponentType`. Give it a field of the type `asset` that `requires` the ID of the image type. Then write a React view for that type with `writeView` (see the topic `view-api`).
 2. Call `putImage`. Read the hash in the result.
 3. Call `addAsset` with one component of the asset type. Set the `bytes` field to the hash. Read the ID of the asset in the result.
 4. Call `addEntity` (or `addComponent`) with a component of the use type. Set the `asset` field to the ID of the asset.
