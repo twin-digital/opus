@@ -37,7 +37,7 @@
     "arguments": {
       "target": "workbench",
       "name": "Fetcher",
-      "code": "import { task } from '@thrashplay/wishem-scripts'\nimport type { Script } from '@thrashplay/wishem-scripts'\n\ninterface Props {\n  readonly image: string | undefined\n}\n\nconst SERVICE = '<SERVICE>'\n\nconst script: Script<Props> = {\n  start: task(async (_props, { signal }) => {\n    const response = await fetch(SERVICE, {\n      method: 'POST',\n      signal,\n      headers: { 'content-type': 'application/json' },\n      body: JSON.stringify({ description: 'a slime' }),\n    })\n    if (!response.ok) {\n      throw new Error(`The service answered ${String(response.status)}.`)\n    }\n    return undefined\n  }),\n}\n\nexport default script\n",
+      "code": "import { task } from '@thrashplay/wishem-scripts'\nimport type { Script } from '@thrashplay/wishem-scripts'\n\ninterface Props {\n  readonly image: string | undefined\n}\n\nconst SERVICE = '<SERVICE>'\n\nconst script: Script<Props> = {\n  start: task(async (_props, { fetch, signal }) => {\n    const response = await fetch(SERVICE, {\n      method: 'POST',\n      signal,\n      headers: { 'content-type': 'application/json' },\n      body: JSON.stringify({ description: 'a slime' }),\n    })\n    if (!response.ok) {\n      throw new Error(`The service answered ${String(response.status)}.`)\n    }\n    return undefined\n  }),\n}\n\nexport default script\n",
       "sidecar": {
         "componentType": "$2.componentType"
       }
@@ -48,7 +48,7 @@
     "arguments": {
       "target": "workbench",
       "name": "Fetcher",
-      "code": "import { task } from '@thrashplay/wishem-scripts'\nimport type { Script } from '@thrashplay/wishem-scripts'\n\ninterface Props {\n  readonly image: string | undefined\n}\n\nconst SERVICE = '<SERVICE>'\n\nconst script: Script<Props> = {\n  start: task(async (_props, { signal }) => {\n    const response = await fetch(SERVICE, {\n      method: 'POST',\n      signal,\n      headers: { 'content-type': 'application/json' },\n      body: JSON.stringify({ description: 'a slime' }),\n    })\n    if (!response.ok) {\n      throw new Error(`The service answered ${String(response.status)}.`)\n    }\n    return undefined\n  }),\n}\n\nexport default script\n",
+      "code": "import { task } from '@thrashplay/wishem-scripts'\nimport type { Script } from '@thrashplay/wishem-scripts'\n\ninterface Props {\n  readonly image: string | undefined\n}\n\nconst SERVICE = '<SERVICE>'\n\nconst script: Script<Props> = {\n  start: task(async (_props, { fetch, signal }) => {\n    const response = await fetch(SERVICE, {\n      method: 'POST',\n      signal,\n      headers: { 'content-type': 'application/json' },\n      body: JSON.stringify({ description: 'a slime' }),\n    })\n    if (!response.ok) {\n      throw new Error(`The service answered ${String(response.status)}.`)\n    }\n    return undefined\n  }),\n}\n\nexport default script\n",
       "sidecar": {
         "componentType": "$2.componentType"
       },

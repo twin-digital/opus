@@ -31,7 +31,17 @@ export { errorText } from './error-text.js'
 export { createLookups } from './lookups.js'
 export { createRandom } from './random.js'
 export { TASK_MARK, isTask, task, taskNames, taskOptions, taskWarnings } from './task.js'
-export type { Task, TaskBytes, TaskContext, TaskHandler, TaskOptions, TaskSignal } from './task.js'
+export type {
+  Task,
+  TaskBytes,
+  TaskContext,
+  TaskFetch,
+  TaskHandler,
+  TaskOptions,
+  TaskRequestInit,
+  TaskResponse,
+  TaskSignal,
+} from './task.js'
 export { STORED_WISH_LIMIT, codeMark, parseStoredWish, wishCodeMark } from './stored-wish.js'
 export type { StoredWish, WishAuthor } from './stored-wish.js'
 export {

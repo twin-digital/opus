@@ -155,6 +155,42 @@ describe('the JSX and the packages of a view', () => {
   )
 })
 
+describe('a member fetch in a view', () => {
+  const head = countHead('wishem: ViewTools')
+  const missing = (type: string) => `Property 'fetch' does not exist on type '${type}'.`
+  const noFiles: Record<string, string> = {}
+  it.each([
+    {
+      path: 'the view file, for a prop',
+      code: `${head}const V = (props: P) => <p>{props.fetch}</p>\nexport default V\n`,
+      files: noFiles,
+      problem: { file: 'Count.tsx', message: missing('P'), code: 'TS2339' },
+    },
+    {
+      path: 'the view file, with a similar member',
+      code: `const api = { fetched: 1 }\nexport const n = api.fetch\n${VIEW}`,
+      files: noFiles,
+      problem: {
+        file: 'Count.tsx',
+        message: `${missing('{ fetched: number; }')} Did you mean 'fetched'?`,
+        code: 'TS2551',
+      },
+    },
+    {
+      path: 'a helper file',
+      code: `import { n } from './h.js'\nexport const m = n\n${VIEW}`,
+      files: { 'h.ts': 'const api = { a: 1 }\nexport const n = api.fetch\n' },
+      problem: { file: 'h.ts', message: missing('{ a: number; }'), code: 'TS2339' },
+    },
+  ])(
+    'keeps the message of TypeScript in $path',
+    ({ code, files, problem }) => {
+      expect(checkView(code, files).problems).toEqual([expect.objectContaining(problem)])
+    },
+    TIMEOUT,
+  )
+})
+
 const ENDINGS = ['css', 'module.css', 'svg', 'png', 'jpg', 'jpeg', 'gif', 'webp', 'avif', 'woff', 'woff2']
 
 describe('the assets of a view', () => {

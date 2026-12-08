@@ -941,6 +941,7 @@ describe('the exports of the package', () => {
       'TASKS_RESTORE',
       'TASKS_RESULT',
       'TASKS_STOP',
+      'TASK_ENDED',
       'TASK_STORAGE_ID',
       'TaskCycleError',
       'UPDATE_ID',

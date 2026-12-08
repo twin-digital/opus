@@ -7,7 +7,7 @@ const BODY = { description: 'a slime', image_size: { width: 32, height: 32 } }
 
 export default {
   // Fetches the PNG from the image service and puts it through `bytes`.
-  fetch: async (props: Props, { signal, bytes, progress }: TaskContext) => {
+  fetch: async (props: Props, { fetch, signal, bytes, progress }: TaskContext) => {
     progress('fetching')
     const response = await fetch(props.url, {
       method: 'POST',

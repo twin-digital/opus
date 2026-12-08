@@ -163,9 +163,11 @@ describe('the globals that the check of a script declares', () => {
   it('reads the declared names from the declaration text', () => {
     const { globals, members } = declaredIn(AMBIENT_SCRIPT)
     expect(globals).toEqual(
-      expect.arrayContaining(['console', 'fetch', 'Response', 'Headers', 'AbortController', 'AbortSignal', 'URL']),
+      expect.arrayContaining(['console', 'Response', 'Headers', 'AbortController', 'AbortSignal', 'URL']),
     )
     expect(globals).toEqual(expect.arrayContaining(['URLSearchParams', 'TextEncoder', 'TextDecoder', 'atob', 'btoa']))
+    expect(globals).not.toContain('fetch')
+    expect(AMBIENT_SCRIPT).not.toContain('RequestInit')
     expect(members).toEqual(
       expect.arrayContaining([
         { owner: 'Response', name: 'arrayBuffer', where: 'prototype' },

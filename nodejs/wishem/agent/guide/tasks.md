@@ -23,7 +23,8 @@ The context of a task has these members:
 - `ref(name)`: the props of the target of the `component` prop `name`. See the topic `script-api`.
 - `bytes.put`: `bytes.put(data, mediaType)` stores the bytes, and gives the content hash. The hash is valid in a `bytes` field when the promise resolves.
 - `bytes.get`: `bytes.get(hash)` gives the bytes of a hash, or no value.
-- `signal`: an `AbortSignal`. It aborts when the task is stopped, when the time limit ends, and after a rewind to before the mark. Give it to `fetch`.
+- `fetch`: sends an HTTP request. See "The network".
+- `signal`: an `AbortSignal`. It aborts when the task is stopped, when the time limit ends, and after a rewind to before the mark. The requests of `fetch` abort with it.
 - `progress`: `progress(message)` shows a message of at most 200 characters in the entry of the task. A task sends at most one message each second.
 - `secrets`: the values of the secrets that the script declares. See "The secrets of a script".
 
@@ -58,17 +59,35 @@ The rules of a run:
 
 ## The network
 
-A task uses the network with `fetch`. The check knows these web globals, and no others: `fetch`, `Response`, `Headers`, `AbortSignal`, `AbortController`, `URL`, `URLSearchParams`, `TextEncoder`, `TextDecoder`, `atob`, and `btoa`. `Response` has `ok`, `status`, `statusText`, `headers`, `url`, `arrayBuffer()`, `json()`, and `text()`. There is no `Buffer`, no `Blob`, no `FormData`, and no `ReadableStream`.
+A task uses the network only with the `fetch` of its context: `task(async (props, { fetch }) => ...)`.
+
+- `fetch(input, init?)` takes a string or a `URL`. `init` has `method`, `headers`, `body`, and `signal`. `headers` is an object or a list of pairs. `body` is a string, a `Uint8Array`, or a `URLSearchParams`.
+- A stop, the time limit, and a rewind abort each request. A `signal` of `init` also aborts its request.
+- After the task ends, a call rejects with `The task ended, so it cannot use the network.`
+
+The check knows these web globals, and no others: `Response`, `Headers`, `AbortSignal`, `AbortController`, `URL`, `URLSearchParams`, `TextEncoder`, `TextDecoder`, `atob`, and `btoa`. `Response` has `ok`, `status`, `statusText`, `headers`, `url`, `arrayBuffer()`, `json()`, and `text()`. There is no `Buffer`, no `Blob`, no `FormData`, and no `ReadableStream`.
 
 Decode base64 with `atob`. Do not use `Uint8Array.fromBase64`, `toBase64`, or `Temporal` while Node.js 24 is supported. Node.js 24 does not have them.
 
-The check does not refuse a call of `fetch` in code that is not a task. What happens at run time depends on the host:
+A script has no global `fetch`. The check refuses it, also as `globalThis.fetch`, with this problem:
+
+```text
+fetch is not a global of a script. A task uses the network with the fetch of its context: task(async (props, { fetch }) => ...).
+```
+
+A helper function or a helper file gets the `fetch` of the task as an argument of the type `TaskFetch`:
+
+```text
+import type { TaskFetch } from '@thrashplay/wishem-scripts'
+
+export const download = async (fetch: TaskFetch, url: string) => (await fetch(url)).arrayBuffer()
+```
+
+The rule has this reason. A global `fetch` of a script on the disk does different things in each host:
 
 - In the script process of the workbench on Node.js 26, the call fails with `ERR_ACCESS_DENIED`. The workbench shows only the line `the script <name> has an asynchronous error: <message>`.
 - In a product construct on Node.js 25 or later, and in each process on Node.js 24, the request goes out, the record does not hold it, and a replay sends it again.
 - A top-level `await fetch(...)` runs at each load of the script.
-
-Call `fetch` only in a task.
 
 ## Example
 
@@ -85,11 +104,10 @@ interface Props {
 
 const script: Script<Props, 'generate', Record<string, never>, 'fake-image'> = {
   generate: task(
-    async ({ service }, { secrets, signal, bytes, progress }) => {
+    async ({ service }, { secrets, fetch, bytes, progress }) => {
       progress('Asking the service')
       const response = await fetch(service ?? '', {
         method: 'POST',
-        signal,
         headers: { authorization: `Bearer ${secrets['fake-image']}`, 'content-type': 'application/json' },
         body: JSON.stringify({ description: 'a slime' }),
       })

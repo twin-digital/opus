@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { createTime, timeInputs } from '@thrashplay/wishem-clock'
 import { createStore, storeInputs, type Entity, type Model } from '@thrashplay/wishem-core'
 import {

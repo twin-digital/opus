@@ -3,6 +3,7 @@ import { join } from 'node:path'
 import { FIELD_TYPES } from '@thrashplay/wishem-core'
 import { EVENT_VALUE_LIMITS, SCRIPT_EVENTS } from '@thrashplay/wishem-scripts'
 import { beforeAll, describe, expect, it } from 'vitest'
+import { GLOBAL_FETCH_PROBLEM } from './check/check-program.js'
 import { GUIDE_FOLDER, listGuideTopics } from './guide.js'
 import { TOOL_NAMES } from './mcp.js'
 import { addAssetSchema, addEntitySchema, putImageSchema, replySchema } from './tools/schemas.js'
@@ -633,8 +634,25 @@ describe('tasks', () => {
     }
   })
 
-  it('says what happens for each host when code that is not a task calls fetch', () => {
+  it('gives the fetch of the context, TaskFetch, and the problem of a global fetch', () => {
     const body = text('tasks')
+    for (const word of [
+      '- `fetch`:',
+      '`task(async (props, { fetch }) => ...)`',
+      'A script has no global `fetch`. The check refuses it',
+      '`globalThis.fetch`',
+      GLOBAL_FETCH_PROBLEM,
+      '`TaskFetch`',
+      'The task ended, so it cannot use the network.',
+    ]) {
+      expect(body, word).toContain(word)
+    }
+    expect(body).not.toContain('The check does not refuse')
+  })
+
+  it('gives what a global fetch does in each host, as the reason of the rule', () => {
+    const body = text('tasks')
+    expect(body).toContain('The rule has this reason.')
     expect(body).toContain('`ERR_ACCESS_DENIED`')
     expect(body).toContain('the script <name> has an asynchronous error')
     expect(body).toMatch(/workbench[^.]*Node\.js 26[^.]*`ERR_ACCESS_DENIED`/)
@@ -649,7 +667,9 @@ describe('tasks', () => {
     const examples = blocksOf(body).filter((block) => block.language === 'ts')
     expect(examples).toHaveLength(1)
     expect(examples[0]?.text).toContain('atob(')
-    expect(examples[0]?.text).toContain('signal')
+    expect(examples[0]?.text).toMatch(/async \(\{ service \}, \{[^}]*\bfetch\b[^}]*\}\)/)
+    expect(examples[0]?.text).toContain('await fetch(')
+    expect(examples[0]?.text).toContain('return { image:')
     expect(examples[0]?.text).toContain("secrets['fake-image']")
   })
 })
@@ -709,12 +729,11 @@ describe('script-api: the exception of a task', () => {
     expect(paragraph()).toContain('the topic `tasks`')
   })
 
-  it('gives the behavior of fetch outside a task for each host', () => {
+  it('says that the check refuses a global fetch, and that a helper gets TaskFetch', () => {
     const body = paragraph()
-    expect(body).toMatch(/workbench[^.]*Node\.js 26[^.]*`ERR_ACCESS_DENIED`/)
-    expect(body).toContain('the script <name> has an asynchronous error')
-    expect(body).toMatch(/product construct[^.]*Node\.js 25 or later[^.]*Node\.js 24[^.]*request goes out/)
-    expect(body).toMatch(/the record does not hold it, and a replay sends it again/)
-    expect(body).toMatch(/top-level `await fetch\(\.\.\.\)` runs at each load/)
+    expect(body).toContain('A script has no global `fetch`. The check refuses it')
+    expect(body).toContain(GLOBAL_FETCH_PROBLEM)
+    expect(body).toContain('`TaskFetch`')
+    expect(body).not.toContain('Code that is not a task can call `fetch`')
   })
 })
