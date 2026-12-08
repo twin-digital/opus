@@ -2,6 +2,7 @@ import { expect as baseExpect, test, type Page } from '@playwright/test'
 import { existsSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { COLOR_TYPE, SPRITE_TYPE } from '@thrashplay/wishem-sample-product'
+import { e2eUrl } from './e2e-urls.js'
 
 // Steps 1 to 11 of "The test guide" of the change 878 (the component type panel), and a check at 320 by 720 pixels.
 // The server `--type-panel` runs a scripted adapter. The tests use the page for each action and for each result, and
@@ -15,7 +16,7 @@ const SYNC_MS = 10_000
 test.use({ actionTimeout: WISH_MS, navigationTimeout: WISH_MS })
 const expect = baseExpect.configure({ timeout: WISH_MS })
 
-const BASE = 'http://127.0.0.1:4200'
+const BASE = e2eUrl('type-panel')
 const STORED_SAMPLE = 'Change the color at each tick: blue, red, green, then yellow.'
 const HOLD = 'Hold the color.'
 const WARM = 'Flicker between warm colors, two times a second.'

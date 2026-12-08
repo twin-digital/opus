@@ -5,6 +5,7 @@ import { join } from 'node:path'
 import { hubInputs, openLink, webSocketChannel, type Port } from '@thrashplay/wishem-hub'
 import { COUNT_PATH, countOf, ORIGINAL_COUNT, parts, reloadWith, reset, WAIT } from './reload-support.js'
 import { writeOnce } from './write-script.js'
+import { e2eLink, e2eUrl } from './e2e-urls.js'
 
 // The product views of the guide of the code in the state (#1013): the page follows edits and rewinds of the code.
 // Each wait has its own limit (WAIT: 3 seconds, VIEW: 15 seconds). The timeout of the test is larger than the sum of
@@ -19,8 +20,8 @@ const CLEAR_VIEW = join(viewsFolder, 'ClearColor.tsx')
 const CLEAR_SIDECAR = join(viewsFolder, 'ClearColor.view.json')
 const SWATCH_VIEW = join(viewsFolder, 'Swatch.tsx')
 const SWATCH_SIDECAR = join(viewsFolder, 'Swatch.view.json')
-const LINK = 'ws://127.0.0.1:4186/link'
-const PLAY_LINK = 'ws://127.0.0.1:4186/constructs/play/link'
+const LINK = e2eLink('run')
+const PLAY_LINK = `${e2eUrl('run').replace('http', 'ws')}/constructs/play/link`
 const APP_BAR_COMPONENT = 'c_5d1f8a3e-2b7c-4d90-8e6a-9f4b3c2d1e05'
 const TITLE = 'fld_b81d04e7-2c6f-4a39-8d15-0e9a7f3c5b62'
 const COLOR_TYPE = 'ct_d85ac719-7dd0-45d8-bf98-0da9e6ab0512'

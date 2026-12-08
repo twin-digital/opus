@@ -13,6 +13,7 @@ import {
   COUNTER_TYPE,
   SAMPLE_ENTITY,
 } from '@thrashplay/wishem-sample-product'
+import { e2eLink } from './e2e-urls.js'
 
 const productFolder = join(import.meta.dirname, '..', '.e2e-product')
 const statePath = join(productFolder, 'state.json')
@@ -54,7 +55,7 @@ const countInFile = async (): Promise<unknown> => {
  * Opens a link whose input port records each input that the hub applies.
  */
 const watchLink = async () => {
-  const link = await openLink(await webSocketChannel(new WebSocket('ws://127.0.0.1:4184/link')), [
+  const link = await openLink(await webSocketChannel(new WebSocket(e2eLink('product'))), [
     { id: 'e2e-watch', kind: 'input' },
   ])
   const port = link.ports['e2e-watch']
