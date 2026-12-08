@@ -1,0 +1,187 @@
+# Design
+
+## Context
+
+See proposal.md "Why". Facts of `main` that the design uses:
+
+- The construct manager (`attachConstructManager` of `construct-manager`) gives `running: ReadonlyMap<string, LaunchedConstruct>`. It removes an entry from the map before it closes the construct.
+- `LaunchedConstruct.reader` is the output port `construct-manager-reader` on the hub of the product construct. For `childProcessLauncher` it is a port of the one link to the product construct process. `reader.read()` gives one `JoinedState` with no copy. The link sends the `applied` message of an input before its `result` (`hub/LINK.md`, "The rules of order").
+- The state of a product construct has the parts `store` (the live `Model`), `time` (`TimePart`: `ticks`, `now`, `running`, `stepMs`), and `update` (`UpdatePart`, with `fault: ScriptFault | null`).
+- `playTest` (`agent/src/tools/play-test.ts`) has `valuesOf(model, read)`, which makes the value items.
+- The `start` script (`workbench-app/scripts/start.ts`) has `manager` (or `undefined` with no product) before it starts the tool server.
+- `call-tools.ts` sends only tool calls. No tool starts, advances, or pauses `play`.
+- The run control that starts `play` has the label `Run` (`workbench-app/src/tools/RunTool.tsx`).
+
+## Goals / Non-Goals
+
+**Goals:** a read of `play` that is one state, sends no input, and needs no new process or link.
+
+**Non-Goals:** a read of the record of `play` or of earlier values; a read of a product build outside the workbench; a control of `play` by the agent (start, pause, step, rewind, change); a screenshot. The construct manager does not change.
+
+## Decisions
+
+### D1: The tool server reads play through the reader port of the construct manager
+
+`ToolServerOptions.game` is a `GameReader`: `read()` gives the `JoinedState` of `play`, or `undefined` when `play` is not live. The `start` script gives `{ read: () => manager?.running.get('play')?.reader.read() }`. The port is in the workbench process, so a read is a synchronous call with no message: the result is one state (D3), and no input is sent (D4).
+
+Rejected: a new link client to `play` from the tool server. It needs a connect, a welcome, and a close for each call, and an extra connection to the product construct process. Rejected: a new method of the construct manager. The map and the port exist, and `agent` keeps no runtime dependency on `construct-manager`.
+
+### D2: The messages read the construct list
+
+When `GameReader.read()` gives `undefined`, the tool reads the entry `play` of the part `constructs` of its own port (no import of `construct-manager`; it reads `status` and `message`). The status `failed` gives `The game stopped with the error: <message>. Ask the designer to press Run, and then call readGame again.` Each other case gives `The game does not run. Ask the designer to press Run, and then call readGame again.` No option `game` gives `This workbench cannot read the game.`
+
+### D3: One read for one result
+
+The tool calls `game.read()` once and makes `time`, `values`, and `fault` from that one object. It has no `await` between the read and the result.
+
+### D4: No input
+
+The tool uses no input port and no `submit`. It is registered with `readOnly: true`. It does not check the wish session state, as `query` does not.
+
+### D5: The result
+
+`{ construct: 'play', time: { ticks, now, running }, values: PlayTestValue[], fault: ReadGameFault | null }`. `values` uses `valuesOf` of `play-test.ts` (move it to a shared module `tools/values.ts`, with no change of behavior). `fault` holds `script`, `event`, `entity`, `component`, and `message` of `update.fault`, and no `seq` and no `reference`. Errors: the `read` schema (`.max(20)`, as `playTestSchema`); an ID that the store of `play` does not have gives `The game has no component of an entity with the ID <id>.`
+
+### D6: call-tools gets the item input
+
+`Workbench` gets `hub: Hub` (the workbench construct). `call-tools.ts` attaches one input port `call-tools` at the first item `input`, and closes it before `wishem: the calls are done`. For an item `input` it submits the input and waits for the result. Then it waits (a subscription to `applied`, with its own limit of 30 s):
+
+- `constructs/start`: until the entry has `startSeq` equal to the `seq` and the status `running` or `failed`. `failed` gives an error line with the message.
+- `constructs/stop`: until the entry has the status `stopped`.
+- `constructs/send`: until the entry has `lastSend.seq` equal to the `seq`. A `lastSend.result` that is not `ok` gives an error line with its problems or its message.
+
+When the manager reports `lastSend`, the `applied` message of the passed input is in the reader (the link order). So a `readGame` after the item sees the input. The line of an item is `wishem: call <n> input: ok {"seq":<seq>}`. A reference `$<n>.seq` resolves as for a tool call.
+
+Rejected: a test-only tool that controls `play`. The tool server is the surface of the agent, and the agent must not control `play` (Non-Goals).
+
+## Interfaces
+
+`agent` (`src/tools/types.ts`, exported from `src/index.ts`):
+
+```ts
+export interface GameReader {
+  /** The state of the construct `play`, or `undefined` when it is not live. */
+  read(): JoinedState | undefined
+}
+export interface ReadGameFault {
+  script: string
+  event: string
+  entity: string
+  component: string
+  message: string
+}
+export interface ReadGameResult {
+  construct: 'play'
+  time: { ticks: number; now: number; running: boolean }
+  values: PlayTestValue[]
+  fault: ReadGameFault | null
+}
+// ToolServerOptions: game?: GameReader   ToolContext: readonly game?: GameReader
+// src/tools/schemas.ts
+export const readGameSchema: z.ZodObject<{ read: z.ZodArray<z.ZodString> }>
+export type ReadGameArgs = z.infer<typeof readGameSchema>
+// src/tools/read-game.ts
+export const readGame: Tool<ReadGameArgs>
+```
+
+`workbench-app` (`scripts/start.ts`): `Workbench.hub: Hub`. `scripts/call-tools.ts`: `type CallItem = ToolCall | { input: Input }`; `parseCalls` gives `CallItem[]`.
+
+## Sequence
+
+```mermaid
+sequenceDiagram
+  participant A as Agent process
+  participant T as Tool server
+  participant W as Workbench construct
+  participant M as Construct manager
+  participant P as play (reader port)
+  A->>T: tools/call readGame {read}
+  T->>M: game.read()
+  M->>P: running.get('play')?.reader.read()
+  alt play is live
+    P-->>T: JoinedState (store, time, update)
+    T-->>A: {construct, time, values, fault}
+  else not live
+    T->>W: read part constructs (port)
+    T-->>A: error: The game does not run...
+  end
+```
+
+## Failure Modes
+
+| Failure                                                 | Behavior                                                                                 | Recovery                                        |
+| ------------------------------------------------------- | ---------------------------------------------------------------------------------------- | ----------------------------------------------- |
+| `play` stops between the list and the read              | `read()` gives `undefined`: the "does not run" error                                     | The agent calls again after Run                 |
+| The link of `play` closes, the entry is still `running` | The manager removes the map entry at `ended`; until then the reader gives its last state | The next call gives the error                   |
+| An ID was removed from the live store                   | The ID error, no result                                                                  | The agent calls `query` or reads with other IDs |
+| A play-test runs                                        | No effect: the play-test construct is not in `running`                                   | —                                               |
+
+Each call is idempotent: it changes nothing.
+
+## Examples
+
+Request: `{"read":["c_3b9f1d2e-6a4c-4e7b-8d05-2f1a9c6e4b73"]}`. Result after the change, with `play` paused after 35 ticks from the authored `count` `5`:
+
+```json
+{
+  "construct": "play",
+  "time": { "ticks": 35, "now": 1750, "running": false },
+  "values": [
+    {
+      "id": "c_3b9f1d2e-6a4c-4e7b-8d05-2f1a9c6e4b73",
+      "entity": "e_99969ed3-f499-4dbb-bf6d-958db4542884",
+      "type": "ct_6af38bd9-a91d-49d9-9370-fa4e6c04769d",
+      "typeLabel": "Counter",
+      "enabled": true,
+      "fields": [{ "id": "fld_ef085a2e-22ef-4409-bac4-9cd5648d0705", "label": "count", "value": 40 }]
+    }
+  ],
+  "fault": null
+}
+```
+
+Error: `The game does not run. Ask the designer to press Run, and then call readGame again.`
+
+## Package Impact
+
+| Package                                            | Published | Bump  | Why                                                                                 |
+| -------------------------------------------------- | --------- | ----- | ----------------------------------------------------------------------------------- |
+| `@thrashplay/wishem-agent`                         | private   | minor | The tool `readGame` and the option `game`.                                          |
+| `@thrashplay/wishem-workbench-app`                 | private   | minor | The `start` script gives the reader; `call-tools.ts` sends inputs; `Workbench.hub`. |
+| `@thrashplay/wishem`                               | private   | minor | The workbench archive holds the new tool.                                           |
+| Each other dependent of `agent` or `workbench-app` | private   | patch | A dependency changed. The gate runner lists them with `check-change.mjs`.           |
+
+Changesets: `1569-01-read-game-tool.md` (agent), `1569-02-workbench-reads-game.md` (workbench-app and `@thrashplay/wishem`), and one patch changeset for the other dependents.
+
+## Tests and fixtures
+
+- Agent tests use `startFixture` with the sample product, and launch `play` with `inProcessLauncher` (a `mkdtemp` copy of `sample-product/scripts`). They give `game: { read: () => construct.reader.read() }`.
+- The test of D3 reads while the clock runs: 10 calls, each with `count` = authored `5` + `ticks`.
+- The test of a concurrent play-test holds the play-test at a hold point: a launcher wrapper whose launch resolves a test promise after the play-test construct starts and then waits for a second test promise. A delay or a poll is not a hold point.
+- A test of an unchanged value uses values that differ: authored `count` `5`, live `count` `40`.
+- Tests of real processes keep a margin: each limit is at least 3 times the measured time, each wait has its own limit below the test timeout, and each test kills each process that it started, on a pass and on a failure.
+- Each new or changed test with real processes runs 5 times before the review of its task: 3 plain runs and 2 runs with `under-load.mjs`. The report gives the result line of each run.
+- A test of real processes written after its code is broken on purpose once, and the report shows the failing run.
+- Open `Bug` issues: #1567 (an undo can pause `play` with a script error) is fixed in #1581, which adds `waiting` to the part `update`. `readGame` gives `fault` only; it does not give `waiting`. #1058 (a `toJSON` value ends the process): `readGame` gives the "does not run" error after `play` ends. This change corrects neither.
+
+## The test guide
+
+The expected results are the results after the change. Run each step from the repository root, in one shell, with Node.js 26.
+
+1. Prepare:
+
+   ```bash
+   pnpm exec turbo run build --filter './nodejs/wishem/*'
+   F=$(mktemp -d); cp -r nodejs/wishem/sample-product/{model,views,scripts} "$F"/
+   C=c_3b9f1d2e-6a4c-4e7b-8d05-2f1a9c6e4b73; FLD=fld_ef085a2e-22ef-4409-bac4-9cd5648d0705
+   ADV='{"input":{"type":"constructs/send","payload":{"construct":"play","input":{"type":"time/advance","payload":{"ms":50}}}}}'
+   play() { node nodejs/wishem/workbench-app/scripts/call-tools.ts --product "$F/model" --product-views "$F/views/react" --product-scripts "$F/scripts" --port 0 --hub-port 0 --no-view-types --calls "$1"; }
+   ```
+
+2. The live values and the authored values. Write `$F/live.json` with: `setField` of `$C` `$FLD` to `5` (target `product`); `{"input":{"type":"constructs/start","payload":{"construct":"play","running":false}}}`; 35 copies of `$ADV` (`printf`); `readGame` with `read` `["$C"]`; `query` with target `product`; `readGame` with `read` `["$C"]` again; `readGame` with `read` `["c_00000000-0000-4000-8000-000000000000"]`. Run `play "$F/live.json"`. Result: each `input` line is `ok`. Both `readGame` lines have `"construct":"play"`, `"ticks":35`, `"now":1750`, `"running":false`, `"fault":null`, and the `count` `40`, and they are equal. The `query` line has the `count` `5`. The last line is `error: The game has no component of an entity with the ID c_00000000-0000-4000-8000-000000000000.` Press Ctrl+C after `wishem: the calls are done`.
+3. A read while `play` runs. Write `$F/run.json` with: the start item with `"running":true`; then `readGame` with `["$C"]` 5 times. Run it. Result: each `readGame` line has `"running":true`, and its `count` equals its `ticks` (the authored `count` is `0`).
+4. A held fault. Change the handler of `$F/scripts/Count.ts` to `'time/advance': ({ count }) => { if (count === 6) throw new Error('count is 6'); return typeof count === 'number' ? { count: count + 1 } : undefined }`. Write `$F/fault.json` with the `setField` to `5`, the start item with `"running":false`, two `$ADV`, and `readGame` with `["$C"]`. Run it. Result: the `readGame` line has `"fault":{"script":"Count","event":"time/advance","entity":"e_99969ed3-f499-4dbb-bf6d-958db4542884","component":"$C","message":"count is 6"}` (with the value of `$C`), and the `count` `6`.
+5. `play` does not run. Write `$F/stopped.json` with `readGame` `["$C"]`, the start item, `{"input":{"type":"constructs/stop","payload":{"construct":"play"}}}`, and `readGame` `["$C"]`. Run it. Result: lines 1 and 4 are `error: The game does not run. Ask the designer to press Run, and then call readGame again.` The terminal prints `wishem: construct play stopped` once and no other construct start.
+6. No product: run `call-tools.ts` with only `--port 0 --hub-port 0 --no-view-types --calls` and a file with `readGame` with `read` `[]`. Result: `wishem: call 1 readGame: error: This workbench cannot read the game.`
+
+Steps 2 to 6 are also the automated test `workbench-app/src/read-game.guide.test.ts`. That test also checks that the record of the workbench construct has no new input during the `readGame` calls of step 2, and that a `playTest` of 2000 ticks held at its hold point does not change a `readGame` result (the agent tests hold it the same way).
