@@ -9,3 +9,12 @@
   - The line `wishem: installed the packages` of the review does not exist on `main`. The test guide uses the badge `Installed` of the panel.
   - D3 gives the text of the spec only for a package of the current closure of the workbench side. Else a read of a package of the other side would name that package as "installed after the start".
   - `review-gate.mjs` counts `devDependencies` links as dependents, so the "dependents" changeset names the four devDependency users also.
+
+## Apply
+
+- `origin/main` with #1581 is merged (`f82b40569`). No requirement that a delta spec modifies changed on `main`. The `waiting` rule of D7 agrees with the merged code.
+- Text of the plan that no longer fits: D7 (last two sentences), "Changes of the same files", the last line of "Impact" in the proposal, the first rule of `tasks.md`, and M1 above say that #1581 is not merged.
+- Task 1: 1.1 and 1.3 are done (`9bbeee44d`). 1.2 is not done: `deniedPackage` and its tests are done; the D3 code in `read-sources.ts`, its two child-process tests, and the D3 text of the README are not. Task 1 has no review. The review base is `f82b40569`.
+- STOP, plan fault in D3: under the slot grants, `sidePackageFolders` in the script process never holds a package whose slot is not granted, because `isStorePackageFolder` reads that folder. So the text of the spec never applies.
+- Proposed correction (needs a ruling): follow the links of `<side>/node_modules` and of each readable slot, and do not read a target. The text of the spec applies when this walk reaches the package folder of the denied `resource`.
+- The only caller of `packageReadPaths` outside `scripts` is `script-process.ts`. It passes `{ all: true }` until Task 2.
