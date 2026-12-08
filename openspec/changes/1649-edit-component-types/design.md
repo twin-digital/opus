@@ -27,7 +27,7 @@ Non-Goals:
 
 ### D1: Two store inputs for a label
 
-`set-component-type-label { componentType, label }` and `set-field-label { componentType, field, label }` in `core`. Each checks the model after it with the validation, as `add-field` does. An equal label keeps the part. Reason: `replace-definitions` sends the whole list as the page last saw it, and loses a change that came between the read and the send. The full alternatives are in design-record.md.
+`set-component-type-label { componentType, label }` and `set-field-label { componentType, field, label }` in `core`. Each checks the model after it with the validation, as `add-field` does. A rename that leaves a `requires` of a `component` field unmet is no refusal: the validation gives a warning, as for `remove-field`. An equal label keeps the part. Reason: `replace-definitions` sends the whole list as the page last saw it, and loses a change that came between the read and the send. The full alternatives are in design-record.md.
 
 ### D2: The page checks a label before the send
 
@@ -67,7 +67,7 @@ A check is a warning `Callout` in the place of the row or of the heading, with `
 
 ### D10: After a removal of the type
 
-On a success of `remove-component-type`, the tool calls `onBack`. The panel never shows its gone state for a removal that it made.
+On a success of `remove-component-type`, the tool calls `onBack`. The panel never shows its gone state for a removal that it made. When the origin is `component` and the button of that component is gone, the focus goes to the entity list (`nav`), as on `main`.
 
 ### D11: A running product
 
@@ -307,7 +307,7 @@ The expected results are the results after the change.
 
 `node nodejs/wishem/docs/flow-scripts/heavy.mjs pnpm --filter @thrashplay/wishem-core exec vitest run src/store.hub.test.ts -t "label"`
 
-Result: the tests "set-field-label keeps the values", "a rewind restores the label", and "a replay gives the same part" pass. Automated in `core/src/store.hub.test.ts`.
+Result: the tests "a rewind restores the label" and "a replay gives the same part" pass. Automated in `core/src/store.hub.test.ts`.
 
 ### Step 2: the controls in the browser
 

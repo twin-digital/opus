@@ -2,7 +2,7 @@
 
 ### Requirement: The panel shows the parts of the component type
 
-The panel SHALL show the label as a heading with the badge `Component type`, the buttons `Rename` and `Remove component type`, and the rows `Fields`, `Script` (the file path and the status badge, or the status badge only), `Views` (each view sidecar of the code part of the target for the type, as `<name> · <kind>`, or `No views`), and `Used by` (`No entity`, `1 entity`, or `<n> entities` of the model of the target).
+The panel SHALL show the label as a heading with the badge `Component type`, the buttons `Rename` and `Remove component type`, and the rows `Fields`, `Script` (the file path and the status badge, or the status badge only), `Views` (each view sidecar of the code part of the target for the type, that is the React views that the workbench holds, as `<name> · <kind>`, or `No views`), and `Used by` (`No entity`, `1 entity`, or `<n> entities` of the model of the target).
 
 #### Scenario: Color of the sample product
 
@@ -16,7 +16,7 @@ The panel SHALL show the label as a heading with the badge `Component type`, the
 
 ### Requirement: The panel with a keyboard
 
-The focus order SHALL be: `Back to the product panel`, the edit controls of the type and of its fields (see "The edit controls in the focus order"), the field `Key of <name>` and the button `Save key of <name>` of each missing secret, the selected tab, then the content of the tab. Left and Right SHALL move between the tabs and select them, and Home and End SHALL go to the first and the last tab. When the panel opens, the focus SHALL move to its heading.
+The focus order SHALL be: `Back to the product panel`, the edit controls of the type and of its fields (see "The edit controls in the focus order"), the field `Key of <name>` and the button `Save key of <name>` of each missing secret in the order of the row `Secrets`, the selected tab, then the content of the tab (the text of the prompt box and its button, or the code region). Left and Right SHALL move between the tabs and select them, and Home and End SHALL go to the first and the last tab. When the panel opens, the focus SHALL move to its heading.
 
 #### Scenario: The arrow keys
 

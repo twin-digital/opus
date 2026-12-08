@@ -46,7 +46,7 @@ The input `set-field-label` SHALL hold `componentType` and `field`, the IDs of a
 #### Scenario: A label that a requirement names
 
 - **WHEN** a `component` field of a type has `requires` with the name `tint`, a value of that field names a component whose field `tint` meets it, and the store gets `set-field-label` that changes the label `tint` to `hue`
-- **THEN** the store refuses the input with the problem of the validation that names the requirement, and the part is the same object as before
+- **THEN** the store applies the input, the field has the label `hue`, and `validateModel` of the new part gives a warning with the text `which has no field` for the value of the `component` field
 
 #### Scenario: A rewind restores the label
 
