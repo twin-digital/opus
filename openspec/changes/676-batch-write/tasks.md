@@ -23,9 +23,9 @@ Read: design.md "Context", D2, D3, "Tests and fixtures", "Failure Modes", "The t
 Files: `update`: `src/write-store.ts`, `src/write-store.test.ts`, `README.md` (the sentence of the wrapped store in the section of the writes)
 Interfaces: consumes `storeInputs(id).writeFields` and the input type `<id>/write-fields` of Task 1.
 
-- [ ] 2.1 Write the three scenarios of the new requirement in `write-store.test.ts` first, with a spy store. Show the failing run.
-- [ ] 2.2 Change `createWritesStore` (D3). Keep `writeInput` exported. Do not change the write session.
-- [ ] 2.3 Run the tests of `update` with no change of another test: the faults (`fault.test.ts`), the order of the writes, the writes through a reference, and the replays. Run step 1 of the test guide, then step 3, and report the three lines. Update the README. Run build, typecheck, lint, and test of `@thrashplay/wishem-update`.
+- [x] 2.1 Write the three scenarios of the new requirement in `write-store.test.ts` first, with a spy store. Show the failing run.
+- [x] 2.2 Change `createWritesStore` (D3). Keep `writeInput` exported. Do not change the write session.
+- [x] 2.3 Run the tests of `update` with no change of another test: the faults (`fault.test.ts`), the order of the writes, the writes through a reference, and the replays. Run step 1 of the test guide, then step 3, and report the three lines. Update the README. Run build, typecheck, lint, and test of `@thrashplay/wishem-update`.
 
 ## Task 3: The batch through the link, the run of the bench, and the documents
 
