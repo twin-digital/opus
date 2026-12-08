@@ -23,9 +23,10 @@ import {
   type ResolveRequest,
 } from './problems.js'
 import { resolveSpecifiers } from './resolve-package.js'
+import { findNodeLoads, type NodeLoads } from './node-load.js'
 import { checkViewDefaultExport, viewProbe } from './view-default-export.js'
 import { findNeeds, type Answer } from './resolve.js'
-import { checkRules } from './rules.js'
+import { checkRules, hiddenTypeProblems, javaScriptProblems } from './rules.js'
 
 export interface RunningCheck {
   /**
@@ -146,8 +147,15 @@ export const createCheckSession = (fs?: HostFs): CheckSession => {
       })
     }
 
+    // Node.js loads the files of a script. A bundler loads the files of a view.
+    const nodeLoads = (): NodeLoads =>
+      isView ? { files: [], needs: [], problems: [] } : findNodeLoads(codeRel, lookup)
+
     return {
-      needs: () => findNeeds(codeRel, kind, lookup),
+      needs: () => {
+        const loads = nodeLoads()
+        return [...new Set([...loads.needs, ...findNeeds(codeRel, kind, lookup, loads.files)])]
+      },
       give: (files) => {
         for (const [path, answer] of Object.entries(files)) {
           answers.set(normalize(path), answer)
@@ -173,8 +181,10 @@ export const createCheckSession = (fs?: HostFs): CheckSession => {
         const host = createCheckHost({ kind, root, folder, memory, answers, session, packages, viewPackages })
         host.hasInvalidatedResolutions = () => true
         const oldProgram = oldPrograms.get(kind)
+        const loads = nodeLoads()
+        const loadedSources = loads.files.filter((path) => /\.[cm]?[jt]s$/.test(path)).map((path) => join(root, path))
         const program = ts.createProgram({
-          rootNames: [ambientPath, codePath, ...(hasTypes ? [genPath, probePath] : [])],
+          rootNames: [ambientPath, codePath, ...(hasTypes ? [genPath, probePath] : []), ...loadedSources],
           options: compilerOptions(kind),
           host,
           ...(oldProgram ? { oldProgram } : {}),
@@ -211,8 +221,37 @@ export const createCheckSession = (fs?: HostFs): CheckSession => {
           }
         }
 
+        const shownOf = (path: string) => posix.relative(folderRel, path)
+        const rulesOfFile = (path: string, text: string, isJavaScript: boolean): CodeProblem[] => {
+          const shown = shownOf(path)
+          const javaScript =
+            isJavaScript ?
+              javaScriptProblems(
+                { kind, lookup, packages },
+                path,
+                shown,
+                text,
+                (specifier) => host.resolveOne(specifier, join(root, path))?.resolvedFileName,
+              )
+            : []
+          return [...javaScript, ...hiddenTypeProblems({ kind, lookup }, path, shown, text)]
+        }
+        const inProgram = new Set(checked.map((file) => file.fileName))
+        const imported = [
+          ...checked
+            .filter((file) => file.fileName !== codePath)
+            .flatMap((file) => {
+              const path = relative(root, file.fileName).split(sep).join('/')
+              return rulesOfFile(path, file.text, !isView && /\.[cm]?js$/.test(path))
+            }),
+          // The files that Node.js runs as JavaScript and that TypeScript cannot read.
+          ...loads.files
+            .filter((path) => !inProgram.has(join(root, path)))
+            .flatMap((path) => rulesOfFile(path, String(lookup(path)), true)),
+          ...loads.problems.map(({ path, ...problem }) => ({ file: shownOf(path), ...problem })),
+        ]
         const syntax = checked.flatMap((file) => program.getSyntacticDiagnostics(file).map(problemOf))
-        const problems: CodeProblem[] = [...sidecarProblems, ...rules.problems, ...syntax]
+        const problems: CodeProblem[] = [...sidecarProblems, ...rules.problems, ...imported, ...syntax]
         if (syntax.length === 0 && hasTypes) {
           const semantic = checked.flatMap((file) =>
             program

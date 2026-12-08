@@ -4,14 +4,22 @@ import { execFileSync } from 'node:child_process'
 import { randomBytes } from 'node:crypto'
 import { readdir } from 'node:fs/promises'
 import { join } from 'node:path'
-import { after, test } from 'node:test'
+import { after, before, test } from 'node:test'
+import { createDockerCli, ensureImage } from '@thrashplay/wishem-renderer-godot'
 import { runInGodotImage } from '../scripts/run-in-godot-image.ts'
 import type { GodotImageRun } from '../scripts/run-in-godot-image.ts'
 import { BLUE, buildSample, cleanup, tempFolder, waitFor, within } from './support.ts'
 
 const BUILD_MS = 120_000
 const WAIT_MS = 60_000
+const DOCKER_DIR = join(import.meta.dirname, '..', '..', 'renderer-godot', 'docker')
 
+// A first image build is outside each test limit. `ensureImage` limits it to 15 minutes.
+before(() => {
+  ensureImage(createDockerCli(), DOCKER_DIR, (line) => {
+    console.log(line)
+  })
+})
 after(cleanup)
 
 const containersOf = (label: string) =>

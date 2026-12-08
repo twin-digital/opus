@@ -3,12 +3,14 @@ import assert from 'node:assert/strict'
 import { execFileSync, spawnSync } from 'node:child_process'
 import { cp, mkdir, stat } from 'node:fs/promises'
 import { join } from 'node:path'
-import { after, test } from 'node:test'
+import { after, before, test } from 'node:test'
 import { pathToFileURL } from 'node:url'
+import type * as RendererGodot from '@thrashplay/wishem-renderer-godot'
 import { cleanup, installWorkbench, REPO, run } from './support.ts'
+import type { Installed } from './support.ts'
 
-// Measured: the install 40 s in CI, the build with the Godot image 8 s (the first image build is longer).
-// The sum of the limits is 525 s: writer, install, `wishem new`, and the build. The test limit is 540 s.
+// Measured: the install 40 s in CI, the build 8 s.
+// The sum of the limits of the test is 135 s: `wishem new` and the build. The test limit is 150 s.
 const INSTALL_MS = 120_000
 const COMMAND_MS = 15_000
 const BUILD_MS = 120_000
@@ -18,6 +20,22 @@ const DOCKER_MESSAGE = 'Docker does not run: `docker info` failed'
 const dockerRequired = !dockerRuns && (process.env.CI ?? '') !== ''
 const GODOT_VIEWS = join(REPO, 'nodejs', 'wishem', 'renderer-godot', 'godot', 'views')
 
+let installed: (Installed & { renderer: typeof RendererGodot }) | undefined
+
+// The install and a first image build are outside the test limit. `ensureImage` limits the image build to 15 minutes.
+before(async () => {
+  if (!dockerRuns) {
+    return
+  }
+  const workbench = await installWorkbench({ diagnostic: console.log }, INSTALL_MS)
+  const folder = join(workbench.root, 'node_modules', '@thrashplay', 'wishem-renderer-godot')
+  const url = pathToFileURL(join(folder, 'dist', 'index.js')).href
+  const renderer = (await import(url)) as typeof RendererGodot
+  renderer.ensureImage(renderer.createDockerCli(), join(folder, 'docker'), (line) => {
+    console.log(line)
+  })
+  installed = { ...workbench, renderer }
+})
 after(cleanup)
 
 const containersOf = (label: string) =>
@@ -27,23 +45,20 @@ const containersOf = (label: string) =>
 
 await test(
   'the Godot build of the installed workbench',
-  { skip: dockerRuns || dockerRequired ? false : DOCKER_MESSAGE, timeout: 540_000 },
-  async (t) => {
+  { skip: dockerRuns || dockerRequired ? false : DOCKER_MESSAGE, timeout: 150_000 },
+  async () => {
     if (dockerRequired) {
       throw new Error(`${DOCKER_MESSAGE}. CI requires Docker for this test.`)
     }
-    const { root, wishem, work } = await installWorkbench(t, INSTALL_MS)
+    assert.ok(installed, 'the hook installed no workbench')
+    const { renderer, wishem, work } = installed
     await run('wishem new', wishem, ['new', 'my-game'], COMMAND_MS, work)
     const project = join(work, 'my-game')
     await mkdir(join(project, 'product', 'views', 'godot'), { recursive: true })
     await cp(GODOT_VIEWS, join(project, 'product', 'views', 'godot'), { recursive: true })
 
     const out = join(project, 'build', 'my-game-godot')
-    const url = pathToFileURL(
-      join(root, 'node_modules', '@thrashplay', 'wishem-renderer-godot', 'dist', 'index.js'),
-    ).href
-    const { packLabel } = (await import(url)) as { packLabel(outFile: string): string }
-    const label = packLabel(join(out, 'godot', 'product.pck'))
+    const label = renderer.packLabel(join(out, 'godot', 'product.pck'))
     try {
       const built = await run(
         'wishem build',

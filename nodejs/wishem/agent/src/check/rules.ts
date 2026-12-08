@@ -46,7 +46,7 @@ export interface RulesResult {
   dropped: { start: number; end: number }[]
 }
 
-interface Site {
+export interface Site {
   specifier: string
   literal: ts.Node
   statement: ts.Node
@@ -58,6 +58,10 @@ interface Site {
    * False for a type-only form, which Node.js strips.
    */
   isValue: boolean
+  /**
+   * True for a `require`, which Node.js resolves as a CommonJS path.
+   */
+  isRequire?: boolean
   hasJsonAttribute: boolean
 }
 
@@ -136,7 +140,7 @@ const dynamicJson = (call: ts.CallExpression): boolean => {
 /**
  * Each import, export from, require, dynamic import, and import type of the file.
  */
-const sitesOf = (file: ts.SourceFile): Site[] => {
+export const sitesOf = (file: ts.SourceFile): Site[] => {
   const sites: Site[] = []
   const visit = (node: ts.Node): void => {
     if (ts.isImportDeclaration(node) && ts.isStringLiteral(node.moduleSpecifier)) {
@@ -166,6 +170,7 @@ const sitesOf = (file: ts.SourceFile): Site[] => {
         literal: node.moduleReference.expression,
         statement: node,
         isValue: !node.isTypeOnly,
+        isRequire: true,
         hasJsonAttribute: false,
       })
     } else if (
@@ -180,6 +185,22 @@ const sitesOf = (file: ts.SourceFile): Site[] => {
         statement: node,
         isValue: true,
         hasJsonAttribute: dynamicJson(node),
+      })
+    } else if (
+      !/\.(?:ts|tsx|mts)$/.test(file.fileName) &&
+      ts.isCallExpression(node) &&
+      ts.isIdentifier(node.expression) &&
+      node.expression.text === 'require' &&
+      node.arguments.length > 0 &&
+      ts.isStringLiteralLike(node.arguments[0])
+    ) {
+      sites.push({
+        specifier: node.arguments[0].text,
+        literal: node.arguments[0],
+        statement: node,
+        isValue: true,
+        isRequire: true,
+        hasJsonAttribute: false,
       })
     } else if (
       ts.isImportTypeNode(node) &&
@@ -206,27 +227,64 @@ const relativeSpecifier = (from: string, path: string): string => {
 }
 
 /**
- * The rules of D6 for the checked code. Each problem has a position and no TypeScript code.
+ * True for a path that TypeScript reads as a declaration file.
  */
-export const checkRules = (input: RulesInput): RulesResult => {
-  const { kind, fileName, text, lookup, sidecarFile, componentType, others } = input
-  const packages = kind === 'script' ? input.packages : undefined
-  const file = ts.createSourceFile(fileName, text, ts.ScriptTarget.ESNext, false)
+export const isDeclarationPath = (path: string): boolean => /\.d\.(?:[cm]ts|(?:[^/]*\.)?ts)$/.test(path)
+
+/**
+ * The comments that TypeScript obeys as `@ts-ignore` or `@ts-expect-error` (`commentDirectives` is not in the public
+ * types).
+ */
+const commentDirectivesOf = (file: ts.SourceFile): readonly { range: ts.TextRange }[] =>
+  (file as { commentDirectives?: { range: ts.TextRange }[] }).commentDirectives ?? []
+
+/**
+ * The problems of one file that can hide the missing types of an import. `path` is below the root. `shown` is the file
+ * name in each problem.
+ */
+export const hiddenTypeProblems = (
+  { kind, lookup }: Pick<RulesInput, 'kind' | 'lookup'>,
+  path: string,
+  shown: string,
+  text: string,
+): CodeProblem[] => {
+  const file = ts.createSourceFile(path, text, ts.ScriptTarget.ESNext, false)
   const at = (position: number, message: string): CodeProblem => {
     const { line, character } = file.getLineAndCharacterOfPosition(position)
-    return { file: posix.basename(fileName), message, line: line + 1, column: character + 1 }
+    return { file: shown, message, line: line + 1, column: character + 1 }
   }
+  const imports = sitesOf(file).flatMap(({ specifier, literal }) => {
+    if (!isRelativeSpecifier(specifier)) {
+      return []
+    }
+    const result = resolveRelative(specifier, path, kind, lookup)
+    return result.kind === 'found' && isDeclarationPath(result.path) ?
+        [at(literal.getStart(file), `The declaration file "${specifier}" cannot be imported.`)]
+      : []
+  })
+  const comments = commentDirectivesOf(file).map(({ range }) => {
+    const name = /@ts-(?:ignore|expect-error)/.exec(text.slice(range.pos, range.end))?.[0] ?? '@ts-ignore'
+    return at(range.pos, `${name} is not permitted.`)
+  })
+  return [...imports, ...comments]
+}
+
+interface ImportProblem {
+  /**
+   * `module`: the specifier cannot be imported. `value`: only another form of the import is permitted.
+   */
+  type: 'module' | 'value'
+  message: string
+}
+
+/**
+ * The permitted bare specifiers, and the rule of one site with a bare specifier.
+ */
+const bareImportRule = (input: Pick<RulesInput, 'kind' | 'packages' | 'viewPackages'>) => {
+  const { kind } = input
+  const packages = kind === 'script' ? input.packages : undefined
   const toolkit = kind === 'view' ? (input.viewPackages ?? []) : []
   const permitted = [...PERMITTED_PACKAGES[kind], ...toolkit]
-  const dropped: { start: number; end: number }[] = []
-
-  const packageProblems: CodeProblem[] = []
-  const valueProblems: CodeProblem[] = []
-  const outProblems: CodeProblem[] = []
-  const loadProblems: CodeProblem[] = []
-  const assetProblems: CodeProblem[] = []
-  const directiveProblems: CodeProblem[] = []
-
   const sideFile = packages ? `${packages.side}/package.json` : ''
   const allowed =
     kind === 'script' ?
@@ -236,6 +294,111 @@ export const checkRules = (input: RulesInput): RulesResult => {
     : toolkit.length > 0 ?
       `A view imports only react, react-dom, files of its folder, types of @thrashplay/wishem-renderer-react, and the components of ${toolkit.join(', ')}.`
     : 'A view imports only react, react-dom, files of its folder, and types of @thrashplay/wishem-renderer-react.'
+
+  const problemOf = ({ specifier, declaration, isValue }: Site): ImportProblem | undefined => {
+    if (permitted.includes(specifier)) {
+      if (kind === 'script' && specifier === SCRIPTS_PACKAGE) {
+        return isValue && !importsOnlyTask(declaration) ?
+            { type: 'value', message: `Import only types and the value "task" of "${SCRIPTS_PACKAGE}".` }
+          : undefined
+      }
+      return isValue && TYPE_PACKAGES.includes(specifier) ?
+          { type: 'value', message: `Import only types of "${specifier}": use import type.` }
+        : undefined
+    }
+    const name = packageNameOf(specifier)
+    const isModule = isBuiltin(specifier) || isBuiltin(name)
+    const isLeaving = packages !== undefined && leavesPackage(specifier, name)
+    if (packages && !isModule && !isLeaving) {
+      if (packages.dependencies.includes(name)) {
+        return undefined
+      }
+      if (packages.devDependencies.includes(name)) {
+        return isValue ?
+            {
+              type: 'value',
+              message: `Import only types of "${name}": it is in devDependencies of ${sideFile}. Move it to dependencies to import a value.`,
+            }
+          : undefined
+      }
+      if (packages.other.includes(name)) {
+        return {
+          type: 'module',
+          message: `The package "${name}" belongs to the ${packages.otherSide}. A ${packages.side} script imports only the packages of ${sideFile}.`,
+        }
+      }
+    }
+    return { type: 'module', message: `The module "${specifier}" cannot be imported. ${allowed}` }
+  }
+
+  return { permitted, problemOf }
+}
+
+/**
+ * The import problems of one JavaScript file of a script, for which TypeScript reports none. `resolve` gives the
+ * resolved file of a bare specifier.
+ */
+export const javaScriptProblems = (
+  input: Pick<RulesInput, 'kind' | 'lookup' | 'packages'>,
+  path: string,
+  shown: string,
+  text: string,
+  resolve: (specifier: string) => string | undefined,
+): CodeProblem[] => {
+  const file = ts.createSourceFile(path, text, ts.ScriptTarget.ESNext, false)
+  const rule = bareImportRule(input)
+  return sitesOf(file).flatMap((site): CodeProblem[] => {
+    const { specifier } = site
+    const { line, character } = file.getLineAndCharacterOfPosition(site.literal.getStart(file))
+    const problem = (message: string, code?: string): CodeProblem[] => [
+      { file: shown, message, line: line + 1, column: character + 1, ...(code ? { code } : {}) },
+    ]
+    const notFound = () =>
+      problem(`Cannot find module '${specifier}' or its corresponding type declarations.`, 'TS2307')
+    const isRelative = isRelativeSpecifier(specifier)
+    const result = isRelative ? resolveRelative(specifier, path, input.kind, input.lookup) : undefined
+    if (isAbsoluteSpecifier(specifier) || result?.kind === 'outside') {
+      return problem(`The file "${specifier}" is out of the folder.`)
+    }
+    if (isRelative) {
+      return result?.kind === 'missing' ? notFound() : []
+    }
+    const broken = rule.problemOf(site)
+    if (broken) {
+      return problem(broken.message)
+    }
+    if (rule.permitted.includes(specifier)) {
+      return []
+    }
+    const resolved = resolve(specifier)
+    if (resolved === undefined) {
+      return notFound()
+    }
+    return /\.(?:[cm]?js|jsx)$/.test(resolved) ?
+        problem(`Could not find a declaration file for module '${specifier}'.`, 'TS7016')
+      : []
+  })
+}
+
+/**
+ * The rules of D6 for the checked code. Each problem has a position and no TypeScript code.
+ */
+export const checkRules = (input: RulesInput): RulesResult => {
+  const { kind, fileName, text, lookup, sidecarFile, componentType, others } = input
+  const file = ts.createSourceFile(fileName, text, ts.ScriptTarget.ESNext, false)
+  const at = (position: number, message: string): CodeProblem => {
+    const { line, character } = file.getLineAndCharacterOfPosition(position)
+    return { file: posix.basename(fileName), message, line: line + 1, column: character + 1 }
+  }
+  const rule = bareImportRule(input)
+  const dropped: { start: number; end: number }[] = []
+
+  const packageProblems: CodeProblem[] = []
+  const valueProblems: CodeProblem[] = []
+  const outProblems: CodeProblem[] = []
+  const loadProblems: CodeProblem[] = []
+  const assetProblems: CodeProblem[] = []
+  const directiveProblems: CodeProblem[] = []
 
   for (const site of sitesOf(file)) {
     const { specifier } = site
@@ -251,44 +414,20 @@ export const checkRules = (input: RulesInput): RulesResult => {
         drop()
       } else if (kind === 'view' && result.kind === 'missing' && isAssetPath(specifier)) {
         assetProblems.push({ ...at(position, `The file "${specifier}" does not exist.`), code: 'TS2307' })
-      } else if (kind === 'script' && site.isValue && result.kind === 'found') {
+      } else if (kind === 'script' && site.isValue && result.kind === 'found' && !isDeclarationPath(result.path)) {
         const message = loadMessage(specifier, fileName, result.path, lookup, site.hasJsonAttribute)
         if (message !== undefined) {
           loadProblems.push(at(position, message))
         }
       }
-    } else if (permitted.includes(specifier)) {
-      if (kind === 'script' && specifier === SCRIPTS_PACKAGE) {
-        if (site.isValue && !importsOnlyTask(site.declaration)) {
-          valueProblems.push(at(position, `Import only types and the value "task" of "${SCRIPTS_PACKAGE}".`))
-        }
-      } else if (site.isValue && TYPE_PACKAGES.includes(specifier)) {
-        valueProblems.push(at(position, `Import only types of "${specifier}": use import type.`))
-      }
     } else {
-      const name = packageNameOf(specifier)
-      const isModule = isBuiltin(specifier) || isBuiltin(name)
-      const isLeaving = packages !== undefined && leavesPackage(specifier, name)
-      if (packages && !isModule && !isLeaving && packages.dependencies.includes(name)) {
-        continue
+      const problem = rule.problemOf(site)
+      if (problem?.type === 'value') {
+        valueProblems.push(at(position, problem.message))
+      } else if (problem) {
+        packageProblems.push(at(position, problem.message))
+        drop()
       }
-      if (packages && !isModule && !isLeaving && packages.devDependencies.includes(name)) {
-        if (site.isValue) {
-          valueProblems.push(
-            at(
-              position,
-              `Import only types of "${name}": it is in devDependencies of ${sideFile}. Move it to dependencies to import a value.`,
-            ),
-          )
-        }
-        continue
-      }
-      const message =
-        packages && !isModule && !isLeaving && packages.other.includes(name) ?
-          `The package "${name}" belongs to the ${packages.otherSide}. A ${packages.side} script imports only the packages of ${sideFile}.`
-        : `The module "${specifier}" cannot be imported. ${allowed}`
-      packageProblems.push(at(position, message))
-      drop()
     }
   }
 
@@ -299,6 +438,8 @@ export const checkRules = (input: RulesInput): RulesResult => {
   if (noCheck) {
     directiveProblems.push(at(noCheck.pos, '@ts-nocheck is not permitted.'))
   }
+
+  directiveProblems.push(...hiddenTypeProblems(input, fileName, posix.basename(fileName), text))
 
   const sameType: CodeProblem[] = []
   if (componentType !== undefined) {

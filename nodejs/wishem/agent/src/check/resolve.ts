@@ -18,11 +18,35 @@ export const isRelativeSpecifier = (specifier: string): boolean =>
 export const isAbsoluteSpecifier = (specifier: string): boolean =>
   specifier.startsWith('/') || specifier.startsWith('\\') || /^[A-Za-z]:[\\/]/.test(specifier)
 
+const URL_ROOT = '/__wishem_root__/'
+
+export type ImportPath = { kind: 'path'; path: string } | { kind: 'outside' } | { kind: 'refused' }
+
+/**
+ * The path below the root that Node.js loads for a relative `import`. Node.js reads the specifier as a URL.
+ * `refused`: Node.js loads no file for the specifier.
+ */
+export const importPath = (specifier: string, from: string): ImportPath => {
+  const base = `file://${URL_ROOT}${from.split('/').map(encodeURIComponent).join('/')}`
+  const { pathname } = new URL(specifier, base)
+  if (!pathname.startsWith(URL_ROOT)) {
+    return { kind: 'outside' }
+  }
+  if (/%(?:2f|5c|00)/i.test(pathname)) {
+    return { kind: 'refused' }
+  }
+  try {
+    return { kind: 'path', path: decodeURIComponent(pathname.slice(URL_ROOT.length)) }
+  } catch {
+    return { kind: 'refused' }
+  }
+}
+
 /**
  * True for a path of the source that the check reads as code (a file that can import).
  */
 export const isCodePath = (path: string): boolean =>
-  /\.(?:ts|tsx|mts|js|mjs|jsx)$/.test(path) && !path.endsWith('.d.ts')
+  /\.(?:ts|tsx|mts|cts|js|mjs|cjs|jsx)$/.test(path) && !path.endsWith('.d.ts')
 
 /**
  * The paths below the root that a relative specifier can name, in the order of the resolution.
@@ -31,6 +55,9 @@ export const isCodePath = (path: string): boolean =>
 export const candidatesOf = (specifier: string, from: string, kind: CodeKind): string[] | undefined => {
   const joined = posix.normalize(posix.join(posix.dirname(from), specifier.replaceAll('\\', '/')))
   if (joined === '..' || joined.startsWith('../')) {
+    return undefined
+  }
+  if (kind === 'script' && importPath(specifier, from).kind === 'outside') {
     return undefined
   }
   const stem = (ending: string) => joined.slice(0, -ending.length)
@@ -78,21 +105,22 @@ export const resolveRelative = (
  * Each specifier of an import, an export from, a dynamic import, an import type, and a require of the text.
  */
 export const importsOf = (fileName: string, text: string): string[] => [
-  ...new Set(
-    ts
-      .preProcessFile(text, true, fileName.endsWith('.js') || fileName.endsWith('.mjs'))
-      .importedFiles.map((file) => file.fileName),
-  ),
+  ...new Set(ts.preProcessFile(text, true, /\.[cm]?js$/.test(fileName)).importedFiles.map((file) => file.fileName)),
 ]
 
 /**
- * The paths that the check needs and has not asked for. It follows the imports from `entry` through the files that
- * the answers hold.
+ * The paths that the check needs and has not asked for. It follows the imports from `entry` and from each file of
+ * `more` through the files that the answers hold.
  */
-export const findNeeds = (entry: string, kind: CodeKind, lookup: (path: string) => Answer): string[] => {
+export const findNeeds = (
+  entry: string,
+  kind: CodeKind,
+  lookup: (path: string) => Answer,
+  more: readonly string[] = [],
+): string[] => {
   const needs = new Set<string>()
   const seen = new Set<string>()
-  const queue = [entry]
+  const queue = [entry, ...more]
   while (queue.length > 0) {
     const file = queue.shift() as string
     if (seen.has(file)) {

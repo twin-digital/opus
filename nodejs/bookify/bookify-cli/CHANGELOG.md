@@ -1,5 +1,14 @@
 # @twin-digital/bookify-cli
 
+## 0.4.8
+
+### Patch Changes
+
+- Updated dependencies [620997c]
+- Updated dependencies [d1d3e33]
+  - @twin-digital/bookify@0.4.7
+  - @twin-digital/cli-lib@0.0.4
+
 ## 0.4.7
 
 ### Patch Changes
