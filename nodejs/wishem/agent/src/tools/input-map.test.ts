@@ -164,7 +164,8 @@ describe('readInputMap', () => {
   })
 
   it('reads no file of the disk', async () => {
-    const { context } = await rig({ files: { [MAP_PATH]: null } })
+    // The disk has the map, and the state does not.
+    const { context } = await rig({ files: { [MAP_PATH]: null }, folders: FOLDERS })
     const result = await readInputMap(context, { target: 'product', name: 'Runner' })
     expect(errorText(result)).toBe('The input map Runner does not exist.')
   })
@@ -532,6 +533,23 @@ describe('a hand edit while the check runs', () => {
         await hand.submit(codeInputs('product-code').setFiles(files))
       }
       const result = await write({ ...context, holdBeforeSubmit }, wished)
+      expect(errorText(result)).toBe(CHANGED)
+      expect(hub.record().map((input) => input.source)).toEqual(['hand'])
+      expect(productCode()[MAP_PATH]).toBe(handText)
+    },
+    TEST_TIMEOUT,
+  )
+
+  it(
+    'stops the write for a hand edit that comes while the check of the script runs',
+    async () => {
+      const { hub, context, productCode } = await rig()
+      const hand = hub.attach({ id: 'hand', kind: 'input' })
+      const checkCode: CodeChecker['checkCode'] = async (...args) => {
+        await hand.submit(codeInputs('product-code').setFiles({ [MAP_PATH]: handText }))
+        return context.checker.checkCode(...args)
+      }
+      const result = await write({ ...context, checker: { ...context.checker, checkCode } }, wished)
       expect(errorText(result)).toBe(CHANGED)
       expect(hub.record().map((input) => input.source)).toEqual(['hand'])
       expect(productCode()[MAP_PATH]).toBe(handText)
