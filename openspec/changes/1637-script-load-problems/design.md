@@ -40,11 +40,11 @@ The source runs at most one check. A burst of changes during a check sets a flag
 | `ok: false`, each other message                 | one `error`: the whole message, no file, no thing                                          |
 | The check was stopped (`close`)                 | no call of `set`                                                                           |
 
-`<name>` is the text before the first `: ` when it has no `/`, no `\`, no space, and no `:`. Each message goes through `relativeText` (D5). The source is `script`. The problem list cuts a message of more than 2000 characters (D10 of #1636).
+`<name>` is the text before the first `: ` when it has no `/`, no `\`, no space, and no `:`, and `<name>` is in `context.names`. Each message goes through `relativeText` (D5). The source is `script`. The problem list cuts a message of more than 2000 characters (D10 of #1636).
 
 ### D4: The thing of a row
 
-A file `<s>.script.json` or `<s>.ts`, where `<s>.script.json` is a name in the folder, gives `{ kind: 'script', script: '<s>' }`. The source reads `componentType` from `<s>.script.json` at each check (`JSON.parse`; a fault gives no component type). The label is `Script <s>`, and `Script <s> · <label>` when the product model has a definition of the component type with a label (`labelOf` reads `hub.read()[PRODUCT_ID].definitions`). With no label, the short ID of the component type follows `·`, as in D7 of #1636. A helper file gives no thing.
+A file `<s>.script.json` or `<s>.ts`, where `<s>.script.json` is a name in the folder, gives `{ kind: 'script', script: '<s>' }`. The source reads `componentType` from `<s>.script.json` at each check (`JSON.parse`; a fault gives no component type). The label is `Script <s>`, and `Script <s> · <label>` when the product model has a definition of the component type with a label (`labelOf` reads `hub.read()[PRODUCT_ID].definitions`). With no label, `shortId` of `src/components/entity-name.ts` (the first 10 characters of the ID of the component type) follows `·`, as in D7 of #1636. A helper file gives no thing.
 
 ### D5: The message holds no absolute path
 
@@ -174,14 +174,15 @@ sequenceDiagram
 
 ## Failure modes
 
-| Failure                              | Behavior                                                                                          | Recovery                               |
-| ------------------------------------ | ------------------------------------------------------------------------------------------------- | -------------------------------------- |
-| The check does not end in 5 s        | The child ends; one row `The check did not end in 5 seconds.`                                     | The next save starts a new check       |
-| The child fails (a crash, no answer) | One row with the exit text of the child                                                           | The next save                          |
-| Saves during a check                 | One more check after it, not one for each save                                                    | The last check gives the present state |
-| The watch fails (the folder is gone) | A terminal line `wishem: the watch of the product scripts stopped: <message>`; the last rows stay | A restart of the workbench             |
-| The stop during a check              | The signal ends the child; no `set` after `close()`                                               | None needed                            |
-| A sidecar that cannot be read for D4 | The thing has no component type                                                                   | The next check                         |
+| Failure                              | Behavior                                                                                          | Recovery                                                           |
+| ------------------------------------ | ------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------ |
+| The check does not end in 5 s        | The child ends; one row `The check did not end in 5 seconds.`                                     | The next save starts a new check                                   |
+| The child fails (a crash, no answer) | One row with the exit text of the child                                                           | The next save                                                      |
+| Saves during a check                 | One more check after it, not one for each save                                                    | The last check gives the present state                             |
+| The watch fails (the folder is gone) | A terminal line `wishem: the watch of the product scripts stopped: <message>`; the last rows stay | A restart of the workbench                                         |
+| The stop during a check              | The signal ends the child; no `set` after `close()`                                               | None needed                                                        |
+| A sidecar that cannot be read for D4 | The thing has no component type                                                                   | The next check                                                     |
+| A package is installed or removed    | The row of a package fault stays                                                                  | The next save in the scripts folder, or a restart of the workbench |
 
 `set` is idempotent: the same rows send no input (#1636). A check changes no file.
 
@@ -269,7 +270,7 @@ Each step is an automated test. The results are the results after the change. Th
 6. Save a `Count.ts` that imports `./missing.js`: the row has the file `Count.ts`.
 7. Run (`constructs/start` of the product through the link): the entry of the construct has the status `failed`. Restore `Count.ts`.
 8. No text of the part holds the temporary folder in each step.
-9. Stop the workbench (SIGINT) during a check that the test holds with a script that loops at load: no check child stays.
+9. Stop the workbench (SIGINT) during a check that the test holds with a script that loops at load: no check child stays. The looping script is `console.log('pid ' + process.pid); for (;;) {}`. The test sends SIGINT after the line `wishem: check: pid <pid>`, then asserts that `<pid>` is gone (`untilGone` of `src/test/process-gone.ts`) and that the exit code is 0.
 
 ### Step 2: a start with a check that does not end
 
@@ -277,7 +278,7 @@ Each step is an automated test. The results are the results after the change. Th
 
 ### Step 3: the panel in the browser
 
-`node nodejs/wishem/docs/flow-scripts/heavy.mjs pnpm --filter @thrashplay/wishem-workbench-app test:ui --project=script-problems` (new file `tests/script-problems.guide.spec.ts`, the server `run`, the folder `.e2e-run-scripts`). Each save waits 5 s for the panel (expected 2 s); timeout 60 s. Each test restores `Count.ts` at its end, also on a failure.
+`node nodejs/wishem/docs/flow-scripts/heavy.mjs pnpm --filter @thrashplay/wishem-workbench-app test:ui --project=script-problems` (new file `tests/script-problems.guide.spec.ts`, the server `run`, the folder `.e2e-run-scripts`). Each save waits 5 s for the panel (expected 2 s); timeout 60 s. Each test restores `Count.ts` at its end, also on a failure. `reset` of `tests/reload-support.ts` waits until the part `problems` holds no row of the key `scripts`.
 
 1. The product does not run. Save a syntax error into `Count.ts`. Select `Problems`: a row `Error`, `Count.ts`, `Script Count · Counter`, and the tab shows `1 error`, before a click on Run.
 2. Press Run: the run tool shows `Failed` and the message. Select `Wishes`, then `Problems`: each tab works; the app bar and the product panel take a click.
