@@ -563,7 +563,7 @@ The result of that call with the sample product, with `play` paused after 35 tic
 Error results:
 
 - `This workbench cannot read the game.` with no option `game`.
-- `The game does not run. Ask the designer to press Run, and then call readGame again.`
+- `The game does not run. Ask the designer to press Run, and then call readGame again.` when `read()` gives `undefined`, and the entry `play` does not have the status `failed`.
 - `The game stopped with the error: <message>. Ask the designer to press Run, and then call readGame again.` when the entry `play` of the part `constructs` has the status `failed`.
 - `The game has no component of an entity with the ID <id>.`
 - The MCP error for arguments that the schema refuses.
