@@ -1,11 +1,15 @@
 export interface Block {
   readonly language: string
-  /** The line of the opening fence, from 1. */
+  /**
+   * The line of the opening fence, from 1.
+   */
   readonly line: number
   readonly text: string
 }
 
-/** The fenced blocks of a Markdown text. */
+/**
+ * The fenced blocks of a Markdown text.
+ */
 export const blocksOf = (text: string): Block[] => {
   const blocks: Block[] = []
   let open: { language: string; line: number; lines: string[] } | undefined

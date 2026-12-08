@@ -9,7 +9,8 @@ import {
 } from '@thrashplay/wishem-core'
 import type { ApplyContext, ModelSubsystem, RecordedInput } from '@thrashplay/wishem-hub'
 import type { LoadedScript } from '@thrashplay/wishem-scripts'
-import type { StoreWrite } from './part.js'
+import type { StoreWrite, TaskEntry, TaskMade } from './part.js'
+import { propsHash } from './props-hash.js'
 import { throughWrites } from './through.js'
 import { writeInput } from './write-store.js'
 
@@ -20,26 +21,42 @@ export const isFieldValue = (value: unknown): value is FieldValue | undefined =>
   value === undefined || ['string', 'number', 'boolean'].includes(typeof value) || Array.isArray(value)
 
 export interface WriteSessionOptions {
-  /** The store of the update subsystem. */
+  /**
+   * The store of the update subsystem.
+   */
   readonly store: ModelSubsystem<Model>
-  /** The stores by ID: `store` and each target. */
+  /**
+   * The stores by ID: `store` and each target.
+   */
   readonly stores: ReadonlyMap<string, ModelSubsystem<Model>>
-  /** The target stores in the order of the scope. */
+  /**
+   * The target stores in the order of the scope.
+   */
   readonly targets: readonly ModelSubsystem<Model>[]
-  /** The model of `store` at the start. */
+  /**
+   * The model of `store` at the start.
+   */
   readonly start: Model
   readonly input: RecordedInput
   readonly context: ApplyContext
 }
 
-/** The models of the stores of one input, and the writes that apply to them. */
+/**
+ * The models of the stores of one input, and the writes that apply to them.
+ */
 export interface WriteSession {
-  /** The model of `store` after the writes so far. */
+  /**
+   * The model of `store` after the writes so far.
+   */
   model: Model
   readonly writes: StoreWrite[]
-  /** The scope of a reference: the model of `store`, and then each target. */
+  /**
+   * The scope of a reference: the model of `store`, and then each target.
+   */
   scope: () => ReferenceScope
-  /** Applies one write to the model of its store with the `apply` of that store. */
+  /**
+   * Applies one write to the model of its store with the `apply` of that store.
+   */
   apply: (write: StoreWrite) => void
 }
 
@@ -119,5 +136,40 @@ export const writeResult = (
     for (const write of throughWrites(session.scope(), script, definition, after, result.through, path)) {
       session.apply(write)
     }
+  }
+}
+
+/**
+ * What a successful result was made from: the sorted field IDs of the props of the mark that the prop map of `script`
+ * has and that `result` does not write on the own component, and the hash of their values in the mark. `null` when
+ * `script` is not known.
+ */
+export const madeOf = (
+  entry: Pick<TaskEntry, 'props'>,
+  script: LoadedScript | undefined,
+  result: Record<string, unknown> | undefined,
+): TaskMade | null => {
+  if (script === undefined) {
+    return null
+  }
+  const pairs = Object.entries(entry.props)
+    .filter(
+      ([name]) =>
+        Object.hasOwn(script.props, name) &&
+        !(result !== undefined && name !== 'through' && Object.hasOwn(result, name)),
+    )
+    .map(([name, value]) => [script.props[name], value] as const)
+    .sort(([left], [right]) =>
+      left < right ? -1
+      : left > right ? 1
+      : 0,
+    )
+  const fields = pairs.map(([field]) => field)
+  return {
+    fields,
+    hash: propsHash(
+      fields,
+      pairs.map(([, value]) => value as FieldValue),
+    ),
   }
 }

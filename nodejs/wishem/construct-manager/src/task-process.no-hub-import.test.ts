@@ -79,7 +79,9 @@ const reachedPackages = (entry: string): Set<string> => {
   return packages
 }
 
-/** The names that a source file calls: `createHub(...)`, `attach(...)`, and `x.attach(...)`. */
+/**
+ * The names that a source file calls: `createHub(...)`, `attach(...)`, and `x.attach(...)`.
+ */
 const calledNames = (file: string): Set<string> => {
   const source = ts.createSourceFile(file, readFileSync(file, 'utf8'), ts.ScriptTarget.Latest, true)
   const names = new Set<string>()

@@ -42,6 +42,7 @@
     "@eslint/js": "catalog:",
     "@thrashplay/wishem-clock": "workspace:*",
     "@thrashplay/wishem-hub": "workspace:*",
+    "@thrashplay/wishem-lint-rules": "workspace:*",
     "@thrashplay/wishem-renderer-pixi": "workspace:*",
     "@thrashplay/wishem-renderer-react": "workspace:*",
     "@thrashplay/wishem-scripts": "workspace:*",

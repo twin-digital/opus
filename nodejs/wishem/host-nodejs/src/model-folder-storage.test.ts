@@ -43,23 +43,39 @@ const CT = 'ct_3f2a9c1e-8b47-4d0a-9e51-6c2f7a1b0d34'
 const FLD = 'fld_b81d04e7-2c6f-4a39-8d15-0e9a7f3c5b62'
 const E = 'e_c0d5e6f1-7a82-4b93-a104-5d6e7f8091a2'
 
-/** The commits of the model files that ended (`written`: a file was placed, otherwise a file was removed). */
+/**
+ * The commits of the model files that ended (`written`: a file was placed, otherwise a file was removed).
+ */
 const commits: { target: string; written: boolean }[] = []
-/** The errors that the next writes of model files give. */
+/**
+ * The errors that the next writes of model files give.
+ */
 const writeFailures: Error[] = []
-/** Called after each commit of a model file. */
+/**
+ * Called after each commit of a model file.
+ */
 let afterCommit: ((target: string, written: boolean) => void) | undefined
 
-/** A counter of the events of the tests: the order of the file events, the reads, and the idle states. */
+/**
+ * A counter of the events of the tests: the order of the file events, the reads, and the idle states.
+ */
 let sequence = 0
-/** The sequence number of the event that gave each name to a watch, for example a canary file. */
+/**
+ * The sequence number of the event that gave each name to a watch, for example a canary file.
+ */
 const delivered = new Map<string, number>()
-/** The sequence numbers of the starts of the reads of each model folder. */
+/**
+ * The sequence numbers of the starts of the reads of each model folder.
+ */
 const readStarts = new Map<string, number[]>()
-/** The sequence number of the last idle state of the storage subsystem of each model folder. */
+/**
+ * The sequence number of the last idle state of the storage subsystem of each model folder.
+ */
 const lastIdle = new Map<string, number>()
 
-/** The read of a model folder that records its start. */
+/**
+ * The read of a model folder that records its start.
+ */
 const recordingRead: typeof actualRead = (target) => {
   const starts = readStarts.get(target) ?? []
   starts.push(++sequence)
@@ -67,7 +83,9 @@ const recordingRead: typeof actualRead = (target) => {
   return actualRead(target)
 }
 
-/** The watch of `node:fs` that records the sequence number of each event name. */
+/**
+ * The watch of `node:fs` that records the sequence number of each event name.
+ */
 const recordingWatch = ((target: string, options: unknown, listener: (event: string, name: string | null) => void) =>
   actualWatch(target, options as { recursive: false }, (event, name) => {
     if (typeof name === 'string') {
@@ -76,7 +94,9 @@ const recordingWatch = ((target: string, options: unknown, listener: (event: str
     listener(event, name)
   })) as typeof actualWatch
 
-/** The options that record the commits and the idle states, and give the failures of the writes. */
+/**
+ * The options that record the commits and the idle states, and give the failures of the writes.
+ */
 const hooks = (target: string): Pick<ModelFolderStorageOptions, 'holdWrite' | 'onCommitStep' | 'onIdle'> => ({
   holdWrite: (_paths, change) => {
     const failure = change === 'write' ? writeFailures.shift() : undefined
@@ -94,21 +114,25 @@ const hooks = (target: string): Pick<ModelFolderStorageOptions, 'holdWrite' | 'o
   },
 })
 
+// eslint-disable-next-line wishem/no-fixed-wait -- for quiet windows only, which have no event
 const pause = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))
 
 const eventually = async (check: () => boolean | Promise<boolean>, ms = 10_000) => {
-  const deadline = Date.now() + ms
-  while (!(await check())) {
-    if (Date.now() > deadline) {
-      throw new Error('timeout')
-    }
-    await pause(20)
-  }
+  await vi.waitFor(
+    async () => {
+      if (!(await check())) {
+        throw new Error('timeout')
+      }
+    },
+    { timeout: ms, interval: 20 },
+  )
 }
 
 let canaries = 0
 
-/** Waits until the watch of a model folder gave the event of a new file. Gives the name of the file. */
+/**
+ * Waits until the watch of a model folder gave the event of a new file. Gives the name of the file.
+ */
 const observed = async (target: string) => {
   const name = `canary-${String(++canaries)}.tmp`
   await actualWriteFile(path.join(target, name), '')
@@ -173,20 +197,28 @@ describe('the storage subsystem for files', () => {
     (await readdir(definitionsFolder())).filter((name) => name.endsWith('.json') && !name.startsWith('.')).sort()
   const readDefinition = async (id = CT) => JSON.parse(await readFile(definitionFile(id), 'utf8')) as unknown
   const locked: string[] = []
-  /** Makes a folder that cannot be written. The test skips when the user is root. */
+  /**
+   * Makes a folder that cannot be written. The test skips when the user is root.
+   */
   const lock = async (target: string) => {
     await chmod(target, 0o555)
     locked.push(target)
   }
-  /** Gives a file to the watch in one step: a temporary file in the same folder, and a rename. */
+  /**
+   * Gives a file to the watch in one step: a temporary file in the same folder, and a rename.
+   */
   const place = async (file: string, content: unknown) => {
     const temporary = `${file}.${String(Math.random()).slice(2)}.part`
     await actualWriteFile(temporary, typeof content === 'string' ? content : JSON.stringify(content))
     await actualFs.rename(temporary, file)
   }
-  /** The files that the storage subsystem wrote or removed, in order, relative to the model folder. */
+  /**
+   * The files that the storage subsystem wrote or removed, in order, relative to the model folder.
+   */
   const order: string[] = []
-  /** A read of the model folder after each write or removal: the folder and the problems. */
+  /**
+   * A read of the model folder after each write or removal: the folder and the problems.
+   */
   const folders: { step: string; ok: boolean; model?: Model }[] = []
   const filesInputs = () => hub.record().filter((input) => input.source === FILES_ID)
   let inputsBefore = 0
@@ -876,7 +908,9 @@ describe('the storage subsystem for files', () => {
       const bare = () => ({ ...appBar(), fields: [] })
       const bareEntity = () => ({ id: E, enabled: true, components: [comp(E, CT)] })
 
-      /** Writes the first model and clears the record of the order. */
+      /**
+       * Writes the first model and clears the record of the order.
+       */
       const setUp = async (model: object, steps: number) => {
         recordOrder()
         expect((await client.submit(inputs.replaceModel(model as Model))).ok).toBe(true)
@@ -1558,7 +1592,9 @@ describe('two storage subsystems on one hub', () => {
   const isProblem = (line: string) => line.startsWith('wishem: problem in ')
   const isLost = (line: string) => line.includes('does not hold the last changes')
   const locked: string[] = []
-  /** Makes the `definitions` folder of a model folder that cannot be written. */
+  /**
+   * Makes the `definitions` folder of a model folder that cannot be written.
+   */
   const lockDefinitions = async (target: string) => {
     const definitions = path.join(target, 'definitions')
     await chmod(definitions, 0o555)
@@ -1866,7 +1902,9 @@ describe('The option targets', () => {
   let hub: Hub
   let storage: ModelFolderStorage
 
-  /** Starts the storage, writes a changed state.json, and waits for the `replace-model` of the storage. */
+  /**
+   * Starts the storage, writes a changed state.json, and waits for the `replace-model` of the storage.
+   */
   const editAndWait = async (targets?: () => readonly Model[]) => {
     const first = (await actualRead(folder)).data as Model
     const valid = validateModel(first, { targets: targets?.() })

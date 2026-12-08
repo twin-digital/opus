@@ -1,9 +1,10 @@
-// Runs the steps 5 to 7 of the test guide of the change 1354-image-list-limit on the server `--asset-list` (port 4202).
+// Runs the steps 5 to 7 of the test guide of the change 1354-image-list-limit on the server `--asset-list`.
 import { expect, test, type Page } from '@playwright/test'
 import type { Model } from '@thrashplay/wishem-core'
 import { hubInputs, openLink, webSocketChannel, type Port, type RecordedInput } from '@thrashplay/wishem-hub'
+import { e2eLink } from './e2e-urls.js'
 
-const LINK = 'ws://127.0.0.1:4202/link'
+const LINK = e2eLink('asset-list')
 const OUTPUTS = 'fld_d4e5f6a7-b8c9-4d0e-9f1a-2b3c4d5e6f7a'
 const GENERATOR_COMPONENT = 'c_f6a7b8c9-d0e1-4f2a-9b3c-4d5e6f7a8b9c'
 const IMAGE_TYPE = 'ct_a1b2c3d4-e5f6-4a7b-8c9d-0e1f2a3b4c5d'
@@ -18,7 +19,9 @@ const SOURCE = /^page-[0-9a-f]+-input$/
 const WAIT = 4_000
 test.setTimeout(268_800)
 
-/** Rejects when `promise` does not settle in `WAIT` ms. */
+/**
+ * Rejects when `promise` does not settle in `WAIT` ms.
+ */
 const within = async <T>(name: string, promise: Promise<T>): Promise<T> => {
   let timer: NodeJS.Timeout | undefined
   try {
@@ -42,7 +45,9 @@ interface Client {
   close: () => void
 }
 
-/** Opens a link client and keeps each applied input. */
+/**
+ * Opens a link client and keeps each applied input.
+ */
 const connect = async (): Promise<Client> => {
   const socket = new WebSocket(LINK)
   const link = await within(
@@ -66,7 +71,9 @@ const connect = async (): Promise<Client> => {
   }
 }
 
-/** The ID of asset `k` (1 to 20) and the ID of its component. */
+/**
+ * The ID of asset `k` (1 to 20) and the ID of its component.
+ */
 const assetId = (k: number) =>
   `a_${(0x100 + k).toString(16).padStart(8, '0')}-0000-4000-8000-${k.toString(16).padStart(12, '0')}`
 const componentId = (k: number) =>
@@ -78,7 +85,7 @@ const items = (page: Page) => row(page).locator('[data-item]')
 const removeOf = (page: Page, short: string) =>
   row(page).getByRole('button', { name: new RegExp(`^Remove .*${short}$`) })
 const removes = (page: Page) => row(page).getByRole('button', { name: /^Remove / })
-const countText = (page: Page, text: string) => page.getByText(text, { exact: true })
+const countText = (page: Page, text: string) => row(page).getByText(text, { exact: true })
 
 test('steps 5 to 7: a long list of assets in the panel of the workbench model', async ({ page }) => {
   const client = await connect()

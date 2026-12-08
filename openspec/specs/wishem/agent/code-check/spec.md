@@ -88,6 +88,15 @@ The check SHALL make the file of the generated types (`<Name>.script.gen.ts` or 
 - **WHEN** the sidecar names a component type that the target does not have
 - **THEN** the result holds a problem for the sidecar that names the component type
 
+### Requirement: The check gives no warning for a field with no name
+
+The warnings of `checkScript`, `checkView`, `writeScript`, and `writeView` SHALL NOT hold the warning of a field that the prop map does not name. The generator keeps that warning.
+
+#### Scenario: A field that the code does not use
+
+- **WHEN** the component type has a field that the prop map does not name, and the code does not use it
+- **THEN** the result holds `passes: true`, and `warnings` holds no line for that field
+
 ### Requirement: The check of a script finds what the load refuses
 
 The check of a script SHALL give a problem for syntax that Node.js cannot strip, a type import with no `import type`, a value import of a file with a path that Node.js does not load, a default export that is not an object of handlers, a handler that is not a function, a handler name that is not correct, an `async` handler, and a second script of one component type. The text for a fault of the load SHALL be the text of the load.
@@ -178,12 +187,12 @@ The check of a view SHALL check the JSX and the default export of the code as a 
 
 ### Requirement: Code reaches only its folder and the type packages
 
-A script SHALL import only files of its folder, types of `@thrashplay/wishem-scripts`, and the packages of its side. A view SHALL import only `react`, `react-dom`, files of its folder, and types of `@thrashplay/wishem-renderer-react`. A view of the workbench page SHALL also import files of the source folder of the page and `@thrashplay/wishem-ui`. Each other import, a reference directive, and `// @ts-nocheck` SHALL be a problem. The check SHALL read no other file because of the code.
+A script SHALL import only files of its folder, types and `task` of `@thrashplay/wishem-scripts`, and the packages of its side. A view SHALL import only `react`, `react-dom`, files of its folder, and types of `@thrashplay/wishem-renderer-react`. A view of the workbench page SHALL also import files of the source folder of the page and `@thrashplay/wishem-ui`. Each other import, a reference directive, and `// @ts-nocheck` SHALL be a problem. The check SHALL read no other file because of the code.
 
 #### Scenario: A Node.js module
 
 - **WHEN** the code of a script imports `node:fs`
-- **THEN** the result holds a problem that names `node:fs` and what a script can import
+- **THEN** the result holds a problem that names `node:fs` and what a script can import, with the types and the value `task` of `@thrashplay/wishem-scripts`
 
 #### Scenario: A file out of the folder
 
@@ -202,8 +211,13 @@ A script SHALL import only files of its folder, types of `@thrashplay/wishem-scr
 
 #### Scenario: A value of a type package
 
-- **WHEN** the code of a script has a value import of `@thrashplay/wishem-scripts`, or the code of a view has `import x = require('@thrashplay/wishem-renderer-react')`
-- **THEN** the result holds a problem that says to import only types
+- **WHEN** the code of a script has the value import `import { isTask } from '@thrashplay/wishem-scripts'`, or the code of a view has `import x = require('@thrashplay/wishem-renderer-react')`
+- **THEN** the result holds a problem that says to import only types, and for the script also the value `task`
+
+#### Scenario: The value task
+
+- **WHEN** the code of a script has `import { task } from '@thrashplay/wishem-scripts'` and a default export with a task handler
+- **THEN** the result holds no problem for the import
 
 #### Scenario: A workbench view imports the toolkit
 
@@ -395,3 +409,74 @@ After an install changes `node_modules/.pnpm/lock.yaml` of a project, the next c
 
 - **WHEN** a check of a product script that imports `noise` gives `TS2307`, then pnpm installs `noise`, and the same check runs again in the same check process
 - **THEN** the second result has no problem for the import
+
+### Requirement: A script imports the value task in one form only
+
+In the code of a script, an import declaration of `@thrashplay/wishem-scripts` SHALL pass the rule when it has no default name, no namespace, and only named items, and each item is a type-only item or has the imported name `task`. Each other value form (for example a namespace import, another name, `export ... from`, and a dynamic `import()`) SHALL be the problem `Import only types and the value "task" of "@thrashplay/wishem-scripts".`
+
+#### Scenario: A renamed task and an inline type
+
+- **WHEN** the code of a script has `import { task as background, type Script } from '@thrashplay/wishem-scripts'`, or `import { type Script } from '@thrashplay/wishem-scripts'` with only inline type items
+- **THEN** the result holds no problem for the import
+
+#### Scenario: The require form
+
+- **WHEN** the code of a script has `import x = require('@thrashplay/wishem-scripts')`
+- **THEN** the result holds the problem `Import only types and the value "task" of "@thrashplay/wishem-scripts".`
+
+#### Scenario: A namespace import
+
+- **WHEN** the code of a script has `import * as scripts from '@thrashplay/wishem-scripts'`
+- **THEN** the result holds the problem `Import only types and the value "task" of "@thrashplay/wishem-scripts".`
+
+#### Scenario: Two names
+
+- **WHEN** the code of a script has `import { task, random } from '@thrashplay/wishem-scripts'`
+- **THEN** the result holds that problem one time, at the position of the specifier
+
+### Requirement: The check of a script knows the web globals of a task
+
+The check of a script SHALL declare the globals `fetch`, `Response`, `Headers`, `AbortController`, `AbortSignal`, `URL`, `URLSearchParams`, `TextEncoder`, `TextDecoder`, `atob`, and `btoa`, with `console`, for each script of each target. It SHALL declare no other global of Node.js or of a web browser, so `process`, `Buffer`, `require`, `setTimeout`, and `document` stay unknown names.
+
+#### Scenario: A task that fetches
+
+- **WHEN** a client calls `checkScript` with a task that calls `fetch` with the `signal` of its context, reads `response.ok` and `response.arrayBuffer()`, and puts the bytes with `bytes.put`
+- **THEN** the result holds `passes: true`
+
+#### Scenario: A handler that is not a task calls fetch
+
+- **WHEN** the code of a script has a synchronous handler that calls `fetch`
+- **THEN** the result holds no problem for the call, and the topics `tasks` and `script-api` say what happens in each host
+
+#### Scenario: Base64 with atob
+
+- **WHEN** the code of a task decodes a base64 text with `atob`
+- **THEN** the result holds no problem
+
+#### Scenario: Buffer
+
+- **WHEN** the code of a script uses `Buffer.from(text, 'base64')`
+- **THEN** the result holds a problem with the code `TS2591` or `TS2304` for `Buffer`
+
+### Requirement: Each declared global exists in a task process
+
+Each global that the check of a script declares, and each member that it declares for one of them, SHALL exist in a real task process on Node.js 24 and on Node.js 26. A test SHALL read the declared names from the declaration text of the check, not from a second list.
+
+#### Scenario: The globals in a task process
+
+- **WHEN** the test runs a task in a task process that gives the type of each declared global and the presence of each declared member
+- **THEN** each global is defined and each member is present, on Node.js 24 and on Node.js 26
+
+### Requirement: checkScript takes the declared secrets of a sidecar
+
+The argument `sidecar` of `checkScript` SHALL take the optional `secrets`, a list of secret names. With `secrets`, the checked sidecar SHALL declare exactly those names in their order, and `[]` SHALL declare none. With no `secrets`, the checked sidecar SHALL keep the `secrets` of the sidecar of the state. A list that breaks the rules of a script sidecar SHALL give the problem of the load for the sidecar file.
+
+#### Scenario: A new script with a secret
+
+- **WHEN** a client calls `checkScript` with the name `Fetcher`, which has no file, and `sidecar: { "componentType": <Fetcher>, "secrets": ["fake-image"] }`
+- **THEN** the result holds `passes: true`, and `types` exports `Secrets` with `'fake-image'`
+
+#### Scenario: A bad name
+
+- **WHEN** a client calls `checkScript` with `sidecar.secrets` set to `["Fake_Image"]`
+- **THEN** the result holds a problem for `Fetcher.script.json` with the text of the load for that name, and `passes: false`

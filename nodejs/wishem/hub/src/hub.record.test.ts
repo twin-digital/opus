@@ -72,7 +72,7 @@ describe('reserved names', () => {
     const messages: HubMessage[] = []
     client.onMessage((message) => messages.push(JSON.parse(message) as HubMessage))
     serveLink(hub, server)
-    client.send(JSON.stringify({ t: 'hello', protocol: 1, subsystems: [{ id: 'hub', kind: 'output' }] }))
+    client.send(JSON.stringify({ t: 'hello', protocol: 2, subsystems: [{ id: 'hub', kind: 'output' }] }))
     await vi.waitFor(() => {
       expect(messages).toHaveLength(1)
     })
@@ -107,7 +107,7 @@ describe('Hub.seq', () => {
     const messages: HubMessage[] = []
     client.onMessage((message) => messages.push(JSON.parse(message) as HubMessage))
     serveLink(hub, server)
-    client.send(JSON.stringify({ t: 'hello', protocol: 1, subsystems: [{ id: 'page', kind: 'output' }] }))
+    client.send(JSON.stringify({ t: 'hello', protocol: 2, subsystems: [{ id: 'page', kind: 'output' }] }))
     await vi.waitFor(() => {
       expect(messages).toHaveLength(1)
     })

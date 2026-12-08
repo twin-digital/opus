@@ -2,9 +2,11 @@ import type { Model } from '@thrashplay/wishem-core'
 import { task, type Handler, type LoadedScript, type PropValue } from '@thrashplay/wishem-scripts'
 import { describe, expect, it, vi } from 'vitest'
 import type { TaskEntry } from './part.js'
-import { runTask, type TaskRequest, type TaskServices } from './run-task.js'
+import { SECRET_MISSING, runTask, type TaskRequest, type TaskServices } from './run-task.js'
 
-/** `LoadedScript.handlers` has no type for a task, so a test casts it. */
+/**
+ * `LoadedScript.handlers` has no type for a task, so a test casts it.
+ */
 const asTask = (...args: Parameters<typeof task>) => task(...args) as unknown as Handler<Record<string, PropValue>>
 
 const GEN = 'ct_11111111-1111-4111-8111-111111111111'
@@ -58,7 +60,7 @@ const product: Model = {
 const entry: TaskEntry = {
   entity: E1,
   script: 'Generator',
-  event: { type: 'generate' },
+  event: { type: 'generate', values: {} },
   props: { image: H1, prompt: 'cat', target: C_SPRITE },
   version: 1,
   digest: 'd1',
@@ -70,6 +72,8 @@ const entry: TaskEntry = {
   status: 'working',
   error: null,
   progress: null,
+  made: null,
+  outOfDate: false,
 }
 
 const request: TaskRequest = { component: C1, mark: entry, state: { store: workbench, product } }
@@ -90,6 +94,68 @@ const servicesOf = (): TaskServices => ({
 const run = (generate: LoadedScript['handlers'][string], services = servicesOf(), options = {}) =>
   runTask(scriptOf(generate), request, services, options)
 
+const keyed = (generate: LoadedScript['handlers'][string], secrets: readonly string[]): LoadedScript => ({
+  ...scriptOf(generate),
+  secrets,
+})
+
+describe('runTask and the declared secrets', () => {
+  it('gives a frozen context.secrets with only the declared names', async () => {
+    let seen: { keys: string[]; frozen: boolean; value: unknown } | undefined
+    const outcome = await runTask(
+      keyed(
+        asTask((_props, context) => {
+          seen = {
+            keys: Object.keys(context.secrets),
+            frozen: Object.isFrozen(context.secrets),
+            value: (context.secrets as Record<string, string>)['fake-image'],
+          }
+          return Promise.resolve(undefined)
+        }),
+        ['fake-image'],
+      ),
+      request,
+      { ...servicesOf(), secrets: { 'fake-image': 'fake-key-5f2c', other: 'fake-key-9b03' } },
+    )
+    expect(outcome).toEqual({ result: undefined })
+    expect(seen).toEqual({ keys: ['fake-image'], frozen: true, value: 'fake-key-5f2c' })
+  })
+
+  it('gives an empty frozen object when the script declares no secret', async () => {
+    let seen: { keys: string[]; frozen: boolean } | undefined
+    await run(
+      asTask((_props, context) => {
+        seen = { keys: Object.keys(context.secrets), frozen: Object.isFrozen(context.secrets) }
+        return Promise.resolve(undefined)
+      }),
+      { ...servicesOf(), secrets: { other: 'fake-key-9b03' } },
+    )
+    expect(seen).toEqual({ keys: [], frozen: true })
+  })
+
+  it('gives an empty context.secrets when the services have no secrets', async () => {
+    let keys: string[] | undefined
+    await run(
+      asTask((_props, context) => {
+        keys = Object.keys(context.secrets)
+        return Promise.resolve(undefined)
+      }),
+    )
+    expect(keys).toEqual([])
+  })
+
+  it('gives the error SECRET_MISSING and calls no handler when a declared name has no value', async () => {
+    const handler = vi.fn(() => Promise.resolve(undefined))
+    const outcome = await runTask(keyed(asTask(handler), ['fake-image']), request, {
+      ...servicesOf(),
+      secrets: { other: 'fake-key-9b03' },
+    })
+    expect(outcome).toEqual({ error: 'The secret "fake-image" is not in the secret store.' })
+    expect(SECRET_MISSING('fake-image')).toBe('The secret "fake-image" is not in the secret store.')
+    expect(handler).not.toHaveBeenCalled()
+  })
+})
+
 describe('runTask', () => {
   it('gives the context keys of a task and no handle on the hub', async () => {
     let keys: string[] = []
@@ -109,6 +175,7 @@ describe('runTask', () => {
         'event',
         'progress',
         'ref',
+        'secrets',
         'self',
         'signal',
       ].sort(),
@@ -129,7 +196,7 @@ describe('runTask', () => {
     )
     expect(seen).toEqual([
       entry.props,
-      { type: 'generate' },
+      { type: 'generate', values: {} },
       { component: C1, entity: E1, componentType: GEN },
       { image: H1, prompt: 'cat', target: C_SPRITE },
       E1,
@@ -240,7 +307,7 @@ describe('runTask', () => {
 
   it('gives the no-handler error for an event named like a property of Object.prototype', async () => {
     const script = scriptOf(asTask(() => Promise.resolve(undefined)))
-    const mark = { ...entry, event: { type: 'toString' } }
+    const mark = { ...entry, event: { type: 'toString', values: {} } }
     expect(await runTask(script, { ...request, mark }, servicesOf())).toEqual({
       error: 'The script Generator has no handler for the event "toString".',
     })

@@ -1,0 +1,16 @@
+{
+  "entities": [
+    {
+      "id": "e_7a8b9c0d-1e2f-4a3b-8c4d-5e6f7a8b9c0d",
+      "enabled": true,
+      "components": [
+        {
+          "id": "c_8b9c0d1e-2f3a-4b4c-9d5e-6f7a8b9c0d1e",
+          "type": "ct_9d2b6e14-3f70-4c8a-b5d1-7a0e4c9f2b63",
+          "enabled": true,
+          "fields": { "fld_4e5f6071-8293-4a4b-85c6-d7e8f9a0b1c2": "none" }
+        }
+      ]
+    }
+  ]
+}

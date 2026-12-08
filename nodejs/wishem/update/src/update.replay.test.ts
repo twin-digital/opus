@@ -57,7 +57,9 @@ const subsystems = (component: string, handlers: LoadedScript['handlers']): Mode
   ...createUpdate({ store: createStore({ model: model(component) }), scripts: [script(handlers)] }),
 ]
 
-/** A hub with a checkpoint interval larger than the number of inputs: no target of a rewind is a checkpoint. */
+/**
+ * A hub with a checkpoint interval larger than the number of inputs: no target of a rewind is a checkpoint.
+ */
 const open = (list: ModelSubsystem[], record?: HubRecord) => {
   const hub = createHub({ subsystems: list, checkpointInterval: 1000, ...(record ? { record } : {}) })
   const input = hub.attach({ id: 'input', kind: 'input' })

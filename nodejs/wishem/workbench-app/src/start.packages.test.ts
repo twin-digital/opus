@@ -41,7 +41,9 @@ const TEST_MS = 60_000
 const STOP_LINE =
   'wishem: a package links out of the project after the install. The workbench stops. Remove the package, then start the workbench again.'
 
-/** A promise that rejects when the wait is longer than `ms`. */
+/**
+ * A promise that rejects when the wait is longer than `ms`.
+ */
 const within = <T>(what: string, promise: Promise<T>, ms = WAIT_MS) =>
   new Promise<T>((resolve, reject) => {
     const timer = setTimeout(() => {
@@ -83,10 +85,13 @@ describe('the part packages of the workbench', { timeout: TEST_MS }, () => {
       }),
     )
 
-  /** The fake install ends when the test calls `finish`. `before` runs when the install starts. */
+  /**
+   * The fake install ends when the test calls `finish`. `before` runs when the install starts.
+   */
   const fakePackages = (first: ProjectPackages['first'], before?: () => Promise<void>): ProjectPackages => ({
     root: project,
     workspaceText: WORKSPACE_TEXT,
+    npmrcText: undefined,
     first,
     view: () => Promise.resolve({ ok: false, reason: 'fake view' }),
     install: ({ force }) =>
@@ -356,7 +361,7 @@ describe('runWorkbench with the packages of a project', { timeout: TEST_MS }, ()
     await runWorkbench({
       port: 0, hubPort: 0, viewTypes: false, noScripts: true, model: process.env.MODEL,
       packages: {
-        root, workspaceText: ${JSON.stringify(WORKSPACE_TEXT)}, first: { ok: true },
+        root, workspaceText: ${JSON.stringify(WORKSPACE_TEXT)}, npmrcText: undefined, first: { ok: true },
         install: async ({ signal }) => {
           if (process.env.MODE === 'link') {
             symlinkSync(process.env.OUTSIDE, join(root, 'product', 'node_modules', 'evil'))
@@ -424,15 +429,18 @@ describe('runWorkbench with the packages of a project', { timeout: TEST_MS }, ()
     }
   }
 
-  /** Resolves when no process of the group is left. Fails when a process stays. */
+  /**
+   * Resolves when no process of the group is left. Fails when a process stays.
+   */
   const untilGroupEnded = async (pid: number, ms = WAIT_MS) => {
-    const end = Date.now() + ms
-    while (!groupEnded(pid)) {
-      if (Date.now() > end) {
-        throw new Error(`timeout: the process group ${String(pid)} stays`)
-      }
-      await new Promise((resolve) => setTimeout(resolve, 25))
-    }
+    await vi.waitFor(
+      () => {
+        if (!groupEnded(pid)) {
+          throw new Error(`timeout: the process group ${String(pid)} stays`)
+        }
+      },
+      { timeout: ms, interval: 25 },
+    )
   }
 
   it('ends with the exit code 1 and leaves no process after a link out of the project', async () => {

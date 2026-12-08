@@ -15,18 +15,8 @@ These rules apply on top of the `break-test` skill. Where they differ from the s
 - The runner keeps its files in `.superpowers/break-test/` of your own worktree. Git ignores that folder. Put your list of mutations in that folder also.
 - Do not write a file to a place that other agents share, such as the scratchpad of the session or `/tmp`.
 - The runner restores each mutant from the object database of git and compares the git blob ID of each protected file with its ID at `init`. Do not use `git checkout` or `git stash` to restore: a different git process in the worktree can make them fail.
-
-## The lister `mutate.mjs`
-
-[`mutate.mjs`](flow/scripts.md#mutatemjs) lists the mechanical mutations of a source file in the format of the runner. It runs no test and writes no source file.
-
-- Step 2 of the skill: run the script one time, with all source files of the scope: `node nodejs/wishem/docs/flow-scripts/mutate.mjs <file>...`. The list is `.superpowers/break-test/mutations.json`. A second call with the same output is refused. Do not use `--force` to add files: it replaces the list. The script supports `.ts`, `.tsx`, `.js`, `.jsx`, `.mts`, `.cts`, `.mjs`, and `.cjs`. For other source files, such as `.gd` and `.cs`, write the mutations by hand.
 - Give `--valid` to `init` of the runner, for example `--valid "cd pkg && pnpm exec tsc --noEmit"`. The test runner does not check types. Without `--valid`, a mutation that does not compile counts as a kill.
 - An entry that the runner marks `NOT VALID` is not a result. Do not count it. Discard it, or write a valid mutation in its place with the same ID.
-- The limit of 90 mutations for one source file counts the mutations that you add by hand. Set `--max` to 90 minus their number. The script prints how many it left out.
-- You still read the requirements and the code. Add the mutations that a script cannot express: a different constant, a different method, a removed property, a changed return value, a message, a data file, a sequence of features, real processes. Put them in a second list file in `.superpowers/break-test/`, and run it with the runner.
-- You still do the inventory of the tests, the helpers, and the fixtures. You still judge each survivor: decide if the behavior is required, write the missing test, and prove it with a mutation.
-- Record the first-pass totals of `report` before you change a test.
 
 ## The lock
 

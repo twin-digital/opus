@@ -2,7 +2,7 @@ import { createServer } from 'node:http'
 import type { IncomingMessage, ServerResponse } from 'node:http'
 import type { AddressInfo } from 'node:net'
 import { checkBody } from './check-body.js'
-import { FAKE_PNG_BASE64 } from './fake-png.js'
+import { FAKE_PNG_BASE64, FAKE_PNGS_BASE64 } from './fake-png.js'
 
 export const FAKE_IMAGE_PATH = '/v2/create-image-pixen'
 
@@ -31,6 +31,10 @@ export interface FakeImageServiceOptions {
    * The port to listen on. The default 0 gives a free port.
    */
   readonly port?: number
+  /**
+   * `sequence` gives the files of `FAKE_PNGS` in order, then starts again. The default `same` gives `FAKE_PNG`.
+   */
+  readonly images?: 'same' | 'sequence'
   /**
    * Called once for each entry, with its final status.
    */
@@ -77,10 +81,10 @@ interface Held {
   readonly send: () => void
 }
 
-const IMAGE_BODY = {
+const imageBody = (base64: string) => ({
   usage: { type: 'usd', usd: 0 },
-  image: { type: 'base64', base64: `data:image/png;base64,${FAKE_PNG_BASE64}` },
-}
+  image: { type: 'base64', base64: `data:image/png;base64,${base64}` },
+})
 
 const readBody = (req: IncomingMessage): Promise<{ text: string; tooLarge: boolean }> =>
   new Promise((resolve) => {
@@ -113,7 +117,7 @@ const authOf = (header: string | undefined, key: string): FakeAuth => {
  * Starts the fake image service on 127.0.0.1.
  */
 export const startFakeImageService = async (options: FakeImageServiceOptions): Promise<FakeImageService> => {
-  const { key, port = 0, onLog } = options
+  const { key, port = 0, images = 'same', onLog } = options
   if (key === '') {
     throw new Error('The key of the fake image service is empty.')
   }
@@ -123,6 +127,7 @@ export const startFakeImageService = async (options: FakeImageServiceOptions): P
   const failures: Reply[] = []
   let arrivals: ((entry: FakeRequest) => void)[] = []
   let holding = false
+  let given = 0
   let closing: Promise<void> | undefined
 
   const finish = (entry: Entry, status: number | 'aborted') => {
@@ -147,6 +152,9 @@ export const startFakeImageService = async (options: FakeImageServiceOptions): P
     res.end(text)
   }
 
+  const nextImage = (): string =>
+    images === 'sequence' ? (FAKE_PNGS_BASE64[given++ % FAKE_PNGS_BASE64.length] ?? FAKE_PNG_BASE64) : FAKE_PNG_BASE64
+
   const decide = (method: string, path: string, auth: FakeAuth, tooLarge: boolean, text: string): Reply => {
     if (path !== FAKE_IMAGE_PATH) {
       return { status: 404, body: { detail: 'Not Found' } }
@@ -164,7 +172,7 @@ export const startFakeImageService = async (options: FakeImageServiceOptions): P
     if (problem) {
       return { status: 422, body: { detail: [problem] } }
     }
-    return failures.shift() ?? { status: 200, body: IMAGE_BODY }
+    return failures.shift() ?? { status: 200, body: imageBody(nextImage()) }
   }
 
   const server = createServer((req, res) => {

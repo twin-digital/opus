@@ -72,7 +72,7 @@ describe('The script AppBar of the workbench', () => {
 
   it('The handler of reset-title gives no renames', () => {
     const handler = scripts[0].handlers['reset-title']
-    const context = { event: { type: 'reset-title' } } as unknown as ScriptContext
+    const context = { event: { type: 'reset-title', values: {} } } as unknown as ScriptContext
     expect(handler({ title: 'Studio' }, context)).toEqual({ title: 'Wishem' })
   })
 })

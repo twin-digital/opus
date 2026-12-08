@@ -10,7 +10,9 @@ const SPRITE_TYPE = 'ct_7c1e2d3f-4a5b-4c6d-8e7f-9a0b1c2d3e4f'
 const IMAGE_FIELD = 'fld_8d2f3e4a-5b6c-4d7e-9f8a-0b1c2d3e4f5a'
 const SPRITE_COMPONENT = 'c_9d8c7b6a-5f4e-4d3c-8b2a-1f0e9d8c7b6a'
 
-/** The workbench model of the panel: an app bar and a generator with a `component` field. */
+/**
+ * The workbench model of the panel: an app bar and a generator with a `component` field.
+ */
 export const workbenchModel: Model = {
   assets: [],
   definitions: [
@@ -56,7 +58,9 @@ export const workbenchModel: Model = {
   ],
 }
 
-/** The product that the field `target` names: an asset with a `Sprite` component. */
+/**
+ * The product that the field `target` names: an asset with a `Sprite` component.
+ */
 const spriteProduct: Model = {
   assets: [
     {

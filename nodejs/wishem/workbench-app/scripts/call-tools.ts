@@ -13,20 +13,28 @@ export interface ToolCall {
   arguments: Record<string, unknown>
 }
 
-/** What `send` gives for one call. */
+/**
+ * What `send` gives for one call.
+ */
 export interface CallResult {
   isError: boolean
-  /** The text of the result, for an error. */
+  /**
+   * The text of the result, for an error.
+   */
   text: string
   structured?: unknown
 }
 
 export type Send = (tool: string, args: Record<string, unknown>) => Promise<CallResult>
 
-/** The calls file is not correct. The message names the file. */
+/**
+ * The calls file is not correct. The message names the file.
+ */
 export class CallsFileError extends Error {}
 
-/** Reads the list of calls from the text of a file. Throws `CallsFileError`. */
+/**
+ * Reads the list of calls from the text of a file. Throws `CallsFileError`.
+ */
 export const parseCalls = (text: string, file: string): ToolCall[] => {
   let data: unknown
   try {
@@ -52,7 +60,9 @@ export const parseCalls = (text: string, file: string): ToolCall[] => {
   })
 }
 
-/** The line for one result. */
+/**
+ * The line for one result.
+ */
 export const formatLine = (n: number, tool: string, result: CallResult): string =>
   result.isError ?
     `wishem: call ${String(n)} ${tool}: error: ${result.text.replace(/\s*\n\s*/g, ' ')}`
@@ -89,7 +99,9 @@ export const runCalls = async (calls: readonly ToolCall[], send: Send, log: (lin
   }
 }
 
-/** Sends the calls of the workbench through a client of its tool server, with a new wish session. */
+/**
+ * Sends the calls of the workbench through a client of its tool server, with a new wish session.
+ */
 const sendThroughClient = async (workbench: Workbench): Promise<Send> => {
   const session = workbench.tools.openSession(newWishId())
   const client = new Client({ name: 'wishem-call-tools', version: '0.0.0' })

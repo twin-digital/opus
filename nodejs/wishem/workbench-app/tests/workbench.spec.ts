@@ -6,12 +6,15 @@ import { join } from 'node:path'
 import { storeInputs } from '@thrashplay/wishem-core'
 import { hubInputs, openLink, webSocketChannel, type RecordedInput } from '@thrashplay/wishem-hub'
 import { modelFolder } from '@thrashplay/wishem-workbench'
+import { e2eLink } from './e2e-urls.js'
 
 const ENTITY = 'e_c0d5e6f1-7a82-4b93-a104-5d6e7f8091a2'
 const SECOND_ENTITY = 'e_5a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d'
 const APP_BAR = 'ct_3f2a9c1e-8b47-4d0a-9e51-6c2f7a1b0d34'
 const TITLE = 'fld_b81d04e7-2c6f-4a39-8d15-0e9a7f3c5b62'
-/** The ID of the `AppBar` component in the state.json of the base workbench. */
+/**
+ * The ID of the `AppBar` component in the state.json of the base workbench.
+ */
 const APP_BAR_COMPONENT = 'c_5d1f8a3e-2b7c-4d90-8e6a-9f4b3c2d1e05'
 const SECOND_FIELD = 'fld_0c44a1d2-6e3b-4f70-9a18-2b5d7c9e1f03'
 const RENAMES = 'fld_9c4e7a21-5b36-4f08-a1d2-3e8b6c0f7d45'
@@ -21,10 +24,14 @@ const statePath = join(model, 'state.json')
 const definitionPath = join(model, 'definitions', `${APP_BAR}.json`)
 const viewPath = join(import.meta.dirname, '..', 'src', 'views', 'AppBar.tsx')
 
-/** The ID of the one `AppBar` component of an entity. */
+/**
+ * The ID of the one `AppBar` component of an entity.
+ */
 const componentIdOf = (entity: string) => `c_${entity.slice(2)}`
 
-/** Each entity has an `AppBar` component. A `null` title omits the field. */
+/**
+ * Each entity has an `AppBar` component. A `null` title omits the field.
+ */
 const stateOf = (...entities: { id: string; title: string | null }[]) =>
   JSON.stringify({
     entities: entities.map(({ id, title }) => ({
@@ -47,9 +54,11 @@ const heading = (page: Page, title: string) => page.getByRole('heading', { name:
 
 const theme = ['light', 'dark'] as const
 
-/** Opens a link whose input port records each input that the hub applies. */
+/**
+ * Opens a link whose input port records each input that the hub applies.
+ */
 const watchLink = async () => {
-  const link = await openLink(await webSocketChannel(new WebSocket('ws://127.0.0.1:4180/link')), [
+  const link = await openLink(await webSocketChannel(new WebSocket(e2eLink('workbench'))), [
     { id: 'e2e-watch', kind: 'input' },
   ])
   const port = link.ports['e2e-watch']
@@ -62,7 +71,9 @@ const watchLink = async () => {
   return { link, port, applied }
 }
 
-/** Selects the title with the mouse, types the new title, and presses Enter. */
+/**
+ * Selects the title with the mouse, types the new title, and presses Enter.
+ */
 const renameInPage = async (page: Page, from: string, to: string) => {
   await heading(page, from).click()
   await expect(page.getByRole('textbox', { name: 'Title' })).toBeFocused()
@@ -108,6 +119,7 @@ test('the heading of the app bar is inside an element that has the entity ID', a
 test('text that is not valid JSON keeps the title, and a correct file shows the new title', async ({ page }) => {
   await writeState('{ "entities": [')
   // Waits for the construct to read the file, so that a wrong change of the picture can show.
+  // eslint-disable-next-line wishem/no-fixed-wait -- a quiet window: the test proves that nothing happens
   await page.waitForTimeout(500)
   await expect(heading(page, 'Wishem')).toBeVisible()
   await writeState(stateOf({ id: ENTITY, title: 'Hello' }))
@@ -138,6 +150,7 @@ test('two labels that give one name give no warning and no change of the props, 
     }),
   )
   // Waits for the construct to read the definition, so that a wrong change of the picture can show.
+  // eslint-disable-next-line wishem/no-fixed-wait -- a quiet window: the test proves that nothing happens
   await page.waitForTimeout(500)
   await expect(heading(page, 'Wishem')).toBeVisible()
   // The title still follows the state, so the map keeps the name "title".
@@ -159,11 +172,13 @@ test('a change of the label of the title field to heading keeps the title, and a
 
   await relabel('heading')
   // Waits for the construct to read the definition, so that a wrong change of the picture can show.
+  // eslint-disable-next-line wishem/no-fixed-wait -- a quiet window: the test proves that nothing happens
   await page.waitForTimeout(500)
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Wishem.')
   await writeState(stateOf({ id: ENTITY, title: 'Kept' }))
   await expect(heading(page, 'Kept')).toBeVisible()
   await relabel('title')
+  // eslint-disable-next-line wishem/no-fixed-wait -- a quiet window: the test proves that nothing happens
   await page.waitForTimeout(500)
   await expect(heading(page, 'Kept')).toBeVisible()
   await writeState(stateOf({ id: ENTITY, title: 'Restored' }))
@@ -207,7 +222,7 @@ test('two pages each show the app bar and each follow a change of state.json', a
 })
 
 test('an input through the link shows on the page and in state.json', async ({ page }) => {
-  const link = await openLink(await webSocketChannel(new WebSocket('ws://127.0.0.1:4180/link')), [
+  const link = await openLink(await webSocketChannel(new WebSocket(e2eLink('workbench'))), [
     { id: 'e2e-input', kind: 'input' },
   ])
   try {

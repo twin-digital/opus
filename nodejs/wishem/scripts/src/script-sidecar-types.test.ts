@@ -80,6 +80,7 @@ describe('scriptSidecarTypes', () => {
     const result = scriptSidecarTypes(FILE, text, [counter()], COMMAND)
     expect(result.errors).toEqual([])
     expect(result.text).toContain("export type Secrets = 'fake-image'\n")
+    expect(result.text).toContain('= Script<Props, Custom, Refs, Secrets>\n')
     expect(result.text).toBe(await generated(text, [counter()]))
   })
 
@@ -151,10 +152,11 @@ describe('scriptSidecarTypes', () => {
     expect(result.text).toBeDefined()
   })
 
-  it('gives a warning for a field that the map does not name', () => {
+  it('gives the warning of a field that the map does not name apart from the other warnings', () => {
     const text = JSON.stringify({ componentType: COUNTER, props: { count: COUNT_FIELD } })
     const result = scriptSidecarTypes(FILE, text, [counter('count', 'extra')], COMMAND)
-    expect(result.warnings).toEqual([
+    expect(result.warnings).toEqual([])
+    expect(result.unnamedFieldWarnings).toEqual([
       `${FILE}: the field ${OTHER_FIELD} ("extra") of the component type ${COUNTER} has no name in the prop map, so the script does not get it. Add a name to "props" to give it to the script.`,
     ])
   })

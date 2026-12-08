@@ -13,11 +13,11 @@ A renderer draws the joined state of a construct. Wishem has three renderers: Re
 
 ## The kinds
 
-| Kind    | The view file | The default export                                                       | What a view gets                                    |
-| ------- | ------------- | ------------------------------------------------------------------------ | --------------------------------------------------- |
-| `react` | `<name>.tsx`  | A React component.                                                       | The props and the prop `wishem`.                    |
-| `pixi`  | `<name>.ts`   | An object with `create()` and `update(display, props, viewport, tools)`. | The props, the size of the viewport, and the tools. |
-| `godot` | `<name>.gd`   | A script that extends `RefCounted`, with `create` and `update`.          | The props and the size of the viewport.             |
+| Kind    | The view file | The default export                                                       | What a view gets                                                                                        |
+| ------- | ------------- | ------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------- |
+| `react` | `<name>.tsx`  | A React component.                                                       | The props and the prop `wishem`.                                                                        |
+| `pixi`  | `<name>.ts`   | An object with `create()` and `update(display, props, viewport, tools)`. | The props, the size of the viewport, and the tools, with `task`, `stopTask()`, and `taskOf(component)`. |
+| `godot` | `<name>.gd`   | A script that extends `RefCounted`, with `create` and `update`.          | The props and the size of the viewport.                                                                 |
 
 ## React
 
@@ -73,7 +73,15 @@ update: (sprite, { image }, viewport, tools) => {
 - An image has at most 32 MiB and a side of 1 to 4096 pixels. A renderer has at most 256 hashes, 4 loads at one time, and 134217728 decoded pixels in use. An image above a limit has the state `failed`. A hash that a limit refused loads when a release gives room.
 - PixiJS draws no image of the type `image/svg+xml`. The state is `failed`. The React renderer draws it.
 
-The prop of a `reference` field is the ID of the entity. The renderer draws each entity that a field names at the top level. A view that throws is hidden, and the error goes to `onError`. The renderer sends no input.
+### The task of a component in a PixiJS view
+
+- `tools.task` is the status of the task of the component of the view: `status` (`idle`, `working`, `failed`, or `interrupted`), `event`, `error`, `progress`, `outOfDate`, and `cycle`. A component with no task gives `IDLE_TASK`.
+- `tools.stopTask()` stops the task of the component of the view. It gives `{ ok: true, seq }` or `{ ok: false, reason, problems }`, and it never rejects. A page that gives the renderer no input port gives `not-permitted`.
+- `tools.taskOf(component)` gives the status of the task of a different component, or no value for an argument that is not a string.
+
+`stopTask` and `taskOf` also work after the `update` ends, so a pointer handler can call them. The renderer calls `update` again when the status of a task changes.
+
+The prop of a `reference` field is the ID of the entity. The renderer draws each entity that a field names at the top level. A view that throws is hidden, and the error goes to `onError`. The renderer sends only the stop of `tools.stopTask()`.
 
 ## Godot
 
@@ -89,7 +97,7 @@ func update(node: Node, props: Dictionary, viewport: Vector2) -> void:
 	node.color = Color(props.get("color", "#ff00ff"))
 ```
 
-The prop of a `reference` field is the ID of the entity. A `reference-list` field gives an `Array` of IDs. The prop of an `asset-list` field is the list of IDs of the assets, in the order of the value. The Godot renderer runs in its own process and connects through the link. It sends no input.
+The prop of a `reference` field is the ID of the entity. A `reference-list` field gives an `Array` of IDs. The prop of an `asset-list` field is the list of IDs of the assets, in the order of the value. The Godot renderer runs in its own process and connects through the link. It sends no input. A Godot view gets no status of a task.
 
 ## What to say to the designer
 

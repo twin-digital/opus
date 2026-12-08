@@ -20,7 +20,9 @@ const modulesOf = (record: Record<string, unknown>) => (url: string) => {
   return found instanceof Error ? Promise.reject(found) : Promise.resolve(found)
 }
 
-/** Calls a failed view; it throws the message. */
+/**
+ * Calls a failed view; it throws the message.
+ */
 const messageOf = (table: Awaited<ReturnType<typeof loadProjectViews>>, type: string): string => {
   const draw = table.views.get(type)?.view
   try {

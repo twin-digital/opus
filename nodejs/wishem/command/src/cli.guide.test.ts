@@ -4,7 +4,7 @@ import { copyFile, mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { comp } from './test/components.js'
 
 const packageRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
@@ -31,15 +31,17 @@ const run = (args: string[]): Run => {
 }
 
 const until = async (check: () => boolean, ms = 6000) => {
-  const deadline = Date.now() + ms
-  while (!check()) {
-    if (Date.now() > deadline) {
-      throw new Error('timeout')
-    }
-    await new Promise((resolve) => setTimeout(resolve, 20))
-  }
+  await vi.waitFor(
+    () => {
+      if (!check()) {
+        throw new Error('timeout')
+      }
+    },
+    { timeout: ms, interval: 20 },
+  )
 }
 
+// eslint-disable-next-line wishem/no-fixed-wait -- for quiet windows only, which have no event
 const pause = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))
 
 const writeBase = async (folder: string) => {
@@ -111,7 +113,6 @@ describe('wishem start names the definition file of a duplicate label (test guid
     expect(warnings(first)).toHaveLength(2)
 
     await copyFile(path.join(model, 'definitions', 'zz-copy.json'), productCopy)
-    await pause(500)
     first.child.kill('SIGINT')
     expect(await first.exit).toBe(0)
 

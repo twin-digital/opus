@@ -16,6 +16,8 @@ interface Refs {
 // The shape of the generated `Handlers` type.
 type Handlers<Custom extends string = never> = Script<Props, Custom, Refs>
 
+type KeyedHandlers<Custom extends string = never> = Script<Props, Custom, Refs, 'fake-image'>
+
 describe('the types of a task', () => {
   it('types the props, the event, the refs, and the context', () => {
     const script = {
@@ -51,6 +53,46 @@ describe('the types of a task', () => {
       generate: task(() => Promise.resolve({ other: 1 })),
     } satisfies Handlers<'generate'>
     expectTypeOf(wrong).toBeObject()
+  })
+})
+
+describe('the declared secrets of a task', () => {
+  it('types context.secrets by the declared names', () => {
+    const script = {
+      generate: task(async (_props, context) => {
+        expectTypeOf(context).toEqualTypeOf<TaskContext<CustomEvent<'generate'>, Refs, 'fake-image'>>()
+        expectTypeOf(context.secrets).toEqualTypeOf<Readonly<Record<'fake-image', string>>>()
+        expectTypeOf(context.secrets['fake-image']).toBeString()
+        // @ts-expect-error -- `other` is not a declared secret
+        void context.secrets.other
+        await Promise.resolve()
+        return undefined
+      }),
+    } satisfies KeyedHandlers<'generate'>
+    expectTypeOf(script.generate).toBeFunction()
+  })
+
+  it('gives a script with no declared secret a context with no key', () => {
+    const script = {
+      generate: task((_props, context) => {
+        expectTypeOf(context.secrets).toEqualTypeOf<Readonly<Record<never, string>>>()
+        // @ts-expect-error -- the script declares no secret
+        void context.secrets['fake-image']
+        return Promise.resolve(undefined)
+      }),
+    } satisfies Handlers<'generate'>
+    expectTypeOf(script.generate).toBeFunction()
+  })
+
+  it('gives a pure handler no secrets', () => {
+    const script = {
+      generate: (_props, context) => {
+        // @ts-expect-error -- ScriptContext has no secrets
+        void context.secrets
+        return undefined
+      },
+    } satisfies KeyedHandlers<'generate'>
+    expectTypeOf(script.generate).toBeFunction()
   })
 })
 

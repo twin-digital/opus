@@ -2,7 +2,7 @@
 
 This document defines the protocol of a link. A link connects a hub to the subsystems of a process that has no hub. The process can use any language. A client needs only this document, a WebSocket, and a JSON parser.
 
-The current protocol version is 1.
+The current protocol version is 2.
 
 ## Terms
 
@@ -78,9 +78,9 @@ The protocol has no maximum size for a message. The message `welcome` holds the 
 
 ### The numbers
 
-Each number of version 1 is an integer from 0 to 2^53 - 1. This applies to `protocol`, `seq`, `request`, each version of `supported`, and the target of `hub/rewind`. A JSON parser that gives each number as a floating-point number (for example the parser of GDScript) can give `3.0` for `3`. Convert each such number to an integer before you compare it or send it.
+Each number of the protocol is an integer from 0 to 2^53 - 1. This applies to `protocol`, `seq`, `request`, each version of `supported`, the target of `hub/rewind`, and the length `n` of a patch. A JSON parser that gives each number as a floating-point number (for example the parser of GDScript) can give `3.0` for `3`. Convert each such number to an integer before you compare it or send it.
 
-A message of the hub side is malformed when `protocol` or `seq` of `welcome`, `seq` of the input of `applied`, `request` of `result`, or `seq` of an accepted `result` is not an integer from 0 to 2^53 - 1.
+A message of the hub side is malformed when `protocol` or `seq` of `welcome`, `seq` of the input of `applied`, `request` of `result`, `seq` of an accepted `result`, or `n` of a patch is not an integer from 0 to 2^53 - 1.
 
 ### No keepalive
 
@@ -97,7 +97,7 @@ The client sends `hello` as the first message. It sends no other message before 
 | Key          | JSON type | Meaning                                                     |
 | ------------ | --------- | ----------------------------------------------------------- |
 | `t`          | text      | `"hello"`                                                   |
-| `protocol`   | number    | The protocol version of the client. Use 1.                  |
+| `protocol`   | number    | The protocol version of the client. Use 2.                  |
 | `subsystems` | list      | The subsystems of the client. The list has 1 or more items. |
 
 The ID of a subsystem has the form `^[a-z][a-z0-9]*(-[a-z0-9]+)*$`. A hyphen is never first, never last, and never next to another hyphen. The form has no maximum length.
@@ -112,7 +112,7 @@ Each item of `subsystems` is an object with two keys:
 ```json
 {
   "t": "hello",
-  "protocol": 1,
+  "protocol": 2,
   "subsystems": [
     { "id": "page", "kind": "output" },
     { "id": "page-controls", "kind": "input" }
@@ -161,7 +161,7 @@ The client keeps `seq` and `state` of `welcome`. The number `seq` is the sequenc
 A `welcome` message is malformed when `status` is not `created` or `running`, `state` is not an object, or `seq` is not an integer from 0 to 2^53 - 1. Close the connection, wait, and open a new link. See "A client that connects again".
 
 ```json
-{ "t": "welcome", "protocol": 1, "status": "running", "seq": 3, "state": { "counter": { "count": 6 } } }
+{ "t": "welcome", "protocol": 2, "status": "running", "seq": 3, "state": { "counter": { "count": 6 } } }
 ```
 
 #### `refused`
@@ -180,15 +180,15 @@ The hub side sends `refused` when it cannot serve the `hello`. It also sends `re
 | `malformed`   | The first message is not `hello`. A message is not JSON. The list of subsystems is empty or not correct. A second `hello` arrives. A message is binary. A number is not an integer from 0 to 2^53 - 1. |
 | `version`     | The version of the client is not supported. Use a version of the list `supported`.                                                                                                                     |
 | `id-in-use`   | A subsystem ID is in use by an other link or by the hub. The ID `hub` is always in use.                                                                                                                |
-| `unsupported` | A subsystem has the kind `"model"`. Version 1 does not support it.                                                                                                                                     |
+| `unsupported` | A subsystem has the kind `"model"`. Version 2 does not support it.                                                                                                                                     |
 | `stopped`     | The hub is stopped.                                                                                                                                                                                    |
 
 ```json
 {
   "t": "refused",
   "reason": "version",
-  "message": "The hub supports protocol version 1, not 2.",
-  "supported": [1]
+  "message": "The hub supports protocol version 2, not 1.",
+  "supported": [2]
 }
 ```
 
@@ -219,11 +219,14 @@ The event `started` means that the hub now accepts inputs. The event `stopping` 
 
 The hub side sends `applied` for each input that the hub accepts. It sends this message to all clients, also for the inputs of other clients.
 
-| Key     | JSON type | Meaning                                                                        |
-| ------- | --------- | ------------------------------------------------------------------------------ |
-| `t`     | text      | `"applied"`                                                                    |
-| `input` | object    | The recorded input. See the keys below.                                        |
-| `parts` | object    | The new value of each part that changed. A key is the ID of a model subsystem. |
+| Key       | JSON type | Meaning                                                                                  |
+| --------- | --------- | ---------------------------------------------------------------------------------------- |
+| `t`       | text      | `"applied"`                                                                              |
+| `input`   | object    | The recorded input. See the keys below.                                                  |
+| `parts`   | object    | The new value of each part that the message holds whole. A key is the ID of a part.      |
+| `patches` | object    | The patch of each part that the message changes with a patch. A key is the ID of a part. |
+
+Each `applied` message has the two objects. An object with no part is `{}`. One ID is never in the two. The ID of a part is the ID of its model subsystem.
 
 The keys of `input`:
 
@@ -234,15 +237,37 @@ The keys of `input`:
 | `type`    | text      | The type of the input.                                        |
 | `payload` | any       | The payload of the input. The value is `null` for no payload. |
 
-An `applied` message is malformed when `input` or `parts` is not an object, or when `seq` is not an integer from 0 to 2^53 - 1. Close the connection and open a new link.
+An `applied` message is malformed when one of these is true:
 
-To update the joined state, replace each key of the local state with the key of `parts`. Keep each other part. The message holds no part that did not change.
+- `input`, `parts`, or `patches` is not an object.
+- `seq` is not an integer from 0 to 2^53 - 1.
+- One ID is in `parts` and in `patches`.
+- `patches` has a patch for a part that the client does not have.
+- A patch is malformed. See "A patch".
+
+Do not change the joined state for a malformed message. Close the connection and open a new link.
+
+To update the joined state, replace each part that `parts` holds, and apply each patch of `patches` to its part. See "A patch". Keep each other part. The message holds nothing for a part that did not change.
+
+A message with a whole part:
 
 ```json
 {
   "t": "applied",
   "input": { "seq": 4, "source": "page-controls", "type": "counter/add", "payload": { "by": 2 } },
-  "parts": { "counter": { "count": 8 } }
+  "parts": { "counter": { "count": 8 } },
+  "patches": {}
+}
+```
+
+A message with a patch:
+
+```json
+{
+  "t": "applied",
+  "input": { "seq": 4, "source": "page-controls", "type": "counter/add", "payload": { "by": 2 } },
+  "parts": {},
+  "patches": { "counter": { "s": { "count": 8 } } }
 }
 ```
 
@@ -307,6 +332,663 @@ Each item of `problems` is an object with a `message` (text) and an optional `pa
 { "t": "result", "request": 3, "error": "The model subsystem failed." }
 ```
 
+## A patch
+
+A patch holds the changes of one part. The key `patches` of an `applied` message is an object. A key of it is the ID of a part, and the value is the patch of that part. A patch is a JSON object with one or more of these keys, and no other key. It applies to an object or to an array.
+
+| Key | JSON type | Applies to      | Meaning                                                                               |
+| --- | --------- | --------------- | ------------------------------------------------------------------------------------- |
+| `n` | number    | an array        | The new length.                                                                       |
+| `d` | list      | an object       | The keys to remove. Each item is a text.                                              |
+| `p` | object    | object or array | A patch for each child that changes with a patch. The child is an object or an array. |
+| `s` | object    | object or array | The new value of each key or index that the patch sets.                               |
+
+Apply `n`, then `d`, then `p`, then `s`.
+
+- An index is a text of decimal digits with no leading zero. It is less than the length of the array after `n`.
+- Add a key of `s` that the object does not have after the other keys, in the order of `s`.
+- Each new place of a longer array gets its value from `s`.
+- A JSON parser that gives each number as a floating-point number can give `3.0` for the `n` 3. Convert `n` to an integer.
+
+A client can rely on these rules of the hub side:
+
+- The hub side can send a whole part in `parts` at each time.
+- The hub side sends an object whole when the object adds a key of decimal digits. A client may close the connection for a patch whose `s` adds such a key.
+
+A patch changes only the values that it names. A client can keep each other object and array as it is.
+
+### A malformed patch
+
+Each of these cases is malformed. Do not change the joined state for the message. Close the connection and open a new link.
+
+- An `applied` message with no object `parts` or no object `patches`, or with one ID in the two.
+- A patch for a part that the client does not have.
+- A patch that is not an object, an empty patch `{}`, or an unknown key.
+- A target that is not an object or an array.
+- `n` on an object, or an `n` that is not an integer from 0 to 2^53 - 1.
+- `d` on an array, a `d` that is not a list of texts, or a repeated key in `d`.
+- A `p` or an `s` that is not an object.
+- A key in two of `d`, `p`, and `s`.
+- A key of `d` or `p` that the target does not have.
+- A child of `p` that is not an object or an array.
+- An index that is not a text of decimal digits (a leading zero or a sign), or that is not below the length after `n`.
+- A hole after a larger `n`.
+
+### The examples of a patch
+
+Each example gives the value before, the patch, and the value after.
+
+```json
+{
+  "name": "A field of a component",
+  "before": {
+    "entities": [
+      {
+        "id": "e1",
+        "fields": {
+          "x": 1,
+          "y": 2
+        }
+      }
+    ]
+  },
+  "patch": {
+    "p": {
+      "entities": {
+        "p": {
+          "0": {
+            "p": {
+              "fields": {
+                "s": {
+                  "x": 5
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "after": {
+    "entities": [
+      {
+        "id": "e1",
+        "fields": {
+          "x": 5,
+          "y": 2
+        }
+      }
+    ]
+  }
+}
+```
+
+```json
+{
+  "name": "A key is removed and a key is added",
+  "before": {
+    "a": 1,
+    "b": 2
+  },
+  "patch": {
+    "d": ["a"],
+    "s": {
+      "c": 3
+    }
+  },
+  "after": {
+    "b": 2,
+    "c": 3
+  }
+}
+```
+
+```json
+{
+  "name": "A list grows",
+  "before": {
+    "log": ["a", "b"]
+  },
+  "patch": {
+    "p": {
+      "log": {
+        "n": 3,
+        "s": {
+          "2": "c"
+        }
+      }
+    }
+  },
+  "after": {
+    "log": ["a", "b", "c"]
+  }
+}
+```
+
+```json
+{
+  "name": "A list gets shorter",
+  "before": {
+    "log": ["a", "b", "c"]
+  },
+  "patch": {
+    "p": {
+      "log": {
+        "n": 1
+      }
+    }
+  },
+  "after": {
+    "log": ["a"]
+  }
+}
+```
+
+```json
+{
+  "name": "Two new keys",
+  "before": {
+    "a": 1
+  },
+  "patch": {
+    "s": {
+      "c": 3,
+      "b": 2
+    }
+  },
+  "after": {
+    "a": 1,
+    "c": 3,
+    "b": 2
+  }
+}
+```
+
+```json
+{
+  "name": "A value of an existing key",
+  "before": {
+    "a": 1,
+    "b": 2
+  },
+  "patch": {
+    "s": {
+      "a": 9
+    }
+  },
+  "after": {
+    "a": 9,
+    "b": 2
+  }
+}
+```
+
+```json
+{
+  "name": "A list in a list",
+  "before": {
+    "grid": [
+      [1, 2],
+      [3, 4]
+    ]
+  },
+  "patch": {
+    "p": {
+      "grid": {
+        "p": {
+          "1": {
+            "s": {
+              "0": 7
+            }
+          }
+        }
+      }
+    }
+  },
+  "after": {
+    "grid": [
+      [1, 2],
+      [7, 4]
+    ]
+  }
+}
+```
+
+```json
+{
+  "name": "A list and an object become empty",
+  "before": {
+    "list": [1],
+    "map": {
+      "a": 1
+    }
+  },
+  "patch": {
+    "p": {
+      "list": {
+        "n": 0
+      },
+      "map": {
+        "d": ["a"]
+      }
+    }
+  },
+  "after": {
+    "list": [],
+    "map": {}
+  }
+}
+```
+
+```json
+{
+  "name": "An empty list and an empty object get a value",
+  "before": {
+    "list": [],
+    "map": {}
+  },
+  "patch": {
+    "p": {
+      "list": {
+        "n": 1,
+        "s": {
+          "0": []
+        }
+      },
+      "map": {
+        "s": {
+          "a": {}
+        }
+      }
+    }
+  },
+  "after": {
+    "list": [[]],
+    "map": {
+      "a": {}
+    }
+  }
+}
+```
+
+```json
+{
+  "name": "A key of an object that looks like an index",
+  "before": {
+    "1": "a",
+    "2": "b",
+    "name": "c"
+  },
+  "patch": {
+    "d": ["2"],
+    "s": {
+      "1": "d"
+    }
+  },
+  "after": {
+    "1": "d",
+    "name": "c"
+  }
+}
+```
+
+```json
+{
+  "name": "The key __proto__",
+  "before": {
+    "a": 1
+  },
+  "patch": {
+    "s": {
+      "__proto__": {
+        "x": 1
+      }
+    }
+  },
+  "after": {
+    "a": 1,
+    "__proto__": {
+      "x": 1
+    }
+  }
+}
+```
+
+### The examples of a malformed patch
+
+Each patch is malformed for its value before.
+
+```json
+{
+  "name": "A patch that is not an object",
+  "before": {
+    "a": 1
+  },
+  "patch": 1
+}
+```
+
+```json
+{
+  "name": "An empty patch",
+  "before": {
+    "a": 1
+  },
+  "patch": {}
+}
+```
+
+```json
+{
+  "name": "An unknown key of a patch",
+  "before": {
+    "a": 1
+  },
+  "patch": {
+    "x": 1
+  }
+}
+```
+
+```json
+{
+  "name": "A target that is not an object or an array",
+  "before": 1,
+  "patch": {
+    "s": {
+      "a": 2
+    }
+  }
+}
+```
+
+```json
+{
+  "name": "A length for an object",
+  "before": {
+    "a": 1
+  },
+  "patch": {
+    "n": 0
+  }
+}
+```
+
+```json
+{
+  "name": "A length that is negative",
+  "before": [1],
+  "patch": {
+    "n": -1
+  }
+}
+```
+
+```json
+{
+  "name": "A length that is not an integer",
+  "before": [1],
+  "patch": {
+    "n": 0.5
+  }
+}
+```
+
+```json
+{
+  "name": "A length above 2^53 - 1",
+  "before": [1],
+  "patch": {
+    "n": 9007199254740992
+  }
+}
+```
+
+```json
+{
+  "name": "A removed key of an array",
+  "before": [1],
+  "patch": {
+    "d": ["0"]
+  }
+}
+```
+
+```json
+{
+  "name": "A list of removed keys that is not a list",
+  "before": {
+    "a": 1
+  },
+  "patch": {
+    "d": "a"
+  }
+}
+```
+
+```json
+{
+  "name": "A removed key that is not a text",
+  "before": {
+    "1": 1
+  },
+  "patch": {
+    "d": [1]
+  }
+}
+```
+
+```json
+{
+  "name": "A repeated removed key",
+  "before": {
+    "a": 1
+  },
+  "patch": {
+    "d": ["a", "a"]
+  }
+}
+```
+
+```json
+{
+  "name": "A key p that is not an object",
+  "before": [[1]],
+  "patch": {
+    "p": [
+      {
+        "n": 0
+      }
+    ]
+  }
+}
+```
+
+```json
+{
+  "name": "A key s that is not an object",
+  "before": [1],
+  "patch": {
+    "s": [2]
+  }
+}
+```
+
+```json
+{
+  "name": "A key in d and s",
+  "before": {
+    "a": 1
+  },
+  "patch": {
+    "d": ["a"],
+    "s": {
+      "a": 2
+    }
+  }
+}
+```
+
+```json
+{
+  "name": "A key in d and p",
+  "before": {
+    "a": [1]
+  },
+  "patch": {
+    "d": ["a"],
+    "p": {
+      "a": {
+        "n": 0
+      }
+    }
+  }
+}
+```
+
+```json
+{
+  "name": "A key in p and s",
+  "before": {
+    "a": [1]
+  },
+  "patch": {
+    "p": {
+      "a": {
+        "n": 0
+      }
+    },
+    "s": {
+      "a": 2
+    }
+  }
+}
+```
+
+```json
+{
+  "name": "A removed key that does not exist",
+  "before": {
+    "a": 1
+  },
+  "patch": {
+    "d": ["b"]
+  }
+}
+```
+
+```json
+{
+  "name": "A patch for a key that does not exist",
+  "before": {
+    "a": {
+      "x": 1
+    }
+  },
+  "patch": {
+    "p": {
+      "b": {
+        "s": {
+          "x": 2
+        }
+      }
+    }
+  }
+}
+```
+
+```json
+{
+  "name": "A patch for a child that is not an object",
+  "before": {
+    "a": 1
+  },
+  "patch": {
+    "p": {
+      "a": {
+        "s": {
+          "x": 2
+        }
+      }
+    }
+  }
+}
+```
+
+```json
+{
+  "name": "An index with a leading zero",
+  "before": [1, 2],
+  "patch": {
+    "s": {
+      "01": 3
+    }
+  }
+}
+```
+
+```json
+{
+  "name": "An index with a sign",
+  "before": [1, 2],
+  "patch": {
+    "s": {
+      "+1": 3
+    }
+  }
+}
+```
+
+```json
+{
+  "name": "An index past the end",
+  "before": {
+    "list": [1, 2]
+  },
+  "patch": {
+    "p": {
+      "list": {
+        "s": {
+          "2": 3
+        }
+      }
+    }
+  }
+}
+```
+
+```json
+{
+  "name": "An index past the new length",
+  "before": [1, 2],
+  "patch": {
+    "n": 1,
+    "s": {
+      "1": 3
+    }
+  }
+}
+```
+
+```json
+{
+  "name": "A longer list with a hole",
+  "before": {
+    "list": [1]
+  },
+  "patch": {
+    "p": {
+      "list": {
+        "n": 3,
+        "s": {
+          "2": 3
+        }
+      }
+    }
+  }
+}
+```
+
 ## The reserved ID and the input `hub/rewind`
 
 The ID `hub` belongs to the hub. A subsystem of a client cannot use it. A `hello` with the ID `hub` gets `refused` with the reason `id-in-use`.
@@ -326,7 +1008,7 @@ The input `hub/rewind` returns the joined state to the state after an earlier in
 
 The target is an integer. It is not before the first number that the hub keeps, and not after the last accepted input. The target 0 is the first state, when the hub still keeps it. A rewind to the last accepted input changes no part.
 
-A rewind is an input. The hub records it with the next sequence number. The hub side sends it to each client as an `applied` message that holds the input `hub/rewind` and the parts that the hub side sends for it. The hub side sends each part that is not the same object as in the last state that it sent on this link. The client replaces each part that the message holds. A part in the message can have a value that is equal to the value that the client has. The sequence numbers go up by 1, as for each other input. The client uses the rules of `applied` and needs no other code. The link stays open.
+A rewind is an input. The hub records it with the next sequence number. The hub side sends it to each client as an `applied` message that holds the input `hub/rewind`. The keys `parts` and `patches` hold the changes of the parts, as for each other input. The sequence numbers go up by 1, as for each other input. The client uses the rules of `applied` and needs no other code. The link stays open.
 
 When the target is not correct, the hub rejects the input. The `result` has the reason `invalid`, and `problems` names the path `["payload", "seq"]`. The hub accepts no input, so the sequence numbers do not change.
 
@@ -355,7 +1037,7 @@ When the target is not correct, the hub rejects the input. The `result` has the 
 
 After `welcome`, ignore each message that has an unknown type. Keep the link open. Do not send an error. A later version of the protocol can add types, and an older client still works. A later version does not send a new message type that changes the joined state or the sequence numbers to a client of an older version.
 
-The types `apply` (hub side to client) and `part` (client to hub side) are reserved. A later version uses them for a model subsystem in the client. Version 1 does not send them. Ignore them.
+The types `apply` (hub side to client) and `part` (client to hub side) are reserved. A later version uses them for a model subsystem in the client. Version 2 does not send them. Ignore them.
 
 Ignore unknown keys in a known message.
 
@@ -397,7 +1079,7 @@ The hub has a model subsystem `counter` with one part: `{ "count": number }`. Th
 ```json
 {
   "t": "hello",
-  "protocol": 1,
+  "protocol": 2,
   "subsystems": [
     { "id": "page", "kind": "output" },
     { "id": "page-controls", "kind": "input" }
@@ -408,7 +1090,7 @@ The hub has a model subsystem `counter` with one part: `{ "count": number }`. Th
 2. The hub side answers with `welcome`. The last accepted input has the number 3.
 
 ```json
-{ "t": "welcome", "protocol": 1, "status": "running", "seq": 3, "state": { "counter": { "count": 6 } } }
+{ "t": "welcome", "protocol": 2, "status": "running", "seq": 3, "state": { "counter": { "count": 6 } } }
 ```
 
 3. The subsystem `page-controls` sends an input that adds 2.
@@ -422,13 +1104,14 @@ The hub has a model subsystem `counter` with one part: `{ "count": number }`. Th
 }
 ```
 
-4. The hub side sends `applied` with the sequence number 4 and the new part.
+4. The hub side sends `applied` with the sequence number 4 and the patch of the part `counter`.
 
 ```json
 {
   "t": "applied",
   "input": { "seq": 4, "source": "page-controls", "type": "counter/add", "payload": { "by": 2 } },
-  "parts": { "counter": { "count": 8 } }
+  "parts": {},
+  "patches": { "counter": { "s": { "count": 8 } } }
 }
 ```
 
@@ -455,13 +1138,14 @@ The hub accepted four inputs of `counter/add`, and the count is 8. The sequence 
 }
 ```
 
-2. The hub side sends `applied` with the sequence number 5 and the changed part.
+2. The hub side sends `applied` with the sequence number 5 and the patch of the part `counter`.
 
 ```json
 {
   "t": "applied",
   "input": { "seq": 5, "source": "page-controls", "type": "hub/rewind", "payload": { "seq": 2 } },
-  "parts": { "counter": { "count": 4 } }
+  "parts": {},
+  "patches": { "counter": { "s": { "count": 4 } } }
 }
 ```
 

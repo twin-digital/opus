@@ -16,7 +16,7 @@ import {
   type InstallResult,
 } from './pnpm.js'
 import { startRegistry, type Registry } from '../../tests/local-registry.ts'
-import { isRunning, untilGone } from './process-gone-support.js'
+import { isRunning, killTrees, untilGone } from './process-gone-support.js'
 import { WORKSPACE_FILES, writeWorkspace } from './workspace.js'
 
 const spawned = vi.hoisted((): { children: ChildProcess[]; failSpawn: boolean } => ({ children: [], failSpawn: false }))
@@ -42,7 +42,9 @@ const TEST_PNPM = join(import.meta.dirname, '..', '..', 'tests', 'fixtures', 'te
 const RECORD_PNPM = join(import.meta.dirname, '..', '..', 'tests', 'fixtures', 'record-pnpm.mjs')
 const PNPM_VERSION = '11.25.0'
 
-/** The time that a real install needs is about 2 seconds. Each wait is far longer, and shorter than the test timeout. */
+/**
+ * The time that a real install needs is about 2 seconds. Each wait is far longer, and shorter than the test timeout.
+ */
 const INSTALL_LIMIT_MS = 40_000
 const TEST_MS = 60_000
 
@@ -51,16 +53,9 @@ const servers: Server[] = []
 const holdPids: number[] = []
 
 afterEach(async () => {
-  for (const child of spawned.children.splice(0)) {
-    child.kill('SIGKILL')
-  }
-  for (const pid of holdPids.splice(0)) {
-    try {
-      process.kill(pid, 'SIGKILL')
-    } catch {
-      // The process has ended.
-    }
-  }
+  // A child that ended has no tree, and its pid can belong to a different process.
+  const children = spawned.children.splice(0).filter((child) => child.exitCode === null && child.signalCode === null)
+  await killTrees([...children.flatMap((child) => child.pid ?? []), ...holdPids.splice(0)])
   for (const server of servers.splice(0)) {
     server.close()
   }
@@ -77,7 +72,9 @@ const temp = async () => {
   return folder
 }
 
-/** A port on which nothing listens. */
+/**
+ * A port on which nothing listens.
+ */
 const closedPort = (): Promise<number> =>
   new Promise((resolve, reject) => {
     const server = createServer()
@@ -91,7 +88,9 @@ const closedPort = (): Promise<number> =>
     server.on('error', reject)
   })
 
-/** No test calls the npm registry: the store is in a temporary folder and the registry is a closed port. */
+/**
+ * No test calls the npm registry: the store is in a temporary folder and the registry is a closed port.
+ */
 beforeEach(async () => {
   vi.stubEnv('pnpm_config_store_dir', await temp())
   vi.stubEnv('pnpm_config_registry', `http://127.0.0.1:${String(await closedPort())}/`)
@@ -482,7 +481,9 @@ describe('installPackages while the workbench runs', () => {
 })
 
 describe('installPackages with the test pnpm', () => {
-  /** Listens on a Unix socket. The test pnpm tells there that it holds. */
+  /**
+   * Listens on a Unix socket. The test pnpm tells there that it holds.
+   */
   const holds = async () => {
     const path = join(await temp(), 'events.sock')
     let resolveHold: (pid: number) => void = () => undefined
@@ -509,7 +510,9 @@ describe('installPackages with the test pnpm', () => {
     return { held }
   }
 
-  /** Rejects when the promise does not settle in `ms`. Each wait is shorter than the test timeout. */
+  /**
+   * Rejects when the promise does not settle in `ms`. Each wait is shorter than the test timeout.
+   */
   const within = <T>(what: string, promise: Promise<T>, ms: number) =>
     Promise.race([
       promise,
@@ -722,6 +725,19 @@ describe('viewPackage', { timeout: 60_000 }, () => {
   it('gives young for a tag that points to a version that is too young', async () => {
     await serve(['mixed/old', 'mixed/young'])
     expect(await view('mixed', 'latest')).toMatchObject({ ok: false, young: true })
+  })
+
+  it('counts a version that the time map does not name as old', async () => {
+    await fakePnpm(
+      [
+        "const time = { '1.0.0': '2020-01-01T00:00:00.000Z' }",
+        "const asked = process.argv[3].split('@')[1]",
+        "const version = asked === '1.0.0' ? asked : '1.1.0'",
+        "console.log(JSON.stringify({ version, versions: ['1.0.0', '1.1.0'], time }))",
+        '',
+      ].join('\n'),
+    )
+    expect(await view('any', '^1.0.0')).toMatchObject({ ok: true, version: '1.1.0' })
   })
 
   it('gives a null size for a version that has no unpacked size', async () => {

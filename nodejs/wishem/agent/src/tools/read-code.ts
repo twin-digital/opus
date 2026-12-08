@@ -73,10 +73,14 @@ const read = (context: ToolContext, target: Target, name: string, kind: Kind): T
   return { ok: true, value: { name, code, sidecar, changedBy, warnings } }
 }
 
-/** The text of `<name>.ts` and of `<name>.script.json`. */
+/**
+ * The text of `<name>.ts` and of `<name>.script.json`.
+ */
 export const readScript: Tool<ReadScriptArgs> = (context, args) =>
   Promise.resolve(read(context, args.target, args.name, SCRIPT))
 
-/** The text of `<name>.tsx` and of `<name>.view.json`. */
+/**
+ * The text of `<name>.tsx` and of `<name>.view.json`.
+ */
 export const readView: Tool<ReadViewArgs> = (context, args) =>
   Promise.resolve(read(context, args.target, args.name, VIEW))

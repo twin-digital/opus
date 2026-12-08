@@ -7,7 +7,9 @@ import { attachLinkServer, LINK_PATH, respondNotFound } from './link-server.js'
 const HOST_ADDRESS = '127.0.0.1'
 
 export interface ServeHubOptions {
-  /** Use 0 to let the system select a port. */
+  /**
+   * Use 0 to let the system select a port.
+   */
   port: number
   /**
    * Gets each request that does not open a WebSocket. Default: status 404 with a JSON error.
@@ -20,19 +22,29 @@ export interface ServeHubOptions {
   refusedInputs?: readonly string[]
 }
 
-/** The input types that only the task runner in the process of the hub sends. The link refuses them for each client. */
+/**
+ * The input types that only the task runner in the process of the hub sends. The link refuses them for each client.
+ */
 const TASK_RUNNER_INPUTS: readonly string[] = ['tasks/result', 'tasks/progress', 'tasks/interrupt']
 
 export interface HubServer {
-  /** For example `http://127.0.0.1:4748`. */
+  /**
+   * For example `http://127.0.0.1:4748`.
+   */
   readonly url: string
-  /** For example `ws://127.0.0.1:4748/link`. */
+  /**
+   * For example `ws://127.0.0.1:4748/link`.
+   */
   readonly linkUrl: string
-  /** Stops the hub when it runs, closes each link, and releases the port. Gives the same promise on each call. */
+  /**
+   * Stops the hub when it runs, closes each link, and releases the port. Gives the same promise on each call.
+   */
   close(): Promise<void>
 }
 
-/** Answers status 500, or closes the socket when the response has started. */
+/**
+ * Answers status 500, or closes the socket when the response has started.
+ */
 const failRequest = (response: ServerResponse) => {
   if (response.headersSent) {
     response.destroy()

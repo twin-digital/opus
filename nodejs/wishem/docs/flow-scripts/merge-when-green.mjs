@@ -2,6 +2,7 @@
 // Turns on the auto-merge of GitHub (squash) and waits until the pull request is merged.
 // The auto-merge has no REST call, so this is one GraphQL call. When GraphQL refuses it, the script
 // merges through REST when the checks pass. Each poll is REST, one each 60 seconds.
+// A call that a rate limit refuses waits until the reset, at most 5 times, and uses no poll.
 // A failed check of GitHub Actions gets one rerun of its failed jobs. When a check fails again, the script
 // prints the failed checks, turns the auto-merge off, and stops. Each rerun adds one line to
 // /workspace/.agent/wishem/flakes.csv (time, pull request, run, checks, result) for the CI Stability triage.
@@ -13,10 +14,12 @@ import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { checkState, mergeArguments, rerunTargets } from './check-runs.mjs'
 import { withMergeLock } from './merge-lock.mjs'
+import { describeRefusal, isRefused } from './rate-limit.mjs'
 import { STATE_DIR } from './state-dir.mjs'
 
 const REPO = 'repos/twin-digital/opus'
 const POLL_MS = 60_000
+const RESET_MARGIN_MS = 5000
 const ENABLE =
   'mutation($id: ID!) { enablePullRequestAutoMerge(input: { pullRequestId: $id, mergeMethod: SQUASH }) { clientMutationId } }'
 const DISABLE = 'mutation($id: ID!) { disablePullRequestAutoMerge(input: { pullRequestId: $id }) { clientMutationId } }'
@@ -38,6 +41,7 @@ const defaults = () => ({
   },
   sleep: (ms) => new Promise((done) => setTimeout(done, ms)),
   log: (line) => console.log(line),
+  now: () => Date.now(),
   withLock: withMergeLock,
   flake: ({ pr, run, checks, result }) => {
     const file = join(STATE_DIR, 'flakes.csv')
@@ -47,38 +51,59 @@ const defaults = () => ({
   maxPolls: 90,
   reruns: 1,
   updates: 3,
+  maxWaits: 5,
 })
 
-/** Returns true when the pull request is merged. The overrides replace gh, the sleep, the log, the lock, and the limits. */
+/** Returns true when the pull request is merged. The overrides replace gh, the sleep, the log, the clock, the lock, and the limits. */
 export const mergeWhenGreen = async (pr, overrides = {}) => {
   const deps = { ...defaults(), ...overrides }
-  const { gh, sleep, log } = deps
-  const graphql = (query, id) => gh(['api', 'graphql', '-f', `query=${query}`, '-f', `id=${id}`])
-  const readPull = () => {
+  const { sleep, log } = deps
+  const refusal = (args, text) =>
+    describeRefusal(args, text, (_command, limitArgs) => {
+      const answer = deps.gh(limitArgs)
+      if (!answer.ok) throw new Error(answer.out)
+      return answer.out
+    })
+  // A refused call waits for the reset and runs again, so it uses no poll.
+  const gh = async (args) => {
+    let answer = deps.gh(args)
+    for (let wait = 0; wait < deps.maxWaits && !answer.ok && isRefused(answer.out); wait += 1) {
+      const { line, resetAt } = refusal(args, answer.out)
+      log(`waits until the reset: ${line}`)
+      await sleep(Math.max((resetAt ?? 0) - deps.now() + RESET_MARGIN_MS, POLL_MS))
+      answer = deps.gh(args)
+    }
+    return answer
+  }
+  const mutation = (query, id) => ['api', 'graphql', '-f', `query=${query}`, '-f', `id=${id}`]
+  const readPull = async () => {
     try {
-      return JSON.parse(gh(['api', `${REPO}/pulls/${pr}`]).out)
+      return JSON.parse((await gh(['api', `${REPO}/pulls/${pr}`])).out)
     } catch {
       return undefined
     }
   }
-  const readChecks = (sha) => {
+  const readChecks = async (sha) => {
     try {
-      const answer = JSON.parse(gh(['api', `${REPO}/commits/${sha}/check-runs?per_page=100`]).out)
+      const answer = JSON.parse((await gh(['api', `${REPO}/commits/${sha}/check-runs?per_page=100`])).out)
       return { runs: answer.check_runs, ...checkState(answer.check_runs, answer.total_count) }
     } catch {
       return { runs: [], ...checkState([]) }
     }
   }
 
-  let pull = readPull()
+  let pull = await readPull()
   if (pull === undefined) {
     log(`pull request ${pr} is not readable`)
     return false
   }
   if (pull.merged === true) return true
   if (pull.auto_merge === null || pull.auto_merge === undefined) {
-    const enabled = graphql(ENABLE, pull.node_id)
-    log(enabled.ok ? 'auto-merge on' : `auto-merge not set (${oneLine(enabled.out)}); merge through REST`)
+    // No wait: the merge through REST needs no auto-merge.
+    const args = mutation(ENABLE, pull.node_id)
+    const enabled = deps.gh(args)
+    const why = !enabled.ok && isRefused(enabled.out) ? refusal(args, enabled.out).line : enabled.out
+    log(enabled.ok ? 'auto-merge on' : `auto-merge not set (${oneLine(why)}); merge through REST`)
   }
 
   let polls = 0
@@ -87,13 +112,13 @@ export const mergeWhenGreen = async (pr, overrides = {}) => {
   // Returns `merged`, `failed`, or `behind`.
   const settle = async () => {
     for (; polls < deps.maxPolls; polls += 1) {
-      pull = readPull() ?? pull
+      pull = (await readPull()) ?? pull
       if (pull.merged === true) return 'merged'
       if (pull.state === 'closed') {
         log(`pull request ${pr} is closed and not merged`)
         return 'failed'
       }
-      const checks = readChecks(pull.head.sha)
+      const checks = await readChecks(pull.head.sha)
       if (checks.state === 'pending') {
         await sleep(POLL_MS)
         continue
@@ -106,7 +131,7 @@ export const mergeWhenGreen = async (pr, overrides = {}) => {
         }
         reruns -= 1
         for (const id of targets) {
-          const rerun = gh(['api', '--method', 'POST', `${REPO}/actions/runs/${id}/rerun-failed-jobs`])
+          const rerun = await gh(['api', '--method', 'POST', `${REPO}/actions/runs/${id}/rerun-failed-jobs`])
           if (!rerun.ok) {
             log(`${checks.failed.join('\n')}\nrerun of run ${id} refused: ${oneLine(rerun.out)}`)
             return 'failed'
@@ -119,11 +144,11 @@ export const mergeWhenGreen = async (pr, overrides = {}) => {
         continue
       }
       // The auto-merge can merge between the two reads.
-      pull = readPull() ?? pull
+      pull = (await readPull()) ?? pull
       if (pull.merged === true) return 'merged'
-      const merge = gh(mergeArguments(REPO, pr, checks.headSha))
+      const merge = await gh(mergeArguments(REPO, pr, checks.headSha))
       await sleep(4000)
-      pull = readPull() ?? pull
+      pull = (await readPull()) ?? pull
       if (pull.merged === true) return 'merged'
       if (pull.mergeable_state === 'behind') return 'behind'
       log(`not merged: ${oneLine(merge.out)}`)
@@ -136,13 +161,13 @@ export const mergeWhenGreen = async (pr, overrides = {}) => {
   let result = await settle()
   for (let update = 1; result === 'behind' && update <= deps.updates; update += 1) {
     result = await deps.withLock(async () => {
-      const updated = gh(['api', '--method', 'PUT', `${REPO}/pulls/${pr}/update-branch`, '--jq', '.message'])
+      const updated = await gh(['api', '--method', 'PUT', `${REPO}/pulls/${pr}/update-branch`, '--jq', '.message'])
       log(`update ${update} of the branch: ${oneLine(updated.out)}`)
       await sleep(40_000)
       return settle()
     })
   }
-  pull = readPull() ?? pull
+  pull = (await readPull()) ?? pull
   const merged = result === 'merged' || pull.merged === true
   for (const entry of rerunsDone) {
     try {
@@ -153,7 +178,7 @@ export const mergeWhenGreen = async (pr, overrides = {}) => {
   }
   if (merged) return true
   if (pull.auto_merge !== null && pull.auto_merge !== undefined) {
-    const disabled = graphql(DISABLE, pull.node_id)
+    const disabled = await gh(mutation(DISABLE, pull.node_id))
     log(disabled.ok ? 'auto-merge off' : `auto-merge is STILL ON (${oneLine(disabled.out)})`)
   }
   return false

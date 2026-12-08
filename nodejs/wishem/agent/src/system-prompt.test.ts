@@ -38,6 +38,12 @@ describe('readSystemPrompt', () => {
 })
 
 describe('the system prompt', () => {
+  it('says that the step send of playTest sends no values', async () => {
+    expect(await readSystemPrompt()).toContain(
+      'The step `send` of `playTest` sends no values: for a handler that reads them, `event.values` is empty',
+    )
+  })
+
   it('names each tool of the tool server in backticks', async () => {
     const prompt = await readSystemPrompt()
     for (const name of TOOL_NAMES) {
@@ -104,6 +110,36 @@ describe('the system prompt', () => {
 
   it('tells the agent to read the topic assets before it makes an asset', async () => {
     expect(await readSystemPrompt()).toContain('Read the topic `assets` before you make an asset.')
+  })
+
+  it('says that only a PNG file can be imported, and that no other file gets an instruction to import it', async () => {
+    const prompt = await readSystemPrompt()
+    expect(prompt).toContain('The designer can import only PNG files')
+    expect(prompt).toContain('an audio file, say in the reply that it cannot be imported')
+    expect(prompt).toContain('Do not tell the designer to import it, and do not add a component type for it.')
+  })
+
+  it('gives the rules of a task and of a secret', async () => {
+    const prompt = await readSystemPrompt()
+    expect(prompt).toContain('Read the topic `tasks` before you write a task.')
+    expect(prompt).toContain('`sidecar.secrets`')
+    expect(prompt).toContain('Key of <name>')
+    expect(prompt).toMatch(
+      /When the topic `tasks` does not say that a task can read a key, say in the reply that the use of the key is not documented yet/,
+    )
+    expect(prompt).toMatch(/Never ask for the value of a secret/)
+    expect(prompt).toMatch(/never write one into code, a field, a sidecar, or a reply/i)
+    expect(prompt).not.toContain('fake-key')
+  })
+
+  it('has no sentence that asks for or writes the value of a key, except the never rules', async () => {
+    const sentences = (await readSystemPrompt())
+      .split(/(?<=[.:])\s+|\n/)
+      .filter((sentence) => !/^\W*never\b/i.test(sentence))
+    const asksForValue = /\b(ask|request|send|paste|provide|enter)\b[^.]*\b(value|key|secret|token)\b/i
+    const writesValue = /\b(write|put|store|copy|save)\b[^.]*\b(value of|key value|the key\b|the secret\b)/i
+    expect(sentences.filter((sentence) => asksForValue.test(sentence) && /secret|key/i.test(sentence))).toEqual([])
+    expect(sentences.filter((sentence) => writesValue.test(sentence))).toEqual([])
   })
 
   it('gives the rules of the package tools', async () => {

@@ -9,15 +9,23 @@ const MODEL_FOLDER = fileURLToPath(new URL('../../sample-product/model', import.
 const SCRIPTS_FOLDER = fileURLToPath(new URL('../../sample-product/scripts', import.meta.url))
 
 export interface SampleConstructOptions {
-  /** Default 0: the system selects a port. */
+  /**
+   * Default 0: the system selects a port.
+   */
   port?: number
-  /** Default `false`. */
+  /**
+   * Default `false`.
+   */
   paused?: boolean
-  /** Changes the model of the model folder before the start. */
+  /**
+   * Changes the model of the model folder before the start.
+   */
   edit?: (model: Model) => Model
 }
 
-/** Starts the sample construct with a clock of 500 milliseconds. */
+/**
+ * Starts the sample construct with a clock of 500 milliseconds.
+ */
 export const startSampleConstruct = async (options: SampleConstructOptions = {}): Promise<ProductConstruct> => {
   const { data, problems } = await readModelFolder(MODEL_FOLDER)
   if (data === undefined) {

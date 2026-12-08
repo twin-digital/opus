@@ -1,0 +1,17 @@
+{
+  "src/cli.asset-components.guide.test.ts": {
+    "wishem/one-line-comment": {
+      "count": 1
+    }
+  },
+  "src/cli.live-values.guide.test.ts": {
+    "wishem/one-line-comment": {
+      "count": 1
+    }
+  },
+  "src/cli.serve-bytes-play.guide.test.ts": {
+    "wishem/one-line-comment": {
+      "count": 1
+    }
+  }
+}

@@ -1,11 +1,13 @@
 import { spawn, type ChildProcess } from 'node:child_process'
 import { randomBytes } from 'node:crypto'
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { endMarkedProcesses, findMarkedProcesses } from './marked-processes.js'
 
 const started: ChildProcess[] = []
 
-/** Starts a process with the mark. It writes `ready` and then waits; with `ignoreTerm` it ignores SIGTERM. */
+/**
+ * Starts a process with the mark. It writes `ready` and then waits; with `ignoreTerm` it ignores SIGTERM.
+ */
 const start = async (entry: string, ignoreTerm: boolean) => {
   const script = `${ignoreTerm ? "process.on('SIGTERM', () => {});" : ''} console.log('ready'); setInterval(() => {}, 1000)`
   const child = spawn(process.execPath, ['-e', script], {
@@ -32,9 +34,17 @@ const alive = (pid: number) => {
 }
 
 const waitUntil = async (check: () => boolean) => {
-  for (let attempt = 0; attempt < 100 && !check(); attempt++) {
-    await new Promise((resolve) => setTimeout(resolve, 50))
-  }
+  // The assertion of the result reports a passed time limit.
+  await vi
+    .waitFor(
+      () => {
+        if (!check()) {
+          throw new Error('not yet')
+        }
+      },
+      { timeout: 5_000, interval: 50 },
+    )
+    .catch(() => undefined)
 }
 
 describe('marked processes', () => {

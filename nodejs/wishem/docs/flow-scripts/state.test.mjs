@@ -14,7 +14,12 @@ const args = process.argv.slice(2)
 const pages = ${JSON.stringify(pages)}
 const board = ${JSON.stringify(board)}
 const fail = (text) => { process.stderr.write(text + '\\n'); process.exit(1) }
-if (args[0] === 'project') {
+const limit = { limit: 5000, remaining: 0, reset: 3600 }
+if (args[1] === 'rate_limit') {
+  console.log(JSON.stringify(limit))
+} else if (args[1] === 'graphql') {
+  console.log(JSON.stringify({ data: { rateLimit: { ...limit, resetAt: '1970-01-01T01:00:00Z' } } }))
+} else if (args[0] === 'project') {
   if (typeof board === 'string') fail(board)
   console.log(JSON.stringify(board))
 } else if (args[0] === 'api') {
@@ -100,9 +105,12 @@ test('gives the state of the checks of each pull request', () => {
   assert.match(out, /- #5 \(draft\) .* checks passed$/m)
 })
 
-test('prints a line when the GraphQL read of the board fails', () => {
+const LEFT = 'rate limit: 0 of 5000 left, reset at 1970-01-01T01:00:00.000Z'
+
+test('names the limit and the time of the reset when the read of the board is refused', () => {
   const out = state({ board: 'unknown owner type' })
-  assert.match(out, /^unknown: the GraphQL read of the project board failed \(error: unknown owner type\)$/m)
+  const line = `unknown: the GraphQL read of the project board failed (error: GitHub GraphQL ${LEFT}: unknown owner type)`
+  assert.ok(out.includes(line), out)
 })
 
 test('prints a line in place of an empty section when a REST read fails', () => {
@@ -111,6 +119,6 @@ test('prints a line in place of an empty section when a REST read fails', () => 
     pages: { 'milestones?': refused, 'assignee=': refused, 'milestone=33': refused, 'pulls?': refused },
   })
   for (const what of ['open pull requests', 'milestones', 'issues that wait for the owner', 'break-test issues']) {
-    assert.ok(out.includes(`unknown: the read of the ${what} failed (error: ${refused})`), what)
+    assert.ok(out.includes(`unknown: the read of the ${what} failed (error: GitHub REST ${LEFT}: ${refused})`), what)
   }
 })

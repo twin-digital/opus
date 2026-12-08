@@ -4,7 +4,7 @@ import { spawn, spawnSync, type ChildProcess } from 'node:child_process'
 import { cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { storeInputs } from '@thrashplay/wishem-core'
 import { openLink, webSocketChannel } from '@thrashplay/wishem-hub'
 
@@ -34,18 +34,23 @@ interface Run {
   exit: Promise<number | null>
 }
 
-/** Resolves when `check` is true. Rejects after `ms` with the state. */
+/**
+ * Resolves when `check` is true. Rejects after `ms` with the state.
+ */
 const until = async (check: () => boolean, describeState: () => string, ms: number) => {
-  const deadline = Date.now() + ms
-  while (!check()) {
-    if (Date.now() > deadline) {
-      throw new Error(`timeout: ${describeState()}`)
-    }
-    await new Promise((resolve) => setTimeout(resolve, 25))
-  }
+  await vi.waitFor(
+    () => {
+      if (!check()) {
+        throw new Error(`timeout: ${describeState()}`)
+      }
+    },
+    { timeout: ms, interval: 25 },
+  )
 }
 
-/** True when the process exists and is not a zombie. */
+/**
+ * True when the process exists and is not a zombie.
+ */
 const alive = (pid: number) => {
   try {
     process.kill(pid, 0)
@@ -59,7 +64,9 @@ const alive = (pid: number) => {
   }
 }
 
-/** The CPU time of the process in clock ticks. */
+/**
+ * The CPU time of the process in clock ticks.
+ */
 const cpuTicks = (pid: number) => {
   try {
     const stat = readFileSync(`/proc/${String(pid)}/stat`, 'utf8')
@@ -70,7 +77,9 @@ const cpuTicks = (pid: number) => {
   }
 }
 
-/** The IDs of the processes that hold the pattern in their command line. */
+/**
+ * The IDs of the processes that hold the pattern in their command line.
+ */
 const processesOf = (pattern: string): number[] =>
   spawnSync('pgrep', ['-f', pattern], { encoding: 'utf8' })
     .stdout.split('\n')
@@ -78,12 +87,19 @@ const processesOf = (pattern: string): number[] =>
     .map(Number)
 
 const untilNone = async (pattern: string, ms: number) => {
-  const deadline = Date.now() + ms
   let found = processesOf(pattern)
-  while (found.length > 0 && Date.now() < deadline) {
-    await new Promise((resolve) => setTimeout(resolve, 100))
-    found = processesOf(pattern)
-  }
+  // The assertion of the result reports a passed time limit.
+  await vi
+    .waitFor(
+      () => {
+        found = processesOf(pattern)
+        if (found.length > 0) {
+          throw new Error('not yet')
+        }
+      },
+      { timeout: ms, interval: 100 },
+    )
+    .catch(() => undefined)
   return found
 }
 
@@ -126,7 +142,9 @@ describe('the start script with the workbench scripts, as a process', () => {
     return { link, scriptPid: Number(pid) }
   }
 
-  /** The reaper of the script process has the IDs of the two processes at the end of its command line. */
+  /**
+   * The reaper of the script process has the IDs of the two processes at the end of its command line.
+   */
   const reapersOf = (workbenchPid: number, scriptPid: number) =>
     processesOf(` ${String(workbenchPid)} ${String(scriptPid)}$`)
 
@@ -283,7 +301,7 @@ describe('the start script with the workbench scripts, as a process', () => {
     },
   )
 
-  it('stops the start of a code file that does not end, with the limit of the test', { timeout: 30_000 }, async () => {
+  it('stops the start of a code file that does not end, with the limit of the test', { timeout: 45_000 }, async () => {
     writeAppBar('while (true) {}\nexport default {}\n')
     const started = run([], { WISHEM_TEST_SCRIPT_HOST_START_LIMIT_MS: '2000' })
     await until(

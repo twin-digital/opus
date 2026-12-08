@@ -94,13 +94,19 @@ export default {
 const PROCESS_FILE = fileURLToPath(new URL('../../dist/script-host/process.js', import.meta.url))
 const OWN_ERROR_PRELOAD = fileURLToPath(new URL('../script-errors.own-error.preload.ts', import.meta.url))
 
-/** The text of a socket error: Node.js 25 or later gives the script process no `--allow-net`. */
+/**
+ * The text of a socket error: Node.js 25 or later gives the script process no `--allow-net`.
+ */
 const SOCKET_TEXT = process.allowedNodeEnvironmentFlags.has('--allow-net') ? 'ERR_ACCESS_DENIED' : 'ECONNREFUSED'
 
-/** The limit of a wait for a line or for the end of the process: at least 3 times the expected time of less than 1 second. */
+/**
+ * The limit of a wait for a line or for the end of the process: at least 3 times the expected time of less than 1 second.
+ */
 const EVENT_MS = 9000
 
-/** The send of a line that starts an error in a later turn, as asynchronous work of the process does. */
+/**
+ * The send of a line that starts an error in a later turn, as asynchronous work of the process does.
+ */
 const SEND_ERROR = `
 const original = process.send.bind(process)
 process.send = (message, ...rest) => {
@@ -239,7 +245,9 @@ describe('an async handler in the workbench script process', () => {
     60_000,
   )
 
-  /** The `index`-th line that matches `LINE`, raced with the end of the process. Rejects after `EVENT_MS`. */
+  /**
+   * The `index`-th line that matches `LINE`, raced with the end of the process. Rejects after `EVENT_MS`.
+   */
   const lineBeforeDown = (host: ScriptHost, index = 0): Promise<string> =>
     new Promise((resolve, reject) => {
       const found = () =>

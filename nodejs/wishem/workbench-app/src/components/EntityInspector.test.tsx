@@ -63,12 +63,12 @@ describe('EntityInspector', () => {
     })
   }
   const text = (name: string) =>
-    Array.from(container.querySelectorAll<HTMLInputElement>('input[type="text"]')).find(
+    Array.from(container.querySelectorAll<HTMLInputElement>('input[type="text"], textarea')).find(
       (input) => input.labels?.[0]?.textContent === name,
     )
   const type = (input: HTMLInputElement, value: string) => {
     act(() => {
-      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set?.call(input, value)
+      Object.getOwnPropertyDescriptor(Object.getPrototypeOf(input), 'value')?.set?.call(input, value)
       input.dispatchEvent(new Event('input', { bubbles: true }))
     })
     act(() => {
@@ -233,10 +233,7 @@ describe('EntityInspector', () => {
         `Color ${short(COLOR_COMPONENT)}`,
         'Color c_5e0c2f6a',
       ])
-      expect(sets.map((set) => set.querySelector<HTMLInputElement>('input[type="text"]')?.value)).toEqual([
-        '#1d4ed8',
-        '#b91c1c',
-      ])
+      expect(sets.map((set) => set.querySelector('textarea')?.value)).toEqual(['#1d4ed8', '#b91c1c'])
     })
 
     it('calls onSetEntityEnabled with the new value', async () => {
@@ -588,7 +585,7 @@ describe('EntityInspector', () => {
       const group = groups()[0]
       const box = group.querySelector('input[type="checkbox"]') as Element
       const callout = group.querySelector('[data-slot="title"]')?.parentElement as Element
-      const row = group.querySelector('input[type="text"]') as Element
+      const row = group.querySelector('textarea') as Element
       expect(box.compareDocumentPosition(callout) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
       expect(callout.compareDocumentPosition(row) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
     })
@@ -620,7 +617,7 @@ describe('EntityInspector', () => {
       const group = groups()[0]
       const box = group.querySelector('input[type="checkbox"]') as Element
       const callout = group.querySelector('[data-slot="title"]')?.parentElement as Element
-      const row = group.querySelector('input[type="text"]') as Element
+      const row = group.querySelector('textarea') as Element
       expect(box.compareDocumentPosition(callout) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
       expect(callout.compareDocumentPosition(row) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
     })
@@ -734,7 +731,7 @@ describe('EntityInspector', () => {
           ASSET_TEXT,
           'Sound · a_77aa12bc',
         ])
-        expect(container.querySelector('input[type="text"]')).toBeNull()
+        expect(container.querySelector('input[type="text"], textarea')).toBeNull()
       })
     })
   })

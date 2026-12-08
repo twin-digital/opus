@@ -41,7 +41,9 @@ const STOP_MS = 15_000 // 3 s
 const EXPIRE_MS = 10_000 // 2 s, the limit of a request in step 6 is 2 s
 const RECORD_MS = 10_000 // 1 s, a result in the record of the fake
 
-/** The `timeout` of a step: the sum of its waits plus 20 %. */
+/**
+ * The `timeout` of a step: the sum of its waits plus 20 %.
+ */
 const budget = (...waits: number[]) => Math.ceil(waits.reduce((sum, wait) => sum + wait, 0) * 1.2)
 
 const SAMPLE = join(REPO, 'nodejs', 'wishem', 'sample-product')
@@ -65,7 +67,9 @@ interface Link {
   close(): void
 }
 
-/** One result of a tool call in the record of the fake. */
+/**
+ * One result of a tool call in the record of the fake.
+ */
 interface Result {
   tool: string
   isError: boolean
@@ -73,19 +77,29 @@ interface Result {
   text: string
 }
 
-/** A workbench of a project with its link clients. */
+/**
+ * A workbench of a project with its link clients.
+ */
 interface Bench {
   project: string
   product: string
   proc: Proc
   address: string
-  /** The input port of the page. It reads the joined state. */
+  /**
+   * The input port of the page. It reads the joined state.
+   */
   bar: Port
-  /** The inputs that the hub applied after the start of the client. */
+  /**
+   * The inputs that the hub applied after the start of the client.
+   */
   applied: RecordedInput[]
-  /** The file that holds the script of the fake. */
+  /**
+   * The file that holds the script of the fake.
+   */
   script: string
-  /** The folder of the records of the fake. */
+  /**
+   * The folder of the records of the fake.
+   */
   records: string
 }
 
@@ -103,7 +117,9 @@ const groupGone = (pid: number) => () => {
   }
 }
 
-/** Waits for a line and gives the output until then when the wait fails. */
+/**
+ * Waits for a line and gives the output until then when the wait fails.
+ */
 const waitForLine = async (proc: Proc, prefix: string, ms: number) =>
   waitFor(`the line ${prefix}`, lineWith(proc, prefix), ms).catch((error: unknown) => {
     throw new Error(`${String(error)}\n${proc.lines.join('\n')}`, { cause: error })
@@ -166,7 +182,9 @@ await test('the package tools of the agent, with bin/wishem.js, a local registry
     return { port: link.ports[id], watch: link.ports[`${id}-watch`] }
   }
 
-  /** Makes a project with the sample product, as in step 1 of the guide. */
+  /**
+   * Makes a project with the sample product, as in step 1 of the guide.
+   */
   const makeProject = async (name: string) => {
     const made = await run(`wishem new ${name}`, process.execPath, [WISHEM, 'new', name], NEW_MS, work, env, false)
     assert.equal(made.code, 0, made.lines.join('\n'))
@@ -188,7 +206,9 @@ await test('the package tools of the agent, with bin/wishem.js, a local registry
     return join(work, name)
   }
 
-  /** Starts the workbench of a project with the registry and the fake claude, and connects a client. */
+  /**
+   * Starts the workbench of a project with the registry and the fake claude, and connects a client.
+   */
   const startBench = async (name: string, extra: Record<string, string> = {}): Promise<Bench> => {
     const project = join(work, name)
     const records = join(project, '..', `${name}-records`)
@@ -220,7 +240,9 @@ await test('the package tools of the agent, with bin/wishem.js, a local registry
     return { project, product: join(project, 'product'), proc, address, bar: port, applied, script, records }
   }
 
-  /** Resolves when `check` is true now, or after an event of the link. Fails after `ms`. */
+  /**
+   * Resolves when `check` is true now, or after an event of the link. Fails after `ms`.
+   */
   const until = async (bench: Bench, check: () => boolean, what: string, ms: number): Promise<void> =>
     new Promise<void>((resolve, reject) => {
       if (check()) {
@@ -253,7 +275,9 @@ await test('the package tools of the agent, with bin/wishem.js, a local registry
   const packageAdds = (bench: Bench, wish: string) =>
     bench.applied.filter((input) => input.type === 'packages/add' && input.source === wish)
 
-  /** Writes the script of the fake for the next wish. Gives the reader of its record. */
+  /**
+   * Writes the script of the fake for the next wish. Gives the reader of its record.
+   */
   const fake = async (bench: Bench, calls: object[], parallel = false) => {
     recordCount += 1
     const record = join(bench.records, `record-${String(recordCount)}.json`)
@@ -300,7 +324,9 @@ await test('the package tools of the agent, with bin/wishem.js, a local registry
   const lastSeq = (bench: Bench) => bench.applied[bench.applied.length - 1]?.seq ?? 0
   const packageStatus = (bench: Bench) => packagesOf(bench).install.status
 
-  /** Sends `agent/undo` and waits for its end. Gives the entry of the undo. */
+  /**
+   * Sends `agent/undo` and waits for its end. Gives the entry of the undo.
+   */
   const undo = async (bench: Bench, wish: string, includeLater: readonly number[], status: 'done' | 'refused') => {
     const before = agentPart(bench).undo?.seq ?? 0
     const sent = await bench.bar.submit(agentInputs.undo({ wish, includeLater }))
@@ -348,7 +374,9 @@ await test('the package tools of the agent, with bin/wishem.js, a local registry
     return found
   }
 
-  /** Stops the second workbench of a step. */
+  /**
+   * Stops the second workbench of a step.
+   */
   const stopBench = async (bench: Bench) => {
     await stop(bench.proc)
   }
@@ -724,6 +752,7 @@ await test('the package tools of the agent, with bin/wishem.js, a local registry
         const wish = await sendWish(bench, 'count with noise')
         // The view ends after the call limit of 1000 ms, so the first result is pending, not an error.
         const viewPid = await within('the hold point of the view', hold.heldView, INSTALL_MS)
+        // eslint-disable-next-line wishem/no-fixed-wait -- the test must pass the call limit of the view
         await new Promise((resolve) => setTimeout(resolve, 1200))
         hold.release(viewPid)
         const [first] = await untilResults(read, 1, 'the first result')

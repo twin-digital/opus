@@ -63,9 +63,9 @@ export const codeDigests = (part: CodePart): ScriptDigests =>
   )
 
 /**
- * Reads and hashes the code files of the folder. Imports nothing.
+ * Reads the code files of the folder. Imports nothing.
  */
-export const readScriptDigests = async (folder: string): Promise<ScriptDigests> => {
+export const readScriptFiles = async (folder: string): Promise<Record<string, string | Uint8Array>> => {
   let all: string[]
   try {
     all = await readdir(folder)
@@ -74,7 +74,7 @@ export const readScriptDigests = async (folder: string): Promise<ScriptDigests> 
   }
   const names = codeNames(all)
   const required = new Set(scriptNames(names).flatMap((name) => [`${name}${SIDECAR_SUFFIX}`, `${name}.ts`]))
-  const files: Record<string, string> = {}
+  const files: Record<string, string | Uint8Array> = {}
   for (const file of names) {
     const text = await readCodeFile(folder, file)
     if (text !== undefined) {
@@ -84,5 +84,11 @@ export const readScriptDigests = async (folder: string): Promise<ScriptDigests> 
     }
     // An editor removes its temporary files: a helper file that is gone has no effect.
   }
-  return digestScriptFiles(files)
+  return files
 }
+
+/**
+ * Reads and hashes the code files of the folder. Imports nothing.
+ */
+export const readScriptDigests = async (folder: string): Promise<ScriptDigests> =>
+  digestScriptFiles(await readScriptFiles(folder))

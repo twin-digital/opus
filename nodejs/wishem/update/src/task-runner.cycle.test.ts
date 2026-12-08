@@ -146,7 +146,9 @@ const diamondModel = (): Model => {
   }
 }
 
-/** A hub with the runner. A test ends each run by hand with `release`, which resolves after the hub answers the result. */
+/**
+ * A hub with the runner. A test ends each run by hand with `release`, which resolves after the hub answers the result.
+ */
 const rig = (tamper?: (payload: Record<string, unknown>) => Record<string, unknown>) => {
   const store = createStore({ model: diamondModel() })
   const scripts: LoadedScript[] = [

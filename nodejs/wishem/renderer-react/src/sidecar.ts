@@ -6,7 +6,9 @@ export type { PropMap }
 export interface Sidecar {
   kind: string
   componentType: Id
-  /** No value: the sidecar has no entry `props`. */
+  /**
+   * No value: the sidecar has no entry `props`.
+   */
   props?: PropMap
 }
 
@@ -18,7 +20,9 @@ const isPropMap = (value: unknown): value is PropMap =>
   !Array.isArray(value) &&
   Object.entries(value).every(([name, field]) => isPropName(name) && typeof field === 'string')
 
-/** No value: not a sidecar, or an entry `props` that is not a correct prop map. */
+/**
+ * No value: not a sidecar, or an entry `props` that is not a correct prop map.
+ */
 export const parseSidecar = (value: unknown): Sidecar | undefined => {
   if (typeof value !== 'object' || value === null || Array.isArray(value)) {
     return undefined

@@ -20,8 +20,12 @@ vi.mock('vite', async (importActual) => {
 
 const script = join(import.meta.dirname, '..', 'scripts', 'start.ts')
 
-/** Opens a link at the address with one output subsystem. */
-/** The WebSocket of Node.js, whose second argument can set headers. */
+/**
+ * Opens a link at the address with one output subsystem.
+ */
+/**
+ * The WebSocket of Node.js, whose second argument can set headers.
+ */
 const NodeWebSocket = WebSocket as unknown as new (
   address: string,
   options?: { headers: Record<string, string> },
@@ -36,7 +40,9 @@ const openOutput = async (address: string, origin?: string) => {
   return { link, port: link.ports[id] }
 }
 
-/** The status code of a request for a link upgrade with the given `Origin`. */
+/**
+ * The status code of a request for a link upgrade with the given `Origin`.
+ */
 const upgradeStatus = (url: string, origin: string) =>
   new Promise<number>((resolve, reject) => {
     const req = request(url, {
@@ -61,13 +67,14 @@ const upgradeStatus = (url: string, origin: string) =>
   })
 
 const until = async (check: () => boolean, describeState: () => string, ms = 20000) => {
-  const deadline = Date.now() + ms
-  while (!check()) {
-    if (Date.now() > deadline) {
-      throw new Error(`timeout: ${describeState()}`)
-    }
-    await new Promise((resolve) => setTimeout(resolve, 25))
-  }
+  await vi.waitFor(
+    () => {
+      if (!check()) {
+        throw new Error(`timeout: ${describeState()}`)
+      }
+    },
+    { timeout: ms, interval: 25 },
+  )
 }
 
 const freePort = () =>
@@ -180,7 +187,9 @@ describe('startPixi', () => {
     expect(await upgradeStatus(new URL('link', started.pageUrl).href, 'https://example.com')).toBe(403)
   })
 
-  /** Opens a WebSocket to /link of the page and waits until it ends. */
+  /**
+   * Opens a WebSocket to /link of the page and waits until it ends.
+   */
   const openThroughPage = (started: PixiStart) =>
     new Promise<void>((resolve) => {
       const socket = new NodeWebSocket(new URL('link', started.pageUrl.replace('http:', 'ws:')).href, {
@@ -257,6 +266,7 @@ describe('startPixi', () => {
           resolve()
         })
       })
+      // eslint-disable-next-line wishem/no-fixed-wait -- a quiet window: the test proves that nothing happens
       await new Promise((resolve) => setTimeout(resolve, 500))
 
       expect(lines.filter((text) => text.includes('closed'))).toEqual([])
@@ -370,7 +380,9 @@ describe('the start script', () => {
     return { child, output: () => text, exit }
   }
 
-  /** Waits until the output holds the text, or the script ends. */
+  /**
+   * Waits until the output holds the text, or the script ends.
+   */
   const printed = async (started: ReturnType<typeof run>, text: string) => {
     await until(
       () => started.output().includes(text) || started.child.exitCode !== null,

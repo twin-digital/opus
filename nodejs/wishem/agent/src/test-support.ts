@@ -33,12 +33,15 @@ export const MODEL: Model = {
 
 const WISHEM = new URL('../../', import.meta.url)
 
-/** The absolute path of a folder of the Wishem packages, for example `sample-product/scripts`. */
+/**
+ * The absolute path of a folder of the Wishem packages, for example `sample-product/scripts`.
+ */
 export const wishemPath = (relative: string): string => fileURLToPath(new URL(relative, WISHEM))
 
-/** The model of the sample product, read from its model folder. */
-export const sampleProductModel = async (): Promise<Model> => {
-  const folder = wishemPath('sample-product/model/')
+/**
+ * The model of a model folder with no asset.
+ */
+export const modelOf = async (folder: string): Promise<Model> => {
   const names = (await readdir(join(folder, 'definitions'))).sort()
   const definitions = await Promise.all(
     names.map(async (name) => JSON.parse(await readFile(join(folder, 'definitions', name), 'utf8')) as unknown),
@@ -46,6 +49,11 @@ export const sampleProductModel = async (): Promise<Model> => {
   const state = JSON.parse(await readFile(join(folder, 'state.json'), 'utf8')) as { entities: unknown[] }
   return { assets: [], definitions, entities: state.entities } as Model
 }
+
+/**
+ * The model of the sample product, read from its model folder.
+ */
+export const sampleProductModel = (): Promise<Model> => modelOf(wishemPath('sample-product/model/'))
 
 const loadRole = (folder: string | undefined, role: CodeRole): Record<string, string> => {
   const files: Record<string, string> = {}
@@ -60,7 +68,9 @@ const loadRole = (folder: string | undefined, role: CodeRole): Record<string, st
   return files
 }
 
-/** The code parts `code` and `product-code`, made from the files of the folders of each target. */
+/**
+ * The code parts `code` and `product-code`, made from the files of the folders of each target.
+ */
 export const codeSubsystems = (folders: ToolContext['folders']) =>
   [
     createCode({
@@ -79,7 +89,9 @@ export const codeSubsystems = (folders: ToolContext['folders']) =>
     }),
   ] as const
 
-/** A tool context for a hub, with a new input port. */
+/**
+ * A tool context for a hub, with a new input port.
+ */
 export const toolContext = (
   hub: Hub,
   folders: ToolContext['folders'] = {},
@@ -112,16 +124,24 @@ export interface Fixture {
   stop(): Promise<void>
 }
 
-/** A hub with a store, code parts, a tool server on port 0, and a guide folder of `mkdtemp`. */
+/**
+ * A hub with a store, code parts, a tool server on port 0, and a guide folder of `mkdtemp`.
+ */
 export const startFixture = async (
   options: Partial<ToolServerOptions> & {
     model?: Model
     product?: Model
-    /** The files of each code part, by the ID of the part. */
+    /**
+     * The files of each code part, by the ID of the part.
+     */
     code?: Readonly<Record<string, CodePart>>
+    /**
+     * Model subsystems that the hub holds besides the stores and the code parts.
+     */
+    subsystems?: readonly ModelSubsystem[]
   } = {},
 ): Promise<Fixture> => {
-  const { model = MODEL, product, code = {}, ...serverOptions } = options
+  const { model = MODEL, product, code = {}, subsystems = [], ...serverOptions } = options
   const guideFolder = await mkdtemp(join(tmpdir(), 'wishem-agent-'))
   await writeFile(join(guideFolder, 'model-contract.md'), '# Model contract\n\nThe model has entities.\n')
   const stores = [
@@ -131,6 +151,7 @@ export const startFixture = async (
       (part) => !Object.hasOwn(code, part.id),
     ),
     ...Object.entries(code).map(([id, files]) => createCode({ id, files })),
+    ...subsystems,
   ]
   const hub = createHub({ subsystems: stores })
   hub.start()
@@ -166,7 +187,9 @@ export const connect = async (session: Pick<WishSession, 'url' | 'token'>): Prom
   return { client, close: () => client.close() }
 }
 
-/** The port of a URL. */
+/**
+ * The port of a URL.
+ */
 export const portOf = (url: string): number => Number(new URL(url).port)
 
 export const COUNTER_COMPONENT = 'c_3b9f1d2e-6a4c-4e7b-8d05-2f1a9c6e4b73'

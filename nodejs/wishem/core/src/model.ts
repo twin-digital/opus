@@ -1,4 +1,6 @@
-/** An ID has a prefix for its kind (`ct_`, `fld_`, `e_`, `a_`, or `c_`) and a UUID in lowercase. */
+/**
+ * An ID has a prefix for its kind (`ct_`, `fld_`, `e_`, `a_`, or `c_`) and a UUID in lowercase.
+ */
 export type Id = string
 
 export type FieldType =
@@ -13,7 +15,9 @@ export type FieldType =
   | 'image-list'
   | 'component'
 
-/** The field types, in the order of the specification. */
+/**
+ * The field types, in the order of the specification.
+ */
 export const FIELD_TYPES: readonly FieldType[] = [
   'string',
   'number',
@@ -36,21 +40,33 @@ export const FIELD_TYPES: readonly FieldType[] = [
  */
 export type FieldValue = string | number | boolean | readonly Id[] | readonly ImageItem[]
 
-/** One item of an `image-list` value. */
+/**
+ * One item of an `image-list` value.
+ */
 export interface ImageItem {
-  /** A content hash of image bytes. */
+  /**
+   * A content hash of image bytes.
+   */
   readonly image: string
-  /** The ID of an asset of the same model. */
+  /**
+   * The ID of an asset of the same model.
+   */
   readonly candidate?: Id
   readonly notes: Readonly<Record<string, string | number | boolean>>
 }
 
-/** One item of the `requires` of a `component` field. */
+/**
+ * One item of the `requires` of a `component` field.
+ */
 export interface FieldRequirement {
-  /** A prop name. It matches the first field whose label is this name exactly. */
+  /**
+   * A prop name. It matches the first field whose label is this name exactly.
+   */
   name: string
   type: FieldType
-  /** Only for the type `bytes`: one media type that the field of the target must accept. */
+  /**
+   * Only for the type `bytes`: one media type that the field of the target must accept.
+   */
   accept?: string
 }
 
@@ -58,9 +74,13 @@ export interface FieldDefinition {
   id: Id
   label: string
   type: FieldType
-  /** Only on a `bytes` field: one media type or more, such as `image/*`. */
+  /**
+   * Only on a `bytes` field: one media type or more, such as `image/*`.
+   */
   accept?: string[]
-  /** On an `asset` field and an `asset-list` field: the ID of a component type. On a `component` field: the fields that the target must have. */
+  /**
+   * On an `asset` field and an `asset-list` field: the ID of a component type. On a `component` field: the fields that the target must have.
+   */
   requires?: Id | FieldRequirement[]
 }
 
@@ -72,25 +92,37 @@ export interface ComponentTypeDefinition {
 
 export interface Component {
   id: Id
-  /** The ID of the component type. */
+  /**
+   * The ID of the component type.
+   */
   type: Id
   enabled: boolean
-  /** Field ID to value. */
+  /**
+   * Field ID to value.
+   */
   fields: Record<Id, FieldValue>
 }
 
-/** The form of an entity and of an asset. */
+/**
+ * The form of an entity and of an asset.
+ */
 export interface ComponentOwner {
   id: Id
   enabled: boolean
-  /** In their order. */
+  /**
+   * In their order.
+   */
   components: Component[]
 }
 
-/** A live thing. */
+/**
+ * A live thing.
+ */
 export type Entity = ComponentOwner
 
-/** A thing that is not live. */
+/**
+ * A thing that is not live.
+ */
 export type Asset = ComponentOwner
 
 export interface Model {
@@ -99,15 +131,21 @@ export interface Model {
   assets: Asset[]
 }
 
-/** A snapshot has the same shape as a model. */
+/**
+ * A snapshot has the same shape as a model.
+ */
 export type Snapshot = Model
 
 export interface Problem {
   severity: 'error' | 'warning'
   message: string
-  /** Where the problem is in the model data, such as `['definitions', 0, 'fields', 1, 'type']`. */
+  /**
+   * Where the problem is in the model data, such as `['definitions', 0, 'fields', 1, 'type']`.
+   */
   path: (string | number)[]
-  /** The file that has the problem. The host sets it. The core does not. */
+  /**
+   * The file that has the problem. The host sets it. The core does not.
+   */
   source?: string
 }
 

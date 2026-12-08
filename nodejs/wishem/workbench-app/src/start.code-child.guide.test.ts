@@ -52,7 +52,9 @@ describe('the code in the state: the guide step 9, with the start script as a ch
     }
   }
 
-  /** Waits at most `WAIT_LIMIT_MS` until the check is true. The check runs after each output and each applied input. */
+  /**
+   * Waits at most `WAIT_LIMIT_MS` until the check is true. The check runs after each output and each applied input.
+   */
   const until = (check: () => boolean, what: string, run?: Run) =>
     new Promise<void>((resolve, reject) => {
       const timer = setTimeout(() => {
@@ -70,7 +72,9 @@ describe('the code in the state: the guide step 9, with the start script as a ch
       test()
     })
 
-  /** Starts the script in its own process group. */
+  /**
+   * Starts the script in its own process group.
+   */
   const start = (): Run => {
     const child = spawn(
       'node',

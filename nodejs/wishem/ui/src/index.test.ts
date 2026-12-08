@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import * as ui from './index.js'
 
 describe('the barrel of @thrashplay/wishem-ui', () => {
-  it('exports exactly the 16 general components as values', () => {
+  it('exports exactly the 16 general components and TaskStatus as values', () => {
     expect(Object.keys(ui).sort()).toEqual(
       [
         'Badge',
@@ -16,6 +16,7 @@ describe('the barrel of @thrashplay/wishem-ui', () => {
         'Select',
         'Spinner',
         'Tabs',
+        'TaskStatus',
         'TextArea',
         'TextInput',
         'ThemeScope',

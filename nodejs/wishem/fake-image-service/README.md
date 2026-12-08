@@ -1,6 +1,6 @@
 # @thrashplay/wishem-fake-image-service
 
-A local HTTP service that stands in for PixelLab in the tests of Wishem and in test guides. It listens on `127.0.0.1`, needs a key, gives one known PNG, and logs each request. No test calls a real image service. The package is private.
+A local HTTP service that stands in for PixelLab in the tests of Wishem and in test guides. It listens on `127.0.0.1`, needs a key, gives known PNG files, and logs each request. No test calls a real image service. The package is private.
 
 ## API
 
@@ -10,6 +10,8 @@ import {
   FAKE_PNG,
   FAKE_PNG_HASH,
   FAKE_PNG_SIZE,
+  FAKE_PNGS,
+  FAKE_PNG_HASHES,
   FAKE_IMAGE_PATH,
 } from '@thrashplay/wishem-fake-image-service'
 
@@ -18,9 +20,11 @@ const service = await startFakeImageService({ key: 'fake-key-5f2c' })
 await service.close()
 ```
 
-- `startFakeImageService({ key, port?, onLog? })`: starts the service. An empty key rejects with `The key of the fake image service is empty.`. The default port 0 gives a free port. `onLog` is called once for each entry, with its final status.
+- `startFakeImageService({ key, port?, images?, onLog? })`: starts the service. An empty key rejects with `The key of the fake image service is empty.`. The default port 0 gives a free port. `onLog` is called once for each entry, with its final status.
 - `FAKE_IMAGE_PATH`: `/v2/create-image-pixen`, the only path that the service serves.
-- `FAKE_PNG`, `FAKE_PNG_HASH`, `FAKE_PNG_SIZE`: the known PNG (32 by 32 pixels, RGBA, an opaque square `#3b82f6` on a transparent background), its hash (`sha256-` and the hexadecimal SHA-256), and its size. The PNG is the same for each request and each requested size.
+- `FAKE_PNG`, `FAKE_PNG_HASH`, `FAKE_PNG_SIZE`: the known PNG (32 by 32 pixels, RGBA, an opaque square `#3b82f6` on a transparent background), its hash (`sha256-` and the hexadecimal SHA-256), and its size. The requested size does not change the PNG.
+- `images`: `same` (default) gives `FAKE_PNG` for each request. `sequence` gives the files of `FAKE_PNGS` in order, then starts again. Only a request that gets an image uses a file, in the order of arrival. A held request that the client stops also uses its file.
+- `FAKE_PNGS`, `FAKE_PNG_HASHES`: 8 PNG files and their hashes at the same indexes. Each file has the square of `FAKE_PNG` in one color: `#3b82f6`, `#ef4444`, `#22c55e`, `#eab308`, `#a855f7`, `#f97316`, `#06b6d4`, `#ec4899`. The first file is `FAKE_PNG`.
 
 ## The order of the checks
 
@@ -48,10 +52,10 @@ A valid body is a JSON object with `description` (a string with at least one cha
 ## The bin
 
 ```text
-WISHEM_FAKE_IMAGE_KEY=<key> wishem-fake-image-service [--port <n>] [--log <file>]
+WISHEM_FAKE_IMAGE_KEY=<key> wishem-fake-image-service [--port <n>] [--log <file>] [--sequence]
 ```
 
-The bin prints `fake-image-service: listening at <URL>`, appends one JSON line (a log entry) to the log file for each request, and stops with code 0 on `SIGTERM` or `SIGINT`. With no key it prints `fake-image-service: set WISHEM_FAKE_IMAGE_KEY to the key.` on stderr and exits with 2. With a port that is not an integer from 0 to 65535 it exits with 2. A failed start exits with 1. Build the package first (`pnpm build`).
+The bin prints `fake-image-service: listening at <URL>`, appends one JSON line (a log entry) to the log file for each request, and stops with code 0 on `SIGTERM` or `SIGINT`. The option `--sequence` sets `images` to `sequence`. With no key it prints `fake-image-service: set WISHEM_FAKE_IMAGE_KEY to the key.` on stderr and exits with 2. With a port that is not an integer from 0 to 65535 it exits with 2. A failed start exits with 1. Build the package first (`pnpm build`).
 
 ## Example
 

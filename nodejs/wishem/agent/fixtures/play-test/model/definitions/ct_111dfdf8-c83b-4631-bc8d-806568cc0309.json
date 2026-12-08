@@ -1,0 +1,26 @@
+{
+  "id": "ct_111dfdf8-c83b-4631-bc8d-806568cc0309",
+  "label": "Sword",
+  "fields": [
+    {
+      "id": "fld_cea677c2-1dd3-4be5-87b6-480bce87e4c3",
+      "label": "target",
+      "type": "component",
+      "requires": [
+        {
+          "name": "x",
+          "type": "number"
+        },
+        {
+          "name": "defeated",
+          "type": "boolean"
+        }
+      ]
+    },
+    {
+      "id": "fld_2bddb3d4-606f-4165-bdb4-5bcf6111a3e6",
+      "label": "swinging",
+      "type": "boolean"
+    }
+  ]
+}

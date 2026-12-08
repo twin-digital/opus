@@ -3,11 +3,15 @@ import type { ComponentType, ReactNode } from 'react'
 import { parseSidecar, REACT_KIND, type PropMap } from './sidecar.js'
 import type { ViewTools } from './view-tools.js'
 
-/** The fields by prop name, and the tools in `wishem`. A `reference` field is a `ReactNode`, and a `reference-list` field is a list of them. */
+/**
+ * The fields by prop name, and the tools in `wishem`. A `reference` field is a `ReactNode`, and a `reference-list` field is a list of them.
+ */
 export type ViewProps = Readonly<Record<string, FieldValue | ReactNode>> & { readonly wishem: ViewTools }
 
 export interface CollectedView {
-  /** The file name of the sidecar, for example `AppBar.view.json`. */
+  /**
+   * The file name of the sidecar, for example `AppBar.view.json`.
+   */
   sidecar: string
   componentType: Id
   props: PropMap
@@ -17,7 +21,9 @@ export interface CollectedView {
 export type ViewTable = ReadonlyMap<Id, CollectedView>
 
 export class ViewCollectionError extends Error {
-  /** The file names of the sidecars that the error is about. */
+  /**
+   * The file names of the sidecars that the error is about.
+   */
   readonly files: readonly string[]
 
   constructor(message: string, files: readonly string[]) {
@@ -33,7 +39,9 @@ const isRecord = (value: unknown): value is Record<string, unknown> => typeof va
 
 const fileName = (path: string): string => path.slice(path.lastIndexOf('/') + 1)
 
-/** Each argument is the result of `import.meta.glob` with `eager: true`. */
+/**
+ * Each argument is the result of `import.meta.glob` with `eager: true`.
+ */
 export const collectViews = (sidecars: Record<string, unknown>, modules: Record<string, unknown>): ViewTable => {
   const table = new Map<Id, CollectedView>()
 
