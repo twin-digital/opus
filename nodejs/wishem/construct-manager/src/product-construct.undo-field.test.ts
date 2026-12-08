@@ -164,7 +164,7 @@ describe('an undo of a wish with a new field', () => {
       await tester.submit(constructInputs.start('play', { running: true }))
       await until(
         workbench.hub,
-        () => (workbench.hub.read().constructs as ConstructList).constructs.play?.status === 'running',
+        () => (workbench.hub.read().constructs as ConstructList).constructs.play.status === 'running',
         'play runs',
         WAIT_MS,
       )

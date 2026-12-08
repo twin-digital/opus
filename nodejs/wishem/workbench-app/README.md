@@ -111,6 +111,7 @@ The script prints these lines:
 | `wishem: workbench scripts run in the process <pid>`                                            | After the child process loads the folder         |
 | `wishem: scripts: <line>`                                                                       | A line that a script writes with `console.*`     |
 | `wishem: the script <name> failed at the event <event>: <message>`                              | A new fault of a handler                         |
+| `wishem: the script <name> waits for the field <field> of the prop "<prop>"`                    | A new wait of a script                           |
 | `wishem: the script <name> set <label> of <component ID> (input <seq>, <type>)`                 | A write of a handler, not after a rewind         |
 | `wishem: the script <name> set <label> of <component ID> in the product (input <seq>, <type>)`  | A write of a handler into the product            |
 | `wishem: the script <name> added the asset <asset ID> (input <seq>, <type>)`                    | A new asset of a task result, not after a rewind |

@@ -11,16 +11,7 @@ import type { UpdatePart } from '@thrashplay/wishem-update'
 import { afterEach, describe, expect, it } from 'vitest'
 import { attachScriptHost } from './attach.js'
 import type { ScriptHost } from './host.js'
-import {
-  BAR,
-  C1,
-  TITLE,
-  freePort,
-  handlers,
-  makeModel,
-  makeScripts,
-  startWorkbench,
-} from './attach-test-support.js'
+import { BAR, C1, TITLE, freePort, handlers, makeModel, makeScripts, startWorkbench } from './attach-test-support.js'
 import type { Workbench, WorkbenchOptions } from './attach-test-support.js'
 import { untilNone } from './host-test-support.js'
 
