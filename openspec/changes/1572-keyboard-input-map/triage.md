@@ -4,8 +4,8 @@ T1-M2 | M | a file with a wrong name owns its component type | fixed | ruling R3
 T1-M3 | M | CLAUDE.md does not name the input-map Node.js entry | deferred | follow-up: the owner must permit an edit of CLAUDE.md
 T1-I2 | I | D10 and Task 4 give no file name rule | fixed | ruling R1 of t1b, in design, specs, tasks
 T1-M4 | M | D9 build check and bundle disagree on a wrong name | fixed | ruling R2 of t1b, in design, specs, tasks
-T2-M1 | M | a lost or prevented keyup leaves the key held | deferred | follow-up: the lead decides the D6 rule
-T2-M2 | M | a mapped key also takes a Ctrl or Meta shortcut | deferred | follow-up: the lead decides a modifier rule
+T2-M1 | M | a lost or prevented keyup leaves the key held | fixed | ruling R10, commit 9cb8378aa
+T2-M2 | M | a mapped key also takes a Ctrl or Meta shortcut | fixed | ruling R11, commit 9cb8378aa
 T2-M3 | M | a text control in an open shadow root is taken | fixed | commit 349e79853, re-review approved
 T2-M4 | M | the refused send test cannot fail on a success log | fixed | commit 349e79853, re-review approved
 T2-M5 | M | tests cannot fail when stop keeps its listeners | fixed | commit 349e79853, re-review approved
@@ -24,3 +24,4 @@ T4-M7 | M | a union type gives the keys of any member | deferred | follow-up: de
 T4-M8 | M | no object literal refuses some real handlers | deferred | follow-up: the lead decides the no-literal rule
 T4-M9 | M | keys changed after the literal are not seen | deferred | follow-up: the lead decides the rule of D10
 T4-M10 | M | a script or type change during the check writes | deferred | follow-up: the lead decides with T4-I2
+T2-M7 | M | AltGr can report Ctrl, so map keys do not act | deferred | follow-up: the lead decides an AltGr rule or limit

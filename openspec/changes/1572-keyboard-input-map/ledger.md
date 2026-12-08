@@ -46,3 +46,4 @@ Rulings on the stop at Task 4 (2026-12-08). The design, the specs, and the tasks
 - Ruling: R10 (T2-M1). A keyup of a held key always releases it. Fix in code before Task 5.
 - Ruling: R11 (T2-M2). A keydown with Ctrl or Meta is not taken, except a Control key. Fix in code before Task 5.
 - Ruling: R12. The Task 5 prompt test asserts the full rule sentence of D11.
+- Task 2: closed again. R10 and R11 are in `9cb8378aa`, and the re-review approved them. T2-M7 (AltGr) is open for the lead.
