@@ -205,7 +205,7 @@ No flag of `claude --help` removes the `CLAUDE.md` and rules files of the home f
 
 ## The code checker
 
-`createCodeChecker(options)` makes a `CodeChecker`. `checkCode(kind, name, code, sidecar, definitions, files)` checks the code of a script or of a React view, and gives a `CodeCheck`: the problems (at most 50), the number of other problems, the warnings of the generator, the prop map, the text of the generated types, and, for a script, `handlers` (the keys of the default export, in the order of the code). The checker needs no tool server and no hub. It writes no file and runs no code of the designer.
+`createCodeChecker(options)` makes a `CodeChecker`. `checkCode(kind, name, code, sidecar, definitions, files)` checks the code of a script or of a React view, and gives a `CodeCheck`: the problems (at most 50), the number of other problems, the warnings of the generator, the prop map, the text of the generated types, and, for a script, `handlers` (the keys of the default export, in the order of the code). The keys come from the object literal of the default export or of its variable, not from a declared or asserted type. A value with no object literal gives only the properties that its type requires. The checker needs no tool server and no hub. It writes no file and runs no code of the designer.
 
 `files` has these fields:
 
@@ -401,7 +401,7 @@ The check gives each problem with a `message` and a `path`. It stops after the f
 
 `checkInputMap` writes nothing. It has `readOnlyHint: true`.
 
-`writeInputMap` makes the same check. It sends one `set-files` input with the wish ID as the source. The text is JSON with two spaces, a last line break, and the keys `componentType`, `event`, and `actions` in this order. The text content of the result is `The input map <name> was written.` When the code part already has the text, the result is `{ ok, unchanged: true }` and the tool sends no input. A map with problems and a views folder that is only read give an error result. It has `destructiveHint: false` and `idempotentHint: true`.
+`writeInputMap` makes the same check. It sends one `set-files` input with the wish ID as the source. The text is JSON with two spaces, a last line break, and the keys `componentType`, `event`, and `actions` in this order. The text content of the result is `The input map <name> was written.` When the code part already has the text, the result is `{ ok, unchanged: true }` and the tool sends no input. The tool checks for a second map again at the time of the input. A map with problems and a views folder that is only read give an error result. It has `destructiveHint: false` and `idempotentHint: true`.
 
 Example of a call:
 

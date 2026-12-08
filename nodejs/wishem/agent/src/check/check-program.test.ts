@@ -756,6 +756,86 @@ describe('the handlers of a check', () => {
     TIMEOUT,
   )
 
+  const TYPED = "Handlers<'player-input' | 'jump'>"
+  const WITHOUT = "{ 'time/advance': () => ({}) }"
+  const WITH = "{ 'player-input': () => ({}), 'time/advance': () => ({}) }"
+  const typed = (code: string) => check(`${HEAD}${code}\n`).handlers
+
+  it.each([
+    ['an inline literal', (o: string) => `export default ${o}`],
+    ['a variable with a type annotation', (o: string) => `const h: ${TYPED} = ${o}\nexport default h`],
+    ['as', (o: string) => `export default ${o} as ${TYPED}`],
+    ['a variable with as', (o: string) => `const h = ${o} as ${TYPED}\nexport default h`],
+    ['as of a variable', (o: string) => `const h = ${o}\nexport default h as ${TYPED}`],
+    ['satisfies', (o: string) => `export default ${o} satisfies ${TYPED}`],
+    ['parentheses', (o: string) => `export default ((${o}) as ${TYPED})`],
+    ['an export specifier', (o: string) => `const h: ${TYPED} = ${o}\nexport { h as default }`],
+    ['a chain of variables', (o: string) => `const a: ${TYPED} = ${o}\nconst b: ${TYPED} = a\nexport default b`],
+  ])(
+    'takes the keys of the code, not of a type: %s',
+    (_, code) => {
+      expect(typed(code(WITHOUT))).toEqual(['time/advance'])
+      expect(typed(code(WITH))).toEqual(['player-input', 'time/advance'])
+    },
+    TIMEOUT,
+  )
+
+  it(
+    'takes the keys of a literal of a helper file',
+    () => {
+      const files = { 'h.ts': 'const h: Record<string, () => void> = { jump: () => {} }\nexport default h\n' }
+      expect(check("import h from './h.ts'\nexport default h\n", files).handlers).toEqual(['jump'])
+    },
+    TIMEOUT,
+  )
+
+  it(
+    'puts the keys of a spread at the place of the spread',
+    () => {
+      const code = [
+        `const base: ${TYPED} = { jump: () => ({}) }`,
+        `export default { start: () => ({}), ...base, 'time/advance': () => ({}) } satisfies ${TYPED}`,
+      ]
+      expect(typed(code.join('\n'))).toEqual(['start', 'jump', 'time/advance'])
+    },
+    TIMEOUT,
+  )
+
+  it(
+    'takes no optional key of the type of a spread with no literal',
+    () => {
+      const code = `const make = (): ${TYPED} => ({})\nexport default { ...make(), start: () => ({}) }`
+      expect(typed(code)).toEqual(['start'])
+    },
+    TIMEOUT,
+  )
+
+  it(
+    'takes a shorthand and a method property',
+    () => {
+      const code = "const jump = () => ({})\nexport default { 'player-input'() { return {} }, jump }"
+      expect(typed(code)).toEqual(['player-input', 'jump'])
+    },
+    TIMEOUT,
+  )
+
+  it.each([
+    ['a call that declares optional handlers', `const make = (): ${TYPED} => ({})\nexport default make()`, []],
+    ['a declared constant', `declare const h: ${TYPED}\nexport default h`, []],
+    ['as of a call', `const make = () => ({ jump: () => ({}) })\nexport default make() as ${TYPED}`, ['jump']],
+    [
+      'a call with an inferred type',
+      "export default Object.freeze({ jump: () => ({}), 'time/advance': () => ({}) })",
+      ['jump', 'time/advance'],
+    ],
+  ])(
+    'takes the required keys of the value when there is no literal: %s',
+    (_, code, names) => {
+      expect(typed(code)).toEqual(names)
+    },
+    TIMEOUT,
+  )
+
   it(
     'gives no value for a view',
     () => {

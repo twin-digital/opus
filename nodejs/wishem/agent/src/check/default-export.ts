@@ -48,22 +48,41 @@ const nameOf = (checker: ts.TypeChecker, name: ts.PropertyName): string | undefi
 }
 
 /**
- * The object literal of an expression, behind parentheses, `satisfies`, and `as`.
+ * An expression without its parentheses, `satisfies`, `as`, `<T>`, and `!`.
  */
-const objectLiteral = (expression: ts.Expression | undefined): ts.ObjectLiteralExpression | undefined => {
+const unwrap = (expression: ts.Expression): ts.Expression => {
   let value = expression
   while (
-    value &&
-    (ts.isParenthesizedExpression(value) || ts.isSatisfiesExpression(value) || ts.isAsExpression(value))
+    ts.isParenthesizedExpression(value) ||
+    ts.isSatisfiesExpression(value) ||
+    ts.isAsExpression(value) ||
+    ts.isTypeAssertionExpression(value) ||
+    ts.isNonNullExpression(value)
   ) {
     value = value.expression
   }
+  return value
+}
+
+const objectLiteral = (expression: ts.Expression | undefined): ts.ObjectLiteralExpression | undefined => {
+  const value = expression && unwrap(expression)
   return value && ts.isObjectLiteralExpression(value) ? value : undefined
 }
 
 const initializerOf = (target: ts.Symbol): ts.Expression | undefined => {
   const variable = target.valueDeclaration
   return variable && ts.isVariableDeclaration(variable) ? variable.initializer : undefined
+}
+
+const aliased = (checker: ts.TypeChecker, symbol: ts.Symbol): ts.Symbol =>
+  symbol.flags & ts.SymbolFlags.Alias ? checker.getAliasedSymbol(symbol) : symbol
+
+/**
+ * The expression that gives the value of a variable or of a default export.
+ */
+const valueOf = (symbol: ts.Symbol): ts.Expression | undefined => {
+  const declaration = symbol.valueDeclaration
+  return declaration && ts.isExportAssignment(declaration) ? declaration.expression : initializerOf(symbol)
 }
 
 const defaultExportOf = (checker: ts.TypeChecker, file: ts.SourceFile) => {
@@ -74,18 +93,50 @@ const defaultExportOf = (checker: ts.TypeChecker, file: ts.SourceFile) => {
   if (!exported || !declaration) {
     return undefined
   }
-  const target = exported.flags & ts.SymbolFlags.Alias ? checker.getAliasedSymbol(exported) : exported
+  const target = aliased(checker, exported)
   return { declaration, target, type: checker.getTypeOfSymbolAtLocation(target, declaration) }
 }
 
+const isHandlerMember = (checker: ts.TypeChecker, member: ts.Type): boolean =>
+  isObjectLike(member) &&
+  member.getCallSignatures().length === 0 &&
+  !checker.isArrayType(member) &&
+  !checker.isTupleType(member)
+
 const isHandlerObject = (checker: ts.TypeChecker, type: ts.Type): boolean =>
-  constituents(type).every(
-    (member) =>
-      isObjectLike(member) &&
-      member.getCallSignatures().length === 0 &&
-      !checker.isArrayType(member) &&
-      !checker.isTupleType(member),
-  )
+  constituents(type).every((member) => isHandlerMember(checker, member))
+
+/**
+ * The properties that each value of an object type has.
+ */
+const requiredKeys = (checker: ts.TypeChecker, type: ts.Type): string[] =>
+  constituents(type)
+    .filter((member) => isHandlerMember(checker, member))
+    .flatMap((member) => checker.getPropertiesOfType(member))
+    .filter((property) => (property.flags & ts.SymbolFlags.Optional) === 0)
+    .map((property) => property.name)
+
+/**
+ * The keys of an object literal that the expression reaches. A value with no literal gives its required properties.
+ */
+const keysOf = (checker: ts.TypeChecker, expression: ts.Expression, seen: ReadonlySet<ts.Node>): string[] => {
+  const value = unwrap(expression)
+  if (ts.isObjectLiteralExpression(value)) {
+    return value.properties.flatMap((property) => {
+      if (ts.isSpreadAssignment(property)) {
+        return keysOf(checker, property.expression, seen)
+      }
+      const key = nameOf(checker, property.name)
+      return key === undefined ? [] : [key]
+    })
+  }
+  const symbol = ts.isIdentifier(value) ? checker.getSymbolAtLocation(value) : undefined
+  const next = symbol && valueOf(aliased(checker, symbol))
+  if (next && !seen.has(next)) {
+    return keysOf(checker, next, new Set([...seen, next]))
+  }
+  return requiredKeys(checker, checker.getTypeAtLocation(value))
+}
 
 /**
  * The keys of the default export of a script, in the order of the code. A script with problems also gives them.
@@ -98,20 +149,8 @@ export const scriptHandlerNames = (program: ts.Program, codePath: string): strin
     return []
   }
   const { declaration, target, type } = found
-  if (isAny(type)) {
-    const expression = ts.isExportAssignment(declaration) ? declaration.expression : initializerOf(target)
-    return (objectLiteral(expression)?.properties ?? []).flatMap((property) => {
-      const key = property.name && nameOf(checker, property.name)
-      return key === undefined ? [] : [key]
-    })
-  }
-  if (!isHandlerObject(checker, type)) {
-    return []
-  }
-  const names = constituents(type).flatMap((member) =>
-    checker.getPropertiesOfType(member).map((property) => property.name),
-  )
-  return [...new Set(names)]
+  const expression = ts.isExportAssignment(declaration) ? declaration.expression : valueOf(target)
+  return [...new Set(expression ? keysOf(checker, expression, new Set()) : requiredKeys(checker, type))]
 }
 
 /**

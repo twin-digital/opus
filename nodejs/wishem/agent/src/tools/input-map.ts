@@ -71,6 +71,13 @@ const found = (message: string, key: 'componentType' | 'event'): Checked => ({
   problems: [{ message, path: [key] }],
 })
 
+const secondMap = (part: CodePart, name: string, componentType: string): InputMapProblem | undefined => {
+  const other = otherMapOf(part, name, componentType)
+  return other === undefined ? undefined : (
+      { message: `The component type ${componentType} already has the input map ${other}.`, path: ['componentType'] }
+    )
+}
+
 /**
  * The problems of an input map in the state of the product. It stops after the first group that has a problem.
  */
@@ -84,9 +91,9 @@ const problemsOf = async (context: ToolContext, place: Place, name: string, valu
   if (!model.definitions.some((definition) => definition.id === componentType)) {
     return found(`The component type ${componentType} does not exist.`, 'componentType')
   }
-  const other = otherMapOf(part, name, componentType)
-  if (other !== undefined) {
-    return found(`The component type ${componentType} already has the input map ${other}.`, 'componentType')
+  const second = secondMap(part, name, componentType)
+  if (second !== undefined) {
+    return { ok: true, problems: [second] }
   }
   const script = readCodeSidecars(part).scripts.find((entry) => entry.componentType === componentType)
   if (script === undefined) {
@@ -161,6 +168,14 @@ export const checkInputMap: Tool<CheckInputMapArgs> = async (context, { target, 
 const problemLine = ({ message, path }: InputMapProblem): string =>
   path.length === 0 ? `- ${message}` : `- ${path.join('.')}: ${message}`
 
+const problemsResult = (name: string, problems: InputMapProblem[]): ToolResult => ({
+  ok: false,
+  text: [`The check found problems, so the input map ${name} was not written.`, ...problems.map(problemLine)].join(
+    '\n',
+  ),
+  value: { ok: false, passes: false, problems },
+})
+
 /**
  * Writes `views/<name>.input.json` after the check of `checkInputMap`, as one input of the wish.
  */
@@ -178,13 +193,7 @@ export const writeInputMap: Tool<WriteInputMapArgs> = async (context, { target, 
   }
   const { problems } = checked
   if (problems.length > 0) {
-    return {
-      ok: false,
-      text: [`The check found problems, so the input map ${name} was not written.`, ...problems.map(problemLine)].join(
-        '\n',
-      ),
-      value: { ok: false, passes: false, problems },
-    }
+    return problemsResult(name, problems)
   }
   if (!context.isOpen()) {
     return refusal(SESSION_CLOSED)
@@ -195,8 +204,19 @@ export const writeInputMap: Tool<WriteInputMapArgs> = async (context, { target, 
   if ((context.port.read()[place.partId] as CodePart)[path] === text) {
     return { ok: true, value: { ok: true, unchanged: true } }
   }
-  const result = await submit(context, 'writeInputMap', target, () =>
-    codeInputs(place.partId).setFiles({ [path]: text }),
+  // Another input can add a map of the component type while the check runs.
+  const verify = (): ToolResult | undefined => {
+    const second = secondMap(context.port.read()[place.partId] as CodePart, name, componentType)
+    return second && problemsResult(name, [second])
+  }
+  const result = await submit(
+    context,
+    'writeInputMap',
+    target,
+    () => codeInputs(place.partId).setFiles({ [path]: text }),
+    {},
+    undefined,
+    { verify },
   )
   return result.ok ? { ...result, text: `The input map ${name} was written.` } : result
 }

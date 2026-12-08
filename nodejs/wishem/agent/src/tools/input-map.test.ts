@@ -1,17 +1,20 @@
 import { readdir, readFile } from 'node:fs/promises'
 import { join } from 'node:path'
-import { createCode, createStore, isCodeFileName } from '@thrashplay/wishem-core'
+import { codeInputs, createCode, createStore, isCodeFileName } from '@thrashplay/wishem-core'
 import type { CodePart, CodeRole } from '@thrashplay/wishem-core'
 import { createHub } from '@thrashplay/wishem-hub'
 import type { Hub } from '@thrashplay/wishem-hub'
 import { afterEach, describe, expect, it } from 'vitest'
-import { createCodeChecker } from '../check/checker.js'
+import { CodeCheckError, createCodeChecker } from '../check/checker.js'
 import type { CodeChecker } from '../check/checker.js'
 import { connect, MODEL, modelOf, startFixture, toolContext, wishemPath } from '../test-support.js'
 import type { Connection, Fixture } from '../test-support.js'
 import { newWishId } from '../wish-id.js'
 import { SESSION_CLOSED } from './change.js'
+import { FolderError } from './folders.js'
 import { checkInputMap, readInputMap, writeInputMap } from './input-map.js'
+import { noCodeText } from './read-code.js'
+import { NO_PRODUCT } from './target.js'
 import type { ToolContext, ToolResult } from './types.js'
 
 // A test runs at most two checks, and the checker stops each check after 10 s.
@@ -25,6 +28,7 @@ const FOLDERS = { product: { scripts: SCRIPTS, views: VIEWS } }
 const RUNNER = 'ct_9a1c5e20-4b7d-4f3a-8e61-2d0c7b5a9f14'
 const MISSING = 'ct_00000000-0000-4000-8000-000000000000'
 const MAP_PATH = 'views/Runner.input.json'
+const SECOND = 'The component type ct_9a1c5e20-4b7d-4f3a-8e61-2d0c7b5a9f14 already has the input map Runner.'
 const WRONG_NAME = 'The name "player-input" is not correct. A name matches ^[A-Za-z][A-Za-z0-9]*$.'
 const WORKBENCH = 'The workbench takes no player input. An input map is only for the product.'
 
@@ -274,6 +278,38 @@ describe('checkInputMap', () => {
     )
   })
 
+  it('names a second map whose name is after the name of the call', async () => {
+    const { context } = await rig()
+    expect(await check(context, fixtureMap, 'Alpha')).toEqual(failsWith(SECOND, ['componentType']))
+  })
+
+  it('names a missing component type before a second map', async () => {
+    const inputMap = { ...fixtureMap, componentType: MISSING }
+    const { context } = await rig({ files: { 'views/Walker.input.json': JSON.stringify(inputMap) } })
+    expect(await check(context, inputMap)).toEqual(
+      failsWith(`The component type ${MISSING} does not exist.`, ['componentType']),
+    )
+  })
+
+  it('names a second map before a missing script', async () => {
+    const { context } = await rig({ files: { 'scripts/Runner.script.json': null } })
+    expect(await check(context, fixtureMap, 'Walker')).toEqual(failsWith(SECOND, ['componentType']))
+  })
+
+  it('names a second map before a missing handler', async () => {
+    const { context } = await rig()
+    expect(await check(context, { ...fixtureMap, event: 'jump' }, 'Walker')).toEqual(
+      failsWith(SECOND, ['componentType']),
+    )
+  })
+
+  it('names a missing script before a missing handler', async () => {
+    const { context } = await rig({ files: { 'scripts/Runner.script.json': null } })
+    expect(await check(context, { ...fixtureMap, event: 'jump' })).toEqual(
+      failsWith(`The component type ${RUNNER} has no script. Write the script first.`, ['componentType']),
+    )
+  })
+
   it(
     'counts no map whose name is not correct',
     async () => {
@@ -366,6 +402,96 @@ describe('writeInputMap', () => {
     )
     expect(hub.record()).toEqual([])
   })
+})
+
+describe('the refusals of the input map tools', () => {
+  const WRITERS = [
+    ['checkInputMap', checkInputMap],
+    ['writeInputMap', writeInputMap],
+  ] as const
+  const TOOLS = [['readInputMap', readInputMap], ...WRITERS] as const
+  const args = { target: 'product', name: 'Runner', inputMap: fixtureMap } as const
+
+  it.each(TOOLS)('%s refuses a workbench with no product', async (_, tool) => {
+    const { context } = await rig()
+    const result = await tool({ ...context, stores: { ...context.stores, product: 'absent' } }, args)
+    expect(errorText(result)).toBe(NO_PRODUCT)
+  })
+
+  it.each(TOOLS)('%s refuses a product with no views folder', async (_, tool) => {
+    const { context } = await rig({ folders: { product: { scripts: SCRIPTS } } })
+    expect(errorText(await tool(context, args))).toBe('The product has no views folder.')
+  })
+
+  it.each(TOOLS)('%s refuses a product with no code part', async (_, tool) => {
+    const { context } = await rig()
+    const result = await tool({ ...context, codeParts: { ...context.codeParts, product: 'absent' } }, args)
+    expect(errorText(result)).toBe(noCodeText('product'))
+  })
+
+  it.each(WRITERS)('%s refuses a product with no scripts folder', async (_, tool) => {
+    const { hub, context } = await rig({ folders: { product: { views: VIEWS } } })
+    expect(errorText(await tool(context, args))).toBe('The product has no scripts folder.')
+    expect(hub.record()).toEqual([])
+  })
+
+  it.each([
+    ['a CodeCheckError', new CodeCheckError('time', 'The check did not end.')],
+    ['a FolderError', new FolderError('The folder is not correct.')],
+  ])('gives the text of %s of the check of the script', async (_, error) => {
+    const { hub, context } = await rig()
+    const checker = { ...context.checker, checkCode: () => Promise.reject(error) }
+    for (const [, tool] of WRITERS) {
+      expect(errorText(await tool({ ...context, checker }, args))).toBe(error.message)
+    }
+    expect(hub.record()).toEqual([])
+  })
+
+  it('gives the closed session, not an unchanged write, for a session that closes after the check', async () => {
+    const { context } = await rig({ files: { [MAP_PATH]: writtenText } })
+    // The stub does not call `isOpen`, so the second call is the one after the check.
+    const checked = { problems: [], more: 0, warnings: [], handlers: ['player-input'] }
+    const checker = { ...context.checker, checkCode: () => Promise.resolve(checked) }
+    let calls = 0
+    const result = await write({ ...context, checker, isOpen: () => (calls += 1) === 1 }, fixtureMap)
+    expect(errorText(result)).toBe(SESSION_CLOSED)
+  })
+})
+
+describe('a second map that comes while the check runs', () => {
+  const refused = (other: string) =>
+    [
+      'The check found problems, so the input map Runner was not written.',
+      `- componentType: The component type ${RUNNER} already has the input map ${other}.`,
+    ].join('\n')
+
+  it(
+    'stops the write for a hand edit',
+    async () => {
+      const { hub, context, productCode } = await rig({ files: { [MAP_PATH]: null } })
+      const hand = hub.attach({ id: 'hand', kind: 'input' })
+      const holdBeforeSubmit = async () => {
+        await hand.submit(codeInputs('product-code').setFiles({ 'views/Walker.input.json': fixtureText }))
+      }
+      const result = await write({ ...context, holdBeforeSubmit }, fixtureMap)
+      expect(errorText(result)).toBe(refused('Walker'))
+      expect(result.value).toMatchObject({ ok: false, passes: false })
+      expect(productCode()[MAP_PATH]).toBeUndefined()
+      expect(hub.record().map((input) => input.source)).toEqual(['hand'])
+    },
+    TEST_TIMEOUT,
+  )
+
+  it(
+    'lets one of two writes that run at the same time through',
+    async () => {
+      const { hub, context } = await rig({ files: { [MAP_PATH]: null } })
+      const results = await Promise.all([write(context, fixtureMap, 'Walker'), write(context, fixtureMap)])
+      expect(results.filter((result) => result.ok)).toHaveLength(1)
+      expect(hub.record()).toHaveLength(1)
+    },
+    TEST_TIMEOUT,
+  )
 })
 
 describe('the input map tools through the transport', () => {
