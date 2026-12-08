@@ -155,10 +155,10 @@ The expected results are the results after the change. On `main`, the mode `--ta
 
 1. Run `WISHEM_FAKE_IMAGE_KEY=fake-key-5f2c node nodejs/wishem/fake-image-service/bin/wishem-fake-image-service.js --log "$W/service.log"`. It prints `fake-image-service: listening at <URL>`.
 2. Run `pnpm --filter @thrashplay/wishem-workbench-app exec node scripts/e2e-server.ts --task-wish --service <URL>`. It prints `wishem: workbench at <page URL>`. Open that URL.
-3. In the wish box, type `make a picture maker` and press Enter. The conversation shows the reply of D5. The workbench shows the view of `Picture` with `a slime`, the button `Generate`, and the badge `IDLE`. The panel of the component type `Picture` shows `Needs a key`.
-4. Click `Generate`. The view shows `FAILED` and `The secret "pixellab" is not in the secret store.` `$W/service.log` is empty.
+3. In the wish box, type `make a picture maker` and press Enter. The conversation shows the reply of D5. The workbench shows the view of `Picture` with `a slime`, the button `Generate`, and the badge `IDLE`. To open the panel of the component type `Picture`, select `Workbench` in the field `Model`, select the entity `Picture`, and click the type button `Picture`. The panel shows `Needs a key`.
+4. Click `Generate`. The view shows `FAILED` and `The secret "pixellab" is not in the secret store.` `$W/service.log` does not exist, because the service got no request.
 5. In the panel of `Picture`, type `fake-key-5f2c` in `Key of pixellab` and press `Save key`. `Needs a key` goes. Click `Generate`. The view shows `WORKING` with `Asking the service`, then `IDLE` and the PNG. `$W/service.log` has one line with `"auth":"ok"` and `"status":200`.
-6. Change `description` of `Picture` to `a bat` in the inspector. The view shows `OUT OF DATE`.
+6. Click `Back to the product panel`. Change `description` of `Picture` to `a bat` in the inspector. The view shows `OUT OF DATE`.
 7. Stop the server with Ctrl+C and the service. Before the stop, `curl -s <page URL>__wish-requests` (the page URL ends with `/`) gives the folders. `grep -r fake-key` of each folder prints nothing.
 
 For the owner (no agent runs this step; it needs the real model): start a workbench with the real model and the fake service of step 1. Wish `make a component type Picture whose task asks the image service at <URL>/v2/create-image-pixen for a picture of its description`. The agent reads the topic `tasks`, declares the secret `pixellab`, asks for no key value, and tells you to add the key in the panel. Add `fake-key-5f2c`, and press the button of the view. The view shows the PNG.
