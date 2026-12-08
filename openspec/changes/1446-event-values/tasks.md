@@ -46,10 +46,10 @@ Read: design.md D1, D2, D6, D7, "Examples", "Risks / Trade-offs"; spec `wishem/a
 Files: `agent`: `guide/view-api.md`, `guide/script-api.md`, `prompt/system.md`, `src/guide-topics.test.ts`, `src/guide-check.test.ts` (only when a new example needs an entry); `docs/glossary.md`; `docs/concepts.md`; `docs/designer-guide.md`; `.changeset/1446-04-guide-event-values.md`
 Interfaces: consumes `EVENT_VALUE_LIMITS` of Task 1 and the types of Task 1 and Task 3.
 
-- [ ] 4.1 Write the tests of the four scenarios first (the two examples in the type check of the guide, the limits in `view-api`, the text of the system prompt). Show the failing run.
-- [ ] 4.2 Change the two topics and the system prompt (D6). Follow `docs/brand.md` for each text that the agent says to the designer.
-- [ ] 4.3 Change the glossary, `concepts.md`, and the designer guide (D7). Run Prettier on the files.
-- [ ] 4.4 Add the changeset (patch of `@thrashplay/wishem-agent`). Run build, typecheck, lint, and test of `@thrashplay/wishem-agent`.
+- [x] 4.1 Write the tests of the four scenarios first (the two examples in the type check of the guide, the limits in `view-api`, the text of the system prompt). Show the failing run.
+- [x] 4.2 Change the two topics and the system prompt (D6). Follow `docs/brand.md` for each text that the agent says to the designer.
+- [x] 4.3 Change the glossary, `concepts.md`, and the designer guide (D7). Run Prettier on the files.
+- [x] 4.4 Add the changeset (patch of `@thrashplay/wishem-agent`). Run build, typecheck, lint, and test of `@thrashplay/wishem-agent`.
 
 ## Task 5: The stage sends the values, and the test guide
 

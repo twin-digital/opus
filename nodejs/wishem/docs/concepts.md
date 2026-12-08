@@ -530,7 +530,7 @@ These items are **Proposed**:
 - The agent connects to the workbench construct through a link.
 - The workbench construct has no clock and no part `time`. It has the record, so it has undo and rewind.
 - The workbench construct has the update subsystem when it has scripts. The workbench scripts run in the **workbench script process**, a Node.js child process of the workbench process. The workbench process holds a proxy for the update subsystem. The proxy runs no rule: it makes one call to the child process for each input and applies the answer. The child process runs with the permission model and has no link. (**Proposed**)
-- A view sends a custom event with `wishem.send(name)`. The input `update/send` carries it, and the script of the component of the view handles it. (**Proposed**)
+- A view sends a custom event with `wishem.send(name, values)`. The input `update/send` carries the name and the values, and the script of the component of the view handles it. (**Proposed**)
 - A fault of a workbench script holds the scripts. The workbench still accepts each input of the store, so the designer can correct the model. The input `update/resume` clears the fault. The proxy does not start the workbench script process again after a failure of that process. The designer restarts the workbench. (**Proposed**)
 - A change of the scripts folder loads the scripts again in the workbench script process. The reload is the input `update/reload`. It keeps the state. (**Proposed**)
 

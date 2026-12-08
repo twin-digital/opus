@@ -88,7 +88,7 @@ export default TitleView
 Each view gets the prop `wishem` with the functions `setField`, `send`, `submit`, `stopTask`, `assetComponent`, `bytesUrl`, and `taskOf`, and the value `task` (see "The task of a component"). The functions `setField`, `send`, `submit`, and `stopTask` send an input:
 
 - `wishem.setField(name, value)` sends one change for the field that the prop map gives for that name, in the component of the view. The view gives no ID. A name that the map does not have gives the outcome `invalid`, and sends nothing.
-- `wishem.send(name)` sends the custom event `name` for the component of the view. A name that is not a custom name gives the outcome `invalid`, and sends nothing.
+- `wishem.send(name, values)` sends the custom event `name` for the component of the view. The argument `values` is optional: an object with at most 16 values. A key has letters and digits, starts with a letter, and has at most 32 characters. A value is a finite number, a boolean, or a text of at most 256 characters. The JSON text of the object has at most 2048 bytes. A name that is not a custom name, or values that are not correct, give the outcome `invalid`, and send nothing.
 - `wishem.submit(input)` sends an input as it is.
 - `wishem.stopTask()` stops the task of the component of the view.
 
@@ -227,6 +227,66 @@ interface Props {
 export default {
   'place-mark': ({ mark }) => (mark === undefined || mark === '' ? { mark: 'X' } : undefined),
 } satisfies Script<Props, 'place-mark'>
+```
+
+An input with a value, for example a direction, uses `wishem.send(name, values)`. The handler reads `context.event.values` (see the topic `script-api`).
+
+- Send one event with values, and not one event name for each value.
+- Send an event only when a value changes, not at each frame and not at each repeat of a key.
+- The handler of the custom name writes the values to fields. The handler of `time/advance` moves the thing.
+
+This view sends the custom event `move` with the direction of the arrow keys. Its button gets the keys while it has the focus:
+
+```tsx
+import { useRef } from 'react'
+import type { ViewTools } from '@thrashplay/wishem-renderer-react'
+
+const DIRECTIONS: Readonly<Partial<Record<string, readonly [x: number, y: number]>>> = {
+  ArrowLeft: [-1, 0],
+  ArrowRight: [1, 0],
+  ArrowUp: [0, -1],
+  ArrowDown: [0, 1],
+}
+
+interface Props {
+  wishem: ViewTools<Record<string, never>>
+}
+
+const Pad = ({ wishem }: Props) => {
+  const sent = useRef({ x: 0, y: 0 })
+  const move = (x: number, y: number) => {
+    if (x !== sent.current.x || y !== sent.current.y) {
+      sent.current = { x, y }
+      void wishem.send('move', { x, y })
+    }
+  }
+
+  return (
+    <button
+      type='button'
+      onKeyDown={(event) => {
+        const direction = DIRECTIONS[event.key]
+        if (direction) {
+          event.preventDefault()
+          move(...direction)
+        }
+      }}
+      onKeyUp={(event) => {
+        const direction = DIRECTIONS[event.key]
+        if (direction?.[0] === sent.current.x && direction[1] === sent.current.y) {
+          move(0, 0)
+        }
+      }}
+      onBlur={() => {
+        move(0, 0)
+      }}
+    >
+      Move
+    </button>
+  )
+}
+
+export default Pad
 ```
 
 ## The task of a component

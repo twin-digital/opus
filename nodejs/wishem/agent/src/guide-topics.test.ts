@@ -1,7 +1,7 @@
 import { readdir, readFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { FIELD_TYPES } from '@thrashplay/wishem-core'
-import { SCRIPT_EVENTS } from '@thrashplay/wishem-scripts'
+import { EVENT_VALUE_LIMITS, SCRIPT_EVENTS } from '@thrashplay/wishem-scripts'
 import { beforeAll, describe, expect, it } from 'vitest'
 import { GUIDE_FOLDER, listGuideTopics } from './guide.js'
 import { TOOL_NAMES } from './mcp.js'
@@ -629,6 +629,50 @@ describe('tasks', () => {
     expect(examples).toHaveLength(1)
     expect(examples[0]?.text).toContain('atob(')
     expect(examples[0]?.text).toContain('signal')
+  })
+})
+
+describe('view-api: the values of a custom event', () => {
+  it('gives wishem.send(name, values) with each limit of EVENT_VALUE_LIMITS', () => {
+    const line =
+      text('view-api')
+        .split('\n')
+        .find((candidate) => candidate.startsWith('- `wishem.send(name, values)`')) ?? ''
+    const { keys, keyLength, textLength, maxBytes } = EVENT_VALUE_LIMITS
+    expect(line).toContain(`at most ${keys} values`)
+    expect(line).toContain(`at most ${keyLength} characters`)
+    expect(line).toContain(`text of at most ${textLength} characters`)
+    expect(line).toContain(`at most ${maxBytes} bytes`)
+  })
+
+  it('has a tsx example that sends move with x and y', () => {
+    const blocks = blocksOf(text('view-api')).filter((block) => block.language === 'tsx')
+    expect(blocks.some((block) => block.text.includes("wishem.send('move', { x, y })"))).toBe(true)
+  })
+
+  it('says to send one event with values, and only when a value changes', () => {
+    const body = text('view-api')
+    expect(body).toContain('Send one event with values, and not one event name for each value.')
+    expect(body).toContain('Send an event only when a value changes')
+  })
+})
+
+describe('script-api: the values of a custom event', () => {
+  it('has a ts example of a handler move that checks x and writes moveX', () => {
+    expect(text('script-api')).toContain('`context.event.values`')
+    const blocks = blocksOf(text('script-api')).filter((block) => block.language === 'ts')
+    const example = blocks.find((block) => block.text.includes('context.event.values'))?.text ?? ''
+    expect(example).toContain('move: (_props, context) =>')
+    expect(example).toContain("typeof x === 'number'")
+    expect(example).toContain('moveX: x')
+  })
+})
+
+describe('the system prompt: the values of a custom event', () => {
+  it('says that an input with a value uses wishem.send(name, values) and context.event.values', async () => {
+    const prompt = await readSystemPrompt()
+    expect(prompt).toContain('`wishem.send(name, values)`')
+    expect(prompt).toContain('`context.event.values`')
   })
 })
 
