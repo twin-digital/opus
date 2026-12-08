@@ -3,7 +3,7 @@ import { resolve } from 'node:path'
 import type { Model } from '@thrashplay/wishem-core'
 import { openLink, webSocketChannel } from '@thrashplay/wishem-hub'
 import type { Page } from '@playwright/test'
-import { RING2, within } from './bytes-support.js'
+import { RING2, WAIT_MS, within } from './bytes-support.js'
 
 export { H1, H2, RING, RING2, WAIT_MS, until, within } from './bytes-support.js'
 
@@ -50,10 +50,22 @@ export const openImportWorkbench = async () => {
 }
 
 /**
- * The number of assets in the part `product`.
+ * The number of assets in the header of the assets section, or 0 with no header.
  */
-export const assetCount = (port: { read: () => Record<string, unknown> }) =>
-  (port.read().product as Model | undefined)?.assets.length ?? 0
+export const assetCount = async (page: Page): Promise<number> => {
+  const spans = await page.locator('[data-assets] [data-assets-header] span').allTextContents()
+  return Number(spans[1] ?? 0)
+}
+
+/**
+ * Shows each asset of the assets section. Does nothing when the section has no button `Show all <count> assets`.
+ */
+export const showAllAssets = async (page: Page): Promise<void> => {
+  const button = page.getByRole('button', { name: /^Show all \d+ assets$/ })
+  if ((await button.count()) > 0) {
+    await button.click({ timeout: WAIT_MS })
+  }
+}
 
 export interface DropFile {
   name: string
