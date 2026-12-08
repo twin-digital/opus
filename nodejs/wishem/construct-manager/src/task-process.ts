@@ -4,8 +4,11 @@ import { createInterface } from 'node:readline'
 import { fileURLToPath } from 'node:url'
 import { errorText, type TaskBytes } from '@thrashplay/wishem-scripts'
 import type { PackageLink } from '@thrashplay/wishem-scripts/node'
+import { SECRET_MISSING } from '@thrashplay/wishem-update/run-task'
 import type { TaskExecutor, TaskOutcome, TaskRequest } from '@thrashplay/wishem-update'
 import { startReaper } from './reaper.js'
+import { createSecretGuard } from './secret-guard.js'
+import type { SecretGuard } from './secret-guard.js'
 import { scriptProcessOptions } from './script-process.js'
 
 export { serveTasks } from './task-process-child.js'
@@ -13,13 +16,38 @@ export { serveTasks } from './task-process-child.js'
 const ENTRY_FILE = fileURLToPath(new URL('../dist/task-process-entry.js', import.meta.url))
 const DEFAULT_STOP_MS = 5000
 const MAX_BYTES = 32 * 1024 * 1024
+const MIN_SECRET_LENGTH = 8
+/**
+ * The control characters and the line separators.
+ */
+// eslint-disable-next-line no-control-regex
+const UNUSABLE_CHARACTER = /[\u0000-\u001f\u007f-\u009f\u2028\u2029]/
+const STOPPED = 'The task was stopped.'
+const GUARD_FAILED_LINE = '[the guard failed]'
+const INVALID_OUTCOME = 'The task process sent an outcome that is not valid.'
+
+/**
+ * The text of the outcome of a task whose result holds the value of the secret `name`.
+ */
+export const SECRET_REFUSAL = (name: string): string =>
+  `The task result holds the value of the secret "${name}". The result is refused.`
+
+/**
+ * The text of the outcome of a task whose result or values the guard cannot check.
+ */
+export const SECRET_GUARD_FAILED = 'The guard cannot check the task result. The result is refused.'
+
+/**
+ * Reads the values of the secrets by name. It has the shape of `SecretStore.get`.
+ */
+export type SecretReader = (names: readonly string[]) => Promise<Readonly<Record<string, string>>>
 
 /**
  * The messages of the parent to the task process.
  */
 export type ToTaskProcess =
   | { t: 'init'; targets: readonly string[] }
-  | { t: 'run'; task: number; request: TaskRequest }
+  | { t: 'run'; task: number; request: TaskRequest; secrets: Readonly<Record<string, string>> }
   | { t: 'stop'; task: number }
   | { t: 'bytes-answer'; request: number; hash?: string; base64?: string; error?: string }
 
@@ -62,6 +90,11 @@ export interface TaskProcessOptions {
    * Gets each line that the process writes, except the warning of `--allow-net`.
    */
   onLine?: (line: string) => void
+  /**
+   * Reads the values of the declared secrets of a task. The parent calls it at each run of a task that declares a
+   * secret, before it sends the task to the process. Default: gives no value, so such a task fails as missing.
+   */
+  readSecrets?: SecretReader
   /**
    * The milliseconds that a stopped task has to give `done` before the process is killed. Default 5000.
    */
@@ -113,8 +146,57 @@ const warningFilter = (pass: (line: string) => void): ((line: string) => void) =
 const systemEnv = (): Record<string, string> =>
   process.platform === 'win32' && process.env.SystemRoot !== undefined ? { SystemRoot: process.env.SystemRoot } : {}
 
-const normalized = (outcome: TaskOutcome): TaskOutcome =>
-  'error' in outcome ? { error: outcome.error } : { result: outcome.result }
+/**
+ * A value that the guard can mask in each line: long enough, well formed, and with no character that an escape changes.
+ */
+const isUsableValue = (value: unknown): boolean =>
+  typeof value === 'string' &&
+  value.length >= MIN_SECRET_LENGTH &&
+  value.isWellFormed() &&
+  !UNUSABLE_CHARACTER.test(value)
+
+/**
+ * The declared secret names of a request. A request with no mark declares none (the child reports it).
+ */
+const declaredSecrets = (request: TaskRequest): readonly string[] => {
+  try {
+    return request.mark.secrets ?? []
+  } catch {
+    return []
+  }
+}
+
+const isRecord = (value: unknown): value is Record<string, unknown> =>
+  typeof value === 'object' && value !== null && !Array.isArray(value)
+
+/**
+ * The outcome of a `done` message after the guard: a refused result, a masked error, or an invalid outcome.
+ */
+const guardedOutcome = (guard: SecretGuard, outcome: unknown): TaskOutcome => {
+  try {
+    if (!isRecord(outcome)) {
+      return { error: INVALID_OUTCOME }
+    }
+    if ('error' in outcome) {
+      return { error: guard.mask(String(outcome.error)) }
+    }
+    const name = guard.resultHolds(outcome.result)
+    return name === undefined ? { result: outcome.result as Record<string, unknown> } : { error: SECRET_REFUSAL(name) }
+  } catch {
+    return { error: SECRET_GUARD_FAILED }
+  }
+}
+
+/**
+ * The text of a progress message after the mask.
+ */
+const guardedProgress = (guard: SecretGuard, message: unknown): string => {
+  try {
+    return guard.mask(typeof message === 'string' ? message : String(message))
+  } catch {
+    return GUARD_FAILED_LINE
+  }
+}
 
 /**
  * Starts the parent of a task process. The process starts at the first `execute` and runs until `close`. When it ends,
@@ -124,6 +206,7 @@ const normalized = (outcome: TaskOutcome): TaskOutcome =>
 export const startTaskProcess = (options: TaskProcessOptions): TaskProcess => {
   const stopMs = options.stopMs ?? DEFAULT_STOP_MS
   const tasks = new Map<number, OpenTask>()
+  const guards = new WeakMap<ChildProcess, SecretGuard>()
   let child: ChildProcess | undefined
   let ended: Promise<void> = Promise.resolve()
   let counter = 0
@@ -135,23 +218,65 @@ export const startTaskProcess = (options: TaskProcessOptions): TaskProcess => {
     }
   }
 
-  const answerBytes = async (target: ChildProcess, message: FromTaskProcess): Promise<void> => {
-    if (message.t !== 'bytes-put' && message.t !== 'bytes-get') {
-      return
+  const guardOf = (target: ChildProcess): SecretGuard => {
+    let guard = guards.get(target)
+    if (guard === undefined) {
+      guard = createSecretGuard()
+      guards.set(target, guard)
     }
-    const { request } = message
+    return guard
+  }
+
+  /**
+   * The text of the refusal when `find` gives the name of a secret, or `undefined`. A throw of `find` refuses.
+   */
+  const refusalOfBytes = (verb: 'put' | 'get', find: () => string | undefined): string | undefined => {
+    try {
+      const name = find()
+      return name === undefined ? undefined : (
+          `The ${verb} holds the value of the secret "${name}". The ${verb} is refused.`
+        )
+    } catch {
+      return `The guard cannot check the bytes. The ${verb} is refused.`
+    }
+  }
+
+  const answerBytes = async (
+    target: ChildProcess,
+    guard: SecretGuard,
+    message: Record<string, unknown>,
+    request: number,
+  ): Promise<void> => {
     try {
       if (message.t === 'bytes-put') {
-        const data = new Uint8Array(Buffer.from(message.base64, 'base64'))
+        const { base64, mediaType } = message
+        if (typeof base64 !== 'string' || typeof mediaType !== 'string') {
+          throw new Error('The put message is not valid. The put is refused.')
+        }
+        const data = new Uint8Array(Buffer.from(base64, 'base64'))
         if (data.byteLength > MAX_BYTES) {
           throw new Error('The bytes are larger than 32 MiB.')
         }
+        const refusal = refusalOfBytes('put', () => guard.bytesHold(data) ?? guard.found(mediaType))
+        if (refusal !== undefined) {
+          send(target, { t: 'bytes-answer', request, error: refusal })
+          return
+        }
         const bytes = await options.bytes()
-        const hash = await bytes.put(data, message.mediaType)
+        const hash = await bytes.put(data, mediaType)
         send(target, { t: 'bytes-answer', request, hash })
       } else {
+        const { hash } = message
+        if (typeof hash !== 'string') {
+          throw new Error('The get message is not valid. The get is refused.')
+        }
+        const refusal = refusalOfBytes('get', () => guard.found(hash))
+        if (refusal !== undefined) {
+          send(target, { t: 'bytes-answer', request, error: refusal })
+          return
+        }
         const bytes = await options.bytes()
-        const data = await bytes.get(message.hash)
+        const data = await bytes.get(hash)
         send(target, {
           t: 'bytes-answer',
           request,
@@ -163,22 +288,39 @@ export const startTaskProcess = (options: TaskProcessOptions): TaskProcess => {
     }
   }
 
-  const onMessage = (target: ChildProcess, message: FromTaskProcess): void => {
-    const open = tasks.get(message.task)
-    if (open === undefined) {
-      return
-    }
-    switch (message.t) {
-      case 'progress':
-        open.progress(message.message)
-        break
-      case 'done':
-        clearTimeout(open.stopTimer)
-        tasks.delete(message.task)
-        open.resolve(normalized(message.outcome))
-        break
-      default:
-        void answerBytes(target, message)
+  /**
+   * Handles one message of the process. It never throws: a message that is not valid is dropped.
+   */
+  const onMessage = (target: ChildProcess, message: unknown): void => {
+    try {
+      if (!isRecord(message) || typeof message.task !== 'number') {
+        return
+      }
+      const open = tasks.get(message.task)
+      if (open === undefined) {
+        return
+      }
+      const guard = guardOf(target)
+      switch (message.t) {
+        case 'progress':
+          open.progress(guardedProgress(guard, message.message))
+          break
+        case 'done': {
+          const outcome = guardedOutcome(guard, message.outcome)
+          clearTimeout(open.stopTimer)
+          tasks.delete(message.task)
+          open.resolve(outcome)
+          break
+        }
+        case 'bytes-put':
+        case 'bytes-get':
+          if (typeof message.request === 'number') {
+            void answerBytes(target, guard, message, message.request)
+          }
+          break
+      }
+    } catch {
+      // A message that makes the handler throw is dropped.
     }
   }
 
@@ -206,8 +348,15 @@ export const startTaskProcess = (options: TaskProcessOptions): TaskProcess => {
     if (options.targets !== undefined) {
       send(target, { t: 'init', targets: options.targets })
     }
+    const guard = guardOf(target)
     const lines = (line: string): void => {
-      options.onLine?.(line)
+      let text: string
+      try {
+        text = guard.mask(line)
+      } catch {
+        text = GUARD_FAILED_LINE
+      }
+      options.onLine?.(text)
     }
     if (target.stdout) {
       createInterface({ input: target.stdout }).on('line', lines)
@@ -215,7 +364,7 @@ export const startTaskProcess = (options: TaskProcessOptions): TaskProcess => {
     if (target.stderr) {
       createInterface({ input: target.stderr }).on('line', warningFilter(lines))
     }
-    target.on('message', (message: FromTaskProcess) => {
+    target.on('message', (message: unknown) => {
       onMessage(target, message)
     })
     ended = new Promise<void>((resolve) => {
@@ -249,15 +398,73 @@ export const startTaskProcess = (options: TaskProcessOptions): TaskProcess => {
     target.kill('SIGKILL')
   }
 
-  const execute: TaskExecutor = (request, signal, progress) => {
+  /**
+   * Reads the declared secrets. It gives their values, or the outcome that ends the task.
+   */
+  const readValues = async (
+    names: readonly string[],
+    signal: AbortSignal,
+  ): Promise<{ values: Readonly<Record<string, string>> } | { outcome: TaskOutcome }> => {
+    let onAbort: (() => void) | undefined
+    const stopped = new Promise<Readonly<Record<string, string>>>((resolve) => {
+      onAbort = () => {
+        resolve({})
+      }
+      signal.addEventListener('abort', onAbort, { once: true })
+    })
+    try {
+      const read: SecretReader = options.readSecrets ?? (() => Promise.resolve({}))
+      const values = await Promise.race([read(names), stopped])
+      if (signal.aborted) {
+        return { outcome: { error: STOPPED } }
+      }
+      const held = (name: string): unknown => (Object.hasOwn(values, name) ? values[name] : undefined)
+      const missing = names.find((name) => held(name) === undefined)
+      if (missing !== undefined) {
+        return { outcome: { error: SECRET_MISSING(missing) } }
+      }
+      const unusable = names.find((name) => !isUsableValue(held(name)))
+      if (unusable !== undefined) {
+        return { outcome: { error: `The secret "${unusable}" has no usable value.` } }
+      }
+      return { values: Object.fromEntries(names.map((name) => [name, held(name) as string])) }
+    } catch (error) {
+      return { outcome: { error: errorText(error) } }
+    } finally {
+      if (onAbort !== undefined) {
+        signal.removeEventListener('abort', onAbort)
+      }
+    }
+  }
+
+  const isClosed = (): boolean => closed
+
+  const execute: TaskExecutor = async (request, signal, progress) => {
     if (closed) {
-      return Promise.resolve({ error: 'The task process is closed.' })
+      return { error: 'The task process is closed.' }
+    }
+    const names = declaredSecrets(request)
+    let secrets: Readonly<Record<string, string>> = {}
+    if (names.length > 0) {
+      const read = await readValues(names, signal)
+      if ('outcome' in read) {
+        return read.outcome
+      }
+      secrets = read.values
+      if (isClosed()) {
+        return { error: 'The task process is closed.' }
+      }
     }
     let target: ChildProcess
     try {
       target = child ?? (child = spawn())
     } catch (error) {
-      return Promise.resolve({ error: errorText(error) })
+      return { error: errorText(error) }
+    }
+    try {
+      guardOf(target).add(secrets)
+    } catch {
+      return { error: SECRET_GUARD_FAILED }
     }
     const id = ++counter
     return new Promise<TaskOutcome>((resolve) => {
@@ -272,7 +479,7 @@ export const startTaskProcess = (options: TaskProcessOptions): TaskProcess => {
           kill(target)
         }, stopMs)
       }
-      send(target, { t: 'run', task: id, request })
+      send(target, { t: 'run', task: id, request, secrets })
       if (signal.aborted) {
         stop()
       } else {

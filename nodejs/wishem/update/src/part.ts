@@ -187,6 +187,10 @@ export interface TaskMark {
    * result and then its own component. Each other mark has its own component only.
    */
   readonly path: readonly Id[]
+  /**
+   * The names of the secrets that the script declares, in the order of the sidecar. No key: none. Never a value.
+   */
+  readonly secrets?: readonly string[]
 }
 
 export type TaskStatus = 'working' | 'idle' | 'failed' | 'interrupted'

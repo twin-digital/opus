@@ -93,6 +93,15 @@ describe('findWorkbenchModule', () => {
     ).toBeUndefined()
   })
 
+  it('passes the secret guard of construct-manager', () => {
+    expect(
+      findWorkbenchModule([
+        `${REPO}/construct-manager/src/secret-guard.ts`,
+        `${REPO}/construct-manager/dist/secret-guard.js`,
+      ]),
+    ).toBeUndefined()
+  })
+
   it.each([
     `${REPO}/construct-manager/src/task-process-entry.ts`,
     `${REPO}/construct-manager/src/task-process-support.ts`,

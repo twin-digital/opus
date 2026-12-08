@@ -6,6 +6,7 @@ import {
   type CustomEvent,
   type LoadedScript,
   type ScriptEvent,
+  type ScriptRefs,
   type ScriptSelf,
   type TaskBytes,
   type TaskContext,
@@ -39,7 +40,16 @@ export interface TaskServices {
    */
   signal: TaskSignal
   progress: (message: string) => void
+  /**
+   * The values of the declared secrets, by name. Default: none.
+   */
+  secrets?: Readonly<Record<string, string>>
 }
+
+/**
+ * The error text of a declared secret that the secret store does not hold.
+ */
+export const SECRET_MISSING = (name: string): string => `The secret "${name}" is not in the secret store.`
 
 export interface RunTaskOptions {
   /**
@@ -121,6 +131,15 @@ export const runTask = async (
     return { error: `The script ${script.name} has no handler for the event "${event.type}".` }
   }
 
+  const values = services.secrets ?? {}
+  const secrets: Record<string, string> = {}
+  for (const name of script.secrets ?? []) {
+    if (!Object.hasOwn(values, name)) {
+      return { error: SECRET_MISSING(name) }
+    }
+    secrets[name] = values[name]
+  }
+
   const targets = options.targets ?? []
   const entries = Object.entries(state).filter((entry): entry is [string, Model] => isModel(entry[1]))
   const owner = entries.find(
@@ -142,7 +161,7 @@ export const runTask = async (
     (candidate) => candidate.id === script.componentType,
   ) ?? { id: script.componentType, label: script.componentType, fields: [] }
   const self: ScriptSelf = Object.freeze({ component, entity: mark.entity, componentType: script.componentType })
-  const context: TaskContext<ScriptEvent | CustomEvent> = Object.freeze({
+  const context: TaskContext<ScriptEvent | CustomEvent, ScriptRefs, string> = Object.freeze({
     entity: (id: Id) => lookups.entity(id),
     component: (id: Id) => lookups.component(id),
     components: (entity: Id, componentType: Id) => lookups.components(entity, componentType),
@@ -152,6 +171,7 @@ export const runTask = async (
     self,
     ref: current === undefined ? () => undefined : createRef(scope, script, definition, current),
     bytes: services.bytes,
+    secrets: Object.freeze(secrets),
     signal: services.signal,
     progress: services.progress,
   })

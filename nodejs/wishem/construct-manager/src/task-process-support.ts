@@ -51,6 +51,25 @@ export const product: Model = {
 }
 
 /**
+ * Rejects when `promise` is not settled in `ms` milliseconds.
+ */
+export const within = async <T>(promise: Promise<T>, ms = 10_000): Promise<T> => {
+  let timer: NodeJS.Timeout | undefined
+  try {
+    return await Promise.race([
+      promise,
+      new Promise<never>((_resolve, reject) => {
+        timer = setTimeout(() => {
+          reject(new Error(`no result in ${ms} ms`))
+        }, ms)
+      }),
+    ])
+  } finally {
+    clearTimeout(timer)
+  }
+}
+
+/**
  * Copies the fixture folder of the task scripts to a new temporary folder.
  */
 export const copyTaskScripts = (): string => {
@@ -60,18 +79,20 @@ export const copyTaskScripts = (): string => {
 }
 
 /**
- * The request for the event `type` of the fixture script, with the digest of the scripts that `folder` holds now.
+ * The request for the event `type` of the fixture script `script` (default `Widget`), with the digest of the scripts that `folder` holds now.
  */
 export const requestOf = async (
   folder: string,
   type: string,
   props: Record<string, string> = {},
   seq = 1,
+  script = 'Widget',
+  secrets?: readonly string[],
 ): Promise<TaskRequest> => {
   const { digest } = await loadScriptSet(folder)
   const mark: TaskEntry = {
     entity: ENTITY,
-    script: 'Widget',
+    script,
     event: { type, values: {} },
     props,
     version: 1,
@@ -86,6 +107,7 @@ export const requestOf = async (
     progress: null,
     made: null,
     outOfDate: false,
+    ...(secrets === undefined ? {} : { secrets }),
   }
   return { component: COMPONENT, mark, state: {} }
 }

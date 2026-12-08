@@ -373,6 +373,15 @@ export const groupAlive = (pgid: number) => {
 }
 
 /**
+ * Waits until each process of the group is gone. It fails after `ms` when a process stays.
+ */
+export const untilGroupGone = async (group: number, ms = KILLED_GONE_MS) => {
+  if (!(await waitGone(() => !groupAlive(group), ms))) {
+    throw new Error(`the process group ${String(group)} stays`)
+  }
+}
+
+/**
  * Waits until `gone` is true, with its own limit. Gives true when it is.
  */
 const waitGone = async (gone: () => boolean, ms = GONE_MS) => {

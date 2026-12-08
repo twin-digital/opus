@@ -414,6 +414,51 @@ The panel `Settings` is after the panel `Packages`. Its group `Secrets` shows th
 
 You can edit the file of the store in a text editor. The page reads the file again when its window gets the focus. A file that is not correct shows as an error in the panel `Settings` and in the row `Secrets`. The page does not show the text of the file.
 
+### A secret in a task
+
+A task is a handler that `task()` of `@thrashplay/wishem-scripts` marks. A script uses a task for work that takes time or needs the network. Only a task gets the keys, in `context.secrets`. A handler that is not a task has no `secrets`. A task gets the secrets that the sidecar of its script declares, and each run reads the store again.
+
+```json
+{ "componentType": "ct_...", "props": { "note": "fld_..." }, "secrets": ["fake-image"] }
+```
+
+The generated type `Handlers` knows the declared names. The generated file `<Name>.script.gen.ts` gives only types. After you change `secrets`, the script runs without a new file. The installed workbench has no command that writes the file. Only a checkout of the repository has one: `workbench-app/scripts/generate.ts`.
+
+```ts
+import { task } from '@thrashplay/wishem-scripts'
+import type { Handlers } from './Shot.script.gen.js'
+
+export default {
+  shout: task((_props, { secrets }) => Promise.resolve({ note: secrets['fake-image'].toUpperCase() })),
+} satisfies Handlers<'shout'>
+```
+
+A task fails with `The secret "<name>" is not in the secret store.` when the store does not hold a declared secret. A store file that is not correct or that cannot be read also fails the task. The status of the task then shows the text of the error, with the path of the store file.
+
+Wishem guards against a key that leaves a task by accident:
+
+- A task result that holds a key is refused: `The task result holds the value of the secret "<name>". The result is refused.` No write of the result applies.
+- A put of bytes that hold a key is refused: `The put holds the value of the secret "<name>". The put is refused.` A get whose hash holds a key is refused: `The get holds the value of the secret "<name>". The get is refused.`
+- An error, a progress message, and a line of the terminal show `[secret <name>]` in place of a key.
+- The guard checks each key that the task process got since its start. Thus it also finds a key of a different task, and an old key after `Replace`.
+
+The guard finds the exact text of a key, its URL-encoded text, and its JSON-escaped text. It finds no other form. For example, a key in upper case or in base64 passes.
+
+The guard does not stop code that is written to send a key away:
+
+- A task has the full network. On Node.js 24 the permission model does not limit the network. On Node.js 26 a task process has `--allow-net`. A task can send a key to each address.
+- A script with the code of a designer can ask for each name of the store, and it can read the raw `run` message that carries the keys. Wishem does not guard this ([#1356](https://github.com/twin-digital/opus/issues/1356)).
+
+Run only scripts that you trust.
+
+Each place reads the store of its own process:
+
+- The workbench uses its own store, for its scripts and for the product construct.
+- `wishem start` uses the store of the user who runs it.
+- A product build uses the store of the user who runs `node run.mjs`. The build holds no key. On a computer whose store does not hold the key, the task fails with `The secret "<name>" is not in the secret store.` A build can ask for each name of that store.
+
+`WISHEM_SECRETS_FILE`, an absolute path, selects a different store file. With a relative path, the workbench does not start. `wishem start` and a build start, and each task that declares a secret fails with `WISHEM_SECRETS_FILE must be an absolute path.`
+
 ## Packages
 
 A project is a pnpm workspace with two packages: `product` and `workbench`. The files `pnpm-workspace.yaml`, `workbench/package.json`, and `product/package.json` describe them. The root of the project has no `package.json`. The project has one lockfile, `pnpm-lock.yaml`, at the root. (**Agreed**)

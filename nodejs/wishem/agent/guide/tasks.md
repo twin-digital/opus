@@ -25,6 +25,7 @@ The context of a task has these members:
 - `bytes.get`: `bytes.get(hash)` gives the bytes of a hash, or no value.
 - `signal`: an `AbortSignal`. It aborts when the task is stopped, when the time limit ends, and after a rewind to before the mark. Give it to `fetch`.
 - `progress`: `progress(message)` shows a message of at most 200 characters in the entry of the task. A task sends at most one message each second.
+- `secrets`: the values of the secrets that the script declares. See "The secrets of a script".
 
 The context has no `random`, and no handle on the hub. A task can read the clock and use `Math.random`, because the record holds its result and a replay does not run it again.
 
@@ -71,7 +72,7 @@ Call `fetch` only in a task.
 
 ## Example
 
-This task asks a service for an image and stores it. The service answers with a base64 string:
+This task asks a service for an image and stores it. The sidecar of the script declares the secret `fake-image`. The service answers with a base64 string:
 
 ```ts
 import { task } from '@thrashplay/wishem-scripts'
@@ -82,14 +83,14 @@ interface Props {
   readonly image: string | undefined
 }
 
-const script: Script<Props, 'generate'> = {
+const script: Script<Props, 'generate', Record<string, never>, 'fake-image'> = {
   generate: task(
-    async ({ service }, { signal, bytes, progress }) => {
+    async ({ service }, { secrets, signal, bytes, progress }) => {
       progress('Asking the service')
       const response = await fetch(service ?? '', {
         method: 'POST',
         signal,
-        headers: { 'content-type': 'application/json' },
+        headers: { authorization: `Bearer ${secrets['fake-image']}`, 'content-type': 'application/json' },
         body: JSON.stringify({ description: 'a slime' }),
       })
       if (!response.ok) {
@@ -118,4 +119,28 @@ A script declares the names of its secrets in its sidecar, in `secrets`. Declare
 
 - The workbench shows `Needs a key` in the panel of the component type for each declared secret that the secret store does not hold.
 - The designer adds the key in the field `Key of <name>` of that panel. Never ask for the value of a key, and never write one into code, a field, a sidecar, or a reply.
-- The text of how a task reads a declared secret comes with #1272 and #1358. Until then, this topic does not say how a task reads a key.
+
+### How a task reads a secret
+
+- A task reads the value in `context.secrets`, for example `context.secrets['fake-image']`. The object is frozen and holds only the names that the sidecar of the script declares. A handler that is not a task has no `secrets`.
+- The generated type `Handlers` of `<Name>.script.gen.ts` holds the declared names, so the check refuses a name that the sidecar does not declare. Use `satisfies Handlers<'generate'>`, or give the names as the fourth type parameter of `Script`, as the example does. The third parameter of a script with no reference is `Record<string, never>`.
+- Each run reads the secret store again. A replaced key works at the next run.
+- A task fails before its handler runs with `The secret "<name>" is not in the secret store.` when the store does not hold a declared name. A value of fewer than 8 characters, or with a control character or a line separator, gives `The secret "<name>" has no usable value.`
+- A store file that is not correct or that cannot be read also fails the task. The status of the task shows the error, with the path of the store file.
+- The workbench uses its own store, for its scripts and for the product construct. `wishem start` and a product build use the store of the user who runs them. A build holds no key.
+
+### The secret guard
+
+Send a key only to the service that needs it. Wishem guards against a key that leaves a task by accident:
+
+- A task result that holds a key is refused with `The task result holds the value of the secret "<name>". The result is refused.` No write applies.
+- A `bytes.put` of bytes or of a media type that holds a key rejects with `The put holds the value of the secret "<name>". The put is refused.` A `bytes.get` of a hash that holds a key rejects with `The get holds the value of the secret "<name>". The get is refused.`
+- An error, a progress message, and a line of the terminal show `[secret <name>]` in place of a key.
+- The guard checks each key that the task process got since its start, also a key of a different task.
+
+The guard finds the exact text of a key, its URL-encoded text, and its JSON-escaped text. It finds no other form. Do not change the form of a key and then return it, store it, or show it.
+
+The guard does not limit where a task sends a key:
+
+- A task has the full network and can send a value away. On Node.js 24 the permission model does not limit the network. On Node.js 26 a task process has `--allow-net`.
+- Code of a designer in a script can ask for each name of the store, and it can read the raw `run` message that carries the values. Wishem does not guard this (#1356).

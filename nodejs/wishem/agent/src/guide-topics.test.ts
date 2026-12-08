@@ -591,25 +591,46 @@ describe('tasks', () => {
     expect(body).toContain('A rewind and a replay run no task again.')
   })
 
-  it('names secrets, writeScript, Needs a key, the field Key of <name>, #1272, and #1358', () => {
+  it('names secrets, writeScript, Needs a key, and the field Key of <name>', () => {
     const body = text('tasks')
-    for (const word of [
-      '`secrets`',
-      '`writeScript`',
-      '`sidecar.secrets`',
-      'Needs a key',
-      'Key of <name>',
-      '#1272',
-      '#1358',
-    ]) {
+    for (const word of ['`secrets`', '`writeScript`', '`sidecar.secrets`', 'Needs a key', 'Key of <name>']) {
       expect(body, word).toContain(word)
     }
   })
 
-  it('does not say whether the context has a group secrets, and holds no value of a secret', () => {
+  it('says how a task reads a secret, with the errors of the store', () => {
     const body = text('tasks')
-    expect(body).not.toMatch(/context\.secrets|group `secrets`|`secrets` group/i)
+    for (const word of [
+      "`context.secrets['fake-image']`",
+      '`Handlers`',
+      'The secret "<name>" is not in the secret store.',
+      'The secret "<name>" has no usable value.',
+      'the path of the store file',
+      '`wishem start` and a product build use the store of the user who runs them',
+    ]) {
+      expect(body, word).toContain(word)
+    }
+    expect(body).not.toContain('#1272')
     expect(body).not.toContain('fake-key')
+  })
+
+  it('gives the secret guard and its limits', () => {
+    const body = text('tasks')
+    for (const word of [
+      'The task result holds the value of the secret "<name>". The result is refused.',
+      'The put holds the value of the secret "<name>". The put is refused.',
+      'The get holds the value of the secret "<name>". The get is refused.',
+      '`[secret <name>]`',
+      'the exact text of a key, its URL-encoded text, and its JSON-escaped text. It finds no other form.',
+      'can send a value away',
+      'On Node.js 24 the permission model does not limit the network.',
+      '`--allow-net`',
+      'each name of the store',
+      'raw `run` message',
+      '#1356',
+    ]) {
+      expect(body, word).toContain(word)
+    }
   })
 
   it('says what happens for each host when code that is not a task calls fetch', () => {
@@ -629,6 +650,7 @@ describe('tasks', () => {
     expect(examples).toHaveLength(1)
     expect(examples[0]?.text).toContain('atob(')
     expect(examples[0]?.text).toContain('signal')
+    expect(examples[0]?.text).toContain("secrets['fake-image']")
   })
 })
 

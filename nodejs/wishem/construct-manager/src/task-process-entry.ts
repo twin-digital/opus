@@ -4,6 +4,7 @@
  */
 import { loadScriptSet } from '@thrashplay/wishem-scripts/node'
 import { handleScriptErrors } from '@thrashplay/wishem-scripts/script-errors'
+import { createSecretGuard } from './secret-guard.js'
 import { serveTasks } from './task-process-child.js'
 
 const folder = process.argv.at(2)
@@ -12,8 +13,13 @@ if (folder === undefined) {
   process.exit(1)
 }
 
-handleScriptErrors((line) => {
-  console.error(line)
-})
+const guard = createSecretGuard()
 
-serveTasks(() => loadScriptSet(folder))
+handleScriptErrors(
+  (line) => {
+    console.error(line)
+  },
+  (text) => guard.mask(text),
+)
+
+serveTasks(() => loadScriptSet(folder), guard)

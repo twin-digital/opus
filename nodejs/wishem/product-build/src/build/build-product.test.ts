@@ -4,7 +4,7 @@ import type { ChildProcess } from 'node:child_process'
 import type { Readable } from 'node:stream'
 import { access, cp, lstat, mkdir, mkdtemp, readdir, readFile, rm, symlink, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
-import { join, relative, resolve } from 'node:path'
+import { basename, join, relative, resolve } from 'node:path'
 import { createInterface } from 'node:readline'
 import { makeLayout, NOISE } from '@thrashplay/wishem-construct-manager/script-packages-support'
 import type { LayoutPackage } from '@thrashplay/wishem-construct-manager/script-packages-support'
@@ -151,6 +151,7 @@ describe('buildProduct', () => {
       'product-construct.ts',
       'reaper.ts',
       'script-process.ts',
+      'secret-guard.ts',
       'task-process-child.ts',
       'task-process.ts',
     ])
@@ -164,12 +165,19 @@ describe('buildProduct', () => {
     const held = (pattern: RegExp) =>
       build.modules.run
         .filter((id) => pattern.test(id))
-        .map((id) => id.replace(/^.*\/(?:hub|construct-manager)\/(?:src|dist)\//, ''))
+        .map((id) => id.replace(/^.*\/(?:hub|construct-manager|update)\/(?:src|dist)\//, ''))
         .sort()
-    // The task process of run.mjs (`task-process`) holds these modules of construct-manager and no module of the hub itself.
-    expect(held(/\/construct-manager\//)).toEqual(['reaper.ts', 'script-process.ts', 'task-process.ts'])
+    // The task process of run.mjs holds these modules of construct-manager, the module of `SECRET_MISSING` of update, and no module of the hub.
+    expect(held(/\/construct-manager\//)).toEqual([
+      'reaper.ts',
+      'script-process.ts',
+      'secret-guard.ts',
+      'task-process.ts',
+    ])
     expect(held(/\/hub\//)).toEqual([])
-    expect(held(/\/(?:update|sample-product)\/|\/node_modules\/ws\/|\/sample-scripts\//)).toEqual([])
+    expect(held(/\/update\//)).toEqual(['run-task.ts'])
+    expect(held(/\/sample-product\/|\/node_modules\/ws\/|\/sample-scripts\//)).toEqual([])
+    expect(run).not.toMatch(/\brunTask\b/)
     expect(run).not.toContain('time/advance')
   })
 
@@ -998,6 +1006,28 @@ describe('buildProduct', () => {
         const built = await buildProduct(base('no-workspace-out', { productScripts: folder }))
 
         expect(await exists(join(built.folder, 'run.mjs'))).toBe(true)
+      },
+      BUILD_MS,
+    )
+
+    it.each(['pnpm-workspace.yaml', 'product/package.json'])(
+      'says that a folder with no %s is not a Wishem project',
+      async (missing) => {
+        const name = `no-project-${basename(missing)}`
+        const folder = await projectScripts(name, {})
+        const project = join(root, name)
+        await rm(join(project, missing))
+        await writeFile(
+          join(folder, 'Count.ts'),
+          "import { task } from '@thrashplay/wishem-scripts'\n\nexport default { 'time/advance': () => (typeof task === 'function' ? undefined : {}) }\n",
+        )
+        const options = base(`${name}-out`, { productScripts: folder, productViews: VIEWS })
+
+        const error = await refused(options)
+
+        expect(error.reason).toBe('product-scripts')
+        expect(error.lines).toEqual([`wishem: ${project} is not a Wishem project: ${missing} does not exist`])
+        await expectNoFile(options)
       },
       BUILD_MS,
     )

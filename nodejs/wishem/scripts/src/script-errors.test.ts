@@ -12,9 +12,10 @@ const CHILD = fileURLToPath(new URL('script-errors.child.ts', import.meta.url))
 const SOURCE_URL = new URL('./', import.meta.url).href
 
 /**
- * Code of an inline process: the hook of the paths, the handler of the errors, and the line function.
+ * Code of an inline process: the hook of the paths, the handler of the errors, and the line function. `mask` is the
+ * source of the mask of the handler.
  */
-const PRELUDE = `
+const preludeOf = (mask: string): string => `
 import { existsSync } from 'node:fs'
 import { registerHooks } from 'node:module'
 import { fileURLToPath } from 'node:url'
@@ -39,7 +40,7 @@ handleScriptErrors((line) => {
       process.exit(0)
     })
   })
-})
+}, ${mask})
 `
 
 /**
@@ -114,19 +115,20 @@ describe('script errors in a process', () => {
   /**
    * Runs `body` after the prelude in a new process. `argument` is the last argument of the process.
    */
-  const runInline = (label: string, body: string, argument: string): Promise<Run> =>
-    spawnRun(label, ['--input-type=module', '--eval', `${PRELUDE}${body}`, argument])
+  const runInline = (label: string, body: string, argument: string, mask = 'undefined'): Promise<Run> =>
+    spawnRun(label, ['--input-type=module', '--eval', `${preludeOf(mask)}${body}`, argument])
 
   /**
    * The line of the first asynchronous error of a script A that a promise rejection with `message` makes.
    */
-  const lineOfRejection = (message: string): Promise<Run> =>
+  const lineOfRejection = (message: string, mask?: string): Promise<Run> =>
     runInline(
       'rejection',
       `inScript({ name: 'A' }, () => {
   void Promise.reject(new Error(JSON.parse(argument)))
 })`,
       JSON.stringify(message),
+      mask,
     )
 
   describe('an error that no script made', () => {
@@ -237,6 +239,20 @@ describe('script errors in a process', () => {
     it('makes no lone surrogate when the cut is inside a pair', { timeout: TEST_MS }, async () => {
       const result = await run('reason:rejection:surrogate')
       expect(result.lines).toEqual([`the script A has an asynchronous error: ${'x'.repeat(499)}...`])
+    })
+
+    it('applies the mask to the raw text before the escape and the cut', { timeout: TEST_MS }, async () => {
+      const result = await lineOfRejection(
+        `${'x'.repeat(492)}fake-key\n5f2c`,
+        `(text) => text.replace('fake-key\\n5f2c', '[m]')`,
+      )
+      expect(result.lines).toEqual([`the script A has an asynchronous error: ${'x'.repeat(492)}[m]`])
+    })
+
+    it('gives a fixed text when the mask throws', { timeout: TEST_MS }, async () => {
+      const result = await lineOfRejection('fake-key-5f2c', `() => { throw new Error('mask boom') }`)
+      expect(result.code).toBe(0)
+      expect(result.lines).toEqual(['the script A has an asynchronous error: [the guard failed]'])
     })
 
     it('replaces a lone surrogate of the text', { timeout: TEST_MS }, async () => {
