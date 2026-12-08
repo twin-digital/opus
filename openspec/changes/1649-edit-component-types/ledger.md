@@ -16,3 +16,4 @@ Plan of #1649. Base: `origin/main` at `2dbc93993`.
 - Ruling: R2 (M1). The two MODIFIED requirements of `component-type-panel` keep the text of `main`.
 - Ruling: R3 (M2). The expected result of Step 1 of the test guide does not name the value test.
 - Ruling: R4 (M3). When the button of the component is gone, the focus goes to the entity list, as on `main`.
+- Ruling: R5. The requirement "The panel with a keyboard" uses shorter wording (`the edit controls in their order`) to stay below 500 characters. It is not split.
