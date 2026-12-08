@@ -258,6 +258,18 @@ describe('An applied message holds the input and the parts that changed', () => 
     expect(messages[1]).toMatchObject({ t: 'applied', input: { seq: 1 }, parts: {}, patches: {} })
     expect(output.read().doc).toBe(before.doc)
   })
+
+  it('Two links of one hub', async () => {
+    const hub = makeHub()
+    const first = await connectPorts(hub)
+    const [client, server] = createChannelPair()
+    serveLink(hub, server)
+    const second = await openLink(client, [{ id: 'other-page', kind: 'output' }])
+    await first.input.submit({ type: 'time/tick' })
+    await settle()
+    expect(first.output.read().time).toEqual({ ticks: 1 })
+    expect(second.ports['other-page'].read().time).toEqual({ ticks: 1 })
+  })
 })
 
 describe('A remote port reports the end of its link', () => {

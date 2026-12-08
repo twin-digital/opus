@@ -219,12 +219,12 @@ The event `started` means that the hub now accepts inputs. The event `stopping` 
 
 The hub side sends `applied` for each input that the hub accepts. It sends this message to all clients, also for the inputs of other clients.
 
-| Key       | JSON type | Meaning                                                                             |
-| --------- | --------- | ----------------------------------------------------------------------------------- |
-| `t`       | text      | `"applied"`                                                                         |
-| `input`   | object    | The recorded input. See the keys below.                                             |
-| `parts`   | object    | The new value of each part that the message holds whole. A key is the ID of a part. |
-| `patches` | object    | The patch of each part that the message changes. A key is the ID of a part.         |
+| Key       | JSON type | Meaning                                                                                  |
+| --------- | --------- | ---------------------------------------------------------------------------------------- |
+| `t`       | text      | `"applied"`                                                                              |
+| `input`   | object    | The recorded input. See the keys below.                                                  |
+| `parts`   | object    | The new value of each part that the message holds whole. A key is the ID of a part.      |
+| `patches` | object    | The patch of each part that the message changes with a patch. A key is the ID of a part. |
 
 Each `applied` message has the two objects. An object with no part is `{}`. One ID is never in the two. The ID of a part is the ID of its model subsystem.
 
@@ -336,12 +336,12 @@ Each item of `problems` is an object with a `message` (text) and an optional `pa
 
 A patch holds the changes of one part. The key `patches` of an `applied` message is an object. A key of it is the ID of a part, and the value is the patch of that part. A patch is a JSON object with one or more of these keys, and no other key. It applies to an object or to an array.
 
-| Key | JSON type | Applies to      | Meaning                                               |
-| --- | --------- | --------------- | ----------------------------------------------------- |
-| `n` | number    | an array        | The new length.                                       |
-| `d` | list      | an object       | The keys to remove. Each item is a text.              |
-| `p` | object    | object or array | A patch for each child that is an object or an array. |
-| `s` | object    | object or array | The new value of each key or index.                   |
+| Key | JSON type | Applies to      | Meaning                                                                               |
+| --- | --------- | --------------- | ------------------------------------------------------------------------------------- |
+| `n` | number    | an array        | The new length.                                                                       |
+| `d` | list      | an object       | The keys to remove. Each item is a text.                                              |
+| `p` | object    | object or array | A patch for each child that changes with a patch. The child is an object or an array. |
+| `s` | object    | object or array | The new value of each key or index that the patch sets.                               |
 
 Apply `n`, then `d`, then `p`, then `s`.
 
