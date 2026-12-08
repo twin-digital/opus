@@ -8,6 +8,9 @@ import { ensurePackageFolders } from '@thrashplay/wishem-scripts/node'
 import { COLOR_FIELD, COLOR_TYPE, SAMPLE_ENTITY } from '@thrashplay/wishem-sample-product'
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
 import { checkProductScripts, childProcessLauncher } from './node.js'
+import { SIDECAR, context, input, send, untilNone } from './script-host/host-test-support.js'
+import { startScriptHost } from './script-host/host.js'
+import type { ScriptHost } from './script-host/host.js'
 import type { LaunchedConstruct } from './node.js'
 import { NOISE, PNG, addPackage, makeLayout } from './script-packages-support.js'
 
@@ -65,6 +68,7 @@ describe('the packages of the side in the script processes of a project', () => 
   let root = ''
   const pids: number[] = []
   const launched: LaunchedConstruct[] = []
+  const hosts: ScriptHost[] = []
 
   beforeAll(async () => {
     model = (await readModelFolder(MODEL_FOLDER)).data as Model
@@ -74,12 +78,16 @@ describe('the packages of the side in the script processes of a project', () => 
     for (const construct of launched.splice(0)) {
       await construct.close()
     }
+    for (const host of hosts.splice(0)) {
+      await host.close()
+    }
     for (const pid of pids.splice(0)) {
       if (alive(pid)) {
         process.kill(pid, 'SIGKILL')
       }
     }
     if (root !== '') {
+      expect(await untilNone(root, 9000)).toEqual([])
       await rm(root, { recursive: true, force: true })
       root = ''
     }
@@ -117,6 +125,79 @@ describe('the packages of the side in the script processes of a project', () => 
     launched.push(construct)
     return construct
   }
+
+  /**
+   * Starts the workbench script process, and applies the handler `read`, which reads the file `path`.
+   */
+  const readInWorkbench = async (path: string, readPathsLimit?: number) => {
+    const scripts = join(root, 'workbench', 'scripts')
+    await writeFile(join(scripts, 'Widget.script.json'), SIDECAR)
+    await writeFile(
+      join(scripts, 'Widget.ts'),
+      `import { readFileSync } from 'node:fs'
+export default { read: () => ({ title: readFileSync(${JSON.stringify(path)}, 'utf8') }) }
+`,
+    )
+    const lines: string[] = []
+    const host = await within(
+      startScriptHost({
+        folder: scripts,
+        onLine: (line) => lines.push(line),
+        ...(readPathsLimit === undefined ? {} : { readPathsLimit }),
+      }),
+      'the start of the host',
+    )
+    hosts.push(host)
+    pids.push(host.pid)
+    const started = host.update.apply(host.update.initial, input('update/start'), context())
+    return { part: host.update.apply(started, send('read'), context()), lines }
+  }
+
+  const storeFile = (...parts: string[]) => join(root, 'node_modules', '.pnpm', ...parts)
+
+  it('reads a file of a package of the workbench by its path', { timeout: TEST_MS }, async () => {
+    await makeProject()
+    const { part, lines } = await readInWorkbench(storeFile('png@1.0.0', 'node_modules', 'png', 'LICENSE'))
+    expect(part.fault).toBeNull()
+    expect(JSON.stringify(part)).toContain('LICENSE of png')
+    expect(lines.filter((line) => line.includes('read paths'))).toEqual([])
+  })
+
+  it('denies a workbench script the read of a file of a product package', { timeout: TEST_MS }, async () => {
+    await makeProject()
+    const { part } = await readInWorkbench(storeFile('noise@1.0.0', 'node_modules', 'noise', 'package.json'))
+    expect(part.fault?.message).toContain('ERR_ACCESS_DENIED')
+  })
+
+  it('denies a workbench script the read of node_modules/.pnpm/lock.yaml', { timeout: TEST_MS }, async () => {
+    await makeProject()
+    await writeFile(storeFile('lock.yaml'), 'lockfileVersion: 9\n')
+    const { part } = await readInWorkbench(storeFile('lock.yaml'))
+    expect(part.fault?.message).toContain('ERR_ACCESS_DENIED')
+    expect(JSON.stringify(part)).not.toContain('lockfileVersion')
+  })
+
+  it('prints the warning of too many read paths at the start of the host', { timeout: TEST_MS }, async () => {
+    await makeProject()
+    const { part, lines } = await readInWorkbench(storeFile('noise@1.0.0', 'node_modules', 'noise', 'LICENSE'), 1)
+    expect(lines).toContain(
+      'wishem: warning: the scripts of workbench/ use 1 packages, which are too many read paths for the command line. ' +
+        'They read each package of node_modules/.pnpm.',
+    )
+    expect(JSON.stringify(part)).toContain('LICENSE of noise')
+  })
+
+  it('fails the check of a product script that reads a package of the workbench', { timeout: TEST_MS }, async () => {
+    const scripts = await makeProject()
+    const path = JSON.stringify(storeFile('png@1.0.0', 'node_modules', 'png', 'package.json'))
+    await writeProbe(
+      scripts,
+      probe('return undefined', `import { readFileSync } from 'node:fs'\nreadFileSync(${path}, 'utf8')`),
+    )
+    const result = await within(checkProductScripts(scripts), 'the check')
+    expect(result).toMatchObject({ ok: false, reason: 'scripts' })
+    expect(result.ok ? '' : result.message).toContain('ERR_ACCESS_DENIED')
+  })
 
   it('runs a product script that imports a package of product/package.json', { timeout: TEST_MS }, async () => {
     const scripts = await makeProject()

@@ -2,7 +2,13 @@ import { readFileSync, realpathSync } from 'node:fs'
 import { findPackageJSON } from 'node:module'
 import { basename, dirname, resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
-import { outsideLinks, packageReadPaths, scriptPackages, type PackageLink } from '@thrashplay/wishem-scripts/node'
+import {
+  outsideLinks,
+  packageReadPaths,
+  scriptPackages,
+  type PackageLink,
+  type SideReadPaths,
+} from '@thrashplay/wishem-scripts/node'
 
 /**
  * The fork options of a process that loads the scripts of a folder.
@@ -16,6 +22,10 @@ export interface ScriptProcessOptions {
    * Empty, or only `SystemRoot` on Windows.
    */
   env: Record<string, string>
+  /**
+   * The package read paths of the side, or `undefined` for a folder that is not in a project.
+   */
+  readPaths?: SideReadPaths
 }
 
 export interface ScriptProcessContext {
@@ -47,6 +57,14 @@ export interface ScriptProcessContext {
    * The result of `projectLinks` for the project of the folder, kept for one start. Default: the call walks the folders.
    */
   links?: readonly PackageLink[]
+  /**
+   * `true`: the slot read paths of the closure of the side. Else `<side>/node_modules` and `node_modules/.pnpm`.
+   */
+  slots?: boolean
+  /**
+   * For tests: the `limit` of `packageReadPaths`.
+   */
+  readPathsLimit?: number
 }
 
 /**
@@ -143,11 +161,16 @@ export const scriptProcessOptions = (
 ): ScriptProcessOptions => {
   const major = Number((context.nodeVersion ?? process.versions.node).split('.')[0])
   const paths = new Set(packageFolders(context.packageJson))
+  let readPaths: SideReadPaths | undefined
   if (folder !== undefined) {
     paths.add(realPathOf(folder))
     const packages = scriptPackages(folder)
     if (packages !== undefined) {
-      packageReadPaths(packages, context.links, { all: true }).paths.forEach((path) => paths.add(path))
+      readPaths = packageReadPaths(packages, context.links, {
+        all: context.slots !== true,
+        ...(context.readPathsLimit === undefined ? {} : { limit: context.readPathsLimit }),
+      })
+      readPaths.paths.forEach((path) => paths.add(path))
     }
   }
   const execArgv = ['--permission', ...[...paths].map((path) => `--allow-fs-read=${path}`)]
@@ -158,5 +181,5 @@ export const scriptProcessOptions = (
   const systemRoot = parent.SystemRoot
   const env: Record<string, string> =
     (context.platform ?? process.platform) === 'win32' && systemRoot !== undefined ? { SystemRoot: systemRoot } : {}
-  return { execArgv, env }
+  return { execArgv, env, ...(readPaths === undefined ? {} : { readPaths }) }
 }

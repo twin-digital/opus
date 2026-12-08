@@ -67,6 +67,10 @@ export interface TaskProcessOptions {
   folder?: string
   links?: readonly PackageLink[]
   /**
+   * The option `slots` of `scriptProcessOptions`.
+   */
+  slots?: boolean
+  /**
    * The IDs of the target stores of the construct. The process gives them to `runTask`. Default: none.
    */
   targets?: readonly string[]
@@ -332,6 +336,7 @@ export const startTaskProcess = (options: TaskProcessOptions): TaskProcess => {
           link: false,
           net: true,
           ...(options.links === undefined ? {} : { links: options.links }),
+          ...(options.slots === undefined ? {} : { slots: options.slots }),
         })
       : { execArgv: [...options.execArgv], env: systemEnv() }
     const target = fork(

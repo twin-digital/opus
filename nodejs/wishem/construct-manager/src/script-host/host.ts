@@ -61,7 +61,7 @@ export interface ScriptHostOptions {
   quietMs?: number
   warnEvery?: number
   /**
-   * The inputs of `scriptProcessOptions(folder, { link: false, nodeVersion, platform, links })`.
+   * The inputs of `scriptProcessOptions(folder, { link: false, slots: true, nodeVersion, platform, links })`.
    */
   nodeVersion?: string
   platform?: NodeJS.Platform
@@ -69,6 +69,10 @@ export interface ScriptHostOptions {
    * The result of `projectLinks(folder)` of the start. Default: the start walks the folders.
    */
   links?: readonly PackageLink[]
+  /**
+   * For tests: the `readPathsLimit` of `scriptProcessOptions`.
+   */
+  readPathsLimit?: number
 }
 
 /**
@@ -125,11 +129,13 @@ const kill = (pid: number): void => {
  * Rejects with a `ScriptError` (a load that failed), or with an `Error` for a start that did not end in the limit.
  */
 export const startScriptHost = async (options: ScriptHostOptions): Promise<ScriptHost> => {
-  const { execArgv, env } = scriptProcessOptions(options.folder, {
+  const { execArgv, env, readPaths } = scriptProcessOptions(options.folder, {
     link: false,
+    slots: true,
     ...(options.nodeVersion === undefined ? {} : { nodeVersion: options.nodeVersion }),
     ...(options.platform === undefined ? {} : { platform: options.platform }),
     ...(options.links === undefined ? {} : { links: options.links }),
+    ...(options.readPathsLimit === undefined ? {} : { readPathsLimit: options.readPathsLimit }),
   })
   const bridge = startBridge<HostRequest, HostReply>({ modulePath: PROCESS_FILE, execArgv, env })
   const callTimeoutMs = options.callTimeoutMs ?? DEFAULT_CALL_TIMEOUT_MS
@@ -139,6 +145,9 @@ export const startScriptHost = async (options: ScriptHostOptions): Promise<Scrip
     ((line: string) => {
       console.log(line)
     })
+  if (readPaths?.warning !== undefined) {
+    onLine(readPaths.warning)
+  }
 
   const scanListeners = new Set<(scan: HostScanMessage) => void>()
   const watchListeners = new Set<(line: string) => void>()
@@ -213,6 +222,7 @@ export const startScriptHost = async (options: ScriptHostOptions): Promise<Scrip
   let closing: Promise<void> | undefined
   const tasks = startTaskProcess({
     folder: options.folder,
+    slots: true,
     ...(options.links === undefined ? {} : { links: options.links }),
     targets: options.targets ?? [],
     bytes: options.taskBytes ?? (() => Promise.reject(new Error(NO_TASK_BYTES))),
