@@ -12,3 +12,7 @@ The alternatives that the plan did not select, with the reason. No implementer n
 - **Package versions in the key.** Not selected. A process keeps the module of a package that it loaded until it ends, and a change of an installed version needs a restart, which empties the cache.
 - **The counts in the progress of a task.** Not selected. The progress throttle can drop the last message of a short task, so a test cannot rely on it.
 - **`pngjs` as the PNG package.** Not selected. It needs `Buffer`, and a script has no `Buffer`. `fast-png` 8 reads and writes `Uint8Array`, is ESM, and its types pass a strict check with no DOM and no Node.js types (a check on 2026-12-08 with TypeScript 6.0.3).
+
+## The size of the design
+
+`design.md` has about 30 KB for 4 tasks. This is more than 5 KB for each task and less than the total limit of 45 KB. The required sections of `openspec/config.yaml`, the test guide, and the package impact need the text.
