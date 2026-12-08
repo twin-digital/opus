@@ -1,8 +1,9 @@
 // Runs the steps 1 to 5 of the test guide of the change 1355-recent-assets on the server `--asset-list`.
 import { expect, test, type Page } from '@playwright/test'
 import type { Model } from '@thrashplay/wishem-core'
-import { hubInputs, openLink, webSocketChannel, type Port, type RecordedInput } from '@thrashplay/wishem-hub'
+import { hubInputs, webSocketChannel, type Port, type RecordedInput } from '@thrashplay/wishem-hub'
 import { e2eLink } from './e2e-urls.js'
+import { openTestLink } from './test-link.js'
 
 const LINK = e2eLink('asset-list')
 const IMAGE_TYPE = 'ct_a1b2c3d4-e5f6-4a7b-8c9d-0e1f2a3b4c5d'
@@ -49,7 +50,9 @@ const connect = async (): Promise<Client> => {
   const socket = new WebSocket(LINK)
   const link = await within(
     'the link',
-    webSocketChannel(socket).then((channel) => openLink(channel, [{ id: 'e2e-assets-section-limit', kind: 'input' }])),
+    webSocketChannel(socket).then((channel) =>
+      openTestLink(channel, [{ id: 'e2e-assets-section-limit', kind: 'input' }]),
+    ),
   )
   const port = link.ports['e2e-assets-section-limit']
   const applied: RecordedInput[] = []

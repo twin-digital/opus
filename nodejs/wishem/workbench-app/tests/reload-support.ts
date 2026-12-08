@@ -3,9 +3,10 @@ import { readFile, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { isEqual } from '@thrashplay/wishem-core'
 import { constructInputs, type ConstructEntry, type ConstructList } from '@thrashplay/wishem-construct-manager'
-import { openLink, webSocketChannel, type Port } from '@thrashplay/wishem-hub'
+import { webSocketChannel, type Port } from '@thrashplay/wishem-hub'
 import { copyOnce } from './write-script.js'
 import { e2eLink } from './e2e-urls.js'
+import { openTestLink } from './test-link.js'
 
 const root = join(import.meta.dirname, '..')
 const sample = join(root, '..', 'sample-product')
@@ -42,7 +43,7 @@ const poll = async (name: string, check: () => boolean) => {
  * Stops `play`, restores the scripts and the model of the product.
  */
 export const reset = async () => {
-  const link = await openLink(await webSocketChannel(new WebSocket(LINK)), [{ id: 'guide', kind: 'input' }])
+  const link = await openTestLink(await webSocketChannel(new WebSocket(LINK)), [{ id: 'guide', kind: 'input' }])
   const port: Port = link.ports.guide
   const entry = () => (port.read().constructs as ConstructList).constructs.play as ConstructEntry | undefined
   try {
