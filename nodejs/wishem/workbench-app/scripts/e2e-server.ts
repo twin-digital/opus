@@ -709,6 +709,7 @@ const workbench = await startWorkbench({
       packages: {
         root: projectFolders.project,
         workspaceText: 'packages:\n  - workbench\n  - product\n',
+        npmrcText: undefined,
         first: { ok: true as const },
         install: ({ force }: { force: boolean }) => fakeInstall(force),
         view:

@@ -88,6 +88,15 @@ The check SHALL make the file of the generated types (`<Name>.script.gen.ts` or 
 - **WHEN** the sidecar names a component type that the target does not have
 - **THEN** the result holds a problem for the sidecar that names the component type
 
+### Requirement: The check gives no warning for a field with no name
+
+The warnings of `checkScript`, `checkView`, `writeScript`, and `writeView` SHALL NOT hold the warning of a field that the prop map does not name. The generator keeps that warning.
+
+#### Scenario: A field that the code does not use
+
+- **WHEN** the component type has a field that the prop map does not name, and the code does not use it
+- **THEN** the result holds `passes: true`, and `warnings` holds no line for that field
+
 ### Requirement: The check of a script finds what the load refuses
 
 The check of a script SHALL give a problem for syntax that Node.js cannot strip, a type import with no `import type`, a value import of a file with a path that Node.js does not load, a default export that is not an object of handlers, a handler that is not a function, a handler name that is not correct, an `async` handler, and a second script of one component type. The text for a fault of the load SHALL be the text of the load.

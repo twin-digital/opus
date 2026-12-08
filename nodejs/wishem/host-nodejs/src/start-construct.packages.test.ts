@@ -80,6 +80,7 @@ describe('startConstruct with packages', { timeout: 60_000 }, () => {
       packages: {
         root: project,
         workspaceText: 'packages:\n  - workbench\n  - product\n',
+        npmrcText: undefined,
         first: { install: { status: 'installed' }, installed: EMPTY },
         install: () =>
           new Promise<InstallOutcome>((resolve) => {

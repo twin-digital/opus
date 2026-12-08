@@ -3,11 +3,15 @@ import { existsSync } from 'node:fs'
 import { mkdir, mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { validateModel } from '@thrashplay/wishem-core'
 import { modelFolder, scriptsFolder } from '@thrashplay/wishem-workbench'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { newProject, newProjectWith, writeLayout } from './new-project.js'
 import { ProjectError } from './project-paths.js'
 import { WORKSPACE_FILES } from './workspace.js'
+
+const IMAGE_FILE = 'ct_2835dcbe-2648-4881-90d5-75a8893d41c2.json'
+const SAMPLE_IMAGE = join(import.meta.dirname, '..', '..', '..', 'sample-product', 'model', 'definitions', IMAGE_FILE)
 
 const failAfterLayout = async (staging: string, root: string) => {
   await writeLayout(staging, root)
@@ -65,6 +69,7 @@ describe('newProject', () => {
         'product/',
         'product/model/',
         'product/model/definitions/',
+        `product/model/definitions/${IMAGE_FILE}`,
         'product/model/state.json',
         'product/package.json',
         'product/scripts/',
@@ -87,9 +92,18 @@ describe('newProject', () => {
     expect(existsSync(join(target, 'package.json'))).toBe(false)
     expect(existsSync(join(target, 'pnpm-lock.yaml'))).toBe(false)
     expect(existsSync(join(target, 'node_modules'))).toBe(false)
-    expect(await readdir(join(target, 'product', 'model', 'definitions'))).toEqual([])
+    expect(await readdir(join(target, 'product', 'model', 'definitions'))).toEqual([IMAGE_FILE])
     expect(await readdir(join(target, 'product', 'views', 'react'))).toEqual([])
     expect(await readdir(join(target, 'product', 'scripts'))).toEqual([])
+  })
+
+  it('writes the type Image of the sample product, and it is valid', async () => {
+    const target = join(await temp(), 'my-game')
+    await newProject(target)
+    const text = await readFile(join(target, 'product', 'model', 'definitions', IMAGE_FILE), 'utf8')
+    expect(text).toBe(await readFile(SAMPLE_IMAGE, 'utf8'))
+    const result = validateModel({ definitions: [JSON.parse(text)], entities: [] })
+    expect(result).toMatchObject({ ok: true, warnings: [] })
   })
 
   it('writes a README.txt with the commands and the paths of the project', async () => {

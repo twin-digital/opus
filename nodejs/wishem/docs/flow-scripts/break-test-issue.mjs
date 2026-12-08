@@ -10,7 +10,8 @@
 import { execFileSync } from 'node:child_process'
 import { pathToFileURL } from 'node:url'
 import { parseArgs } from 'node:util'
-import { setStatus as setBoardStatus } from './board.mjs'
+import { readItems, setStatus as setBoardStatus } from './board.mjs'
+import { execGh } from './rate-limit.mjs'
 
 const REPO = 'twin-digital/opus'
 const MILESTONE = 33
@@ -163,7 +164,7 @@ export const changeMode = async ({ pr, dry }, deps) => {
   }
   let issues
   try {
-    issues = deps.readIssues()
+    issues = deps.readIssues([...byPackage.keys()].map(titleOf))
   } catch (error) {
     return {
       output: `break-test-issue: cannot read the issues or their board status: ${String(error.stderr ?? error.message).trim()}`,
@@ -212,7 +213,7 @@ export const defaults = ({
   setStatus = setBoardStatus,
 } = {}) => {
   const env = { ...process.env, GH_ORG: 'twin-digital' }
-  const gh = (args, input) => exec('gh', args, { env, input, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 }).trim()
+  const gh = (args, input) => execGh(args, { env, input, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 }, exec).trim()
   const git = (...args) =>
     exec('git', args, {
       cwd: root,
@@ -222,11 +223,6 @@ export const defaults = ({
     }).trim()
   const api = (method, path, body) =>
     JSON.parse(gh(['api', '--method', method, `repos/${REPO}/${path}`, '--input', '-'], JSON.stringify(body ?? {})))
-  const items = (project) =>
-    JSON.parse(gh(['project', 'item-list', project, '--owner', 'twin-digital', '--format', 'json', '--limit', '2000']))
-      .items
-  const itemOf = (list, number) =>
-    list.find((item) => item.content?.number === number && item.content?.repository === REPO)
   return {
     readPull: (pr) => JSON.parse(gh(['api', `repos/${REPO}/pulls/${pr}`])),
     readFiles: (pr) =>
@@ -254,7 +250,7 @@ export const defaults = ({
       if (manifests.length === 0) throw new Error('no package manifest found on origin/main')
       return manifests
     },
-    readIssues: () => {
+    readIssues: (titles) => {
       const lines = gh([
         'api',
         '--paginate',
@@ -263,16 +259,16 @@ export const defaults = ({
         '.[] | select(.pull_request == null) | {number, title, body, state, url: .html_url, type: .type.name} | @json',
       ])
       const issues = lines === '' ? [] : lines.split('\n').map((line) => JSON.parse(line))
-      const board = items('6')
-      const wishem = items('5')
       return issues.map((issue) => {
-        const item = itemOf(board, issue.number)
+        // Only an open issue of a changed package needs its items.
+        const items = issue.state === 'open' && titles.includes(issue.title) ? readItems(issue.number, gh) : []
+        const board = items.find((item) => item.project === 6)
         return {
           ...issue,
           type: issue.type ?? undefined,
-          status: item?.status,
-          item6: item?.id,
-          in5: itemOf(wishem, issue.number) !== undefined,
+          status: board?.status,
+          item6: board?.id,
+          in5: items.some((item) => item.project === 5),
         }
       })
     },

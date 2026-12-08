@@ -1,6 +1,7 @@
 import { defineConfig, devices } from '@playwright/test'
 import { runPorts } from '@thrashplay/wishem-browser-server/run-ports'
 import { E2E_SERVERS, e2eUrl, type E2eServer } from './tests/e2e-urls.ts'
+import { serverNames } from './scripts/e2e-server-selection.ts'
 
 const wsEndpoint = process.env.WISHEM_BROWSER_WS_ENDPOINT
 if (!wsEndpoint) {
@@ -26,21 +27,46 @@ const server = (name: E2eServer, timeout?: number) => {
   }
 }
 
-/**
- * The names of the servers of a run: `WISHEM_E2E_SERVERS` (names separated by commas), or each server.
- */
-const wanted = (process.env.WISHEM_E2E_SERVERS ?? '')
-  .split(',')
-  .map((name) => name.trim())
-  .filter((name) => name !== '')
+// The workbenches run on the computer of the test runner, from the real start script.
+const servers = [
+  server('workbench'),
+  server('product'),
+  server('run'),
+  server('list'),
+  server('scripts'),
+  server('stage-send'),
+  server('refs'),
+  server('refs-write', 20_000),
+  server('bytes'),
+  server('import'),
+  server('agent-ring'),
+  server('write-tools'),
+  server('wish-box'),
+  server('type-panel'),
+  server('asset-list'),
+  server('image-list'),
+  server('stage-fit'),
+  server('packages'),
+  server('agent-packages'),
+  server('secrets'),
+  server('project-views'),
+]
 
-export default defineConfig({
+// The servers that a project uses in addition to the server of its `baseURL`.
+const MORE_SERVERS: Record<string, string[]> = {
+  run: ['workbench'],
+  'project-views': ['workbench'],
+}
+
+const config = defineConfig({
   // The Vitest unit tests are in src/.
   testDir: './tests',
   // One baseline for each name: the pinned image is the only browser and platform.
   snapshotPathTemplate: '{testDir}/__screenshots__/{arg}{ext}',
   // One worker: parallel pages in the shared browser make screenshots of tall sections unstable.
   workers: 1,
+  // In CI, the run stops before the limit of the job (30 minutes), so the job keeps the report.
+  globalTimeout: process.env.CI ? 20 * 60_000 : 0,
   // A test.only that stays in a file fails the job.
   forbidOnly: !!process.env.CI,
   // A failed test keeps a screenshot and a trace of the console and the page errors in `test-results/`.
@@ -48,32 +74,9 @@ export default defineConfig({
     screenshot: 'only-on-failure',
     trace: { mode: 'retain-on-failure', snapshots: false, screenshots: false, sources: false },
   },
-  // The job uploads the HTML report when a test fails.
+  // The job uploads the HTML report when a test fails or the job is cancelled.
   reporter: process.env.CI ? [['list'], ['html', { open: 'never' }]] : 'list',
-  // The workbenches run on the computer of the test runner, from the real start script.
-  webServer: [
-    server('workbench'),
-    server('product'),
-    server('run'),
-    server('list'),
-    server('scripts'),
-    server('stage-send'),
-    server('refs'),
-    server('refs-write', 20_000),
-    server('bytes'),
-    server('import'),
-    server('agent-ring'),
-    server('write-tools'),
-    server('wish-box'),
-    server('type-panel'),
-    server('asset-list'),
-    server('image-list'),
-    server('stage-fit'),
-    server('packages'),
-    server('agent-packages'),
-    server('secrets'),
-    server('project-views'),
-  ].filter((entry) => wanted.length === 0 || wanted.includes(entry.name)),
+  webServer: servers,
   expect: {
     // The default of Playwright, stated because the design requires it.
     toHaveScreenshot: { animations: 'disabled' },
@@ -355,3 +358,21 @@ export default defineConfig({
     },
   ],
 })
+
+// A run starts only the servers that it needs. See scripts/e2e-server-selection.ts.
+const names = serverNames(
+  process.argv,
+  process.env,
+  (config.projects ?? []).map((project) => ({
+    name: project.name ?? '',
+    servers: [
+      ...servers.filter((entry) => entry.url === project.use?.baseURL).map((entry) => entry.name),
+      ...(MORE_SERVERS[project.name ?? ''] ?? []),
+    ],
+  })),
+)
+
+export default {
+  ...config,
+  webServer: servers.filter((entry) => names === undefined || names.includes(entry.name)),
+}

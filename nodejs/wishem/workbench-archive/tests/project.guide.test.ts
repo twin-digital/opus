@@ -158,6 +158,9 @@ const connect = async (address: string): Promise<Link> => {
  */
 const port = (link: Link): Port => Object.values(link.ports)[0]
 
+const definitionIds = (reader: Port) =>
+  (reader.read().product as { definitions: { id: string }[] }).definitions.map((definition) => definition.id)
+
 /**
  * Resolves when `check` is true: now, and after each event of the port. Fails after `ms`.
  */
@@ -421,7 +424,7 @@ await test('the project of the installed workbench', async (t) => {
         `wishem: product ${join(project, 'product', 'model')}`,
         `wishem: product scripts ${join(project, 'product', 'scripts')}`,
         `wishem: product views ${join(project, 'product', 'views', 'react')}`,
-        'wishem: product: 0 component types, 0 entities',
+        'wishem: product: 1 component type, 0 entities',
       ]
       const head = first.lines.slice(0, 9)
       assert.equal(head.filter((line) => PROCESS_LINE.test(line)).length, 1)
@@ -461,6 +464,7 @@ await test('the project of the installed workbench', async (t) => {
       ])
       assert.match(JSON.stringify(reader.read().store), /"Wishem"/)
       assert.match(JSON.stringify(reader.read().product), /"entities":\[\]/)
+      assert.deepEqual(definitionIds(reader), [IMAGE_TYPE])
 
       // Step 6: each module of the page loads, and the CSS has the classes of the app bar.
       const { seen, texts } = await within('the crawl', crawl(page), CRAWL_MS)
@@ -514,6 +518,8 @@ await test('the project of the installed workbench', async (t) => {
       assert.equal(written.split('My game').length - 1, 1)
       link.close()
       await stop(first)
+      const definitionsFolder = join(project, 'product', 'model', 'definitions')
+      await rm(join(definitionsFolder, `${IMAGE_TYPE}.json`))
 
       const second = startWorkbench(project)
       const again = await addressesOf(second)
@@ -521,6 +527,8 @@ await test('the project of the installed workbench', async (t) => {
       const store = JSON.stringify(port(link2).read().store)
       assert.match(store, /"My game"/)
       assert.doesNotMatch(store, /"Wishem"/)
+      assert.deepEqual(await readdir(definitionsFolder), [])
+      assert.deepEqual(definitionIds(port(link2)), [])
 
       // Step 8: the sample product and the product script, while the workbench runs.
       const product = join(project, 'product')

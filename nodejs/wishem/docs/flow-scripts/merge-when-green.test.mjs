@@ -195,3 +195,62 @@ test('the merge call carries the head SHA of the check runs', async () => {
   assert.equal(state.mergeCalls.length, 1)
   assert.ok(state.mergeCalls[0].includes(`sha=${SHA}`))
 })
+
+const RESET = '2026-12-08T01:00:00Z'
+const REFUSED = { ok: false, out: 'gh: API rate limit exceeded for installation ID 1 (HTTP 403)' }
+// Refuses the first `times` calls that `match` selects.
+const limited = (match, times = 1, over = {}) => {
+  const { state, deps } = fake(over)
+  const sleeps = []
+  let left = times
+  const gh = (args) => {
+    if (args[1] === 'rate_limit') {
+      return { ok: true, out: JSON.stringify({ limit: 5000, remaining: 0, reset: Date.parse(RESET) / 1000 }) }
+    }
+    if (args.some((arg) => arg.includes('rateLimit'))) {
+      return { ok: true, out: JSON.stringify({ data: { rateLimit: { limit: 5000, remaining: 0, resetAt: RESET } } }) }
+    }
+    if (left > 0 && match(args)) {
+      left -= 1
+      return REFUSED
+    }
+    return deps.gh(args)
+  }
+  const now = () => Date.parse(RESET) - 600_000
+  return { state, sleeps, deps: { ...deps, gh, now, sleep: async (ms) => sleeps.push(ms) } }
+}
+const isChecks = (args) => args.some((arg) => arg.includes('check-runs'))
+
+test('a refused call waits until the reset, says so, and counts no poll', async () => {
+  const { state, sleeps, deps } = limited(isChecks)
+  assert.equal(await mergeWhenGreen('7', { ...deps, maxPolls: 1 }), true)
+  assert.equal(sleeps[0], 605_000)
+  const line = state.logs.find((entry) => entry.startsWith('waits until the reset'))
+  assert.match(line, /REST rate limit: 0 of 5000 left, reset at 2026-12-08T01:00:00.000Z/)
+})
+
+test('a refused first read of the pull request waits and does not end the run', async () => {
+  const { deps } = limited((args) => args.some((arg) => arg.endsWith('/pulls/7')))
+  assert.equal(await mergeWhenGreen('7', deps), true)
+})
+
+test('a refused auto-merge call names the limit and does not wait', async () => {
+  const { state, sleeps, deps } = limited((args) => args[1] === 'graphql')
+  assert.equal(await mergeWhenGreen('7', deps), true)
+  assert.ok(state.logs.some((line) => /^auto-merge not set \(GitHub GraphQL rate limit: .*reset at/.test(line)))
+  assert.equal(sleeps.includes(605_000), false)
+})
+
+test('a refused call to turn the auto-merge off waits and tries again', async () => {
+  const disable = (args) => args.some((arg) => arg.includes('disablePullRequestAutoMerge'))
+  const { state, sleeps, deps } = limited(disable, 1, { checks: [withFailed(REQUIRED_CHECKS[0])] })
+  assert.equal(await mergeWhenGreen('7', { ...deps, reruns: 0 }), false)
+  assert.ok(sleeps.includes(605_000))
+  assert.ok(state.logs.includes('auto-merge off'))
+})
+
+test('a call that stays refused ends after the maximum number of waits', async () => {
+  const { sleeps, deps } = limited(() => true, 100)
+  assert.equal(await mergeWhenGreen('7', { ...deps, maxWaits: 2 }), false)
+  assert.equal(sleeps.length, 2)
+})

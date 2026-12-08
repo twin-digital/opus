@@ -374,10 +374,16 @@ const renamesOf = (request: ApplyRequest): number => {
 
 describe('the down policy with a real hub', () => {
   /**
-   * A fake process: each rename adds 1 to `renames`. The input 8 times out.
+   * The result of a call that fails, or `undefined` for a call that the fake process answers.
    */
-  const open = () => {
+  type Failing = (request: ApplyRequest, calls: readonly number[]) => CallResult<HostReply> | undefined
+
+  /**
+   * A fake process: each rename adds 1 to `renames`. By default, the input 8 times out.
+   */
+  const open = (failing: Failing = (request) => (request.input.seq === 8 ? { kind: 'timed-out' } : undefined)) => {
     const calls: number[] = []
+    const downs: string[] = []
     const store = createStore({ model })
     const proxy = createUpdateProxy({
       initial,
@@ -385,8 +391,9 @@ describe('the down policy with a real hub', () => {
       callTimeoutMs: 1000,
       call: (request) => {
         calls.push(request.input.seq)
-        if (request.input.seq === 8) {
-          return { kind: 'timed-out' }
+        const failed = failing(request, calls)
+        if (failed !== undefined) {
+          return failed
         }
         if (request.input.type === 'update/start') {
           return { kind: 'reply', reply: { id: request.id, type: 'part', part: { ...request.part, begun: true } } }
@@ -401,13 +408,14 @@ describe('the down policy with a real hub', () => {
         }
         return { kind: 'reply', reply: { id: request.id, type: 'same' } }
       },
+      onDown: (message) => downs.push(message),
     })
     const hub = createHub({ subsystems: [proxy.update, createWritesStore(store)], checkpointInterval: 1000 })
     const port = hub.attach({ id: 'input', kind: 'input' })
     hub.start()
     const fields = () => (hub.read().store as Model).entities[0]?.components[0]?.fields ?? {}
     const part = () => hub.read()[UPDATE_ID] as UpdatePart
-    return { hub, port, proxy, calls, fields, part }
+    return { hub, port, proxy, calls, downs, fields, part }
   }
 
   /**
@@ -448,6 +456,36 @@ describe('the down policy with a real hub', () => {
     expect(await run.port.submit(hubInputs.rewind(8))).toMatchObject({ ok: true })
     expect(run.fields()).toMatchObject({ [TITLE]: 'T8', [RENAMES]: 6 })
     expect(run.part().fault).toMatchObject({ script: 'workbench scripts', message: run.proxy.failure })
+    expect(run.calls).toHaveLength(callsBefore)
+  })
+
+  const failures: [string, (id: number) => CallResult<HostReply>][] = [
+    ['the process ended', () => ({ kind: 'ended', code: 3, signal: null })],
+    ['the answer is error', (id) => ({ kind: 'reply', reply: { id, type: 'error', message: 'bug' } })],
+    ['the answer is unknown', (id) => ({ kind: 'reply', reply: { id, type: 'bogus' } as never })],
+  ]
+
+  it.each(failures)('gives the kept answers after a failure during a replay: %s', async (_name, failure) => {
+    const run = open((request, calls) =>
+      request.input.seq === 3 && calls.filter((seq) => seq === 3).length === 2 ? failure(request.id) : undefined,
+    )
+    const parts = new Map<number, UpdatePart>()
+    await run.port.submit({ type: 'update/start', payload: null })
+    for (let n = 2; n <= 5; n++) {
+      expect(await run.port.submit(rename(`T${n}`))).toEqual({ ok: true, seq: n })
+      parts.set(n, run.part())
+    }
+
+    expect(await run.port.submit(hubInputs.rewind(4))).toMatchObject({ ok: true })
+    expect(run.fields()).toMatchObject({ [TITLE]: 'T4', [RENAMES]: 3 })
+    expect(run.part()).toEqual(parts.get(4))
+    expect(run.downs).toHaveLength(1)
+    const callsBefore = run.calls.length
+
+    expect(await run.port.submit(hubInputs.rewind(3))).toMatchObject({ ok: true })
+    expect(run.fields()).toMatchObject({ [TITLE]: 'T3', [RENAMES]: 2 })
+    expect(run.part()).toEqual(parts.get(3))
+    expect(run.part().fault).toBeNull()
     expect(run.calls).toHaveLength(callsBefore)
   })
 

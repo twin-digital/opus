@@ -55,7 +55,7 @@ The React renderer draws a PNG and an SVG image. PixiJS and Godot draw no SVG im
 
 These steps make an image asset and one use of it.
 
-1. Call `query` to read the component types. Find the type of the asset, with a `bytes` field. Find the type of the use, with an `asset` field.
+1. Call `query` to read the component types. Find the type of the asset, with a `bytes` field that accepts the image (for example `image/*`). Use the type `Image` when the product has it. When no type has a `bytes` field that accepts the image, add a type like `Image` before you call `putImage`. That type has one field `bytes` of the type `bytes` that accepts `["image/*"]`. Find the type of the use, with an `asset` field.
 2. Call `putImage`. Read the hash in the result.
 3. Call `addAsset` with one component of the asset type. Set the `bytes` field to the hash. Read the ID of the asset in the result.
 4. Call `addEntity` (or `addComponent`) with a component of the use type. Set the `asset` field to the ID of the asset.
