@@ -84,7 +84,7 @@ Interfaces: consumes Task 1 (`inputMapProblems`, `collectInputMaps`), Task 2 (`u
 - [x] 7.1 Write the tests first: the virtual module holds the maps of the folder (and an empty table with no map); the builder refuses a wrong map with the line of the spec and writes no file; a wrong file name stops the build with the line of the spec; `Old-Runner.input.json` and `Runner.input.json` of one type give the problem of the second in the order of the names; `ProductPage` sends the keys after `Start` and none while the cover shows; the release at a pause. Show the failing run.
 - [x] 7.2 Write the code of D9. Verify: the tests of 7.1 and each existing test of `product-build` pass.
 - [x] 7.3 Write `tests/input-map.page.ui.test.ts` (the scenario "The same steps" against `expected-fields.json`, no scroll, Tab leaves the element of the views, axe). Show a failing run with the call of `usePlayerInput` removed, and restore it. Run it 5 times and report the 5 result lines.
-- [x] 7.4 Do steps 13–16 of "The test guide" and report each result. Write the milestone test guide, the README text, and the changeset (minor of `@thrashplay/wishem-product-build`, patch of `@thrashplay/wishem-command` and `@thrashplay/wishem`). Verify: build, typecheck, lint, test, and `test:ui` of `@thrashplay/wishem-product-build` pass.
+- [ ] 7.4 Do steps 13–16 of "The test guide" and report each result. Write the milestone test guide, the README text, and the changeset (minor of `@thrashplay/wishem-product-build`, patch of `@thrashplay/wishem-command` and `@thrashplay/wishem`). Verify: build, typecheck, lint, test, and `test:ui` of `@thrashplay/wishem-product-build` pass.
 
 ## Workflow follow-up
 
