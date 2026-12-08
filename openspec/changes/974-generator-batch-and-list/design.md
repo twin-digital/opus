@@ -196,7 +196,7 @@ Limits (expected time):
 | A field write           | 6     | 4 s (1 s)             | 24 s  |
 | A `generate` that ends  | 4     | 8 s (2 s)             | 32 s  |
 | A task of `Latest`      | 6     | 8 s (2 s)             | 48 s  |
-| The failed `generate`   | 1     | 8 s (2 s)             | 8 s   |
+| The failed `generate`   | 2     | 8 s (2 s)             | 16 s  |
 | Out of date             | 1     | 4 s (1 s)             | 4 s   |
 | A rewind step           | 2     | 4 s (1 s)             | 8 s   |
 | The replay              | 1     | 12 s (3 s)            | 12 s  |
@@ -206,7 +206,7 @@ Limits (expected time):
 | The last stop           | 1     | 15 s (3 s)            | 15 s  |
 | The check of no process | 1     | 10 s (1 s)            | 10 s  |
 
-The sum is 278 s; the test timeout is 360 s. The rewind goes to the input before the mark of the generate with the batch size 2, so `outputs`, `images` of `Latest`, and the product hash differ from the current values. The test kills each process that it started, on a pass and on a failure. No hold point is needed: it sends no signal and no event during a start.
+The sum is 286 s; the test timeout is 360 s. The rewind goes to the input before the mark of the generate with the batch size 2, so `outputs`, `images` of `Latest`, and the product hash differ from the current values. The test kills each process that it started, on a pass and on a failure. No hold point is needed: it sends no signal and no event during a start.
 
 ## Other work and open bugs
 
