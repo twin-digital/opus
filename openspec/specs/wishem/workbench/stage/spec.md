@@ -64,7 +64,7 @@ The page SHALL load the React views of the product that the workbench page serve
 
 ### Requirement: A view on the stage sends a custom event to the product construct
 
-The stage SHALL give the React renderer an input port that accepts only `update/send`. The port SHALL send it to `play` as `constructs/send` through the link of the workbench, and SHALL reject each other input type with `not-permitted`. The link of the stage SHALL keep no input subsystem. The outcome of `wishem.send` SHALL be the result of the product construct. The record of `play` SHALL hold the input with the source `construct-manager`.
+The stage SHALL give the React renderer an input port that accepts only `update/send` and `tasks/stop`. The port SHALL send each of them to `play` as `constructs/send` through the link of the workbench, and SHALL reject each other input type with `not-permitted`. The link of the stage SHALL keep no input subsystem. The outcome of `wishem.send` and of `wishem.stopTask` SHALL be the result of the product construct. The record of `play` SHALL hold the input with the source `construct-manager`.
 
 #### Scenario: A button of a product view
 
@@ -91,9 +91,14 @@ The stage SHALL give the React renderer an input port that accepts only `update/
 - **WHEN** `play` does not run, and no stage is drawn
 - **THEN** no view can call `wishem.send`
 
+#### Scenario: A stop of a task from the stage
+
+- **WHEN** the task of a product component works in `play`, and its view on the stage calls `wishem.stopTask()`
+- **THEN** the record of `play` holds `tasks/stop` with the source `construct-manager` and that component, the stage shows the status `failed` with `The task was stopped.`, and the page shows no refusal message
+
 ### Requirement: The page shows why the stage refuses an input
 
-When the stage refuses an input, which is each input that is not `update/send`, the page SHALL show below the stage one message in a polite live region: `The stage takes only custom events. Ask the agent to use a custom event for this input.` The message SHALL NOT take the focus and SHALL NOT block the stage. A new refusal while the message shows SHALL keep the same message and SHALL NOT announce it again. The message SHALL go away when `play` stops or starts again.
+When the stage refuses an input (each input that is not `update/send` or `tasks/stop`), the page SHALL show one message below the stage in a polite live region: `The stage takes only custom events and the stop of a task. Ask the agent to use a custom event for this input.` The message SHALL NOT take the focus or block the stage. A new refusal while it shows SHALL keep it and SHALL NOT announce it again. It SHALL go away when `play` stops or starts again.
 
 #### Scenario: A refused field input
 

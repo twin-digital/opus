@@ -23,6 +23,7 @@ export const E2E_SERVERS = [
   'agent-packages',
   'secrets',
   'project-views',
+  'tasks',
 ] as const
 
 export type E2eServer = (typeof E2E_SERVERS)[number]

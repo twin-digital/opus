@@ -8,6 +8,7 @@ import {
   ModelError,
   packagesInputs,
   setFilesType,
+  TASKS_RESTORE,
   validateModel,
 } from '@thrashplay/wishem-core'
 import type { ByteIndexPart, CodeRole, Model, Problem } from '@thrashplay/wishem-core'
@@ -431,6 +432,7 @@ export const startConstruct = async (options: ConstructOptions): Promise<Constru
     }
   }
   const refusedInputs = [
+    TASKS_RESTORE,
     ...codeTargets.map((target) => setFilesType(target.id)),
     ...(packagesOptions === undefined ?
       []

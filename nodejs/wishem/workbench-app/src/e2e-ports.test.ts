@@ -9,13 +9,15 @@ const LOAD_MS = 30_000
 const LOAD = `
 const { default: config } = await import('./playwright.config.ts')
 const servers = config.webServer.map(({ command, url }) => ({ command, url }))
-console.log(JSON.stringify({ servers, bases: config.projects.map((project) => project.use.baseURL) }))
+const ports = Object.values(JSON.parse(process.env.WISHEM_E2E_PORTS))
+console.log(JSON.stringify({ servers, ports, bases: config.projects.map((project) => project.use.baseURL) }))
 process.stdin.resume()
 `
 
 interface Loaded {
   servers: { command: string; url: string }[]
   bases: string[]
+  ports: number[]
 }
 
 const children: ChildProcess[] = []
@@ -64,12 +66,12 @@ describe('the ports of the browser tests', () => {
   })
 
   it('are the same in the command of a server, its URL, and its projects', { timeout: 90_000 }, async () => {
-    const { servers, bases } = await startRun()
+    const { servers, bases, ports } = await startRun()
     for (const { command, url } of servers) {
       expect(command).toMatch(new RegExp(` --port ${new URL(url).port}$`))
     }
     // The static server of the style guide runs in the browser container.
-    const known = ['http://127.0.0.1:4173', ...servers.map((server) => server.url)]
+    const known = ['http://127.0.0.1:4173', ...ports.map((port) => `http://127.0.0.1:${String(port)}`)]
     expect(bases.filter((base) => !known.includes(base))).toEqual([])
   })
 })

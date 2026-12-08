@@ -140,6 +140,16 @@ describe('e2e-server workbench views folders', () => {
     expect(playwrightConfig.match(/baseURL: e2eUrl\('project-views'\),/g)).toHaveLength(2)
   })
 
+  it('has a mode for the tasks with its folder, and no server of the config', () => {
+    expect(modes.find((mode) => mode.flag === 'withTasks')?.name).toBe('tasks')
+    expect(source).toContain("'tasks-root': { type: 'string' }")
+    expect(source).toContain("owned(await mkdtemp(resolve(root, '.e2e-tasks-')))")
+    expect(source).toContain("'fixtures', 'tasks-status'")
+    expect(ignored).toContain('.e2e-tasks-*/')
+    expect(playwrightConfig).toContain("baseURL: e2eUrl('tasks'),")
+    expect(playwrightConfig).not.toContain("server('tasks')")
+  })
+
   it('gives the check of the fixture the text of its view file', () => {
     const fixture = resolve(root, 'tests', 'fixtures', 'project-views')
     const calls = JSON.parse(readFileSync(resolve(fixture, 'calls', 'check-note.json'), 'utf8')) as {

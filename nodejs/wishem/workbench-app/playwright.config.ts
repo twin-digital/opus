@@ -303,6 +303,16 @@ const config = defineConfig({
       },
     },
     {
+      name: 'tasks',
+      testMatch: 'tasks.*.guide.spec.ts',
+      use: {
+        ...devices['Desktop Chrome'],
+        // Each spec of the project starts its own server on this port.
+        baseURL: e2eUrl('tasks'),
+        connectOptions: { wsEndpoint, exposeNetwork: '<loopback>' },
+      },
+    },
+    {
       name: 'run',
       testMatch: 'run.guide.spec.ts',
       use: {
