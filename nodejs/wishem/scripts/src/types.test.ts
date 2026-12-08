@@ -228,6 +228,18 @@ describe('the defaults of the references', () => {
   })
 })
 
+describe('the new assets of a task result', () => {
+  it('gives HandlerResult no newAssets', () => {
+    // @ts-expect-error -- only the result of a task has `newAssets`
+    const result: HandlerResult<Props> = { newAssets: [] }
+    expectTypeOf(result).toBeObject()
+  })
+
+  it('gives ScriptContext no newId', () => {
+    expectTypeOf<ScriptContext>().not.toHaveProperty('newId')
+  })
+})
+
 describe('an untyped Script', () => {
   it('returns through and calls ref with any name', () => {
     const script: Script = {

@@ -96,6 +96,71 @@ describe('the declared secrets of a task', () => {
   })
 })
 
+describe('the new assets of a task', () => {
+  it('accepts a task with newId and newAssets', () => {
+    const script = {
+      generate: task(async (_props, { newId }) => {
+        expectTypeOf(newId).toEqualTypeOf<(kind: 'asset' | 'component') => string>()
+        const hash = await Promise.resolve('H1')
+        return {
+          newAssets: [
+            { id: newId('asset'), components: [{ id: newId('component'), type: 'ct_1', fields: { fld_1: hash } }] },
+          ],
+        }
+      }),
+    } satisfies Handlers<'generate'>
+    expectTypeOf(script.generate).toBeFunction()
+  })
+
+  it('accepts new assets beside props and through', () => {
+    const script = {
+      generate: task((_props, { newId }) => {
+        const id = newId('asset')
+        return Promise.resolve({
+          title: id,
+          through: { target: { name: id } },
+          newAssets: [{ id, product: true, enabled: false, components: [] }],
+        })
+      }),
+    } satisfies Handlers<'generate'>
+    expectTypeOf(script.generate).toBeFunction()
+  })
+
+  it('accepts new assets of a script with untyped props', () => {
+    const script: Script = {
+      start: task((_props, { newId }) => Promise.resolve({ newAssets: [{ id: newId('asset'), components: [] }] })),
+    }
+    expectTypeOf(script.start).not.toBeAny()
+  })
+
+  it('rejects a new asset with no components', () => {
+    const wrong = {
+      // @ts-expect-error -- a new asset has `components`
+      generate: task(() => Promise.resolve({ newAssets: [{ id: 'a_1' }] })),
+    } satisfies Handlers<'generate'>
+    expectTypeOf(wrong).toBeObject()
+  })
+
+  it('rejects a product that is not a boolean', () => {
+    const wrong = {
+      // @ts-expect-error -- `product` is a boolean
+      generate: task(() => Promise.resolve({ newAssets: [{ id: 'a_1', product: 'yes', components: [] }] })),
+    } satisfies Handlers<'generate'>
+    expectTypeOf(wrong).toBeObject()
+  })
+
+  it('gives a pure handler no newId', () => {
+    const script = {
+      generate: (_props, context) => {
+        // @ts-expect-error -- ScriptContext has no newId
+        void context.newId
+        return undefined
+      },
+    } satisfies Handlers<'generate'>
+    expectTypeOf(script.generate).toBeFunction()
+  })
+})
+
 // The shape of a helper file of a script folder.
 const download = async (fetch: TaskFetch, url: string) => (await fetch(url)).arrayBuffer()
 
