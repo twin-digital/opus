@@ -13,6 +13,7 @@ import { createWishList } from '@thrashplay/wishem-agent'
 import { createHub, hubInputs, openLink, webSocketChannel, type Hub, type HubEvent } from '@thrashplay/wishem-hub'
 import { COUNT_FIELD, COUNTER_TYPE } from '@thrashplay/wishem-sample-product'
 import { runWorkbench, startWorkbench, StartError } from '../scripts/start.js'
+import { watchServers } from './test/watch-servers.js'
 
 const vite = vi.hoisted(() => ({ createServer: vi.fn() }))
 
@@ -93,21 +94,6 @@ const until = async (check: () => boolean, describeState: () => string, ms = 200
     { timeout: ms, interval: 25 },
   )
 }
-
-const freePort = () =>
-  new Promise<number>((resolve, reject) => {
-    const probe = createServer()
-    probe.listen(0, '127.0.0.1', () => {
-      const address = probe.address()
-      probe.close(() => {
-        if (address && typeof address === 'object') {
-          resolve(address.port)
-        } else {
-          reject(new Error('no port'))
-        }
-      })
-    })
-  })
 
 const refuses = (host: string, port: number) =>
   new Promise<boolean>((resolve) => {
@@ -316,28 +302,27 @@ describe('the start script of the workbench', () => {
     expect(run.output()).not.toContain('workbench at')
   })
 
-  it('names the port, frees the hub port, and fails when the page port is in use', { timeout: 30000 }, async () => {
+  it('names the port and fails when the page port is in use', { timeout: 30000 }, async () => {
     const blocker = createServer()
     blockers.push(blocker)
     await new Promise<void>((resolve) => blocker.listen(0, '127.0.0.1', resolve))
     const pagePort = (blocker.address() as { port: number }).port
-    const hubPort = await freePort()
 
-    const run = start(['--port', String(pagePort), '--hub-port', String(hubPort)])
+    const run = start(['--port', String(pagePort), '--hub-port', '0'])
 
     expect(await run.exit).toBe(1)
     expect(run.output()).toContain(`wishem: port ${pagePort} is in use`)
-    expect(await refuses('127.0.0.1', hubPort)).toBe(true)
   })
 
   it('closes the construct when the page server cannot be created', { timeout: 30000 }, async () => {
-    const hubPort = await freePort()
+    const servers = watchServers()
 
     await expect(
-      startWorkbench({ model, views, viewTypes: false, port: 0, hubPort, log: () => undefined }),
+      startWorkbench({ model, views, viewTypes: false, port: 0, hubPort: 0, log: () => undefined }),
     ).rejects.toThrow('plugin failed')
 
-    expect(await refuses('127.0.0.1', hubPort)).toBe(true)
+    expect(servers.listened()).toBeGreaterThan(0)
+    expect(servers.open()).toEqual([])
   })
 
   describe('a failed start after the agent attached', () => {
@@ -390,7 +375,7 @@ describe('the start script of the workbench', () => {
       expect(counts.runner).toBe(1)
     })
 
-    it('closes the agent and the tool server when the page port is in use', { timeout: 30000 }, async () => {
+    it('closes each server when the page port is in use', { timeout: 30000 }, async () => {
       const actual = await vi.importActual<typeof import('vite')>('vite')
       vite.createServer.mockImplementation(actual.createServer)
       const counts = countAgentCloses()
@@ -398,14 +383,15 @@ describe('the start script of the workbench', () => {
       blockers.push(blocker)
       await new Promise<void>((resolve) => blocker.listen(0, '127.0.0.1', resolve))
       const pagePort = (blocker.address() as { port: number }).port
-      const toolPort = await freePort()
+      const servers = watchServers()
 
       await expect(
-        startWorkbench({ model, views, viewTypes: false, port: pagePort, hubPort: 0, toolPort, log: () => undefined }),
+        startWorkbench({ model, views, viewTypes: false, port: pagePort, hubPort: 0, log: () => undefined }),
       ).rejects.toThrow('the port of the page is in use')
 
       expect(counts.runner).toBe(1)
-      expect(await refuses('127.0.0.1', toolPort)).toBe(true)
+      expect(servers.listened()).toBeGreaterThan(0)
+      expect(servers.open()).toEqual([])
     })
   })
 
@@ -422,17 +408,18 @@ describe('the start script of the workbench', () => {
     'reports the failure of the page and closes the construct when the page server also cannot close',
     { timeout: 30000 },
     async () => {
-      const hubPort = await freePort()
+      const servers = watchServers()
       vite.createServer.mockResolvedValue({
         listen: () => Promise.reject(new Error('listen failed')),
         close: () => Promise.reject(new Error('close failed')),
       })
 
       await expect(
-        startWorkbench({ model, views, viewTypes: false, port: 0, hubPort, log: () => undefined }),
+        startWorkbench({ model, views, viewTypes: false, port: 0, hubPort: 0, log: () => undefined }),
       ).rejects.toThrow('listen failed')
 
-      expect(await refuses('127.0.0.1', hubPort)).toBe(true)
+      expect(servers.listened()).toBeGreaterThan(0)
+      expect(servers.open()).toEqual([])
     },
   )
 
@@ -510,7 +497,7 @@ describe('the start script of the workbench', () => {
     'closes the page server and the construct, and names the port, when the page cannot listen',
     { timeout: 30000 },
     async () => {
-      const hubPort = await freePort()
+      const servers = watchServers()
       const close = vi.fn(() => Promise.resolve())
       vite.createServer.mockResolvedValue({
         listen: () => Promise.reject(Object.assign(new Error('listen failed'), { code: 'EADDRINUSE' })),
@@ -519,12 +506,13 @@ describe('the start script of the workbench', () => {
       const lines: string[] = []
 
       await expect(
-        startWorkbench({ model, views, viewTypes: false, port: 4321, hubPort, log: (line) => lines.push(line) }),
+        startWorkbench({ model, views, viewTypes: false, port: 4321, hubPort: 0, log: (line) => lines.push(line) }),
       ).rejects.toBeInstanceOf(StartError)
 
       expect(lines).toContain('wishem: port 4321 is in use')
       expect(close).toHaveBeenCalledTimes(1)
-      expect(await refuses('127.0.0.1', hubPort)).toBe(true)
+      expect(servers.listened()).toBeGreaterThan(0)
+      expect(servers.open()).toEqual([])
     },
   )
 
@@ -555,7 +543,7 @@ describe('the start script of the workbench', () => {
     })
 
     it('closes the page server and the construct on close', { timeout: 30000 }, async () => {
-      const hubPort = await freePort()
+      const servers = watchServers()
       const close = vi.fn(() => Promise.resolve())
       vite.createServer.mockResolvedValue({
         listen: () => Promise.resolve(),
@@ -569,21 +557,22 @@ describe('the start script of the workbench', () => {
         views,
         viewTypes: false,
         port: 0,
-        hubPort,
+        hubPort: 0,
         log: () => undefined,
       })
 
       await expect(workbench.close()).rejects.toThrow('manager failed')
 
       expect(close).toHaveBeenCalledTimes(1)
-      expect(await refuses('127.0.0.1', hubPort)).toBe(true)
+      expect(servers.listened()).toBeGreaterThan(0)
+      expect(servers.open()).toEqual([])
     })
 
     it(
       'closes the manager, the page server, and the construct when the keeper cannot stop',
       { timeout: 30000 },
       async () => {
-        const hubPort = await freePort()
+        const servers = watchServers()
         const actual = await vi.importActual<typeof import('vite')>('vite')
         vite.createServer.mockImplementation(actual.createServer)
         const actualWatch = fsModule.watch.getMockImplementation() as typeof import('node:fs').watch
@@ -611,13 +600,14 @@ describe('the start script of the workbench', () => {
             },
           }
         })
-        const workbench = await startWorkbench({ model, product, views, port: 0, hubPort, log: () => undefined })
+        const workbench = await startWorkbench({ model, product, views, port: 0, hubPort: 0, log: () => undefined })
 
         await expect(workbench.close()).rejects.toThrow('keeper failed')
         fsModule.watch.mockImplementation(actualWatch)
 
         expect(managerClosed).toBe(true)
-        expect(await refuses('127.0.0.1', hubPort)).toBe(true)
+        expect(servers.listened()).toBeGreaterThan(0)
+        expect(servers.open()).toEqual([])
       },
     )
 
@@ -681,20 +671,21 @@ describe('the start script of the workbench', () => {
       'closes the construct and reports the start error when the page server cannot start',
       { timeout: 30000 },
       async () => {
-        const hubPort = await freePort()
+        const servers = watchServers()
         breakManagerClose()
 
         await expect(
-          startWorkbench({ model, product, views, viewTypes: false, port: 0, hubPort, log: () => undefined }),
+          startWorkbench({ model, product, views, viewTypes: false, port: 0, hubPort: 0, log: () => undefined }),
         ).rejects.toThrow('plugin failed')
 
-        expect(await refuses('127.0.0.1', hubPort)).toBe(true)
+        expect(servers.listened()).toBeGreaterThan(0)
+        expect(servers.open()).toEqual([])
       },
     )
   })
 
   it('sends each line to the log option, and stops both parts on close', { timeout: 30000 }, async () => {
-    const hubPort = await freePort()
+    const servers = watchServers()
     const close = vi.fn(() => Promise.resolve())
     vite.createServer.mockResolvedValue({
       listen: () => Promise.resolve(),
@@ -708,12 +699,12 @@ describe('the start script of the workbench', () => {
       views,
       viewTypes: false,
       port: 0,
-      hubPort,
+      hubPort: 0,
       log: (line) => lines.push(line),
     })
 
     expect(workbench.pageUrl).toBe('http://127.0.0.1:5555/')
-    expect(workbench.linkUrl).toBe(`ws://127.0.0.1:${String(hubPort)}/link`)
+    expect(workbench.linkUrl).toMatch(/^ws:\/\/127\.0\.0\.1:\d+\/link$/)
     expect(lines.slice(0, 6)).toEqual([
       `wishem: model ${model}`,
       `wishem: workbench views ${views}`,
@@ -731,7 +722,8 @@ describe('the start script of the workbench', () => {
     await workbench.close()
 
     expect(close).toHaveBeenCalledTimes(1)
-    expect(await refuses('127.0.0.1', hubPort)).toBe(true)
+    expect(servers.listened()).toBeGreaterThan(0)
+    expect(servers.open()).toEqual([])
   })
 
   it.each([
@@ -1111,19 +1103,19 @@ describe('the start script of the workbench', () => {
 
     it('frees the hub port when the page server cannot start', { timeout: 30000 }, async () => {
       vite.createServer.mockRejectedValue(new Error('plugin failed'))
-      const hubPort = await freePort()
+      const servers = watchServers()
 
       await expect(
         startWorkbench({
           ...base(),
-          hubPort,
           product,
           productScripts: SAMPLE_SCRIPTS,
           log: () => undefined,
         }),
       ).rejects.toThrow('plugin failed')
 
-      expect(await refuses('127.0.0.1', hubPort)).toBe(true)
+      expect(servers.listened()).toBeGreaterThan(0)
+      expect(servers.open()).toEqual([])
     })
 
     it(

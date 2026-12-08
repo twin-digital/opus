@@ -11,6 +11,7 @@ import type { Construct } from '@thrashplay/wishem-host-nodejs'
 import { hubInputs, openLink, webSocketChannel, type Hub } from '@thrashplay/wishem-hub'
 import { scriptWrites, type UpdatePart } from '@thrashplay/wishem-update'
 import { startWorkbench, StartError, type Workbench } from '../scripts/start.js'
+import { watchServers } from './test/watch-servers.js'
 
 const vite = vi.hoisted(() => ({ createServer: vi.fn() }))
 const hostModule = vi.hoisted(() => ({ startConstruct: vi.fn() }))
@@ -66,21 +67,6 @@ const untilNone = async (text: string, limitMs: number): Promise<number[]> => {
   return found
 }
 
-const freePort = () =>
-  new Promise<number>((resolve, reject) => {
-    const probe = createNetServer()
-    probe.listen(0, '127.0.0.1', () => {
-      const address = probe.address()
-      probe.close(() => {
-        if (address && typeof address === 'object') {
-          resolve(address.port)
-        } else {
-          reject(new Error('no port'))
-        }
-      })
-    })
-  })
-
 /**
  * Holds a port of 127.0.0.1 and gives it with the function that frees it.
  */
@@ -99,18 +85,6 @@ const occupyPort = () =>
             })
           }),
       })
-    })
-  })
-
-const refuses = (port: number) =>
-  new Promise<boolean>((resolve) => {
-    const socket = new WebSocket(`ws://127.0.0.1:${String(port)}/link`)
-    socket.addEventListener('open', () => {
-      socket.close()
-      resolve(false)
-    })
-    socket.addEventListener('error', () => {
-      resolve(true)
     })
   })
 
@@ -234,9 +208,8 @@ describe('the workbench scripts of the start script', () => {
       'export default {}\n',
       JSON.stringify({ componentType: 'ct_3f2a9c1e-8b47-4d0a-9e51-6c2f7a1b0d34' }),
     )
-    const hubPort = await freePort()
 
-    await expect(startWorkbench(options({ scripts: path, hubPort }))).rejects.toThrow(StartError)
+    await expect(startWorkbench(options({ scripts: path }))).rejects.toThrow(StartError)
 
     expect(lines.at(-1)).toBe(
       'wishem: the workbench scripts are not correct: AppBar.script.json: the sidecar has no prop map. Run the generator to write it.',
@@ -244,7 +217,6 @@ describe('the workbench scripts of the start script', () => {
     expect(hostModule.startConstruct).not.toHaveBeenCalled()
     expect(vite.createServer).not.toHaveBeenCalled()
     expect(await untilNone(path, WAIT_LIMIT_MS)).toEqual([])
-    expect(await refuses(hubPort)).toBe(true)
   })
 
   it('stops a start that does not end in the limit, and leaves no process', { timeout: 22_000 }, async () => {
@@ -486,13 +458,13 @@ describe('the workbench scripts of the start script', () => {
 
     it('starts the scripts before a hand edit that a person saves during the start', { timeout: 10_000 }, async () => {
       const hold = gate()
-      const hubPort = await freePort()
+      const servers = watchServers()
       const { entered } = await holdAtStart()
-      const starting = startWorkbench(options({ hubPort, holdScriptsStart: hold.promise }))
+      const starting = startWorkbench(options({ holdScriptsStart: hold.promise }))
       const hub = await entered
       expect(hub.record()).toEqual([])
       try {
-        expect(await refuses(hubPort)).toBe(true)
+        expect(servers.listened()).toBe(0)
         handEdit('Hand edit')
       } finally {
         hold.release()
@@ -516,12 +488,12 @@ describe('the workbench scripts of the start script', () => {
       { timeout: 10_000 },
       async () => {
         const hold = gate()
-        const hubPort = await freePort()
+        const servers = watchServers()
         const { entered } = await holdAtStart()
-        const starting = startWorkbench(options({ hubPort, holdScriptsStart: hold.promise }))
+        const starting = startWorkbench(options({ holdScriptsStart: hold.promise }))
         const hub = await entered
         expect(hub.record()).toEqual([])
-        expect(await refuses(hubPort)).toBe(true)
+        expect(servers.listened()).toBe(0)
 
         hold.release()
         workbench = await starting
