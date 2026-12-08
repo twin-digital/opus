@@ -152,7 +152,7 @@ The result of an installed add SHALL hold `version` (the installed version), `en
 #### Scenario: A package with no types
 
 - **WHEN** the designer allows a package with no declaration file and no `@types` package
-- **THEN** the result has `types: "none"`, each `types` of the entry points is `null`, and the text says to add `@types/<name>`, and that when no types package exists the designer writes `declare module` in a `.d.ts` file
+- **THEN** the result has `types: "none"`, each `types` of the entry points is `null`, and the text says to add `@types/<name>`, and that when no types package exists a script cannot import the package and the agent suggests a package that has types
 
 ### Requirement: The result of addPackage gives the text of the types
 

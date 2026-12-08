@@ -350,7 +350,7 @@ The topic `pixellab` SHALL hold exactly one `json` block of a request body, and 
 
 ### Requirement: The topic packages
 
-The guide SHALL hold the topic `packages`. It SHALL say that each side has its own packages, that `addPackage` waits for the approval of the designer, that a call can give `pending`, that a package with an install script can fail, and how to find the types. It SHALL say that no tool writes a `.d.ts` file, and that a result of an add with no `unchanged` means that the designer selected **Allow**.
+The guide SHALL hold the topic `packages`. It SHALL say that each side has its own packages, that `addPackage` waits for the approval of the designer, that a call can give `pending`, that a package with an install script can fail, and how to find the types. It SHALL say that a script cannot import a package that has no types and that the agent suggests a package that has types, and that a result of an add with no `unchanged` means that the designer selected **Allow**.
 
 #### Scenario: The topic
 

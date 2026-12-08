@@ -35,7 +35,7 @@ The result of `addPackage` gives what a script needs to import the package:
 - `types`: `package` when the package has its own types, `types-package` when a package `@types/<name>` gives them, and `none` when no types are found.
 - `typesText`: the text of the types file of the first entry point. A long file is cut, and the last line names the number of characters that are not in the text.
 
-Read `typesText` before you write the import. Import only the names that it declares. With `types: "none"`, add `@types/<name>` with `addPackage`. No tool writes a `.d.ts` file. When no types package exists, ask the designer to write `declare module '<name>'` in a `.d.ts` file of the scripts folder.
+Read `typesText` before you write the import. Import only the names that it declares. With `types: "none"`, add `@types/<name>` with `addPackage`. When no types package exists, a script cannot import the package. Say this in your reply, and suggest a package that has types.
 
 Check the script with `checkScript`. The check reads the types of the package.
 

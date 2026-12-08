@@ -680,7 +680,7 @@ describe('addPackage: the result of the types', () => {
     expect(result.value).toMatchObject({ types: 'none', entryPoints: [{ specifier: 'noise', types: null }] })
     expect(result.value).not.toHaveProperty('typesText')
     expect(result.text).toContain(
-      "The package has no types. Add @types/noise with addPackage. No tool writes a .d.ts file: when no types package exists, ask the designer to write declare module 'noise' in a .d.ts file of the scripts folder.",
+      'The package has no types. Add @types/noise with addPackage. When no types package exists, a script cannot import the package: say this in your reply, and suggest a package that has types.',
     )
   })
 

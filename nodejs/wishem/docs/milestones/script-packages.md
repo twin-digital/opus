@@ -124,20 +124,20 @@ Send the wish of section 1 again, and select **Allow**. Sections 4, 6, and 7 nee
 1. In terminal 3, while the workbench runs:
 
    ```sh
-   sed -i 's/"\^4.0.0"/"~4.0.3"/' /tmp/script-packages/game/product/package.json
+   sed -i 's/\("simplex-noise": *"\)[^"]*"/\1>=4.0.3 <4.0.4"/' /tmp/script-packages/game/product/package.json
    ```
 
    Result: the panel `Packages` shows `Needs install` and `A package file changed on the disk.`
 
 2. Select **Install**.
 
-   Result: the panel shows `Installed`, and `simplex-noise` has the range `~4.0.3`.
+   Result: the panel shows `Installed`, and `simplex-noise` has the range `>=4.0.3 <4.0.4`.
 
 ## 6. Remove shows the scripts first
 
 1. In the panel `Packages`, select **Remove** for `simplex-noise`.
 
-   Result: the panel asks `Remove simplex-noise from the product?` It says `These scripts import simplex-noise. They fail to load after Stop and Run, or after a restart of the workbench.` and names the script of section 3.
+   Result: the panel asks `Remove simplex-noise from the product?` It says `These scripts import simplex-noise. They fail to load after Stop and Run, or after a restart of the workbench.` and names the script of the wish that you send at the start of section 3.
 
 2. Select **Cancel**.
 

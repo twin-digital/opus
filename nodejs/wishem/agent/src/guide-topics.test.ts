@@ -324,9 +324,10 @@ describe('packages', () => {
     expect(body).toMatch(/`addPackage` with the same range[^.]*package that the side has/)
   })
 
-  it('says that the agent writes no .d.ts file, and that an added package had the Allow of the designer', () => {
+  it('says that a script cannot import a package with no types, and that an added package had the Allow of the designer', () => {
     const body = text('packages')
-    expect(body).toContain('No tool writes a `.d.ts` file')
+    expect(body).toContain('a script cannot import the package')
+    expect(body).toContain('suggest a package that has types')
     expect(body).toContain('A result with no `unchanged` means that the designer selected **Allow**.')
   })
 
