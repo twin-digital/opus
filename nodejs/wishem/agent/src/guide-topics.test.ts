@@ -1167,6 +1167,9 @@ describe('image-filters', () => {
       'A measure step',
       'An image that is not RGBA with 8 bits gives `{}`: it passes unchanged, with no note and no drop.',
     ],
+    ['a dropped item stays', 'The items', 'A dropped item stays in the list'],
+    ['select skips dropped', 'A select step', 'A select step looks only at the items with no note `dropped`.'],
+    ['no push', 'A select step', 'The step pushes nothing'],
     ['the empty list', 'A select step', 'it throws `No image to select: the list has no image that is not dropped.`'],
     [
       'the status in a view',

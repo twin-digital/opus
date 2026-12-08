@@ -327,6 +327,23 @@ describe('a task process', () => {
   )
 
   it(
+    'drops images of a done that hold the value of a secret',
+    async () => {
+      const folder = folderOf()
+      const base = await requestOf(folder, 'echo')
+      const entry = join(folder, 'echo-entry.mjs')
+      writeFileSync(entry, ECHO_ENTRY)
+      const task = start(folder, { entry, execArgv: [], readSecrets: () => Promise.resolve({ key: '493817265012' }) })
+      const props = { images: { run: 493817265012, cached: 0 } } as unknown as TaskRequest['mark']['props']
+
+      expect(await execute(task, { ...base, mark: { ...base.mark, secrets: ['key'], props } })).toStrictEqual({
+        result: { ok: true },
+      })
+    },
+    SNAP_TEST_MS,
+  )
+
+  it(
     'fetches from the service and puts the PNG through bytes',
     async (context) => {
       if (major < 25) {

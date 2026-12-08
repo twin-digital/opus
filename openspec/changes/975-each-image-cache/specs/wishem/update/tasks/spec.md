@@ -17,7 +17,7 @@ The context of a task SHALL hold `eachImage(items, fn, options?)`. It SHALL work
 #### Scenario: A result that is not correct
 
 - **WHEN** `fn` gives a result that is not correct
-- **THEN** `eachImage` rejects with a `TypeError` with one of these texts: `The function of eachImage gave a value that is not an object.`, `The image of a result of eachImage is not a Uint8Array.`, `The drop of a result of eachImage is not a text.` (not a string of at least one character), `A result of eachImage gives image or drop, not both.`, `The note "dropped" is reserved. Give drop to drop an image.`, or `The note "<name>" of a result of eachImage is not a string, a number, or a boolean.` (also for a number that is not finite)
+- **THEN** `eachImage` rejects with a `TypeError` with one of these texts: `The function of eachImage gave a value that is not an object.`, `The image of a result of eachImage is not a Uint8Array.`, `The drop of a result of eachImage is not a text.` (not a string of at least one character), `A result of eachImage gives image or drop, not both.`, `The notes of a result of eachImage are not an object.` (`notes` that is not a plain object), `The note "dropped" is reserved. Give drop to drop an image.`, or `The note "<name>" of a result of eachImage is not a string, a number, or a boolean.` (also for a number that is not finite)
 
 #### Scenario: A failure of a service
 

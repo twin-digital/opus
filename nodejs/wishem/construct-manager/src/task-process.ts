@@ -191,9 +191,11 @@ const guardedOutcome = (guard: SecretGuard, outcome: unknown): TaskOutcome => {
       return { error: guard.mask(String(outcome.error)) }
     }
     const name = guard.resultHolds(outcome.result)
-    return name === undefined ?
-        { result: outcome.result as Record<string, unknown>, ...countsOf(outcome.images) }
-      : { error: SECRET_REFUSAL(name) }
+    if (name !== undefined) {
+      return { error: SECRET_REFUSAL(name) }
+    }
+    const counts = guard.resultHolds(outcome.images) === undefined ? countsOf(outcome.images) : {}
+    return { result: outcome.result as Record<string, unknown>, ...counts }
   } catch {
     return { error: SECRET_GUARD_FAILED }
   }

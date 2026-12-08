@@ -232,6 +232,7 @@ changed: task(async ({ images }, { eachImage }) => ({
 | `image` that is not a `Uint8Array`                               | `The image of a result of eachImage is not a Uint8Array.`                             |
 | `drop` that is not a string of at least one character            | `The drop of a result of eachImage is not a text.`                                    |
 | both `image` and `drop`                                          | `A result of eachImage gives image or drop, not both.`                                |
+| `notes` that is not a plain object                               | `The notes of a result of eachImage are not an object.`                               |
 | a note with the name `dropped`                                   | `The note "dropped" is reserved. Give drop to drop an image.`                         |
 | a note value that is not a string, a finite number, or a boolean | `The note "<name>" of a result of eachImage is not a string, a number, or a boolean.` |
 

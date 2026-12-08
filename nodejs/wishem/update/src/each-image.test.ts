@@ -1,5 +1,6 @@
+import type { ImageResult } from '@thrashplay/wishem-scripts'
 import { describe, expect, it } from 'vitest'
-import { createImageCache, type ImageCache, type ImageCacheValue } from './each-image.js'
+import { createEachImage, createImageCache, type ImageCache, type ImageCacheValue } from './each-image.js'
 
 const value = (size = 0): ImageCacheValue => ({
   ...(size === 0 ? {} : { image: { hash: `h${String(size)}`, bytes: new Uint8Array(size) } }),
@@ -80,5 +81,19 @@ describe('createImageCache', () => {
     cache.set('K2', value(4))
     cache.set('K1', value(5))
     expect(held(cache, ['K1', 'K2'])).toEqual(['K1', 'K2'])
+  })
+})
+
+describe('createEachImage', () => {
+  it.each([
+    ['an array', ['a', 'b']],
+    ['a string', 'ab'],
+  ])('rejects notes that are %s with a TypeError', async (_name, notes) => {
+    const { eachImage } = createEachImage({
+      bytes: { get: () => Promise.resolve(new Uint8Array(1)), put: () => Promise.resolve('H2') },
+      signal: { aborted: false },
+    })
+    const made = eachImage([{ image: 'H1', notes: {} }], () => ({ notes }) as unknown as ImageResult)
+    await expect(made).rejects.toThrow(new TypeError('The notes of a result of eachImage are not an object.'))
   })
 })

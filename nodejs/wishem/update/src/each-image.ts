@@ -80,6 +80,14 @@ const DROPPED = 'dropped'
 const isNote = (value: unknown): value is string | number | boolean =>
   typeof value === 'string' || typeof value === 'boolean' || (typeof value === 'number' && Number.isFinite(value))
 
+const isPlainObject = (value: unknown): value is object => {
+  if (typeof value !== 'object' || value === null) {
+    return false
+  }
+  const prototype = Object.getPrototypeOf(value) as unknown
+  return prototype === Object.prototype || prototype === null
+}
+
 /**
  * Checks a result of the function of `eachImage`, and gives a copy of its members.
  */
@@ -97,8 +105,10 @@ const checkImageResult = (result: unknown): { image?: Uint8Array; notes: Notes; 
   if (image !== undefined && drop !== undefined) {
     throw new TypeError('A result of eachImage gives image or drop, not both.')
   }
-  const entries = typeof notes === 'object' && notes !== null ? Object.entries(notes) : []
-  const checked = entries.map(([name, value]) => {
+  if (notes !== undefined && !isPlainObject(notes)) {
+    throw new TypeError('The notes of a result of eachImage are not an object.')
+  }
+  const checked = Object.entries(notes ?? {}).map(([name, value]) => {
     if (name === DROPPED) {
       throw new TypeError('The note "dropped" is reserved. Give drop to drop an image.')
     }

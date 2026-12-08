@@ -12,7 +12,7 @@ A task process SHALL make one cache with `createImageCache()` at its start and S
 #### Scenario: The counts at the parent
 
 - **WHEN** the parent gets `done` with a success outcome
-- **THEN** it keeps `images` when it holds two integers `run` and `cached` of 0 or more, and drops it otherwise
+- **THEN** it keeps `images` when it holds two integers `run` and `cached` of 0 or more, and drops it otherwise. The guard drops `images` when it holds the value of a secret.
 
 #### Scenario: Two runs in one process
 

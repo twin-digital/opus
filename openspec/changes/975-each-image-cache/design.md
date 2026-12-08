@@ -34,6 +34,7 @@ Non-Goals: an image API of the platform; the batch size and the list setting of 
 | `image` that is not a `Uint8Array`                               | `The image of a result of eachImage is not a Uint8Array.`                             |
 | `drop` that is not a string of at least one character            | `The drop of a result of eachImage is not a text.`                                    |
 | both `image` and `drop`                                          | `A result of eachImage gives image or drop, not both.`                                |
+| `notes` that is not a plain object                               | `The notes of a result of eachImage are not an object.`                               |
 | a note named `dropped`                                           | `The note "dropped" is reserved. Give drop to drop an image.`                         |
 | a note value that is not a string, a finite number, or a boolean | `The note "<name>" of a result of eachImage is not a string, a number, or a boolean.` |
 
@@ -64,7 +65,7 @@ A measure step keeps each item in the list and marks the dropped ones. So each l
 
 ### D5. The task process holds the cache
 
-`serveTasks` makes one cache with `createImageCache()` at its start. For each run it gives `runTask` the service `images: { cache, version }`, where `version` is `set.digests[name]`, or no service when the set has no digest for the name. The `done` message carries `images` of the outcome. `guardedOutcome` (`task-process.ts`) is the one code change for the counts after `done`: it keeps `images` in a success outcome when it holds two non-negative integers `run` and `cached`, and drops it otherwise. The relays of a task outcome post it as it is, so they do not change. The architecture document and the README of `construct-manager` give the cache of the task process.
+`serveTasks` makes one cache with `createImageCache()` at its start. For each run it gives `runTask` the service `images: { cache, version }`, where `version` is `set.digests[name]`, or no service when the set has no digest for the name. The `done` message carries `images` of the outcome. `guardedOutcome` (`task-process.ts`) is the one code change for the counts after `done`: it keeps `images` in a success outcome when it holds two non-negative integers `run` and `cached`, and drops it otherwise. The guard drops `images` when it holds the value of a secret. The relays of a task outcome post it as it is, so they do not change. The architecture document and the README of `construct-manager` give the cache of the task process.
 
 ### D6. The topic image-filters
 
