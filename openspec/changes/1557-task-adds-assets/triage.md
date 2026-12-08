@@ -8,3 +8,8 @@ T3-I1 | I | annotated pure handler returning newAssets passes the check | escala
 T3-M1 | M | pure handler with only newAssets gets TypeScript error | escalated | design choice: spec wording or check order, same ruling as T3-I1
 T3-M2 | M | script-api gives wrong write order with newAssets | fixed | text-only fix 8a3efe64
 T3-M3 | M | guide-check fixture gives accept as a list | deferred | follow-up: accept must be one string, cast hides it
+T4-I1 | I | test guide steps give results the product does not show | fixed | text-only fix 9d6a59341
+T4-M1 | M | field write into a product asset prints the field ID | deferred | follow-up: labelOf predates the change, workbench-scripts spec asks the label
+T4-M2 | M | destructured newId fails the unbound-method lint rule | deferred | follow-up: type of Task 1 and guide example, example runs
+T4-M3 | M | untyped two-component asset fails the type check | deferred | follow-up: one guide sentence, outside Task 4
+T4-M4 | M | dependents changeset text wrong for two packages | fixed | text-only fix 9d6a59341

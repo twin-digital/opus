@@ -18,3 +18,8 @@ Sublead apply1. Branch 1557-task-adds-assets, plan reviewed, `main` merged at bc
 - T3: implemented and reviewed (commits b892cbf75..8a3efe64; review 0 C, 1 I, 3 M; M2 fixed text-only, M3 deferred). NOT complete: STOP, T3-I1 (with T3-M1) needs a design choice (report .superpowers/3-review.txt). Options for I1: check the type of the returned expressions of an annotated script, or limit the requirement and open a follow-up issue.
 - Follow-up issues to make: T2-M1, T3-M3.
 - Next: T4 (needs only T1 and T2), not started.
+- Sublead apply2: Task 4 only.
+- T4: implementer dispatched at base 99aab6101 (report .superpowers/4-implementer.txt).
+- T4: complete (commits e94fec1d9..9d6a59341; review 0 C, 1 I, 4 M; I1 and M4 fixed text-only, no re-review; M1-M3 deferred).
+- Follow-up issues to make: T4-M1, T4-M2, T4-M3 (also T2-M1, T3-M3).
+- Next: ruling on T3-I1 and T3-M1. Then the gate runner (main has #1585, not merged into the branch).
