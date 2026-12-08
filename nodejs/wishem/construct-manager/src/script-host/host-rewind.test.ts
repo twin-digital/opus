@@ -35,7 +35,9 @@ describe('a rewind with the script host', () => {
     }
   }, HOOK_LIMIT_MS)
 
-  /** Waits until `count` lines are in `lines`. The wait ends at the arrival of a line. */
+  /**
+   * Waits until `count` lines are in `lines`. The wait ends at the arrival of a line.
+   */
   const lineWaiter = () => {
     const lines: string[] = []
     const waiting: { count: number; resolve: () => void }[] = []

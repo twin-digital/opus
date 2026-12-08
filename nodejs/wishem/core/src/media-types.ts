@@ -3,10 +3,14 @@ const HASH = /^sha256-[0-9a-f]{64}$/
 const PATTERN = new RegExp(`^(?:\\*/\\*|${NAME}/\\*|${NAME}/${NAME})$`)
 const CONCRETE = new RegExp(`^${NAME}/${NAME}$`)
 
-/** True for `sha256-` and 64 hexadecimal digits in lowercase. */
+/**
+ * True for `sha256-` and 64 hexadecimal digits in lowercase.
+ */
 export const isBytesHash = (value: unknown): value is string => typeof value === 'string' && HASH.test(value)
 
-/** True for a media type or a pattern of media types in lowercase: type and subtype, type and a star, or two stars. */
+/**
+ * True for a media type or a pattern of media types in lowercase: type and subtype, type and a star, or two stars.
+ */
 export const isMediaTypePattern = (value: unknown): value is string => typeof value === 'string' && PATTERN.test(value)
 
 /**

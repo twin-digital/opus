@@ -1,14 +1,18 @@
 import { act } from 'react'
 import { pressElement } from './press.js'
 
-/** The button with this text or accessible name. */
+/**
+ * The button with this text or accessible name.
+ */
 export const buttonOf = (container: Element, name: string): HTMLButtonElement | undefined =>
   Array.from(container.querySelectorAll('button')).find(
     (button) =>
       button.getAttribute('aria-label') === name || (!button.hasAttribute('aria-label') && button.textContent === name),
   )
 
-/** The input that the label with this text names. */
+/**
+ * The input that the label with this text names.
+ */
 export const inputOf = (container: Element, label: string): HTMLInputElement | undefined => {
   const id = Array.from(container.querySelectorAll('label')).find(
     (candidate) => candidate.textContent === label,
@@ -16,7 +20,9 @@ export const inputOf = (container: Element, label: string): HTMLInputElement | u
   return id === undefined ? undefined : (container.querySelector(`input[id="${id}"]`) ?? undefined)
 }
 
-/** Types a text into an input as a person does. */
+/**
+ * Types a text into an input as a person does.
+ */
 export const typeInto = (element: HTMLInputElement, value: string): void => {
   act(() => {
     Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set?.call(element, value)
@@ -38,13 +44,17 @@ export const pressKey = (element: Element, key: string): void => {
   })
 }
 
-/** Lets the pending requests and effects finish. */
+/**
+ * Lets the pending requests and effects finish.
+ */
 export const flush = () =>
   act(async () => {
     await new Promise((done) => setTimeout(done, 0))
   })
 
-/** Each attribute value and each text of the page below a root, as one text. */
+/**
+ * Each attribute value and each text of the page below a root, as one text.
+ */
 export const pageDump = (root: Element): string => {
   const parts: string[] = [root.textContent]
   for (const element of [root, ...Array.from(root.querySelectorAll('*'))]) {

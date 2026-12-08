@@ -2,7 +2,9 @@ import type { InputOutcome } from '@thrashplay/wishem-renderer-react'
 
 const REFUSED = 'The workbench refused the change.'
 
-/** The text that tells the designer why the workbench did not accept an input. The `subject` names what to look at after a connection ends. */
+/**
+ * The text that tells the designer why the workbench did not accept an input. The `subject` names what to look at after a connection ends.
+ */
 export const outcomeText = (outcome: Extract<InputOutcome, { ok: false }>, subject = 'the title'): string => {
   switch (outcome.reason) {
     case 'not-running':

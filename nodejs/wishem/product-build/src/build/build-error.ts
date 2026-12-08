@@ -11,7 +11,9 @@ export type BuildErrorReason =
   | 'replace'
   | 'output'
 
-/** A build that cannot go on. `lines` holds the lines for the terminal, each with its own `wishem:` prefix. */
+/**
+ * A build that cannot go on. `lines` holds the lines for the terminal, each with its own `wishem:` prefix.
+ */
 export class BuildError extends Error {
   readonly reason: BuildErrorReason
   readonly lines: readonly string[]

@@ -28,7 +28,9 @@ export const viewRequest = (code: string, extra: Partial<CodeRequest> = {}): Cod
   ...extra,
 })
 
-/** Runs a check and answers each need with the given files, or `null`. */
+/**
+ * Runs a check and answers each need with the given files, or `null`.
+ */
 export const checkView = (
   code: string,
   files: Record<string, string | true | null> = {},
@@ -45,7 +47,9 @@ export const checkView = (
   return running.run()
 }
 
-/** Runs a check and answers each need with the file below `root` on the disk, or `null`. */
+/**
+ * Runs a check and answers each need with the file below `root` on the disk, or `null`.
+ */
 export const checkViewOnDisk = async (request: CodeRequest): Promise<CodeCheck> => {
   const running = startCheck(request)
   for (let round = 0; round < 20; round++) {
@@ -67,7 +71,9 @@ export const checkViewOnDisk = async (request: CodeRequest): Promise<CodeCheck> 
   return running.run()
 }
 
-/** The imports and the Props type of a view of `Count`; `wishem` is the declaration of the prop `wishem`. */
+/**
+ * The imports and the Props type of a view of `Count`; `wishem` is the declaration of the prop `wishem`.
+ */
 export const countHead = (wishem = 'wishem: ViewTools<Values>'): string =>
   "import type { ViewTools } from '@thrashplay/wishem-renderer-react'\n" +
   "import type { Values } from './Count.view.gen.ts'\n" +

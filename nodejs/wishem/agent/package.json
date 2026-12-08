@@ -59,6 +59,7 @@
     "@modelcontextprotocol/client": "catalog:",
     "@thrashplay/wishem-construct-manager": "workspace:*",
     "@thrashplay/wishem-fake-image-service": "workspace:*",
+    "@thrashplay/wishem-lint-rules": "workspace:*",
     "@thrashplay/wishem-ui": "workspace:*",
     "@twin-digital/eslint-config": "workspace:*",
     "@twin-digital/opus-scripts": "workspace:*",

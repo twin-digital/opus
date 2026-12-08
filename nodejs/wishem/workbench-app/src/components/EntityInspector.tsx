@@ -13,7 +13,9 @@ import {
 } from './FieldRow.js'
 
 export interface InspectedComponent {
-  /** The ID of the component. */
+  /**
+   * The ID of the component.
+   */
   id: Id
   definition: ComponentTypeDefinition
   enabled: boolean
@@ -30,30 +32,48 @@ export interface InspectedComponent {
   >
 }
 
-/** A change of a field: a new value, or a change of a list. */
+/**
+ * A change of a field: a new value, or a change of a list.
+ */
 export type FieldChange = { operation: 'set-field'; value: FieldValue } | ListChange
 
 export interface EntityInspectorProps {
-  /** With no value: the zero state "Select an entity to change it." */
+  /**
+   * With no value: the zero state "Select an entity to change it."
+   */
   entity?: { id: Id; name: string; enabled: boolean; components: readonly InspectedComponent[] }
   options: readonly ReferenceOption[]
-  /** With no value, the check box `Enabled` of the entity is disabled. */
+  /**
+   * With no value, the check box `Enabled` of the entity is disabled.
+   */
   onSetEntityEnabled?: (enabled: boolean) => Promise<ChangeOutcome>
-  /** With no value, the check box `Enabled` of each component is disabled. */
+  /**
+   * With no value, the check box `Enabled` of each component is disabled.
+   */
   onSetComponentEnabled?: (component: Id, enabled: boolean) => Promise<ChangeOutcome>
-  /** The first state of the check box of the entity, for the style guide. */
+  /**
+   * The first state of the check box of the entity, for the style guide.
+   */
   initialFlag?: InitialFlag
   onChange?: (component: Id, field: Id, change: FieldChange) => Promise<ChangeOutcome>
   onClear?: (component: Id, field: Id) => Promise<ChangeOutcome>
-  /** The fault of a script: the component of the fault and the text of the callout in its group. */
+  /**
+   * The fault of a script: the component of the fault and the text of the callout in its group.
+   */
   fault?: { component: Id; text: string }
-  /** With a value, the label of each component type is a button that calls it. */
+  /**
+   * With a value, the label of each component type is a button that calls it.
+   */
   onOpenType?: (component: Id, type: Id) => void
-  /** The address of the bytes of a hash, for the thumbnails of an `asset-list` field and an `image-list` field. */
+  /**
+   * The address of the bytes of a hash, for the thumbnails of an `asset-list` field and an `image-list` field.
+   */
   bytesUrl?: (hash: string) => string
 }
 
-/** The first state of the check box of the entity, for the style guide. */
+/**
+ * The first state of the check box of the entity, for the style guide.
+ */
 export interface InitialFlag {
   state: 'saving' | 'not-saved'
   reason?: string
@@ -63,14 +83,20 @@ const FAILED = 'The workbench failed to apply the change.'
 
 interface EnabledBoxProps {
   name: string
-  /** The flag of the part `product`. */
+  /**
+   * The flag of the part `product`.
+   */
   checked: boolean
   onSet?: (enabled: boolean) => Promise<ChangeOutcome>
-  /** The first state, for the style guide. */
+  /**
+   * The first state, for the style guide.
+   */
   initial?: InitialFlag
 }
 
-/** The check box `Enabled`: disabled and busy while its change waits, with an alert line after a rejection. */
+/**
+ * The check box `Enabled`: disabled and busy while its change waits, with an alert line after a rejection.
+ */
 const EnabledBox = ({ name, checked, onSet, initial }: EnabledBoxProps) => {
   const [saving, setSaving] = useState(initial?.state === 'saving')
   const [reason, setReason] = useState<string | undefined>(
@@ -148,7 +174,9 @@ const EnabledBox = ({ name, checked, onSet, initial }: EnabledBoxProps) => {
   )
 }
 
-/** The name and the ID of an entity, its flag, and one group of field rows for each of its components. */
+/**
+ * The name and the ID of an entity, its flag, and one group of field rows for each of its components.
+ */
 export const EntityInspector = ({
   entity,
   options,

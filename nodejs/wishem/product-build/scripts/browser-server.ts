@@ -31,7 +31,9 @@ const fail = (message: string): never => {
   process.exit(1)
 }
 
-/** Runs `docker`. Returns the output, or `undefined` when the command fails. */
+/**
+ * Runs `docker`. Returns the output, or `undefined` when the command fails.
+ */
 const docker = (args: string[]) => {
   try {
     return execFileSync('docker', args, { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim()
@@ -73,7 +75,9 @@ for (const [signal, code] of [
   })
 }
 
-/** Runs the command and exits with its exit code. */
+/**
+ * Runs the command and exits with its exit code.
+ */
 const run = (env: Record<string, string>) => {
   child = spawn(command, commandArgs, { cwd: packageDir, stdio: 'inherit', env: { ...process.env, ...env } })
   child.on('error', (error) => {
@@ -84,7 +88,9 @@ const run = (env: Record<string, string>) => {
   })
 }
 
-/** The host that publishes the port of the browser server. */
+/**
+ * The host that publishes the port of the browser server.
+ */
 const browserHost = () => {
   if (process.env.WISHEM_BROWSER_HOST) {
     return process.env.WISHEM_BROWSER_HOST
@@ -131,7 +137,9 @@ if (started === undefined) {
 }
 log(`started ${image} as ${container}`)
 
-/** Polls until the check passes. Stops early when the container is not running. */
+/**
+ * Polls until the check passes. Stops early when the container is not running.
+ */
 const waitFor = async (what: string, check: () => boolean) => {
   for (let attempt = 0; attempt < 120; attempt++) {
     if (check()) {

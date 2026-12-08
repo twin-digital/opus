@@ -11,7 +11,9 @@ const A = 'export const a = 1\n'
 const B = 'export const b = 2\n'
 const C = 'export const c = 3\n'
 
-/** Each call of `fs` that makes, moves, links, changes, or removes an entry. */
+/**
+ * Each call of `fs` that makes, moves, links, changes, or removes an entry.
+ */
 const CHANGING = [
   'writeFile',
   'appendFile',
@@ -48,7 +50,9 @@ const WRITE_MASK =
 const writesOf = (flags: unknown) =>
   typeof flags === 'string' ? flags !== 'r' : (((flags as number | undefined) ?? 0) & WRITE_MASK) !== 0
 
-/** The calls of the person are not calls of the storage. */
+/**
+ * The calls of the person are not calls of the storage.
+ */
 const byHand = Object.assign(
   (action: () => void) => {
     byHand.active = true
@@ -73,7 +77,9 @@ describe('a folder that is only read', () => {
     expect(left(state.rig.views).filter((name) => !name.startsWith('.AppBar.tsx.1a2b3c4d.'))).toEqual([])
   })
 
-  /** The names, the bytes, the inode numbers, and the modification times of the folder. */
+  /**
+   * The names, the bytes, the inode numbers, and the modification times of the folder.
+   */
   const snapshot = () =>
     fs
       .readdirSync(state.rig.views)
@@ -83,7 +89,9 @@ describe('a folder that is only read', () => {
         return `${name}:${fs.readFileSync(viewPath(name), 'utf8')}:${String(info.ino)}:${String(info.mtimeNs)}`
       })
 
-  /** Records each call of `fs`, `fs.promises`, and the callback functions that changes an entry of the folder. */
+  /**
+   * Records each call of `fs`, `fs.promises`, and the callback functions that changes an entry of the folder.
+   */
   const spy = () => {
     const calls: string[] = []
     const inside = (value: unknown) =>

@@ -3,7 +3,9 @@ import { tokenGroups, type TokenGroup } from '../../tokens.js'
 import { Section } from '../Section.js'
 import { useComputedValue, type StyleProperty } from '../useComputedValue.js'
 
-/** Formats a computed `rgb()` color as a hexadecimal value. Other values stay as they are. */
+/**
+ * Formats a computed `rgb()` color as a hexadecimal value. Other values stay as they are.
+ */
 const toHex = (value: string) => {
   const match = /^rgba?\((\d+),\s*(\d+),\s*(\d+)/.exec(value)
   if (!match) {
@@ -67,7 +69,9 @@ const Sample = ({ group, name }: { group: TokenGroup; name: string }) => {
   )
 }
 
-/** Swatches and samples. The values are read from the computed style, so `tokens.css` is the only source. */
+/**
+ * Swatches and samples. The values are read from the computed style, so `tokens.css` is the only source.
+ */
 export const Tokens = () => (
   <Section id='tokens' title='Tokens'>
     {tokenGroups.map((group) => (

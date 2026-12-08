@@ -37,14 +37,18 @@ const NONE_LIMIT_MS = 2000
 
 const sidecarText = readFileSync(join(baseScripts, 'AppBar.script.json'), 'utf8')
 
-/** The IDs of the processes that hold `text` in their command line. */
+/**
+ * The IDs of the processes that hold `text` in their command line.
+ */
 const processesOf = (text: string): number[] =>
   spawnSync('pgrep', ['-f', text], { encoding: 'utf8' })
     .stdout.split('\n')
     .filter((line) => line !== '')
     .map(Number)
 
-/** Waits at most `limitMs` until no process holds `text` in its command line. */
+/**
+ * Waits at most `limitMs` until no process holds `text` in its command line.
+ */
 const untilNone = async (text: string, limitMs: number): Promise<number[]> => {
   const end = Date.now() + limitMs
   let found = processesOf(text)
@@ -70,7 +74,9 @@ const freePort = () =>
     })
   })
 
-/** Holds a port of 127.0.0.1 and gives it with the function that frees it. */
+/**
+ * Holds a port of 127.0.0.1 and gives it with the function that frees it.
+ */
 const occupyPort = () =>
   new Promise<{ port: number; free: () => Promise<void> }>((resolve, reject) => {
     const holder = createNetServer()
@@ -114,7 +120,9 @@ const gate = (): Gate => {
   return { promise, release }
 }
 
-/** Opens a link at the address with an input port `page-input` and an output port. */
+/**
+ * Opens a link at the address with an input port `page-input` and an output port.
+ */
 const openTestLink = async (address: string) => {
   const channel = await webSocketChannel(new WebSocket(address))
   const link = await openLink(channel, [
@@ -143,7 +151,9 @@ describe('the workbench scripts of the start script', () => {
       close: () => Promise.resolve(),
     })
 
-  /** Writes a scripts folder with the script `AppBar`. */
+  /**
+   * Writes a scripts folder with the script `AppBar`.
+   */
   const writeScripts = (code: string, sidecar = sidecarText) => {
     const path = join(folder, 'own-scripts')
     rmSync(path, { recursive: true, force: true })
@@ -174,13 +184,17 @@ describe('the workbench scripts of the start script', () => {
 
   const stateFile = () => join(model, 'state.json')
 
-  /** Writes `state.json` in one step: a temporary file and a rename. */
+  /**
+   * Writes `state.json` in one step: a temporary file and a rename.
+   */
   const writeState = (text: string) => {
     writeFileSync(`${stateFile()}.tmp`, text)
     renameSync(`${stateFile()}.tmp`, stateFile())
   }
 
-  /** A hand edit: writes `state.json` with a new title of the first component. */
+  /**
+   * A hand edit: writes `state.json` with a new title of the first component.
+   */
   const handEdit = (title: string) => {
     const edited = JSON.parse(readFileSync(stateFile(), 'utf8')) as {
       entities: { components: { fields: Record<string, unknown> }[] }[]
@@ -441,7 +455,9 @@ describe('the workbench scripts of the start script', () => {
   })
 
   describe('the start of the scripts', () => {
-    /** Holds `onStart` of the construct at its entry. `entered` resolves with the hub. */
+    /**
+     * Holds `onStart` of the construct at its entry. `entered` resolves with the hub.
+     */
     const holdAtStart = async () => {
       const actual = await vi.importActual<typeof import('@thrashplay/wishem-host-nodejs')>(
         '@thrashplay/wishem-host-nodejs',

@@ -42,13 +42,17 @@ type Mode = 'open' | 'fail' | 'manual'
 
 type Handler = (event: { data?: unknown }) => void
 
-/** A socket that joins the page to `serveLink` of a hub. */
+/**
+ * A socket that joins the page to `serveLink` of a hub.
+ */
 class FakeSocket implements WebSocketLike {
   readyState = 0
   closeCalls = 0
   readonly sent: string[] = []
   held = false
-  /** A socket that ends only when the hub side ends it, like a close that is not yet done. */
+  /**
+   * A socket that ends only when the hub side ends it, like a close that is not yet done.
+   */
   lazy = false
   private readonly handlers: Record<string, Handler[]> = {}
   private readonly heldMessages: string[] = []
@@ -117,7 +121,9 @@ class FakeSocket implements WebSocketLike {
     this.emit('close')
   }
 
-  /** The hub side ends the link. */
+  /**
+   * The hub side ends the link.
+   */
   drop = () => {
     this.server?.close()
   }
@@ -198,7 +204,9 @@ describe('connectHub', () => {
     ports.push(pair.output)
   }
 
-  /** Waits for `count` calls of `onPorts`. Fails by an assertion when they do not come. */
+  /**
+   * Waits for `count` calls of `onPorts`. Fails by an assertion when they do not come.
+   */
   const waitForPorts = async (count: number) => {
     for (let tries = 0; tries < 20 && ports.length < count; tries += 1) {
       await flush()
@@ -213,7 +221,9 @@ describe('connectHub', () => {
     return client
   }
 
-  /** Connects, and drops the first link so that the client waits for its first delay. */
+  /**
+   * Connects, and drops the first link so that the client waits for its first delay.
+   */
   const connectAndDrop = async () => {
     const client = await connect()
     env.last().drop()

@@ -7,19 +7,27 @@ import type { KeyboardEvent } from 'react'
 import { PAGE_INPUT_SUFFIX, PAGE_PREFIX, PAGE_VIEW_SUFFIX } from '../link-ids.js'
 
 export interface ProductPageProps {
-  /** For example `ws://127.0.0.1:4770/link`. */
+  /**
+   * For example `ws://127.0.0.1:4770/link`.
+   */
   url: string
   createSocket: (url: string) => WebSocketLike
   views: ViewTable
-  /** Default 500. */
+  /**
+   * Default 500.
+   */
   firstDelayMs?: number
-  /** Default 5000. */
+  /**
+   * Default 5000.
+   */
   maxDelayMs?: number
 }
 
 interface PageState {
   status: 'connecting' | 'linked' | 'down'
-  /** The ports of the latest link. They stay while the link is down. */
+  /**
+   * The ports of the latest link. They stay while the link is down.
+   */
   ports: { output: Port; input: Port } | undefined
 }
 

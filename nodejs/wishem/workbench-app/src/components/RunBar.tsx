@@ -4,11 +4,17 @@ import type { RunControl, RunState } from './run-bar-types.js'
 
 export interface RunBarProps {
   state: RunState
-  /** The control that waits for its outcome. */
+  /**
+   * The control that waits for its outcome.
+   */
   busy?: RunControl
-  /** The text of the element with the role alert. A list shows one line for each item, in order. */
+  /**
+   * The text of the element with the role alert. A list shows one line for each item, in order.
+   */
   alert?: string | readonly string[]
-  /** The version of the scripts that the construct runs. It gives `data-scripts-version`, which does not show. */
+  /**
+   * The version of the scripts that the construct runs. It gives `data-scripts-version`, which does not show.
+   */
   scriptsVersion?: number
   onControl?: (control: RunControl) => void
 }
@@ -24,7 +30,9 @@ const statusClass: Record<RunState['status'], string> = {
 
 const labelClass = 'font-mono text-label font-medium uppercase'
 
-/** The toolbar that runs, pauses, and steps the product, with its status and its readout. */
+/**
+ * The toolbar that runs, pauses, and steps the product, with its status and its readout.
+ */
 export const RunBar = ({ state, busy, alert, scriptsVersion, onControl }: RunBarProps) => {
   const bar = useRef<HTMLDivElement>(null)
   const { status, enabled, readout } = state

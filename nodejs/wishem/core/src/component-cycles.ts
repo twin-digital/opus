@@ -1,6 +1,8 @@
 import type { Id } from './model.js'
 
-/** A component and the IDs that its `component` fields hold, in the order of the fields. */
+/**
+ * A component and the IDs that its `component` fields hold, in the order of the fields.
+ */
 export interface ComponentRefs {
   id: Id
   refs: readonly Id[]
@@ -31,7 +33,9 @@ export const describeComponentCycle = (ids: readonly Id[]): string => {
   return [...ids.slice(0, HEAD), `... (${count} components)`, ids[ids.length - 1]].join(' -> ')
 }
 
-/** Gives, for each node, the indexes of the nodes that it refers to. A reference to an ID that is not a node is no edge. */
+/**
+ * Gives, for each node, the indexes of the nodes that it refers to. A reference to an ID that is not a node is no edge.
+ */
 const buildEdges = (nodes: readonly ComponentRefs[]): number[][] => {
   const indexById = new Map<Id, number>()
   nodes.forEach((node, index) => {
@@ -51,7 +55,9 @@ const buildEdges = (nodes: readonly ComponentRefs[]): number[][] => {
   })
 }
 
-/** Gives the strongly connected components (iterative Tarjan): the group number of each node, and the group sizes. */
+/**
+ * Gives the strongly connected components (iterative Tarjan): the group number of each node, and the group sizes.
+ */
 const findGroups = (edges: readonly number[][]): { group: Int32Array; sizes: number[] } => {
   const count = edges.length
   const order = new Int32Array(count).fill(-1)

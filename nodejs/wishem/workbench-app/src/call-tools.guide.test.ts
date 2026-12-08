@@ -29,7 +29,9 @@ const within = <T>(promise: Promise<T>, ms: number, what: () => string) =>
     })
   })
 
-/** Waits until a file holds a text. The store writes the files after the input applies. */
+/**
+ * Waits until a file holds a text. The store writes the files after the input applies.
+ */
 const fileHolds = async (file: string, text: string, ms: number) => {
   const end = Date.now() + ms
   for (;;) {

@@ -11,7 +11,9 @@ import { attachTaskRunner, type TaskExecutor, type TaskRequest } from './task-ru
 import { createTasks } from './tasks.js'
 import { UPDATE_ID, createUpdateSubsystem, createWritesStore } from './update.js'
 
-/** `LoadedScript.handlers` has no type for a task, so a test casts it. */
+/**
+ * `LoadedScript.handlers` has no type for a task, so a test casts it.
+ */
 const asTask = (...args: Parameters<typeof task>) => task(...args) as unknown as Handler<Record<string, PropValue>>
 
 const STAGE = 'ct_11111111-1111-4111-8111-111111111111'
@@ -96,7 +98,9 @@ const scriptsOf = (): LoadedScript[] => [
   },
 ]
 
-/** The references of the model: `[from, field, to]`. They apply before `update/start`, so no mark comes from them. */
+/**
+ * The references of the model: `[from, field, to]`. They apply before `update/start`, so no mark comes from them.
+ */
 type Link = readonly [string, typeof NEXT | typeof NEXT2, string]
 
 const open = (options: { links?: readonly Link[]; execute?: TaskExecutor; record?: HubRecord } = {}) => {
@@ -140,7 +144,9 @@ const open = (options: { links?: readonly Link[]; execute?: TaskExecutor; record
   return { hub, input, runner, part, tasks, field, generate, result, prepare }
 }
 
-/** A to B and C; B and C to D. */
+/**
+ * A to B and C; B and C to D.
+ */
 const DIAMOND: readonly Link[] = [
   [A, NEXT, B],
   [A, NEXT2, C],
@@ -151,7 +157,9 @@ const DIAMOND: readonly Link[] = [
 const intoBoth = { result: { through: { next: { image: 'a' }, next2: { image: 'a' } } } }
 const intoD = (image: string) => ({ result: { through: { next: { image } } } })
 
-/** The diamond until the second path reaches D: D works with the path [A, B, D] and has one pending mark [A, C, D]. */
+/**
+ * The diamond until the second path reaches D: D works with the path [A, B, D] and has one pending mark [A, C, D].
+ */
 const waiting = async (extra: readonly Link[] = []) => {
   const o = open({ links: [...DIAMOND, ...extra] })
   await o.prepare()
@@ -162,7 +170,9 @@ const waiting = async (extra: readonly Link[] = []) => {
   return o
 }
 
-/** As `waiting`, then B works again and ends: D has two pending marks, [A, C, D] and then [B, D]. */
+/**
+ * As `waiting`, then B works again and ends: D has two pending marks, [A, C, D] and then [B, D].
+ */
 const waitingTwo = async () => {
   const o = await waiting()
   await o.generate(B)
@@ -371,7 +381,9 @@ describe('two pending marks of a working entry', () => {
 
 let probes = 0
 
-/** Resolves when the state satisfies the test after an event. Call it before the action. */
+/**
+ * Resolves when the state satisfies the test after an event. Call it before the action.
+ */
 const when = (hub: Hub, test: () => boolean): Promise<void> =>
   new Promise((resolve) => {
     const probe = hub.attach({ id: `pending-probe-${String(probes++)}`, kind: 'output' })
@@ -389,7 +401,9 @@ interface Call {
   readonly end: (outcome: TaskOutcome) => void
 }
 
-/** An executor that holds each task until the test ends it. */
+/**
+ * An executor that holds each task until the test ends it.
+ */
 const held = () => {
   const calls: Call[] = []
   const waiting: { component: string; count: number; resolve: (call: Call) => void }[] = []
@@ -402,7 +416,9 @@ const held = () => {
         waiter.resolve(callsOf(waiter.component)[waiter.count - 1])
       }
     })
-  /** Resolves with the nth call of the component, when it exists. */
+  /**
+   * Resolves with the nth call of the component, when it exists.
+   */
   const call = (component: string, count: number): Promise<Call> => {
     const existing = callsOf(component)[count - 1] as Call | undefined
     return existing === undefined ?
@@ -413,7 +429,9 @@ const held = () => {
 }
 
 describe('the runner and the pending mark', () => {
-  /** The diamond with the executor: D#1 works, and D has one pending mark. */
+  /**
+   * The diamond with the executor: D#1 works, and D has one pending mark.
+   */
   const running = async () => {
     const h = held()
     const o = open({ links: DIAMOND, execute: h.execute })

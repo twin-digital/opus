@@ -37,7 +37,9 @@ const C1 = 'c_7a1e4b2d-9c3f-4e58-b6a0-1d2c3e4f5a6b'
 const C2 = 'c_8b2f5c3e-0d4a-4f69-8c71-2e3d4f5a6b7c'
 const C3 = 'c_9c3a6d4f-1e5b-4a7a-8d82-3f4e5a6b7c8d'
 const MISSING_C = 'c_00000000-0000-4000-8000-000000000000'
-/** The form of `components` that a model folder had before the list form. */
+/**
+ * The form of `components` that a model folder had before the list form.
+ */
 const EMPTY_RECORD: unknown = JSON.parse('{}')
 const RECORD_FORM: unknown = JSON.parse(`{ "${CT}": {} }`)
 
@@ -62,7 +64,9 @@ const twoEntities = (): Model => ({
 })
 
 let seq = 0
-/** Calls `apply` with a recorded input that has a frozen JSON copy of the payload. */
+/**
+ * Calls `apply` with a recorded input that has a frozen JSON copy of the payload.
+ */
 const send = (store: ModelSubsystem<Model>, part: Model, type: string, payload?: unknown): Model => {
   seq += 1
   const recorded: RecordedInput = {
@@ -89,7 +93,9 @@ const refusal = (run: () => unknown): InputRefusedError => {
 const frozenDeep = (value: unknown): boolean =>
   typeof value !== 'object' || value === null || (Object.isFrozen(value) && Object.values(value).every(frozenDeep))
 
-/** One entity with two components of the types AppBar and Footer. */
+/**
+ * One entity with two components of the types AppBar and Footer.
+ */
 const twoComponents = (): Model => ({
   assets: [],
   definitions: [
@@ -115,7 +121,9 @@ const twoComponents = (): Model => ({
   ],
 })
 
-/** One entity with two components of one type. */
+/**
+ * One entity with two components of one type.
+ */
 const sameType = (): Model => ({
   assets: [],
   definitions: [{ id: CT, label: 'Color', fields: [{ id: FLD, label: 'color', type: 'string' }] }],
@@ -629,7 +637,9 @@ const FLD4 = 'fld_33333333-4444-4555-8666-777777777777'
 const FLD5 = 'fld_44444444-5555-4666-8777-888888888888'
 const ENT3 = 'e_bbbbbbbb-cccc-4ddd-8eee-ffffffffffff'
 
-/** A model with a field of each type, a `list` entity that holds a reference, and a `task` entity. */
+/**
+ * A model with a field of each type, a `list` entity that holds a reference, and a `task` entity.
+ */
 const typedModel = (list: Record<string, unknown> = { [FLD4]: ENT2 }): Model =>
   ({
     assets: [],
@@ -670,7 +680,9 @@ describe('remove-entity with references', () => {
   })
 })
 
-/** A model with a `deck` entity that holds a `reference-list` field, and two card entities. */
+/**
+ * A model with a `deck` entity that holds a `reference-list` field, and two card entities.
+ */
 const listModel = (cards?: string[]): Model => ({
   assets: [],
   definitions: [{ id: CT, label: 'Deck', fields: [{ id: FLD5, label: 'cards', type: 'reference-list' }] }],
@@ -1509,7 +1521,9 @@ describe('a store that holds assets', () => {
   const LINK = 'fld_55555555-6666-4777-8888-999999999999'
   const ENT4 = 'e_cccccccc-dddd-4eee-8fff-000000000000'
 
-  /** An entity with an AppBar, an entity with a deck, and one asset. */
+  /**
+   * An entity with an AppBar, an entity with a deck, and one asset.
+   */
   const assetModel = (): Model => ({
     definitions: [
       { id: CT, label: 'AppBar', fields: [{ id: FLD, label: 'title', type: 'string' }] },
@@ -2050,7 +2064,9 @@ describe('the inputs of the component types, fields, and components', () => {
     components: [{ id: K_IMAGE, type: IMAGE, enabled: true, fields: { [F_BYTES]: HASH } }],
   })
 
-  /** The sample entity has a Color and a Counter. A second entity has a Counter. */
+  /**
+   * The sample entity has a Color and a Counter. A second entity has a Counter.
+   */
   const sample = (): Model => ({
     definitions: [colorType(), counterType()],
     entities: [
@@ -3017,7 +3033,9 @@ describe('createStore with a byte index', () => {
     enabled: true,
     components: [image(component, hash)],
   })
-  /** An asset and an entity that hold `H1`. */
+  /**
+   * An asset and an entity that hold `H1`.
+   */
   const firstModel = (): Model => ({
     definitions: imageDefinitions(),
     entities: [{ id: ENT, enabled: true, components: [image(CE, H1)] }],

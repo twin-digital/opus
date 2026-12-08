@@ -22,19 +22,29 @@ const MODEL_FOLDER = fileURLToPath(new URL('../../sample-product/model', import.
 const PROCESS_FILE = fileURLToPath(new URL('../dist/product-construct-process.js', import.meta.url))
 const OWN_ERROR_PRELOAD = fileURLToPath(new URL('./script-errors.own-error.preload.ts', import.meta.url))
 
-/** The limit of a wait for a start, a reload, or a line: at least 3 times the expected time of less than 3 seconds. */
+/**
+ * The limit of a wait for a start, a reload, or a line: at least 3 times the expected time of less than 3 seconds.
+ */
 const WAIT_MS = 10_000
 
-/** The limit of a wait for the result of a send: at least 3 times the expected time of less than 1 second. */
+/**
+ * The limit of a wait for the result of a send: at least 3 times the expected time of less than 1 second.
+ */
 const SEND_MS = 5000
 
-/** The limit of the test: more than the sum of its waits (3 times `WAIT_MS`, 2 times `WAIT_MS`, and 8 times `SEND_MS`). */
+/**
+ * The limit of the test: more than the sum of its waits (3 times `WAIT_MS`, 2 times `WAIT_MS`, and 8 times `SEND_MS`).
+ */
 const TEST_MS = 120_000
 
-/** The limit of the cleanup: the close of the manager and the kill of the processes. */
+/**
+ * The limit of the cleanup: the close of the manager and the kill of the processes.
+ */
 const CLEANUP_MS = 30_000
 
-/** The limit of the wait for the end of the process of an own error: at least 3 times the expected time. */
+/**
+ * The limit of the wait for the end of the process of an own error: at least 3 times the expected time.
+ */
 const END_MS = 10_000
 
 const LINE = /^wishem: construct play: the script Counter has an asynchronous error: /
@@ -70,7 +80,9 @@ const setCount = (value: number): Input => ({
   payload: { component: COUNTER_COMPONENT, field: COUNT_FIELD, value },
 })
 
-/** A script file with the handler `time/advance` that holds `body`. */
+/**
+ * A script file with the handler `time/advance` that holds `body`.
+ */
 const scriptCode = (body: string, top = '') => `${top}\nexport default { 'time/advance': ({ count }) => { ${body} } }\n`
 
 const step = 'return { count: Number(count) + 1 }'
@@ -79,9 +91,13 @@ interface Case {
   name: string
   top?: string
   body: string
-  /** The message of the fault of the first tick, or none. */
+  /**
+   * The message of the fault of the first tick, or none.
+   */
   fault: string | null
-  /** The count after the first tick. Default: 8 with no fault, else 7. */
+  /**
+   * The count after the first tick. Default: 8 with no fault, else 7.
+   */
   count?: number
 }
 
@@ -235,7 +251,9 @@ describe('a product construct process with an asynchronous error of a script', (
 
   const stateOf = () => construct().reader.read()
 
-  /** Resolves when `check` is true, tested at each event of `port`. Rejects after `ms`. */
+  /**
+   * Resolves when `check` is true, tested at each event of `port`. Rejects after `ms`.
+   */
   const until = (port: Port, check: () => boolean, what: string, ms: number): Promise<void> =>
     new Promise((resolve, reject) => {
       if (check()) {
@@ -255,7 +273,9 @@ describe('a product construct process with an asynchronous error of a script', (
       })
     })
 
-  /** Resolves with the line of the index `skip` that matches. Rejects after `WAIT_MS`. */
+  /**
+   * Resolves with the line of the index `skip` that matches. Rejects after `WAIT_MS`.
+   */
   const lineMatching = (pattern: RegExp, skip = 0): Promise<string> =>
     new Promise((resolve, reject) => {
       const matching = () => lines.filter((line) => pattern.test(line))
@@ -278,7 +298,9 @@ describe('a product construct process with an asynchronous error of a script', (
       waiters.push(waiter)
     })
 
-  /** The line, raced with the end of the construct. */
+  /**
+   * The line, raced with the end of the construct.
+   */
   const lineBeforeEnd = (skip = 0): Promise<string> =>
     Promise.race([
       lineMatching(LINE, skip),
@@ -305,7 +327,9 @@ describe('a product construct process with an asynchronous error of a script', (
     await until(tester, () => entry()?.lastSend?.seq === seq, 'the result of the send', SEND_MS)
   }
 
-  /** Writes `Counter.ts` in one step: a temporary file outside the folder, and a rename. */
+  /**
+   * Writes `Counter.ts` in one step: a temporary file outside the folder, and a rename.
+   */
   const write = async (code: string) => {
     await writeFile(join(folder, 'Counter.ts.tmp'), code)
     await rename(join(folder, 'Counter.ts.tmp'), join(scripts, 'Counter.ts'))

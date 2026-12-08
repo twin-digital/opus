@@ -74,7 +74,9 @@ const server = (command: string, url: string, timeout?: number) => ({
   gracefulShutdown: { signal: 'SIGTERM' as const, timeout: 10_000 },
 })
 
-/** The names of the servers of a run: `WISHEM_E2E_SERVERS` (names separated by commas), or each server. */
+/**
+ * The names of the servers of a run: `WISHEM_E2E_SERVERS` (names separated by commas), or each server.
+ */
 const wanted = (process.env.WISHEM_E2E_SERVERS ?? '')
   .split(',')
   .map((name) => name.trim())

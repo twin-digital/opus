@@ -5,36 +5,48 @@ import type { TaskEntry, TaskMark, TasksPart, UpdatePart } from './part.js'
 
 export type { TaskEntry, TaskMark, TaskOutcomeRecord, TaskStatus, TasksPart } from './part.js'
 
-/** The payload of `tasks/result`. With `error`, the result has no writes. */
+/**
+ * The payload of `tasks/result`. With `error`, the result has no writes.
+ */
 export interface TaskResultPayload {
   component: Id
   seq: number
   result?: Record<string, unknown>
   error?: string
-  /** The path of the entry. No value: the update subsystem uses the path of the entry. */
+  /**
+   * The path of the entry. No value: the update subsystem uses the path of the entry.
+   */
   path?: readonly Id[]
 }
 
-/** The payload of `tasks/progress`. */
+/**
+ * The payload of `tasks/progress`.
+ */
 export interface TaskProgressPayload {
   component: Id
   seq: number
   message: string
 }
 
-/** The payload of `tasks/stop`. */
+/**
+ * The payload of `tasks/stop`.
+ */
 export interface TaskStopPayload {
   component: Id
 }
 
-/** The payload of `tasks/interrupt`. */
+/**
+ * The payload of `tasks/interrupt`.
+ */
 export interface TaskInterruptPayload {
   component: Id
   seq: number
 }
 
 export interface TasksOptions {
-  /** The input types of the update subsystem (`update.inputs`). */
+  /**
+   * The input types of the update subsystem (`update.inputs`).
+   */
   inputs: readonly string[]
 }
 
@@ -46,13 +58,17 @@ const isRecord = (value: unknown): value is Record<string, unknown> => typeof va
 const refuse = (message: string, path?: readonly string[]) =>
   new InputRefusedError([path === undefined ? { message } : { message, path: [...path] }])
 
-/** The working entry of a mark. */
+/**
+ * The working entry of a mark.
+ */
 const entryOf = (mark: TaskMark, cycle: TaskEntry['cycle'] = null, pending: readonly TaskMark[] = []): TaskEntry => {
   const { component: _component, ...rest } = mark
   return { ...rest, status: 'working', pending, cycle, error: null, progress: null }
 }
 
-/** The working entry of the payload, or a refusal. `withSeq` also checks the `seq` of the payload. */
+/**
+ * The working entry of the payload, or a refusal. `withSeq` also checks the `seq` of the payload.
+ */
 const working = (part: TasksPart, type: string, payload: unknown, withSeq: boolean): { id: Id; entry: TaskEntry } => {
   if (!isRecord(payload) || typeof payload.component !== 'string') {
     throw refuse(`The payload of ${type} has no string component.`, ['payload', 'component'])
@@ -99,7 +115,9 @@ export const createTasks = (options: TasksOptions): ModelSubsystem<TasksPart> =>
     return next
   }
 
-  /** Ends the entry of the result, gives the cycle to its target, and promotes the first pending mark. */
+  /**
+   * Ends the entry of the result, gives the cycle to its target, and promotes the first pending mark.
+   */
   const fromResult = (part: TasksPart, input: RecordedInput, context: ApplyContext): TasksPart => {
     const update = context.read()[UPDATE_ID] as UpdatePart | undefined
     const outcome = update?.taskResult

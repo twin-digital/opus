@@ -8,7 +8,9 @@ import {
 
 export const SCRIPT_TYPES_COMMAND = 'pnpm --filter @thrashplay/wishem-workbench-app generate'
 
-/** Writes the types of the props of each script, with the command of the workbench in the header. */
+/**
+ * Writes the types of the props of each script, with the command of the workbench in the header.
+ */
 export const generateScriptTypes = (options: Omit<ScriptTypesOptions, 'command'>): Promise<ScriptTypesResult> =>
   generate({ ...options, command: SCRIPT_TYPES_COMMAND })
 

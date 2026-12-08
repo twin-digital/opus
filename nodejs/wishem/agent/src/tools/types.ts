@@ -6,15 +6,25 @@ import type { WishAnswer } from '../wishes/answer.js'
 export type Target = 'workbench' | 'product'
 
 export interface TargetFolders {
-  /** The absolute path of the folder of the React views and their sidecars. */
+  /**
+   * The absolute path of the folder of the React views and their sidecars.
+   */
   views?: string
-  /** The absolute path of the folder of the scripts and their sidecars. */
+  /**
+   * The absolute path of the folder of the scripts and their sidecars.
+   */
   scripts?: string
-  /** The absolute path of a folder around `views` whose files a view can import. Default: `views`. */
+  /**
+   * The absolute path of a folder around `views` whose files a view can import. Default: `views`.
+   */
   viewsImportRoot?: string
-  /** Package name → real package folder. A view of this target imports these names. */
+  /**
+   * Package name → real package folder. A view of this target imports these names.
+   */
   viewPackages?: Readonly<Record<string, string>>
-  /** The folders that a tool does not write. Default: none. */
+  /**
+   * The folders that a tool does not write. Default: none.
+   */
   readOnly?: readonly ('scripts' | 'views')[]
 }
 
@@ -32,6 +42,10 @@ export type PutBytesResult =
  */
 export interface ByteWriter {
   put(data: Uint8Array, options?: PutBytesOptions): Promise<PutBytesResult>
+  /**
+   * The asset file of a `bytes` value of an asset, or `undefined` when the value has none.
+   */
+  fileOf(asset: string, component: string, field: string): string | undefined
 }
 
 /**
@@ -128,11 +142,17 @@ export interface ToolContext {
   readonly wish: string
   readonly stores: Readonly<Record<Target, string>>
   readonly folders: Readonly<Partial<Record<Target, TargetFolders>>>
-  /** The byte storage of each target that has one. */
+  /**
+   * The byte storage of each target that has one.
+   */
   readonly bytes: Readonly<Partial<Record<Target, ByteWriter>>>
-  /** The part of the byte index of each target. */
+  /**
+   * The part of the byte index of each target.
+   */
   readonly byteIndexes: Readonly<Record<Target, string>>
-  /** The code part of each target. */
+  /**
+   * The code part of each target.
+   */
   readonly codeParts: Readonly<Record<Target, string>>
   readonly guideFolder: string
   /**
@@ -161,7 +181,9 @@ export interface ToolContext {
    */
   readonly callLimitMs?: number
   readonly isOpen: () => boolean
-  /** `hub.record()` of the tool server. */
+  /**
+   * `hub.record()` of the tool server.
+   */
   readonly record: () => readonly RecordedInput[]
   /**
    * Keeps the answer of the agent in the wish session.

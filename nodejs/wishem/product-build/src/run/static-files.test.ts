@@ -32,7 +32,9 @@ let folder: string
 let server: Server
 let port: number
 
-/** Sends the raw path, so that the client does not normalize it. */
+/**
+ * Sends the raw path, so that the client does not normalize it.
+ */
 const send = (method: string, path: string) =>
   new Promise<{ status: number; type: string | undefined; body: string }>((resolve, reject) => {
     const req = request({ host: '127.0.0.1', port, method, path }, (res) => {

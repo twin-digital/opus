@@ -31,6 +31,7 @@
     "@thrashplay/wishem-browser-server": "workspace:*",
     "@thrashplay/wishem-construct-manager": "workspace:*",
     "@thrashplay/wishem-host-nodejs": "workspace:*",
+    "@thrashplay/wishem-lint-rules": "workspace:*",
     "@thrashplay/wishem-sample-product": "workspace:*",
     "@thrashplay/wishem-scripts": "workspace:*",
     "@twin-digital/eslint-config": "workspace:*",

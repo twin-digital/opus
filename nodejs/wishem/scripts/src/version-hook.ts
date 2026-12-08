@@ -7,10 +7,14 @@ let registered = false
 
 type OnRead = (file: string, content: string | Uint8Array) => void
 
-/** The listener of each load, by the query of its addresses. */
+/**
+ * The listener of each load, by the query of its addresses.
+ */
 const listeners = new Map<string, OnRead>()
 
-/** Gives `onRead` the content of each file that the load of `token` reads, until the call of the result. */
+/**
+ * Gives `onRead` the content of each file that the load of `token` reads, until the call of the result.
+ */
 export const onLoadRead = (token: number, onRead: OnRead): (() => void) => {
   const query = `?load=${String(token)}`
   listeners.set(query, onRead)
