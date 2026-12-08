@@ -5,10 +5,14 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 const mocks = vi.hoisted(() => ({
   views: { marker: 'views' },
-  props: [] as { url: string; createSocket: (url: string) => unknown; views: unknown }[],
+  inputMap: { marker: 'input map' },
+  props: [] as { url: string; createSocket: (url: string) => unknown; views: unknown; inputMaps: unknown }[],
 }))
 
 vi.mock('./virtual-views.stub.js', () => ({ default: mocks.views }))
+vi.mock('./virtual-input-maps.stub.js', () => ({
+  default: { maps: [{ name: 'Runner', map: mocks.inputMap }], problems: [] },
+}))
 vi.mock('./ProductPage.js', () => ({
   ProductPage: (props: (typeof mocks.props)[number]) => {
     mocks.props.push(props)
@@ -71,6 +75,12 @@ describe('main of the page', () => {
     expect(props.views).toBe(mocks.views)
     expect(socket).toBeInstanceOf(FakeSocket)
     expect(sockets).toEqual(['ws://x.test/link'])
+  })
+
+  it('gives the page the maps of the input map table', async () => {
+    const props = await drawn()
+
+    expect(props.inputMaps).toEqual([mocks.inputMap])
   })
 
   it('draws nothing when the page has no element root', async () => {
