@@ -17,7 +17,7 @@ The guide SHALL hold the topic `pixellab`. It SHALL give the endpoint `POST http
 #### Scenario: The topic says where the call runs
 
 - **WHEN** an agent reads the topic `pixellab`
-- **THEN** the topic says that only a task calls the service, with the `fetch` of its context and the key in `context.secrets`, that the sidecar of the script declares the secret `pixellab`, and that the example of the topic `tasks` is a call of this endpoint; the topic holds no `ts` example of its own and no example value of a key
+- **THEN** the topic says that a handler of a script has no secret, and on Node.js 26 has no network; that the call is in a task, a handler that `task()` of `@thrashplay/wishem-scripts` marks; that only a task calls the service, with the `fetch` of its context and the key in `context.secrets`; that the sidecar of the script declares the secret `pixellab` in `secrets`, and the task reads the API token in `context.secrets`; and that the example of the topic `tasks` is a call of this endpoint; the topic gives no `ts` example of a call and no example value of a key
 
 ### Requirement: The topic tasks gives a task handler and its context
 

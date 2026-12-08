@@ -1,0 +1,13 @@
+# Ledger
+
+Sublead apply1. Branch 1358-tasks-guide. Merge of origin/main at 36ce2505 (no conflicts). Node.js 26.13.1; Node.js 24 not run: not installed.
+
+## Merge facts (plan facts that the merge makes false)
+
+- `tasks.md` of the guide already has the #1272 text: "How a task reads a secret", "The secret guard", and an example that declares `fake-image`.
+- Main spec `wishem/agent/guide` has two requirements that the delta does not modify: "The topic tasks says how a task reads a secret" and "The topic tasks gives the secret guard and its limits".
+- Delta scenario "The topic says where the call runs" now holds the facts of main too.
+
+## Rulings
+
+- Ruling: the two main requirements stay true. Task 1 keeps the text `context.secrets['fake-image']`, the #1356 facts, and the Node.js network facts of the topic; only the `ts` example changes to `pixellab` — "follow main" — a later spec change removes the second secret name.
