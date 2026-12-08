@@ -17,3 +17,4 @@ Plan of #1649. Base: `origin/main` at `2dbc93993`.
 - Ruling: R3 (M2). The expected result of Step 1 of the test guide does not name the value test.
 - Ruling: R4 (M3). When the button of the component is gone, the focus goes to the entity list, as on `main`.
 - Ruling: R5. The requirement "The panel with a keyboard" uses shorter wording (`the edit controls in their order`) to stay below 500 characters. It is not split.
+- Ruling: R1 of the code review of PR #1674: the guide of the milestone exists after #1635. The design-record row of PR #1644 says to add one section to it. Text only; no change of design or scope.
