@@ -15,3 +15,4 @@ Sublead apply1. Branch 1358-tasks-guide. Merge of origin/main at 36ce2505 (no co
 ## Tasks
 
 - T1: done (commit 46b2f31a, review: spec pass, 0 findings). The example uses `satisfies Script<Props, 'generate', Record<string, never>, 'pixellab'>` (D2 fallback: `guide-examples.test.ts` has no generated file). Task 3 compares with the block of the topic, not the D2 listing.
+- T2: done (commits 9cdf9cc8, 852154a8; review 3 Minor, all fixed; re-review clean). The topic follows main where D3 differs: out of date also ends when the recorded values return. Two changesets (status, chain).
