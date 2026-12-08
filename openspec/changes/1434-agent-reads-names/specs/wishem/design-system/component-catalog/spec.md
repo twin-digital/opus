@@ -2,7 +2,7 @@
 
 ### Requirement: The asset list
 
-The asset list SHALL show the mono label `Assets` and the number of assets in `fg-muted`, and one list item for each shown asset: the thumbnail, the label of the asset (`wishem/workbench/product-panel`: its name, the stem of its first asset file, or the labels of its components) in `fg` UI text, the badge `Disabled` for a disabled asset, and the short ID and the number of uses as mono labels in `fg-muted`. An item SHALL NOT be a control. With no asset, it SHALL show the zero state with the label `Assets` and the text `No assets yet.`
+The asset list SHALL show the mono label `Assets` and the number of assets in `fg-muted`, and one list item for each shown asset: the thumbnail, the label of the asset (`wishem/workbench/product-panel`) in `fg` UI text, the badge `Disabled` for a disabled asset, and the short ID and the number of uses as mono labels in `fg-muted`. An item SHALL NOT be a control. With no asset, it SHALL show the zero state with the label `Assets` and the text `No assets yet.`
 
 #### Scenario: Two assets
 

@@ -2,12 +2,21 @@
 
 ### Requirement: Each storage subsystem publishes the paths of its asset files
 
-`startConstruct` SHALL give the store `store` the part `asset-files`, and the store `product` the part `product-asset-files`. Each part SHALL be directly after its store in the order of the hub. A part SHALL map the ID of each asset that has an asset file to the list of the paths of its asset files, relative to the model folder (for example `assets/iron-ring.png`), in the order of the components and the fields of the asset. A path SHALL be in a list one time. An asset with no asset file SHALL have no key. The part SHALL hold no hash. The first part SHALL hold the paths that the start found for the first model. A construct with no storage subsystem, for example a product construct or a product build, SHALL have no such part.
+`startConstruct` SHALL give the store `store` the part `asset-files`, and the store `product` the part `product-asset-files`. Each part SHALL be directly after its store in the order of the hub. The first part SHALL hold the paths that the start found for the first model. A construct with no storage subsystem, for example a product construct or a product build, SHALL have no such part.
 
 #### Scenario: A product with an asset
 
 - **WHEN** the product folder holds the asset `a_5f0e1d2c-3b4a-4c5d-9e8f-7a6b5c4d3e2f` with the hash `H1`, `asset-files.json` ties `assets/iron-ring.png` to its value, and the construct starts
 - **THEN** a client of the link gets a `welcome` whose part `product-asset-files` is `{ "a_5f0e1d2c-3b4a-4c5d-9e8f-7a6b5c4d3e2f": ["assets/iron-ring.png"] }`, and the record of the hub holds no input after the first write job
+
+#### Scenario: A play construct
+
+- **WHEN** the construct manager starts the product construct `play`
+- **THEN** a client of the link of `play` gets a `welcome` with no part `asset-files` and no part `product-asset-files`
+
+### Requirement: The content of a part of the asset files
+
+A part of the asset files SHALL map the ID of each asset that has an asset file to the list of the paths of its asset files, relative to the model folder (for example `assets/iron-ring.png`), in the order of the components and the fields of the asset. A path SHALL be in a list one time. An asset with no asset file SHALL have no key. The part SHALL hold no hash.
 
 #### Scenario: An asset with no bytes value
 
@@ -19,14 +28,9 @@
 - **WHEN** one asset holds `H1` in two `bytes` fields
 - **THEN** its list in the part holds the path of the file of `H1` one time
 
-#### Scenario: A play construct
-
-- **WHEN** the construct manager starts the product construct `play`
-- **THEN** a client of the link of `play` gets a `welcome` with no part `asset-files` and no part `product-asset-files`
-
 ### Requirement: The part of the asset files follows the map
 
-After each write job that writes all its asset files and `asset-files.json`, or that finds them current, the storage subsystem SHALL compare the paths of the map with its part. When they differ, it SHALL send one input `<part>/set` with the whole map, after `state.json` is written, through its input subsystem (the source `files` or `product-files`). A write job that holds its writes SHALL send no such input. After the input, the part SHALL equal the paths of the map. A rewind SHALL restore the part with the other parts, and the write job of the rewind SHALL send the input only when the restored part differs from the map.
+After each write job that writes all its asset files and `asset-files.json`, or that finds them current, the storage subsystem SHALL compare the paths of the map with its part. When they differ, it SHALL send one input `<part>/set` with the whole map, after `state.json` is written, through its input subsystem (the source `files` or `product-files`). A write job that holds its writes SHALL send no such input. After the input, the part SHALL equal the paths of the map.
 
 #### Scenario: A new asset
 
@@ -48,15 +52,19 @@ After each write job that writes all its asset files and `asset-files.json`, or 
 - **WHEN** an input removes an asset with an asset file
 - **THEN** the part has no key for the asset after the write job
 
-#### Scenario: A rewind before an asset
-
-- **WHEN** an input adds an asset, the storage subsystem sends `product-asset-files/set`, and then a client sends `hub/rewind` to the sequence number before the input that added the asset
-- **THEN** the part has no key for the asset, and the record holds no input `product-asset-files/set` after the rewind
-
 #### Scenario: A rename while no construct runs
 
 - **WHEN** the construct stops, a person renames `assets/gold-ring.png` to `assets/bridge.png` and changes its path in `asset-files.json` to `assets/bridge.png`, and the construct starts again
 - **THEN** the first part `product-asset-files` maps the asset to `["assets/bridge.png"]`, and the terminal shows no line about a missing or a changed asset file
+
+### Requirement: A rewind restores the part of the asset files
+
+A rewind SHALL restore the part with the other parts, and the write job of the rewind SHALL send `<part>/set` only when the restored part differs from the map.
+
+#### Scenario: A rewind before an asset
+
+- **WHEN** an input adds an asset, the storage subsystem sends `product-asset-files/set`, and then a client sends `hub/rewind` to the sequence number before the input that added the asset
+- **THEN** the part has no key for the asset, and the record holds no input `product-asset-files/set` after the rewind
 
 ### Requirement: Only the storage subsystem writes the part of the asset files
 

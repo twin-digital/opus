@@ -40,7 +40,7 @@ Non-Goals: a name field in the core schema; a name for a component; a rename of 
 
 ### D4: The storage subsystem keeps the part
 
-- `startConstruct` puts `createAssetFilesPart({ id: ASSET_FILES_ID, paths })` directly after the store `store` (after the last subsystem of `wrapStore`), and `createAssetFilesPart({ id: PRODUCT_ASSET_FILES_ID, paths })` directly after the store `product`. The order is `bytes`, `store`, `asset-files`, `product-bytes`, `product`, `product-asset-files`, then the code parts and the rest.
+- `startConstruct` puts `createAssetFilesPart({ id: ASSET_FILES_ID, paths })` directly after the store `store` (after the last subsystem of `wrapStore`), and `createAssetFilesPart({ id: PRODUCT_ASSET_FILES_ID, paths })` directly after the store `product`. The order is `bytes`, the subsystems that `wrapStore` puts before the store, `store`, `asset-files`, `product-bytes`, `product`, `product-asset-files`, then the code parts and the rest. With scripts, the order is `bytes`, `update`, `store`, `asset-files`, `product-bytes`, `product`, `product-asset-files`, then the code parts and the rest.
 - The first `paths` comes from `firstAssetPaths(model, bytes)` (new, `asset-files.ts`): it makes the file table from `bytes.files`, `bytes.map`, and `bytes.restores`, makes one plan with `existing` = the paths of `bytes.files` and of `bytes.restores` and the media types of `bytes.entries`, and groups `plan.entries` by asset (D5). It writes nothing and changes no table of the storage.
 - `attachModelFolderStorage` gets the option `assetFilesPart?: string` (the ID of the part). With no `byteIndex`, the option has no effect.
 - At the end of each write job that did not hold (after `state.json`, or after the step where the job finds all files current), the storage groups the entries of the committed plan, compares them with `hub.read()[assetFilesPart]`, and when they differ submits `<id>/set` through its input port (`files` or `product-files`). A refusal of that input prints `wishem: the paths of the asset files are not published: <problems>` and stops nothing. A job that holds (`writeAssets` gives `false`) sends nothing; the next job compares again.
@@ -77,7 +77,7 @@ Non-Goals: a name field in the core schema; a name for a component; a rename of 
 - `workbench-app/README.md` "The product panel": the name rule, the parts that `ProductTool` reads, the text of the options, and the line of the project `names`.
 - `host-nodejs/README.md`: the order of the parts (lines of `subsystems`, `wrapProduct`, the product folder), the parts of the asset files and when they change, the refused input, and the exported IDs.
 - `core/README.md`: the part of the asset files, next to "The byte index".
-- `docs/architecture/README.md`: the row "Workbench construct" holds the parts of the asset files; the row "Storage subsystems" and the paragraph of `attachModelFolderStorage` say that they send the paths of the asset files to the hub. In `render.mjs`, the relation of the storage subsystems to the workbench construct in the component diagram of the workbench process reads `send the model and the paths of the asset files`, with the alt text; render the SVG files again. No package, process, or import changes.
+- `docs/architecture/README.md`: the row "Workbench construct" holds the parts of the asset files; the row "Storage subsystems" and the paragraph of `attachModelFolderStorage` say that they send the paths of the asset files to the hub. In `render.mjs`, the label `'Sends the model [port]'` of the relation from the storage subsystems to the workbench construct, in the component diagram of the workbench process, becomes `'Sends the model\nand the paths of\nthe asset files\n[port]'`. In the description of that diagram in `render.mjs`, and in its alt text in `docs/architecture/README.md`, the words `and send the model to the workbench construct` become `and send the model and the paths of the asset files to the workbench construct`. Render the SVG files again. No package, process, or import changes.
 - `docs/designer-guide.md`: the entity list and the assets section show a name; give a component type a `string` field with the label `Name` to name your entities and assets.
 
 ## Interfaces
@@ -194,7 +194,7 @@ No component, token, state, or layout changes: the same spans (`data-entity-name
 | `@thrashplay/wishem-core`                                                    | private              | minor | The part of the asset files: subsystem, input, check, IDs.                                                                |
 | `@thrashplay/wishem-host-nodejs`                                             | private              | minor | The parts `asset-files` and `product-asset-files`, the `set` after a write job, the link refusal, the order of the parts. |
 | `@thrashplay/wishem-workbench-app`                                           | private              | minor | The name rule in the product panel, the reads of the parts, the e2e mode `names`.                                         |
-| Each other package that depends on `core`, `host-nodejs`, or `workbench-app` | private              | patch | Dependents. The gate runner lists them.                                                                                   |
+| Each other package that depends on `core`, `host-nodejs`, or `workbench-app` | private              | patch | Dependents. Task 4.4 writes their changeset. The gate runner checks it.                                                   |
 
 No published package changes. Changesets: one for each of the three rows above, and one for the dependents.
 
@@ -209,9 +209,9 @@ No published package changes. Changesets: one for each of the three rows above, 
 
 ## The test guide
 
-The results are the results after the change: on `main` the panel shows the type labels, and `--names` does not exist. Automated: steps 1 to 8 are `tests/names.guide.spec.ts`; steps 9 and 10 are in `host-nodejs/src/start-construct.asset-files.test.ts`. Run from `nodejs/wishem/workbench-app`, with `ROOT=$(mktemp -d)`.
+The results are the results after the change: on `main` the panel shows the type labels, and `--names` does not exist. Automated: steps 1 to 8 are `tests/names.guide.spec.ts`; steps 9 and 10 are in `host-nodejs/src/start-construct.asset-files.test.ts`. Run from `nodejs/wishem/workbench-app`, with `ROOT=$(mktemp -d)` and with `PORT` set to a free port, for example `PORT=4802`.
 
-1. Start `node scripts/e2e-server.ts --names --names-root "$ROOT" --port 4802` and open `http://127.0.0.1:4802/`. Result: the entity list shows `First room` `e_0a1b2c3d`, `Second room` `e_1b2c3d4e`, and `Door` `e_2c3d4e5f`. The assets section shows `ring` `a_3d4e5f60` and `Palette` `a_4e5f6071`.
+1. Start `node scripts/e2e-server.ts --names --names-root "$ROOT" --port "$PORT"` and open `http://127.0.0.1:$PORT/`. Result: the entity list shows `First room` `e_0a1b2c3d`, `Second room` `e_1b2c3d4e`, and `Door` `e_2c3d4e5f`. The assets section shows `ring` `a_3d4e5f60` and `Palette` `a_4e5f6071`.
 2. Select `Second room`. Result: the inspector heading is `Second room`, and the group legend is `Room`.
 3. Press `Import PNG` and select `tests/fixtures/import/drop/Gold Ring.png`. Result: the result line shows `Gold Ring.png` imported, `$ROOT/product/model/assets/gold-ring.png` exists, and the assets section shows a third item `gold-ring` with its short ID, with no reload.
 4. In `$ROOT/product/model/state.json`, set the value of the `Name` field of the `Image` component of the asset `a_3d4e5f60-…` to `Bright ring`, and save. Result: the item `a_3d4e5f60` shows `Bright ring`. Remove the value and save. Result: it shows `ring` again.
