@@ -9,38 +9,8 @@
       "count": 1
     }
   },
-  "src/browser-server.test.ts": {
-    "wishem/no-fixed-wait": {
-      "count": 1
-    }
-  },
-  "src/keys.test.ts": {
-    "wishem/no-fixed-wait": {
-      "count": 2
-    }
-  },
-  "src/page.test.ts": {
-    "wishem/no-fixed-wait": {
-      "count": 2
-    }
-  },
-  "src/start.test.ts": {
-    "wishem/no-fixed-wait": {
-      "count": 2
-    }
-  },
   "tests/images.guide.spec.ts": {
     "wishem/one-line-comment": {
-      "count": 1
-    }
-  },
-  "tests/pixi-page.spec.ts": {
-    "wishem/no-fixed-wait": {
-      "count": 1
-    }
-  },
-  "tests/reconnect.spec.ts": {
-    "wishem/no-fixed-wait": {
       "count": 1
     }
   }

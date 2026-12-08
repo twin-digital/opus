@@ -14,15 +14,7 @@
       "count": 1
     }
   },
-  "src/launcher/workbench.test.ts": {
-    "wishem/no-fixed-wait": {
-      "count": 1
-    }
-  },
   "tests/agent-packages.guide.test.ts": {
-    "wishem/no-fixed-wait": {
-      "count": 1
-    },
     "wishem/one-line-comment": {
       "count": 1
     }
@@ -59,11 +51,6 @@
   },
   "tests/scripts.guide.test.ts": {
     "wishem/one-line-comment": {
-      "count": 1
-    }
-  },
-  "tests/support.ts": {
-    "wishem/no-fixed-wait": {
       "count": 1
     }
   }

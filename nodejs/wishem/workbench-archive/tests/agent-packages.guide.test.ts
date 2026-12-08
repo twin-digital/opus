@@ -752,6 +752,7 @@ await test('the package tools of the agent, with bin/wishem.js, a local registry
         const wish = await sendWish(bench, 'count with noise')
         // The view ends after the call limit of 1000 ms, so the first result is pending, not an error.
         const viewPid = await within('the hold point of the view', hold.heldView, INSTALL_MS)
+        // eslint-disable-next-line wishem/no-fixed-wait -- the test must pass the call limit of the view
         await new Promise((resolve) => setTimeout(resolve, 1200))
         hold.release(viewPid)
         const [first] = await untilResults(read, 1, 'the first result')

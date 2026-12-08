@@ -4,19 +4,20 @@ import { createStore, type Model } from '@thrashplay/wishem-core'
 import { readModelFolder } from '@thrashplay/wishem-host-nodejs'
 import { createHub } from '@thrashplay/wishem-hub'
 import { loadScripts } from '@thrashplay/wishem-scripts/node'
-import { expect, it } from 'vitest'
+import { expect, it, vi } from 'vitest'
 import { constructInputs, createConstructList } from './index.js'
 import type { ConstructList } from './index.js'
 import { attachConstructManager, inProcessLauncher } from './node.js'
 
 const eventually = async (check: () => boolean, ms = 2000) => {
-  const deadline = Date.now() + ms
-  while (!check()) {
-    if (Date.now() > deadline) {
-      throw new Error('timeout')
-    }
-    await new Promise((resolve) => setTimeout(resolve, 10))
-  }
+  await vi.waitFor(
+    () => {
+      if (!check()) {
+        throw new Error('timeout')
+      }
+    },
+    { timeout: ms, interval: 10 },
+  )
 }
 
 it('runs the example of the README', async () => {

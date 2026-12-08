@@ -260,6 +260,7 @@ export const holdInstallPoint = async (): Promise<InstallHold> => {
   }
 }
 
+// eslint-disable-next-line wishem/no-fixed-wait -- the retry interval of a poll with a time limit (node:test has no waitFor)
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))
 
 /**

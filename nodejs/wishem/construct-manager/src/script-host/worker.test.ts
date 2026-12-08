@@ -22,6 +22,7 @@ vi.mock('node:child_process', () => ({ fork: hoisted.fork }))
 vi.mock('../reaper.js', () => ({ startReaper: vi.fn() }))
 
 const pause = (ms = 20): Promise<void> =>
+  // eslint-disable-next-line wishem/no-fixed-wait -- a quiet window: the test proves that nothing more is sent
   new Promise((resolve) => {
     setTimeout(resolve, ms)
   })
@@ -80,7 +81,9 @@ describe('the bridge worker', () => {
   it('sends the answer of a pending call once, and drops an answer with an unknown id', async () => {
     const { child, sent, port } = await load()
     port.postMessage({ kind: 'call', id: 5, request: { id: 5 } })
-    await pause()
+    await vi.waitFor(() => {
+      expect(child.send).toHaveBeenCalled()
+    })
     child.emit('message', { id: 9, value: 'unknown' })
     child.emit('message', { id: 5, value: 'first' })
     child.emit('message', { id: 5, value: 'second' })
@@ -91,8 +94,9 @@ describe('the bridge worker', () => {
   it('sends no message to a child that ended, also when its channel is still connected', async () => {
     const { child, port } = await load()
     port.postMessage({ kind: 'post', message: { n: 1 } })
-    await pause()
-    expect(child.send).toHaveBeenCalledTimes(1)
+    await vi.waitFor(() => {
+      expect(child.send).toHaveBeenCalledTimes(1)
+    })
     child.emit('close', 0, null)
     port.postMessage({ kind: 'post', message: { n: 2 } })
     await pause()

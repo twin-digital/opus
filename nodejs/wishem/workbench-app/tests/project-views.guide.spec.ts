@@ -3,6 +3,7 @@ import { expect as baseExpect, test, type Page } from '@playwright/test'
 import { readFile, rm } from 'node:fs/promises'
 import { join } from 'node:path'
 import { writeOnce } from './write-script.js'
+import { e2eUrl } from './e2e-urls.js'
 
 // Steps 2 to 5 and 8 of "The test guide" of the change 1275 (project views), with the server `--project-views`.
 // The test writes its own `Note.tsx` with a class that only the project folder can give. The class is built from parts,
@@ -29,8 +30,8 @@ const fixture = join(root, 'tests', 'fixtures', 'project-views')
 const views = join(root, '.e2e-project-views-views')
 const statePath = join(root, '.e2e-project-views-model', 'state.json')
 const NOTE = join(views, 'Note.tsx')
-const PROJECT_URL = 'http://127.0.0.1:4207'
-const BASE_URL = 'http://127.0.0.1:4180'
+const PROJECT_URL = e2eUrl('project-views')
+const BASE_URL = e2eUrl('workbench')
 const EXTRA = ['AppBar.view.json', 'AppBar.tsx', 'Lamp.view.json', 'Lamp.tsx']
 
 // The class is built from parts: no scanned file holds it.

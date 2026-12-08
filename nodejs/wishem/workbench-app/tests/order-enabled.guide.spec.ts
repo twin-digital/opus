@@ -13,10 +13,11 @@ import {
   type RecordedInput,
 } from '@thrashplay/wishem-hub'
 import { COLOR_COMPONENT, COLOR_FIELD, COLOR_TYPE, COUNTER_COMPONENT } from '@thrashplay/wishem-sample-product'
+import { e2eLink } from './e2e-urls.js'
 
 const statePath = join(import.meta.dirname, '..', '.e2e-run-product', 'state.json')
 const originalPath = join(import.meta.dirname, '..', '..', 'sample-product', 'model', 'state.json')
-const LINK = 'ws://127.0.0.1:4186/link'
+const LINK = e2eLink('run')
 const SECOND_COLOR = 'c_5e0c2f6a-1d4b-4c8e-9a7f-3b2d1e0f9a8c'
 const SECOND_COLOR_VALUE = '#b91c1c'
 const ORDER = [COUNTER_COMPONENT, COLOR_COMPONENT, SECOND_COLOR]
@@ -34,16 +35,8 @@ interface StateFile {
   }[]
 }
 
-const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))
-
 const poll = async (name: string, check: () => boolean, ms = 15_000) => {
-  const deadline = Date.now() + ms
-  while (!check()) {
-    if (Date.now() > deadline) {
-      throw new Error(`Timeout of ${ms} ms while waiting for: ${name}`)
-    }
-    await wait(25)
-  }
+  await expect.poll(check, { message: name, timeout: ms, intervals: [25] }).toBe(true)
 }
 
 /**

@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { COUNT_FIELD, COUNTER_TYPE } from '@thrashplay/wishem-sample-product'
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { checkProductScripts } from './node.js'
 
 const SAMPLE_SCRIPTS = fileURLToPath(new URL('../../sample-product/scripts', import.meta.url))
@@ -25,13 +25,14 @@ const alive = (pid: number): boolean => {
  * Rejects after `ms`.
  */
 const untilGone = async (pid: number, ms = 4000): Promise<void> => {
-  const end = Date.now() + ms
-  while (alive(pid)) {
-    if (Date.now() > end) {
-      throw new Error(`The process ${String(pid)} was not gone in ${String(ms)} ms.`)
-    }
-    await new Promise<void>((resolve) => setTimeout(resolve, 20))
-  }
+  await vi.waitFor(
+    () => {
+      if (alive(pid)) {
+        throw new Error(`The process ${String(pid)} was not gone in ${String(ms)} ms.`)
+      }
+    },
+    { timeout: ms, interval: 20 },
+  )
 }
 
 /**

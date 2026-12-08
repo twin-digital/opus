@@ -39,6 +39,7 @@ const rejections: unknown[] = []
 const uncaught: unknown[] = []
 const onRejection = (reason: unknown) => rejections.push(reason)
 const onUncaught = (error: unknown) => uncaught.push(error)
+// eslint-disable-next-line wishem/no-fixed-wait -- a slow fake: the test needs a result that settles late
 const late = () => new Promise<void>((resolve) => setTimeout(resolve, 20))
 const PROMISE = 'The handler gives a promise.'
 

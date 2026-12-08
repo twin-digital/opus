@@ -371,13 +371,14 @@ describe('buildProduct', () => {
   }
 
   const eventually = async (what: string, check: () => boolean) => {
-    const deadline = Date.now() + RUN_MS / 2
-    while (!check()) {
-      if (Date.now() > deadline) {
-        throw new Error(`Timeout while waiting for: ${what}`)
-      }
-      await new Promise((done) => setTimeout(done, 50))
-    }
+    await vi.waitFor(
+      () => {
+        if (!check()) {
+          throw new Error(`Timeout while waiting for: ${what}`)
+        }
+      },
+      { timeout: RUN_MS / 2, interval: 50 },
+    )
   }
 
   it(

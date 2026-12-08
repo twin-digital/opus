@@ -4,7 +4,7 @@ import { spawn, spawnSync, type ChildProcess } from 'node:child_process'
 import { cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { storeInputs } from '@thrashplay/wishem-core'
 import { openLink, webSocketChannel } from '@thrashplay/wishem-hub'
 
@@ -38,13 +38,14 @@ interface Run {
  * Resolves when `check` is true. Rejects after `ms` with the state.
  */
 const until = async (check: () => boolean, describeState: () => string, ms: number) => {
-  const deadline = Date.now() + ms
-  while (!check()) {
-    if (Date.now() > deadline) {
-      throw new Error(`timeout: ${describeState()}`)
-    }
-    await new Promise((resolve) => setTimeout(resolve, 25))
-  }
+  await vi.waitFor(
+    () => {
+      if (!check()) {
+        throw new Error(`timeout: ${describeState()}`)
+      }
+    },
+    { timeout: ms, interval: 25 },
+  )
 }
 
 /**
@@ -86,12 +87,19 @@ const processesOf = (pattern: string): number[] =>
     .map(Number)
 
 const untilNone = async (pattern: string, ms: number) => {
-  const deadline = Date.now() + ms
   let found = processesOf(pattern)
-  while (found.length > 0 && Date.now() < deadline) {
-    await new Promise((resolve) => setTimeout(resolve, 100))
-    found = processesOf(pattern)
-  }
+  // The assertion of the result reports a passed time limit.
+  await vi
+    .waitFor(
+      () => {
+        found = processesOf(pattern)
+        if (found.length > 0) {
+          throw new Error('not yet')
+        }
+      },
+      { timeout: ms, interval: 100 },
+    )
+    .catch(() => undefined)
   return found
 }
 

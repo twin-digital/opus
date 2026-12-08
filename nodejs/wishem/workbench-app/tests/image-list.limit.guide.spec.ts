@@ -1,11 +1,12 @@
-// Runs the steps 1 to 4 of the test guide of the change 1354-image-list-limit on the server `--image-list` (port 4205).
+// Runs the steps 1 to 4 of the test guide of the change 1354-image-list-limit on the server `--image-list`.
 import { expect, test, type Page } from '@playwright/test'
 import { readdirSync, statSync } from 'node:fs'
 import { join } from 'node:path'
 import { hubInputs, openLink, webSocketChannel, type Port, type RecordedInput } from '@thrashplay/wishem-hub'
 import { readLive } from './read-live.js'
+import { e2eLink } from './e2e-urls.js'
 
-const LINK = 'ws://127.0.0.1:4205/link'
+const LINK = e2eLink('image-list')
 const ROOT = join(import.meta.dirname, '..')
 const SNAP = 'c_6fffffff-0000-4000-8000-000000000006'
 const IMAGES = 'fld_d4e5f6a7-b8c9-4d0e-9f1a-2b3c4d5e6f7a'

@@ -13,7 +13,7 @@ import { loadScriptSet, watchScripts } from '@thrashplay/wishem-scripts/node'
 import type { ScriptsWatch } from '@thrashplay/wishem-scripts/node'
 import { createScriptLibrary } from '@thrashplay/wishem-update'
 import type { UpdatePart } from '@thrashplay/wishem-update'
-import { afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { attachConstructManager } from './construct-manager.js'
 import type { ConstructManager } from './construct-manager.js'
 import { constructInputs, createConstructList } from './construct-list.js'
@@ -82,13 +82,14 @@ const limited = async (promise: Promise<void>, what: string) => {
  * Waits until `check` is true. The limit is `LIMIT`.
  */
 const eventually = async (check: () => boolean, what: string) => {
-  const deadline = Date.now() + LIMIT
-  while (!check()) {
-    if (Date.now() > deadline) {
-      throw new Error(`timeout: ${what}`)
-    }
-    await new Promise((resolve) => setTimeout(resolve, 5))
-  }
+  await vi.waitFor(
+    () => {
+      if (!check()) {
+        throw new Error(`timeout: ${what}`)
+      }
+    },
+    { timeout: LIMIT, interval: 5 },
+  )
 }
 
 /**

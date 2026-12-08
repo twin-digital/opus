@@ -1,4 +1,5 @@
 // Helpers of the tests of the test guide of the change 896 (`cli.bytes*.guide.test.ts`): real commands, real files.
+import { vi } from 'vitest'
 import { spawn, type ChildProcess } from 'node:child_process'
 import { cpSync, mkdirSync, mkdtempSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
 import { request as httpRequest, type IncomingHttpHeaders } from 'node:http'
@@ -384,10 +385,17 @@ export const untilGroupGone = async (group: number, ms = KILLED_GONE_MS) => {
  * Waits until `gone` is true, with its own limit. Gives true when it is.
  */
 const waitGone = async (gone: () => boolean, ms = GONE_MS) => {
-  const end = Date.now() + ms
-  while (!gone() && Date.now() < end) {
-    await new Promise((resolve) => setTimeout(resolve, 50))
-  }
+  // The assertion of the result reports a passed time limit.
+  await vi
+    .waitFor(
+      () => {
+        if (!gone()) {
+          throw new Error('not yet')
+        }
+      },
+      { timeout: ms, interval: 50 },
+    )
+    .catch(() => undefined)
   return gone()
 }
 

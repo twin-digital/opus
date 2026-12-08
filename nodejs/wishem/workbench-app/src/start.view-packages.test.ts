@@ -67,6 +67,7 @@ const removeFolder = async (folder: string) => {
     } else if (Date.now() - goneSince >= REMOVE_STABLE_MS) {
       return
     }
+    // eslint-disable-next-line wishem/no-fixed-wait -- the folder must stay gone, which has no event
     await new Promise((resolvePromise) => setTimeout(resolvePromise, REMOVE_POLL_MS))
   }
   rmSync(folder, { recursive: true, force: true })

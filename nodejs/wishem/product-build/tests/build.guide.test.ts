@@ -45,7 +45,7 @@ const alive = (pid: number) => {
   }
 }
 
-await test('the build and the run of the sample product', { timeout: 450_000 }, async () => {
+await test('the build and the run of the sample product', { timeout: 600_000 }, async () => {
   const clients: Client[] = []
   try {
     const out = join(await tempFolder(), 'sample-product')
@@ -125,7 +125,7 @@ await test('the build and the run of the sample product', { timeout: 450_000 }, 
     assert.deepEqual(second.stderr, [`wishem: port ${port} is in use`])
 
     // Step 6: the pictures, then the stop.
-    const client = await openClient(found.link)
+    const client = await within('the link client', openClient(found.link), WAIT_MS)
     clients.push(client)
     const picture = await waitFor('the first picture', () => client.picture(), WAIT_MS)
     assert.match(picture.color, /^#[0-9a-f]{6}$/)
@@ -135,7 +135,7 @@ await test('the build and the run of the sample product', { timeout: 450_000 }, 
     const paused = start(process.execPath, ['run.mjs', '--port', '0', '--paused'], root)
     const pausedLink = await waitFor('the paused link line', () => addresses(paused.lines), WAIT_MS)
     assert.deepEqual(paused.lines.slice(2, 4), [PAUSED_LINE, PLAYER_LINE])
-    const pausedClient = await openClient(pausedLink.link)
+    const pausedClient = await within('the link client', openClient(pausedLink.link), WAIT_MS)
     clients.push(pausedClient)
     assert.deepEqual(
       { color: pausedClient.picture().color, count: pausedClient.picture().count },
@@ -175,7 +175,7 @@ await test('the build and the run of the sample product', { timeout: 450_000 }, 
     await waitFor('the line of the paused time', () => edited.lines.find((l) => l === PAUSED_LINE), WAIT_MS)
     const editedLink = await waitFor('the link line', () => addresses(edited.lines), WAIT_MS)
     assert.equal(new URL(editedLink.link).port, port, 'the same port')
-    const editedClient = await openClient(editedLink.link)
+    const editedClient = await within('the link client', openClient(editedLink.link), WAIT_MS)
     clients.push(editedClient)
     assert.deepEqual(
       { color: editedClient.picture().color, count: editedClient.picture().count },

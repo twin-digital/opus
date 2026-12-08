@@ -5,7 +5,7 @@
 import { cpSync, existsSync, mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { constructInputs } from '@thrashplay/wishem-construct-manager'
 import type { ConstructList } from '@thrashplay/wishem-construct-manager'
 import { storeInputs } from '@thrashplay/wishem-core'
@@ -104,12 +104,19 @@ const processesOf = (folder: string) =>
  * Resolves with the pids that still run after the close, at most after `ms`.
  */
 const leftAfter = async (folder: string, ms: number) => {
-  const deadline = Date.now() + ms
   let left = processesOf(folder)
-  while (left.length > 0 && Date.now() < deadline) {
-    await new Promise((resolve) => setTimeout(resolve, 25))
-    left = processesOf(folder)
-  }
+  // The assertion of the result reports a passed time limit.
+  await vi
+    .waitFor(
+      () => {
+        left = processesOf(folder)
+        if (left.length > 0) {
+          throw new Error('not yet')
+        }
+      },
+      { timeout: ms, interval: 25 },
+    )
+    .catch(() => undefined)
   return left
 }
 

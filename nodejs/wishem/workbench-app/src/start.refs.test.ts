@@ -61,10 +61,17 @@ const within = <T>(promise: Promise<T>, limitMs: number, what: string): Promise<
  * Waits at most `STEP_LIMIT_MS` until `read()` gives `expected`: an idle event can come before the write.
  */
 const untilEqual = async <T>(read: () => T, expected: T) => {
-  const end = Date.now() + STEP_LIMIT_MS
-  while (read() !== expected && Date.now() < end) {
-    await new Promise((resolve) => setTimeout(resolve, 10))
-  }
+  // The assertion of the result reports a passed time limit.
+  await vi
+    .waitFor(
+      () => {
+        if (read() !== expected) {
+          throw new Error('not yet')
+        }
+      },
+      { timeout: STEP_LIMIT_MS, interval: 10 },
+    )
+    .catch(() => undefined)
 }
 
 /**
@@ -80,12 +87,19 @@ const processesOf = (text: string): number[] =>
  * Waits at most `limitMs` until no process holds `text` in its command line.
  */
 const untilNone = async (text: string, limitMs: number): Promise<number[]> => {
-  const end = Date.now() + limitMs
   let found = processesOf(text)
-  while (found.length > 0 && Date.now() < end) {
-    await new Promise((resolve) => setTimeout(resolve, 100))
-    found = processesOf(text)
-  }
+  // The assertion of the result reports a passed time limit.
+  await vi
+    .waitFor(
+      () => {
+        found = processesOf(text)
+        if (found.length > 0) {
+          throw new Error('not yet')
+        }
+      },
+      { timeout: limitMs, interval: 100 },
+    )
+    .catch(() => undefined)
   return found
 }
 

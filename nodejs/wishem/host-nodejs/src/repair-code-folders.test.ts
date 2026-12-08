@@ -19,6 +19,7 @@ const H = 'text of a hand edit'
 const T3 = 'third text of a person'
 
 const errno = (code: string) => Object.assign(new Error(`${code}: mocked`), { code })
+// eslint-disable-next-line wishem/no-fixed-wait -- separates the ctime of two files, or a quiet window
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))
 
 describe('hasHardLinks', () => {
@@ -569,6 +570,7 @@ describe('repair after a kill', () => {
       if (scenario.killAt === 'hang') {
         hanging = spawn(process.execPath, ['-e', 'setInterval(() => {}, 1000)'], { stdio: 'ignore' })
         children.add(hanging)
+        // eslint-disable-next-line wishem/no-fixed-wait -- a slow fake: this scenario must end after the failed one
         return new Promise<void>((resolve) => setTimeout(resolve, 100))
       }
       return Promise.reject(new Error('child failed'))

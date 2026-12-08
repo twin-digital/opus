@@ -1,9 +1,10 @@
-// Runs the steps 1 to 5 of the test guide of the change 1355-recent-assets on the server `--asset-list` (port 4202).
+// Runs the steps 1 to 5 of the test guide of the change 1355-recent-assets on the server `--asset-list`.
 import { expect, test, type Page } from '@playwright/test'
 import type { Model } from '@thrashplay/wishem-core'
 import { hubInputs, openLink, webSocketChannel, type Port, type RecordedInput } from '@thrashplay/wishem-hub'
+import { e2eLink } from './e2e-urls.js'
 
-const LINK = 'ws://127.0.0.1:4202/link'
+const LINK = e2eLink('asset-list')
 const IMAGE_TYPE = 'ct_a1b2c3d4-e5f6-4a7b-8c9d-0e1f2a3b4c5d'
 const IMAGE_BYTES = 'fld_b2c3d4e5-f6a7-4b8c-9d0e-1f2a3b4c5d6e'
 const RING_HASH = 'sha256-e10544b438d900eec0fafef3aac64a68857cd189e4ba24d0a84985931bcdd228'
