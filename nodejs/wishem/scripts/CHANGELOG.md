@@ -1,5 +1,13 @@
 # @thrashplay/wishem-scripts
 
+## 0.4.0
+
+### Minor Changes
+
+- 7493d98: The result of a task can hold new assets (`newAssets`). The package exports the types `TaskResult`, `ResultAsset`, and `ResultAssetComponent`.
+- 7493d98: The context of a task has `newId`.
+- 7493d98: A prop map cannot hold the name `newAssets`.
+
 ## 0.3.0
 
 ### Minor Changes
