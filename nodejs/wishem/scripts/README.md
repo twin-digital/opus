@@ -178,6 +178,10 @@ export default {
 - `context.secrets` holds the values of the secrets that the sidecar of the script declares, by name. It is a frozen object. A script with no declared secret gets an empty object. A pure handler has no `secrets`.
 - The type parameter `S` (default `never`) is the last parameter of `TaskContext`, `TaskHandler`, `Task`, `task`, and `Script`. It is the union of the declared names. `context.secrets` has the type `Readonly<Record<S, string>>`, so a name that the sidecar does not declare is a type error. For a sidecar with secrets, the generated `Handlers` passes `Secrets` to `Script`: `Script<Props, Custom, Refs, Secrets>`.
 
+`checkScripts` keeps the task as the handler of its key. `LoadedScript` has no new field.
+
+A script file, or a helper file of the same load, that imports `@thrashplay/wishem-scripts` gets the root entry of the loader. A resolve hook does this when `readScriptSources` runs. The folder of the project needs no `node_modules` and no dependency on the package for this import.
+
 ### The result of a task
 
 A task returns `TaskResult<Props, Refs>` or no value. `TaskResult` is `HandlerResult` with the optional key `newAssets`, a list of new assets. The result of a pure handler has no `newAssets`.
@@ -196,10 +200,6 @@ generate: task(async (props, { bytes, newId }) => {
 - `ResultAssetComponent` is `{ id, type, enabled?, fields }`. The keys of `fields` are field IDs.
 - `context.newId(kind)` gives a new ID. `kind` is `'asset'` or `'component'`. A pure handler has no `newId`.
 - The result refers to a new asset or component by its ID, in its props and in `through`.
-
-`checkScripts` keeps the task as the handler of its key. `LoadedScript` has no new field.
-
-A script file, or a helper file of the same load, that imports `@thrashplay/wishem-scripts` gets the root entry of the loader. A resolve hook does this when `readScriptSources` runs. The folder of the project needs no `node_modules` and no dependency on the package for this import.
 
 ## The context
 
