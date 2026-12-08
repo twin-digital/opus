@@ -18,7 +18,7 @@ These are not rulings. The lead agent does them:
 
 - A dispatch, the order of the work by the rules of [subagents](subagents.md), a merge, the board, the lead sheet, a notice.
 - A rule that has one reading. A correction that the review gives in exact text and that changes no design, specification, or scope.
-- The answer of a script (`dispatch-check.mjs`, `review-gate.mjs`, `scout-ab.mjs`, `main-health.mjs`).
+- The answer of a script (`dispatch-check.mjs`, `review-gate.mjs`, `main-health.mjs`).
 
 When the lead agent is not sure that a decision is a ruling, it is a ruling.
 

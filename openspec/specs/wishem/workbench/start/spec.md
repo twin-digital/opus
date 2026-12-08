@@ -244,16 +244,21 @@ The package of the workbench page SHALL have the dev script `scripts/call-tools.
 
 ### Requirement: A call of call-tools can refer to the result of an earlier call
 
-A string in the `arguments` of a call SHALL be able to refer to a field of the result of an earlier call with the form `$<n>.<path>`, where `<n>` is the number of the call. A reference that does not resolve SHALL give an error line that names the call and the field. The script SHALL send no call for that line and SHALL continue with the next call.
+A string in the `arguments` of a call SHALL be able to refer to a field of the result of an earlier call with the form `$<n>.<path>`, where `<n>` is the number of the call. A part `{{$<n>.<path>}}` inside a longer string SHALL give the text of that field in its place. A reference that does not resolve SHALL give an error line that names the call and the field. The script SHALL send no call for that line and SHALL continue with the next call.
 
 #### Scenario: A reference to the result of an earlier call
 
 - **WHEN** call 5 is `addComponentType` and its result has the key `componentType`, and call 6 is `addEntity` with the component `type` `"$5.componentType"`
 - **THEN** call 6 gets the ID that call 5 made, and its line is `ok`
 
+#### Scenario: A reference inside a text
+
+- **WHEN** call 6 is `writeScript` with a `code` that holds `const IMAGE = '{{$5.componentType}}'`
+- **THEN** the code that the tool server gets holds the ID that call 5 made in place of the reference
+
 #### Scenario: A reference that does not resolve
 
-- **WHEN** a call has the argument `"$5.missing"` and the result of call 5 has no key `missing`, or has the argument `"$9.id"` and call 9 did not run
+- **WHEN** a call has the argument `"$5.missing"` and the result of call 5 has no key `missing`, or has the argument `"$9.id"` and call 9 did not run, or has a text with `{{$5.missing}}`
 - **THEN** the line of that call is an error that names the call number and the field (`call 5 has no field "missing"`, `call 9 has no result`), the script sends no call for it, and the next calls are sent
 
 ### Requirement: The option --scripts names the scripts of the workbench
@@ -441,3 +446,68 @@ With `--product`, the `start` script SHALL give the tool server the launcher of 
 
 - **WHEN** a person runs `call-tools.ts` with no `--product` and a call of `playTest`
 - **THEN** the line of the call is `wishem: call 1 playTest: error: This workbench cannot run a play-test.`
+
+### Requirement: The script call-tools sends the calls of a guide topic
+
+The script `call-tools.ts` SHALL take `--topic <name>` with `--service <url>` in place of `--calls`. It SHALL send the calls of the section `The calls` of that guide topic, with each value from an earlier result as a reference, the code blocks of the topic in place of their placeholders, and the address of the fake image service replaced by `--service`.
+
+#### Scenario: The calls of a topic
+
+- **WHEN** a person runs `call-tools.ts --topic generators --service http://127.0.0.1:5383/v2/create-image-pixen` with a product that has no image type
+- **THEN** the command prints 7 result lines, each with `: ok `, the workbench shows the generator, and its `service` field holds the URL of the option
+
+#### Scenario: A topic with no calls
+
+- **WHEN** a person runs `call-tools.ts --topic assets`, or gives `--topic` and `--calls` together, or `--topic` with no `--service`
+- **THEN** the command prints one line that names the problem, starts no workbench, and stops with exit code 1
+
+### Requirement: The tool server of the start script reads the game
+
+With `--product`, the `start` script SHALL give the tool server a reader of the state of the product construct `play`, from the construct manager. The reader SHALL give the state only while the construct manager has `play` live. Without `--product`, the tool server SHALL have no reader.
+
+#### Scenario: A read of the game through call-tools
+
+- **WHEN** a person runs `call-tools.ts` with the sample product and a calls file that starts `play` paused, sends 35 ticks to it, and calls `readGame` with the component of `Count`
+- **THEN** the line of `readGame` starts with `wishem: call <n> readGame: ok` and holds `"construct":"play"`, `"ticks":35`, and the `count` value `35`
+
+#### Scenario: No product
+
+- **WHEN** a person runs `call-tools.ts` with no `--product` and a call of `readGame` with `read` `[]`
+- **THEN** the line of the call is `wishem: call 1 readGame: error: This workbench cannot read the game.`
+
+### Requirement: An item of call-tools can send an input to the workbench
+
+An item of the calls file of `call-tools.ts` SHALL be a tool call or `{ "input": <input> }`. An item `input` SHALL submit the input to the workbench construct through its own input port, and SHALL print `wishem: call <n> input: ok {"seq":<seq>}`, or an error line with the problems.
+
+#### Scenario: An input that the hub refuses
+
+- **WHEN** an item `input` holds an input of a type that the workbench construct does not have
+- **THEN** the line of the item starts with `wishem: call <n> input: error:` and holds the problem, and the next items are sent
+
+### Requirement: An item input of call-tools waits for the construct
+
+For `constructs/start`, an item `input` SHALL wait until the entry has `startSeq` equal to the `seq` and the status `running` or `failed` (`failed` gives an error line with the message); when the applied entry has a different `startSeq`, the line is at once `error: The construct play already runs.` For `constructs/stop`, it SHALL wait until the status is `stopped` or `failed`. Each wait SHALL have a limit of 30 seconds.
+
+#### Scenario: A construct that does not start in time
+
+- **WHEN** the entry of `play` does not have the status `running` or `failed` 30 seconds after an item `constructs/start`
+- **THEN** the line of the item is an error that names the construct, and the next items are sent
+
+#### Scenario: A stop waits for the construct
+
+- **WHEN** the calls file holds the item `constructs/start` of `play`, the item `constructs/stop` of `play`, and a call of `readGame`
+- **THEN** the line of `readGame` is the error `The game does not run. Ask the designer to press Run, and then call readGame again.`
+
+### Requirement: An item input of call-tools waits for the send
+
+For `constructs/send`, an item `input` SHALL wait for the `lastSend` of that input, and print an error line when its result is not `ok`. The wait SHALL have a limit of 30 seconds.
+
+#### Scenario: A start, ticks, and a pause
+
+- **WHEN** the calls file holds `{"input":{"type":"constructs/start","payload":{"construct":"play","running":false}}}` and then three items `constructs/send` with `time/advance`
+- **THEN** each line is `ok`, and after the last line the state of `play` has `ticks` `3`
+
+#### Scenario: A send that the construct refuses
+
+- **WHEN** an item `constructs/send` holds an input that `play` refuses
+- **THEN** the line of the item starts with `wishem: call <n> input: error:` and holds the problem, and the next items are sent

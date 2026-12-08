@@ -3,9 +3,10 @@ import { readFile, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { isEqual } from '@thrashplay/wishem-core'
 import { constructInputs, type ConstructEntry, type ConstructList } from '@thrashplay/wishem-construct-manager'
-import { openLink, webSocketChannel, type Port } from '@thrashplay/wishem-hub'
+import { webSocketChannel, type Port } from '@thrashplay/wishem-hub'
 import { copyOnce } from './write-script.js'
 import { e2eLink } from './e2e-urls.js'
+import { openTestLink } from './test-link.js'
 
 const root = join(import.meta.dirname, '..')
 const sample = join(root, '..', 'sample-product')
@@ -14,6 +15,8 @@ export const COUNT_PATH = join(root, '.e2e-run-scripts', 'Count.ts')
 export const COLOR_PATH = join(root, '.e2e-run-scripts', 'Color.ts')
 export const ORIGINAL_COUNT = join(sample, 'scripts', 'Count.ts')
 export const ORIGINAL_COLOR = join(sample, 'scripts', 'Color.ts')
+export const COLOR_SIDECAR_PATH = join(root, '.e2e-run-scripts', 'Color.script.json')
+export const ORIGINAL_COLOR_SIDECAR = join(sample, 'scripts', 'Color.script.json')
 const statePath = join(root, '.e2e-run-product', 'state.json')
 const originalState = join(sample, 'model', 'state.json')
 const LINK = e2eLink('run')
@@ -40,7 +43,7 @@ const poll = async (name: string, check: () => boolean) => {
  * Stops `play`, restores the scripts and the model of the product.
  */
 export const reset = async () => {
-  const link = await openLink(await webSocketChannel(new WebSocket(LINK)), [{ id: 'guide', kind: 'input' }])
+  const link = await openTestLink(await webSocketChannel(new WebSocket(LINK)), [{ id: 'guide', kind: 'input' }])
   const port: Port = link.ports.guide
   const entry = () => (port.read().constructs as ConstructList).constructs.play as ConstructEntry | undefined
   try {
@@ -50,6 +53,7 @@ export const reset = async () => {
     }
     await copyOnce(ORIGINAL_COUNT, COUNT_PATH)
     await copyOnce(ORIGINAL_COLOR, COLOR_PATH)
+    await copyOnce(ORIGINAL_COLOR_SIDECAR, COLOR_SIDECAR_PATH)
     const state = await readFile(originalState, 'utf8')
     await writeFile(statePath, state)
     // The known event: the part `product` of the link holds the restored entities.

@@ -40,7 +40,7 @@ const cards = ['e_2a3b4c5d', 'e_3b4c5d6e']
 const SPRITE_ID = 'c_9d8c7b6a-5f4e-4d3c-8b2a-1f0e9d8c7b6a'
 const COLOR_COMPONENT_ID = 'c_1a2b3c4d-5e6f-4a7b-8c9d-0e1f2a3b4c5d'
 const MISSING_ID = 'c_00000000-0000-4000-8000-000000000000'
-const SPRITE_TEXT = 'Sprite · c_9d8c7b6a in asset a_5f0e1d2c'
+const SPRITE_TEXT = 'Sprite · c_9d8c7b6a in asset Sprite · a_5f0e1d2c'
 const COLOR_COMPONENT_TEXT = 'Color · c_1a2b3c4d in Counter, Color · e_99969ed3'
 const componentField: FieldDefinition = { id: 'f_target', label: 'target', type: 'component' }
 const componentGroups: ComponentOptionGroup[] = [
@@ -129,6 +129,11 @@ const listItems: EntityListItem[] = [
 ]
 const disabledItems: EntityListItem[] = [{ ...listItems[0], enabled: false }, listItems[1]]
 const scriptFaultItems: EntityListItem[] = [{ ...listItems[0], scriptError: true }, listItems[1]]
+const scriptWaitItems: EntityListItem[] = [{ ...listItems[0], scriptWaits: true }, listItems[1]]
+const colorWaits = {
+  [COLOR_COMPONENT]:
+    'The script Color waits for the field fld_22222222-2222-4222-8222-222222222222 of the prop "phase". The component type Color does not have it. The script runs again when the field comes back or when the script changes.',
+}
 const colorFault = {
   component: COLOR_COMPONENT,
   text: 'The script Color failed at the event time/advance: boom',
@@ -259,6 +264,11 @@ export const ProductPanelSpecimens = () => (
     <Specimen label='Entity list, script fault'>
       <div className='w-[288px]'>
         <EntityList items={scriptFaultItems} onSelect={select} />
+      </div>
+    </Specimen>
+    <Specimen label='Entity list, script waits'>
+      <div className='w-[288px]'>
+        <EntityList items={scriptWaitItems} onSelect={select} />
       </div>
     </Specimen>
     <Specimen label='Field row, string'>
@@ -608,6 +618,17 @@ export const ProductPanelSpecimens = () => (
         onSetEntityEnabled={keep}
         onSetComponentEnabled={keep}
         fault={colorFault}
+      />
+    </Specimen>
+    <Specimen label='Inspector, script waits'>
+      <EntityInspector
+        entity={{ id: SAMPLE_ENTITY, name: 'Counter, Color', enabled: true, components: sampleComponents }}
+        options={options}
+        onChange={keep}
+        onClear={keep}
+        onSetEntityEnabled={keep}
+        onSetComponentEnabled={keep}
+        waits={colorWaits}
       />
     </Specimen>
     <Specimen label='Inspector, reference fault'>

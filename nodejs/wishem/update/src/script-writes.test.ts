@@ -17,6 +17,7 @@ const part = (writes: UpdatePart['writes']): UpdatePart => ({
   reloadError: null,
   marks: [],
   taskResult: null,
+  waiting: [],
 })
 
 describe('scriptWrites', () => {

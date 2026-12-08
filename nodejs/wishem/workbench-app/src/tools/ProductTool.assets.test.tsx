@@ -62,7 +62,7 @@ const portOf = (output: Port, bytesUrl: (hash: string) => string): PagePort => (
   read: () =>
     new Proxy(output.read(), {
       get: (target, key) => {
-        if (key === 'bytes' || key === 'product-bytes') {
+        if (key === 'bytes' || key === 'product-bytes' || key === 'constructs') {
           throw new Error(`The page read the part ${key}.`)
         }
         return Reflect.get(target, key) as unknown
@@ -141,18 +141,18 @@ describe('ProductTool, the assets section', () => {
   it('shows the assets of the workbench with the model Workbench', () => {
     const { output } = setup(productModel, { definitions, assets: [imageAsset(STORE_ASSET, H2)], entities: [] })
     draw(portOf(output, urlOf))
-    choose('Workbench')
+    choose('Workbench (tools)')
     expect(entries()).toHaveLength(1)
     expect(entries()[0]?.textContent).toContain('a_99aa12bc')
     expect(entries()[0]?.querySelector('img')?.getAttribute('src')).toBe(urlOf(H2))
-    choose('Product')
+    choose('Game')
     expect(entries()[0]?.textContent).toContain('a_5f0e1d2c')
   })
 
   it('shows the zero state when the model has no asset', () => {
     const { output } = setup()
     draw(portOf(output, urlOf))
-    choose('Workbench')
+    choose('Workbench (tools)')
     expect(entries()).toHaveLength(0)
     expect(section()?.textContent).toContain('No assets yet.')
   })

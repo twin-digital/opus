@@ -54,7 +54,7 @@ const callsOf = (name: string, values: Record<string, string>): ToolCall[] => {
     (result, [placeholder, value]) => result.replaceAll(`<${placeholder}>`, value),
     readFileSync(file, 'utf8'),
   )
-  return parseCalls(text, file)
+  return parseCalls(text, file) as ToolCall[]
 }
 
 const filesUnder = (folder: string): string[] =>

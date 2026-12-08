@@ -23,7 +23,6 @@ const statusClass: Record<RunState['status'], string> = {
   Running: 'text-success-text',
   Paused: 'text-warning-text',
   Failed: 'text-danger-text',
-  'Not running': 'text-fg-muted',
   Starting: 'text-fg-muted',
   Stopped: 'text-fg-muted',
 }
