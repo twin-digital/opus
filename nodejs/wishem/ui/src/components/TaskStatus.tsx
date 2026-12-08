@@ -1,4 +1,4 @@
-import type { TaskView, TaskViewStatus } from '@thrashplay/wishem-core'
+import { describeComponentCycle, type TaskView, type TaskViewStatus } from '@thrashplay/wishem-core'
 import { useLayoutEffect, useRef, useState } from 'react'
 import { Badge, type BadgeVariant } from './Badge.js'
 import { Button } from './Button.js'
@@ -94,6 +94,7 @@ export const TaskStatus = ({ task, onStop }: TaskStatusProps) => {
 
   const working = task.status === 'working'
   const { variant, text } = badges[task.status]
+  const cycle = task.cycle !== null && task.cycle.length > 0 ? task.cycle : null
   const detail =
     task.status === 'idle' ?
       ''
@@ -122,8 +123,15 @@ export const TaskStatus = ({ task, onStop }: TaskStatusProps) => {
             {text}
           </Badge>
           {task.outOfDate && <Badge variant='warning'>Out of date</Badge>}
+          {cycle && <Badge variant='warning'>Cycle</Badge>}
         </span>
         {task.error !== null && <p className='order-4 m-0 basis-full wrap-anywhere text-fg'>{task.error}</p>}
+        {/* The error of a refused write holds the text of the cycle. */}
+        {cycle && task.error === null && (
+          <p className='order-4 m-0 min-w-0 basis-full break-words text-fg'>
+            A chain of tasks makes a cycle: {describeComponentCycle(cycle)}
+          </p>
+        )}
         {refusal.text !== undefined && <p className='order-4 m-0 basis-full wrap-anywhere text-fg'>{refusal.text}</p>}
       </div>
       {detail !== '' && <span className='order-2 min-w-0 wrap-anywhere text-fg-muted'>{detail}</span>}

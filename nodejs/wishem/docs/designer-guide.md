@@ -328,6 +328,13 @@ A view of your product cannot import `@thrashplay/wishem-ui`. It shows the value
 
 The badge `Out of date` shows when a value that the last result was made from is now different. Run the task again to get a new result. When you put the old value back, the badge goes. The workbench keeps this mark after a restart, in `.wishem/tasks.json` of `workbench/model/`. A product in the stage or in a build starts with no mark.
 
+The badge `Cycle` shows when a chain of tasks makes a cycle: a task writes through a reference, and the chain of these writes comes back to a component of the chain. The workbench refuses the write that enters the cycle.
+
+- A task whose write was refused shows `Failed`, and the text below names the components of the cycle.
+- The component that the refused write names as its target also shows `Cycle`. If its task has no error, the line `A chain of tasks makes a cycle:` below gives the IDs of the components.
+
+To end the cycle, change the reference, and send the event again.
+
 While the task works, `TaskStatus` shows `Stop`. If the workbench refuses the stop, the text `The task is not stopped.` shows with the reason.
 
 ### A click in the stage does nothing

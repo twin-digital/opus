@@ -20,7 +20,9 @@ The entry exports only the top-level components and the types of their props. It
 
 ## TaskStatus
 
-`TaskStatus` shows one `TaskView` of `@thrashplay/wishem-core`: the status, the mark `Out of date`, the event, the progress, and the error. With `onStop`, it shows `Stop` while the task works.
+`TaskStatus` shows one `TaskView` of `@thrashplay/wishem-core`: the status, the marks `Out of date` and `Cycle`, the event, the progress, and the error. With `onStop`, it shows `Stop` while the task works.
+
+When `cycle` has one or more IDs, `TaskStatus` shows the badge `Cycle`. When `error` is also `null`, it shows the line `A chain of tasks makes a cycle: <ids>`. When `error` has a value, it shows only the error.
 
 ```tsx
 <TaskStatus task={wishem.task} onStop={wishem.stopTask} />

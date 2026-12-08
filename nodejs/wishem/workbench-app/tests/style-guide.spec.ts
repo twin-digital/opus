@@ -158,6 +158,16 @@ test('the narrow view of a task wraps, keeps Stop in view, and needs no horizont
   expect(await column.evaluate((e) => e.scrollWidth - e.clientWidth, undefined, limit)).toBe(0)
 })
 
+test('the narrow cycle of a task wraps and needs no horizontal scroll', async ({ page }) => {
+  const column = page.getByTestId('components-tasks-light').getByTestId('task-cycle-narrow')
+  const line = column.getByText('A chain of tasks makes a cycle')
+  const limit = { timeout: SPECIMEN_MS }
+  expect((await column.boundingBox(limit))?.width).toBe(320)
+  const lines = (e: Element) => e.getBoundingClientRect().height / Number.parseFloat(getComputedStyle(e).lineHeight)
+  expect(await line.evaluate(lines, undefined, limit)).toBeGreaterThan(1.5)
+  expect(await column.evaluate((e) => e.scrollWidth - e.clientWidth, undefined, limit)).toBe(0)
+})
+
 test('the spinner of a working task does not turn with reduced motion', async ({ page }) => {
   const spinner = page
     .getByTestId('components-tasks-light')
