@@ -5,13 +5,13 @@ import type { Patch } from './patch.js'
 export const examples = {
   hello: {
     t: 'hello',
-    protocol: 1,
+    protocol: 2,
     subsystems: [
       { id: 'page', kind: 'output' },
       { id: 'page-controls', kind: 'input' },
     ],
   },
-  welcome: { t: 'welcome', protocol: 1, status: 'running', seq: 3, state: { counter: { count: 6 } } },
+  welcome: { t: 'welcome', protocol: 2, status: 'running', seq: 3, state: { counter: { count: 6 } } },
   submit: {
     t: 'submit',
     request: 1,
@@ -22,6 +22,13 @@ export const examples = {
     t: 'applied',
     input: { seq: 4, source: 'page-controls', type: 'counter/add', payload: { by: 2 } },
     parts: { counter: { count: 8 } },
+    patches: {},
+  },
+  appliedPatch: {
+    t: 'applied',
+    input: { seq: 4, source: 'page-controls', type: 'counter/add', payload: { by: 2 } },
+    parts: {},
+    patches: { counter: { s: { count: 8 } } },
   },
   result: { t: 'result', request: 1, result: { ok: true, seq: 4 } },
   rejected: {
@@ -45,7 +52,8 @@ export const examples = {
   rewound: {
     t: 'applied',
     input: { seq: 5, source: 'page-controls', type: 'hub/rewind', payload: { seq: 2 } },
-    parts: { counter: { count: 4 } },
+    parts: {},
+    patches: { counter: { s: { count: 4 } } },
   },
   rewindResult: { t: 'result', request: 5, result: { ok: true, seq: 5 } },
   rewindRejected: {
@@ -61,8 +69,8 @@ export const examples = {
   refused: {
     t: 'refused',
     reason: 'version',
-    message: 'The hub supports protocol version 1, not 2.',
-    supported: [1],
+    message: 'The hub supports protocol version 2, not 1.',
+    supported: [2],
   },
 } satisfies Record<string, ClientMessage | HubMessage>
 

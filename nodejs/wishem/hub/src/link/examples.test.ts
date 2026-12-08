@@ -129,7 +129,7 @@ describe('a real link', () => {
     const result = await link.ports['page-controls'].submit({ type: 'counter/add', payload: { by: 2 } })
 
     expect(result).toEqual({ ok: true, seq: 4 })
-    expect(seen).toEqual([examples.hello, examples.welcome, examples.submit, examples.applied, examples.result])
+    expect(seen).toEqual([examples.hello, examples.welcome, examples.submit, examples.appliedPatch, examples.result])
   })
 })
 

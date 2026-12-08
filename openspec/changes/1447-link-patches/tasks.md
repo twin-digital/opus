@@ -23,9 +23,9 @@ Read: design.md "Context", D1, D3, D4, D5, D7, "Failure Modes", "Examples", "Tes
 Files: `hub`: `src/link/messages.ts`, `src/link/messages.test.ts`, `src/link/serve-link.ts`, `src/link/open-link.ts`, `src/link/serve-link.patch.test.ts` (new), each test of `src/` that holds a version or an `applied` message, `src/link/examples.ts`, `src/index.ts`, `LINK.md` (each message and each text of version 1), `README.md`; `.changeset/1447-02-link-version-2.md`
 Interfaces: consumes Task 1. Produces the protocol of version 2 (Task 3, 4, and 5 use it).
 
-- [ ] 2.1 Write the tests first, and show the failing run: `messages.test.ts` (an `applied` message needs `parts` and `patches`), `serve-link.patch.test.ts` (each scenario of the modified and the added requirements of the delta spec, with "1,000 random inputs" as "Tests and fixtures" says), the refusal of version 1 with its text, and "A hub side with the old protocol".
-- [ ] 2.2 Change `messages.ts` (D1, D5), `serve-link.ts` (D3), and `open-link.ts` (D4). Correct each test of `hub` that holds version 1 or a whole part.
-- [ ] 2.3 Add the changeset (minor of `@thrashplay/wishem-hub`). Run build, typecheck, lint, and test of `@thrashplay/wishem-hub`.
+- [x] 2.1 Write the tests first, and show the failing run: `messages.test.ts` (an `applied` message needs `parts` and `patches`), `serve-link.patch.test.ts` (each scenario of the modified and the added requirements of the delta spec, with "1,000 random inputs" as "Tests and fixtures" says), the refusal of version 1 with its text, and "A hub side with the old protocol".
+- [x] 2.2 Change `messages.ts` (D1, D5), `serve-link.ts` (D3), and `open-link.ts` (D4). Correct each test of `hub` that holds version 1 or a whole part.
+- [x] 2.3 Add the changeset (minor of `@thrashplay/wishem-hub`). Run build, typecheck, lint, and test of `@thrashplay/wishem-hub`.
 
 ## Task 3: Each client and document of the repository uses version 2
 

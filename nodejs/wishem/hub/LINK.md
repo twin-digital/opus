@@ -2,7 +2,7 @@
 
 This document defines the protocol of a link. A link connects a hub to the subsystems of a process that has no hub. The process can use any language. A client needs only this document, a WebSocket, and a JSON parser.
 
-The current protocol version is 1.
+The current protocol version is 2.
 
 ## Terms
 
@@ -78,9 +78,9 @@ The protocol has no maximum size for a message. The message `welcome` holds the 
 
 ### The numbers
 
-Each number of version 1 is an integer from 0 to 2^53 - 1. This applies to `protocol`, `seq`, `request`, each version of `supported`, and the target of `hub/rewind`. A JSON parser that gives each number as a floating-point number (for example the parser of GDScript) can give `3.0` for `3`. Convert each such number to an integer before you compare it or send it.
+Each number of the protocol is an integer from 0 to 2^53 - 1. This applies to `protocol`, `seq`, `request`, each version of `supported`, the target of `hub/rewind`, and the length `n` of a patch. A JSON parser that gives each number as a floating-point number (for example the parser of GDScript) can give `3.0` for `3`. Convert each such number to an integer before you compare it or send it.
 
-A message of the hub side is malformed when `protocol` or `seq` of `welcome`, `seq` of the input of `applied`, `request` of `result`, or `seq` of an accepted `result` is not an integer from 0 to 2^53 - 1.
+A message of the hub side is malformed when `protocol` or `seq` of `welcome`, `seq` of the input of `applied`, `request` of `result`, `seq` of an accepted `result`, or `n` of a patch is not an integer from 0 to 2^53 - 1.
 
 ### No keepalive
 
@@ -97,7 +97,7 @@ The client sends `hello` as the first message. It sends no other message before 
 | Key          | JSON type | Meaning                                                     |
 | ------------ | --------- | ----------------------------------------------------------- |
 | `t`          | text      | `"hello"`                                                   |
-| `protocol`   | number    | The protocol version of the client. Use 1.                  |
+| `protocol`   | number    | The protocol version of the client. Use 2.                  |
 | `subsystems` | list      | The subsystems of the client. The list has 1 or more items. |
 
 The ID of a subsystem has the form `^[a-z][a-z0-9]*(-[a-z0-9]+)*$`. A hyphen is never first, never last, and never next to another hyphen. The form has no maximum length.
@@ -112,7 +112,7 @@ Each item of `subsystems` is an object with two keys:
 ```json
 {
   "t": "hello",
-  "protocol": 1,
+  "protocol": 2,
   "subsystems": [
     { "id": "page", "kind": "output" },
     { "id": "page-controls", "kind": "input" }
@@ -161,7 +161,7 @@ The client keeps `seq` and `state` of `welcome`. The number `seq` is the sequenc
 A `welcome` message is malformed when `status` is not `created` or `running`, `state` is not an object, or `seq` is not an integer from 0 to 2^53 - 1. Close the connection, wait, and open a new link. See "A client that connects again".
 
 ```json
-{ "t": "welcome", "protocol": 1, "status": "running", "seq": 3, "state": { "counter": { "count": 6 } } }
+{ "t": "welcome", "protocol": 2, "status": "running", "seq": 3, "state": { "counter": { "count": 6 } } }
 ```
 
 #### `refused`
@@ -180,15 +180,15 @@ The hub side sends `refused` when it cannot serve the `hello`. It also sends `re
 | `malformed`   | The first message is not `hello`. A message is not JSON. The list of subsystems is empty or not correct. A second `hello` arrives. A message is binary. A number is not an integer from 0 to 2^53 - 1. |
 | `version`     | The version of the client is not supported. Use a version of the list `supported`.                                                                                                                     |
 | `id-in-use`   | A subsystem ID is in use by an other link or by the hub. The ID `hub` is always in use.                                                                                                                |
-| `unsupported` | A subsystem has the kind `"model"`. Version 1 does not support it.                                                                                                                                     |
+| `unsupported` | A subsystem has the kind `"model"`. Version 2 does not support it.                                                                                                                                     |
 | `stopped`     | The hub is stopped.                                                                                                                                                                                    |
 
 ```json
 {
   "t": "refused",
   "reason": "version",
-  "message": "The hub supports protocol version 1, not 2.",
-  "supported": [1]
+  "message": "The hub supports protocol version 2, not 1.",
+  "supported": [2]
 }
 ```
 
@@ -219,11 +219,14 @@ The event `started` means that the hub now accepts inputs. The event `stopping` 
 
 The hub side sends `applied` for each input that the hub accepts. It sends this message to all clients, also for the inputs of other clients.
 
-| Key     | JSON type | Meaning                                                                        |
-| ------- | --------- | ------------------------------------------------------------------------------ |
-| `t`     | text      | `"applied"`                                                                    |
-| `input` | object    | The recorded input. See the keys below.                                        |
-| `parts` | object    | The new value of each part that changed. A key is the ID of a model subsystem. |
+| Key       | JSON type | Meaning                                                                             |
+| --------- | --------- | ----------------------------------------------------------------------------------- |
+| `t`       | text      | `"applied"`                                                                         |
+| `input`   | object    | The recorded input. See the keys below.                                             |
+| `parts`   | object    | The new value of each part that the message holds whole. A key is the ID of a part. |
+| `patches` | object    | The patch of each part that the message changes. A key is the ID of a part.         |
+
+Each `applied` message has the two objects. An object with no part is `{}`. One ID is never in the two. The ID of a part is the ID of its model subsystem.
 
 The keys of `input`:
 
@@ -234,15 +237,37 @@ The keys of `input`:
 | `type`    | text      | The type of the input.                                        |
 | `payload` | any       | The payload of the input. The value is `null` for no payload. |
 
-An `applied` message is malformed when `input` or `parts` is not an object, or when `seq` is not an integer from 0 to 2^53 - 1. Close the connection and open a new link.
+An `applied` message is malformed when one of these is true:
 
-To update the joined state, replace each key of the local state with the key of `parts`. Keep each other part. The message holds no part that did not change.
+- `input`, `parts`, or `patches` is not an object.
+- `seq` is not an integer from 0 to 2^53 - 1.
+- One ID is in `parts` and in `patches`.
+- `patches` has a patch for a part that the client does not have.
+- A patch is malformed. See "A patch".
+
+Do not change the joined state for a malformed message. Close the connection and open a new link.
+
+To update the joined state, replace each part that `parts` holds, and apply each patch of `patches` to its part. See "A patch". Keep each other part. The message holds nothing for a part that did not change.
+
+A message with a whole part:
 
 ```json
 {
   "t": "applied",
   "input": { "seq": 4, "source": "page-controls", "type": "counter/add", "payload": { "by": 2 } },
-  "parts": { "counter": { "count": 8 } }
+  "parts": { "counter": { "count": 8 } },
+  "patches": {}
+}
+```
+
+A message with a patch:
+
+```json
+{
+  "t": "applied",
+  "input": { "seq": 4, "source": "page-controls", "type": "counter/add", "payload": { "by": 2 } },
+  "parts": {},
+  "patches": { "counter": { "s": { "count": 8 } } }
 }
 ```
 
@@ -983,7 +1008,7 @@ The input `hub/rewind` returns the joined state to the state after an earlier in
 
 The target is an integer. It is not before the first number that the hub keeps, and not after the last accepted input. The target 0 is the first state, when the hub still keeps it. A rewind to the last accepted input changes no part.
 
-A rewind is an input. The hub records it with the next sequence number. The hub side sends it to each client as an `applied` message that holds the input `hub/rewind` and the parts that the hub side sends for it. The hub side sends each part that is not the same object as in the last state that it sent on this link. The client replaces each part that the message holds. A part in the message can have a value that is equal to the value that the client has. The sequence numbers go up by 1, as for each other input. The client uses the rules of `applied` and needs no other code. The link stays open.
+A rewind is an input. The hub records it with the next sequence number. The hub side sends it to each client as an `applied` message that holds the input `hub/rewind`. The keys `parts` and `patches` hold the changes of the parts, as for each other input. The sequence numbers go up by 1, as for each other input. The client uses the rules of `applied` and needs no other code. The link stays open.
 
 When the target is not correct, the hub rejects the input. The `result` has the reason `invalid`, and `problems` names the path `["payload", "seq"]`. The hub accepts no input, so the sequence numbers do not change.
 
@@ -1012,7 +1037,7 @@ When the target is not correct, the hub rejects the input. The `result` has the 
 
 After `welcome`, ignore each message that has an unknown type. Keep the link open. Do not send an error. A later version of the protocol can add types, and an older client still works. A later version does not send a new message type that changes the joined state or the sequence numbers to a client of an older version.
 
-The types `apply` (hub side to client) and `part` (client to hub side) are reserved. A later version uses them for a model subsystem in the client. Version 1 does not send them. Ignore them.
+The types `apply` (hub side to client) and `part` (client to hub side) are reserved. A later version uses them for a model subsystem in the client. Version 2 does not send them. Ignore them.
 
 Ignore unknown keys in a known message.
 
@@ -1054,7 +1079,7 @@ The hub has a model subsystem `counter` with one part: `{ "count": number }`. Th
 ```json
 {
   "t": "hello",
-  "protocol": 1,
+  "protocol": 2,
   "subsystems": [
     { "id": "page", "kind": "output" },
     { "id": "page-controls", "kind": "input" }
@@ -1065,7 +1090,7 @@ The hub has a model subsystem `counter` with one part: `{ "count": number }`. Th
 2. The hub side answers with `welcome`. The last accepted input has the number 3.
 
 ```json
-{ "t": "welcome", "protocol": 1, "status": "running", "seq": 3, "state": { "counter": { "count": 6 } } }
+{ "t": "welcome", "protocol": 2, "status": "running", "seq": 3, "state": { "counter": { "count": 6 } } }
 ```
 
 3. The subsystem `page-controls` sends an input that adds 2.
@@ -1079,13 +1104,14 @@ The hub has a model subsystem `counter` with one part: `{ "count": number }`. Th
 }
 ```
 
-4. The hub side sends `applied` with the sequence number 4 and the new part.
+4. The hub side sends `applied` with the sequence number 4 and the patch of the part `counter`.
 
 ```json
 {
   "t": "applied",
   "input": { "seq": 4, "source": "page-controls", "type": "counter/add", "payload": { "by": 2 } },
-  "parts": { "counter": { "count": 8 } }
+  "parts": {},
+  "patches": { "counter": { "s": { "count": 8 } } }
 }
 ```
 
@@ -1112,13 +1138,14 @@ The hub accepted four inputs of `counter/add`, and the count is 8. The sequence 
 }
 ```
 
-2. The hub side sends `applied` with the sequence number 5 and the changed part.
+2. The hub side sends `applied` with the sequence number 5 and the patch of the part `counter`.
 
 ```json
 {
   "t": "applied",
   "input": { "seq": 5, "source": "page-controls", "type": "hub/rewind", "payload": { "seq": 2 } },
-  "parts": { "counter": { "count": 4 } }
+  "parts": {},
+  "patches": { "counter": { "s": { "count": 4 } } }
 }
 ```
 
