@@ -100,7 +100,7 @@ A key of the default export is the name of an event or a custom name (see "The c
 
 ## The custom names
 
-A script can have a handler for a custom name. The input `update/send` (`SEND_INPUT`) sends the name. Its payload is `SendPayload`: `{ component, name, values }`, where `values` is optional. The event of the handler is `CustomEvent`: `{ type: name, values }`. For a payload with no `values`, `values` is an empty object. See "The values of a custom event".
+A script can have a handler for a custom name. A view sends the name with `wishem.send`, which sends the input `update/send` (`SEND_INPUT`). Its payload is `SendPayload`: `{ component, name, values }`, where `values` is optional. The event of the handler is `CustomEvent`: `{ type: name, values }`. For a payload with no `values`, `values` is an empty object. See "The values of a custom event".
 
 A custom name starts with a lowercase letter. It has lowercase letters and digits, with single hyphens between them (`generate`, `reset-title`, `step-2`). It is not an event name. `isCustomEventName(name)` gives `true` for a name of this form, and `false` for each other text. `checkScripts` fails for a handler name that is not correct:
 

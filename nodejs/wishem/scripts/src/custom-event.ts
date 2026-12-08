@@ -28,7 +28,7 @@ export const isCustomEventName = (name: string): boolean =>
 
 export const EVENT_VALUE_LIMITS = { keys: 16, keyLength: 32, textLength: 256, maxBytes: 2048 } as const
 
-// The package has neither DOM types nor Node.js types. Every runtime has TextEncoder.
+// A runtime global with no type in this package.
 declare const TextEncoder: new () => { encode: (text: string) => Uint8Array }
 
 interface EventValuesProblem {
