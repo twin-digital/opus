@@ -34,6 +34,7 @@ None.
 
 ## Impact
 
+- `@thrashplay/wishem-hub` and `@thrashplay/wishem-host-nodejs`: the close of the link server with no stop of the hub.
 - `@thrashplay/wishem-scripts`: the product text of `deniedPackage` in `readScriptSources`.
 - `@thrashplay/wishem-construct-manager`: the launcher of `play`, the product construct process, `createProductHub`, the task relay, the construct manager.
 - `@thrashplay/wishem-workbench-app`: `start.ts` connects the restart to the package storage; the stage test; README.

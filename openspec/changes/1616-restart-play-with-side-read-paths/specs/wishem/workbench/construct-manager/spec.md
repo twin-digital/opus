@@ -23,7 +23,7 @@ When a load of the product scripts finds a package of the product whose slot fol
 
 ### Requirement: A restart of a product construct keeps its state
 
-The new process SHALL start from the parts and the sequence number of the earlier hub (`time`, `bytes`, `update`, `store`, `tasks`), with no `update/start`. Its first input SHALL be `update/reload` of its scripts at the next version. It SHALL serve its link on the port of the earlier process. The entry of the construct list SHALL keep its `link`, its `startSeq`, and the status `running`.
+The new process SHALL start from the parts and the sequence number of the earlier hub, with no `update/start`. When its scripts differ from the current version of the part `update`, its first input SHALL be `update/reload` at the next version. Else it SHALL submit no reload, and the version SHALL stay. It SHALL serve its link on the port of the earlier process. The construct list entry SHALL keep its `link`, `startSeq`, and status `running`.
 
 #### Scenario: The live values and the time
 
@@ -37,8 +37,13 @@ The new process SHALL start from the parts and the sequence number of the earlie
 
 #### Scenario: The version of the scripts
 
-- **WHEN** the part `update` of `play` has the version 3, and `play` starts again
+- **WHEN** the part `update` of `play` has the version 3, the load of a changed `Count.ts` fails in the earlier process, and `play` starts again
 - **THEN** the part `update` of the new process has the version 4 and no `reloadError`, and the next change of a product script gives the version 5
+
+#### Scenario: A restart with equal scripts
+
+- **WHEN** the part `update` of `play` has the version 3, the count is 57, the scripts do not differ from the version 3, and `play` starts again
+- **THEN** the part `update` of the new process is at the version 3, the count is 57, and no `reloadError` is held
 
 #### Scenario: The bytes and a paused time
 
