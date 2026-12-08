@@ -25,7 +25,7 @@ import {
 import { resolveSpecifiers } from './resolve-package.js'
 import { checkViewDefaultExport, viewProbe } from './view-default-export.js'
 import { findNeeds, type Answer } from './resolve.js'
-import { checkRules, hiddenTypeProblems } from './rules.js'
+import { checkRules, hiddenTypeProblems, javaScriptProblems } from './rules.js'
 
 export interface RunningCheck {
   /**
@@ -213,14 +213,21 @@ export const createCheckSession = (fs?: HostFs): CheckSession => {
 
         const imported = checked
           .filter((file) => file.fileName !== codePath)
-          .flatMap((file) =>
-            hiddenTypeProblems(
-              { kind, lookup },
-              relative(root, file.fileName).split(sep).join('/'),
-              relative(folder, file.fileName).split(sep).join('/'),
-              file.text,
-            ),
-          )
+          .flatMap((file) => {
+            const path = relative(root, file.fileName).split(sep).join('/')
+            const shown = relative(folder, file.fileName).split(sep).join('/')
+            const javaScript =
+              !isView && /\.m?js$/.test(path) ?
+                javaScriptProblems(
+                  { kind, lookup, packages },
+                  path,
+                  shown,
+                  file.text,
+                  (specifier) => host.resolveOne(specifier, file.fileName)?.resolvedFileName,
+                )
+              : []
+            return [...javaScript, ...hiddenTypeProblems({ kind, lookup }, path, shown, file.text)]
+          })
         const syntax = checked.flatMap((file) => program.getSyntacticDiagnostics(file).map(problemOf))
         const problems: CodeProblem[] = [...sidecarProblems, ...rules.problems, ...imported, ...syntax]
         if (syntax.length === 0 && hasTypes) {
