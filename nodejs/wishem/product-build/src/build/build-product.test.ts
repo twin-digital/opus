@@ -4,7 +4,7 @@ import type { ChildProcess } from 'node:child_process'
 import type { Readable } from 'node:stream'
 import { access, cp, lstat, mkdir, mkdtemp, readdir, readFile, rm, symlink, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
-import { join, relative, resolve } from 'node:path'
+import { basename, join, relative, resolve } from 'node:path'
 import { createInterface } from 'node:readline'
 import { makeLayout, NOISE } from '@thrashplay/wishem-construct-manager/script-packages-support'
 import type { LayoutPackage } from '@thrashplay/wishem-construct-manager/script-packages-support'
@@ -1006,6 +1006,28 @@ describe('buildProduct', () => {
         const built = await buildProduct(base('no-workspace-out', { productScripts: folder }))
 
         expect(await exists(join(built.folder, 'run.mjs'))).toBe(true)
+      },
+      BUILD_MS,
+    )
+
+    it.each(['pnpm-workspace.yaml', 'product/package.json'])(
+      'says that a folder with no %s is not a Wishem project',
+      async (missing) => {
+        const name = `no-project-${basename(missing)}`
+        const folder = await projectScripts(name, {})
+        const project = join(root, name)
+        await rm(join(project, missing))
+        await writeFile(
+          join(folder, 'Count.ts'),
+          "import { task } from '@thrashplay/wishem-scripts'\n\nexport default { 'time/advance': () => (typeof task === 'function' ? undefined : {}) }\n",
+        )
+        const options = base(`${name}-out`, { productScripts: folder, productViews: VIEWS })
+
+        const error = await refused(options)
+
+        expect(error.reason).toBe('product-scripts')
+        expect(error.lines).toEqual([`wishem: ${project} is not a Wishem project: ${missing} does not exist`])
+        await expectNoFile(options)
       },
       BUILD_MS,
     )

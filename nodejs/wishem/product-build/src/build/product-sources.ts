@@ -1,6 +1,6 @@
-import { readFileSync, realpathSync } from 'node:fs'
+import { existsSync, readFileSync, realpathSync } from 'node:fs'
 import { isBuiltin } from 'node:module'
-import { join, relative, sep } from 'node:path'
+import { basename, dirname, join, relative, resolve, sep } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { packageFolderOf, scriptPackages, sidePackageFolders } from '@thrashplay/wishem-scripts/node'
 import type { Plugin } from 'vite'
@@ -69,6 +69,23 @@ export const productSources = (scriptsFolder: string): ProductSources | undefine
     scripts: real(found.folder),
     packages: sidePackageFolders(found.root, 'product'),
   }
+}
+
+/**
+ * The line for a bundle error that did not resolve `@thrashplay/wishem-scripts` because `<root>/product/scripts` is
+ * not in a project, else `undefined`.
+ */
+export const notProjectLine = (scriptsFolder: string, error: unknown): string | undefined => {
+  const side = dirname(resolve(scriptsFolder))
+  if (basename(resolve(scriptsFolder)) !== 'scripts' || basename(side) !== 'product') {
+    return undefined
+  }
+  if (!(error instanceof Error && error.message.includes(`failed to resolve import "${SCRIPTS_PACKAGE}"`))) {
+    return undefined
+  }
+  const root = dirname(side)
+  const missing = ['pnpm-workspace.yaml', 'product/package.json'].find((file) => !existsSync(join(root, file)))
+  return missing === undefined ? undefined : `wishem: ${root} is not a Wishem project: ${missing} does not exist`
 }
 
 const readManifest = (folder: string): { name?: unknown; version?: unknown } => {
