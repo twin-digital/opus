@@ -159,6 +159,11 @@ The proxy SHALL keep the answer of each input that it applies, for the inputs of
 - **WHEN** the history is the history of the scenario above, after that rewind, and `hub/rewind` returns to the sequence number 8
 - **THEN** the hub accepts the rewind, the title is `T8`, `renames` is `6`, the part `update` holds the fault of the script process, and the state equals the state after the input 8 of the first run
 
+#### Scenario: A failure during the replay of a rewind
+
+- **WHEN** the record holds `update/start` and the renames `T2` to `T5`, `hub/rewind` returns to the sequence number 4, the call of the replayed input 3 fails, and then `hub/rewind` returns to the sequence number 3
+- **THEN** the hub accepts the second rewind, the title is `T3`, `renames` is `2`, the part `update` equals the part after the input 3 of the first run and holds no fault, and the proxy makes no call
+
 ### Requirement: A replayed input with no kept answer fails the rewind
 
 After the failure, for a replayed input with no kept answer, the proxy SHALL throw an `InputRefusedError` with the problem `The workbench script process is not running. Restart the workbench.`. The hub SHALL reject the submit of the rewind with that error and keep its state, as it does for each error of a replayed input.

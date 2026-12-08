@@ -1,5 +1,5 @@
 // Usage: node pull-playwright-image.mjs
-// Pulls the Playwright image of the `test:ui` tasks with Docker. The CI job `ui-tests` runs it before the tests.
+// Pulls the Playwright image of the `test:ui` tasks with Docker. Each CI job `ui-part` runs it before the tests.
 // The image template comes from the browser server, and the version from the installed `@playwright/test`.
 // Exit code: that of `docker pull`.
 import { spawnSync } from 'node:child_process'

@@ -181,6 +181,10 @@ export interface SidecarTypes {
   readonly hasDefinition: boolean
   readonly errors: readonly string[]
   readonly warnings: readonly string[]
+  /**
+   * One warning for each field that the prop map does not name. Only the generator reports them.
+   */
+  readonly unnamedFieldWarnings?: readonly string[]
 }
 
 /**
@@ -233,6 +237,7 @@ export const viewSidecarTypes = (
   }
   let props = sidecar.props
   const warnings: string[] = []
+  let unnamedFieldWarnings: string[] = []
   let isNewMap = false
   if (!props) {
     const created = newPropMap(definition)
@@ -250,11 +255,12 @@ export const viewSidecarTypes = (
     isNewMap = true
   } else {
     const named = new Set(Object.values(props))
-    for (const field of definition.fields.filter((candidate) => !named.has(candidate.id))) {
-      warnings.push(
-        `${file}: the field ${field.id} ("${field.label}") of the component type ${componentType} has no name in the prop map, so the view does not get it. Add a name to "props" to give it to the view.`,
+    unnamedFieldWarnings = definition.fields
+      .filter((candidate) => !named.has(candidate.id))
+      .map(
+        (field) =>
+          `${file}: the field ${field.id} ("${field.label}") of the component type ${componentType} has no name in the prop map, so the view does not get it. Add a name to "props" to give it to the view.`,
       )
-    }
     const errors: string[] = []
     for (const problem of mappedProps(props, definition).problems) {
       if (problem.kind === 'field-not-defined') {
@@ -266,7 +272,7 @@ export const viewSidecarTypes = (
       }
     }
     if (errors.length > 0) {
-      return { ...failed(errors, kind, componentType, warnings), hasDefinition: true }
+      return { ...failed(errors, kind, componentType, warnings), unnamedFieldWarnings, hasDefinition: true }
     }
   }
   return {
@@ -277,6 +283,7 @@ export const viewSidecarTypes = (
     hasDefinition: true,
     errors: [],
     warnings,
+    unnamedFieldWarnings,
     ...(isReact ? { text: renderViewTypes(file, componentType, command, definition, props) } : {}),
   }
 }
@@ -356,7 +363,7 @@ export const generateViewTypes = async (options: ViewTypesOptions): Promise<View
     if (types.kind === undefined || isReact) {
       expected.add(file)
     }
-    result.warnings.push(...types.warnings)
+    result.warnings.push(...(types.unnamedFieldWarnings ?? []), ...types.warnings)
     if (types.errors.length > 0) {
       result.errors.push(...types.errors)
       continue

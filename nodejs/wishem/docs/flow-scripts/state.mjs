@@ -4,6 +4,7 @@
 import { execFileSync } from 'node:child_process'
 import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
+import { execGh } from './rate-limit.mjs'
 import { STATE_DIR, requireStateDir } from './state-dir.mjs'
 
 if (!process.env.WISHEM_LEAD_SHEET) requireStateDir('state')
@@ -12,7 +13,7 @@ const env = { ...process.env, GH_ORG: 'twin-digital' }
 const run = (command, args) => {
   try {
     const options = { env, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024, stdio: ['ignore', 'pipe', 'pipe'] }
-    return execFileSync(command, args, options).trim()
+    return (command === 'gh' ? execGh(args, options) : execFileSync(command, args, options)).trim()
   } catch (error) {
     return `error: ${String(error.stderr || error.message).split('\n')[0]}`
   }

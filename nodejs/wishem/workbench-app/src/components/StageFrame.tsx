@@ -1,5 +1,6 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { ZeroState } from '@thrashplay/wishem-ui'
+import { stageScale } from './stage-scale.js'
 
 export interface StageFrameProps {
   /**
@@ -24,35 +25,95 @@ const needsStop = (frame: HTMLElement): boolean =>
   frame.querySelector(FOCUSABLE) === null
 
 /**
+ * Scales the picture down to the free room of the frame. The box of the picture takes the scaled size, so that the
+ * layout and the scroll of the frame use it. The picture keeps its layout width.
+ */
+const fit = (frame: HTMLElement, box: HTMLElement, picture: HTMLElement) => {
+  const { scrollTop, scrollLeft } = frame
+  // The measure uses the natural size, with no scroll bar in the frame.
+  frame.style.overflow = 'hidden'
+  box.style.width = box.style.height = ''
+  picture.style.width = picture.style.transform = ''
+
+  const natural = { width: picture.scrollWidth, height: picture.scrollHeight }
+  const style = getComputedStyle(frame)
+  const outside = [style.paddingTop, style.paddingBottom, style.borderTopWidth, style.borderBottomWidth]
+  const note = box.nextElementSibling
+  if (note instanceof HTMLElement) {
+    outside.push(getComputedStyle(note).marginTop, `${String(note.offsetHeight)}px`)
+  }
+  const free = {
+    width: picture.offsetWidth,
+    height: Math.floor(outside.reduce((room, size) => room - parseFloat(size), frame.getBoundingClientRect().height)),
+  }
+
+  const factor = stageScale(free, natural)
+  if (factor < 1) {
+    picture.style.width = `${String(free.width)}px`
+    picture.style.transform = `scale(${String(factor)})`
+    box.style.width = `${String(Math.floor(natural.width * factor))}px`
+    box.style.height = `${String(Math.floor(natural.height * factor))}px`
+  }
+
+  frame.style.overflow = ''
+  frame.scrollTop = scrollTop
+  frame.scrollLeft = scrollLeft
+}
+
+/**
  * The frame of the picture of the product. The picture gets no color and no font from the frame.
  *
- * The frame takes the height of the picture up to the free room of the run area, and scrolls in both directions above
- * it. When the picture overflows and holds no focusable element, the frame gets `tabIndex=0`, so that the keyboard
- * reaches the scroll. A picture with a focusable element keeps its own keys.
+ * The frame takes the height of the picture up to the free room of the run area. It scales a larger picture down by
+ * `stageScale`, and scrolls in both directions when the scaled picture is still larger. When the picture overflows and
+ * holds no focusable element, the frame gets `tabIndex=0`, so that the keyboard reaches the scroll. A picture with a
+ * focusable element keeps its own keys.
  */
 export const StageFrame = ({ message, note, children }: StageFrameProps) => {
   const frame = useRef<HTMLElement>(null)
+  const box = useRef<HTMLDivElement>(null)
+  const picture = useRef<HTMLDivElement>(null)
   const [stop, setStop] = useState(false)
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     const node = frame.current
     if (node === null) {
       return undefined
     }
-    const check = () => {
+    const outer = box.current
+    const inner = picture.current
+    let request: number | undefined
+    // An update in the next frame gives no loop of the resize observer.
+    const later = () => {
+      request ??= requestAnimationFrame(update)
+    }
+    const mutation = typeof MutationObserver === 'undefined' ? undefined : new MutationObserver(later)
+    const update = () => {
+      request = undefined
+      if (outer !== null && inner !== null) {
+        fit(node, outer, inner)
+      }
       setStop(needsStop(node))
+      // The style changes of `fit` start no new update.
+      mutation?.takeRecords()
     }
-    check()
-    const resize = typeof ResizeObserver === 'undefined' ? undefined : new ResizeObserver(check)
-    resize?.observe(node)
-    if (node.firstElementChild !== null) {
-      resize?.observe(node.firstElementChild)
+    update()
+    const resize = typeof ResizeObserver === 'undefined' ? undefined : new ResizeObserver(later)
+    // The parent shows a change of the free room that does not change the size of the frame.
+    for (const element of [node, node.parentElement, inner]) {
+      if (element !== null) {
+        resize?.observe(element)
+      }
     }
-    const mutation = typeof MutationObserver === 'undefined' ? undefined : new MutationObserver(check)
-    mutation?.observe(node, { subtree: true, childList: true, attributes: true })
+    mutation?.observe(node, { subtree: true, childList: true, characterData: true, attributes: true })
+    // An image that loads can change the width of the picture with no other event.
+    node.addEventListener('load', later, true)
     return () => {
       resize?.disconnect()
       mutation?.disconnect()
+      node.removeEventListener('load', later, true)
+      if (request !== undefined) {
+        cancelAnimationFrame(request)
+      }
     }
   })
 
@@ -65,7 +126,11 @@ export const StageFrame = ({ message, note, children }: StageFrameProps) => {
     >
       {message === undefined ?
         <>
-          <div className='font-body text-[initial]'>{children}</div>
+          <div ref={box}>
+            <div ref={picture} className='flow-root origin-top-left font-body text-[initial]'>
+              {children}
+            </div>
+          </div>
           {note !== undefined && <p className='mt-2 text-ui text-fg-muted'>{note}</p>}
         </>
       : <div className='h-[180px]'>

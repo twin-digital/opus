@@ -7,7 +7,8 @@ import { createImportQueue, type ImportQueue, type ImportState } from './import-
 import { importTarget, type ImportTarget } from './import-type.js'
 import { uploadPng } from './upload.js'
 
-const NO_TARGET = 'The product has no component type with a bytes field that accepts image/png.'
+const NO_TARGET =
+  'The product has no component type for PNG images. Make the wish "Add an image type for PNG files", and then import the file again.'
 const IDLE: ImportState = { results: [], skipped: 0, running: false }
 
 /**

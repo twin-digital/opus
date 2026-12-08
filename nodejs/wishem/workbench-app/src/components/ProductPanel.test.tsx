@@ -290,6 +290,7 @@ describe('ProductPanel', () => {
   it('disables the controls with no onChange', () => {
     draw({ selected: SAMPLE_ENTITY })
     expect(container.querySelector<HTMLInputElement>('input[type="text"]')?.disabled).toBe(true)
+    expect(container.querySelector('textarea')?.disabled).toBe(true)
   })
 
   describe('a script fault', () => {

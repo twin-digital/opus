@@ -89,7 +89,7 @@ my-game/
   workbench/model/            a copy of the model of the workbench
   workbench/scripts/          a copy of the scripts of the workbench (AppBar)
   product/package.json        the packages of your product scripts (none)
-  product/model/definitions/  the component types of your product (empty)
+  product/model/definitions/  the component types of your product (Image)
   product/model/state.json    the entities of your product (none)
   product/model/bytes/        files of entity values and image lists (not in a new project)
   product/views/react/        the React views of your product (empty)
@@ -118,7 +118,7 @@ wishem: product /home/ana/games/my-game/product/model
 wishem: product scripts /home/ana/games/my-game/product/scripts
 wishem: product views /home/ana/games/my-game/product/views/react
 wishem: workbench scripts run in the process 4242
-wishem: product: 0 component types, 0 entities
+wishem: product: 1 component type, 0 entities
 wishem: link at ws://127.0.0.1:4747/link
 wishem: tool server at http://127.0.0.1:43111/mcp
 wishem: workbench at http://127.0.0.1:5173/
@@ -203,6 +203,12 @@ You add PNG files to your product with an import. Use one of these two ways:
 
 - Drag the files from your file manager and drop them on the page of the workbench.
 - Press `Import PNG` in the assets section and select the files.
+
+An import needs a component type for PNG images. A new project has the type `Image` for PNG images. In a product without a type for PNG images, each file shows this result:
+
+```
+The product has no component type for PNG images. Make the wish "Add an image type for PNG files", and then import the file again.
+```
 
 The assets section is below the list of entities in the product panel. It shows one item for each of the last 8 assets of your product: a thumbnail, the labels of the components, a short ID, and the number of uses. The newest assets are last. The header shows the number of all assets. With more than 8 assets, a line above the items shows a count text such as `8 of 23 shown` and the button `Show all 23`. Press the button to see each asset. Then press `Show the last 8` to see the last 8 assets again. A use is a value of a field of the type `asset` that names the asset, an item of a field of the type `asset-list` that names it, or the `candidate` of an item of a field of the type `image-list`. Each item is one use.
 
@@ -452,7 +458,7 @@ An install with no change takes about one second. The install writes `pnpm-lock.
 
 pnpm keeps the downloaded packages in the store of your user, which is the default store of pnpm. Wishem sets no other store. All projects of your user share it. An install with no network uses the packages that the store holds.
 
-pnpm reads the `.npmrc` files of your user and of the project. This sets the registry and the tokens. Wishem reads no `.npmrc`. pnpm gets the environment of the workbench, so the proxy variables of your shell apply.
+pnpm reads the `.npmrc` file of your user and the `.npmrc` of the root of the project. These files set the registry and the tokens. When the root `.npmrc` changes while the workbench runs, the workbench refuses each install. Restore the file, or restart the workbench. pnpm gets the environment of the workbench, so the proxy variables of your shell apply.
 
 ### No install script runs
 
