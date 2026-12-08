@@ -115,7 +115,8 @@ The wrapped store of the target declares the input types of the update subsystem
   "digest": "",
   "reloadError": null,
   "marks": [],
-  "taskResult": null
+  "taskResult": null,
+  "waiting": []
 }
 ```
 
@@ -125,6 +126,7 @@ The wrapped store of the target declares the input types of the update subsystem
 - `writes` holds the writes of the handlers of the last input.
 - `version` is the version of the code of the scripts. It is 1 at the start. `digest` is the digest of the set of that version. `reloadError` is the last failed reload (`{ message, seq }`), or `null`.
 - `marks` holds the marks of the task handlers of the last input (see "The tasks"). `taskResult` holds the outcome of the last `tasks/result` (`{ seq, component, error, cycle, made }`), or `null` for each other input. `cycle` is `null`, or the list of a refused cycle (see "Two paths and a cycle"). `made` is `null` unless the result succeeded (see "Made and out of date").
+- `waiting` holds the scripts that wait for a missing field (see "A waiting script").
 
 ## The library and the reload
 
@@ -164,6 +166,30 @@ While `fault` is not `null`:
 - `time/set-running` with `running` `false` keeps the fault.
 
 `update/resume`, or `time/set-running` with `running` `true`, clears `fault` and `missed`. In that input, the update subsystem sends the events that the fault held back, with the rule of the events: the components of `missed.live` are the components that were live before the input, and `missed.changed` gives the changed props. The handlers are those of the current version. A component of `missed.live` that is live after the clear, whose script is in `missed.reloaded`, and that gets no `start`, `enable`, or `disable`, gets `reload` and then its event of the rule (`changed` or none), before the next component. A component that gets a different type gets `start` and no `reload`. Each other component gets at most one event, in the model order. A component that was disabled and enabled again gets no event. When `begun` is `false`, the clear sends no event. The writes of these handlers apply in the input of the clear. A handler that faults at the clear gives a new fault, and `missed` stays, with `reloaded`. `corrected` is empty then.
+
+## A waiting script
+
+A script waits while the model defines its component type and the prop map names a field ID that the definition does not have. The update subsystem sets `waiting` of the part `update` after each applied input, from the model and the version of the scripts after the input. It holds one item for each waiting script, in the order of the script names. `missing` is in the order of the prop map. A part with the same items keeps the same `waiting` object. `waitingScripts(model, scripts)` gives the same items.
+
+```json
+[
+  {
+    "script": "Color",
+    "componentType": "ct_5d1f8a3e-2b7c-4d90-8e6a-9f4b3c2d1e05",
+    "missing": [{ "prop": "phase", "field": "fld_5d1f8a3e-2b7c-4d90-8e6a-9f4b3c2d1e05" }]
+  }
+]
+```
+
+A waiting script gets no event:
+
+- No handler of the script runs, and no task of the script gets a mark.
+- The update subsystem drops each event of the components of its type, also `start`, `reload`, a held event at the clear of a fault, and the custom name of `update/send`. It accepts `update/send` with no write.
+- A dropped event is not a fault. It is not held, and it does not come again when the wait ends.
+- A component that gets `start` while its script waits is in `started`.
+- The handlers of the other scripts run. The time does not pause.
+
+The wait ends when the definition has each field of the prop map again, or when `update/reload` gives a version whose prop map names no missing field. The return of a field sends no `reload`.
 
 ## update/send and update/resume
 
@@ -264,11 +290,12 @@ await runner.addBytes({ hash, mediaType: 'image/png', size: 75, width: 2, height
 
 ## The scripts port
 
-`attachScripts(hub, options?)` gives a `ScriptsPort`. The option `onFault` is a listener that exists before `update/start`, so it gets a fault of the event `start`. A listener that `onFault` of the port adds gets only the faults after it.
+`attachScripts(hub, options?)` gives a `ScriptsPort`. The option `onFault` is a listener that exists before `update/start`, so it gets a fault of the event `start`. A listener that `onFault` of the port adds gets only the faults after it. The option `onWait` is a listener that exists before `update/start`, so it gets a wait that starts with that input.
 
 - It sends `update/start` after the attach. It sends it again after an applied `update/resume` or `time/set-running` with `running` `true`, and after a rewind, when `begun` is `false` and no fault is held. A rewind to the sequence number 0 gives `begun` `false`. When a reload is also needed after that rewind, the port sends `update/reload` before `update/start`. A rewind to a held fault of the start sends no `update/start`. When the hub refuses or rejects `update/start`, and a rewind or a resume applied before the port saw that result, the port sends `update/start` again one time after the result, if `begun` is `false`, no fault is held, the port is open, and the hub runs. An input of a timer that the hub applied before that result gets no handler of the update subsystem.
 - After each applied input, when `fault` is not `null` and the joined state has a part `time` with `running` `true`, it sends `time/set-running` with `running` `false`. It sends one pause for the ticks of one call of the clock, and one after a rewind to a held fault. It does not pause after Resume. A construct with no part `time` gets no pause.
 - `onFault(listener)` calls the listener one time for each fault with a `seq` that the port has not seen, from the time of the call. A fault of `update/start` that the hub applies during `attachScripts` goes only to the option `onFault`. A rewind to a held fault gives no call. A refusal or a rejection of `update/start` gives a call with the event `update/start`. That fault has the script `update`, empty `entity` and `component`, and the text of the refusal or of the error as `message`. It returns a function that removes the listener.
+- `onWait(listener)` calls the listener with each new item of `waiting`, after an applied input or a rewind. An item is new when the part `update` before did not hold its script with the same `missing`. A wait that stays gives one call. A wait that the part held at the time of `attachScripts` gives no call. It returns a function that removes the listener.
 - The option `library` is the library of `createUpdate`. Without it, `reload` is refused.
 - `reload(set)` adds the set to the library and sends `update/reload` with the new version and its digest. It gives `{ ok: true, version, changed }`, or the rejection of the hub. When no script of the set differs from the last version, it adds no version and sends `update/reload` with the last version, which clears `reloadError`.
 - `reloadFailed(message)` sends `update/reload-failed`.
