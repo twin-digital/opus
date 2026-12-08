@@ -8,4 +8,8 @@ T2-M2 | M | README says both paths for a link out | fixed | 1e6962dc
 T2-M3 | M | test can leave the script host process | fixed | 1e6962dc
 T2-M4 | M | architecture document omits the package read paths | fixed | 1e6962dc
 T2-M5 | M | architecture row Task process omits the slot folders | deferred | follow-up in Task 5 of this change
-T3-M1 | M | inline comment of createRestartLibrary justifies the code | deferred | follow-up in Task 4 of this change
+T3-M1 | M | inline comment of createRestartLibrary justifies the code | fixed | 22a59902e
+T4-M1 | M | restart compares with a stale version after a rewind | fixed | restart takes the version of the part, 7b497faa
+T4-M2 | M | README says the earlier process always continues | fixed | 7b497faa
+T4-M3 | M | no test of the start limit or an early end | fixed | 7b497faa
+T4-M4 | M | README gives restart with no parameter | fixed | text only, 202132b20

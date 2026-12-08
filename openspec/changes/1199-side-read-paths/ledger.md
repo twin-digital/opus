@@ -27,3 +27,7 @@
 - Out of scope, for the lead: task warnings of `script-host/process.ts` print as script output (`wishem: scripts: the script ...`).
 - Task 5 also corrects T2-M5 (the row "Task process" of the architecture document).
 - Task 3 done: `f98e3a1d`. Review approved. Task 4 fixes T3-M1, and its script process must track the version of its current set (`get(latest)` can be `undefined`).
+- Task 4 done: `5b96229b8`, `5020771ba`, `4ee356a06`, `22a59902e`, fix `7b497faa`, text `202132b20`. Reviews approved. D6 needed one more message (`watch`), and `restart(from)` takes the version of the part. "Interfaces" shows both.
+- STOP before Task 5, plan fault in D5: `watchProductScripts` makes no load for a save with the same text when the last load succeeded. After an install that only changes a version, the save of the spec scenario "A changed version of a workbench package" and of the callout line gives no restart.
+- Proposed correction (needs a ruling): for the workbench script process only, a scan also loads when `packagesStamp` differs from the stamp of the last load. The spec delta does not change.
+- Notes for Task 5: call `host.restart(<version of the part update>)`. `port.reloaded` can answer ok and submit nothing, so compare `host.pid` after `commit()` before the restart line and `onRestart`. A test layout needs `ensurePackageFolders`. `attachScriptHost` prints the restart line and the failure line.
