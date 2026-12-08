@@ -17,7 +17,7 @@ The milestone `[WSH] Static sprite pipeline` (#492) starts each pipeline with a 
 - The topic gets the select step `Latest`: a task on `changed` that pushes the last item of its list that has no note `dropped` into the image of an asset of the product. With no `target`, its first run adds the product asset, as the generator of #1258 does.
 - The topic gets the rule: when a wish asks for a generator and says nothing about a selection, the agent adds a select step `Latest`.
 - The example of the topic has a batch of 4 and a select step `Latest`. The calls build both. A placeholder of the code of a call names the section of its block, because the topic has two `ts` blocks.
-- The checks of the example: each block passes the real check process, and a test with real processes runs the calls against the fake image service in the mode `sequence`: a batch of 4 with `all`, a batch of 1 with `all` (the result of Image generation), a batch of 2 with `this batch`, out of date, a rewind, and a replay.
+- The checks of the example: each block passes the real check process, and a test with real processes runs the calls against the fake image service in the mode `sequence`: a batch of 4 with `all`, a batch of 1 with `all` (the result of Image generation), out of date, dropped items that a hand edit sets, a `generate` after that edit, a batch of 2 with `this batch`, a rewind, a replay, and a stop and start.
 - Question 3 of #492 (the size of the list in a view) is decided in #1354 (on `main`). This change uses its limit and adds no view of a list.
 
 ## Capabilities

@@ -9,7 +9,7 @@ The guide SHALL hold the topic `generators`. It SHALL give the generator compone
 #### Scenario: The parts of the pattern
 
 - **WHEN** a test reads the topic `generators`
-- **THEN** it names `outputs`, `picked`, `images`, `target`, `Generation`, `newAssets`, `product: true`, `through`, and the secret `pixellab`, and it says that each candidate is kept, that each image of a batch is one request and one candidate, that the bytes have no provenance and the write of the hash gives it, and that an item holds the hash, the candidate, and the notes
+- **THEN** it names `outputs`, `picked`, `images`, `target`, `Generation`, `newAssets`, `product: true`, `through`, and the secret `pixellab`, and it says that each candidate is kept, that each image of a batch is one request and one candidate, that the bytes have no provenance and the write of the hash gives it, and that an item holds the hash, the candidate, and the notes, and it gives the rule of the push of one image, "The push writes the bytes and each other field of the image component of the result that the target component also has, with the same name and type.", and says: "An item of a list holds only the hash, so the push of a list and the push of a select step write only `bytes`."
 
 #### Scenario: When the service is called
 
@@ -66,7 +66,7 @@ Each `writeScript` call of the example SHALL give the argument `wish`, the whole
 #### Scenario: The argument wish
 
 - **WHEN** a test reads the `writeScript` calls of the example
-- **THEN** each has a `wish` of 1 to 20000 characters, and the topic says that a call from the panel of the type gives no `wish`
+- **THEN** each has a `wish` of 1 to 20000 characters, the wish of `Generator` names the batch and the list, the wish of `Latest` names the product, and the topic says that a call from the panel of the type gives no `wish`
 
 #### Scenario: The call with no wish
 
@@ -75,7 +75,7 @@ Each `writeScript` call of the example SHALL give the argument `wish`, the whole
 
 ### Requirement: The example of the topic generators runs in the workbench
 
-With a workbench, the fake image service, and the key of `pixellab` in the secret store, the calls of the topic SHALL build a generator and a select step. The task `generate` SHALL ask the service once for each image of the batch, keep each image as a candidate, and push the list of its list setting into the select step. The select step SHALL add one product asset at its first run, and push the last item of its list into it. The test SHALL pass on Node.js 24 and Node.js 26.
+With a workbench, the fake image service, and the key of `pixellab` in the secret store, the calls of the topic SHALL build a generator and a select step. The task `generate` SHALL ask the service once for each image of the batch, keep each image as a candidate, and push the list of its list setting into the select step. The select step SHALL add one product asset at its first run, and push the last item of its list that has no note `dropped` into it. The test SHALL pass on Node.js 24 and Node.js 26.
 
 #### Scenario: A batch of 4 with the list setting all
 
@@ -92,10 +92,25 @@ With a workbench, the fake image service, and the key of `pixellab` in the secre
 - **WHEN** the test sets the batch size to 1 and sends `generate`
 - **THEN** the service logs 1 more request, `outputs` holds 5 candidates, `picked` is the fifth, `images` of `Latest` holds 5 items, the product has no new asset, and its image holds the hash of the fifth PNG
 
+#### Scenario: A dropped item
+
+- **WHEN** after the batch of 1, the test sets `images` of `Latest` through the link to the current list with the note `dropped` on the last item
+- **THEN** `Latest` runs, the product image holds the hash of the fourth PNG, and the service gets no request
+
+#### Scenario: Each item dropped
+
+- **WHEN** the test then sets each item of `images` of `Latest` to the note `dropped`
+- **THEN** the task `changed` of `Latest` is `failed` with `No image to select: the list has no image that is not dropped.`, and the product image does not change
+
+#### Scenario: A generate after a hand edit
+
+- **WHEN** the test then sends `generate` with the batch size 1 and the list setting `all`
+- **THEN** the service logs 1 more request, `outputs` holds 6 candidates, `images` of `Latest` holds 6 items with `notes` `{}`, and the product image holds the hash of the sixth PNG
+
 #### Scenario: The list setting this batch
 
 - **WHEN** the test sets the batch size to 2 and the list setting to `this batch`, and sends `generate`
-- **THEN** the service logs 2 more requests, `outputs` holds 7 candidates, `images` of the generator holds 7 items, `images` of `Latest` holds the 2 items of the sixth and the seventh PNG, and the product image holds the hash of the seventh PNG
+- **THEN** the service logs 2 more requests, `outputs` holds 8 candidates, `images` of the generator holds 8 items, `images` of `Latest` holds the 2 items of the seventh and the eighth PNG, and the product image holds the hash of the eighth PNG
 
 #### Scenario: Out of date
 
@@ -109,8 +124,13 @@ With a workbench, the fake image service, and the key of `pixellab` in the secre
 
 #### Scenario: A rewind and a replay
 
-- **WHEN** the test rewinds to the input before the last `generate`, and a new hub replays the record
-- **THEN** after the rewind `images` of `Latest` holds 5 items and the product image holds the hash of the fifth PNG, the replay gives the same models, and the service gets no new request
+- **WHEN** the test rewinds to the input before the mark of the generate with the batch size 2, and a new hub replays the record
+- **THEN** after the rewind `outputs` holds 6 candidates, `picked` is the sixth, `images` of `Latest` holds 6 items, and the product image holds the hash of the sixth PNG, the replay gives the same models, and the service gets no new request
+
+#### Scenario: A stop and a start
+
+- **WHEN** after the failed `generate` of the batch size 9, the test stops the workbench and starts it again with the same folders
+- **THEN** no task starts, `images` of `Latest`, `outputs`, and the product image are the same as before the stop, and the product state file holds the hash of the eighth PNG
 
 ## ADDED Requirements
 
