@@ -4,11 +4,15 @@ import type { ScriptFault, UpdatePart } from '@thrashplay/wishem-update'
 import type { StageState } from '../tools/use-stage-link.js'
 
 export interface FakeStage extends PortReader {
-  /** Replaces the parts and tells each listener. */
+  /**
+   * Replaces the parts and tells each listener.
+   */
   set: (parts: Record<string, unknown>) => void
 }
 
-/** A stage port that a test fills with parts. */
+/**
+ * A stage port that a test fills with parts.
+ */
 export const fakeStagePort = (parts: Record<string, unknown> = {}): FakeStage => {
   let state = parts
   const listeners = new Set<(event: HubEvent) => void>()
@@ -32,7 +36,9 @@ export const STAGE_OFF: StageState = { state: 'off' }
 
 export const connected = (port: PortReader): StageState => ({ state: 'connected', port })
 
-/** The part `update` of a started script engine. */
+/**
+ * The part `update` of a started script engine.
+ */
 export const updatePart = (fault: ScriptFault | null, patch: Partial<UpdatePart> = {}): UpdatePart => ({
   begun: true,
   started: [],

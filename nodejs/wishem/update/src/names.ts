@@ -12,7 +12,9 @@ export const TASKS_INTERRUPT = 'tasks/interrupt'
 export const TICK = 'time/advance'
 export const SET_RUNNING = 'time/set-running'
 
-/** The input types of the update subsystem and of the wrapped store: the types of the store, and then these. */
+/**
+ * The input types of the update subsystem and of the wrapped store: the types of the store, and then these.
+ */
 export const updateInputTypes = (storeTypes: readonly string[]): readonly string[] => [
   ...storeTypes,
   TICK,

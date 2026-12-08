@@ -373,7 +373,9 @@ const renamesOf = (request: ApplyRequest): number => {
 }
 
 describe('the down policy with a real hub', () => {
-  /** The result of a call that fails, or `undefined` for a call that the fake process answers. */
+  /**
+   * The result of a call that fails, or `undefined` for a call that the fake process answers.
+   */
   type Failing = (request: ApplyRequest, calls: readonly number[]) => CallResult<HostReply> | undefined
 
   /**
@@ -416,7 +418,9 @@ describe('the down policy with a real hub', () => {
     return { hub, port, proxy, calls, downs, fields, part }
   }
 
-  /** The history: start (1), T2 to T7 (2 to 7), then T8 (the failure) and T9. */
+  /**
+   * The history: start (1), T2 to T7 (2 to 7), then T8 (the failure) and T9.
+   */
   const history = async () => {
     const run = open()
     await run.port.submit({ type: 'update/start', payload: null })

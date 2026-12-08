@@ -9,29 +9,43 @@ import { createModelBytesReader } from '@thrashplay/wishem-host-nodejs/model-fil
 import type { Hub } from '@thrashplay/wishem-hub'
 import { loadScripts } from '@thrashplay/wishem-scripts/node'
 
-/** The default port of the link of the sample construct. */
+/**
+ * The default port of the link of the sample construct.
+ */
 export const DEFAULT_HUB_PORT = 4750
 
-/** The time of one tick of the sample construct, in milliseconds. */
+/**
+ * The time of one tick of the sample construct, in milliseconds.
+ */
 export const SAMPLE_STEP_MS = 500
 
 const MODEL_FOLDER = fileURLToPath(new URL('../../sample-product/model', import.meta.url))
 const SCRIPTS_FOLDER = fileURLToPath(new URL('../../sample-product/scripts', import.meta.url))
 
 export interface SampleConstructOptions {
-  /** Default 4750. Use 0 to let the system select a port. */
+  /**
+   * Default 4750. Use 0 to let the system select a port.
+   */
   port?: number
-  /** Default `false`. */
+  /**
+   * Default `false`.
+   */
   paused?: boolean
-  /** The model folder to serve. Default: the model folder of the sample product. Only the tests set it. */
+  /**
+   * The model folder to serve. Default: the model folder of the sample product. Only the tests set it.
+   */
   modelFolder?: string
 }
 
 export interface SampleConstruct {
-  /** For example `ws://127.0.0.1:4750/link`. */
+  /**
+   * For example `ws://127.0.0.1:4750/link`.
+   */
   readonly linkUrl: string
   readonly hub: Hub
-  /** Stops the clock and the hub and releases the port. Gives the same promise on each call. */
+  /**
+   * Stops the clock and the hub and releases the port. Gives the same promise on each call.
+   */
   close(): Promise<void>
 }
 
@@ -58,7 +72,11 @@ export const startSampleConstruct = async (options: SampleConstructOptions = {})
   if (lines.length > 0) {
     throw new Error(`the bytes of the model folder ${modelFolder} are not correct: ${lines.join('; ')}`)
   }
-  const readAsset = await createModelBytesReader({ folder: modelFolder, model, files: bytes.files })
+  const readAsset = await createModelBytesReader({
+    folder: modelFolder,
+    model,
+    files: new Map([...bytes.files, ...bytes.byteFiles]),
+  })
   const store = createByteStore({ folder: modelFolder })
 
   const construct = await startProductConstruct({

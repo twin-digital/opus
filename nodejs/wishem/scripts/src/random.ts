@@ -7,7 +7,9 @@ const fnv1a = (text: string): number => {
   return hash >>> 0
 }
 
-/** A new generator for the input with the sequence number `seq` and the component `component`. */
+/**
+ * A new generator for the input with the sequence number `seq` and the component `component`.
+ */
 export const createRandom = (seq: number, component: string): (() => number) => {
   let state = fnv1a(`${String(seq)}:${component}`)
   return () => {

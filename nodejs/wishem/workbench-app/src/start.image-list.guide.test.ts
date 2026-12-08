@@ -35,7 +35,9 @@ const TARGET = 'fld_e5f6a7b8-c9d0-4e1f-8a2b-3c4d5e6f7a8b'
 const PIXELS = { palette: { a: '#336699', b: '#cc9933' }, rows: ['ab', 'ba'] }
 const NO_HASH = `sha256-${'0'.repeat(64)}`
 
-/** Rejects when the promise does not settle in `ms`. */
+/**
+ * Rejects when the promise does not settle in `ms`.
+ */
 const within = <T>(promise: Promise<T>, ms: number, what: string) => {
   let timer: NodeJS.Timeout | undefined
   const limit = new Promise<never>((_resolve, reject) => {
@@ -54,7 +56,9 @@ interface State {
   entities: { id: string; components: { id: string; fields: Fields }[] }[]
 }
 
-/** The IDs of the processes that hold `text` in their command line. */
+/**
+ * The IDs of the processes that hold `text` in their command line.
+ */
 const processesOf = (text: string): number[] =>
   spawnSync('pgrep', ['-f', text], { encoding: 'utf8' })
     .stdout.split('\n')
@@ -103,7 +107,9 @@ describe('the test guide of a list of images', () => {
     }
   }, HOOK_MS)
 
-  /** Resolves when `check` holds: now, after each write of the storage, and after each event of a link. */
+  /**
+   * Resolves when `check` holds: now, after each write of the storage, and after each event of a link.
+   */
   const eventually = (check: () => boolean, what: string, ms = STEP_LIMIT_MS) =>
     within(
       new Promise<void>((resolve) => {
@@ -129,6 +135,7 @@ describe('the test guide of a list of images', () => {
     })
 
   const startAll = async () => {
+    let writes = 0
     const workbench: Workbench = await within(
       startWorkbench({
         model,
@@ -139,6 +146,11 @@ describe('the test guide of a list of images', () => {
         hubPort: 0,
         log: (line) => {
           lines.push(line)
+        },
+        onAssetWrite: (store) => {
+          if (store === 'store') {
+            writes += 1
+          }
         },
         onStorageIdle: notify,
       }),
@@ -203,7 +215,7 @@ describe('the test guide of a list of images', () => {
       }>
     const storePart = () => port.read().store as Model
     const bytesPart = () => port.read().bytes as Record<string, unknown>
-    return { workbench, call, port, applied, submit, storePart, bytesPart, close }
+    return { workbench, call, port, applied, submit, storePart, bytesPart, close, writes: () => writes }
   }
 
   type Started = Awaited<ReturnType<typeof startAll>>
@@ -222,7 +234,9 @@ describe('the test guide of a list of images', () => {
       .find((item) => item.id === component)?.fields[IMAGES] as ImageItem[] | undefined
   const blobOf = (hash: string) => join(model, '.wishem', 'blobs', hash)
   const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b)
-  /** Writes `state.json` with the image of the first item of `snap` set to `hash`. */
+  /**
+   * Writes `state.json` with the image of the first item of `snap` set to `hash`.
+   */
   const editImage = (hash: string) => {
     const state = stateOf()
     const items = state.entities.flatMap((entity) => entity.components).find((item) => item.id === SNAP)?.fields[IMAGES]
@@ -232,7 +246,9 @@ describe('the test guide of a list of images', () => {
   const setImages = (started: Started, value: unknown) =>
     started.call('setField', { target: 'workbench', component: SNAP, field: IMAGES, value })
 
-  /** Step 1 and step 2: the start, `putImage`, and a `setField` with one item. */
+  /**
+   * Step 1 and step 2: the start, `putImage`, and a `setField` with one item.
+   */
   const stepTwo = async (started: Started) => {
     const assetsBefore = readdirSync(join(model, 'assets')).sort()
     const filesBefore = readFileSync(join(model, 'asset-files.json'), 'utf8')
@@ -352,8 +368,8 @@ describe('the test guide of a list of images', () => {
     expect(JSON.stringify(started.storePart())).toBe(store)
   })
 
-  // Sum: 3 starts 45, 3 closes 30, step 2 without a start (20), link 15, 6 waits 30. Timeout: 140 s plus 20 %.
-  it('step 6: a restart, an edit of state.json, and a missing blob', { timeout: 168_000 }, async () => {
+  // Sum: 3 starts 45, 3 closes 30, step 2 without a start (20), link 15, 8 waits 40. Timeout: 150 s plus 20 %.
+  it('step 6: a restart, an edit of state.json, and a missing blob', { timeout: 180_000 }, async () => {
     const first = await startAll()
     const { hash3 } = await stepTwo(first)
     const bytes3 = readFileSync(blobOf(hash3))
@@ -390,17 +406,20 @@ describe('the test guide of a list of images', () => {
     expect(JSON.stringify(third.applied[from + add]?.payload)).toContain(hash3)
     await third.close()
 
-    // A missing blob: a warning, no entry, and an accepted write of another field.
+    // A missing blob and byte file: a warning, no entry, and an accepted write of another field.
     renameSync(blobOf(hash3), join(folder, 'moved-blob'))
+    renameSync(join(model, 'bytes', `${hash3}.png`), join(folder, 'moved-byte-file'))
     lines.length = 0
     const fourth = await startAll()
-    const warning = lines.filter((line) => line.includes(hash3))
+    const warning = lines.filter((line) => line.includes(hash3) && line.includes('wishem: warning in'))
     expect(warning).toHaveLength(1)
     expect(warning[0]).toContain(`wishem: warning in ${join(model, 'state.json')}: `)
     expect(warning[0]).toContain(SNAP_ENTITY)
     expect(warning[0]).toContain('for the field "images"')
     expect(warning[0]).toContain('at the index 0')
     expect(Object.keys(fourth.bytesPart())).not.toContain(hash3)
+    await eventually(() => fourth.writes() > 0, 'the first write job')
+    const writes = fourth.writes()
     const set = await fourth.call('setField', {
       target: 'workbench',
       component: SNAP,
@@ -408,5 +427,8 @@ describe('the test guide of a list of images', () => {
       value: SELECT,
     })
     expect(set.isError).toBe(false)
+    await eventually(() => fourth.writes() > writes, 'the write job of the setField')
+    const notWritten = `the hidden store has no bytes for ${hash3}, so its byte file is not written`
+    expect(lines.filter((line) => line.includes(notWritten))).toHaveLength(1)
   })
 })

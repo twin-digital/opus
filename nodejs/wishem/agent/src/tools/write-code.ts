@@ -45,13 +45,17 @@ const problemsResult = (kind: CodeKind, name: string, check: CodeCheck): ToolRes
   value: { ok: false, passes: false, problems: check.problems, more: check.more, warnings: check.warnings },
 })
 
-/** The name of a script or a view that a file name of a code part has. */
+/**
+ * The name of a script or a view that a file name of a code part has.
+ */
 const nameOf = (file: string): string => {
   const suffix = NAME_SUFFIXES.find((entry) => file.endsWith(entry))
   return suffix === undefined ? file : file.slice(0, -suffix.length)
 }
 
-/** The sidecar text to write. No value when the text of the state stays. */
+/**
+ * The sidecar text to write. No value when the text of the state stays.
+ */
 const writtenSidecar = (
   kind: Kind,
   name: string,
@@ -276,8 +280,12 @@ const write = async (context: ToolContext, tool: string, args: Args, kind: Kind)
   return submit(context, tool, target, () => codeInputs(partId).setFiles(files), extra, undefined, { verify })
 }
 
-/** Writes the code of the script `<name>.ts` after a check. One input holds the code and the sidecar. */
+/**
+ * Writes the code of the script `<name>.ts` after a check. One input holds the code and the sidecar.
+ */
 export const writeScript: Tool<WriteScriptArgs> = (context, args) => write(context, 'writeScript', args, SCRIPT)
 
-/** Writes the code of the view `<name>.tsx` after a check. One input holds the code and the sidecar. */
+/**
+ * Writes the code of the view `<name>.tsx` after a check. One input holds the code and the sidecar.
+ */
 export const writeView: Tool<WriteViewArgs> = (context, args) => write(context, 'writeView', args, VIEW)

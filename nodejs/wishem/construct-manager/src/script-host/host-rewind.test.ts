@@ -25,7 +25,9 @@ interface StoredState {
 
 const fieldsOf = (state: StoredState): Record<string, unknown> => state.entities[0]?.components[0]?.fields ?? {}
 
-/** Keeps in `states` the state after each applied input of `hub`. */
+/**
+ * Keeps in `states` the state after each applied input of `hub`.
+ */
 const snapshots = (hub: Hub, states: Map<number, Snapshot>): void => {
   const watcher = hub.attach({ id: 'watcher', kind: 'output' })
   watcher.subscribe((event) => {
@@ -42,7 +44,9 @@ const snapshots = (hub: Hub, states: Map<number, Snapshot>): void => {
   })
 }
 
-/** A script that ends its process at the 6th call of `changed`. */
+/**
+ * A script that ends its process at the 6th call of `changed`.
+ */
 const ENDS_AT_CALL_6 = `
 let calls = 0
 export default {
@@ -73,7 +77,9 @@ describe('a rewind with the script host', () => {
     }
   }, HOOK_LIMIT_MS)
 
-  /** Waits until `count` lines are in `lines`. The wait ends at the arrival of a line. */
+  /**
+   * Waits until `count` lines are in `lines`. The wait ends at the arrival of a line.
+   */
   const lineWaiter = () => {
     const lines: string[] = []
     const waiting: { count: number; resolve: () => void }[] = []

@@ -3,35 +3,57 @@ import { parseArgs } from 'node:util'
 import { createServer } from 'vite'
 import { quietLinkErrors } from './proxy-errors.js'
 
-/** The page server of a page that connects to a construct through the link. */
+/**
+ * The page server of a page that connects to a construct through the link.
+ */
 export interface LinkPageSettings {
-  /** The folder of the package that holds the page. */
+  /**
+   * The folder of the package that holds the page.
+   */
   root: string
-  /** The name of the page in the log, for example `PixiJS`. */
+  /**
+   * The name of the page in the log, for example `PixiJS`.
+   */
   label: string
-  /** The default port of the page. */
+  /**
+   * The default port of the page.
+   */
   defaultPort: number
 }
 
 export interface LinkPageOptions {
-  /** The port of the page. Use 0 to let the system select a port. Default: `defaultPort` of the settings. */
+  /**
+   * The port of the page. Use 0 to let the system select a port. Default: `defaultPort` of the settings.
+   */
   port?: number
-  /** The port of the construct. Default 4750. */
+  /**
+   * The port of the construct. Default 4750.
+   */
   hubPort?: number
-  /** Default: write to the terminal. */
+  /**
+   * Default: write to the terminal.
+   */
   log?: (line: string) => void
 }
 
 export interface LinkPageStart {
-  /** For example `http://127.0.0.1:5174/`. */
+  /**
+   * For example `http://127.0.0.1:5174/`.
+   */
   pageUrl: string
-  /** The link of the construct, for example `ws://127.0.0.1:4750/link`. */
+  /**
+   * The link of the construct, for example `ws://127.0.0.1:4750/link`.
+   */
   linkUrl: string
-  /** Stops the page server. Gives the same promise on each call. */
+  /**
+   * Stops the page server. Gives the same promise on each call.
+   */
   close(): Promise<void>
 }
 
-/** The start failed and the script already wrote the reason. */
+/**
+ * The start failed and the script already wrote the reason.
+ */
 export class StartError extends Error {}
 
 const DEFAULT_HUB_PORT = 4750
@@ -43,7 +65,9 @@ const isPortInUse = (error: unknown) =>
 
 const HELD_LINE = 'wishem: the start is held'
 
-/** With `WISHEM_TEST_HOLD_START=1`, holds the start until SIGINT or SIGTERM arrives. Only the tests set it. */
+/**
+ * With `WISHEM_TEST_HOLD_START=1`, holds the start until SIGINT or SIGTERM arrives. Only the tests set it.
+ */
 const holdForTest = async (log: (line: string) => void) => {
   if (process.env.WISHEM_TEST_HOLD_START !== '1') {
     return
@@ -59,7 +83,9 @@ const holdForTest = async (log: (line: string) => void) => {
   await arrived
 }
 
-/** Runs the callback and removes the SIGTERM listeners that it adds, so that a signal does not end the process at once. */
+/**
+ * Runs the callback and removes the SIGTERM listeners that it adds, so that a signal does not end the process at once.
+ */
 const withoutAddedExitHandlers = async <T>(create: () => Promise<T>): Promise<T> => {
   const before = new Set(process.listeners('SIGTERM'))
   const result = await create()
@@ -71,7 +97,9 @@ const withoutAddedExitHandlers = async <T>(create: () => Promise<T>): Promise<T>
   return result
 }
 
-/** Starts the page server. The server starts also when no construct runs. */
+/**
+ * Starts the page server. The server starts also when no construct runs.
+ */
 export const startLinkPage = async (
   settings: LinkPageSettings,
   options: LinkPageOptions = {},

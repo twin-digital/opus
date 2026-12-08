@@ -1,14 +1,20 @@
 import type { FieldValue, Id } from '@thrashplay/wishem-core'
 import type { UpdatePart } from './part.js'
 
-/** One write of a handler, with the name of its script. */
+/**
+ * One write of a handler, with the name of its script.
+ */
 export interface ScriptWrite {
   readonly script: string
   readonly component: Id
   readonly field: Id
-  /** `undefined` for a `clear-field` write. */
+  /**
+   * `undefined` for a `clear-field` write.
+   */
   readonly value: FieldValue | undefined
-  /** The ID of the store of the target. */
+  /**
+   * The ID of the store of the target.
+   */
   readonly store: string
 }
 

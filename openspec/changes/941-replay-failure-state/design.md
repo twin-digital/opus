@@ -102,6 +102,7 @@ Each operation is idempotent: a second rewind to the same target while down give
 | -------------------------------------- | --------- | ----- | ---------------------------------------------------------------- |
 | `@thrashplay/wishem-construct-manager` | private   | patch | The update proxy keeps the first-run answer after a failed call. |
 | `@thrashplay/wishem`                   | private   | patch | It uses the update proxy of construct-manager.                   |
+| `@thrashplay/wishem-agent`             | private   | patch | It uses the update proxy of construct-manager.                   |
 | `@thrashplay/wishem-command`           | private   | patch | It uses the update proxy of construct-manager.                   |
 | `@thrashplay/wishem-docs-check`        | private   | patch | It uses the update proxy of construct-manager.                   |
 | `@thrashplay/wishem-pixi-page`         | private   | patch | It uses the update proxy of construct-manager.                   |

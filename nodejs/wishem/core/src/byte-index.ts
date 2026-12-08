@@ -6,23 +6,33 @@ import { acceptsMediaType, isBytesHash } from './media-types.js'
 import type { ComponentOwner, Id, ImageItem, Model, Problem } from './model.js'
 
 export interface ByteEntry {
-  /** `<type>/<subtype>` in lowercase with no parameters. */
+  /**
+   * `<type>/<subtype>` in lowercase with no parameters.
+   */
   readonly mediaType: string
-  /** The number of bytes. */
+  /**
+   * The number of bytes.
+   */
   readonly size: number
-  /** Only for bytes with a known picture size, with `height`. */
+  /**
+   * Only for bytes with a known picture size, with `height`.
+   */
   readonly width?: number
   readonly height?: number
 }
 
-/** The part of a byte index: one entry for each content hash. */
+/**
+ * The part of a byte index: one entry for each content hash.
+ */
 export type ByteIndexPart = Readonly<Record<string, ByteEntry>>
 
 export interface AddBytesPayload extends ByteEntry {
   hash: string
 }
 
-/** A hash of a `bytes` value, or of the image of an item when `item` is set. */
+/**
+ * A hash of a `bytes` value, or of the image of an item when `item` is set.
+ */
 export interface ModelHash {
   list: 'entities' | 'assets'
   ownerIndex: number
@@ -33,14 +43,20 @@ export interface ModelHash {
   fieldLabel: string
   typeLabel: string
   hash: string
-  /** The index of the item in an `image-list` value. */
+  /**
+   * The index of the item in an `image-list` value.
+   */
   item?: number
 }
 
 export interface ByteIndexOptions {
-  /** For example `bytes` or `product-bytes`. */
+  /**
+   * For example `bytes` or `product-bytes`.
+   */
   id: string
-  /** Default: no entries. */
+  /**
+   * Default: no entries.
+   */
   entries?: ByteIndexPart
 }
 
@@ -51,7 +67,9 @@ export interface ByteIndexInputs {
 const NAME = '[a-z0-9][a-z0-9!#$&^_.+-]*'
 const CONCRETE = new RegExp(`^${NAME}/${NAME}$`)
 
-/** `Image/PNG; x=1` gives `image/png`. Gives `undefined` when the text is not `<type>/<subtype>`. */
+/**
+ * `Image/PNG; x=1` gives `image/png`. Gives `undefined` when the text is not `<type>/<subtype>`.
+ */
 export const normalizeMediaType = (text: string): string | undefined => {
   const semicolon = text.indexOf(';')
   const base = (semicolon < 0 ? text : text.slice(0, semicolon)).trim().toLowerCase()
@@ -68,7 +86,9 @@ const isRecord = (value: unknown): value is Record<string, unknown> =>
 
 const isPositiveInteger = (value: unknown): value is number => Number.isInteger(value) && (value as number) > 0
 
-/** The problems of one entry. `at` is the path of the entry in the input. */
+/**
+ * The problems of one entry. `at` is the path of the entry in the input.
+ */
 const entryProblems = (hash: unknown, entry: Record<string, unknown>, at: (key: string) => (string | number)[]) => {
   const problems: InputProblem[] = []
   if (!isBytesHash(hash)) {
@@ -101,7 +121,9 @@ const entryProblems = (hash: unknown, entry: Record<string, unknown>, at: (key: 
   return problems
 }
 
-/** Keeps only the four keys of an entry. */
+/**
+ * Keeps only the four keys of an entry.
+ */
 const toEntry = (entry: Record<string, unknown>): ByteEntry =>
   deepFreeze({
     mediaType: entry.mediaType as string,
@@ -112,7 +134,9 @@ const toEntry = (entry: Record<string, unknown>): ByteEntry =>
 const sameEntry = (a: ByteEntry, b: ByteEntry) =>
   a.mediaType === b.mediaType && a.size === b.size && a.width === b.width && a.height === b.height
 
-/** Throws a `ModelError` when a first entry is not correct. */
+/**
+ * Throws a `ModelError` when a first entry is not correct.
+ */
 export const createByteIndex = (options: ByteIndexOptions): ModelSubsystem<ByteIndexPart> => {
   const { id } = options
   const type = `${id}/add`
@@ -172,12 +196,16 @@ export const createByteIndex = (options: ByteIndexOptions): ModelSubsystem<ByteI
   }
 }
 
-/** The functions that make the inputs of a byte index. */
+/**
+ * The functions that make the inputs of a byte index.
+ */
 export const byteIndexInputs = (id: string): ByteIndexInputs => ({
   add: (payload) => ({ type: `${id}/add`, payload }),
 })
 
-/** Each hash of the model, in the order of the owners, the components, the fields, and the items. */
+/**
+ * Each hash of the model, in the order of the owners, the components, the fields, and the items.
+ */
 export const modelHashes = (model: Model): ModelHash[] => {
   const hashes: ModelHash[] = []
   for (const list of ['entities', 'assets'] as const) {

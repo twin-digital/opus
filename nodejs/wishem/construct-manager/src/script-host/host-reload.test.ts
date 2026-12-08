@@ -72,7 +72,9 @@ describe('a script that changes while the workbench runs', () => {
     client.submit(storeInputs().setField({ component: C1, field: TITLE, value }))
   const reloads = (hub: Hub) => hub.record().filter((input) => input.type === 'update/reload')
 
-  /** Writes the script and waits for its scan and for the submit of the scan. */
+  /**
+   * Writes the script and waits for its scan and for the submit of the scan.
+   */
   const change = async (text: string, predicate: (scan: Scan) => boolean = () => true) => {
     const before = scans.items.length
     await writeWhole(join(scripts, 'AppBar.ts'), text)

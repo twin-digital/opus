@@ -2,33 +2,51 @@ import { connectLink } from '@thrashplay/wishem-hub'
 import type { Port, RemotePort, WebSocketLike } from '@thrashplay/wishem-hub'
 
 export interface HubClient {
-  /** Closes the link and opens no new one. A second call does nothing. */
+  /**
+   * Closes the link and opens no new one. A second call does nothing.
+   */
   close(): void
 }
 
 export interface HubPorts {
-  /** `page-<hex>`. */
+  /**
+   * `page-<hex>`.
+   */
   output: RemotePort
-  /** `page-<hex>-input`. */
+  /**
+   * `page-<hex>-input`.
+   */
   input: Port
 }
 
 export interface HubClientOptions {
-  /** Default: `/link` on the origin of the page, with `ws:` or `wss:`. */
+  /**
+   * Default: `/link` on the origin of the page, with `ws:` or `wss:`.
+   */
   url?: string
-  /** Default: `(url) => new WebSocket(url)`. */
+  /**
+   * Default: `(url) => new WebSocket(url)`.
+   */
   createSocket?: (url: string) => WebSocketLike
-  /** Default 500. */
+  /**
+   * Default 500.
+   */
   firstDelayMs?: number
-  /** Default 5000. */
+  /**
+   * Default 5000.
+   */
   maxDelayMs?: number
-  /** Called after each `welcome` with the two ports of the new link. */
+  /**
+   * Called after each `welcome` with the two ports of the new link.
+   */
   onPorts: (ports: HubPorts) => void
 }
 
 const defaultUrl = () => `${location.protocol === 'https:' ? 'wss:' : 'ws:'}//${location.host}/link`
 
-/** Opens a link with an output subsystem and an input subsystem, and gives the ports of each link to `onPorts` after its `welcome`. */
+/**
+ * Opens a link with an output subsystem and an input subsystem, and gives the ports of each link to `onPorts` after its `welcome`.
+ */
 export const connectHub = (options: HubClientOptions): HubClient => {
   const {
     url = defaultUrl(),

@@ -4,9 +4,11 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { ScriptError, changedScripts } from './index.js'
-import { loadScriptSet } from './node.js'
+import { loadScriptSet, readScriptDigests } from './node.js'
 
-/** The source of `task`: a script in a temporary folder cannot resolve the package name. */
+/**
+ * The source of `task`: a script in a temporary folder cannot resolve the package name.
+ */
 const TASK_URL = new URL('./task.ts', import.meta.url).href
 
 const COLOR = 'ct_d85ac719-7dd0-45d8-bf98-0da9e6ab0512'
@@ -44,6 +46,34 @@ describe('the load of a folder with a version of each load', () => {
 
   afterEach(() => {
     rmSync(folder, { recursive: true, force: true })
+  })
+
+  /**
+   * A `Color.ts` that saves a file when it runs: after the digest read, and before the load reads `Count`.
+   */
+  const saveDuringLoad = (file: string, text: string) =>
+    `import { writeFileSync } from 'node:fs'\nwriteFileSync(${JSON.stringify(join(folder, file))}, ${JSON.stringify(text)})\nexport default {}\n`
+
+  it.each([
+    ['a code file', 'Count.ts', countText(2)],
+    ['a sidecar', 'Count.script.json', JSON.stringify({ componentType: COUNTER, props: { count: 'fld_m' } })],
+  ])('gives the digest of the text that it loaded when %s changes during the load', async (_what, file, text) => {
+    write('Color.ts', saveDuringLoad(file, text))
+
+    const set = await loadScriptSet(folder)
+
+    expect(set.digest).toBe((await readScriptDigests(folder)).digest)
+    expect(set.digests).toEqual((await readScriptDigests(folder)).digests)
+  })
+
+  it('gives the digest of a helper file that changes during the load', async () => {
+    write('Aaa.script.json', JSON.stringify({ componentType: 'ct_11111111-1111-4111-8111-111111111111', props: {} }))
+    write('Aaa.ts', saveDuringLoad('colors.ts', colorsText('#000000')))
+
+    const set = await loadScriptSet(folder)
+
+    expect(run(set, 'Color')).toEqual({ color: '#000000' })
+    expect(set.digest).toBe((await readScriptDigests(folder)).digest)
   })
 
   it('fails the load of a script with a bad time limit of a task, with the text of the limit', async () => {

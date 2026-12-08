@@ -7,7 +7,9 @@ import { isAssetPath } from './assets.js'
 import type { CodeFiles } from './checker.js'
 import type { CodeKind } from './problems.js'
 
-/** The limits of the files that a check reads, in files and bytes. */
+/**
+ * The limits of the files that a check reads, in files and bytes.
+ */
 export const FILE_LIMITS = {
   files: 200,
   fileBytes: 262144,
@@ -15,7 +17,9 @@ export const FILE_LIMITS = {
   sidecarBytes: 65536,
 } as const
 
-/** The answer for a path: a text, `true` (an asset that exists), or `null` (no file). */
+/**
+ * The answer for a path: a text, `true` (an asset that exists), or `null` (no file).
+ */
 export type FileAnswer = string | true | null
 
 export interface FileReaderInput {
@@ -27,11 +31,15 @@ export interface FileReaderInput {
 }
 
 export interface FileReader {
-  /** Answers the paths below the root with `/`. Throws `FolderError` for a limit or a file that cannot be read. */
+  /**
+   * Answers the paths below the root with `/`. Throws `FolderError` for a limit or a file that cannot be read.
+   */
   answer(paths: readonly string[]): Promise<Record<string, FileAnswer>>
 }
 
-/** The folder whose files a check can read. */
+/**
+ * The folder whose files a check can read.
+ */
 export const rootOf = (files: CodeFiles): string => files.importRoot ?? files.folder
 
 const isNotFound = (error: unknown): boolean => (error as NodeJS.ErrnoException).code === 'ENOENT'
@@ -57,7 +65,9 @@ const exists = async (folder: string): Promise<boolean> => {
   }
 }
 
-/** Reads the files of one check for the process: the arguments, then the texts, then the disk. */
+/**
+ * Reads the files of one check for the process: the arguments, then the texts, then the disk.
+ */
 export const createFileReader = (input: FileReaderInput): FileReader => {
   const { kind, name, code, sidecar, files } = input
   const root = rootOf(files)

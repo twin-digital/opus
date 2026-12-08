@@ -19,9 +19,11 @@ const parsePort = (value: string | undefined): number => {
 }
 
 const main = async () => {
-  let values: { port?: string; log?: string }
+  let values: { port?: string; log?: string; sequence?: boolean }
   try {
-    values = parseArgs({ options: { port: { type: 'string' }, log: { type: 'string' } } }).values
+    values = parseArgs({
+      options: { port: { type: 'string' }, log: { type: 'string' }, sequence: { type: 'boolean' } },
+    }).values
   } catch (error) {
     return fail(errorText(error), 2)
   }
@@ -38,6 +40,7 @@ const main = async () => {
     service = await startFakeImageService({
       key,
       port,
+      images: values.sequence ? 'sequence' : 'same',
       onLog: (entry) => {
         if (log === undefined || failed) {
           return

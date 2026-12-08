@@ -13,14 +13,22 @@ const cli = path.join(packageRoot, 'dist', 'cli.js')
 const workbenchModel = path.join(packageRoot, '..', 'workbench', 'model')
 const sampleModel = path.join(packageRoot, '..', 'sample-product', 'model')
 
-/** The limit of each wait. The expected time of each wait is less than 1 second. */
+/**
+ * The limit of each wait. The expected time of each wait is less than 1 second.
+ */
 export const WAIT_MS = 5000
-/** More than the sum of the waits of the cleanup of one test: 2 exits (5 s each) and 4 ends of 3 s. */
+/**
+ * More than the sum of the waits of the cleanup of one test: 2 exits (5 s each) and 4 ends of 3 s.
+ */
 export const HOOK_TIMEOUT_MS = 30000
-/** The limit of the wait for the end of a process after the exit of its command. */
+/**
+ * The limit of the wait for the end of a process after the exit of its command.
+ */
 const GONE_MS = 3000
 
-/** The PNG files `RING` and `RING2` of the design, with their hashes. */
+/**
+ * The PNG files `RING` and `RING2` of the design, with their hashes.
+ */
 export const RING =
   'iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAIAAAD91JpzAAAAEklEQVR42mM4sUDjxAINBggFAC5OBkHZQ0R9AAAAAElFTkSuQmCC'
 export const RING2 = 'iVBORw0KGgoAAAANSUhEUgAAAAMAAAABCAIAAACUgoPjAAAADUlEQVR42mPQCDgBQQAQ6gPBPg3YTwAAAABJRU5ErkJggg=='
@@ -49,7 +57,9 @@ export interface Folders {
   product: string
 }
 
-/** Makes a temporary folder with the model of the workbench and the sample product. */
+/**
+ * Makes a temporary folder with the model of the workbench and the sample product.
+ */
 export const makeFolders = (): Folders => {
   const folder = mkdtempSync(path.join(tmpdir(), 'wishem-bytes-guide-'))
   const model = path.join(folder, 'model')
@@ -59,7 +69,9 @@ export const makeFolders = (): Folders => {
   return { folder, model, product }
 }
 
-/** Writes a file in one step: a temporary file with a name that starts with `.`, and a rename. */
+/**
+ * Writes a file in one step: a temporary file with a name that starts with `.`, and a rename.
+ */
 export const save = (file: string, bytes: Buffer | string) => {
   const part = path.join(path.dirname(file), `.save-${path.basename(file)}`)
   mkdirSync(path.dirname(file), { recursive: true })
@@ -94,7 +106,9 @@ export const writeProduct = (product: string, value: string, second?: string) =>
   save(stateFile, JSON.stringify(state, null, 2))
 }
 
-/** Writes the map of the asset files of the product of the guide. */
+/**
+ * Writes the map of the asset files of the product of the guide.
+ */
 export const writeMap = (product: string) => {
   save(
     path.join(product, 'asset-files.json'),
@@ -104,12 +118,16 @@ export const writeMap = (product: string) => {
   )
 }
 
-/** Writes the bytes of a hash to the hidden store of a product folder. */
+/**
+ * Writes the bytes of a hash to the hidden store of a product folder.
+ */
 export const writeBlob = (product: string, hash: string, base64: string) => {
   save(path.join(product, '.wishem', 'blobs', hash), bytesOf(base64))
 }
 
-/** Starts `wishem start` with the test lines of the asset files, in a process group of its own. */
+/**
+ * Starts `wishem start` with the test lines of the asset files, in a process group of its own.
+ */
 export const startCommand = (runs: Run[], { model, product }: { model: string; product: string }): Run => {
   const child = spawn(process.execPath, [cli, 'start', model, '--product', product, '--port', '0'], {
     detached: true,
@@ -162,7 +180,9 @@ export const until = (run: Run, check: () => boolean, what: string, ms = WAIT_MS
     test()
   })
 
-/** The position after the first match of the text (or the pattern) at or after `from`, or -1. */
+/**
+ * The position after the first match of the text (or the pattern) at or after `from`, or -1.
+ */
 const endOf = (output: string, pattern: string | RegExp, from: number) => {
   if (typeof pattern === 'string') {
     const index = output.indexOf(pattern, from)
@@ -174,13 +194,17 @@ const endOf = (output: string, pattern: string | RegExp, from: number) => {
   return found === null ? -1 : found.index + found[0].length
 }
 
-/** Waits for the text (or the pattern) in the output at or after the position `from`, and gives the end position. */
+/**
+ * Waits for the text (or the pattern) in the output at or after the position `from`, and gives the end position.
+ */
 export const line = async (run: Run, pattern: string | RegExp, from = 0) => {
   await until(run, () => endOf(run.output(), pattern, from) >= 0, `no ${String(pattern)}`)
   return endOf(run.output(), pattern, from)
 }
 
-/** Rejects after `ms`. The limit of one wait for a promise. */
+/**
+ * Rejects after `ms`. The limit of one wait for a promise.
+ */
 export const within = <T>(promise: Promise<T>, what: string, ms = WAIT_MS) => {
   let timer: NodeJS.Timeout | undefined
   const limit = new Promise<never>((_resolve, reject) => {
@@ -193,7 +217,9 @@ export const within = <T>(promise: Promise<T>, what: string, ms = WAIT_MS) => {
   })
 }
 
-/** Waits for the exit of the command, and gives its exit code. */
+/**
+ * Waits for the exit of the command, and gives its exit code.
+ */
 export const exited = (run: Run, ms = WAIT_MS) => {
   let timer: NodeJS.Timeout | undefined
   const limit = new Promise<never>((_resolve, reject) => {
@@ -206,7 +232,9 @@ export const exited = (run: Run, ms = WAIT_MS) => {
   })
 }
 
-/** Starts the command and waits for its line of the link. Gives the run and the address. */
+/**
+ * Starts the command and waits for its line of the link. Gives the run and the address.
+ */
 export const started = async (runs: Run[], folders: { model: string; product: string }) => {
   const run = startCommand(runs, folders)
   await until(run, () => run.output().includes('link at '), 'no link line')
@@ -214,13 +242,17 @@ export const started = async (runs: Run[], folders: { model: string; product: st
   return { run, address }
 }
 
-/** Stops the command with an interrupt signal for its process group, and gives its exit code. */
+/**
+ * Stops the command with an interrupt signal for its process group, and gives its exit code.
+ */
 export const stopped = (run: Run) => {
   process.kill(-(run.child.pid ?? 0), 'SIGINT')
   return exited(run)
 }
 
-/** A link client. `close` closes it. */
+/**
+ * A link client. `close` closes it.
+ */
 export const connect = async (address: string, id: string) => {
   const link = await openLink(await webSocketChannel(new WebSocket(address)), [{ id, kind: 'input' }])
   return {
@@ -238,7 +270,9 @@ export interface Welcome {
 
 let welcomes = 0
 
-/** What a new client of the link gets as the `welcome` message: the sequence number and the parts. */
+/**
+ * What a new client of the link gets as the `welcome` message: the sequence number and the parts.
+ */
 export const welcome = (address: string) =>
   new Promise<Welcome>((resolve, reject) => {
     // Each call has its own ID: the hub detaches the port of a closed socket after the close.
@@ -272,7 +306,9 @@ export const welcome = (address: string) =>
     })
   })
 
-/** Resolves when the part of the port satisfies `check`: now, and after each event of the port. */
+/**
+ * Resolves when the part of the port satisfies `check`: now, and after each event of the port.
+ */
 export const partWhen = (port: Port, check: () => boolean, what: string, ms = WAIT_MS) =>
   new Promise<void>((resolve, reject) => {
     if (check()) {
@@ -292,7 +328,9 @@ export const partWhen = (port: Port, check: () => boolean, what: string, ms = WA
     })
   })
 
-/** True when the process exists and is not a zombie. */
+/**
+ * True when the process exists and is not a zombie.
+ */
 export const alive = (pid: number) => {
   try {
     process.kill(pid, 0)
@@ -306,7 +344,9 @@ export const alive = (pid: number) => {
   }
 }
 
-/** The limit of the wait for the end of a process that the test killed. The expected time is less than 1 second. */
+/**
+ * The limit of the wait for the end of a process that the test killed. The expected time is less than 1 second.
+ */
 const KILLED_GONE_MS = 20000
 
 /**
@@ -319,7 +359,9 @@ export const untilGone = async (pid: number, ms = KILLED_GONE_MS) => {
   }
 }
 
-/** True when a process of the process group exists. */
+/**
+ * True when a process of the process group exists.
+ */
 export const groupAlive = (pgid: number) => {
   try {
     process.kill(-pgid, 0)
@@ -329,7 +371,9 @@ export const groupAlive = (pgid: number) => {
   }
 }
 
-/** Waits until `gone` is true, with its own limit. Gives true when it is. */
+/**
+ * Waits until `gone` is true, with its own limit. Gives true when it is.
+ */
 const waitGone = async (gone: () => boolean, ms = GONE_MS) => {
   const end = Date.now() + ms
   while (!gone() && Date.now() < end) {
@@ -393,10 +437,14 @@ export const endRuns = async (runs: Run[]) => {
   return problems
 }
 
-/** The limit of each request to a bytes path. The expected time is less than 100 ms. */
+/**
+ * The limit of each request to a bytes path. The expected time is less than 100 ms.
+ */
 export const REQUEST_MS = 1500
 
-/** The HTTP base address of a link address: `ws://127.0.0.1:1/link` gives `http://127.0.0.1:1`. */
+/**
+ * The HTTP base address of a link address: `ws://127.0.0.1:1/link` gives `http://127.0.0.1:1`.
+ */
 export const baseOf = (address: string) => address.replace(/^ws:/, 'http:').replace(/\/link$/, '')
 
 export interface Answer {
@@ -405,7 +453,9 @@ export interface Answer {
   body: Buffer
 }
 
-/** Sends one request with the path as given (no normalization), and gives the status, the headers, and the body. */
+/**
+ * Sends one request with the path as given (no normalization), and gives the status, the headers, and the body.
+ */
 export const request = (base: string, target: string, options: { method?: string; origin?: string } = {}) =>
   new Promise<Answer>((resolve, reject) => {
     const url = new URL(base)
@@ -432,7 +482,9 @@ export const request = (base: string, target: string, options: { method?: string
     req.end()
   })
 
-/** The headers of a response with bytes: the seven headers of the guide. */
+/**
+ * The headers of a response with bytes: the seven headers of the guide.
+ */
 export const bytesHeaders = (size: number) => ({
   'content-type': 'image/png',
   'content-length': String(size),
@@ -443,7 +495,9 @@ export const bytesHeaders = (size: number) => ({
   vary: 'Origin',
 })
 
-/** The headers of an error response, with the extra headers of the status. */
+/**
+ * The headers of an error response, with the extra headers of the status.
+ */
 export const errorHeaders = (extra: Record<string, string> = {}) => ({
   'content-type': 'application/json',
   'cache-control': 'no-store',
@@ -451,7 +505,9 @@ export const errorHeaders = (extra: Record<string, string> = {}) => ({
   ...extra,
 })
 
-/** True when the TCP port of the base address refuses a connection. */
+/**
+ * True when the TCP port of the base address refuses a connection.
+ */
 export const refuses = (base: string) =>
   new Promise<boolean>((resolve) => {
     const url = new URL(base)

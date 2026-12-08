@@ -27,7 +27,9 @@ const notFound = (response: ServerResponse) => {
   response.end(JSON.stringify({ error: 'Not found' }))
 }
 
-/** Gives the file path of a request path inside `root`, or undefined when the path leaves `root`. */
+/**
+ * Gives the file path of a request path inside `root`, or undefined when the path leaves `root`.
+ */
 const resolveInside = (root: string, requestPath: string): string | undefined => {
   let decoded: string
   try {
@@ -46,7 +48,9 @@ const resolveInside = (root: string, requestPath: string): string | undefined =>
   return target.startsWith(root + sep) ? target : undefined
 }
 
-/** Makes a request handler that sends the files of `root` for `GET` and `HEAD`. Each other request gets status 404. */
+/**
+ * Makes a request handler that sends the files of `root` for `GET` and `HEAD`. Each other request gets status 404.
+ */
 export const createStaticFiles = (root: string) => {
   const base = join(root)
   const realBase = realpath(base).catch(() => base)

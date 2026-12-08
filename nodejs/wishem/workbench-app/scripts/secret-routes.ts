@@ -15,9 +15,13 @@ const NOT_CONTENT_TYPE = 'The content type must be application/json.'
 const FAILED = 'The secret store failed.'
 
 export interface SecretRoutesOptions {
-  /** The origin of the page, for example `http://127.0.0.1:5173`. Read at each request. */
+  /**
+   * The origin of the page, for example `http://127.0.0.1:5173`. Read at each request.
+   */
   pageOrigin: () => string
-  /** The most bytes of a body. Default 16384. */
+  /**
+   * The most bytes of a body. Default 16384.
+   */
   maxBodyBytes?: number
 }
 
@@ -31,7 +35,9 @@ const answer = (response: ServerResponse, status: number, body: unknown, headers
 
 type Body = { kind: 'done'; text: string } | { kind: 'large' } | { kind: 'gone' }
 
-/** Reads the body and stops at the first byte above the limit. */
+/**
+ * Reads the body and stops at the first byte above the limit.
+ */
 const readBody = (request: IncomingMessage, limit: number): Promise<Body> =>
   new Promise((resolve) => {
     const chunks: Buffer[] = []
@@ -222,7 +228,9 @@ export const createSecretRoutes = (store: SecretStore, options: SecretRoutesOpti
   }
 }
 
-/** A Vite plugin that answers the routes `/@wishem/secrets` in the page server. */
+/**
+ * A Vite plugin that answers the routes `/@wishem/secrets` in the page server.
+ */
 export const secretsPlugin = (store: SecretStore, options: SecretRoutesOptions): Plugin => {
   const handle = createSecretRoutes(store, options)
   return {

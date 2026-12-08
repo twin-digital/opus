@@ -9,7 +9,9 @@ interface ProbeProps {
   'aria-describedby'?: string
 }
 
-/** A control that takes its attributes from the field. */
+/**
+ * A control that takes its attributes from the field.
+ */
 const Probe = (props: ProbeProps) => {
   const control = useFieldControl(props)
   return (

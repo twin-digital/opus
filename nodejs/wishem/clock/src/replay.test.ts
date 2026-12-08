@@ -27,7 +27,9 @@ const subsystems = () => [createStore({ model }), createTime()]
 
 const store = (state: JoinedState): Model => state.store as Model
 
-/** Runs the inputs of the scenario on a hub with a clock, and keeps the joined state after each input. */
+/**
+ * Runs the inputs of the scenario on a hub with a clock, and keeps the joined state after each input.
+ */
 const run = (options: Pick<HubOptions, 'checkpointInterval' | 'recordLimit'>, rewindTarget: number) => {
   let callback: (() => void) | undefined
   let time = 0
