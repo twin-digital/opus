@@ -9,3 +9,7 @@ Merge facts: the plan fits `main`. `run-task.ts` gives a frozen custom event wit
 - T1 implementer done: a8e0aa76d (DONE_WITH_CONCERNS: type assertion for DOM in task-process-child; two inline test scripts keep the global fetch). T1 review started.
 - T1 review: T1-M1 to M8 (no Critical or Important). Fix round 1 started for M2, M3, M4, M5, M7.
 - Task 1: complete (commits 7c142450b..ddcb74a2e, review clean after fix round 1; re-review T1-M9 only).
+- T2 implementer started, base ce6a9b8d4.
+- T2 implementer done: bafd17426 (DONE_WITH_CONCERNS: guide delta spec was behind main and now copies it; script-api.md gives no host behavior). T2 review started.
+- T2 review: T2-M1 to M3 (no Critical or Important). Fix round 1 started for M3 (a test only).
+- Task 2: complete (commits ce6a9b8d4..ca3dafe44, review clean after fix round 1; re-review Findings: 0).
