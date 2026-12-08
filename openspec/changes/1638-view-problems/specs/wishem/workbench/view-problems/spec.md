@@ -22,7 +22,7 @@ The workbench process SHALL keep a row with the source `view`, the severity `war
 
 ### Requirement: The workbench process reports a view file that cannot be transformed
 
-For each `.tsx` file (not `.test.tsx`) and each `.view.json` file of the product views folder that the page server cannot transform, the key `views` SHALL hold a row with the source `view`, the severity `error`, the file, the message of the page server, and the line and the column when the page server gives them. A save, an add, and a remove of a file SHALL give the rows of the new state, also with no page open.
+For each file of the product views folder that `isCodeFileName('views', name)` accepts, that is not a test file, and that the page server cannot transform, the key `views` SHALL hold a row with the source `view`, the severity `error`, the file, the message of the page server, and the line and the column when the page server gives them. A save, an add, and a remove of a file SHALL give the rows of the new state, also with no page open.
 
 #### Scenario: A view with a syntax error
 
@@ -72,8 +72,13 @@ For each view file of the product that the page cannot load, and that the list d
 
 #### Scenario: A view file that throws when it loads
 
-- **WHEN** a person saves a `Count.tsx` whose module throws `Error('boom')` when it loads
+- **WHEN** a person saves a `Count.tsx` whose module throws `Error('boom')` when it loads, and the page loads again
 - **THEN** the panel shows a row with the file `Count.tsx` and the message `The view file cannot be loaded: boom`, and the views `Sprite` and `ClearColor` draw
+
+#### Scenario: The repair of a view file that throws when it loads
+
+- **WHEN** the panel shows the row of a `Count.tsx` that throws when it loads, and a person saves the original `Count.tsx`
+- **THEN** the page loads again, the row leaves, and the stage draws the view `Count`
 
 ### Requirement: A view that throws is a problem while it fails
 

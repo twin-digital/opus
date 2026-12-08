@@ -34,6 +34,6 @@ This change is applied after #1636 merges. It uses the part `problems`, the prob
 
 ## Impact
 
-- Packages: `workbench-app` only. `wishem-command` (`wishem workbench`) gets the rows through `startWorkbench`.
+- Packages: `workbench-app`, and its dependents `@thrashplay/wishem` (`wishem workbench`), `@thrashplay/wishem-three-renderers`, and `@thrashplay/wishem-docs-check` (patch).
 - No new process, package, store, or dependency. The architecture document names the source of the views of the problem list.
 - The interface `useProblems` of #1636 gets the page lists as a parameter.

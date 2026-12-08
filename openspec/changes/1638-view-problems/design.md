@@ -34,11 +34,13 @@ The workbench process reports the problems that it finds in the files under the 
 `createViewProblems` (`scripts/view-problems.ts`) scans the product views folder and calls `set('views', rows)`:
 
 1. For each file name, in code-point order: `viewFileProblem(folder, name)`. A reason gives a `warning` row with the file and the reason. A refused file gets no transform.
-2. For each other file that ends with `.tsx` (not `.test.tsx`) or `.view.json`: `transformRequest('/@fs<folder>/<name>')` of the client environment. A failure gives an `error` row (`transformErrorRow`):
+2. For each other file, that is, each name that isCodeFileName('views', name) accepts and that is not a test file: `transformRequest('/@fs<folder>/<name>')` of the client environment. A failure gives an `error` row (`transformErrorRow`):
    - with `errors[0]`: the message is the first line of `errors[0].message`, with no ANSI codes (`stripVTControlCharacters`) and no leading `[<CODE>] `; the line is `loc.line`; the column is `loc.column + 1`.
    - else: the first line of `message` with no ANSI codes. A last part ` at line <n> column <m>` gives the line and the column (both from 1) and leaves the message.
    - else: no line and no column.
 3. Each text of a row replaces each occurrence of `<folder>/` and `<real path of the folder>/` with nothing (D8).
+
+Each scan calls invalidateFolder(server, folders) before its transforms, as the list request does. `startWorkbench` gives this call as the option `invalidate`.
 
 The source scans when the server listens (`start()`), at each event `add`, `change`, or `unlink` of the Vite watcher for a file of the folder, and at each request of the list. One scan runs at a time. A request during a scan gives one more scan after it, not one for each request. `ProblemList.set` sends no input when the rows are equal (Task 1 of #1636). The source sends nothing after `close()`. A scan that throws prints one line `wishem: the problems of the product views cannot be read: <message>` and keeps the last rows.
 
@@ -48,13 +50,15 @@ The rows have no thing: a file of the folder is not always a view. A transform p
 
 `viewsListPlugin` with `problems` adds a middleware in `configureServer`, before the middlewares of Vite. For a request whose path (with no query) is `/@fs<folder>/<name>` or `/@fs<real path>/<name>`, it calls `transformRequest` of the URL. On a failure it answers `500` with the text `The file has an error. See the problems panel.` and does not call `next`. Thus Vite does not call `logError`, and sends no `error` payload. On success it calls `next()`; Vite then gives the cached result. Reason: the `error` payload of a JSON file has no path (`id` is an object), so a filter of the payload cannot find the file. Criterion 7: the middleware does nothing for each other path, so a file of the workbench itself keeps the overlay.
 
+The middleware handles only GET and HEAD; other methods call next(). It decodes the path with decodeURI after it removes the timestamp query; a URIError calls next(). It removes the query (also `?import`), compares the decoded path with `/@fs<folder>/`, and transforms it in the client environment. It answers 500 `See the problems panel` only for a transform error. ERR_LOAD_URL calls next(); ERR_DENIED_ID, ERR_CLOSED_SERVER, and ERR_OUTDATED_OPTIMIZED_DEP call next(error), as Vite does.
+
 ### D4: The list marks a pair that cannot be transformed
 
-`productViewPairs` entries get `failed?: true` when the request of the list finds that the view file or the sidecar cannot be transformed. The existing check of `checkTransform` gives the view file; the product list also checks the sidecar. `loadProductViews` does not import the view file of a marked pair. When the sidecar can be imported, the view of the pair is `failedView(<view file>, 'The file has an error. See the problems panel.')`. When the sidecar cannot be imported, the pair is left out. The page adds no row for a marked pair: the process row has the line. The reload rule of `hotUpdate` does not change (see `design-record.md`).
+`productViewPairs` entries get `failed?: true` when the request of the list finds that the view file or the sidecar cannot be transformed. The existing check of `checkTransform` gives the view file; the product list also checks the sidecar. `loadProductViews` does not import the view file of a marked pair. When the sidecar can be imported, the view of the pair is `failedView(<view file>, 'The file has an error. See the problems panel.')`. When the sidecar cannot be imported, the pair is left out. The page adds no row for a marked pair: the process row has the line. `failed` is set only on the product list (when `problems` is given), not on the workbench list. The reload rule of `hotUpdate` does not change (see `design-record.md`).
 
 ### D5: The page loads each pair alone
 
-`loadProductViews` imports each pair in its own `try`. A view file that fails gives the view `failedView(<view file>, <message>)` and one row: `error`, the view file, the message `The view file cannot be loaded: <first line of the error>`, the thing of D8. Then `collectViews` runs once on the full set. A `ViewCollectionError` keeps the behavior of `main`: the full table fails with `The views of the product are not correct.` on the stage. It also gives one row for each name of `error.files`: `error`, the sidecar, the message of the error with no leading `wishem: `, and the thing of D8. A failure of the list (a status, a body that is not correct) gives one row with no file: `The list of the product views cannot be read.` A module that throws when it loads during a hot update keeps the last picture: Vite does not apply the update. Its row comes at the next load of the page.
+`loadProductViews` imports each pair in its own `try`. `ProductViews` gets `loadFailed: ReadonlySet<string>`, the URLs (with no query) of the view files whose import failed. At `vite:afterUpdate`, `main.tsx` reloads the page when a changed path is in `loadFailed`, in the same way as for the set `failed` of the project views. This reload stays when #1626 merges: #1626 removes only the reload of the set `thrown`. A view file that fails gives the view `failedView(<view file>, <message>)` and one row: `error`, the view file, the message `The view file cannot be loaded: <first line of the error>`, the thing of D8. When the sidecar of an unmarked pair fails to import, the pair is left out and gives one row: `error`, the sidecar, the first line of the error. Then `collectViews` runs once on the full set. A `ViewCollectionError` keeps the behavior of `main`: the full table fails with `The views of the product are not correct.` on the stage. It also gives one row for each name of `error.files`: `error`, the sidecar, the message of the error with no leading `wishem: `, and the thing of D8. A failure of the list (a status, a body that is not correct) gives one row with no file: `The list of the product views cannot be read.` A module that throws when it loads during a hot update keeps the last picture: Vite does not apply the update. Its row comes at the next load of the page. A repair save of a file in `loadFailed` reloads the page.
 
 Change of criterion 2 of #1638: `collectViews` accepts a sidecar that names a component type that does not exist, so that case gives no stage message. D7 gives its row. The step of a `ViewCollectionError` uses a sidecar with no `props`.
 
@@ -73,7 +77,7 @@ This works with and without #1626. Without it, a save of a view that threw reloa
 
 ### D7: A component type that does not exist
 
-`viewProblemRows` gives one `error` row for each view of the table whose component type is not a key of `definitions` of the part `product`: the sidecar file, the message `The sidecar <sidecar> names the component type <ID>, which does not exist.`, and the thing of D8. No part `product` gives no such row.
+`viewProblemRows` gives one `error` row for each view of the table for whose component type no definition has the id (`definitions` of the part `product`): the sidecar file, the message `The sidecar <sidecar> names the component type <ID>, which does not exist.`, and the thing of D8. No part `product` gives no such row.
 
 ### D8: The thing, the file, and the paths
 
@@ -102,6 +106,8 @@ export interface ViewProblems {
 export interface ViewProblemsOptions {
   folder: string
   set: (rows: readonly ProductProblem[]) => Promise<void> | void
+  /** Calls `invalidateFolder(server, folders)`; each scan calls it before its transforms. */
+  invalidate: () => void
   /** Rejects with the error of the page server. */
   transform: (url: string) => Promise<unknown>
   watch: (listener: (file: string) => void) => () => void
@@ -110,11 +116,13 @@ export interface ViewProblemsOptions {
 export const createViewProblems: (options: ViewProblemsOptions) => ViewProblems
 export const transformErrorRow: (folders: readonly string[], name: string, error: unknown) => ProductProblem
 export const refusedRow: (folders: readonly string[], name: string, reason: string) => ProductProblem
-/** The middleware of D3. */
+/**
+ * The middleware of D3. The middleware handles only GET and HEAD; other methods call next(). It decodes the path with decodeURI after it removes the timestamp query; a URIError calls next(). It removes the query (also `?import`), compares the decoded path with `/@fs<folder>/`, and transforms it in the client environment. It answers 500 `See the problems panel` only for a transform error. ERR_LOAD_URL calls next(); ERR_DENIED_ID, ERR_CLOSED_SERVER, and ERR_OUTDATED_OPTIMIZED_DEP call next(error), as Vite does.
+ */
 export const productViewsMiddleware: (
   folders: readonly string[],
   transform: (url: string) => Promise<unknown>,
-) => (request: IncomingMessage, response: ServerResponse, next: () => void) => void
+) => (request: IncomingMessage, response: ServerResponse, next: (error?: unknown) => void) => void
 
 // scripts/view-files.ts
 export interface ProductViewPair {
@@ -152,6 +160,8 @@ export interface ProductViews {
   problems: readonly ProductProblem[]
   /** The `/@fs<folder>/` part of the URLs of the list. */
   prefix?: string
+  /** The URLs (with no query) of the view files whose import failed (D5). */
+  loadFailed: ReadonlySet<string>
 }
 
 // src/tools/view-problems.ts (new)
@@ -180,7 +190,7 @@ When #1626 merged first, `ProductViews` has no `urls`; do not add it again.
 
 ## Data model
 
-New: `ViewFailure`, `ViewFailures`. Changed: `ProductViews` (`problems`, `prefix`), `ProductViewPair` (`failed`).
+New: `ViewFailure`, `ViewFailures`. Changed: `ProductViews` (`problems`, `prefix`, `loadFailed`), `ProductViewPair` (`failed`).
 
 ```mermaid
 classDiagram
@@ -199,6 +209,7 @@ classDiagram
     error?
     problems
     prefix?
+    loadFailed
   }
   class ProductProblem
   ViewFailures "1" --> "*" ViewFailure
@@ -295,10 +306,12 @@ No new component and no new token. The rows use the panel of #1636. The stage us
 
 ## Package Impact
 
-| Package                            | Published | Bump  | Why                                                                         |
-| ---------------------------------- | --------- | ----- | --------------------------------------------------------------------------- |
-| `@thrashplay/wishem-workbench-app` | private   | minor | the view problems, no overlay for product views, per-pair load, the guard   |
-| `@thrashplay/wishem-command`       | private   | patch | `wishem workbench` shows the problems of the views through `startWorkbench` |
+| Package                              | Published | Bump  | Why                                                                       |
+| ------------------------------------ | --------- | ----- | ------------------------------------------------------------------------- |
+| `@thrashplay/wishem-workbench-app`   | private   | minor | the view problems, no overlay for product views, per-pair load, the guard |
+| `@thrashplay/wishem`                 | private   | patch | `wishem workbench` shows the problems of the views                        |
+| `@thrashplay/wishem-three-renderers` | private   | patch | depends on workbench-app                                                  |
+| `@thrashplay/wishem-docs-check`      | private   | patch | depends on workbench-app                                                  |
 
 ## Rules of the tests
 
@@ -323,7 +336,7 @@ Each step is an automated test. The results are the results after the change.
 
 - A symbolic link `Leak.tsx` before the start: the part `views` has one `warning` with the file `Leak.tsx`. Remove the link: the key `views` leaves.
 - Save `Count.tsx` with the broken text `export default function A() {\n  const x = 1\n  return <div>{x</div>\n}\n`: one `error` with the file `Count.tsx`, the message `Unterminated regular expression`, line 3, and column 18. `GET` of `product-views.json` gives the pair of `Count` with `failed: true`. `GET /@fs<folder>/Count.tsx` gives `500`.
-- Save `Count.view.json` with `{ "a": 1,, }`: one `error` with the file `Count.view.json`, line 1, column 10.
+- Restore `Count.tsx` first. Save `Count.view.json` with `{ "a": 1,, }`: one `error` with the file `Count.view.json`, line 1, column 10.
 - Save the original files: the key `views` leaves, and the pair has no `failed`.
 - No text of the part holds the temporary folder.
 
@@ -338,7 +351,7 @@ Each step is an automated test. The results are the results after the change.
 5. Save the repair: the row leaves, and the stage shows `Count` with no reload by hand.
 6. Save a `Count.tsx` that reads a property of `undefined`: the stage shows the error box, and a row with `Count.tsx`, the thing `View Count · Counter`, and the message.
 7. Save the repair: the row leaves when the stage draws `Count`.
-8. Save a `Count.tsx` whose module throws `Error('boom')` when it loads, and reload the page: a row with `Count.tsx` and `The view file cannot be loaded: boom`; the stage shows the error box of `Count`, and `Sprite` and `ClearColor` draw. Save the repair: the row leaves.
+8. Save a `Count.tsx` whose module throws `Error('boom')` when it loads, and reload the page: a row with `Count.tsx` and `The view file cannot be loaded: boom`; the stage shows the error box of `Count`, and `Sprite` and `ClearColor` draw. Save the repair: the page loads again, the row leaves, and the stage shows `Count`.
 9. No text of the panel holds the folder of the copy.
 
 ### Step 3: the workbench views keep the overlay

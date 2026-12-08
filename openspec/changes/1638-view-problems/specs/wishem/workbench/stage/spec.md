@@ -15,3 +15,14 @@ A view file of the product that the page server cannot transform, or that the pa
 
 - **WHEN** the stage shows the error state of `Count` for a syntax error, and a person saves the original `Count.tsx`
 - **THEN** the stage draws the view `Count` with no action of the person
+
+## MODIFIED Requirements
+
+### Requirement: The React views of the product follow their files
+
+The page SHALL load the React views of the product that the workbench page server gives. A saved change to a view file of the product SHALL show on the stage with no reload by hand. A sidecar that `collectViews` refuses SHALL give a message in the console of the browser, and the stage SHALL show `The views of the product are not correct.` A sidecar that the page server cannot transform SHALL leave its pair out of the stage, and the problems panel SHALL show the row of the process that names the sidecar.
+
+#### Scenario: An edit of a product view
+
+- **WHEN** `play` runs on the stage, and a person saves a change to `nodejs/wishem/sample-product/views/react/Count.tsx`
+- **THEN** the stage shows the change, and the controls keep their state
