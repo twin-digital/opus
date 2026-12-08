@@ -66,7 +66,7 @@ describe('Page', () => {
   ) => {
     const port = props.port && Object.assign(props.port, { bytesUrl: (hash: string) => `/bytes/${hash}` })
     act(() => {
-      root.render(<Page productViews={{ views: new Map(), urls: new Map() }} {...props} port={port} />)
+      root.render(<Page productViews={{ views: new Map() }} {...props} port={port} />)
     })
   }
 

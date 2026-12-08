@@ -66,7 +66,7 @@ The page SHALL load the React views of the product that the workbench page serve
 
 When a view of the product throws while it draws, the stage SHALL show `ViewError` with the file of the view and the message in the place of that component. The page SHALL draw each other component, and each other part of the page SHALL stay usable. The requirements "A view that throws shows an error state", "The error state goes after a correction", and "The page announces a view that cannot be drawn" of `wishem/renderer-html/page` SHALL apply to a view of the product.
 
-When a file of a product view that threw changes, the page SHALL load again with no action of the person.
+After a person saves a repair of a module of a product view, the stage SHALL draw the view with no action of the person and with no reload of the page.
 
 #### Scenario: A view of the product throws
 
@@ -76,7 +76,12 @@ When a file of a product view that threw changes, the page SHALL load again with
 #### Scenario: A repair after a reload of the page
 
 - **WHEN** the stage shows the error state of `Count` after a reload of the page, and a person saves a `Count.tsx` that draws while `play` is paused
-- **THEN** the stage draws the view `Count`, and `play` keeps its state
+- **THEN** the stage draws the view `Count`, `play` keeps its state, and the page does not load again
+
+#### Scenario: A repair of a component module
+
+- **WHEN** `Count.tsx` imports the component module `Badge.tsx`, the stage shows the error state of `Count` after a reload of the page because `Badge` throws, and a person saves a `Badge.tsx` that draws
+- **THEN** the stage draws the view `Count`, and the page does not load again
 
 ### Requirement: A view on the stage sends a custom event to the product construct
 
