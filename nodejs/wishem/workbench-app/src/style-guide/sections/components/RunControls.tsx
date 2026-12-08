@@ -7,7 +7,7 @@ import { Specimen } from '../../Specimen.js'
 
 const controls = (...names: RunControl[]): ReadonlySet<RunControl> => new Set(names)
 const runBarStates = {
-  notRunning: { status: 'Not running', enabled: controls('run') },
+  stopped: { status: 'Stopped', enabled: controls('run') },
   starting: { status: 'Starting', enabled: controls('stop') },
   running: {
     status: 'Running',
@@ -30,7 +30,7 @@ const runBarStates = {
     readout: { ticks: 3, seconds: '0.15' },
   },
   failed: { status: 'Failed', enabled: controls('run') },
-  noLink: { status: 'Not running', enabled: controls() },
+  noLink: { status: 'Stopped', enabled: controls() },
 } satisfies Record<string, RunState>
 
 const FAULT_LINE = 'The script Color failed at the event time/advance: boom. Correct the script, then press Resume.'
@@ -63,9 +63,9 @@ export const RunControls = () => (
         <Button disabled>Step</Button>
       </div>
     </Specimen>
-    <Specimen label='Run bar, not running'>
+    <Specimen label='Run bar, stopped'>
       <div className='p-4'>
-        <RunBar state={runBarStates.notRunning} />
+        <RunBar state={runBarStates.stopped} />
       </div>
     </Specimen>
     <Specimen label='Run bar, starting'>
@@ -126,9 +126,9 @@ export const RunControls = () => (
         <RunBar state={runBarStates.noLink} />
       </div>
     </Specimen>
-    <Specimen label='Stage, not running'>
+    <Specimen label='Stage, stopped'>
       <div className='w-[672px] p-4'>
-        <StageFrame message='Not running. Press Run to start the product.' />
+        <StageFrame message='Stopped. Press Run to start the product.' />
       </div>
     </Specimen>
     <Specimen label='Stage, connecting'>

@@ -198,7 +198,7 @@ describe('RunTool', () => {
     expect(container.querySelector('[role="toolbar"]')?.getAttribute('aria-label')).toBe('Product controls')
     expect(button('Run').getAttribute('aria-disabled')).toBeNull()
     expect(button('Pause').getAttribute('aria-disabled')).toBe('true')
-    expect(container.querySelector('[role="status"]')?.textContent).toBe('Not running')
+    expect(container.querySelector('[role="status"]')?.textContent).toBe('Stopped')
   })
 
   it('sends constructs/start through the input port when Run is pressed', async () => {
@@ -349,7 +349,7 @@ describe('RunTool', () => {
 
   it('shows the stage zero states', async () => {
     draw()
-    expect(stage()?.textContent).toContain('Not running. Press Run to start the product.')
+    expect(stage()?.textContent).toContain('Stopped. Press Run to start the product.')
     await running()
     expect(stage()?.textContent).toContain('Connecting to the product.')
     await welcome(time(0, false))
@@ -378,7 +378,7 @@ describe('RunTool', () => {
     await report({ status: 'running' })
     await settle()
     expect(stage()?.textContent).toContain('Connecting to the product.')
-    expect(stage()?.textContent).not.toContain('Not running.')
+    expect(stage()?.textContent).not.toContain('Stopped.')
   })
 
   it('keeps the picture and shows a note when the stage link is down', async () => {

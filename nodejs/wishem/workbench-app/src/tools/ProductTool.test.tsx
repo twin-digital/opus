@@ -1,5 +1,12 @@
 import type { Model } from '@thrashplay/wishem-core'
-import { createStore, storeInputs } from '@thrashplay/wishem-core'
+import {
+  ASSET_FILES_ID,
+  assetFilesInputs,
+  createAssetFilesPart,
+  createStore,
+  PRODUCT_ASSET_FILES_ID,
+  storeInputs,
+} from '@thrashplay/wishem-core'
 import { createHub, hubInputs, LinkClosedError, type Hub, type Port } from '@thrashplay/wishem-hub'
 import type { InputPort } from '@thrashplay/wishem-renderer-react'
 import { COLOR_FIELD, COLOR_TYPE, COUNT_FIELD, COUNTER_TYPE, SAMPLE_ENTITY } from '@thrashplay/wishem-sample-product'
@@ -771,7 +778,7 @@ describe('ProductTool', () => {
     expect(document.activeElement).toBe(items()[0])
   })
 
-  it('reads no part other than product and store', () => {
+  it('reads no part other than product, store, and the parts of the asset files', () => {
     const { output, input } = setup()
     const accessed: string[] = []
     const proxy = new Proxy(output.read(), {
@@ -783,7 +790,8 @@ describe('ProductTool', () => {
     draw({ read: () => proxy, subscribe: (listener) => output.subscribe(listener) }, input)
     select(0)
     expect(accessed.length).toBeGreaterThan(0)
-    expect([...new Set(accessed)].filter((key) => key !== 'product' && key !== 'store')).toEqual([])
+    const allowed = ['product', 'store', ASSET_FILES_ID, PRODUCT_ASSET_FILES_ID]
+    expect([...new Set(accessed)].filter((key) => !allowed.includes(key))).toEqual([])
     expect(accessed).toContain('product')
   })
 
@@ -1132,7 +1140,10 @@ describe('ProductTool', () => {
       const { output, input } = setupWorkbench()
       openWorkbench(output, input)
       const options = Array.from(targetSelect().querySelectorAll('option')).map((option) => option.textContent)
-      expect(options).toEqual(['Sprite · c_9d8c7b6a in asset a_5f0e1d2c', 'Icon · c_7e6d5c4b in asset a_5f0e1d2c'])
+      expect(options).toEqual([
+        'Sprite · c_9d8c7b6a in asset Sprite, Icon · a_5f0e1d2c',
+        'Icon · c_7e6d5c4b in asset Sprite, Icon · a_5f0e1d2c',
+      ])
       expect(targetSelect().value).toBe(C1)
       expect(container.textContent).not.toContain('The reference is not valid')
     })
@@ -1337,6 +1348,64 @@ describe('ProductTool', () => {
       expect(targetSelect().value).toBe(C1)
       expect(targetOf(output)).toBe(C1)
       expect(spriteLabel(output)).toBe('image')
+    })
+  })
+
+  describe('the names of the assets', () => {
+    const ASSET = 'a_5f0e1d2c-3b4a-4c5d-9e8f-7a6b5c4d3e2f'
+    const IMAGE = 'ct_0a1b2c3d-1111-4222-8333-444455556666'
+    const imageModel: Model = {
+      definitions: [{ id: IMAGE, label: 'Image', fields: [] }],
+      assets: [{ id: ASSET, enabled: true, components: [comp(ASSET, IMAGE)] }],
+      entities: [],
+    }
+    const withParts = () => {
+      const hub: Hub = createHub({
+        subsystems: [
+          createStore({ model: imageModel }),
+          createAssetFilesPart({ id: ASSET_FILES_ID }),
+          createStore({ id: 'product', model: imageModel }),
+          createAssetFilesPart({ id: PRODUCT_ASSET_FILES_ID }),
+        ],
+      })
+      hub.start()
+      const output = hub.attach({ id: 'screen', kind: 'output' })
+      const other = hub.attach({ id: 'other', kind: 'input' })
+      return { output, other }
+    }
+    const label = () => container.querySelector('[data-asset-label]')?.textContent
+    const send = async (port: Port, input: Parameters<Port['submit']>[0]) => {
+      await act(async () => {
+        expect(await port.submit(input)).toMatchObject({ ok: true })
+      })
+    }
+    const chooseModel = (name: string) => {
+      pressElement(textbox('Model'))
+      const options = Array.from(document.querySelectorAll('[role="option"]'))
+      pressElement(options.find((option) => option.textContent === name) as Element)
+    }
+
+    it('follows a change of each part of the asset files', async () => {
+      const { output, other } = withParts()
+      draw(output, undefined)
+      expect(label()).toBe('Image')
+      await send(other, assetFilesInputs(PRODUCT_ASSET_FILES_ID).set({ [ASSET]: ['assets/gold-ring.png'] }))
+      expect(label()).toBe('gold-ring')
+      await send(other, assetFilesInputs(ASSET_FILES_ID).set({ [ASSET]: ['assets/moon.png'] }))
+      expect(label()).toBe('gold-ring')
+      chooseModel('Workbench (tools)')
+      expect(label()).toBe('moon')
+      await send(other, assetFilesInputs(ASSET_FILES_ID).set({}))
+      expect(label()).toBe('Image')
+      chooseModel('Game')
+      expect(label()).toBe('gold-ring')
+    })
+
+    it('shows the labels of the types for a part that is not valid', () => {
+      const { output } = withParts()
+      const state = { ...output.read(), [PRODUCT_ASSET_FILES_ID]: { [ASSET]: ['../state.json'] } }
+      draw({ read: () => state, subscribe: () => () => undefined }, undefined)
+      expect(label()).toBe('Image')
     })
   })
 

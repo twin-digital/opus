@@ -451,11 +451,13 @@ await test('the project of the installed workbench', async (t) => {
       const reader = port(link)
       assert.deepEqual(Object.keys(reader.read()).sort(), [
         'agent',
+        'asset-files',
         'bytes',
         'code',
         'constructs',
         'packages',
         'product',
+        'product-asset-files',
         'product-bytes',
         'product-code',
         'store',

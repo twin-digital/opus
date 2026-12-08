@@ -62,7 +62,7 @@ const portOf = (output: Port, bytesUrl: (hash: string) => string): PagePort => (
   read: () =>
     new Proxy(output.read(), {
       get: (target, key) => {
-        if (key === 'bytes' || key === 'product-bytes') {
+        if (key === 'bytes' || key === 'product-bytes' || key === 'constructs') {
           throw new Error(`The page read the part ${key}.`)
         }
         return Reflect.get(target, key) as unknown

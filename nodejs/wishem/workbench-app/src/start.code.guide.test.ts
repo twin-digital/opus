@@ -34,10 +34,12 @@ const TEST_LIMIT_MS = 140_000
 const EVIL = { type: 'product-code/set-files', payload: { files: { 'scripts/Evil.ts': 'x' } } }
 const PARTS = [
   'agent',
+  'asset-files',
   'bytes',
   'code',
   'constructs',
   'product',
+  'product-asset-files',
   'product-bytes',
   'product-code',
   'store',
