@@ -335,3 +335,66 @@ describe('a global fetch in a script', () => {
     TIMEOUT,
   )
 })
+
+const checkNamed = (name: string, code: string): Promise<CodeCheck> =>
+  runCheck(
+    {
+      kind: 'script',
+      name,
+      code,
+      sidecar: JSON.stringify({ componentType: COLOR, props: { color: COLOR_FIELD } }),
+      definitions: [{ id: COLOR, label: 'Color', fields: [{ id: COLOR_FIELD, label: 'color', type: 'string' }] }],
+      folder: '/virtual/assets',
+      root: '/virtual/assets',
+      others: [],
+    },
+    () => Promise.resolve(null),
+  )
+
+const newAssetsProblem = (handler: string): string =>
+  `The handler "${handler}" returns "newAssets", but only a task can add assets.`
+
+describe('new assets in a script', () => {
+  it.each([
+    ['with no annotation', "export default { 'time/advance': () => ({ newAssets: [] }) }\n"],
+    [
+      'with satisfies Handlers',
+      "import type { Handlers } from './Color.script.gen.ts'\nexport default { 'time/advance': () => ({ color: 'a', newAssets: [] }) } satisfies Handlers\n",
+    ],
+    [
+      'in one of two returns',
+      "export default { 'time/advance': (props: { color?: string }) => (props.color ? { color: props.color } : { newAssets: [] }) }\n",
+    ],
+    [
+      'in a result with an index signature',
+      "export default { 'time/advance': () => ({ newAssets: [] }) as Record<string, never[]> & { newAssets: never[] } }\n",
+    ],
+  ])(
+    'gives one problem for a pure handler %s',
+    async (_title, code) => {
+      const { problems } = await checkNamed('Color', code)
+      expect(problems.map((problem) => problem.message)).toEqual([newAssetsProblem('time/advance')])
+    },
+    TIMEOUT,
+  )
+
+  it(
+    'accepts a task with newAssets',
+    async () => {
+      const code =
+        "import { task } from '@thrashplay/wishem-scripts'\nimport type { Handlers } from './Generator.script.gen.ts'\nexport default {\n  generate: task(async (_props, { newId }) => ({ newAssets: [{ id: newId('asset'), components: [] }] })),\n} satisfies Handlers<'generate'>\n"
+      expect((await checkNamed('Generator', code)).problems).toEqual([])
+    },
+    TIMEOUT,
+  )
+
+  it(
+    'accepts the handlers and the tasks of a script with the type Script',
+    async () => {
+      const code =
+        "import { task } from '@thrashplay/wishem-scripts'\nimport type { Script } from '@thrashplay/wishem-scripts'\nconst script: Script<{ readonly color: string | undefined }> = {\n  'time/advance': () => undefined,\n  start: task(async () => undefined),\n}\nexport default script\n"
+      expect((await checkNamed('Color', code)).problems).toEqual([])
+    },
+    TIMEOUT,
+  )
+})

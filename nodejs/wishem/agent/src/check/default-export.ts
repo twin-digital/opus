@@ -97,10 +97,21 @@ export const checkScriptDefaultExport = (input: DefaultExportInput): CodeProblem
       continue
     }
     const seen = new Set<string>()
+    let addsAssets = false
     for (const member of handlerMembers) {
       for (const signature of member.getCallSignatures()) {
         for (const result of constituents(signature.getReturnType())) {
-          if (!isObjectLike(result) || checker.getIndexInfosOfType(result).length > 0) {
+          if (!isObjectLike(result)) {
+            continue
+          }
+          // A task returns a `Promise`, which has no `newAssets`.
+          if (!addsAssets && checker.getPropertyOfType(result, 'newAssets') !== undefined) {
+            addsAssets = true
+            resultProblems.push(
+              at(declaration, `The handler "${key}" returns "newAssets", but only a task can add assets.`),
+            )
+          }
+          if (checker.getIndexInfosOfType(result).length > 0) {
             continue
           }
           for (const prop of checker.getPropertiesOfType(result)) {
@@ -109,6 +120,7 @@ export const checkScriptDefaultExport = (input: DefaultExportInput): CodeProblem
               (prop.flags & ts.SymbolFlags.Property) === 0 ||
               own.startsWith('__@') ||
               own === 'through' ||
+              own === 'newAssets' ||
               propNames.has(own) ||
               seen.has(own)
             ) {
