@@ -595,6 +595,21 @@ The automated test `src/start.task-assets.guide.test.ts` does steps 3 to 8 of th
 pnpm --filter @thrashplay/wishem-workbench-app exec vitest run src/start.task-assets.guide.test.ts
 ```
 
+## Test a chain of image filters
+
+The fixture `tests/fixtures/image-filters/` is a project with a workbench that has the components `Source`, `Snap`, `Fill`, `Best`, and `Sprite`. The task `generate` of `Source` asks the fake image service for `count` images, adds them to its list `images`, and pushes the list to `Snap`. `Source` declares the secret `fake-image`, and its view has the button `Generate`.
+
+The fixture has the sidecars and the generated types of `Snap`, `Fill`, and `Best`, but not their code. Their code is the three `ts` examples of the topic `image-filters` of the agent guide. To use the fixture by hand, do these steps on a copy:
+
+1. Write the three examples, without their first line, to `workbench/scripts/Snap.ts`, `Fill.ts`, and `Best.ts`.
+2. Run `pnpm install --dir <copy>` to install `fast-png`.
+
+The automated test `src/start.image-filters.guide.test.ts` does steps 3 to 9 of the test guide of the change `975-each-image-cache`, with real processes and the fake image service. It writes the examples and a copy of `fast-png` into a copy of the fixture. It sends link inputs in place of the page actions, and it writes the key to the secret store file.
+
+```sh
+pnpm --filter @thrashplay/wishem-workbench-app exec vitest run src/start.image-filters.guide.test.ts
+```
+
 ## Start the style guide
 
 ```

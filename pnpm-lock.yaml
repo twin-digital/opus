@@ -5150,6 +5150,9 @@ importers:
       eslint-plugin-react-hooks:
         specifier: ^7.0.0
         version: 7.1.1(eslint@10.9.1(jiti@2.7.0)(supports-color@8.1.1))(supports-color@8.1.1)
+      fast-png:
+        specifier: 'catalog:'
+        version: 8.0.0
       globals:
         specifier: 'catalog:'
         version: 17.12.0

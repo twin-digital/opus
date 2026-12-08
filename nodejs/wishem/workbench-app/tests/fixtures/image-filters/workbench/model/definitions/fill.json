@@ -1,0 +1,27 @@
+{
+  "id": "ct_97530000-0000-4000-8000-000000000000",
+  "label": "Fill",
+  "fields": [
+    {
+      "id": "fld_97530000-0000-4000-8000-000000000001",
+      "label": "images",
+      "type": "image-list"
+    },
+    {
+      "id": "fld_97530000-0000-4000-8000-000000000002",
+      "label": "minFill",
+      "type": "number"
+    },
+    {
+      "id": "fld_97530000-0000-4000-8000-000000000003",
+      "label": "target",
+      "type": "component",
+      "requires": [
+        {
+          "name": "images",
+          "type": "image-list"
+        }
+      ]
+    }
+  ]
+}
