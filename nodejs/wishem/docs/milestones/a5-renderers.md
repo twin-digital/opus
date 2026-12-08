@@ -263,7 +263,7 @@ closed: code 1005
 The line `no close after 2 s` does not occur. Terminal 5, for a binary message after the start of a link:
 
 ```sh
-node -e "const s = new WebSocket('ws://127.0.0.1:4750/link'); s.onopen = () => s.send(JSON.stringify({ t: 'hello', protocol: 1, subsystems: [{ id: 'binary-check', kind: 'output' }] })); s.onmessage = (e) => { const m = JSON.parse(e.data); console.log('received:', m.t, m.reason ?? ''); if (m.t === 'welcome') { console.log('sent: 3 bytes as a binary message'); s.send(new Uint8Array([1, 2, 3])) } }; s.onclose = (e) => console.log('closed: code', e.code); setTimeout(() => { console.log('no close after 2 s'); s.close() }, 2000).unref()"
+node -e "const s = new WebSocket('ws://127.0.0.1:4750/link'); s.onopen = () => s.send(JSON.stringify({ t: 'hello', protocol: 2, subsystems: [{ id: 'binary-check', kind: 'output' }] })); s.onmessage = (e) => { const m = JSON.parse(e.data); console.log('received:', m.t, m.reason ?? ''); if (m.t === 'welcome') { console.log('sent: 3 bytes as a binary message'); s.send(new Uint8Array([1, 2, 3])) } }; s.onclose = (e) => console.log('closed: code', e.code); setTimeout(() => { console.log('no close after 2 s'); s.close() }, 2000).unref()"
 ```
 
 Result:

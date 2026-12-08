@@ -502,7 +502,7 @@ These items are **Proposed**:
 - In the process of the hub, a port is direct calls.
 - Between processes, a **link** carries a port. A link is a versioned protocol of JSON messages on a WebSocket.
 - One link carries the subsystems of one process.
-- The side of the hub sends the joined state at the start. With each hub event, it sends the parts that changed. The other side sends inputs.
+- The side of the hub sends the joined state at the start. With each applied input, it sends each part that changed, as a whole part or as a patch of its changes. The other side sends inputs.
 - A process that does not hold that hub holds a **remote port**. The remote port keeps the link, and it gives the subsystems of that process the three operations of a port.
 - A remote port exists in TypeScript, for a page in a web browser, and in GDScript, for Godot. The package `renderer-godot` holds the remote port in GDScript.
 - A model subsystem in a process that does not hold that hub must apply each input and confirm it before the hub continues. The protocol reserves the messages for this case. The design has no such model subsystem.

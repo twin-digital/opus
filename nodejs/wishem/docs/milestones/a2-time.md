@@ -288,7 +288,7 @@ In terminal 2:
 ```sh
 node -e '
 const s = new WebSocket("ws://127.0.0.1:4747/link")
-s.onopen = () => s.send(JSON.stringify({ t: "hello", protocol: 1, subsystems: [{ id: "hub", kind: "input" }] }))
+s.onopen = () => s.send(JSON.stringify({ t: "hello", protocol: 2, subsystems: [{ id: "hub", kind: "input" }] }))
 s.onmessage = (e) => console.log(e.data)
 s.onclose = () => console.log("closed")
 '
@@ -305,7 +305,7 @@ Stop terminal 1 with Ctrl+C.
 
 ## 11. A rewind through the link
 
-A client of protocol version 1 sends `hub/rewind` like each other input. Each client of the link gets one `applied` message for it. The process that `wishem start` runs has the store and no clock, so the rewind returns the title. The process writes the old title to `state.json`.
+A client of protocol version 2 sends `hub/rewind` like each other input. Each client of the link gets one `applied` message for it. The process that `wishem start` runs has the store and no clock, so the rewind returns the title. The process writes the old title to `state.json`.
 
 Put the copy back (see "A copy of the model"). In terminal 1, start the construct:
 

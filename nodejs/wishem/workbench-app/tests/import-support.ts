@@ -124,7 +124,7 @@ export const importSeq = async (): Promise<number> => {
   const welcome = new Promise<number>((resolvePromise, reject) => {
     socket.addEventListener('open', () => {
       socket.send(
-        JSON.stringify({ t: 'hello', protocol: 1, subsystems: [{ id: `seq-${String(Date.now())}`, kind: 'input' }] }),
+        JSON.stringify({ t: 'hello', protocol: 2, subsystems: [{ id: `seq-${String(Date.now())}`, kind: 'input' }] }),
       )
     })
     socket.addEventListener('message', ({ data }) => {

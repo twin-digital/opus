@@ -93,7 +93,7 @@ This is the path of a tick from the clock in the sample construct process to the
 
 1. The clock sends `time/advance` of 500 milliseconds to the hub, through its input subsystem `clock`.
 2. The part `time` counts the tick. The update subsystem runs the script `Color`.
-3. The hub sends the `applied` message with the new parts on each open link. The React page server passes the WebSocket to the React page.
+3. The hub sends the `applied` message with the changes of the parts on each open link. The React page server passes the WebSocket to the React page.
 4. The remote port of the React page tells its subscribers about the `applied` event.
 5. `Renderer` reads the part `store` and draws the view `ClearColor` with the new `color`.
 6. The browser draws the new color in the box.
@@ -102,7 +102,7 @@ This is the path of a tick from the clock in the sample construct process to the
 
 1. The clock sends `time/advance` of 500 milliseconds to the hub, through its input subsystem `clock`.
 2. The part `time` counts the tick. The update subsystem runs the script `Color`, which sets the field `color` to the color at the position `ticks` modulo 4.
-3. The hub sends the `applied` message with the new parts on each open link. The Vite development server of the PixiJS process passes the WebSocket to the PixiJS page.
+3. The hub sends the `applied` message with the changes of the parts on each open link. The Vite development server of the PixiJS process passes the WebSocket to the PixiJS page.
 4. The remote port of the PixiJS page tells its subscribers about the `applied` event.
 5. `startRenderer` reads the part `store`, calls `update` of the `ClearColor` view, and the view sets the tint of its sprite.
 6. PixiJS draws the sprite on the canvas in the next frame.
@@ -151,7 +151,7 @@ This is the path of a tick from the clock in the sample construct process to the
 
 1. The clock sends `time/advance` of 500 milliseconds to the hub, through its input subsystem `clock`.
 2. The part `time` counts the tick. The update subsystem runs the script `Color`, which sets the field `color` to the color at the position `ticks` modulo 4.
-3. The hub sends the `applied` message with the new parts on the open link. `serveHub` sends it over the connection that the Godot runner carries.
+3. The hub sends the `applied` message with the changes of the parts on the open link. `serveHub` sends it over the connection that the Godot runner carries.
 4. The remote port in GDScript of the Godot application tells its subscribers about the `applied` event.
 5. The Godot renderer reads the part `store`, calls `update` of the `ClearColor` view, and the view sets the color of its `ColorRect`.
 6. The application writes the image of the viewport to a PNG file and prints the line `shot <n> ...`. The Godot runner copies the file to `shots/`.
@@ -163,14 +163,14 @@ This is the path of a tick from the clock in the sample construct process to the
   <img alt="Dynamic diagram of a change to the model. Step 1: the designer saves a model file in the model folder. Step 2: the workbench process reads after the watch event. Step 3: the process sends the changed parts to the page over the WebSocket link. Step 4: the page shows the new picture to the designer." src="dynamic-change-light.svg">
 </picture>
 
-The page opens one link to the hub. On that link, the process sends each changed part of the joined state. Step 3 shows the direction of the data, from the workbench process to the page. The container diagram shows the page as the client of the link.
+The page opens one link to the hub. On that link, the process sends the changes of the joined state: a whole part, or a patch of a part. Step 3 shows the direction of the data, from the workbench process to the page. The container diagram shows the page as the client of the link.
 
 This is the path from a saved `state.json` to a new picture.
 
 1. The designer saves `state.json` in the model folder.
 2. The storage subsystem of the construct reads the model folder again (`readModelFolder`) and checks it (`validateModel`). If a file is not correct, it prints each problem in the terminal. The page keeps the last picture.
 3. The storage subsystem sends the input `store/replace-model` to the hub. The store applies it. When the model is equal to the old one, the store keeps the same part.
-4. The hub sends the `applied` message with the new part `store` on each open link. The Vite development server passes the WebSocket to the page.
+4. The hub sends the `applied` message with the changes of the part `store` on each open link. The Vite development server passes the WebSocket to the page.
 5. The port of the link tells its subscribers about the `applied` event. The client of the hub (`connectHub()` in `src/hub-client.ts`) gave this port to the page after the `welcome` message.
 6. The `Renderer` of `renderer-react` reads the part `store` of the port and compares it with the last one by identity. For a new part, it reads the new model. `viewWarnings` compares each sidecar with the definitions. A warning in the browser console names one of four problems: a sidecar for a component type that is not defined (`component-type-not-defined`), an entry of the prop map for a field that the definition does not have (`field-not-defined`), a prop map that gives a reserved prop name, `wishem` or `key` (`reserved-name`), or a reference that leads back to its holder (`reference-cycle`).
 7. For each entity that is enabled, the `Renderer` takes each enabled component that has a view, in the order of the components. For each of them, it gives the view one prop for each entry of the prop map of the sidecar of its type. The prop has the name of the entry and the value of the field that the entry names in that component. It mounts the view as a React component.

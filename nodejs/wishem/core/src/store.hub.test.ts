@@ -562,7 +562,7 @@ describe('a link that carries the assets of a store', () => {
     expect(welcome.state.store.assets).toEqual([ring])
   })
 
-  it('accepts add-asset from a client and sends the part store with the new asset', async () => {
+  it('accepts add-asset from a client and sends a patch of the part store with the new asset', async () => {
     const { client, received } = await connect()
     const gem = { id: GEM, components: [{ id: CGEM, type: IMG, fields: { [BYTES]: H1 } }] }
     client.send(
@@ -575,9 +575,11 @@ describe('a link that carries the assets of a store', () => {
     )
     await settle()
     expect(received.find((message) => message.t === 'result')).toMatchObject({ request: 1, result: { ok: true } })
-    const applied = received.find((message) => message.t === 'applied') as { parts: { store: Model } }
-    expect(applied.parts.store.assets.map((item) => item.id)).toEqual([RING, GEM])
-    expect(applied.parts.store.assets[1]?.enabled).toBe(true)
+    const applied = received.find((message) => message.t === 'applied')
+    expect(applied?.parts).toEqual({})
+    expect(applied?.patches).toEqual({
+      store: { p: { assets: { n: 2, s: { '1': expect.objectContaining({ id: GEM, enabled: true }) as unknown } } } },
+    })
   })
 
   it('accepts a change and a removal of an asset from a client', async () => {
@@ -590,9 +592,11 @@ describe('a link that carries the assets of a store', () => {
     await settle()
     const results = received.filter((message) => message.t === 'result')
     expect(results.map((message) => (message.result as { ok: boolean }).ok)).toEqual([true, true])
-    const applied = received.filter((message) => message.t === 'applied') as { parts: { store: Model } }[]
-    expect(applied[0]?.parts.store.assets[0]?.enabled).toBe(false)
-    expect(applied[1]?.parts.store.assets).toEqual([])
+    const applied = received.filter((message) => message.t === 'applied')
+    expect(applied.map((message) => message.patches)).toEqual([
+      { store: { p: { assets: { p: { '0': { s: { enabled: false } } } } } } },
+      { store: { p: { assets: { n: 0 } } } },
+    ])
   })
 })
 

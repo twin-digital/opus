@@ -55,7 +55,7 @@ class FakeWebSocket {
   }
 
   welcome = (state: Record<string, unknown>) => {
-    this.emit('message', JSON.stringify({ t: 'welcome', protocol: 1, status: 'running', seq: 0, state }))
+    this.emit('message', JSON.stringify({ t: 'welcome', protocol: 2, status: 'running', seq: 0, state }))
   }
 }
 

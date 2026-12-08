@@ -46,7 +46,7 @@ class FakeWebSocket {
   welcome = (store: unknown, parts: Record<string, unknown> = {}) => {
     this.emit(
       'message',
-      JSON.stringify({ t: 'welcome', protocol: 1, status: 'running', seq: 0, state: { store, ...parts } }),
+      JSON.stringify({ t: 'welcome', protocol: 2, status: 'running', seq: 0, state: { store, ...parts } }),
     )
   }
 }
@@ -415,6 +415,7 @@ describe('ProductPage', () => {
         t: 'applied',
         input: { seq: 1, source: 'product-process', type: 'time/set-running', payload: { running: true } },
         parts: running(1),
+        patches: {},
       })
 
     const click = async () => {
