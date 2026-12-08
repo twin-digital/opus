@@ -1,5 +1,6 @@
 import { fileURLToPath } from 'node:url'
-import { hubInputs, openLink, webSocketChannel, type Port } from '@thrashplay/wishem-hub'
+import { hubInputs, webSocketChannel, type Port } from '@thrashplay/wishem-hub'
+import { openTestLink } from './test-link.js'
 
 const APP_BAR_COMPONENT = 'c_5d1f8a3e-2b7c-4d90-8e6a-9f4b3c2d1e05'
 const TITLE = 'fld_b81d04e7-2c6f-4a39-8d15-0e9a7f3c5b62'
@@ -25,7 +26,7 @@ const within = <T>(what: string, promise: Promise<T>) =>
 export const openProjectViewsLink = async (url: string) => {
   const link = await within(
     'connect',
-    webSocketChannel(new WebSocket(url)).then((channel) => openLink(channel, [{ id: 'guide', kind: 'input' }])),
+    webSocketChannel(new WebSocket(url)).then((channel) => openTestLink(channel, [{ id: 'guide', kind: 'input' }])),
   )
   const port: Port = link.ports.guide
   return {

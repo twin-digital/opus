@@ -1,5 +1,5 @@
 import type { ByteEntry, ByteIndexPart, FieldValue, Model } from '@thrashplay/wishem-core'
-import type { InputProblem, Port, RecordedInput } from '@thrashplay/wishem-hub'
+import type { InputProblem, JoinedState, Port, RecordedInput } from '@thrashplay/wishem-hub'
 import type { CodeChecker } from '../check/checker.js'
 import type { WishAnswer } from '../wishes/answer.js'
 
@@ -209,6 +209,47 @@ export interface PlayTestResult {
   stopped?: { step: number; reason: 'refused' | 'faults' | 'limit' | 'ended'; text: string; problems?: InputProblem[] }
 }
 
+/**
+ * The reader of the product construct `play`.
+ */
+export interface GameReader {
+  /**
+   * The state of the construct `play`, or `undefined` when it is not live.
+   */
+  read(): JoinedState | undefined
+}
+
+/**
+ * The held fault of `play`.
+ */
+export interface ReadGameFault {
+  script: string
+  event: string
+  entity: string
+  component: string
+  message: string
+}
+
+/**
+ * A script of `play` that waits for a field.
+ */
+export interface ReadGameWaiting {
+  script: string
+  componentType: string
+  missing: { prop: string; field: string }[]
+}
+
+/**
+ * The result of the tool `readGame`.
+ */
+export interface ReadGameResult {
+  construct: 'play'
+  time: { ticks: number; now: number; running: boolean }
+  values: PlayTestValue[]
+  fault: ReadGameFault | null
+  waiting: ReadGameWaiting[]
+}
+
 export type ToolResult =
   | { readonly ok: true; readonly value: Readonly<Record<string, unknown>>; readonly text?: string }
   | { readonly ok: false; readonly text: string; readonly value?: Readonly<Record<string, unknown>> }
@@ -273,6 +314,10 @@ export interface ToolContext {
    * The play-tests of the tool server. Not set when the tool server has no launcher.
    */
   readonly playTest?: PlayTestRunner
+  /**
+   * The reader of `play`. Not set when the workbench cannot read the game.
+   */
+  readonly game?: GameReader
 }
 
 export type Tool<A> = (context: ToolContext, args: A) => Promise<ToolResult>

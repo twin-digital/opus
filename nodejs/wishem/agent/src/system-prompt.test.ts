@@ -53,6 +53,16 @@ describe('the system prompt', () => {
     expect(prompt).not.toContain('a click, a key')
   })
 
+  it('gives the three reads, and the tools with no target', async () => {
+    const prompt = await readSystemPrompt()
+    const line = (name: string) => prompt.split('\n').find((text) => text.startsWith(`- \`${name}\`: `)) ?? ''
+    expect(line('query')).toContain('the authored state')
+    expect(line('playTest')).toContain('a separate copy of the game that ends with the call')
+    expect(line('readGame')).toContain('the game that the designer plays now')
+    expect(line('readGame')).toContain('`waiting`')
+    expect(prompt).toContain('Each tool except `guide`, `playTest`, and `readGame` needs the argument `target`.')
+  })
+
   it('names each tool of the tool server in backticks', async () => {
     const prompt = await readSystemPrompt()
     for (const name of TOOL_NAMES) {
@@ -159,6 +169,15 @@ describe('the system prompt', () => {
   it('tells the agent to ask for a known package in place of its own code', async () => {
     expect(await readSystemPrompt()).toContain(
       'When a wish needs work that a known npm package does, for example smooth noise, the PNG format, or path search, ask for that package with `addPackage`. Do not write that work yourself.',
+    )
+  })
+
+  it('tells the agent to read the topic image-filters after the line of the topic tasks', async () => {
+    const lines = (await readSystemPrompt()).split('\n')
+    const tasks = lines.findIndex((line) => line.startsWith('- Read the topic `tasks` before you write a task.'))
+    expect(tasks).toBeGreaterThan(-1)
+    expect(lines[tasks + 1]).toBe(
+      '- Read the topic `image-filters` before you write a step of a chain of images (a repair, a measure, or a select).',
     )
   })
 

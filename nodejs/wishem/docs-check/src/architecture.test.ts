@@ -313,6 +313,12 @@ describe('the component diagram of the workbench process', () => {
     expect(svg.match(/>Reads the secrets<\/text>/g)).toHaveLength(2)
     expect(svg).toContain('The script host and the launcher read the secrets of a task from the secret store.')
   })
+
+  it('shows that the tool server reads the state of play', () => {
+    const svg = readFileSync(join(architectureFolder, 'components-workbench-process-light.svg'), 'utf8')
+    expect(svg).toMatch(/>Reads<\/text>\s*<text[^>]*>the state<\/text>\s*<text[^>]*>of play<\/text>/)
+    expect(svg).toContain('The tool server reads the state of play through the construct manager.')
+  })
 })
 
 const arrowPairs = (svg: string) =>

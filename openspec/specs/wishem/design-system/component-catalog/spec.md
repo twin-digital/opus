@@ -1070,7 +1070,7 @@ The field row of a `component` field SHALL show the mono label `COMPONENT` and a
 #### Scenario: The specimen of a valid reference
 
 - **WHEN** a person opens the specimen "Field row, component"
-- **THEN** it shows the label `target`, the mono label `COMPONENT`, a select whose selected option is `Sprite · c_9d8c7b6a in asset a_5f0e1d2c`, and a button `Clear`
+- **THEN** it shows the label `target`, the mono label `COMPONENT`, a select whose selected option is `Sprite · c_9d8c7b6a in asset Sprite · a_5f0e1d2c`, and a button `Clear`
 
 #### Scenario: A row while a change waits
 
@@ -1093,7 +1093,7 @@ A row with a reference that is not valid SHALL give the select `aria-invalid="tr
 
 ### Requirement: The style guide shows the field row of a component field
 
-The style guide SHALL show the field row of a `component` field in each state: a valid reference, no value, a target that does not exist, a target that does not meet the requirement, a change that waits, a rejected change, and a row with no input port. The screenshot tests and the axe tests of the style guide SHALL cover each specimen in the light theme and in the dark theme. The style guide SHALL show the product panel with the select `Model` at `Workbench`.
+The style guide SHALL show the field row of a `component` field in each state: a valid reference, no value, a target that does not exist, a target that does not meet the requirement, a change that waits, a rejected change, and a row with no input port. The screenshot tests and the axe tests of the style guide SHALL cover each specimen in the light theme and in the dark theme. The style guide SHALL show the product panel with the select `Model` at `Workbench (tools)`.
 
 #### Scenario: The specimens
 
@@ -1135,7 +1135,7 @@ The field row of an `asset` field SHALL use the select of the field row of a `co
 
 ### Requirement: The asset list
 
-The asset list SHALL show the mono label `Assets` and the number of assets in `fg-muted`, and one list item for each shown asset: the thumbnail, the labels of the components in `fg` UI text, the badge `Disabled` for a disabled asset, and the short ID and the number of uses as mono labels in `fg-muted`. An item SHALL NOT be a control. With no asset, it SHALL show the zero state with the label `Assets` and the text `No assets yet.`
+The asset list SHALL show the mono label `Assets` and the number of assets in `fg-muted`, and one list item for each shown asset: the thumbnail, the label of the asset (`wishem/workbench/product-panel`) in `fg` UI text, the badge `Disabled` for a disabled asset, and the short ID and the number of uses as mono labels in `fg-muted`. An item SHALL NOT be a control. With no asset, it SHALL show the zero state with the label `Assets` and the text `No assets yet.`
 
 #### Scenario: Two assets
 
@@ -1144,7 +1144,7 @@ The asset list SHALL show the mono label `Assets` and the number of assets in `f
 
 #### Scenario: A long name
 
-- **WHEN** the labels of an asset are longer than the column
+- **WHEN** the label of an asset is longer than the column
 - **THEN** the text wraps, and the list needs no horizontal scroll
 
 #### Scenario: Twenty assets
@@ -1345,7 +1345,7 @@ The components section SHALL show the package list, the add package form, the re
 
 ### Requirement: The field row of a list of assets
 
-The list control of an `asset-list` field SHALL use the list control of a list of references, and each item SHALL also show the thumbnail of its asset before the text. The text of an item and of an option SHALL be the labels of the components of the asset, `·`, and the short ID. The mono label of the type SHALL be `ASSET-LIST`. The states SHALL be those of the list control: saving, not saved, empty list, no value, and no change function.
+The list control of an `asset-list` field SHALL use the list control of a list of references, and each item SHALL also show the thumbnail of its asset before the text. The text of an item and of an option SHALL be the text of the asset (`wishem/workbench/product-panel`): its label, `·`, and the short ID. The mono label of the type SHALL be `ASSET-LIST`. The states SHALL be those of the list control: saving, not saved, empty list, no value, and no change function.
 
 #### Scenario: The accessible names
 
@@ -1354,7 +1354,7 @@ The list control of an `asset-list` field SHALL use the list control of a list o
 
 #### Scenario: A narrow column
 
-- **WHEN** the row is shown in a container 320 pixels wide with an item whose labels are longer than the column
+- **WHEN** the row is shown in a container 320 pixels wide with an item whose label is longer than the column
 - **THEN** the text wraps beside the thumbnail, the button `Remove` stays in view, and no part needs a horizontal scroll
 
 ### Requirement: The style guide shows the field row of a list of assets
@@ -1419,7 +1419,7 @@ The control of an `image-list` field SHALL be an ordered list in the third colum
 
 ### Requirement: The text of an item of a list of images
 
-The candidate text SHALL be the labels of the components of the asset in `fg` and the short ID in the mono label style, or `no candidate` in `fg-muted`. The notes SHALL be a description list below the candidate text: each name in the mono label style and each value in `fg`, or `no notes` in `fg-muted`.
+The candidate text SHALL be the label of the asset (`wishem/workbench/product-panel`) in `fg` and the short ID in the mono label style, or `no candidate` in `fg-muted`. The notes SHALL be a description list below the candidate text: each name in the mono label style and each value in `fg`, or `no notes` in `fg-muted`.
 
 #### Scenario: An item with two notes
 

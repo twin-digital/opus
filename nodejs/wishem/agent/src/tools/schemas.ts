@@ -369,6 +369,15 @@ export const playTestSchema = z.object({
 
 export type PlayTestArgs = z.infer<typeof playTestSchema>
 
+export const readGameSchema = z.object({
+  read: z
+    .array(idSchema('a component'))
+    .max(20)
+    .describe('The IDs of the components of entities whose values the result gives. At most 20.'),
+})
+
+export type ReadGameArgs = z.infer<typeof readGameSchema>
+
 export const replySchema = z.object({
   text: z
     .string()

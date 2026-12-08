@@ -2,10 +2,11 @@ import { expect, test, type Page } from '@playwright/test'
 import { existsSync } from 'node:fs'
 import { readFile, rm } from 'node:fs/promises'
 import { join } from 'node:path'
-import { hubInputs, openLink, webSocketChannel, type Port } from '@thrashplay/wishem-hub'
+import { hubInputs, webSocketChannel, type Port } from '@thrashplay/wishem-hub'
 import { COUNT_PATH, countOf, ORIGINAL_COUNT, parts, reloadWith, reset, WAIT } from './reload-support.js'
 import { writeOnce } from './write-script.js'
 import { e2eLink, e2eUrl } from './e2e-urls.js'
+import { openTestLink } from './test-link.js'
 
 // The product views of the guide of the code in the state (#1013): the page follows edits and rewinds of the code.
 // Each wait has its own limit (WAIT: 3 seconds, VIEW: 15 seconds). The timeout of the test is larger than the sum of
@@ -48,7 +49,7 @@ const SWATCH_JSON = `${JSON.stringify({ kind: 'react', componentType: COLOR_TYPE
  * A link client of the workbench with an input port.
  */
 const guideLink = async () => {
-  const link = await openLink(await webSocketChannel(new WebSocket(LINK)), [{ id: 'guide', kind: 'input' }])
+  const link = await openTestLink(await webSocketChannel(new WebSocket(LINK)), [{ id: 'guide', kind: 'input' }])
   const port: Port = link.ports.guide
   return {
     close: () => {
@@ -80,7 +81,9 @@ const guideLink = async () => {
  * Resolves when the clock of the construct `play` has at least `ticks` ticks: the event is the part `time` of its link.
  */
 const untilTicks = async (ticks: number): Promise<void> => {
-  const link = await openLink(await webSocketChannel(new WebSocket(PLAY_LINK)), [{ id: 'guide-time', kind: 'output' }])
+  const link = await openTestLink(await webSocketChannel(new WebSocket(PLAY_LINK)), [
+    { id: 'guide-time', kind: 'output' },
+  ])
   const port: Port = link.ports['guide-time']
   const reached = () => ((port.read().time as { ticks: number } | undefined)?.ticks ?? 0) >= ticks
   let unsubscribe: () => void = () => undefined

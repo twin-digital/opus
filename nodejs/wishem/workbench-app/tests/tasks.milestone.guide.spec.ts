@@ -31,7 +31,7 @@ const secretsRow = (page: Page) => typePanel(page).locator('dt', { hasText: 'Sec
 const typeHeader = (page: Page) => typePanel(page).getByRole('heading', { name: 'Generator' }).locator('..')
 
 const openTypePanel = async (page: Page) => {
-  await inspect(page, 'Workbench', 'Generator')
+  await inspect(page, 'Workbench (tools)', 'Generator')
   await page.locator('[data-type-button]').first().click()
 }
 

@@ -26,6 +26,7 @@ export const E2E_SERVERS = [
   'project-views',
   'tasks',
   'task-wish',
+  'names',
 ] as const
 
 export type E2eServer = (typeof E2E_SERVERS)[number]

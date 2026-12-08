@@ -1,5 +1,6 @@
-import type { Id, Model } from '@thrashplay/wishem-core'
-import type { AssetFileEntry } from './model-bytes.js'
+import { assetFilesProblems } from '@thrashplay/wishem-core'
+import type { AssetFilesPart, Id, Model } from '@thrashplay/wishem-core'
+import type { AssetFileEntry, ModelBytes } from './model-bytes.js'
 
 /**
  * A `bytes` value of a component of an asset.
@@ -20,6 +21,11 @@ export interface AssetValue {
 }
 
 export const ASSETS_FOLDER = 'assets'
+
+/**
+ * The media type of a hash with no entry.
+ */
+export const OCTET_STREAM = 'application/octet-stream'
 
 const EXTENSIONS: Record<string, string> = {
   'image/png': '.png',
@@ -317,4 +323,31 @@ export const createFileTable = (start: FileTableStart = {}): FileTable => {
       }
     },
   }
+}
+
+/**
+ * The paths of each asset of the entries, each path one time, in the order of the entries. Leaves out a path that a part
+ * of the asset files refuses.
+ */
+export const groupPaths = (entries: readonly AssetFileEntry[]): AssetFilesPart => {
+  const groups = new Map<Id, Set<string>>()
+  for (const { asset, path } of entries) {
+    if (assetFilesProblems({ [asset]: [path] }).length === 0) {
+      groups.set(asset, (groups.get(asset) ?? new Set()).add(path))
+    }
+  }
+  return Object.fromEntries([...groups].map(([asset, paths]) => [asset, [...paths]]))
+}
+
+/**
+ * The paths of the asset files of the first model. Writes no file.
+ */
+export const firstAssetPaths = (model: Model, bytes: ModelBytes): AssetFilesPart => {
+  const { files, existing, map, restores, entries } = bytes
+  const plan = createFileTable({ files, map, restores }).plan({
+    values: assetValues(model),
+    existing,
+    mediaTypeOf: (hash) => (Object.hasOwn(entries, hash) ? entries[hash].mediaType : OCTET_STREAM),
+  })
+  return groupPaths(plan.entries)
 }

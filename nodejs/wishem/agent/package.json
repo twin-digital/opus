@@ -72,6 +72,7 @@
     "@vitest/coverage-istanbul": "catalog:",
     "eslint": "catalog:",
     "eslint-config-prettier": "catalog:",
+    "fast-png": "catalog:",
     "globals": "catalog:",
     "image-size": "catalog:",
     "pngjs": "catalog:",

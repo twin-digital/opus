@@ -272,6 +272,10 @@ export interface Workbench {
    */
   tools: ToolServer
   /**
+   * The hub of the workbench construct.
+   */
+  hub: Hub
+  /**
    * Resolves with the stop line when an install made a link out of the project. Never resolves otherwise.
    */
   fatal: Promise<string>
@@ -1161,6 +1165,7 @@ export const startWorkbench = async (options: WorkbenchOptions = {}): Promise<Wo
     throw error
   }
 
+  const constructs = manager
   const callLimitMs = agentCallLimit()
   const approvalLimitMs = agentApprovalLimit()
   let tools: ToolServer
@@ -1177,6 +1182,7 @@ export const startWorkbench = async (options: WorkbenchOptions = {}): Promise<Wo
         {}
       : { packages: { root: projectPackages.root, view: projectPackages.view } }),
       ...(options.checker === undefined ? {} : { checker: options.checker }),
+      ...(constructs === undefined ? {} : { game: { read: () => constructs.running.get('play')?.reader.read() } }),
       ...(launch === undefined ?
         {}
       : {
@@ -1329,6 +1335,7 @@ export const startWorkbench = async (options: WorkbenchOptions = {}): Promise<Wo
     pageUrl,
     linkUrl: construct.linkUrl,
     tools,
+    hub: construct.hub,
     fatal,
     close: async () => {
       try {

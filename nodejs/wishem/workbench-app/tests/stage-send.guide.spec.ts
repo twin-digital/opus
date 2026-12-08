@@ -1,9 +1,10 @@
 import { expect, test } from '@playwright/test'
 import type { Model } from '@thrashplay/wishem-core'
 import { constructInputs, type ConstructEntry, type ConstructList } from '@thrashplay/wishem-construct-manager'
-import { openLink, webSocketChannel, type Port } from '@thrashplay/wishem-hub'
+import { webSocketChannel, type Port } from '@thrashplay/wishem-hub'
 import { COUNT_FIELD } from '@thrashplay/wishem-sample-product'
 import { e2eLink } from './e2e-urls.js'
+import { openTestLink } from './test-link.js'
 
 // Step 11 of "The test guide": a product view on the stage sends a custom event to the product construct.
 // The waits of a test add up to 85 seconds or less (`play` starts in about 1 second): the timeout is 90 seconds.
@@ -45,10 +46,10 @@ const countOf = (port: Port): number => {
 }
 
 test('step 11: a product view on the stage sends reset and the count goes back to 0', async ({ page }) => {
-  const workbench = await openLink(await webSocketChannel(new WebSocket(LINK)), [{ id: 'guide', kind: 'input' }])
+  const workbench = await openTestLink(await webSocketChannel(new WebSocket(LINK)), [{ id: 'guide', kind: 'input' }])
   const manager: Port = workbench.ports.guide
   const entry = () => (manager.read().constructs as ConstructList).constructs.play as ConstructEntry | undefined
-  let probe: Awaited<ReturnType<typeof openLink>> | undefined
+  let probe: Awaited<ReturnType<typeof openTestLink>> | undefined
   try {
     await page.goto('/')
     const area = page.getByRole('complementary', { name: 'Run' })
@@ -59,7 +60,7 @@ test('step 11: a product view on the stage sends reset and the count goes back t
     await control('Run').click()
     // Wait 1: `play` runs and its link is known.
     await until(manager, 'play runs with a link', () => entry()?.status === 'running' && entry()?.link !== undefined)
-    probe = await openLink(await webSocketChannel(new WebSocket(entry()?.link ?? '')), [
+    probe = await openTestLink(await webSocketChannel(new WebSocket(entry()?.link ?? '')), [
       { id: 'probe', kind: 'output' },
     ])
     const play = probe.ports.probe
@@ -93,10 +94,10 @@ test('step 11: a product view on the stage sends reset and the count goes back t
 test('step 11: a product view on the stage that sets a field gets a visible message and no change', async ({
   page,
 }) => {
-  const workbench = await openLink(await webSocketChannel(new WebSocket(LINK)), [{ id: 'guide', kind: 'input' }])
+  const workbench = await openTestLink(await webSocketChannel(new WebSocket(LINK)), [{ id: 'guide', kind: 'input' }])
   const manager: Port = workbench.ports.guide
   const entry = () => (manager.read().constructs as ConstructList).constructs.play as ConstructEntry | undefined
-  let probe: Awaited<ReturnType<typeof openLink>> | undefined
+  let probe: Awaited<ReturnType<typeof openTestLink>> | undefined
   try {
     await page.goto('/')
     const area = page.getByRole('complementary', { name: 'Run' })
@@ -106,7 +107,7 @@ test('step 11: a product view on the stage that sets a field gets a visible mess
       area.getByRole('toolbar', { name: 'Product controls' }).getByRole('button', { name, exact: true })
     await control('Run').click()
     await until(manager, 'play runs with a link', () => entry()?.status === 'running' && entry()?.link !== undefined)
-    probe = await openLink(await webSocketChannel(new WebSocket(entry()?.link ?? '')), [
+    probe = await openTestLink(await webSocketChannel(new WebSocket(entry()?.link ?? '')), [
       { id: 'probe', kind: 'output' },
     ])
     const play = probe.ports.probe
@@ -143,10 +144,10 @@ test('step 11: a product view on the stage that sets a field gets a visible mess
 })
 
 test('a product view on the stage sends add with a value', async ({ page }) => {
-  const workbench = await openLink(await webSocketChannel(new WebSocket(LINK)), [{ id: 'guide', kind: 'input' }])
+  const workbench = await openTestLink(await webSocketChannel(new WebSocket(LINK)), [{ id: 'guide', kind: 'input' }])
   const manager: Port = workbench.ports.guide
   const entry = () => (manager.read().constructs as ConstructList).constructs.play as ConstructEntry | undefined
-  let probe: Awaited<ReturnType<typeof openLink>> | undefined
+  let probe: Awaited<ReturnType<typeof openTestLink>> | undefined
   try {
     await page.goto('/')
     const area = page.getByRole('complementary', { name: 'Run' })
@@ -155,7 +156,7 @@ test('a product view on the stage sends add with a value', async ({ page }) => {
       area.getByRole('toolbar', { name: 'Product controls' }).getByRole('button', { name, exact: true })
     await control('Run').click()
     await until(manager, 'play runs with a link', () => entry()?.status === 'running' && entry()?.link !== undefined)
-    probe = await openLink(await webSocketChannel(new WebSocket(entry()?.link ?? '')), [
+    probe = await openTestLink(await webSocketChannel(new WebSocket(entry()?.link ?? '')), [
       { id: 'probe', kind: 'output' },
     ])
     const play = probe.ports.probe

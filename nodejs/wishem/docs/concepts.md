@@ -433,7 +433,7 @@ The accumulator keeps the time of the construct near the real time. When the tim
 
 - **Interpolation.** No renderer draws a frame between two ticks.
 - **A step length that changes.** The step length is set when the clock starts. A product cannot ask for a different rate while it runs.
-- **The cost of a tick.** Each tick is an input in the record and goes to each listener and through each link. The cost for each tick of each listener is not measured. The [report of 2026-12-08](milestones/smooth-motion-measurement.md) gives the time of a whole tick of the model of the full size, with one link client and with none. The record has a limit ([#533](https://github.com/twin-digital/opus/issues/533)).
+- **The cost of a tick.** Each tick is an input in the record and goes to each listener and through each link. The cost for each tick of each listener is not measured. The [report of 2026-12-08](milestones/smooth-motion-measurement.md) gives the time of a whole tick of the model of the full size, with one link client and with none. In that report, the 95th percentile of the tick time at the step of 16 ms with one link client is 1.58 ms. The record has a limit ([#533](https://github.com/twin-digital/opus/issues/533)).
 
 ### Decision: the update subsystem (**Agreed**)
 

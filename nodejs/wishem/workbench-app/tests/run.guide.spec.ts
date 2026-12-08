@@ -4,10 +4,11 @@ import { readFile, rm, writeFile } from 'node:fs/promises'
 import { readLive } from './read-live.js'
 import { join } from 'node:path'
 import { constructInputs, type ConstructEntry, type ConstructList } from '@thrashplay/wishem-construct-manager'
-import { hubInputs, openLink, webSocketChannel, type Port, type RecordedInput } from '@thrashplay/wishem-hub'
+import { hubInputs, webSocketChannel, type Port, type RecordedInput } from '@thrashplay/wishem-hub'
 import { COLOR_FIELD, COLOR_TYPE, COUNT_FIELD, COUNTER_TYPE } from '@thrashplay/wishem-sample-product'
 import { e2eLink, e2eUrl } from './e2e-urls.js'
 import { writeOnce } from './write-script.js'
+import { openTestLink } from './test-link.js'
 
 const productFolder = join(import.meta.dirname, '..', '.e2e-run-product')
 const statePath = join(productFolder, 'state.json')
@@ -31,7 +32,7 @@ const poll = async (check: () => boolean, ms = 10_000) => {
  * A link client of the workbench, with an input port.
  */
 const workbenchLink = async () => {
-  const link = await openLink(await webSocketChannel(new WebSocket(LINK)), [{ id: 'guide', kind: 'input' }])
+  const link = await openTestLink(await webSocketChannel(new WebSocket(LINK)), [{ id: 'guide', kind: 'input' }])
   const port: Port = link.ports.guide
   const entry = () => (port.read().constructs as ConstructList).constructs.play as ConstructEntry | undefined
   return { link, port, entry }
@@ -193,7 +194,7 @@ test('step 6: a clear of the color while play is paused keeps the count and send
   const pausedCount = await count(stage)
 
   const { link, entry } = await workbenchLink()
-  const play = await openLink(await webSocketChannel(new WebSocket(entry()?.link ?? '')), [
+  const play = await openTestLink(await webSocketChannel(new WebSocket(entry()?.link ?? '')), [
     { id: 'guide-play', kind: 'input' },
   ])
   const applied: RecordedInput[] = []
@@ -263,7 +264,7 @@ test('steps 2, 3, 5, 6, 7: an edit of the entities while paused keeps the count 
       workbenchApplied.push(event.input)
     }
   })
-  const play = await openLink(await webSocketChannel(new WebSocket(entry()?.link ?? '')), [
+  const play = await openTestLink(await webSocketChannel(new WebSocket(entry()?.link ?? '')), [
     { id: 'guide-play', kind: 'input' },
   ])
   const applied: RecordedInput[] = []

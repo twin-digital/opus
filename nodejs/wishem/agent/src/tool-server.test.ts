@@ -47,7 +47,7 @@ describe('the address', () => {
 })
 
 describe('tools/list', () => {
-  it('names the twenty-nine tools, with their annotations', async () => {
+  it('names the thirty tools, with their annotations', async () => {
     const connection = await connect(fixture.server.openSession(newWishId()))
     try {
       const { tools } = await connection.client.listTools()
@@ -80,13 +80,15 @@ describe('tools/list', () => {
         'addPackage',
         'removePackage',
         'playTest',
+        'readGame',
         'reply',
       ]
       expect(tools.map((tool) => tool.name)).toEqual(names)
       expect(TOOL_NAMES).toEqual(names)
       for (const tool of tools) {
         const reads =
-          names.indexOf(tool.name) < 6 || ['readInputMap', 'checkInputMap', 'playTest', 'reply'].includes(tool.name)
+          names.indexOf(tool.name) < 6 ||
+          ['readInputMap', 'checkInputMap', 'playTest', 'readGame', 'reply'].includes(tool.name)
         const removes = tool.name.startsWith('remove')
         const writes = ['writeScript', 'writeView', 'writeInputMap']
         expect(tool.annotations?.readOnlyHint === true).toBe(reads)

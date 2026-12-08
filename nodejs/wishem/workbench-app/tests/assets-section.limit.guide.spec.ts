@@ -1,8 +1,9 @@
 // Runs the steps 1 to 5 of the test guide of the change 1355-recent-assets on the server `--asset-list`.
 import { expect, test, type Page } from '@playwright/test'
 import type { Model } from '@thrashplay/wishem-core'
-import { hubInputs, openLink, webSocketChannel, type Port, type RecordedInput } from '@thrashplay/wishem-hub'
+import { hubInputs, webSocketChannel, type Port, type RecordedInput } from '@thrashplay/wishem-hub'
 import { e2eLink } from './e2e-urls.js'
+import { openTestLink } from './test-link.js'
 
 const LINK = e2eLink('asset-list')
 const IMAGE_TYPE = 'ct_a1b2c3d4-e5f6-4a7b-8c9d-0e1f2a3b4c5d'
@@ -49,7 +50,9 @@ const connect = async (): Promise<Client> => {
   const socket = new WebSocket(LINK)
   const link = await within(
     'the link',
-    webSocketChannel(socket).then((channel) => openLink(channel, [{ id: 'e2e-assets-section-limit', kind: 'input' }])),
+    webSocketChannel(socket).then((channel) =>
+      openTestLink(channel, [{ id: 'e2e-assets-section-limit', kind: 'input' }]),
+    ),
   )
   const port = link.ports['e2e-assets-section-limit']
   const applied: RecordedInput[] = []
@@ -84,9 +87,9 @@ const shortIds = (page: Page) => section(page).locator('[data-asset-id]')
 const countText = (page: Page, text: string) => section(page).getByText(text, { exact: true })
 const button = (page: Page, name: string) => section(page).getByRole('button', { name, exact: true })
 
-const selectModel = async (page: Page, name: 'Product' | 'Workbench') => {
+const selectModel = async (page: Page, name: 'Game' | 'Workbench (tools)') => {
   await page.getByRole('combobox', { name: 'Model' }).click({ timeout: WAIT })
-  await page.getByRole('option', { name }).click({ timeout: WAIT })
+  await page.getByRole('option', { name, exact: true }).click({ timeout: WAIT })
 }
 
 test('steps 1 to 5: a long list of assets in the assets section', async ({ page }) => {
@@ -122,7 +125,7 @@ test('steps 1 to 5: a long list of assets in the assets section', async ({ page 
     const added = (from: number, to: number) =>
       Array.from({ length: to - from + 1 }, (_, index) => shortOf(assetId(from + index)))
     await page.goto('/', { timeout: WAIT })
-    await selectModel(page, 'Workbench')
+    await selectModel(page, 'Workbench (tools)')
     await expect(header(page)).toHaveText('Assets23', { timeout: WAIT })
     await expect(items(page)).toHaveCount(8, { timeout: WAIT })
     await expect(shortIds(page)).toHaveText(added(13, 20), { timeout: WAIT })
@@ -152,13 +155,14 @@ test('steps 1 to 5: a long list of assets in the assets section', async ({ page 
     await expect(countText(page, '24 of 24 shown')).toBeVisible({ timeout: WAIT })
     await expect(shortIds(page).last()).toHaveText(shortOf(assetId(21)), { timeout: WAIT })
     await expect(page.locator('body')).toHaveAttribute('data-guide', 'loaded', { timeout: WAIT })
-    // The inputs arrive in order: an input of step 2 would be before the add.
-    expect(client.applied.slice(appliedBefore).map((input) => input.type)).toEqual(['store/add-asset'])
+    // An input of step 2 would be before the add. The storage sends `asset-files/set` after the add.
+    const sent = client.applied.slice(appliedBefore).map((input) => input.type)
+    expect(sent.filter((type) => type !== 'asset-files/set')).toEqual(['store/add-asset'])
 
     // Step 4: a change of the select `Model` shows the last 8 again.
-    await selectModel(page, 'Product')
+    await selectModel(page, 'Game')
     await expect(countText(page, '24 of 24 shown')).toHaveCount(0, { timeout: WAIT })
-    await selectModel(page, 'Workbench')
+    await selectModel(page, 'Workbench (tools)')
     await expect(items(page)).toHaveCount(8, { timeout: WAIT })
     await expect(countText(page, '8 of 24 shown')).toBeVisible({ timeout: WAIT })
     await button(page, 'Show all 24 assets').focus({ timeout: WAIT })
