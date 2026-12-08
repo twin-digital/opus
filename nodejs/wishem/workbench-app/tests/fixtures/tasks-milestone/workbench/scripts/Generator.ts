@@ -4,11 +4,10 @@ import type { Handlers } from './Generator.script.gen.js'
 export default {
   generate: task(
     async ({ service, prompt, round, target }, context) => {
-      const { secrets, signal, bytes } = context
+      const { secrets, fetch, bytes } = context
       context.progress('Asking the service')
       const response = await fetch(service ?? '', {
         method: 'POST',
-        signal,
         headers: { authorization: `Bearer ${secrets['fake-image']}`, 'content-type': 'application/json' },
         body: JSON.stringify({ description: prompt, image_size: { width: 32, height: 32 } }),
       })
@@ -16,7 +15,7 @@ export default {
         throw new Error(`The service answered ${String(response.status)}.`)
       }
       const { image } = (await response.json()) as { image: { base64: string } }
-      const data = new Uint8Array(Buffer.from(image.base64.split(',')[1] ?? '', 'base64'))
+      const data = Uint8Array.from(atob(image.base64.split(',')[1] ?? ''), (character) => character.charCodeAt(0))
       const made = { image: await bytes.put(data, 'image/png'), round: (round ?? 0) + 1 }
       return { ...made, ...(target === undefined ? {} : { through: { target: made } }) }
     },

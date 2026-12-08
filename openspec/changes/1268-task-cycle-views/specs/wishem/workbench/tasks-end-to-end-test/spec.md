@@ -29,7 +29,7 @@ The view of `Generator` and the view of `Trim` SHALL each show `TaskStatus` of t
 
 ### Requirement: The e2e mode selects the fixture of the tasks
 
-The mode `--tasks` of `scripts/e2e-server.ts` SHALL take the option `--tasks-fixture <name>`, with the values `tasks-status` (the default) and `tasks-milestone`. It SHALL copy the workbench folders of that fixture to `<tasks root>/workbench/`, and its product folders to `<tasks root>/product/`. When the fixture has no product folder, it SHALL copy the product folders of `tasks-status`. It SHALL copy the fixture only when `<tasks root>/workbench/model/state.json` does not exist, and SHALL NOT overwrite a file. It SHALL NOT remove or overwrite `<tasks root>/store/`. The page SHALL be on the port of `--port`.
+The mode `--tasks` of `scripts/e2e-server.ts` SHALL take `--tasks-fixture <name>`: `tasks-status` (default) or `tasks-milestone`. It SHALL copy `workbench/` of the fixture to `<tasks root>/workbench/` and `product/` to `<tasks root>/product/`. For a fixture with no `product/`, it SHALL copy that of `tasks-status`. It SHALL copy only if `<tasks root>/workbench/model/state.json` does not exist. It SHALL NOT overwrite a file or remove `<tasks root>/store/`. The page SHALL use the port of `--port`.
 
 #### Scenario: The fixture of the milestone
 

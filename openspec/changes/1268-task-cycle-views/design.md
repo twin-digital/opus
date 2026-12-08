@@ -2,7 +2,7 @@
 
 ## Context
 
-See proposal.md for the reason. The **Agreed** items of #948 bind this design. The outline and the rulings of the lead are in `/workspace/.agent/wishem/reports/1268/` (`plan/1268-outline.txt`, `ruling.txt`). The options of the UI, the alternatives, and the facts that the planner checked are in `design-record.md`.
+See proposal.md for the reason. The **Agreed** items of #948 bind this design. The outline and the rulings of the lead are in the reports of #1268, which are not in the repository. The options of the UI, the alternatives, and the facts that the planner checked are in `design-record.md`.
 
 **Base.** The change applies after #951 (`951-task-status`) and #1272 (`1272-task-secrets`) merge. Base of the plan: `origin/main` `bfa7e8fc`. From #951 it uses: `TaskView` and `taskView` of `core`, `wishem.task`, `wishem.stopTask()`, and `wishem.taskOf()` of `renderer-react`, `TaskStatus` and its group `tasks` in the style guide (its Task 5), the task storage (`.wishem/tasks.json`), the e2e mode `--tasks` with `--tasks-root`, `tests/tasks-support.ts`, and the fixture `tests/fixtures/tasks-status/`. From #1272 it uses `context.secrets`, `SECRET_MISSING`, and the secret guard.
 
@@ -36,13 +36,13 @@ The model: the types `Generator` and `Trim`, and the entities `generator` and `t
 The scripts (`task()` of `@thrashplay/wishem-scripts`, `timeLimit: 20`):
 
 - `Generator.script.json`: props `service`, `prompt`, `image`, `round`, `note`, `target`; `"secrets": ["fake-image"]`. `Trim.script.json`: props `image`, `round`, `size`, `seen`, `next`. The generator of #1272 writes the `*.script.gen.ts` files of the fixture.
-- `generate`: posts `{ description: prompt, image_size: { width: 32, height: 32 } }` to `service` with `Authorization: Bearer ${secrets['fake-image']}` and `signal`, throws `The service answered <status>.` for a status that is not 200, puts the PNG with `bytes.put`, calls `progress('Asking the service')` before the request, and returns `{ image, round: round + 1 }` with `through: { target: { image, round: round + 1 } }` when `target` has a value.
+- `generate`: posts `{ description: prompt, image_size: { width: 32, height: 32 } }` to `service` with the `fetch` of its context and `Authorization: Bearer ${secrets['fake-image']}`, throws `The service answered <status>.` for a status that is not 200, puts the PNG with `bytes.put`, calls `progress('Asking the service')` before the request, and returns `{ image, round: round + 1 }` with `through: { target: { image, round: round + 1 } }` when `target` has a value.
 - `leak`: returns `{ note: secrets['fake-image'] }`. The guard of #1272 refuses the result.
 - `Trim`: `changed`: returns nothing when `event.props` does not include `round`; else reads `bytes.get(image)`, and returns `{ size: <byte count>, seen: round }` with `through: { next: { round: round + 1 } }` when `next` has a value. With `next` set to `Generator`, the path is `[G, T]` and the write enters the cycle.
 
 The views (`views/Generator.tsx`, `views/Trim.tsx`, each with its `.view.json`):
 
-- `Generator`: the prompt as text, `Round <n>`, a 64 by 64 `Thumbnail` of `image`, the buttons `Generate` (`wishem.send('generate')`) and `Leak the key` (`wishem.send('leak')`), `Note: <note>`, `TaskStatus` with `wishem.task` and `onStop={wishem.stopTask}`, and the line `Target: <status>` with `wishem.taskOf(target)?.status ?? 'none'`.
+- `Generator`: the prompt as text, `Round <n>`, a 48 by 48 `Thumbnail` of `image`, the buttons `Generate` (`wishem.send('generate')`) and `Leak the key` (`wishem.send('leak')`), `Note: <note>`, `TaskStatus` with `wishem.task` and `onStop={wishem.stopTask}`, and the line `Target: <status>` with `wishem.taskOf(target)?.status ?? 'none'`.
 - `Trim`: a `Thumbnail` of `image`, `Round <n>`, `Size <n>`, `Seen <n>`, and `TaskStatus` with `wishem.task` and no `onStop`.
 
 Each view imports `TaskStatus` and `Thumbnail` from `@thrashplay/wishem-ui`. One pair of components serves step 2 (the chain runs at each `Generate`) and step 8.
@@ -159,7 +159,7 @@ The view of `Generator` in step 9:
 ```text
 ┌ Generator ───────────────────────────────────────────┐
 │ a slime, blue                 Round 4                │
-│ [64×64 PNG]   [ Generate ] [ Leak the key ]          │
+│ [48×48 PNG]   [ Generate ] [ Leak the key ]          │
 │ Note: none                                           │
 │ [IDLE] [CYCLE]                                       │
 │ A chain of tasks makes a cycle: c_… -> c_… -> c_…    │
