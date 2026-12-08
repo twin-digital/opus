@@ -12,6 +12,14 @@
         "tests/**",
         "scripts/**"
       ]
+    },
+    "test": {
+      "inputs": [
+        "$TURBO_EXTENDS$",
+        "$TURBO_ROOT$/nodejs/wishem/*/tests/**",
+        "$TURBO_ROOT$/nodejs/wishem/*/vitest.config.ts",
+        "$TURBO_ROOT$/nodejs/wishem/*/vitest.config.d/**"
+      ]
     }
   }
 }
