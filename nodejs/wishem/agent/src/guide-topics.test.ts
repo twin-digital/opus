@@ -1009,7 +1009,7 @@ describe('image-filters', () => {
       expect(text('image-filters'), name).toContain(name)
     }
     expect(text('image-filters')).toContain('topic `tasks`')
-    expect(text('image-filters')).not.toContain('`generators`')
+    expect(text('image-filters')).toContain('See the topic `generators`.')
   })
 
   it('gives a step and its items', () => {
