@@ -17,7 +17,7 @@ The remote port SHALL use protocol version 2 of `nodejs/wishem/hub/LINK.md`. It 
 #### Scenario: The Godot application and a hub of version 2
 
 - **WHEN** the Godot application opens a link to the sample construct, and the construct applies ticks
-- **THEN** the application draws the color and the count of each tick, as it does with whole parts
+- **THEN** the application draws the color of each tick, as it does with whole parts
 
 ### Requirement: The remote port keeps the joined state
 
