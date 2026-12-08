@@ -112,6 +112,10 @@ describe('the system prompt', () => {
     expect(await readSystemPrompt()).toContain('Read the topic `assets` before you make an asset.')
   })
 
+  it('tells the agent to read the topic generators before it builds a generator', async () => {
+    expect(await readSystemPrompt()).toContain('Read the topic `generators` before you build a generator.')
+  })
+
   it('says that only a PNG file can be imported, and that no other file gets an instruction to import it', async () => {
     const prompt = await readSystemPrompt()
     expect(prompt).toContain('The designer can import only PNG files')
