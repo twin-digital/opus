@@ -217,7 +217,7 @@ const script: Script<Props, never, Refs> = {
 export default script
 ```
 
-The writes of one input apply in the order of the handlers. In one result, the own props apply first, and then `through`, in the order of its keys. When two writes change one field, the last write gives the value. A write through a reference in the result of a handler sends no `changed` to its target. A write through a reference in the result of a task sends `changed` to its target, in the input of the task result, with the names of the changed props in the order of the prop map. A task handler of the target gets a mark with the path of the chain: the path of the task result and then the target.
+The writes of one input apply in the order of the handlers. In one result, the own props apply first, and then `through`, in the order of its keys. The new assets of a task result apply before the own props (see the topic `tasks`). When two writes change one field, the last write gives the value. A write through a reference in the result of a handler sends no `changed` to its target. A write through a reference in the result of a task sends `changed` to its target, in the input of the task result, with the names of the changed props in the order of the prop map. A task handler of the target gets a mark with the path of the chain: the path of the task result and then the target.
 
 A write through a reference that is not valid is an error of the handler. A reference is not valid when the field has no value, the target does not exist, or the target has no field for a name of the requirement.
 
