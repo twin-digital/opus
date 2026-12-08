@@ -64,6 +64,9 @@ const fit = (frame: HTMLElement, box: HTMLElement, picture: HTMLElement) => {
     picture.style.transform = `scale(${String(factor)})`
     box.style.width = `${String(Math.floor(natural.width * factor))}px`
     box.style.height = `${String(Math.floor(natural.height * factor))}px`
+  } else if (natural.height > picture.offsetHeight) {
+    // A positioned element gives no height to the layout.
+    box.style.height = `${String(natural.height)}px`
   }
 
   frame.style.overflow = ''
@@ -78,6 +81,10 @@ const fit = (frame: HTMLElement, box: HTMLElement, picture: HTMLElement) => {
  * `stageScale`, and scrolls in both directions when the scaled picture is still larger. When the picture overflows and
  * holds no focusable element, the frame gets `tabIndex=0`, so that the keyboard reaches the scroll. A picture with a
  * focusable element keeps its own keys. With `takesKeys`, the frame always has `tabIndex=0`.
+ *
+ * The picture is a closed area. Its top left corner is the origin of each `absolute` and `fixed` element of a view, and
+ * the frame clips them. No `z-index` of a view leaves the stacking context of the picture. An element that reaches past
+ * the right or the bottom edge counts for the size of the picture.
  */
 export const StageFrame = ({ message, notes = [], takesKeys = false, frameRef, children }: StageFrameProps) => {
   const frame = useRef<HTMLElement | null>(null)
@@ -149,12 +156,16 @@ export const StageFrame = ({ message, notes = [], takesKeys = false, frameRef, c
       {message === undefined ?
         <>
           <div ref={box}>
-            <div ref={picture} className='flow-root origin-top-left font-body text-[initial]'>
+            {/* `translate` makes the picture the containing block of `fixed` elements. 178 px is the room of the lowest frame. */}
+            <div
+              ref={picture}
+              className='relative isolate flow-root min-h-[178px] origin-top-left font-body text-[initial] [translate:0]'
+            >
               {children}
             </div>
           </div>
           {notes.length > 0 && (
-            <div className='mt-2 text-ui text-fg-muted'>
+            <div className='relative z-10 mt-2 bg-ground text-ui text-fg-muted'>
               {notes.map((line) => (
                 <p key={line}>{line}</p>
               ))}

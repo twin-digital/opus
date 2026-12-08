@@ -13,6 +13,7 @@ import { readSystemPrompt } from './system-prompt.js'
 
 const TOPICS = [
   'assets',
+  'generators',
   'model-contract',
   'packages',
   'pixellab',

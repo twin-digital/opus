@@ -66,7 +66,7 @@ describe('Page', () => {
   ) => {
     const port = props.port && Object.assign(props.port, { bytesUrl: (hash: string) => `/bytes/${hash}` })
     act(() => {
-      root.render(<Page productViews={{ views: new Map(), urls: new Map() }} {...props} port={port} />)
+      root.render(<Page productViews={{ views: new Map() }} {...props} port={port} />)
     })
   }
 
@@ -611,7 +611,7 @@ describe('Page', () => {
       expect(aside).not.toBeNull()
       expect(aside?.querySelector('[role="toolbar"][aria-label="Product controls"]')).not.toBeNull()
       expect(aside?.querySelector('section[aria-label="Stage"]')?.textContent).toContain(
-        'Not running. Press Run to start the product.',
+        'Stopped. Press Run to start the product.',
       )
       expect(main?.querySelector('nav[aria-label="Entities"]')).not.toBeNull()
       expect(aside?.contains(main?.querySelector('nav') ?? null)).toBe(false)

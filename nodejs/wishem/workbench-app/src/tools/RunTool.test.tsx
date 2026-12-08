@@ -71,8 +71,8 @@ const ColorView: ComponentType<{ color?: string }> = ({ color }) => <p>Color {co
 const views: ViewTable = new Map([
   [TYPE, { sidecar: 'Color.view.json', componentType: TYPE, props: { color: FIELD }, view: ColorView as never }],
 ])
-const withViews: ProductViews = { views, urls: new Map() }
-const noViews: ProductViews = { views: new Map(), urls: new Map() }
+const withViews: ProductViews = { views }
+const noViews: ProductViews = { views: new Map() }
 
 const time = (ticks: number, running: boolean, stepMs?: number) => ({
   now: ticks * 50,
@@ -200,7 +200,7 @@ describe('RunTool', () => {
     expect(container.querySelector('[role="toolbar"]')?.getAttribute('aria-label')).toBe('Product controls')
     expect(button('Run').getAttribute('aria-disabled')).toBeNull()
     expect(button('Pause').getAttribute('aria-disabled')).toBe('true')
-    expect(container.querySelector('[role="status"]')?.textContent).toBe('Not running')
+    expect(container.querySelector('[role="status"]')?.textContent).toBe('Stopped')
   })
 
   it('sends constructs/start through the input port when Run is pressed', async () => {
@@ -351,14 +351,14 @@ describe('RunTool', () => {
 
   it('shows the stage zero states', async () => {
     draw()
-    expect(stage()?.textContent).toContain('Not running. Press Run to start the product.')
+    expect(stage()?.textContent).toContain('Stopped. Press Run to start the product.')
     await running()
     expect(stage()?.textContent).toContain('Connecting to the product.')
     await welcome(time(0, false))
     expect(stage()?.textContent).toContain('Color #1d4ed8')
     draw(input, noViews)
     expect(stage()?.textContent).toContain('The product has no React views.')
-    draw(input, { views, urls: new Map(), error: 'The views of the product are not correct.' })
+    draw(input, { views, error: 'The views of the product are not correct.' })
     expect(stage()?.textContent).toContain('The views of the product are not correct.')
   })
 
@@ -380,7 +380,7 @@ describe('RunTool', () => {
     await report({ status: 'running' })
     await settle()
     expect(stage()?.textContent).toContain('Connecting to the product.')
-    expect(stage()?.textContent).not.toContain('Not running.')
+    expect(stage()?.textContent).not.toContain('Stopped.')
   })
 
   it('keeps the picture and shows a note when the stage link is down', async () => {
@@ -426,7 +426,7 @@ describe('RunTool', () => {
       draw()
       await running('paused')
       const stagePort = fakeStagePort({ store: model, time: time(3, false) })
-      draw(input, { views: capturing, urls: new Map() }, connected(stagePort))
+      draw(input, { views: capturing }, connected(stagePort))
       return stagePort
     }
 

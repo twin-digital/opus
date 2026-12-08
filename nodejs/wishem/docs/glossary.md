@@ -164,6 +164,12 @@ Terms in each group are in alphabetical order.
 
 ## Generated things
 
+**Candidate** (**Agreed**, the owner, 2026-11-29, #954): One result of a generator: a workbench asset with an image component and a **Generation component**. The generator keeps each candidate.
+
+**Generation component** (**Agreed**, the owner, 2026-11-29, #954): The component of a candidate that records how the image was made: the prompt, the settings, the service, the time, and the seed when the service gives one.
+
+**Generator** (**Agreed**, the owner, 2026-11-29, #954): A component of the workbench that asks an outside service for an image, keeps each result as a **candidate**, and pushes the result into the product. The product does not refer to the generator.
+
 **Hand edit**: A direct change by the designer to a generated thing, such as a drag. A save of a code file in a text editor is also a hand edit. The code storage sends it as an input.
 
 **Managed execution** (**Proposed**): The work that the agent does around a run of an asset prompt: select the kind of reapply, find what the run affects, keep IDs, and report errors.

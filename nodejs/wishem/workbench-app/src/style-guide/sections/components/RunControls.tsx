@@ -8,7 +8,7 @@ import { Specimen } from '../../Specimen.js'
 
 const controls = (...names: RunControl[]): ReadonlySet<RunControl> => new Set(names)
 const runBarStates = {
-  notRunning: { status: 'Not running', enabled: controls('run') },
+  stopped: { status: 'Stopped', enabled: controls('run') },
   starting: { status: 'Starting', enabled: controls('stop') },
   running: {
     status: 'Running',
@@ -31,7 +31,7 @@ const runBarStates = {
     readout: { ticks: 3, seconds: '0.15' },
   },
   failed: { status: 'Failed', enabled: controls('run') },
-  noLink: { status: 'Not running', enabled: controls() },
+  noLink: { status: 'Stopped', enabled: controls() },
 } satisfies Record<string, RunState>
 
 const FAULT_LINE = 'The script Color failed at the event time/advance: boom. Correct the script, then press Resume.'
@@ -44,7 +44,8 @@ const FAILED_RELOAD_LINE =
 
 /**
  * The button of the run bar, the run bar, and the stage frame. The stage frame scales a larger picture down, to a
- * factor of 0.5 at the least, and scrolls a picture that is still larger.
+ * factor of 0.5 at the least, and scrolls a picture that is still larger. The picture is the coordinate space of each
+ * positioned element, and the frame clips it.
  */
 export const RunControls = () => (
   <>
@@ -63,9 +64,9 @@ export const RunControls = () => (
         <Button disabled>Step</Button>
       </div>
     </Specimen>
-    <Specimen label='Run bar, not running'>
+    <Specimen label='Run bar, stopped'>
       <div className='p-4'>
-        <RunBar state={runBarStates.notRunning} />
+        <RunBar state={runBarStates.stopped} />
       </div>
     </Specimen>
     <Specimen label='Run bar, starting'>
@@ -126,9 +127,9 @@ export const RunControls = () => (
         <RunBar state={runBarStates.noLink} />
       </div>
     </Specimen>
-    <Specimen label='Stage, not running'>
+    <Specimen label='Stage, stopped'>
       <div className='w-[672px] p-4'>
-        <StageFrame message='Not running. Press Run to start the product.' />
+        <StageFrame message='Stopped. Press Run to start the product.' />
       </div>
     </Specimen>
     <Specimen label='Stage, connecting'>
@@ -170,6 +171,15 @@ export const RunControls = () => (
         <StageFrame>
           <div className='h-[320px] w-[900px] bg-accent' />
           <p className='text-fg'>Count 7</p>
+        </StageFrame>
+      </div>
+    </Specimen>
+    <Specimen label='Stage, positioned elements'>
+      <div className='flex h-[300px] w-[672px] flex-col p-4'>
+        <StageFrame>
+          <div className='fixed top-0 left-0 h-[40px] w-[40px] bg-accent' />
+          <div className='absolute top-[120px] left-[200px] z-[9999] h-[60px] w-[120px] bg-accent' />
+          <p className='absolute top-[120px] left-[340px] text-fg'>At 340, 120</p>
         </StageFrame>
       </div>
     </Specimen>

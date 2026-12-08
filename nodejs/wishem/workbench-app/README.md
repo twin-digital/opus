@@ -295,11 +295,40 @@ wishem: the calls are done
 A string in the `arguments` can refer to the result of an earlier call. The form is `$<n>.<path>`: `<n>` is the number of the call (the first call is 1), and `<path>` is a list of names that are separated by dots. Each name selects a key of the `structuredContent` of that result, or an index when the value is a list. `"$5.componentType"` is the ID of the component type that call 5 made. `"$5.fields.0"` is the ID of its first field.
 
 - A reference works as a string value and as the key of an object.
-- The whole string is the reference. A string that has `$` in a different form is not a reference.
-- A string that starts with `$$` is the same string with one `$` removed.
+- A whole string `$<n>.<path>` is a reference. It gives the value with its type.
+- A part `{{$<n>.<path>}}` of a longer string is a reference. It gives the value as text: a string as it is, and each other value as JSON. The `code` of `writeScript` can hold `const IMAGE = '{{$5.componentType}}'`.
+- A string that has `$` in a different form is not a reference.
+- A string that starts with `$$` is the same string with one `$` removed. No part of it is a reference.
 - A reference to a call that did not run, to a call that gave an error result, or to a name that the result does not have gives the line `wishem: call <n> <tool>: error: The reference "<reference>" does not resolve: call <m> has no result.` or `... has no field "<name>".` The script sends no call for that line and continues with the next call.
 
 The test `src/call-tools.guide.test.ts` runs this script as a child process with the calls file `tests/fixtures/guide-calls.json`.
+
+#### Send the calls of a guide topic
+
+`--topic <name>` with `--service <url>` replaces `--calls`. The script reads the guide topic of `@thrashplay/wishem-agent` and sends the calls of its section `The calls` (`topicCalls` in `scripts/topic-calls.ts`):
+
+- Each placeholder `<path of call n>` becomes the reference `$n.path`.
+- The `ts` and `tsx` blocks of the topic replace the code placeholders. Each ID in a block becomes a reference to the call that its comment names.
+- `--service` replaces the address `http://127.0.0.1:5383/v2/create-image-pixen` of the fake image service.
+
+The topic `generators` has such a section. Its calls build an image generator in a workbench. These commands make an empty workbench model, an empty product model, and empty scripts and views folders, then send the calls:
+
+```sh
+W=$(mktemp -d)
+mkdir "$W/wb" "$W/wbs" "$W/wbv" "$W/product"
+echo '{ "entities": [] }' > "$W/wb/state.json"
+echo '{ "entities": [] }' > "$W/product/state.json"
+pnpm --filter @thrashplay/wishem-workbench-app exec node scripts/call-tools.ts \
+  --topic generators --service http://127.0.0.1:5383/v2/create-image-pixen \
+  --model "$W/wb" --scripts "$W/wbs" --views "$W/wbv" --product "$W/product" --port 0 --hub-port 0
+```
+
+The script prints one line that names the problem, starts no workbench, and ends with exit code 1 when:
+
+- `--topic` is given together with `--calls`, or with no `--service`;
+- `--service` is given with no `--topic`;
+- no topic has the name;
+- the topic does not give its calls, for example `wishem: the topic assets has no section "The calls"`.
 
 ### Change the picture by hand
 
@@ -348,7 +377,7 @@ The prop map maps the name of each prop to the ID of a field. A view uses only t
 
 `src/tools/project-views.ts` loads each project view alone (`loadProjectViews`). A pair that fails to load (an import that fails, a view file with no default export, a missing or refused view file, a sidecar with no prop map, or two sidecars for one component type) gives a failed entry for its component type, and the view of that entry throws the reason (`failedView`). A sidecar with no `componentType` gives one console error and no entry. `ProjectViews.failed` holds the `/@fs/` paths of the files of the failed entries. `mergeViews` gives the table of the page: a project view replaces the built-in view of its component type.
 
-`src/main.tsx` draws the built-in views at once, and draws the merged table after the load. It passes `onCaughtError` to `createRoot`, which drops the errors that the guard reported (`isGuardedError`) and logs each other error. It draws one hidden element with `role="status"` (class `sr-only`). That element says `The view <file> cannot be drawn.` once for each new failure. `src/hot.ts` wraps `import.meta.hot`: the page reloads on `vite:afterUpdate` for the path of a failed entry, because a hot update of a file that failed to load changes nothing on the page.
+`src/main.tsx` draws the built-in views at once, and draws the merged table after the load. It waits for `startFastRefresh` of `src/hot.ts` before it loads the product views and the project views. `startFastRefresh` performs one empty React Fast Refresh, and does nothing in a production build. React then retries each failed error boundary at each later hot update. It passes `onCaughtError` to `createRoot`, which drops the errors that the guard reported (`isGuardedError`) and logs each other error. It draws one hidden element with `role="status"` (class `sr-only`). That element says `The view <file> cannot be drawn.` once for each new failure. `src/hot.ts` wraps `import.meta.hot`: the page reloads on `vite:afterUpdate` for the path of a failed entry, because a hot update of a file that failed to load changes nothing on the page.
 
 `ViewError` (`file`, `message`) is a `Callout` of the variant `danger` with the title `The view <file> cannot be drawn.` and the first line of the message (at most 300 characters, then `…`). Its root has `role="group"` with the title as its name. It has no live region and no control.
 
@@ -608,6 +637,16 @@ The automated test `src/start.task-assets.guide.test.ts` does steps 3 to 8 of th
 
 ```sh
 pnpm --filter @thrashplay/wishem-workbench-app exec vitest run src/start.task-assets.guide.test.ts
+```
+
+## Test the generator example
+
+The fixture `tests/fixtures/generators/` has an empty workbench model `wb/` and an empty product model `product/`. The calls of the guide topic `generators` build the example generator in them (see "Send the calls of a guide topic").
+
+The automated test `src/start.generators.guide.test.ts` does steps 4 to 9 of the test guide of the change `1258-guide-generators`. It uses real processes and the fake image service. The service uses a free port and the mode `sequence`. It sends the calls to the tool server, and checks that the tool server refuses `writeScript` with no `wish`. It sends link inputs in place of the clicks and of `link-rewind.ts`. It checks two generations, out of date, a rewind, and a replay of the record in a new hub. At the end, it checks that no file of the project folders and no terminal line holds the key.
+
+```sh
+pnpm --filter @thrashplay/wishem-workbench-app exec vitest run src/start.generators.guide.test.ts
 ```
 
 ## Start the style guide

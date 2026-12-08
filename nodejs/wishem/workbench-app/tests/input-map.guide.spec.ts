@@ -430,7 +430,7 @@ test('steps 2 to 11: the stage takes the keys of the input map', async ({ page }
 
     // Step 11: Stop, then Run, and the edited map works.
     await control(page, 'Stop').click()
-    await expect(area).toContainText('Not running.')
+    await expect(area).toContainText('Stopped.')
     await control(page, 'Run').click()
     play = await session.play()
     await pause(page)

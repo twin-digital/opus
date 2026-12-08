@@ -215,4 +215,44 @@ describe('call-tools.ts as a process', () => {
       expect(text).not.toContain('tool server')
     },
   )
+
+  it.each([
+    {
+      what: 'a topic with no calls',
+      args: ['--topic', 'assets', '--service', 'http://127.0.0.1:9/'],
+      line: 'wishem: the topic assets has no section "The calls"',
+    },
+    {
+      what: '--topic together with --calls',
+      args: ['--topic', 'generators', '--service', 'http://127.0.0.1:9/', '--calls', 'calls.json'],
+      line: 'wishem: --topic and --calls cannot be used together',
+    },
+    { what: '--topic with no --service', args: ['--topic', 'generators'], line: 'wishem: --topic needs --service' },
+    {
+      what: '--service with no --topic',
+      args: ['--service', 'http://127.0.0.1:9/', '--calls', 'calls.json'],
+      line: 'wishem: --service needs --topic',
+    },
+  ])(
+    'refuses $what with one line and exit code 1, and starts no workbench',
+    { timeout: 30000 },
+    async ({ args, line }) => {
+      folder = mkdtempSync(join(tmpdir(), 'call-tools-'))
+      const folders = ['model', 'scripts', 'views', 'product'].flatMap((name) => [`--${name}`, join(folder, name)])
+      const child = spawn('node', [script, ...args, ...folders, '--port', '0', '--hub-port', '0'], {
+        stdio: ['ignore', 'pipe', 'pipe'],
+        detached: true,
+      })
+      children.push(child)
+      let out = ''
+      let errors = ''
+      child.stdout.on('data', (chunk: Buffer) => (out += chunk.toString()))
+      child.stderr.on('data', (chunk: Buffer) => (errors += chunk.toString()))
+      const exit = new Promise<number | null>((resolve) => child.once('close', resolve))
+      const code = await within(exit, 15000, () => `the exit:\n${out}${errors}`)
+
+      expect(code).toBe(1)
+      expect(out).toBe(`${line}\n`)
+    },
+  )
 })
