@@ -80,7 +80,9 @@ describe('the code parts of the workbench construct', { timeout: TEST_LIMIT_MS }
     }
   }
 
-  /** Waits at most `WAIT_LIMIT_MS` until the check is true. The check runs after each line and each job. */
+  /**
+   * Waits at most `WAIT_LIMIT_MS` until the check is true. The check runs after each line and each job.
+   */
   const until = (check: () => boolean, what: string) =>
     new Promise<void>((resolve, reject) => {
       const timer = setTimeout(() => {
@@ -141,7 +143,9 @@ describe('the code parts of the workbench construct', { timeout: TEST_LIMIT_MS }
     }
   }
 
-  /** The names, the bytes, the inode numbers, and the modification times of the files of a folder. */
+  /**
+   * The names, the bytes, the inode numbers, and the modification times of the files of a folder.
+   */
   const snapshot = (target: string) =>
     readdirSync(target)
       .sort()

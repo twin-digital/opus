@@ -41,11 +41,17 @@ const COLOR_2 = 'c_00000000-0000-4000-8000-000000000917'
 const PACE_FIELD = 'fld_00000000-0000-4000-8000-000000000918'
 const COLOR_3 = 'c_00000000-0000-4000-8000-000000000918'
 
-/** The limit of the wait for the start of the product construct process. The expected time is less than 3 seconds. */
+/**
+ * The limit of the wait for the start of the product construct process. The expected time is less than 3 seconds.
+ */
 const START_MS = 15000
-/** The limit of a wait for a file or a hand edit. The expected time is less than 2 seconds. */
+/**
+ * The limit of a wait for a file or a hand edit. The expected time is less than 2 seconds.
+ */
 const FILE_MS = 10000
-/** The limit of each other wait. The expected time is less than 1 second. */
+/**
+ * The limit of each other wait. The expected time is less than 1 second.
+ */
 const STEP_MS = 5000
 
 const AUTHORED_COUNT = 0
@@ -59,7 +65,9 @@ const componentOf = (model: Model, id: string) => componentsOf(model).find((comp
 const colorOf = (model: Model, id: string) => componentOf(model, id)?.fields[COLOR_FIELD]
 const typeOf = (model: Model, id: string) => model.definitions.find((definition) => definition.id === id)
 
-/** Starts `wishem start` with the product scripts of the sample product, in a process group of its own. */
+/**
+ * Starts `wishem start` with the product scripts of the sample product, in a process group of its own.
+ */
 const startWithScripts = async (runs: Run[], { model, product, scripts }: Folders & { scripts: string }) => {
   const child = spawn(
     process.execPath,
@@ -83,7 +91,9 @@ const startWithScripts = async (runs: Run[], { model, product, scripts }: Folder
   return { run, address }
 }
 
-/** Resolves when `check` is true under the folder: now, and after each file event. Fails after `ms`. */
+/**
+ * Resolves when `check` is true under the folder: now, and after each file event. Fails after `ms`.
+ */
 const fileWhen = (folder: string, check: () => boolean, what: string, ms: number) =>
   new Promise<void>((resolve, reject) => {
     const test = () => {

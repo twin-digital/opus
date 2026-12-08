@@ -4,6 +4,7 @@ import { join } from 'node:path'
 import { openProjectViewsLink } from './project-views-link.js'
 import { surviveReload } from './survive-reload.js'
 import { writeOnce } from './write-script.js'
+import { e2eLink } from './e2e-urls.js'
 
 // Steps 6, 7, and 9 of "The test guide" of the change 1275 (project views), with the server `--project-views`.
 // A mark on `window` proves a load: a load of the page clears it.
@@ -18,7 +19,7 @@ const TEXT_MS = 10_000
 const NOW_MS = 2_000
 const RELOAD_MS = 15_000
 const TEST_MS = 300_000
-const LINK_URL = 'ws://127.0.0.1:4207/link'
+const LINK_URL = e2eLink('project-views')
 test.use({ actionTimeout: TEXT_MS, navigationTimeout: LOAD_MS })
 const expect = baseExpect.configure({ timeout: TEXT_MS })
 const now = baseExpect.configure({ timeout: NOW_MS })
@@ -41,14 +42,18 @@ const setMark = (page: Page) =>
     ;(window as unknown as Marked).__wishemMark = true
   })
 const hasMark = (page: Page) => page.evaluate(() => (window as unknown as Marked).__wishemMark === true)
-/** Resolves when a load of the page cleared the mark. */
+/**
+ * Resolves when a load of the page cleared the mark.
+ */
 const loaded = async (page: Page) => {
   await baseExpect
     .poll(() => surviveReload(() => hasMark(page)), { message: 'the page loads again', timeout: RELOAD_MS })
     .toBe(false)
 }
 
-/** Restores each file of the views folder. */
+/**
+ * Restores each file of the views folder.
+ */
 const restore = async () => {
   for (const name of EXTRA) {
     await rm(join(views, name), { force: true })

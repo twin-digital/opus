@@ -4,7 +4,9 @@ import { dirname, join } from 'node:path'
 
 export type Side = 'product' | 'workbench'
 
-/** The kind of an installed package: types in the package, JavaScript only, or types in `@types/<name>`. */
+/**
+ * The kind of an installed package: types in the package, JavaScript only, or types in `@types/<name>`.
+ */
 export type PackageKind = 'typed' | 'plain' | 'types-package'
 
 const write = (path: string, text: string): void => {
@@ -12,7 +14,9 @@ const write = (path: string, text: string): void => {
   writeFileSync(path, text)
 }
 
-/** A project folder with `pnpm-workspace.yaml` and one `package.json` for each side. */
+/**
+ * A project folder with `pnpm-workspace.yaml` and one `package.json` for each side.
+ */
 export const makeProject = (
   lists: Partial<Record<Side, { dependencies?: string[]; devDependencies?: string[] }>>,
   parent: string = tmpdir(),
@@ -45,7 +49,9 @@ const linkPackage = (root: string, side: Side, name: string): void => {
   symlinkSync(storeFolder(root, name), link, 'dir')
 }
 
-/** Installs a package in the layout of pnpm: a folder in the virtual store and a link in `<side>/node_modules`. */
+/**
+ * Installs a package in the layout of pnpm: a folder in the virtual store and a link in `<side>/node_modules`.
+ */
 export const installPackage = (
   root: string,
   side: Side,
@@ -78,7 +84,9 @@ export const installPackage = (
   linkPackage(root, side, name)
 }
 
-/** Changes `node_modules/.pnpm/lock.yaml` as an install does. */
+/**
+ * Changes `node_modules/.pnpm/lock.yaml` as an install does.
+ */
 export const touchLock = (root: string, text: string): void => {
   write(join(root, 'node_modules', '.pnpm', 'lock.yaml'), text)
 }

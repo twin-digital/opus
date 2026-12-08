@@ -23,7 +23,7 @@ The workbench process SHALL serve the tool server with the MCP transport Streama
 #### Scenario: The list of the tools
 
 - **WHEN** a client with the token of an open wish session sends `tools/list`
-- **THEN** the result names `guide`, `query`, `readScript`, `readView`, `checkScript`, `checkView`, `writeScript`, `writeView`, `addComponentType`, `removeComponentType`, `addField`, `removeField`, `addEntity`, `removeEntity`, `addComponent`, `removeComponent`, `setField`, `clearField`, `setEnabled`, `putImage`, `addAsset`, `removeAsset`, and `reply` in that order, and no other tool
+- **THEN** the result names `guide`, `query`, `readScript`, `readView`, `checkScript`, `checkView`, `writeScript`, `writeView`, `addComponentType`, `removeComponentType`, `addField`, `removeField`, `addEntity`, `removeEntity`, `addComponent`, `removeComponent`, `setField`, `clearField`, `setEnabled`, `putImage`, `addAsset`, `removeAsset`, `addPackage`, `removePackage`, `playTest`, and `reply` in that order, and no other tool, and `playTest` has the annotation `readOnlyHint` `true`
 
 #### Scenario: A client of a 2025 revision
 
@@ -368,6 +368,20 @@ Each value of a `bytes` field in the result of `query`, of an entity or of an as
 
 - **WHEN** a client calls `query` for the target `product` of the sample product
 - **THEN** the field `color` of the `Color` component has its value and no key `bytes`
+
+### Requirement: The tool query gives the asset file of each bytes value of an asset
+
+Each value of a `bytes` field of an asset in the result of `query` SHALL have the key `file`: the path of the asset file of that value in the model folder of the target. The key SHALL be absent when the value has no asset file, and for a value of an entity.
+
+#### Scenario: An imported file
+
+- **WHEN** the designer imports `Hero.png`, and a client calls `query` for the target `product` after the asset file is written
+- **THEN** the field `bytes` of the new asset has `file` `assets/hero.png`
+
+#### Scenario: A value of an entity
+
+- **WHEN** an entity holds a hash in a `bytes` field, and a client calls `query`
+- **THEN** that field has no key `file`
 
 ### Requirement: The tool putImage keeps an image from a grid of pixels
 

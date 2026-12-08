@@ -15,20 +15,23 @@ import type { SampleConstruct } from './sample-construct.js'
 
 const script = join(import.meta.dirname, '..', 'scripts', 'react-page.ts')
 
-/** The WebSocket of Node.js, whose second argument can set headers. */
+/**
+ * The WebSocket of Node.js, whose second argument can set headers.
+ */
 const NodeWebSocket = WebSocket as unknown as new (
   address: string,
   options?: { headers: Record<string, string> },
 ) => WebSocket
 
 const until = async (check: () => boolean, describeState: () => string, ms = 20000) => {
-  const deadline = Date.now() + ms
-  while (!check()) {
-    if (Date.now() > deadline) {
-      throw new Error(`timeout: ${describeState()}`)
-    }
-    await new Promise((resolve) => setTimeout(resolve, 25))
-  }
+  await vi.waitFor(
+    () => {
+      if (!check()) {
+        throw new Error(`timeout: ${describeState()}`)
+      }
+    },
+    { timeout: ms, interval: 25 },
+  )
 }
 
 const refuses = (host: string, port: number) =>
@@ -60,7 +63,9 @@ const freePort = () =>
     })
   })
 
-/** Opens a link with one output subsystem on the address of the page server. */
+/**
+ * Opens a link with one output subsystem on the address of the page server.
+ */
 const openOutput = async (pageUrl: string) => {
   const address = new URL('link', pageUrl.replace('http:', 'ws:')).href
   const socket = new NodeWebSocket(address, { headers: { Origin: new URL(pageUrl).origin } })
@@ -134,7 +139,9 @@ describe('startReactPage', () => {
     link.close()
   })
 
-  /** Opens a WebSocket to /link of the page and waits until it ends. */
+  /**
+   * Opens a WebSocket to /link of the page and waits until it ends.
+   */
   const openThroughPage = (started: ReactPageStart) =>
     new Promise<void>((resolve) => {
       const socket = new NodeWebSocket(new URL('link', started.pageUrl.replace('http:', 'ws:')).href, {
@@ -211,6 +218,7 @@ describe('startReactPage', () => {
           resolve()
         })
       })
+      // eslint-disable-next-line wishem/no-fixed-wait -- a quiet window: the test proves that nothing happens
       await new Promise((resolve) => setTimeout(resolve, 500))
 
       expect(lines.filter((text) => text.includes('closed'))).toEqual([])
@@ -366,7 +374,9 @@ describe('a terminate signal that arrives during the start of the script', () =>
     }
   })
 
-  /** Rejects when the promise does not settle within the limit. */
+  /**
+   * Rejects when the promise does not settle within the limit.
+   */
   const within = <T>(promise: Promise<T>, ms: number, what: () => string) =>
     new Promise<T>((resolve, reject) => {
       const timer = setTimeout(() => {

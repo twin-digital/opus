@@ -1,3 +1,4 @@
+import { vi } from 'vitest'
 import { fileURLToPath } from 'node:url'
 import { scriptProcessOptions } from '../script-process.js'
 import { startBridge } from './call-sync.js'
@@ -13,7 +14,9 @@ export interface Call {
   value?: unknown
   path?: string
   code?: number
-  /** For the op `print-line`: the lines to print and to send. */
+  /**
+   * For the op `print-line`: the lines to print and to send.
+   */
   text?: string
 }
 
@@ -26,7 +29,9 @@ export interface Answer {
   pid?: number
 }
 
-/** True when the process `pid` exists. */
+/**
+ * True when the process `pid` exists.
+ */
 export const alive = (pid: number): boolean => {
   try {
     process.kill(pid, 0)
@@ -36,21 +41,34 @@ export const alive = (pid: number): boolean => {
   }
 }
 
-/** Waits at most `limitMs` until none of the processes `pids` is alive. */
+/**
+ * Waits at most `limitMs` until none of the processes `pids` is alive.
+ */
 export const untilDead = async (pids: readonly number[], limitMs: number): Promise<void> => {
-  const end = Date.now() + limitMs
-  while (pids.some(alive) && Date.now() < end) {
-    await new Promise((resolve) => setTimeout(resolve, 100))
-  }
+  // The assertion of the result reports a passed time limit.
+  await vi
+    .waitFor(
+      () => {
+        if (pids.some(alive)) {
+          throw new Error('not yet')
+        }
+      },
+      { timeout: limitMs, interval: 100 },
+    )
+    .catch(() => undefined)
 }
 
-/** Starts a bridge to a fixture child under the permission model. */
+/**
+ * Starts a bridge to a fixture child under the permission model.
+ */
 export const startFixtureBridge = (modulePath = ECHO): { bridge: Bridge<Call, Answer>; execArgv: string[] } => {
   const { execArgv, env } = scriptProcessOptions(FIXTURES, { link: false })
   return { bridge: startBridge<Call, Answer>({ modulePath, execArgv, env }), execArgv }
 }
 
-/** Resolves with the first message of the child with the `type`, rejects after `limitMs`. */
+/**
+ * Resolves with the first message of the child with the `type`, rejects after `limitMs`.
+ */
 export const waitFor = (bridge: Bridge<Call, Answer>, type: string, limitMs = 9000): Promise<Answer> =>
   new Promise((resolve, reject) => {
     const timer = setTimeout(() => {
@@ -66,12 +84,16 @@ export const waitFor = (bridge: Bridge<Call, Answer>, type: string, limitMs = 90
     })
   })
 
-/** The bridges and the child process IDs of one test. */
+/**
+ * The bridges and the child process IDs of one test.
+ */
 export const createSession = () => {
   const pids: number[] = []
   const closers: (() => Promise<void>)[] = []
   return {
-    /** Starts a bridge to a fixture child, waits for its `ready` message, and tracks the child PID. */
+    /**
+     * Starts a bridge to a fixture child, waits for its `ready` message, and tracks the child PID.
+     */
     start: async (modulePath = ECHO) => {
       const { bridge, execArgv } = startFixtureBridge(modulePath)
       closers.push(() => bridge.close())
@@ -80,13 +102,19 @@ export const createSession = () => {
       pids.push(pid)
       return { bridge, execArgv, pid }
     },
-    /** Tracks a process ID that the test did not start through `start`. */
+    /**
+     * Tracks a process ID that the test did not start through `start`.
+     */
     track: (pid: number): void => {
       pids.push(pid)
     },
-    /** The tracked processes that are alive. */
+    /**
+     * The tracked processes that are alive.
+     */
     alive: (): number[] => pids.filter(alive),
-    /** Closes each bridge, then waits until each tracked process is dead. */
+    /**
+     * Closes each bridge, then waits until each tracked process is dead.
+     */
     cleanup: async (): Promise<number[]> => {
       for (const close of closers.splice(0)) {
         await close()

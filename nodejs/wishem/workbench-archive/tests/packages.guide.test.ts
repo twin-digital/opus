@@ -84,7 +84,9 @@ const groupGone = (pid: number) => () => {
 
 const lineWith = (proc: Proc, prefix: string) => () => proc.lines.find((line) => line.startsWith(prefix))
 
-/** Waits for a line and gives the output until then when the wait fails. */
+/**
+ * Waits for a line and gives the output until then when the wait fails.
+ */
 const waitForLine = async (proc: Proc, prefix: string, ms: number) =>
   waitFor(`the line ${prefix}`, lineWith(proc, prefix), ms).catch((error: unknown) => {
     throw new Error(`${String(error)}\n${proc.lines.join('\n')}`, { cause: error })

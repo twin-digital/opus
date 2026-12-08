@@ -82,13 +82,14 @@ const alive = (pid: number): boolean => {
  * Rejects after `ms`.
  */
 const untilGone = async (pid: number, ms = 4000): Promise<void> => {
-  const end = Date.now() + ms
-  while (alive(pid)) {
-    if (Date.now() > end) {
-      throw new Error(`The process ${String(pid)} was not gone in ${String(ms)} ms.`)
-    }
-    await new Promise<void>((resolve) => setTimeout(resolve, 20))
-  }
+  await vi.waitFor(
+    () => {
+      if (alive(pid)) {
+        throw new Error(`The process ${String(pid)} was not gone in ${String(ms)} ms.`)
+      }
+    },
+    { timeout: ms, interval: 20 },
+  )
 }
 
 const H1 = 'sha256-e10544b438d900eec0fafef3aac64a68857cd189e4ba24d0a84985931bcdd228'
@@ -261,7 +262,9 @@ describe('the product construct process', () => {
     return link.ports[subsystem.id]
   }
 
-  /** Writes the script `Counter` of the type Counter. `code` is the text of `Counter.ts`. */
+  /**
+   * Writes the script `Counter` of the type Counter. `code` is the text of `Counter.ts`.
+   */
   const writeScripts = async (code: string, name = 'scripts') => {
     const scripts = join(folder, name)
     await mkdir(scripts, { recursive: true })
@@ -347,6 +350,7 @@ describe('the product construct process', () => {
     await setup()
     const construct = await launch({ stepMs: 60000 })
     const before = countOf(construct.reader.read())
+    // eslint-disable-next-line wishem/no-fixed-wait -- a quiet window: the test proves that nothing happens
     await new Promise((resolve) => setTimeout(resolve, 400))
     expect(countOf(construct.reader.read())).toBe(before)
   })
@@ -410,6 +414,27 @@ describe('the product construct process', () => {
     const client = await connect(construct, { id: 'client', kind: 'input' })
     expect(await client.submit(hubInputs.rewind(0))).toMatchObject({ ok: false, reason: 'not-permitted' })
     expect((await construct.input.submit(hubInputs.rewind(0))).ok).toBe(true)
+  })
+
+  it.each(['client', 'task-storage'])('refuses tasks/restore from a WebSocket client with the ID %s', async (id) => {
+    await setup()
+    const construct = await launch()
+    const applied: string[] = []
+    construct.reader.subscribe((event: HubEvent) => {
+      if (event.type === 'applied') {
+        applied.push(event.input.type)
+      }
+    })
+    const client = await connect(construct, { id, kind: 'input' })
+    expect(await client.submit({ type: 'tasks/restore', payload: { facts: {} } })).toEqual({
+      ok: false,
+      reason: 'not-permitted',
+      problems: [{ message: 'The link does not permit the input tasks/restore.' }],
+    })
+    // The reader gets each applied input before the result of a later input of the manager.
+    expect((await construct.input.submit(timeInputs.setRunning(false))).ok).toBe(true)
+    expect(applied).toContain('time/set-running')
+    expect(applied).not.toContain('tasks/restore')
   })
 
   it('shows no tick to the manager before the first one that it sees has the sequence number 2', async () => {
@@ -508,6 +533,7 @@ describe('the product construct process', () => {
         { timeout: WAIT_LIMIT_MS },
       )
       // A second fault line, if any, comes within a few steps of 50 ms.
+      // eslint-disable-next-line wishem/no-fixed-wait -- a quiet window: the test proves that nothing happens
       await new Promise((resolve) => setTimeout(resolve, 300))
       expect(lines.filter((line) => line.includes('failed at the event'))).toEqual([
         'the script Counter failed at the event time/advance: boom',
@@ -577,7 +603,9 @@ describe('the product construct process', () => {
     await untilGone(construct.pid)
   })
 
-  /** Starts a parent script that launches one product construct, and gives the process IDs and the link URL. */
+  /**
+   * Starts a parent script that launches one product construct, and gives the process IDs and the link URL.
+   */
   const startParent = async (productScripts: string, launcherOptions: string, detached: boolean) => {
     const modelFile = join(folder, 'model.json')
     await writeFile(modelFile, JSON.stringify(model))
@@ -752,13 +780,14 @@ describe('the output streams of the product construct process', () => {
       }
     })
     child.send({ t: 'start', id: 'play', model, running: true, stepMs: 50, productScripts: folder })
-    const deadline = Date.now() + WAIT_LIMIT_MS
-    while (!err.includes('has an asynchronous error: late')) {
-      if (Date.now() > deadline) {
-        throw new Error(`No error line on the standard error. Out: ${out} Err: ${err}`)
-      }
-      await new Promise((resolve) => setTimeout(resolve, 10))
-    }
+    await vi.waitFor(
+      () => {
+        if (!err.includes('has an asynchronous error: late')) {
+          throw new Error(`No error line on the standard error. Out: ${out} Err: ${err}`)
+        }
+      },
+      { timeout: WAIT_LIMIT_MS, interval: 10 },
+    )
     expect(out).not.toContain('asynchronous error')
   })
 })

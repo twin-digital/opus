@@ -12,7 +12,9 @@ import { useImport } from './use-import.js'
 import { usePart } from './use-part.js'
 import type { StageState } from './use-stage-link.js'
 
-/** The input types of the store `product`. */
+/**
+ * The input types of the store `product`.
+ */
 export const PRODUCT_SET_FIELD = 'product/set-field'
 export const PRODUCT_CLEAR_FIELD = 'product/clear-field'
 export const PRODUCT_ADD_REFERENCE = 'product/add-reference'
@@ -24,9 +26,13 @@ const EMPTY_MODEL: Model = { assets: [], definitions: [], entities: [] }
 
 export interface ProductToolProps {
   port: PagePort
-  /** With no value, each control is disabled. */
+  /**
+   * With no value, each control is disabled.
+   */
   input: InputPort | undefined
-  /** The stage link of `play`, which the page opens. */
+  /**
+   * The stage link of `play`, which the page opens.
+   */
   stage: StageState
   /**
    * Gets `[]` or `["<source>:<id>"]` on each change of the selected entity, and `[]` when the tool unmounts.
@@ -41,7 +47,9 @@ export interface ProductToolProps {
 const toChange = (outcome: Awaited<ReturnType<typeof sendInput>>, subject = 'the value'): ChangeOutcome =>
   outcome.ok ? { saved: true } : { saved: false, reason: outcomeText(outcome, subject) }
 
-/** Draws nothing when the port reads no part `product`. */
+/**
+ * Draws nothing when the port reads no part `product`.
+ */
 export const ProductTool = ({ port, input, stage, onSelection, onOpenType }: ProductToolProps): ReactNode => {
   const product = usePart(port, 'product') as Model | undefined
   const workbench = usePart(port, 'store') as Model | undefined

@@ -3,7 +3,7 @@ import { spawn } from 'node:child_process'
 import { connect, createServer, type AddressInfo } from 'node:net'
 import { join } from 'node:path'
 import { openLink, webSocketChannel } from '@thrashplay/wishem-hub'
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { ProductConstruct } from '@thrashplay/wishem-construct-manager/node'
 import { startSampleConstruct } from '../../tests/sample-construct.js'
 import { startRelay, type Relay } from './relay.js'
@@ -12,13 +12,14 @@ import type { ChildProcessLike } from './docker.js'
 const relayScript = join(import.meta.dirname, '..', '..', 'docker', 'relay.mjs')
 
 const eventually = async (check: () => boolean, ms = 5000) => {
-  const deadline = Date.now() + ms
-  while (!check()) {
-    if (Date.now() > deadline) {
-      throw new Error('timeout')
-    }
-    await new Promise((resolve) => setTimeout(resolve, 10))
-  }
+  await vi.waitFor(
+    () => {
+      if (!check()) {
+        throw new Error('timeout')
+      }
+    },
+    { timeout: ms, interval: 10 },
+  )
 }
 
 const freePort = () =>
@@ -74,32 +75,32 @@ describe('startRelay', () => {
     return { construct, relay, innerPort, hubPort, errors }
   }
 
-  /** Connects to the inner relay. Tries again until the relay listens. */
-  const connectWhenReady = async (port: number) => {
-    const deadline = Date.now() + 8000
-    for (;;) {
-      const socket = new WebSocket(`ws://127.0.0.1:${String(port)}/link`)
-      const outcome = await new Promise<'open' | 'closed'>((resolve) => {
-        socket.addEventListener('open', () => {
-          resolve('open')
+  /**
+   * Connects to the inner relay. Tries again until the relay listens.
+   */
+  const connectWhenReady = (port: number) =>
+    vi.waitFor(
+      async () => {
+        const socket = new WebSocket(`ws://127.0.0.1:${String(port)}/link`)
+        const outcome = await new Promise<'open' | 'closed'>((resolve) => {
+          socket.addEventListener('open', () => {
+            resolve('open')
+          })
+          socket.addEventListener('error', () => {
+            resolve('closed')
+          })
+          socket.addEventListener('close', () => {
+            resolve('closed')
+          })
         })
-        socket.addEventListener('error', () => {
-          resolve('closed')
-        })
-        socket.addEventListener('close', () => {
-          resolve('closed')
-        })
-      })
-      if (outcome === 'open') {
+        if (outcome !== 'open') {
+          throw new Error('the relay does not accept a connection')
+        }
         sockets.push(socket)
         return socket
-      }
-      if (Date.now() > deadline) {
-        throw new Error('the relay does not accept a connection')
-      }
-      await new Promise((resolve) => setTimeout(resolve, 50))
-    }
-  }
+      },
+      { timeout: 8_000, interval: 50 },
+    )
 
   const link = async (port: number) => {
     const socket = await connectWhenReady(port)
@@ -145,26 +146,17 @@ describe('startRelay', () => {
     })
     try {
       const payload = Buffer.from(Array.from({ length: 70000 }, (_, index) => index % 256))
-      let socket: ReturnType<typeof connect> | undefined
-      const deadline = Date.now() + 8000
-      while (socket === undefined) {
-        const attempt = connect(innerPort, '127.0.0.1')
-        const ok = await new Promise<boolean>((resolve) => {
-          attempt.once('connect', () => {
-            resolve(true)
-          })
-          attempt.once('error', () => {
-            resolve(false)
-          })
-        })
-        if (ok) {
-          socket = attempt
-        } else if (Date.now() > deadline) {
-          throw new Error('no connection')
-        } else {
-          await new Promise((resolve) => setTimeout(resolve, 50))
-        }
-      }
+      const socket = await vi.waitFor(
+        () =>
+          new Promise<ReturnType<typeof connect>>((resolve, reject) => {
+            const attempt = connect(innerPort, '127.0.0.1')
+            attempt.once('connect', () => {
+              resolve(attempt)
+            })
+            attempt.once('error', reject)
+          }),
+        { timeout: 8_000, interval: 50 },
+      )
       const back: Buffer[] = []
       socket.on('data', (chunk: Buffer) => back.push(chunk))
       socket.write(payload)
@@ -229,6 +221,7 @@ describe('startRelay', () => {
     expect(second).toBe(first)
     await first
     const count = inners.length
+    // eslint-disable-next-line wishem/no-fixed-wait -- a quiet window: the test proves that nothing happens
     await new Promise((resolve) => setTimeout(resolve, 300))
     expect(inners.length).toBe(count)
     expect(inners.every((child) => (child as unknown as { exitCode: number | null }).exitCode !== null)).toBe(true)
@@ -236,6 +229,7 @@ describe('startRelay', () => {
 
   it('ends an idle inner relay with the end of its input and not with the kill when it closes', async () => {
     const { relay } = await setup()
+    // eslint-disable-next-line wishem/no-fixed-wait -- time for the inner relay to become idle, which has no event
     await new Promise((resolve) => setTimeout(resolve, 500))
     await relay.close()
     const ended = inners.map((child) => child as unknown as { exitCode: number | null; signalCode: string | null })

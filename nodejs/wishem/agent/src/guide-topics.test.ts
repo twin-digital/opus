@@ -258,6 +258,14 @@ describe('assets', () => {
   })
 })
 
+describe('assets: the files of the designer', () => {
+  it('says that the import accepts only PNG, and that an audio file cannot be imported', () => {
+    const body = text('assets')
+    expect(body).toContain('The import of the workbench accepts only PNG files.')
+    expect(body).toContain('An audio file cannot be imported.')
+  })
+})
+
 describe('assets field names', () => {
   it('names the real field labels of the sample product', async () => {
     const dir = new URL('../../sample-product/model/definitions/', import.meta.url)
@@ -478,6 +486,23 @@ describe('asset-list in the guide', () => {
   it('script-api and renderers say what an asset-list prop gives', () => {
     expect(text('script-api')).toMatch(/An `asset` field gives the ID, and an `asset-list` field gives a list of IDs/)
     expect(text('renderers')).toMatch(/The prop of an `asset-list` field is the list of IDs/)
+  })
+})
+
+describe('renderers: the status of a task', () => {
+  it('names the tools of a task in the row of pixi', () => {
+    const row = /^\| `pixi` .*$/m.exec(text('renderers'))?.[0] ?? ''
+    for (const member of ['`task`', '`stopTask()`', '`taskOf(component)`']) {
+      expect(row, member).toContain(member)
+    }
+  })
+
+  it('says in the section of Godot that a Godot view gets no status of a task', () => {
+    const section =
+      text('renderers')
+        .split(/^## /m)
+        .find((part) => part.startsWith('Godot')) ?? ''
+    expect(section).toContain('A Godot view gets no status of a task.')
   })
 })
 

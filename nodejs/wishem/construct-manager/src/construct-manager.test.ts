@@ -16,7 +16,7 @@ import {
   COUNTER_TYPE,
   SAMPLE_ENTITY,
 } from '@thrashplay/wishem-sample-product'
-import { afterEach, beforeAll, describe, expect, it } from 'vitest'
+import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
 import { attachConstructManager } from './construct-manager.js'
 import type { ConstructManager, ConstructManagerOptions } from './construct-manager.js'
 import { inProcessLauncher } from './launchers.js'
@@ -33,7 +33,9 @@ beforeAll(async () => {
   model = (await readModelFolder(MODEL_FOLDER)).data as Model
 })
 
-/** A timer that the test calls for each running clock, and a source of real time that the test sets. */
+/**
+ * A timer that the test calls for each running clock, and a source of real time that the test sets.
+ */
 const makeClock = () => {
   const callbacks = new Set<() => void>()
   const intervals: number[] = []
@@ -61,15 +63,17 @@ const makeClock = () => {
 }
 
 const eventually = async (check: () => boolean, ms = 2000) => {
-  const deadline = Date.now() + ms
-  while (!check()) {
-    if (Date.now() > deadline) {
-      throw new Error('timeout')
-    }
-    await new Promise((resolve) => setTimeout(resolve, 10))
-  }
+  await vi.waitFor(
+    () => {
+      if (!check()) {
+        throw new Error('timeout')
+      }
+    },
+    { timeout: ms, interval: 10 },
+  )
 }
 
+// eslint-disable-next-line wishem/no-fixed-wait -- a quiet window after the awaited event, to catch an extra effect
 const settle = () => new Promise((resolve) => setTimeout(resolve, 60))
 
 const canListen = (port: number) =>
@@ -120,7 +124,9 @@ const LINK_TYPE = 'ct_cccccccc-cccc-4ccc-8ccc-cccccccccccc'
 const TARGET_FIELD = 'fld_dddddddd-dddd-4ddd-8ddd-dddddddddddd'
 const TARGETS_FIELD = 'fld_eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee'
 
-/** The ID of the one component of an entity that `counter` or `linkTo` makes. */
+/**
+ * The ID of the one component of an entity that `counter` or `linkTo` makes.
+ */
 const componentIdOf = (entity: string): string => `c_${entity.slice(2)}`
 
 const counter = (id: string, count: number): Entity => ({
@@ -187,7 +193,9 @@ const linkModel = (): Model => ({
   ],
 })
 
-/** A script of the component type Color that throws an error from the read of its handlers after `fault.armed` is set. */
+/**
+ * A script of the component type Color that throws an error from the read of its handlers after `fault.armed` is set.
+ */
 const fault = { armed: false }
 const exploding: LoadedScript = {
   name: 'Explode',
@@ -203,7 +211,9 @@ const exploding: LoadedScript = {
 
 const REPORT_LIMIT = 500
 
-/** Stops the hub after `REPORT_LIMIT` reports, so that a loop of reports fails the test and does not hang it. */
+/**
+ * Stops the hub after `REPORT_LIMIT` reports, so that a loop of reports fails the test and does not hang it.
+ */
 const limitReports = (hub: Hub) => {
   const guard = { exceeded: false }
   let count = 0
@@ -222,7 +232,9 @@ const limitReports = (hub: Hub) => {
 }
 
 interface StartFailures {
-  /** The number of the next starts that throw `START_FAILURE`. */
+  /**
+   * The number of the next starts that throw `START_FAILURE`.
+   */
   remaining: number
 }
 
@@ -274,7 +286,9 @@ describe('attachConstructManager', () => {
     manager = attachManager(options)
   }
 
-  /** Runs `prepare` on the hub before the construct manager attaches. */
+  /**
+   * Runs `prepare` on the hub before the construct manager attaches.
+   */
   const setupLate = async (prepare: () => Promise<void>, options: () => TestOptions = () => ({})) => {
     clock = makeClock()
     lines = []
@@ -594,7 +608,9 @@ describe('attachConstructManager', () => {
     expect(manager.running.has('play')).toBe(true)
   })
 
-  /** Sets up the hub and a manager with a launcher that wraps `inProcessLauncher`. */
+  /**
+   * Sets up the hub and a manager with a launcher that wraps `inProcessLauncher`.
+   */
   const setupWrapped = (
     options: { closeRejects?: boolean; log?: (line: string) => void; hold?: Promise<void> } = {},
   ) => {
@@ -897,7 +913,9 @@ describe('attachConstructManager', () => {
   })
 
   describe('the entities of the product model', () => {
-    /** The types of the store inputs that the construct got, from the record position `from`. */
+    /**
+     * The types of the store inputs that the construct got, from the record position `from`.
+     */
     const storeTypes = (from = 0) =>
       construct('play')
         .hub.record()
@@ -912,7 +930,9 @@ describe('attachConstructManager', () => {
         .hub.record()
         .filter((recorded) => recorded.type === type)
 
-    /** Starts a paused construct with the count 25. */
+    /**
+     * Starts a paused construct with the count 25.
+     */
     const startWith25 = async (productModel?: Model) => {
       setup({}, productModel)
       await start('play', false)
@@ -1074,7 +1094,9 @@ describe('attachConstructManager', () => {
       components: [{ id: ASSET_COMPONENT, type: BYTES_TYPE, enabled: true, fields: { [HASH_FIELD]: H1 } }],
     })
 
-    /** The sample model with the type Bytes, and the assets `assets`. */
+    /**
+     * The sample model with the type Bytes, and the assets `assets`.
+     */
     const assetModel = (...assets: Asset[]): Model => ({
       ...structuredClone(model),
       definitions: [
@@ -1097,7 +1119,9 @@ describe('attachConstructManager', () => {
 
     const hashOf = (hub: Hub) => assetOf(hub)?.components[0]?.fields[HASH_FIELD]
 
-    /** The store inputs that the construct manager sent to the construct for the product, not for a `constructs/send`. */
+    /**
+     * The store inputs that the construct manager sent to the construct for the product, not for a `constructs/send`.
+     */
     const sent = (type: string) =>
       construct('play')
         .hub.record()
@@ -1113,7 +1137,9 @@ describe('attachConstructManager', () => {
         .hub.record()
         .filter((recorded) => recorded.type === 'store/replace-model')
 
-    /** Starts a paused construct with the count 25. */
+    /**
+     * Starts a paused construct with the count 25.
+     */
     const startWith25 = async (productModel: Model) => {
       setup({}, productModel)
       await start('play', false)
@@ -1206,14 +1232,18 @@ describe('attachConstructManager', () => {
       payload: { componentType: COUNTER_TYPE, field: { id: STEP_FIELD, label: 'step', type: 'number' } },
     })
 
-    /** Starts a paused construct with the count 25. */
+    /**
+     * Starts a paused construct with the count 25.
+     */
     const startWith25 = async (productModel?: Model) => {
       setup({}, productModel)
       await start('play', false)
       await send(setCount('store', 25))
     }
 
-    /** Checks that the construct got no replace-model and refused no input, and that the count is `count`. */
+    /**
+     * Checks that the construct got no replace-model and refused no input, and that the count is `count`.
+     */
     const expectKept = (count?: number) => {
       expect(storeInputsOf('store/replace-model')).toHaveLength(0)
       expect(lines.filter((line) => line.includes('was refused'))).toEqual([])
@@ -1611,7 +1641,9 @@ describe('attachConstructManager', () => {
     const LINK_COMPONENT = 'c_eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee'
     const LINK_ENTITY = 'e_eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee'
 
-    /** The sample model with an entity that has a component of the type Link, and no value. */
+    /**
+     * The sample model with an entity that has a component of the type Link, and no value.
+     */
     const linkedModel = (target?: string): Model => ({
       ...structuredClone(model),
       definitions: [
@@ -1685,7 +1717,9 @@ describe('attachConstructManager', () => {
         .filter((recorded) => recorded.type === 'time/advance')
         .map((recorded) => recorded.seq)
 
-    /** Fires `count` ticks, then pauses through `constructs/send`. */
+    /**
+     * Fires `count` ticks, then pauses through `constructs/send`.
+     */
     const runPaused = async (count: number) => {
       await start()
       for (let i = 0; i < count; i++) {
@@ -1694,7 +1728,9 @@ describe('attachConstructManager', () => {
       await send({ type: 'time/set-running', payload: { running: false } })
     }
 
-    /** Sends `constructs/rewind` and waits for its result in the list. */
+    /**
+     * Sends `constructs/rewind` and waits for its result in the list.
+     */
     const back = async (ticks: number) => {
       const result = await tester.submit(constructInputs.rewind({ construct: 'play', ticks }))
       expect(result.ok).toBe(true)
@@ -1774,7 +1810,9 @@ describe('attachConstructManager', () => {
       expect(timeOf(construct('play').hub).ticks).toBe(11)
     })
 
-    /** A launcher that holds the events of the reader until the next submit of the manager, as a link can. */
+    /**
+     * A launcher that holds the events of the reader until the next submit of the manager, as a link can.
+     */
     const holdingLauncher = (gate: { holding: boolean }): ProductConstructLauncher => {
       return async (start, hooks) => {
         const launched = await inProcessLauncher({ scripts: sampleScripts, timer: clock.timer, now: clock.now })(
@@ -1884,14 +1922,18 @@ describe('attachConstructManager', () => {
       expect(entry('play')?.message).toBeUndefined()
     })
 
-    /** The types that the construct recorded after the record length `from`. */
+    /**
+     * The types that the construct recorded after the record length `from`.
+     */
     const typesFrom = (from: number) =>
       construct('play')
         .hub.record()
         .slice(from)
         .map((recorded) => recorded.type)
 
-    /** A launcher whose construct refuses each input for which `refuses` gives true. */
+    /**
+     * A launcher whose construct refuses each input for which `refuses` gives true.
+     */
     const refusing =
       (refuses: (input: Input) => boolean): ProductConstructLauncher =>
       async (request, hooks) => {
@@ -1910,7 +1952,9 @@ describe('attachConstructManager', () => {
 
     const refusalLines = () => lines.filter((line) => line.includes('the change of the product was refused'))
 
-    /** The construct loses the sample entity, so it refuses the change of the color. */
+    /**
+     * The construct loses the sample entity, so it refuses the change of the color.
+     */
     const refuseColor = async () => {
       await send({ type: 'store/remove-entity', payload: { entity: SAMPLE_ENTITY } })
       await tester.submit(setColor('#b91c1c'))

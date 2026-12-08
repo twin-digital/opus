@@ -1,10 +1,12 @@
 import { Callout } from '@thrashplay/wishem-ui'
 
 export const STAGE_REFUSAL_TEXT =
-  'The stage takes only custom events. Ask the agent to use a custom event for this input.'
+  'The stage takes only custom events and the stop of a task. Ask the agent to use a custom event for this input.'
 
 export interface StageRefusalProps {
-  /** Whether to show the message. When false, the region is empty. */
+  /**
+   * Whether to show the message. When false, the region is empty.
+   */
   shown: boolean
 }
 

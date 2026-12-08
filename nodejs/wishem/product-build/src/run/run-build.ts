@@ -13,29 +13,47 @@ export const COUNT_FIELD = 'fld_ef085a2e-22ef-4409-bac4-9cd5648d0705'
 export const COLOR_FIELD = 'fld_694d6cb2-97e8-444e-961e-aa76744837fb'
 
 export interface RunBuildOptions {
-  /** The code of the script `Count` and of the script `Color` of the build. The sidecars are the ones of the sample product. */
+  /**
+   * The code of the script `Count` and of the script `Color` of the build. The sidecars are the ones of the sample product.
+   */
   scripts?: { Count?: string; Color?: string }
-  /** The code of the helper file `helper.ts` in the folder of the scripts. */
+  /**
+   * The code of the helper file `helper.ts` in the folder of the scripts.
+   */
   helper?: string
-  /** The build gets a fake Godot pack, so `--godot` works. */
+  /**
+   * The build gets a fake Godot pack, so `--godot` works.
+   */
   godot?: boolean
   stepMs?: number
-  /** The product folder holds an asset of `RING` (`writeAssetProduct`), so the build holds `bytes.json`. */
+  /**
+   * The product folder holds an asset of `RING` (`writeAssetProduct`), so the build holds `bytes.json`.
+   */
   asset?: boolean
-  /** The hash of the `bytes` value of an entity, with the bytes in the hidden store only. Needs `asset`. */
+  /**
+   * The hash of the `bytes` value of an entity, with the bytes in the hidden store only. Needs `asset`.
+   */
   entityHash?: string
-  /** The build gets the product page of the sample views. */
+  /**
+   * The build gets the product page of the sample views.
+   */
   page?: boolean
 }
 
 export interface RunBuild {
-  /** The build folder. `node run.mjs` runs in it. */
+  /**
+   * The build folder. `node run.mjs` runs in it.
+   */
   folder: string
-  /** Removes the files of the build. */
+  /**
+   * Removes the files of the build.
+   */
   dispose(): Promise<void>
 }
 
-/** Builds the sample model with the scripts of a test, and no page unless `page` is set. No Docker starts. */
+/**
+ * Builds the sample model with the scripts of a test, and no page unless `page` is set. No Docker starts.
+ */
 export const makeRunBuild = async (options: RunBuildOptions = {}): Promise<RunBuild> => {
   const root = await mkdtemp(join(tmpdir(), 'wishem-run-build-'))
   try {

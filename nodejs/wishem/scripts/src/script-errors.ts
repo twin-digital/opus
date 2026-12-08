@@ -7,15 +7,21 @@ import type { LoadedScript, ScriptScope } from './types.js'
 
 export type { ScriptScope }
 
-/** The most characters of the error text in a line. The `...` after a cut text does not count. */
+/**
+ * The most characters of the error text in a line. The `...` after a cut text does not count.
+ */
 export const TEXT_LIMIT = 500
 
 const scopes = new AsyncLocalStorage<ScriptScope>()
 
-/** Runs script code. Each promise, timer, and socket that the code makes belongs to `scope`. */
+/**
+ * Runs script code. Each promise, timer, and socket that the code makes belongs to `scope`.
+ */
 export const inScript = <T>(scope: ScriptScope, body: () => T): T => scopes.run(scope, body)
 
-/** Runs script code of a loaded script, in the scope of its load. */
+/**
+ * Runs script code of a loaded script, in the scope of its load.
+ */
 export const inLoadedScript = <T>(script: LoadedScript, body: () => T): T => scopes.run(script.scope ?? script, body)
 
 /**
@@ -26,7 +32,9 @@ export const outOfScript = <T>(body: () => T): T => scopes.exit(body)
 
 const ESCAPES: Readonly<Record<string, string>> = { '\n': '\\n', '\r': '\\r', '\t': '\\t' }
 
-/** Replaces each control character and line separator with a visible escape. */
+/**
+ * Replaces each control character and line separator with a visible escape.
+ */
 const escapeControls = (text: string): string =>
   // eslint-disable-next-line no-control-regex
   text.replace(/[\u0000-\u001f\u007f-\u009f\u2028\u2029]/g, (character) => {
@@ -35,7 +43,9 @@ const escapeControls = (text: string): string =>
 
 const isHighSurrogate = (unit: string): boolean => unit >= '\ud800' && unit <= '\udbff'
 
-/** The text of the line: one line, well formed, at most `TEXT_LIMIT` characters before `...`. Never throws. */
+/**
+ * The text of the line: one line, well formed, at most `TEXT_LIMIT` characters before `...`. Never throws.
+ */
 const safeText = (error: unknown): string => {
   const text = errorText(error)
   // An escape never makes the text shorter, so the first `TEXT_LIMIT` characters of the text are enough.
@@ -48,7 +58,9 @@ const safeText = (error: unknown): string => {
   return `${kept.toWellFormed()}${isCut ? '...' : ''}`
 }
 
-/** Ends the process with exit code 1 and the text of an error of our own code. */
+/**
+ * Ends the process with exit code 1 and the text of an error of our own code.
+ */
 const endWith = (error: unknown): never => {
   try {
     let text = NO_TEXT

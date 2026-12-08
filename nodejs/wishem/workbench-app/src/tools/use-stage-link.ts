@@ -18,7 +18,9 @@ interface Link {
 const stageUrl = (id: string) =>
   `${location.protocol === 'https:' ? 'wss:' : 'ws:'}//${location.host}/constructs/${id}/link`
 
-/** Opens the stage link while the entry runs. A new `link` or `startSeq` opens a new link. */
+/**
+ * Opens the stage link while the entry runs. A new `link` or `startSeq` opens a new link.
+ */
 export const useStageLink = (id: string, entry: ConstructEntry | undefined): StageState => {
   const key = entry?.status === 'running' && entry.link !== undefined ? `${entry.link}|${entry.startSeq}` : undefined
   const [link, setLink] = useState<Link>()

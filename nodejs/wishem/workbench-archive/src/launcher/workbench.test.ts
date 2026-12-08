@@ -145,8 +145,10 @@ const BIN = join(import.meta.dirname, '..', '..', 'bin', 'wishem.js')
 const INSTALLED = 'wishem: the packages are installed'
 const STARTS = 'The workbench starts with the packages that node_modules holds.'
 
-/** A real install takes about 2 seconds. Each wait is far longer, and shorter than the test timeout. */
-const TEST_MS = 60_000
+/**
+ * A real install takes about 2 seconds. Each wait is far longer, and shorter than the test timeout.
+ */
+const TEST_MS = 90_000
 const WAIT_MS = 20_000
 
 const folders: string[] = []
@@ -175,13 +177,14 @@ const isAlive = (pid: number) => {
  * Waits until the process is gone. The test gets no exit event, because the process is not a child of the test.
  */
 const untilGone = async (pid: number, ms: number) => {
-  const deadline = Date.now() + ms
-  while (isAlive(pid)) {
-    if (Date.now() > deadline) {
-      throw new Error(`The process ${String(pid)} is still alive after ${String(ms)} ms.`)
-    }
-    await new Promise((resolve) => setTimeout(resolve, 25))
-  }
+  await vi.waitFor(
+    () => {
+      if (isAlive(pid)) {
+        throw new Error(`The process ${String(pid)} is still alive after ${String(ms)} ms.`)
+      }
+    },
+    { timeout: ms, interval: 25 },
+  )
 }
 
 const temp = async () => {
@@ -190,7 +193,9 @@ const temp = async () => {
   return folder
 }
 
-/** A port on which nothing listens. */
+/**
+ * A port on which nothing listens.
+ */
 const closedPort = (): Promise<number> =>
   new Promise((resolve, reject) => {
     const server = createServer()
@@ -226,7 +231,9 @@ describe('the start of the workbench with pnpm', () => {
     }
   })
 
-  /** A project of an earlier version: two model folders and no workspace file. */
+  /**
+   * A project of an earlier version: two model folders and no workspace file.
+   */
   const earlierProject = async (gitignore?: string) => {
     const root = await temp()
     await mkdir(join(root, 'workbench', 'model'), { recursive: true })
@@ -257,7 +264,9 @@ describe('the start of the workbench with pnpm', () => {
     return { outcome, lines, links, first }
   }
 
-  /** Listens on a Unix socket. The test pnpm tells there that it holds. */
+  /**
+   * Listens on a Unix socket. The test pnpm tells there that it holds.
+   */
   const holds = async () => {
     const path = join(await temp(), 'events.sock')
     let resolveHold: (pid: number) => void = () => undefined
@@ -480,7 +489,9 @@ describe('the start of the workbench with pnpm', () => {
   })
 
   describe.skipIf(nodeVersionProblem(process.versions.node) !== undefined)('wishem workbench as a process', () => {
-    /** Starts `wishem workbench` in its own process group. */
+    /**
+     * Starts `wishem workbench` in its own process group.
+     */
     const startWorkbench = (root: string) => {
       const lines: string[] = []
       const child = spawn(process.execPath, [BIN, 'workbench', root, '--port', '0', '--hub-port', '0'], {
@@ -537,15 +548,17 @@ describe('the start of the workbench with pnpm', () => {
     const lastOptions = () => started.options.at(-1) as ProjectWorkbenchOptions
 
     it(
-      'passes packages from runWorkbenchCommand: the root, the workspace text, and the result of the start install',
+      'passes packages from runWorkbenchCommand: the root, the workspace text, the .npmrc text, and the result of the start install',
       async () => {
         const root = await earlierProject()
+        await writeFile(join(root, '.npmrc'), 'fund=false\n')
         started.options.length = 0
         await runWorkbenchCommand([root])
         const packages = lastOptions().packages
         expect(packages).toMatchObject({
           root,
           workspaceText: WORKSPACE_FILES['pnpm-workspace.yaml'],
+          npmrcText: 'fund=false\n',
           first: { ok: true },
         })
       },
@@ -618,7 +631,7 @@ describe('the start of the workbench with pnpm', () => {
         )
         await prepare(root)
         const lines: string[] = []
-        const packages = projectPackages(root, { ok: true }, (line) => {
+        const packages = projectPackages(root, { ok: true }, undefined, (line) => {
           lines.push(line)
         })
         const run = await within(

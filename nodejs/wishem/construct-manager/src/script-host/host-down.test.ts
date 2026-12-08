@@ -2,7 +2,7 @@ import { spawn } from 'node:child_process'
 import type { ChildProcess } from 'node:child_process'
 import { rm } from 'node:fs/promises'
 import { fileURLToPath } from 'node:url'
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { startScriptHost } from './host.js'
 import type { ScriptHost } from './host.js'
 import { C1, MODEL, context, input, makeScripts, send, untilNone } from './host-test-support.js'
@@ -114,17 +114,26 @@ describe('the down policy of the script host', () => {
   it('holds the scripts at once when an idle script process is killed, with no call', async () => {
     const { host, downs } = await open()
     process.kill(host.pid, 'SIGKILL')
-    const limit = Date.now() + 9000
-    while (downs.length === 0 && Date.now() < limit) {
-      await new Promise((resolve) => setTimeout(resolve, 50))
-    }
+    // The assertion of the result reports a passed time limit.
+    await vi
+      .waitFor(
+        () => {
+          if (downs.length === 0) {
+            throw new Error('not yet')
+          }
+        },
+        { timeout: 9000, interval: 50 },
+      )
+      .catch(() => undefined)
     expect(downs).toHaveLength(1)
     expect(downs[0]).toContain('SIGKILL')
     expect(host.state).toBe('down')
     expect(host.failure).toBe(downs[0])
   }, 20_000)
 
-  /** Starts the program, and waits for the line `PID` (and `HANDLING` for the mode `hang`). */
+  /**
+   * Starts the program, and waits for the line `PID` (and `HANDLING` for the mode `hang`).
+   */
   const program = async (mode: 'idle' | 'hang') => {
     const folder = await scripts()
     const child = spawn(process.execPath, [PROGRAM, folder, mode, C1, JSON.stringify(MODEL)], {

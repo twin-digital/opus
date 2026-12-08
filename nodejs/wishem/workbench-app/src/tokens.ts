@@ -1,9 +1,15 @@
 export interface TokenGroup {
-  /** For example "Palette" or "Status". */
+  /**
+   * For example "Palette" or "Status".
+   */
   name: string
-  /** The kind of sample that the style guide draws. */
+  /**
+   * The kind of sample that the style guide draws.
+   */
   kind: 'fill' | 'text' | 'radius' | 'shadow' | 'size'
-  /** Names of CSS custom properties, with no leading dashes. */
+  /**
+   * Names of CSS custom properties, with no leading dashes.
+   */
   tokens: readonly string[]
 }
 

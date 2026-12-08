@@ -32,6 +32,7 @@
     "@fontsource-variable/bricolage-grotesque": "catalog:",
     "@fontsource-variable/inter": "catalog:",
     "@fontsource/jetbrains-mono": "catalog:",
+    "@thrashplay/wishem-core": "workspace:*",
     "tailwindcss": "^4.3.3"
   },
   "peerDependencies": {
@@ -39,6 +40,7 @@
   },
   "devDependencies": {
     "@eslint/js": "catalog:",
+    "@thrashplay/wishem-lint-rules": "workspace:*",
     "@twin-digital/eslint-config": "workspace:*",
     "@twin-digital/opus-scripts": "workspace:*",
     "@twin-digital/tsconfig": "workspace:*",

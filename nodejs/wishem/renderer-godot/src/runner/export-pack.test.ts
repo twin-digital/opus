@@ -15,7 +15,9 @@ vi.mock('node:os', async (importOriginal) => ({
   hostname: () => host.name,
 }))
 
-/** A child process that prints the output and ends with the exit code (or null for a signal). */
+/**
+ * A child process that prints the output and ends with the exit code (or null for a signal).
+ */
 class FakeChild extends EventEmitter implements ChildProcessLike {
   readonly stdin = new PassThrough()
   readonly stdout = new PassThrough()
@@ -35,7 +37,9 @@ class FakeChild extends EventEmitter implements ChildProcessLike {
   }
 }
 
-/** A child process that never ends until it is killed. */
+/**
+ * A child process that never ends until it is killed.
+ */
 class HangingChild extends EventEmitter implements ChildProcessLike {
   readonly stdin = new PassThrough()
   readonly stdout = new PassThrough()

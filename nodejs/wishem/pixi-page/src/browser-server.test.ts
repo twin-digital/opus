@@ -24,6 +24,7 @@ describe('the browser-server script', () => {
   it('ends only after the browser server ends', async () => {
     let ended = false
     server.runBrowserServer.mockImplementation(async () => {
+      // eslint-disable-next-line wishem/no-fixed-wait -- a slow fake: the test needs a result that settles late
       await new Promise((resolve) => setTimeout(resolve, 30))
       ended = true
     })

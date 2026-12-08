@@ -7,7 +7,9 @@ export type TargetResult =
   | { readonly ok: true; readonly model: Model; readonly folders: TargetFolders | undefined }
   | { readonly ok: false; readonly text: string }
 
-/** The model and the folders of a target. */
+/**
+ * The model and the folders of a target.
+ */
 export const resolveTarget = (
   context: Pick<ToolContext, 'port' | 'stores' | 'folders'>,
   target: Target,

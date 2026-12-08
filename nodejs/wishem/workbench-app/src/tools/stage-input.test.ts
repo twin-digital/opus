@@ -56,6 +56,22 @@ describe('createStageInput', () => {
     })
   })
 
+  it('sends tasks/stop to play as constructs/send, and gives the result of the construct', async () => {
+    const onRefused = vi.fn()
+    const submit = vi.fn<InputPort['submit']>(() => Promise.resolve({ ok: true, seq: 7 }))
+    const port = fakeStagePort(listWith())
+    const stop: Input = { type: 'tasks/stop', payload: { component: 'c_1' } }
+    const outcome = createStageInput({ input: { submit }, port, onRefused }).submit(stop)
+    await Promise.resolve()
+    port.set(listWith({ seq: 7, result: { ok: true, seq: 3 } }))
+    await expect(outcome).resolves.toEqual({ ok: true, seq: 3 })
+    expect(submit).toHaveBeenCalledExactlyOnceWith({
+      type: 'constructs/send',
+      payload: { construct: 'play', input: stop },
+    })
+    expect(onRefused).not.toHaveBeenCalled()
+  })
+
   it('gives the rejection of the construct with its problems', async () => {
     const { port, stage } = setup({ ok: true, seq: 7 })
     const outcome = stage.submit(SEND)
@@ -88,7 +104,7 @@ describe('createStageInput', () => {
     await expect(stage.submit(SEND)).resolves.toEqual(rejection)
   })
 
-  it.each(['store/set-field', 'time/advance', 'update/resume', 'constructs/start'])(
+  it.each(['store/set-field', 'time/advance', 'update/resume', 'constructs/start', 'tasks/restore', 'tasks/result'])(
     'rejects %s with not-permitted and sends nothing',
     async (type) => {
       const { submit, stage } = setup({ ok: true, seq: 1 })

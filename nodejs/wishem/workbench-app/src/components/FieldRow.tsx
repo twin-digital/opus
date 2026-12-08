@@ -1,5 +1,5 @@
 import { Fragment, useEffect, useId, useLayoutEffect, useRef, useState, type KeyboardEvent } from 'react'
-import { Button, Thumbnail } from '@thrashplay/wishem-ui'
+import { Button, TextArea, Thumbnail } from '@thrashplay/wishem-ui'
 import type { AssetOption } from './asset-list-field.js'
 import { shortId } from './entity-name.js'
 import { LIST_LIMIT, shownItems } from './list-limit.js'
@@ -10,31 +10,45 @@ export type ChangeOutcome = { saved: true } | { saved: false; reason: string }
 
 export interface ReferenceOption {
   id: Id
-  /** For example `Counter, Color · e_99969ed3`. */
+  /**
+   * For example `Counter, Color · e_99969ed3`.
+   */
   text: string
 }
 
 export interface ComponentOption {
   id: Id
-  /** For example `Sprite · c_9d8c7b6a in asset a_5f0e1d2c`. */
+  /**
+   * For example `Sprite · c_9d8c7b6a in asset a_5f0e1d2c`.
+   */
   text: string
 }
 
 export interface ComponentOptionGroup {
-  /** No label for a field of the product. */
+  /**
+   * No label for a field of the product.
+   */
   label?: 'Workbench' | 'Product'
   options: readonly ComponentOption[]
 }
 
-/** The state of the value of a `component` field. */
+/**
+ * The state of the value of a `component` field.
+ */
 export interface ReferenceState {
-  /** The text of the selected option. */
+  /**
+   * The text of the selected option.
+   */
   text: string
-  /** The reason line. No value: the reference is valid. */
+  /**
+   * The reason line. No value: the reference is valid.
+   */
   problem?: string
 }
 
-/** A change of a `reference-list` field. */
+/**
+ * A change of a `reference-list` field.
+ */
 export interface ListChange {
   operation: 'add-reference' | 'remove-reference'
   reference: Id
@@ -43,7 +57,9 @@ export interface ListChange {
 export interface FieldRowProps {
   field: FieldDefinition
   value: FieldValue | undefined
-  /** The options of a `reference` field, and the entities that a `reference-list` field can name. */
+  /**
+   * The options of a `reference` field, and the entities that a `reference-list` field can name.
+   */
   options?: readonly ReferenceOption[]
   /**
    * The options of a `component` field and of an `asset` field.
@@ -53,29 +69,45 @@ export interface FieldRowProps {
    * The state of the value of a `component` field and of an `asset` field.
    */
   reference?: ReferenceState
-  /** The assets that an `asset-list` field can name, and the text and the image of each item. For an `image-list` field, the assets that give the text of a candidate. */
+  /**
+   * The assets that an `asset-list` field can name, and the text and the image of each item. For an `image-list` field, the assets that give the text of a candidate.
+   */
   assets?: readonly AssetOption[]
-  /** The address of the bytes of a hash, for the thumbnails of an `asset-list` field and an `image-list` field. */
+  /**
+   * The address of the bytes of a hash, for the thumbnails of an `asset-list` field and an `image-list` field.
+   */
   bytesUrl?: (hash: string) => string
-  /** The first state of the thumbnail of each image of an `image-list` field, by hash. For a specimen only. */
+  /**
+   * The first state of the thumbnail of each image of an `image-list` field, by hash. For a specimen only.
+   */
   imageStates?: Readonly<Record<string, 'loading' | 'not-shown' | 'held'>>
-  /** With no value, the control is disabled. */
+  /**
+   * With no value, the control is disabled.
+   */
   onChange?: (value: FieldValue) => Promise<ChangeOutcome>
   /**
    * The changes of a `reference-list` field and of an `asset-list` field. With no value, the list control is disabled.
    */
   onListChange?: (change: ListChange) => Promise<ChangeOutcome>
-  /** With no value, the button Clear is disabled. */
+  /**
+   * With no value, the button Clear is disabled.
+   */
   onClear?: () => Promise<ChangeOutcome>
-  /** The first state, for the style guide and the tests. */
+  /**
+   * The first state, for the style guide and the tests.
+   */
   initial?: { state: 'saving' | 'not-saved' | 'not-cleared'; draft?: string | boolean; reason?: string }
-  /** The first state of the control of a long list: all items shown. For the style guide and the tests. */
+  /**
+   * The first state of the control of a long list: all items shown. For the style guide and the tests.
+   */
   initialShowAll?: boolean
 }
 
 type Phase = 'idle' | 'saving' | 'not-saved'
 type Act = 'save' | 'clear'
-/** Where the focus goes after an accepted change of the list. */
+/**
+ * Where the focus goes after an accepted change of the list.
+ */
 type FocusPlan =
   { kind: 'remove'; id: Id; index: number; accepted: boolean } | { kind: 'add'; id: Id; accepted: boolean }
 
@@ -85,28 +117,43 @@ const NOT_A_NUMBER = 'Type a number.'
 const controlClass =
   'min-w-0 rounded-sm border border-control-border bg-surface px-2 py-1 text-control text-fg focus-visible:outline-2 focus-visible:outline-accent disabled:text-fg-muted'
 
-/** The address of a row with no `bytesUrl`: the thumbnail shows `not shown`. */
+/**
+ * The address of a row with no `bytesUrl`: the thumbnail shows `not shown`.
+ */
 const noBytes = (): string => {
   throw new Error('No address for the bytes.')
 }
 
-/** The text of a scalar value; a list has no text. */
+/**
+ * The text of a scalar value; a list has no text.
+ */
 const textOf = (value: FieldValue): string => (typeof value === 'object' ? '' : String(value))
 
-/** The name and the short ID of an option text such as `Card · e_2a3b4c5d`. */
+/**
+ * A text area gives LF line breaks only.
+ */
+const toLf = (text: string) => text.replace(/\r\n?/g, '\n')
+
+/**
+ * The name and the short ID of an option text such as `Card · e_2a3b4c5d`.
+ */
 const splitText = (text: string) => {
   const cut = text.lastIndexOf(' · ')
   return cut < 0 ? { name: text, short: '' } : { name: text.slice(0, cut), short: text.slice(cut + 3) }
 }
 
-/** The key of an item of an `asset-list`: its ID, and the count of earlier equal IDs for a repeated ID. */
+/**
+ * The key of an item of an `asset-list`: its ID, and the count of earlier equal IDs for a repeated ID.
+ */
 const itemKey = (items: readonly Id[], index: number) => {
   const item = items[index]
   const earlier = items.slice(0, index).filter((other) => other === item).length
   return earlier === 0 ? item : `${item}#${earlier}`
 }
 
-/** One field of a component: its label, its type, and the control that changes its value. */
+/**
+ * One field of a component: its label, its type, and the control that changes its value.
+ */
 export const FieldRow = ({
   field,
   value,
@@ -166,7 +213,9 @@ export const FieldRow = ({
     go('not-saved')
   }
 
-  /** Calls the change or the clear, and shows the outcome. */
+  /**
+   * Calls the change or the clear, and shows the outcome.
+   */
   const run = (act: Act, call: () => Promise<ChangeOutcome>) => {
     setReason('')
     go('saving')
@@ -230,11 +279,13 @@ export const FieldRow = ({
       send(number)
       return
     }
-    if (text === (value === undefined ? '' : textOf(value))) {
+    const current = value === undefined ? '' : textOf(value)
+    const next = toLf(text)
+    if (next === toLf(current)) {
       end()
       return
     }
-    send(text)
+    send(current.includes('\r\n') ? next.replace(/\n/g, '\r\n') : next)
   }
 
   const commitChoice = (next: FieldValue) => {
@@ -333,9 +384,12 @@ export const FieldRow = ({
     typeof draft === 'string' ? draft
     : value === undefined ? ''
     : textOf(value)
+  const isString = field.type === 'string'
+  const lineCount = isString ? toLf(shownText).split('\n').length : 1
 
-  const onKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
-    if (event.key === 'Enter' && !event.nativeEvent.isComposing) {
+  const onKeyDown = (event: KeyboardEvent<HTMLInputElement | HTMLTextAreaElement>) => {
+    // Shift+Enter makes a line break in a text area.
+    if (event.key === 'Enter' && !(isString && event.shiftKey) && !event.nativeEvent.isComposing) {
       event.preventDefault()
       if (typeof draft === 'string') {
         commitText(draft)
@@ -648,6 +702,24 @@ export const FieldRow = ({
         ))}
       </select>
     )
+  } else if (isString) {
+    control = (
+      <div className='min-w-0 flex-1'>
+        <TextArea
+          id={id}
+          rows={Math.min(lineCount, 12)}
+          value={shownText}
+          disabled={!onChange}
+          readOnly={saving}
+          aria-busy={busy}
+          onChange={(event) => {
+            setDraft(event.target.value)
+          }}
+          onKeyDown={onKeyDown}
+          onBlur={onBlur}
+        />
+      </div>
+    )
   } else {
     control = (
       <input
@@ -681,7 +753,7 @@ export const FieldRow = ({
         </label>
         <span className='font-mono text-label font-medium text-fg-muted uppercase'>{field.type}</span>
         <div
-          className={`col-span-2 flex min-w-0 gap-3 @lg:col-span-1 ${isList || isImages ? 'items-start' : 'items-center'}`}
+          className={`col-span-2 flex min-w-0 gap-3 @lg:col-span-1 ${isList || isImages || lineCount > 1 ? 'items-start' : 'items-center'}`}
         >
           {control}
           <span className='shrink-0'>

@@ -9,7 +9,7 @@ import { createHub } from '@thrashplay/wishem-hub'
 import type { Hub, Input, Port } from '@thrashplay/wishem-hub'
 import { COUNT_FIELD, COUNTER_COMPONENT, COUNTER_TYPE, SAMPLE_ENTITY } from '@thrashplay/wishem-sample-product'
 import type { UpdatePart } from '@thrashplay/wishem-update'
-import { afterEach, beforeAll, describe, expect, it } from 'vitest'
+import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
 import { attachConstructManager } from './construct-manager.js'
 import type { ConstructManager } from './construct-manager.js'
 import { constructInputs, createConstructList } from './construct-list.js'
@@ -18,9 +18,13 @@ import { childProcessLauncher } from './launchers.js'
 
 const MODEL_FOLDER = fileURLToPath(new URL('../../sample-product/model', import.meta.url))
 
-/** The limit of a wait for a start or a reload: at least 3 times the expected time of less than 3 seconds. */
+/**
+ * The limit of a wait for a start or a reload: at least 3 times the expected time of less than 3 seconds.
+ */
 const WAIT_MS = 10000
-/** The limit of a wait for the result of a send: at least 3 times the expected time of less than 1 second. */
+/**
+ * The limit of a wait for the result of a send: at least 3 times the expected time of less than 1 second.
+ */
 const SEND_MS = 5000
 
 let model: Model
@@ -30,13 +34,14 @@ beforeAll(async () => {
 })
 
 const eventually = async (check: () => boolean, what: string, ms = WAIT_MS) => {
-  const deadline = Date.now() + ms
-  while (!check()) {
-    if (Date.now() > deadline) {
-      throw new Error(`timeout: ${what}`)
-    }
-    await new Promise((resolve) => setTimeout(resolve, 10))
-  }
+  await vi.waitFor(
+    () => {
+      if (!check()) {
+        throw new Error(`timeout: ${what}`)
+      }
+    },
+    { timeout: ms, interval: 10 },
+  )
 }
 
 const alive = (pid: number): boolean => {
@@ -140,7 +145,9 @@ describe('a product construct process that loads a changed script again', () => 
     await eventually(() => entry()?.lastSend?.seq === seq, 'the result of the send', SEND_MS)
   }
 
-  /** Writes `Counter.ts` in one step: a temporary file outside the folder, and a rename. */
+  /**
+   * Writes `Counter.ts` in one step: a temporary file outside the folder, and a rename.
+   */
   const write = async (code: string) => {
     await writeFile(join(folder, 'Counter.ts.tmp'), code)
     await rename(join(folder, 'Counter.ts.tmp'), join(scripts, 'Counter.ts'))

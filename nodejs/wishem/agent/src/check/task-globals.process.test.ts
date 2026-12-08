@@ -5,16 +5,24 @@ import { join } from 'node:path'
 import { startTaskProcess } from '@thrashplay/wishem-construct-manager/task-process'
 import { loadScriptSet } from '@thrashplay/wishem-scripts/node'
 import ts from 'typescript'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { AMBIENT_SCRIPT } from './host.js'
 
-/** The limit of the test: more than the sum of the three limits below. */
+/**
+ * The limit of the test: more than the sum of the three limits below.
+ */
 const TEST_MS = 60_000
-/** The start of the task process and the run. Expected under 2 s. */
+/**
+ * The start of the task process and the run. Expected under 2 s.
+ */
 const RUN_MS = 20_000
-/** The close of the task process. Expected under 1 s. */
+/**
+ * The close of the task process. Expected under 1 s.
+ */
 const CLOSE_MS = 10_000
-/** The check that no process of the folder stays. */
+/**
+ * The check that no process of the folder stays.
+ */
 const GONE_MS = 10_000
 
 const WIDGET = 'ct_11111111-1111-4111-8111-111111111111'
@@ -34,7 +42,9 @@ interface Declared {
 
 const nameOf = (name: ts.PropertyName): string => (ts.isIdentifier(name) || ts.isStringLiteral(name) ? name.text : '')
 
-/** The globals and the members that the declaration text declares. */
+/**
+ * The globals and the members that the declaration text declares.
+ */
 const declaredIn = (text: string): Declared => {
   const file = ts.createSourceFile('ambient.d.ts', text, ts.ScriptTarget.ESNext, true)
   const globals: string[] = []
@@ -75,7 +85,9 @@ const declaredIn = (text: string): Declared => {
   return { globals, members }
 }
 
-/** The text of a task script that gives the declared names that the task process lacks. */
+/**
+ * The text of a task script that gives the declared names that the task process lacks.
+ */
 const scriptOf = (declared: Declared): string => `
 const GLOBALS: string[] = ${JSON.stringify(declared.globals)}
 const MEMBERS: { owner: string; name: string; where: string }[] = ${JSON.stringify(declared.members)}
@@ -100,7 +112,9 @@ export default {
 }
 `
 
-/** The IDs of the processes whose command line holds `text`. */
+/**
+ * The IDs of the processes whose command line holds `text`.
+ */
 const processesOf = (text: string): number[] => {
   try {
     return execFileSync('pgrep', ['-f', text], { encoding: 'utf8' }).split('\n').filter(Boolean).map(Number)
@@ -110,16 +124,25 @@ const processesOf = (text: string): number[] => {
 }
 
 const untilNone = async (text: string, limitMs: number): Promise<number[]> => {
-  const end = Date.now() + limitMs
   let found = processesOf(text)
-  while (found.length > 0 && Date.now() < end) {
-    await new Promise((resolve) => setTimeout(resolve, 100))
-    found = processesOf(text)
-  }
+  // The assertion of the result reports a passed time limit.
+  await vi
+    .waitFor(
+      () => {
+        found = processesOf(text)
+        if (found.length > 0) {
+          throw new Error('not yet')
+        }
+      },
+      { timeout: limitMs, interval: 100 },
+    )
+    .catch(() => undefined)
   return found
 }
 
-/** Rejects when `promise` is not settled in `ms` milliseconds. */
+/**
+ * Rejects when `promise` is not settled in `ms` milliseconds.
+ */
 const within = async <T>(promise: Promise<T>, ms: number): Promise<T> => {
   let timer: NodeJS.Timeout | undefined
   try {
@@ -188,6 +211,8 @@ describe('the globals that the check of a script declares', () => {
                 path: [COMPONENT],
                 pending: [],
                 cycle: null,
+                made: null,
+                outOfDate: false,
               },
               state: {},
             },

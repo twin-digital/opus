@@ -85,11 +85,15 @@ interface HarnessProps {
   port: Port
   input: InputPort | undefined
   productViews: ProductViews | undefined
-  /** With a value, the harness gives this stage to the tool and not the stage link. */
+  /**
+   * With a value, the harness gives this stage to the tool and not the stage link.
+   */
   stage: StageState | undefined
 }
 
-/** Opens the stage link as the page does, and gives it to the tool. */
+/**
+ * Opens the stage link as the page does, and gives it to the tool.
+ */
 const Harness = ({ port, input, productViews, stage }: HarnessProps) => {
   const constructs = usePart(port, 'constructs') as ConstructList | undefined
   const link = useStageLink('play', constructs?.constructs.play)
@@ -152,7 +156,9 @@ describe('RunTool', () => {
       await manager.submit(constructInputs.report({ construct: 'play', ...payload }))
     })
   }
-  /** Starts `play` and reports it as running on the link. */
+  /**
+   * Starts `play` and reports it as running on the link.
+   */
   const running = async (timeState: 'running' | 'paused' = 'running') => {
     await act(async () => {
       await input.submit(constructInputs.start('play'))
@@ -160,7 +166,9 @@ describe('RunTool', () => {
     await report({ status: 'running', link: LINK, time: timeState })
     await settle()
   }
-  /** Reports the pass of the last input of the page as done. */
+  /**
+   * Reports the pass of the last input of the page as done.
+   */
   const ack = async (timeState: 'running' | 'paused') => {
     const seq = lastInputs().at(-1)?.seq ?? 0
     await report({ status: 'running', link: LINK, time: timeState, lastSend: { seq, result: { ok: true, seq } } })
@@ -453,6 +461,25 @@ describe('RunTool', () => {
       await expect(outcome).resolves.toEqual({ ok: false, reason: 'invalid', problems })
     })
 
+    it('sends wishem.stopTask as constructs/send with tasks/stop, and shows no message', async () => {
+      await stageWith()
+      const outcome = captured.tools?.stopTask()
+      await settle()
+      const sent = lastInputs().at(-1)
+      expect(sent).toMatchObject({
+        type: 'constructs/send',
+        payload: { construct: 'play', input: { type: 'tasks/stop' } },
+      })
+      await report({
+        status: 'running',
+        link: LINK,
+        time: 'paused',
+        lastSend: { seq: sent?.seq ?? 0, result: { ok: true, seq: 12 } },
+      })
+      await expect(outcome).resolves.toEqual({ ok: true, seq: 12 })
+      expect(container.querySelector('[role="status"][aria-label="Stage message"]')?.textContent).toBe('')
+    })
+
     it('rejects a field input from the stage with not-permitted and records nothing', async () => {
       await stageWith()
       const before = lastInputs().length
@@ -463,7 +490,8 @@ describe('RunTool', () => {
       expect(lastInputs()).toHaveLength(before)
     })
 
-    const NOTICE = 'The stage takes only custom events. Ask the agent to use a custom event for this input.'
+    const NOTICE =
+      'The stage takes only custom events and the stop of a task. Ask the agent to use a custom event for this input.'
     const notice = () => container.querySelector('[role="status"][aria-label="Stage message"]')
 
     it('shows no message before a refusal, in a polite live region next to the stage', async () => {
@@ -552,7 +580,9 @@ describe('RunTool', () => {
     const LINE = 'The script Color failed at the event time/advance: boom. Correct the script, then press Resume.'
     const lines = () => Array.from(container.querySelectorAll('[role="alert"]')).map((line) => line.textContent)
 
-    /** Runs `play` paused at the tick 3, with a stage that a test makes. */
+    /**
+     * Runs `play` paused at the tick 3, with a stage that a test makes.
+     */
     const faulted = async (held = true) => {
       draw()
       await running('paused')

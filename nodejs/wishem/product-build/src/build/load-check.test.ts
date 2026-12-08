@@ -3,7 +3,7 @@ import { execFileSync } from 'node:child_process'
 import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import { makeRunBuild } from '../run/run-build.js'
 import type { RunBuild } from '../run/run-build.js'
 import { HOLD_EARLY } from '../run/run-process.js'
@@ -325,13 +325,14 @@ const reaperOf = (pid: number): boolean => pgrep(`${String(process.pid)} ${Strin
  * Polls until `check` is true. The wait has its own limit.
  */
 const waitFor = async (check: () => boolean, ms: number, message: string): Promise<void> => {
-  const deadline = Date.now() + ms
-  while (!check()) {
-    if (Date.now() > deadline) {
-      throw new Error(message)
-    }
-    await new Promise((resolve) => setTimeout(resolve, 20))
-  }
+  await vi.waitFor(
+    () => {
+      if (!check()) {
+        throw new Error(message)
+      }
+    },
+    { timeout: ms, interval: 20 },
+  )
 }
 
 /**

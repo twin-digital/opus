@@ -45,88 +45,140 @@ const ASSET_MAP_TEMPORARY = `.${ASSET_MAP_FILE}.`
 const BYTE_FILES_ATTRIBUTES = '.gitattributes'
 const BYTE_FILES_ATTRIBUTES_TEXT = '* -text\n'
 
-/** The plan of the byte files for one run of the write job. */
+/**
+ * The plan of the byte files for one run of the write job.
+ */
 interface BytePlan {
-  /** The files to write: the hash and the path. */
+  /**
+   * The files to write: the hash and the path.
+   */
   writes: { hash: string; path: string }[]
-  /** The files of a hash that no value needs. */
+  /**
+   * The files of a hash that no value needs.
+   */
   removes: string[]
-  /** The temporary files of a stopped write, for the first job of a session. */
+  /**
+   * The temporary files of a stopped write, for the first job of a session.
+   */
   temporaries: string[]
-  /** Whether `bytes/.gitattributes` is to be written. */
+  /**
+   * Whether `bytes/.gitattributes` is to be written.
+   */
   attributes: boolean
 }
 
 export interface ModelFolderStorageOptions {
   folder: string
   hub: Hub
-  /** The model of the first read. It is the first value of the last sync. */
+  /**
+   * The model of the first read. It is the first value of the last sync.
+   */
   first: Model
   log: (line: string) => void
   onWatchError?: (error: Error) => void
-  /** The ID of the store that this storage subsystem keeps. Default `store`. */
+  /**
+   * The ID of the store that this storage subsystem keeps. Default `store`.
+   */
   storeId?: string
-  /** Default `{ input: 'files', output: 'files-writer' }`. */
+  /**
+   * Default `{ input: 'files', output: 'files-writer' }`.
+   */
   subsystemIds?: { input: string; output: string }
-  /** When `true`, the source of each problem is the absolute path of its file. Default `false`. */
+  /**
+   * When `true`, the source of each problem is the absolute path of its file. Default `false`.
+   */
   absoluteSources?: boolean
-  /** The models that a `component` value can name besides the model of the folder. Each read calls it. Default: none. */
+  /**
+   * The models that a `component` value can name besides the model of the folder. Each read calls it. Default: none.
+   */
   targets?: () => readonly Model[]
-  /** The ID of the byte index of the store. With it, the storage subsystem keeps the bytes of the assets. */
+  /**
+   * The ID of the byte index of the store. With it, the storage subsystem keeps the bytes of the assets.
+   */
   byteIndex?: string
-  /** The result of the read of the asset files for `first`. Necessary with `byteIndex`. */
+  /**
+   * The result of the read of the asset files for `first`. Necessary with `byteIndex`.
+   */
   firstBytes?: ModelBytes
-  /** For tests: called when each run of the write job ends. */
+  /**
+   * For tests: called when each run of the write job ends.
+   */
   onAssetWrite?: (write: AssetWrite) => void
-  /** For tests: called when each scan of the asset files ends. */
+  /**
+   * For tests: called when each scan of the asset files ends.
+   */
   onAssetScan?: (scan: AssetScan) => void
-  /** For tests: called each time the queue of reads and writes becomes empty. */
+  /**
+   * For tests: called each time the queue of reads and writes becomes empty.
+   */
   onIdle?: () => void
   /**
    * For tests: awaited after a write of a model file or an asset file is prepared and before it is committed. `paths`
    * are relative to the model folder.
    */
   holdWrite?: (paths: readonly string[], change: 'write' | 'remove') => Promise<void>
-  /** For tests: a synchronous call between two steps of a commit. */
+  /**
+   * For tests: a synchronous call between two steps of a commit.
+   */
   onCommitStep?: OnCommitStep
 }
 
 export interface AssetScan {
-  /** The asset files that the scan read, for example `assets/iron-ring.png`. */
+  /**
+   * The asset files that the scan read, for example `assets/iron-ring.png`.
+   */
   read: string[]
-  /** The inputs that the scan sent. */
+  /**
+   * The inputs that the scan sent.
+   */
   submitted: Input[]
 }
 
 export interface AssetWrite {
-  /** The asset files that the job wrote, for example `assets/iron-ring.png`. */
+  /**
+   * The asset files that the job wrote, for example `assets/iron-ring.png`.
+   */
   written: string[]
-  /** The asset files that the job removed. */
+  /**
+   * The asset files that the job removed.
+   */
   removed: string[]
-  /** The byte files that the job wrote, for example `bytes/sha256-….png`. */
+  /**
+   * The byte files that the job wrote, for example `bytes/sha256-….png`.
+   */
   bytesWritten: string[]
-  /** The byte files that the job removed. */
+  /**
+   * The byte files that the job removed.
+   */
   bytesRemoved: string[]
-  /** `true` when a failed write of a definition file stopped the job. */
+  /**
+   * `true` when a failed write of a definition file stopped the job.
+   */
   held: boolean
 }
 
 export interface ModelFolderStorage {
-  /** Starts the watch and the quiet read. */
+  /**
+   * Starts the watch and the quiet read.
+   */
   watch(): void
   /**
    * Closes the watch, and waits for the running read and write. Gives the same promise on each call.
    * Prints a line when the model folder does not hold the last changes of the store.
    */
   close(): Promise<void>
-  /** Present when the options give `byteIndex`. */
+  /**
+   * Present when the options give `byteIndex`.
+   */
   readonly bytes?: StoredBytes
 }
 
 type Definitions = Model['definitions']
 type Definition = Definitions[number]
 
-/** The content of a model folder after a step of a write job. */
+/**
+ * The content of a model folder after a step of a write job.
+ */
 interface Snapshot {
   definitions: Definitions
   entities: readonly Entity[]
@@ -137,16 +189,22 @@ export type { CommitStep }
 
 type Step = { kind: 'definition'; definition: Definition } | { kind: 'state' } | { kind: 'remove'; id: string }
 
-/** The folders that a write job leaves, from the folder before the first step to the folder after the last step. */
+/**
+ * The folders that a write job leaves, from the folder before the first step to the folder after the last step.
+ */
 interface Job {
   known: Snapshot[]
-  /** The number of steps that ended. */
+  /**
+   * The number of steps that ended.
+   */
   done: number
 }
 
 const sameDefinition = (a: Definition, b: Definition) =>
   a === b || isEqual({ definitions: [a], entities: [], assets: [] }, { definitions: [b], entities: [], assets: [] })
-/** Compares by ID, with no order. */
+/**
+ * Compares by ID, with no order.
+ */
 const sameDefinitionList = (a: Definitions, b: Definitions) =>
   a.length === b.length &&
   a.every((definition) => {
@@ -166,7 +224,9 @@ const sameSnapshot = (a: Snapshot, b: Snapshot) =>
 const removesField = (before: Definition, after: Definition) =>
   before.fields.some((field) => !after.fields.some((candidate) => candidate.id === field.id))
 
-/** The folder after a step. */
+/**
+ * The folder after a step.
+ */
 const applyStep = (snapshot: Snapshot, step: Step, target: Snapshot): Snapshot => {
   if (step.kind === 'state') {
     return { ...snapshot, entities: target.entities, assets: target.assets }
@@ -185,7 +245,9 @@ const applyStep = (snapshot: Snapshot, step: Step, target: Snapshot): Snapshot =
   }
 }
 
-/** Puts first each step after which the folder gives a correct model. Keeps the order for each other step. */
+/**
+ * Puts first each step after which the folder gives a correct model. Keeps the order for each other step.
+ */
 const orderSteps = (start: Snapshot, steps: Step[], target: Snapshot): Step[] => {
   const left = [...steps]
   const ordered: Step[] = []
@@ -201,14 +263,18 @@ const orderSteps = (start: Snapshot, steps: Step[], target: Snapshot): Step[] =>
 
 const toJson = (value: unknown) => `${JSON.stringify(value, null, 2)}\n`
 
-/** The hashes of each `bytes` value and of each item image of the entities and the assets of a model. */
+/**
+ * The hashes of each `bytes` value and of each item image of the entities and the assets of a model.
+ */
 const bytesHashes = (model: Model): string[] => modelHashes(model).map(({ hash }) => hash)
 
 const isTemporary = (name: string) => name.startsWith('.') && name.endsWith('.tmp')
 
 const describeError = (error: unknown) => (error instanceof Error ? error.message : String(error))
 
-/** Attaches an input subsystem and an output subsystem (default `files` and `files-writer`) to the hub. */
+/**
+ * Attaches an input subsystem and an output subsystem (default `files` and `files-writer`) to the hub.
+ */
 export const attachModelFolderStorage = (options: ModelFolderStorageOptions): ModelFolderStorage => {
   const { folder, hub, log, storeId = DEFAULT_STORE_ID, absoluteSources = false, byteIndex } = options
   if (byteIndex !== undefined && options.firstBytes === undefined) {
@@ -306,7 +372,9 @@ export const attachModelFolderStorage = (options: ModelFolderStorageOptions): Mo
   // The number before the last rewind that no write job has handled.
   let rewoundFrom: number | undefined
 
-  /** The folder as the storage subsystem last read or wrote it. */
+  /**
+   * The folder as the storage subsystem last read or wrote it.
+   */
   let synced = options.first
   // The definitions of the folder: `synced.definitions`.
   let disk = options.first.definitions
@@ -357,7 +425,9 @@ export const attachModelFolderStorage = (options: ModelFolderStorageOptions): Mo
 
   const displayName = (file: string) => (absoluteSources ? path.resolve(folder, file) : file)
 
-  /** Sends the `add` input for each hash of the model that the byte index lacks and that a file holds (D10). */
+  /**
+   * Sends the `add` input for each hash of the model that the byte index lacks and that a file holds (D10).
+   */
   const addEntries = async (model: Model) => {
     if (hidden === undefined || byteIndex === undefined || bytesInputs === undefined) {
       return
@@ -402,11 +472,15 @@ export const attachModelFolderStorage = (options: ModelFolderStorageOptions): Mo
     }
   }
 
-  /** Whether a write stopped for a file that a person edited, and whether the line for it is printed. */
+  /**
+   * Whether a write stopped for a file that a person edited, and whether the line for it is printed.
+   */
   let editStopped = false
   let waitLogged = false
 
-  /** Keeps the parts of the store that a read replaces before they are saved, in a new replaced folder. */
+  /**
+   * Keeps the parts of the store that a read replaces before they are saved, in a new replaced folder.
+   */
   const keepPending = (store: Model, incoming: Model) => {
     const state =
       !sameEntities(incoming.entities, synced.entities) &&
@@ -446,7 +520,9 @@ export const attachModelFolderStorage = (options: ModelFolderStorageOptions): Mo
     }
   }
 
-  /** Reads the folder. `quiet` skips the warnings when the model did not change. */
+  /**
+   * Reads the folder. `quiet` skips the warnings when the model did not change.
+   */
   const read = async (quiet: boolean) => {
     if (closed) {
       return
@@ -536,7 +612,9 @@ export const attachModelFolderStorage = (options: ModelFolderStorageOptions): Mo
     }
   }
 
-  /** The files of `definitions` and the IDs that they hold. */
+  /**
+   * The files of `definitions` and the IDs that they hold.
+   */
   const listDefinitionFiles = async () => {
     const names = (await readdir(definitionsFolder).catch(() => [] as string[]))
       .filter((name) => name.endsWith('.json'))
@@ -555,10 +633,14 @@ export const attachModelFolderStorage = (options: ModelFolderStorageOptions): Mo
     return map
   }
 
-  /** The files of the job whose previous hand edit a write replaced, with the folder that keeps their copies. */
+  /**
+   * The files of the job whose previous hand edit a write replaced, with the folder that keeps their copies.
+   */
   let handKept: { files: string[]; folder: string } | undefined
 
-  /** Keeps the file that a commit moved aside, when it is a hand edit. Gives the place of the copy. */
+  /**
+   * Keeps the file that a commit moved aside, when it is a hand edit. Gives the place of the copy.
+   */
   const keepMovedFile = (moved: string, file: string, role: string, line: (place: string) => string) => {
     let place: string | undefined
     try {
@@ -669,7 +751,9 @@ export const attachModelFolderStorage = (options: ModelFolderStorageOptions): Mo
     return 'done'
   }
 
-  /** Writes or removes one model file (`state.json` or a file of `definitions`) with the commit step. */
+  /**
+   * Writes or removes one model file (`state.json` or a file of `definitions`) with the commit step.
+   */
   const commitFile = async (file: string, text: string | null, role: string): Promise<'done' | 'edit'> => {
     const known = texts.get(file)
     const result = await commitChange({ file, content: text, expected: known?.text, hand: known?.hand === true, role })
@@ -683,7 +767,9 @@ export const attachModelFolderStorage = (options: ModelFolderStorageOptions): Mo
     return result
   }
 
-  /** Does one step of a write job. Prints a line and gives `false` when the step fails. */
+  /**
+   * Does one step of a write job. Prints a line and gives `false` when the step fails.
+   */
   const perform = async (step: Step, target: Model): Promise<boolean | 'edit'> => {
     let name = stateName
     try {
@@ -736,7 +822,9 @@ export const attachModelFolderStorage = (options: ModelFolderStorageOptions): Mo
     return (index !== undefined && Object.hasOwn(index, hash) ? index[hash].mediaType : undefined) ?? OCTET_STREAM
   }
 
-  /** The plan of the asset files for a store. */
+  /**
+   * The plan of the asset files for a store.
+   */
   const planAssets = async (store: Model): Promise<AssetPlan | undefined> => {
     if (table === undefined) {
       return undefined
@@ -748,7 +836,9 @@ export const attachModelFolderStorage = (options: ModelFolderStorageOptions): Mo
     return table.plan({ values, existing, mediaTypeOf })
   }
 
-  /** Whether the map file differs from the plan. */
+  /**
+   * Whether the map file differs from the plan.
+   */
   const mapDiffers = async (plan: AssetPlan) => {
     if (mapText === null) {
       mapText = await readFile(mapFile, 'utf8').catch(() => undefined)
@@ -762,7 +852,9 @@ export const attachModelFolderStorage = (options: ModelFolderStorageOptions): Mo
       () => false,
     )
 
-  /** Writes `asset-files.json` when it differs from the plan. Gives `false` when a write fails or does not end. */
+  /**
+   * Writes `asset-files.json` when it differs from the plan. Gives `false` when a write fails or does not end.
+   */
   const writeMap = async (plan: AssetPlan): Promise<boolean> => {
     for (let attempt = 0; attempt < 3; attempt += 1) {
       if (!(await mapDiffers(plan))) {
@@ -793,7 +885,9 @@ export const attachModelFolderStorage = (options: ModelFolderStorageOptions): Mo
     return false
   }
 
-  /** Steps 2 to 4 of the write job (D7). Prints a line and gives `false` when a write fails. */
+  /**
+   * Steps 2 to 4 of the write job (D7). Prints a line and gives `false` when a write fails.
+   */
   const writeAssets = async (plan: AssetPlan, written: string[], skipped: string[]): Promise<boolean> => {
     if (table === undefined || hidden === undefined) {
       return true
@@ -842,7 +936,9 @@ export const attachModelFolderStorage = (options: ModelFolderStorageOptions): Mo
     return writeMap(plan)
   }
 
-  /** Step 7 of the write job (D7). */
+  /**
+   * Step 7 of the write job (D7).
+   */
   const removeAssets = async (plan: AssetPlan, removed: string[]) => {
     for (const target of plan.removes) {
       try {
@@ -856,7 +952,9 @@ export const attachModelFolderStorage = (options: ModelFolderStorageOptions): Mo
     }
   }
 
-  /** The plan of the byte files for a store: each needed hash gets a file whose bytes agree with it (D5). */
+  /**
+   * The plan of the byte files for a store: each needed hash gets a file whose bytes agree with it (D5).
+   */
   const planBytes = async (store: Model): Promise<BytePlan | undefined> => {
     if (hidden === undefined) {
       return undefined
@@ -890,7 +988,9 @@ export const attachModelFolderStorage = (options: ModelFolderStorageOptions): Mo
     plan !== undefined &&
     (plan.writes.length > 0 || plan.removes.length > 0 || plan.temporaries.length > 0 || plan.attributes)
 
-  /** Writes `bytes/.gitattributes` and then each missing byte file. Prints a line and gives `false` when a write fails. */
+  /**
+   * Writes `bytes/.gitattributes` and then each missing byte file. Prints a line and gives `false` when a write fails.
+   */
   const writeBytes = async (plan: BytePlan, written: string[]): Promise<boolean> => {
     if (hidden === undefined) {
       return true
@@ -925,7 +1025,9 @@ export const attachModelFolderStorage = (options: ModelFolderStorageOptions): Mo
     return true
   }
 
-  /** Removes the byte files of a hash that no value needs, and the temporary files of the first job. */
+  /**
+   * Removes the byte files of a hash that no value needs, and the temporary files of the first job.
+   */
   const removeBytes = async (plan: BytePlan, removed: string[]) => {
     for (const target of [...plan.removes, ...plan.temporaries]) {
       try {
@@ -1103,7 +1205,9 @@ export const attachModelFolderStorage = (options: ModelFolderStorageOptions): Mo
     }
   })
 
-  /** Sends the bytes of a saved asset file to each value that holds its old hash (D8). */
+  /**
+   * Sends the bytes of a saved asset file to each value that holds its old hash (D8).
+   */
   const submitSave = async (
     file: string,
     data: Uint8Array,
@@ -1152,7 +1256,9 @@ export const attachModelFolderStorage = (options: ModelFolderStorageOptions): Mo
     handFiles.add(file)
   }
 
-  /** Reads the asset files of the pending names, and sends the inputs of the files that changed (D8). */
+  /**
+   * Reads the asset files of the pending names, and sends the inputs of the files that changed (D8).
+   */
   const scan = async () => {
     const all = pendingAll
     const selected = [...pendingNames]
@@ -1230,7 +1336,9 @@ export const attachModelFolderStorage = (options: ModelFolderStorageOptions): Mo
     options.onWatchError?.(error)
   }
 
-  /** `onName` gives `false` for an event that starts no read of `state.json`. */
+  /**
+   * `onName` gives `false` for an event that starts no read of `state.json`.
+   */
   const observe = (target: string, onName?: (name: string | null) => boolean | undefined) => {
     const created = watch(target, { recursive: false }, (_event, name) => {
       if (!closed && onName?.(name) !== false) {
@@ -1249,7 +1357,9 @@ export const attachModelFolderStorage = (options: ModelFolderStorageOptions): Mo
     }
   }
 
-  /** Attaches the watcher again after the start. A failure goes to `onWatchError`. */
+  /**
+   * Attaches the watcher again after the start. A failure goes to `onWatchError`.
+   */
   const rewatchDefinitions = () => {
     try {
       watchDefinitions()
@@ -1286,7 +1396,9 @@ export const attachModelFolderStorage = (options: ModelFolderStorageOptions): Mo
     }
   }
 
-  /** Attaches the watcher of `assets/` again. A failure goes to `onWatchError`. */
+  /**
+   * Attaches the watcher of `assets/` again. A failure goes to `onWatchError`.
+   */
   const rewatchAssets = () => {
     try {
       watchAssets()
@@ -1321,6 +1433,7 @@ export const attachModelFolderStorage = (options: ModelFolderStorageOptions): Mo
           return result
         },
         read: (hash) => hidden.read(hash),
+        fileOf: (asset, component, field) => table?.pathOf(asset, component, field),
       }
     )
 

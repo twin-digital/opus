@@ -7,5 +7,7 @@ const modules = import.meta.glob(['./views/*.ts', '!./views/*.test.ts', '../../s
   eager: true,
 })
 
-/** The PixiJS views of the page. */
+/**
+ * The PixiJS views of the page.
+ */
 export const views = collectViews(sidecars, modules)

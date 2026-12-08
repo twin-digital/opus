@@ -3,15 +3,18 @@ import type { Model } from '@thrashplay/wishem-core'
 import { constructInputs, type ConstructEntry, type ConstructList } from '@thrashplay/wishem-construct-manager'
 import { openLink, webSocketChannel, type Port } from '@thrashplay/wishem-hub'
 import { COUNT_FIELD } from '@thrashplay/wishem-sample-product'
+import { e2eLink } from './e2e-urls.js'
 
 // Step 11 of "The test guide": a product view on the stage sends a custom event to the product construct.
 // 5 waits of 10 seconds (the start of `play` takes about 1 second) and the actions: the timeout is 90 seconds.
-const LINK = 'ws://127.0.0.1:4191/link'
+const LINK = e2eLink('stage-send')
 const WAIT_MS = 10_000
 
 test.setTimeout(90_000)
 
-/** Waits for the known event of a link: `check` holds after a started or applied event. */
+/**
+ * Waits for the known event of a link: `check` holds after a started or applied event.
+ */
 const until = (port: Port, name: string, check: () => boolean): Promise<void> =>
   new Promise((resolve, reject) => {
     const timer = setTimeout(() => {
@@ -116,7 +119,7 @@ test('step 11: a product view on the stage that sets a field gets a visible mess
     const setCount = stage.getByRole('button', { name: 'Set count', exact: true })
     await setCount.click()
     await expect(message).toHaveText(
-      'The stage takes only custom events. Ask the agent to use a custom event for this input.',
+      'The stage takes only custom events and the stop of a task. Ask the agent to use a custom event for this input.',
       { timeout: WAIT_MS },
     )
     await setCount.click()

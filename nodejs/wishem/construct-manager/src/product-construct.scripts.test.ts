@@ -19,7 +19,9 @@ beforeAll(async () => {
   model = (await readModelFolder(MODEL_FOLDER)).data as Model
 })
 
-/** A timer that the test calls, and a source of real time that the test sets. */
+/**
+ * A timer that the test calls, and a source of real time that the test sets.
+ */
 const makeClock = () => {
   let callback: (() => void) | undefined
   let time = 0

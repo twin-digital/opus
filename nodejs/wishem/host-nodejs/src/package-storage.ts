@@ -59,6 +59,10 @@ export interface ConstructPackages {
    * The text of `pnpm-workspace.yaml` that the workbench writes.
    */
   workspaceText: string
+  /**
+   * The text of `.npmrc` of the root before the start install, or `undefined` for no file.
+   */
+  npmrcText: string | undefined
   first: { install: InstallState; installed: InstalledVersions }
   install: PackageInstall
   /**
@@ -306,6 +310,9 @@ export const attachPackageStorage = (options: PackageStorageOptions): PackageSto
       if (fs.existsSync(path.join(root, name))) {
         return `${name} at the root of the project is not part of a workbench project. Remove the file, or restart the workbench to install it.`
       }
+    }
+    if ((readText(path.join(root, '.npmrc')) ?? undefined) !== options.npmrcText) {
+      return '.npmrc of the root changed while the workbench runs. Restore the file, or restart the workbench to install with it.'
     }
     const workspace = readText(path.join(root, 'pnpm-workspace.yaml'))
     for (const line of workspace?.split('\n').map((text) => text.trimEnd()) ?? []) {

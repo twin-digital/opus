@@ -13,7 +13,7 @@ import { loadScriptSet, watchScripts } from '@thrashplay/wishem-scripts/node'
 import type { ScriptsWatch } from '@thrashplay/wishem-scripts/node'
 import { createScriptLibrary } from '@thrashplay/wishem-update'
 import type { UpdatePart } from '@thrashplay/wishem-update'
-import { afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { attachConstructManager } from './construct-manager.js'
 import type { ConstructManager } from './construct-manager.js'
 import { constructInputs, createConstructList } from './construct-list.js'
@@ -39,7 +39,9 @@ beforeAll(async () => {
   model = (await readModelFolder(MODEL_FOLDER)).data as Model
 })
 
-/** A timer that the test calls, and a source of real time that the test sets. */
+/**
+ * A timer that the test calls, and a source of real time that the test sets.
+ */
 const makeClock = () => {
   let callback: (() => void) | undefined
   let time = 0
@@ -59,7 +61,9 @@ const makeClock = () => {
   }
 }
 
-/** Waits for `promise`. The limit is `LIMIT`. */
+/**
+ * Waits for `promise`. The limit is `LIMIT`.
+ */
 const limited = async (promise: Promise<void>, what: string) => {
   let timer: NodeJS.Timeout | undefined
   const limit = new Promise<never>((_resolve, reject) => {
@@ -74,18 +78,23 @@ const limited = async (promise: Promise<void>, what: string) => {
   }
 }
 
-/** Waits until `check` is true. The limit is `LIMIT`. */
+/**
+ * Waits until `check` is true. The limit is `LIMIT`.
+ */
 const eventually = async (check: () => boolean, what: string) => {
-  const deadline = Date.now() + LIMIT
-  while (!check()) {
-    if (Date.now() > deadline) {
-      throw new Error(`timeout: ${what}`)
-    }
-    await new Promise((resolve) => setTimeout(resolve, 5))
-  }
+  await vi.waitFor(
+    () => {
+      if (!check()) {
+        throw new Error(`timeout: ${what}`)
+      }
+    },
+    { timeout: LIMIT, interval: 5 },
+  )
 }
 
-/** The text of `Count.ts` with the step `step`. `extra` is added to the default export. */
+/**
+ * The text of `Count.ts` with the step `step`. `extra` is added to the default export.
+ */
 const countCode = (step: number, extra = '', head = ''): string =>
   `${head}export default { ${extra}'time/advance': ({ count }) => (typeof count === 'number' ? { count: count + ${String(step)} } : undefined) }\n`
 
@@ -113,7 +122,9 @@ describe('a product construct that loads a changed script again', () => {
     waiters = waiters.filter((waiter) => !waiter())
   }
 
-  /** Waits for the scan with the number `count` (1 is the first scan). */
+  /**
+   * Waits for the scan with the number `count` (1 is the first scan).
+   */
   const scanned = (count: number): Promise<ScriptsScan> =>
     new Promise((resolve, reject) => {
       const timer = setTimeout(() => {
@@ -132,14 +143,18 @@ describe('a product construct that loads a changed script again', () => {
       }
     })
 
-  /** Waits for the scan `count`, and for the submit of that scan. */
+  /**
+   * Waits for the scan `count`, and for the submit of that scan.
+   */
   const applied = async (count: number): Promise<ScriptsScan> => {
     const scan = await scanned(count)
     await scan.submitted
     return scan
   }
 
-  /** Writes a file of the scripts in one step: a temporary file outside the folder, and a rename. */
+  /**
+   * Writes a file of the scripts in one step: a temporary file outside the folder, and a rename.
+   */
   const write = async (name: string, content: string) => {
     const temporary = join(root, `${name}.tmp`)
     await writeFile(temporary, content)

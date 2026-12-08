@@ -1,7 +1,9 @@
 export type LinkStatus =
   { state: 'connecting' } | { state: 'connected'; link: number } | { state: 'down'; link: number }
 
-/** The text of the status line. */
+/**
+ * The text of the status line.
+ */
 export const statusText = (status: LinkStatus): string => {
   switch (status.state) {
     case 'connecting':

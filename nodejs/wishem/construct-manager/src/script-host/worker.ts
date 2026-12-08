@@ -8,7 +8,9 @@ const KILL_AFTER_MS = 5000
 const input = workerData as WorkerInput
 const { port, flag } = input
 
-/** Posts a message to the thread that started the bridge, and wakes its wait. */
+/**
+ * Posts a message to the thread that started the bridge, and wakes its wait.
+ */
 const emit = (message: FromWorker): void => {
   port.postMessage(message)
   Atomics.add(flag, 0, 1)

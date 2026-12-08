@@ -20,6 +20,7 @@ const EXPORT_MS = 90_000
 const TEST_MS = 400_000
 const PICTURE = 'wishem-godot: picture 1 seq 1 color #1d4ed8'
 
+// eslint-disable-next-line wishem/no-fixed-wait -- the retry interval of a poll with a time limit (node:test has no waitFor)
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))
 
 const containersOf = (label: string): string =>

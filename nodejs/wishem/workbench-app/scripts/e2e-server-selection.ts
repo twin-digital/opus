@@ -1,0 +1,70 @@
+// Selects the e2e servers that a run of the browser tests starts. `playwright.config.ts` calls `serverNames`.
+
+/**
+ * A Playwright project and the names of the servers that its tests use.
+ */
+export interface ProjectServers {
+  name: string
+  servers: readonly string[]
+}
+
+/**
+ * The values of each `--project` option of a Playwright command.
+ *
+ * @example
+ * projectFilters(['test', '--project=run', '--project', 'refs*', 'code', '-g', 'x'])
+ * // ['run', 'refs*', 'code']
+ */
+export const projectFilters = (argv: readonly string[]): string[] => {
+  const filters: string[] = []
+  for (let at = 0; at < argv.length; at++) {
+    const arg = argv[at] ?? ''
+    if (arg.startsWith('--project=')) {
+      filters.push(arg.slice('--project='.length))
+    } else if (arg === '--project') {
+      // The option takes each value up to the next option.
+      const end = argv.findIndex((next, index) => index > at && next.startsWith('-'))
+      filters.push(...argv.slice(at + 1, end === -1 ? argv.length : end))
+    }
+  }
+  return filters
+}
+
+/**
+ * Tells if a project name agrees with a `--project` value: `*` is each text, and the case does not count.
+ */
+const agrees = (filter: string, name: string) =>
+  new RegExp(
+    `^${filter
+      .split('*')
+      .map((part) => part.replaceAll(/[.*+?^${}()|[\]\\]/g, '\\$&'))
+      .join('.*')}$`,
+    'i',
+  ).test(name)
+
+/**
+ * The names of the servers of a run, or `undefined` for each server.
+ *
+ * - `WISHEM_E2E_SERVERS` (names separated by commas) gives the exact list.
+ * - A command with `--project` gets the servers of the projects that the option selects.
+ * - Each other command gets each server.
+ */
+export const serverNames = (
+  argv: readonly string[],
+  env: Readonly<Record<string, string | undefined>>,
+  projects: readonly ProjectServers[],
+): readonly string[] | undefined => {
+  const named = (env.WISHEM_E2E_SERVERS ?? '')
+    .split(',')
+    .map((name) => name.trim())
+    .filter((name) => name !== '')
+  if (named.length > 0) {
+    return named
+  }
+  const filters = projectFilters(argv)
+  if (filters.length === 0) {
+    return undefined
+  }
+  const selected = projects.filter((project) => filters.some((filter) => agrees(filter, project.name)))
+  return [...new Set(selected.flatMap((project) => project.servers))]
+}

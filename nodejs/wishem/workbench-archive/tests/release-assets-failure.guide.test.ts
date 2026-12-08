@@ -12,7 +12,9 @@ const SCRIPT_MS = 45_000
 const SAMPLE = join(PACKAGE, '..', 'sample-product')
 const NOT_BUILT = 'wishem: @thrashplay/wishem-hub is not built. Run pnpm build first.'
 
-/** A module that imports a package whose `dist/` does not exist. */
+/**
+ * A module that imports a package whose `dist/` does not exist.
+ */
 const missingEntry = async (): Promise<string> => {
   const root = await tempFolder()
   const hub = join(root, 'node_modules', '@thrashplay', 'wishem-hub')

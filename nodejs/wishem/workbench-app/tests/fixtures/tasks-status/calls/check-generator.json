@@ -1,0 +1,10 @@
+[
+  {
+    "tool": "checkView",
+    "arguments": {
+      "target": "workbench",
+      "name": "Generator",
+      "code": "import type { ViewTools } from '@thrashplay/wishem-renderer-react'\nimport { Button, TaskStatus } from '@thrashplay/wishem-ui'\n\ninterface Props {\n  readonly prompt: string | undefined\n  readonly image: string | undefined\n  readonly wishem: ViewTools\n}\n\nconst Generator = ({ prompt, image, wishem }: Props) => (\n  <div>\n    <p>{prompt}</p>\n    <img alt='image' width={64} height={64} src={wishem.bytesUrl(image)} />\n    <Button\n      onClick={() => {\n        void wishem.send('generate')\n      }}\n    >\n      Generate\n    </Button>\n    {/* eslint-disable-next-line @typescript-eslint/unbound-method -- a tool is a plain function */}\n    <TaskStatus task={wishem.task} onStop={wishem.stopTask} />\n  </div>\n)\n\nexport default Generator\n"
+    }
+  }
+]

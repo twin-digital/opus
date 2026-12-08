@@ -16,7 +16,15 @@ The entry exports only the top-level components and the types of their props. It
 
 ## Components
 
-`Badge`, `Button`, `Callout`, `Checkbox`, `Divider`, `Field`, `Panel`, `Quote`, `Select`, `Spinner`, `Tabs`, `TextArea`, `TextInput`, `ThemeScope`, `Thumbnail`, and `ZeroState`.
+`Badge`, `Button`, `Callout`, `Checkbox`, `Divider`, `Field`, `Panel`, `Quote`, `Select`, `Spinner`, `Tabs`, `TaskStatus`, `TextArea`, `TextInput`, `ThemeScope`, `Thumbnail`, and `ZeroState`.
+
+## TaskStatus
+
+`TaskStatus` shows one `TaskView` of `@thrashplay/wishem-core`: the status, the mark `Out of date`, the event, the progress, and the error. With `onStop`, it shows `Stop` while the task works.
+
+```tsx
+<TaskStatus task={wishem.task} onStop={wishem.stopTask} />
+```
 
 ## Tokens and CSS
 

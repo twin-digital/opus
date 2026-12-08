@@ -17,7 +17,9 @@ describe('installed packages and links', () => {
   let outside: string
   let count = 0
 
-  /** Makes a project with the packages `noise` (product) and `png` (workbench). */
+  /**
+   * Makes a project with the packages `noise` (product) and `png` (workbench).
+   */
   const project = async (): Promise<string> => {
     count += 1
     const root = join(base, `p${String(count)}`)

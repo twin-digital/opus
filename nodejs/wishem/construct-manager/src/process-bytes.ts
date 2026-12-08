@@ -1,16 +1,24 @@
 import type { TaskExecutor, TaskOutcome } from '@thrashplay/wishem-update'
 
 export interface BytesRequestsOptions {
-  /** Sends a message to the parent. Rejects when the send fails. */
+  /**
+   * Sends a message to the parent. Rejects when the send fails.
+   */
   send: (message: object) => Promise<void>
-  /** The limit of the wait for an answer, in milliseconds. */
+  /**
+   * The limit of the wait for an answer, in milliseconds.
+   */
   answerMs: number
 }
 
 export interface BytesRequests {
-  /** Asks the parent for the bytes of a hash. Resolves `undefined` for no bytes. Rejects for an error, for no answer in `answerMs`, and for a failed send. */
+  /**
+   * Asks the parent for the bytes of a hash. Resolves `undefined` for no bytes. Rejects for an error, for no answer in `answerMs`, and for a failed send.
+   */
   read(hash: string): Promise<Uint8Array | undefined>
-  /** Gives a message of the parent. A message that is not an answer to an open request does nothing. */
+  /**
+   * Gives a message of the parent. A message that is not an answer to an open request does nothing.
+   */
   answer(message: unknown): void
 }
 
@@ -20,7 +28,9 @@ interface Pending {
   timer: NodeJS.Timeout
 }
 
-/** The open requests for bytes of a product construct process. */
+/**
+ * The open requests for bytes of a product construct process.
+ */
 export const createBytesRequests = ({ send, answerMs }: BytesRequestsOptions): BytesRequests => {
   const pending = new Map<number, Pending>()
   let next = 0
@@ -68,14 +78,20 @@ export const createBytesRequests = ({ send, answerMs }: BytesRequestsOptions): B
 }
 
 export interface TaskCallsOptions {
-  /** Sends a message to the parent. Rejects when the send fails. */
+  /**
+   * Sends a message to the parent. Rejects when the send fails.
+   */
   send: (message: object) => Promise<void>
 }
 
 export interface TaskCalls {
-  /** The executor of the task runner. It sends `task-run` and `task-stop` to the parent, and never rejects. */
+  /**
+   * The executor of the task runner. It sends `task-run` and `task-stop` to the parent, and never rejects.
+   */
   execute: TaskExecutor
-  /** Gives a message of the parent. Only `task-progress` and `task-done` of an open task do something. */
+  /**
+   * Gives a message of the parent. Only `task-progress` and `task-done` of an open task do something.
+   */
   message(message: unknown): void
 }
 
@@ -84,7 +100,9 @@ interface OpenCall {
   progress: (message: string) => void
 }
 
-/** The open task calls of a product construct process. The parent runs each task in its task process. */
+/**
+ * The open task calls of a product construct process. The parent runs each task in its task process.
+ */
 export const createTaskCalls = ({ send }: TaskCallsOptions): TaskCalls => {
   const open = new Map<number, OpenCall>()
   let next = 0

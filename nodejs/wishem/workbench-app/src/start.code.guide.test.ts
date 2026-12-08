@@ -74,6 +74,15 @@ describe('the code in the state: the guide steps 1 to 6', () => {
       : changed
   }
 
+  /**
+   * Waits until the write of `state.json` of the workbench with this title ends.
+   */
+  const untilStateWritten = (guide: Guide, title: string) =>
+    guide.until(
+      () => read(join(folders.wb, 'state.json')).includes(`"${title}"`) && leftovers(folders.wb).length === 0,
+      `the title ${title} in state.json`,
+    )
+
   it(
     'keeps the code of the workbench and of the product through edits and rewinds',
     { timeout: TEST_LIMIT_MS },
@@ -165,6 +174,7 @@ describe('the code in the state: the guide steps 1 to 6', () => {
       save(appBar, appBarText(firstAppBar, 10))
       await until(() => barReloads() > barBefore, 'the reload of the workbench script')
       expect(await rename('Renamed')).toBe(10)
+      await untilStateWritten(started, 'Renamed')
 
       // Step 4: a burst of 20 saves, and then a syntax error.
       const digestOfCode = () => codeDigests(codeOf(workbench) as CodePart).digest
@@ -226,6 +236,7 @@ describe('the code in the state: the guide steps 1 to 6', () => {
           barReloads() > barBeforeRewind,
         'the writes and the reloads of the rewind to P',
       )
+      await untilStateWritten(started, 'Wishem')
       expect(differences(folders)).toEqual([])
       expect(read(appBar)).toBe(firstAppBar)
       expect(read(countTs)).toBe(firstCount)
@@ -271,6 +282,7 @@ describe('the code in the state: the guide steps 1 to 6', () => {
       expect(renamesOf()).toBe(renamesAtQ)
       expect(await advance()).toBe(10)
       expect(await rename('Last good')).toBe(30)
+      await untilStateWritten(started, 'Last good')
       expect(renamesOf()).toBe(renamesAtQ + 30)
 
       // Then a rewind to P again.
@@ -283,6 +295,7 @@ describe('the code in the state: the guide steps 1 to 6', () => {
           wroteAfter(syncsAtP, 'product', 'views/Count.tsx'),
         'the writes of the second rewind to P',
       )
+      await untilStateWritten(started, 'Wishem')
       expect(differences(folders)).toEqual([])
       expect(leftovers(folders.root)).toEqual([])
     },

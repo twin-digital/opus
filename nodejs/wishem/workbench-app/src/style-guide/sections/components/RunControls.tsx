@@ -42,8 +42,8 @@ const FAILED_RELOAD_LINE =
   "The scripts cannot be loaded again: Count.ts: the code file cannot be loaded: SyntaxError: Unexpected token '}'. The construct runs the earlier code."
 
 /**
- * The button of the run bar, the run bar, and the stage frame. A picture that is larger than the stage scrolls in the
- * stage frame.
+ * The button of the run bar, the run bar, and the stage frame. The stage frame scales a larger picture down, to a
+ * factor of 0.5 at the least, and scrolls a picture that is still larger.
  */
 export const RunControls = () => (
   <>
@@ -164,10 +164,18 @@ export const RunControls = () => (
         <StageRefusal shown />
       </div>
     </Specimen>
+    <Specimen label='Stage, a picture scaled to fit'>
+      <div className='flex h-[300px] w-[672px] flex-col p-4'>
+        <StageFrame>
+          <div className='h-[320px] w-[900px] bg-accent' />
+          <p className='text-fg'>Count 7</p>
+        </StageFrame>
+      </div>
+    </Specimen>
     <Specimen label='Stage, a picture larger than the stage'>
       <div className='flex h-[300px] w-[672px] flex-col p-4'>
         <StageFrame>
-          <div className='h-[480px] w-[900px] bg-accent' />
+          <div className='h-[600px] w-[1400px] bg-accent' />
         </StageFrame>
       </div>
     </Specimen>

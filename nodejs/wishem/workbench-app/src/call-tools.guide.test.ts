@@ -5,7 +5,7 @@ import { cpSync, existsSync, mkdtempSync, readdirSync, readFileSync, rmSync } fr
 import { connect } from 'node:net'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 
 const callTools = join(import.meta.dirname, '..', 'scripts', 'call-tools.ts')
 const start = join(import.meta.dirname, '..', 'scripts', 'start.ts')
@@ -29,18 +29,18 @@ const within = <T>(promise: Promise<T>, ms: number, what: () => string) =>
     })
   })
 
-/** Waits until a file holds a text. The store writes the files after the input applies. */
+/**
+ * Waits until a file holds a text. The store writes the files after the input applies.
+ */
 const fileHolds = async (file: string, text: string, ms: number) => {
-  const end = Date.now() + ms
-  for (;;) {
-    if (existsSync(file) && readFileSync(file, 'utf8').includes(text)) {
-      return
-    }
-    if (Date.now() > end) {
-      throw new Error(`timeout: ${file} does not hold ${text}`)
-    }
-    await new Promise((resolve) => setTimeout(resolve, 50))
-  }
+  await vi.waitFor(
+    () => {
+      if (!existsSync(file) || !readFileSync(file, 'utf8').includes(text)) {
+        throw new Error(`timeout: ${file} does not hold ${text}`)
+      }
+    },
+    { timeout: ms, interval: 50 },
+  )
 }
 
 const refuses = (port: number) =>

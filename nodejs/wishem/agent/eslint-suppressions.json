@@ -1,0 +1,12 @@
+{
+  "src/check/checker.child.ts": {
+    "wishem/one-line-comment": {
+      "count": 1
+    }
+  },
+  "src/check/permissions.child.ts": {
+    "wishem/one-line-comment": {
+      "count": 1
+    }
+  }
+}

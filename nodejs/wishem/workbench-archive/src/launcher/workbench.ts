@@ -1,3 +1,4 @@
+import { existsSync, readFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { parseArgs } from 'node:util'
 import { ensurePackageFolders, linkWarning, outsideLinks, type PackageLink } from '@thrashplay/wishem-scripts/node'
@@ -8,14 +9,26 @@ import { installMessage, installPackages, viewPackage, type InstallResult } from
 import { USAGE } from './usage.js'
 import { foreignLockfiles, upgradeProject, WORKSPACE_FILES } from './workspace.js'
 
-/** The packages of a project: the start install, and the install that the package storage runs. */
+/**
+ * The packages of a project: the start install, and the install that the package storage runs.
+ */
 export interface ProjectPackages {
   root: string
-  /** The text of `pnpm-workspace.yaml` that the workbench writes. */
+  /**
+   * The text of `pnpm-workspace.yaml` that the workbench writes.
+   */
   workspaceText: string
-  /** The result of the start install. */
+  /**
+   * The text of `.npmrc` of the root before the start install, or `undefined` for no file.
+   */
+  npmrcText: string | undefined
+  /**
+   * The result of the start install.
+   */
   first: PnpmRun
-  /** Runs one install with the pinned pnpm. */
+  /**
+   * Runs one install with the pinned pnpm.
+   */
   install: (options: { force: boolean; signal: AbortSignal }) => Promise<PnpmRun>
   /**
    * Reads the metadata of a package with the pinned pnpm.
@@ -23,24 +36,34 @@ export interface ProjectPackages {
   view: (request: { name: string; range: string; signal: AbortSignal }) => Promise<ViewResult>
 }
 
-/** The options of `runWorkbench` that the launcher sets. */
+/**
+ * The options of `runWorkbench` that the launcher sets.
+ */
 export interface ProjectWorkbenchOptions {
   model: string
   product: string
   productScripts?: string
   productViews: string
-  /** The folder of the scripts of the workbench construct. Absent: no script runs. */
+  /**
+   * The folder of the scripts of the workbench construct. Absent: no script runs.
+   */
   scripts?: string
   port: number
   hubPort: number
   viewTypes: false
-  /** The views of the installed workbench are only read. */
+  /**
+   * The views of the installed workbench are only read.
+   */
   writeViews: false
   cacheDir: string
   serveFolders: readonly string[]
-  /** The links that give no package, from the walk of `prepareProject`. The processes of the start reuse them. */
+  /**
+   * The links that give no package, from the walk of `prepareProject`. The processes of the start reuse them.
+   */
   links?: readonly PackageLink[]
-  /** The packages of the project. The workbench keeps the part `packages` with them. */
+  /**
+   * The packages of the project. The workbench keeps the part `packages` with them.
+   */
   packages?: ProjectPackages
 }
 
@@ -61,7 +84,9 @@ const parsePort = (name: string, value: string | undefined, fallback: number) =>
   return number
 }
 
-/** Reads `[<folder>] [--port <number>] [--hub-port <number>]`. */
+/**
+ * Reads `[<folder>] [--port <number>] [--hub-port <number>]`.
+ */
 export const parseWorkbenchArgs = (args: readonly string[]): WorkbenchArgs => {
   const { values, positionals } = parseArgs({
     args: [...args],
@@ -78,7 +103,9 @@ export const parseWorkbenchArgs = (args: readonly string[]): WorkbenchArgs => {
   }
 }
 
-/** The options of `runWorkbench` for a project in an installed workbench. */
+/**
+ * The options of `runWorkbench` for a project in an installed workbench.
+ */
 export const workbenchOptions = (
   project: ProjectPaths,
   ports: { port: number; hubPort: number },
@@ -103,13 +130,17 @@ interface StartModule {
 
 const APP_START = '@thrashplay/wishem-workbench-app/scripts/start'
 
-/** True for the error of a missing `start.js` file, not of a missing package that it imports. */
+/**
+ * True for the error of a missing `start.js` file, not of a missing package that it imports.
+ */
 const isMissingStartFile = (error: unknown) =>
   error instanceof Error &&
   (error as NodeJS.ErrnoException).code === 'ERR_MODULE_NOT_FOUND' &&
   /Cannot find module '[^']*start\.js'/.test(error.message)
 
-/** An installed workbench has `start.js`. A checkout has `start.ts`. */
+/**
+ * An installed workbench has `start.js`. A checkout has `start.ts`.
+ */
 export const loadStartWith = async (load: (specifier: string) => Promise<unknown>): Promise<StartModule> => {
   try {
     return (await load(`${APP_START}.js`)) as StartModule
@@ -125,13 +156,17 @@ const loadStart = () => loadStartWith((specifier) => import(specifier))
 
 const INSTALL_ROOT = resolve(import.meta.dirname, '..', '..')
 
-/** The limit of an install in milliseconds, from the variable that only tests set. */
+/**
+ * The limit of an install in milliseconds, from the variable that only tests set.
+ */
 const testInstallLimit = (): number | undefined => {
   const value = Number(process.env.WISHEM_TEST_INSTALL_LIMIT_MS)
   return Number.isFinite(value) && value > 0 ? value : undefined
 }
 
-/** The run of pnpm that an install result gives. */
+/**
+ * The run of pnpm that an install result gives.
+ */
 export const pnpmRun = (result: InstallResult, limitMs?: number): PnpmRun => {
   if (result.ok) {
     return { ok: true }
@@ -142,16 +177,20 @@ export const pnpmRun = (result: InstallResult, limitMs?: number): PnpmRun => {
   return { ok: false, message: installMessage(result, limitMs), lines: result.lines }
 }
 
-/** The packages of a project for the workbench: the install runs with `--force` when asked, and prints its own warning. */
+/**
+ * The packages of a project for the workbench: the install runs with `--force` when asked, and prints its own warning.
+ */
 export const projectPackages = (
   root: string,
   first: PnpmRun,
+  npmrcText: string | undefined,
   log: (line: string) => void = (line) => {
     console.log(line)
   },
 ): ProjectPackages => ({
   root,
   workspaceText: WORKSPACE_FILES['pnpm-workspace.yaml'],
+  npmrcText,
   first,
   install: async ({ force, signal }) => {
     const limitMs = testInstallLimit()
@@ -209,7 +248,9 @@ export const prepareProject = async (
   return 'ready'
 }
 
-/** Runs `wishem workbench`. Ends the process with exit code 2 and the usage for bad arguments and 1 for a folder that is not a project. */
+/**
+ * Runs `wishem workbench`. Ends the process with exit code 2 and the usage for bad arguments and 1 for a folder that is not a project.
+ */
 export const runWorkbenchCommand = async (args: readonly string[]): Promise<void> => {
   let project: ProjectPaths
   let ports: { port: number; hubPort: number }
@@ -233,6 +274,8 @@ export const runWorkbenchCommand = async (args: readonly string[]): Promise<void
   let outcome: 'ready' | 'signal'
   let links: PackageLink[] | undefined
   let first: PnpmRun = { ok: true }
+  const npmrc = join(project.root, '.npmrc')
+  const npmrcText = existsSync(npmrc) ? readFileSync(npmrc, 'utf8') : undefined
   try {
     outcome = await prepareProject(
       project.root,
@@ -258,6 +301,6 @@ export const runWorkbenchCommand = async (args: readonly string[]): Promise<void
   await runWorkbench({
     ...workbenchOptions(project, ports, INSTALL_ROOT),
     ...(links === undefined ? {} : { links }),
-    packages: projectPackages(project.root, first),
+    packages: projectPackages(project.root, first, npmrcText),
   })
 }
