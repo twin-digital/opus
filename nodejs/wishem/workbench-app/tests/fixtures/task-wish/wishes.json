@@ -1,0 +1,101 @@
+{
+  "make a picture maker": {
+    "calls": [
+      {
+        "tool": "guide",
+        "arguments": {
+          "topic": "tasks"
+        }
+      },
+      {
+        "tool": "addComponentType",
+        "arguments": {
+          "target": "workbench",
+          "label": "Picture",
+          "fields": [
+            {
+              "label": "description",
+              "type": "string"
+            },
+            {
+              "label": "service",
+              "type": "string"
+            },
+            {
+              "label": "image",
+              "type": "bytes",
+              "accept": ["image/png"]
+            }
+          ]
+        }
+      },
+      {
+        "tool": "writeScript",
+        "arguments": {
+          "target": "workbench",
+          "name": "Picture",
+          "code": "import { task } from '@thrashplay/wishem-scripts'\nimport type { Script } from '@thrashplay/wishem-scripts'\n\ninterface Props {\n  readonly description: string | undefined\n  readonly service: string | undefined\n  readonly image: string | undefined\n}\n\nexport default {\n  generate: task(\n    async ({ description, service }, { fetch, secrets, bytes, progress }) => {\n      progress('Asking the service')\n      const response = await fetch(service ?? '', {\n        method: 'POST',\n        headers: { authorization: `Bearer ${secrets.pixellab}`, 'content-type': 'application/json' },\n        body: JSON.stringify({\n          description: description ?? '',\n          image_size: { width: 64, height: 64 },\n          no_background: true,\n        }),\n      })\n      if (!response.ok) {\n        throw new Error(`The service answered ${String(response.status)}.`)\n      }\n      const { image } = (await response.json()) as { image: { base64: string } }\n      const binary = atob(image.base64.slice(image.base64.indexOf(',') + 1))\n      const data = new Uint8Array(binary.length)\n      for (let index = 0; index < binary.length; index += 1) {\n        data[index] = binary.charCodeAt(index)\n      }\n      return { image: await bytes.put(data, 'image/png') }\n    },\n    { timeLimit: 300 },\n  ),\n} satisfies Script<Props, 'generate', Record<string, never>, 'pixellab'>\n",
+          "sidecar": {
+            "componentType": "$2.componentType",
+            "secrets": ["pixellab"]
+          },
+          "wish": "The component asks the image service for a picture of its description."
+        }
+      },
+      {
+        "tool": "writeView",
+        "arguments": {
+          "target": "workbench",
+          "name": "Picture",
+          "code": "import type { ViewTools } from '@thrashplay/wishem-renderer-react'\nimport { Button, TaskStatus } from '@thrashplay/wishem-ui'\n\ninterface Props {\n  readonly description: string | undefined\n  readonly image: string | undefined\n  readonly wishem: ViewTools\n}\n\nconst Picture = ({ description, image, wishem }: Props) => (\n  <div>\n    <p>{description}</p>\n    {image === undefined ? null : <img alt='picture' width={64} height={64} src={wishem.bytesUrl(image)} />}\n    <Button\n      onClick={() => {\n        void wishem.send('generate')\n      }}\n    >\n      Generate\n    </Button>\n    {/* eslint-disable-next-line @typescript-eslint/unbound-method -- a tool is a plain function */}\n    <TaskStatus task={wishem.task} onStop={wishem.stopTask} />\n  </div>\n)\n\nexport default Picture\n",
+          "sidecar": {
+            "componentType": "$2.componentType"
+          }
+        }
+      },
+      {
+        "tool": "addEntity",
+        "arguments": {
+          "target": "workbench",
+          "components": [
+            {
+              "type": "$2.componentType"
+            }
+          ]
+        }
+      },
+      {
+        "tool": "setField",
+        "arguments": {
+          "target": "workbench",
+          "component": "$5.components.0",
+          "field": "$2.fields.0",
+          "value": "a slime"
+        }
+      },
+      {
+        "tool": "setField",
+        "arguments": {
+          "target": "workbench",
+          "component": "$5.components.0",
+          "field": "$2.fields.1",
+          "value": "<SERVICE>/v2/create-image-pixen"
+        }
+      },
+      {
+        "tool": "reply",
+        "arguments": {
+          "text": "The component Picture asks the image service for a picture. Add the key of pixellab in the panel of Picture.",
+          "changes": [
+            {
+              "target": "workbench",
+              "text": "The component Picture and its entity are new."
+            }
+          ],
+          "assumptions": []
+        }
+      }
+    ],
+    "reply": "The component Picture asks the image service for a picture. Add the key of pixellab in the panel of Picture."
+  }
+}

@@ -563,6 +563,18 @@ The automated test `src/start.script-network.guide.test.ts` does steps 1 to 4 of
 pnpm --filter @thrashplay/wishem-workbench-app exec vitest run src/start.script-network.guide.test.ts
 ```
 
+## Test the wish of a picture maker
+
+The fixture `tests/fixtures/task-wish/` has an empty workbench model `wb/` and the file `wishes.json` with the calls of the wish `make a picture maker`. The calls add the component type `Picture`, write its script and its view, and add one entity. The placeholder `<SERVICE>` is the URL of the fake image service.
+
+The script of the calls is the `ts` example of the topic `tasks` of the agent guide. The test `src/task-wish.fixture.test.ts` checks that the two texts are equal.
+
+The automated test `src/start.task-wish.guide.test.ts` does steps 3 to 7 of the test guide of the change `1358-tasks-guide`. It starts the fake image service with the key `fake-key-5f2c` on a free port, and it sends the calls to the tool server of the workbench. It checks that `generate` fails with no key and sends no request. It sets the key with the route `/@wishem/secrets/pixellab`, and checks the picture and one request. A change of `description` makes the picture out of date. At the end, it checks that no file of the project folders and no terminal line holds the key.
+
+```sh
+pnpm --filter @thrashplay/wishem-workbench-app exec vitest run src/task-wish.fixture.test.ts src/start.task-wish.guide.test.ts
+```
+
 ## Start the style guide
 
 ```
