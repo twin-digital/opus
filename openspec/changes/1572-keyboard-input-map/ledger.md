@@ -54,3 +54,4 @@ Rulings on the stop at Task 4 (2026-12-08). The design, the specs, and the tasks
 - Next: run the rest of `style-guide` in shards, as `check-change.mjs` does, and the projects `script-waits`, `code`, `order`, `refs`, `refs-write`, `refs-play`, and `refs-fault`. Then check box 6.5, review Task 6, and do Task 7.
 - The lead: exit code 75 or 124 of `heavy.mjs` is not a stop. Split the command or retry.
 - Task 6: closed. `test:ui` of `workbench-app` passed in parts (`834f43f05`). The review correction is in `883c54aae`, and the re-review approved it.
+- Merged `main` (`3706d8ee8`) with conflicts in `StageFrame.tsx` and two baselines. The delta of `component-catalog` uses the word "Stopped" of `main`. The review of the integration had no finding.
