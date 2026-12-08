@@ -451,12 +451,17 @@ When the prop map of a sidecar of the kind `react` has a reserved name (`wishem`
 
 ### Requirement: The stub of the prop wishem records send
 
-The stub of the prop `wishem` SHALL record each call of `send` as `{ kind: 'send', name }`, in the order of all calls, and SHALL give the outcome that the test selects.
+The stub of the prop `wishem` SHALL record each call of `send` as `{ kind: 'send', name }`, and as `{ kind: 'send', name, values }` for a call with values, in the order of all calls, and SHALL give the outcome that the test selects.
 
 #### Scenario: A test of a view with a button
 
 - **WHEN** a test draws a view with the stub, and the person presses its button
 - **THEN** the stub records one call `{ kind: 'send', name: 'reset-title' }`
+
+#### Scenario: A test of a view that sends a direction
+
+- **WHEN** a test draws a view with the stub, and the view calls `wishem.send('move', { x: 1, y: 0 })`
+- **THEN** the stub records one call `{ kind: 'send', name: 'move', values: { x: 1, y: 0 } }`
 
 ### Requirement: A view reads a component of an asset
 
@@ -561,3 +566,17 @@ The stub of the prop `wishem` SHALL give the `task` and the results of `taskOf` 
 
 - **WHEN** a test draws a view with a stub whose `task` is `working`, and the person presses `Stop`
 - **THEN** the view shows the working status, and the stub records one call `{ kind: 'stopTask' }`
+
+### Requirement: send checks the values
+
+`wishem.send(name, values)` SHALL send the values in the payload of `update/send`. `values` is optional, and with no `values` the payload SHALL have no key `values`. When the values are not correct (`eventValuesProblem` of `@thrashplay/wishem-scripts`), `send` SHALL send no input and SHALL give a rejection with the reason `invalid` and the problem of the check.
+
+#### Scenario: A direction
+
+- **WHEN** the view of the hero calls `wishem.send('move', { x: 1, y: 0 })`
+- **THEN** the hub gets `update/send` with the payload `{ component: <ID of the component of the hero>, name: 'move', values: { x: 1, y: 0 } }`
+
+#### Scenario: A value that is an object
+
+- **WHEN** a view calls `wishem.send('move', { position: { x: 1 } })` through a cast of the type
+- **THEN** the outcome is a rejection with the reason `invalid` and a problem that names `position`, and the record holds no input
