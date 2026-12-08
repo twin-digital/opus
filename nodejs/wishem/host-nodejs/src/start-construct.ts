@@ -417,6 +417,7 @@ export const startConstruct = async (options: ConstructOptions): Promise<Constru
           root: packagesOptions.root,
           modelFolder: folder,
           workspaceText: packagesOptions.workspaceText,
+          npmrcText: packagesOptions.npmrcText,
           install: packagesOptions.install,
           holdInstall: packagesOptions.holdInstall,
           onJob: packagesOptions.onJob,

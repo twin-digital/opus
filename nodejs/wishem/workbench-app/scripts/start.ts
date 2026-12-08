@@ -87,6 +87,10 @@ export interface ProjectPackages {
    */
   workspaceText: string
   /**
+   * The text of `.npmrc` of the root before the start install, or `undefined` for no file.
+   */
+  npmrcText: string | undefined
+  /**
    * The result of the start install.
    */
   first: PnpmRun
@@ -1032,6 +1036,7 @@ export const startWorkbench = async (options: WorkbenchOptions = {}): Promise<Wo
       {
         root: projectPackages.root,
         workspaceText: projectPackages.workspaceText,
+        npmrcText: projectPackages.npmrcText,
         first: { install: firstInstall(projectPackages.first), installed: installedVersions(projectPackages.root) },
         install: async ({ force, signal }) => {
           const { root } = projectPackages

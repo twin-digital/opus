@@ -91,6 +91,7 @@ describe('the part packages of the workbench', { timeout: TEST_MS }, () => {
   const fakePackages = (first: ProjectPackages['first'], before?: () => Promise<void>): ProjectPackages => ({
     root: project,
     workspaceText: WORKSPACE_TEXT,
+    npmrcText: undefined,
     first,
     view: () => Promise.resolve({ ok: false, reason: 'fake view' }),
     install: ({ force }) =>
@@ -360,7 +361,7 @@ describe('runWorkbench with the packages of a project', { timeout: TEST_MS }, ()
     await runWorkbench({
       port: 0, hubPort: 0, viewTypes: false, noScripts: true, model: process.env.MODEL,
       packages: {
-        root, workspaceText: ${JSON.stringify(WORKSPACE_TEXT)}, first: { ok: true },
+        root, workspaceText: ${JSON.stringify(WORKSPACE_TEXT)}, npmrcText: undefined, first: { ok: true },
         install: async ({ signal }) => {
           if (process.env.MODE === 'link') {
             symlinkSync(process.env.OUTSIDE, join(root, 'product', 'node_modules', 'evil'))
