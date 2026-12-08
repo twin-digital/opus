@@ -51,7 +51,7 @@ The check of the byte index (`checkBytes`) runs after each input as now. The ear
 
 ### D3: The wrapped store applies the writes of one input as one input
 
-`createWritesStore` collects the items of `writes` whose store is its own store, in order. When the list is empty, it applies nothing (as now). Else it applies one `<id>/write-fields` input with these writes (without `script` and `store`), with the source and the sequence number of the input (as `writeInput` does now). When the store does not declare `<id>/write-fields` in `inputs`, the wrapped store applies one input for each write, as now. Reason: `createWritesStore` takes each `ModelSubsystem<Model>`, and a test can give a stand-in store.
+`createWritesStore` collects the items of `writes` whose store is its own store, in order. When the list is empty, it applies nothing (as now). Else it applies one `<id>/write-fields` input with these writes (without `script` and `store`), with the source and the sequence number of the input (as `writeInput` does now). An `add-asset` item is not a field write: the wrapped store applies it as its own input at its place in the list, and applies each run of field writes before and after it as one `write-fields` input, so the order of `writes` stays. When the store does not declare `<id>/write-fields` in `inputs`, the wrapped store applies one input for each write, as now. Reason: `createWritesStore` takes each `ModelSubsystem<Model>`, and a test can give a stand-in store.
 
 `writeInput` stays exported. The write session does not change.
 

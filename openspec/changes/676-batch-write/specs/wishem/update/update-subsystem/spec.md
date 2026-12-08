@@ -2,7 +2,7 @@
 
 ### Requirement: The wrapped store applies the writes of one input as one input
 
-When its store declares the input type `<id>/write-fields`, the wrapped store SHALL apply the items of `writes` of the part `update` whose store is its own store as one `write-fields` input, in the order of `writes`. When that list is empty, it SHALL apply no input for it. When the store does not declare that type, the wrapped store SHALL apply one input for each item.
+When its store declares the input type `<id>/write-fields`, the wrapped store SHALL apply the items of `writes` of the part `update` whose store is its own store as one `write-fields` input for each run of `set-field` and `clear-field` items, in the order of `writes`. It SHALL apply each `add-asset` item as its own input at its place in that order. When that list is empty, it SHALL apply no input. When the store does not declare that type, the wrapped store SHALL apply one input for each item.
 
 #### Scenario: One input for the writes of a tick
 
@@ -18,3 +18,8 @@ When its store declares the input type `<id>/write-fields`, the wrapped store SH
 
 - **WHEN** the wrapped store wraps a stand-in store that declares `set-field` and `clear-field` but not `write-fields`, and the part `update` holds two writes
 - **THEN** the wrapped store gives the stand-in two inputs, one for each write
+
+#### Scenario: An add-asset write between field writes
+
+- **WHEN** the part `update` holds an `add-asset` write and then two field writes to the store `store`
+- **THEN** the spy records one `store/add-asset` input and then one `store/write-fields` input with the two field writes
