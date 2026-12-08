@@ -27,6 +27,20 @@ const readme = (root: string, name: string) =>
     '',
   ].join('\n')
 
+const IMAGE_TYPE_FILE = 'ct_2835dcbe-2648-4881-90d5-75a8893d41c2.json'
+
+/**
+ * The text of the sample type `Image`, byte for byte.
+ */
+const IMAGE_TYPE = `{
+  "id": "ct_2835dcbe-2648-4881-90d5-75a8893d41c2",
+  "label": "Image",
+  "fields": [
+    { "id": "fld_88820135-b958-4773-8066-73a2691fafa5", "label": "bytes", "type": "bytes", "accept": ["image/*"] }
+  ]
+}
+`
+
 /**
  * Writes the files of a project into `staging`.
  */
@@ -36,6 +50,7 @@ export const writeLayout = async (staging: string, root: string) => {
   await mkdir(join(staging, 'product', 'scripts'), { recursive: true })
   await cp(modelFolder, join(staging, 'workbench', 'model'), { recursive: true, filter: withoutStorageFiles })
   await cp(scriptsFolder, join(staging, 'workbench', 'scripts'), { recursive: true, filter: withoutStorageFiles })
+  await writeFile(join(staging, 'product', 'model', 'definitions', IMAGE_TYPE_FILE), IMAGE_TYPE)
   await writeFile(join(staging, 'product', 'model', 'state.json'), '{ "entities": [] }\n')
   await writeFile(join(staging, '.gitignore'), '.wishem/\nbuild/\nnode_modules/\n')
   await writeWorkspace(staging)
@@ -100,6 +115,7 @@ export const newProjectWith = async (
 }
 
 /**
- * Writes a new project with an empty product. Rejects with `exists` for a folder that is not empty or not a folder.
+ * Writes a new project with the component type `Image` and no entity.
+ * Rejects with `exists` for a folder that is not empty or not a folder.
  */
 export const newProject = (folder: string): Promise<ProjectPaths> => newProjectWith(writeLayout, folder)

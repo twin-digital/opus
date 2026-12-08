@@ -18,7 +18,8 @@ import { STAGE_OFF } from '../test/stage.js'
 import { ProductTool } from './ProductTool.js'
 
 const H1 = `sha256-${'1'.repeat(64)}`
-const NO_TYPE = 'The product has no component type with a bytes field that accepts image/png.'
+const NO_TYPE =
+  'The product has no component type for PNG images. Make the wish "Add an image type for PNG files", and then import the file again.'
 const NOT_RUNNING = 'The workbench does not run. Start it, and try again.'
 
 const definitions: Model['definitions'] = [
@@ -207,6 +208,15 @@ describe('ProductTool, the import', () => {
     expect(fetches).toHaveLength(0)
     expect(events.map((e) => e.defaultPrevented)).toEqual([true, true, true])
     expect(lines()).toEqual([`ring.png${NO_TYPE}`])
+  })
+
+  it('tells the next step for each file of a product with no component type', async () => {
+    const { output, input } = setup({ assets: [], definitions: [], entities: [] })
+    draw(output, input)
+    drop([png('red.png'), png('blue.png')])
+    await flush()
+    expect(fetches).toHaveLength(0)
+    expect(lines()).toEqual([`red.png${NO_TYPE}`, `blue.png${NO_TYPE}`])
   })
 
   it('prevents the default, sends no request, and shows not-running with no input port', async () => {

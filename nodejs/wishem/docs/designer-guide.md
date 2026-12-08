@@ -89,7 +89,7 @@ my-game/
   workbench/model/            a copy of the model of the workbench
   workbench/scripts/          a copy of the scripts of the workbench (AppBar)
   product/package.json        the packages of your product scripts (none)
-  product/model/definitions/  the component types of your product (empty)
+  product/model/definitions/  the component types of your product (Image)
   product/model/state.json    the entities of your product (none)
   product/model/bytes/        files of entity values and image lists (not in a new project)
   product/views/react/        the React views of your product (empty)
@@ -118,7 +118,7 @@ wishem: product /home/ana/games/my-game/product/model
 wishem: product scripts /home/ana/games/my-game/product/scripts
 wishem: product views /home/ana/games/my-game/product/views/react
 wishem: workbench scripts run in the process 4242
-wishem: product: 0 component types, 0 entities
+wishem: product: 1 component type, 0 entities
 wishem: link at ws://127.0.0.1:4747/link
 wishem: tool server at http://127.0.0.1:43111/mcp
 wishem: workbench at http://127.0.0.1:5173/
@@ -203,6 +203,12 @@ You add PNG files to your product with an import. Use one of these two ways:
 
 - Drag the files from your file manager and drop them on the page of the workbench.
 - Press `Import PNG` in the assets section and select the files.
+
+An import needs a component type for PNG images. A new project has the type `Image` for PNG images. In a product without a type for PNG images, each file shows this result:
+
+```
+The product has no component type for PNG images. Make the wish "Add an image type for PNG files", and then import the file again.
+```
 
 The assets section is below the list of entities in the product panel. It shows one item for each asset of your product: a thumbnail, the labels of the components, a short ID, and the number of uses. A use is a value of a field of the type `asset` that names the asset, an item of a field of the type `asset-list` that names it, or the `candidate` of an item of a field of the type `image-list`. Each item is one use.
 
