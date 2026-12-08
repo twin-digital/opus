@@ -383,14 +383,16 @@ The option: D8. The tokens and the components of the catalog; no new token.
 
 ## Package Impact
 
-| Package                            | Published | Bump  | Why                                                                                   |
-| ---------------------------------- | --------- | ----- | ------------------------------------------------------------------------------------- |
-| `@thrashplay/wishem-core`          | private   | minor | `ProductProblem`, the subsystem `problems`, the problem list, `Problem.line`/`column` |
-| `@thrashplay/wishem-host-nodejs`   | private   | minor | `onProblems`, the line and the column, the option `problems`, `jsonc-parser`          |
-| `@thrashplay/wishem-ui`            | private   | minor | `Table`; `Tabs` with `after` and `panels`                                             |
-| `@thrashplay/wishem-workbench-app` | private   | minor | the dock, the panel, `problems: true` in `startWorkbench`, the style guide            |
-| `@thrashplay/wishem`               | private   | patch | `wishem workbench` serves the problems panel                                          |
-| Each dependent that the gate finds | private   | patch | a dependency bump                                                                     |
+| Package                              | Published | Bump  | Why                                                                                   |
+| ------------------------------------ | --------- | ----- | ------------------------------------------------------------------------------------- |
+| `@thrashplay/wishem-core`            | private   | minor | `ProductProblem`, the subsystem `problems`, the problem list, `Problem.line`/`column` |
+| `@thrashplay/wishem-host-nodejs`     | private   | minor | `onProblems`, the line and the column, the option `problems`, `jsonc-parser`          |
+| `@thrashplay/wishem-ui`              | private   | minor | `Table`; `Tabs` with `after` and `panels`                                             |
+| `@thrashplay/wishem-workbench-app`   | private   | minor | the dock, the panel, `problems: true` in `startWorkbench`, the style guide            |
+| `@thrashplay/wishem`                 | private   | patch | `wishem workbench` serves the problems panel                                          |
+| `@thrashplay/wishem-three-renderers` | private   | patch | depends on workbench-app                                                              |
+| `@thrashplay/wishem-docs-check`      | private   | patch | depends on workbench-app                                                              |
+| Each dependent that the gate finds   | private   | patch | a dependency bump                                                                     |
 
 ## Rules of the tests
 
