@@ -268,12 +268,12 @@
 <text x="348" y="960.5" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif" font-weight="400" font-size="12" fill="#5b5b70" text-anchor="middle">each</text>
 <text x="348" y="975.5" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif" font-weight="400" font-size="12" fill="#5b5b70" text-anchor="middle">play-test</text>
 <text x="348" y="990.5" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif" font-weight="400" font-size="12" fill="#5b5b70" text-anchor="middle">construct</text>
-<path d="M250 508 L250 546 Q250 556 260 556 L456 556 Q466 556 466 566 L466 884 Q466 894 456 894 L308 894" fill="none" stroke="#85859a" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
-<polygon points="298,894 309,888.5 309,899.5" fill="#85859a" stroke="#85859a" stroke-width="1" stroke-linejoin="round"/>
-<rect x="422.6" y="752.5" width="86.8" height="55" rx="12" fill="#ffffff" stroke="#85859a"/>
-<text x="466" y="769.5" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif" font-weight="500" font-size="12" fill="#5b5b70" text-anchor="middle">Reads</text>
-<text x="466" y="784.5" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif" font-weight="400" font-size="12" fill="#5b5b70" text-anchor="middle">the state</text>
-<text x="466" y="799.5" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif" font-weight="400" font-size="12" fill="#5b5b70" text-anchor="middle">of play</text>
+<path d="M215 508 L215 554 Q215 564 225 564 L480 564 Q490 564 490 574 L490 804 Q490 814 480 814 L308 814" fill="none" stroke="#85859a" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+<polygon points="298,814 309,808.5 309,819.5" fill="#85859a" stroke="#85859a" stroke-width="1" stroke-linejoin="round"/>
+<rect x="246.6" y="536.5" width="86.8" height="55" rx="12" fill="#ffffff" stroke="#85859a"/>
+<text x="290" y="553.5" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif" font-weight="500" font-size="12" fill="#5b5b70" text-anchor="middle">Reads</text>
+<text x="290" y="568.5" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif" font-weight="400" font-size="12" fill="#5b5b70" text-anchor="middle">the state</text>
+<text x="290" y="583.5" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif" font-weight="400" font-size="12" fill="#5b5b70" text-anchor="middle">of play</text>
 <path d="M298 500 L497 500 Q507 500 507 510 L507 1020 Q507 1030 517 1030 L535 1030" fill="none" stroke="#85859a" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
 <polygon points="545,1030 534,1035.5 534,1024.5" fill="#85859a" stroke="#85859a" stroke-width="1" stroke-linejoin="round"/>
 <rect x="463.6" y="504.5" width="86.8" height="55" rx="12" fill="#ffffff" stroke="#85859a"/>

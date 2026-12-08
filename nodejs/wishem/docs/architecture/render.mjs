@@ -2764,7 +2764,7 @@ const WP_LANE = {
   blobsEnd: 800,
   launcherBytes: 30,
   playTest: 348,
-  game: 466,
+  game: 490,
 }
 // The lane of the start script to the script host runs below the storage subsystems.
 const WP_START_HOST_Y = WP_ROW(4) + CARD_H + 18
@@ -2996,18 +2996,18 @@ const componentsWorkbenchProcess = {
       'Starts\nand stops\neach\nplay-test\nconstruct',
       [WP_LANE.playTest, WP_MID(3)],
     ),
-    // The read of play: the lane passes between the tool server and the start script
+    // The read of play: the chip stands below the tool server, and the lane passes left of the image lane
     rel(
       'quiet',
       [
-        bottom(wTool, 250),
-        [250, WP_MID(1)],
-        [WP_LANE.game, WP_MID(1)],
-        [WP_LANE.game, WP_ROW(3) + 90],
-        right(wManager, WP_ROW(3) + 90),
+        bottom(wTool, 215),
+        [215, WP_MID(1) + 8],
+        [WP_LANE.game, WP_MID(1) + 8],
+        [WP_LANE.game, WP_ROW(3) + 10],
+        right(wManager, WP_ROW(3) + 10),
       ],
       'Reads\nthe state\nof play',
-      [WP_LANE.game, WP_ROW(3) - 24],
+      [290, WP_MID(1) + 8],
     ),
     rel(
       'quiet',
