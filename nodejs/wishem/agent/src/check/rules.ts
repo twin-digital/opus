@@ -46,7 +46,7 @@ export interface RulesResult {
   dropped: { start: number; end: number }[]
 }
 
-interface Site {
+export interface Site {
   specifier: string
   literal: ts.Node
   statement: ts.Node
@@ -58,6 +58,10 @@ interface Site {
    * False for a type-only form, which Node.js strips.
    */
   isValue: boolean
+  /**
+   * True for a `require`, which Node.js resolves as a CommonJS path.
+   */
+  isRequire?: boolean
   hasJsonAttribute: boolean
 }
 
@@ -136,7 +140,7 @@ const dynamicJson = (call: ts.CallExpression): boolean => {
 /**
  * Each import, export from, require, dynamic import, and import type of the file.
  */
-const sitesOf = (file: ts.SourceFile): Site[] => {
+export const sitesOf = (file: ts.SourceFile): Site[] => {
   const sites: Site[] = []
   const visit = (node: ts.Node): void => {
     if (ts.isImportDeclaration(node) && ts.isStringLiteral(node.moduleSpecifier)) {
@@ -166,6 +170,7 @@ const sitesOf = (file: ts.SourceFile): Site[] => {
         literal: node.moduleReference.expression,
         statement: node,
         isValue: !node.isTypeOnly,
+        isRequire: true,
         hasJsonAttribute: false,
       })
     } else if (
@@ -182,7 +187,7 @@ const sitesOf = (file: ts.SourceFile): Site[] => {
         hasJsonAttribute: dynamicJson(node),
       })
     } else if (
-      /\.m?js$/.test(file.fileName) &&
+      !/\.(?:ts|tsx|mts)$/.test(file.fileName) &&
       ts.isCallExpression(node) &&
       ts.isIdentifier(node.expression) &&
       node.expression.text === 'require' &&
@@ -194,6 +199,7 @@ const sitesOf = (file: ts.SourceFile): Site[] => {
         literal: node.arguments[0],
         statement: node,
         isValue: true,
+        isRequire: true,
         hasJsonAttribute: false,
       })
     } else if (
@@ -223,7 +229,7 @@ const relativeSpecifier = (from: string, path: string): string => {
 /**
  * True for a path that TypeScript reads as a declaration file.
  */
-const isDeclarationPath = (path: string): boolean => /\.d\.(?:[cm]ts|(?:[^/]*\.)?ts)$/.test(path)
+export const isDeclarationPath = (path: string): boolean => /\.d\.(?:[cm]ts|(?:[^/]*\.)?ts)$/.test(path)
 
 /**
  * The comments that TypeScript obeys as `@ts-ignore` or `@ts-expect-error` (`commentDirectives` is not in the public

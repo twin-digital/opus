@@ -327,6 +327,16 @@ describe('the toolkit of a workbench view', () => {
     `const V = ({ count }: P) => <Badge variant='${variant}'>{count}</Badge>\nexport default V\n`
 
   it(
+    'gives a .js helper of a views folder no import rules of a script',
+    () => {
+      const code = `${countHead('wishem: ViewTools')}import { Badge } from './h.js'\nconst V = ({ count }: P) => <Badge>{count}</Badge>\nexport default V\n`
+      const files = { 'h.js': `export { Badge } from '${UI}'\n` }
+      expect(checkView(code, files, { viewPackages }).problems).toEqual([])
+    },
+    TIMEOUT,
+  )
+
+  it(
     'passes a Badge with the map',
     () => {
       expect(checkView(BADGE('info'), {}, { viewPackages }).problems).toEqual([])

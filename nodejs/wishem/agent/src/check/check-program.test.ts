@@ -518,6 +518,21 @@ describe('the packages of the side of a script', () => {
     TIMEOUT,
   )
 
+  it(
+    'keeps the types of an import that has a value problem, and not of one that has a package problem',
+    () => {
+      const root = project({ product: { devDependencies: ['dev'] }, workbench: { dependencies: ['png'] } })
+      const code = `import { v } from 'dev'\nimport { w } from 'png'\nvoid v\nvoid w\n${HEAD}export default {} satisfies Handlers\n`
+      const { problems } = checkIn(root, code)
+      expect(problems.map((problem) => [problem.line, problem.code])).toEqual([
+        [2, undefined],
+        [1, undefined],
+        [1, 'TS2307'],
+      ])
+    },
+    TIMEOUT,
+  )
+
   it.each(['// @ts-ignore', '// @ts-expect-error', '/* @ts-ignore */'])(
     'refuses %s before the import of a package with no types',
     (comment) => {
