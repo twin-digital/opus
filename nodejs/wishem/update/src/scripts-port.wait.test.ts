@@ -32,8 +32,8 @@ const WAIT = item(['phase', PHASE])
 const removePhase = storeInputs().replaceDefinitions({ definitions: definitions(COLOR) })
 const addPhase = storeInputs().replaceDefinitions({ definitions: definitions(COLOR, PHASE) })
 
-const open = () => {
-  const model: Model = { assets: [], definitions: definitions(COLOR, PHASE), entities: [] }
+const open = (fields: string[] = [COLOR, PHASE]) => {
+  const model: Model = { assets: [], definitions: definitions(...fields), entities: [] }
   const hub = createHub({
     subsystems: [createTime(), ...createUpdate({ store: createStore({ model }), scripts: [color] })],
   })
@@ -52,6 +52,17 @@ describe('the scripts port tells each new wait', () => {
       await input.submit(timeInputs.advance(50))
     }
     expect(calls).toEqual([WAIT])
+    port.close()
+  })
+
+  it('gives a wait of update/start to the option, and not to a later listener', () => {
+    const { hub } = open([COLOR])
+    const calls: WaitingScript[] = []
+    const later: WaitingScript[] = []
+    const port = attachScripts(hub, { onWait: (waiting) => calls.push(waiting) })
+    port.onWait((waiting) => later.push(waiting))
+    expect(calls).toEqual([WAIT])
+    expect(later).toEqual([])
     port.close()
   })
 
@@ -86,6 +97,18 @@ describe('the scripts port tells each new wait', () => {
     await input.submit(timeInputs.advance(50))
     expect(await input.submit(hubInputs.rewind(position))).toMatchObject({ ok: true })
     expect(calls).toEqual([WAIT])
+    port.close()
+  })
+
+  it('calls the listener for a wait that a rewind restores', async () => {
+    const { hub, input } = open()
+    const calls: WaitingScript[] = []
+    const port = attachScripts(hub, { onWait: (waiting) => calls.push(waiting) })
+    await input.submit(removePhase)
+    const position = hub.seq
+    await input.submit(addPhase)
+    expect(await input.submit(hubInputs.rewind(position))).toMatchObject({ ok: true })
+    expect(calls).toEqual([WAIT, WAIT])
     port.close()
   })
 

@@ -18,6 +18,7 @@ export interface ScriptsPort {
   onFault(listener: (fault: ScriptFault) => void): () => void
   /**
    * Calls the listener for each new item of `waiting`: a script that starts to wait, or that waits for other fields.
+   * The listener can miss a wait of `update/start`. The option `onWait` of `attachScripts` gets that wait.
    * Returns a function that removes the listener.
    */
   onWait(listener: (item: WaitingScript) => void): () => void

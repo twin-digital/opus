@@ -84,11 +84,20 @@ describe('the waiting scripts follow the record', () => {
     expect(first.fields()).toEqual({ [COLOR]: 1 })
   })
 
-  it('holds no script after a rewind to the position before the removal', async () => {
+  it('holds no script after a rewind from a wait to the position before the removal', async () => {
     const { first } = await play()
+    await first.input.submit(storeInputs().replaceDefinitions({ definitions: definitions(false) }))
+    expect(first.update().waiting).toEqual(WAIT)
     await first.input.submit(hubInputs.rewind(1))
     expect(first.update().waiting).toEqual([])
     expect(first.fields()).toEqual({ [COLOR]: 0, [PHASE]: 7 })
+  })
+
+  it('holds the script again after a rewind to a position in the wait', async () => {
+    const { first } = await play()
+    expect(first.update().waiting).toEqual([])
+    await first.input.submit(hubInputs.rewind(4))
+    expect(first.update().waiting).toEqual(WAIT)
   })
 
   it('gives the same part update at each position of a replay', async () => {
