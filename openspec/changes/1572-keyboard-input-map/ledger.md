@@ -26,3 +26,8 @@ Rulings on the stop (2026-12-08). The design, the specs, and the tasks hold them
 - Task 2: closed. Implemented in `93d72524e`, corrected in `349e79853`, and the re-review approved the corrections. T2-M1 and T2-M2 are open design points of D6 for the lead.
 - Note for Task 6 and Task 7: `usePlayerInput` needs a stable `maps` list, else it restarts and sends the released values.
 - Task 3: closed. Implemented in `3cdab65ea`, corrected in `2abed44c1`, and the re-review approved the corrections.
+- Merged `main` after #1581 (`5cadbc063`): typecheck, lint, and test of `renderer-react`, `sample-product`, and their dependents passed.
+- Task 4: not closed. Implemented in `ba6c7e650`, corrected in `f59102dd7`, and the re-review approved the corrections. T4-I2 is open.
+- Stop: design choice T4-I2. D10 gives no rule for a hand edit of the map during the check of `writeInputMap`. The lead decides it, and T4-M1, T4-M2, and T4-M10 with it.
+- Open for the lead: T4-M4, T4-M6, T4-M7, T4-M8, and T4-M9. The Task 5 prompt test must assert the rule sentence of D11, because the tool names are in `prompt/system.md`.
+- Next after the ruling: close Task 4, then Task 5. Tasks 5 to 7 are not started.

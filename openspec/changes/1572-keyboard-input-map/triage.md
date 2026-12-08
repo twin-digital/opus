@@ -12,3 +12,15 @@ T2-M5 | M | tests cannot fail when stop keeps its listeners | fixed | commit 349
 T2-M6 | M | the changeset names no dependent of renderer-react | deferred | follow-up: the gate runner adds each dependent
 T3-I1 | I | exported field ID names differ from Interfaces | fixed | commit 2abed44c1, re-review approved
 T3-M1 | M | the D12 script does not type check | fixed | commit 2abed44c1, re-review approved
+T4-I1 | I | a declared handler type passes with no handler | fixed | commit f59102dd7, re-review approved
+T4-I2 | I | writeInputMap overwrites a hand edit during the check | escalated | design choice: new requirement and message
+T4-M1 | M | success when the disk entry is not state | deferred | follow-up: the lead decides with T4-I2
+T4-M2 | M | a name that differs only in case is accepted | deferred | follow-up: the lead decides with T4-I2
+T4-M3 | M | parallel writes give one type two maps | fixed | commit f59102dd7, re-review approved
+T4-M4 | M | the problem list has no limit | deferred | follow-up: the lead decides the result shape
+T4-M5 | M | no test of the check order and refusals | fixed | commit f59102dd7, re-review approved
+T4-M6 | M | D4 and D10 disagree on a second map | deferred | follow-up: the lead corrects D4 or D10
+T4-M7 | M | a union type gives the keys of any member | deferred | follow-up: decide with the no-literal rule of T4-M8
+T4-M8 | M | no object literal refuses some real handlers | deferred | follow-up: the lead decides the no-literal rule
+T4-M9 | M | keys changed after the literal are not seen | deferred | follow-up: the lead decides the rule of D10
+T4-M10 | M | a script or type change during the check writes | deferred | follow-up: the lead decides with T4-I2
