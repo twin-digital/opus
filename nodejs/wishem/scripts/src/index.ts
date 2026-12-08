@@ -35,6 +35,10 @@ export { createLookups } from './lookups.js'
 export { createRandom } from './random.js'
 export { TASK_MARK, isTask, task, taskNames, taskOptions, taskWarnings } from './task.js'
 export type {
+  EachImage,
+  EachImageOptions,
+  ImageListItem,
+  ImageResult,
   Task,
   TaskBytes,
   TaskContext,

@@ -273,7 +273,7 @@ const port = attachScripts(hub)
 await runner.addBytes({ hash, mediaType: 'image/png', size: 75, width: 2, height: 2 })
 ```
 
-`execute` gets the `TaskRequest` (`component`, `mark`, and the joined `state` after the input of the mark), an `AbortSignal`, and `progress`. It resolves `{ result }` or `{ error }`.
+`execute` gets the `TaskRequest` (`component`, `mark`, and the joined `state` after the input of the mark), an `AbortSignal`, and `progress`. It resolves `{ result, images? }` or `{ error }`.
 
 - For each applied input that is not `hub/rewind`, the runner starts each `working` entry whose `seq` is the sequence number of that input. It sends `tasks/result` for the outcome, with the `path` of the entry.
 - The time limit of the mark starts a timer. At the end of the time, the runner aborts the signal and sends the result with `The task did not end in <n> seconds.` It drops the later outcome.
@@ -281,12 +281,30 @@ await runner.addBytes({ hash, mediaType: 'image/png', size: 75, width: 2, height
 - After `hub/rewind`, the runner sends `tasks/interrupt` for each `working` entry that it does not run. At the attach, it sends `tasks/interrupt` for each `working` entry of the state. Such an entry comes from a record.
 - A rewind and a replay start no task.
 - `progress(message)` sends `tasks/progress` with `String(message)` cut to 200 characters. The first message goes at once. Then at most one goes in each `progressMs` (default 1000), and the last message wins. A message equal to the last sent message is not sent. No waiting message goes after the end of the task.
-- `onLine` gets `the task <event> of <component> started`, and then one line for the outcome that the hub applied for the result of the run: `... ended` when the entry becomes `idle`, or `... failed: <error>` with the `error` of the entry when it becomes `failed`. A write problem or a cycle gives `... failed: <error>`, and never `... ended`. When the hub refuses the `tasks/result`, the line is `... failed: <reason>`.
+- `onLine` gets `the task <event> of <component> started`, and then one line for the outcome that the hub applied for the result of the run: `... ended` when the entry becomes `idle`, or `... failed: <error>` with the `error` of the entry when it becomes `failed`. A write problem or a cycle gives `... failed: <error>`, and never `... ended`. When the hub refuses the `tasks/result`, the line is `... failed: <reason>`. For an outcome with `images`, the ended line is `the task <event> of <component> ended (eachImage: <run> run, <cached> from the cache)`. `images` is not in `tasks/result`, in the record, or in the part `tasks`.
 - `setTimer(ms, run)` starts a timer and gives the function that cancels it. The default is `setTimeout`. A test gives its own.
 - `addBytes(payload)` submits `bytes/add` from the port `task-runner`. It resolves after the hub applies it. When the hub refuses it, it rejects with the text of the problems.
 - `close()` aborts each running task and closes the ports.
 
 `runTask(script, request, services, options?)` runs one task handler. The context holds `event`, `self`, `entity`, `component`, `components`, `entitiesWith`, and `ref`, which read the joined state of the request, and `bytes`, `signal`, `progress`, and `secrets` of `services`. `context.newId('asset')` gives `a_` and a new random UUID, and `context.newId('component')` gives `c_` and a new random UUID, for the IDs of `newAssets`. A pure handler has no `newId`. `context.fetch(input, init?)` calls `services.fetch`, the raw `fetch` of the process, with the signal of the task, or with a signal that aborts when the signal of the task or `init.signal` aborts. After `runTask` has the outcome of the handler, `context.fetch` sends no request and rejects with `TASK_ENDED` (`The task ended, so it cannot use the network.`). `services.secrets` holds the values by name (default: none). `context.secrets` is a frozen object with one key for each name in `script.secrets`. A declared name with no value in `services.secrets` gives `{ error: SECRET_MISSING(name) }` (`The secret "<name>" is not in the secret store.`) and no call of the handler. It has no `random`, no `bytes(hash)` lookup, and no handle on the hub. The handler and the checks run with `options.inScript`. `options.targets` lists the IDs of the parts that hold the target models of a reference. A thrown value gives `{ error }` with its text. A result that is not `undefined` or an object that a JSON copy gives back unchanged gives `{ error: 'The task gives a value that is not JSON data.' }`. A JSON copy does not keep the value `undefined`, so a result with a field of `undefined` gives this error. A task cannot clear a field with `undefined`.
+
+#### eachImage and its cache
+
+The context of `runTask` also holds `eachImage`. The README of `@thrashplay/wishem-scripts` gives its results and its errors. A successful outcome of a run that called `eachImage` has `images: { run, cached }` (`ImageCounts`): the calls of the function and the hits of the cache, over all calls of the run.
+
+`services.images` is `{ cache, version }`: an `ImageCache` and the digest of the script. With no `services.images`, `eachImage` calls the function for each item that is not dropped, and keeps nothing.
+
+- The key is the JSON text of the script name, the digest, the event type, the index of the call in the run, the media type, the hash of the input image, and the pairs of a name and a value, sorted by name, of each prop of the mark whose field is not an `image-list` or a `component` field.
+- A hit calls no `bytes.get` and no function. A hit with a new image calls `bytes.put` with the cached bytes, so the byte index has the hash.
+- A miss stores the result after the item is done. An item that fails stores nothing.
+- A rewind and a replay run no task, so they do not read or fill a cache.
+
+`createImageCache(limits?)` makes an `ImageCache` (`get(key)` and `set(key, value)`) in memory. It keeps at most `limits.entries` values (default 4096) and `limits.bytes` bytes of images (default 64 MiB). A hit makes a value the most recent. Past a limit, the least recent values go. A value with more bytes than the byte limit is not kept.
+
+```ts
+const cache = createImageCache()
+const outcome = await runTask(script, request, { bytes, fetch, signal, progress, images: { cache, version: digest } })
+```
 
 ## The scripts port
 

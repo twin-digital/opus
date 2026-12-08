@@ -28,6 +28,7 @@ The context of a task has these members:
 - `progress`: `progress(message)` shows a message of at most 200 characters in the entry of the task. A task sends at most one message each second.
 - `secrets`: a frozen object with exactly the secret names that the script declares, and their values. See "The secrets of a task".
 - `newId`: `newId('asset')` or `newId('component')` gives a new ID for an asset or a component of `newAssets`. A pure handler has no `newId`. See "New assets".
+- `eachImage`: `eachImage(items, fn, options?)` runs `fn` on each image of a list, with a cache. See the topic `image-filters`.
 
 The context has no `random`, and no handle on the hub. A task can read the clock and use `Math.random`, because the record holds its result and a replay does not run it again.
 

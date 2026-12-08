@@ -1,0 +1,32 @@
+{
+  "id": "ct_97510000-0000-4000-8000-000000000000",
+  "label": "Source",
+  "fields": [
+    {
+      "id": "fld_97510000-0000-4000-8000-000000000001",
+      "label": "service",
+      "type": "string"
+    },
+    {
+      "id": "fld_97510000-0000-4000-8000-000000000002",
+      "label": "count",
+      "type": "number"
+    },
+    {
+      "id": "fld_97510000-0000-4000-8000-000000000003",
+      "label": "images",
+      "type": "image-list"
+    },
+    {
+      "id": "fld_97510000-0000-4000-8000-000000000004",
+      "label": "target",
+      "type": "component",
+      "requires": [
+        {
+          "name": "images",
+          "type": "image-list"
+        }
+      ]
+    }
+  ]
+}
