@@ -1,6 +1,6 @@
 import { InputRefusedError } from '@thrashplay/wishem-hub'
 import type { InputProblem, ModelSubsystem, RecordedInput } from '@thrashplay/wishem-hub'
-import { TASKS_ID, TASKS_RESULT, UPDATE_ID, UPDATE_RESUME, UPDATE_SEND } from '@thrashplay/wishem-update'
+import { TASKS_ID, TASKS_RESULT, UPDATE_ID, UPDATE_RELOAD, UPDATE_RESUME, UPDATE_SEND } from '@thrashplay/wishem-update'
 import type { TasksPart, UpdatePart } from '@thrashplay/wishem-update'
 import type { ByteIndexPart } from '@thrashplay/wishem-core'
 import type { CallResult } from './call-sync.js'
@@ -57,6 +57,16 @@ export interface UpdateProxy {
    */
   readonly failure: string | undefined
   /**
+   * The version of the part of the last answer.
+   */
+  readonly version: number
+  /**
+   * Sends the next new `update/reload` to `call`. When it gives a part, each later input goes to `call`, the proxy
+   * calls `onSwitch`, and a replayed input from before the reload gets only its kept answer. Else the reload is refused
+   * and the earlier call stays. Gives a function that cancels the switch.
+   */
+  switchAt(call: UpdateProxyOptions['call'], onSwitch?: () => void): () => void
+  /**
    * Goes down at once, with no call, when the script process ended. Has no effect when the proxy is down.
    */
   ended(code: number | null, signal: string | null): void
@@ -86,17 +96,29 @@ const taskOutcome = (input: RecordedInput, error: string): UpdatePart['taskResul
     : undefined
 }
 
+const restartedText = (seq: number): string =>
+  `The workbench script process started again. The input ${seq} has no kept answer.`
+
 /**
- * The proxy of the update subsystem: one synchronous call for each input, and the kept answers after a failure.
+ * The proxy of the update subsystem: one synchronous call for each input, and the kept answers after a failure or a
+ * switch of the process.
  */
 export const createUpdateProxy = (options: UpdateProxyOptions): UpdateProxy => {
   const answers = new WeakMap<RecordedInput, UpdatePart>()
   let highest = 0
   let failure: string | undefined
   let nextId = 1
+  let call = options.call
+  let version = options.initial.version
+  /**
+   * The sequence number of the reload of the last switch.
+   */
+  let switchedAt = 0
+  let pending: { call: UpdateProxyOptions['call']; onSwitch: (() => void) | undefined } | undefined
 
   const keep = (input: RecordedInput, part: UpdatePart): UpdatePart => {
     answers.set(input, part)
+    version = part.version
     highest = Math.max(highest, input.seq)
     return part
   }
@@ -145,6 +167,60 @@ export const createUpdateProxy = (options: UpdateProxyOptions): UpdateProxy => {
   }
 
   /**
+   * The message of a call that gave no part and no refusal.
+   */
+  const failureText = (result: CallResult<HostReply>): string => {
+    switch (result.kind) {
+      case 'timed-out':
+        return `The workbench script process did not answer in ${seconds(options.callTimeoutMs)}.`
+      case 'ended':
+        return endText(result.code, result.signal)
+      case 'closed':
+        return 'The workbench script process is closed.'
+      case 'reply':
+        return result.reply.type === 'error' ?
+            result.reply.message
+          : `The workbench script process gave the answer ${result.reply.type}.`
+    }
+  }
+
+  const send = (
+    to: UpdateProxyOptions['call'],
+    part: UpdatePart,
+    input: RecordedInput,
+    joined: Readonly<Record<string, unknown>>,
+  ): CallResult<HostReply> =>
+    to({ id: nextId++, type: 'apply', part, input, state: stateOf(joined) }, options.callTimeoutMs)
+
+  const refusedBy = (input: RecordedInput, problems: InputProblem[]): InputRefusedError => {
+    options.onRefused?.(input, problems)
+    return new InputRefusedError(problems)
+  }
+
+  /**
+   * The reload of a switch. A failure of the new process does not take the proxy down.
+   */
+  const switchTo = (
+    next: NonNullable<typeof pending>,
+    part: UpdatePart,
+    input: RecordedInput,
+    joined: Readonly<Record<string, unknown>>,
+  ): UpdatePart => {
+    pending = undefined
+    const result = send(next.call, part, input, joined)
+    if (result.kind === 'reply' && (result.reply.type === 'part' || result.reply.type === 'same')) {
+      call = next.call
+      switchedAt = input.seq
+      next.onSwitch?.()
+      return keep(input, result.reply.type === 'part' ? result.reply.part : part)
+    }
+    if (result.kind === 'reply' && result.reply.type === 'refused') {
+      throw refusedBy(input, result.reply.problems)
+    }
+    throw new InputRefusedError([{ message: failureText(result) }])
+  }
+
+  /**
    * Goes down. Gives the kept answer of the input, or keeps and gives a faulted part for an input with none.
    */
   const failed = (part: UpdatePart, input: RecordedInput, message: string): UpdatePart => {
@@ -167,32 +243,29 @@ export const createUpdateProxy = (options: UpdateProxyOptions): UpdateProxy => {
         }
         return keep(input, faulted(part, input, failure))
       }
-      const result = options.call(
-        { id: nextId++, type: 'apply', part, input, state: stateOf(context.read()) },
-        options.callTimeoutMs,
-      )
-      if (result.kind !== 'reply') {
-        const message =
-          result.kind === 'timed-out' ?
-            `The workbench script process did not answer in ${seconds(options.callTimeoutMs)}.`
-          : result.kind === 'ended' ? endText(result.code, result.signal)
-          : 'The workbench script process is closed.'
-        return failed(part, input, message)
+      if (input.seq < switchedAt) {
+        const kept = answers.get(input)
+        if (kept === undefined) {
+          throw new InputRefusedError([{ message: restartedText(input.seq) }])
+        }
+        version = kept.version
+        return kept
       }
-      const reply = result.reply
-      switch (reply.type) {
-        case 'part':
-          return keep(input, reply.part)
-        case 'same':
-          return keep(input, part)
-        case 'refused':
-          options.onRefused?.(input, reply.problems)
-          throw new InputRefusedError(reply.problems)
-        case 'error':
-          return failed(part, input, reply.message)
-        default:
-          return failed(part, input, `The workbench script process gave the answer ${reply.type}.`)
+      if (pending !== undefined && input.type === UPDATE_RELOAD && input.seq > highest) {
+        return switchTo(pending, part, input, context.read())
       }
+      const result = send(call, part, input, context.read())
+      if (result.kind === 'reply') {
+        switch (result.reply.type) {
+          case 'part':
+            return keep(input, result.reply.part)
+          case 'same':
+            return keep(input, part)
+          case 'refused':
+            throw refusedBy(input, result.reply.problems)
+        }
+      }
+      return failed(part, input, failureText(result))
     },
   }
 
@@ -203,6 +276,18 @@ export const createUpdateProxy = (options: UpdateProxyOptions): UpdateProxy => {
     },
     get failure() {
       return failure
+    },
+    get version() {
+      return version
+    },
+    switchAt: (to, onSwitch) => {
+      const next = { call: to, onSwitch }
+      pending = next
+      return () => {
+        if (pending === next) {
+          pending = undefined
+        }
+      }
     },
     ended: (code, signal) => {
       goDown(endText(code, signal))

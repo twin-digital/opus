@@ -517,3 +517,164 @@ describe('the down policy with a real hub', () => {
     expect((thrown as InputRefusedError).problems).toEqual([{ message: NOT_RUNNING }])
   })
 })
+
+describe('switchAt', () => {
+  const RELOAD = 'update/reload'
+  const restartedText = (seq: number) =>
+    `The workbench script process started again. The input ${String(seq)} has no kept answer.`
+  const reloadedPart: UpdatePart = { ...initial, version: 2, digest: 'two' }
+
+  type Answer = (request: ApplyRequest) => CallResult<HostReply>
+  const same: Answer = (request) => ({ kind: 'reply', reply: { id: request.id, type: 'same' } })
+  const part: Answer = (request) => ({ kind: 'reply', reply: { id: request.id, type: 'part', part: reloadedPart } })
+
+  const open = (answer: Answer = part, extra: Partial<Parameters<typeof createUpdateProxy>[0]> = {}) => {
+    const old: number[] = []
+    const next: number[] = []
+    const switches: number[] = []
+    const proxy = createUpdateProxy({
+      initial,
+      inputs: INPUTS,
+      callTimeoutMs: 1000,
+      call: (request) => {
+        old.push(request.input.seq)
+        return same(request)
+      },
+      ...extra,
+    })
+    const prepare = () =>
+      proxy.switchAt(
+        (request) => {
+          next.push(request.input.seq)
+          return answer(request)
+        },
+        () => switches.push(next.length),
+      )
+    const apply = (one: RecordedInput) => proxy.update.apply(initial, one, context({ store: model }))
+    return { proxy, old, next, switches, prepare, apply }
+  }
+
+  const problemsOf = (run: () => unknown): readonly InputProblem[] => {
+    try {
+      run()
+    } catch (error) {
+      expect(error).toBeInstanceOf(InputRefusedError)
+      return (error as InputRefusedError).problems
+    }
+    throw new Error('The input was not refused.')
+  }
+
+  it('sends each input before the next update/reload to the old call', () => {
+    const run = open()
+    run.apply(input(1))
+    run.prepare()
+    run.apply(input(2))
+    expect(run.old).toEqual([1, 2])
+    expect(run.next).toEqual([])
+    expect(run.switches).toEqual([])
+  })
+
+  it('sends the reload and each later input to the new call after a part', () => {
+    const run = open()
+    run.prepare()
+    expect(run.apply(input(1, RELOAD))).toBe(reloadedPart)
+    run.apply(input(2))
+    expect(run.old).toEqual([])
+    expect(run.next).toEqual([1, 2])
+    expect(run.switches).toEqual([1])
+  })
+
+  it('keeps the old call and refuses the reload with the problems of a refusal', () => {
+    const problems = [{ message: 'no.' }]
+    const refusals: (readonly InputProblem[])[] = []
+    const run = open((request) => ({ kind: 'reply', reply: { id: request.id, type: 'refused', problems } }), {
+      onRefused: (_input, found) => refusals.push(found),
+    })
+    run.prepare()
+    expect(problemsOf(() => run.apply(input(1, RELOAD)))).toEqual(problems)
+    run.apply(input(2, RELOAD))
+    expect(run.old).toEqual([2])
+    expect(run.switches).toEqual([])
+    expect(refusals).toEqual([problems])
+    expect(run.proxy.state).toBe('running')
+  })
+
+  const failures: [string, Answer, string][] = [
+    ['does not answer', () => ({ kind: 'timed-out' }), 'The workbench script process did not answer in 1 second.'],
+    [
+      'ended',
+      () => ({ kind: 'ended', code: 3, signal: null }),
+      'The workbench script process ended with the exit code 3.',
+    ],
+    [
+      'gives an error',
+      (request) => ({ kind: 'reply', reply: { id: request.id, type: 'error', message: 'bug' } }),
+      'bug',
+    ],
+  ]
+
+  it.each(failures)('keeps the old call and stays up when the new process %s', (_name, answer, message) => {
+    const run = open(answer)
+    run.prepare()
+    expect(problemsOf(() => run.apply(input(1, RELOAD)))).toEqual([{ message }])
+    expect(run.proxy.state).toBe('running')
+    run.apply(input(2))
+    expect(run.old).toEqual([2])
+  })
+
+  it('does not switch after the cancel of switchAt', () => {
+    const run = open()
+    const cancel = run.prepare()
+    cancel()
+    run.apply(input(1, RELOAD))
+    expect(run.old).toEqual([1])
+    expect(run.next).toEqual([])
+  })
+
+  it('sends a replayed reload to the old call', () => {
+    const run = open()
+    const earlier = input(1, RELOAD)
+    run.apply(earlier)
+    run.apply(input(2))
+    run.prepare()
+    run.apply(earlier)
+    expect(run.old).toEqual([1, 2, 1])
+    expect(run.next).toEqual([])
+  })
+
+  it('gives the kept answer for a replayed input from before the switch', () => {
+    const run = open()
+    const first = input(1)
+    const kept = run.apply(first)
+    run.prepare()
+    run.apply(input(2, RELOAD))
+    expect(run.apply(first)).toBe(kept)
+    expect(run.next).toEqual([2])
+    expect(run.old).toEqual([1])
+  })
+
+  it('refuses a replayed input from before the switch with no kept answer', () => {
+    const run = open()
+    run.prepare()
+    run.apply(input(5, RELOAD))
+    expect(problemsOf(() => run.apply(input(3)))).toEqual([{ message: restartedText(3) }])
+    expect(run.next).toEqual([5])
+  })
+
+  it('calls the new process again for a replay of the reload of the switch', () => {
+    const run = open()
+    run.prepare()
+    const reload = input(2, RELOAD)
+    run.apply(reload)
+    run.apply(reload)
+    expect(run.next).toEqual([2, 2])
+  })
+
+  it('gives the version of the part of the last answer', () => {
+    const run = open()
+    expect(run.proxy.version).toBe(1)
+    run.prepare()
+    run.apply(input(1, RELOAD))
+    expect(run.proxy.version).toBe(2)
+  })
+})
