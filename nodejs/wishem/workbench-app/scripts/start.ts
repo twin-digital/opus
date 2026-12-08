@@ -1142,20 +1142,17 @@ export const startWorkbench = async (options: WorkbenchOptions = {}): Promise<Wo
 
   let manager: ConstructManager | undefined
   const productLinks = linksOf(productScripts)
+  const launch =
+    product === undefined ? undefined : (
+      childProcessLauncher({
+        productScripts,
+        ...(productLinks === undefined ? {} : { links: productLinks }),
+        readBytes: (hash) => construct.bytes.product.read(hash),
+        writeBytes: (data) => createByteStore({ folder: product }).write(data),
+      })
+    )
   try {
-    manager =
-      product === undefined ? undefined : (
-        attachConstructManager({
-          hub: construct.hub,
-          launch: childProcessLauncher({
-            productScripts,
-            ...(productLinks === undefined ? {} : { links: productLinks }),
-            readBytes: (hash) => construct.bytes.product.read(hash),
-            writeBytes: (data) => createByteStore({ folder: product }).write(data),
-          }),
-          log,
-        })
-      )
+    manager = launch === undefined ? undefined : attachConstructManager({ hub: construct.hub, launch, log })
   } catch (error) {
     await closeConstruct()
     await closeScripts().catch(() => undefined)
@@ -1178,6 +1175,16 @@ export const startWorkbench = async (options: WorkbenchOptions = {}): Promise<Wo
         {}
       : { packages: { root: projectPackages.root, view: projectPackages.view } }),
       ...(options.checker === undefined ? {} : { checker: options.checker }),
+      ...(launch === undefined ?
+        {}
+      : {
+          playTest: {
+            launch,
+            onLine: (id, line) => {
+              log(`wishem: construct ${id}: ${line}`)
+            },
+          },
+        }),
       folders: {
         workbench: {
           views,

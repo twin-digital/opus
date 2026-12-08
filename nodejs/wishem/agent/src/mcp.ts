@@ -25,6 +25,7 @@ import {
   addFieldSchema,
   clearFieldSchema,
   guideSchema,
+  playTestSchema,
   putImageSchema,
   querySchema,
   replySchema,
@@ -43,6 +44,7 @@ import {
 import { checkScript, checkView } from './tools/check-code.js'
 import { addPackage, removePackage } from './tools/packages.js'
 import { putImage } from './tools/image-tool.js'
+import { playTest } from './tools/play-test.js'
 import { query } from './tools/query.js'
 import { readScript, readView } from './tools/read-code.js'
 import { reply } from './tools/reply.js'
@@ -239,6 +241,14 @@ const TOOLS = [
     schema: removePackageSchema,
     run: removePackage,
     destructive: true,
+  }),
+  defineTool({
+    name: 'playTest',
+    description:
+      'Runs the product in a new construct with no clock, from the authored model, and changes nothing in the project. Each step is set, send, or advance. Gives the values of the components of read after the start and after each advance, each fault, each task that a step started (a play-test runs no task), and stopped when the run ended early.',
+    schema: playTestSchema,
+    run: playTest,
+    readOnly: true,
   }),
   defineTool({
     name: 'reply',
