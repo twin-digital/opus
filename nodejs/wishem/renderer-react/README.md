@@ -146,6 +146,58 @@ if (!outcome.ok) {
 }
 ```
 
+## The input map
+
+An input map gives the values of an event from the keys that the player holds. It is the file `<Name>.input.json` of a product views folder. `<Name>` has only ASCII letters and digits, and starts with a letter.
+
+```json
+{
+  "componentType": "ct_9a1c5e20-4b7d-4f3a-8e61-2d0c7b5a9f14",
+  "event": "player-input",
+  "actions": {
+    "move": {
+      "direction": { "left": ["ArrowLeft"], "right": ["ArrowRight"], "up": ["ArrowUp"], "down": ["ArrowDown"] }
+    },
+    "sword": { "button": ["Space"] }
+  }
+}
+```
+
+- `componentType` is the ID of a component type. A component type has at most one input map.
+- `event` is a custom name (`isCustomEventName` of `@thrashplay/wishem-scripts`).
+- `actions` maps each action name to one action. Each slot of an action is a list of one key name or more.
+
+| Action                                               | Values                                               |
+| ---------------------------------------------------- | ---------------------------------------------------- |
+| `{ "button": keys }`                                 | `<action>`: `true` while a key is held, else `false` |
+| `{ "axis": { "negative", "positive" } }`             | `<action>`: `-1` or `1` for one side, else `0`       |
+| `{ "direction": { "left", "right", "up", "down" } }` | `<action>X` and `<action>Y`, each from `-1` to `1`   |
+
+The y axis of a direction points down. A diagonal gives `Math.SQRT1_2` in each of the two values, with its sign.
+
+The rules:
+
+- A key name is a `KeyboardEvent.code` of the set `KEY_NAMES`: a position of the keyboard, not a character. `Tab`, `Escape`, the function keys, and the `Meta` keys are not in the set.
+- A key is in one place of the map only.
+- A value name has only ASCII letters and digits, starts with a letter, and has at most 32 characters.
+- A map gives at most 16 values.
+- The map, an axis, a direction, and an action have no unknown key.
+
+The entry `@thrashplay/wishem-renderer-react/input-map` uses no React and no DOM, so Node.js code can import it. The root entry has the same exports.
+
+```ts
+import { actionValues, collectInputMaps } from '@thrashplay/wishem-renderer-react/input-map'
+
+const { maps, problems } = collectInputMaps({ 'views/Runner.input.json': text })
+const values = maps.map(({ map }) => actionValues(map, { keys: new Set(['ArrowRight']) }))
+// [{ moveX: 1, moveY: 0, sword: false }]
+```
+
+- `inputMapProblems(value)` gives the problems of the content of one map, each with a `message` and a `path`. It reads no model and no other map.
+- `valueNames(map)` gives the names of the values, in the order of the actions, with `X` before `Y`.
+- `actionValues(map, { keys })` gives all the values for the held keys. `releasedValues(map)` gives the values with no held key.
+- `collectInputMaps(files)` takes the JSON text or the parsed value of each file by its path. It ignores a file that does not end with `.input.json` (`INPUT_MAP_SUFFIX`). `maps` holds the correct maps in the order of their names. `problems` holds each problem of each other map, with its name. A second map of a component type has a problem, also when the first map is not correct.
+
 ## The generator
 
 `generateViewTypes` writes `<name>.view.gen.ts` next to each sidecar of the kind `react`. The members follow the prop map of the sidecar, in the order of the map. The comment of a member names the current label of its field, so a new label changes only the comment. The file exports the type `Values`, with the type that `setField` takes for each field, and the type `Props`, with the type of each prop and the member `wishem: ViewTools<Values>`. A field of the type `string`, `number`, or `boolean` has that type. A `reference` field has the type `string` in `Values` (the ID of an entity) and the type `ReactNode` in `Props` (the picture of the entity, see "Nested views"). A `reference-list` field has the type `readonly string[]` in `Values` and the type `readonly ReactNode[] | undefined` in `Props`. A `bytes` field has the type `string` in `Values` (the content hash) and the type `string | undefined` in `Props`. An `asset` field has the type `string` in `Values` (the ID of an asset) and the type `string | undefined` in `Props`. An `asset-list` field has the type `readonly string[]` in `Values` (the IDs of assets) and the type `readonly string[] | undefined` in `Props`. An `image-list` field has the type `readonly { readonly image: string; readonly candidate?: string; readonly notes: Readonly<Record<string, string | number | boolean>> }[]` in `Values` and the same type with `| undefined` in `Props`. The renderer gives the hash, the ID, or the list as it is, and the file does not import `ReactNode` for it. The view reads each asset with `wishem.assetComponent`. A `component` field has the type `string` in `Values` (the ID of a component) and the type `string | undefined` in `Props`. The renderer gives the ID as it is, and holds no entity for it. A sidecar whose component type has no definition gets `Props` with only `wishem`, and `Values` with no member.
