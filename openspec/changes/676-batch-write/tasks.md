@@ -34,7 +34,7 @@ Read: design.md D5, "Tests and fixtures", "The test guide", "Package Impact"; sp
 Files: `bench`: `src/write-fields.test.ts` (new); `nodejs/wishem/docs/milestones/smooth-motion-measurement.md` (written by `bench:report`, never by hand; when #1556 merges first, merge `main` and run the bench again); `nodejs/wishem/docs/concepts.md` (the item "The cost of a tick")
 Interfaces: consumes Task 1 and Task 2.
 
-- [ ] 3.1 Write `src/write-fields.test.ts` (step 4 of the test guide as a program, with the margin rule). Show a failing run: remove `write-fields` from the operations of the store, run the test, and restore the code. Run it 5 times (3 plain, 2 with `under-load.mjs`), and report the 5 result lines.
-- [ ] 3.2 Do the steps 1, 2, and 4 of the test guide, and report the output lines.
-- [ ] 3.3 Delete the folder `.results` of the bench. Run the 9 cases and `bench:report` (step 5), one command for each case. When a 95th percentile is from 75 % to 125 % of its limit, run that case two more times, as the bench README says. Report the limit lines and the held work lines.
-- [ ] 3.4 Make the change of D5 in `docs/concepts.md`. Read the report: it holds no host name and no path. Run build, typecheck, lint, and test of `@thrashplay/wishem-bench` and `@thrashplay/wishem-docs-check`.
+- [x] 3.1 Write `src/write-fields.test.ts` (step 4 of the test guide as a program, with the margin rule). Show a failing run: remove `write-fields` from the operations of the store, run the test, and restore the code. Run it 5 times (3 plain, 2 with `under-load.mjs`), and report the 5 result lines.
+- [x] 3.2 Do the steps 1, 2, and 4 of the test guide, and report the output lines.
+- [x] 3.3 Delete the folder `.results` of the bench. Run the 9 cases and `bench:report` (step 5), one command for each case. When a 95th percentile is from 75 % to 125 % of its limit, run that case two more times, as the bench README says. Report the limit lines and the held work lines.
+- [x] 3.4 Make the change of D5 in `docs/concepts.md`. Read the report: it holds no host name and no path. Run build, typecheck, lint, and test of `@thrashplay/wishem-bench` and `@thrashplay/wishem-docs-check`.
