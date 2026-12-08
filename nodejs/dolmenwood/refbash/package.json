@@ -1,6 +1,6 @@
 {
   "name": "@twin-digital/refbash",
-  "version": "0.1.8",
+  "version": "0.1.9",
   "description": "CLI console for managing Dolmenwood sessions",
   "license": "MIT",
   "type": "module",

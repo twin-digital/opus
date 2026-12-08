@@ -1,6 +1,6 @@
 import { readdir, readFile } from 'node:fs/promises'
 import { join } from 'node:path'
-import { FIELD_TYPES } from '@thrashplay/wishem-core'
+import { FIELD_TYPES, validateModel } from '@thrashplay/wishem-core'
 import { EVENT_VALUE_LIMITS, SCRIPT_EVENTS } from '@thrashplay/wishem-scripts'
 import { beforeAll, describe, expect, it } from 'vitest'
 import { GLOBAL_FETCH_PROBLEM } from './check/check-program.js'
@@ -149,6 +149,15 @@ describe('script-api: live values', () => {
       .find((line) => line.startsWith('- `addComponentType` and `addField`'))
     expect(item).toBeDefined()
     expect(item).not.toContain('See "Live values" below.')
+  })
+})
+
+describe('script-api: a new script in a running product', () => {
+  it('says that the component gets reload and not start, and that playTest does not show it', () => {
+    const body = text('script-api')
+    expect(body).toContain('the component gets `reload` and never `start`')
+    expect(body).toContain('A `playTest` runs a new construct, which sends `start`, so it does not show this case.')
+    expect(body).toContain('Do not set a value only in `start`')
   })
 })
 
@@ -313,6 +322,13 @@ describe('packages', () => {
     expect(body).toMatch(/call `addPackage` again with the same input/i)
     expect(body).toMatch(/request shows only the install script of the package itself/)
     expect(body).toMatch(/`addPackage` with the same range[^.]*package that the side has/)
+  })
+
+  it('says that a script cannot import a package with no types, and that an added package had the Allow of the designer', () => {
+    const body = text('packages')
+    expect(body).toContain('a script cannot import the package')
+    expect(body).toContain('suggest a package that has types')
+    expect(body).toContain('A result with no `unchanged` means that the designer selected **Allow**.')
   })
 
   it('says that a removal can break a script, and to change the scripts in the same wish', () => {
@@ -599,6 +615,34 @@ describe('tasks', () => {
     }
   })
 
+  it('names each item of the secrets of a task, with no text that says a part comes later', () => {
+    const body = text('tasks')
+    for (const word of [
+      '## The secrets of a task',
+      'See "The secrets of a task".',
+      '`secrets`',
+      '`writeScript`',
+      'Needs a key',
+      'Key of <name>',
+      '`context.secrets`',
+      '`Handlers`',
+      '`Secrets`',
+      'The secret "<name>" is not in the secret store.',
+      'The task result holds the value of the secret "<name>". The result is refused.',
+      '`[secret <name>]`',
+      'Base64, a split, or a change of case',
+      'The record, the joined state, and the files of the project hold no value of a key.',
+      'The guard does not check a request.',
+      '`WISHEM_SECRETS_FILE`',
+      '`README.txt`',
+    ]) {
+      expect(body, word).toContain(word)
+    }
+    for (const word of ['comes with #1272', 'not documented', 'The secrets of a script', 'fake-key']) {
+      expect(body, word).not.toContain(word)
+    }
+  })
+
   it('says how a task reads a secret, with the errors of the store', () => {
     const body = text('tasks')
     for (const word of [
@@ -667,10 +711,135 @@ describe('tasks', () => {
     const examples = blocksOf(body).filter((block) => block.language === 'ts')
     expect(examples).toHaveLength(1)
     expect(examples[0]?.text).toContain('atob(')
-    expect(examples[0]?.text).toMatch(/async \(\{ service \}, \{[^}]*\bfetch\b[^}]*\}\)/)
+    expect(examples[0]?.text).toMatch(/async \(\{ description, service \}, \{[^}]*\bfetch\b[^}]*\}\)/)
     expect(examples[0]?.text).toContain('await fetch(')
+    expect(examples[0]?.text).toContain('authorization: `Bearer ${secrets.pixellab}`')
+    expect(examples[0]?.text).toContain('image.base64.slice(')
     expect(examples[0]?.text).toContain('return { image:')
-    expect(examples[0]?.text).toContain("secrets['fake-image']")
+  })
+
+  it('names the sidecar and the props of the example', () => {
+    const body = text('tasks')
+    const start = body.indexOf('\n## Example\n')
+    const intro = body.slice(start, body.indexOf('```ts', start))
+    for (const word of ['"secrets": ["pixellab"]', '`description`', '`service`', '`image`', '`bytes`']) {
+      expect(intro, word).toContain(word)
+    }
+  })
+})
+
+const sectionOf = (body: string, title: string): string =>
+  body.split(/^## /m).find((part) => part.startsWith(`${title}\n`)) ?? ''
+
+/**
+ * The warning of `validateModel` for a component that refers to itself, with placeholders for its values.
+ */
+const cycleWarningForm = (): string => {
+  const type = 'ct_aaaaaaaa-0000-4000-8000-000000000001'
+  const field = 'fld_aaaaaaaa-0000-4000-8000-000000000002'
+  const component = 'c_cccccccc-0000-4000-8000-000000000003'
+  const result = validateModel({
+    definitions: [{ id: type, label: 'Step', fields: [{ id: field, label: 'next', type: 'component' }] }],
+    entities: [
+      {
+        id: 'e_eeeeeeee-0000-4000-8000-000000000004',
+        components: [{ id: component, type, fields: { [field]: component } }],
+      },
+    ],
+    assets: [],
+  })
+  const message = result.ok ? (result.warnings[0]?.message ?? '') : ''
+  return message
+    .replace(/^.* refers to the component/, '<thing> refers to the component')
+    .replace(component, '<via>')
+    .replace(/cycle: .*$/, 'cycle: <cycle>')
+}
+
+describe('tasks: the status in a view', () => {
+  const section = () => sectionOf(text('tasks'), 'The status in a view')
+
+  it('names the members of a view, TaskStatus, outOfDate, the file, and view-api, with no code block', () => {
+    for (const word of [
+      '`wishem.task`',
+      '`wishem.stopTask()`',
+      '`wishem.taskOf(component)`',
+      '`TaskStatus` of `@thrashplay/wishem-ui`',
+      '`outOfDate`',
+      '`.wishem/tasks.json`',
+      'the topic `view-api`',
+    ]) {
+      expect(section(), word).toContain(word)
+    }
+    expect(section()).not.toContain('```')
+  })
+
+  it('says what makes a component out of date, and where the fact stays', () => {
+    expect(section()).toMatch(/successful result records the props that it was made from/)
+    expect(section()).toMatch(/change of one of these props[^.]*out of date[^.]*until the next successful result/)
+    expect(section()).toMatch(/again has the value that the result was made from/)
+    expect(section()).toMatch(/run that fails keeps/)
+    expect(section()).toMatch(/workbench keeps[^\n]*across a restart/)
+    expect(section()).toMatch(/product construct starts with no status/)
+  })
+})
+
+describe('tasks: a chain of tasks', () => {
+  const section = () => sectionOf(text('tasks'), 'A chain of tasks')
+
+  it('holds no text that says that the chain text comes later', () => {
+    for (const word of ['except one', '#1358', 'The full text of a chain of tasks comes']) {
+      expect(text('tasks'), word).not.toContain(word)
+    }
+  })
+
+  it('names changed, path, cycle, the error of a cycle, and the pending marks', () => {
+    for (const word of [
+      '`changed`',
+      '`path`',
+      '`cycle`',
+      'The write through the reference "<prop>" enters a cycle: <cycle>.',
+      'pending mark',
+    ]) {
+      expect(section(), word).toContain(word)
+    }
+  })
+
+  it('holds the warning of the validation in the words of validateModel', () => {
+    const warning = cycleWarningForm()
+    expect(warning).toBe('<thing> refers to the component "<via>", and the component references make a cycle: <cycle>')
+    expect(section()).toContain(warning)
+    expect(section()).toContain('It is not an error')
+  })
+
+  it('gives the rules of a chain', () => {
+    expect(section()).toMatch(/component of the task gets no `changed` from its own result/)
+    expect(section()).toMatch(/write `through` of a pure handler sends no `changed`/)
+    expect(section()).toMatch(/Only a write that changes a field of a component on the path enters a cycle\./)
+    expect(section()).toMatch(
+      /ends with a result, an error, a write problem, or a cycle, the first pending mark starts/,
+    )
+    expect(section()).toMatch(/keeps `cycle`/)
+    expect(section()).toMatch(/Two paths to one component run it two times\./)
+    expect(section()).toMatch(/A chain has no depth limit/)
+  })
+
+  it('says what empties the pending marks', () => {
+    expect(section()).toMatch(
+      /A stop, an interrupt, and a fault that the construct holds when the result comes empty the pending marks/,
+    )
+    expect(section()).toMatch(/rewind that ends the run also drops them/)
+    expect(section()).toMatch(
+      /fault that a handler of a target makes in the same input also empties `pending`[^.]*`idle`, not `failed`/,
+    )
+  })
+
+  it('gives the differences of the writes of a task as one list', () => {
+    const writes = sectionOf(text('tasks'), 'The writes of a task')
+    const items = writes.split('\n').filter((line) => line.startsWith('- '))
+    expect(items).toHaveLength(3)
+    expect(items[0]).toContain('sends `changed` to its target')
+    expect(items[1]).toContain('can enter a cycle')
+    expect(items[2]).toContain('makes no fault, and the time does not pause')
   })
 })
 

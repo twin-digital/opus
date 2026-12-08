@@ -1,5 +1,15 @@
 # @thrashplay/farwatch
 
+## 0.1.7
+
+### Patch Changes
+
+- Updated dependencies [620997c]
+- Updated dependencies [d1d3e33]
+  - @thrashplay/fw-chronicler@0.1.7
+  - @thrashplay/fw-core@0.0.4
+  - @thrashplay/fw-simulation@0.1.3
+
 ## 0.1.6
 
 ### Patch Changes

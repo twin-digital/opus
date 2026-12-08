@@ -88,3 +88,8 @@
 .e2e-project-views-wb-views/
 .e2e-tasks-*/
 .e2e-tasks-wb-views/
+.e2e-task-wish-model-*/
+.e2e-task-wish-product-*/
+.e2e-task-wish-scripts-*/
+.e2e-task-wish-views-*/
+.e2e-task-wish-wb-views/
