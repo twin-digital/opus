@@ -248,7 +248,7 @@ pnpm --filter @thrashplay/wishem-renderer-godot exec node --test "tests/*.test.t
 pnpm --filter @thrashplay/wishem-renderer-godot test:ui
 ```
 
-`test:ui` runs the first two commands in order. `node --test tests/` does not find the file, so give the pattern `tests/*.test.ts`. The test writes the pictures to `.out/test-shots/`.
+`test:ui` runs the first two commands in order. `node --test tests/` does not find the file, so give the pattern `tests/*.test.ts`. The test writes the pictures to `.out/test-shots/`. The script `test` runs only the tests in `src/`.
 
 ### The two processes
 
