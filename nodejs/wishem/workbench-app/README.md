@@ -624,6 +624,16 @@ The automated test `src/start.task-assets.guide.test.ts` does steps 3 to 8 of th
 pnpm --filter @thrashplay/wishem-workbench-app exec vitest run src/start.task-assets.guide.test.ts
 ```
 
+## Test the generator example
+
+The fixture `tests/fixtures/generators/` has an empty workbench model `wb/` and an empty product model `product/`. The calls of the guide topic `generators` build the example generator in them (see "Send the calls of a guide topic").
+
+The automated test `src/start.generators.guide.test.ts` does steps 4 to 9 of the test guide of the change `1258-guide-generators`, with real processes, and with the fake image service on a free port and in the mode `sequence`. It sends the calls to the tool server, and checks that the tool server refuses `writeScript` with no `wish`. It sends link inputs in place of the clicks and of `link-rewind.ts`. It checks two generations, out of date, a rewind, and a replay of the record in a new hub. At the end, it checks that no file of the project folders and no terminal line holds the key.
+
+```sh
+pnpm --filter @thrashplay/wishem-workbench-app exec vitest run src/start.generators.guide.test.ts
+```
+
 ## Start the style guide
 
 ```
