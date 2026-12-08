@@ -319,6 +319,44 @@ describe('the writes of one input as one input', () => {
     ])
   })
 
+  it('keeps the order of an add-asset write between two field writes', () => {
+    const { spy, given } = spyOn(createStore({ model: counters }))
+    const asset = { id: 'a_44444444-4444-4444-8444-444444444444', components: [] }
+    const before = { component: C_COUNTER, field: X, value: 1 }
+    const after = { component: C_COUNTER, field: Y, value: 2 }
+    applyWrites(spy, [
+      { type: 'set-field', payload: before, script: 'Counter' },
+      { type: 'add-asset', payload: { asset }, script: 'Counter' },
+      { type: 'set-field', payload: after, script: 'Counter' },
+    ])
+    expect(given).toStrictEqual([
+      {
+        seq: 3,
+        source: 'input',
+        ...storeInputs('store').writeFields({ writes: [{ type: 'set-field', payload: before }] }),
+      },
+      { seq: 3, source: 'input', ...storeInputs('store').addAsset(asset) },
+      {
+        seq: 3,
+        source: 'input',
+        ...storeInputs('store').writeFields({ writes: [{ type: 'set-field', payload: after }] }),
+      },
+    ])
+  })
+
+  it('gives the write-fields input no script key and no store key', () => {
+    const { spy, given } = spyOn(createStore({ model: counters }))
+    const payload = { component: C_COUNTER, field: X, value: 1 }
+    applyWrites(spy, [{ type: 'set-field', payload, script: 'Counter', store: 'store' }])
+    expect(given).toStrictEqual([
+      {
+        seq: 3,
+        source: 'input',
+        ...storeInputs('store').writeFields({ writes: [{ type: 'set-field', payload }] }),
+      },
+    ])
+  })
+
   it('An add-asset write between field writes', () => {
     const { spy, given } = spyOn(createStore({ model: counters }))
     const asset = {

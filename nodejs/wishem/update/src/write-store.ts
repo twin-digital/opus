@@ -31,7 +31,8 @@ export interface WritesStoreOptions {
 /**
  * The wrapped store (the ID and the first part of `store`): it applies each input of the store as the store does,
  * and then, for an input that the update subsystem handles, the `writes` of the part `update` whose store is its own.
- * It applies the field writes as one `write-fields` input when the store declares that type. It needs no script.
+ * When the store declares `write-fields`, it applies one `write-fields` input for each run of field writes,
+ * and each `add-asset` write as its own input at its place. It needs no script.
  */
 export const createWritesStore = (
   store: ModelSubsystem<Model>,
