@@ -1,8 +1,9 @@
-import { cp, mkdtemp, rm, writeFile } from 'node:fs/promises'
+import { cp, mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { inProcessLauncher } from '@thrashplay/wishem-construct-manager/node'
 import { codeInputs } from '@thrashplay/wishem-core'
+import type { CodePart } from '@thrashplay/wishem-core'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import {
   connect,
@@ -18,11 +19,16 @@ import type { WishSession } from '../tool-server.js'
 import { newWishId } from '../wish-id.js'
 import type { PlayTestOptions, PlayTestResult } from './types.js'
 
-const TEST_MS = 30_000
+const TEST_MS = 60_000
 /**
  * The limit of each wait of a test.
  */
 const WAIT_MS = 5000
+const HOOK_MS = 15_000
+/**
+ * The limit of the wait for the files in the tests where the files agree at the first check, or never.
+ */
+const SHORT_FILES_MS = 300
 /**
  * The limit of the wait for the files in the tests that end the wait with a write or a close.
  */
@@ -45,20 +51,28 @@ beforeEach(async () => {
 
 afterEach(async () => {
   try {
-    await connection?.close().catch(() => undefined)
-    await fixture?.stop()
+    if (connection !== undefined) {
+      await within(connection.close(), WAIT_MS).catch(() => undefined)
+    }
+    if (fixture !== undefined) {
+      await within(fixture.stop(), WAIT_MS)
+    }
   } finally {
     connection = undefined
     fixture = undefined
     await rm(scripts, { recursive: true, force: true })
   }
-})
+}, HOOK_MS)
 
-const open = async (options: Partial<PlayTestOptions> = {}) => {
+const open = async (
+  options: Partial<PlayTestOptions> = {},
+  server: Pick<NonNullable<Parameters<typeof startFixture>[0]>, 'folders' | 'codeParts'> = {},
+) => {
   const inner = inProcessLauncher({ productScripts: scripts })
-  fixture = await startFixture({
+  const starting = startFixture({
     product: await sampleProductModel(),
     folders: { product: { scripts } },
+    ...server,
     playTest: {
       launch: (start, hooks) => {
         launched.push(start.id)
@@ -68,8 +82,9 @@ const open = async (options: Partial<PlayTestOptions> = {}) => {
       ...options,
     },
   })
+  fixture = await within(starting, WAIT_MS)
   const session: WishSession = fixture.server.openSession(newWishId())
-  connection = await connect(session)
+  connection = await within(connect(session), WAIT_MS)
   return { session, hub: fixture.hub, client: connection.client }
 }
 
@@ -94,11 +109,11 @@ const startCall = async (client: Client) => {
 }
 
 /**
- * Puts a new `Count.ts` in the code part of the product, as `writeScript` does. The file stays as it is.
+ * Puts a file in the code part of the product, as `writeScript` does. The scripts folder does not change.
  */
-const changeCode = async (hub: Fixture['hub']) => {
+const changeCode = async (hub: Fixture['hub'], path = 'scripts/Count.ts') => {
   const port = hub.attach({ id: 'writer', kind: 'input' })
-  const sent = await port.submit(codeInputs('product-code').setFiles({ 'scripts/Count.ts': COUNT_TEN }))
+  const sent = await within(port.submit(codeInputs('product-code').setFiles({ [path]: COUNT_TEN })), WAIT_MS)
   expect(sent.ok).toBe(true)
   port.close()
 }
@@ -122,6 +137,54 @@ describe('playTest and the script files of the product', { timeout: TEST_MS }, (
     expect(launched).toEqual(['play-test-1'])
   })
 
+  it('does not compare the view files of the code part with the scripts folder', async () => {
+    const views = wishemPath('sample-product/views/react')
+    const folders = { product: { scripts, views } }
+    const { hub, client } = await open({ filesLimitMs: SHORT_FILES_MS }, { folders })
+
+    expect(Object.keys(hub.read()['product-code'] as CodePart)).toContain('views/Count.tsx')
+    expect(countOf((await within(call(client), WAIT_MS)).text)).toBe(1)
+  })
+
+  it('does not wait with no product scripts folder', async () => {
+    const { hub, client } = await open({ filesLimitMs: SHORT_FILES_MS }, { folders: {} })
+    await changeCode(hub)
+
+    expect(countOf((await within(call(client), WAIT_MS)).text)).toBe(1)
+    expect(launched).toEqual(['play-test-1'])
+  })
+
+  it('does not wait with no code part of the product', async () => {
+    const codeParts = { workbench: 'code', product: 'no-code' }
+    const { hub, client } = await open({ filesLimitMs: SHORT_FILES_MS }, { codeParts })
+
+    expect(hub.read()['no-code']).toBeUndefined()
+    expect(countOf((await within(call(client), WAIT_MS)).text)).toBe(1)
+    expect(launched).toEqual(['play-test-1'])
+  })
+
+  it('reads a scripts folder that does not exist as an empty folder', async () => {
+    const absent = join(scripts, 'absent')
+    // The code part starts from an empty folder, which the test then removes.
+    await mkdir(absent)
+    const folders = { product: { scripts: absent } }
+    const { client } = await open({ filesLimitMs: SHORT_FILES_MS }, { folders })
+    await rm(absent, { recursive: true })
+
+    expect(countOf((await within(call(client), WAIT_MS)).text)).toBe(1)
+    expect(launched).toEqual(['play-test-1'])
+  })
+
+  it('does not count a folder with a code file name, and the launch refuses it', async () => {
+    const { client } = await open({ filesLimitMs: SHORT_FILES_MS })
+    await mkdir(join(scripts, 'Folder.ts'))
+    const ended = await within(call(client), WAIT_MS)
+
+    expect(launched).toEqual(['play-test-1'])
+    expect(ended.isError).toBe(true)
+    expect(ended.text).toContain('Folder.ts')
+  })
+
   it('waits while the folder has a script file that the code part does not have', async () => {
     const { client } = await open()
     await writeFile(join(scripts, 'Extra.ts'), 'export const extra = 1\n')
@@ -133,13 +196,16 @@ describe('playTest and the script files of the product', { timeout: TEST_MS }, (
     expect(countOf((await within(result, WAIT_MS)).text)).toBe(1)
   })
 
-  it('gives an error and starts no construct when the file is not written in the limit', async () => {
-    const { hub, client } = await open({ filesLimitMs: 300 })
-    await changeCode(hub)
+  it.each([
+    ['the new text of a script', 'scripts/Count.ts'],
+    ['a new script', 'scripts/Helper.ts'],
+  ])('gives an error and starts no construct when %s is not written in the limit', async (_name, path) => {
+    const { hub, client } = await open({ filesLimitMs: SHORT_FILES_MS })
+    await changeCode(hub, path)
     const before = performance.now()
 
     expect(await within(call(client), WAIT_MS)).toEqual({ isError: true, text: NOT_WRITTEN })
-    expect(performance.now() - before).toBeGreaterThanOrEqual(300)
+    expect(performance.now() - before).toBeGreaterThanOrEqual(SHORT_FILES_MS)
     expect(launched).toEqual([])
   })
 
@@ -147,7 +213,7 @@ describe('playTest and the script files of the product', { timeout: TEST_MS }, (
     const { session, hub, client } = await open()
     await changeCode(hub)
     const { result } = await startCall(client)
-    await session.close()
+    await within(session.close(), WAIT_MS)
 
     expect(await within(result, WAIT_MS)).toEqual({ isError: true, text: 'The wish session is closed.' })
     expect(launched).toEqual([])

@@ -10,8 +10,15 @@
         "package.json",
         "src/**",
         "tests/**",
-        "scripts/**"
+        "scripts/**",
+        "fixtures/**"
       ]
+    },
+    "test": {
+      "inputs": ["$TURBO_EXTENDS$", "fixtures/**"]
+    },
+    "typecheck": {
+      "inputs": ["$TURBO_EXTENDS$", "fixtures/**"]
     }
   }
 }

@@ -41,6 +41,15 @@ const CALL_MS = 40_000
  * The limit of each wait for an event.
  */
 const WAIT_MS = 10_000
+/**
+ * The limit of one call of `checkScript`, and of one load of a script set.
+ */
+const CHECK_MS = 10_000
+const HOOK_MS = 30_000
+/**
+ * The limit of each close in the hook.
+ */
+const CLOSE_MS = 5000
 
 const HERO_BODY = 'c_bb2f95ae-c8c9-4a9d-89d2-5dd6cca0ce77'
 const HERO_SWORD = 'c_e3d31698-b8ea-4c95-89fc-c4f5e320bfc6'
@@ -90,12 +99,16 @@ const isAlive = (pid: number): boolean => {
 
 afterEach(async () => {
   try {
-    await connection?.close().catch(() => undefined)
-    await fixture?.stop()
-    await manager?.close()
-    for (const construct of constructs.splice(0)) {
-      await construct.close()
+    if (connection !== undefined) {
+      await within(connection.close(), CLOSE_MS).catch(() => undefined)
     }
+    if (fixture !== undefined) {
+      await within(fixture.stop(), CLOSE_MS)
+    }
+    if (manager !== undefined) {
+      await within(manager.close(), CLOSE_MS)
+    }
+    await within(Promise.all(constructs.splice(0).map((construct) => construct.close())), CLOSE_MS)
     expect(pids.filter((pid) => pid !== process.pid && isAlive(pid))).toEqual([])
     expect(roots.flatMap(processesOf)).toEqual([])
   } finally {
@@ -107,14 +120,12 @@ afterEach(async () => {
         process.kill(pid, 'SIGKILL')
       }
     }
-    for (const service of services.splice(0)) {
-      await service.close()
-    }
+    await within(Promise.all(services.splice(0).map((service) => service.close())), CLOSE_MS)
     for (const root of roots.splice(0)) {
       await rm(root, { recursive: true, force: true })
     }
   }
-}, 30_000)
+}, HOOK_MS)
 
 /**
  * Copies the model folder and the scripts folder of a product to a new temporary folder.
@@ -209,7 +220,7 @@ const untilApplied = (construct: LaunchedConstruct, check: (input: RecordedInput
 }
 
 const open = async (product: Product, launch: ProductConstructLauncher, extra: { hubParts?: boolean } = {}) => {
-  fixture = await startFixture({
+  const starting = startFixture({
     product: product.model,
     folders: { product: { scripts: product.scripts } },
     subsystems: [
@@ -218,14 +229,20 @@ const open = async (product: Product, launch: ProductConstructLauncher, extra: {
     ],
     playTest: { launch },
   })
-  connection = await connect(fixture.server.openSession(newWishId()))
+  fixture = await within(starting, WAIT_MS)
+  connection = await within(connect(fixture.server.openSession(newWishId())), WAIT_MS)
   return { hub: fixture.hub, client: connection.client }
 }
 
 type Client = Connection['client']
 
-const callTool = async (client: Client, name: string, args: Record<string, unknown>): Promise<unknown> => {
-  const result = await within(client.callTool({ name, arguments: args }), CALL_MS)
+const callTool = async (
+  client: Client,
+  name: string,
+  args: Record<string, unknown>,
+  limitMs = CALL_MS,
+): Promise<unknown> => {
+  const result = await within(client.callTool({ name, arguments: args }), limitMs)
   const text = (result.content as { text: string }[])[0]?.text ?? ''
   if (result.isError === true) {
     throw new Error(text)
@@ -277,12 +294,12 @@ describe('the play-test fixture', { timeout: TEST_MS }, () => {
     const { client } = await open(product, tracked(processLauncher(product)))
     for (const name of ['Beacon', 'Body', 'Sword']) {
       const code = await readFile(join(product.scripts, `${name}.ts`), 'utf8')
-      const result = await callTool(client, 'checkScript', { target: 'product', name, code })
+      const result = await callTool(client, 'checkScript', { target: 'product', name, code }, CHECK_MS)
       expect(result).toMatchObject({ passes: true, problems: [], warnings: [] })
     }
 
     // The test runner resolves the packages of a script only from a folder of this package.
-    const { scripts } = await loadScriptSet(wishemPath('agent/fixtures/play-test/scripts'))
+    const { scripts } = await within(loadScriptSet(wishemPath('agent/fixtures/play-test/scripts')), CHECK_MS)
     expect(scripts.map((script) => [script.name, Object.keys(script.handlers)])).toEqual([
       ['Beacon', ['ping']],
       ['Body', ['time/advance']],
@@ -352,11 +369,13 @@ describe('playTest with product construct processes', { timeout: TEST_MS }, () =
         }
       })
     })
-    await hub.attach({ id: 'tester', kind: 'input' }).submit(constructInputs.start('play', { running: false }))
+    const tester = hub.attach({ id: 'tester', kind: 'input' })
+    await within(tester.submit(constructInputs.start('play', { running: false })), WAIT_MS)
     await within(reported, WAIT_MS)
     const playHub = play!.hub
     const set = { component: COUNTER_COMPONENT, field: COUNT_FIELD, value: 7 }
-    await playHub.attach({ id: 'tester', kind: 'input' }).submit({ type: 'store/set-field', payload: set })
+    const player = playHub.attach({ id: 'tester', kind: 'input' })
+    await within(player.submit({ type: 'store/set-field', payload: set }), WAIT_MS)
     expect(countIn(playHub)).toBe(7)
     const files = await hashesOf(product.root)
     const playRecord = playHub.record()
@@ -376,7 +395,7 @@ describe('playTest with product construct processes', { timeout: TEST_MS }, () =
   it('runs no task', async () => {
     const withService = async () => {
       const product = await copyProduct('agent/fixtures/play-test')
-      const service = await startFakeImageService({ key: KEY })
+      const service = await within(startFakeImageService({ key: KEY }), WAIT_MS)
       services.push(service)
       const file = join(product.scripts, 'Beacon.ts')
       const code = await readFile(file, 'utf8')
@@ -397,10 +416,11 @@ describe('playTest with product construct processes', { timeout: TEST_MS }, () =
         bytes: {},
       })
       const done = untilApplied(construct, (input) => input.type === 'tasks/result')
-      await construct.input.submit({ type: 'update/send', payload: { component: HERO_BEACON, name: 'ping' } })
+      const ping = { type: 'update/send', payload: { component: HERO_BEACON, name: 'ping' } }
+      await within(construct.input.submit(ping), WAIT_MS)
       await done
       processes = processesOf(product.root)
-      await construct.close()
+      await within(construct.close(), WAIT_MS)
     }
     const inner = tracked(processLauncher(product))
     const launch = holding(
@@ -435,7 +455,8 @@ describe('playTest with product construct processes', { timeout: TEST_MS }, () =
     // The clock of the control passes 1 second while the first tick of the play-test is held.
     const runControl = async (held: LaunchedConstruct) => {
       // A clock ticks only while `running` is true.
-      await held.input.submit({ type: 'time/set-running', payload: { running: true } })
+      const start = { type: 'time/set-running', payload: { running: true } }
+      await within(held.input.submit(start), WAIT_MS)
       const control = await tracked(processLauncher(product))({
         id: 'play',
         model: product.model,
@@ -443,9 +464,9 @@ describe('playTest with product construct processes', { timeout: TEST_MS }, () =
         bytes: {},
       })
       const passed = untilApplied(control, () => (control.reader.read().time as TimePart).now >= 1000)
-      await control.input.submit({ type: 'time/set-running', payload: { running: true } })
+      await within(control.input.submit(start), WAIT_MS)
       await passed
-      await control.close()
+      await within(control.close(), WAIT_MS)
     }
     const inner = tracked(processLauncher(product))
     const launch = holding(
