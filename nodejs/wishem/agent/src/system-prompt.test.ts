@@ -38,9 +38,9 @@ describe('readSystemPrompt', () => {
 })
 
 describe('the system prompt', () => {
-  it('says that the step send of playTest sends no values', async () => {
+  it('says that the step send of playTest takes values', async () => {
     expect(await readSystemPrompt()).toContain(
-      'The step `send` of `playTest` sends no values: for a handler that reads them, `event.values` is empty',
+      'The step `send` of `playTest` takes `values`, which the handler reads as `context.event.values`',
     )
   })
 

@@ -51,6 +51,14 @@ export default {
   'time/advance': ({ count }) => ({ count: Number(count) + 1 }),
 }
 `
+const COUNT_MOVE = `export default {
+  move: ({ count }, { event }) => {
+    const { by, side, held } = event.values
+    return side === 'left' && held === true ? { count: Number(count) + by } : undefined
+  },
+  look: (_props, { event }) => ({ count: Object.keys(event.values).length === 0 ? 7 : -1 }),
+}
+`
 const COLOR_TASK = `const task = (handler) => Object.assign(handler, { [Symbol.for('wishem.task')]: { timeLimit: 30 } })
 export default { ping: task(async () => {}) }
 `
@@ -362,6 +370,59 @@ describe('playTest', { timeout: TEST_MS }, () => {
     expect(launches[0]?.construct.hub.record().map((input) => input.type)).toEqual(['update/start', 'time/advance'])
   })
 
+  it('gives the values of a send step to the handler', async () => {
+    await writeScript('Count', COUNT_MOVE)
+    const { connection } = await open()
+    const values = { by: 5, side: 'left', held: true }
+    const move = { send: { component: COUNTER_COMPONENT, name: 'move', values } }
+    const result = await run(connection, [move, advance(1)])
+
+    expect(result.stopped).toBeUndefined()
+    expect(countValue(valuesOf(result, 1))).toBe(5)
+    const sent = launches[0]?.construct.hub.record().find((input) => input.type === 'update/send')
+    expect(sent?.payload).toEqual({ component: COUNTER_COMPONENT, name: 'move', values })
+  })
+
+  it('sends no key values for a send step with no values', async () => {
+    await writeScript('Count', COUNT_MOVE)
+    const { connection } = await open()
+    const result = await run(connection, [send('look'), advance(1)])
+
+    expect(countValue(valuesOf(result, 1))).toBe(7)
+    const sent = launches[0]?.construct.hub.record().find((input) => input.type === 'update/send')
+    expect(Object.keys(sent?.payload as object)).toEqual(['component', 'name'])
+  })
+
+  it.each([
+    [
+      'an object in a value',
+      { position: { x: 1 } },
+      'The value "position" of the event is not a number, a text, or a boolean.',
+      ['payload', 'values', 'position'],
+    ],
+    ['a list', [1, 0], 'The values of the event are not an object.', ['payload', 'values']],
+    ['null', null, 'The values of the event are not an object.', ['payload', 'values']],
+    [
+      '17 values',
+      Object.fromEntries(Array.from({ length: 17 }, (_, index) => [`v${index}`, index])),
+      'The event has 17 values. The limit is 16.',
+      ['payload', 'values'],
+    ],
+  ])('refuses a send step whose values are %s', async (_name, values, message, path) => {
+    await writeScript('Count', COUNT_MOVE)
+    const { connection } = await open()
+    const move = { send: { component: COUNTER_COMPONENT, name: 'move', values } }
+    const result = await run(connection, [move, advance(1)])
+
+    expect(result.stopped).toEqual({
+      step: 1,
+      reason: 'refused',
+      text: 'The hub refused step 1.',
+      problems: [{ message, path }],
+    })
+    expect(launches[0]?.construct.hub.record().map((input) => input.type)).toEqual(['update/start'])
+  })
+
   it('gives each task mark of the run and runs no task', async () => {
     await writeScript('Color', COLOR_TASK)
     const { connection } = await open()
@@ -399,7 +460,7 @@ describe('playTest', { timeout: TEST_MS }, () => {
 
     expect(result.isError).toBe(true)
     expect(result.text).toContain(
-      'steps.0: A step is exactly one of { "set": { component, field, value } }, { "send": { component, name } }, or { "advance": { ticks } } with an integer ticks from 1 to 1000.',
+      'steps.0: A step is exactly one of { "set": { component, field, value } }, { "send": { component, name, values? } }, or { "advance": { ticks } } with an integer ticks from 1 to 1000.',
     )
     expect(launches).toEqual([])
   })

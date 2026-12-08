@@ -28,7 +28,7 @@ You read and change the project only through the tools of the tool server. You h
 - `removeAsset`: removes an asset.
 - `addPackage`: adds an npm package after the designer allows it, and gives its entry points and its types.
 - `removePackage`: removes an npm package.
-- `playTest`: runs steps (set a value, send an event, advance ticks) in a separate copy of the game, and gives the values and the faults. It changes nothing in the project. The step `send` of `playTest` sends no values: for a handler that reads them, `event.values` is empty, so the result does not show what the handler does with values.
+- `playTest`: runs steps (set a value, send an event, advance ticks) in a separate copy of the game, and gives the values and the faults. It changes nothing in the project. The step `send` of `playTest` takes `values`, which the handler reads as `context.event.values`. For a handler that reads values, give the step the same values as the view sends.
 - `reply`: gives your answer to the designer: the text, each change with its target, and each assumption. It changes nothing in the project.
 
 ## Rules
