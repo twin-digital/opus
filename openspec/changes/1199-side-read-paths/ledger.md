@@ -22,3 +22,7 @@
 - Task 1 done: `9bbeee44d`, `2bb51ade3`, fix `218095682`. Reviews approved. Triage in `triage.md`.
 - D3 has one more sentence from the fix of T1-I1: the text of the spec applies only to a refused read (`permission` is `FileSystemRead`), as the spec says.
 - Out of scope, for the lead: on Node.js 26.13.1, `node:sqlite` writes a file under `--permission` with no write grant.
+- Task 2 done: `dfd7b444`, fix `1e6962dc`. Reviews approved.
+- Sublead choice for T2-I1: the option `onWarning` of `startScriptHost` prints the warning with no prefix, as the spec says. D2 and "Interfaces" name it. The restart of Task 4 prints the warning through it.
+- Out of scope, for the lead: task warnings of `script-host/process.ts` print as script output (`wishem: scripts: the script ...`).
+- Task 5 also corrects T2-M5 (the row "Task process" of the architecture document).
