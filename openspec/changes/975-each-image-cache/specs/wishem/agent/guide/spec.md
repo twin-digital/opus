@@ -132,3 +132,38 @@ The list of the context in the topic `tasks` SHALL name `eachImage` and the topi
 
 - **WHEN** an agent reads the topic `tasks` and the system prompt
 - **THEN** both name `image-filters`, and the topic `tasks` names `eachImage`
+
+## MODIFIED Requirements
+
+### Requirement: guide with a topic gives the text of that topic
+
+The tool `guide` with `topic` SHALL give the full text of the file of that topic as the text content of the result, with no JSON encoding. The `structuredContent` SHALL be `{ topic, text }`. For a topic that does not exist, or a name that is not a topic name, it SHALL give an error result that names each topic.
+
+#### Scenario: One topic
+
+- **WHEN** a client calls `guide` with `topic` set to `script-api`
+- **THEN** the result is the text of `guide/script-api.md`
+
+#### Scenario: A topic that does not exist
+
+- **WHEN** a client calls `guide` with `topic` set to `physics`
+- **THEN** the result is an error result with the text `No guide topic has the name "physics". The topics are: assets, generators, image-filters, model-contract, packages, pixellab, renderers, script-api, sidecars, tasks, view-api, workbench-and-product.`
+
+#### Scenario: A name with a path
+
+- **WHEN** a client calls `guide` with `topic` set to `../prompt/system`
+- **THEN** the result is the error result for a topic that does not exist, and the tool reads no file outside `guide/`
+
+### Requirement: The topic tasks gives a task handler and its context
+
+The guide SHALL hold the topic `tasks`. It SHALL give `task(handler, options?)` with the value import, `timeLimit` (1 to 3600 seconds, default 120), the props as they were at the event, the context (`event`, `self`, the lookups, `ref`, `bytes.put`, `bytes.get`, `fetch`, `secrets`, `signal`, `progress`, `newId`, and `eachImage`), and the rule that a task returns its writes in the form of a handler result and `newAssets`, which apply as one recorded input.
+
+#### Scenario: The context and the writes
+
+- **WHEN** an agent reads `tasks`
+- **THEN** the topic names `task`, `timeLimit`, `bytes.put`, `bytes.get`, `fetch`, `secrets`, `signal`, `progress`, `newId`, `through`, and `newAssets`, and says that a task has no other way to change the model
+
+#### Scenario: The example of a task
+
+- **WHEN** a test gives the first `ts` example of `tasks` to the check, with the script name `Picture`, a sidecar that declares the secret `pixellab` and a definition with the fields `description`, `service`, and `image`
+- **THEN** the check gives no problem, and the example calls the `fetch` of the context with the header `Authorization: Bearer` and the value of `secrets.pixellab`, decodes `image.base64` with `atob`, and returns a write of `image`

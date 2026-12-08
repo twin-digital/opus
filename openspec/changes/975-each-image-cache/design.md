@@ -283,14 +283,6 @@ Automated tests: `src/start.image-filters.guide.test.ts` of `workbench-app` does
 
 ## Other work and open bugs
 
-- #1358 (PR #1418, open). The change that merges second keeps the text of both, and does these actions:
-  - `agent/prompt/system.md`: this change adds a line after the line of the topic `tasks`, and #1418 rewrites the next line (secrets). The two hunks conflict. Keep both lines.
-  - `agent/guide/tasks.md`: this change adds an item at the end of the context list, and #1418 rewrites the last item (`secrets`) and other parts of the topic. Keep the `secrets` item of #1418, then the `eachImage` item.
-  - `agent/src/guide-check.test.ts`: #1418 changes the `describe.each` to a form with `name`. The new `describe` of this change follows the form on `main`.
-  - `guide-topics.test.ts`, `system-prompt.test.ts`, and `guide-pixellab.test.ts`: keep the checks of both.
-  - `workbench-app/README.md`: each change adds a section (#1418 before "Start the style guide"). Keep both.
-  - The spec: #1418 modifies the requirement "The topic tasks gives a task handler and its context" with a list of the context members that has no `eachImage`. Add `eachImage` to that list. When this change is second, its delta spec modifies that requirement from the text of `main`.
-  - The topic `tasks` says that a task can read the clock and `Math.random`. The rule for `fn` names this difference and its reason (D6 item 5).
-- #1258 (open, no pull request): adds the topic `generators` and its example. It meets this change at the topic lists of `guide-topics.test.ts` and of `guide-pixellab.test.ts`, at the system prompt, and at `guide-check.test.ts`. The topic `image-filters` names the generator of Image generation and not the topic `generators`. #1258 can add a link to `image-filters`.
+- #1358 (PR #1418) and #1258 (PR #1601) are merged. The merge of main keeps the text of both sides.
 - #974 (open): the batch size and the list setting of a generator. The fixture `Source` of D8 has its own list setting **all**, so the chain test does not need #974.
 - Bug #1058 (a list value with `toJSON` or a Proxy in the result of a handler ends the process): it is about the result of a pure handler. `eachImage` builds new plain items, and a task result still passes the JSON check of `runTask`. This change does not fix #1058 and does not make it worse.
