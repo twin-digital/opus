@@ -32,7 +32,7 @@ Rejected: a new link client to `play` from the tool server. It needs a connect, 
 
 ### D2: The messages read the construct list
 
-When `GameReader.read()` gives `undefined`, the tool reads the entry `play` of the part `constructs` of its own port (no import of `construct-manager`; it reads `status` and `message`). The status `failed` gives `The game stopped with the error: <message>. Ask the designer to press Run, and then call readGame again.` Each other case gives `The game does not run. Ask the designer to press Run, and then call readGame again.` No option `game` gives `This workbench cannot read the game.`
+When `GameReader.read()` gives `undefined`, the tool reads the entry `play` of the part `constructs` of its own port (no import of `construct-manager`; it reads `status` and `message`). The status `failed` with a message gives, with no end period in `<message>`, `The game stopped with the error: <message>. Ask the designer to press Run, and then call readGame again.` Each other case gives `The game does not run. Ask the designer to press Run, and then call readGame again.` No option `game` gives `This workbench cannot read the game.`
 
 ### D3: One read for one result
 

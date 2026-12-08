@@ -24,8 +24,8 @@ interface ConstructsState {
 
 const notLive = (context: ToolContext): string => {
   const entry = (context.port.read()[CONSTRUCTS_PART] as ConstructsState | undefined)?.constructs.play
-  return entry?.status === 'failed' ?
-      `The game stopped with the error: ${entry.message ?? ''}. ${ASK}`
+  return entry?.status === 'failed' && entry.message ?
+      `The game stopped with the error: ${entry.message.replace(/\.$/, '')}. ${ASK}`
     : `The game does not run. ${ASK}`
 }
 

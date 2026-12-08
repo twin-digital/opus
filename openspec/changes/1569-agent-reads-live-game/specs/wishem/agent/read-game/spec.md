@@ -72,7 +72,7 @@ A call of `readGame` SHALL send no input to `play` and no input to the workbench
 
 ### Requirement: readGame gives an error when play does not run
 
-When the workbench has no product, or the tool server has no reader of `play`, `readGame` SHALL give the error `This workbench cannot read the game.` When `play` does not run, it SHALL give the error `The game does not run. Ask the designer to press Run, and then call readGame again.` It SHALL start no construct.
+When the workbench has no product, or the tool server has no reader of `play`, `readGame` SHALL give the error `This workbench cannot read the game.` When `play` does not run, or failed with no message, the error SHALL be `The game does not run. <ask>`. When `play` failed with a message, the error SHALL be `The game stopped with the error: <message>. <ask>`, with no end period in `<message>`. `<ask>` is `Ask the designer to press Run, and then call readGame again.` It SHALL start no construct.
 
 #### Scenario: Play is stopped
 
@@ -81,8 +81,13 @@ When the workbench has no product, or the tool server has no reader of `play`, `
 
 #### Scenario: Play failed
 
-- **WHEN** `play` has the status `failed` with the message `the script process ended`
-- **THEN** the error is `The game stopped with the error: the script process ended. Ask the designer to press Run, and then call readGame again.`
+- **WHEN** `play` has the status `failed` with the message `The process of the construct ended with the exit code 3.`
+- **THEN** the error is `The game stopped with the error: The process of the construct ended with the exit code 3. Ask the designer to press Run, and then call readGame again.`
+
+#### Scenario: Play failed with no message
+
+- **WHEN** `play` has the status `failed` and no message
+- **THEN** the error is `The game does not run. Ask the designer to press Run, and then call readGame again.`
 
 #### Scenario: No product
 

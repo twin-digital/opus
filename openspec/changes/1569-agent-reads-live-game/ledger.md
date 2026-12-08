@@ -11,3 +11,12 @@ Plan. Branch 1569-agent-reads-live-game. One fix round after the plan review.
 - Next: Task 2. Its first commit fixes T1-M3. Set the option `game` only when a manager exists (step 2.2).
 - Task 2: done (a94bd6b6, 754b34e6, 57776505). Fixes 06f2d003 and eb3b000e (T2-M2 also changes design.md step 3). Re-review: all 6 fixed, 1 new Minor (T2-M4).
 - Next: the gate runner, then the final review. The owner must see the images of the workbench process component diagram.
+- Ruling: R1 (M1): fix in the final fix wave, with no follow-up issue. A failed `play` with a message gives the message with no end period. A failed `play` with no message gives the "does not run" error.
+- Ruling: R2 (M2): ask the owner in a Question issue before an edit of `nodejs/wishem/CLAUDE.md`. The edit does not block the merge.
+- Ruling: R3 (M3): no fix and no follow-up issue. If the owner asks for a layout change, make a follow-up issue in `[WSH] R1 Tech Debt`.
+- Ruling: R4 (M4): no action. The break-test record holds the limit of the tests.
+- Ruling: R5 (M5): make a Task issue for `review-gate.mjs`. Until it merges, each final review and re-review that runs the gate gives `--guide <path>`.
+
+## Break-test record
+
+The one-state tests find an await between two reads. They cannot find a second synchronous game.read(). The structure of read-game.ts holds D3.

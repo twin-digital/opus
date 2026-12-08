@@ -258,9 +258,10 @@ describe('readGame', { timeout: TEST_MS }, () => {
     ['the status stopped', { status: 'stopped' }, NOT_RUNNING],
     [
       'the status failed',
-      { status: 'failed', message: 'the script process ended' },
-      'The game stopped with the error: the script process ended. Ask the designer to press Run, and then call readGame again.',
+      { status: 'failed', message: 'The process of the construct ended with the exit code 3.' },
+      'The game stopped with the error: The process of the construct ended with the exit code 3. Ask the designer to press Run, and then call readGame again.',
     ],
+    ['the status failed with an empty message', { status: 'failed', message: '' }, NOT_RUNNING],
   ])('gives an error and starts no construct when play is not live: %s', async (_name, report, error) => {
     const launcher = vi.fn<PlayTestLauncher>()
     const { connection, hub } = await open({ game: { read: () => undefined }, playTest: { launch: launcher } })
