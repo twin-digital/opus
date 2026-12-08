@@ -54,11 +54,19 @@ export interface Lookups {
   bytes(hash: string): ByteEntry | undefined
 }
 
+export type EventValue = string | number | boolean
+
+/**
+ * The values of a custom event, by their names.
+ */
+export type EventValues = Readonly<Partial<Record<string, EventValue>>>
+
 /**
  * The event of the handler of a custom name.
  */
 export interface CustomEvent<Name extends string = string> {
   readonly type: Name
+  readonly values: EventValues
 }
 
 /**

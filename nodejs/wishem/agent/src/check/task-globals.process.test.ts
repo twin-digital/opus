@@ -199,7 +199,7 @@ describe('the globals that the check of a script declares', () => {
               mark: {
                 entity: ENTITY,
                 script: 'Widget',
-                event: { type: 'globals' },
+                event: { type: 'globals', values: {} },
                 props: {},
                 version: 1,
                 digest,

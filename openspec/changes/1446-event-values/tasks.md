@@ -11,10 +11,10 @@ Read: design.md "Context", "Goals / Non-Goals", D1, D2, "Examples", "Package Imp
 Files: `scripts`: `src/custom-event.ts`, `src/custom-event.test.ts`, `src/types.ts`, the type test of the package, `src/index.ts`, `README.md` (section "The custom names"); each test of the repository that makes a `CustomEvent` by hand (add `values: {}`); `.changeset/1446-01-event-values.md`
 Interfaces: produces `EventValue`, `EventValues`, `SendPayload.values`, `CustomEvent.values`, `EVENT_VALUE_LIMITS`, and `eventValuesProblem` (Task 2, 3, and 4 use them).
 
-- [ ] 1.1 Write the tests of `eventValuesProblem` first (each scenario of the requirement, each message of D2, the object with 10,000 getters with a count of the reads, the `Proxy` that throws, an object with a `null` prototype, an instance of a class) and the type test of `context.event.values.x`. Show the failing run.
-- [ ] 1.2 Write the types and the function (D1, D2), and export them from `src/index.ts`. The test `no-node` of the root entry still passes.
-- [ ] 1.3 Run the type check of each package that depends on `scripts` (`heavy.mjs pnpm exec turbo run typecheck --filter ...@thrashplay/wishem-scripts`, in parts that each end in less than 150 seconds) and correct each value of the type `CustomEvent` that has no `values`. Report the list.
-- [ ] 1.4 Update the README. Add the changeset (minor of `@thrashplay/wishem-scripts`). Run build, typecheck, lint, and test of `@thrashplay/wishem-scripts`.
+- [x] 1.1 Write the tests of `eventValuesProblem` first (each scenario of the requirement, each message of D2, the object with 10,000 getters with a count of the reads, the `Proxy` that throws, an object with a `null` prototype, an instance of a class) and the type test of `context.event.values.x`. Show the failing run.
+- [x] 1.2 Write the types and the function (D1, D2), and export them from `src/index.ts`. The test `no-node` of the root entry still passes.
+- [x] 1.3 Run the type check of each package that depends on `scripts` (`heavy.mjs pnpm exec turbo run typecheck --filter ...@thrashplay/wishem-scripts`, in parts that each end in less than 150 seconds) and correct each value of the type `CustomEvent` that has no `values`. Report the list.
+- [x] 1.4 Update the README. Add the changeset (minor of `@thrashplay/wishem-scripts`). Run build, typecheck, lint, and test of `@thrashplay/wishem-scripts`.
 
 ## Task 2: update/send carries and checks the values
 

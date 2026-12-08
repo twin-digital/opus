@@ -256,7 +256,7 @@ describe('the part tasks', () => {
     component: C1,
     entity: E1,
     script: 'Generator',
-    event: { type: 'generate' },
+    event: { type: 'generate', values: {} },
     props: {},
     version: 1,
     digest: 'd1',

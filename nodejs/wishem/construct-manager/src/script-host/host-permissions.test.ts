@@ -246,7 +246,7 @@ export default {
         mark: {
           entity: E1,
           script: 'Widget',
-          event: { type: 'noop' },
+          event: { type: 'noop', values: {} },
           props: {},
           version: 1,
           digest,
