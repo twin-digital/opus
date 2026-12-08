@@ -33,9 +33,9 @@ Read: design.md D1, D3, D12, "Tests and fixtures"; spec `wishem/sample-product/m
 Files: `sample-product`: `fixtures/input-map/model/` (definitions and `state.json`), `fixtures/input-map/scripts/Runner.ts`, `Runner.script.json`, `Runner.script.gen.ts`, `fixtures/input-map/views/Runner.tsx`, `Runner.view.json`, `Runner.input.json`, `fixtures/input-map/expected-fields.json` (the fields after the steps of the scenario "The same steps" of `wishem/distribution/product-page`), `src/ids.ts`, `src/index.ts`, `src/input-map-fixture.test.ts`, `src/root-entry.test.ts`, `package.json` (only when the fixture must be in `files`), `README.md`; `.changeset/1572-03-input-map-fixture.md`
 Interfaces: consumes nothing of Task 1 or Task 2 (no new dependency; Task 4 checks the fixture map with `checkInputMap`). Produces the fixture folder, `RUNNER_TYPE`, `RUNNER_ENTITY`, `RUNNER_COMPONENT`, and the five field IDs (Task 4, 5, 6, 7 use them).
 
-- [ ] 3.1 Write the tests first: each scenario of the spec, with three different values of `x` across the steps (the replay restores values that differ from the current ones). Show the failing run.
-- [ ] 3.2 Write the fixture (D12). Make the IDs with the ID rules of `core` (no hand-made pattern that the validation refuses). Verify: the tests of 3.1 pass, and the type check of the fixture script passes.
-- [ ] 3.3 Write the README and the changeset (minor of `@thrashplay/wishem-sample-product`). Verify: build, typecheck, lint, and test of `@thrashplay/wishem-sample-product` pass.
+- [x] 3.1 Write the tests first: each scenario of the spec, with three different values of `x` across the steps (the replay restores values that differ from the current ones). Show the failing run.
+- [x] 3.2 Write the fixture (D12). Make the IDs with the ID rules of `core` (no hand-made pattern that the validation refuses). Verify: the tests of 3.1 pass, and the type check of the fixture script passes.
+- [x] 3.3 Write the README and the changeset (minor of `@thrashplay/wishem-sample-product`). Verify: build, typecheck, lint, and test of `@thrashplay/wishem-sample-product` pass.
 
 ## Task 4: The agent tools of the input map
 
