@@ -228,7 +228,7 @@ describe('assets', () => {
       expect(body, word).toContain(word)
     }
     expect(body).toMatch(/bytes hold only the data/i)
-    expect(body).toMatch(/asset holds the settings of each use/i)
+    expect(body).toMatch(/asset holds settings that are true in each use/i)
     expect(body).toMatch(/hash/)
     expect(body).toMatch(/ID of an asset/)
     expect(body).toMatch(/PixiJS and Godot draw no SVG/)

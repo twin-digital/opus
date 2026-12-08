@@ -188,7 +188,7 @@ The guide SHALL hold the topic `assets`. It SHALL give the collection `assets` i
 #### Scenario: The layers and the field types
 
 - **WHEN** an agent reads the topic `assets`
-- **THEN** the topic says that the bytes hold only the data, that the asset holds the settings of each use, that a component of an entity holds the settings of one use, that a `bytes` value is a hash, that an `asset` value is the ID of an asset, and that an `asset-list` value is a list of the IDs of assets in order, with no ID two times
+- **THEN** the topic says that the bytes hold only the data, that the asset holds settings that are true in each use, that a component of an entity holds the settings of one use, that a `bytes` value is a hash, that an `asset` value is the ID of an asset, and that an `asset-list` value is a list of the IDs of assets in order, with no ID two times
 
 #### Scenario: The forms of an image
 
