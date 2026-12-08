@@ -50,12 +50,13 @@ interface UpdateState {
  * The reason that a run ends early. The reason `closed` is the close of the session.
  */
 class Stop extends Error {
-  constructor(
-    readonly reason: NonNullable<PlayTestResult['stopped']>['reason'] | 'closed',
-    message: string,
-    readonly problems?: InputProblem[],
-  ) {
+  readonly reason: NonNullable<PlayTestResult['stopped']>['reason'] | 'closed'
+  readonly problems: InputProblem[] | undefined
+
+  constructor(reason: Stop['reason'], message: string, problems?: InputProblem[]) {
     super(message)
+    this.reason = reason
+    this.problems = problems
   }
 }
 

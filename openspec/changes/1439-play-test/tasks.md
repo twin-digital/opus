@@ -44,9 +44,9 @@ Files: `workbench-app`: `scripts/start.ts`, `src/play-test.guide.test.ts` (new),
 Interfaces: consumes `ToolServerOptions.playTest` (Task 2) and `childProcessLauncher` (Task 1).
 
 - [x] 4.1 Write `src/play-test.guide.test.ts` first and show the failing run: the steps 1 to 7 of the test guide with real processes, in the pattern of `src/call-tools.guide.test.ts` (`detached`, the process group killed in `afterEach`, own limits). It checks the lines of each step, the `diff` of step 3 as a compare of the sha256 lists, and the fault lines on the terminal.
-- [ ] 4.2 In `start.ts`, keep the launcher in a constant, give it to `attachConstructManager`, and give `playTest: { launch, onLine }` to `startToolServer` when a product is mounted (D9). Run the guide test 5 times (3 plain, 2 with `under-load.mjs`). Verify with `heavy.mjs pnpm exec turbo run build typecheck lint test --filter @thrashplay/wishem-workbench-app` (build `@thrashplay/wishem-construct-manager` and `@thrashplay/wishem-agent` first).
+- [x] 4.2 In `start.ts`, keep the launcher in a constant, give it to `attachConstructManager`, and give `playTest: { launch, onLine }` to `startToolServer` when a product is mounted (D9). Run the guide test 5 times (3 plain, 2 with `under-load.mjs`). Verify with `heavy.mjs pnpm exec turbo run build typecheck lint test --filter @thrashplay/wishem-workbench-app` (build `@thrashplay/wishem-construct-manager` and `@thrashplay/wishem-agent` first).
 - [x] 4.3 Update the components diagram with the `diagrams` skill: add the relationship from the tool server to the launcher ("Starts and stops each play-test construct"), update the text of the README and the alt text in `render.mjs`, render the SVG files, look at each image in each theme, and verify with `node nodejs/wishem/docs/architecture/render.mjs --check` and `heavy.mjs pnpm exec turbo run test --filter @thrashplay/wishem-docs-check`.
-- [x] 4.4 Add the changeset (minor of `@thrashplay/wishem-workbench-app` and `@thrashplay/wishem`) and `1439-04-dependents.md` (patch of the six dependents of design.md "Package Impact").
+- [x] 4.4 Add the changeset (minor of `@thrashplay/wishem-workbench-app` and `@thrashplay/wishem`) and `1439-04-dependents.md` (patch of the seven dependents of design.md "Package Impact").
 
 ## Workflow follow-up
 

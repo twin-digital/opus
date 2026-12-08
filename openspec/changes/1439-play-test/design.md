@@ -274,8 +274,9 @@ wishem: call 3 playTest: error: A play-test runs. Call playTest again after it e
 | `@thrashplay/wishem-pixi-page`         | private   | patch | A dependency changed.                                             |
 | `@thrashplay/wishem-renderer-godot`    | private   | patch | A dependency changed.                                             |
 | `@thrashplay/wishem-docs-check`        | private   | patch | A dependency changed.                                             |
+| `@thrashplay/wishem-workbench`         | private   | patch | A dependency changed.                                             |
 
-Four changesets: one for each of the first three rows (`@thrashplay/wishem` in the changeset of `workbench-app`), and one patch changeset `1439-04-dependents.md` for the six dependents.
+Four changesets: one for each of the first three rows (`@thrashplay/wishem` in the changeset of `workbench-app`), and one patch changeset `1439-04-dependents.md` for the seven dependents.
 
 ## Tests and fixtures
 
