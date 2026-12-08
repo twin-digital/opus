@@ -249,3 +249,74 @@ describe('a .js file beside a .ts file', () => {
     TEST_TIMEOUT,
   )
 })
+
+describe('a value import of a helper file that Node.js cannot load', () => {
+  beforeEach(() => {
+    write('k.ts', "export const value: string = 'a'\n")
+  })
+
+  it.each([
+    ['h.ts', "export { value } from './k.js'\n", './k.js'],
+    ['h.js', "export { value } from './k.js'\n", './k.js'],
+    ['h.mjs', "export { value } from './k'\n", './k'],
+    ['h.ts', "export const value = (await import('./k.js')).value\n", './k.js'],
+    ['h.cjs', "exports.value = require('./k').value\n", './k'],
+  ])(
+    'is a problem at the specifier in %s: %s',
+    async (helper, text, specifier) => {
+      write(helper, text)
+      const { problems } = await check(using(`import { value } from './${helper}'`))
+      expect(problems).toContainEqual({
+        file: helper,
+        message: `Node.js does not load "${specifier}". Use the path "./k.ts".`,
+        line: 1,
+        column: text.indexOf(`'${specifier}'`) + 1,
+      })
+    },
+    TEST_TIMEOUT,
+  )
+
+  it(
+    'is no problem for a type import',
+    async () => {
+      write('h.ts', "import type { value as V } from './k.js'\nexport const value: typeof V = 'b'\n")
+      expect((await check(using("import { value } from './h.ts'"))).problems).toEqual([])
+    },
+    TEST_TIMEOUT,
+  )
+})
+
+describe('a require that loads another file than the check reads', () => {
+  const TYPED = "export const value: string = 'a'\n"
+
+  it.each([
+    ['./k', { k: "exports.value = 'a'\n", 'k.ts': TYPED }, './k', './k.ts'],
+    ['./k', { 'k.json': '{"value":"a"}', 'k.ts': TYPED }, './k.json', './k.ts'],
+    ['./d', { 'd/index.js': "exports.value = 'a'\n", 'd.ts': TYPED }, './d/index.js', './d.ts'],
+    ['./k', { 'k.js': "exports.value = 'a'\n", 'k/index.ts': TYPED }, './k.js', './k/index.ts'],
+  ])(
+    'is a problem for a require of %s with the files %o',
+    async (specifier, files: Record<string, string>, loaded, read) => {
+      for (const [path, text] of Object.entries(files)) {
+        write(path, text)
+      }
+      write('h.js', `exports.value = require('${specifier}').value\n`)
+      expect(await messagesOf(using("import { value } from './h.js'"))).toContainEqual({
+        file: 'h.js',
+        message: `"${specifier}" loads "${loaded}", and the check reads the types of "${read}". Import "${read}", or remove one of the two files.`,
+      })
+    },
+    TEST_TIMEOUT,
+  )
+
+  it(
+    'is no problem of the load for a require with only a .js file',
+    async () => {
+      write('k.js', "exports.value = 'a'\n")
+      write('h.js', "exports.value = require('./k').value\n")
+      const messages = await messagesOf(using("import { value } from './h.js'"))
+      expect(messages.filter(({ message }) => /Node\.js|loads/.test(message))).toEqual([])
+    },
+    TEST_TIMEOUT,
+  )
+})

@@ -255,43 +255,53 @@ const twinMessage = (specifier: string, from: string, lookup: (path: string) => 
 }
 
 /**
- * The text for a `require` of a path with no code ending that loads a `.js` file with a twin.
+ * The text for a value import of a helper file for which Node.js does not load the file that the check reads.
  */
-const requireTwinMessage = (specifier: string, from: string, lookup: (path: string) => Answer): string | undefined => {
-  if (/\.(?:[cm]?js|jsx|json)$/.test(specifier)) {
+const helperMessage = (
+  { specifier, isRequire, hasJsonAttribute }: Site,
+  from: string,
+  lookup: (path: string) => Answer,
+): string | undefined => {
+  const twin = twinMessage(specifier, from, lookup)
+  if (twin !== undefined) {
+    return twin
+  }
+  const read = resolveRelative(specifier, from, 'script', lookup)
+  if (read.kind !== 'found' || isDeclarationPath(read.path)) {
     return undefined
   }
-  const target = targetOf({ specifier, isRequire: true }, from, lookup)
-  const stem = target.kind === 'file' ? /^(.*)\.js$/.exec(target.path)?.[1] : undefined
-  const twin = stem === undefined ? undefined : twinOf(stem, lookup)
-  if (stem === undefined || twin === undefined) {
+  const target = targetOf({ specifier, isRequire }, from, lookup)
+  if (target.kind === 'none') {
+    return loadMessage(specifier, from, read.path, lookup, hasJsonAttribute)
+  }
+  // An `import` names one file, so only a `require` can load another one.
+  if (!isRequire || target.kind !== 'file' || target.path === read.path) {
     return undefined
   }
-  const loaded = relativeSpecifier(from, `${stem}.js`)
-  const other = relativeSpecifier(from, twin)
+  const loaded = relativeSpecifier(from, target.path)
+  const other = relativeSpecifier(from, read.path)
   return `"${specifier}" loads "${loaded}", and the check reads the types of "${other}". Import "${other}", or remove one of the two files.`
 }
 
 /**
- * The problems of the value imports of a helper file of a script that load a file with a twin.
+ * The problems of the value imports of a helper file of a script for the load of Node.js.
  */
-export const twinProblems = (
+export const helperLoadProblems = (
   lookup: (path: string) => Answer,
   path: string,
   shown: string,
   text: string,
 ): CodeProblem[] => {
   const file = ts.createSourceFile(path, text, ts.ScriptTarget.ESNext, false)
-  return sitesOf(file).flatMap(({ specifier, literal, isValue, isRequire }) => {
-    if (!isValue || !isRelativeSpecifier(specifier)) {
+  return sitesOf(file).flatMap((site) => {
+    if (!site.isValue || !isRelativeSpecifier(site.specifier)) {
       return []
     }
-    const message =
-      twinMessage(specifier, path, lookup) ?? (isRequire ? requireTwinMessage(specifier, path, lookup) : undefined)
+    const message = helperMessage(site, path, lookup)
     if (message === undefined) {
       return []
     }
-    const { line, character } = file.getLineAndCharacterOfPosition(literal.getStart(file))
+    const { line, character } = file.getLineAndCharacterOfPosition(site.literal.getStart(file))
     return [{ file: shown, message, line: line + 1, column: character + 1 }]
   })
 }
