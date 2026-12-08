@@ -60,7 +60,7 @@ The argument `read` SHALL list component IDs of entities of the product. The res
 
 ### Requirement: The result gives each fault, and the play-test continues
 
-When the part `update` of the construct gets a fault, the result SHALL add it to `faults` with the step number (`0` for the start), the script, the event, the entity, the component, and the message. The play-test SHALL then send `update/resume` from the wish ID and continue with the next tick or step. After 20 faults, the play-test SHALL stop with the reason `faults`.
+When the part `update` of the construct gets a fault, the result SHALL add it to `faults` with the step number (`0` for the start), the script, the event, the entity, the component, and the message. The play-test SHALL then send `update/resume` from the wish ID and continue with the next tick or step. When the resume sends a held event again and its handler throws again, each throw is a new fault of the same step. After 20 faults, the play-test SHALL stop with the reason `faults`.
 
 #### Scenario: A handler that throws at each tick
 
