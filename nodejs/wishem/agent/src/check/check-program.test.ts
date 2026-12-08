@@ -157,6 +157,35 @@ describe('startCheck', () => {
   )
 
   it(
+    'refuses a comment that drops a type problem in an imported file',
+    () => {
+      const files = { 'h.ts': "export const v = 1\n// @ts-ignore\nimport 'node:fs'\n" }
+      expect(check(`import { v } from './h.ts'\nvoid v\n${GOOD}`, files).problems).toEqual([
+        { file: 'h.ts', message: '@ts-ignore is not permitted.', line: 2, column: 1 },
+      ])
+    },
+    TIMEOUT,
+  )
+
+  it(
+    'refuses the import of a declaration file in the code and in an imported file',
+    () => {
+      const files = {
+        'm.d.ts': "declare module 'plain'\n",
+        'h.ts': "import './m.d.ts'\nexport const v = 1\n",
+      }
+      const message = 'The declaration file "./m.d.ts" cannot be imported.'
+      expect(check(`import './m.d.ts'\n${GOOD}`, files).problems).toEqual([
+        { file: 'A.ts', message, line: 1, column: 8 },
+      ])
+      expect(check(`import { v } from './h.ts'\nvoid v\n${GOOD}`, files).problems).toEqual([
+        { file: 'h.ts', message, line: 1, column: 8 },
+      ])
+    },
+    TIMEOUT,
+  )
+
+  it(
     'orders the sidecar, the rules, the syntax, the types, and the default export',
     () => {
       const sidecarOnly = check(
@@ -367,6 +396,19 @@ describe('the packages of the side of a script', () => {
       expect(problems).toHaveLength(1)
       expect(problems[0]).toMatchObject({ file: 'A.ts', code: 'TS7016' })
       expect(problems[0].message).toContain('plain')
+    },
+    TIMEOUT,
+  )
+
+  it.each(['// @ts-ignore', '// @ts-expect-error', '/* @ts-ignore */'])(
+    'refuses %s before the import of a package with no types',
+    (comment) => {
+      const root = project({ product: { dependencies: ['plain'] } })
+      installPackage(root, 'product', 'plain', 'plain')
+      const { problems } = checkIn(root, `${comment}\n${importOf('plain')}`)
+      expect(problems.map((problem) => problem.message)).toEqual([
+        `${/@[\w-]+/.exec(comment)?.[0] ?? ''} is not permitted.`,
+      ])
     },
     TIMEOUT,
   )

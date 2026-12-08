@@ -602,3 +602,69 @@ describe('the toolkit of a workbench view', () => {
     expect(problems[0]?.message).toContain('A script imports only')
   })
 })
+
+describe('the comments that drop a type problem', () => {
+  it.each(
+    ['ts-ignore', 'ts-expect-error'].flatMap((name) =>
+      [
+        `// @${name}`,
+        `//@${name}: a reason`,
+        `/// @${name}`,
+        `/* @${name} */`,
+        `/** @${name} */`,
+        `/*\n * a reason\n * @${name} */`,
+      ].map((comment) => [name, comment]),
+    ),
+  )('refuses @%s in the comment %j', (name, comment) => {
+    expect(messagesOf(`export const a = 1\n${comment}\nexport default {}`)).toEqual([`@${name} is not permitted.`])
+  })
+
+  it('gives the position of each comment', () => {
+    const { problems } = rulesOf('// @ts-ignore\n  /* @ts-expect-error */ export default {}')
+    expect(problems.map((problem) => [problem.line, problem.column])).toEqual([
+      [1, 1],
+      [2, 3],
+    ])
+  })
+
+  it.each([
+    '// do not use @ts-ignore here',
+    "export const a = '// @ts-ignore'",
+    'export const a = `\n// @ts-expect-error\n`',
+    '/* @ts-ignore\n */',
+  ])('accepts the text %j', (code) => {
+    expect(messagesOf(code)).toEqual([])
+  })
+})
+
+describe('the import of a declaration file', () => {
+  const files = { 'a.d.ts': '', 'b.d.mts': '', 'c.d.css.ts': '', 'dir/index.d.ts': '' }
+
+  it.each(['./a.d.ts', './a.d.js', './a.d', './b.d.mts', './c.d.css.ts', './dir/index.d.ts', './dir/index.d'])(
+    'refuses each form of the import of %s',
+    (specifier) => {
+      for (const code of [
+        `import '${specifier}'`,
+        `import { x } from '${specifier}'`,
+        `import type { X } from '${specifier}'`,
+        `export * from '${specifier}'`,
+        `export type { X } from '${specifier}'`,
+        `import x = require('${specifier}')`,
+        `const a = import('${specifier}')`,
+        `const a = import(\`${specifier}\`)`,
+        `type Q = import('${specifier}').Q`,
+      ]) {
+        expect(messagesOf(code, files), code).toEqual([`The declaration file "${specifier}" cannot be imported.`])
+      }
+    },
+  )
+
+  it('refuses it in a view', () => {
+    expect(rulesOf("import type { X } from './a.d.ts'", files, { kind: 'view' }).problems).toHaveLength(1)
+  })
+
+  it('accepts a file with d in its name', () => {
+    const names = { 'd.ts': '', 'add.ts': '', 'a.d/b.ts': '' }
+    expect(messagesOf("import './d.ts'\nimport './add.ts'\nimport './a.d/b.ts'", names)).toEqual([])
+  })
+})
