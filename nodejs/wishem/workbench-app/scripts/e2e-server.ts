@@ -92,6 +92,7 @@
 // Each server has its own empty folder of workbench views in `.e2e-<mode>-wb-views/` (the page draws the built-in views
 // of `src/views/` itself), made new at each start, with the mode `base`,
 // `product`, `list`, `refs`, `refs-write`, `scripts`, `stage`, `bytes`, `import`, `agent-ring`, `write-tools`, `wish-box`, `type-panel`, `stage-fit`, `asset-list`, `image-list`, `packages`, `agent-packages`, `secrets`, `project-views`, `tasks`, `task-wish`, or `run`.
+// The server stops when the process of `WISHEM_E2E_RUNNER_PID` (the test runner) ends.
 // With `--stage-send`, the workbench mounts a copy of the sample product from `.e2e-stage-product/`, with the scripts
 // and the views of the sample product copied to `.e2e-stage-scripts/` and `.e2e-stage-views/`, and the fixture files of
 // `tests/fixtures/stage-send/` (a handler `reset` and a view with a button) copied over `Count.ts` and `Count.tsx`. Its
@@ -107,6 +108,7 @@ import { FOLDER_LINE } from '../tests/server-cleanup.ts'
 import { createWishBoxAdapter, type KeptRequest, type WishBoxScripts } from '../tests/wish-box-agent.ts'
 import { addPackage, makeLayout } from '@thrashplay/wishem-construct-manager/script-packages-support'
 import { callThroughClient, parseCalls } from './call-tools.ts'
+import { watchRunner } from './runner-watch.ts'
 
 const { values } = parseArgs({
   options: {
@@ -220,6 +222,7 @@ const stop = () => {
 }
 process.on('SIGINT', stop)
 process.on('SIGTERM', stop)
+watchRunner(Number(process.env.WISHEM_E2E_RUNNER_PID))
 // The new folders of this start. The server removes them when it ends, also when the start fails.
 const newFolders: string[] = []
 process.on('exit', () => {
