@@ -59,3 +59,4 @@ Rulings on the stop at Task 4 (2026-12-08). The design, the specs, and the tasks
 - Blocked: the GitHub credentials are stalled and `docker info` fails. Not run: `page`, `images`, `start`, and `godot` of `test:ui` of `product-build`.
 - Next: run these, check box 7.4, and push. Then the gate runner and the final review.
 - To confirm in the final review: the builder gives `The component type <id> does not exist.` for an unknown component type.
+- Gate (2026-12-08): merged `main` (`bfb9f3992`). The conflicts needed no design decision. The tool list has thirty tools, and `playwright.config.ts` has thirty-five projects. Steps 1 to 16 of the test guide pass.
