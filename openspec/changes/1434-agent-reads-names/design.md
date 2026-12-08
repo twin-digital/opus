@@ -41,7 +41,7 @@ Non-Goals: a name field in the core schema; a name for a component; a rename of 
 ### D4: The storage subsystem keeps the part
 
 - `startConstruct` puts `createAssetFilesPart({ id: ASSET_FILES_ID, paths })` directly after the store `store` (after the last subsystem of `wrapStore`), and `createAssetFilesPart({ id: PRODUCT_ASSET_FILES_ID, paths })` directly after the store `product`. The order is `bytes`, the subsystems that `wrapStore` puts before the store, `store`, `asset-files`, `product-bytes`, `product`, `product-asset-files`, then the code parts and the rest. With scripts, the order is `bytes`, `update`, `store`, `asset-files`, `product-bytes`, `product`, `product-asset-files`, then the code parts and the rest.
-- The first `paths` comes from `firstAssetPaths(model, bytes)` (new, `asset-files.ts`): it makes the file table from `bytes.files`, `bytes.map`, and `bytes.restores`, makes one plan with `existing` = the paths of `bytes.files` and the media types of `bytes.entries`, and groups `plan.entries` by asset (D5). It writes nothing and changes no table of the storage.
+- The first `paths` comes from `firstAssetPaths(model, bytes)` (new, `asset-files.ts`): it makes the file table from `bytes.files`, `bytes.map`, and `bytes.restores`, makes one plan with `existing` = `bytes.existing` (the path of each name in `assets/` that the start found; a restored file is not there) and the media types of `bytes.entries`, and groups `plan.entries` by asset (D5). It writes nothing and changes no table of the storage.
 - `attachModelFolderStorage` gets the option `assetFilesPart?: string` (the ID of the part). With no `byteIndex`, the option has no effect.
 - At the end of each write job that did not hold (after `state.json`, or after the step where the job finds all files current), the storage groups the entries of the committed plan, compares them with `hub.read()[assetFilesPart]`, and when they differ submits `<id>/set` through its input port (`files` or `product-files`). A refusal of that input prints `wishem: the paths of the asset files are not published: <problems>` and stops nothing. A job that holds (`writeAssets` gives `false`) sends nothing; the next job compares again.
 - A rewind restores the part through the hub. The write job of the rewind compares as above, so the part equals the map after it.
@@ -49,7 +49,7 @@ Non-Goals: a name field in the core schema; a name for a component; a rename of 
 
 ### D5: The grouping of the paths
 
-`groupPaths(entries)` (`asset-files.ts`): for each entry in order, append its path to the list of its asset when the list does not hold it. An asset with no entry has no key. The result is the payload of D3 and the first part of D4.
+`groupPaths(entries)` (`asset-files.ts`): for each entry in order, append its path to the list of its asset when the list does not hold it. A path that `assetFilesProblems` refuses (a file name with `\`) is in no list. An asset with no path in its list has no key. The result is the payload of D3 and the first part of D4.
 
 ### D6: The link refuses the input
 

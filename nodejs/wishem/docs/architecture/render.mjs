@@ -2756,8 +2756,8 @@ const WP_LANE = {
   link: 525,
   model: 860,
   startHostLow: 301,
-  bridge: 936,
-  hostUp: 950,
+  bridge: 930,
+  hostUp: 943,
   startHost: 965,
   image: 507,
   taskBytes: 655,
@@ -2860,8 +2860,8 @@ const componentsWorkbenchProcess = {
       rel(
         'quiet',
         [left(wPkgStorage, WP_ROW(2) + 78), right(wConstruct, WP_ROW(2) + 78)],
-        'Sends hand\nedits, install\nreports, reads\nthe packages',
-        [1018, WP_ROW(2) + 78],
+        'Sends hand edits\nand install\nreports, reads\nthe packages',
+        [1019, WP_ROW(2) + 78],
       ),
     ),
     rel(

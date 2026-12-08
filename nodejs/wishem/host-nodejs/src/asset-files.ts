@@ -1,3 +1,4 @@
+import { assetFilesProblems } from '@thrashplay/wishem-core'
 import type { AssetFilesPart, Id, Model } from '@thrashplay/wishem-core'
 import type { AssetFileEntry, ModelBytes } from './model-bytes.js'
 
@@ -325,12 +326,15 @@ export const createFileTable = (start: FileTableStart = {}): FileTable => {
 }
 
 /**
- * The paths of each asset of the entries, each path one time, in the order of the entries.
+ * The paths of each asset of the entries, each path one time, in the order of the entries. Leaves out a path that a part
+ * of the asset files refuses.
  */
 export const groupPaths = (entries: readonly AssetFileEntry[]): AssetFilesPart => {
   const groups = new Map<Id, Set<string>>()
   for (const { asset, path } of entries) {
-    groups.set(asset, (groups.get(asset) ?? new Set()).add(path))
+    if (assetFilesProblems({ [asset]: [path] }).length === 0) {
+      groups.set(asset, (groups.get(asset) ?? new Set()).add(path))
+    }
   }
   return Object.fromEntries([...groups].map(([asset, paths]) => [asset, [...paths]]))
 }
@@ -339,11 +343,10 @@ export const groupPaths = (entries: readonly AssetFileEntry[]): AssetFilesPart =
  * The paths of the asset files of the first model. Writes no file.
  */
 export const firstAssetPaths = (model: Model, bytes: ModelBytes): AssetFilesPart => {
-  const { files, map, restores, entries } = bytes
+  const { files, existing, map, restores, entries } = bytes
   const plan = createFileTable({ files, map, restores }).plan({
     values: assetValues(model),
-    // A restored file does not exist yet, so its path stays free for its value.
-    existing: new Set(files.keys()),
+    existing,
     mediaTypeOf: (hash) => (Object.hasOwn(entries, hash) ? entries[hash].mediaType : OCTET_STREAM),
   })
   return groupPaths(plan.entries)

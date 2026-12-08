@@ -351,6 +351,61 @@ describe('startConstruct publishes the paths of the asset files', () => {
     })
   })
 
+  describe('a file name that a part refuses', () => {
+    // The start reads no name that starts with `.`, so the value of the dot file gets a new file.
+    const cases = [
+      ['my\\ring.png', {}],
+      ['\\ring.png', {}],
+      ['.ring.png', { [A1]: ['assets/image-5f0e1d2c.png'] }],
+    ] as const
+    const startWith = async (name: string, assets: [string, string][]) => {
+      await makeModel(product, assets)
+      await put(product, `assets/${name}`, RING)
+      await put(product, `.wishem/blobs/${RING_HASH}`, RING)
+      const started = await start()
+      await firstWrite()
+      return started
+    }
+
+    it.each(cases)('starts with %s and publishes each other path', async (name, first) => {
+      await put(product, 'assets/second.png', RING2)
+
+      const started = await startWith(name, [
+        [A1, RING_HASH],
+        [A2, RING2_HASH],
+      ])
+
+      expect(part(started)).toEqual({ ...first, [A2]: ['assets/second.png'] })
+      expect(started.hub.record()).toEqual([])
+    })
+
+    it.each(cases)('publishes the path of a new asset in a session with %s', async (name, first) => {
+      const started = await startWith(name, [[A1, RING_HASH]])
+      await putBytes(started, RING2, 'Gold Ring')
+
+      await sender(started).submit(storeInputs('product').addAsset(asset(A2, RING2_HASH)))
+      await written('assets/gold-ring.png')
+
+      expect(part(started)).toEqual({ ...first, [A2]: ['assets/gold-ring.png'] })
+      expect(sets(started)).toHaveLength(1)
+      expect(lines.filter((line) => line.includes('are not published'))).toEqual([])
+    })
+  })
+
+  describe('the first part and a different file', () => {
+    it('does not name the file that has the default name of the asset', async () => {
+      await makeModel(product, [[A1, RING_HASH]])
+      await put(product, `.wishem/blobs/${RING_HASH}`, RING)
+      await put(product, 'assets/image-5f0e1d2c.png', RING2)
+
+      const started = await start()
+
+      expect(part(started)).toEqual({ [A1]: ['assets/image-5f0e1d2c-2.png'] })
+      await firstWrite()
+      expect(started.hub.record()).toEqual([])
+    })
+  })
+
   describe('the link', () => {
     it.each([ASSET_FILES_ID, PRODUCT_ASSET_FILES_ID])('refuses %s/set from a client', async (id) => {
       await makeModel(product, [])

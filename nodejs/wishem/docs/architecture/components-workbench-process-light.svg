@@ -172,11 +172,11 @@
 <text x="1610" y="1389.5" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif" font-weight="400" font-size="12" fill="#5b5b70" text-anchor="middle">[file system]</text>
 <path d="M1116 682 L842 682" fill="none" stroke="#85859a" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
 <polygon points="832,682 843,676.5 843,687.5" fill="#85859a" stroke="#85859a" stroke-width="1" stroke-linejoin="round"/>
-<rect x="956.6" y="647" width="122.8" height="70" rx="12" fill="#ffffff" stroke="#85859a"/>
-<text x="1018" y="664" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif" font-weight="500" font-size="12" fill="#5b5b70" text-anchor="middle">Sends hand</text>
-<text x="1018" y="679" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif" font-weight="400" font-size="12" fill="#5b5b70" text-anchor="middle">edits, install</text>
-<text x="1018" y="694" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif" font-weight="400" font-size="12" fill="#5b5b70" text-anchor="middle">reports, reads</text>
-<text x="1018" y="709" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif" font-weight="400" font-size="12" fill="#5b5b70" text-anchor="middle">the packages</text>
+<rect x="950.4" y="647" width="137.2" height="70" rx="12" fill="#ffffff" stroke="#85859a"/>
+<text x="1019" y="664" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif" font-weight="500" font-size="12" fill="#5b5b70" text-anchor="middle">Sends hand edits</text>
+<text x="1019" y="679" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif" font-weight="400" font-size="12" fill="#5b5b70" text-anchor="middle">and install</text>
+<text x="1019" y="694" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif" font-weight="400" font-size="12" fill="#5b5b70" text-anchor="middle">reports, reads</text>
+<text x="1019" y="709" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif" font-weight="400" font-size="12" fill="#5b5b70" text-anchor="middle">the packages</text>
 <path d="M1366 640 L1462 640 Q1472 640 1472 630 L1472 122 Q1472 112 1462 112 L1376 112" fill="none" stroke="#85859a" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
 <polygon points="1366,112 1377,106.5 1377,117.5" fill="#85859a" stroke="#85859a" stroke-width="1" stroke-linejoin="round"/>
 <rect x="1403.4" y="252.5" width="137.2" height="55" rx="12" fill="#ffffff" stroke="#85859a"/>
@@ -389,13 +389,13 @@
 <polygon points="426,1308 431.5,1319 420.5,1319" fill="#85859a" stroke="#85859a" stroke-width="1" stroke-linejoin="round"/>
 <rect x="328.6" y="1344" width="194.8" height="24" rx="12" fill="#ffffff" stroke="#85859a"/>
 <text x="426" y="1360.5" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif" font-weight="500" font-size="12" fill="#5b5b70" text-anchor="middle">Starts the worker thread</text>
-<path d="M832 664 L926 664 Q936 664 936 674 L936 1244 Q936 1254 926 1254 L558 1254" fill="none" stroke="#9e5b0c" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M832 664 L920 664 Q930 664 930 674 L930 1244 Q930 1254 920 1254 L558 1254" fill="none" stroke="#9e5b0c" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
 <polygon points="548,1254 559,1248.5 559,1259.5" fill="#9e5b0c" stroke="#9e5b0c" stroke-width="1" stroke-linejoin="round"/>
 <rect x="724.6" y="1226.5" width="122.8" height="55" rx="12" fill="#ffffff" stroke="#9e5b0c"/>
 <text x="786" y="1243.5" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif" font-weight="500" font-size="12" fill="#9e5b0c" text-anchor="middle">Calls once for</text>
 <text x="786" y="1258.5" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif" font-weight="400" font-size="12" fill="#9e5b0c" text-anchor="middle">each input</text>
 <text x="786" y="1273.5" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif" font-weight="400" font-size="12" fill="#9e5b0c" text-anchor="middle">[synchronous]</text>
-<path d="M548 1490 L940 1490 Q950 1490 950 1480 L950 704 Q950 694 940 694 L842 694" fill="none" stroke="#85859a" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M548 1490 L933 1490 Q943 1490 943 1480 L943 704 Q943 694 933 694 L842 694" fill="none" stroke="#85859a" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
 <polygon points="832,694 843,688.5 843,699.5" fill="#85859a" stroke="#85859a" stroke-width="1" stroke-linejoin="round"/>
 <rect x="717.8" y="1462.5" width="144.4" height="55" rx="12" fill="#ffffff" stroke="#85859a"/>
 <text x="790" y="1479.5" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif" font-weight="500" font-size="12" fill="#5b5b70" text-anchor="middle">Sends the start</text>

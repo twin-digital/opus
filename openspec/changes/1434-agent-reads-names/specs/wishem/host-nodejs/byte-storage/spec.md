@@ -16,7 +16,7 @@
 
 ### Requirement: The content of a part of the asset files
 
-A part of the asset files SHALL map the ID of each asset that has an asset file to the list of the paths of its asset files, relative to the model folder (for example `assets/iron-ring.png`), in the order of the components and the fields of the asset. A path SHALL be in a list one time. An asset with no asset file SHALL have no key. The part SHALL hold no hash.
+A part of the asset files SHALL map the ID of each asset that has an asset file to the list of the paths of its asset files, relative to the model folder (for example `assets/iron-ring.png`), in the order of the components and the fields of the asset. A path SHALL be in a list one time. An asset with no asset file SHALL have no key. The part SHALL hold no hash. The part SHALL leave out a path that it refuses (a file name with `\`), and SHALL keep each other path.
 
 #### Scenario: An asset with no bytes value
 

@@ -421,6 +421,17 @@ describe('groupPaths', () => {
   })
 })
 
+describe('groupPaths with a path that a part refuses', () => {
+  it.each(['assets/my\\ring.png', 'assets/\\ring.png', 'assets/.ring.png'])(
+    'leaves out %s and keeps each other path',
+    (refused) => {
+      const entries = [entry(A1, C1, refused), entry(A1, C2, 'assets/a.png'), entry(A2, C2, refused)]
+
+      expect(groupPaths(entries)).toEqual({ [A1]: ['assets/a.png'] })
+    },
+  )
+})
+
 describe('firstAssetPaths', () => {
   const imageModel = (assets: [string, string, string?][]): Model => ({
     definitions: [{ id: CT, label: 'Image', fields: [{ id: FLD, label: 'bytes', type: 'bytes' }] }],
@@ -436,6 +447,7 @@ describe('firstAssetPaths', () => {
   const modelBytes = (found: Partial<ModelBytes> = {}): ModelBytes => ({
     entries: { [H1]: { mediaType: 'image/png', size: 1 }, [H2]: { mediaType: 'image/jpeg', size: 1 } },
     files: new Map(),
+    existing: new Set(),
     byteFiles: new Map(),
     map: [],
     edits: [],
@@ -479,6 +491,12 @@ describe('firstAssetPaths', () => {
 
   it('makes the name of a value with no file from the media type of its entry', () => {
     expect(firstAssetPaths(imageModel([[A1, C1, H2]]), modelBytes())).toEqual({ [A1]: ['assets/image-5f0e1d2c.jpg'] })
+  })
+
+  it('does not give the path of a different file of assets/', () => {
+    const bytes = modelBytes({ existing: new Set(['assets/image-5f0e1d2c.png']) })
+
+    expect(firstAssetPaths(imageModel([[A1, C1, H1]]), bytes)).toEqual({ [A1]: ['assets/image-5f0e1d2c-2.png'] })
   })
 
   it('gives no key for an asset with no bytes value', () => {

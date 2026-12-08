@@ -266,7 +266,7 @@ A rewind is an input, so a rewind writes the bytes of the restored hash to the f
 
 ### The parts of the asset files
 
-`startConstruct` gives the hub the part `asset-files` for the store `store`, and the part `product-asset-files` for the store `product`. A part maps the ID of each asset that has an asset file to the list of its paths, for example `{ "a_5f0e1d2c-…": ["assets/iron-ring.png"] }`. The paths are in the order of the components and the fields of the asset, and each path is in a list one time. The part holds no hash. [`@thrashplay/wishem-core`](../core/README.md) holds the model subsystem of a part.
+`startConstruct` gives the hub the part `asset-files` for the store `store`, and the part `product-asset-files` for the store `product`. A part maps the ID of each asset that has an asset file to the list of its paths, for example `{ "a_5f0e1d2c-…": ["assets/iron-ring.png"] }`. The paths are in the order of the components and the fields of the asset, and each path is in a list one time. The part holds no hash. The part leaves out a path that it refuses (a file name with `\`). [`@thrashplay/wishem-core`](../core/README.md) holds the model subsystem of a part.
 
 - The first part holds the paths that the start found for the first model.
 - A storage subsystem with the option `assetFilesPart` (the ID of the part) keeps the part. The option has no effect with no `byteIndex`.
