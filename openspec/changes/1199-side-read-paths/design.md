@@ -60,6 +60,8 @@ Rejected: `sidePackageFolders` in the script process (it reads the denied folder
 
 `attachScriptHost` gets each scan of the host, as today. Before it submits a scan, it asks `host.missingPackages()`. That function runs `outsideLinks(root)` (a link gives `[]`), then `packageReadPaths` of the side, and gives the names of the packages whose slot is not in the slots of the start of the current process. A changed version is a new slot (`<name>@<new>`), so it is a missing package. With `all: true`, or with no project, it gives `[]`. The host starts again when the names are not empty, `host.tasks.running` is 0, and the part `update` of the hub holds no fault. A `waiting` script (`UpdatePart.waiting` of #1567) does not block a restart. Else the scan is submitted as today: its load failed in the old process with the message of D3, or it succeeded because the new code does not import the new package.
 
+In the workbench script process, `watchProductScripts` has the option `reportUnchanged: true`. With it, a save that gives the digest of the last good load sends a scan with `changed: []`, no `version`, and no `error`. `attachScriptHost` asks `host.missingPackages()` for this scan also, and starts again by the same conditions. Else it submits nothing and writes no line. The product construct does not set the option. Rejected: a compare of `packagesStamp` in the script process (the slot read paths do not hold `node_modules/.pnpm/lock.yaml`).
+
 The restart waits for a load, as the ruling says: the install alone does not start it. A fault blocks it, because the reload from a version of digests cannot rename the held events (D6).
 
 After a restart, `attachScriptHost` calls its option `onRestart` (Interfaces). `start.ts` connects it to `packageStorage.loaded('workbench')`. When the part `packages` has the status `installed` with a `restart` entry of that side, `loaded` submits `packages/report` with the same `installed` and the `restart` with no entry of that side (no `restart` field when no entry stays). Else it submits nothing. The callout `New versions` then shows only the product line, or no callout.
@@ -171,6 +173,11 @@ export interface TaskProcess {
   close(): Promise<void>
   /** Closes when no task runs. */
   closeWhenIdle(): Promise<void>
+}
+export interface WatchProductScriptsOptions {
+  // ...as today
+  /** Sends a scan also when the digest equals the digest of the last good load. */
+  reportUnchanged?: boolean
 }
 export interface ScriptHostOptions {
   // ...as today

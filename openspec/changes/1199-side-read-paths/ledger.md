@@ -21,7 +21,7 @@
 - Ruling (Task 1 escalation): R1, D3 uses a walk of the links that reads no target (`linkedPackageFolders`, `deniedFolder`). R2, accept the edits of `index.test.ts` and `script-process.ts`. R3, correct the plan text about #1581, and keep M1.
 - Task 1 done: `9bbeee44d`, `2bb51ade3`, fix `218095682`. Reviews approved. Triage in `triage.md`.
 - D3 has one more sentence from the fix of T1-I1: the text of the spec applies only to a refused read (`permission` is `FileSystemRead`), as the spec says.
-- Out of scope, for the lead: on Node.js 26.13.1, `node:sqlite` writes a file under `--permission` with no write grant.
+- Out of scope: one finding waits for the owner in #1678.
 - Task 2 done: `dfd7b444`, fix `1e6962dc`. Reviews approved.
 - Sublead choice for T2-I1: the option `onWarning` of `startScriptHost` prints the warning with no prefix, as the spec says. D2 and "Interfaces" name it. The restart of Task 4 prints the warning through it.
 - Out of scope, for the lead: task warnings of `script-host/process.ts` print as script output (`wishem: scripts: the script ...`).
@@ -31,3 +31,10 @@
 - STOP before Task 5, plan fault in D5: `watchProductScripts` makes no load for a save with the same text when the last load succeeded. After an install that only changes a version, the save of the spec scenario "A changed version of a workbench package" and of the callout line gives no restart.
 - Proposed correction (needs a ruling): for the workbench script process only, a scan also loads when `packagesStamp` differs from the stamp of the last load. The spec delta does not change.
 - Notes for Task 5: call `host.restart(<version of the part update>)`. `port.reloaded` can answer ok and submit nothing, so compare `host.pid` after `commit()` before the restart line and `onRestart`. A test layout needs `ensurePackageFolders`. `attachScriptHost` prints the restart line and the failure line.
+- Ruling: R1 D5 unchanged-scan relay (reportUnchanged), no spec change
+- Ruling: R3 D3 refused-read sentence accepted
+- Ruling: R4 onWarning accepted
+- Ruling: R5 watch message and restart(from) accepted
+- Ruling: R6 untested packages verified in 5.4
+- `origin/main` with #1645 is merged (`07a2092f2`).
+- CI of `3db3a09ee` failed in two jobs. Task 5 fixes both: `build-product.test.ts` (`run.mjs` holds the name `runTask` of `task-process.ts`), and step 4 of `package-inputs.guide.test.ts` (no reload of a script).
