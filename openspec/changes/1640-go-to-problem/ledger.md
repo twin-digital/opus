@@ -12,3 +12,15 @@ Plan of #1640.
 - Ruling: the browser test sets fixed rows through `Workbench.problems` (D10), as criterion text of #1640 asks. Cost if wrong: a test option in place of a member.
 - Ruling: no field mark in the row `Fields` of the component type panel, because #1649 changes that row (design-record.md). Cost if wrong: one more mark later.
 - Ruling: the look and feel copies the current item of the entity list and the badges of the catalog; no new token. The autonomous flow decides it with no visual companion.
+
+## Rulings of the plan review
+
+- Ruling: A. Apply this change after #1636, #1639, and #1649 merge; #1637 and #1638 merge before it when they are ready. D2 needs the list of #1639, and this change edits the files and the spec of #1649. Cost if wrong: more merges.
+- Ruling: R1. "The panel with a keyboard" is MODIFIED from the text of #1649 with the go-to exception, and "The content of a tab in the focus order" holds the content of each tab. Cost if wrong: two spec texts.
+- Ruling: R2. A panel that a go-to opens has the origin `problem` of `OpenType` (#1649). Cost if wrong: one value and one focus case.
+- Ruling: R3. Four requirements are split so that each has at most 500 characters. Cost if wrong: spec text only.
+- Ruling: R4. design-record.md names the files and specs that this change and #1649 both edit. Cost if wrong: a merge that a task misses.
+- Ruling: a type place opens the component type panel with its current tab; only a code place selects the tab `Code` (D8), in place of the tab `Code` for each type (Proposed in #1640). The problem of a type is in its definition. Cost if wrong: one tab selection in `goTo`.
+- Ruling: R6. When the code place of D3 rule 1 is `none` or `gone`, rule 2 and the next rules apply. Cost if wrong: one fallback in `problemPlace`.
+- Ruling: R7. The examples of a removed entity use `e_1a2b3c4d`, and the fixture adds this entity. Cost if wrong: one ID in the fixture.
+- Ruling: R8. Task 1 has two changesets, and "Package Impact" names `@thrashplay/wishem-agent`. Cost if wrong: one changeset file.

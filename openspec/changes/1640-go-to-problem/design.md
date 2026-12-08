@@ -32,7 +32,7 @@ Non-goals: an edit of the code (change 4 of #1613); a list of all component type
 
 `problemPlace(problem, { product, code })` (`src/components/problem-place.ts`) gives one `PlaceResult`. `product` is the part `product`; `code` is the part `product-code`. The rules, in this order:
 
-1. The code path: source `script`, `run`, or `task` gives `scripts/<file>`; source `view` gives `views/<file>`; else none. When the problem has a line and the code path is in `code`, the place is the code (rule 6) with the line. Reason: a fault of a run has the thing of its component, but its line is in the script.
+1. The code path: source `script`, `run`, or `task` gives `scripts/<file>`; source `view` gives `views/<file>`; else none. When the problem has a line and the code path is in `code`, the place is the code (rule 6) with the line. Reason: a fault of a run has the thing of its component, but its line is in the script. When that code place is `none` or `gone`, go on with rule 2.
 2. A thing with `entity` (`entity`, `component`, `field`): the entity place with `component` and `field`. The entity must be in `product.entities`, else `gone`.
 3. `asset`: the asset place; the asset must be in `product.assets`, else `gone`.
 4. `component-type`: the type place with no file; the definition must be in `product.definitions`, else `gone`.
@@ -70,7 +70,7 @@ A go-to marks its target until the next go-to, a change of the selected entity, 
 
 ### D8: The go-to in the component type panel
 
-For a type place or a code place, `Page` sets `open` to `{ target: 'product', type, component: undefined }` and `reveal`. `OpenType.component` becomes optional: with no component, a close moves the focus to the entity list. With `reveal`, `ComponentTypeTool` does not focus its heading. For a code place it selects the tab `Code`, the file, and the line.
+#1649 gives `OpenType` the field `origin` (`'component' | 'new'`) and an optional `component`. This change adds the origin `problem`. For a type place or a code place, `Page` sets `open` to `{ target: 'product', type, origin: 'problem' }` and `reveal`. A close of a panel with the origin `problem` moves the focus to the entity list. With `reveal`, `ComponentTypeTool` does not focus its heading. For a code place it selects the tab `Code`, the file, and the line.
 
 The tab `Code` shows the files of the type, from `codeFiles(code, componentType)`: `scripts/<s>.ts`, `scripts/<s>.script.json`, then for each view sidecar of the type in code-point order the view file `views/<v>.tsx` and `views/<v>.view.json`. A file that is not in `code` is left out. With two or more files, a `Select` `File` above the code selects the file; the first file is selected at the open. The code shows one line for each line of the text, with the line number in a column that is `aria-hidden` and `select-none`. The marked line is a `<mark>` element with `bg-surface` and `border-s-2` in the role of the severity, and the text below the code `Line <n>: <message>` (`text-small`). A line after the end of the text gives no mark and the text `Line <n> is not in the file now.` The code region scrolls the marked line into view with `block: 'center'`. A new text of the file keeps the mark at the same line number.
 
@@ -80,7 +80,7 @@ The tab `Code` shows the files of the type, from `codeFiles(code, componentType)
 
 ### D10: The test product
 
-`Workbench` (`scripts/start.ts`) gets `problems?: ProblemList`, the list of the construct. The mode `--problem-selection` of `scripts/e2e-server.ts` copies the sample product (model, scripts, React views), as `--type-panel` does, to `.e2e-problem-selection-{model,product,scripts,views}-<id>/`, adds the definition and the asset of `tests/fixtures/problem-selection/additions.json`, and calls `workbench.problems.set('fixture', <rows of tests/fixtures/problem-selection/problems.json>)`. The rows use the IDs of `sample-product/src/ids.ts`. The server removes the folders when it stops.
+`Workbench` (`scripts/start.ts`) gets `problems?: ProblemList`, the list of the construct. The mode `--problem-selection` of `scripts/e2e-server.ts` copies the sample product (model, scripts, React views), as `--type-panel` does, to `.e2e-problem-selection-{model,product,scripts,views}-<id>/`, adds the definition and the asset of `tests/fixtures/problem-selection/additions.json`, and calls `workbench.problems.set('fixture', <rows of tests/fixtures/problem-selection/problems.json>)`. The rows use the IDs of `sample-product/src/ids.ts`. `additions.json` also adds the entity `e_1a2b3c4d-5e6f-4a7b-8c9d-0e1f2a3b4c5d`, and the row of a removed entity holds it, with the label `Entity e_1a2b3c4d`. The server removes the folders when it stops.
 
 ## Interfaces
 
@@ -164,7 +164,7 @@ export interface ComponentTypePanelProps {
 }
 
 // src/tools/ProductTool.tsx, src/tools/ComponentTypeTool.tsx: each gets `problems` and `reveal?: Reveal`
-// src/Page.tsx: OpenType.component becomes optional
+// src/Page.tsx: OpenType.origin of #1649 gets the value 'problem' (D8)
 
 // scripts/start.ts
 export interface Workbench {
@@ -289,14 +289,15 @@ The option: D1, D6, D8, D9; reasons in design-record.md. No new token.
 
 ## Package Impact
 
-| Package                              | Published | Bump  | Why                                                        |
-| ------------------------------------ | --------- | ----- | ---------------------------------------------------------- |
-| `@thrashplay/wishem-ui`              | private   | minor | `Table` with selectable rows                               |
-| `@thrashplay/wishem-workbench-app`   | private   | minor | the go-to, the marks, the tab `Code`, `Workbench.problems` |
-| `@thrashplay/wishem`                 | private   | patch | `wishem workbench` gets the go-to                          |
-| `@thrashplay/wishem-three-renderers` | private   | patch | depends on workbench-app                                   |
-| `@thrashplay/wishem-docs-check`      | private   | patch | depends on workbench-app                                   |
-| Each dependent that the gate finds   | private   | patch | a dependency bump                                          |
+| Package                              | Published | Bump  | Why                                                                  |
+| ------------------------------------ | --------- | ----- | -------------------------------------------------------------------- |
+| `@thrashplay/wishem-ui`              | private   | minor | `Table` with selectable rows                                         |
+| `@thrashplay/wishem-workbench-app`   | private   | minor | the go-to, the marks, the tab `Code`, `Workbench.problems`           |
+| `@thrashplay/wishem`                 | private   | patch | `wishem workbench` gets the go-to                                    |
+| `@thrashplay/wishem-three-renderers` | private   | patch | depends on workbench-app                                             |
+| `@thrashplay/wishem-docs-check`      | private   | patch | depends on workbench-app                                             |
+| `@thrashplay/wishem-agent`           | private   | patch | devDependency on `@thrashplay/wishem-ui`; patch if the gate names it |
+| Each dependent that the gate finds   | private   | patch | a dependency bump                                                    |
 
 ## Rules of the tests
 
@@ -334,7 +335,7 @@ Each step is an automated test. The results are the results after the change.
 5. Click the row of the view file with line 2: the select `File` shows the view file, and line 2 is marked.
 6. Click the row of the type `Unused`: its panel opens and shows `No entity`.
 7. Click the row of `state.json` line 3: the line `This problem has no place on the page.`; press `Copy location`: the clipboard holds `state.json:3`.
-8. Remove the entity through the link (`product/remove-entity`), then click its row: the line holds `is not on the page now.`, and the page shows no error box.
+8. Remove the entity `e_1a2b3c4d` through the link (`product/remove-entity`), then click its row: the line is `Entity e_1a2b3c4d is not on the page now.`, and the page shows no error box.
 9. With the keyboard only: Tab to the table, Down to the row of the field, Enter: step 3 again; Tab moves the focus to `Copy location`, Tab again leaves the panel.
 10. The fixture rows are set to `[]`: the marks of step 1 leave, and the selection line leaves.
 

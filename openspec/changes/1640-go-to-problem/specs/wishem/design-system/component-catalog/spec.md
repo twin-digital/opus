@@ -4,7 +4,16 @@
 
 ### Requirement: The table with selectable rows
 
-When the caller gives a selection, the table SHALL be a grid with `aria-readonly`, each row SHALL have `aria-selected`, and the rows SHALL take the focus in place of the region: one row in the focus order, Up, Down, Home, and End to move the focus, and Enter, Space, or a click to activate a row. Left and Right SHALL scroll the region. The selected row SHALL have the surface `ground` and a start border of 2 pixels in `accent`. A row with the focus SHALL show the focus outline in `accent`. The table SHALL add no token.
+When the caller gives a selection, the table SHALL be a grid with `aria-readonly`, each row SHALL have `aria-selected`, and the rows SHALL take the focus in place of the region: one row in the focus order, Up, Down, Home, and End to move the focus, and Enter, Space, or a click to activate a row. Left and Right SHALL scroll the region.
+
+#### Scenario: The rows of the specimen
+
+- **WHEN** a person opens the components section
+- **THEN** the specimen "Table, selectable" is a grid whose rows have `aria-selected`, and Down moves the focus to the next row
+
+### Requirement: The look of a selectable row
+
+The selected row of a selectable table SHALL have the surface `ground` and a start border of 2 pixels in `accent`. A row with the focus SHALL show the focus outline in `accent`. The table SHALL add no token.
 
 #### Scenario: The states of a selectable table
 

@@ -20,19 +20,9 @@ A click on a row, or Enter or Space on a row that has the focus, SHALL select th
 - **WHEN** a row is selected, and its problem leaves the list
 - **THEN** no row is selected, and the line below the table leaves
 
-### Requirement: The place of each kind of row
+### Requirement: A code line goes to the code
 
-The page SHALL find the place of a row in this order:
-
-1. A row of the source `script`, `run`, or `task` with a line, whose file is a code file of the scripts folder, or a row of the source `view` with a line, whose file is a code file of the views folder: the tab `Code` of the component type of the file, with the file and the line.
-2. A thing with an entity (`entity`, `component`, `field`): the entity in the product panel, with the component or the field marked.
-3. A thing of the kind `asset`: the asset in the asset list, marked.
-4. A thing of the kind `component-type`: the panel of the component type, also when no entity uses it.
-5. A thing of the kind `script` or `view`: the tab `Code` of its component type, with its file.
-6. No thing, and a code file of the scripts folder or of the views folder: the tab `Code` of the component type that the sidecar of the file names.
-7. Each other row has no place.
-
-The component type of a code file SHALL come from the thing, else from `componentType` of its sidecar (`<name>.script.json` or `<name>.view.json`).
+When a row of the source `script`, `run`, or `task` has a line and a file of the scripts folder, or a row of the source `view` has a line and a file of the views folder, the page SHALL show the tab `Code` of the component type of the file, with that file and the line marked. When the file has no component type or is not in the code part, the page SHALL find the place from the thing of the row.
 
 #### Scenario: A fault of a run with a line
 
@@ -44,6 +34,10 @@ The component type of a code file SHALL come from the thing, else from `componen
 - **WHEN** a person clicks a row of the source `view` with the file `Count.tsx` and the line 2
 - **THEN** the panel of `Counter` shows the tab `Code` with `views/Count.tsx`, and line 2 is in view and marked
 
+### Requirement: A thing goes to its place
+
+For each other row with a thing, the place SHALL be: for a thing with an entity (`entity`, `component`, `field`), the entity in the product panel with the component or the field marked; for a thing of the kind `asset`, the asset in the asset list, marked; for a thing of the kind `component-type`, the panel of the component type, also when no entity uses it; for a thing of the kind `script` or `view`, the tab `Code` of its component type, with its file.
+
 #### Scenario: A field
 
 - **WHEN** a person clicks a row with the thing of the kind `field` of the field `Count` of the component `Counter` of an entity
@@ -54,14 +48,41 @@ The component type of a code file SHALL come from the thing, else from `componen
 - **WHEN** a person clicks a row with the thing of the kind `component-type` of the type `Unused`, which no entity uses
 - **THEN** the panel of the component type `Unused` opens and shows `No entity`
 
+### Requirement: A code file with no thing goes to the code
+
+A row with no thing and a code file of the scripts folder or of the views folder SHALL go to the tab `Code` of the component type of the file, with that file. The component type of a code file SHALL come from the thing, else from `componentType` of its sidecar (`<name>.script.json` or `<name>.view.json`).
+
+#### Scenario: A sidecar with no line and no thing
+
+- **WHEN** a person clicks a row of the source `script` with the file `Count.script.json`, no line, and no thing
+- **THEN** the panel of `Counter` shows the tab `Code` with `scripts/Count.script.json`
+
+### Requirement: Other rows have no place
+
+A row that the other requirements of this spec give no place SHALL have no place. A click on it SHALL change nothing on the page but the line below the table.
+
+#### Scenario: A row of state.json
+
+- **WHEN** a person clicks the row of `state.json` at line 3 with no thing
+- **THEN** the line below the table says `This problem has no place on the page.`
+
 ### Requirement: The line below the table
 
-For a selected row, the panel SHALL show a line below the table in a status region: `Shown in the product panel: <label>`, `Shown in the assets: <label>`, or `Shown in the component type: <label>` when the row has a place; `<label> is not on the page now.` when the thing of the row, or its file, is not in the product or the code now; `This problem has no place on the page.` when the row has no place. `<label>` SHALL be the label of the thing, else the file with the line. The page SHALL NOT fail for a thing that is not on the page.
+For a selected row with a place, the panel SHALL show a line below the table in a status region: `Shown in the product panel: <label>`, `Shown in the assets: <label>`, or `Shown in the component type: <label>`. `<label>` SHALL be the label of the thing, else the file with the line.
+
+#### Scenario: A fault of a run in a component type
+
+- **WHEN** a person clicks a row of the source `run` with the file `Count.ts`, the line 3, and a thing with the label `Entity e_1a2b3c4d · Counter`
+- **THEN** the line below the table says `Shown in the component type: Entity e_1a2b3c4d · Counter`
+
+### Requirement: The line for a row that is gone or has no place
+
+When the thing of a selected row, or its file, is not in the product or the code now, the line below the table SHALL say `<label> is not on the page now.`. When the row has no place, it SHALL say `This problem has no place on the page.`. The page SHALL NOT fail for a thing that is not on the page.
 
 #### Scenario: A removed entity
 
 - **WHEN** the entity of a row was removed, and a person clicks the row
-- **THEN** the line says `Entity e_99969ed3 is not on the page now.`, and the page shows no error
+- **THEN** the line says `Entity e_1a2b3c4d is not on the page now.`, and the page shows no error
 
 ### Requirement: Copy location
 
