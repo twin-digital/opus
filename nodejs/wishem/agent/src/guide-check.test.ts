@@ -80,6 +80,10 @@ const GUIDES: readonly GuideCase[] = [
     language: 'ts',
     fixtures: [
       fixtureOf('1', [['count', 'number']]),
+      fixtureOf('3', [
+        ['moveX', 'number'],
+        ['moveY', 'number'],
+      ]),
       fixtureOf('2', [
         ['total', 'number'],
         ['seed', 'number'],
@@ -114,6 +118,7 @@ const GUIDES: readonly GuideCase[] = [
       fixtureOf('2', [['title', 'string']]),
       fixtureOf('3', [['image', 'asset']]),
       fixtureOf('6', [['mark', 'string']]),
+      fixtureOf('a', []),
       fixtureOf('7', [['source', 'component']]),
       fixtureOf('4', [['items', 'reference-list']]),
     ],

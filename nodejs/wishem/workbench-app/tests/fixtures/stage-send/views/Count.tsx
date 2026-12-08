@@ -20,6 +20,14 @@ const Count = ({ count, wishem }: Props) =>
       <button
         type='button'
         onClick={() => {
+          void wishem.send('add', { by: 5 })
+        }}
+      >
+        Add 5
+      </button>
+      <button
+        type='button'
+        onClick={() => {
           void wishem.setField('count', 99)
         }}
       >

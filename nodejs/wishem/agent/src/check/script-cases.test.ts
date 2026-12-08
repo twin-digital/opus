@@ -95,6 +95,18 @@ const guideFixtures: { title: string; sidecar: object; definition: ComponentType
     },
   },
   {
+    title: 'the values of a custom event',
+    sidecar: { componentType: `ct_${ID('3')}`, props: { moveX: `fld_${ID('6')}`, moveY: `fld_${ID('9')}` } },
+    definition: {
+      id: `ct_${ID('3')}`,
+      label: 'Mover',
+      fields: [
+        { id: `fld_${ID('6')}`, label: 'moveX', type: 'number' },
+        { id: `fld_${ID('9')}`, label: 'moveY', type: 'number' },
+      ],
+    },
+  },
+  {
     title: 'a total and a seed',
     sidecar: { componentType: `ct_${ID('2')}`, props: { total: `fld_${ID('2')}`, seed: `fld_${ID('3')}` } },
     definition: {

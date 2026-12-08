@@ -6,7 +6,7 @@ import { COUNT_FIELD } from '@thrashplay/wishem-sample-product'
 import { e2eLink } from './e2e-urls.js'
 
 // Step 11 of "The test guide": a product view on the stage sends a custom event to the product construct.
-// 5 waits of 10 seconds (the start of `play` takes about 1 second) and the actions: the timeout is 90 seconds.
+// The waits of a test add up to 85 seconds or less (`play` starts in about 1 second): the timeout is 90 seconds.
 const LINK = e2eLink('stage-send')
 const WAIT_MS = 10_000
 
@@ -132,6 +132,51 @@ test('step 11: a product view on the stage that sets a field gets a visible mess
       timeout: WAIT_MS,
     })
     await expect(message.locator('> *')).toHaveCount(1)
+  } finally {
+    probe?.close()
+    if (entry() !== undefined && entry()?.status !== 'stopped') {
+      await manager.submit(constructInputs.stop('play'))
+      await until(manager, 'play stopped', () => entry()?.status === 'stopped').catch(() => undefined)
+    }
+    workbench.close()
+  }
+})
+
+test('a product view on the stage sends add with a value', async ({ page }) => {
+  const workbench = await openLink(await webSocketChannel(new WebSocket(LINK)), [{ id: 'guide', kind: 'input' }])
+  const manager: Port = workbench.ports.guide
+  const entry = () => (manager.read().constructs as ConstructList).constructs.play as ConstructEntry | undefined
+  let probe: Awaited<ReturnType<typeof openLink>> | undefined
+  try {
+    await page.goto('/')
+    const area = page.getByRole('complementary', { name: 'Run' })
+    const stage = area.getByRole('region', { name: 'Stage' })
+    const control = (name: string) =>
+      area.getByRole('toolbar', { name: 'Product controls' }).getByRole('button', { name, exact: true })
+    await control('Run').click()
+    await until(manager, 'play runs with a link', () => entry()?.status === 'running' && entry()?.link !== undefined)
+    probe = await openLink(await webSocketChannel(new WebSocket(entry()?.link ?? '')), [
+      { id: 'probe', kind: 'output' },
+    ])
+    const play = probe.ports.probe
+    await until(play, 'a count of 1 or more', () => countOf(play) >= 1)
+    await control('Pause').click()
+    await until(play, 'play paused', () => (play.read().time as { running: boolean } | undefined)?.running === false)
+    const before = countOf(play)
+    const shown = stage.locator('p', { hasText: /^Count \d+$/ })
+    await expect(shown).toHaveText(`Count ${before}`, { timeout: WAIT_MS })
+
+    const sends: unknown[] = []
+    play.subscribe((event) => {
+      if (event.type === 'applied' && event.input.type === 'update/send') {
+        sends.push(event.input.payload)
+      }
+    })
+    await stage.getByRole('button', { name: 'Add 5', exact: true }).click()
+    await expect(shown).toHaveText(`Count ${before + 5}`, { timeout: WAIT_MS })
+    await until(play, 'the count plus 5', () => countOf(play) === before + 5)
+    expect(sends).toEqual([{ component: expect.any(String), name: 'add', values: { by: 5 } }])
+    await expect(area.getByRole('status', { name: 'Stage message' })).toBeEmpty()
   } finally {
     probe?.close()
     if (entry() !== undefined && entry()?.status !== 'stopped') {

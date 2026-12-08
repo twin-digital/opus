@@ -93,7 +93,7 @@ export const requestOf = async (
   const mark: TaskEntry = {
     entity: ENTITY,
     script,
-    event: { type },
+    event: { type, values: {} },
     props,
     version: 1,
     digest,

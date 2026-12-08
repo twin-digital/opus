@@ -198,7 +198,7 @@ describe('the task runner', () => {
     expect(o.calls).toHaveLength(1)
     expect(o.calls[0].request).toMatchObject({
       component: C1,
-      mark: { status: 'working', seq, event: { type: 'generate' } },
+      mark: { status: 'working', seq, event: { type: 'generate', values: {} } },
     })
     expect((o.calls[0].request.state[TASKS_ID] as TasksPart)[C1].seq).toBe(seq)
     const done = applied(o.hub, 'tasks/result')

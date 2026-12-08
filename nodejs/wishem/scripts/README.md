@@ -100,7 +100,7 @@ A key of the default export is the name of an event or a custom name (see "The c
 
 ## The custom names
 
-A script can have a handler for a custom name. A view sends the name with `wishem.send(name)`, which sends the input `update/send` (`SEND_INPUT`) with the payload `SendPayload`: `{ component, name }`. The handler runs for the component with the event `{ type: name }`.
+A script can have a handler for a custom name. A view sends the name with `wishem.send`, which sends the input `update/send` (`SEND_INPUT`). Its payload is `SendPayload`: `{ component, name, values }`, where `values` is optional. The event of the handler is `CustomEvent`: `{ type: name, values }`. For a payload with no `values`, `values` is an empty object. See "The values of a custom event".
 
 A custom name starts with a lowercase letter. It has lowercase letters and digits, with single hyphens between them (`generate`, `reset-title`, `step-2`). It is not an event name. `isCustomEventName(name)` gives `true` for a name of this form, and `false` for each other text. `checkScripts` fails for a handler name that is not correct:
 
@@ -117,6 +117,34 @@ const script: Script<{ title: string | undefined }, 'reset-title'> = {
   'reset-title': () => ({ title: 'Wishem' }),
 }
 ```
+
+### The values of a custom event
+
+`values` (`EventValues`) is a plain object. Each value (`EventValue`) is a number, a text, or a boolean. A handler narrows a value before it uses it:
+
+```ts
+import type { Script } from '@thrashplay/wishem-scripts'
+
+const script: Script<{ moveX: number | undefined }, 'move'> = {
+  move: (_props, context) => {
+    const { x } = context.event.values
+    return typeof x === 'number' ? { moveX: x } : undefined
+  },
+}
+
+export default script
+```
+
+`eventValuesProblem(values)` gives no value for correct values, else `{ message, path }`. The path starts with `values`. The limits are in `EVENT_VALUE_LIMITS`:
+
+| Limit        | Number | Applies to                                                       |
+| ------------ | ------ | ---------------------------------------------------------------- |
+| `keys`       | 16     | The number of values.                                            |
+| `keyLength`  | 32     | A name. A name has letters and digits, and starts with a letter. |
+| `textLength` | 256    | `text.length` (UTF-16 code units) of a text.                     |
+| `maxBytes`   | 2048   | The UTF-8 bytes of `JSON.stringify(values)`.                     |
+
+A number must be finite.
 
 ## The tasks
 

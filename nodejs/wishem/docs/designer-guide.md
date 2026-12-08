@@ -298,7 +298,7 @@ wishem: the script AppBar set renames of c_5d1f8a3e-2b7c-4d90-8e6a-9f4b3c2d1e05 
 
 ### The button of a view
 
-A view calls `wishem.send(name)` to send a custom event. The name has lowercase letters, digits, and hyphens. The script of the component of the view needs a handler with that name. The button `Reset title` calls `wishem.send('reset-title')`, and the handler `reset-title` of `AppBar` sets the title. A write of a handler does not send `changed`.
+A view calls `wishem.send(name)` to send a custom event. The name has lowercase letters, digits, and hyphens. The script of the component of the view needs a handler with that name. An event can also carry values (numbers, texts, and booleans), for example the direction of a move. The button `Reset title` calls `wishem.send('reset-title')`, and the handler `reset-title` of `AppBar` sets the title. A write of a handler does not send `changed`.
 
 If the workbench refuses the event, a line shows below the bar. Example: `The title is not reset. A fault of the script AppBar holds the construct.`
 

@@ -12,6 +12,7 @@ import {
   type TaskContext,
   type TaskSignal,
 } from '@thrashplay/wishem-scripts'
+import { frozenValues } from './event-values.js'
 import type { TaskEntry } from './part.js'
 import { createRef } from './through.js'
 
@@ -165,7 +166,8 @@ export const runTask = async (
     component: (id: Id) => lookups.component(id),
     components: (entity: Id, componentType: Id) => lookups.components(entity, componentType),
     entitiesWith: (componentType: Id) => lookups.entitiesWith(componentType),
-    event,
+    // A process boundary loses the null prototype and the freeze of the values.
+    event: 'values' in event ? Object.freeze({ type: event.type, values: frozenValues(event.values) }) : event,
     self,
     ref: current === undefined ? () => undefined : createRef(scope, script, definition, current),
     bytes: services.bytes,

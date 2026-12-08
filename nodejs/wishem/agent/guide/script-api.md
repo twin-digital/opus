@@ -87,7 +87,29 @@ A component is live when the component and its entity are enabled. A handler run
 
 The handlers run after the change, for each entity in the order of the entities, and for one entity for each component in its order. A handler gets the props after the writes of the handlers before it.
 
-A key of the default export that is not the name of an event is kept, and the product never calls it.
+A key of the default export must be the name of an event or a custom name. The check refuses each other key.
+
+## The values of a custom event
+
+A view sends a custom event with `wishem.send(name, values)` (see the topic `view-api`). The handler of that name reads `context.event.values`. The object is always there, and it is empty for an event with no values. A value is a number, a text, a boolean, or `undefined`, so check its type before you use it.
+
+This handler writes the direction of the event `move`:
+
+```ts
+import type { Script } from '@thrashplay/wishem-scripts'
+
+interface Props {
+  readonly moveX: number | undefined
+  readonly moveY: number | undefined
+}
+
+export default {
+  move: (_props, context) => {
+    const { x, y } = context.event.values
+    return typeof x === 'number' && typeof y === 'number' ? { moveX: x, moveY: y } : undefined
+  },
+} satisfies Script<Props, 'move'>
+```
 
 ## The context
 

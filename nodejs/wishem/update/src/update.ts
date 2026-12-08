@@ -7,6 +7,7 @@ import {
   errorText,
   changedScripts,
   taskOptions,
+  type CustomEvent,
   type LoadedScript,
   type Lookups,
   type ScriptContext,
@@ -14,6 +15,7 @@ import {
   type ScriptSet,
 } from '@thrashplay/wishem-scripts'
 import { changedProps, eventsOf, liveComponents, retypedComponents, type ComponentEvent } from './events.js'
+import { frozenValues } from './event-values.js'
 import { createScriptLibrary, type ScriptLibrary } from './library.js'
 import {
   SET_RUNNING,
@@ -126,6 +128,8 @@ const isThenable = (value: unknown): boolean =>
     typeof (value as { then?: unknown }).then === 'function')
 
 const NO_MARKS: readonly TaskMark[] = []
+const NO_VALUES = frozenValues()
+const PLAIN_EVENTS = ['start', 'enable', 'disable', 'reload'] as const
 
 const NativePromise = Promise
 // eslint-disable-next-line @typescript-eslint/unbound-method
@@ -230,14 +234,18 @@ const referenceWriteOf = (error: unknown): ReferenceWriteError | undefined => {
   }
 }
 
-const eventOf = (event: ComponentEvent, tick: Tick | undefined): ScriptEvent => {
+const eventOf = (event: ComponentEvent, tick: Tick | undefined): ScriptEvent | CustomEvent => {
   if (event.event === 'time/advance' && tick) {
     return Object.freeze({ type: 'time/advance', ms: tick.ms, ticks: tick.ticks, now: tick.now })
   }
   if (event.event === 'changed') {
     return Object.freeze({ type: 'changed', props: Object.freeze([...(event.props ?? [])]) })
   }
-  return Object.freeze({ type: event.event as 'start' | 'enable' | 'disable' | 'reload' })
+  const plain = PLAIN_EVENTS.find((type) => type === event.event)
+  if (plain !== undefined) {
+    return Object.freeze({ type: plain })
+  }
+  return Object.freeze({ type: event.event, values: event.values ?? NO_VALUES })
 }
 
 /**
@@ -340,7 +348,7 @@ export const createUpdateSubsystem = (options: UpdateOptions): ModelSubsystem<Up
         label: event.componentType,
         fields: [],
       }
-      const scriptContext: ScriptContext = Object.freeze({
+      const scriptContext: ScriptContext<ScriptEvent | CustomEvent> = Object.freeze({
         ...lookups,
         event: eventOf(event, tick),
         self: Object.freeze({
@@ -354,7 +362,8 @@ export const createUpdateSubsystem = (options: UpdateOptions): ModelSubsystem<Up
       const props = lookups.component(event.component)?.props ?? Object.freeze({})
       const fault = inScript(script, (): Omit<ScriptFault, 'seq'> | undefined => {
         try {
-          const result = handler(props, scriptContext)
+          // `LoadedScript.handlers` has no type for the handler of a custom name.
+          const result = handler(props, scriptContext as ScriptContext)
           if (result === undefined) {
             return undefined
           }
