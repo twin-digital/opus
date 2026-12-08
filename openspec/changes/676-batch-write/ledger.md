@@ -8,3 +8,6 @@ Ruling: R2. N4 not applied (ruling R2).
 
 - T1: complete (commits e46d9f329..5bd47540a; review 0 C, 0 I, 3 M, all fixed, re-review 0 findings).
 - Ruling: an empty `writes` list does no check of the byte index — the scenario "An empty list" and D2 say that the part stays — one early return if wrong.
+- T2: implemented, not reviewed (commit 9a9528a14; report .superpowers/T2-impl.txt). Boxes 2.1 to 2.3 stay unchecked.
+- Stop (plan fault): D3 and the requirement of `wishem/update/update-subsystem` put each item of `writes` in one `write-fields` input, but `writes` can hold `add-asset` items (#1557), and `write-fields` refuses that type. Commit 9a9528a14 applies each `add-asset` as one input and batches the field writes between them. This needs a ruling.
+- Open: `update/src/update.test.ts` "wraps a store with the ID product" fails (1 of 839). Its list of input types has no `product/write-fields` (Task 1). The task says no change of another test.
