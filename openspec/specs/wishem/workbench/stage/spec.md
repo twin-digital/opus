@@ -41,7 +41,7 @@ A change of the part `product` of the workbench SHALL show on the stage after th
 
 ### Requirement: The stage shows a state when it has no picture
 
-The stage SHALL show a zero state with the label `Stage` when it has no picture: `Not running. Press Run to start the product.` when `play` does not run, `Connecting to the product.` before the first `welcome` of its link, and `The product has no React views.` when the page has no React views of the product. When the link of the stage is down, the stage SHALL keep the last picture and SHALL show `The product is not reachable. The page tries again.`
+The stage SHALL show a zero state with the label `Stage` when it has no picture: `Stopped. Press Run to start the product.` when `play` does not run, `Connecting to the product.` before the first `welcome` of its link, and `The product has no React views.` when the page has no React views of the product. When the link of the stage is down, the stage SHALL keep the last picture and SHALL show `The product is not reachable. The page tries again.`
 
 #### Scenario: No product views
 
@@ -51,7 +51,7 @@ The stage SHALL show a zero state with the label `Stage` when it has no picture:
 #### Scenario: Before a run
 
 - **WHEN** `play` is not in the list
-- **THEN** the stage shows `Not running. Press Run to start the product.`
+- **THEN** the stage shows `Stopped. Press Run to start the product.`
 
 ### Requirement: The React views of the product follow their files
 

@@ -54,7 +54,7 @@ The script exports `runWorkbench(options)` and `startWorkbench(options)`. Both t
 
 - `runWorkbench` starts the workbench and keeps it until `SIGINT` or `SIGTERM`. It puts the signal handlers in place before the start. It ends the process: exit code 0 after a stop, and exit code 1 after a start that failed. The `start` script calls it after it reads the arguments.
 
-- `startWorkbench` starts the workbench and returns an object with `pageUrl`, `linkUrl`, and `close()`. It does not end the process.
+- `startWorkbench` starts the workbench and returns an object with `pageUrl`, `linkUrl`, `hub` (the hub of the workbench construct), and `close()`. It does not end the process.
 - `agent` is the adapter of the agent subsystem (an `AgentAdapter`). The default is the Claude adapter. Only a test sets it.
 - `claudeCommand` is the program and its first arguments that replace `claude` in the Claude adapter. The default is `claude`. Only a test sets it. No environment variable sets it. `tests/start-fake.ts` starts the workbench with the fake command of `agent/tests/fake-claude.mjs`.
 - `callTimeoutMs`, `startTimeoutMs`, and `holdScriptsStart` are limits and a hold point for tests of the workbench scripts. The defaults are 5000, 20000, and no hold.
@@ -233,6 +233,10 @@ With `--product`, the script gives the tool server the launcher of the construct
 
 The test `src/play-test.guide.test.ts` runs the steps of the test guide of the play-test with `scripts/call-tools.ts` and a copy of the sample product.
 
+With `--product`, the script also gives the tool server a reader of the game (the option `game`). The reader gives the state of the product construct `play` from the construct manager, only while the construct manager has `play` live. Thus the tool `readGame` reads the game that the designer plays, and sends no input. Without `--product`, the tool server has no reader, and `readGame` gives the error `This workbench cannot read the game.`
+
+The test `src/read-game.guide.test.ts` runs the steps of the section "The live game" of `docs/milestones/play-test.md` with a copy of the sample product.
+
 ### The secret store
 
 The `start` script reads the file of the secret store (`secretStoreFile` of `@thrashplay/wishem-host-nodejs/secret-store`) and prints it in the line `wishem: secret store at <file>`. The option `secretsFile` and the variable `WISHEM_SECRETS_FILE` set the file, and the file must be an absolute path. A relative `WISHEM_SECRETS_FILE` stops the start. With `VITEST` set, a start with no option and no variable throws, so no test reads the store of the user. The setup file `src/test-setup/secrets-file.ts` sets the variable to a temporary file for each test file.
@@ -258,7 +262,7 @@ The workbench construct has the model subsystem `agent` (the wish list), also wi
 
 ### Send tool calls from a file
 
-The dev script `scripts/call-tools.ts` runs the workbench, opens one wish session, and sends the tool calls of a file through the real transport and the token. It needs no agent. It is not a part of the workbench archive.
+The dev script `scripts/call-tools.ts` runs the workbench, opens one wish session, and sends the tool calls of a file through the real transport and the token. It also sends the inputs of the file to the workbench construct. It needs no agent. It is not a part of the workbench archive.
 
 ```
 pnpm --filter @thrashplay/wishem-workbench-app exec node scripts/call-tools.ts \
@@ -266,7 +270,7 @@ pnpm --filter @thrashplay/wishem-workbench-app exec node scripts/call-tools.ts \
   --calls tests/fixtures/guide-calls.json
 ```
 
-The script takes the options of the `start` script and `--calls <file>`. The file is a JSON list of objects with `tool` and `arguments` (`arguments` is optional). When the file is not a correct list, the script prints a line that names the file, starts no workbench, and ends with exit code 1.
+The script takes the options of the `start` script and `--calls <file>`. The file is a JSON list of items. An item is a tool call, an object with `tool` and `arguments` (`arguments` is optional), or an input, `{ "input": <input> }`. When the file is not a correct list, the script prints a line that names the file, starts no workbench, and ends with exit code 1.
 
 The script prints one line for each call, then `wishem: the calls are done`, and keeps the workbench until `SIGINT` or `SIGTERM`. A line is `wishem: call <n> <tool>: ok <JSON of the result>` or `wishem: call <n> <tool>: error: <text on one line>`. A call that the store refuses gives an error line, and the next call is sent. A run of `tests/fixtures/guide-calls.json` prints these lines (the long results are cut here):
 
@@ -279,7 +283,30 @@ wishem: call 10 readScript: error: The name "../secret" is not correct. A name m
 wishem: the calls are done
 ```
 
-A string in the `arguments` can refer to the result of an earlier call. The form is `$<n>.<path>`: `<n>` is the number of the call (the first call is 1), and `<path>` is a list of names that are separated by dots. Each name selects a key of the `structuredContent` of that result, or an index when the value is a list. `"$5.componentType"` is the ID of the component type that call 5 made. `"$5.fields.0"` is the ID of its first field.
+An item `input` submits the input to the workbench construct through the input port `call-tools`. Its line is `wishem: call <n> input: ok {"seq":<seq>}` or `wishem: call <n> input: error: <text>`. The next item is sent after the line. For `constructs/start`, `constructs/stop`, and `constructs/send`, the line comes after the report of the construct manager. For each other input, the line comes when the hub accepts the input.
+
+| Input              | The script waits until                                            | Error line                                                     |
+| ------------------ | ----------------------------------------------------------------- | -------------------------------------------------------------- |
+| `constructs/start` | The construct of this start has the status `running` or `failed`. | The message of `failed`, or `The construct play already runs.` |
+| `constructs/stop`  | The status is `stopped` or `failed`.                              |                                                                |
+| `constructs/send`  | The construct manager reports the result of this input.           | The problems or the message of a result that is not `ok`.      |
+
+Each wait has a limit of 30 seconds. A wait that reaches the limit gives an error line that names the construct. These items start `play` paused, advance it one tick, and read it:
+
+```json
+[
+  { "input": { "type": "constructs/start", "payload": { "construct": "play", "running": false } } },
+  {
+    "input": {
+      "type": "constructs/send",
+      "payload": { "construct": "play", "input": { "type": "time/advance", "payload": { "ms": 50 } } }
+    }
+  },
+  { "tool": "readGame", "arguments": { "read": [] } }
+]
+```
+
+A string in the `arguments` of a call, or in an `input`, can refer to the result of an earlier item. The result of an item `input` has `seq`. The form is `$<n>.<path>`: `<n>` is the number of the call (the first call is 1), and `<path>` is a list of names that are separated by dots. Each name selects a key of the `structuredContent` of that result, or an index when the value is a list. `"$5.componentType"` is the ID of the component type that call 5 made. `"$5.fields.0"` is the ID of its first field.
 
 - A reference works as a string value and as the key of an object.
 - A whole string `$<n>.<path>` is a reference. It gives the value with its type.
@@ -680,7 +707,7 @@ When the host is a loopback name (`localhost`, `127.x.x.x`, or `::1`), the scrip
 
 ## Browser tests of the workbench page
 
-`playwright.config.ts` has twenty-two projects:
+`playwright.config.ts` has thirty-four projects:
 
 - `style-guide` runs `tests/style-guide.spec.ts`. The browser opens the static server in the container at `127.0.0.1:4173`.
 - `workbench` runs `tests/workbench.spec.ts`. The browser opens the page of the real workbench of the server `workbench`.
@@ -692,13 +719,16 @@ When the host is a loopback name (`localhost`, `127.x.x.x`, or `::1`), the scrip
 - `refs-write`, `refs-play`, and `refs-fault` run `tests/refs-write.guide.spec.ts`, `tests/refs-play.guide.spec.ts`, and `tests/refs-fault.guide.spec.ts` on the server `scripts/e2e-server.ts --refs-write` (with the folders `.e2e-refs-write-model/`, `.e2e-refs-write-scripts/`, `.e2e-refs-write-product/`, `.e2e-refs-write-product-scripts/`, and `.e2e-refs-write-views/`). The fixture is `tests/fixtures/refs-write/`. `refs-write` has the steps 1, 2, and 4 to 7 of the test guide of the change `926-write-through-reference`: a write of the script `Generator` into the product, its undo, a refused input for a removed target, and the repair. `refs-play` commits `a`, runs `play`, and commits `b`: the stage shows each image. `refs-fault` has the steps 8 and 9: a removed asset pauses `play` with the line of the fault of `Painter`, and a rewind and `Resume` continue. Each file has one test. After each test, the product and then the workbench model are written again (`tests/refs-support.ts`).
 - `bytes` runs `tests/bytes.guide.spec.ts`, `tests/images.guide.spec.ts`, and `tests/assets.spec.ts` on the server `scripts/e2e-server.ts --bytes` (with the folders `.e2e-bytes-model/`, `.e2e-bytes-product/`, `.e2e-bytes-scripts/`, and `.e2e-bytes-views/`; the last two hold the scripts and the views of the sample product, as for `--run`). Each of the three files ends with `RING` in the asset file and `play` stopped. `assets.spec.ts` checks the thumbnails of the assets section (a PNG and two SVG), a save over the asset file with no reload, a 404 for the bytes, and axe. `images.guide.spec.ts` checks that the stage draws the image, a new version, a rewind, a step back, a stop and a run, and a failed load. The fixture is `tests/fixtures/bytes/product/` (a PNG and two SVG assets). The server counts the requests for bytes, and answers the count at `/__bytes-requests`. The tests draw the image of each route, check that a new asset file draws while the page stays open, draw the colour of an SVG with a style that the browser opens as a page, check that an SVG with a script does not run it as a page, and check that a second page of the context reads the bytes from the cache with no request at the server.
 - `import` runs `tests/import-files.guide.spec.ts` and `tests/import.guide.spec.ts` on the server `scripts/e2e-server.ts --import` (with the folders `.e2e-import-model/`, `.e2e-import-product/`, `.e2e-import-scripts/`, and `.e2e-import-views/`). The fixture is `tests/fixtures/import/` (a model with a `component` field, a product with the type `Sound`, a `Sprite`, and the asset of `RING`). The trusted drags use `Input.dispatchDragEvent` of a CDP session with the files of `tests/fixtures/import/drop/`, which `scripts/browser-server.ts` copies to `/srv/drop` of the browser container. The tests count the assets by the number in the header of the assets section (`assetCount` in `tests/import-support.ts`). `showAllAssets` shows each asset before a test reads the item of the start asset.
+- `agent-ring` runs `tests/agent-ring.guide.spec.ts` on the server `scripts/e2e-server.ts --agent-ring`. After the start, the server sends the calls of `tests/fixtures/asset-calls.json` through a client of the tool server. The test runs the steps 3 and 4 of the test guide of the change 901: the stage draws the SVG ring and, after a rewind, the PNG ring.
 - `write-tools` runs `tests/write-tools.guide.spec.ts` on the server `scripts/e2e-server.ts --write-tools` (with the folders `.e2e-write-tools-model/`, `.e2e-write-tools-product-<id>/`, `.e2e-write-tools-scripts-<id>/`, and `.e2e-write-tools-views-<id>/`; each start makes new folders for the product, the scripts, and the views). After the start, the server sends the calls of `tests/fixtures/write-tools/write.json` (`writeScript` and `writeView`) through a client of the tool server, and the path `/__write-tools-seqs` answers the `seq` of call 1. The test runs `play`, checks that the stage shows `Total`, rewinds to the position before call 1, runs `play` again, and checks that the stage shows the first text of the view. The guide steps with real files and processes are in `src/start.write-tools.guide.test.ts`.
+- `wish-box` runs `tests/wish-box.guide.spec.ts` on the server `scripts/e2e-server.ts --wish-box`, which runs a scripted adapter. The file runs two tests in serial mode: the steps 1 to 7 and 9 of the test guide of the change 877, and a long conversation with an undo check at 1280 by 720 pixels.
 - `stage-fit` runs `tests/stage-fit.guide.spec.ts` on the server `scripts/e2e-server.ts --stage-fit` (with the folders `.e2e-stage-fit-{model,product,scripts,views}-<id>/`, as for `--wish-box`) in a window of 1500 by 950 pixels. The first test writes a view of 900 by 480 pixels over the view `Count`, sends the wish `make a long reply` three times, and checks the limits of the dock and of the stage, the scroll of the stage in both directions, and a key of the game. The second test checks that a view of 150 pixels keeps the stage at the height of its content. The third test checks that a view with no focusable element gives the stage `tabindex` 0, and that the arrow keys scroll it.
 - `type-panel` runs `tests/type-panel.guide.spec.ts` on the server `scripts/e2e-server.ts --type-panel`. The file runs four tests in serial mode: the steps 1 to 6 (the stored wish of `Color`, a hand edit, and the undo), the steps 7 to 9 (a type with no script, a stored wish of the agent, and one wish at a time), the steps 10 and 11 (a stored wish with HTML, and an error of the handler), and a check at 320 by 720 pixels.
 - `image-list` runs `tests/image-list.guide.spec.ts` and `tests/image-list.limit.guide.spec.ts` on the server `scripts/e2e-server.ts --image-list`. Each file runs one test. The first file runs the steps 7 to 9 (the row of a list of images, a `set-field` and a rewind, `Clear`, and a page 320 pixels wide). The second file runs the steps 1 to 4 of the change `1354-image-list-limit` (20 items show the last 8, the keyboard, a rewind to a short list, and a page 320 pixels wide).
 - `asset-list` runs `tests/asset-list.guide.spec.ts`, `tests/asset-list.limit.guide.spec.ts`, and `tests/assets-section.limit.guide.spec.ts` on the server `scripts/e2e-server.ts --asset-list`. Each file runs one test. The first file runs the steps 8 to 11 (the row of a list of assets, `Add`, `Remove` and a rewind, a refused removal of an asset, and a page 320 pixels wide). The second file runs the steps 5 to 7 of the change `1354-image-list-limit` (20 assets show the last 8, `Remove` of the first shown item, `Show all 19`, and a rewind). The third file runs the steps 1 to 5 of the change `1355-recent-assets` (23 assets show the last 8, `Show all` with the keyboard, a new asset, a change of the select `Model`, and a rewind that moves the focus to `Import PNG`).
 - `packages` runs `tests/packages.guide.spec.ts` on the server `scripts/e2e-server.ts --packages`. The file runs nine tests in serial mode: the steps 1, 2, 6, 7, and 14 of the test guide of the change `969-package-inputs`, the callout of a failed install, `Reinstall all`, a page of 800 pixels, and the axe check with an open check. Each wait is for a visible state or for an event of the server.
 - `agent-packages` runs `tests/agent-packages.guide.spec.ts` on the server `scripts/e2e-server.ts --agent-packages`. The file runs one test with the steps 1 to 4 and 7 of the test guide of the change `971-agent-package-tools`: the empty panel, the request with its metadata, Allow with the keys Tab and Enter (focus goes back to the prompt box), the badge `Install script` and Deny, and Stop during the wait. Each wait has its own limit of 20 seconds.
+- `secrets` runs `tests/secrets.guide.spec.ts` and `tests/link-retry.spec.ts` on the server `scripts/e2e-server.ts --secrets`, which has its own secret store. The first file has the steps 2 to 8 of the test guide of the change 950, the axe check, and the checks at 320 pixels wide. The second file checks that the page connects the link again when the first handshake stalls.
 - `project-views` runs `tests/project-views.guide.spec.ts` on the server `scripts/e2e-server.ts --project-views`. The file runs one test with the steps 2 to 5 and 8 of the test guide of the change `1275-project-views`: a project view with the badge of `@thrashplay/wishem-ui` and a class that only the project folder gives, a hot update with no page load, the error state of a view that throws, and the replacement of the app bar. It checks with axe the error state in light mode and in dark mode. The class is built from parts in code, so no file of the repository holds it. The test also fetches the CSS of the server `workbench`, so the run needs that server too (`WISHEM_E2E_SERVERS=project-views,workbench`).
 - `project-views-files` runs `tests/project-views-files.guide.spec.ts` on the same server `--project-views`. The file runs one test with the steps 6, 7, and 9: a view with an import that does not resolve, the add and the removal of a view file and of a sidecar, and a rewind to a `MARK`. A mark on `window` shows that a page load happens or does not happen. Each test restores the files of the views folder.
 - `tasks` runs `tests/tasks.status.guide.spec.ts`, `tests/tasks.restart.guide.spec.ts`, `tests/tasks.failed.guide.spec.ts`, `tests/tasks.invalid.guide.spec.ts`, and `tests/tasks.stage.guide.spec.ts`: the steps 2 to 10 of the test guide of the change `951-task-status`. It also runs `tests/tasks.milestone.guide.spec.ts` (steps 1 to 5, with a restart) and `tests/tasks.cycle.guide.spec.ts` (steps 6 to 9, with `scripts/link-rewind.ts`): the test guide of the change `1268-task-cycle-views` on the fixture `tasks-milestone`. Each spec starts its own server `--tasks` in its own process group, and the fake image service in the spec process (`tests/tasks-support.ts`). It stops the server and removes its folder, also when it fails. Run them with `WISHEM_E2E_SERVERS=none` and `--project tasks`.

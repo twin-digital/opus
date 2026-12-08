@@ -18,3 +18,16 @@ Ruling: the product-panel owner text `in asset <asset text>` binds the component
 Task 3: complete (commits 0593661..98d9d01, review clean after one fix, 1 Minor deferred).
 Task 4: complete (commits ab8e2e8..2440335, review clean after one fix).
 Open for the lead: gate runner and final review; follow-ups (T3-M1; backslash name in asset-files.json refuses the map at the next start; a start removes a second asset file with equal bytes; flaky src/start.test.ts:1115; workbench-app README project count); the owner has not seen the changed component diagram.
+
+Rulings of the final review (2026-12-08, head 72789dda21):
+
+Ruling R1 (I1): merge `origin/main` after PR #1609, keep both sentences of the diagram text, write the SVG files with `render.mjs`; one focused re-review of the merge commit (R1b).
+Ruling R2 (M1): the finishing step writes the PR title and body and marks PR #1564 ready.
+Ruling R3 (M2): no edit of `nodejs/wishem/CLAUDE.md` in this change; the lead asks the owner on Question #1680.
+Ruling R4 (M3): follow-up issue, one asset file path rule for `host-nodejs` and `core`.
+Ruling R5: correct the project count and the project list of the `workbench-app` README in this change.
+Ruling R6 (T3-M1): follow-up issue, the closed asset select cuts the short ID.
+Ruling R7: follow-up issue, a backslash in a name of `asset-files.json` makes the next start refuse the map.
+Ruling R8 (T4-M1): follow-up issue, a start removes a second asset file that has the same bytes.
+Ruling R9: follow-up issue, `src/start.test.ts` of `host-nodejs` failed one time.
+Ruling R10: follow-up issue, the 320 px scroll check of `asset-list.guide.spec.ts` cannot fail.
