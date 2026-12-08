@@ -14,6 +14,15 @@ A product construct with product scripts SHALL print one line for each new item 
 - **WHEN** the script `Color` of `play` waits for the field of `phase`, and the construct manager sends `store/replace-definitions` that adds that field to `Color`
 - **THEN** `waiting` of `play` is `[]`, and the next tick runs the handler of `Color`
 
+### Requirement: The workbench prints the wait of a workbench script
+
+The workbench SHALL print one line for each new item of `waiting` of its part `update`: the prefix `wishem: ` and the line of a product construct.
+
+#### Scenario: A workbench sidecar that names a missing field
+
+- **WHEN** the sidecar of a workbench script maps a prop to a field that its component type does not have, and the workbench starts
+- **THEN** the terminal shows one wait line for that script and no fault line
+
 ### Requirement: An undo of a wish with a new field keeps the product running
 
 When a rewind of the workbench removes a field and the script code that uses it, the running product construct SHALL get no fault, in each order of the removal of the field and of the reload of the code.

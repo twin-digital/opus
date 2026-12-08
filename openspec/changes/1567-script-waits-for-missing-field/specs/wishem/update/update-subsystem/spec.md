@@ -2,7 +2,7 @@
 
 ### Requirement: The part update holds the state of the scripts
 
-The part `update` SHALL hold `begun` (`true` after `update/start`), `started` (the component IDs with `start`, in model order), `fault` and `missed` (the fault and its held state or `null`), and `writes`, `marks`, and `taskResult` (the store inputs of the handlers, the task marks, and the task outcome or `null` of the last input). `started` SHALL hold each live component with `start`, also of a type with no script. The update subsystem SHALL come after `time` and before the wrapped store.
+The part `update` SHALL hold `begun` (`true` after `update/start`), `started` (the component IDs with `start`, in model order), `fault` and `missed` (the fault and its held state or `null`), `waiting`, and `writes`, `marks`, and `taskResult` (the store inputs, task marks, and task outcome or `null` of the last input). `started` SHALL hold each live component with `start`, also with no script. The update subsystem SHALL come after `time` and before the wrapped store.
 
 #### Scenario: The first part
 
