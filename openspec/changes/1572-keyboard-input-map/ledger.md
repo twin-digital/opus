@@ -49,3 +49,6 @@ Rulings on the stop at Task 4 (2026-12-08). The design, the specs, and the tasks
 - Task 2: closed again. R10 and R11 are in `9cb8378aa`, and the re-review approved them. T2-M7 (AltGr) is open for the lead.
 - Task 4: closed. The rulings are in `19c7d7be4`, the test corrections are in `2cfb9fca3`, and the re-review approved them. T4-M12 and T4-M13 are open for the lead.
 - Task 5: closed. Implemented in `c70e27869`, text corrections in `5965d193d` (text only, no re-review).
+- Task 6: not closed. Implemented in `8ebf97605` to `ada581184`. Boxes 6.1 to 6.4 are checked. Not reviewed.
+- Stop: exit code 124. The full project `style-guide` of `test:ui` does not fit in one run of `heavy.mjs` (`--shard` does not split one spec file without `--fully-parallel`). The locks at that time were of other sessions.
+- Next: run the rest of `style-guide` in shards, as `check-change.mjs` does, and the projects `script-waits`, `code`, `order`, `refs`, `refs-write`, `refs-play`, and `refs-fault`. Then check box 6.5, review Task 6, and do Task 7.
