@@ -6,7 +6,7 @@ This file holds the text that no implementer needs: the outline, the reasons for
 
 - Parts: the record and the list in `core`; the model source in `host-nodejs`; the table and the tabs in `ui`; the dock and the panel in `workbench-app`; the browser test guide and the milestone guide.
 - Seams: `ProductProblem` and `ProblemList.set` (core to host-nodejs and to later sources); the part `problems` (process to page); `Table` and `Tabs` (ui to page); `joinProblems` (page sources).
-- Tasks: 1 core; 2 host-nodejs (needs 1); 3 ui (independent); 4 workbench-app panel and dock (needs 1, 3); 5 the browser guide and the milestone guide (needs 2, 4).
+- Tasks: 1 core; 2 host-nodejs (needs 1); 3 ui (independent); 4 workbench-app panel and dock (needs 1, 2, 3; also the tests `src/start.guide.test.ts`, `src/start.code.guide.test.ts`, `src/start.child.guide.test.ts`, `src/start.test.ts`, and `src/test/replay-record.ts`); 5 the browser guide and the milestone guide (needs 2, 4).
 - Size: 5 tasks. The process part (Tasks 1 and 2) can merge alone, but it shows nothing to a person, and the acceptance criteria of #1636 need the panel. The lead agent asked for one change. One change saves a final review stage.
 
 ## The decisions that were not taken

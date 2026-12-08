@@ -52,6 +52,11 @@ The subsystem `problems` SHALL refuse `problems/set` with the reason `invalid` f
 - **WHEN** the problem list sends a problem with the file `/home/designer/game/state.json`
 - **THEN** the hub refuses the input with the reason `invalid`, and the part does not change
 
+#### Scenario: A refused list
+
+- **WHEN** the hub refuses `set` of the key `model` with `invalid`
+- **THEN** the part holds for `model` only the message `The problems of model cannot be shown.`
+
 ### Requirement: A source writes through the problem list
 
 The problem list SHALL give each source one operation: set the problems of one key. The operation SHALL replace each problem of that key and SHALL keep the problems of each other key. A key SHALL name its source, for example `model`. The problem list SHALL send no input when the part already holds the same problems for the key.

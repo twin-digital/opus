@@ -28,11 +28,13 @@ The cost is the rewind: the hub applies the old `problems/set` inputs again. D3 
 
 ### D2: One key for each source
 
-The part maps a key to a list. `set(key, problems)` replaces one key. A source owns its keys: `model` in this change; for example `scripts` (#1637), `views` (#1638), `check:<file>` (#1642). Reason: each source knows only its own problems, and a repair of one source must not clear the rows of another source.
+The part maps a key to a list. `set(key, problems)` replaces one key. A source owns its keys: `model` in this change; for example `scripts` (#1637), `views` (#1638), `check` (#1642). Reason: each source knows only its own problems, and a repair of one source must not clear the rows of another source.
 
 ### D3: The problem list writes its lists again after a rewind
 
 `attachProblemList` keeps the current list of each key in the process. After each applied `hub/rewind`, it sends `problems/set` for each key whose value in the part differs, synchronously in the listener, so the inputs come before each other input of the list. At `started` it does the same, for a `set` that the hub refused with `not-running`. This is the rule of the agent subsystem and of the package storage ("reports its last state again"). The store writes the rewound model to the files; the next read of the storage gives the new rows.
+
+When the hub refuses a `set` with `invalid`, the problem list calls `onRefused` and sends `set(key, [{ source, severity: 'message', message: 'The problems of <key> cannot be shown.' }])` one time. When the hub refuses that `set` also, the list keeps the value and sends no more input.
 
 ### D4: Only the problem list writes the part
 
@@ -50,7 +52,9 @@ The input port of the list has the ID `problems-reporter`. The subsystem refuses
 | The model is correct                  | one warning for each warning of the check, also when no line is printed |
 | A read that a write job overlapped    | no call                                                                 |
 
-The message row is `The last correct model stays.`, and `The last correct model stays. Saves wait until <file> is fixed.` while `editStopped` is true. The storage calls `onProblems` only when the rows differ from the last call (compare with `isEqual` of `core`). The file of a row is relative to the model folder with `/` (`withSource` with relative names, not `toAbsoluteSources`). A message that the read makes with a path (`the file cannot be read (...)`, `the model folder ... does not exist`) has a second text for the row with the error code only: `the file cannot be read (EACCES)` and `the model folder does not exist`. Each other message of a model file holds no path.
+The message row is `The last correct model stays.`, and `The last correct model stays. Saves wait until <file> is fixed.` while `editStopped` is true. The storage calls `onProblems` only when the rows differ from the last call (compare with `isEqual` of `core`). The file of a row is relative to the model folder with `/` (`withSource` with relative names, not `toAbsoluteSources`). A message that the read makes with a path (`the file cannot be read (...)`, `the model folder ... does not exist`) has a second text for the row with the error code only: `the file cannot be read (EACCES)` and `the model folder does not exist`. Each other message of a model file holds no path. A problem whose source is the model folder gives a row with no file.
+
+The writer of the storage keeps `rewoundFrom` for each `applied` event. It requests a write job only when `hub.read()[storeId]` or `hub.read()[byteIndex]` is not the same object as at its last `applied` event, as `code-storage.ts` does. Thus an input of an other subsystem, for example `problems/set`, starts no write job.
 
 ### D6: The line and the column come from `jsonc-parser`
 
@@ -314,13 +318,13 @@ sequenceDiagram
 
 ## Failure modes
 
-| Failure                                    | Behavior                                                                                          | Recovery                                            |
-| ------------------------------------------ | ------------------------------------------------------------------------------------------------- | --------------------------------------------------- |
-| `set` before `hub.start()` (`not-running`) | The list keeps the value                                                                          | The reconcile at `started` sends it                 |
-| The hub refuses a `set` (`invalid`)        | The part keeps the old value; `onRefused` gets the problems; the start script prints one line     | The next `set` of the key                           |
-| Two `set` of one key in flight             | The hub applies them in the order of the calls                                                    | The last call wins                                  |
-| A rewind                                   | The part has old values for one turn                                                              | D3 sends the current values in the same turn        |
-| A `problems/set` is applied                | The writer of the storage gets an `applied` event; the store did not change, so it writes no file | Idempotent: `set` with the same value sends nothing |
+| Failure                                    | Behavior                                                                                                                                  | Recovery                                            |
+| ------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------- |
+| `set` before `hub.start()` (`not-running`) | The list keeps the value                                                                                                                  | The reconcile at `started` sends it                 |
+| The hub refuses a `set` (`invalid`)        | `onRefused` gets the problems; the start script prints one line; the list replaces the rows of the key with the message row               | The next `set` of the key                           |
+| Two `set` of one key in flight             | The hub applies them in the order of the calls                                                                                            | The last call wins                                  |
+| A rewind                                   | The part has old values for one turn                                                                                                      | D3 sends the current values in the same turn        |
+| A `problems/set` is applied                | The writer of the storage gets an `applied` event; its store part and its byte index part are the same objects, so it starts no write job | Idempotent: `set` with the same value sends nothing |
 
 ## Examples
 
@@ -384,7 +388,7 @@ The option: D8. The tokens and the components of the catalog; no new token.
 | `@thrashplay/wishem-core`          | private   | minor | `ProductProblem`, the subsystem `problems`, the problem list, `Problem.line`/`column` |
 | `@thrashplay/wishem-host-nodejs`   | private   | minor | `onProblems`, the line and the column, the option `problems`, `jsonc-parser`          |
 | `@thrashplay/wishem-ui`            | private   | minor | `Table`; `Tabs` with `after` and `panels`                                             |
-| `@thrashplay/wishem-workbench-app` | private   | minor | the dock, the panel, `problems: true` in `startWorkbench`, the style guide            |
+| `@thrashplay/wishem-workbench-app` | private   | minor | the dock, the panel, `problems: true` in `startWorkbench`, the style guide            |     | `@thrashplay/wishem-command` | private | patch | `wishem workbench` serves the problems panel |
 | Each dependent that the gate finds | private   | patch | a dependency bump                                                                     |
 
 ## Rules of the tests
@@ -407,7 +411,7 @@ Each step is an automated test. The results are the results after the change. Th
 
 ### Step 1: the list and the rewind
 
-`node nodejs/wishem/docs/flow-scripts/heavy.mjs pnpm --filter @thrashplay/wishem-core exec vitest run src/problems.hub.test.ts`. A real hub with a store and `problems`. `set('model', [A])` (seq 2), `set('model', [])` (seq 3), then `hub/rewind` to 2: after the rewind and the inputs of the same turn, the part is `{}`, and the record ends with `hub/rewind`, `problems/set`. A `problems/set` with the source `page-1` is refused with the message of the specification. 620 problems give 500 with the last text `121 more problems are not listed.`
+`node nodejs/wishem/docs/flow-scripts/heavy.mjs pnpm --filter @thrashplay/wishem-core exec vitest run src/problems.hub.test.ts`. A real hub with a store and `problems`. `set('model', [A])`, `set('model', [])`, then `hub/rewind` to the seq of the applied `set('model', [A])`: after the rewind and the inputs of the same turn, the part is `{}`, and the record ends with `hub/rewind`, `problems/set`. A `problems/set` with the source `page-1` is refused with the message of the specification. 620 problems give 500 with the last text `121 more problems are not listed.`
 
 ### Step 2: the model source in a real construct
 
@@ -426,19 +430,21 @@ Each step is an automated test. The results are the results after the change. Th
 
 `node nodejs/wishem/docs/flow-scripts/heavy.mjs pnpm --filter @thrashplay/wishem-workbench-app test:ui --project=problems` (new file `tests/problems.guide.spec.ts`, mode `--problems` of `scripts/e2e-server.ts`, the fixture `tests/fixtures/problems/model`). Each save waits 5 s for the panel (expected 1 s); timeout 60 s.
 
-1. The tab `Problems` shows `0 ERRORS` and `0 WARNINGS`. Tab to the tab list, Right: the panel shows `No problems.`
+The badges show their text in capital letters. The tests match the DOM text, for example `0 errors`.
+
+1. The tab `Problems` shows `0 errors` and `0 warnings`. Tab to the tab list, Right: the panel shows `No problems.`
 2. Type `draft` in the wish box, select `Problems`, select `Wishes`: the prompt box holds `draft`.
-3. Save `state.json` that is not JSON: a row `Error`, `state.json`, the line, and a row `Message` `The last correct model stays.`; the tab shows `1 ERROR`.
+3. Save `state.json` that is not JSON: a row `Error`, `state.json`, the line, and a row `Message` `The last correct model stays.`; the tab shows `1 error`.
 4. Reload: the same rows.
 5. Save `"ten"` in `Max`: a row with the thing `Entity e_… · Health · Max`.
 6. Save `definitions/coin.json` with the type `money`: a row with that file and the component type `Coin`.
-7. Save the correct files with a second label `Health`: one row `Warning`, `0 ERRORS`, `1 WARNING`.
-8. Save the correct fixture: `No problems.`, `0 ERRORS`, `0 WARNINGS`.
+7. Save the correct files with a second label `Health`: one row `Warning`, `0 errors`, `1 warning`.
+8. Save the correct fixture: `No problems.`, `0 errors`, `0 warnings`.
 9. No text of the panel holds the folder of the fixture.
 
 ### Step 4: a workbench with no product
 
-`node nodejs/wishem/docs/flow-scripts/heavy.mjs pnpm --filter @thrashplay/wishem-workbench-app test:ui --project=workbench --grep "No problems"`: the tab `Problems` shows `0 ERRORS`, and its panel shows `No problems.`
+`node nodejs/wishem/docs/flow-scripts/heavy.mjs pnpm --filter @thrashplay/wishem-workbench-app test:ui --project=workbench --grep "No problems"`: the tab `Problems` shows `0 errors`, and its panel shows `No problems.`
 
 ### Step 5: the style guide
 
