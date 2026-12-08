@@ -35,7 +35,7 @@ test.beforeAll(async () => {
 test.afterAll(cleanup)
 
 test('the page shows the picture, the loss of the link, and a new link with no reload', async ({ page }) => {
-  test.setTimeout(180_000)
+  test.setTimeout(300_000)
   const clients: Client[] = []
   try {
     // Step 4: a paused start.

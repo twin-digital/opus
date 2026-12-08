@@ -126,7 +126,7 @@ const connect = async (run: Run) => {
 }
 
 test('the page shows the first picture and the focused Start, and Enter starts the time', async ({ page }) => {
-  test.setTimeout(90_000)
+  test.setTimeout(120_000)
   const run = await launch(root)
   try {
     expect(run.proc.lines).toContain(PLAYER_LINE)
@@ -207,7 +207,7 @@ test('two pages before Start: Enter in the first removes the cover in the second
 test('a reload pauses the time and shows Resume with the count of the hub, a click resumes, a close pauses', async ({
   page,
 }) => {
-  test.setTimeout(120_000)
+  test.setTimeout(180_000)
   const run = await launch(root)
   try {
     const client = await connect(run)

@@ -148,6 +148,19 @@ describe('the refusal of a cycle', () => {
     expect(o.tasks()[A]).toMatchObject({ status: 'idle', error: null, cycle: [A, B, A] })
   })
 
+  it('keeps made of the entry whose later result enters a cycle', async () => {
+    const o = await cycleOfTwo()
+    await o.result(B, {})
+    const made = o.tasks()[B].made
+    expect(made).not.toBeNull()
+    await o.generate(A)
+    await o.result(A, through({ round: 4 }))
+    expect(o.tasks()[B]).toMatchObject({ status: 'working', path: [A, B] })
+    await o.result(B, through({ round: 5 }))
+    expect(o.tasks()[B]).toMatchObject({ status: 'failed', cycle: [A, B, A] })
+    expect(o.tasks()[B].made).toBe(made)
+  })
+
   it('keeps the status of a target that works, and gives it the cycle', async () => {
     const o = await cycleOfTwo()
     await o.generate(A)
@@ -155,6 +168,15 @@ describe('the refusal of a cycle', () => {
     expect(before.status).toBe('working')
     await o.result(B, through({ round: 3 }))
     expect(o.tasks()[A]).toEqual({ ...before, cycle: [A, B, A] })
+  })
+
+  it('keeps outOfDate of an existing target at a cycle', async () => {
+    const o = await cycleOfTwo()
+    await o.input.submit(storeInputs().setField({ component: A, field: SEEN, value: 9 }))
+    expect(o.tasks()[A].outOfDate).toBe(true)
+    await o.result(B, through({ round: 3 }))
+    expect(o.tasks()[A].cycle).toEqual([A, B, A])
+    expect(o.tasks()[A].outOfDate).toBe(true)
   })
 
   it('refuses a write into the own component (a cycle of one)', async () => {
@@ -226,6 +248,7 @@ describe('the entry of a target with no entry', () => {
     component: B,
     error: cycleText([A, B, A]),
     cycle: [A, B, A],
+    made: null,
   }
   const context = (update: Partial<UpdatePart>): ApplyContext => ({
     read: () => ({ [UPDATE_ID]: { marks: [], fault: null, version: 3, digest: 'dg', ...update } }),
@@ -247,6 +270,8 @@ describe('the entry of a target with no entry', () => {
     cycle: null,
     error: null,
     progress: null,
+    made: null,
+    outOfDate: false,
   })
 
   it('gets an entry with each field of the cycle entry', () => {
@@ -267,6 +292,8 @@ describe('the entry of a target with no entry', () => {
       cycle: [A, B, A],
       error: null,
       progress: null,
+      made: null,
+      outOfDate: false,
     })
     expect(next[B]).toMatchObject({ status: 'failed', cycle: [A, B, A], error: cycleText([A, B, A]) })
   })

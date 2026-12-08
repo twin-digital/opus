@@ -204,6 +204,8 @@ describe('the globals that the check of a script declares', () => {
                 path: [COMPONENT],
                 pending: [],
                 cycle: null,
+                made: null,
+                outOfDate: false,
               },
               state: {},
             },

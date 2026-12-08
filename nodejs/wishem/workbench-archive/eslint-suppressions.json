@@ -17,16 +17,13 @@
   "src/launcher/workbench.test.ts": {
     "wishem/no-fixed-wait": {
       "count": 1
-    },
-    "wishem/limits-fit-timeout": {
-      "count": 4
     }
   },
   "tests/agent-packages.guide.test.ts": {
-    "wishem/one-line-comment": {
+    "wishem/no-fixed-wait": {
       "count": 1
     },
-    "wishem/no-fixed-wait": {
+    "wishem/one-line-comment": {
       "count": 1
     }
   },
@@ -57,9 +54,6 @@
   },
   "tests/release-assets.guide.test.ts": {
     "wishem/one-line-comment": {
-      "count": 1
-    },
-    "wishem/limits-fit-timeout": {
       "count": 1
     }
   },

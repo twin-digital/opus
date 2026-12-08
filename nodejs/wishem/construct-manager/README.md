@@ -146,6 +146,8 @@ The option `library` (a `ScriptLibrary` of `update`) replaces `scripts`, and giv
 
 Only the source `construct-manager` can rewind the hub of a product construct. The construct manager rewinds it when a client sends the input `hub/rewind` with `constructs/send`.
 
+The link of a product construct refuses `tasks/restore` for each client with `not-permitted`. A product construct has no task storage: its part `tasks` starts empty.
+
 ### Step back
 
 The input `constructs/rewind` has the payload `{ construct, ticks }`. The construct manager keeps a history of the ticks of each live product construct. It rewinds the product construct to the state before the tick that is `ticks` ticks back. When the history is shorter, it rewinds to the state before the first tick. An empty history gives the result `invalid` with the problem `The construct has no tick to step back.` at `payload.ticks`. The result is the `lastSend` of the entry, under the sequence number of the `constructs/rewind`.
@@ -349,6 +351,29 @@ A workbench task (`task(...)` of `@thrashplay/wishem-scripts`) runs in the task 
 - `close()` of the host closes the script process and the task process.
 
 `host-tasks.test.ts` and `host-permissions.test.ts` test these with a real host, a hub, and the fake image service. The test of the network grant skips on Node.js 24 with the reason `Node.js 24 has no network permission.`
+
+## The task storage
+
+`attachTaskStorage(hub, { folder, onLine })` (entry `node`) keeps the facts of the task results of the workbench in `.wishem/tasks.json` of the model folder `folder`. A fact holds what the last successful result of a component was made from (`made`: field IDs and a hash). The file holds no status, no error, and no value of a field.
+
+```ts
+const storage = await attachTaskStorage(hub, { folder: 'workbench/model', onLine: console.log })
+const scripts = await attachScriptHost(hub, host)
+// ...
+await storage.close() // before the hub stops
+```
+
+```json
+{ "version": 1, "facts": { "<component ID>": { "fields": ["<field ID>"], "hash": "fnv1a64-9c3e5a0b7f2d4e16" } } }
+```
+
+- The storage attaches the input subsystem `task-storage` and the output subsystem `task-storage-reader` to a running hub. Call it before `attachScriptHost`, so that `tasks/restore` comes before `update/start`.
+- At the start, it sends `tasks/restore` with the facts of the file, and resolves after the hub applies it. A file that does not exist gives no input. A refusal gives the line `wishem: the restore of .wishem/tasks.json is refused: <problems>`.
+- A file that is larger than 4 MiB or does not have the form above gives the line `wishem: .wishem/tasks.json is not valid, so it is ignored` and no input. The next change of the facts replaces it.
+- A read that fails for a reason other than a file that does not exist gives the line `wishem: .wishem/tasks.json cannot be read, so it is not kept: <message>` and no input. The storage writes no file until the process stops.
+- After each applied input, also a rewind, the storage writes the file when the facts of the part `tasks` change. Each write replaces `.wishem/tasks.json.tmp` and renames it. One write runs at a time, and the changes during a write give one more write.
+- A failed write gives the line `wishem: .wishem/tasks.json cannot be written: <message>`. The next change writes again.
+- `close()` resolves after the write in flight and the one write that waits. The ID `task-storage` stays in use until the hub stops.
 
 ## The task process
 

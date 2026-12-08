@@ -25,10 +25,13 @@ import {
   checkProductScripts,
   childProcessLauncher,
   attachScriptHost,
+  attachTaskStorage,
   startScriptHost,
   type AttachedScriptHost,
   type ConstructManager,
   type ScriptHost,
+  type TaskStorage,
+  type TaskStorageOptions,
 } from '@thrashplay/wishem-construct-manager/node'
 import { createConstructList } from '@thrashplay/wishem-construct-manager'
 import {
@@ -224,6 +227,10 @@ export interface WorkbenchOptions {
    * For tests: the options of the code checker of the tool server.
    */
   checker?: CodeCheckerOptions
+  /**
+   * For tests: `onWrite` of the task storage. The next write and the close of the storage wait for the result.
+   */
+  onTaskWrite?: TaskStorageOptions['onWrite']
   /**
    * Default `true`. With `false`, the code storage only reads the views folder of the workbench: a rewind or an input
    * writes no view file.
@@ -1020,6 +1027,7 @@ export const startWorkbench = async (options: WorkbenchOptions = {}): Promise<Wo
     resolveTaskBytes = resolve
   })
   let attached: AttachedScriptHost | undefined
+  let taskStorage: TaskStorage | undefined
   const closeScripts = async () => {
     attached?.close()
     await scriptHost?.close()
@@ -1086,6 +1094,12 @@ export const startWorkbench = async (options: WorkbenchOptions = {}): Promise<Wo
           wrapStore: (store) => [scriptHost.update, createWritesStore(store)],
           wrapProduct: (store) => createWritesStore(store, { owner: 'store', inputs: scriptHost.update.inputs }),
           onStart: async (hub: Hub) => {
+            // The restore of the facts comes before `update/start`.
+            taskStorage = await attachTaskStorage(hub, {
+              folder: model,
+              onLine: log,
+              ...(options.onTaskWrite === undefined ? {} : { onWrite: options.onTaskWrite }),
+            })
             attached = await attachScriptHost(hub, scriptHost, {
               onLine: log,
               ...(scripts === undefined ? {} : { codeDigest: digestOf(hub) }),
@@ -1095,6 +1109,7 @@ export const startWorkbench = async (options: WorkbenchOptions = {}): Promise<Wo
         }),
     })
   } catch (error) {
+    await taskStorage?.close()
     await closeScripts().catch(() => undefined)
     if (error instanceof ModelError) {
       error.problems.forEach((problem) => {
@@ -1111,6 +1126,15 @@ export const startWorkbench = async (options: WorkbenchOptions = {}): Promise<Wo
   }
 
   resolveTaskBytes(taskBytesOf(Object.values(construct.bytes)))
+
+  // The task storage writes its last facts before the hub stops.
+  const closeConstruct = async () => {
+    try {
+      await taskStorage?.close()
+    } finally {
+      await construct.close()
+    }
+  }
 
   if (product !== undefined) {
     log(`wishem: product: ${describeCounts(construct.hub.read()[PRODUCT_ID] as Model)}`)
@@ -1130,7 +1154,7 @@ export const startWorkbench = async (options: WorkbenchOptions = {}): Promise<Wo
   try {
     manager = launch === undefined ? undefined : attachConstructManager({ hub: construct.hub, launch, log })
   } catch (error) {
-    await construct.close()
+    await closeConstruct()
     await closeScripts().catch(() => undefined)
     throw error
   }
@@ -1181,7 +1205,7 @@ export const startWorkbench = async (options: WorkbenchOptions = {}): Promise<Wo
     })
   } catch (error) {
     await manager?.close().catch(() => undefined)
-    await construct.close()
+    await closeConstruct()
     await closeScripts().catch(() => undefined)
     log(
       `wishem: the tool server cannot start${toolPort === 0 ? '' : ` on 127.0.0.1:${String(toolPort)}`}: ${errorMessage(error)}`,
@@ -1203,7 +1227,7 @@ export const startWorkbench = async (options: WorkbenchOptions = {}): Promise<Wo
   } catch (error) {
     await tools.close().catch(() => undefined)
     await manager?.close().catch(() => undefined)
-    await construct.close()
+    await closeConstruct()
     await closeScripts().catch(() => undefined)
     throw error
   }
@@ -1282,7 +1306,7 @@ export const startWorkbench = async (options: WorkbenchOptions = {}): Promise<Wo
     await agent.close().catch(() => undefined)
     await tools.close().catch(() => undefined)
     await manager?.close().catch(() => undefined)
-    await construct.close()
+    await closeConstruct()
     await closeScripts().catch(() => undefined)
     if (isPortInUse(error)) {
       log(`wishem: port ${port} is in use`)
@@ -1328,7 +1352,7 @@ export const startWorkbench = async (options: WorkbenchOptions = {}): Promise<Wo
           await server.close()
         } finally {
           try {
-            await construct.close()
+            await closeConstruct()
           } finally {
             await closeScripts()
           }

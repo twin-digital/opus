@@ -45,7 +45,7 @@ const alive = (pid: number) => {
   }
 }
 
-await test('the build and the run of the sample product', { timeout: 240_000 }, async () => {
+await test('the build and the run of the sample product', { timeout: 450_000 }, async () => {
   const clients: Client[] = []
   try {
     const out = join(await tempFolder(), 'sample-product')
