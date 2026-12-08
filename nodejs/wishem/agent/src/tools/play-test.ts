@@ -103,6 +103,7 @@ const runSteps = async (
   args: PlayTestArgs,
   stepWaitMs: number,
   signal: AbortSignal,
+  checkLimit: () => void,
 ): Promise<PlayTestResult> => {
   const { input } = construct
   const result: PlayTestResult = { construct: id, start: [], steps: [], faults: [], tasks: [] }
@@ -164,6 +165,7 @@ const runSteps = async (
   }
 
   const submit = async (item: Input): Promise<void> => {
+    checkLimit()
     signal.throwIfAborted()
     const sent = await abortable(input.submit(item), signal).catch(rejected)
     if (!sent.ok) {
@@ -278,15 +280,23 @@ const launchAndRun = async (
     return { ok: false, text: messageOf(error) }
   }
   const limitMs = options.limitMs ?? DEFAULT_LIMIT_MS
-  const limit = setTimeout(() => {
+  const deadline = performance.now() + limitMs
+  const expire = () => {
     controller.abort(new Stop('limit', `The play-test took more than ${limitMs} ms.`))
-  }, limitMs)
+  }
+  const limit = setTimeout(expire, limitMs)
+  // Submits that settle in microtasks do not let the timer fire.
+  const checkLimit = () => {
+    if (performance.now() >= deadline) {
+      expire()
+    }
+  }
   void construct.ended.then((text) => {
     controller.abort(new Stop('ended', text))
   })
   try {
     const stepWaitMs = options.stepWaitMs ?? DEFAULT_STEP_WAIT_MS
-    const result = await runSteps(construct, id, args, stepWaitMs, controller.signal)
+    const result = await runSteps(construct, id, args, stepWaitMs, controller.signal, checkLimit)
     return context.isOpen() ? { ok: true, value: { ...result } } : { ok: false, text: SESSION_CLOSED }
   } catch (error) {
     return { ok: false, text: messageOf(error) }

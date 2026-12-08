@@ -6,7 +6,7 @@ import type { InProcessConstruct } from '@thrashplay/wishem-construct-manager/no
 import { createByteIndex } from '@thrashplay/wishem-core'
 import type { Model } from '@thrashplay/wishem-core'
 import type { Input, SubmitResult } from '@thrashplay/wishem-hub'
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import {
   connect,
   COUNT_FIELD,
@@ -65,10 +65,14 @@ interface Launch {
 type Submit = (input: Input, send: (input: Input) => Promise<SubmitResult>) => Promise<SubmitResult>
 
 interface Hooks {
-  /** Replaces the submit of the input port of the construct. */
+  /**
+   * Replaces the submit of the input port of the construct.
+   */
   submit?: Submit
   ended?: Promise<string>
-  /** The launch waits for this promise. */
+  /**
+   * The launch waits for this promise.
+   */
   gate?: Promise<void>
   onLaunch?: () => void
 }
@@ -88,6 +92,7 @@ beforeEach(async () => {
 })
 
 afterEach(async () => {
+  vi.restoreAllMocks()
   try {
     expect(launches.filter((launch) => !launch.closed).map((launch) => launch.id)).toEqual([])
   } finally {
@@ -262,6 +267,20 @@ describe('playTest', { timeout: TEST_MS }, () => {
     expect(countValue(valuesOf(result, 0))).toBe(6)
   })
 
+  it('leaves out each field that has no value', async () => {
+    const note = { id: 'fld_00000000-0000-4000-8000-000000000001', label: 'note', type: 'string' as const }
+    model = {
+      ...model,
+      definitions: model.definitions.map((definition) =>
+        definition.id === COUNTER_TYPE ? { ...definition, fields: [...definition.fields, note] } : definition,
+      ),
+    }
+    const { connection } = await open()
+    const result = await run(connection, [])
+
+    expect(result.start[0]?.fields).toEqual([{ id: COUNT_FIELD, label: 'count', value: 0 }])
+  })
+
   it('sets a value and then advances', async () => {
     const { connection } = await open()
     const result = await run(connection, [set(5), advance(1)])
@@ -370,6 +389,21 @@ describe('playTest', { timeout: TEST_MS }, () => {
     expect(launches).toEqual([])
   })
 
+  it.each([
+    ['a part of a tick', advance(1.5)],
+    ['a set with no value', { set: { component: COUNTER_COMPONENT, field: COUNT_FIELD } }],
+    ['an unknown kind of step', { wait: { ticks: 1 } }],
+  ])('names the three forms of a step in the error for %s', async (_name, step) => {
+    const { connection } = await open()
+    const result = await call(connection, { steps: [step], read: [] })
+
+    expect(result.isError).toBe(true)
+    expect(result.text).toContain(
+      'steps.0: A step is exactly one of { "set": { component, field, value } }, { "send": { component, name } }, or { "advance": { ticks } } with an integer ticks from 1 to 1000.',
+    )
+    expect(launches).toEqual([])
+  })
+
   it('cannot run with no product', async () => {
     fixture = await startFixture({ playTest: { launch: launcher() } })
     const connection = await connect(fixture.server.openSession(newWishId()))
@@ -428,6 +462,22 @@ describe('playTest', { timeout: TEST_MS }, () => {
     expect(result.stopped).toMatchObject({ step: 1, reason: 'limit' })
   })
 
+  it('stops with limit when each submit settles before the timer of the limit can fire', async () => {
+    const now = performance.now.bind(performance)
+    let skew = 0
+    vi.spyOn(performance, 'now').mockImplementation(() => now() + skew)
+    const submit: Submit = (input, send) => {
+      skew += 40_000
+      return send(input)
+    }
+    const { connection } = await open({ launch: launcher({ submit }) })
+    const result = await run(connection, [advance(1), advance(5)])
+
+    expect(result.stopped).toEqual({ step: 2, reason: 'limit', text: 'The play-test took more than 60000 ms.' })
+    expect(result.steps.map((step) => step.step)).toEqual([1])
+    expect(launches[0]?.construct.hub.record().filter((input) => input.type === 'time/advance')).toHaveLength(2)
+  })
+
   it('stops with ended when the construct ends', async () => {
     const ended = deferred<string>()
     const submit: Submit = () => {
@@ -447,7 +497,7 @@ describe('playTest', { timeout: TEST_MS }, () => {
   it('gives the message of the end when a submit rejects before the end', async () => {
     const ended = deferred<string>()
     const submit: Submit = () => {
-      queueMicrotask(() => {
+      setImmediate(() => {
         ended.resolve('The construct did not answer in 5 seconds.')
       })
       return Promise.reject(new Error('The link is closed.'))
@@ -461,7 +511,7 @@ describe('playTest', { timeout: TEST_MS }, () => {
   it('gives the message of the end when the hub is not running before the end', async () => {
     const ended = deferred<string>()
     const submit: Submit = () => {
-      queueMicrotask(() => {
+      setImmediate(() => {
         ended.resolve('The process of the construct ended with the exit code 1.')
       })
       return Promise.resolve({ ok: false, reason: 'not-running', problems: [] })

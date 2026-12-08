@@ -308,7 +308,10 @@ export const removePackageSchema = z.object({
 
 export type RemovePackageArgs = z.infer<typeof removePackageSchema>
 
-const stepSchema = z.union([
+const STEP_FORMS =
+  'A step is exactly one of { "set": { component, field, value } }, { "send": { component, name } }, or { "advance": { ticks } } with an integer ticks from 1 to 1000.'
+
+const stepOptions = [
   z.strictObject({
     set: z
       .object({ component: idSchema('the component'), field: idSchema('the field'), value: valueSchema })
@@ -324,7 +327,9 @@ const stepSchema = z.union([
       .object({ ticks: z.number().int().min(1).max(1000).describe('The number of ticks: 1 to 1000.') })
       .describe('Advances the time.'),
   }),
-])
+] as const
+
+const stepSchema = z.union(stepOptions, { error: STEP_FORMS })
 
 export const playTestSchema = z.object({
   steps: z.array(stepSchema).max(200).describe('The steps, in their order. At most 200, with at most 10000 ticks.'),

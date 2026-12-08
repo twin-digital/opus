@@ -502,7 +502,7 @@ The result of that call with the sample product:
 ```
 
 - `start` holds the values after `update/start`. It is empty when the run stops at the start. `steps` holds each step that ended. The step number `0` is the start.
-- `faults` holds each fault (`step`, `script`, `event`, `entity`, `component`, `message`). After a fault, the play-test sends `update/resume` and continues.
+- `faults` holds each fault (`step`, `script`, `event`, `entity`, `component`, `message`). After a fault, the play-test sends `update/resume` and continues. `update/resume` sends the held events again, for example `start` and `changed`. A handler of such an event that always throws gives equal faults at one step. The run then stops with `faults` at 20, and no later step runs.
 - `tasks` holds each task mark of the run (`step`, `component`, `script`, `event`). No task runs.
 - `stopped` (`step`, `reason`, `text`) is set when the run ends early. The reason `refused` also has `problems`: the hub refused an input. The reason `faults` is 20 faults. The reason `limit` is a run of more than 60 seconds after the launch. The reason `ended` is a construct that ended or that did not apply an input in 5 seconds.
 
