@@ -357,7 +357,7 @@ describe('the writes of one input as one input', () => {
     ])
   })
 
-  it('An add-asset write between field writes', () => {
+  it('An add-asset write before field writes', () => {
     const { spy, given } = spyOn(createStore({ model: counters }))
     const asset = {
       id: 'a_44444444-4444-4444-8444-444444444444',

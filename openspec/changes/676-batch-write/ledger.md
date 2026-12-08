@@ -15,3 +15,7 @@ Ruling: R2. N4 not applied (ruling R2).
 - Ruling: R2 (Task 2) — add `'product/write-fields',` to the list in the test "wraps a store with the ID product" — the list follows from D2, and the line changes no behavior.
 - T2: complete (commits 9a9528a14, 491457dd4, faed24436; review 0 C, 1 I, 2 M, all fixed, re-review 0 findings; update test 841 of 841). The stop and the open test above are closed by the rulings.
 - T3: complete (commits a1c9c91c6, c0687f19b, 9c5d8ccc2; review 0 C, 0 I, 1 M, fixed, re-review 0 findings). The three limits of the measurement pass. All tasks are done.
+- Ruling: R1 (final review) — `design.md` "Risks / Trade-offs" says that each path of the store that makes a part runs the check, and that the caller checks the part of `record.start` — the old sentence was not exact — text only.
+- Ruling: R2 (final review) — the scenario and its test have the title "An add-asset write before field writes", with the same steps — the steps are add-asset, field, field — title only.
+- Ruling: R3 (final review) — no change in #676 for the held-work line of `docs/milestones/smooth-motion-measurement.md`; a comment on PR #1595 records it — the plan of #1595 removes the line — the lead agent posted the comment.
+- Ruling: R4 (final review) — `design.md` "Interfaces" says that `StoreWrite` is a `FieldWrite` or an `add-asset` write — the text agrees with `update/src/part.ts` — text only.

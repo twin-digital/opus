@@ -82,7 +82,7 @@ export interface StoreInputs {
 }
 ```
 
-`@thrashplay/wishem-update`: no change of a signature. `StoreWrite` stays `FieldWrite & { script: string; store?: string }` in form.
+`@thrashplay/wishem-update`: no change of a signature. `StoreWrite` is a `FieldWrite` or an `add-asset` write, with `script` and `store?`.
 
 ## Examples
 
@@ -191,7 +191,7 @@ Step 3 is the test "A value of the wrong type" of `update` (it stays). Step 4 is
 
 ## Risks / Trade-offs
 
-- D1 depends on the rule that the part of a store is a correct model. Each path that makes a part runs the check. A test that gives `apply` a part that is not correct gets no problem from a scalar write. Mitigation: the comparison tests of Task 1.
+- D1 depends on the rule that the part of a store is a correct model. Each path of the store that makes a part runs the check (the first model and each input). A hub that starts from a record takes the part of `record.start` as it is, and the caller checks it (`replay-record.ts` does this with `createStore`). A test that gives `apply` a part that is not correct gets no problem from a scalar write. Mitigation: the comparison tests of Task 1.
 - The numbers depend on the load of the computer. The report holds the load average and the commit.
 - A new input type is visible to each input subsystem and in the record. A link client can send it, as it can send `set-field`.
 

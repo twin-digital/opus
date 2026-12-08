@@ -19,7 +19,7 @@ When its store declares the input type `<id>/write-fields`, the wrapped store SH
 - **WHEN** the wrapped store wraps a stand-in store that declares `set-field` and `clear-field` but not `write-fields`, and the part `update` holds two writes
 - **THEN** the wrapped store gives the stand-in two inputs, one for each write
 
-#### Scenario: An add-asset write between field writes
+#### Scenario: An add-asset write before field writes
 
 - **WHEN** the part `update` holds an `add-asset` write and then two field writes to the store `store`
 - **THEN** the spy records one `store/add-asset` input and then one `store/write-fields` input with the two field writes
