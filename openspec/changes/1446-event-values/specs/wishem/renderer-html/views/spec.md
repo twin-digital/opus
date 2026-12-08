@@ -1,29 +1,5 @@
 ## MODIFIED Requirements
 
-### Requirement: A view gets the tools to send inputs
-
-The renderer SHALL give each view the prop `wishem`. The names `wishem` and `key` SHALL be reserved, and no name of a prop map SHALL give a prop with them. The prop SHALL have `setField(name, value)`, `send(name, values)`, and `submit(input)`, which send, and `assetComponent(asset, componentType)` and `bytesUrl(hash)`, which read. The prop SHALL be the same object while the component, the definition, the prop map, the input port, the read port, and the list of assets do not change.
-
-#### Scenario: The prop of the app bar
-
-- **WHEN** the renderer draws the app bar
-- **THEN** the view gets the prop `title` and the prop `wishem`, and `wishem` has `setField`, `send`, `submit`, `assetComponent`, and `bytesUrl`
-
-#### Scenario: A new title with the same definition
-
-- **WHEN** the title changes, and the definition, the component, the input port, the read port, and the list of assets do not change
-- **THEN** the view gets the same `wishem` object as before
-
-#### Scenario: Two components of one type
-
-- **WHEN** an entity has two components of one type, and the renderer draws the view of each
-- **THEN** the two views get two different `wishem` objects
-
-#### Scenario: A new list of assets
-
-- **WHEN** the list of assets is a different list, and nothing else changes
-- **THEN** the view gets a different `wishem` object, and its `bytesUrl` is the same function as before
-
 ### Requirement: send sends an update/send input for the component of the view
 
 `wishem.send(name)` SHALL send one `update/send` input with the ID of the component of the view and the name, through the input port of the renderer. The view SHALL state no ID. When the name is not a custom name (`isCustomEventName` of `@thrashplay/wishem-scripts`), `send` SHALL send no input and SHALL give a rejection with the reason `invalid` and a problem that names the name. The outcome SHALL follow "Each input of a view has one outcome".
