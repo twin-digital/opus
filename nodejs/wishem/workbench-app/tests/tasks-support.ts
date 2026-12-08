@@ -1,7 +1,7 @@
 /**
  * The server `--tasks`, the fake image service, the link client, and the page of the specs `tasks.*.guide.spec.ts`.
  * Each spec starts its own server in its own process group, on its own copy of the fixture `tasks-status` or
- * `tasks-milestone`.
+ * `tasks-milestone`. The spec `task-wish.guide.spec.ts` starts the server `--task-wish` in the same way.
  */
 import { expect as baseExpect, test as baseTest, type Locator, type Page } from '@playwright/test'
 import { spawn, type ChildProcess } from 'node:child_process'
@@ -86,6 +86,10 @@ export interface Tasks {
   folder: string
   start: (fixture?: 'tasks-milestone') => Promise<TasksServer>
   /**
+   * Starts the server `--task-wish` with the address of an image service.
+   */
+  startTaskWish: (service: string) => Promise<TasksServer>
+  /**
    * Starts the fake image service of the test. `url` is the address of its image route.
    */
   startService: (key?: string) => Promise<{ service: FakeImageService; url: string; missing: string }>
@@ -111,11 +115,13 @@ const spawnNode = (args: string[], children: ChildProcess[]) => {
   return child
 }
 
-const startServer = async (folder: string, children: ChildProcess[], fixture?: string): Promise<TasksServer> => {
-  const { port } = new URL(e2eUrl('tasks'))
-  const option = fixture === undefined ? [] : ['--tasks-fixture', fixture]
-  const args = ['scripts/e2e-server.ts', '--tasks', '--tasks-root', folder, '--port', port, ...option]
-  const child = spawnNode(args, children)
+const startServer = async (
+  mode: 'tasks' | 'task-wish',
+  options: string[],
+  children: ChildProcess[],
+): Promise<TasksServer> => {
+  const { port } = new URL(e2eUrl(mode))
+  const child = spawnNode(['scripts/e2e-server.ts', `--${mode}`, '--port', port, ...options], children)
   let output = ''
   const exit = new Promise<void>((resolve) => {
     child.once('close', () => {
@@ -200,7 +206,11 @@ export const test = baseTest.extend<{ tasks: Tasks }>({
     try {
       await use({
         folder,
-        start: (fixture) => startServer(folder, children, fixture),
+        start: (fixture) => {
+          const option = fixture === undefined ? [] : ['--tasks-fixture', fixture]
+          return startServer('tasks', ['--tasks-root', folder, ...option], children)
+        },
+        startTaskWish: (url) => startServer('task-wish', ['--service', url], children),
         startService: async (key = 'test-key') => {
           service = await within(startFakeImageService({ key }), 'start of the service', SERVICE_MS)
           return { service, url: `${service.url}${FAKE_IMAGE_PATH}`, missing: `${service.url}/missing` }

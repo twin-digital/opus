@@ -1,5 +1,5 @@
 // Starts the workbench for the browser tests, on a copy of the model folder in `.e2e-model/`.
-// Usage: node e2e-server.ts [--product | --run | --list | --refs | --refs-write | --scripts | --stage-send | --bytes | --import | --agent-ring | --write-tools | --wish-box | --type-panel | --asset-list | --image-list | --stage-fit | --packages | --agent-packages | --secrets | --project-views | --tasks] [--port <number>] [--model-copy <folder>] [--tasks-root <folder>] [--tasks-fixture tasks-status|tasks-milestone]
+// Usage: node e2e-server.ts [--product | --run | --list | --refs | --refs-write | --scripts | --stage-send | --bytes | --import | --agent-ring | --write-tools | --wish-box | --type-panel | --asset-list | --image-list | --stage-fit | --packages | --agent-packages | --secrets | --project-views | --tasks | --task-wish] [--port <number>] [--model-copy <folder>] [--tasks-root <folder>] [--tasks-fixture tasks-status|tasks-milestone] [--service <URL>]
 // With `--product`, the workbench mounts a copy of the sample product from `.e2e-product/`, and its model is in
 // `.e2e-product-model/`.
 // With `--list`, the workbench mounts a copy of the fixture product `tests/fixtures/list-product` (a deck of cards) from
@@ -74,6 +74,12 @@
 // copies the fixture only when the folder has no `workbench/model/state.json`, and overwrites no file.
 // The secret store is `store/secrets.json` of that folder. The server does not remove the folder of `--tasks-root`.
 // `playwright.config.ts` starts no server of this mode: each spec starts its own.
+// With `--task-wish`, the workbench model is the fixture `tests/fixtures/task-wish/wb` (no definition) in a new folder
+// `.e2e-task-wish-model-<id>/`, its scripts and views are in the empty folders `.e2e-task-wish-scripts-<id>/` and
+// `.e2e-task-wish-views-<id>/`, and the product is a copy of the model of the sample product in
+// `.e2e-task-wish-product-<id>/`. The agent is `createWishBoxAdapter` with `tests/fixtures/task-wish/wishes.json`, with
+// the URL of `--service` (an image service, necessary) in place of `<SERVICE>`. It has the routes of `--wish-box`.
+// `playwright.config.ts` starts no server of this mode: its spec starts its own.
 // Each other mode has its own secret store in a new folder `.e2e-<mode>-secrets-<id>/`.
 // Each mode has its own Vite cache in a new folder `.e2e-<mode>-vite-cache-<id>/`.
 // A folder with `<id>` in its name is new for each start. The server removes it when it ends, also when the start fails
@@ -85,7 +91,7 @@
 // in `.e2e-scripts-model/`.
 // Each server has its own empty folder of workbench views in `.e2e-<mode>-wb-views/` (the page draws the built-in views
 // of `src/views/` itself), made new at each start, with the mode `base`,
-// `product`, `list`, `refs`, `refs-write`, `scripts`, `stage`, `bytes`, `import`, `agent-ring`, `write-tools`, `wish-box`, `type-panel`, `stage-fit`, `asset-list`, `image-list`, `packages`, `agent-packages`, `secrets`, `project-views`, `tasks`, or `run`.
+// `product`, `list`, `refs`, `refs-write`, `scripts`, `stage`, `bytes`, `import`, `agent-ring`, `write-tools`, `wish-box`, `type-panel`, `stage-fit`, `asset-list`, `image-list`, `packages`, `agent-packages`, `secrets`, `project-views`, `tasks`, `task-wish`, or `run`.
 // With `--stage-send`, the workbench mounts a copy of the sample product from `.e2e-stage-product/`, with the scripts
 // and the views of the sample product copied to `.e2e-stage-scripts/` and `.e2e-stage-views/`, and the fixture files of
 // `tests/fixtures/stage-send/` (a handler `reset` and a view with a button) copied over `Count.ts` and `Count.tsx`. Its
@@ -126,6 +132,8 @@ const { values } = parseArgs({
     tasks: { type: 'boolean' },
     'tasks-root': { type: 'string' },
     'tasks-fixture': { type: 'string' },
+    'task-wish': { type: 'boolean' },
+    service: { type: 'string' },
     port: { type: 'string' },
     'model-copy': { type: 'string' },
   },
@@ -146,6 +154,7 @@ const withAgentPackages = values['agent-packages'] === true
 const withSecrets = values.secrets === true
 const withProjectViews = values['project-views'] === true
 const withTasks = values.tasks === true
+const withTaskWish = values['task-wish'] === true
 const refuse = (line: string): never => {
   console.log(line)
   process.exit(2)
@@ -157,17 +166,24 @@ if (!['tasks-status', 'tasks-milestone'].includes(tasksFixture)) {
 if (values['tasks-fixture'] !== undefined && !withTasks) {
   refuse('e2e-server: --tasks-fixture needs --tasks')
 }
+if (withTaskWish && values.service === undefined) {
+  refuse('e2e-server: --task-wish needs --service')
+}
 /**
  * The modes with the fake install of the packages.
  */
 const withPackageProject = withPackages || withAgentPackages
 /**
+ * The modes that run the adapter of the wish box on the sample product and its code.
+ */
+const withProductAdapter = withWishBox || withTypePanel || withStageFit
+/**
  * The modes that run the adapter of the wish box with its routes.
  */
-const withWishAdapter = withWishBox || withTypePanel || withStageFit
+const withWishAdapter = withProductAdapter || withTaskWish
 const withRun = values.run === true || withStageSend || withRefsWrite
 const withProductCode =
-  withRun || withBytes || withImport || withAgentRing || withWriteTools || withWishAdapter || withPackageProject
+  withRun || withBytes || withImport || withAgentRing || withWriteTools || withProductAdapter || withPackageProject
 const withList = values.list === true
 const withRefs = values.refs === true
 const withScripts = values.scripts === true
@@ -253,6 +269,12 @@ const stageFitFolders = {
   scripts: withStageFit ? owned(await mkdtemp(resolve(root, '.e2e-stage-fit-scripts-'))) : '',
   views: withStageFit ? owned(await mkdtemp(resolve(root, '.e2e-stage-fit-views-'))) : '',
 }
+const taskWishFolders = {
+  model: withTaskWish ? owned(await mkdtemp(resolve(root, '.e2e-task-wish-model-'))) : '',
+  product: withTaskWish ? owned(await mkdtemp(resolve(root, '.e2e-task-wish-product-'))) : '',
+  scripts: withTaskWish ? owned(await mkdtemp(resolve(root, '.e2e-task-wish-scripts-'))) : '',
+  views: withTaskWish ? owned(await mkdtemp(resolve(root, '.e2e-task-wish-views-'))) : '',
+}
 const packagesFolders = {
   model: withPackages ? owned(await mkdtemp(resolve(root, '.e2e-packages-model-'))) : '',
   product: withPackages ? owned(await mkdtemp(resolve(root, '.e2e-packages-product-'))) : '',
@@ -274,7 +296,8 @@ const projectFolders = withAgentPackages ? agentPackagesFolders : packagesFolder
  * The folders of the mode of the adapter.
  */
 const adapterFolders =
-  withStageFit ? stageFitFolders
+  withTaskWish ? taskWishFolders
+  : withStageFit ? stageFitFolders
   : withTypePanel ? typePanelFolders
   : wishBoxFolders
 const copy = resolve(
@@ -351,6 +374,7 @@ const scriptsCopy = resolve(
 // The views of the workbench: an empty folder for each mode, so that no rewind writes a file of `src/views/`.
 const modeName =
   withTasks ? 'tasks'
+  : withTaskWish ? 'task-wish'
   : withAgentPackages ? 'agent-packages'
   : withProjectViews ? 'project-views'
   : withSecrets ? 'secrets'
@@ -395,7 +419,9 @@ if (withProjectViews) {
   await rm(projectModelCopy, { recursive: true, force: true })
   await rm(projectViewsCopy, { recursive: true, force: true })
 }
-if (!withTasks) {
+if (withTaskWish) {
+  await cp(resolve(root, 'tests', 'fixtures', 'task-wish', 'wb'), copy, { recursive: true })
+} else if (!withTasks) {
   await cp(modelFolder, copy, { recursive: true })
 } else if (!existsSync(resolve(tasksFolders.model, 'state.json'))) {
   const fixture = resolve(root, 'tests', 'fixtures', tasksFixture)
@@ -626,15 +652,18 @@ const wishBoxRoutes: Plugin = {
     })
   },
 }
-const wishBoxScripts =
-  withWishAdapter ?
-    (JSON.parse(
-      readFileSync(
-        resolve(root, 'tests', 'fixtures', withTypePanel ? 'type-panel' : 'wish-box', 'scripts.json'),
-        'utf8',
-      ),
-    ) as WishBoxScripts)
-  : {}
+/**
+ * The text of the scripts of the adapter. `--task-wish` puts the URL of its image service in the calls.
+ */
+const adapterScripts = (): string => {
+  if (withTaskWish) {
+    const file = resolve(root, 'tests', 'fixtures', 'task-wish', 'wishes.json')
+    return readFileSync(file, 'utf8').replaceAll('<SERVICE>', values.service ?? '')
+  }
+  const folder = withTypePanel ? 'type-panel' : 'wish-box'
+  return readFileSync(resolve(root, 'tests', 'fixtures', folder, 'scripts.json'), 'utf8')
+}
+const wishBoxScripts = withWishAdapter ? (JSON.parse(adapterScripts()) as WishBoxScripts) : {}
 
 // The fake install of `--packages`: the packages that the manifests list, linked as pnpm links them.
 const packagesState = { held: false, installs: [] as { force: boolean }[], waiters: [] as (() => void)[] }
@@ -755,6 +784,7 @@ const workbench = await startWorkbench({
       productViews: tasksFolders.productViews,
     }
   : {}),
+  ...(withTaskWish ? { views: taskWishFolders.views, scripts: taskWishFolders.scripts } : {}),
   port: PAGE_PORT,
   hubPort: 0,
   viewTypes: false,

@@ -17,7 +17,7 @@ The guide topic `tasks` of #952 gives only what `main` had before #1272, #951, a
 - The `ts` example of the topic `tasks` declares the secret `pixellab`, sends the key with the `fetch` of the context (#1365), and decodes the PNG of a PixelLab response. The test guide fixture uses the same code, and a test compares them.
 - The topic `pixellab` says that a task calls PixelLab, with the declared secret `pixellab`, and points to the example of the topic `tasks`.
 - The system prompt drops the rule "say that the use of a key is not documented yet".
-- The test guide of this change: from the wish box, a scripted agent makes the workbench component `Picture` whose task calls the fake image service with a fake key. A real-process test and a Playwright spec (new e2e mode `--task-wish`, port 4209) do the steps. One step for the owner uses the real model.
+- The test guide of this change: from the wish box, a scripted agent makes the workbench component `Picture` whose task calls the fake image service with a fake key. A real-process test and a Playwright spec (new e2e mode `--task-wish`) do the steps. One step for the owner uses the real model.
 
 ## Capabilities
 
@@ -32,7 +32,6 @@ None.
 ## Impact
 
 - `@thrashplay/wishem-agent`: `guide/tasks.md`, `guide/pixellab.md`, `prompt/system.md`, `src/guide-topics.test.ts`, `src/guide-check.test.ts`, `src/system-prompt.test.ts`, `src/guide-pixellab.test.ts`.
-- `@thrashplay/wishem-workbench-app`: `tests/fixtures/task-wish/`, `src/start.task-wish.guide.test.ts`, `scripts/e2e-server.ts` (mode `--task-wish`), `tests/task-wish.guide.spec.ts`, `src/e2e-server.modes.test.ts`, `.gitignore`, `README.md`.
-- `nodejs/wishem/docs/flow/ports.md`: the row of port 4209.
+- `@thrashplay/wishem-workbench-app`: `tests/fixtures/task-wish/`, `src/start.task-wish.guide.test.ts`, `scripts/e2e-server.ts` (mode `--task-wish`), `tests/task-wish.guide.spec.ts`, `src/e2e-server.modes.test.ts`, `tests/tasks-support.ts`, `tests/e2e-urls.ts`, `playwright.config.ts`, `.gitignore`, `README.md`.
 - No new package, process, relationship, or dependency. The architecture document does not change.
 - Needs on `main` before the apply: #952 (PR #1416), #1272, #951, and #1365.

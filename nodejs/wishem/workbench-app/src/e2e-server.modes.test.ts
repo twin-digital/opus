@@ -1,7 +1,12 @@
+// @vitest-environment node
 import { spawn, type ChildProcess } from 'node:child_process'
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { createServer } from 'node:net'
 import { tmpdir } from 'node:os'
 import { resolve } from 'node:path'
+import { agentInputs, newWishId, type AgentPart } from '@thrashplay/wishem-agent'
+import type { Model } from '@thrashplay/wishem-core'
+import { openLink, webSocketChannel, type RemoteLink } from '@thrashplay/wishem-hub'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 
 const root = resolve(import.meta.dirname, '..')
@@ -60,7 +65,8 @@ describe('e2e-server workbench views folders', () => {
       expect(ignored).toContain(`.e2e-type-panel-${name}-*/`)
     }
     expect(source).toContain("'type-panel'")
-    expect(source).toContain("withTypePanel ? 'type-panel' : 'wish-box', 'scripts.json'")
+    expect(source).toContain("withTypePanel ? 'type-panel' : 'wish-box'")
+    expect(source).toContain("'fixtures', folder, 'scripts.json'")
     expect(source).toContain("'fixtures', 'type-panel', 'entity.json'")
     expect(source.match(/'\/__wish-requests'/g)).toHaveLength(1)
     expect(source.match(/'\/__wish-box-syncs'/g)).toHaveLength(1)
@@ -149,6 +155,17 @@ describe('e2e-server workbench views folders', () => {
     expect(ignored).toContain('.e2e-tasks-*/')
     expect(playwrightConfig).toContain("baseURL: e2eUrl('tasks'),")
     expect(playwrightConfig).not.toContain("server('tasks')")
+  })
+
+  it('has a mode for the wish of a task with its folders, and no server of the config', () => {
+    expect(modes.find((mode) => mode.flag === 'withTaskWish')?.name).toBe('task-wish')
+    expect(source).toContain("service: { type: 'string' }")
+    for (const name of ['model', 'product', 'scripts', 'views']) {
+      expect(source).toContain(`mkdtemp(resolve(root, '.e2e-task-wish-${name}-'))`)
+      expect(ignored).toContain(`.e2e-task-wish-${name}-*/`)
+    }
+    expect(playwrightConfig).toContain("baseURL: e2eUrl('task-wish'),")
+    expect(playwrightConfig).not.toContain("server('task-wish')")
   })
 
   it('gives the check of the fixture the text of its view file', () => {
@@ -372,4 +389,144 @@ describe('e2e-server --tasks-fixture', () => {
     },
     25_000,
   )
+})
+
+describe('e2e-server --task-wish', () => {
+  const START_MS = 30_000
+  const LINK_MS = 10_000
+  const WISH_MS = 30_000
+  const CLOSE_MS = 15_000
+  const REFUSE_MS = 15_000
+  const SERVICE = 'http://127.0.0.1:1'
+  const children: ChildProcess[] = []
+  const links: RemoteLink[] = []
+
+  afterEach(() => {
+    for (const link of links.splice(0)) {
+      link.close()
+    }
+    for (const child of children.splice(0)) {
+      try {
+        process.kill(-(child.pid as number), 'SIGKILL')
+      } catch {
+        // The group is gone.
+      }
+    }
+  })
+
+  const within = <T>(promise: Promise<T>, what: string, ms: number) =>
+    new Promise<T>((done, fail) => {
+      const timer = setTimeout(() => {
+        fail(new Error(`no ${what} in ${String(ms)} ms`))
+      }, ms)
+      promise.then(done, fail).finally(() => {
+        clearTimeout(timer)
+      })
+    })
+
+  const run = (args: string[]) => {
+    const child = spawn('node', [resolve(root, 'scripts', 'e2e-server.ts'), ...args], {
+      cwd: root,
+      stdio: ['ignore', 'pipe', 'pipe'],
+      detached: true,
+    })
+    children.push(child)
+    let output = ''
+    const exit = new Promise<number | null>((done) => child.once('close', done))
+    const ready = new Promise<string>((done, fail) => {
+      const onData = (chunk: Buffer) => {
+        output += chunk.toString()
+        const url = /^wishem: workbench at (\S+)$/m.exec(output)?.[1]
+        if (url !== undefined) {
+          done(url)
+        }
+      }
+      child.stdout.on('data', onData)
+      child.stderr.on('data', onData)
+      void exit.then(() => {
+        fail(new Error(`the server stopped: ${output}`))
+      })
+    })
+    ready.catch(() => undefined)
+    return { child, exit, ready, output: () => output }
+  }
+
+  const freePort = () =>
+    new Promise<number>((done, fail) => {
+      const probe = createServer()
+      probe.once('error', fail)
+      probe.listen(0, '127.0.0.1', () => {
+        const { port } = probe.address() as { port: number }
+        probe.close(() => {
+          done(port)
+        })
+      })
+    })
+
+  /**
+   * Sends the wish through the link, and gives the link when the wish is done.
+   */
+  const wishThrough = async (url: string) => {
+    const channel = await webSocketChannel(new WebSocket(new URL('link', url.replace(/^http/, 'ws'))))
+    const link = await openLink(channel, [
+      { id: 'modes', kind: 'input' },
+      { id: 'modes-watch', kind: 'output' },
+    ])
+    links.push(link)
+    const wish = newWishId()
+    const { modes: input, 'modes-watch': output } = link.ports
+    const status = () => (output.read().agent as AgentPart).wishes.find((entry) => entry.wish === wish)?.status
+    const done = new Promise<void>((resolveDone) => {
+      output.subscribe(() => {
+        if (status() === 'done') {
+          resolveDone()
+        }
+      })
+    })
+    const sent = await input.submit(
+      agentInputs.wish({ wish, text: 'make a picture maker', place: { kind: 'wish-box' } }),
+    )
+    expect(sent).toMatchObject({ ok: true })
+    await done
+    return output
+  }
+
+  it(
+    'serves on --port, puts --service into the calls, and removes its folders at the stop',
+    { timeout: 120_000 },
+    async () => {
+      const port = await freePort()
+      const server = run(['--task-wish', '--service', SERVICE, '--port', String(port)])
+      const url = await within(server.ready, 'start', START_MS)
+      expect(new URL(url).port).toBe(String(port))
+      const response = await fetch(new URL('__wish-requests', url), { signal: AbortSignal.timeout(LINK_MS) })
+      const { folders } = (await response.json()) as { folders: Record<string, string> }
+      expect(Object.keys(folders).sort()).toEqual(['model', 'product', 'scripts', 'views'])
+      for (const [name, folder] of Object.entries(folders)) {
+        expect(folder).toContain(`.e2e-task-wish-${name}-`)
+        expect(existsSync(folder)).toBe(true)
+      }
+
+      const output = await within(wishThrough(url), 'end of the wish', WISH_MS)
+      const values = (output.read().store as Model).entities
+        .flatMap((entity) => entity.components)
+        .flatMap((component) => Object.values(component.fields))
+      expect(values).toEqual(['a slime', `${SERVICE}/v2/create-image-pixen`])
+      expect(existsSync(resolve(folders.scripts, 'Picture.ts'))).toBe(true)
+      expect(existsSync(resolve(folders.views, 'Picture.tsx'))).toBe(true)
+
+      process.kill(-(server.child.pid as number), 'SIGTERM')
+      expect(await within(server.exit, 'close', CLOSE_MS)).toBe(0)
+      expect(Object.values(folders).filter((folder) => existsSync(folder))).toEqual([])
+    },
+  )
+
+  it('exits with 2 and makes no folder with no --service', async () => {
+    const server = run(['--task-wish', '--port', '0'])
+    expect(await within(server.exit, 'exit', REFUSE_MS)).toBe(2)
+    const line = 'e2e-server: --task-wish needs --service'
+    expect(server.output().split('\n')).toContain(line)
+    expect(source.indexOf(line)).toBeGreaterThan(-1)
+    expect(source.indexOf(line)).toBeLessThan(source.indexOf('await mkdtemp('))
+  }, 25_000)
 })
