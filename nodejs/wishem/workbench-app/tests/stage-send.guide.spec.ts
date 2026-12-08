@@ -6,7 +6,7 @@ import { COUNT_FIELD } from '@thrashplay/wishem-sample-product'
 import { e2eLink } from './e2e-urls.js'
 
 // Step 11 of "The test guide": a product view on the stage sends a custom event to the product construct.
-// 5 waits of 10 seconds (the start of `play` takes about 1 second) and the actions: the timeout is 90 seconds.
+// The waits of a test add up to 85 seconds or less (`play` starts in about 1 second): the timeout is 90 seconds.
 const LINK = e2eLink('stage-send')
 const WAIT_MS = 10_000
 
@@ -166,9 +166,16 @@ test('a product view on the stage sends add with a value', async ({ page }) => {
     const shown = stage.locator('p', { hasText: /^Count \d+$/ })
     await expect(shown).toHaveText(`Count ${before}`, { timeout: WAIT_MS })
 
+    const sends: unknown[] = []
+    play.subscribe((event) => {
+      if (event.type === 'applied' && event.input.type === 'update/send') {
+        sends.push(event.input.payload)
+      }
+    })
     await stage.getByRole('button', { name: 'Add 5', exact: true }).click()
     await expect(shown).toHaveText(`Count ${before + 5}`, { timeout: WAIT_MS })
-    expect(countOf(play)).toBe(before + 5)
+    await until(play, 'the count plus 5', () => countOf(play) === before + 5)
+    expect(sends).toEqual([{ component: expect.any(String), name: 'add', values: { by: 5 } }])
     await expect(area.getByRole('status', { name: 'Stage message' })).toBeEmpty()
   } finally {
     probe?.close()
