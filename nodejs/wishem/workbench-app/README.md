@@ -54,7 +54,7 @@ The script exports `runWorkbench(options)` and `startWorkbench(options)`. Both t
 
 - `runWorkbench` starts the workbench and keeps it until `SIGINT` or `SIGTERM`. It puts the signal handlers in place before the start. It ends the process: exit code 0 after a stop, and exit code 1 after a start that failed. The `start` script calls it after it reads the arguments.
 
-- `startWorkbench` starts the workbench and returns an object with `pageUrl`, `linkUrl`, and `close()`. It does not end the process.
+- `startWorkbench` starts the workbench and returns an object with `pageUrl`, `linkUrl`, `hub` (the hub of the workbench construct), and `close()`. It does not end the process.
 - `agent` is the adapter of the agent subsystem (an `AgentAdapter`). The default is the Claude adapter. Only a test sets it.
 - `claudeCommand` is the program and its first arguments that replace `claude` in the Claude adapter. The default is `claude`. Only a test sets it. No environment variable sets it. `tests/start-fake.ts` starts the workbench with the fake command of `agent/tests/fake-claude.mjs`.
 - `callTimeoutMs`, `startTimeoutMs`, and `holdScriptsStart` are limits and a hold point for tests of the workbench scripts. The defaults are 5000, 20000, and no hold.
@@ -233,6 +233,10 @@ With `--product`, the script gives the tool server the launcher of the construct
 
 The test `src/play-test.guide.test.ts` runs the steps of the test guide of the play-test with `scripts/call-tools.ts` and a copy of the sample product.
 
+With `--product`, the script also gives the tool server a reader of the game (the option `game`). The reader gives the state of the product construct `play` from the construct manager, only while the construct manager has `play` live. Thus the tool `readGame` reads the game that the designer plays, and sends no input. Without `--product`, the tool server has no reader, and `readGame` gives the error `This workbench cannot read the game.`
+
+The test `src/read-game.guide.test.ts` runs the steps of the section "The live game" of `docs/milestones/play-test.md` with a copy of the sample product.
+
 ### The secret store
 
 The `start` script reads the file of the secret store (`secretStoreFile` of `@thrashplay/wishem-host-nodejs/secret-store`) and prints it in the line `wishem: secret store at <file>`. The option `secretsFile` and the variable `WISHEM_SECRETS_FILE` set the file, and the file must be an absolute path. A relative `WISHEM_SECRETS_FILE` stops the start. With `VITEST` set, a start with no option and no variable throws, so no test reads the store of the user. The setup file `src/test-setup/secrets-file.ts` sets the variable to a temporary file for each test file.
@@ -258,7 +262,7 @@ The workbench construct has the model subsystem `agent` (the wish list), also wi
 
 ### Send tool calls from a file
 
-The dev script `scripts/call-tools.ts` runs the workbench, opens one wish session, and sends the tool calls of a file through the real transport and the token. It needs no agent. It is not a part of the workbench archive.
+The dev script `scripts/call-tools.ts` runs the workbench, opens one wish session, and sends the tool calls of a file through the real transport and the token. It also sends the inputs of the file to the workbench construct. It needs no agent. It is not a part of the workbench archive.
 
 ```
 pnpm --filter @thrashplay/wishem-workbench-app exec node scripts/call-tools.ts \
@@ -266,7 +270,7 @@ pnpm --filter @thrashplay/wishem-workbench-app exec node scripts/call-tools.ts \
   --calls tests/fixtures/guide-calls.json
 ```
 
-The script takes the options of the `start` script and `--calls <file>`. The file is a JSON list of objects with `tool` and `arguments` (`arguments` is optional). When the file is not a correct list, the script prints a line that names the file, starts no workbench, and ends with exit code 1.
+The script takes the options of the `start` script and `--calls <file>`. The file is a JSON list of items. An item is a tool call, an object with `tool` and `arguments` (`arguments` is optional), or an input, `{ "input": <input> }`. When the file is not a correct list, the script prints a line that names the file, starts no workbench, and ends with exit code 1.
 
 The script prints one line for each call, then `wishem: the calls are done`, and keeps the workbench until `SIGINT` or `SIGTERM`. A line is `wishem: call <n> <tool>: ok <JSON of the result>` or `wishem: call <n> <tool>: error: <text on one line>`. A call that the store refuses gives an error line, and the next call is sent. A run of `tests/fixtures/guide-calls.json` prints these lines (the long results are cut here):
 
@@ -279,7 +283,30 @@ wishem: call 10 readScript: error: The name "../secret" is not correct. A name m
 wishem: the calls are done
 ```
 
-A string in the `arguments` can refer to the result of an earlier call. The form is `$<n>.<path>`: `<n>` is the number of the call (the first call is 1), and `<path>` is a list of names that are separated by dots. Each name selects a key of the `structuredContent` of that result, or an index when the value is a list. `"$5.componentType"` is the ID of the component type that call 5 made. `"$5.fields.0"` is the ID of its first field.
+An item `input` submits the input to the workbench construct through the input port `call-tools`. Its line is `wishem: call <n> input: ok {"seq":<seq>}` or `wishem: call <n> input: error: <text>`. The next item is sent after the line. For an input of the construct list, the line comes after the report of the construct manager:
+
+| Input              | The script waits until                                            | Error line                                                     |
+| ------------------ | ----------------------------------------------------------------- | -------------------------------------------------------------- |
+| `constructs/start` | The construct of this start has the status `running` or `failed`. | The message of `failed`, or `The construct play already runs.` |
+| `constructs/stop`  | The status is `stopped` or `failed`.                              |                                                                |
+| `constructs/send`  | The construct manager reports the result of this input.           | The problems or the message of a result that is not `ok`.      |
+
+Each wait has a limit of 30 seconds. A wait that reaches the limit gives an error line that names the construct. These items start `play` paused, advance it one tick, and read it:
+
+```json
+[
+  { "input": { "type": "constructs/start", "payload": { "construct": "play", "running": false } } },
+  {
+    "input": {
+      "type": "constructs/send",
+      "payload": { "construct": "play", "input": { "type": "time/advance", "payload": { "ms": 50 } } }
+    }
+  },
+  { "tool": "readGame", "arguments": { "read": [] } }
+]
+```
+
+A string in the `arguments` of a call, or in an `input`, can refer to the result of an earlier item. The result of an item `input` has `seq`. The form is `$<n>.<path>`: `<n>` is the number of the call (the first call is 1), and `<path>` is a list of names that are separated by dots. Each name selects a key of the `structuredContent` of that result, or an index when the value is a list. `"$5.componentType"` is the ID of the component type that call 5 made. `"$5.fields.0"` is the ID of its first field.
 
 - A reference works as a string value and as the key of an object.
 - The whole string is the reference. A string that has `$` in a different form is not a reference.
