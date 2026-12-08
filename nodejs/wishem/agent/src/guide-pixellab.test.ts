@@ -124,12 +124,18 @@ describe('the topic pixellab: the parts of the API', () => {
 })
 
 describe('the topic pixellab: where the call runs', () => {
-  it('says that a handler has no network and no secret, names #948, and has no ts block', () => {
+  it('says that a handler has no secret and no network on Node.js 26, and has no ts block', () => {
     const body = section('Where the call runs')
-    expect(body).toMatch(/handler[^.]*no network/)
-    expect(body).toMatch(/no secret/)
-    expect(body).toContain('#948')
+    expect(body).toContain('A handler of a script has no secret, and on Node.js 26 it has no network.')
     expect(blocksOf(text).filter((block) => block.language === 'ts' || block.language === 'tsx')).toEqual([])
+  })
+
+  it('sends the call to a task that reads a declared secret', () => {
+    const body = section('Where the call runs')
+    expect(body).toContain('Make the call in a task')
+    expect(body).toContain('`task()` of `@thrashplay/wishem-scripts`')
+    expect(body).toContain('in the key `secrets` of the sidecar')
+    expect(body).toContain('`context.secrets`')
   })
 })
 
@@ -267,7 +273,7 @@ describe('the topic pixellab through the tool server', { timeout: 30_000 }, () =
       const missing = await connection.client.callTool({ name: 'guide', arguments: { topic: 'physics' } })
       expect(missing.isError).toBe(true)
       expect(JSON.stringify(missing.content)).toContain(
-        'No guide topic has the name \\"physics\\". The topics are: assets, model-contract, packages, pixellab, renderers, script-api, sidecars, view-api, workbench-and-product.',
+        'No guide topic has the name \\"physics\\". The topics are: assets, model-contract, packages, pixellab, renderers, script-api, sidecars, tasks, view-api, workbench-and-product.',
       )
     } finally {
       await connection.close()

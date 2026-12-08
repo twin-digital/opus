@@ -5,10 +5,11 @@
 // `run` checks the changed packages and their dependents, each through heavy.mjs.
 // Build, type check, and lint run as one group for all packages. Each test runs for one package.
 // It writes a receipt and the logs to /workspace/.agent/wishem/receipts/. Exit codes of `run`:
-// 0 passed or not needed, 1 a part failed, 2 usage error or dirty worktree, 3 stopped by --max-minutes (run again).
+// 0 passed or not needed, 1 a part failed, 2 usage error or dirty worktree, 3 stopped by --max-minutes (run again),
+// 128 plus the signal number after SIGHUP, SIGINT, or SIGTERM (run again).
 // `verify` exits 0 for a valid receipt, 1 for each other case, 2 for a usage error, 3 when no part is needed.
 // A receipt is evidence of an honest run only.
-import { spawnSync } from 'node:child_process'
+import { spawn, spawnSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
 import {
   closeSync,
@@ -23,7 +24,7 @@ import {
   unlinkSync,
   writeFileSync,
 } from 'node:fs'
-import { homedir } from 'node:os'
+import { homedir, hostname } from 'node:os'
 import { dirname, join, relative } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { failureLines } from './failure-lines.mjs'
@@ -34,6 +35,11 @@ const FORMAT = 2
 const MAX_TRIES = 40
 const PART_BUDGET_MS = 140_000
 const MAX_LINES = 40
+const SIGNALS = { SIGHUP: 1, SIGINT: 2, SIGTERM: 15 }
+// Longer than the wait of heavy.mjs between SIGTERM and SIGKILL.
+const STOP_GRACE_MS = 15_000
+// Each process of a part has `<pid of the run>:<worktree>` in this variable.
+const RUN_MARK = 'WISHEM_CHECK_RUN'
 const KEEP_MS = 7 * 86_400_000
 const DEFAULT_NEED = ['build', 'typecheck', 'lint', 'test']
 const SCRIPT_OF = {
@@ -63,6 +69,15 @@ export const READERS = [
   [/^nodejs\/wishem\/workbench-app\/src\//, ['@thrashplay/wishem-agent']],
   [/^nodejs\/wishem\/workbench\/(model|scripts)\//, ['@thrashplay/wishem-agent']],
 ]
+// A `test:ui` that is longer than one slot of heavy.mjs: Playwright selections that together hold each test.
+const UI_SPLITS = {
+  '@thrashplay/wishem-workbench-app': [
+    // The tests of the style guide are independent and use no server of the computer.
+    { shards: 12, args: ['--project=style-guide', '--fully-parallel'], env: ['WISHEM_E2E_SERVERS=none'] },
+    // Each other file stays whole in one shard.
+    { shards: 8, args: ['--grep-invert=style-guide\\.spec\\.ts'] },
+  ],
+}
 const DOC_FILE = /^(nodejs\/wishem\/docs\/|openspec\/|docs\/)|\.md$/
 const RECEIPT_NAME = /^[0-9a-f]{8}-[0-9a-f]{12}\.json$/
 const KEY_NAME = /^[0-9a-f]{8}-[0-9a-f]{12}$/
@@ -216,6 +231,20 @@ export const commandFor = (kind, names, files) => {
   return turbo(kind)
 }
 
+/** Returns the commands of the parts of a split `test:ui`, or undefined when the package has no split. */
+const uiCommands = (name) =>
+  UI_SPLITS[name]?.flatMap(({ shards, args, env }) =>
+    Array.from({ length: shards }, (_, at) => [
+      // turbo passes a variable that turbo.json does not name only in the loose mode.
+      ...(env ? ['env', ...env] : []),
+      ...commandFor('ui', name),
+      ...(env ? ['--env-mode=loose'] : []),
+      '--',
+      ...args,
+      `--shard=${at + 1}/${shards}`,
+    ]),
+  )
+
 const partId = (part) => {
   const base = part.kind === 'repeat' ? `repeat-${part.repeat}` : part.kind
   return part.group ? `${base}:g${part.group.index}of${part.group.count}` : base
@@ -268,7 +297,14 @@ const planParts = (root, packages, names, options) => {
       add('test')
       for (let index = 1; index <= options.repeat; index += 1) add('repeat', index)
     }
-    if (options.ui && 'test:ui' in pkg.scripts) add('ui')
+    if (!options.ui || !('test:ui' in pkg.scripts)) continue
+    const split = uiCommands(name)
+    if (split === undefined) add('ui')
+    else
+      for (const [at, command] of split.entries()) {
+        const part = { package: name, kind: 'ui', group: { index: at + 1, count: split.length } }
+        plan.push({ ...part, id: partId(part), command })
+      }
   }
   return plan
 }
@@ -449,7 +485,9 @@ const report = (io, state) => {
   const failed = parts.filter((part) => !isPassed(part) && part.result !== 'unknown')
   const total = parts.length + pending.length
   const head =
-    stopped ? `CHECK STOPPED: ${pending.length} parts remain. Run the same command again to resume.`
+    state.signal ?
+      `CHECK STOPPED by ${state.signal}: the part ${pending[0].id} was not run. ${pending.length} parts remain. Run the same command again to resume.`
+    : stopped ? `CHECK STOPPED: ${pending.length} parts remain. Run the same command again to resume.`
     : failed.length > 0 ?
       `CHECK FAILED: ${failed.length} of ${total} parts failed${unknown.length > 0 ? `, ${unknown.length} not known` : ''}`
     : `CHECK passed: ${total} parts`
@@ -529,6 +567,9 @@ const prune = (io, key) => {
   if (!existsSync(logsDir)) return
   for (const folder of readdirSync(logsDir)) {
     if (!KEY_NAME.test(folder) || folder === key) continue
+    // A run holds the lock of its key while it works.
+    const pid = Number.parseInt(readLog(join(io.receiptsDir, `${folder}.json.lock`)), 10)
+    if (Number.isInteger(pid) && io.isAlive(pid)) continue
     for (const name of readdirSync(join(logsDir, folder))) {
       if (LOG_NAME.test(name) && stale(join(logsDir, folder, name))) unlinkSync(join(logsDir, folder, name))
     }
@@ -545,7 +586,7 @@ const fail = (io, text, code) => {
   return code
 }
 
-const run = (options, io) => {
+const run = async (options, io) => {
   const usage = usageError(io, options)
   if (usage !== undefined) return fail(io, usage, 2)
   const packages = discoverPackages(io.root)
@@ -572,6 +613,7 @@ const run = (options, io) => {
     groups,
     scripts: found.scripts,
   })
+  if (await io.endOrphans?.()) io.out('CHECK: ended the part of a stopped run in this worktree')
   if (!isClean(io)) return fail(io, 'the worktree is not clean. Commit the changes first.', 2)
   const wrong = nodeProblem(io, requiredMajor(io.root))
   if (wrong !== undefined) return fail(io, wrong, 2)
@@ -582,7 +624,7 @@ const run = (options, io) => {
   const path = join(io.receiptsDir, `${key}.json`)
   if (!acquireLock(io, `${path}.lock`)) return fail(io, `another run writes ${path}`, 2)
   try {
-    return runParts({ io, options, plan, found, packages, commit, tree, key, path, maxMinutes })
+    return await runParts({ io, options, plan, found, packages, commit, tree, key, path, maxMinutes })
   } finally {
     unlinkSync(`${path}.lock`)
   }
@@ -637,13 +679,20 @@ const summarize = (raw) => {
   }
 }
 
+/** Counts the tests that passed or failed from the summary of Playwright. */
+const countUiTests = (raw) =>
+  [...plain(raw).matchAll(/^(?:\S+:test:ui:)?\s+(\d+) (?:passed|failed|flaky)\b/gm)].reduce(
+    (sum, found) => sum + Number(found[1]),
+    0,
+  )
+
 /** Returns the packages of the names that have a turbo ERROR line. */
 const erroredPackages = (raw, names) => {
   const named = new Set([...plain(raw).matchAll(/^(\S+)#[^\s:]+:\s+ERROR\s/gm)].map((found) => found[1]))
   return names.filter((name) => named.has(name))
 }
 
-const runParts = ({ io, options, plan, found, packages, commit, tree, key, path, maxMinutes }) => {
+const runParts = async ({ io, options, plan, found, packages, commit, tree, key, path, maxMinutes }) => {
   const { names } = found
   const started = io.now()
   const needed = requiredMajor(io.root)
@@ -699,8 +748,17 @@ const runParts = ({ io, options, plan, found, packages, commit, tree, key, path,
     let tries = 0
     for (; tries < MAX_TRIES; tries += 1) {
       if (tries > 0 && io.now() - started + PART_BUDGET_MS > maxMinutes * 60_000) break
-      result = io.exec({ command: item.command, root: io.root })
-      if (result.status !== 75) break
+      result = await io.exec({ command: item.command, root: io.root })
+      if (result.status !== 75 || io.stopSignal?.()) break
+    }
+    const signal = io.stopSignal?.()
+    // turbo ends a stopped task without the cleanup of browser-server.
+    if (item.kind === 'ui' && (signal || result?.status === 124))
+      io.removeBrowser?.(join(io.root, packages.get(item.package).dir))
+    if (signal) {
+      state.stopped = true
+      state.signal = signal
+      return finish(128 + SIGNALS[signal])
     }
     if (result === undefined || (result.status === 75 && tries < MAX_TRIES)) {
       state.stopped = true
@@ -725,8 +783,11 @@ const runParts = ({ io, options, plan, found, packages, commit, tree, key, path,
     const output =
       badNode ? `${result.output}\nFAIL Node ${result.node}, the repo needs Node ${needed}\n` : result.output
     writeFileSync(logPath, output)
-    const { tests, skipped, cached } = summarize(result.output)
-    const counted = isTestKind(item.kind) || item.kind === 'scripts'
+    const summary = summarize(result.output)
+    const { skipped, cached } = summary
+    const shard = item.kind === 'ui' && item.group !== undefined
+    const tests = shard ? countUiTests(result.output) : summary.tests
+    const counted = isTestKind(item.kind) || item.kind === 'scripts' || shard
     let outcome =
       result.status === 75 ? 'noslot'
       : result.status === 124 ? 'cut'
@@ -735,7 +796,8 @@ const runParts = ({ io, options, plan, found, packages, commit, tree, key, path,
       : 'dirty'
     if (outcome === 'passed' && badNode) outcome = 'wrongnode'
     if (outcome === 'passed' && counted && tests === 0)
-      outcome = item.kind === 'scripts' || hasTrackedTests(io, packages.get(item.package).dir) ? 'zero' : 'notests'
+      outcome =
+        shard || item.kind === 'scripts' || hasTrackedTests(io, packages.get(item.package).dir) ? 'zero' : 'notests'
     const named = outcome === 'failed' && item.packages ? erroredPackages(result.output, item.packages) : []
     const split =
       named.length > 0 && named.length < item.packages.length ?
@@ -758,7 +820,7 @@ const runParts = ({ io, options, plan, found, packages, commit, tree, key, path,
         id: source.id,
         kind: source.kind,
         ...(source.repeat ? { repeat: source.repeat } : {}),
-        ...(source.group ? { group: source.group, files: source.files } : {}),
+        ...(source.group ? { group: source.group, ...(source.files ? { files: source.files } : {}) } : {}),
         command: source.command,
         worktree: io.root,
         node: result.node,
@@ -881,7 +943,9 @@ const verifyReasons = (io, options) => {
 /** Returns a reason when the matching parts do not cover the kind, or undefined. */
 const checkKind = (io, pkg, item, matching, needed) => {
   const passed = matching.filter(isPassed)
-  const whole = passed.find((part) => part.group === undefined)
+  const split = item.kind === 'ui' ? uiCommands(pkg.name) : undefined
+  // A package with a split has no whole `ui` part.
+  const whole = split ? undefined : passed.find((part) => part.group === undefined)
   let used
   if (whole) used = [whole]
   else {
@@ -897,8 +961,13 @@ const checkKind = (io, pkg, item, matching, needed) => {
   for (const part of used) {
     if (needed !== undefined && major(part.node) !== needed)
       return `part ${item.label} ran on Node ${part.node}, the repo needs Node ${needed}`
-    const base = part.command.includes('--') ? part.command.slice(0, part.command.indexOf('--')) : part.command
-    const expected = commandFor(item.kind, GROUPED.includes(item.kind) ? (part.packages ?? [pkg.name]) : pkg.name)
+    const shard = item.kind === 'ui' && part.group !== undefined
+    const base =
+      !shard && part.command.includes('--') ? part.command.slice(0, part.command.indexOf('--')) : part.command
+    const expected =
+      !shard ? commandFor(item.kind, GROUPED.includes(item.kind) ? (part.packages ?? [pkg.name]) : pkg.name)
+      : split?.length === part.group.count ? split[part.group.index - 1]
+      : []
     if (base.join(' ') !== expected.join(' ') || (part.packages && !part.packages.includes(pkg.name)))
       return `command of part ${item.label} differs from the expected command`
   }
@@ -939,7 +1008,7 @@ const verify = (options, io) => {
   return 0
 }
 
-/** Runs one command of the script. Returns the exit code. */
+/** Runs one command of the script. Returns the exit code, or for `run` a promise of it. */
 export const main = (argv, io) => {
   const [command, ...rest] = argv
   const options = parseOptions(rest)
@@ -971,15 +1040,101 @@ const nodeFolder = (wanted) => {
   }
 }
 
-const realExec = ({ command, root }) => {
-  const node = nodeVersion()
-  const result = spawnSync(process.execPath, [HEAVY, ...command], {
-    cwd: root,
-    env: process.env,
-    encoding: 'utf8',
-    maxBuffer: 256 * 1024 * 1024,
-  })
-  return { status: result.status ?? 1, output: `${result.stdout ?? ''}${result.stderr ?? ''}`, node }
+/** Returns the IDs of the processes whose run mark passes the check. */
+const markedProcesses = (check) =>
+  readdirSync('/proc')
+    .map(Number)
+    .filter((pid) => {
+      if (!Number.isInteger(pid) || pid === process.pid) return false
+      try {
+        const environ = readFileSync(`/proc/${pid}/environ`, 'latin1').split('\0')
+        const mark = environ.find((entry) => entry.startsWith(`${RUN_MARK}=`))
+        return mark !== undefined && check(mark.slice(RUN_MARK.length + 1))
+      } catch {
+        return false
+      }
+    })
+
+const signalProcesses = (pids, signal) => {
+  for (const pid of pids) {
+    try {
+      process.kill(pid, signal)
+    } catch {
+      // The process ended.
+    }
+  }
+}
+
+/** Ends the parts of a dead run of the worktree. Returns true when it found one. */
+const endOrphans = async (root) => {
+  const orphans = () =>
+    markedProcesses((mark) => {
+      const at = mark.indexOf(':')
+      return mark.slice(at + 1) === root && !isAlive(Number(mark.slice(0, at)))
+    })
+  let found = orphans()
+  if (found.length === 0) return false
+  signalProcesses(found, 'SIGTERM')
+  const end = Date.now() + STOP_GRACE_MS
+  for (; found.length > 0; found = orphans()) {
+    if (Date.now() >= end) signalProcesses(found, 'SIGKILL')
+    await new Promise((resolve) => setTimeout(resolve, 50))
+  }
+  return true
+}
+
+/** Removes the browser container of the package folder. browser-server gives the same name. */
+const removeBrowser = (packageDir) => {
+  const hash = createHash('sha1').update(`${hostname()}:${packageDir}`).digest('hex')
+  const name = `wishem-playwright-${hash.slice(0, 8)}`
+  const result = spawnSync('docker', ['rm', '-f', name], { encoding: 'utf8', timeout: 30_000 })
+  // A computer with no docker command has no container.
+  if (result.status === 0 || result.error?.code === 'ENOENT' || /No such container/.test(result.stderr)) return
+  console.log(`CHECK: could not remove the browser container ${name}. Run: docker rm -f ${name}`)
+}
+
+/** Makes `exec` and `stopSignal`: a signal to this process sends SIGTERM to the heavy.mjs of the running part. */
+const realRunner = (root) => {
+  const mark = `${process.pid}:${root}`
+  let child
+  let received
+  let killTimer
+  for (const signal of Object.keys(SIGNALS)) {
+    process.on(signal, () => {
+      received ??= signal
+      child?.kill('SIGTERM')
+      killTimer ??= setTimeout(
+        () =>
+          signalProcesses(
+            markedProcesses((found) => found === mark),
+            'SIGKILL',
+          ),
+        STOP_GRACE_MS,
+      )
+    })
+  }
+  const exec = ({ command }) =>
+    new Promise((resolve) => {
+      const node = nodeVersion()
+      if (received) return resolve({ status: 1, output: '', node })
+      const out = []
+      const err = []
+      // A group of its own: the signals reach heavy.mjs only from this process.
+      child = spawn(process.execPath, [HEAVY, ...command], {
+        cwd: root,
+        env: { ...process.env, [RUN_MARK]: mark },
+        stdio: ['ignore', 'pipe', 'pipe'],
+        detached: true,
+      })
+      child.stdout.on('data', (data) => out.push(data))
+      child.stderr.on('data', (data) => err.push(data))
+      child.on('close', (code) => {
+        child = undefined
+        clearTimeout(killTimer)
+        resolve({ status: code ?? 1, output: Buffer.concat([...out, ...err]).toString('utf8'), node })
+      })
+    })
+  return { exec, stopSignal: () => received }
 }
 
 const isAlive = (pid) => {
@@ -998,7 +1153,9 @@ if (process.argv[1] !== undefined && import.meta.url === pathToFileURL(process.a
     root,
     receiptsDir: process.env.WISHEM_RECEIPTS_DIR ?? join(STATE_DIR, 'receipts'),
     git: realGit(root),
-    exec: realExec,
+    ...realRunner(root),
+    endOrphans: () => endOrphans(root),
+    removeBrowser,
     nodeVersion,
     nodeFolder,
     now: () => Date.now(),
@@ -1006,5 +1163,5 @@ if (process.argv[1] !== undefined && import.meta.url === pathToFileURL(process.a
     pid: process.pid,
     out: (line) => console.log(line),
   }
-  process.exit(main(process.argv.slice(2), io))
+  process.exit(await main(process.argv.slice(2), io))
 }

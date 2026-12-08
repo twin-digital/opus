@@ -38,7 +38,7 @@ const settle = async () => {
   }
 }
 
-const hello = (...subsystems: IoSubsystem[]) => ({ t: 'hello', protocol: 1, subsystems })
+const hello = (...subsystems: IoSubsystem[]) => ({ t: 'hello', protocol: 2, subsystems })
 const page = { id: 'page', kind: 'output' } as const
 const controls = { id: 'page-controls', kind: 'input' } as const
 const keyboard = { id: 'keyboard', kind: 'input' } as const
@@ -176,7 +176,7 @@ describe('the hello message', () => {
     expect(link.messages).toEqual([
       {
         t: 'welcome',
-        protocol: 1,
+        protocol: 2,
         status: 'running',
         seq: 0,
         state: { store: { fields: {} }, time: { ticks: 0 } },
@@ -204,7 +204,7 @@ describe('the hello message', () => {
     const link = await joined(hub, page)
     expect(link.messages[0]).toEqual({
       t: 'welcome',
-      protocol: 1,
+      protocol: 2,
       status: 'running',
       seq: 3,
       state: { store: { fields: { a: '1', b: '2' } }, time: { ticks: 1 } },
@@ -242,7 +242,7 @@ describe('the hello message', () => {
     deliver?.(JSON.stringify(hello(page)))
     await settle()
     expect(sent.map((text) => (JSON.parse(text) as { t: string }).t)).toEqual(['welcome', 'applied'])
-    expect(JSON.parse(sent[1])).toMatchObject({ input: { seq: 1 }, parts: { time: { ticks: 1 } } })
+    expect(JSON.parse(sent[1])).toMatchObject({ input: { seq: 1 }, patches: { time: { s: { ticks: 1 } } } })
   })
 })
 
@@ -377,10 +377,10 @@ describe('a hello that the hub side refuses', () => {
   it('refuses a newer protocol and lists the supported versions', async () => {
     const hub = makeHub()
     const link = connect(hub)
-    link.send({ ...hello(page), protocol: 2 })
+    link.send({ ...hello(page), protocol: 3 })
     await settle()
     expect(link.messages).toEqual([
-      expect.objectContaining({ t: 'refused', reason: 'version', supported: [1], message: expect.any(String) }),
+      expect.objectContaining({ t: 'refused', reason: 'version', supported: [2], message: expect.any(String) }),
     ])
     expect(link.isClosed()).toBe(true)
     expect(() => hub.attach(page)).not.toThrow()
@@ -438,7 +438,7 @@ describe('a hello that the hub side refuses', () => {
     ['an empty ID', [{ id: '', kind: 'input' }]],
   ])('refuses %s with malformed', async (_name, subsystems) => {
     const link = connect(makeHub())
-    link.send({ t: 'hello', protocol: 1, subsystems })
+    link.send({ t: 'hello', protocol: 2, subsystems })
     await settle()
     expect(link.messages).toEqual([expect.objectContaining({ t: 'refused', reason: 'malformed' })])
     expect(link.isClosed()).toBe(true)
@@ -477,7 +477,7 @@ describe('a hello that the hub side refuses', () => {
 
   it('refuses a hello with a key that is missing', async () => {
     const link = connect(makeHub())
-    link.send({ t: 'hello', protocol: 1 })
+    link.send({ t: 'hello', protocol: 2 })
     await settle()
     expect(link.messages).toEqual([expect.objectContaining({ reason: 'malformed' })])
   })
@@ -496,14 +496,14 @@ describe('a hello that the hub side refuses', () => {
     const link = connect(makeHub())
     link.send({ ...hello(page), protocol: 0 })
     await settle()
-    expect(link.messages).toEqual([expect.objectContaining({ t: 'refused', reason: 'version', supported: [1] })])
+    expect(link.messages).toEqual([expect.objectContaining({ t: 'refused', reason: 'version', supported: [2] })])
   })
 
   it('checks the status of the hub before the list of subsystems', async () => {
     const hub = makeHub()
     hub.stop()
     const link = connect(hub)
-    link.send({ t: 'hello', protocol: 1, subsystems: [] })
+    link.send({ t: 'hello', protocol: 2, subsystems: [] })
     await settle()
     expect(link.messages).toEqual([expect.objectContaining({ t: 'refused', reason: 'stopped' })])
   })
@@ -606,9 +606,9 @@ describe('the events of the hub', () => {
     expect(link.messages[1]).toEqual({
       t: 'applied',
       input: { seq: 1, source: 'keyboard', type: 'time/tick', payload: null },
-      parts: { time: { ticks: 1 } },
+      parts: {},
+      patches: { time: { s: { ticks: 1 } } },
     })
-    expect('store' in (link.messages[1]?.parts as object)).toBe(false)
   })
 
   it('compares each applied message with the last state that it sent', async () => {
@@ -618,8 +618,9 @@ describe('the events of the hub', () => {
     await input.submit(setField('a'))
     await input.submit({ type: 'time/tick' })
     await settle()
-    expect(link.messages[1]).toMatchObject({ parts: { store: { fields: { a: '1' } } } })
-    expect(Object.keys(link.messages[2]?.parts as object)).toEqual(['time'])
+    expect(link.messages[1]).toMatchObject({ patches: { store: { p: { fields: { s: { a: '1' } } } } } })
+    expect(Object.keys(link.messages[2]?.patches as object)).toEqual(['time'])
+    expect(link.messages[2]?.parts).toEqual({})
   })
 })
 
@@ -638,7 +639,8 @@ describe('a rewind on a link', () => {
       {
         t: 'applied',
         input: { seq: 5, source: 'keyboard', type: 'hub/rewind', payload: { seq: 2 } },
-        parts: { store: { fields: { a: '1', b: '1' } } },
+        parts: {},
+        patches: { store: { p: { fields: { d: ['c', 'd'] } } } },
       },
     ])
     expect(link.isClosed()).toBe(false)
@@ -653,7 +655,7 @@ describe('a rewind on a link', () => {
     await input.submit({ type: 'time/tick' })
     await settle()
     expect(link.messages.slice(1).map((m) => (m.input as { seq: number }).seq)).toEqual([2, 3])
-    expect(link.messages[1]?.parts).toEqual({})
+    expect(link.messages[1]).toMatchObject({ parts: {}, patches: {} })
     expect(link.isClosed()).toBe(false)
   })
 })
@@ -746,8 +748,8 @@ describe('the submit message', () => {
       ['applied', 2],
       ['result', 1],
     ])
-    expect(link.messages[1]?.parts).toEqual({ store: { fields: { a: '1' } } })
-    expect(link.messages[2]?.parts).toEqual({ time: { ticks: 1 } })
+    expect(link.messages[1]?.patches).toEqual({ store: { p: { fields: { s: { a: '1' } } } } })
+    expect(link.messages[2]?.patches).toEqual({ time: { s: { ticks: 1 } } })
   })
 })
 

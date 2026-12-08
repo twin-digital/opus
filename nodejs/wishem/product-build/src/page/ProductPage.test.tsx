@@ -46,7 +46,7 @@ class FakeWebSocket {
   welcome = (store: unknown, parts: Record<string, unknown> = {}) => {
     this.emit(
       'message',
-      JSON.stringify({ t: 'welcome', protocol: 1, status: 'running', seq: 0, state: { store, ...parts } }),
+      JSON.stringify({ t: 'welcome', protocol: 2, status: 'running', seq: 0, state: { store, ...parts } }),
     )
   }
 }
@@ -59,7 +59,9 @@ const typeId = 'ct_6af38bd9-a91d-49d9-9370-fa4e6c04769d'
 const fieldId = 'fld_ef085a2e-22ef-4409-bac4-9cd5648d0705'
 const componentId = 'c_3b9f1d2e-6a4c-4e7b-8d05-2f1a9c6e4b73'
 
-/** The store of a welcome message, with one entity that has the component Counter. */
+/**
+ * The store of a welcome message, with one entity that has the component Counter.
+ */
 const storeWith = (count: number) => ({
   definitions: [definition],
   entities: [
@@ -76,7 +78,9 @@ interface CountProps {
   wishem: ViewTools
 }
 
-/** A view with a button that sends one input. */
+/**
+ * A view with a button that sends one input.
+ */
 const Count = ({ count, wishem }: CountProps) => (
   <button
     type='button'
@@ -88,7 +92,9 @@ const Count = ({ count, wishem }: CountProps) => (
   </button>
 )
 
-/** A view with a button that sends a custom event. */
+/**
+ * A view with a button that sends a custom event.
+ */
 const Generate = ({ wishem }: { count: number; wishem: ViewTools }) => (
   <button
     type='button'
@@ -107,6 +113,29 @@ const sendViews = collectViews(
     },
   },
   { './Generate.tsx': { default: Generate } },
+)
+
+/**
+ * A view with a button that sends a direction.
+ */
+const Move = ({ wishem }: { count: number; wishem: ViewTools }) => (
+  <button
+    type='button'
+    onClick={() => {
+      void wishem.send('move', { x: 1, y: 0 })
+    }}
+  >
+    Right
+  </button>
+)
+
+const moveViews = collectViews(
+  {
+    './Move.view.json': {
+      default: { kind: 'react', componentType: typeId, props: { count: 'fld_ef085a2e-22ef-4409-bac4-9cd5648d0705' } },
+    },
+  },
+  { './Move.tsx': { default: Move } },
 )
 
 const views = collectViews(
@@ -169,9 +198,12 @@ describe('ProductPage', () => {
 
   const waitForSocket = async (index: number) => {
     await act(async () => {
-      for (let i = 0; i < 20 && FakeWebSocket.instances.length <= index; i += 1) {
-        await new Promise((r) => setTimeout(r, 5))
-      }
+      await vi.waitFor(
+        () => {
+          expect(FakeWebSocket.instances.length).toBeGreaterThan(index)
+        },
+        { timeout: 2_000, interval: 5 },
+      )
     })
   }
 
@@ -266,6 +298,25 @@ describe('ProductPage', () => {
     expect(submits[0]?.input).toEqual({ type: 'update/send', payload: { component: componentId, name: 'generate' } })
   })
 
+  it('submits update/send with the values when a view calls wishem.send with values', async () => {
+    await draw(moveViews)
+    await welcome(0, 3)
+
+    await act(async () => {
+      button()?.click()
+      await Promise.resolve()
+    })
+
+    const submits = socket(0)
+      .sent.map((text) => JSON.parse(text) as { t: string; input?: { type: string; payload: unknown } })
+      .filter(({ t }) => t === 'submit')
+    expect(submits).toHaveLength(1)
+    expect(submits[0]?.input).toEqual({
+      type: 'update/send',
+      payload: { component: componentId, name: 'move', values: { x: 1, y: 0 } },
+    })
+  })
+
   it('draws the picture of a new welcome after a loss, with no reload', async () => {
     await draw()
     await welcome(0, 3)
@@ -343,7 +394,9 @@ describe('ProductPage', () => {
         await Promise.resolve()
       })
       await act(async () => {
-        await new Promise((r) => setTimeout(r, 10))
+        await vi.waitFor(() => {
+          expect(spy).toHaveBeenCalled()
+        })
       })
 
       expect(spy).toHaveBeenCalledWith('wishem: the hub refused the link (version). Not supported.')
@@ -409,6 +462,7 @@ describe('ProductPage', () => {
         t: 'applied',
         input: { seq: 1, source: 'product-process', type: 'time/set-running', payload: { running: true } },
         parts: running(1),
+        patches: {},
       })
 
     const click = async () => {

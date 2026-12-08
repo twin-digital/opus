@@ -2306,7 +2306,9 @@ describe('validateModel: the time grows with the size of the model', () => {
   const USE = 'fld_3d4e5f6a-7b8c-4d9e-8f0a-1b2c3d4e5f6a'
   const HASH = 'sha256-e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855'
 
-  /** Counts the items of each search of an array with 100 items or more, while `run` runs. */
+  /**
+   * Counts the items of each search of an array with 100 items or more, while `run` runs.
+   */
   const countSearched = (run: () => unknown): number => {
     let count = 0
     const originals = SEARCHES.map((name) => {
@@ -2462,7 +2464,9 @@ describe('validateModel: a cycle of component references', () => {
     type: STAGE,
     fields: Object.fromEntries(Object.entries(refs[name] ?? {}).map(([key, target]) => [key, idOf(target)])),
   })
-  /** One entity for each name, in the order of the list. `refs` maps a name to its fields. */
+  /**
+   * One entity for each name, in the order of the list. `refs` maps a name to its fields.
+   */
   const modelOf = (names: string[], refs: Refs, assetNames: string[] = []) => ({
     definitions: [stage],
     entities: names.map((name, index) => ({ id: entityOf(index + 1), components: [stageComponent(name, refs)] })),

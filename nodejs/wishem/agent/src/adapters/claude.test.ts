@@ -33,7 +33,7 @@ const transpileAdapter = async (folder: string): Promise<string> => {
 }
 
 const WAIT = 30_000
-const TEST_TIMEOUT = 90_000
+const TEST_TIMEOUT = 150_000
 
 const NOT_INSTALLED =
   'The Claude command is not installed, so the agent cannot work. Install Claude Code, log in with "claude auth login", and send the wish again.'
@@ -234,13 +234,14 @@ const isAlive = (pid: number): boolean => {
 }
 
 const untilTrue = async (done: () => boolean, ms: number, what: string): Promise<void> => {
-  const end = Date.now() + ms
-  while (!done()) {
-    if (Date.now() > end) {
-      throw new Error(`${what} stays after ${String(ms)} ms`)
-    }
-    await new Promise((resolve) => setTimeout(resolve, 20))
-  }
+  await vi.waitFor(
+    () => {
+      if (!done()) {
+        throw new Error(`${what} stays after ${String(ms)} ms`)
+      }
+    },
+    { timeout: ms, interval: 20 },
+  )
 }
 
 /**

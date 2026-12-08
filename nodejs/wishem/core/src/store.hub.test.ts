@@ -420,7 +420,9 @@ describe('the inputs of the assets in a hub', () => {
     assets: [asset(RING, CRING, H1), asset(GEM, CGEM, H1)],
   }
 
-  /** A checkpoint interval that is larger than the number of inputs. The tests rewind to seq 1, which is not a checkpoint. */
+  /**
+   * A checkpoint interval that is larger than the number of inputs. The tests rewind to seq 1, which is not a checkpoint.
+   */
   const startAssets = () => {
     const hub = createHub({
       subsystems: [createStore({ model: assetModel })],
@@ -432,7 +434,9 @@ describe('the inputs of the assets in a hub', () => {
     return { hub, form }
   }
   const partOf = (hub: { read: () => Record<string, unknown> }) => hub.read().store as Model
-  /** One input before the tested input, so that the rewind target (seq 1) is not a checkpoint. */
+  /**
+   * One input before the tested input, so that the rewind target (seq 1) is not a checkpoint.
+   */
   const fill = (form: ReturnType<typeof startAssets>['form']) =>
     form.submit(storeInputs().setField({ component: CGEM, field: BYTES, value: H2 }))
 
@@ -558,7 +562,7 @@ describe('a link that carries the assets of a store', () => {
     expect(welcome.state.store.assets).toEqual([ring])
   })
 
-  it('accepts add-asset from a client and sends the part store with the new asset', async () => {
+  it('accepts add-asset from a client and sends a patch of the part store with the new asset', async () => {
     const { client, received } = await connect()
     const gem = { id: GEM, components: [{ id: CGEM, type: IMG, fields: { [BYTES]: H1 } }] }
     client.send(
@@ -571,9 +575,11 @@ describe('a link that carries the assets of a store', () => {
     )
     await settle()
     expect(received.find((message) => message.t === 'result')).toMatchObject({ request: 1, result: { ok: true } })
-    const applied = received.find((message) => message.t === 'applied') as { parts: { store: Model } }
-    expect(applied.parts.store.assets.map((item) => item.id)).toEqual([RING, GEM])
-    expect(applied.parts.store.assets[1]?.enabled).toBe(true)
+    const applied = received.find((message) => message.t === 'applied')
+    expect(applied?.parts).toEqual({})
+    expect(applied?.patches).toEqual({
+      store: { p: { assets: { n: 2, s: { '1': expect.objectContaining({ id: GEM, enabled: true }) as unknown } } } },
+    })
   })
 
   it('accepts a change and a removal of an asset from a client', async () => {
@@ -586,9 +592,11 @@ describe('a link that carries the assets of a store', () => {
     await settle()
     const results = received.filter((message) => message.t === 'result')
     expect(results.map((message) => (message.result as { ok: boolean }).ok)).toEqual([true, true])
-    const applied = received.filter((message) => message.t === 'applied') as { parts: { store: Model } }[]
-    expect(applied[0]?.parts.store.assets[0]?.enabled).toBe(false)
-    expect(applied[1]?.parts.store.assets).toEqual([])
+    const applied = received.filter((message) => message.t === 'applied')
+    expect(applied.map((message) => message.patches)).toEqual([
+      { store: { p: { assets: { p: { '0': { s: { enabled: false } } } } } } },
+      { store: { p: { assets: { n: 0 } } } },
+    ])
   })
 })
 
@@ -707,7 +715,9 @@ describe('the inputs of the component types, fields, and components in a hub', (
       ],
     }
 
-    /** The checkpoint interval is larger than the number of inputs, so the target of a rewind is not a checkpoint. */
+    /**
+     * The checkpoint interval is larger than the number of inputs, so the target of a rewind is not a checkpoint.
+     */
     const startAsset = async () => {
       const hub = createHub({
         subsystems: [createStore({ model: withAsset })],
@@ -807,7 +817,9 @@ describe('a store with component references in a hub', () => {
     ],
   }
 
-  /** A checkpoint interval that is larger than the number of inputs, so that no target of a rewind is a checkpoint. */
+  /**
+   * A checkpoint interval that is larger than the number of inputs, so that no target of a rewind is a checkpoint.
+   */
   const startRefs = () => {
     const hub = createHub({
       subsystems: [createStore({ model: refModel })],
@@ -870,7 +882,9 @@ describe('a store with a byte index in a hub', () => {
     ],
   }
 
-  /** The checkpoint interval is larger than the number of inputs, so no rewind target is a checkpoint. */
+  /**
+   * The checkpoint interval is larger than the number of inputs, so no rewind target is a checkpoint.
+   */
   const startBytes = (record?: HubRecord) => {
     const hub = createHub({
       subsystems: [

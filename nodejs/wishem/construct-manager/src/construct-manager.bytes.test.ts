@@ -8,7 +8,7 @@ import { createHub, hubInputs } from '@thrashplay/wishem-hub'
 import type { Hub, Input, Port, SubmitResult } from '@thrashplay/wishem-hub'
 import { loadScripts } from '@thrashplay/wishem-scripts/node'
 import { COUNT_FIELD, COUNTER_COMPONENT, COUNTER_TYPE, SAMPLE_ENTITY } from '@thrashplay/wishem-sample-product'
-import { afterEach, beforeAll, describe, expect, it } from 'vitest'
+import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
 import { attachConstructManager } from './construct-manager.js'
 import type { ConstructManager, ConstructManagerOptions } from './construct-manager.js'
 import { constructInputs, createConstructList } from './construct-list.js'
@@ -54,13 +54,14 @@ beforeAll(async () => {
 })
 
 const eventually = async (check: () => boolean, ms = 2000) => {
-  const deadline = Date.now() + ms
-  while (!check()) {
-    if (Date.now() > deadline) {
-      throw new Error('timeout')
-    }
-    await new Promise((resolve) => setTimeout(resolve, 10))
-  }
+  await vi.waitFor(
+    () => {
+      if (!check()) {
+        throw new Error('timeout')
+      }
+    },
+    { timeout: ms, interval: 10 },
+  )
 }
 
 const setHash = (value: string): Input => ({
@@ -160,6 +161,7 @@ describe('attachConstructManager with a byte index', () => {
     )
     await start()
     await tester.submit(addBytes(H2))
+    // eslint-disable-next-line wishem/no-fixed-wait -- a quiet window: the test proves that nothing happens
     await new Promise((resolve) => setTimeout(resolve, 100))
     expect(lines.filter((line) => line.includes('construct manager:'))).toEqual([])
     expect(managed('bytes/add')).toHaveLength(0)

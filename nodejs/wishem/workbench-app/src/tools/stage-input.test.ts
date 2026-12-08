@@ -56,6 +56,22 @@ describe('createStageInput', () => {
     })
   })
 
+  it('sends tasks/stop to play as constructs/send, and gives the result of the construct', async () => {
+    const onRefused = vi.fn()
+    const submit = vi.fn<InputPort['submit']>(() => Promise.resolve({ ok: true, seq: 7 }))
+    const port = fakeStagePort(listWith())
+    const stop: Input = { type: 'tasks/stop', payload: { component: 'c_1' } }
+    const outcome = createStageInput({ input: { submit }, port, onRefused }).submit(stop)
+    await Promise.resolve()
+    port.set(listWith({ seq: 7, result: { ok: true, seq: 3 } }))
+    await expect(outcome).resolves.toEqual({ ok: true, seq: 3 })
+    expect(submit).toHaveBeenCalledExactlyOnceWith({
+      type: 'constructs/send',
+      payload: { construct: 'play', input: stop },
+    })
+    expect(onRefused).not.toHaveBeenCalled()
+  })
+
   it('gives the rejection of the construct with its problems', async () => {
     const { port, stage } = setup({ ok: true, seq: 7 })
     const outcome = stage.submit(SEND)
@@ -63,6 +79,36 @@ describe('createStageInput', () => {
     const problems = [{ message: 'A fault of the script Count holds the construct.' }]
     port.set(listWith({ seq: 7, result: { ok: false, reason: 'invalid', problems } }))
     await expect(outcome).resolves.toEqual({ ok: false, reason: 'invalid', problems })
+  })
+
+  it('sends the values of a custom event to play as they are', async () => {
+    const { submit, port, stage } = setup({ ok: true, seq: 7 })
+    const add: Input = { type: 'update/send', payload: { component: 'c_1', name: 'add', values: { by: 5 } } }
+    const outcome = stage.submit(add)
+    await Promise.resolve()
+    port.set(listWith({ seq: 7, result: { ok: true, seq: 3 } }))
+    await expect(outcome).resolves.toEqual({ ok: true, seq: 3 })
+    expect(submit).toHaveBeenCalledExactlyOnceWith({
+      type: 'constructs/send',
+      payload: {
+        construct: 'play',
+        input: { type: 'update/send', payload: { component: 'c_1', name: 'add', values: { by: 5 } } },
+      },
+    })
+  })
+
+  it('gives invalid with the problem of the product construct for values that are not correct', async () => {
+    const { submit, port, stage } = setup({ ok: true, seq: 7 })
+    const wrong: Input = { type: 'update/send', payload: { component: 'c_1', name: 'add', values: { by: [5] } } }
+    const outcome = stage.submit(wrong)
+    await Promise.resolve()
+    const problems = [{ message: 'The value "by" of the event is not a number, a text, or a boolean.' }]
+    port.set(listWith({ seq: 7, result: { ok: false, reason: 'invalid', problems } }))
+    await expect(outcome).resolves.toEqual({ ok: false, reason: 'invalid', problems })
+    expect(submit).toHaveBeenCalledExactlyOnceWith({
+      type: 'constructs/send',
+      payload: { construct: 'play', input: wrong },
+    })
   })
 
   it('gives "The product gave no answer." at the limit of 5 seconds and not before', async () => {
@@ -88,7 +134,7 @@ describe('createStageInput', () => {
     await expect(stage.submit(SEND)).resolves.toEqual(rejection)
   })
 
-  it.each(['store/set-field', 'time/advance', 'update/resume', 'constructs/start'])(
+  it.each(['store/set-field', 'time/advance', 'update/resume', 'constructs/start', 'tasks/restore', 'tasks/result'])(
     'rejects %s with not-permitted and sends nothing',
     async (type) => {
       const { submit, stage } = setup({ ok: true, seq: 1 })

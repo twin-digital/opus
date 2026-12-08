@@ -4,7 +4,7 @@ PixelLab is the outside service that makes pixel-art images from a text descript
 
 ## Where the call runs
 
-A handler of a script has no network and no secret. No script can call PixelLab until Wishem has tasks and secrets (#948). The call needs a task that runs outside the handler, and a secret that holds the API token. This topic gives no `ts` example of a call.
+A handler of a script has no secret, and on Node.js 26 it has no network. Make the call in a task: a handler that `task()` of `@thrashplay/wishem-scripts` marks. Declare the secret in the key `secrets` of the sidecar, for example `["pixellab"]`. The task reads the API token in `context.secrets`. This topic gives no `ts` example of a call.
 
 ## The request
 

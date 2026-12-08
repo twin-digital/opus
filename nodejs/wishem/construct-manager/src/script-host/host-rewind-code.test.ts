@@ -37,7 +37,9 @@ const HOOK_LIMIT_MS = 15_000
 
 type Scan = HostScan & { submitted?: Promise<unknown> }
 
-/** A script with a handler of `changed` that adds `add`, and a handler of `reload` that sets a title of its own. */
+/**
+ * A script with a handler of `changed` that adds `add`, and a handler of `reload` that sets a title of its own.
+ */
 const code = (add: number, title: string): string => `export default {
   changed: (props) => ({ renames: (props.renames ?? 0) + ${String(add)} }),
   reload: () => ({ title: '${title}' }),
@@ -51,7 +53,9 @@ describe('a rewind with the part code and a script process', () => {
   let scripts = ''
   const folders: string[] = []
   const scans = collector<Scan>(WAIT_LIMIT_MS)
-  /** The events that the file system gives for the scripts folder, as a test-side record for a failed wait. */
+  /**
+   * The events that the file system gives for the scripts folder, as a test-side record for a failed wait.
+   */
   const events: string[] = []
   let spy: FSWatcher | undefined
 
@@ -71,7 +75,9 @@ describe('a rewind with the part code and a script process', () => {
     scans.items.splice(0)
   }, HOOK_LIMIT_MS)
 
-  /** Starts the workbench with the code `first`. The test writes the files of the part at each `applied` event of the code or of a rewind. */
+  /**
+   * Starts the workbench with the code `first`. The test writes the files of the part at each `applied` event of the code or of a rewind.
+   */
   const open = async (first: string) => {
     scripts = await makeScripts(first)
     const model = await makeModel()
@@ -111,7 +117,9 @@ describe('a rewind with the part code and a script process', () => {
     bench = started
     const { hub } = started.construct
     const client = hub.attach({ id: 'client', kind: 'input' })
-    /** A hand edit of the file: the state does not have it. */
+    /**
+     * A hand edit of the file: the state does not have it.
+     */
     const handEdit = (text: string) => {
       written.set('scripts/AppBar.ts', text)
       writing = writing.then(() => writeWhole(join(scripts, 'AppBar.ts'), text))
@@ -126,7 +134,9 @@ describe('a rewind with the part code and a script process', () => {
       ?.components[0]?.fields[id]
   const edit = (client: Port, text: string) => client.submit(codeInputs('code').setFiles({ 'scripts/AppBar.ts': text }))
 
-  /** Waits for the scan that comes after the `index` scans before it, and for its submit. */
+  /**
+   * Waits for the scan that comes after the `index` scans before it, and for its submit.
+   */
   const nextScan = async (index: number, predicate: (scan: Scan) => boolean = () => true) => {
     const scan = await scans
       .until((candidate) => scans.items.indexOf(candidate) >= index && predicate(candidate))
@@ -137,7 +147,9 @@ describe('a rewind with the part code and a script process', () => {
     return scan
   }
 
-  /** The message of a failed wait, with the state of the script process, the lines of the workbench, and the file. */
+  /**
+   * The message of a failed wait, with the state of the script process, the lines of the workbench, and the file.
+   */
   const describeWait = async (error: unknown): Promise<string> => {
     const text = await readFile(join(scripts, 'AppBar.ts'), 'utf8').catch(() => '')
     const hash = createHash('sha256').update(text).digest('hex').slice(0, 12)
@@ -313,7 +325,9 @@ describe('a rewind during the load of the undone code (fake host)', () => {
     return { scripts: [script], digests: { AppBar: digest }, digest }
   }
 
-  /** Starts a hub with the library of `sets` (the first set is the version 1) and the fake host. */
+  /**
+   * Starts a hub with the library of `sets` (the first set is the version 1) and the fake host.
+   */
   const start = async (sets: readonly ScriptSet[]) => {
     const library = createScriptLibrary(sets[0])
     sets.slice(1).forEach((set) => library.add(set))
@@ -345,7 +359,9 @@ describe('a rewind during the load of the undone code (fake host)', () => {
       onLine: () => undefined,
       codeDigest: () => codeDigests(hub.read().code as CodePart).digest,
     })
-    /** The scan that the script process gives, and the wait for its answer. */
+    /**
+     * The scan that the script process gives, and the wait for its answer.
+     */
     const scan = async (message: HostScanMessage) => {
       const answers = scanned.mock.calls.length
       for (const listener of scanListeners) {

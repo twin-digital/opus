@@ -6,7 +6,7 @@ import type { Model } from '@thrashplay/wishem-core'
 import { readModelFolder } from '@thrashplay/wishem-host-nodejs'
 import { ensurePackageFolders } from '@thrashplay/wishem-scripts/node'
 import { COLOR_FIELD, COLOR_TYPE, SAMPLE_ENTITY } from '@thrashplay/wishem-sample-product'
-import { afterEach, beforeAll, describe, expect, it } from 'vitest'
+import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
 import { checkProductScripts, childProcessLauncher } from './node.js'
 import type { LaunchedConstruct } from './node.js'
 import { NOISE, PNG, addPackage, makeLayout } from './script-packages-support.js'
@@ -15,7 +15,9 @@ const MODEL_FOLDER = fileURLToPath(new URL('../../sample-product/model', import.
 
 const SECRET = 'wishem-packages-model-secret-4d1e'
 
-/** The limit of a wait: at least 3 times the expected time of less than 5 seconds. */
+/**
+ * The limit of a wait: at least 3 times the expected time of less than 5 seconds.
+ */
 const WAIT_MS = 15000
 const TEST_MS = 40000
 
@@ -53,7 +55,9 @@ const within = async <T>(promise: Promise<T>, what: string): Promise<T> => {
   }
 }
 
-/** The text of the script `Probe` with the handler `start`: `body` is its code, `head` holds the imports. */
+/**
+ * The text of the script `Probe` with the handler `start`: `body` is its code, `head` holds the imports.
+ */
 const probe = (body: string, head = '') => `${head}\nexport default { start: () => { ${body} } }\n`
 
 describe('the packages of the side in the script processes of a project', () => {
@@ -95,7 +99,9 @@ describe('the packages of the side in the script processes of a project', () => 
     await writeFile(join(scripts, 'Probe.ts'), code)
   }
 
-  /** Starts the construct `play` for the scripts folder, and gives the process. */
+  /**
+   * Starts the construct `play` for the scripts folder, and gives the process.
+   */
   const play = async (scripts: string): Promise<LaunchedConstruct> => {
     const construct = await within(
       childProcessLauncher({ productScripts: scripts })(
@@ -249,13 +255,14 @@ describe('the packages of the side in the script processes of a project', () => 
       "import { noise } from 'noise'\nexport default { start: () => undefined, reload: () => ({ color: `n${String(noise())}` }) }\n",
     )
     await rename(next, join(scripts, 'Probe.ts'))
-    const deadline = Date.now() + WAIT_MS
-    while (colorOf(construct.reader.read()) !== 'n42') {
-      if (Date.now() > deadline) {
-        throw new Error('timeout: the reload with the new package')
-      }
-      await new Promise((resolve) => setTimeout(resolve, 10))
-    }
+    await vi.waitFor(
+      () => {
+        if (colorOf(construct.reader.read()) !== 'n42') {
+          throw new Error('timeout: the reload with the new package')
+        }
+      },
+      { timeout: WAIT_MS, interval: 10 },
+    )
     expect(updateOf(construct.reader.read()).fault).toBeNull()
   })
 })

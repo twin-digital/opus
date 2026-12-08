@@ -8,13 +8,17 @@ import { failedView } from '../view-guard.js'
 
 export interface LoadProjectViewsOptions {
   fetch?: typeof fetch
-  /** Default: a dynamic `import()`. */
+  /**
+   * Default: a dynamic `import()`.
+   */
   load?: (url: string) => Promise<unknown>
 }
 
 export interface ProjectViews {
   views: ViewTable
-  /** The `/@fs/` paths of the sidecars and view files of the failed entries. */
+  /**
+   * The `/@fs/` paths of the sidecars and view files of the failed entries.
+   */
   failed: ReadonlySet<string>
 }
 

@@ -229,7 +229,7 @@ The reply of a turn SHALL be the text of the answer, with a line `[game] <text>`
 
 ### Requirement: The part refuses a request that is not correct
 
-The part SHALL refuse `agent/ask` with `Only the running wish can ask for a package.` from another source or while the wish is `stopping`, with `A package request waits for the designer. Wait for its answer.` while a request of the wish waits, with `A wish can ask for at most 20 packages.`, and with the problem of `core` for a name, range, or side.
+The part SHALL refuse `agent/ask` with `Only the running wish can ask for a package.` from another source or while the wish is `stopping`, with `A package request waits for the designer. Wait for its answer.` while a request of the wish waits, with `A wish can ask for at most 20 packages.`, and with the problem of `core` for a name, range, or side. A payload whose wish ID is not the source SHALL get `Only the running wish can ask for a package.` The part SHALL refuse a version, a size, a number of dependencies, or an install script flag that is not correct with `The version is not correct.`, `The size is not correct.`, `The number of dependencies is not correct.`, or `The install script flag is not correct.`
 
 #### Scenario: A second request
 
@@ -243,7 +243,7 @@ The part SHALL refuse `agent/ask` with `Only the running wish can ask for a pack
 
 ### Requirement: agent/approve answers a waiting request
 
-`agent/approve { wish, seq, answer }` SHALL set the status of the waiting request `seq` of the wish to `allowed` or `denied` for the answer `allow` or `deny`, and to `expired` for `expired`. Only a source that is not a wish ID and not `agent-runner` SHALL send `allow` or `deny`. Only `agent-runner` SHALL send `expired`.
+`agent/approve { wish, seq, answer }` SHALL set the status of the waiting request `seq` of the wish to `allowed` or `denied` for the answer `allow` or `deny`, and to `expired` for `expired`. Only a source that is not a wish ID and not `agent-runner` SHALL send `allow` or `deny`. Only `agent-runner` SHALL send `expired`. The part SHALL refuse a different answer with `The answer is not correct.`, `allow` or `deny` from a wish ID or `agent-runner` with `Only the designer can answer a package request.`, and `expired` from a different source with `Only the agent subsystem can expire a package request.`
 
 #### Scenario: Allow from the page
 

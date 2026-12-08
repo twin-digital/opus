@@ -36,13 +36,17 @@ const script: LoadedScript = {
   handlers: { changed: (props) => ({ renames: ((props.renames as number | undefined) ?? 0) + 1 }) },
 }
 
-/** The subsystems of the base workbench: no part `time`, the update subsystem, and the wrapped store. */
+/**
+ * The subsystems of the base workbench: no part `time`, the update subsystem, and the wrapped store.
+ */
 const subsystems = (): ModelSubsystem[] => {
   const store = createStore({ model })
   return [createUpdateSubsystem({ store, scripts: [script] }), createWritesStore(store)]
 }
 
-/** A checkpoint interval that is larger than the number of inputs: no target of a rewind is a checkpoint. */
+/**
+ * A checkpoint interval that is larger than the number of inputs: no target of a rewind is a checkpoint.
+ */
 const open = (record?: HubRecord) => {
   const hub = createHub({ subsystems: subsystems(), checkpointInterval: 1000, ...(record ? { record } : {}) })
   const input = hub.attach({ id: 'input', kind: 'input' })
@@ -54,7 +58,9 @@ const open = (record?: HubRecord) => {
 
 const rename = (title: string) => storeInputs('store').setField({ component: C1, field: TITLE, value: title })
 
-/** Lets the queued inputs of the port run. */
+/**
+ * Lets the queued inputs of the port run.
+ */
 const flush = async () => {
   for (let i = 0; i < 10; i++) {
     await new Promise<void>((resolve) => {

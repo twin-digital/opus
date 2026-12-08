@@ -21,7 +21,9 @@ const REGEX_AFTER_WORD = new Set([
   'await',
 ])
 
-/** Splits code into words, punctuators, and string literals. Comments, templates, and regular expressions give no token. */
+/**
+ * Splits code into words, punctuators, and string literals. Comments, templates, and regular expressions give no token.
+ */
 const tokenize = (code: string): Token[] => {
   const tokens: Token[] = []
   // `'}'` closes a block, `'${'` closes a template substitution.

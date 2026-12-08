@@ -103,7 +103,7 @@ For each other finding, create a follow-up issue:
 A rebuild of the devcontainer changes these facts. This section is their one place. A brief gives them as they are here.
 
 - **Node.js.** The default `node` is Node.js 26 (`/usr/local/share/nvm/versions/node/v26.13.1/bin`). Node.js 24 is not installed. A brief names no other path of Node.js and asks for no run on Node.js 24. An agent does not download Node.js. When a plan asks for a run on Node.js 24, the agent reports the run as "not run: not installed".
-- **Ports.** A server that an agent starts itself uses no port of the table in [ports](ports.md) and no port from 4771 to 4773 (the ports of the owner). The `test:ui` task of a package binds the ports of the table. A brief does not forbid these ports for `test:ui`.
+- **Ports.** A server that an agent starts itself uses no port of the table in [ports](ports.md) and no port from 4771 to 4773 (the ports of the owner). The `test:ui` task of a package selects its own ports at each run, so two worktrees can run it at the same time.
 - **A new brief for each agent.** The brief of the next agent of a change is a new file that holds only the current facts. Do not put a block that overrides the text below it above an older brief. The ledger holds the history.
 
 Reason: on 2026-12-07, after a rebuild, the brief of the final review of #952 kept an older text with a path of Node.js 24 that did not exist. A command with that path ran Node.js 26 with no error, and the reviewer downloaded Node.js 24. On the same day, the briefs of a sublead and of a gate runner excluded the ports that `test:ui` binds.
@@ -119,6 +119,6 @@ A brief of a planner holds each item. A brief of a task reviewer and of a final 
 - One changeset for each distinct change, as `~/.claude/rules/changesets.md` says.
 - The margin rule, the hold point, the restored values, and the five runs for the automated tests of the test guide (see "The steps that a person does"). A brief of an implementer holds them, and a brief of a reviewer holds the check of them.
 - The outline, the size limit, and the task extracts (see [The size of a plan](#the-size-of-a-plan)).
-- Send independent reads in one turn. Start the reads of a task with `read-pack.mjs` and `read-many.mjs` (see [The scripts](scripts.md#the-scripts)).
+- Send independent reads in one turn.
 - When the scout ran (see [scout](scout.md)), the brief of the planner gives the path of `places.txt`. A brief of a reviewer names no scout. The planner uses the list to find places. It still searches when a place that it needs is not in the list. The places are not findings and not requirements. It reads each file and each requirement that it judges itself.
 - A planner does not drop or reduce a feature that the owner named in the issue or in a decision. When the full feature costs much work, the planner plans it in more tasks, or asks the owner. Reason: the owner overruled #650, which left out the arrows of the package view.

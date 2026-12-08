@@ -404,6 +404,7 @@ describe.skipIf(process.platform === 'win32')('a FIFO at the hold point, in a ch
     }
   })
 
+  // eslint-disable-next-line wishem/limits-fit-timeout -- KILL_MS runs at the same time as each step and ends the child
   it('does not block the process, leaves the FIFO, and prints one line', async () => {
     const root = fs.mkdtempSync(path.join(os.tmpdir(), 'storage-child-'))
     roots.push(root)

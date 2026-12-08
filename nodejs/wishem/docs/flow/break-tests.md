@@ -21,13 +21,15 @@ The owner decided on 2026-12-01 that break-tests live in the milestone `[WSH] Br
 
 ## The order and the start
 
+No break-test starts at this time (owner decision of 2026-12-07). These rules apply when the owner permits break-tests.
+
 - The lead agent chooses the order of the break-tests:
   1. The packages that the next work changes.
   2. The packages that many packages use.
   3. The packages with the most issues of the type `Bug`.
 - A break-test of a package does not start while a branch of a change in apply changes that package.
 - A break-test does not delay the start of a planned change. When a break-test of a package conflicts with a planned change, the lead agent takes another package.
-- One break-test runs at one time, in parallel with one implementation agent. It does not count in the cap for the implementation of changes, and it does not count in the one-agent limit of the throttle. It counts in the total of 10 subagents. The lead agent always keeps one break-test running beside the implementation agent while an issue waits, and the guard and the pace give GO.
+- One break-test runs at one time, in parallel with one implementation agent. It does not count in the cap for the implementation of changes, and it does not count in the one-agent limit of the throttle. It counts in the total of 18 subagents.
 - A break-test runs on sonnet.
 - Before each dispatch, run `dispatch-check.mjs --delegation --total <n> --role break-test --model sonnet`. See [Limits on agents](../autonomous-flow.md#limits-on-agents).
 - Before each dispatch, run the token guard from a worktree: `node /workspace/.agent/wishem/bt-guard.mjs`. See [The token limits of break-tests](../break-test-rules.md#the-dispatch-and-the-token-limits).
@@ -37,6 +39,5 @@ The owner decided on 2026-12-01 that break-tests live in the milestone `[WSH] Br
 
 - A break-test runs in a worktree of its own, from `main`. Its result is a pull request that changes tests only, and that closes the issue. The description of the pull request gives the totals of the two passes.
 - The lead agent pushes a break-test branch only when the report shows that the final check of `break-test-rules.md` passed (lint, type check, and test of the package).
-- A break-test starts with the list of [`mutate.mjs`](scripts.md#mutatemjs), made in one call for all source files of the issue that the script supports. The list gives the mechanical mutations. The agent writes the mutations of other files, such as `.gd` and `.cs`, by hand. The agent runs the list with the runner of the skill and `--valid`, adds the breaks that a script cannot express, and judges each survivor. [`break-test-rules.md`](../break-test-rules.md#the-lister-mutatemjs) lists each step.
 - When a break-test finds no gap and changes no test, close its issue with a comment that gives the totals of the two passes. No pull request is necessary.
 - When a break-test finds a fault of the source, create an issue of the type `Bug` for the fault. The lead agent chooses its milestone: the milestone of the outcome, or `[WSH] R1 Tech Debt`. Do not correct the source in the pull request of the break-test.

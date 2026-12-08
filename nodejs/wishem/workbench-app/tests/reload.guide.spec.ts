@@ -8,7 +8,9 @@ import { writeOnce } from './write-script.js'
 // of its limits, and the sum of the timeouts of this file is less than 150 seconds.
 test.use({ actionTimeout: 3_000, navigationTimeout: 4_000 })
 
-/** The text of `Count.ts` that adds `step` at each tick. */
+/**
+ * The text of `Count.ts` that adds `step` at each tick.
+ */
 const adding = async (step: number) =>
   (await readFile(ORIGINAL_COUNT, 'utf8')).replace('count + 1 }', `count + ${step} }`)
 

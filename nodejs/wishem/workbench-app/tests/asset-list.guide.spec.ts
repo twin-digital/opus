@@ -1,12 +1,13 @@
-// Runs the steps 8 to 11 of the test guide of the change 955-asset-list-field on the server `--asset-list` (port 4202).
+// Runs the steps 8 to 11 of the test guide of the change 955-asset-list-field on the server `--asset-list`.
 import { expect, test, type Page } from '@playwright/test'
 import { readdirSync, statSync } from 'node:fs'
 import { join } from 'node:path'
 import type { Model } from '@thrashplay/wishem-core'
 import { hubInputs, openLink, webSocketChannel, type Port, type RecordedInput } from '@thrashplay/wishem-hub'
 import { readLive } from './read-live.js'
+import { e2eLink } from './e2e-urls.js'
 
-const LINK = 'ws://127.0.0.1:4202/link'
+const LINK = e2eLink('asset-list')
 const ROOT = join(import.meta.dirname, '..')
 const OUTPUTS = 'fld_d4e5f6a7-b8c9-4d0e-9f1a-2b3c4d5e6f7a'
 const FIRST = 'a_1fffffff-0000-4000-8000-000000000001'
@@ -27,7 +28,9 @@ const SOURCE = /^page-[0-9a-f]+-input$/
 const WAIT = 4_000
 test.setTimeout(216_000)
 
-/** Rejects when `promise` does not settle in `WAIT` ms. */
+/**
+ * Rejects when `promise` does not settle in `WAIT` ms.
+ */
 const within = async <T>(name: string, promise: Promise<T>): Promise<T> => {
   let timer: NodeJS.Timeout | undefined
   try {
@@ -44,7 +47,9 @@ const within = async <T>(name: string, promise: Promise<T>): Promise<T> => {
   }
 }
 
-/** The `state.json` of the model folder of this run: the newest folder that the server made. */
+/**
+ * The `state.json` of the model folder of this run: the newest folder that the server made.
+ */
 const modelState = () => {
   const folders = readdirSync(ROOT)
     .filter((name) => name.startsWith('.e2e-asset-list-model-'))
@@ -53,7 +58,9 @@ const modelState = () => {
   return join(folders[0] ?? ROOT, 'state.json')
 }
 
-/** The list `outputs` of the `Generator` entity in the `state.json` of the workbench model. */
+/**
+ * The list `outputs` of the `Generator` entity in the `state.json` of the workbench model.
+ */
 const outputsInFile = async (): Promise<unknown> => {
   const state = JSON.parse(await within('the read of state.json', readLive(modelState()))) as {
     entities: { components: { id: string; fields: Record<string, unknown> }[] }[]
@@ -69,7 +76,9 @@ interface Client {
   close: () => void
 }
 
-/** Opens a link client and keeps each applied input. */
+/**
+ * Opens a link client and keeps each applied input.
+ */
 const connect = async (): Promise<Client> => {
   const socket = new WebSocket(LINK)
   const link = await within(

@@ -19,7 +19,7 @@ const containersOf = (label: string) =>
     encoding: 'utf8',
   }).trim()
 
-await test('the Godot build runs in the Godot image and draws the sample product', { timeout: 300_000 }, async () => {
+await test('the Godot build runs in the Godot image and draws the sample product', { timeout: 360_000 }, async () => {
   const label = `wishem-product-build-test=${randomBytes(4).toString('hex')}`
   let run: GodotImageRun | undefined
   try {

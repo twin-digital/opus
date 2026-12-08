@@ -28,17 +28,23 @@ const nextTurn = () =>
     setTimeout(resolve, 0)
   })
 
-/** The files of a code version. Each text gives its own digest. */
+/**
+ * The files of a code version. Each text gives its own digest.
+ */
 const filesOf = (text: string): CodePart => ({
   'scripts/Thing.script.json': '{"componentType":"x","props":{}}',
   'scripts/Thing.ts': `// ${text}`,
 })
 const digestOf = (text: string) => codeDigests(filesOf(text)).digest
 
-/** Versions 1 to 6 of the library. The version 5 has the digest of 1, and the version 6 has the digest of 2. */
+/**
+ * Versions 1 to 6 of the library. The version 5 has the digest of 1, and the version 6 has the digest of 2.
+ */
 const TEXTS = ['a', 'b', 'c', 'd', 'a', 'b']
 
-/** A handler of `reload` writes a count that is unique to its version. */
+/**
+ * A handler of `reload` writes a count that is unique to its version.
+ */
 const setOf = (version: number, text: string, log: string[]): ScriptSet => {
   const script: LoadedScript = {
     name: 'Thing',
@@ -92,7 +98,9 @@ const build = (options: BuildOptions = {}) => {
   const port = attachScripts(hub, { codeDigest, ...(options.library === true ? { library } : {}) })
   const edit = (text: string) => controls.submit(codeInputs('code').setFiles(filesOf(text)))
   const part = () => hub.read()[UPDATE_ID] as UpdatePart
-  /** The inputs after the last `hub/rewind`, as `type` or `type:version`. */
+  /**
+   * The inputs after the last `hub/rewind`, as `type` or `type:version`.
+   */
   const afterRewind = () => {
     const record = hub.record()
     const index = record.map((input) => input.type).lastIndexOf('hub/rewind')
@@ -277,7 +285,9 @@ describe('the scripts port with the digest of the code of the state', () => {
 })
 
 describe('a load that ends after a rewind of the code', () => {
-  /** The code `b` is in the state, a load of `b` is in progress, and a rewind returns to the code `a`. */
+  /**
+   * The code `b` is in the state, a load of `b` is in progress, and a rewind returns to the code `a`.
+   */
   const rewound = async () => {
     const world = build({ library: true })
     await nextTurn()

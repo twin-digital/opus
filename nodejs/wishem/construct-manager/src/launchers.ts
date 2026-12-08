@@ -11,6 +11,7 @@ import type { LoadedScript } from '@thrashplay/wishem-scripts'
 import { loadScriptSet } from '@thrashplay/wishem-scripts/node'
 import type { PackageLink } from '@thrashplay/wishem-scripts/node'
 import { createScriptLibrary } from '@thrashplay/wishem-update'
+import type { ScriptsPort } from '@thrashplay/wishem-update'
 import { CONSTRUCT_MANAGER_ID, CONSTRUCT_MANAGER_READER_ID } from './ids.js'
 import { relayTasks } from './launcher-tasks.js'
 import type { TaskRelay } from './launcher-tasks.js'
@@ -20,60 +21,103 @@ import { startProductConstruct } from './product-construct.js'
 import type { ReadBytes } from './product-construct.js'
 import { startReaper } from './reaper.js'
 import { scriptProcessOptions } from './script-process.js'
+import type { SecretReader } from './task-process.js'
 import { watchProductScripts } from './watch-product-scripts.js'
 import type { ScriptsScan } from './watch-product-scripts.js'
 
 export interface ProductConstructStart {
-  /** The ID in the construct list. */
+  /**
+   * The ID in the construct list.
+   */
   id: string
   model: Model
-  /** The first `running` value of the part `time`. */
+  /**
+   * The first `running` value of the part `time`.
+   */
   running: boolean
-  /** The entries of the part `bytes`. Default: the construct has no byte index. */
+  /**
+   * The entries of the part `bytes`. Default: the construct has no byte index.
+   */
   bytes?: ByteIndexPart
+  /**
+   * A play-test launch: no clock, no watch, no task runner, and the input port has the ID `input`.
+   */
+  playTest?: { input: string }
 }
 
 export interface LaunchedConstruct {
   readonly id: string
-  /** For example `ws://127.0.0.1:41377/link`. */
+  /**
+   * For example `ws://127.0.0.1:41377/link`.
+   */
   readonly linkUrl: string
-  /** The process ID of the product construct process, or of this process for `inProcessLauncher`. */
+  /**
+   * The process ID of the product construct process, or of this process for `inProcessLauncher`.
+   */
   readonly pid: number
-  /** The input port `construct-manager` on the hub of the product construct. */
+  /**
+   * The input port on the hub of the product construct. Its ID is `construct-manager`, or `playTest.input`.
+   */
   readonly input: Port
-  /** The output port `construct-manager-reader` on the hub of the product construct. */
+  /**
+   * The output port `construct-manager-reader` on the hub of the product construct.
+   */
   readonly reader: Port
-  /** Resolves with a message when the construct ended with no call of `close()`. Never rejects. */
+  /**
+   * Resolves with a message when the construct ended with no call of `close()`. Never rejects.
+   */
   readonly ended: Promise<string>
-  /** Closes the ports and ends the construct. Gives the same promise on each call. */
+  /**
+   * Closes the ports and ends the construct. Gives the same promise on each call.
+   */
   close(): Promise<void>
 }
 
 export interface LaunchHooks {
-  /** Each line of the standard output and the standard error of the construct. */
+  /**
+   * Each line of the standard output and the standard error of the construct.
+   */
   onLine?: (line: string) => void
-  /** Called one time when the process exists, before the link opens. */
+  /**
+   * Called one time when the process exists, before the link opens.
+   */
   onProcess?: (pid: number) => void
 }
 
 export type ProductConstructLauncher = (start: ProductConstructStart, hooks?: LaunchHooks) => Promise<LaunchedConstruct>
 
 export interface ChildProcessLauncherOptions {
-  /** The absolute path of the folder of the product scripts. Default: no script. */
+  /**
+   * The absolute path of the folder of the product scripts. Default: no script.
+   */
   productScripts?: string
-  /** The result of `projectLinks(productScripts)` of the start. Default: each launch walks the folders. */
+  /**
+   * The result of `projectLinks(productScripts)` of the start. Default: each launch walks the folders.
+   */
   links?: readonly PackageLink[]
-  /** Default 50. */
+  /**
+   * Default 50.
+   */
   stepMs?: number
-  /** Default 2000. */
+  /**
+   * Default 2000.
+   */
   stopMs?: number
-  /** The limit of the start in milliseconds. Default 10000. */
+  /**
+   * The limit of the start in milliseconds. Default 10000.
+   */
   startMs?: number
-  /** The time between two pings in milliseconds. Default 1000. */
+  /**
+   * The time between two pings in milliseconds. Default 1000.
+   */
   pingMs?: number
-  /** The limit of the answer to a ping, to a submit, or to a read of bytes in milliseconds. Default 5000. */
+  /**
+   * The limit of the answer to a ping, to a submit, or to a read of bytes in milliseconds. Default 5000.
+   */
   answerMs?: number
-  /** Reads the bytes of a hash of the product for the child. Default: the construct serves no bytes. */
+  /**
+   * Reads the bytes of a hash of the product for the child. Default: the construct serves no bytes.
+   */
   readBytes?: ReadBytes
   /**
    * Writes the bytes of a put of a task to the hidden store of the product model folder, and gives the hash.
@@ -81,28 +125,47 @@ export interface ChildProcessLauncherOptions {
    * Default: a put of a task rejects.
    */
   writeBytes?: (data: Uint8Array) => Promise<string>
+  /**
+   * Reads the values of the declared secrets of a task of a product script. Only the task process gets a value.
+   * Default: a task that declares a secret fails as missing.
+   */
+  readSecrets?: SecretReader
 }
 
 export type ProductScriptsCheck =
   { ok: true; count: number } | { ok: false; reason: 'load' | 'scripts'; message: string; packageFolder?: string }
 
 export interface CheckProductScriptsOptions {
-  /** Gets each line of the standard output and the standard error of the child process. */
+  /**
+   * Gets each line of the standard output and the standard error of the child process.
+   */
   onLine?: (line: string) => void
-  /** The limit of the check in milliseconds. Default 5000. */
+  /**
+   * The limit of the check in milliseconds. Default 5000.
+   */
   answerMs?: number
-  /** The result of `projectLinks(folder)` of the start. Default: the check walks the folders. */
+  /**
+   * The result of `projectLinks(folder)` of the start. Default: the check walks the folders.
+   */
   links?: readonly PackageLink[]
 }
 
 export interface InProcessLauncherOptions {
-  /** Reads the bytes of a hash of the product. Default: the construct serves no bytes. */
+  /**
+   * Reads the bytes of a hash of the product. Default: the construct serves no bytes.
+   */
   readBytes?: ReadBytes
-  /** Default: no script. The fault line of a construct goes to `onLine` of the hooks of the launch. */
+  /**
+   * Default: no script. The fault line of a construct goes to `onLine` of the hooks of the launch.
+   */
   scripts?: readonly LoadedScript[]
-  /** For tests: loads and watches this folder in the test process. Not with `scripts`. */
+  /**
+   * For tests: loads and watches this folder in the test process. Not with `scripts`.
+   */
   productScripts?: string
-  /** For tests: the `onScan` of the watch. */
+  /**
+   * For tests: the `onScan` of the watch.
+   */
   onScriptsScan?: (scan: ScriptsScan) => void
   stepMs?: number
   timer?: ClockTimer
@@ -234,7 +297,9 @@ const serveBytes = (child: ChildProcess, readBytes: ReadBytes, answerMs: number)
 const objectOf = (message: unknown): Record<string, unknown> =>
   (typeof message === 'object' && message !== null ? message : {}) as Record<string, unknown>
 
-/** Waits for a control message of the child. Rejects with the message of `failed`, or when the child ends. */
+/**
+ * Waits for a control message of the child. Rejects with the message of `failed`, or when the child ends.
+ */
 const waitFor = (child: ChildProcess, ended: Promise<string>, type: string): Promise<Record<string, unknown>> =>
   new Promise((resolve, reject) => {
     const onMessage = (message: unknown) => {
@@ -257,7 +322,9 @@ const waitFor = (child: ChildProcess, ended: Promise<string>, type: string): Pro
     })
   })
 
-/** Starts each product construct in a product construct process. Rejects with the reason of a failed start, and then no process stays. */
+/**
+ * Starts each product construct in a product construct process. Rejects with the reason of a failed start, and then no process stays.
+ */
 export const childProcessLauncher =
   (options: ChildProcessLauncherOptions = {}): ProductConstructLauncher =>
   async (start, hooks = {}) => {
@@ -321,13 +388,14 @@ export const childProcessLauncher =
     }
     const answerMs = options.answerMs ?? DEFAULT_ANSWER_MS
     const relay: TaskRelay | undefined =
-      options.productScripts === undefined ?
+      options.productScripts === undefined || start.playTest !== undefined ?
         undefined
       : relayTasks(child, {
           folder: options.productScripts,
           ...(options.links === undefined ? {} : { links: options.links }),
           ...(options.writeBytes === undefined ? {} : { writeBytes: options.writeBytes }),
           ...(options.readBytes === undefined ? {} : { readBytes: options.readBytes }),
+          ...(options.readSecrets === undefined ? {} : { readSecrets: options.readSecrets }),
           answerMs,
           ...(hooks.onLine === undefined ? {} : { onLine: hooks.onLine }),
         })
@@ -350,6 +418,7 @@ export const childProcessLauncher =
       await relay?.close()
     }
 
+    const inputId = start.playTest?.input ?? CONSTRUCT_MANAGER_ID
     let link: RemoteLink | undefined
     let linkUrl: string
     try {
@@ -368,11 +437,12 @@ export const childProcessLauncher =
         ...(options.productScripts === undefined ? {} : { productScripts: options.productScripts }),
         ...(options.readBytes === undefined ? {} : { readsBytes: true, answerMs }),
         ...(relay === undefined ? {} : { tasks: true }),
+        ...(start.playTest === undefined ? {} : { playTest: true }),
       })
       await ready
       link = await Promise.race([
         openLink(ipcChannel(child as unknown as IpcEndpoint), [
-          { id: CONSTRUCT_MANAGER_ID, kind: 'input' },
+          { id: inputId, kind: 'input' },
           { id: CONSTRUCT_MANAGER_READER_ID, kind: 'output' },
         ]),
         stopped.then((text): never => {
@@ -391,7 +461,7 @@ export const childProcessLauncher =
     }
 
     const { pid } = child
-    const linkInput = link.ports[CONSTRUCT_MANAGER_ID]
+    const linkInput = link.ports[inputId]
     const reader = link.ports[CONSTRUCT_MANAGER_READER_ID]
     // Each submit has a limit. A construct that does not answer gets killed.
     const input: Port = {
@@ -480,7 +550,9 @@ export const childProcessLauncher =
     }
   }
 
-/** Starts each product construct in this process with `startProductConstruct`. For tests. `ended` never resolves. */
+/**
+ * Starts each product construct in this process with `startProductConstruct`. For tests. `ended` never resolves.
+ */
 export const inProcessLauncher =
   (options: InProcessLauncherOptions = {}): ProductConstructLauncher =>
   async (start, hooks = {}) => {
@@ -498,14 +570,19 @@ export const inProcessLauncher =
         {}
       : {
           library: createScriptLibrary(set),
-          startWatch: (port) =>
-            watchProductScripts(productScripts, port, set, {
-              onLine: (line) => {
-                hooks.onLine?.(line)
-              },
-              ...(options.onScriptsScan === undefined ? {} : { onScan: options.onScriptsScan }),
-            }),
+          ...(start.playTest === undefined ?
+            {
+              startWatch: (port: ScriptsPort) =>
+                watchProductScripts(productScripts, port, set, {
+                  onLine: (line) => {
+                    hooks.onLine?.(line)
+                  },
+                  ...(options.onScriptsScan === undefined ? {} : { onScan: options.onScriptsScan }),
+                }),
+            }
+          : {}),
         }),
+      ...(start.playTest === undefined ? {} : { clock: false }),
       ...(options.stepMs === undefined ? {} : { stepMs: options.stepMs }),
       ...(options.timer === undefined ? {} : { timer: options.timer }),
       ...(options.now === undefined ? {} : { now: options.now }),
@@ -519,7 +596,7 @@ export const inProcessLauncher =
     let input: Port
     let reader: Port
     try {
-      input = construct.hub.attach({ id: CONSTRUCT_MANAGER_ID, kind: 'input' })
+      input = construct.hub.attach({ id: start.playTest?.input ?? CONSTRUCT_MANAGER_ID, kind: 'input' })
       reader = construct.hub.attach({ id: CONSTRUCT_MANAGER_READER_ID, kind: 'output' })
     } catch (error) {
       await construct.close()

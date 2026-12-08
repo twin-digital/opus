@@ -29,11 +29,15 @@ export const viewFileProblem = async (folder: string, name: string): Promise<str
   }
 }
 
-/** The line for a refused view file. */
+/**
+ * The line for a refused view file.
+ */
 export const refusedLine = (folder: string, name: string, reason: string) =>
   `wishem: ${resolve(folder, name)} is refused, so the view does not run: ${reason}`
 
-/** Logs one line for each file of the folder that is refused. */
+/**
+ * Logs one line for each file of the folder that is refused.
+ */
 export const logRefusedViewFiles = async (folder: string, log: (line: string) => void) => {
   for (const name of readdirSync(folder).sort()) {
     const reason = await viewFileProblem(folder, name)
@@ -43,7 +47,9 @@ export const logRefusedViewFiles = async (folder: string, log: (line: string) =>
   }
 }
 
-/** The pairs of a sidecar and a view file in the folder. A refused file is not in a pair. */
+/**
+ * The pairs of a sidecar and a view file in the folder. A refused file is not in a pair.
+ */
 export const productViewPairs = async (folder: string): Promise<ProductViewPair[]> => {
   const names = readdirSync(folder)
   const usable = new Set<string>()
@@ -64,11 +70,17 @@ export const productViewPairs = async (folder: string): Promise<ProductViewPair[
 }
 
 export interface WorkbenchViewEntry {
-  /** The address `/@fs/<absolute path>` of the sidecar. */
+  /**
+   * The address `/@fs/<absolute path>` of the sidecar.
+   */
   sidecar: string
-  /** The address of the view file, or `null` when the file is missing or refused. */
+  /**
+   * The address of the view file, or `null` when the file is missing or refused.
+   */
   view: string | null
-  /** The reason that `view` is `null`. */
+  /**
+   * The reason that `view` is `null`.
+   */
   problem?: string
 }
 
@@ -110,7 +122,9 @@ const pathOf = (source: string, importer: string | undefined) => {
   return clean.startsWith('/') ? clean : undefined
 }
 
-/** Refuses to serve a view code file of the folders that the code part does not hold as state. */
+/**
+ * Refuses to serve a view code file of the folders that the code part does not hold as state.
+ */
 export const viewFilesPlugin = (folders: readonly string[], log: (line: string) => void): Plugin => {
   const known = folders.filter((folder) => existsSync(folder)).flatMap((folder) => [folder, realpathSync(folder)])
   return {

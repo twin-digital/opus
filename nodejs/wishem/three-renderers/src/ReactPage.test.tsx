@@ -3,7 +3,7 @@ import { resolve } from 'node:path'
 import { collectViews } from '@thrashplay/wishem-renderer-react'
 import { act } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { ReactPage } from './ReactPage.js'
 import sidecar from './views/ClearColor.view.json'
 import * as clearColor from './views/ClearColor.js'
@@ -44,7 +44,7 @@ class FakeWebSocket {
   }
 
   welcome = (store: unknown) => {
-    this.emit('message', JSON.stringify({ t: 'welcome', protocol: 1, status: 'running', seq: 0, state: { store } }))
+    this.emit('message', JSON.stringify({ t: 'welcome', protocol: 2, status: 'running', seq: 0, state: { store } }))
   }
 }
 
@@ -56,7 +56,9 @@ const typeId = 'ct_d85ac719-7dd0-45d8-bf98-0da9e6ab0512'
 const fieldId = 'fld_694d6cb2-97e8-444e-961e-aa76744837fb'
 const componentId = 'c_8e2a5c71-4f0d-4b96-a3e8-7c1d0b5f2a94'
 
-/** The store of the welcome message, with one entity that has the component Color. */
+/**
+ * The store of the welcome message, with one entity that has the component Color.
+ */
 const storeWith = (color: string) => ({
   definitions: [definition],
   entities: [
@@ -124,9 +126,12 @@ describe('ReactPage', () => {
 
   const waitForSocket = async (index: number) => {
     await act(async () => {
-      for (let i = 0; i < 100 && FakeWebSocket.instances.length <= index; i += 1) {
-        await new Promise((r) => setTimeout(r, 5))
-      }
+      await vi.waitFor(
+        () => {
+          expect(FakeWebSocket.instances.length).toBeGreaterThan(index)
+        },
+        { timeout: 2_000, interval: 5 },
+      )
     })
   }
 

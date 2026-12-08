@@ -1,6 +1,7 @@
 import type { ChildProcess } from 'node:child_process'
 import { join } from 'node:path'
 import { startTaskProcess } from '@thrashplay/wishem-construct-manager/task-process'
+import type { SecretReader } from '@thrashplay/wishem-construct-manager/task-process'
 import type { TaskBytes } from '@thrashplay/wishem-scripts'
 import type { TaskRequest } from '@thrashplay/wishem-update'
 
@@ -21,6 +22,10 @@ export interface TaskRelayOptions {
    * Gets each line of the task process.
    */
   onLine?: (line: string) => void
+  /**
+   * Reads the values of the declared secrets of a task. With no reader, a task that declares a secret fails.
+   */
+  readSecrets?: SecretReader
 }
 
 export interface TaskRelay {
@@ -99,6 +104,7 @@ export const relayTasks = (construct: ChildProcess, options: TaskRelayOptions): 
     execArgv: options.execArgv,
     bytes: () => Promise.resolve(bytes),
     ...(options.onLine === undefined ? {} : { onLine: options.onLine }),
+    ...(options.readSecrets === undefined ? {} : { readSecrets: options.readSecrets }),
   })
 
   const run = (task: number, request: TaskRequest): void => {

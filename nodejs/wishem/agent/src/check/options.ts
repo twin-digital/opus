@@ -3,10 +3,14 @@ import { parse } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import type { WorkerOptions } from 'node:worker_threads'
 
-/** The file of the code check process. It is the same path from `src/check/` and from `dist/check/`. */
+/**
+ * The file of the code check process. It is the same path from `src/check/` and from `dist/check/`.
+ */
 export const PROCESS_FILE = fileURLToPath(new URL('../../dist/check/process.js', import.meta.url))
 
-/** The arguments of the code check process. */
+/**
+ * The arguments of the code check process.
+ */
 export const processArguments = (memoryMb: number, timeoutMs: number): string[] => [String(memoryMb), String(timeoutMs)]
 
 /**
@@ -23,7 +27,9 @@ export const processForkOptions = (): ForkOptions => ({
   cwd: parse(process.execPath).root,
 })
 
-/** The options of the worker thread. `memoryMb` limits the JavaScript heap of the worker, not the process. */
+/**
+ * The options of the worker thread. `memoryMb` limits the JavaScript heap of the worker, not the process.
+ */
 export const workerOptions = (memoryMb: number): WorkerOptions => ({
   env: {},
   resourceLimits: { maxOldGenerationSizeMb: memoryMb },

@@ -17,11 +17,17 @@ import type {
 import { validateModel } from './validate-model.js'
 
 export interface StoreOptions {
-  /** Default `store`. */
+  /**
+   * Default `store`.
+   */
   id?: string
-  /** The first model. Default: a model with no definitions and no entities. */
+  /**
+   * The first model. Default: a model with no definitions and no entities.
+   */
   model?: unknown
-  /** The ID of a byte index that is earlier in the hub. The store refuses a `bytes` value that the index does not accept. */
+  /**
+   * The ID of a byte index that is earlier in the hub. The store refuses a `bytes` value that the index does not accept.
+   */
   byteIndex?: string
 }
 
@@ -29,10 +35,14 @@ export interface ReplaceModelPayload {
   model: Model
 }
 
-/** The form of a component in an input: `enabled` is optional, and the default is `true`. */
+/**
+ * The form of a component in an input: `enabled` is optional, and the default is `true`.
+ */
 export type NewComponent = Omit<Component, 'enabled'> & { enabled?: boolean }
 
-/** The form of an entity or an asset in an input: `enabled` is optional, and the default is `true`. */
+/**
+ * The form of an entity or an asset in an input: `enabled` is optional, and the default is `true`.
+ */
 export interface NewComponentOwner {
   id: Id
   enabled?: boolean
@@ -44,18 +54,24 @@ export type NewAsset = NewComponentOwner
 
 export interface AddEntityPayload {
   entity: NewEntity
-  /** The position of the entity, an integer from 0 to the number of entities. Default: the end. */
+  /**
+   * The position of the entity, an integer from 0 to the number of entities. Default: the end.
+   */
   index?: number
 }
 
 export interface AddAssetPayload {
   asset: NewAsset
-  /** The position of the asset, an integer from 0 to the number of assets. Default: the end. */
+  /**
+   * The position of the asset, an integer from 0 to the number of assets. Default: the end.
+   */
   index?: number
 }
 
 export interface RemoveAssetPayload {
-  /** The ID of the asset. */
+  /**
+   * The ID of the asset.
+   */
   asset: Id
 }
 
@@ -65,31 +81,47 @@ export interface SetAssetEnabledPayload {
 }
 
 export interface RemoveEntityPayload {
-  /** The ID of the entity. */
+  /**
+   * The ID of the entity.
+   */
   entity: Id
 }
 
 export interface SetFieldPayload {
-  /** The ID of the component. */
+  /**
+   * The ID of the component.
+   */
   component: Id
-  /** The ID of the field. */
+  /**
+   * The ID of the field.
+   */
   field: Id
   value: FieldValue
 }
 
 export interface ClearFieldPayload {
-  /** The ID of the component. */
+  /**
+   * The ID of the component.
+   */
   component: Id
-  /** The ID of the field. */
+  /**
+   * The ID of the field.
+   */
   field: Id
 }
 
 export interface ReferencePayload {
-  /** The ID of the component that holds the list. */
+  /**
+   * The ID of the component that holds the list.
+   */
   component: Id
-  /** The ID of a `reference-list` field or of an `asset-list` field. */
+  /**
+   * The ID of a `reference-list` field or of an `asset-list` field.
+   */
   field: Id
-  /** The ID of the entity, or of the asset for an `asset-list` field, to add or to remove. */
+  /**
+   * The ID of the entity, or of the asset for an `asset-list` field, to add or to remove.
+   */
   reference: Id
 }
 
@@ -105,50 +137,72 @@ export interface SetComponentEnabledPayload {
 
 export interface AddComponentTypePayload {
   componentType: ComponentTypeDefinition
-  /** The position of the definition, an integer from 0 to the number of definitions. Default: the end. */
+  /**
+   * The position of the definition, an integer from 0 to the number of definitions. Default: the end.
+   */
   index?: number
 }
 
 export interface RemoveComponentTypePayload {
-  /** The ID of the component type. */
+  /**
+   * The ID of the component type.
+   */
   componentType: Id
 }
 
 export interface AddFieldPayload {
-  /** The ID of the component type. */
+  /**
+   * The ID of the component type.
+   */
   componentType: Id
   field: FieldDefinition
-  /** The position of the field, an integer from 0 to the number of fields of the type. Default: the end. */
+  /**
+   * The position of the field, an integer from 0 to the number of fields of the type. Default: the end.
+   */
   index?: number
 }
 
 export interface RemoveFieldPayload {
-  /** The ID of the component type. */
+  /**
+   * The ID of the component type.
+   */
   componentType: Id
-  /** The ID of the field. */
+  /**
+   * The ID of the field.
+   */
   field: Id
 }
 
 export type AddComponentPayload =
   | {
-      /** The ID of the entity. */
+      /**
+       * The ID of the entity.
+       */
       entity: Id
       asset?: never
       component: NewComponent
-      /** The position of the component, an integer from 0 to the number of components of the owner. Default: the end. */
+      /**
+       * The position of the component, an integer from 0 to the number of components of the owner. Default: the end.
+       */
       index?: number
     }
   | {
-      /** The ID of the asset. */
+      /**
+       * The ID of the asset.
+       */
       asset: Id
       entity?: never
       component: NewComponent
-      /** The position of the component, an integer from 0 to the number of components of the owner. Default: the end. */
+      /**
+       * The position of the component, an integer from 0 to the number of components of the owner. Default: the end.
+       */
       index?: number
     }
 
 export interface RemoveComponentPayload {
-  /** The ID of a component of an entity or of an asset. */
+  /**
+   * The ID of a component of an entity or of an asset.
+   */
   component: Id
 }
 
@@ -217,7 +271,9 @@ const requireString = (payload: Record<string, unknown>, key: string): string =>
   return value
 }
 
-/** Returns the checked model, or throws the problems of `validateModel`. */
+/**
+ * Returns the checked model, or throws the problems of `validateModel`.
+ */
 const check = (next: unknown): Model => {
   const result = validateModel(next)
   if (!result.ok) {
@@ -232,7 +288,9 @@ const isPosition = (value: unknown, count: number): value is number =>
 const takenComponentIds = (part: Model): Set<Id> =>
   new Set([...part.entities, ...part.assets].flatMap((owner) => owner.components.map((component) => component.id)))
 
-/** The two lists that hold components, with the words of their problems. */
+/**
+ * The two lists that hold components, with the words of their problems.
+ */
 const OWNER_KINDS = {
   entity: { list: 'entities', article: 'An entity' },
   asset: { list: 'assets', article: 'An asset' },
@@ -326,16 +384,22 @@ type OwnerList = 'entities' | 'assets'
 
 interface Target {
   fields: Record<string, unknown>
-  /** The list that holds the owner of the component. */
+  /**
+   * The list that holds the owner of the component.
+   */
   list: OwnerList
-  /** The index of the owner of the component in that list. */
+  /**
+   * The index of the owner of the component in that list.
+   */
   index: number
   owner: ComponentOwner
   component: Component
   field: string
 }
 
-/** Finds a component by its ID in the entities, and then in the assets. */
+/**
+ * Finds a component by its ID in the entities, and then in the assets.
+ */
 const findComponent = (
   part: Model,
   id: unknown,
@@ -351,7 +415,9 @@ const findComponent = (
   return undefined
 }
 
-/** Checks the keys `component` and `field` of a payload, and that each names a thing of the part. */
+/**
+ * Checks the keys `component` and `field` of a payload, and that each names a thing of the part.
+ */
 const locate = (part: Model, payload: unknown, extraKeys: readonly string[]): Target => {
   const fields = requirePayload(payload)
   const problems: InputProblem[] = []
@@ -385,14 +451,18 @@ const locate = (part: Model, payload: unknown, extraKeys: readonly string[]): Ta
   return { ...found, fields, field }
 }
 
-/** Gives the part with the owner at `index` of `list` replaced by `owner`. */
+/**
+ * Gives the part with the owner at `index` of `list` replaced by `owner`.
+ */
 const withOwner = (part: Model, list: OwnerList, index: number, owner: ComponentOwner): Model => ({
   definitions: part.definitions,
   entities: list === 'entities' ? part.entities.map((existing, i) => (i === index ? owner : existing)) : part.entities,
   assets: list === 'assets' ? part.assets.map((existing, i) => (i === index ? owner : existing)) : part.assets,
 })
 
-/** Gives the part with the component of the target replaced by a checked component that has `fields`. */
+/**
+ * Gives the part with the component of the target replaced by a checked component that has `fields`.
+ */
 const withFields = (part: Model, { list, index, owner, component }: Target, fields: Record<Id, FieldValue>): Model => {
   const swap = (replacement: Component): Component[] =>
     owner.components.map((existing) => (existing.id === component.id ? replacement : existing))
@@ -424,10 +494,14 @@ const clearField = (part: Model, payload: unknown): Model => {
 const isIdList = (value: unknown): value is readonly Id[] =>
   Array.isArray(value) && value.every((item) => typeof item === 'string')
 
-/** The kind of the things that a list field names, for each list type. */
+/**
+ * The kind of the things that a list field names, for each list type.
+ */
 const LIST_KINDS = { 'reference-list': 'entity', 'asset-list': 'asset' } as const
 
-/** Locates the list of a `reference-list` or `asset-list` field, and gives its items, or `undefined` when it has no value. */
+/**
+ * Locates the list of a `reference-list` or `asset-list` field, and gives its items, or `undefined` when it has no value.
+ */
 const locateList = (part: Model, payload: unknown) => {
   const target = locate(part, payload, [])
   const reference = requireString(target.fields, 'reference')
@@ -530,7 +604,9 @@ const setComponentEnabled = (part: Model, payload: unknown): Model => {
   return deepFreeze(withOwner(part, list, index, next))
 }
 
-/** Gives the index of the component type with the ID in `key` of the payload, or refuses the input. */
+/**
+ * Gives the index of the component type with the ID in `key` of the payload, or refuses the input.
+ */
 const requireType = (part: Model, payload: Record<string, unknown>, key: string): number => {
   const id = requireString(payload, key)
   const index = part.definitions.findIndex((definition) => definition.id === id)
@@ -540,7 +616,9 @@ const requireType = (part: Model, payload: Record<string, unknown>, key: string)
   return index
 }
 
-/** Gives the position of the payload, or refuses the input when it is not an integer from 0 to `count`. */
+/**
+ * Gives the position of the payload, or refuses the input when it is not an integer from 0 to `count`.
+ */
 const requirePosition = (payload: Record<string, unknown>, count: number): number => {
   const requested = payload.index === undefined ? count : payload.index
   if (!isPosition(requested, count)) {
@@ -696,7 +774,9 @@ const removeComponent = (part: Model, payload: unknown): Model => {
   return deepFreeze(next)
 }
 
-/** Replaces the definitions and removes each value whose field the new list drops or changes in `type`, `accept`, or `requires`. */
+/**
+ * Replaces the definitions and removes each value whose field the new list drops or changes in `type`, `accept`, or `requires`.
+ */
 const replaceDefinitions = (part: Model, payload: unknown): Model => {
   const fields = requirePayload(payload)
   const { definitions } = fields
@@ -796,7 +876,9 @@ const handlers: Record<(typeof OPERATIONS)[number], (part: Model, payload: unkno
   'replace-definitions': replaceDefinitions,
 }
 
-/** Throws `InputRefusedError` when a `bytes` value or an item image has no entry in the byte index, or has a media type that its field does not accept. */
+/**
+ * Throws `InputRefusedError` when a `bytes` value or an item image has no entry in the byte index, or has a media type that its field does not accept.
+ */
 const checkBytes = (model: Model, context: ApplyContext, indexId: string, storeId: string, before: Model): void => {
   const joined = context.read()
   if (!Object.hasOwn(joined, indexId)) {
@@ -808,7 +890,9 @@ const checkBytes = (model: Model, context: ApplyContext, indexId: string, storeI
   }
 }
 
-/** Throws a `ModelError` when the first model is not correct. */
+/**
+ * Throws a `ModelError` when the first model is not correct.
+ */
 export const createStore = (options: StoreOptions = {}): ModelSubsystem<Model> => {
   const id = options.id ?? 'store'
   const first = validateModel(options.model === undefined ? { definitions: [], entities: [] } : options.model)
@@ -835,7 +919,9 @@ export const createStore = (options: StoreOptions = {}): ModelSubsystem<Model> =
   }
 }
 
-/** The functions that make the inputs of a store. Default ID: `store`. */
+/**
+ * The functions that make the inputs of a store. Default ID: `store`.
+ */
 export const storeInputs = (id = 'store'): StoreInputs => ({
   replaceModel: (model) => ({ type: `${id}/replace-model`, payload: { model } }),
   addEntity: (entity, index) => ({

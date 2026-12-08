@@ -4,7 +4,7 @@ import type { ChildProcess } from 'node:child_process'
 import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 const FIXTURE = join(import.meta.dirname, '..', '..', 'scripts', 'stop-during-export.ts')
 // The fixture reaches its hold point in less than 1 s.
@@ -34,15 +34,21 @@ describe('exportGodotPack after a stop signal', () => {
     }
   })
 
-  /** Waits until the output matches the pattern. */
+  /**
+   * Waits until the output matches the pattern.
+   */
   const until = async (state: { text: string }, pattern: RegExp) => {
-    for (let i = 0; i < 100 && !pattern.test(state.text); i += 1) {
-      await new Promise((resolve) => setTimeout(resolve, 50))
-    }
-    expect(state.text).toMatch(pattern)
+    await vi.waitFor(
+      () => {
+        expect(state.text).toMatch(pattern)
+      },
+      { timeout: 5_000, interval: 50 },
+    )
   }
 
-  /** Starts the fixture and waits for its hold point. */
+  /**
+   * Starts the fixture and waits for its hold point.
+   */
   const startExport = async (mode?: string) => {
     const args = [FIXTURE, join(work, 'views'), join(work, 'out', 'product.pck'), ...(mode === undefined ? [] : [mode])]
     const started = spawn(process.execPath, args, { stdio: ['ignore', 'pipe', 'inherit'] })

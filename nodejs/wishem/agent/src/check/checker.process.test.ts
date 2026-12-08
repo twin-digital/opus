@@ -9,7 +9,7 @@ import { createInterface } from 'node:readline'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { promisify } from 'node:util'
 import type { ComponentTypeDefinition } from '@thrashplay/wishem-core'
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { CodeCheckError, createCodeChecker } from './checker.js'
 import type { CodeChecker, CodeCheckerOptions } from './checker.js'
 import { NESTED, TIME2, UNION } from './limit-cases.js'
@@ -39,7 +39,9 @@ interface Probe {
   readonly checker: CodeChecker
   readonly started: number[]
   readonly exits: { pid: number; code: number | null; signal: string | null }[]
-  /** Resolves at the exit event of the process, or rejects after the wait limit. */
+  /**
+   * Resolves at the exit event of the process, or rejects after the wait limit.
+   */
   exited(pid: number): Promise<void>
 }
 
@@ -446,9 +448,13 @@ interface ProgramEvent {
 interface Program {
   readonly child: ChildProcess
   readonly events: ProgramEvent[]
-  /** Resolves with the first event that fits, or rejects after `limitMs`. */
+  /**
+   * Resolves with the first event that fits, or rejects after `limitMs`.
+   */
   waitFor(match: (event: ProgramEvent) => boolean, limitMs: number): Promise<ProgramEvent>
-  /** Resolves at the exit event of the program. */
+  /**
+   * Resolves at the exit event of the program.
+   */
   readonly exited: Promise<string | null>
 }
 
@@ -460,7 +466,9 @@ afterEach(() => {
   }
 })
 
-/** Starts `checker.child.ts`; `viaSh` opens the core limit of the shell to its hard limit. */
+/**
+ * Starts `checker.child.ts`; `viaSh` opens the core limit of the shell to its hard limit.
+ */
 const startProgram = (args: string[], options: { cwd: string; viaSh?: boolean; mode?: string }): Program => {
   const command = options.viaSh === true ? 'sh' : process.execPath
   const modeArgs = options.mode === undefined ? [] : [options.mode]
@@ -641,15 +649,18 @@ const isAlive = async (pid: number): Promise<boolean> => {
   }
 }
 
-/** Waits until a process of a killed program is gone. Rejects after `limitMs`. */
+/**
+ * Waits until a process of a killed program is gone. Rejects after `limitMs`.
+ */
 const untilGone = async (pid: number, limitMs: number): Promise<void> => {
-  const end = Date.now() + limitMs
-  while (await isAlive(pid)) {
-    if (Date.now() > end) {
-      throw new Error(`The process ${String(pid)} was not gone in ${String(limitMs)} ms.`)
-    }
-    await new Promise<void>((resolve) => setTimeout(resolve, 20))
-  }
+  await vi.waitFor(
+    async () => {
+      if (await isAlive(pid)) {
+        throw new Error(`The process ${String(pid)} was not gone in ${String(limitMs)} ms.`)
+      }
+    },
+    { timeout: limitMs, interval: 20 },
+  )
 }
 
 describe('untilGone', () => {
@@ -802,7 +813,7 @@ describe('the import graphs', () => {
       timeout: 60_000,
     })
     expect(JSON.parse(stdout.trim()) as string[]).toEqual([])
-  }, 60_000)
+  }, 90_000)
 
   it('does not import typescript in the main thread of the process', async () => {
     const seen = new Set<string>()

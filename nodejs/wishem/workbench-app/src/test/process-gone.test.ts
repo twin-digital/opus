@@ -1,5 +1,6 @@
 // @vitest-environment node
 import { spawn } from 'node:child_process'
+import { once } from 'node:events'
 import { afterEach, describe, expect, it } from 'vitest'
 import { alive, untilGone } from './process-gone.js'
 
@@ -19,15 +20,19 @@ describe('untilGone', () => {
     }
   })
 
-  /** Starts a process that the test gets no exit event for. */
+  /**
+   * Starts a process that the test gets no exit event for.
+   */
   const detached = async (script: string) => {
-    const child = spawn(process.execPath, ['-e', script], { detached: true, stdio: ['ignore', 'pipe', 'ignore'] })
+    const child = spawn(process.execPath, ['-e', `${script};process.stdout.write('ready')`], {
+      detached: true,
+      stdio: ['ignore', 'pipe', 'ignore'],
+    })
     child.unref()
     const pid = child.pid ?? 0
     pids.push(pid)
-    await new Promise<void>((resolve) => {
-      setTimeout(resolve, 300)
-    })
+    await once(child.stdout, 'data', { signal: AbortSignal.timeout(5_000) })
+    child.stdout.destroy()
     return pid
   }
 

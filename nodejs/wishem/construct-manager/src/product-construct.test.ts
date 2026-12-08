@@ -28,7 +28,9 @@ beforeAll(async () => {
   scripts = await loadScripts(SCRIPTS_FOLDER)
 })
 
-/** A timer that the test calls, and a source of real time that the test sets. */
+/**
+ * A timer that the test calls, and a source of real time that the test sets.
+ */
 const makeClock = () => {
   let callback: (() => void) | undefined
   const intervals: number[] = []
@@ -47,7 +49,9 @@ const makeClock = () => {
   return {
     timer,
     now: () => time,
-    /** Moves real time by `ms` and calls the timer one time. */
+    /**
+     * Moves real time by `ms` and calls the timer one time.
+     */
     fire: (ms: number) => {
       time += ms
       callback?.()
@@ -251,6 +255,18 @@ describe('startProductConstruct', () => {
     const rewind = await port.submit(hubInputs.rewind(0))
     expect(rewind).toMatchObject({ ok: false, reason: 'not-permitted' })
     expect(timeOf(construct.hub).ticks).toBe(1)
+  })
+
+  it.each(['client', 'task-storage'])('refuses tasks/restore from a client with the ID %s', async (id) => {
+    const construct = await start(await setup())
+    const port = await open(construct, { id, kind: 'input' })
+    const result = await port.submit({ type: 'tasks/restore', payload: { facts: {} } })
+    expect(result).toEqual({
+      ok: false,
+      reason: 'not-permitted',
+      problems: [{ message: 'The link does not permit the input tasks/restore.' }],
+    })
+    expect(construct.hub.record().map((input) => input.type)).not.toContain('tasks/restore')
   })
 
   it('lets the input port construct-manager rewind', async () => {

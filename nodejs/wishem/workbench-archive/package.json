@@ -65,6 +65,7 @@
   },
   "devDependencies": {
     "@eslint/js": "catalog:",
+    "@thrashplay/wishem-lint-rules": "workspace:*",
     "@twin-digital/eslint-config": "workspace:*",
     "@twin-digital/opus-scripts": "workspace:*",
     "@twin-digital/tsconfig": "workspace:*",

@@ -19,7 +19,9 @@ const request = (text: string): WishRequest => ({
   systemPromptFile: '/none',
 })
 
-/** A tool server that gives the results of `results` by the number of the call. */
+/**
+ * A tool server that gives the results of `results` by the number of the call.
+ */
 const fakeServer = (results: Record<number, unknown> = {}) => {
   const calls: { tool: string; args: Record<string, unknown> }[] = []
   let closed = 0

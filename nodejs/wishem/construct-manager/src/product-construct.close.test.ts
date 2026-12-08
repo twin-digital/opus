@@ -11,15 +11,18 @@ const TEST_TIMEOUT = 20000
 
 const MODEL: Model = { assets: [], definitions: [], entities: [] }
 
-/** Waits until `check` is true. The limit is `LIMIT`. */
+/**
+ * Waits until `check` is true. The limit is `LIMIT`.
+ */
 const eventually = async (check: () => boolean, what: string) => {
-  const deadline = Date.now() + LIMIT
-  while (!check()) {
-    if (Date.now() > deadline) {
-      throw new Error(`timeout: ${what}`)
-    }
-    await new Promise((resolve) => setTimeout(resolve, 2))
-  }
+  await vi.waitFor(
+    () => {
+      if (!check()) {
+        throw new Error(`timeout: ${what}`)
+      }
+    },
+    { timeout: LIMIT, interval: 2 },
+  )
 }
 
 const deferred = () => {
@@ -44,7 +47,9 @@ describe('startProductConstruct start and close', () => {
     start: () => stopClock,
   }
 
-  /** A watch whose port and `close` the test can see. */
+  /**
+   * A watch whose port and `close` the test can see.
+   */
   const makeWatch = () => {
     const state: { port?: ScriptsPort; portClose?: Mock<() => void>; close: Mock<() => void> } = {
       close: vi.fn<() => void>(),

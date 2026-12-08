@@ -4,13 +4,15 @@ import { createHub, type ApplyContext, type ModelSubsystem, type RecordedInput }
 import { task, type Handler, type LoadedScript, type PropValue } from '@thrashplay/wishem-scripts'
 import { describe, expect, it } from 'vitest'
 import { createScriptLibrary } from './library.js'
-import { TASKS_ID, TASKS_INTERRUPT, TASKS_PROGRESS, TASKS_RESULT, TASKS_STOP } from './names.js'
+import { TASKS_ID, TASKS_INTERRUPT, TASKS_PROGRESS, TASKS_RESTORE, TASKS_RESULT, TASKS_STOP } from './names.js'
 import type { TaskMark, TasksPart } from './tasks.js'
 import { createTasks } from './tasks.js'
 import { createUpdate, UPDATE_ID, UPDATE_SEND, UPDATE_START } from './update.js'
 import type { UpdatePart } from './part.js'
 
-/** `LoadedScript.handlers` has no type for a task, so a test casts it. */
+/**
+ * `LoadedScript.handlers` has no type for a task, so a test casts it.
+ */
 const asTask = (...args: Parameters<typeof task>) => task(...args) as unknown as Handler<Record<string, PropValue>>
 
 const H1 = 'sha256-e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855'
@@ -119,7 +121,7 @@ describe('the marks of the update subsystem', () => {
         component: C1,
         entity: E1,
         script: 'Generator',
-        event: { type: 'generate' },
+        event: { type: 'generate', values: {} },
         props: { prompt: 'cat' },
         version: 1,
         digest: 'd1',
@@ -132,7 +134,7 @@ describe('the marks of the update subsystem', () => {
       status: 'working',
       script: 'Generator',
       entity: E1,
-      event: { type: 'generate' },
+      event: { type: 'generate', values: {} },
       props: { prompt: 'cat' },
       version: 1,
       digest: 'd1',
@@ -143,6 +145,8 @@ describe('the marks of the update subsystem', () => {
       cycle: null,
       error: null,
       progress: null,
+      made: null,
+      outOfDate: false,
     })
   })
 
@@ -233,7 +237,7 @@ describe('the marks of the update subsystem', () => {
         await x.start()
         return x.send(C1, 'generate')
       })
-      expect(o.part().marks).toEqual([expect.objectContaining({ event: { type: 'generate' }, seq })])
+      expect(o.part().marks).toEqual([expect.objectContaining({ event: { type: 'generate', values: {} }, seq })])
     })
   })
 
@@ -252,7 +256,7 @@ describe('the part tasks', () => {
     component: C1,
     entity: E1,
     script: 'Generator',
-    event: { type: 'generate' },
+    event: { type: 'generate', values: {} },
     props: {},
     version: 1,
     digest: 'd1',
@@ -339,7 +343,14 @@ describe('the part tasks', () => {
     const tasks = createTasks({ inputs: ['store/set-field', TASKS_RESULT] })
     expect(tasks.id).toBe('tasks')
     expect(tasks.initial).toEqual({})
-    expect(tasks.inputs).toEqual(['store/set-field', TASKS_RESULT, TASKS_PROGRESS, TASKS_STOP, TASKS_INTERRUPT])
+    expect(tasks.inputs).toEqual([
+      'store/set-field',
+      TASKS_RESULT,
+      TASKS_PROGRESS,
+      TASKS_STOP,
+      TASKS_INTERRUPT,
+      TASKS_RESTORE,
+    ])
   })
 })
 

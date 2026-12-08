@@ -7,7 +7,9 @@ import type { LinkStatus } from './status.js'
 import { views } from './views.js'
 
 export interface PageLinkHandlers {
-  /** The output port, then the input port. */
+  /**
+   * The output port, then the input port.
+   */
   onLink(ports: readonly Port[]): void
   onDown(): void
 }
@@ -17,17 +19,23 @@ export type PageConnector = (handlers: PageLinkHandlers) => { close(): void }
 export interface PageOptions {
   stage: Container
   viewport: Viewport
-  /** Gets the key events. */
+  /**
+   * Gets the key events.
+   */
   keys: EventTarget
   connect: PageConnector
-  /** Gets the `pagehide` event. The page stops when it fires. */
+  /**
+   * Gets the `pagehide` event. The page stops when it fires.
+   */
   lifecycle?: EventTarget
   onStatus: (status: LinkStatus) => void
   onError?: (error: unknown) => void
 }
 
 export interface PixiPage {
-  /** Closes the link client, removes the keys, stops the renderer, and closes the ports. A second call does nothing. */
+  /**
+   * Closes the link client, removes the keys, stops the renderer, and closes the ports. A second call does nothing.
+   */
   stop(): void
 }
 
@@ -35,7 +43,9 @@ const reportToConsole = (error: unknown): void => {
   console.error(error)
 }
 
-/** Draws the output port of each link, and sends the keys through the input port of the link. */
+/**
+ * Draws the output port of each link, and sends the keys through the input port of the link.
+ */
 export const startPage = (options: PageOptions): PixiPage => {
   const { stage, viewport, keys, connect, lifecycle, onStatus, onError = reportToConsole } = options
   let stopped = false

@@ -6,36 +6,59 @@ import {
   type CustomEvent,
   type LoadedScript,
   type ScriptEvent,
+  type ScriptRefs,
   type ScriptSelf,
   type TaskBytes,
   type TaskContext,
   type TaskSignal,
 } from '@thrashplay/wishem-scripts'
+import { frozenValues } from './event-values.js'
 import type { TaskEntry } from './part.js'
 import { createRef } from './through.js'
 
-/** What a task gives: the result (no value for a task with no writes), or the text of an error. */
+/**
+ * What a task gives: the result (no value for a task with no writes), or the text of an error.
+ */
 export type TaskOutcome = { result: Record<string, unknown> | undefined } | { error: string }
 
-/** One task to run: the component, its mark, and the joined state after the input of the mark. */
+/**
+ * One task to run: the component, its mark, and the joined state after the input of the mark.
+ */
 export interface TaskRequest {
   component: Id
   mark: TaskEntry
   state: JoinedState
 }
 
-/** The services that a task process gives to the context of a task. */
+/**
+ * The services that a task process gives to the context of a task.
+ */
 export interface TaskServices {
   bytes: TaskBytes
-  /** The `AbortSignal` of the runtime. */
+  /**
+   * The `AbortSignal` of the runtime.
+   */
   signal: TaskSignal
   progress: (message: string) => void
+  /**
+   * The values of the declared secrets, by name. Default: none.
+   */
+  secrets?: Readonly<Record<string, string>>
 }
 
+/**
+ * The error text of a declared secret that the secret store does not hold.
+ */
+export const SECRET_MISSING = (name: string): string => `The secret "${name}" is not in the secret store.`
+
 export interface RunTaskOptions {
-  /** The IDs of the parts that hold the target models of a reference, in the order of the scope. Default: none. */
+  /**
+   * The IDs of the parts that hold the target models of a reference, in the order of the scope. Default: none.
+   */
   targets?: readonly string[]
-  /** Runs the code of a script. Default: `(script, body) => body()`. */
+  /**
+   * Runs the code of a script. Default: `(script, body) => body()`.
+   */
   inScript?: <T>(script: LoadedScript, body: () => T) => T
 }
 
@@ -54,7 +77,9 @@ const isPlain = (value: object): boolean => {
   return prototype === Object.prototype || prototype === null
 }
 
-/** True for a value that a JSON copy gives back unchanged. */
+/**
+ * True for a value that a JSON copy gives back unchanged.
+ */
 const isJsonData = (value: unknown, path: readonly unknown[] = []): boolean => {
   if (value === null || typeof value === 'string' || typeof value === 'boolean') {
     return true
@@ -106,6 +131,15 @@ export const runTask = async (
     return { error: `The script ${script.name} has no handler for the event "${event.type}".` }
   }
 
+  const values = services.secrets ?? {}
+  const secrets: Record<string, string> = {}
+  for (const name of script.secrets ?? []) {
+    if (!Object.hasOwn(values, name)) {
+      return { error: SECRET_MISSING(name) }
+    }
+    secrets[name] = values[name]
+  }
+
   const targets = options.targets ?? []
   const entries = Object.entries(state).filter((entry): entry is [string, Model] => isModel(entry[1]))
   const owner = entries.find(
@@ -127,15 +161,17 @@ export const runTask = async (
     (candidate) => candidate.id === script.componentType,
   ) ?? { id: script.componentType, label: script.componentType, fields: [] }
   const self: ScriptSelf = Object.freeze({ component, entity: mark.entity, componentType: script.componentType })
-  const context: TaskContext<ScriptEvent | CustomEvent> = Object.freeze({
+  const context: TaskContext<ScriptEvent | CustomEvent, ScriptRefs, string> = Object.freeze({
     entity: (id: Id) => lookups.entity(id),
     component: (id: Id) => lookups.component(id),
     components: (entity: Id, componentType: Id) => lookups.components(entity, componentType),
     entitiesWith: (componentType: Id) => lookups.entitiesWith(componentType),
-    event,
+    // A process boundary loses the null prototype and the freeze of the values.
+    event: 'values' in event ? Object.freeze({ type: event.type, values: frozenValues(event.values) }) : event,
     self,
     ref: current === undefined ? () => undefined : createRef(scope, script, definition, current),
     bytes: services.bytes,
+    secrets: Object.freeze(secrets),
     signal: services.signal,
     progress: services.progress,
   })

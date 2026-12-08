@@ -64,7 +64,7 @@ The page SHALL load the React views of the product that the workbench page serve
 
 ### Requirement: A view on the stage sends a custom event to the product construct
 
-The stage SHALL give the React renderer an input port that accepts only `update/send`. The port SHALL send it to `play` as `constructs/send` through the link of the workbench, and SHALL reject each other input type with `not-permitted`. The link of the stage SHALL keep no input subsystem. The outcome of `wishem.send` SHALL be the result of the product construct. The record of `play` SHALL hold the input with the source `construct-manager`.
+The stage SHALL give the React renderer an input port that accepts only `update/send` and `tasks/stop`. The port SHALL send each of them to `play` as `constructs/send` through the link of the workbench, and SHALL reject each other input type with `not-permitted`. The link of the stage SHALL keep no input subsystem. The outcome of `wishem.send` and of `wishem.stopTask` SHALL be the result of the product construct. The record of `play` SHALL hold the input with the source `construct-manager`.
 
 #### Scenario: A button of a product view
 
@@ -91,9 +91,14 @@ The stage SHALL give the React renderer an input port that accepts only `update/
 - **WHEN** `play` does not run, and no stage is drawn
 - **THEN** no view can call `wishem.send`
 
+#### Scenario: A stop of a task from the stage
+
+- **WHEN** the task of a product component works in `play`, and its view on the stage calls `wishem.stopTask()`
+- **THEN** the record of `play` holds `tasks/stop` with the source `construct-manager` and that component, the stage shows the status `failed` with `The task was stopped.`, and the page shows no refusal message
+
 ### Requirement: The page shows why the stage refuses an input
 
-When the stage refuses an input, which is each input that is not `update/send`, the page SHALL show below the stage one message in a polite live region: `The stage takes only custom events. Ask the agent to use a custom event for this input.` The message SHALL NOT take the focus and SHALL NOT block the stage. A new refusal while the message shows SHALL keep the same message and SHALL NOT announce it again. The message SHALL go away when `play` stops or starts again.
+When the stage refuses an input (each input that is not `update/send` or `tasks/stop`), the page SHALL show one message below the stage in a polite live region: `The stage takes only custom events and the stop of a task. Ask the agent to use a custom event for this input.` The message SHALL NOT take the focus or block the stage. A new refusal while it shows SHALL keep it and SHALL NOT announce it again. It SHALL go away when `play` stops or starts again.
 
 #### Scenario: A refused field input
 
@@ -127,21 +132,31 @@ When the stage refuses an input, which is each input that is not `update/send`, 
 
 ### Requirement: The stage keeps the full game reachable
 
-The stage SHALL scroll in both directions when the picture is larger than the stage. The stage SHALL take the height of the picture up to the free room of the run area, and SHALL NOT grow past it. The stage SHALL keep a minimum height of 212 px, and SHALL end above the wish dock. When the picture is larger than the stage and holds no focusable element, the stage SHALL be a stop of the keyboard (`tabindex` 0) with the name `Stage`, so that the arrow keys scroll it. The wish dock SHALL keep its maximum height `--dock-max-height`, and its conversation SHALL scroll inside the dock. The stage SHALL NOT scale the picture. The stage SHALL NOT take a key from the picture: a key that a view of the product handles reaches that view and does not scroll the stage.
+The stage SHALL scale the picture down by the factor `max(0.5, min(1, free width / picture width, free height / picture height))`. The stage SHALL NOT scale a picture up. The layout and the scroll of the stage SHALL use the scaled size. The stage SHALL scroll in both directions when the scaled picture is larger than the stage. The stage SHALL take the height of the picture up to the free room of the run area, and SHALL NOT grow past it. The stage SHALL keep a minimum height of 212 px, and SHALL end above the wish dock. When the scaled picture is larger than the stage and holds no focusable element, the stage SHALL be a stop of the keyboard (`tabindex` 0) with the name `Stage`, so that the arrow keys scroll it. The wish dock SHALL keep its maximum height `--dock-max-height`, and its conversation SHALL scroll inside the dock. The stage SHALL NOT take a key from the picture: a key that a view of the product handles reaches that view and does not scroll the stage.
+
+#### Scenario: A game that is wider than the stage
+
+- **WHEN** the window is 1500 by 950 px, and a product view on the stage is 960 px wide and 480 px high
+- **THEN** the full view is in the stage, and the stage does not scroll
+
+#### Scenario: A pointer position in a scaled view
+
+- **WHEN** the stage shows a view at a factor less than 1, and a person clicks a point of the view
+- **THEN** `offsetX` and `offsetY` of the event give that point in the pixels of the view
 
 #### Scenario: A game that is taller than the stage after long replies
 
-- **WHEN** the window is 1500 by 950 px, the wish dock holds three long replies, and a product view on the stage is 900 px wide and 480 px high
-- **THEN** the region `Wishes` is at most 416 px high, the stage is at least 212 px high and ends above the dock, and the stage scrolls in both directions until the bottom and the right edge of the view are in the stage
+- **WHEN** the window is 1500 by 850 px, the wish dock holds three long replies, and a product view on the stage is 900 px wide and 480 px high
+- **THEN** the region `Wishes` is at most 416 px high, the stage is at least 212 px high and ends above the dock, the stage shows the view at the factor 0.5, and the stage scrolls until the bottom and the right edge of the view are in the stage
 
 #### Scenario: A short game
 
 - **WHEN** the window is 1500 by 950 px, and a product view on the stage is 150 px high
-- **THEN** the stage is as high as the view and its padding and border, and the free room below the stage stays free
+- **THEN** the stage shows the view at the factor 1, the stage is as high as the view and its padding and border, and the free room below the stage stays free
 
 #### Scenario: A game with no focusable element
 
-- **WHEN** a product view on the stage is larger than the stage and holds no focusable element
+- **WHEN** a product view on the stage is larger than the stage at the factor 0.5 and holds no focusable element
 - **THEN** the stage has `tabindex` 0, and the arrow keys scroll the stage when it has the focus
 
 #### Scenario: A key of the game
@@ -235,3 +250,17 @@ The stage SHALL draw the image of the asset of each `Sprite` component of `play`
 
 - **WHEN** the workbench stops and starts again with the same folders, and the page connects again
 - **THEN** after the start of `play` the stage shows the image of the model, with no reload by hand
+
+### Requirement: A view on the stage sends the values of a custom event
+
+The input port of the stage SHALL send an `update/send` with values to `play` as it is. The record of `play` SHALL hold the values in the payload. The stage SHALL need no other input type for a value of a player input.
+
+#### Scenario: A button that sends a number
+
+- **WHEN** `play` runs, the count is 3, and a product view on the stage calls `wishem.send('add', { by: 5 })`, and the script of its component type has the handler `add` that adds `context.event.values.by` to the count
+- **THEN** the outcome is accepted, the record of `play` holds `update/send` with the name `add` and the values `{ by: 5 }`, and the stage shows the count 8
+
+#### Scenario: Values that are not correct
+
+- **WHEN** a product view on the stage sends `update/send` with the values `{ by: [5] }` through `wishem.submit`
+- **THEN** the outcome is a rejection with the reason `invalid` and the problem of the product construct, and the count does not change

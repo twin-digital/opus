@@ -1,7 +1,7 @@
 {
   "hello": {
     "t": "hello",
-    "protocol": 1,
+    "protocol": 2,
     "subsystems": [
       {
         "id": "page",
@@ -15,7 +15,7 @@
   },
   "welcome": {
     "t": "welcome",
-    "protocol": 1,
+    "protocol": 2,
     "status": "running",
     "seq": 3,
     "state": {
@@ -48,6 +48,26 @@
     "parts": {
       "counter": {
         "count": 8
+      }
+    },
+    "patches": {}
+  },
+  "appliedPatch": {
+    "t": "applied",
+    "input": {
+      "seq": 4,
+      "source": "page-controls",
+      "type": "counter/add",
+      "payload": {
+        "by": 2
+      }
+    },
+    "parts": {},
+    "patches": {
+      "counter": {
+        "s": {
+          "count": 8
+        }
       }
     }
   },
@@ -107,9 +127,12 @@
         "seq": 2
       }
     },
-    "parts": {
+    "parts": {},
+    "patches": {
       "counter": {
-        "count": 4
+        "s": {
+          "count": 4
+        }
       }
     }
   },
@@ -143,7 +166,7 @@
   "refused": {
     "t": "refused",
     "reason": "version",
-    "message": "The hub supports protocol version 1, not 2.",
-    "supported": [1]
+    "message": "The hub supports protocol version 2, not 1.",
+    "supported": [2]
   }
 }

@@ -1,0 +1,32 @@
+{
+  "entities": [
+    {
+      "id": "e_a1c47e92-3b58-4d06-9f2a-6c0b8e4d1f73",
+      "enabled": true,
+      "components": [
+        {
+          "id": "c_4d8a1f3b-2e70-4c96-8b45-9f1c7a0e6d52",
+          "type": "ct_2c8d5e17-4a93-4b60-8f21-7d3e9a0c5b48",
+          "enabled": true,
+          "fields": {
+            "fld_8d0c4f73-1a2e-4b96-8c57-2f9b6e3a1d45": "none"
+          }
+        }
+      ]
+    },
+    {
+      "id": "e_f6093d5c-7a21-4e8b-b4d7-2a9e1c6f0b58",
+      "enabled": true,
+      "components": [
+        {
+          "id": "c_b73e9c05-5a1d-4f82-a9c4-0e6b3d8f1a27",
+          "type": "ct_9a4f1b6e-3d72-4c85-b0e9-5f2a8c1d7e36",
+          "enabled": true,
+          "fields": {
+            "fld_1f6b8e04-9c27-4a5d-b318-6a0d3f7c2e89": "none"
+          }
+        }
+      ]
+    }
+  ]
+}

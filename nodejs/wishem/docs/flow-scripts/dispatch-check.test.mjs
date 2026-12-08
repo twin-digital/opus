@@ -4,11 +4,11 @@ import { test } from 'node:test'
 import { CAPS, dispatch } from './dispatch-check.mjs'
 
 const HEADER =
-  'time,mem_mb,mem_max_mb,mem_pct,anon_mb,file_mb,swap_mb,cpu_cores_used,cpu_quota_cores,cpu_pct,throttled_pct,mem_psi_some10'
+  'time,mem_mb,mem_max_mb,mem_pct,anon_mb,file_mb,swap_mb,cpu_cores_used,cpu_quota_cores,cpu_pct,throttled_pct,mem_psi_some10,mem_psi_some60'
 const NOW = Date.parse('2026-12-01T10:00:00Z')
 const GB = 1024 ** 3
 // `anon` is the anon memory in percent of the limit. `mem_pct` is 99 in each line: the check does not read it.
-const line = (iso, anon, throttled, psi = 0) => `${iso},1,100,99,${anon},0,0,1,4,25,${throttled},${psi}`
+const line = (iso, anon, throttled, psi = 0) => `${iso},1,100,99,${anon},0,0,1,4,25,${throttled},0,${psi}`
 const csv = (...rows) => `${HEADER}\n${rows.join('\n')}\n`
 const good = csv(line('2026-12-01T09:50:00Z', 99, 99), line('2026-12-01T09:59:00Z', 50.5, 5))
 const MAIN = (state, failed = 0) => ({ state, failed, total: 10 })
@@ -72,23 +72,29 @@ test('refuses when the log is missing or empty', () => {
   assert.equal(run(base, { readLog: () => undefined }).code, 1)
   assert.equal(run(base, { readLog: () => `${HEADER}\n` }).code, 1)
 })
-test('refuses anon memory at 80 % of the limit', () => {
-  const result = run(base, { readLog: () => csv(line('2026-12-01T09:59:00Z', 80, 5)) })
-  assert.match(result.output, /anon memory 80 %/)
-  assert.equal(run(base, { readLog: () => csv(line('2026-12-01T09:59:00Z', 79, 5)) }).code, 0)
+test('refuses anon memory at 87 % of the limit', () => {
+  const result = run(base, { readLog: () => csv(line('2026-12-01T09:59:00Z', 87, 5)) })
+  assert.match(result.output, /anon memory 87 %/)
+  assert.equal(run(base, { readLog: () => csv(line('2026-12-01T09:59:00Z', 86, 5)) }).code, 0)
 })
 test('refuses a memory pressure of 10', () => {
   const result = run(base, { readLog: () => csv(line('2026-12-01T09:59:00Z', 50, 5, 10)) })
   assert.match(result.output, /memory pressure 10/)
   assert.equal(run(base, { readLog: () => csv(line('2026-12-01T09:59:00Z', 50, 5, 9.9)) }).code, 0)
 })
+test('reads the memory pressure from avg60, not from avg10', () => {
+  const row = (some10, some60) => csv(`2026-12-01T09:59:00Z,1,100,99,50,0,0,1,4,25,0,${some10},${some60}`)
+  assert.equal(run(base, { readLog: () => row(99, 0) }).code, 0)
+  assert.match(run(base, { readLog: () => row(0, 12) }).output, /memory pressure 12/)
+})
 test('does not read mem_pct', () => {
-  const log = `time,mem_pct,anon_mb,mem_max_mb,throttled_pct,mem_psi_some10\n2026-12-01T09:59:00Z,100,10,100,5,0\n`
+  const log = `time,mem_pct,anon_mb,mem_max_mb,throttled_pct,mem_psi_some60\n2026-12-01T09:59:00Z,100,10,100,5,0\n`
   assert.equal(run(base, { readLog: () => log }).code, 0)
 })
-test('refuses throttling at 20 %', () => {
-  const result = run(base, { readLog: () => csv(line('2026-12-01T09:59:00Z', 50, 20)) })
-  assert.match(result.output, /throttling 20/)
+test('does not stop on CPU throttling and does not need its column', () => {
+  assert.equal(run(base, { readLog: () => csv(line('2026-12-01T09:59:00Z', 50, 100)) }).code, 0)
+  const log = 'time,anon_mb,mem_max_mb,mem_psi_some60\n2026-12-01T09:59:00Z,10,100,0\n'
+  assert.equal(run(base, { readLog: () => log }).code, 0)
 })
 test('refuses less than 10 GB free in /tmp', () => {
   const result = run(base, { freeBytes: () => 10 * GB - 1 })
@@ -96,16 +102,16 @@ test('refuses less than 10 GB free in /tmp', () => {
   assert.equal(run(base, { freeBytes: () => 10 * GB }).code, 0)
 })
 test('refuses at the cap of implementers', () => {
-  assert.equal(CAPS.implementers, 4)
-  const result = run(['--implementers', '4', '--total', '3'])
-  assert.match(result.output, /implementers 4 \(cap 4\)/)
-  assert.equal(run(['--implementers', '3', '--total', '3']).code, 0)
+  assert.equal(CAPS.implementers, 6)
+  const result = run(['--implementers', '6', '--total', '3'])
+  assert.match(result.output, /implementers 6 \(cap 6\)/)
+  assert.equal(run(['--implementers', '5', '--total', '3']).code, 0)
 })
 test('refuses at the cap in total', () => {
-  assert.equal(CAPS.total, 10)
-  const result = run(['--implementers', '0', '--total', '10'])
-  assert.match(result.output, /total 10 \(cap 10\)/)
-  assert.equal(run(['--implementers', '0', '--total', '9']).code, 0)
+  assert.equal(CAPS.total, 18)
+  const result = run(['--implementers', '0', '--total', '18'])
+  assert.match(result.output, /total 18 \(cap 18\)/)
+  assert.equal(run(['--implementers', '0', '--total', '17']).code, 0)
 })
 test('the slot of the milestone has the cap 1', () => {
   assert.equal(CAPS.milestoneSlot, 1)
@@ -136,7 +142,7 @@ test('without the flag the slot count does not count', () => {
 test('--delegation checks only the total', () => {
   const other = ['--role', 'other', '--model', 'sonnet']
   assert.equal(run(['--delegation', '--total', '3', ...other]).code, 0)
-  assert.equal(run(['--delegation', '--total', '10', ...other]).code, 1)
+  assert.equal(run(['--delegation', '--total', '18', ...other]).code, 1)
   assert.equal(run(['--delegation', '--total', '3', '--implementers', '9', ...other]).code, 0)
 })
 test('a count that the mode needs is a usage error', () => {
@@ -172,13 +178,12 @@ const bad = (name, log, now) => {
 bad('too few cells', csv('2026-12-01T09:59:00Z,1,100,99,50,0,0,1,4,25,5'))
 bad('too many cells', csv(`${line('2026-12-01T09:59:00Z', 50, 5)},7`))
 bad('empty memory', csv(line('2026-12-01T09:59:00Z', '', 5)))
-bad('empty throttling', csv(line('2026-12-01T09:59:00Z', 50, '')))
 bad('empty pressure', csv(line('2026-12-01T09:59:00Z', 50, 5, '')))
 bad('memory not a number', csv(line('2026-12-01T09:59:00Z', 'abc', 5)))
-bad('throttling is NaN', csv(line('2026-12-01T09:59:00Z', 50, 'NaN')))
+bad('pressure is NaN', csv(line('2026-12-01T09:59:00Z', 50, 5, 'NaN')))
 bad('memory is Infinity', csv(line('2026-12-01T09:59:00Z', 'Infinity', 5)))
-bad('memory limit is 0', csv('2026-12-01T09:59:00Z,1,0,99,50,0,0,1,4,25,5,0'))
-bad('memory limit is NaN', csv('2026-12-01T09:59:00Z,1,NaN,99,50,0,0,1,4,25,5,0'))
+bad('memory limit is 0', csv('2026-12-01T09:59:00Z,1,0,99,50,0,0,1,4,25,5,0,0'))
+bad('memory limit is NaN', csv('2026-12-01T09:59:00Z,1,NaN,99,50,0,0,1,4,25,5,0,0'))
 bad('time more than 5 s in the future', csv(line('2026-12-01T10:00:06Z', 50, 5)))
 bad('time not a date', csv(line('soon', 50, 5)))
 bad('header has no anon_mb', `${HEADER.replace('anon_mb', 'anon_x')}\n${line('2026-12-01T09:59:00Z', 50, 5)}\n`)
@@ -186,14 +191,14 @@ test('accepts a time up to 5 s in the future', () => {
   assert.equal(run(base, { readLog: () => csv(line('2026-12-01T10:00:05Z', 50, 5)) }).code, 0)
 })
 test('reads the cells by the names of the header', () => {
-  const header = 'throttled_pct,time,anon_mb,mem_psi_some10,mem_max_mb'
+  const header = 'throttled_pct,time,anon_mb,mem_psi_some60,mem_max_mb'
   const log = `${header}\n5,2026-12-01T09:59:00Z,180,0,200\n`
   assert.match(run(base, { readLog: () => log }).output, /anon memory 90 %/)
 })
 test('lists each reason on one line', () => {
-  const result = run(['--implementers', '5', '--total', '12'], { freeBytes: () => 0 })
+  const result = run(['--implementers', '7', '--total', '19'], { freeBytes: () => 0 })
   assert.equal(result.output.split('\n').length, 1)
-  assert.match(result.output, /implementers 5.*total 12.*\/tmp/)
+  assert.match(result.output, /implementers 7.*total 19.*\/tmp/)
 })
 test('writes the board and the sheet only on yes', () => {
   const args = [...base, '--issue', 'PVTI_1', '--row', 'a1 | run']
@@ -279,25 +284,25 @@ const feature = (state, implementers, running, ready, role = 'sublead') =>
     },
   )
 test('stable: feature work leaves 1 slot for CI Stability work that is ready', () => {
-  assert.equal(feature('stable', 2, 0, 1).code, 0)
-  const result = feature('stable', 3, 0, 1)
+  assert.equal(feature('stable', 4, 0, 1).code, 0)
+  const result = feature('stable', 5, 0, 1)
   assert.equal(result.code, 1)
   assert.equal(
     result.output,
     'DISPATCH no: main is stable (1 of the last 10 runs failed): 1 slot is reserved for CI Stability work that is ready',
   )
-  assert.equal(feature('stable', 3, 1, 1).code, 0)
+  assert.equal(feature('stable', 5, 1, 1).code, 0)
 })
-test('unstable: feature work leaves 2 slots, so at most 2 feature agents run', () => {
-  assert.equal(feature('unstable', 1, 0, 2).code, 0)
+test('unstable: feature work leaves 2 slots for CI Stability work that is ready', () => {
+  assert.equal(feature('unstable', 3, 0, 2).code, 0)
   assert.match(
-    feature('unstable', 2, 0, 2).output,
+    feature('unstable', 4, 0, 2).output,
     /main is unstable \(4 of the last 10 runs failed\): 2 slots are reserved/,
   )
-  assert.equal(feature('unstable', 2, 1, 1).code, 0)
-  assert.equal(feature('unstable', 3, 1, 1).code, 1)
-  assert.equal(feature('unstable', 3, 2, 3).code, 0)
-  assert.equal(feature('unstable', 2, 2, 0).code, 0)
+  assert.equal(feature('unstable', 4, 1, 1).code, 0)
+  assert.equal(feature('unstable', 5, 1, 1).code, 1)
+  assert.equal(feature('unstable', 5, 2, 3).code, 0)
+  assert.equal(feature('unstable', 4, 2, 0).code, 0)
 })
 test('broken: no new feature work while CI Stability work is ready', () => {
   assert.equal(
@@ -308,13 +313,13 @@ test('broken: no new feature work while CI Stability work is ready', () => {
 })
 test('in each state the reserved slots go to features when no CI Stability issue is ready', () => {
   for (const state of ['stable', 'unstable', 'broken']) {
-    assert.equal(feature(state, 3, 0, 0).code, 0, state)
-    assert.equal(feature(state, 3, 2, 0).code, 0, state)
+    assert.equal(feature(state, 5, 0, 0).code, 0, state)
+    assert.equal(feature(state, 5, 2, 0).code, 0, state)
   }
 })
 test('work that is in the final review or later starts in each state', () => {
   for (const role of ['gate-runner', 'final-review', 'finisher'])
-    assert.equal(feature('broken', 3, 0, 4, role).code, 0, role)
+    assert.equal(feature('broken', 5, 0, 4, role).code, 0, role)
 })
 test('--stability starts CI Stability work in each state, and needs no counts', () => {
   const args = [...base, '--role', 'sublead', '--model', 'sonnet', '--stability']
@@ -384,7 +389,7 @@ test('--near-merge starts the work of a final fix wave in the state broken', () 
     throw new Error('read')
   }
   assert.equal(run([...args, '--near-merge'], { mainHealth: never }).code, 0)
-  const full = ['--total', '3', '--implementers', '4', '--role', 'fixer', '--model', 'sonnet', '--near-merge']
+  const full = ['--total', '3', '--implementers', '6', '--role', 'fixer', '--model', 'sonnet', '--near-merge']
   assert.equal(run(full, broken).code, 1)
 })
 
@@ -545,4 +550,59 @@ test('an owner rule permits only its roles and its models', () => {
   assert.equal(as('diagnosis', 'opus', '--owner-rule', '2026-12-07').code, 1)
   assert.equal(as('sublead', 'fable', '--owner-rule', '2026-12-07').code, 1)
   assert.equal(as('sublead', 'sonnet', '--owner-rule', '2026-12-07').code, 0)
+})
+
+test('each work role needs --issue-number, also with --delegation and --for-token-use', () => {
+  const { deps } = make()
+  const split = ['--stability-running', '1', '--stability-ready', '0']
+  for (const [role, model] of [
+    ['planner', 'opus'],
+    ['sublead', 'sonnet'],
+    ['implementer', 'sonnet'],
+    ['fixer', 'sonnet'],
+    ['plan-fix', 'sonnet'],
+    ['finisher', 'sonnet'],
+  ]) {
+    for (const mode of [
+      ['--delegation', '--total', '1'],
+      ['--for-token-use', '--milestone-slot', '0'],
+    ]) {
+      const args = [...mode, '--role', role, '--model', model, ...split]
+      assert.equal(dispatch(args, deps).code, 2, role)
+      assert.equal(dispatch([...args, '--issue-number', '51'], deps).code, 0, role)
+    }
+  }
+})
+test('the gate runner and the reviews of a Fable ticket take a place of the total only', () => {
+  const labels = { labels: () => ['agent:fable'] }
+  for (const [role, model] of [
+    ['gate-runner', 'sonnet'],
+    ['final-review', 'opus'],
+    ['flow-review', 'opus'],
+    ['plan-review', 'opus'],
+    ['re-review', 'sonnet'],
+  ]) {
+    const args = ['--delegation', '--total', '17', '--implementers', '6', '--role', role, '--model', model]
+    assert.equal(run([...args, '--issue-number', '50'], labels).code, 0, role)
+  }
+})
+test('a role that runs no heavy command has no resource stop', () => {
+  const stopped = { readLog: () => undefined, freeBytes: () => 0 }
+  for (const [role, model] of [
+    ['ruling', 'opus'],
+    ['ab-judge', 'fable'],
+    ['scout-runner', 'sonnet'],
+    ['scout', 'haiku'],
+  ]) {
+    const args = ['--delegation', '--total', '3', '--role', role, '--model', model]
+    assert.equal(run(args, stopped).output, 'DISPATCH yes', role)
+  }
+})
+test('a role that runs no heavy command keeps the total cap', () => {
+  const args = ['--delegation', '--total', String(CAPS.total), '--role', 'ruling', '--model', 'opus']
+  assert.equal(run(args).output, `DISPATCH no: total ${CAPS.total} (cap ${CAPS.total})`)
+})
+test('a role that can run a heavy command keeps the resource stop', () => {
+  const args = ['--delegation', '--total', '3', '--role', 'plan-review', '--model', 'opus']
+  assert.match(run(args, { freeBytes: () => 0 }).output, /less than 10 GB free/)
 })

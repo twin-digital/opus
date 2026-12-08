@@ -1,4 +1,6 @@
-/** A connection that carries text messages in order. Each channel has one message listener and one close listener. */
+/**
+ * A connection that carries text messages in order. Each channel has one message listener and one close listener.
+ */
 export interface Channel {
   send(text: string): void
   /**
@@ -6,15 +8,23 @@ export interface Channel {
    * `onBinary` runs for each binary message, in order with the text messages. Without it, a binary message is dropped.
    */
   onMessage(listener: (text: string) => void, onBinary?: () => void): void
-  /** Runs one time when the connection ends, for each cause. */
+  /**
+   * Runs one time when the connection ends, for each cause.
+   */
   onClose(listener: () => void): void
-  /** Does nothing when the channel is closed. */
+  /**
+   * Does nothing when the channel is closed.
+   */
   close(): void
 }
 
-/** The part of a WebSocket of the web platform that `webSocketChannel` uses. */
+/**
+ * The part of a WebSocket of the web platform that `webSocketChannel` uses.
+ */
 export interface WebSocketLike {
-  /** 1 means open. */
+  /**
+   * 1 means open.
+   */
   readonly readyState: number
   send(data: string): void
   close(): void
@@ -23,11 +33,17 @@ export interface WebSocketLike {
 
 interface Endpoint {
   channel: Channel
-  /** Gives a text message to the listener, or holds it. */
+  /**
+   * Gives a text message to the listener, or holds it.
+   */
   deliver(text: string): void
-  /** Gives a binary message to the binary listener, or holds it. */
+  /**
+   * Gives a binary message to the binary listener, or holds it.
+   */
   deliverBinary(): void
-  /** Runs the close listener one time. */
+  /**
+   * Runs the close listener one time.
+   */
   notifyClose(): void
 }
 
@@ -97,7 +113,9 @@ const createEndpoint = (send: (text: string) => void, close: () => void): Endpoi
   }
 }
 
-/** Makes two connected channels in memory. A message arrives in a later microtask. */
+/**
+ * Makes two connected channels in memory. A message arrives in a later microtask.
+ */
 export const createChannelPair = (): [Channel, Channel] => {
   let closed = false
   const endpoints: Endpoint[] = []
@@ -127,7 +145,9 @@ export const createChannelPair = (): [Channel, Channel] => {
   return [endpoints[0].channel, endpoints[1].channel]
 }
 
-/** Resolves when the socket is open. Rejects when the socket fails before it opens. */
+/**
+ * Resolves when the socket is open. Rejects when the socket fails before it opens.
+ */
 export const webSocketChannel = (socket: WebSocketLike): Promise<Channel> =>
   new Promise<Channel>((resolve, reject) => {
     if (socket.readyState >= 2) {

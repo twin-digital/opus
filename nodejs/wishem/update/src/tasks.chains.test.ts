@@ -9,7 +9,9 @@ import type { TasksPart, UpdatePart } from './part.js'
 import { createTasks } from './tasks.js'
 import { UPDATE_ID, UPDATE_SEND, UPDATE_START, createUpdateSubsystem, createWritesStore } from './update.js'
 
-/** `LoadedScript.handlers` has no type for a task, so a test casts it. */
+/**
+ * `LoadedScript.handlers` has no type for a task, so a test casts it.
+ */
 const asTask = (...args: Parameters<typeof task>) => task(...args) as unknown as Handler<Record<string, PropValue>>
 
 const STAGE = 'ct_11111111-1111-4111-8111-111111111111'
@@ -238,6 +240,8 @@ describe('changed from a task result', () => {
     expect(o.part().writes).toHaveLength(1)
     expect(o.part().missed?.changed).toEqual({ [B]: ['image'] })
     expect(o.tasks()[A]).toMatchObject({ status: 'idle', error: null })
+    expect(o.tasks()[A].made).not.toBeNull()
+    expect(o.tasks()[A].made).toEqual(o.part().taskResult?.made)
   })
 
   describe('an invalid reference in the handler of a target', () => {

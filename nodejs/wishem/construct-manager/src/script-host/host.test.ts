@@ -1,7 +1,7 @@
 import { rm } from 'node:fs/promises'
 import { InputRefusedError } from '@thrashplay/wishem-hub'
 import { ScriptError } from '@thrashplay/wishem-scripts'
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { startScriptHost } from './host.js'
 import type { ScriptHost } from './host.js'
 import { C1, COUNT, MODEL, TITLE, context, input, makeScripts, send, untilNone } from './host-test-support.js'
@@ -60,6 +60,18 @@ describe('startScriptHost', () => {
     ])
   }, 10_000)
 
+  it('gives the values of update/send to a handler of the script process', async () => {
+    const host = await startScriptHost({ folder: await scripts(), startTimeoutMs: 9000, onLine: () => undefined })
+    hosts.push(host)
+    const started = host.update.apply(host.update.initial, input('update/start'), context())
+    const moved = host.update.apply(started, send('move', { x: 3 }), context())
+    expect(moved.fault).toBeNull()
+    expect(moved.writes).toMatchObject([
+      { type: 'set-field', payload: { component: C1, field: COUNT, value: 3 } },
+      { type: 'set-field', payload: { component: C1, field: TITLE, value: 'true' } },
+    ])
+  }, 20_000)
+
   it('gives a script the entry of a hash from the byte index when the host has byteIndex', async () => {
     const hash = 'sha256-e10544b438d900eec0fafef3aac64a68857cd189e4ba24d0a84985931bcdd228'
     const code = `export default { probe: (_props, context) => ({ count: context.bytes('${hash}')?.width }) }`
@@ -99,10 +111,17 @@ describe('startScriptHost', () => {
     const { host, lines } = await open()
     const started = host.update.apply(host.update.initial, input('update/start'), context())
     host.update.apply(started, send('reset'), context())
-    const end = Date.now() + 9000
-    while (lines.length < 3 && Date.now() < end) {
-      await new Promise((resolve) => setTimeout(resolve, 50))
-    }
+    // The assertion of the result reports a passed time limit.
+    await vi
+      .waitFor(
+        () => {
+          if (lines.length < 3) {
+            throw new Error('not yet')
+          }
+        },
+        { timeout: 9000, interval: 50 },
+      )
+      .catch(() => undefined)
     const pid = lines.find((line) => line.startsWith('pid '))
     expect(pid).toBe(`pid ${host.pid}`)
     expect(host.pid).not.toBe(process.pid)
@@ -145,6 +164,7 @@ describe('startScriptHost', () => {
       () => (settled = true),
       () => (settled = true),
     )
+    // eslint-disable-next-line wishem/no-fixed-wait -- a quiet window: the test proves that nothing happens
     await new Promise((resolve) => setTimeout(resolve, 1500))
     expect(settled).toBe(false)
     release()

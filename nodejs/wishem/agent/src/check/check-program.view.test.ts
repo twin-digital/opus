@@ -29,6 +29,19 @@ describe('the JSX and the packages of a view', () => {
   )
 
   it(
+    'gives no warning for a field that the prop map does not name',
+    () => {
+      const size = { id: 'fld_00000000-0000-4000-8000-000000000001', label: 'size', type: 'number' }
+      const fields = [{ id: COUNT_FIELD, label: 'count', type: 'number' }, size]
+      const definitions = [{ id: COUNT, label: 'Count', fields } as ComponentTypeDefinition]
+      const result = checkView(VIEW, {}, { definitions })
+      expect(result.problems).toEqual([])
+      expect(result.warnings).toEqual([])
+    },
+    TIMEOUT,
+  )
+
+  it(
     'finds a hook with a wrong type and an element that does not exist',
     () => {
       const hook =

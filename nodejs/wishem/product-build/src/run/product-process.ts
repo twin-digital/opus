@@ -23,9 +23,13 @@ export const DEFAULT_PORT = 4770
 export const PLAYER_LINE = 'wishem: the game waits for Start on the page'
 
 export interface ProductProcessOptions {
-  /** The folder of the build. */
+  /**
+   * The folder of the build.
+   */
   root: string
-  /** Default 4770. */
+  /**
+   * Default 4770.
+   */
   port?: number
   /**
    * Start with the time stopped. Applies in each mode.
@@ -35,7 +39,9 @@ export interface ProductProcessOptions {
    * The Godot application draws this run. Default false.
    */
   godot?: boolean
-  /** The scripts of the product. Default: none. */
+  /**
+   * The scripts of the product. Default: none.
+   */
   scripts?: readonly LoadedScript[]
   log?: (line: string) => void
   /**
@@ -56,13 +62,17 @@ export interface ProductProcessOptions {
 export interface ProductProcess {
   pageUrl?: string
   linkUrl: string
-  /** Stops the clock, the hub, and the server. Gives the same promise on each call. */
+  /**
+   * Stops the clock, the hub, and the server. Gives the same promise on each call.
+   */
   close(): Promise<void>
 }
 
 export type ProductProcessErrorReason = 'manifest' | 'bytes'
 
-/** An error with a message for the end user. */
+/**
+ * An error with a message for the end user.
+ */
 export class ProductProcessError extends Error {
   readonly reason: ProductProcessErrorReason
 
@@ -107,7 +117,9 @@ const readManifest = async (root: string): Promise<ProductManifest> => {
   return manifest as unknown as ProductManifest
 }
 
-/** The entries of `bytes.json`, or `undefined` when the build has no such file. */
+/**
+ * The entries of `bytes.json`, or `undefined` when the build has no such file.
+ */
 const readByteEntries = async (root: string): Promise<ByteIndexPart | undefined> => {
   let text: string
   try {

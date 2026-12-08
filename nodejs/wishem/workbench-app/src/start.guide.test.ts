@@ -5,7 +5,7 @@ import { request as httpRequest } from 'node:http'
 import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import { constructInputs } from '@thrashplay/wishem-construct-manager'
 import type { ConstructEntry, ConstructList } from '@thrashplay/wishem-construct-manager'
 import { storeInputs } from '@thrashplay/wishem-core'
@@ -40,6 +40,7 @@ const open = async (address: string): Promise<Client> => {
   }
 }
 
+// eslint-disable-next-line wishem/no-fixed-wait -- for quiet windows only, which have no event
 const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))
 
 interface Time {
@@ -56,13 +57,14 @@ const entryOf = (client: Client): ConstructEntry | undefined =>
   (client.port.read().constructs as ConstructList).constructs.play
 
 const until = async (check: () => boolean, describeState: () => string, ms = 15000) => {
-  const deadline = Date.now() + ms
-  while (!check()) {
-    if (Date.now() > deadline) {
-      throw new Error(`timeout: ${describeState()}`)
-    }
-    await wait(25)
-  }
+  await vi.waitFor(
+    () => {
+      if (!check()) {
+        throw new Error(`timeout: ${describeState()}`)
+      }
+    },
+    { timeout: ms, interval: 25 },
+  )
 }
 
 const upgradeStatus = (url: URL) =>

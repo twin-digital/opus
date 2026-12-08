@@ -22,7 +22,7 @@ The keys of a script sidecar:
 - `componentType`: the ID of the component type of the script.
 - `props`: the prop map.
 - `wish`: the stored wish of the component type. It has `text` and `by`. `by` is `"designer"` or `"agent"`. The key is optional.
-- `secrets`: the names of the secrets that the script needs, for example `["fake-image"]`. A person adds them. A `writeScript` call keeps them. A value is never in a sidecar.
+- `secrets`: the names of the secrets that the script needs, for example `["fake-image"]`. The agent declares the names with `sidecar.secrets` of `writeScript`. `[]` removes them. A write with no `secrets` keeps the names. A person can also add them. A value is never in a sidecar.
 - `wishCode`: the mark of the stored wish and the code that `writeScript` wrote. A write sets it. Never write it by hand.
 
 A stored wish with `by: "designer"` is never changed by the agent. The workbench writes it in a wish from the panel of the component type. A `writeScript` call keeps it. A write of new code with no new stored wish keeps the earlier `wishCode`, so the status of the script is `Hand-written`. A script with no stored wish shows `Hand-written`.
@@ -52,7 +52,7 @@ The entry `props` is the prop map. It maps the name of each prop to the ID of a 
 - A view cannot use the names `wishem` and `key`.
 - A name whose field the component type does not have gives a prop with no value, and a warning.
 
-A script or a view gets one prop for each name of the map. A field that the map does not name gives no prop.
+A script or a view gets one prop for each name of the map. A field that the map does not name gives no prop. To give a field to a script or a view, add a name for the field to `props`. The check gives no warning for a field with no name.
 
 ## How the names are made
 
@@ -68,10 +68,10 @@ A name never changes after the generator writes it. A new label of a field chang
 
 The generator also writes the types of the props, next to each sidecar:
 
-| File                   | Content                                                                |
-| ---------------------- | ---------------------------------------------------------------------- |
-| `<name>.view.gen.ts`   | `Values` and `Props` of a React view. `Props` has the member `wishem`. |
-| `<Name>.script.gen.ts` | `Props` and `Handlers` of a script. `Handlers` is `Script<Props>`.     |
+| File                   | Content                                                                                                                                                         |
+| ---------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `<name>.view.gen.ts`   | `Values` and `Props` of a React view. `Props` has the member `wishem`.                                                                                          |
+| `<Name>.script.gen.ts` | `Props`, `Refs`, `Secrets`, and `Handlers` of a script. `Handlers` is `Script<Props, Custom, Refs, Secrets>`. `Secrets` is the union of the names in `secrets`. |
 
 The header of a generated file says that the generator wrote it. The file only names the current label of a field in a comment, so a new label changes only the comment.
 

@@ -1057,3 +1057,46 @@ The package `update` SHALL make a library from a map of versions and sets. The l
 
 - **WHEN** a test makes a library with the versions 1 and 4
 - **THEN** `get(1)` and `get(4)` give their sets, `get(2)` gives none, `latest` is 4, and an added set gets the version 5
+
+### Requirement: update/send gives the values to the handler
+
+The payload of `update/send` SHALL have the optional key `values`. The update subsystem SHALL run the handler (or mark the task) with the event `{ type: name, values }`. When the payload has no `values`, the event SHALL hold an empty object. The object of the values SHALL be a frozen copy with a null prototype.
+
+#### Scenario: A handler sets a field from a value
+
+- **WHEN** the script `Hero` has the handler `move` that reads `x` and `y` of `context.event.values`, and returns `{ moveX: x, moveY: y }` only when `typeof x === 'number' && typeof y === 'number'`, and an input `update/send` has the component of the hero, the name `move`, and the values `{ x: 1, y: 0 }`
+- **THEN** the field `moveX` is 1, the field `moveY` is 0, and the part `update` holds two writes with the script `Hero`
+
+#### Scenario: A replay with values
+
+- **WHEN** a hub accepts three inputs `update/send` with the name `move` and the values `{ x: 1, y: 0 }`, `{ x: 0, y: -1 }`, and `{ x: 0.5, y: 0.5 }`, and a new hub replays the record
+- **THEN** the record holds each payload with its values, and the fields `moveX` and `moveY` of the new hub are equal to the fields of the first hub after each input
+
+#### Scenario: An input with no values
+
+- **WHEN** an input `update/send` has the payload `{ component, name }` and no `values`
+- **THEN** the handler runs with an event whose `values` is an empty object, and the record holds the payload with no key `values`
+
+#### Scenario: A name of Object.prototype
+
+- **WHEN** a handler of a custom name runs for an input with no value `toString`
+- **THEN** `context.event.values.toString` is `undefined`
+
+### Requirement: The update subsystem refuses values that are not correct
+
+The update subsystem SHALL refuse an `update/send` whose values are not correct (`eventValuesProblem` of `@thrashplay/wishem-scripts`) with the reason `invalid`, and the record SHALL hold no input. The problem SHALL have the message of the check and the path `['payload', ...path]`.
+
+#### Scenario: A value that is an object
+
+- **WHEN** an input `update/send` has the name `move` and the values `{ position: { x: 1 } }`
+- **THEN** the result is `invalid`, the problem has the path `['payload', 'values', 'position']` and the message `The value "position" of the event is not a number, a text, or a boolean.`, no handler runs, and the record holds no input
+
+#### Scenario: Values that are a list
+
+- **WHEN** an input `update/send` has the values `[1, 0]`
+- **THEN** the result is `invalid`, and the problem has the path `['payload', 'values']`
+
+#### Scenario: Too many values
+
+- **WHEN** an input `update/send` has values with 17 keys
+- **THEN** the result is `invalid`, and the problem names the limit of 16

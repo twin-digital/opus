@@ -8,10 +8,14 @@ const isObject = (value: unknown): value is Record<string, unknown> =>
 const isPropMap = (value: unknown): value is PropMap =>
   isObject(value) && Object.entries(value).every(([name, field]) => isPropName(name) && typeof field === 'string')
 
-/** The names that a script prop map cannot hold. */
+/**
+ * The names that a script prop map cannot hold.
+ */
 export const SCRIPT_RESERVED_PROP_NAMES = ['through'] as const
 
-/** `file` is the name of the sidecar file, for the error text. */
+/**
+ * `file` is the name of the sidecar file, for the error text.
+ */
 export const parseScriptSidecar = (file: string, value: unknown): ScriptSidecar => {
   if (!isObject(value) || typeof value.componentType !== 'string') {
     throw new ScriptError(`${file}: the sidecar is not an object with a text "componentType"`)

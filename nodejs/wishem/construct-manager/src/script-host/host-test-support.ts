@@ -1,3 +1,4 @@
+import { vi } from 'vitest'
 import { execFileSync } from 'node:child_process'
 import { mkdtemp, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
@@ -35,7 +36,9 @@ export const MODEL: Model = {
 
 export const SIDECAR = JSON.stringify({ componentType: WIDGET, props: { title: TITLE, count: COUNT } })
 
-/** The handlers of the test script. */
+/**
+ * The handlers of the test script.
+ */
 export const HANDLERS = `
 console.log('pid ' + process.pid)
 console.log('hello')
@@ -46,6 +49,10 @@ export default {
   },
   changed: () => ({ count: 7 }),
   reset: () => ({ title: 'reset' }),
+  move: (_props, { event }) => ({
+    count: event.values.x,
+    title: String(Object.getPrototypeOf(event.values) === null),
+  }),
   boom: () => {
     throw new Error('boom')
   },
@@ -66,7 +73,9 @@ export default {
 }
 `
 
-/** Writes a scripts folder with the script `Widget` in a new temporary folder. */
+/**
+ * Writes a scripts folder with the script `Widget` in a new temporary folder.
+ */
 export const makeScripts = async (code = HANDLERS, sidecar = SIDECAR): Promise<string> => {
   const folder = await mkdtemp(join(tmpdir(), 'wishem-script-host-'))
   await writeFile(join(folder, 'Widget.script.json'), sidecar)
@@ -82,11 +91,14 @@ export const input = (type: string, payload: unknown = null): RecordedInput => (
   payload,
 })
 
-export const send = (name: string): RecordedInput => input('update/send', { component: C1, name })
+export const send = (name: string, values?: Record<string, string | number | boolean>): RecordedInput =>
+  input('update/send', { component: C1, name, ...(values === undefined ? {} : { values }) })
 
 export const context = (store: Model = MODEL) => ({ read: () => ({ store }) })
 
-/** The process IDs of the processes whose command line holds `text`. */
+/**
+ * The process IDs of the processes whose command line holds `text`.
+ */
 export const processesOf = (text: string): number[] => {
   try {
     return execFileSync('pgrep', ['-f', text], { encoding: 'utf8' }).split('\n').filter(Boolean).map(Number)
@@ -95,14 +107,23 @@ export const processesOf = (text: string): number[] => {
   }
 }
 
-/** Waits at most `limitMs` until no process holds `text` in its command line. */
+/**
+ * Waits at most `limitMs` until no process holds `text` in its command line.
+ */
 export const untilNone = async (text: string, limitMs: number): Promise<number[]> => {
-  const end = Date.now() + limitMs
   let found = processesOf(text)
-  while (found.length > 0 && Date.now() < end) {
-    await new Promise((resolve) => setTimeout(resolve, 100))
-    found = processesOf(text)
-  }
+  // The assertion of the result reports a passed time limit.
+  await vi
+    .waitFor(
+      () => {
+        found = processesOf(text)
+        if (found.length > 0) {
+          throw new Error('not yet')
+        }
+      },
+      { timeout: limitMs, interval: 100 },
+    )
+    .catch(() => undefined)
   return found
 }
 

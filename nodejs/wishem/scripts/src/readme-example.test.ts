@@ -93,7 +93,7 @@ it('runs the example of the custom names of the README', () => {
     { title: 'Other' },
     {
       ...lookups,
-      event: { type: 'reset-title' },
+      event: { type: 'reset-title', values: {} },
       self: { component: 'c_1', entity: 'e_1', componentType: COUNTER },
       random: createRandom(1, 'c_1'),
       ref: () => undefined,

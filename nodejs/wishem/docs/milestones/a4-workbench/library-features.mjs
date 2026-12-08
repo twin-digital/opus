@@ -13,7 +13,8 @@ const model = () => {
   const definitions = ['ct_6af38bd9-a91d-49d9-9370-fa4e6c04769d', 'ct_d85ac719-7dd0-45d8-bf98-0da9e6ab0512'].map((id) =>
     JSON.parse(readFileSync(new URL(`definitions/${id}.json`, folder), 'utf8')),
   )
-  return { definitions, entities: JSON.parse(readFileSync(new URL('state.json', folder), 'utf8')).entities }
+  const { entities } = JSON.parse(readFileSync(new URL('state.json', folder), 'utf8'))
+  return { definitions, entities, assets: [] }
 }
 
 // 1. The update subsystem runs the scripts of the sample product at each tick.

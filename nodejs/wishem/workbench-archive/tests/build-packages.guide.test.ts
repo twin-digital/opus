@@ -49,7 +49,9 @@ const groupGone = (pid: number) => () => {
 
 const readJson = async (path: string) => JSON.parse(await readFile(path, 'utf8')) as Record<string, unknown>
 
-/** The names of the files below `folder`, relative to it. */
+/**
+ * The names of the files below `folder`, relative to it.
+ */
 const treeOf = async (folder: string) => (await readdir(folder, { recursive: true })).map(String)
 
 await test('a build of a product with packages, with the pinned pnpm and the command of the checkout', async (t) => {
@@ -82,7 +84,9 @@ await test('a build of a product with packages, with the pinned pnpm and the com
     )
   }
 
-  /** The install of `wishem workbench`: the pinned pnpm with the install arguments, in its own process group. */
+  /**
+   * The install of `wishem workbench`: the pinned pnpm with the install arguments, in its own process group.
+   */
   const install = async (what: string): Promise<Finished> => {
     const finished = await run(
       what,
@@ -113,7 +117,9 @@ await test('a build of a product with packages, with the pinned pnpm and the com
     assert.equal(existsSync(join(project, 'build', `${name}.tar.gz`)), false, `build/${name}.tar.gz exists`)
   }
 
-  /** Builds with an import in `Count.ts`, and restores `Count.ts`. A use keeps the import, which the TypeScript transform removes otherwise. */
+  /**
+   * Builds with an import in `Count.ts`, and restores `Count.ts`. A use keeps the import, which the TypeScript transform removes otherwise.
+   */
   const buildWithImport = async (importLine: string, name: string, used: string) => {
     await writeFile(countScript, `${importLine}\n${withNoise}\nif (Date.now() < 0) {\n  void ${used}\n}\n`)
     try {
@@ -124,7 +130,7 @@ await test('a build of a product with packages, with the pinned pnpm and the com
   }
 
   await t.test('step 1: the install links the packages of the product', { timeout: INSTALL_STEP_MS }, async () => {
-    // `wishem new` writes the same files: the empty product and the workspace files.
+    // The folders of `wishem new` with no definition, and the workspace files.
     await mkdir(join(product, 'model'), { recursive: true })
     await mkdir(join(product, 'views', 'react'), { recursive: true })
     await mkdir(scripts, { recursive: true })

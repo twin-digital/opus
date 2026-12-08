@@ -5,7 +5,9 @@ import { useRender } from '../test/render.js'
 import { Field } from './Field.js'
 import { TextInput } from './TextInput.js'
 
-/** Types into an input as a person does, through the native value setter. */
+/**
+ * Types into an input as a person does, through the native value setter.
+ */
 const type = (input: HTMLInputElement, value: string) => {
   act(() => {
     Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set?.call(input, value)

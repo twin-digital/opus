@@ -124,7 +124,7 @@ describe('update/send: a handler of a custom name', () => {
     })
     await o.ready
     await o.send(C1, 'generate')
-    expect(events).toEqual([{ type: 'generate' }])
+    expect(events).toEqual([{ type: 'generate', values: {} }])
   })
 
   it('sends no changed event for its writes', async () => {

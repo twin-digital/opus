@@ -3,21 +3,22 @@ import { LINK_PROTOCOL_VERSION, parseClientMessage, parseHubMessage } from './me
 
 const json = (value: unknown) => JSON.stringify(value)
 
-const hello = { t: 'hello', protocol: 1, subsystems: [{ id: 'page', kind: 'output' }] }
+const hello = { t: 'hello', protocol: 2, subsystems: [{ id: 'page', kind: 'output' }] }
 const submit = { t: 'submit', request: 1, subsystem: 'keyboard', input: { type: 'a/b', payload: { x: 1 } } }
-const welcome = { t: 'welcome', protocol: 1, status: 'running', seq: 3, state: { counter: { count: 6 } } }
+const welcome = { t: 'welcome', protocol: 2, status: 'running', seq: 3, state: { counter: { count: 6 } } }
 const refused = { t: 'refused', reason: 'version', message: 'No.', supported: [1] }
 const event = { t: 'event', event: 'started' }
 const applied = {
   t: 'applied',
   input: { seq: 4, source: 'keyboard', type: 'a/b', payload: null },
   parts: { counter: { count: 8 } },
+  patches: { time: { s: { ticks: 1 } } },
 }
 const result = { t: 'result', request: 1, result: { ok: true, seq: 4 } }
 
 describe('LINK_PROTOCOL_VERSION', () => {
-  it('is 1', () => {
-    expect(LINK_PROTOCOL_VERSION).toBe(1)
+  it('is 2', () => {
+    expect(LINK_PROTOCOL_VERSION).toBe(2)
   })
 })
 
@@ -190,6 +191,11 @@ describe('parseHubMessage', () => {
     ['an applied with an input with no type', json({ ...applied, input: { seq: 1, source: 'a' } })],
     ['an applied with no parts', json({ ...applied, parts: undefined })],
     ['an applied with parts that are a list', json({ ...applied, parts: [] })],
+    ['an applied with parts that are null', json({ ...applied, parts: null })],
+    ['an applied with no patches', json({ ...applied, patches: undefined })],
+    ['an applied with patches that are a list', json({ ...applied, patches: [] })],
+    ['an applied with patches that are null', json({ ...applied, patches: null })],
+    ['an applied with patches that are text', json({ ...applied, patches: 'none' })],
     ['a result with no request', json({ ...result, request: undefined })],
     ['a result with no result and no error', json({ t: 'result', request: 1 })],
     ['a result with a result that is not an object', json({ t: 'result', request: 1, result: 'ok' })],

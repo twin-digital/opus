@@ -2,6 +2,7 @@ import { expect as baseExpect, test, type Page } from '@playwright/test'
 import { existsSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { COLOR_TYPE, SPRITE_TYPE } from '@thrashplay/wishem-sample-product'
+import { e2eUrl } from './e2e-urls.js'
 
 // Steps 1 to 11 of "The test guide" of the change 878 (the component type panel), and a check at 320 by 720 pixels.
 // The server `--type-panel` runs a scripted adapter. The tests use the page for each action and for each result, and
@@ -15,7 +16,7 @@ const SYNC_MS = 10_000
 test.use({ actionTimeout: WISH_MS, navigationTimeout: WISH_MS })
 const expect = baseExpect.configure({ timeout: WISH_MS })
 
-const BASE = 'http://127.0.0.1:4200'
+const BASE = e2eUrl('type-panel')
 const STORED_SAMPLE = 'Change the color at each tick: blue, red, green, then yellow.'
 const HOLD = 'Hold the color.'
 const WARM = 'Flicker between warm colors, two times a second.'
@@ -41,7 +42,9 @@ const answerOf = async (): Promise<{ folders: Folders; requests: Request[] }> =>
     requests: Request[]
   }
 
-/** The count of code syncs that took the path. With `count`, answers when the count is that high. */
+/**
+ * The count of code syncs that took the path. With `count`, answers when the count is that high.
+ */
 const syncs = async (path: string, count = 0): Promise<number> =>
   (
     (await (
@@ -51,7 +54,9 @@ const syncs = async (path: string, count = 0): Promise<number> =>
     ).json()) as { count: number }
   ).count
 
-/** Writes a file by hand and waits for the sync event of the code storage that takes it. */
+/**
+ * Writes a file by hand and waits for the sync event of the code storage that takes it.
+ */
 const handEdit = async (folder: string, name: string, text: string) => {
   const path = `scripts/${name}`
   const before = await syncs(path)
@@ -59,14 +64,20 @@ const handEdit = async (folder: string, name: string, text: string) => {
   await syncs(path, before + 1)
 }
 
-/** The text of a file of the folder. */
+/**
+ * The text of a file of the folder.
+ */
 const read = (folder: string, name: string) => readFileSync(join(folder, name), 'utf8')
 
-/** The text of a file, or `undefined` while the file is not there (the server writes a file after the page shows it). */
+/**
+ * The text of a file, or `undefined` while the file is not there (the server writes a file after the page shows it).
+ */
 const readIfThere = (folder: string, name: string): string | undefined =>
   existsSync(join(folder, name)) ? read(folder, name) : undefined
 
-/** Waits until the file exists, then gives its text. */
+/**
+ * Waits until the file exists, then gives its text.
+ */
 const readWhenThere = async (folder: string, name: string): Promise<string> => {
   await expect.poll(() => readIfThere(folder, name), { message: `the file ${name} exists` }).toBeDefined()
   return read(folder, name)
@@ -91,7 +102,9 @@ const tab = (page: Page, label: string, name: 'Wish' | 'Code') => panel(page, la
 const codeRegion = (page: Page, label: string, path: string) =>
   panel(page, label).getByLabel(`Code of ${path}`, { exact: true })
 
-/** The value cells of the rows `Fields`, `Script`, `Views`, and `Used by`. */
+/**
+ * The value cells of the rows `Fields`, `Script`, `Views`, and `Used by`.
+ */
 const rowOf = (page: Page, label: string, name: string) =>
   panel(page, label)
     .locator('dt', { hasText: new RegExp(`^${name}$`) })
@@ -109,14 +122,18 @@ const control = (page: Page, name: string) =>
     .getByRole('toolbar', { name: 'Product controls' })
     .getByRole('button', { name, exact: true })
 
-/** Opens the panel of a component type from the inspector of an entity of the product panel. */
+/**
+ * Opens the panel of a component type from the inspector of an entity of the product panel.
+ */
 const openPanel = async (page: Page, entity: RegExp, type: string) => {
   await entityButton(page, entity).click()
   await typeButton(page, type).click()
   await expect(panel(page, type)).toBeVisible()
 }
 
-/** Collects the errors of the page. */
+/**
+ * Collects the errors of the page.
+ */
 const watchErrors = (page: Page): string[] => {
   const errors: string[] = []
   page.on('pageerror', (error) => errors.push(error.message))

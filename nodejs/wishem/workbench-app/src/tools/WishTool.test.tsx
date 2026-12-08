@@ -81,7 +81,9 @@ describe('WishTool', () => {
     })
   const report = (s: Setup, wish: string, status: WishStatus, extra: Partial<WishReport> = {}) =>
     submit(s.runner, agentInputs.report({ kind: 'wish', wish, status, tools: [], changes: 0, ...extra }))
-  /** A wish of a different page that ends with `changes`. */
+  /**
+   * A wish of a different page that ends with `changes`.
+   */
   const finished = async (s: Setup, n: number, changes: number, status: WishStatus = 'done') => {
     await submit(s.other, agentInputs.wish({ wish: id(n), text: `wish ${String(n)}` }))
     await report(s, id(n), status, { changes, reply: `reply ${String(n)}` })
@@ -692,7 +694,9 @@ describe('WishTool', () => {
     const LINE_ALLOWED = 'Allowed: noise 1.0.0 (product).'
     const LINE_DENIED = 'Denied: noise 1.0.0 (product).'
 
-    /** A running wish of a different page that asks for a package. Gives the seq of the request. */
+    /**
+     * A running wish of a different page that asks for a package. Gives the seq of the request.
+     */
     const asking = async (s: Setup, n = 1) => {
       await submit(s.other, agentInputs.wish({ wish: id(n), text: 'add noise' }))
       const asker = s.hub.attach({ id: id(n), kind: 'input' })
@@ -834,6 +838,29 @@ describe('WishTool', () => {
       button('Deny')?.focus()
       await press('Deny')
       expect(document.activeElement).toBe(button('Deny'))
+      open()
+      await flush()
+      expect(document.activeElement).toBe(area())
+    })
+
+    it('keeps the focus on the button after a refused answer', async () => {
+      const s = setup()
+      draw(s, { input: refusing('Refused.') })
+      await asking(s)
+      button('Allow')?.focus()
+      await press('Allow')
+      expect(text()).toContain('Not answered. Refused.')
+      expect(document.activeElement).toBe(button('Allow'))
+    })
+
+    it('moves the focus to the prompt box when a second page answered first', async () => {
+      const s = setup()
+      const { input, open } = gated(s)
+      draw(s, { input })
+      const seq = await asking(s)
+      button('Allow')?.focus()
+      await press('Allow')
+      await submit(s.other, agentInputs.approve({ wish: id(1), seq, answer: 'deny' }))
       open()
       await flush()
       expect(document.activeElement).toBe(area())

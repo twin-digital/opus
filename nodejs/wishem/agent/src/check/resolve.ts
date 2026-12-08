@@ -3,7 +3,9 @@ import ts from 'typescript'
 import { ASSET_ENDINGS } from './assets.js'
 import type { CodeKind } from './problems.js'
 
-/** The answer of the parent for a path: a text, `true` (an asset), `null` (no file), or no value (not asked). */
+/**
+ * The answer of the parent for a path: a text, `true` (an asset), `null` (no file), or no value (not asked).
+ */
 export type Answer = string | true | null | undefined
 
 export type Resolution = { kind: 'found'; path: string } | { kind: 'outside' } | { kind: 'missing' }
@@ -16,7 +18,9 @@ export const isRelativeSpecifier = (specifier: string): boolean =>
 export const isAbsoluteSpecifier = (specifier: string): boolean =>
   specifier.startsWith('/') || specifier.startsWith('\\') || /^[A-Za-z]:[\\/]/.test(specifier)
 
-/** True for a path of the source that the check reads as code (a file that can import). */
+/**
+ * True for a path of the source that the check reads as code (a file that can import).
+ */
 export const isCodePath = (path: string): boolean =>
   /\.(?:ts|tsx|mts|js|mjs|jsx)$/.test(path) && !path.endsWith('.d.ts')
 
@@ -50,7 +54,9 @@ export const candidatesOf = (specifier: string, from: string, kind: CodeKind): s
   return [`${base}.ts`, `${base}.tsx`, `${base}/index.ts`, `${base}/index.tsx`]
 }
 
-/** Finds the first candidate that exists. `lookup` gives the answer for a path. */
+/**
+ * Finds the first candidate that exists. `lookup` gives the answer for a path.
+ */
 export const resolveRelative = (
   specifier: string,
   from: string,
@@ -68,7 +74,9 @@ export const resolveRelative = (
   return path === undefined ? { kind: 'missing' } : { kind: 'found', path }
 }
 
-/** Each specifier of an import, an export from, a dynamic import, an import type, and a require of the text. */
+/**
+ * Each specifier of an import, an export from, a dynamic import, an import type, and a require of the text.
+ */
 export const importsOf = (fileName: string, text: string): string[] => [
   ...new Set(
     ts

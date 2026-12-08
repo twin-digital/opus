@@ -34,16 +34,19 @@ const alive = (pid: number): boolean => {
  * Rejects after `ms`.
  */
 const untilGone = async (pid: number, ms = 4000): Promise<void> => {
-  const end = Date.now() + ms
-  while (alive(pid)) {
-    if (Date.now() > end) {
-      throw new Error(`The process ${String(pid)} was not gone in ${String(ms)} ms.`)
-    }
-    await new Promise<void>((resolve) => setTimeout(resolve, 20))
-  }
+  await vi.waitFor(
+    () => {
+      if (alive(pid)) {
+        throw new Error(`The process ${String(pid)} was not gone in ${String(ms)} ms.`)
+      }
+    },
+    { timeout: ms, interval: 20 },
+  )
 }
 
-/** The text of a script file whose handler of `time/advance` runs `body`. */
+/**
+ * The text of a script file whose handler of `time/advance` runs `body`.
+ */
 // Each wait on the child process ends in less than 1 s; the test timeout is 5000 ms.
 const WAIT_LIMIT_MS = 4000
 
@@ -65,7 +68,9 @@ describe('the faults of a product construct process', () => {
   const pids: number[] = []
   let folder = ''
 
-  /** Writes the script `Counter` of the type Counter into a folder of its own. `code` is the text of `Counter.ts`. */
+  /**
+   * Writes the script `Counter` of the type Counter into a folder of its own. `code` is the text of `Counter.ts`.
+   */
   const writeScripts = async (name: string, code: string) => {
     const scripts = join(folder, name)
     await mkdir(scripts, { recursive: true })
@@ -129,6 +134,7 @@ describe('the faults of a product construct process', () => {
       },
       { timeout: WAIT_LIMIT_MS },
     )
+    // eslint-disable-next-line wishem/no-fixed-wait -- a window of time in which the test counts the faults
     await new Promise((resolve) => setTimeout(resolve, 1000))
     expect(Number(countOf(construct.reader.read()))).toBeLessThanOrEqual(6)
   }, 10000)
@@ -212,6 +218,7 @@ describe('the faults of a product construct process', () => {
       resolved = true
     })
     await construct.close()
+    // eslint-disable-next-line wishem/no-fixed-wait -- a quiet window: the test proves that nothing happens
     await new Promise((resolve) => setTimeout(resolve, 300))
     expect(resolved).toBe(false)
   })

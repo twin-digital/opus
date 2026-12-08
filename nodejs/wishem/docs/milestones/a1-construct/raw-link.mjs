@@ -15,7 +15,7 @@ const sends = values.send ?? []
 let results = 0
 const socket = new WebSocket(values.url)
 socket.addEventListener('open', () => {
-  const hello = { t: 'hello', protocol: 1, subsystems: [{ id: `raw-${process.pid}`, kind: 'input' }] }
+  const hello = { t: 'hello', protocol: 2, subsystems: [{ id: `raw-${process.pid}`, kind: 'input' }] }
   console.log('sent:', JSON.stringify(hello))
   socket.send(JSON.stringify(hello))
 })
