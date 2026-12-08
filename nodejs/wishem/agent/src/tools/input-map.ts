@@ -3,9 +3,10 @@ import type { CodePart, Model } from '@thrashplay/wishem-core'
 import { INPUT_MAP_SUFFIX, inputMapProblems } from '@thrashplay/wishem-renderer-react/input-map'
 import type { InputMap, InputMapProblem } from '@thrashplay/wishem-renderer-react/input-map'
 import { CodeCheckError } from '../check/checker.js'
+import { MAX_PROBLEMS } from '../check/problems.js'
 import { SESSION_CLOSED, submit } from './change.js'
 import { codeTexts, parseSidecarObject, readCodeSidecars } from './code-state.js'
-import { FolderError, isCodeName } from './folders.js'
+import { codeEntryExists, FolderError, isCodeName } from './folders.js'
 import { noCodeText } from './read-code.js'
 import type { CheckInputMapArgs, ReadInputMapArgs, WriteInputMapArgs } from './schemas.js'
 import { NO_PRODUCT, resolveTarget } from './target.js'
@@ -19,6 +20,7 @@ interface Place {
   readonly ok: true
   readonly model: Model
   readonly folders: TargetFolders
+  readonly views: string
   readonly partId: string
   readonly part: CodePart
 }
@@ -46,7 +48,7 @@ const placeOf = (context: ToolContext, target: Target, name: string): Place | { 
   if (part === undefined) {
     return { ok: false, text: noCodeText(target) }
   }
-  return { ok: true, model, folders, partId, part }
+  return { ok: true, model, folders, views: folders.views, partId, part }
 }
 
 const fileOf = (name: string): string => `views/${name}${INPUT_MAP_SUFFIX}`
@@ -151,6 +153,14 @@ const read = (context: ToolContext, { target, name }: ReadInputMapArgs): ToolRes
 export const readInputMap: Tool<ReadInputMapArgs> = (context, args) => Promise.resolve(read(context, args))
 
 /**
+ * The first problems that a result holds, and the count of the others.
+ */
+const limited = (all: InputMapProblem[]): { problems: InputMapProblem[]; more: number } => ({
+  problems: all.slice(0, MAX_PROBLEMS),
+  more: Math.max(0, all.length - MAX_PROBLEMS),
+})
+
+/**
  * Checks an input map of the product. It writes nothing.
  */
 export const checkInputMap: Tool<CheckInputMapArgs> = async (context, { target, name, inputMap }) => {
@@ -162,19 +172,45 @@ export const checkInputMap: Tool<CheckInputMapArgs> = async (context, { target, 
   if (!checked.ok) {
     return checked
   }
-  return { ok: true, value: { passes: checked.problems.length === 0, problems: checked.problems } }
+  return { ok: true, value: { passes: checked.problems.length === 0, ...limited(checked.problems) } }
 }
 
 const problemLine = ({ message, path }: InputMapProblem): string =>
   path.length === 0 ? `- ${message}` : `- ${path.join('.')}: ${message}`
 
-const problemsResult = (name: string, problems: InputMapProblem[]): ToolResult => ({
-  ok: false,
-  text: [`The check found problems, so the input map ${name} was not written.`, ...problems.map(problemLine)].join(
-    '\n',
-  ),
-  value: { ok: false, passes: false, problems },
-})
+const problemsResult = (name: string, all: InputMapProblem[]): ToolResult => {
+  const { problems, more } = limited(all)
+  return {
+    ok: false,
+    text: [
+      `The check found problems, so the input map ${name} was not written.`,
+      ...problems.map(problemLine),
+      ...(more > 0 ? [`- ${String(more)} more problems`] : []),
+    ].join('\n'),
+    value: { ok: false, passes: false, problems, more },
+  }
+}
+
+/**
+ * The refusal of a write that the storage cannot do.
+ */
+const storageRefusal = async (place: Place, target: Target, name: string): Promise<ToolResult | undefined> => {
+  const file = `${name}${INPUT_MAP_SUFFIX}`
+  const texts = codeTexts(place.part, 'views')
+  const other = Object.keys(texts).find((entry) => entry !== file && entry.toLowerCase() === file.toLowerCase())
+  if (other !== undefined) {
+    const otherName = other.slice(0, -INPUT_MAP_SUFFIX.length)
+    return refusal(
+      `The name ${name} differs only in case from the input map ${otherName}. Use the name ${otherName}, or a different name.`,
+    )
+  }
+  if (!Object.hasOwn(texts, file) && (await codeEntryExists(place.views, file))) {
+    return refusal(
+      `The file views/${file} of the ${target} is not in the state (for example a link, or a file that is not text or is too large), so the input map ${name} was not written. Remove or rename the file, and write the input map again.`,
+    )
+  }
+  return undefined
+}
 
 /**
  * Writes `views/<name>.input.json` after the check of `checkInputMap`, as one input of the wish.
@@ -187,6 +223,12 @@ export const writeInputMap: Tool<WriteInputMapArgs> = async (context, { target, 
   if (place.folders.readOnly?.includes('views') === true) {
     return refusal(`The views folder of the ${target} is only read, so the input map ${name} was not written.`)
   }
+  const refused = await storageRefusal(place, target, name)
+  if (refused !== undefined) {
+    return refused
+  }
+  const path = fileOf(name)
+  const before = place.part[path]
   const checked = await problemsOf(context, place, name, inputMap)
   if (!checked.ok) {
     return checked
@@ -200,13 +242,18 @@ export const writeInputMap: Tool<WriteInputMapArgs> = async (context, { target, 
   }
   const { componentType, event, actions } = inputMap as unknown as InputMap
   const text = `${JSON.stringify({ componentType, event, actions }, null, 2)}\n`
-  const path = fileOf(name)
   if ((context.port.read()[place.partId] as CodePart)[path] === text) {
     return { ok: true, value: { ok: true, unchanged: true } }
   }
-  // Another input can add a map of the component type while the check runs.
+  // Another input can change the map, or add a map of the component type, while the check runs.
   const verify = (): ToolResult | undefined => {
-    const second = secondMap(context.port.read()[place.partId] as CodePart, name, componentType)
+    const now = context.port.read()[place.partId] as CodePart
+    if (now[path] !== before) {
+      return refusal(
+        `The input map ${name} changed while the check ran, so it was not written. Read it again, and keep each hand edit.`,
+      )
+    }
+    const second = secondMap(now, name, componentType)
     return second && problemsResult(name, [second])
   }
   const result = await submit(

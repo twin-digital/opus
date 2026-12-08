@@ -381,11 +381,11 @@ Example of a write:
 
 An input map says which keys of the player give which values of a custom event. It is the file `views/<name>.input.json` of the code part `product-code`. For the rules of its content, see `@thrashplay/wishem-renderer-react`.
 
-| Tool            | Arguments                    | Result                     |
-| --------------- | ---------------------------- | -------------------------- |
-| `readInputMap`  | `target`, `name`             | `text` and `inputMap`      |
-| `checkInputMap` | `target`, `name`, `inputMap` | `passes` and `problems`    |
-| `writeInputMap` | `target`, `name`, `inputMap` | `ok`, `seq` or `unchanged` |
+| Tool            | Arguments                    | Result                           |
+| --------------- | ---------------------------- | -------------------------------- |
+| `readInputMap`  | `target`, `name`             | `text` and `inputMap`            |
+| `checkInputMap` | `target`, `name`, `inputMap` | `passes`, `problems`, and `more` |
+| `writeInputMap` | `target`, `name`, `inputMap` | `ok`, `seq` or `unchanged`       |
 
 Each tool first refuses a `name` that does not match `^[A-Za-z][A-Za-z0-9]*$`. The target `workbench` gives `The workbench takes no player input. An input map is only for the product.`
 
@@ -399,9 +399,17 @@ The check gives each problem with a `message` and a `path`. It stops after the f
 4. The component type has a script.
 5. The script has a handler for `event`. The code checker reads the handlers from the script text of the code part. A script with other problems also gives its handlers.
 
+`checkInputMap` and `writeInputMap` give at most 50 problems, and `more`: the count of the problems that are not in the list.
+
 `checkInputMap` writes nothing. It has `readOnlyHint: true`.
 
-`writeInputMap` makes the same check. It sends one `set-files` input with the wish ID as the source. The text is JSON with two spaces, a last line break, and the keys `componentType`, `event`, and `actions` in this order. The text content of the result is `The input map <name> was written.` When the code part already has the text, the result is `{ ok, unchanged: true }` and the tool sends no input. The tool checks for a second map again at the time of the input. A map with problems and a views folder that is only read give an error result. It has `destructiveHint: false` and `idempotentHint: true`.
+Before the check, `writeInputMap` gives an error result and sends no input in these cases, in this order:
+
+- The views folder is only read.
+- The name differs only in case from an input map of the code part.
+- The disk has an entry at `views/<name>.input.json` that the code part does not have, for example a link.
+
+`writeInputMap` then makes the same check. It sends one `set-files` input with the wish ID as the source. The text is JSON with two spaces, a last line break, and the keys `componentType`, `event`, and `actions` in this order. The text content of the result is `The input map <name> was written.` When the code part already has the text, the result is `{ ok, unchanged: true }` and the tool sends no input. At the time of the input, the tool reads the code part again. When the text of the map file changed while the check ran, the result is the error `The input map <name> changed while the check ran, so it was not written. Read it again, and keep each hand edit.` The tool then checks for a second map. A map with problems gives an error result. The text of that result ends with `- <more> more problems` when `more` is more than 0. It has `destructiveHint: false` and `idempotentHint: true`.
 
 Example of a call:
 

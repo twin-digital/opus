@@ -1,9 +1,11 @@
-import { readdir, readFile } from 'node:fs/promises'
+import { mkdtemp, readdir, readFile, readlink, rm, symlink, writeFile } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { codeInputs, createCode, createStore, isCodeFileName } from '@thrashplay/wishem-core'
 import type { CodePart, CodeRole } from '@thrashplay/wishem-core'
 import { createHub } from '@thrashplay/wishem-hub'
 import type { Hub } from '@thrashplay/wishem-hub'
+import { inputMapProblems } from '@thrashplay/wishem-renderer-react/input-map'
 import { afterEach, describe, expect, it } from 'vitest'
 import { CodeCheckError, createCodeChecker } from '../check/checker.js'
 import type { CodeChecker } from '../check/checker.js'
@@ -40,6 +42,7 @@ const writtenText = `${JSON.stringify(fixtureMap, null, 2)}\n`
 const hubs: Hub[] = []
 const checkers: CodeChecker[] = []
 const connections: Connection[] = []
+const temporary: string[] = []
 let fixture: Fixture | undefined
 
 afterEach(async () => {
@@ -53,6 +56,9 @@ afterEach(async () => {
   }
   for (const checker of checkers.splice(0)) {
     await checker.close()
+  }
+  for (const folder of temporary.splice(0)) {
+    await rm(folder, { recursive: true, force: true })
   }
 })
 
@@ -86,6 +92,17 @@ interface Setup {
   folders?: ToolContext['folders']
 }
 
+const temporaryViews = async (): Promise<string> => {
+  const views = await mkdtemp(join(tmpdir(), 'wishem-input-map-'))
+  temporary.push(views)
+  return views
+}
+
+/**
+ * The folders of a product whose disk has no input map.
+ */
+const noMapFolders = async () => ({ product: { scripts: SCRIPTS, views: await temporaryViews() } })
+
 const rig = async (setup: Setup = {}) => {
   const hub = createHub({
     subsystems: [
@@ -99,7 +116,9 @@ const rig = async (setup: Setup = {}) => {
   hubs.push(hub)
   const checker = createCodeChecker()
   checkers.push(checker)
-  const context = toolContext(hub, setup.folders ?? FOLDERS, checker)
+  // The disk agrees with a state that has no input map.
+  const folders = setup.folders ?? (setup.files?.[MAP_PATH] === null ? await noMapFolders() : FOLDERS)
+  const context = toolContext(hub, folders, checker)
   return { hub, context, productCode: () => hub.read()['product-code'] as CodePart }
 }
 
@@ -116,10 +135,10 @@ const write = (context: ToolContext, inputMap: Record<string, unknown>, name = '
 
 const failsWith = (message: string, path: (string | number)[]) => ({
   ok: true,
-  value: { passes: false, problems: [{ message, path }] },
+  value: { passes: false, problems: [{ message, path }], more: 0 },
 })
 
-const PASSES = { ok: true, value: { passes: true, problems: [] } }
+const PASSES = { ok: true, value: { passes: true, problems: [], more: 0 } }
 
 const withActions = (actions: unknown) => ({ ...fixtureMap, actions })
 
@@ -494,13 +513,102 @@ describe('a second map that comes while the check runs', () => {
   )
 })
 
+describe('a hand edit while the check runs', () => {
+  const CHANGED =
+    'The input map Runner changed while the check ran, so it was not written. Read it again, and keep each hand edit.'
+  const wished = withActions({ sword: { button: ['KeyX'] } })
+  const handText = `${JSON.stringify(withActions({ sword: { button: ['KeyH'] } }))}\n`
+
+  it.each([
+    ['of the map', { [MAP_PATH]: handText }],
+    // The hand edit comes before the second map in the checks.
+    ['of the map, with a second map', { [MAP_PATH]: handText, 'views/Walker.input.json': fixtureText }],
+  ])(
+    'stops the write for a hand edit %s',
+    async (_, files) => {
+      const { hub, context, productCode } = await rig()
+      const hand = hub.attach({ id: 'hand', kind: 'input' })
+      const holdBeforeSubmit = async () => {
+        await hand.submit(codeInputs('product-code').setFiles(files))
+      }
+      const result = await write({ ...context, holdBeforeSubmit }, wished)
+      expect(errorText(result)).toBe(CHANGED)
+      expect(hub.record().map((input) => input.source)).toEqual(['hand'])
+      expect(productCode()[MAP_PATH]).toBe(handText)
+    },
+    TEST_TIMEOUT,
+  )
+})
+
+describe('a write that the storage cannot do', () => {
+  it(
+    'refuses a name that differs only in case from an input map of the state',
+    async () => {
+      const { hub, context } = await rig()
+      const result = await write(context, fixtureMap, 'runner')
+      expect(errorText(result)).toBe(
+        'The name runner differs only in case from the input map Runner. Use the name Runner, or a different name.',
+      )
+      expect(hub.record()).toEqual([])
+    },
+    TEST_TIMEOUT,
+  )
+
+  it(
+    'refuses a link of the disk that is not state, and does not change it',
+    async () => {
+      const views = await temporaryViews()
+      const outside = join(views, 'outside.txt')
+      const link = join(views, 'Runner.input.json')
+      await writeFile(outside, 'outside')
+      await symlink(outside, link)
+      const { hub, context } = await rig({
+        files: { [MAP_PATH]: null },
+        folders: { product: { scripts: SCRIPTS, views } },
+      })
+      const result = await write(context, fixtureMap)
+      expect(errorText(result)).toBe(
+        'The file views/Runner.input.json of the product is not in the state (for example a link, or a file that is not text or is too large), so the input map Runner was not written. Remove or rename the file, and write the input map again.',
+      )
+      expect(hub.record()).toEqual([])
+      expect(await readlink(link)).toBe(outside)
+      expect(await readFile(outside, 'utf8')).toBe('outside')
+    },
+    TEST_TIMEOUT,
+  )
+})
+
+describe('a map with more than 50 problems', () => {
+  const inputMap = withActions({ sword: { button: Array.from({ length: 60 }, (_, i) => `Bad${String(i + 1)}`) } })
+  const all = inputMapProblems(inputMap)
+
+  it('gives 50 problems and the count of the others for a check', async () => {
+    const { context } = await rig()
+    expect(all).toHaveLength(60)
+    expect(await check(context, inputMap)).toEqual({
+      ok: true,
+      value: { passes: false, problems: all.slice(0, 50), more: 10 },
+    })
+  })
+
+  it('gives 50 problems and the count of the others for a write', async () => {
+    const { hub, context } = await rig()
+    const result = await write(context, inputMap)
+    const lines = errorText(result).split('\n')
+    expect(lines).toHaveLength(52)
+    expect(lines.at(-1)).toBe('- 10 more problems')
+    expect(result.value).toEqual({ ok: false, passes: false, problems: all.slice(0, 50), more: 10 })
+    expect(hub.record()).toEqual([])
+  })
+})
+
 describe('the input map tools through the transport', () => {
   it(
     'writes the map and reads it again',
     async () => {
       fixture = await startFixture({
         product: await modelOf(join(FIXTURE, 'model')),
-        folders: FOLDERS,
+        folders: await noMapFolders(),
         code: { code: {}, 'product-code': await codeFiles({ [MAP_PATH]: null }) },
       })
       const connection = await connect(fixture.server.openSession(newWishId()))

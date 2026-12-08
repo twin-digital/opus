@@ -106,15 +106,21 @@ const isHandlerMember = (checker: ts.TypeChecker, member: ts.Type): boolean =>
 const isHandlerObject = (checker: ts.TypeChecker, type: ts.Type): boolean =>
   constituents(type).every((member) => isHandlerMember(checker, member))
 
+const requiredOfMember = (checker: ts.TypeChecker, member: ts.Type): string[] =>
+  isHandlerMember(checker, member) ?
+    checker
+      .getPropertiesOfType(member)
+      .filter((property) => (property.flags & ts.SymbolFlags.Optional) === 0)
+      .map((property) => property.name)
+  : []
+
 /**
  * The properties that each value of an object type has.
  */
-const requiredKeys = (checker: ts.TypeChecker, type: ts.Type): string[] =>
-  constituents(type)
-    .filter((member) => isHandlerMember(checker, member))
-    .flatMap((member) => checker.getPropertiesOfType(member))
-    .filter((property) => (property.flags & ts.SymbolFlags.Optional) === 0)
-    .map((property) => property.name)
+const requiredKeys = (checker: ts.TypeChecker, type: ts.Type): string[] => {
+  const [first, ...others] = constituents(type).map((member) => requiredOfMember(checker, member))
+  return first.filter((name) => others.every((names) => names.includes(name)))
+}
 
 /**
  * The keys of an object literal that the expression reaches. A value with no literal gives its required properties.

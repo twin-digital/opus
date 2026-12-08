@@ -836,6 +836,26 @@ describe('the handlers of a check', () => {
     TIMEOUT,
   )
 
+  const F = '() => object'
+  const FLAG = 'declare const flag: boolean\nconst f = () => ({})\n'
+
+  it.each([
+    ['a conditional with an empty object', `${FLAG}export default flag ? { 'player-input': f } : {}`, []],
+    ['two types with different names', `declare const h: { jump: ${F} } | { start: ${F} }\nexport default h`, []],
+    ['a spread of a condition', `${FLAG}export default { ...(flag && { 'player-input': f }) }`, []],
+    [
+      'two types with one name in common',
+      `declare const h: { jump: ${F}; start: ${F} } | { jump: ${F} }\nexport default h`,
+      ['jump'],
+    ],
+  ])(
+    'takes only the keys that each member of a union requires: %s',
+    (_, code, names) => {
+      expect(typed(code)).toEqual(names)
+    },
+    TIMEOUT,
+  )
+
   it(
     'gives no value for a view',
     () => {
