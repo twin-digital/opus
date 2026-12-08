@@ -64,7 +64,7 @@ func drop() -> void:
 
 
 func receive(message: Variant) -> void:
-	_incoming.append(message if message is String else JSON.stringify(message))
+	_incoming.append(message if message is String else JSON.stringify(message, "", false))
 
 
 func sent_messages() -> Array[Dictionary]:
@@ -128,7 +128,7 @@ class Harness:
 		client.poll(now)
 
 	func welcome(message: Dictionary = {}) -> void:
-		var full := {"t": "welcome", "protocol": 1, "status": "running", "seq": 3, "state": {"counter": {"count": 6}, "time": {"ms": 0}}}
+		var full := {"t": "welcome", "protocol": 2, "status": "running", "seq": 3, "state": {"counter": {"count": 6}, "time": {"ms": 0}}}
 		full.merge(message, true)
 		last_socket().receive(full)
 		client.poll(now)

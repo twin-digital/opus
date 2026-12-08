@@ -3,6 +3,7 @@ extends "res://tests/check.gd"
 const Fake = preload("res://tests/fake_socket.gd")
 const ID_PAGE := "^page-[0-9a-f]{16}$"
 const ID_CONTROLS := "^page-controls-[0-9a-f]{16}$"
+const PATCHES := "res://tests/fixtures/patch-examples.json"
 
 var _closer: RefCounted
 
@@ -11,8 +12,35 @@ func _matches(pattern: String, text: String) -> bool:
 	return RegEx.create_from_string(pattern).search(text) != null
 
 
-func _applied(seq: int, parts: Dictionary = {}) -> Dictionary:
-	return {"t": "applied", "input": {"seq": seq, "source": "x", "type": "t", "payload": null}, "parts": parts}
+func _applied(seq: int, parts: Dictionary = {}, patches: Dictionary = {}, type := "t") -> Dictionary:
+	var input := {"seq": seq, "source": "x", "type": type, "payload": null}
+	return {"t": "applied", "input": input, "parts": parts, "patches": patches}
+
+
+func _patch_fixture(key: String) -> Array:
+	return JSON.parse_string(FileAccess.get_file_as_string(PATCHES))[key]
+
+
+## The JSON text with the keys in their order.
+func _text(value: Variant) -> String:
+	return JSON.stringify(value, "", false)
+
+
+## Links with `state`, receives `message`, and checks that the client ends the link and keeps its state.
+func _assert_message_ends_the_link(state: Dictionary, message: Dictionary, name: String) -> void:
+	var h := Fake.Harness.new()
+	var ports := h.link({"state": state, "seq": 3})
+	var before: Dictionary = ports[0].read()
+	var text := _text(before)
+	var events: Array = []
+	ports[0].subscribe(events.append)
+	h.receive(message)
+	assert_equal(h.sockets[0].close_count, 1, name)
+	assert_equal(h.down_count, 1, name)
+	assert_equal(events, [], name)
+	assert_equal(h.client.seq(), 3, name)
+	assert_true(is_same(ports[0].read(), before), name)
+	assert_equal(_text(ports[0].read()), text, name)
 
 
 func _close_client(_ports: Array) -> void:
@@ -27,7 +55,7 @@ func test_hello_is_the_first_and_only_message_before_welcome() -> void:
 	var sent: Array = h.last_socket().sent_messages()
 	assert_equal(sent.size(), 1)
 	assert_equal(sent[0]["t"], "hello")
-	assert_equal(sent[0]["protocol"], 1.0)
+	assert_equal(sent[0]["protocol"], 2.0)
 	var subsystems: Array = sent[0]["subsystems"]
 	assert_equal(subsystems.size(), 2)
 	assert_true(_matches(ID_PAGE, subsystems[0]["id"]), "first id")
@@ -47,7 +75,7 @@ func test_hello_waits_until_the_socket_is_open() -> void:
 func test_hello_sends_the_protocol_as_an_integer() -> void:
 	var h := Fake.Harness.new()
 	h.connect_socket()
-	assert_true(h.last_socket().sent[0].contains('"protocol":1,'), h.last_socket().sent[0])
+	assert_true(h.last_socket().sent[0].contains('"protocol":2,'), h.last_socket().sent[0])
 
 
 func test_linked_comes_after_welcome_and_not_before() -> void:
@@ -96,10 +124,10 @@ func test_a_first_message_that_is_not_welcome_closes_the_socket() -> void:
 	assert_equal(h.linked_events.size(), 0)
 
 
-func test_a_welcome_with_protocol_2_closes_the_socket() -> void:
+func test_a_welcome_with_protocol_1_closes_the_socket() -> void:
 	var h := Fake.Harness.new()
 	h.connect_socket()
-	h.welcome({"protocol": 2})
+	h.welcome({"protocol": 1})
 	assert_equal(h.sockets[0].close_count, 1)
 	assert_equal(h.down_count, 1)
 	assert_equal(h.linked_events.size(), 0)
@@ -527,3 +555,109 @@ func test_bytes_url_is_empty_with_no_address() -> void:
 	var script = load("res://wishem/remote_port.gd")
 	var port = script.new(script.LinkState.new({}), "id", "output", Callable(), Callable())
 	assert_equal(port.bytes_url("sha256-ab"), "")
+
+
+func test_a_patch_changes_the_part_and_keeps_each_other_part() -> void:
+	var h := Fake.Harness.new()
+	var ports := h.link({"state": {"store": {"a": 1}, "time": {"ms": 0}}})
+	var before: Dictionary = ports[0].read()
+	h.receive(_applied(4, {}, {"time": {"s": {"ms": 500}}}))
+	var after: Dictionary = ports[0].read()
+	assert_equal(after["time"], {"ms": 500.0})
+	assert_true(is_same(after["store"], before["store"]), "store")
+	assert_true(not is_same(after["time"], before["time"]), "time")
+	assert_equal(h.client.seq(), 4)
+	assert_equal(h.down_count, 0)
+
+
+func test_a_reader_keeps_the_state_that_it_got() -> void:
+	var h := Fake.Harness.new()
+	var ports := h.link({"state": {"store": {"entities": [{"fields": {"x": 1}}]}}})
+	var held: Dictionary = ports[0].read()["store"]
+	var text := _text(held)
+	var fields := {"p": {"fields": {"s": {"x": 5}}}}
+	h.receive(_applied(4, {}, {"store": {"p": {"entities": {"p": {"0": fields}}}}}))
+	assert_equal(_text(held), text)
+	assert_equal(ports[0].read()["store"], {"entities": [{"fields": {"x": 5.0}}]})
+
+
+func test_a_rewind_with_a_part_and_a_patch_gives_one_event() -> void:
+	var h := Fake.Harness.new()
+	var ports := h.link({"state": {"counter": {"count": 6}, "time": {"ms": 900}}})
+	var events: Array = []
+	ports[0].subscribe(events.append)
+	h.receive(_applied(4, {"time": {"ms": 0}}, {"counter": {"s": {"count": 4}}}, "hub/rewind"))
+	assert_equal(ports[0].read(), {"counter": {"count": 4.0}, "time": {"ms": 0.0}})
+	assert_equal(events.size(), 1)
+	assert_equal(events[0]["input"]["type"], "hub/rewind")
+
+
+func test_each_patch_example_through_the_link() -> void:
+	for item: Dictionary in _patch_fixture("patchExamples"):
+		var h := Fake.Harness.new()
+		var ports := h.link({"state": {"part": item["before"]}})
+		h.receive(_applied(4, {}, {"part": item["patch"]}))
+		assert_equal(h.down_count, 0, item["name"])
+		assert_equal(_text(ports[0].read()["part"]), _text(item["after"]), item["name"])
+
+
+func test_a_length_with_a_decimal_point_in_the_message() -> void:
+	var h := Fake.Harness.new()
+	var ports := h.link({"state": {"part": {"log": ["a", "b"]}}})
+	var patch := '{"p":{"log":{"n":3.0,"s":{"2":"c"}}}}'
+	h.receive('{"t":"applied","input":{"seq":4},"parts":{},"patches":{"part":%s}}' % patch)
+	assert_equal(ports[0].read()["part"], {"log": ["a", "b", "c"]})
+
+
+func test_each_malformed_patch_example_ends_the_link() -> void:
+	for item: Dictionary in _patch_fixture("malformedPatches"):
+		var message := _applied(4, {}, {"part": item["patch"]})
+		_assert_message_ends_the_link({"part": item["before"]}, message, item["name"])
+
+
+func test_an_applied_with_no_patches_ends_the_link() -> void:
+	var message := _applied(4, {"counter": {"count": 8}})
+	message.erase("patches")
+	_assert_message_ends_the_link({"counter": {"count": 6}}, message, "no patches")
+
+
+func test_an_applied_with_no_object_parts_or_patches_ends_the_link() -> void:
+	for key: String in ["parts", "patches"]:
+		for value: Variant in [null, [], 1, "x"]:
+			var message := _applied(4)
+			message[key] = value
+			_assert_message_ends_the_link({"counter": {"count": 6}}, message, "%s %s" % [key, str(value)])
+	var without := _applied(4)
+	without.erase("parts")
+	_assert_message_ends_the_link({"counter": {"count": 6}}, without, "no parts")
+
+
+func test_one_id_in_parts_and_patches_ends_the_link() -> void:
+	var message := _applied(4, {"counter": {"count": 8}}, {"counter": {"s": {"count": 9}}})
+	_assert_message_ends_the_link({"counter": {"count": 6}}, message, "both")
+
+
+func test_a_patch_for_a_part_that_the_client_does_not_have_ends_the_link() -> void:
+	var message := _applied(4, {}, {"other": {"s": {"count": 9}}})
+	_assert_message_ends_the_link({"counter": {"count": 6}}, message, "unknown part")
+
+
+func test_one_bad_patch_keeps_each_part_of_the_message() -> void:
+	var patches := {"counter": {"s": {"count": 9}}, "list": {"x": 1}}
+	var message := _applied(4, {"time": {"ms": 500}}, patches)
+	_assert_message_ends_the_link({"counter": {"count": 6}, "list": [1], "time": {"ms": 0}}, message, "one bad patch")
+
+
+func test_a_new_link_after_a_bad_patch_gets_the_full_state() -> void:
+	var h := Fake.Harness.new()
+	h.link({"state": {"counter": {"count": 6}}})
+	h.receive(_applied(4, {}, {"counter": {"x": 1}}))
+	h.step(500)
+	assert_equal(h.sockets.size(), 2)
+	h.connect_socket()
+	h.welcome({"seq": 9, "state": {"counter": {"count": 40}}})
+	assert_equal(h.linked_events.size(), 2)
+	assert_equal(h.linked_events[1][0].read(), {"counter": {"count": 40.0}})
+	h.receive(_applied(10, {}, {"counter": {"s": {"count": 41}}}))
+	assert_equal(h.linked_events[1][0].read(), {"counter": {"count": 41.0}})
+	assert_equal(h.down_count, 1)

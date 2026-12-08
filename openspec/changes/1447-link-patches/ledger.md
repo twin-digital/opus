@@ -13,4 +13,4 @@ Plan: `tasks.md`. Reports: `/workspace/.agent/wishem/reports/1447/apply/`.
   - Largest messages at 50, 33, 16 ms: nine movers 4772, 4810, 4812 bytes (limit 8000); three fields 940, 952, 952 bytes (limit 1000).
   - The implementer selected names that the plan does not give (`oneMoverModel`, `fullSizeIds`, field names, mover phases); #1441 uses them.
   - Changesets: more than one file for each task, one for each distinct change.
-- Next: Task 5 (Godot in Docker is permitted for this task only).
+- Task 5: implemented (Godot port uses version 2; GDScript 200 tests; test:ui 5 of 5 pass; build, type check, lint, tests pass; no #1426 or #1305 failure). Review is next.
