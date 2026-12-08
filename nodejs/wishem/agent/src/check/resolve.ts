@@ -139,6 +139,12 @@ export const findNeeds = (
       if (candidates === undefined) {
         continue
       }
+      if (kind === 'script' && specifier.endsWith('.jsx')) {
+        const twin = posix.join(posix.dirname(file), `${specifier.slice(0, -'.jsx'.length)}.ts`)
+        if (lookup(twin) === undefined) {
+          needs.add(twin)
+        }
+      }
       let blocked = false
       let found: string | undefined
       for (const candidate of candidates) {
