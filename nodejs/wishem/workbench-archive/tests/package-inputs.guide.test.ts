@@ -45,6 +45,7 @@ const INSTALLED_LINE = 'wishem: the packages are installed'
 const SCRIPTS_LINE = 'wishem: workbench scripts run in the process '
 const RESTARTED_LINE = 'wishem: the workbench scripts started again in the process '
 const PAGE_LINE = 'wishem: workbench at '
+const NOT_LOADED_LINE = 'wishem: the scripts cannot be loaded again: '
 const PLAY_PROCESS = 'product-construct-process.js'
 
 interface Port {
@@ -426,6 +427,37 @@ await test('the package inputs of a project, with bin/wishem.js and a local regi
       )
       assert.equal(title.ok, true)
       await until(bar, () => renamesOf() === renames + 2, 'the renames', TICK_MS)
+    },
+  )
+
+  await t.test(
+    'step 4b: a workbench script cannot read a package of the product by its path',
+    { timeout: budget(TICK_MS, TICK_MS) },
+    async () => {
+      const file = join(project, 'node_modules', '.pnpm', 'noise@1.0.0', 'node_modules', 'noise', 'package.json')
+      assert.ok(existsSync(file), file)
+      const script = join(workbenchFolder, 'scripts', 'AppBar.ts')
+      const appBar = await readFile(script, 'utf8')
+      const lines = workbench.lines.length
+      const read = `readFileSync(${JSON.stringify(file)})`
+      await writeFile(script, `import { readFileSync } from 'node:fs'\n${read}\n${appBar}`)
+      const printed = () => workbench.lines.slice(lines)
+      const line = await waitFor(
+        'the line of the refused read',
+        () => printed().find((entry) => entry.startsWith(NOT_LOADED_LINE)),
+        TICK_MS,
+      ).catch((error: unknown) => {
+        throw new Error(`${String(error)}\n${printed().join('\n')}`, { cause: error })
+      })
+      assert.equal(
+        line,
+        `${NOT_LOADED_LINE}AppBar.ts: the code file cannot be loaded: ERR_ACCESS_DENIED: Access to this API has been restricted. Use --allow-fs-read to manage permissions.`,
+      )
+      assert.ok(!printed().some((entry) => entry.startsWith(RESTARTED_LINE)), printed().join('\n'))
+
+      await writeFile(script, appBar)
+      const reloadError = () => (bar.read().update as { reloadError: unknown }).reloadError
+      await until(bar, () => reloadError() === null, 'the load of the restored script', TICK_MS)
     },
   )
 
