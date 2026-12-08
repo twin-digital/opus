@@ -187,7 +187,7 @@ The check of a view SHALL check the JSX and the default export of the code as a 
 
 ### Requirement: Code reaches only its folder and the type packages
 
-A script SHALL import only files of its folder, types and `task` of `@thrashplay/wishem-scripts`, and the packages of its side. A view SHALL import only `react`, `react-dom`, files of its folder, and types of `@thrashplay/wishem-renderer-react`. A view of the workbench page SHALL also import files of the source folder of the page and `@thrashplay/wishem-ui`. Each other import, a reference directive, and `// @ts-nocheck` SHALL be a problem. The check SHALL read no other file because of the code.
+A script SHALL import only files of its folder, types and `task` of `@thrashplay/wishem-scripts`, and the packages of its side. A view SHALL import only `react`, `react-dom`, files of its folder, and types of `@thrashplay/wishem-renderer-react`. A view of the workbench page SHALL also import files of the source folder of the page and `@thrashplay/wishem-ui`. Each other import, a reference directive, `// @ts-nocheck`, a `@ts-ignore` or `@ts-expect-error` comment, and the import of a declaration file of the folder SHALL be a problem. The two comments and the import SHALL also be a problem in each file of the folder that the code imports. The check SHALL read no other file because of the code.
 
 #### Scenario: A Node.js module
 
@@ -198,6 +198,16 @@ A script SHALL import only files of its folder, types and `task` of `@thrashplay
 
 - **WHEN** the code imports `../secret.ts` or `/etc/hostname`, or has the directive `/// <reference path="/etc/hostname" />`
 - **THEN** the result holds a problem for each one, and the check reads none of the files
+
+#### Scenario: A comment that drops a type problem
+
+- **WHEN** the code of a script, or a file of the folder that it imports, has a `@ts-ignore` or `@ts-expect-error` comment, as a line comment or a block comment
+- **THEN** the result holds a problem at the comment that names the directive
+
+#### Scenario: A declaration file
+
+- **WHEN** the code of a script, or a file of the folder that it imports, imports the declaration file `./m.d.ts` with a static import, an `import type`, a dynamic import, or an export from, with any path that names that file
+- **THEN** the result holds a problem that names the path of the import
 
 #### Scenario: A link out of the folder
 
