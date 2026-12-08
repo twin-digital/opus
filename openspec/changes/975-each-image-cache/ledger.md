@@ -14,3 +14,5 @@ Sublead apply1. Branch 975-each-image-cache. Merge of origin/main at 1c87ac41 (9
 - T1-M1: the text fix of design.md D1 goes with the T2 implementer, as its own commit.
 - T2: done (d3f1202c8). Review: 0 C, 1 I, 1 M. T2-I1 fixed by a text-only fix (a7d0d03a2): no re-review, the lead reads its diff. Report .superpowers/T2-implementer.txt, review .superpowers/T2-review.txt.
 - T1-M1 fixed (8fa73357b).
+- T3: done (ae1f270b, fix 35fb76ab). Review: 0 C, 2 I, 2 M; re-review: closed, 1 new M. Reports .superpowers/T3-implementer.txt, T3-review.txt, T3-rereview.txt.
+- Mismatch for the lead: D4 said that a panel shows a failed task. No panel of the workbench page shows a task status. D4 and the topic now name only a view with `TaskStatus`. No feature is added.
