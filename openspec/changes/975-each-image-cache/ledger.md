@@ -16,3 +16,7 @@ Sublead apply1. Branch 975-each-image-cache. Merge of origin/main at 1c87ac41 (9
 - T1-M1 fixed (8fa73357b).
 - T3: done (ae1f270b, fix 35fb76ab). Review: 0 C, 2 I, 2 M; re-review: closed, 1 new M. Reports .superpowers/T3-implementer.txt, T3-review.txt, T3-rereview.txt.
 - Mismatch for the lead: D4 said that a panel shows a failed task. No panel of the workbench page shows a task status. D4 and the topic now name only a view with `TaskStatus`. No feature is added.
+- T4: done (59f231d2). Review: 0 C, 0 I, 1 M. Report .superpowers/T4-implementer.txt, review .superpowers/T4-review.txt.
+- All tasks are done. Merged origin/main (7df17425, with #1581): build, typecheck, lint, and test pass for the 16 packages of `...@thrashplay/wishem-scripts`. `test:ui` and Node.js 24 not run.
+- Next: the lead starts the gate runner (changesets, test guide, `check-change.mjs run --ui`).
+- Follow-ups for the lead: T1-M2, T2-M1, T3-M3.

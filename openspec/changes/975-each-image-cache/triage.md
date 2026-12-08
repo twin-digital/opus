@@ -7,3 +7,4 @@ T3-I2 | I | several spec scenario clauses have no failing test | fixed | 35fb76a
 T3-M1 | M | topic omits that other PNG formats pass unchanged | fixed | 35fb76ab, re-reviewed
 T3-M2 | M | summary says each step uses eachImage | fixed | 35fb76ab, re-reviewed
 T3-M3 | M | three empty-list requirement clauses have no failing test | deferred | follow-up: the lead creates the issue
+T4-M1 | M | report plain runs are not all in heavy log | fixed | reviewer added 2 plain passes; the log has 3
