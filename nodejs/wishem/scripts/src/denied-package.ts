@@ -3,10 +3,11 @@ const SLOT_PATH = /[\\/]node_modules[\\/]\.pnpm[\\/][^\\/]+[\\/]node_modules[\\/
 interface Denied {
   folder: string
   name: string
+  read: boolean
 }
 
 const deniedIn = (error: unknown): Denied | undefined => {
-  const { code, resource } = (error ?? {}) as { code?: unknown; resource?: unknown }
+  const { code, resource, permission } = (error ?? {}) as { code?: unknown; resource?: unknown; permission?: unknown }
   if (code !== 'ERR_ACCESS_DENIED' || typeof resource !== 'string' || !SLOT_PATH.test(resource)) {
     return undefined
   }
@@ -19,7 +20,8 @@ const deniedIn = (error: unknown): Denied | undefined => {
   if (parts.length !== length || parts.includes('')) {
     return undefined
   }
-  return { folder: items.slice(0, 2 * (at + length) + 1).join(''), name: parts.join('/') }
+  const folder = items.slice(0, 2 * (at + length) + 1).join('')
+  return { folder, name: parts.join('/'), read: permission === 'FileSystemRead' }
 }
 
 const denied = (error: unknown): Denied | undefined => {
@@ -37,6 +39,10 @@ const denied = (error: unknown): Denied | undefined => {
 export const deniedPackage = (error: unknown): string | undefined => denied(error)?.name
 
 /**
- * The package folder of the resource that `deniedPackage` names. Never throws.
+ * The package folder of the resource that `deniedPackage` names, only for a refused read. Never throws.
+ * Node.js refuses a read only for a path that is not in the read paths of the process.
  */
-export const deniedFolder = (error: unknown): string | undefined => denied(error)?.folder
+export const deniedFolder = (error: unknown): string | undefined => {
+  const found = denied(error)
+  return found?.read ? found.folder : undefined
+}

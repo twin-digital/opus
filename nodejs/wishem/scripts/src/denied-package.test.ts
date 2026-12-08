@@ -2,10 +2,12 @@
 import { describe, expect, it } from 'vitest'
 import { deniedFolder, deniedPackage } from './denied-package.js'
 
-const denied = (resource: unknown, code = 'ERR_ACCESS_DENIED') =>
-  Object.assign(new Error('Access to this API has been restricted.'), { code, resource })
+const denied = (resource: unknown, code = 'ERR_ACCESS_DENIED', permission = 'FileSystemRead') =>
+  Object.assign(new Error('Access to this API has been restricted.'), { code, resource, permission })
 
 const IN_SLOT = '/p/node_modules/.pnpm/png@1.0.0/node_modules/png/lib/a.js'
+
+const refusedWrite = denied(IN_SLOT, 'ERR_ACCESS_DENIED', 'FileSystemWrite')
 
 describe('deniedPackage', () => {
   it.each([
@@ -75,6 +77,8 @@ describe('deniedFolder', () => {
     ['the lockfile of the store', denied('/p/node_modules/.pnpm/lock.yaml')],
     ['a scope with no name', denied('/p/node_modules/.pnpm/@s+n@1.0.0/node_modules/@s')],
     ['no value', undefined],
+    ['a refused write', refusedWrite],
+    ['a refused write in the cause', new Error('wrapped', { cause: refusedWrite })],
   ])('gives undefined for %s', (_label, error) => {
     expect(deniedFolder(error)).toBeUndefined()
   })
