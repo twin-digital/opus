@@ -34,7 +34,7 @@ Interfaces: consumes `readAssetFilesPart` and the IDs of Task 1, and the parts o
 
 - [x] 3.1 Write the unit tests of D1 and D2 and of each scenario of the ADDED requirements of the spec `wishem/workbench/product-panel` that a unit test can show first, show the failing run, then change `entity-name.ts` and `assets.ts`.
 - [x] 3.2 Write the tests of the field views, `ProductPanel`, and `ProductTool` first, show the failing run, then change the files of D7. Update `start.workbench-assets.guide.test.ts`, run it 5 times (3 plain, 2 under load), and report each result line.
-- [x] 3.3 Check that the style guide specimens do not change: run `heavy.mjs pnpm exec turbo run test:ui --filter @thrashplay/wishem-workbench-app -- --project=style-guide` and report that no screenshot changed.
+- [x] 3.3 Check the style guide specimens: run `heavy.mjs pnpm exec turbo run test:ui --filter @thrashplay/wishem-workbench-app -- --project=style-guide`. The owner text of a component option changes the screenshot baselines of the section `components-product`. Update these baselines and report that no other screenshot changed.
 - [x] 3.4 Update the README and the designer guide (D9). Add the changeset (minor of `@thrashplay/wishem-workbench-app`). Run build, typecheck, lint, and test of `@thrashplay/wishem-workbench-app` with `heavy.mjs`.
 
 ## Task 4: The test guide in the browser

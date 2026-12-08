@@ -212,7 +212,7 @@ No published package changes. Changesets: one for each of the three rows above, 
 The results are the results after the change: on `main` the panel shows the type labels, and `--names` does not exist. Automated: steps 1 to 8 are `tests/names.guide.spec.ts`; steps 9 and 10 are in `host-nodejs/src/start-construct.asset-files.test.ts`. Run from `nodejs/wishem/workbench-app`, with `ROOT=$(mktemp -d)` and with `PORT` set to a free port, for example `PORT=4802`.
 
 1. Start `node scripts/e2e-server.ts --names --names-root "$ROOT" --port "$PORT"` and open `http://127.0.0.1:$PORT/`. Result: the entity list shows `First room` `e_0a1b2c3d`, `Second room` `e_1b2c3d4e`, and `Door` `e_2c3d4e5f`. The assets section shows `ring` `a_3d4e5f60` and `Palette` `a_4e5f6071`.
-2. Select `Second room`. Result: the inspector heading is `Second room`, and the group legend is `Room`.
+2. Select `Second room`. Result: the inspector heading is `Second room`, and the group legend is `Room` with the short ID `c_3c4d5e6f`.
 3. Press `Import PNG` and select `tests/fixtures/import/drop/Gold Ring.png`. Result: the result line shows `Gold Ring.png` imported, `$ROOT/product/model/assets/gold-ring.png` exists, and the assets section shows a third item `gold-ring` with its short ID, with no reload.
 4. In `$ROOT/product/model/state.json`, set the value of the `Name` field of the `Image` component of the asset `a_3d4e5f60-…` to `Bright ring`, and save. Result: the item `a_3d4e5f60` shows `Bright ring`. Remove the value and save. Result: it shows `ring` again.
 5. In `state.json`, set the `Name` of `Second room` to three spaces, and save. Result: its item shows `Room`. Set it to `Second room` again. Result: its item shows `Second room`.
@@ -220,7 +220,7 @@ The results are the results after the change: on `main` the panel shows the type
 7. Stop the server with Ctrl+C. Run `mv "$ROOT/product/model/assets/gold-ring.png" "$ROOT/product/model/assets/bridge.png"`, and in `$ROOT/product/model/asset-files.json` change `assets/gold-ring.png` to `assets/bridge.png`. Start the server again with the command of step 1, and open the page. Result: the terminal shows no line about a missing or a changed asset file, `assets/gold-ring.png` does not exist, and the item of the imported asset shows `bridge`.
 8. In `$ROOT/product/model/state.json`, remove the imported asset from `assets`, and save. Result: the assets section shows `ring` and `Palette` only, and after the write `assets/bridge.png` does not exist and `asset-files.json` does not name it.
 9. (Program step.) A WebSocket client of the link sends `product-asset-files/set` with a path. Result: the reason is `not-permitted`, and the record does not change.
-10. (Program step.) Two assets share `assets/ring.png`, and an input sets on the second one the hash of a PNG with no `put` name. Result: the part maps the first asset to `["assets/ring.png"]` and the second asset to `["assets/ring-2.png"]`. (The unit tests of `assets.test.ts` show that such a part gives the label `ring-2`.)
+10. (Program step.) Two assets share `assets/ring.png`, and an input sets on the second one the hash of a PNG with no `put` name. Result: the part maps the first asset to `["assets/ring.png"]` and the second asset to `["assets/ring-2.png"]`. (The label of an asset with no name is the stem of its first path, as the unit tests of `assets.test.ts` show, so this part gives the label `ring-2`.)
 
 Stop the server with Ctrl+C and remove `$ROOT`.
 
