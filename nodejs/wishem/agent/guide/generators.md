@@ -49,8 +49,8 @@ History:
 
 These calls build the example generator. A text such as `<componentType of call 3>` is a value that you read from the result of a call, as in the topic `assets`. Replace each such text with the real value. Replace the two code texts with the blocks of "The script" and "The view".
 
-- Call `query` first. When the product has an image type, skip call 1. When the workbench has an image type, skip call 2. Use the IDs of that type and of its field `bytes` in each place that names the skipped call.
-- The address in call 7 is the address of a fake image service for a test. The topic `pixellab` gives the address of PixelLab.
+- Call `query` first. Skip call 1 only when the product has an image type with a field `bytes` of the type `bytes` that accepts `image/*`. Skip call 2 only when the workbench has an image type with a field `bytes` of the type `bytes` that accepts `image/png`. Use the IDs of that type and of its field `bytes` in each place that names the skipped call.
+- The address in call 7 is the address of a fake image service for a test. For a real generator, replace it with the address of the service. The topic `pixellab` gives the address of PixelLab.
 
 ```json
 [
@@ -248,6 +248,7 @@ The image types of the example have only the field `bytes`. When both image type
 The view is a view of the target `workbench`. It shows the prompt, the button `Generate`, the status of the task, the picked image, and the number of candidates.
 
 ```tsx
+import { useCallback } from 'react'
 import { Button, TaskStatus, TextInput, Thumbnail } from '@thrashplay/wishem-ui'
 import type { ViewTools } from '@thrashplay/wishem-renderer-react'
 
@@ -267,6 +268,7 @@ interface Props {
 
 const Generator = ({ prompt, outputs, picked, wishem }: Props) => {
   const hash = wishem.assetComponent(picked, IMAGE)?.fields[IMAGE_BYTES]
+  const bytesUrl = useCallback((value: string) => wishem.bytesUrl(value) ?? '', [wishem.bytesUrl])
   return (
     <div>
       <TextInput
@@ -285,10 +287,7 @@ const Generator = ({ prompt, outputs, picked, wishem }: Props) => {
         Generate
       </Button>
       <TaskStatus task={wishem.task} onStop={wishem.stopTask} />
-      <Thumbnail
-        hash={typeof hash === 'string' ? hash : undefined}
-        bytesUrl={(value) => wishem.bytesUrl(value) ?? ''}
-      />
+      <Thumbnail hash={typeof hash === 'string' ? hash : undefined} bytesUrl={bytesUrl} />
       <p>{outputs?.length ?? 0} candidates</p>
     </div>
   )
@@ -299,11 +298,12 @@ export default Generator
 
 ## The wish argument
 
-In a wish from the wish box, give the argument `wish` of `writeScript`: the whole description of what the script does after the write, in the words of the designer. A wish from the panel of the type `Generator` gives no `wish`. See the topic `workbench-and-product`.
+In a wish from the wish box, give the argument `wish` of `writeScript` only when the script of the type `Generator` has no stored wish of the designer. The argument is the whole description of what the script does after the write, in the words of the designer. A wish from the panel of the type `Generator` gives no `wish`. See the topic `workbench-and-product`.
 
 ## A change of a generator
 
 - Call `readScript` and `readView` first. Keep each hand edit that the wish does not change.
 - For a new setting, add a field to the type `Generator` with `addField`. Add the field to the prop map (see the topic `sidecars`), and add the key of the request to `settings` in the script.
+- In the topic `sidecars`, "the generator" is the generator of the prop map, not a generator of images.
 - Keep the fields `outputs` and `picked`, and keep each candidate.
 - Write the script and the view again. See "The wish argument".

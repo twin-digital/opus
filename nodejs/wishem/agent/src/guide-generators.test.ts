@@ -2,7 +2,7 @@ import { readFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { beforeAll, describe, expect, it } from 'vitest'
 import { GUIDE_FOLDER } from './guide.js'
-import { addComponentTypeSchema, addEntitySchema } from './tools/schemas.js'
+import { addComponentTypeSchema, addEntitySchema, writeScriptSchema, writeViewSchema } from './tools/schemas.js'
 import { blocksOf } from '../tests/markdown-blocks.js'
 
 interface Call {
@@ -10,6 +10,7 @@ interface Call {
   readonly arguments: {
     readonly target?: string
     readonly label?: string
+    readonly fields?: readonly { readonly label: string }[]
     readonly code?: string
     readonly wish?: string
     readonly sidecar?: { readonly componentType?: string; readonly secrets?: readonly string[] }
@@ -126,13 +127,26 @@ describe('the calls of the topic generators', () => {
   })
 
   it('have arguments that the schemas of the tools take', () => {
+    const schemas = new Map<string, { parse: (value: unknown) => unknown }>([
+      ['addComponentType', addComponentTypeSchema],
+      ['writeScript', writeScriptSchema],
+      ['writeView', writeViewSchema],
+      ['addEntity', addEntitySchema],
+    ])
     for (const call of calls()) {
-      if (call.tool === 'addComponentType') {
-        expect(addComponentTypeSchema.safeParse(call.arguments).error).toBeUndefined()
-      } else if (call.tool === 'addEntity') {
-        expect(addEntitySchema.safeParse(call.arguments).error).toBeUndefined()
-      }
+      expect(schemas.get(call.tool)?.parse(call.arguments), call.tool).toEqual(call.arguments)
     }
+  })
+
+  it('say when to skip an image type, and to replace the address of the fake service', () => {
+    const section = sectionOf('The calls')
+    expect(section).toContain(
+      'Skip call 1 only when the product has an image type with a field `bytes` of the type `bytes` that accepts `image/*`.',
+    )
+    expect(section).toContain(
+      'Skip call 2 only when the workbench has an image type with a field `bytes` of the type `bytes` that accepts `image/png`.',
+    )
+    expect(section).toContain('For a real generator, replace it with the address of the service.')
   })
 
   it('give a wish of 1 to 20000 characters, and no wish from the panel of the type', () => {
@@ -140,6 +154,31 @@ describe('the calls of the topic generators', () => {
     expect(wish.length).toBeGreaterThan(0)
     expect(wish.length).toBeLessThanOrEqual(20_000)
     expect(sectionOf('The wish argument')).toContain('A wish from the panel of the type `Generator` gives no `wish`.')
+  })
+
+  it('give a wish from the wish box only for a script with no stored wish of the designer', () => {
+    expect(sectionOf('The wish argument')).toContain(
+      'only when the script of the type `Generator` has no stored wish of the designer.',
+    )
+  })
+})
+
+describe('the view of the topic generators', () => {
+  it('gives Thumbnail a stable bytesUrl', () => {
+    const code = blocksOf(body).find((block) => block.language === 'tsx')?.text ?? ''
+    expect(code).toContain("import { useCallback } from 'react'")
+    expect(code).toContain(
+      "const bytesUrl = useCallback((value: string) => wishem.bytesUrl(value) ?? '', [wishem.bytesUrl])",
+    )
+    expect(code).toContain('bytesUrl={bytesUrl}')
+  })
+})
+
+describe('a change of a generator', () => {
+  it('says which generator the topic sidecars means', () => {
+    expect(sectionOf('A change of a generator')).toContain(
+      'In the topic `sidecars`, "the generator" is the generator of the prop map, not a generator of images.',
+    )
   })
 })
 
@@ -149,10 +188,18 @@ describe('the IDs of the code of the topic generators', () => {
     const lines = code.split('\n').filter((line) => /\b(ct|fld)_[0-9a-f-]{36}/.test(line))
     expect(lines.length).toBeGreaterThan(0)
     for (const line of lines) {
-      const match = /^const \w+ = '(ct|fld)_[0-9a-f-]{36}' \/\/ (componentType|fields\.\d+) of call (\d+)$/.exec(line)
+      const match = /^const (\w+) = '(ct|fld)_[0-9a-f-]{36}' \/\/ (componentType|fields\.(\d+)) of call (\d+)$/.exec(
+        line,
+      )
       expect(match, line).not.toBeNull()
-      expect(match?.[2] === 'componentType', line).toBe(match?.[1] === 'ct')
-      expect(calls()[Number(match?.[3]) - 1]?.tool, line).toBe('addComponentType')
+      const [, name = '', kind, path, index, number] = match ?? []
+      expect(path === 'componentType', line).toBe(kind === 'ct')
+      const call = calls()[Number(number) - 1]
+      expect(call.tool, line).toBe('addComponentType')
+      if (path !== 'componentType') {
+        const label = name.split('_').at(-1)?.toLowerCase()
+        expect(call.arguments.fields?.[Number(index)]?.label, line).toBe(label)
+      }
     }
   })
 })
