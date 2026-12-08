@@ -9,3 +9,6 @@
 - Ruling: R5 (F5): accepted. The select step uses the candidate image only when its `bytes` is the image of the item.
 - Ruling: R6 (F6): accepted. The context of a handler and of a task has the lookup, with one test for each path.
 - Ruling: R7 (F7): accepted. R2 does it.
+- Ruling: R8: the shared field `prompt` has the type `string`.
+- Ruling: R9: the case of a candidate with other bytes is a step of the automated workbench test, not a guide-check fixture.
+- Ruling: R10: the time sum counts each field write of the test guide; the sum is 318 s, under 360 s.

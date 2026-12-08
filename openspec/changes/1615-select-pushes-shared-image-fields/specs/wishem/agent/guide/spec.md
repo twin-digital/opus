@@ -50,6 +50,11 @@ With a workbench, the fake image service, and the key of `pixellab` in the secre
 - **WHEN** the test then sets `images` of `Latest` through the link to the current list and one more item with the hash of the first PNG, no candidate, and `notes` `{}`
 - **THEN** `Latest` runs, the product image holds the hash of the first PNG and keeps the `prompt` `a small red fox`, the terminal shows one line `set` for the product image, and the service gets no request
 
+#### Scenario: A candidate with other bytes
+
+- **WHEN** the test then sets `images` of `Latest` through the link to the current list and one more item with the hash of the second PNG, the candidate of the item of the fifth PNG, and `notes` `{}`
+- **THEN** `Latest` runs, and the product image holds the hash of the second PNG and keeps the `prompt` `a small red fox`
+
 #### Scenario: Each item dropped
 
 - **WHEN** the test then sets each item of `images` of `Latest` to the note `dropped`
@@ -103,11 +108,6 @@ The topic `generators` SHALL give the select step `Latest`: a task on `changed` 
 
 - **WHEN** a test reads the section of the select step
 - **THEN** it says that the requirement of `target` names `bytes` and each other field that the image type of the candidate and the image type of the product both have, with the same name and type, that the select step reads the image component of the candidate with `assetComponent`, that it uses that component only when its `bytes` is the image of the item, and that an item with no candidate, or a candidate with no enabled image component or with other bytes, pushes only `bytes` and the target keeps its other fields
-
-#### Scenario: A candidate with other bytes
-
-- **WHEN** the selected item has a candidate whose image `bytes` is not the image of the item
-- **THEN** the push writes `bytes` and not `prompt`
 
 #### Scenario: The prompt in the types of the example
 

@@ -51,7 +51,7 @@ D3 of #974 changes. `Refs` is `{ target: { bytes: string | undefined; prompt: st
 
 ### D5. The checks in agent
 
-- `guide-check.test.ts`: the fixtures of `Latest` and `Generator` get the fields of D2. One copy of the select block that pushes `prompt: 1` expects a problem. One fixture is for a candidate with other bytes (D3).
+- `guide-check.test.ts`: the fixtures of `Latest` and `Generator` get the fields of D2. One copy of the select block that pushes `prompt: 1` expects a problem.
 - `guide-generators.test.ts`: the scenarios of the delta of `wishem/agent/guide` that a reader of the text checks: the new words of the pattern and of the select step, the fields of calls 1, 2, and 4, and the wish of `Latest`.
 - A new test `guide-asset-lookup.test.ts`: the scenario "The words of the lookup" of `script-api.md`.
 
@@ -146,7 +146,7 @@ The results are the results after the change. Use Node.js 26 and the root of the
 
 1. Run `node nodejs/wishem/docs/flow-scripts/heavy.mjs pnpm exec turbo run build --filter @thrashplay/wishem-workbench-app...`. Exit code 0.
 2. Do steps 2 to 4 of "The test guide" of #974. The results are the same.
-3. In a third terminal at the root of the repository, set `HAND`: the script `DROP` of step 8 of #974, with one more mode: `which` `plain` keeps each item and adds `{ image: items[0].image, notes: {} }` at the end. Set `SHOW`:
+3. In a third terminal at the root of the repository, set `HAND`: the script `DROP` of step 8 of #974, with two more modes. `which` `plain` keeps each item and adds `{ image: items[0].image, notes: {} }` at the end. `which` `other` keeps each item and adds `{ image: items[1].image, candidate: items[4].candidate, notes: {} }` at the end: the hash of PNG 2 with the candidate of the item of PNG 5. Set `SHOW`:
 
    ```bash
    SHOW='
@@ -167,14 +167,15 @@ The results are the results after the change. Use Node.js 26 and the root of the
 5. Set `batch` to `1` and `prompt` to "a small blue fox". The status shows `Out of date`. Click `Generate`. The results of step 7 of #974. `SHOW` prints `{"bytes":"<hash of PNG 5>","prompt":"a small blue fox"}`.
 6. Run `HAND` with `<L> <I> last`. It prints `true`. `<P>` shows PNG 4. `SHOW` prints `{"bytes":"<hash of PNG 4>","prompt":"a small red fox"}`.
 7. Run `HAND` with `<L> <I> plain`. It prints `true`. The terminal shows `the task changed of <L> started`, one line `set` for `<PI>`, and `ended`. `<P>` shows PNG 1. `SHOW` prints `{"bytes":"<hash of PNG 1>","prompt":"a small red fox"}`: the target keeps the `prompt` of step 6.
-8. Run `HAND` with `<L> <I> each`. It prints `true`. The terminal shows `the task changed of <L> failed: No image to select: the list has no image that is not dropped.` `SHOW` prints the line of step 7.
-9. Click `Generate`. The generator shows `6 candidates`. `images` of `Latest` shows 6 images with no notes. `SHOW` prints `{"bytes":"<hash of PNG 6>","prompt":"a small blue fox"}`. `$W/service.log` has 6 lines.
-10. Set `batch` to `2`, `list` to `this batch`, and `prompt` to "a small green fox". Click `Generate`. The generator shows `8 candidates`, and `images` of `Latest` shows PNG 7 and PNG 8. `SHOW` prints `{"bytes":"<hash of PNG 8>","prompt":"a small green fox"}`.
-11. Do step 12 of #974 (the rewind). The results are the same. In the rewound state, the product image holds PNG 6 and "a small blue fox".
-12. Do steps 13 to 15 of #974. The results are the same. After the restart of step 14, `SHOW` prints `{"bytes":"<hash of PNG 8>","prompt":"a small green fox"}`.
-13. Run `node nodejs/wishem/docs/flow-scripts/heavy.mjs pnpm --filter @thrashplay/wishem-workbench-app exec vitest run src/start.generators.guide.test.ts`. It gives `1 passed`. A run on Node.js 24 is `not run: not installed`.
+8. Run `HAND` with `<L> <I> other`. It prints `true`. The terminal shows one line `set` for `<PI>`. `SHOW` prints `{"bytes":"<hash of PNG 2>","prompt":"a small red fox"}`: the candidate has other bytes, so its prompt `a small blue fox` is not pushed.
+9. Run `HAND` with `<L> <I> each`. It prints `true`. The terminal shows `the task changed of <L> failed: No image to select: the list has no image that is not dropped.` `SHOW` prints the line of step 8.
+10. Click `Generate`. The generator shows `6 candidates`. `images` of `Latest` shows 6 images with no notes. `SHOW` prints `{"bytes":"<hash of PNG 6>","prompt":"a small blue fox"}`. `$W/service.log` has 6 lines.
+11. Set `batch` to `2`, `list` to `this batch`, and `prompt` to "a small green fox". Click `Generate`. The generator shows `8 candidates`, and `images` of `Latest` shows PNG 7 and PNG 8. `SHOW` prints `{"bytes":"<hash of PNG 8>","prompt":"a small green fox"}`.
+12. Do step 12 of #974 (the rewind). The results are the same. In the rewound state, the product image holds PNG 6 and "a small blue fox".
+13. Do steps 13 to 15 of #974. The results are the same. After the restart of step 14, `SHOW` prints `{"bytes":"<hash of PNG 8>","prompt":"a small green fox"}`.
+14. Run `node nodejs/wishem/docs/flow-scripts/heavy.mjs pnpm --filter @thrashplay/wishem-workbench-app exec vitest run src/start.generators.guide.test.ts`. It gives `1 passed`. A run on Node.js 24 is `not run: not installed`.
 
-Automated test: `start.generators.guide.test.ts` of #974, changed. It does the steps above with link inputs and checks the scenarios of "The example of the topic generators runs in the workbench" with `FAKE_PNG_HASHES`. After the rewind it reads the product image of the rewound state: PNG 6 and "a small blue fox". These differ from the head (PNG 8, "a small green fox"). Limits: the table of #974, with 1 more field write (4 s, expected 1 s), and 2 more tasks of `Latest` (8 s each, expected 2 s): the sum is 298 s; the test timeout is 360 s. The test kills each process that it started, on a pass and on a failure. No hold point is needed: it sends no signal and no event during a start.
+Automated test: `start.generators.guide.test.ts` of #974, changed. It does the steps above with link inputs and checks the scenarios of "The example of the topic generators runs in the workbench" with `FAKE_PNG_HASHES`. After the rewind it reads the product image of the rewound state: PNG 6 and "a small blue fox". These differ from the head (PNG 8, "a small green fox"). Limits: the table of #974, with 3 more field writes (4 s each, expected 1 s: the `prompt` of step 5, the hand edit `plain` of step 7, and the `prompt` of step 11), 1 more tool call for the hand edit `other` of step 8 (4 s, expected under 1 s), and 3 more tasks of `Latest` (8 s each, expected 2 s): the sum is 318 s; the test timeout is 360 s. The test kills each process that it started, on a pass and on a failure. No hold point is needed: it sends no signal and no event during a start.
 
 ## Other work and open bugs
 
