@@ -66,7 +66,9 @@ export interface TasksOptions {
    * The input types of the update subsystem (`update.inputs`).
    */
   inputs: readonly string[]
-  /** The ID of the part that holds the components for `outOfDate` and `tasks/restore`. The default is `store`. */
+  /**
+   * The ID of the part that holds the components for `outOfDate` and `tasks/restore`. The default is `store`.
+   */
   store?: string
 }
 
@@ -108,7 +110,9 @@ const isMade = (value: unknown): value is TaskMade =>
 
 const RESTORE_SOURCE = 'The input tasks/restore comes only from the task storage.'
 
-/** The facts of a `tasks/restore` payload, or a refusal. */
+/**
+ * The facts of a `tasks/restore` payload, or a refusal.
+ */
 const factsOf = (payload: unknown): Readonly<Record<Id, TaskMade>> => {
   const facts = isRecord(payload) ? payload.facts : undefined
   if (!isRecord(facts) || Array.isArray(facts)) {
@@ -158,9 +162,13 @@ const working = (part: TasksPart, type: string, payload: unknown, withSeq: boole
  */
 export const createTasks = (options: TasksOptions): ModelSubsystem<TasksPart> => {
   const storeId = options.store ?? 'store'
-  /** The part of the store that each part `tasks` that this subsystem gave was checked against. */
+  /**
+   * The part of the store that each part `tasks` that this subsystem gave was checked against.
+   */
   const checked = new WeakMap<TasksPart, unknown>()
-  /** The hash of the current values for a `made`, valid while the fields object of the component is the same. */
+  /**
+   * The hash of the current values for a `made`, valid while the fields object of the component is the same.
+   */
   const memo = new WeakMap<TaskMade, { fields: object; hash: string }>()
 
   const fromMarks = (part: TasksPart, input: RecordedInput, context: ApplyContext): TasksPart => {
@@ -289,7 +297,9 @@ export const createTasks = (options: TasksOptions): ModelSubsystem<TasksPart> =>
     return hash
   }
 
-  /** Sets `outOfDate` of each entry with `made`. Skips a part of the store that it checked before. */
+  /**
+   * Sets `outOfDate` of each entry with `made`. Skips a part of the store that it checked before.
+   */
   const scan = (before: TasksPart, part: TasksPart, context: ApplyContext): TasksPart => {
     const model = context.read()[storeId] as Model | undefined
     const gained = Object.entries(part).some(

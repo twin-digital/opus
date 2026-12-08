@@ -1,8 +1,10 @@
 // @vitest-environment node
-// The stop and each failed start of the workbench close the task storage and wait for its writes.
-// Limits (expected): start 30 s (8 s), first write 10 s (2 s), input 5 s (1 s), stop wait 15 s (3 s), listen 5 s (1 s).
-// Test sums (timeout 90 s): stop 30+10+5+15+15 = 75 s; failed start with a port 5+30+15 = 50 s, with no port 45 s.
-// Hook sum (timeout 75 s): afterEach 30+15+15 = 60 s.
+/**
+ * The stop and each failed start of the workbench close the task storage and wait for its writes.
+ * Limits (expected): start 30 s (8 s), first write 10 s (2 s), input 5 s (1 s), stop wait 15 s (3 s), listen 5 s (1 s).
+ * Test sums (timeout 90 s): stop 30+10+5+15+15 = 75 s; failed start with a port 5+30+15 = 50 s, with no port 45 s.
+ * Hook sum (timeout 75 s): afterEach 30+15+15 = 60 s.
+ */
 import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { createServer, type AddressInfo, type Server } from 'node:net'
 import { tmpdir } from 'node:os'

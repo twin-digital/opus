@@ -1,5 +1,7 @@
-// Step 7 of "The test guide" of the change 951-task-status: a task that fails keeps the mark `Out of date`.
-// Limits (see `tasks-support.ts`): the sum of the waits is 160 s; the timeout of the test is 300 s.
+/**
+ * Step 7 of "The test guide" of the change 951-task-status: a task that fails keeps the mark `Out of date`.
+ * Limits (see `tasks-support.ts`): the sum of the waits is 160 s; the timeout of the test is 300 s.
+ */
 import {
   expect,
   factWritten,

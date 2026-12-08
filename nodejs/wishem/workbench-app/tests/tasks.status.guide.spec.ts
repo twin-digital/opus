@@ -1,5 +1,7 @@
-// Steps 2 to 5 of "The test guide" of the change 951-task-status: the status of a task in a view of the workbench.
-// Limits (see `tasks-support.ts`): the sum of the waits is 274 s; the timeout of the test is 300 s.
+/**
+ * Steps 2 to 5 of "The test guide" of the change 951-task-status: the status of a task in a view of the workbench.
+ * Limits (see `tasks-support.ts`): the sum of the waits is 274 s; the timeout of the test is 300 s.
+ */
 import { FAKE_PNG_HASH } from '@thrashplay/wishem-fake-image-service'
 import {
   C,

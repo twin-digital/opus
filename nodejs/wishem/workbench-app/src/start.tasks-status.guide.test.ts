@@ -1,10 +1,12 @@
 // @vitest-environment node
-// Runs steps 4 to 8 of the test guide of the change 951-task-status at the data level: real processes, through the link.
-// The clicks of the guide are link inputs. Each stop is a SIGTERM to the process group of the workbench.
-// Limits: 3 starts of 30 s (expected 8 s), 3 task waits of 10 s (2 s), 2 file waits of 10 s (1 s), the client check
-// 10 s (1 s), 2 stops of 15 s (3 s), 10 inputs of 5 s (under 1 s), and the start of the fake service 5 s (under 1 s).
-// The sum is 235 s; the test timeout is 240 s.
-// The check call: the calls 30 s (expected 8 s) and the stop 15 s (3 s). The sum is 45 s; the test timeout is 60 s.
+/**
+ * Runs steps 4 to 8 of the test guide of the change 951-task-status at the data level: real processes, through the link.
+ * The clicks of the guide are link inputs. Each stop is a SIGTERM to the process group of the workbench.
+ * Limits: 3 starts of 30 s (expected 8 s), 3 task waits of 10 s (2 s), 2 file waits of 10 s (1 s), the client check
+ * 10 s (1 s), 2 stops of 15 s (3 s), 10 inputs of 5 s (under 1 s), and the start of the fake service 5 s (under 1 s).
+ * The sum is 235 s; the test timeout is 240 s.
+ * The check call: the calls 30 s (expected 8 s) and the stop 15 s (3 s). The sum is 45 s; the test timeout is 60 s.
+ */
 import { spawn, type ChildProcess } from 'node:child_process'
 import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, watch, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'

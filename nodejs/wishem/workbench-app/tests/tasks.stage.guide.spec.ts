@@ -1,6 +1,8 @@
-// Steps 9 and 10 of "The test guide" of the change 951-task-status: a stop and a step back in the stage.
-// The step back goes back one tick, so the product is paused and one tick passes while the task works.
-// Limits (see `tasks-support.ts`): the sum of the waits is 246 s; the timeout of the test is 300 s.
+/**
+ * Steps 9 and 10 of "The test guide" of the change 951-task-status: a stop and a step back in the stage.
+ * The step back goes back one tick, so the product is paused and one tick passes while the task works.
+ * Limits (see `tasks-support.ts`): the sum of the waits is 246 s; the timeout of the test is 300 s.
+ */
 import type { Page } from '@playwright/test'
 import {
   BACK_MS,

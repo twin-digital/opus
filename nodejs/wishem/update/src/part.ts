@@ -127,19 +127,29 @@ export interface TaskOutcomeRecord {
    * The components of a write that entered a cycle, followed by the target, or `null`.
    */
   readonly cycle: readonly Id[] | null
-  /** What a successful result was made from. `null` for a result that did not succeed. */
+  /**
+   * What a successful result was made from. `null` for a result that did not succeed.
+   */
   readonly made: TaskMade | null
 }
 
-/** What a successful task result was made from: the props of the mark that the result did not write. */
+/**
+ * What a successful task result was made from: the props of the mark that the result did not write.
+ */
 export interface TaskMade {
-  /** The field IDs of the props, sorted. */
+  /**
+   * The field IDs of the props, sorted.
+   */
   readonly fields: readonly string[]
-  /** `propsHash` of the values of `fields` in the mark. */
+  /**
+   * `propsHash` of the values of `fields` in the mark.
+   */
   readonly hash: string
 }
 
-/** The payload of `tasks/restore`: the facts of the last results, by the ID of the component. */
+/**
+ * The payload of `tasks/restore`: the facts of the last results, by the ID of the component.
+ */
 export interface TaskRestorePayload {
   facts: Record<Id, TaskMade>
 }
@@ -200,9 +210,13 @@ export interface TaskEntry extends Omit<TaskMark, 'component' | 'event'> {
   readonly cycle: readonly Id[] | null
   readonly error: string | null
   readonly progress: string | null
-  /** What the last successful result was made from, or `null`. */
+  /**
+   * What the last successful result was made from, or `null`.
+   */
   readonly made: TaskMade | null
-  /** `true` when a prop of `made.fields` of the component differs from the value at the mark. */
+  /**
+   * `true` when a prop of `made.fields` of the component differs from the value at the mark.
+   */
   readonly outOfDate: boolean
 }
 

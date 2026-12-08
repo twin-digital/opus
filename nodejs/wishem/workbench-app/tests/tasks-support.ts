@@ -1,5 +1,7 @@
-// The server `--tasks`, the fake image service, and the page of the specs `tasks.*.guide.spec.ts`.
-// Each spec starts its own server in its own process group, on its own copy of the fixture `tasks-status`.
+/**
+ * The server `--tasks`, the fake image service, and the page of the specs `tasks.*.guide.spec.ts`.
+ * Each spec starts its own server in its own process group, on its own copy of the fixture `tasks-status`.
+ */
 import { expect as baseExpect, test as baseTest, type Locator, type Page } from '@playwright/test'
 import { spawn, type ChildProcess } from 'node:child_process'
 import { readFileSync, watch } from 'node:fs'
@@ -27,7 +29,9 @@ export const quickExpect = baseExpect.configure({ timeout: QUICK_MS })
 
 const root = join(import.meta.dirname, '..')
 
-/** The component of `Generator`. */
+/**
+ * The component of `Generator`.
+ */
 export const C = 'c_5e6f7a8b-9c0d-4e1f-8a2b-4c5d6e7f8a9b'
 
 export const INVALID_LINE = 'wishem: .wishem/tasks.json is not valid, so it is ignored'
@@ -47,17 +51,25 @@ const within = async <T>(promise: Promise<T>, what: string, ms: number): Promise
 }
 
 export interface TasksServer {
-  /** The lines of the output until now. */
+  /**
+   * The lines of the output until now.
+   */
   lines: () => string[]
-  /** Stops the process group with SIGTERM, and waits for the exit. */
+  /**
+   * Stops the process group with SIGTERM, and waits for the exit.
+   */
   stop: () => Promise<void>
 }
 
 export interface Tasks {
-  /** The folder of the project. Each start of one test uses it. */
+  /**
+   * The folder of the project. Each start of one test uses it.
+   */
   folder: string
   start: () => Promise<TasksServer>
-  /** Starts the fake image service of the test. `url` is the address of its image route. */
+  /**
+   * Starts the fake image service of the test. `url` is the address of its image route.
+   */
   startService: () => Promise<{ service: FakeImageService; url: string; missing: string }>
 }
 
@@ -145,7 +157,9 @@ export const test = baseTest.extend<{ tasks: Tasks }>({
 
 export const factsFile = (folder: string) => join(folder, 'workbench', 'model', '.wishem', 'tasks.json')
 
-/** The facts of the file, or `undefined` for no file or a text that is not JSON. */
+/**
+ * The facts of the file, or `undefined` for no file or a text that is not JSON.
+ */
 export const factsOf = (folder: string): Record<string, unknown> | undefined => {
   try {
     return (JSON.parse(readFileSync(factsFile(folder), 'utf8')) as { facts: Record<string, unknown> }).facts
@@ -154,7 +168,9 @@ export const factsOf = (folder: string): Record<string, unknown> | undefined => 
   }
 }
 
-/** Waits until the file holds a fact for `Generator`: now, and after each change in its folder. */
+/**
+ * Waits until the file holds a fact for `Generator`: now, and after each change in its folder.
+ */
 export const factWritten = async (folder: string) => {
   let close: () => void = () => undefined
   const written = new Promise<void>((resolve) => {
@@ -176,7 +192,9 @@ export const factWritten = async (folder: string) => {
   }
 }
 
-/** Waits for the next request of the service. Call it before the action that sends the request. */
+/**
+ * Waits for the next request of the service. Call it before the action that sends the request.
+ */
 export const requestOf = (service: FakeImageService) => {
   const next = service.nextRequest()
   return () => within(next, 'request at the service', REQUEST_MS)
@@ -187,22 +205,30 @@ export const open = async (page: Page) => {
   await expect(generator(page).getByRole('status')).toBeVisible({ timeout: PAGE_MS })
 }
 
-/** The view of the component of `Generator`. */
+/**
+ * The view of the component of `Generator`.
+ */
 export const generator = (page: Page) => page.locator(`[data-wishem-component="${C}"]`)
 
-/** The badges, the error, and the refusal of the status of `Generator`. */
+/**
+ * The badges, the error, and the refusal of the status of `Generator`.
+ */
 export const status = (page: Page) => generator(page).getByRole('status')
 
 export const generate = (page: Page) => generator(page).getByRole('button', { name: 'Generate' }).click()
 
-/** Selects the model and the one entity of a type in the product panel. */
+/**
+ * Selects the model and the one entity of a type in the product panel.
+ */
 export const inspect = async (page: Page, model: 'Workbench' | 'Product', type: 'Generator' | 'Shot') => {
   await page.getByRole('combobox', { name: 'Model' }).click()
   await page.getByRole('option', { name: model }).click()
   await page.getByRole('button', { name: new RegExp(`^${type}`) }).click()
 }
 
-/** Sets a string field in the inspector. */
+/**
+ * Sets a string field in the inspector.
+ */
 export const setField = async (page: Page, type: 'Generator' | 'Shot', field: string, value: string) => {
   const box: Locator = page.getByRole('group', { name: type }).getByRole('textbox', { name: field })
   await box.fill(value)
