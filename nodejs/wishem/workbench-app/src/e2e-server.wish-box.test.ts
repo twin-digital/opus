@@ -1,7 +1,6 @@
 // @vitest-environment node
 import { spawn } from 'node:child_process'
 import { existsSync } from 'node:fs'
-import { createServer } from 'node:net'
 import { resolve } from 'node:path'
 import { describe, expect, it } from 'vitest'
 
@@ -15,18 +14,6 @@ const EXIT_MS = 120_000
 const TEST_MS = 300_000
 
 const root = resolve(import.meta.dirname, '..')
-
-const freePort = () =>
-  new Promise<number>((resolvePort, reject) => {
-    const server = createServer()
-    server.once('error', reject)
-    server.listen(0, '127.0.0.1', () => {
-      const { port } = server.address() as { port: number }
-      server.close(() => {
-        resolvePort(port)
-      })
-    })
-  })
 
 const within = <T>(name: string, promise: Promise<T>, ms: number): Promise<T> =>
   new Promise<T>((resolveValue, reject) => {
@@ -55,18 +42,18 @@ describe('e2e-server --wish-box as a process', () => {
   it(
     'answers /__wish-requests, makes its folders, and removes them when it stops',
     async () => {
-      const port = await freePort()
-      const child = spawn(process.execPath, ['scripts/e2e-server.ts', '--wish-box', '--port', String(port)], {
+      const child = spawn(process.execPath, ['scripts/e2e-server.ts', '--wish-box', '--port', '0'], {
         cwd: root,
         detached: true,
         stdio: ['ignore', 'pipe', 'pipe'],
       })
       let output = ''
-      const started = new Promise<void>((resolveStart, reject) => {
+      const started = new Promise<string>((resolveStart, reject) => {
         child.stdout.on('data', (chunk: Buffer) => {
           output += chunk.toString()
-          if (output.includes('wishem: workbench at ')) {
-            resolveStart()
+          const url = /^wishem: workbench at (\S+)$/m.exec(output)?.[1]
+          if (url !== undefined) {
+            resolveStart(url)
           }
         })
         child.stderr.on('data', (chunk: Buffer) => {
@@ -83,10 +70,10 @@ describe('e2e-server --wish-box as a process', () => {
       })
       exited.catch(() => undefined)
       try {
-        await within('the start line of the server', started, START_MS)
+        const url = await within('the start line of the server', started, START_MS)
         const response = await within(
           'the answer of /__wish-requests',
-          fetch(`http://127.0.0.1:${String(port)}/__wish-requests`, { signal: AbortSignal.timeout(ANSWER_MS) }),
+          fetch(new URL('__wish-requests', url), { signal: AbortSignal.timeout(ANSWER_MS) }),
           ANSWER_MS,
         )
         const answer = (await response.json()) as Answer
