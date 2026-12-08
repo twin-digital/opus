@@ -38,13 +38,17 @@ const panel = (page: Page): Locator =>
     .locator('..')
 const list = (page: Page, side: 'Workbench' | 'Product') => panel(page).locator(`div:has(> h3:text-is("${side}"))`)
 
-/** Types a wish and presses Enter. */
+/**
+ * Types a wish and presses Enter.
+ */
 const send = async (page: Page, text: string) => {
   await box(page).fill(text)
   await box(page).press('Enter')
 }
 
-/** The dependencies that `product/package.json` lists. */
+/**
+ * The dependencies that `product/package.json` lists.
+ */
 const productDependencies = (project: string): string[] => {
   const manifest = JSON.parse(readFileSync(join(project, 'product', 'package.json'), 'utf8')) as {
     dependencies?: Record<string, string>
@@ -52,7 +56,9 @@ const productDependencies = (project: string): string[] => {
   return Object.keys(manifest.dependencies ?? {})
 }
 
-/** Presses Tab until the button has focus. */
+/**
+ * Presses Tab until the button has focus.
+ */
 const tabTo = async (page: Page, button: Locator) => {
   for (let count = 0; count < TAB_LIMIT; count += 1) {
     if (await button.evaluate((element) => element === document.activeElement)) {

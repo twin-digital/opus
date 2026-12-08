@@ -19,18 +19,30 @@ export type { WishSession } from './sessions.js'
 
 export interface ToolServerOptions {
   hub: Hub
-  /** The store of each target. Default: `{ workbench: 'store', product: 'product' }`. */
+  /**
+   * The store of each target. Default: `{ workbench: 'store', product: 'product' }`.
+   */
   stores?: Readonly<Record<Target, string>>
   folders: Readonly<Partial<Record<Target, TargetFolders>>>
-  /** The byte storage of each target. A target with no entry has no byte storage. */
+  /**
+   * The byte storage of each target. A target with no entry has no byte storage.
+   */
   bytes?: Readonly<Partial<Record<Target, ByteWriter>>>
-  /** The part of the byte index of each target. Default: `{ workbench: 'bytes', product: 'product-bytes' }`. */
+  /**
+   * The part of the byte index of each target. Default: `{ workbench: 'bytes', product: 'product-bytes' }`.
+   */
   byteIndexes?: Readonly<Record<Target, string>>
-  /** The code part of each target. Default: `{ workbench: 'code', product: 'product-code' }`. */
+  /**
+   * The code part of each target. Default: `{ workbench: 'code', product: 'product-code' }`.
+   */
   codeParts?: Readonly<Record<Target, string>>
-  /** Default 0: the system selects a port. */
+  /**
+   * Default 0: the system selects a port.
+   */
   port?: number
-  /** Default: `guide/` of the package. */
+  /**
+   * Default: `guide/` of the package.
+   */
   guideFolder?: string
   /**
    * The packages of the project. Default: none.
@@ -48,18 +60,28 @@ export interface ToolServerOptions {
    * For tests only: the limit of one call of `addPackage`, in ms. Default 240000.
    */
   callLimitMs?: number
-  /** For tests only: the options of the code checker. */
+  /**
+   * For tests only: the options of the code checker.
+   */
   checker?: CodeCheckerOptions
-  /** For tests only: a call waits for this promise before it sends its input. */
+  /**
+   * For tests only: a call waits for this promise before it sends its input.
+   */
   holdBeforeSubmit?: (tool: string) => Promise<void>
 }
 
 export interface ToolServer {
-  /** For example `http://127.0.0.1:40123/mcp`. */
+  /**
+   * For example `http://127.0.0.1:40123/mcp`.
+   */
   readonly url: string
-  /** Throws `WishSessionError` for a wish ID that is not correct, a wish ID that an open session has, or a closed server. */
+  /**
+   * Throws `WishSessionError` for a wish ID that is not correct, a wish ID that an open session has, or a closed server.
+   */
   openSession(wish: string): WishSession
-  /** Closes each session, stops to listen, and releases the port. Gives the same promise on each call. */
+  /**
+   * Closes each session, stops to listen, and releases the port. Gives the same promise on each call.
+   */
   close(): Promise<void>
 }
 
@@ -67,7 +89,9 @@ const DEFAULT_STORES = { workbench: 'store', product: 'product' } as const
 const DEFAULT_BYTE_INDEXES = { workbench: 'bytes', product: 'product-bytes' } as const
 const DEFAULT_CODE_PARTS = { workbench: 'code', product: 'product-code' } as const
 
-/** Rejects when the server cannot listen. */
+/**
+ * Rejects when the server cannot listen.
+ */
 export const startToolServer = async (options: ToolServerOptions): Promise<ToolServer> => {
   const stores = options.stores ?? DEFAULT_STORES
   const byteIndexes = options.byteIndexes ?? DEFAULT_BYTE_INDEXES

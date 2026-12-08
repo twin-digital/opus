@@ -42,7 +42,9 @@ const withClass = (text: string) => text.replace('<p>', `<p className='${CLASS_N
 
 const heading = (page: Page, title: string) => page.getByRole('heading', { name: title })
 
-/** An axe check of the page that fails after AXE_MS. */
+/**
+ * An axe check of the page that fails after AXE_MS.
+ */
 const analyzeWithin = async (page: Page) => {
   let timer: NodeJS.Timeout | undefined
   const limit = new Promise<never>((_resolve, reject) => {
@@ -60,7 +62,9 @@ const analyzeWithin = async (page: Page) => {
   }
 }
 
-/** The CSS rules of the page that a server gives: the module of `theme.css` that `/src/main.tsx` imports. */
+/**
+ * The CSS rules of the page that a server gives: the module of `theme.css` that `/src/main.tsx` imports.
+ */
 const pageCss = async (base: string) => {
   const get = async (path: string) => {
     const response = await fetch(new URL(path, base), { signal: AbortSignal.timeout(FETCH_MS) }).catch(
@@ -82,7 +86,9 @@ const pageCss = async (base: string) => {
   return (await get(theme)).replaceAll('\\\\', '\\').replaceAll('\\n', '\n')
 }
 
-/** Selects the title with the mouse, types the new title, and presses Enter. */
+/**
+ * Selects the title with the mouse, types the new title, and presses Enter.
+ */
 const renameInPage = async (page: Page, from: string, to: string) => {
   await heading(page, from).click()
   await expect(page.getByRole('textbox', { name: 'Title' })).toBeFocused()
@@ -90,7 +96,9 @@ const renameInPage = async (page: Page, from: string, to: string) => {
   await page.keyboard.press('Enter')
 }
 
-/** A view of `Note` that throws at each draw. */
+/**
+ * A view of `Note` that throws at each draw.
+ */
 const THROWING = `import type { Props } from './Note.view.gen.js'
 
 const Note = (_props: Props): never => {
@@ -100,7 +108,9 @@ const Note = (_props: Props): never => {
 export default Note
 `
 
-/** Restores each file of the views folder and the state of the model. */
+/**
+ * Restores each file of the views folder and the state of the model.
+ */
 const restore = async () => {
   for (const name of EXTRA) {
     await rm(join(views, name), { force: true })

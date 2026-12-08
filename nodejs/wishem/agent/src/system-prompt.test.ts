@@ -106,6 +106,13 @@ describe('the system prompt', () => {
     expect(await readSystemPrompt()).toContain('Read the topic `assets` before you make an asset.')
   })
 
+  it('says that only a PNG file can be imported, and that no other file gets an instruction to import it', async () => {
+    const prompt = await readSystemPrompt()
+    expect(prompt).toContain('The designer can import only PNG files')
+    expect(prompt).toContain('an audio file, say in the reply that it cannot be imported')
+    expect(prompt).toContain('Do not tell the designer to import it, and do not add a component type for it.')
+  })
+
   it('gives the rules of a task and of a secret', async () => {
     const prompt = await readSystemPrompt()
     expect(prompt).toContain('Read the topic `tasks` before you write a task.')

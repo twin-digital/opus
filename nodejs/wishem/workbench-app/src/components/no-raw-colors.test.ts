@@ -8,7 +8,9 @@ const dir = import.meta.dirname
 const hexColor = /#[0-9a-f]{3,8}\b/i
 const paletteName = (name: string) => new RegExp(`(?<![a-z0-9])${name}(?![a-z0-9])`, 'i')
 
-/** Returns the reason that the source breaks the rule, or `undefined` when it follows the rule. */
+/**
+ * Returns the reason that the source breaks the rule, or `undefined` when it follows the rule.
+ */
 const violation = (source: string) => {
   if (hexColor.test(source)) {
     return 'hexadecimal color'

@@ -25,7 +25,9 @@ describe('buildProduct after a stop in the swap', () => {
 
   const siblings = async (name: string) => (await readdir(root)).filter((entry) => entry.startsWith(name)).sort()
 
-  /** Builds an earlier build with a note file, then leaves the state of a stop after the moves aside. */
+  /**
+   * Builds an earlier build with a note file, then leaves the state of a stop after the moves aside.
+   */
   const stopped = async (name: string, { archive = true }: { archive?: boolean } = {}) => {
     const built = await buildProduct(options(name))
     await writeFile(join(built.folder, 'my-notes.txt'), 'notes')

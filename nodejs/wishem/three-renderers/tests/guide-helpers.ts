@@ -34,7 +34,9 @@ export interface Shot {
 
 export interface Renderer {
   name: string
-  /** The PNG of the current picture. */
+  /**
+   * The PNG of the current picture.
+   */
   picture(): Promise<Buffer>
 }
 
@@ -54,7 +56,9 @@ export const waitFor = async <T>(what: string, find: () => T | undefined | Promi
   }
 }
 
-/** Waits until the page server answers a GET with status 200. */
+/**
+ * Waits until the page server answers a GET with status 200.
+ */
 export const waitForPage = (url: string) =>
   waitFor(
     `the page server answers at ${url}`,
@@ -68,7 +72,9 @@ export const waitForPage = (url: string) =>
     START_MS,
   )
 
-/** Gives a port that is free now. */
+/**
+ * Gives a port that is free now.
+ */
 export const freePort = () =>
   new Promise<number>((resolve, reject) => {
     const server = createServer()
@@ -81,7 +87,9 @@ export const freePort = () =>
     })
   })
 
-/** Starts `node` with the arguments. `env` adds variables to the environment of the test. */
+/**
+ * Starts `node` with the arguments. `env` adds variables to the environment of the test.
+ */
 export const spawnNode = (args: string[], cwd = PACKAGE_DIR, env: NodeJS.ProcessEnv = {}): Child => {
   const child = spawn('node', args, { cwd, env: { ...process.env, ...env }, stdio: ['ignore', 'pipe', 'pipe'] })
   const lines: string[] = []
@@ -106,7 +114,9 @@ export const stopChild = async (child: Child | undefined) => {
   }
 }
 
-/** Sends SIGINT (the Ctrl+C of a terminal) and gives the exit code. The timer of the limit ends with the wait. */
+/**
+ * Sends SIGINT (the Ctrl+C of a terminal) and gives the exit code. The timer of the limit ends with the wait.
+ */
 export const interrupt = async (child: Child) => {
   child.process.kill('SIGINT')
   let timer: NodeJS.Timeout | undefined
@@ -120,7 +130,9 @@ export const interrupt = async (child: Child) => {
   return code
 }
 
-/** Waits for a line of the child that matches, and returns the match. */
+/**
+ * Waits for a line of the child that matches, and returns the match.
+ */
 export const waitForLine = (child: Child, what: string, pattern: RegExp, from = 0) =>
   waitFor(
     what,
@@ -136,7 +148,9 @@ export const waitForLine = (child: Child, what: string, pattern: RegExp, from = 
     START_MS,
   )
 
-/** True when each pixel of the PNG has the color, with at most 2 of difference in each channel. */
+/**
+ * True when each pixel of the PNG has the color, with at most 2 of difference in each channel.
+ */
 export const isAllColor = (png: Buffer, color: string) => {
   const expected = [1, 3, 5].map((index) => Number.parseInt(color.slice(index, index + 2), 16))
   const { data, width, height } = PNG.sync.read(png)
@@ -162,7 +176,9 @@ export const shotsOf = (lines: string[]): Shot[] =>
     return match === null ? [] : [{ seq: Number(match[1]), file: match[2] }]
   })
 
-/** Waits until the picture of the renderer is all of one color. Returns the picture. */
+/**
+ * Waits until the picture of the renderer is all of one color. Returns the picture.
+ */
 export const waitForColor = (renderer: Renderer, color: string, ms: number) =>
   waitFor(
     `${renderer.name} is ${color}`,
@@ -173,7 +189,9 @@ export const waitForColor = (renderer: Renderer, color: string, ms: number) =>
     ms,
   )
 
-/** The names of the containers of the Godot runs with this screenshot folder (default: the folder of `scripts/godot.ts`) that exist, running or not. */
+/**
+ * The names of the containers of the Godot runs with this screenshot folder (default: the folder of `scripts/godot.ts`) that exist, running or not.
+ */
 export const godotContainers = (shotsDir?: string) =>
   execFileSync('docker', ['ps', '-a', '--filter', `label=${godotLabel(shotsDir)}`, '--format', '{{.Names}}'], {
     encoding: 'utf8',

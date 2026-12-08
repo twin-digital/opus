@@ -1,6 +1,8 @@
 import type { ClientMessage, HubMessage } from './messages.js'
 
-/** The messages of the full example in `LINK.md`. Each JSON block of that document is one of these values. */
+/**
+ * The messages of the full example in `LINK.md`. Each JSON block of that document is one of these values.
+ */
 export const examples = {
   hello: {
     t: 'hello',

@@ -124,7 +124,9 @@ describe('the down policy of the script host', () => {
     expect(host.failure).toBe(downs[0])
   }, 20_000)
 
-  /** Starts the program, and waits for the line `PID` (and `HANDLING` for the mode `hang`). */
+  /**
+   * Starts the program, and waits for the line `PID` (and `HANDLING` for the mode `hang`).
+   */
   const program = async (mode: 'idle' | 'hang') => {
     const folder = await scripts()
     const child = spawn(process.execPath, [PROGRAM, folder, mode, C1, JSON.stringify(MODEL)], {

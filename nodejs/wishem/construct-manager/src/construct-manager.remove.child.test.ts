@@ -26,9 +26,13 @@ import { childProcessLauncher } from './launchers.js'
 const SAMPLE_SCRIPTS = fileURLToPath(new URL('../../sample-product/scripts', import.meta.url))
 const MODEL_FOLDER = fileURLToPath(new URL('../../sample-product/model', import.meta.url))
 
-/** The limit of a wait for a start or a reload: at least 3 times the expected time of less than 3 seconds. */
+/**
+ * The limit of a wait for a start or a reload: at least 3 times the expected time of less than 3 seconds.
+ */
 const WAIT_MS = 10000
-/** The limit of a wait for the result of a send: at least 3 times the expected time of less than 1 second. */
+/**
+ * The limit of a wait for the result of a send: at least 3 times the expected time of less than 1 second.
+ */
 const SEND_MS = 5000
 
 let model: Model

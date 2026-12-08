@@ -45,13 +45,17 @@ const describeTopic = (name: string, text: string): GuideTopic => {
   return { name, title, summary: summary.join(' ') }
 }
 
-/** Reads the folder at each call. */
+/**
+ * Reads the folder at each call.
+ */
 export const listGuideTopics = async (folder: string = GUIDE_FOLDER): Promise<GuideTopic[]> => {
   const names = await topicNames(folder)
   return Promise.all(names.map(async (name) => describeTopic(name, await readFile(join(folder, `${name}.md`), 'utf8'))))
 }
 
-/** Rejects with `GuideTopicError` for a topic that does not exist. */
+/**
+ * Rejects with `GuideTopicError` for a topic that does not exist.
+ */
 export const readGuideTopic = async (name: string, folder: string = GUIDE_FOLDER): Promise<string> => {
   const names = await topicNames(folder)
   if (!TOPIC_NAME.test(name) || !names.includes(name)) {

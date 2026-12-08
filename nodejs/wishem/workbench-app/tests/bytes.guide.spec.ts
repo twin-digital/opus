@@ -30,7 +30,9 @@ const fixtureFile = (name: string) =>
 const STYLED = hashOf(fixtureFile('styled.svg'))
 const SCRIPTED = hashOf(fixtureFile('scripted.svg'))
 
-/** The path of a hash at the route of the workbench and at the route of `play`. */
+/**
+ * The path of a hash at the route of the workbench and at the route of `play`.
+ */
 const ROUTES = [(hash: string) => `/bytes/${hash}`, (hash: string) => `/constructs/play/bytes/${hash}`]
 
 // The server is shared with `images.guide.spec.ts`: the file ends with `RING` in the asset file and `play` stopped.
@@ -39,7 +41,9 @@ test.afterAll(async () => {
   await endState()
 })
 
-/** Draws the image at `path` of the page on a canvas, and gives its size and its first pixel. */
+/**
+ * Draws the image at `path` of the page on a canvas, and gives its size and its first pixel.
+ */
 const draw = (page: Page, path: string) =>
   page.evaluate(async (url) => {
     const image = new Image()

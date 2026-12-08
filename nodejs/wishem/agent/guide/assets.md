@@ -15,6 +15,10 @@ Three field types connect the layers.
 
 The model of the workbench and the model of the product each have `assets`. `putImage` and `addAsset` with the target `workbench` keep an asset of the workbench with its bytes. A value names only an asset of its own model.
 
+## The name of an asset
+
+An asset has no name in the model. In the result of `query`, a `bytes` value of an asset has the key `file`: the path of its asset file, for example `assets/gold-ring.png`. The name of an imported asset comes from the name of the imported file, so `Gold Ring.png` gives `gold-ring`. Use `file` to find the asset that the designer names. Assets with the same bytes share one file, so they have the same `file`.
+
 ## The three layers
 
 An image has three layers. Each layer holds different data.
@@ -26,6 +30,10 @@ An image has three layers. Each layer holds different data.
 | Use   | A component of an entity or of an asset | The settings of one use. Its `asset` field names the asset.                  |
 
 The bytes hold only the data. The asset holds the settings of each use. A component of an entity holds the settings of one use. An entity that draws an image has a component with an `asset` field. The value is the ID of the asset.
+
+## Files of the designer
+
+The import of the workbench accepts only PNG files. No tool reads a file of the designer. An audio file cannot be imported. When a wish needs a file of the designer that is not a PNG, say in the reply that it cannot be imported. Do not tell the designer to import it, and do not add a component type for it.
 
 ## The tool putImage
 

@@ -10,7 +10,9 @@ import type {
   Model,
 } from './model.js'
 
-/** A model and the name of its store. The model of the field is first. */
+/**
+ * A model and the name of its store. The model of the field is first.
+ */
 export interface ScopeModel {
   store: string
   model: Model
@@ -33,11 +35,15 @@ export type ReferenceCheck =
   | { ok: false; reason: 'no-target' }
   | { ok: false; reason: 'requirement'; target: ComponentTarget; unmet: FieldRequirement }
 
-/** True when `requires` is the list of a `component` field, and false for the ID of a component type or no value. */
+/**
+ * True when `requires` is the list of a `component` field, and false for the ID of a component type or no value.
+ */
 export const isFieldRequirementList = (value: FieldDefinition['requires']): value is FieldRequirement[] =>
   Array.isArray(value)
 
-/** For example `"image" of the type "bytes" that accepts "image/*"`. */
+/**
+ * For example `"image" of the type "bytes" that accepts "image/*"`.
+ */
 export const describeRequirementItem = (item: FieldRequirement): string =>
   `"${item.name}" of the type "${item.type}"` + (item.accept === undefined ? '' : ` that accepts "${item.accept}"`)
 
@@ -68,7 +74,9 @@ const OWNER_KINDS = [
   ['asset', (model: Model) => model.assets],
 ] as const
 
-/** Each component of the scope, in the order of the models, then the entities, the assets, and the components. */
+/**
+ * Each component of the scope, in the order of the models, then the entities, the assets, and the components.
+ */
 function* allComponents(scope: ReferenceScope): Generator<ComponentTarget> {
   for (const { store, model } of scope) {
     for (const [ownerKind, owners] of OWNER_KINDS) {
@@ -84,7 +92,9 @@ function* allComponents(scope: ReferenceScope): Generator<ComponentTarget> {
   }
 }
 
-/** The map from each component ID of the scope to its component. The first model that has an ID wins. */
+/**
+ * The map from each component ID of the scope to its component. The first model that has an ID wins.
+ */
 export const indexComponents = (scope: ReferenceScope): Map<Id, ComponentTarget> => {
   const index = new Map<Id, ComponentTarget>()
   for (const target of allComponents(scope)) {
@@ -95,7 +105,9 @@ export const indexComponents = (scope: ReferenceScope): Map<Id, ComponentTarget>
   return index
 }
 
-/** The component with the ID in the first model of the scope that has it. */
+/**
+ * The component with the ID in the first model of the scope that has it.
+ */
 export const findComponent = (scope: ReferenceScope, id: Id): ComponentTarget | undefined => {
   for (const target of allComponents(scope)) {
     if (target.component.id === id) {
@@ -108,7 +120,9 @@ export const findComponent = (scope: ReferenceScope, id: Id): ComponentTarget | 
 const requirementOf = (field: FieldDefinition): readonly FieldRequirement[] =>
   isFieldRequirementList(field.requires) ? field.requires : []
 
-/** `field` is a `component` field. No `requires` is the empty requirement. */
+/**
+ * `field` is a `component` field. No `requires` is the empty requirement.
+ */
 export const checkComponentReference = (scope: ReferenceScope, field: FieldDefinition, value: Id): ReferenceCheck => {
   const target = findComponent(scope, value)
   if (target === undefined) {
@@ -120,7 +134,9 @@ export const checkComponentReference = (scope: ReferenceScope, field: FieldDefin
     : { ok: false, reason: 'requirement', target, unmet: result.unmet }
 }
 
-/** Each component of the scope that meets the requirement of `field`. */
+/**
+ * Each component of the scope that meets the requirement of `field`.
+ */
 export const componentTargets = (scope: ReferenceScope, field: FieldDefinition): ComponentTarget[] => {
   const requires = requirementOf(field)
   return [...allComponents(scope)].filter((target) => meetsRequirement(target.definition, requires).ok)

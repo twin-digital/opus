@@ -5,7 +5,9 @@ import type { Id, PropMap } from '@thrashplay/wishem-core'
 import { parseScriptSidecar } from '@thrashplay/wishem-scripts'
 import type { TargetFolders } from './types.js'
 
-/** A file or a folder that a tool cannot read. The text names the file. */
+/**
+ * A file or a folder that a tool cannot read. The text names the file.
+ */
 export class FolderError extends Error {
   constructor(message: string) {
     super(message)
@@ -13,7 +15,9 @@ export class FolderError extends Error {
   }
 }
 
-/** A file that is larger than the limit of the read. */
+/**
+ * A file that is larger than the limit of the read.
+ */
 export class FileLimitError extends FolderError {
   constructor(message: string) {
     super(message)
@@ -34,13 +38,17 @@ export interface ViewEntry extends ScriptEntry {
 export interface FolderContents {
   readonly scripts: ScriptEntry[]
   readonly views: ViewEntry[]
-  /** One line for each sidecar that does not parse. */
+  /**
+   * One line for each sidecar that does not parse.
+   */
   readonly warnings: string[]
 }
 
 const NAME_RULE = /^[A-Za-z][A-Za-z0-9]*$/
 
-/** A name of a script or a view: letters and digits, starting with a letter. */
+/**
+ * A name of a script or a view: letters and digits, starting with a letter.
+ */
 export const isCodeName = (name: string): boolean => NAME_RULE.test(name)
 
 const isObject = (value: unknown): value is Record<string, unknown> =>
@@ -50,7 +58,9 @@ const isNotFound = (error: unknown): boolean => (error as NodeJS.ErrnoException)
 
 const message = (error: unknown): string => (error instanceof Error ? error.message : String(error))
 
-/** The real path of `file` in `folder`. No value when the file does not exist. Throws `FolderError` for a link out of the folder. */
+/**
+ * The real path of `file` in `folder`. No value when the file does not exist. Throws `FolderError` for a link out of the folder.
+ */
 const resolveCodeFile = async (folder: string, file: string): Promise<string | undefined> => {
   let base: string
   let real: string
@@ -73,7 +83,9 @@ const resolveCodeFile = async (folder: string, file: string): Promise<string | u
   return real
 }
 
-/** The size of the regular file at `real`. Throws `FolderError` for any other kind of file. */
+/**
+ * The size of the regular file at `real`. Throws `FolderError` for any other kind of file.
+ */
 const regularSize = async (real: string, file: string): Promise<number> => {
   try {
     const stats = await stat(real)
@@ -109,7 +121,9 @@ export const readCodeFile = async (folder: string, file: string, limit?: number)
   }
 }
 
-/** True when `file` in `folder` is a regular file. It reads no text. Throws `FolderError` for a link out of the folder. */
+/**
+ * True when `file` in `folder` is a regular file. It reads no text. Throws `FolderError` for a link out of the folder.
+ */
 export const codeFileExists = async (folder: string, file: string): Promise<boolean> => {
   const real = await resolveCodeFile(folder, file)
   if (real === undefined) {
@@ -135,7 +149,9 @@ export const codeEntryExists = async (folder: string, file: string): Promise<boo
   }
 }
 
-/** Parses a view sidecar. `file` is the name of the sidecar file, for the error text. */
+/**
+ * Parses a view sidecar. `file` is the name of the sidecar file, for the error text.
+ */
 export const parseViewSidecar = (file: string, value: unknown): Omit<ViewEntry, 'name'> => {
   if (!isObject(value) || typeof value.kind !== 'string' || typeof value.componentType !== 'string') {
     throw new Error(`${file}: the sidecar is not an object with a text "kind" and a text "componentType"`)
@@ -181,7 +197,9 @@ const readSidecars = async <T>(
   return found
 }
 
-/** The scripts and the views of the folders of a target, from their sidecars. */
+/**
+ * The scripts and the views of the folders of a target, from their sidecars.
+ */
 export const readTargetFolders = async (folders: TargetFolders | undefined): Promise<FolderContents> => {
   const warnings: string[] = []
   const scripts =

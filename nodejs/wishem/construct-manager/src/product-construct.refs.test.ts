@@ -83,7 +83,9 @@ const makeClock = () => {
   }
 }
 
-/** Resolves after the first event of the hub (now or later) with a state that matches. Rejects after 5 seconds. */
+/**
+ * Resolves after the first event of the hub (now or later) with a state that matches. Rejects after 5 seconds.
+ */
 const until = (hub: Hub, predicate: () => boolean): Promise<void> => {
   if (predicate()) {
     return Promise.resolve()

@@ -18,56 +18,92 @@ const DEFAULT_CALL_TIMEOUT_MS = 5000
 const DEFAULT_START_TIMEOUT_MS = 20_000
 
 export interface ScriptHostOptions {
-  /** The absolute path of the scripts folder. */
+  /**
+   * The absolute path of the scripts folder.
+   */
   folder: string
-  /** Default 5000. */
+  /**
+   * Default 5000.
+   */
   callTimeoutMs?: number
-  /** Default 20000. */
+  /**
+   * Default 20000.
+   */
   startTimeoutMs?: number
-  /** Gets the text of each `line` message of the script process. Default: `console.log`. */
+  /**
+   * Gets the text of each `line` message of the script process. Default: `console.log`.
+   */
   onLine?: (line: string) => void
-  /** For tests: the start waits for this promise after the fork and before `ready`. */
+  /**
+   * For tests: the start waits for this promise after the fork and before `ready`.
+   */
   holdStart?: Promise<void>
-  /** The ID of the byte index of the hub. With it, a script reads `context.bytes(hash)`, and the store checks each hash. */
+  /**
+   * The ID of the byte index of the hub. With it, a script reads `context.bytes(hash)`, and the store checks each hash.
+   */
   byteIndex?: string
-  /** The IDs of the other stores that a workbench script can name, for example `['product']`. Default: none. */
+  /**
+   * The IDs of the other stores that a workbench script can name, for example `['product']`. Default: none.
+   */
   targets?: readonly string[]
   /**
    * The byte services of the tasks. A task process calls it at each put and get, so it can resolve after the start
    * of the host. Default: a put or a get of a task rejects.
    */
   taskBytes?: () => Promise<TaskBytes>
-  /** The options of `watchProductScripts`. */
+  /**
+   * The options of `watchProductScripts`.
+   */
   quietMs?: number
   warnEvery?: number
-  /** The inputs of `scriptProcessOptions(folder, { link: false, nodeVersion, platform, links })`. */
+  /**
+   * The inputs of `scriptProcessOptions(folder, { link: false, nodeVersion, platform, links })`.
+   */
   nodeVersion?: string
   platform?: NodeJS.Platform
-  /** The result of `projectLinks(folder)` of the start. Default: the start walks the folders. */
+  /**
+   * The result of `projectLinks(folder)` of the start. Default: the start walks the folders.
+   */
   links?: readonly PackageLink[]
 }
 
-/** A scan of the scripts folder. `scan` is the number that `scanned` answers. */
+/**
+ * A scan of the scripts folder. `scan` is the number that `scanned` answers.
+ */
 export type HostScanMessage = HostScan & { scan: number }
 
 export interface ScriptHost {
   readonly pid: number
-  /** The proxy: a model subsystem with the ID `update`. */
+  /**
+   * The proxy: a model subsystem with the ID `update`.
+   */
   readonly update: ModelSubsystem<UpdatePart>
-  /** The task process of the host. It starts at the first task and runs each workbench task. */
+  /**
+   * The task process of the host. It starts at the first task and runs each workbench task.
+   */
   readonly tasks: TaskProcess
   readonly state: 'running' | 'down'
-  /** The message of the failure, when `state` is `down`. */
+  /**
+   * The message of the failure, when `state` is `down`.
+   */
   readonly failure: string | undefined
   onScan(listener: (scan: HostScanMessage) => void): () => void
-  /** Gets each line of the watch of the script process. With no listener, the lines go to `onLine`. */
+  /**
+   * Gets each line of the watch of the script process. With no listener, the lines go to `onLine`.
+   */
   onWatchLine(listener: (line: string) => void): () => void
   onDown(listener: (message: string) => void): () => void
-  /** Gets each input that the script process refuses, with its problems. */
+  /**
+   * Gets each input that the script process refuses, with its problems.
+   */
   onRefused(listener: (input: RecordedInput, problems: readonly InputProblem[]) => void): () => void
-  /** Gives the script process the result of the submit of the scan `scan`. */
+  /**
+   * Gives the script process the result of the submit of the scan `scan`.
+   */
   scanned(scan: number, result: ReloadResult | SubmitResult): void
-  /** Sends `close`, then `SIGKILL` after 5 seconds, and ends the worker thread. Gives the same promise on each call. */
+  /**
+   * Sends `close`, then `SIGKILL` after 5 seconds, and ends the worker thread. Gives the same promise on each call.
+   */
   close(): Promise<void>
 }
 
@@ -81,7 +117,9 @@ const kill = (pid: number): void => {
   }
 }
 
-/** Rejects with a `ScriptError` (a load that failed), or with an `Error` for a start that did not end in the limit. */
+/**
+ * Rejects with a `ScriptError` (a load that failed), or with an `Error` for a start that did not end in the limit.
+ */
 export const startScriptHost = async (options: ScriptHostOptions): Promise<ScriptHost> => {
   const { execArgv, env } = scriptProcessOptions(options.folder, {
     link: false,

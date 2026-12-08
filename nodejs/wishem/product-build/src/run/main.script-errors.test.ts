@@ -117,7 +117,9 @@ afterAll(async () => {
 
 afterEach(cleanupRuns)
 
-/** Resolves with the match of `pattern` in the output, raced with the exit of `run.mjs`. Rejects after `WAIT_MS`. */
+/**
+ * Resolves with the match of `pattern` in the output, raced with the exit of `run.mjs`. Rejects after `WAIT_MS`.
+ */
 const outputMatching = (started: RunningProduct, pattern: RegExp): Promise<RegExpExecArray> =>
   new Promise((resolve, reject) => {
     const { child } = started
@@ -148,7 +150,9 @@ const outputMatching = (started: RunningProduct, pattern: RegExp): Promise<RegEx
     check()
   })
 
-/** Opens one link and gives a function that sets the count of the sample component through it. */
+/**
+ * Opens one link and gives a function that sets the count of the sample component through it.
+ */
 const countSetter = async (started: RunningProduct) => {
   const link = await connectWithInput(linkOf(started.output()) ?? '')
   return (value: number) =>

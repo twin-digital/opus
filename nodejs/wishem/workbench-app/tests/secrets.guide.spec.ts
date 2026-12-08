@@ -42,7 +42,9 @@ const typePanel = (page: Page): Locator => page.getByRole('region', { name: 'Com
 const secretsRow = (page: Page): Locator => typePanel(page).locator('dt', { hasText: 'Secrets' }).locator('..')
 const typeHeader = (page: Page): Locator => typePanel(page).getByRole('heading', { name: 'Generator' }).locator('..')
 
-/** Each text, each attribute, and each field value of the page, as one text. */
+/**
+ * Each text, each attribute, and each field value of the page, as one text.
+ */
 const dump = (page: Page): Promise<string> =>
   page.evaluate(() => {
     const parts = [document.body.innerText, document.documentElement.outerHTML]
@@ -62,7 +64,9 @@ const openTypePanel = async (page: Page) => {
   await page.locator('[data-type-button]').first().click()
 }
 
-/** Opens the page and waits for the panel Settings, which draws after the link to the hub is up. */
+/**
+ * Opens the page and waits for the panel Settings, which draws after the link to the hub is up.
+ */
 const openPage = async (page: Page) => {
   await page.goto('/', { timeout: LOAD_MS })
   await expect(settings(page).getByRole('heading', { name: 'Settings', level: 2 })).toBeVisible({ timeout: READY_MS })

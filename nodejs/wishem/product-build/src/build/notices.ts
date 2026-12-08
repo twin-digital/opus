@@ -13,7 +13,9 @@ const WISHEM_PREFIX = '@thrashplay/wishem-'
 
 const LICENSE_FILE = /^(?:licen[sc]e|copying)(?:[.-].*)?$/i
 
-/** Gives the folder of the package that holds a module, or undefined for a module outside `node_modules`. */
+/**
+ * Gives the folder of the package that holds a module, or undefined for a module outside `node_modules`.
+ */
 const packageFolder = (id: string): string | undefined => {
   const marker = '/node_modules/'
   const at = id.lastIndexOf(marker)
@@ -31,7 +33,9 @@ interface Notice {
   license: string
 }
 
-/** The base name of a package folder, with two segments for a scope. */
+/**
+ * The base name of a package folder, with two segments for a scope.
+ */
 export const folderName = (folder: string): string => {
   const scope = basename(dirname(folder))
   return scope.startsWith('@') ? `${scope}/${basename(folder)}` : basename(folder)
@@ -61,9 +65,13 @@ const readNotice = async (folder: string): Promise<Notice | undefined> => {
 }
 
 export interface NoticeOptions {
-  /** The text of `NOTICE.txt`. The default is the notice of a product build. */
+  /**
+   * The text of `NOTICE.txt`. The default is the notice of a product build.
+   */
   notice?: string
-  /** The text of `THIRD-PARTY-NOTICES.txt` when no third-party package gives an entry. The default fits a product build. */
+  /**
+   * The text of `THIRD-PARTY-NOTICES.txt` when no third-party package gives an entry. The default fits a product build.
+   */
   noThirdPartyNote?: string
 }
 

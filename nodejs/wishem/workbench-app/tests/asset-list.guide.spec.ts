@@ -27,7 +27,9 @@ const SOURCE = /^page-[0-9a-f]+-input$/
 const WAIT = 4_000
 test.setTimeout(216_000)
 
-/** Rejects when `promise` does not settle in `WAIT` ms. */
+/**
+ * Rejects when `promise` does not settle in `WAIT` ms.
+ */
 const within = async <T>(name: string, promise: Promise<T>): Promise<T> => {
   let timer: NodeJS.Timeout | undefined
   try {
@@ -44,7 +46,9 @@ const within = async <T>(name: string, promise: Promise<T>): Promise<T> => {
   }
 }
 
-/** The `state.json` of the model folder of this run: the newest folder that the server made. */
+/**
+ * The `state.json` of the model folder of this run: the newest folder that the server made.
+ */
 const modelState = () => {
   const folders = readdirSync(ROOT)
     .filter((name) => name.startsWith('.e2e-asset-list-model-'))
@@ -53,7 +57,9 @@ const modelState = () => {
   return join(folders[0] ?? ROOT, 'state.json')
 }
 
-/** The list `outputs` of the `Generator` entity in the `state.json` of the workbench model. */
+/**
+ * The list `outputs` of the `Generator` entity in the `state.json` of the workbench model.
+ */
 const outputsInFile = async (): Promise<unknown> => {
   const state = JSON.parse(await within('the read of state.json', readLive(modelState()))) as {
     entities: { components: { id: string; fields: Record<string, unknown> }[] }[]
@@ -69,7 +75,9 @@ interface Client {
   close: () => void
 }
 
-/** Opens a link client and keeps each applied input. */
+/**
+ * Opens a link client and keeps each applied input.
+ */
 const connect = async (): Promise<Client> => {
   const socket = new WebSocket(LINK)
   const link = await within(

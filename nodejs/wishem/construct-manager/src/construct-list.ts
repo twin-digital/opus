@@ -10,18 +10,30 @@ export type PassResult = SubmitResult | { readonly ok: false; readonly reason: '
 
 export interface ConstructEntry {
   readonly want: WantedState
-  /** The time state when the construct starts. */
+  /**
+   * The time state when the construct starts.
+   */
   readonly startTime: TimeState
-  /** The sequence number, in the workbench record, of the `constructs/start` that wrote the entry. */
+  /**
+   * The sequence number, in the workbench record, of the `constructs/start` that wrote the entry.
+   */
   readonly startSeq: number
-  /** What the construct manager reported last. `pending` until its first report. */
+  /**
+   * What the construct manager reported last. `pending` until its first report.
+   */
   readonly status: ConstructStatus
-  /** For example `ws://127.0.0.1:41377/link`. Only with the status `running`. */
+  /**
+   * For example `ws://127.0.0.1:41377/link`. Only with the status `running`.
+   */
   readonly link?: string
-  /** Only with the status `running`. */
+  /**
+   * Only with the status `running`.
+   */
   readonly time?: TimeState
   readonly message?: string
-  /** The result of the last `constructs/send`, under its sequence number in the workbench record. */
+  /**
+   * The result of the last `constructs/send`, under its sequence number in the workbench record.
+   */
   readonly lastSend?: { readonly seq: number; readonly result: PassResult }
 }
 
@@ -36,13 +48,17 @@ export interface ReportPayload {
   time?: TimeState
   message?: string
   lastSend?: { seq: number; result: PassResult }
-  /** The start that the report is about. A report for a different start of the construct changes nothing. */
+  /**
+   * The start that the report is about. A report for a different start of the construct changes nothing.
+   */
   startSeq?: number
 }
 
 export interface RewindPayload {
   construct: string
-  /** An integer of 1 or more. */
+  /**
+   * An integer of 1 or more.
+   */
   ticks: number
 }
 
@@ -184,7 +200,9 @@ const handlers: Record<string, (part: ConstructList, input: RecordedInput) => Co
 
 const FIRST: ConstructList = Object.freeze({ constructs: Object.freeze({}) })
 
-/** The model subsystem `constructs`. Its first part has no construct. */
+/**
+ * The model subsystem `constructs`. Its first part has no construct.
+ */
 export const createConstructList = (): ModelSubsystem<ConstructList> => ({
   id: CONSTRUCTS_ID,
   inputs: Object.keys(handlers),
@@ -195,7 +213,9 @@ export const createConstructList = (): ModelSubsystem<ConstructList> => ({
   },
 })
 
-/** The functions that make the inputs of the construct list. */
+/**
+ * The functions that make the inputs of the construct list.
+ */
 export const constructInputs = {
   start: (construct: string, options: { running?: boolean } = {}): Input => ({
     type: START,

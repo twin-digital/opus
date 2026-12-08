@@ -12,7 +12,9 @@ import type { ComponentOption, ComponentOptionGroup, ReferenceState } from './Fi
 
 const GROUP_LABELS = ['Workbench', 'Product'] as const
 
-/** For example `Sprite · c_9d8c7b6a in asset a_5f0e1d2c`. */
+/**
+ * For example `Sprite · c_9d8c7b6a in asset a_5f0e1d2c`.
+ */
 const optionText = (scope: ReferenceScope, target: ComponentTarget): string => {
   const head = `${target.definition.label} · ${shortId(target.component.id)}`
   if (target.ownerKind === 'asset') {
@@ -26,7 +28,9 @@ const optionText = (scope: ReferenceScope, target: ComponentTarget): string => {
 const groupIndex = (scope: ReferenceScope, target: ComponentTarget): number =>
   scope.findIndex(({ model }) => (target.ownerKind === 'asset' ? model.assets : model.entities).includes(target.owner))
 
-/** The options and the state of the value of a `component` field. */
+/**
+ * The options and the state of the value of a `component` field.
+ */
 export const componentFieldView = (
   scope: ReferenceScope,
   field: FieldDefinition,

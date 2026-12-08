@@ -37,9 +37,13 @@ export interface PixiViewTools {
   texture(hash: FieldValue | undefined): TextureState
 }
 
-/** The default export of a PixiJS view file. */
+/**
+ * The default export of a PixiJS view file.
+ */
 export interface PixiView<Props = ViewProps, Display extends Container = Container> {
-  /** Makes the display object of one component. Called one time for each component. */
+  /**
+   * Makes the display object of one component. Called one time for each component.
+   */
   create(): Display
   /**
    * Sets each property of the object from the props, the viewport, and the tools.
@@ -48,10 +52,14 @@ export interface PixiView<Props = ViewProps, Display extends Container = Contain
 }
 
 export interface CollectedView {
-  /** For example `ClearColor.view.json`. */
+  /**
+   * For example `ClearColor.view.json`.
+   */
   sidecar: string
   componentType: Id
-  /** The name of each prop, mapped to the ID of a field. */
+  /**
+   * The name of each prop, mapped to the ID of a field.
+   */
   props: Readonly<Record<string, Id>>
   view: PixiView
 }
@@ -61,11 +69,17 @@ export type ViewTable = ReadonlyMap<Id, CollectedView>
 export interface RendererOptions {
   port: PortReader
   views: ViewTable
-  /** The renderer adds one root container to it. */
+  /**
+   * The renderer adds one root container to it.
+   */
   stage: Container
-  /** Read at each update. */
+  /**
+   * Read at each update.
+   */
   viewport: Viewport
-  /** Gets each error of a view. Default: `console.error`. */
+  /**
+   * Gets each error of a view. Default: `console.error`.
+   */
   onError?: (error: unknown) => void
 }
 
@@ -76,8 +90,12 @@ export interface DrawnComponent {
 }
 
 export interface PixiRenderer {
-  /** The top visible component at a point of the viewport. */
+  /**
+   * The top visible component at a point of the viewport.
+   */
   entityAt(x: number, y: number): DrawnComponent | undefined
-  /** Removes the listener and destroys the objects of the renderer. A second call does nothing. */
+  /**
+   * Removes the listener and destroys the objects of the renderer. A second call does nothing.
+   */
   stop(): void
 }
