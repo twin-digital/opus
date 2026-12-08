@@ -126,3 +126,22 @@ test('steps 6, 7, and 9: the page loads again for a file that it cannot follow, 
     await restore()
   }
 })
+
+test('a view of the project that throws on the first load draws again after its repair', async ({ page }) => {
+  const group = page.getByRole('group', { name: 'The view Note.tsx cannot be drawn.' })
+  const note = page.getByText('Note: First note')
+  await page.goto('/')
+  await expect(note).toBeVisible()
+  await writeOnce(NOTE, (await noteText()).replace('<p>', '<p>{(undefined as any).value}'))
+  await expect(group).toBeVisible()
+
+  // The new load has no hot update before the repair.
+  await page.reload()
+  await expect(group).toBeVisible()
+  await setMark(page)
+
+  await writeOnce(NOTE, await noteText())
+  await expect(note).toBeVisible()
+  await now(group).toHaveCount(0)
+  expect(await hasMark(page)).toBe(true)
+})
