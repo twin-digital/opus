@@ -6,9 +6,13 @@ export interface ProjectPaths {
   workbenchModel: string
   productModel: string
   productViews: string
-  /** The folder `product/scripts`. Absent when it does not exist. */
+  /**
+   * The folder `product/scripts`. Absent when it does not exist.
+   */
   productScripts?: string
-  /** The folder `workbench/scripts`. Absent when it does not exist. */
+  /**
+   * The folder `workbench/scripts`. Absent when it does not exist.
+   */
   workbenchScripts?: string
 }
 
@@ -26,7 +30,9 @@ export class ProjectError extends Error {
 
 const isFolder = (path: string) => existsSync(path) && statSync(path).isDirectory()
 
-/** Gives the paths of the project in a folder. Throws `not-a-project` when a model folder is missing. */
+/**
+ * Gives the paths of the project in a folder. Throws `not-a-project` when a model folder is missing.
+ */
 export const projectPaths = (folder: string): ProjectPaths => {
   const root = resolve(folder)
   for (const missing of ['workbench/model', 'product/model']) {

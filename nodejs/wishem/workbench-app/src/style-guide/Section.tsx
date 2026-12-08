@@ -2,11 +2,15 @@ import { createContext, useContext, type ReactNode } from 'react'
 import { ThemeScope, type Theme } from '@thrashplay/wishem-ui'
 
 export interface SectionProps {
-  /** Names the section, for example "tokens". The scopes get the test ids `<id>-light` and `<id>-dark`. */
+  /**
+   * Names the section, for example "tokens". The scopes get the test ids `<id>-light` and `<id>-dark`.
+   */
   id: string
   title: string
   children: ReactNode
-  /** Shows the light scope above the dark scope at each width, for specimens wider than half of the page. */
+  /**
+   * Shows the light scope above the dark scope at each width, for specimens wider than half of the page.
+   */
   stacked?: boolean
 }
 
@@ -14,10 +18,14 @@ const themes: readonly Theme[] = ['light', 'dark']
 
 const SectionTheme = createContext<Theme | undefined>(undefined)
 
-/** The theme of the section scope that holds the caller, or `undefined` outside a section. */
+/**
+ * The theme of the section scope that holds the caller, or `undefined` outside a section.
+ */
 export const useSectionTheme = () => useContext(SectionTheme)
 
-/** A style guide section, drawn once in a light scope and once in a dark scope. */
+/**
+ * A style guide section, drawn once in a light scope and once in a dark scope.
+ */
 export const Section = ({ id, title, children, stacked = false }: SectionProps) => (
   <section aria-labelledby={`${id}-title`} className='grid gap-4'>
     <h2 id={`${id}-title`} className='border-b border-line pb-2 font-display text-h2 font-extrabold'>

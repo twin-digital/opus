@@ -17,7 +17,9 @@ import { untilNone } from './host-test-support.js'
 const TEST_LIMIT_MS = 12_000
 const HOOK_LIMIT_MS = 7000
 
-/** The result of a connect to a port on the local host. */
+/**
+ * The result of a connect to a port on the local host.
+ */
 const tryConnect = (port: number): Promise<string> =>
   new Promise((resolve) => {
     const socket = connect(port, '127.0.0.1')
@@ -251,7 +253,9 @@ const scriptSet: ScriptSet = { scripts: [generator], digests: { Generator: 'v1:G
 type Refusal = (input: RecordedInput, problems: readonly InputProblem[]) => void
 
 describe('attachScriptHost with the product', () => {
-  /** A hub of the workbench with the store `product`, and a host that only has the listeners. */
+  /**
+   * A hub of the workbench with the store `product`, and a host that only has the listeners.
+   */
   const open = async () => {
     const store = createStore({ model: workbenchModel })
     const product = createStore({ id: 'product', model: productModel })

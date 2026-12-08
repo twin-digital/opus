@@ -22,37 +22,53 @@ export interface ComponentInfo {
   readonly entity: Id
   readonly componentType: Id
   readonly enabled: boolean
-  /** No value when the component type has no script. */
+  /**
+   * No value when the component type has no script.
+   */
   readonly props: Readonly<Record<string, PropValue>> | undefined
 }
 
 export interface EntityInfo {
   readonly id: Id
   readonly enabled: boolean
-  /** In their order. */
+  /**
+   * In their order.
+   */
   readonly components: readonly ComponentInfo[]
 }
 
 export interface Lookups {
   entity(id: Id): EntityInfo | undefined
   component(id: Id): ComponentInfo | undefined
-  /** In the order of the components. Empty for an entity that does not exist. */
+  /**
+   * In the order of the components. Empty for an entity that does not exist.
+   */
   components(entity: Id, componentType: Id): readonly ComponentInfo[]
-  /** In the model order. */
+  /**
+   * In the model order.
+   */
   entitiesWith(componentType: Id): readonly EntityInfo[]
-  /** The entry of a content hash, or no value when the byte index has no entry or the construct has no byte index. */
+  /**
+   * The entry of a content hash, or no value when the byte index has no entry or the construct has no byte index.
+   */
   bytes(hash: string): ByteEntry | undefined
 }
 
-/** The event of the handler of a custom name. */
+/**
+ * The event of the handler of a custom name.
+ */
 export interface CustomEvent<Name extends string = string> {
   readonly type: Name
 }
 
-/** The props of the target of one `component` prop, by the names of the requirement. */
+/**
+ * The props of the target of one `component` prop, by the names of the requirement.
+ */
 export type RefProps = Readonly<Record<string, PropValue>>
 
-/** The default type of the references of a script: each `component` prop gives its `RefProps`. */
+/**
+ * The default type of the references of a script: each `component` prop gives its `RefProps`.
+ */
 export type ScriptRefs = Readonly<Record<string, RefProps>>
 
 export interface ScriptContext<
@@ -61,7 +77,9 @@ export interface ScriptContext<
 > extends Lookups {
   readonly event: E
   readonly self: ScriptSelf
-  /** From 0 to less than 1. The same values in a replay. */
+  /**
+   * From 0 to less than 1. The same values in a replay.
+   */
   random(): number
   /**
    * The props of the target of the `component` prop `name`, by the names of the requirement. No value when the field
@@ -88,7 +106,9 @@ export type Handler<P, E extends ScriptEvent | CustomEvent = ScriptEvent, R exte
   context: ScriptContext<E, R>,
 ) => HandlerResult<P, R> | undefined | void // eslint-disable-line @typescript-eslint/no-invalid-void-type -- a handler can return nothing
 
-/** The handlers of a script. `Custom` lists the custom names. `R` types the references. */
+/**
+ * The handlers of a script. `Custom` lists the custom names. `R` types the references.
+ */
 export type Script<
   P = Record<string, PropValue>,
   Custom extends string = never,
@@ -111,45 +131,71 @@ export type Script<
 export interface ScriptSidecar {
   readonly componentType: Id
   readonly props: PropMap
-  /** The names of the declared secrets. No value: none. */
+  /**
+   * The names of the declared secrets. No value: none.
+   */
   readonly secrets?: readonly string[]
 }
 
-/** The object that keys the asynchronous errors of the code of one script and one load. */
+/**
+ * The object that keys the asynchronous errors of the code of one script and one load.
+ */
 export interface ScriptScope {
-  /** The name of the script. */
+  /**
+   * The name of the script.
+   */
   readonly name: string
 }
 
-/** The input of the check: what a loader or a bundle read. */
+/**
+ * The input of the check: what a loader or a bundle read.
+ */
 export interface ScriptSource {
-  /** For example `Color`. */
+  /**
+   * For example `Color`.
+   */
   readonly name: string
-  /** The scope of the code that the loader ran for this source. No value: the source is the scope. */
+  /**
+   * The scope of the code that the loader ran for this source. No value: the source is the scope.
+   */
   readonly scope?: ScriptScope
   readonly sidecar: unknown
-  /** The module namespace of the code file. */
+  /**
+   * The module namespace of the code file.
+   */
   readonly code: unknown
 }
 
 export interface LoadedScript {
   readonly name: string
-  /** The scope of the load that gave the script. No value: the script is the scope. */
+  /**
+   * The scope of the load that gave the script. No value: the script is the scope.
+   */
   readonly scope?: ScriptScope
   readonly componentType: Id
   readonly props: PropMap
-  /** The names of the declared secrets, in the order of the sidecar. No value: none. */
+  /**
+   * The names of the declared secrets, in the order of the sidecar. No value: none.
+   */
   readonly secrets?: readonly string[]
-  /** Each own key of the default export whose value is a function. */
+  /**
+   * Each own key of the default export whose value is a function.
+   */
   readonly handlers: Readonly<Record<string, Handler<Record<string, PropValue>>>>
 }
 
-/** The scripts of one load of a folder. */
+/**
+ * The scripts of one load of a folder.
+ */
 export interface ScriptSet {
   readonly scripts: readonly LoadedScript[]
-  /** One digest for each name of a script. Empty for a set that a bundle or a test gives. */
+  /**
+   * One digest for each name of a script. Empty for a set that a bundle or a test gives.
+   */
   readonly digests: Readonly<Record<string, string>>
-  /** SHA-256 of the lines `<name>:<digest>`, in the order of the names. `""` for a set with no digests. */
+  /**
+   * SHA-256 of the lines `<name>:<digest>`, in the order of the names. `""` for a set with no digests.
+   */
   readonly digest: string
 }
 

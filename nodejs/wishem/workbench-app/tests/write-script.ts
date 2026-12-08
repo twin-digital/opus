@@ -14,7 +14,9 @@ export const writeOnce = async (path: string, content: string): Promise<void> =>
   await rename(temporary, path)
 }
 
-/** Copies a file in one step. */
+/**
+ * Copies a file in one step.
+ */
 export const copyOnce = async (from: string, to: string): Promise<void> => {
   await writeOnce(to, await readFile(from, 'utf8'))
 }

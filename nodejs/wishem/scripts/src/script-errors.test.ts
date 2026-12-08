@@ -43,18 +43,26 @@ handleScriptErrors((line) => {
 }, ${mask})
 `
 
-/** The limit of the wait for the end of the child: at least 3 times the expected time of less than 1 second. */
+/**
+ * The limit of the wait for the end of the child: at least 3 times the expected time of less than 1 second.
+ */
 const END_MS = 10_000
 
-/** The limit of the test: more than `END_MS`. */
+/**
+ * The limit of the test: more than `END_MS`.
+ */
 const TEST_MS = 30_000
 
 interface Run {
   code: number | null
   lines: string[]
-  /** The lines `ERR <text>` of the child. */
+  /**
+   * The lines `ERR <text>` of the child.
+   */
   errors: string[]
-  /** One value for each line: whether its text has no lone surrogate before the child writes it. */
+  /**
+   * One value for each line: whether its text has no lone surrogate before the child writes it.
+   */
   wellFormed: boolean[]
   stderr: string
 }
@@ -104,11 +112,15 @@ describe('script errors in a process', () => {
 
   const run = (scenario: string, folder = ''): Promise<Run> => spawnRun(scenario, [CHILD, scenario, folder])
 
-  /** Runs `body` after the prelude in a new process. `argument` is the last argument of the process. */
+  /**
+   * Runs `body` after the prelude in a new process. `argument` is the last argument of the process.
+   */
   const runInline = (label: string, body: string, argument: string, mask = 'undefined'): Promise<Run> =>
     spawnRun(label, ['--input-type=module', '--eval', `${preludeOf(mask)}${body}`, argument])
 
-  /** The line of the first asynchronous error of a script A that a promise rejection with `message` makes. */
+  /**
+   * The line of the first asynchronous error of a script A that a promise rejection with `message` makes.
+   */
   const lineOfRejection = (message: string, mask?: string): Promise<Run> =>
     runInline(
       'rejection',

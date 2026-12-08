@@ -17,7 +17,9 @@ const SOURCE = /^page-[0-9a-f]+-input$/
 const WAIT = 10_000
 test.setTimeout(540_000)
 
-/** Rejects when `promise` does not settle in `WAIT` ms. */
+/**
+ * Rejects when `promise` does not settle in `WAIT` ms.
+ */
 const within = async <T>(name: string, promise: Promise<T>): Promise<T> => {
   let timer: NodeJS.Timeout | undefined
   try {
@@ -41,7 +43,9 @@ interface Client {
   close: () => void
 }
 
-/** Opens a link client and keeps each applied input. */
+/**
+ * Opens a link client and keeps each applied input.
+ */
 const connect = async (): Promise<Client> => {
   const socket = new WebSocket(LINK)
   const link = await within(
@@ -67,13 +71,17 @@ const connect = async (): Promise<Client> => {
 
 const row = (page: Page) => page.getByRole('list', { name: 'images' })
 const items = (page: Page) => row(page).locator('[data-item]')
-/** The first `Step` entity of the list: `snap`. */
+/**
+ * The first `Step` entity of the list: `snap`.
+ */
 const snapOf = (page: Page) =>
   page.getByRole('navigation', { name: 'Entities' }).getByRole('button', { name: /^Step/ }).first()
 const clearOf = (page: Page) => page.getByRole('button', { name: 'Clear images' })
 const inputsOf = (client: Client, type: string) => client.applied.filter((input) => input.type === type)
 
-/** The width of the image of a thumbnail in pixels. */
+/**
+ * The width of the image of a thumbnail in pixels.
+ */
 const widthOf = (item: Locator) => item.locator('img').evaluate((image: HTMLImageElement) => image.naturalWidth)
 
 test('steps 7 to 9: a list of images in the panel of the workbench model', async ({ page }) => {

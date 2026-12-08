@@ -10,7 +10,9 @@ import { attachTaskRunner } from './task-runner.js'
 import { createTasks } from './tasks.js'
 import { UPDATE_ID, UPDATE_SEND, UPDATE_START, createUpdate } from './update.js'
 
-/** `LoadedScript.handlers` has no type for a task, so a test casts it. */
+/**
+ * `LoadedScript.handlers` has no type for a task, so a test casts it.
+ */
 const asTask = (...args: Parameters<typeof task>) => task(...args) as unknown as Handler<Record<string, PropValue>>
 
 const GEN = 'ct_11111111-1111-4111-8111-111111111111'

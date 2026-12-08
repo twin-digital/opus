@@ -13,7 +13,9 @@ const C = 'e_aaaaaaaa-0000-4000-8000-000000000023'
 
 const componentIds = new Map<string, string>()
 
-/** A stable component ID for one component type of one entity. */
+/**
+ * A stable component ID for one component type of one entity.
+ */
 const cid = (entity: string, type: string): string => {
   const key = `${entity}|${type}`
   const known = componentIds.get(key)
@@ -43,7 +45,9 @@ const withView = views(
   entry('List.view.json', CT_LIST, { first: FLD_FIRST, cards: 'fld_aaaaaaaa-0000-4000-8000-000000000031' }),
 )
 
-/** Each entity has a `List` component that names the entity given for it, or no field. */
+/**
+ * Each entity has a `List` component that names the entity given for it, or no field.
+ */
 const model = (refs: Record<string, string | undefined>): Model => ({
   assets: [],
   definitions: [

@@ -1,7 +1,9 @@
 // @vitest-environment node
-// Real `run.mjs` of builds with a secret. Each `it` makes its own build and starts it.
-// Limits: build 30 s (expected 8 s), start 15 s (expected 3 s), each task wait 10 s (expected 2 s), stop of each run.mjs
-// 20 s (expected 3 s). The largest sum of an `it` is 95 s. The test timeout is 130 s.
+/**
+ * Real `run.mjs` of builds with a secret. Each `it` makes its own build and starts it.
+ * Limits: build 30 s (expected 8 s), start 15 s (expected 3 s), each task wait 10 s (expected 2 s), stop of each run.mjs
+ * 20 s (expected 3 s). The largest sum of an `it` is 95 s. The test timeout is 130 s.
+ */
 import { once } from 'node:events'
 import { mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
@@ -69,7 +71,9 @@ const makeStore = async (secrets: Record<string, string>): Promise<string> => {
   return file
 }
 
-/** Resolves at the first output of `run.mjs` that passes `check`. */
+/**
+ * Resolves at the first output of `run.mjs` that passes `check`.
+ */
 const printed = async (product: RunningProduct, check: (output: string) => boolean, ms: number): Promise<void> => {
   const streams = [product.child.stdout, product.child.stderr]
   let listener = (): void => undefined
@@ -123,7 +127,9 @@ const open = async (node: string, build: RunBuild, secretsFile: string) => {
       onResult(event.input)
     }
   })
-  /** Sends the event and gives the payload of its `tasks/result`. One limit covers the result and the line of a failure. */
+  /**
+   * Sends the event and gives the payload of its `tasks/result`. One limit covers the result and the line of a failure.
+   */
   const run = (name: string): Promise<unknown> => {
     const result = new Promise<RecordedInput>((resolve) => {
       onResult = resolve
@@ -152,7 +158,9 @@ const open = async (node: string, build: RunBuild, secretsFile: string) => {
 const failedLine = (name: string, text: string): string =>
   `wishem: the task ${name} of ${TASK_COMPONENT} failed: ${text}\n`
 
-/** The relative paths of the files of the folder that hold `text`. */
+/**
+ * The relative paths of the files of the folder that hold `text`.
+ */
 const filesWith = async (folder: string, text: string): Promise<string[]> => {
   const entries = await readdir(folder, { recursive: true, withFileTypes: true })
   const found: string[] = []

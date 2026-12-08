@@ -60,7 +60,9 @@ describe('buildProduct', () => {
     log: (line) => lines.push(line),
     ...extra,
   })
-  /** Writes a folder of scripts in the test folder for the component type of the count. */
+  /**
+   * Writes a folder of scripts in the test folder for the component type of the count.
+   */
   const scriptsFolder = async (name: string, code: string, sidecar?: string) => {
     const folder = join(root, name)
     await mkdir(folder)
@@ -876,7 +878,9 @@ describe('buildProduct', () => {
     const NOT_INSTALLED = (name: string) =>
       `wishem: the package ${name} of product/package.json is not installed. Start the workbench to install the packages, then build again.`
 
-    /** Makes `<root>/<name>/product/scripts` with the sample scripts and a `package.json` with `manifest`. */
+    /**
+     * Makes `<root>/<name>/product/scripts` with the sample scripts and a `package.json` with `manifest`.
+     */
     const projectScripts = async (name: string, manifest: object, workspace = true) => {
       const project = join(root, name)
       const folder = join(project, 'product', 'scripts')
@@ -889,7 +893,9 @@ describe('buildProduct', () => {
       return folder
     }
 
-    /** Makes a hand-made layout with `packages` and the sample scripts, and gives the scripts folder. */
+    /**
+     * Makes a hand-made layout with `packages` and the sample scripts, and gives the scripts folder.
+     */
     const installedScripts = async (name: string, packages: readonly LayoutPackage[]) => {
       const project = join(root, name)
       await mkdir(project)

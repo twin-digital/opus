@@ -15,33 +15,49 @@ import {
 import type { TaskEntry } from './part.js'
 import { createRef } from './through.js'
 
-/** What a task gives: the result (no value for a task with no writes), or the text of an error. */
+/**
+ * What a task gives: the result (no value for a task with no writes), or the text of an error.
+ */
 export type TaskOutcome = { result: Record<string, unknown> | undefined } | { error: string }
 
-/** One task to run: the component, its mark, and the joined state after the input of the mark. */
+/**
+ * One task to run: the component, its mark, and the joined state after the input of the mark.
+ */
 export interface TaskRequest {
   component: Id
   mark: TaskEntry
   state: JoinedState
 }
 
-/** The services that a task process gives to the context of a task. */
+/**
+ * The services that a task process gives to the context of a task.
+ */
 export interface TaskServices {
   bytes: TaskBytes
-  /** The `AbortSignal` of the runtime. */
+  /**
+   * The `AbortSignal` of the runtime.
+   */
   signal: TaskSignal
   progress: (message: string) => void
-  /** The values of the declared secrets, by name. Default: none. */
+  /**
+   * The values of the declared secrets, by name. Default: none.
+   */
   secrets?: Readonly<Record<string, string>>
 }
 
-/** The error text of a declared secret that the secret store does not hold. */
+/**
+ * The error text of a declared secret that the secret store does not hold.
+ */
 export const SECRET_MISSING = (name: string): string => `The secret "${name}" is not in the secret store.`
 
 export interface RunTaskOptions {
-  /** The IDs of the parts that hold the target models of a reference, in the order of the scope. Default: none. */
+  /**
+   * The IDs of the parts that hold the target models of a reference, in the order of the scope. Default: none.
+   */
   targets?: readonly string[]
-  /** Runs the code of a script. Default: `(script, body) => body()`. */
+  /**
+   * Runs the code of a script. Default: `(script, body) => body()`.
+   */
   inScript?: <T>(script: LoadedScript, body: () => T) => T
 }
 
@@ -60,7 +76,9 @@ const isPlain = (value: object): boolean => {
   return prototype === Object.prototype || prototype === null
 }
 
-/** True for a value that a JSON copy gives back unchanged. */
+/**
+ * True for a value that a JSON copy gives back unchanged.
+ */
 const isJsonData = (value: unknown, path: readonly unknown[] = []): boolean => {
   if (value === null || typeof value === 'string' || typeof value === 'boolean') {
     return true

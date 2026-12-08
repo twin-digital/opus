@@ -91,11 +91,14 @@ my-game/
   product/package.json        the packages of your product scripts (none)
   product/model/definitions/  the component types of your product (empty)
   product/model/state.json    the entities of your product (none)
+  product/model/bytes/        files of entity values and image lists (not in a new project)
   product/views/react/        the React views of your product (empty)
   product/scripts/            the scripts of your product (empty)
 ```
 
 The command runs no package manager, and a new project has no `node_modules/` and no `pnpm-lock.yaml`. The project is a pnpm workspace with the two packages `workbench` and `product` (see "Packages"). The workbench writes the title and the other settings of the workbench to `workbench/model/`. It writes `.wishem/`: the cache of the bytes in `.wishem/blobs/`, and the files that an undo replaces in `.wishem/replaced/` (see "Undo").
+
+The workbench also writes `bytes/` in a model folder, in `workbench/model/` or `product/model/`. It holds one file for each image of a list of images and for each `bytes` value of an entity, with the name `<hash><extension>`, and the file `.gitattributes`. Do not edit these files. Git does not hold `.wishem/`, so commit `bytes/`: a copy of your project from git needs it. If your project has such values and no `bytes/`, start the workbench one time where its `.wishem/` is, and then commit `bytes/`.
 
 ## Start the workbench
 

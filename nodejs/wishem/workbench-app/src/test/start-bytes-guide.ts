@@ -23,23 +23,31 @@ export const H1 = 'sha256-e10544b438d900eec0fafef3aac64a68857cd189e4ba24d0a84985
 export const H2 = 'sha256-41ac191451363711c1db22216e91eed834d33e80357885581766ab2ffc2007d0'
 export const CACHE = 'public, max-age=31536000, immutable'
 
-/** The limit of each wait: the expected time is less than 1 second. */
+/**
+ * The limit of each wait: the expected time is less than 1 second.
+ */
 export const WAIT_MS = 5000
 export const FETCH_MS = 3000
 export const START_MS = 6000
 export const STOP_MS = 5000
-/** More than the stop and the removal of the folder. */
+/**
+ * More than the stop and the removal of the folder.
+ */
 export const HOOK_MS = 10000
 
 export const bytesOf = (base64: string) => Uint8Array.from(Buffer.from(base64, 'base64'))
 
 export interface Page {
   port: RemotePort
-  /** Resolves at the next link after the first one. */
+  /**
+   * Resolves at the next link after the first one.
+   */
   nextLink: () => Promise<void>
 }
 
-/** Rejects after `ms`. The limit of one wait. */
+/**
+ * Rejects after `ms`. The limit of one wait.
+ */
 export const within = <T>(promise: Promise<T>, what: string, ms = WAIT_MS) =>
   new Promise<T>((resolve, reject) => {
     const timer = setTimeout(() => {
@@ -50,7 +58,9 @@ export const within = <T>(promise: Promise<T>, what: string, ms = WAIT_MS) =>
     })
   })
 
-/** The sequence number of the `welcome` message of a link. */
+/**
+ * The sequence number of the `welcome` message of a link.
+ */
 export const welcomeSeq = (address: string) => {
   const socket = new WebSocket(address)
   return within(
@@ -121,7 +131,9 @@ export const addImageAsset = (page: Page, hash: string, assetId = `a_${randomUUI
 export const get = (url: string, init: RequestInit = {}) =>
   fetch(url, { ...init, signal: AbortSignal.timeout(FETCH_MS) })
 
-/** Resolves when `check` holds for the state of the port: now, and after each event. */
+/**
+ * Resolves when `check` holds for the state of the port: now, and after each event.
+ */
 export const partWhen = (page: Page, check: (state: Record<string, unknown>) => boolean, what: string) => {
   let off: () => void = () => undefined
   return within(
@@ -142,7 +154,9 @@ export const partWhen = (page: Page, check: (state: Record<string, unknown>) => 
   })
 }
 
-/** Makes a folder of a model and a product for each test, and stops what the test starts. Call it in a `describe`. */
+/**
+ * Makes a folder of a model and a product for each test, and stops what the test starts. Call it in a `describe`.
+ */
 export const setupBytesGuide = () => {
   let folder = ''
   let model = ''
@@ -153,14 +167,18 @@ export const setupBytesGuide = () => {
 
   const ringFile = () => join(product, 'assets', 'ring.png')
 
-  /** One step: a temporary file with a name that starts with `.`, and a rename. */
+  /**
+   * One step: a temporary file with a name that starts with `.`, and a rename.
+   */
   const save = (base64: string) => {
     const part = join(product, 'assets', '.save-ring.png')
     writeFileSync(part, Buffer.from(base64, 'base64'))
     renameSync(part, ringFile())
   }
 
-  /** Opens a link at `path` of the address of the page. Resolves at the first `welcome`. */
+  /**
+   * Opens a link at `path` of the address of the page. Resolves at the first `welcome`.
+   */
   const open = (pagePort: number, path: string) =>
     within(
       new Promise<Page>((resolve) => {

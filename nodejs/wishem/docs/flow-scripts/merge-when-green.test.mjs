@@ -27,6 +27,8 @@ const fake = (over = {}) => {
     mergeWorks: true,
     rerunWorks: true,
     autoMergesAtGreen: false,
+    notListed: 0,
+    mergeCalls: [],
     calls: [],
     logs: [],
     flakes: [],
@@ -44,9 +46,10 @@ const fake = (over = {}) => {
     if (path.endsWith('/check-runs?per_page=100')) {
       const runs = state.checks.length > 1 ? state.checks.shift() : state.checks[0]
       if (state.autoMergesAtGreen && state.autoMerge && runs === green) state.merged = true
-      return { ok: true, out: JSON.stringify({ total_count: runs.length, check_runs: runs }) }
+      return { ok: true, out: JSON.stringify({ total_count: runs.length + state.notListed, check_runs: runs }) }
     }
     if (path.endsWith('/merge')) {
+      state.mergeCalls.push(args)
       if (!state.mergeWorks) return { ok: false, out: 'Base branch was modified' }
       state.merged = true
       return { ok: true, out: '{}' }
@@ -178,4 +181,17 @@ test('a pull request with no rerun records no flake', async () => {
   const { state, deps } = fake()
   assert.equal(await mergeWhenGreen('7', deps), true)
   assert.deepEqual(state.flakes, [])
+})
+
+test('does not merge while total_count is more than the number of listed runs', async () => {
+  const { state, deps } = fake({ graphql: false, notListed: 1 })
+  assert.equal(await mergeWhenGreen('7', { ...deps, maxPolls: 3 }), false)
+  assert.deepEqual(state.mergeCalls, [])
+})
+
+test('the merge call carries the head SHA of the check runs', async () => {
+  const { state, deps } = fake({ graphql: false })
+  assert.equal(await mergeWhenGreen('7', deps), true)
+  assert.equal(state.mergeCalls.length, 1)
+  assert.ok(state.mergeCalls[0].includes(`sha=${SHA}`))
 })

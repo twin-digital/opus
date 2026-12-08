@@ -4,21 +4,35 @@ interface Entry {
   buffers: readonly Buffer[]
 }
 
-/** The check of the text, the result, and the bytes of a task process against the values that it got. */
+/**
+ * The check of the text, the result, and the bytes of a task process against the values that it got.
+ */
 export interface SecretGuard {
-  /** Adds the values by name. A value stays in the guard for the life of the guard. */
+  /**
+   * Adds the values by name. A value stays in the guard for the life of the guard.
+   */
   add(values: Readonly<Record<string, string>>): void
-  /** The name of the first value (sorted order of the names) that `text` holds in one of its forms, or `undefined`. */
+  /**
+   * The name of the first value (sorted order of the names) that `text` holds in one of its forms, or `undefined`.
+   */
   found(text: string): string | undefined
-  /** Replaces each form of each value in `text` with `[secret <name>]`, the longest form first. */
+  /**
+   * Replaces each form of each value in `text` with `[secret <name>]`, the longest form first.
+   */
   mask(text: string): string
-  /** The name of the first value that a key, a string, or the text of a number of `result` holds. It never recurses. */
+  /**
+   * The name of the first value that a key, a string, or the text of a number of `result` holds. It never recurses.
+   */
   resultHolds(result: unknown): string | undefined
-  /** The name of the first value whose UTF-8 bytes `data` holds. */
+  /**
+   * The name of the first value whose UTF-8 bytes `data` holds.
+   */
   bytesHold(data: Uint8Array): string | undefined
 }
 
-/** The URL-encoded form of the value. A value with a lone surrogate has none. */
+/**
+ * The URL-encoded form of the value. A value with a lone surrogate has none.
+ */
 const urlFormsOf = (value: string): string[] => {
   try {
     return [encodeURIComponent(value)]
@@ -27,7 +41,9 @@ const urlFormsOf = (value: string): string[] => {
   }
 }
 
-/** The value, its URL-encoded form, and its JSON-escaped form, with no copy of a form. */
+/**
+ * The value, its URL-encoded form, and its JSON-escaped form, with no copy of a form.
+ */
 const formsOf = (value: string): string[] => {
   const forms = [value]
   for (const form of [...urlFormsOf(value), JSON.stringify(value).slice(1, -1)]) {

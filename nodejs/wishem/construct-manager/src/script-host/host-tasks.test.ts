@@ -26,7 +26,9 @@ import { SECRET_REFUSAL } from '../task-process.js'
 import { copyTaskScripts, product, requestOf, workbench } from '../task-process-support.js'
 import { C1, E1, MODEL, input, makeScripts, processesOf, send, untilNone } from './host-test-support.js'
 
-/** A task is a function with the registry symbol `wishem.task`. */
+/**
+ * A task is a function with the registry symbol `wishem.task`.
+ */
 const CODE = `
 const task = (handler) => Object.assign(handler, { [Symbol.for('wishem.task')]: { timeLimit: 5 } })
 export default {
@@ -34,7 +36,9 @@ export default {
 }
 `
 
-/** The limit of the start of the script process: at least 3 times the expected time of less than 3 seconds. */
+/**
+ * The limit of the start of the script process: at least 3 times the expected time of less than 3 seconds.
+ */
 const START_MS = 9000
 
 describe('the part tasks in the workbench script process', () => {
@@ -105,10 +109,14 @@ const major = Number(process.versions.node.split('.')[0])
 const TEST_MS = 40_000
 const WAIT_MS = 15_000
 const HOOK_MS = 30_000
-/** The limit of a call while the task waits: at least 3 times its time of less than 1 second. */
+/**
+ * The limit of a call while the task waits: at least 3 times its time of less than 1 second.
+ */
 const CALL_MS = 5000
 
-/** A fake byte service of the workbench construct: `put` keeps the data under a fixed hash. */
+/**
+ * A fake byte service of the workbench construct: `put` keeps the data under a fixed hash.
+ */
 const fakeBytes = (puts: Uint8Array[] = []): TaskBytes => ({
   put: (data) => {
     puts.push(data)
@@ -117,7 +125,9 @@ const fakeBytes = (puts: Uint8Array[] = []): TaskBytes => ({
   get: () => Promise.resolve(undefined),
 })
 
-/** The scripts of the tasks. `url` is the image service. */
+/**
+ * The scripts of the tasks. `url` is the image service.
+ */
 const taskScripts = (url: string): string => `
 const task = (handler) => Object.assign(handler, { [Symbol.for('wishem.task')]: { timeLimit: 20 } })
 const fetchImage = async (bytes, signal) => {
@@ -140,7 +150,9 @@ export default {
 
 const taskScriptsNoStart = (url: string): string => taskScripts(url).replace(/ {2}start: task[^\n]*\n/, '')
 
-/** A promise that the test resolves by hand. */
+/**
+ * A promise that the test resolves by hand.
+ */
 const deferred = <T = void>() => {
   let resolve: (value: T) => void = () => undefined
   const promise = new Promise<T>((done) => {
@@ -149,7 +161,9 @@ const deferred = <T = void>() => {
   return { promise, resolve }
 }
 
-/** The scripts of the tasks that declare a secret. */
+/**
+ * The scripts of the tasks that declare a secret.
+ */
 const SECRET_SCRIPTS = `
 const task = (handler) => Object.assign(handler, { [Symbol.for('wishem.task')]: { timeLimit: 20 } })
 export default {
@@ -164,8 +178,10 @@ const SECRET_SIDECAR = JSON.stringify({
 })
 const STORED_KEY = 'fake-key-7a91'
 const CHANGED_KEY = 'fake-key-9b03'
-// Limits: start 30 s (expected 8 s), 3 task waits of 10 s (expected 2 s), stop 20 s (expected 3 s).
-// The sum is 80 s. The test timeout is 100 s.
+/**
+ * Limits: start 30 s (expected 8 s), 3 task waits of 10 s (expected 2 s), stop 20 s (expected 3 s).
+ * The sum is 80 s. The test timeout is 100 s.
+ */
 const SECRET_START_MS = 30_000
 const SECRET_WAIT_MS = 10_000
 const SECRET_TEST_MS = 100_000

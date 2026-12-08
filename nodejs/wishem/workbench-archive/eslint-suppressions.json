@@ -1,0 +1,76 @@
+{
+  "bin/wishem.js": {
+    "wishem/one-line-comment": {
+      "count": 1
+    }
+  },
+  "scripts/release-assets.ts": {
+    "wishem/one-line-comment": {
+      "count": 1
+    }
+  },
+  "scripts/write-archive.ts": {
+    "wishem/one-line-comment": {
+      "count": 1
+    }
+  },
+  "src/launcher/workbench.test.ts": {
+    "wishem/no-fixed-wait": {
+      "count": 1
+    },
+    "wishem/limits-fit-timeout": {
+      "count": 4
+    }
+  },
+  "tests/agent-packages.guide.test.ts": {
+    "wishem/one-line-comment": {
+      "count": 1
+    },
+    "wishem/no-fixed-wait": {
+      "count": 1
+    }
+  },
+  "tests/build-packages.guide.test.ts": {
+    "wishem/one-line-comment": {
+      "count": 2
+    }
+  },
+  "tests/build.guide.test.ts": {
+    "wishem/one-line-comment": {
+      "count": 1
+    }
+  },
+  "tests/godot.ui.test.ts": {
+    "wishem/one-line-comment": {
+      "count": 1
+    }
+  },
+  "tests/install.guide.test.ts": {
+    "wishem/one-line-comment": {
+      "count": 1
+    }
+  },
+  "tests/packages.guide.test.ts": {
+    "wishem/one-line-comment": {
+      "count": 1
+    }
+  },
+  "tests/release-assets.guide.test.ts": {
+    "wishem/one-line-comment": {
+      "count": 1
+    },
+    "wishem/limits-fit-timeout": {
+      "count": 1
+    }
+  },
+  "tests/scripts.guide.test.ts": {
+    "wishem/one-line-comment": {
+      "count": 1
+    }
+  },
+  "tests/support.ts": {
+    "wishem/no-fixed-wait": {
+      "count": 1
+    }
+  }
+}

@@ -28,7 +28,9 @@ const run = (script: string, args: string[]) => {
   return { status: result.status, output: `${result.stdout}${result.stderr}` }
 }
 
-/** Returns the text of the card of a package in a package view: the lines below its name, joined with a space. */
+/**
+ * Returns the text of the card of a package in a package view: the lines below its name, joined with a space.
+ */
 const cardText = (svg: string, name: string) => {
   const texts = [...svg.matchAll(/<text x="([\d.]+)" y="([\d.]+)"[^>]*font-weight="(\d+)"[^>]*>([^<]*)<\/text>/g)].map(
     (match) => ({ x: Number(match[1]), y: Number(match[2]), weight: match[3], text: match[4] }),
@@ -43,7 +45,9 @@ const cardText = (svg: string, name: string) => {
     .join(' ')
 }
 
-/** A copy of the manifests and of the architecture folder. `withSvg: false` leaves out the SVG files. */
+/**
+ * A copy of the manifests and of the architecture folder. `withSvg: false` leaves out the SVG files.
+ */
 const makeFixture = ({ withSvg = true } = {}) => {
   const root = mkdtempSync(join(tmpdir(), 'wishem-docs-check-'))
   tmpFolders.push(root)
@@ -83,7 +87,9 @@ const makeFixture = ({ withSvg = true } = {}) => {
 const dependency = (name: string) => `@thrashplay/wishem-${name}`
 const VERSION_PACKAGE = '@thrashplay/wishem'
 
-/** A copy of `render.mjs` with a patched text, in a folder tree that holds the tokens of the checkout. */
+/**
+ * A copy of `render.mjs` with a patched text, in a folder tree that holds the tokens of the checkout.
+ */
 const patchedScript = (root: string, from: string, to: string) => {
   const source = readFileSync(renderScript, 'utf8')
   expect(source).toContain(from)

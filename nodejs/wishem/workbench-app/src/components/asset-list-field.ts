@@ -2,13 +2,21 @@ import type { FieldDefinition, Id, Model } from '@thrashplay/wishem-core'
 import { assetImageHash, assetText, meetsRequirement } from './assets.js'
 
 export interface AssetOption {
-  /** The ID of the asset. */
+  /**
+   * The ID of the asset.
+   */
   id: Id
-  /** For example `Image, Generation · a_5f0e1d2c`. */
+  /**
+   * For example `Image, Generation · a_5f0e1d2c`.
+   */
   text: string
-  /** The hash of the first image of the asset. */
+  /**
+   * The hash of the first image of the asset.
+   */
   hash?: string
-  /** The first state of the thumbnail. For a specimen only. */
+  /**
+   * The first state of the thumbnail. For a specimen only.
+   */
   initial?: 'loading' | 'not-shown' | 'held'
 }
 

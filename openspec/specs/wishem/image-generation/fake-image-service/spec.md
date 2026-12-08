@@ -2,7 +2,7 @@
 
 ## Purpose
 
-Defines the fake image service: a local HTTP service that stands in for PixelLab in the automatic tests and in a test guide. It needs a key, returns one known PNG, and logs each request, so that no test calls a real image service.
+Defines the fake image service: a local HTTP service that stands in for PixelLab in the automatic tests and in a test guide. It needs a key, returns known PNG files, and logs each request, so that no test calls a real image service.
 
 ## Requirements
 
@@ -36,12 +36,21 @@ The service SHALL accept a request only with the header `Authorization: Bearer <
 
 ### Requirement: A valid request gives the known PNG
 
-For `POST /v2/create-image-pixen` with the key and a valid body, the service SHALL give the status 200 and the JSON body `{"usage":{"type":"usd","usd":0},"image":{"type":"base64","base64":"data:image/png;base64,<data>"}}`. The data SHALL be the base64 of the known PNG, the same bytes for each request and each size.
+For `POST /v2/create-image-pixen` with the key and a valid body, the service SHALL give the status 200 and the JSON body `{"usage":{"type":"usd","usd":0},"image":{"type":"base64","base64":"data:image/png;base64,<data>"}}`. The data SHALL be the base64 of a known PNG.
 
 #### Scenario: The known PNG
 
 - **WHEN** a client sends a valid request with the key, `image_size` `{"width":64,"height":64}`, and `no_background` `true`
 - **THEN** the status is 200, the decoded data equals the exported known PNG, its hash is the exported hash, and its size is 32 by 32 pixels
+
+### Requirement: The mode of the images selects the known PNG
+
+With `images` `same` (the default), the data SHALL be `FAKE_PNG`, the same bytes for each request and each size. With `images` `sequence`, the data SHALL be the files of `FAKE_PNGS` in order, then again from the first file. Only a request that gets an image SHALL use a file, in the order of arrival. A held request that the client stops SHALL also use its file.
+
+#### Scenario: A batch in the mode sequence
+
+- **WHEN** a test starts the service with `images` `sequence` and a client sends 10 valid requests with the key
+- **THEN** the decoded data of request n equals `FAKE_PNGS[(n-1) % 8]`
 
 ### Requirement: The fake image service checks the body like PixelLab
 
@@ -123,7 +132,7 @@ The service SHALL give a test the control `failNext(status, body)`. The next req
 
 ### Requirement: The bin starts the fake image service in a process
 
-The bin `wishem-fake-image-service` SHALL read the key from the variable `WISHEM_FAKE_IMAGE_KEY`, take `--port <n>` (default 0) and `--log <file>`, print `fake-image-service: listening at <URL>` when it listens, write one JSON line for each request to the log file (each line is on disk before the process exits), and stop with code 0 on `SIGTERM` or `SIGINT`.
+The bin `wishem-fake-image-service` SHALL read the key from the variable `WISHEM_FAKE_IMAGE_KEY`, take `--port <n>` (default 0), `--log <file>`, and `--sequence` (sets `images` to `sequence`), print `fake-image-service: listening at <URL>` when it listens, write one JSON line for each request to the log file (each line is on disk before the process exits), and stop with code 0 on `SIGTERM` or `SIGINT`.
 
 #### Scenario: A run of the bin
 

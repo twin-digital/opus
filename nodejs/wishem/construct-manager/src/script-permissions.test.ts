@@ -38,7 +38,9 @@ const colorOf = (state: State): unknown =>
 
 const faultOf = (state: State) => (state.update as { fault: { message: string } | null }).fault
 
-/** Rejects when the promise does not settle in 30 seconds. */
+/**
+ * Rejects when the promise does not settle in 30 seconds.
+ */
 const within = <T>(promise: Promise<T>): Promise<T> => {
   let timer: NodeJS.Timeout | undefined
   const limit = new Promise<never>((_resolve, reject) => {
@@ -65,7 +67,9 @@ describe('the permission model of the processes that load product scripts', () =
     return folder
   }
 
-  /** Writes the script `Probe`. `code` is the text of `Probe.ts`. */
+  /**
+   * Writes the script `Probe`. `code` is the text of `Probe.ts`.
+   */
   const writeScripts = async (code: string) => {
     const scripts = join(await makeFolder(), 'scripts')
     await mkdir(scripts)
@@ -77,12 +81,16 @@ describe('the permission model of the processes that load product scripts', () =
     return scripts
   }
 
-  /** The text of a script with the handler `body` for `start`. `head` holds the imports. */
+  /**
+   * The text of a script with the handler `body` for `start`. `head` holds the imports.
+   */
   const script = (body: string, head = '') => `${head}\nexport default { start: () => { ${body} } }\n`
 
   const secretPath = () => JSON.stringify(join(folder, 'secret.txt'))
 
-  /** Starts a product construct process, and gives the state of its reader. */
+  /**
+   * Starts a product construct process, and gives the state of its reader.
+   */
   const run = async (scripts: string): Promise<State> => {
     const construct = await within(
       childProcessLauncher({ productScripts: scripts })(

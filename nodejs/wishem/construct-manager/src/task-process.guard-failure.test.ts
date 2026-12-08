@@ -6,7 +6,9 @@ import { startTaskProcess } from './task-process.js'
 import type { TaskProcess } from './task-process.js'
 
 const HOOK_MS = 30_000
-/** Above the sum of the waits of each test: at most 2 waits of 10 s. */
+/**
+ * Above the sum of the waits of each test: at most 2 waits of 10 s.
+ */
 const TEST_MS = 60_000
 const KEY = 'fake-key-5f2c'
 const RESULT_REFUSED = 'The guard cannot check the task result. The result is refused.'

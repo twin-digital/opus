@@ -25,56 +25,94 @@ import { watchProductScripts } from './watch-product-scripts.js'
 import type { ScriptsScan } from './watch-product-scripts.js'
 
 export interface ProductConstructStart {
-  /** The ID in the construct list. */
+  /**
+   * The ID in the construct list.
+   */
   id: string
   model: Model
-  /** The first `running` value of the part `time`. */
+  /**
+   * The first `running` value of the part `time`.
+   */
   running: boolean
-  /** The entries of the part `bytes`. Default: the construct has no byte index. */
+  /**
+   * The entries of the part `bytes`. Default: the construct has no byte index.
+   */
   bytes?: ByteIndexPart
 }
 
 export interface LaunchedConstruct {
   readonly id: string
-  /** For example `ws://127.0.0.1:41377/link`. */
+  /**
+   * For example `ws://127.0.0.1:41377/link`.
+   */
   readonly linkUrl: string
-  /** The process ID of the product construct process, or of this process for `inProcessLauncher`. */
+  /**
+   * The process ID of the product construct process, or of this process for `inProcessLauncher`.
+   */
   readonly pid: number
-  /** The input port `construct-manager` on the hub of the product construct. */
+  /**
+   * The input port `construct-manager` on the hub of the product construct.
+   */
   readonly input: Port
-  /** The output port `construct-manager-reader` on the hub of the product construct. */
+  /**
+   * The output port `construct-manager-reader` on the hub of the product construct.
+   */
   readonly reader: Port
-  /** Resolves with a message when the construct ended with no call of `close()`. Never rejects. */
+  /**
+   * Resolves with a message when the construct ended with no call of `close()`. Never rejects.
+   */
   readonly ended: Promise<string>
-  /** Closes the ports and ends the construct. Gives the same promise on each call. */
+  /**
+   * Closes the ports and ends the construct. Gives the same promise on each call.
+   */
   close(): Promise<void>
 }
 
 export interface LaunchHooks {
-  /** Each line of the standard output and the standard error of the construct. */
+  /**
+   * Each line of the standard output and the standard error of the construct.
+   */
   onLine?: (line: string) => void
-  /** Called one time when the process exists, before the link opens. */
+  /**
+   * Called one time when the process exists, before the link opens.
+   */
   onProcess?: (pid: number) => void
 }
 
 export type ProductConstructLauncher = (start: ProductConstructStart, hooks?: LaunchHooks) => Promise<LaunchedConstruct>
 
 export interface ChildProcessLauncherOptions {
-  /** The absolute path of the folder of the product scripts. Default: no script. */
+  /**
+   * The absolute path of the folder of the product scripts. Default: no script.
+   */
   productScripts?: string
-  /** The result of `projectLinks(productScripts)` of the start. Default: each launch walks the folders. */
+  /**
+   * The result of `projectLinks(productScripts)` of the start. Default: each launch walks the folders.
+   */
   links?: readonly PackageLink[]
-  /** Default 50. */
+  /**
+   * Default 50.
+   */
   stepMs?: number
-  /** Default 2000. */
+  /**
+   * Default 2000.
+   */
   stopMs?: number
-  /** The limit of the start in milliseconds. Default 10000. */
+  /**
+   * The limit of the start in milliseconds. Default 10000.
+   */
   startMs?: number
-  /** The time between two pings in milliseconds. Default 1000. */
+  /**
+   * The time between two pings in milliseconds. Default 1000.
+   */
   pingMs?: number
-  /** The limit of the answer to a ping, to a submit, or to a read of bytes in milliseconds. Default 5000. */
+  /**
+   * The limit of the answer to a ping, to a submit, or to a read of bytes in milliseconds. Default 5000.
+   */
   answerMs?: number
-  /** Reads the bytes of a hash of the product for the child. Default: the construct serves no bytes. */
+  /**
+   * Reads the bytes of a hash of the product for the child. Default: the construct serves no bytes.
+   */
   readBytes?: ReadBytes
   /**
    * Writes the bytes of a put of a task to the hidden store of the product model folder, and gives the hash.
@@ -93,22 +131,36 @@ export type ProductScriptsCheck =
   { ok: true; count: number } | { ok: false; reason: 'load' | 'scripts'; message: string; packageFolder?: string }
 
 export interface CheckProductScriptsOptions {
-  /** Gets each line of the standard output and the standard error of the child process. */
+  /**
+   * Gets each line of the standard output and the standard error of the child process.
+   */
   onLine?: (line: string) => void
-  /** The limit of the check in milliseconds. Default 5000. */
+  /**
+   * The limit of the check in milliseconds. Default 5000.
+   */
   answerMs?: number
-  /** The result of `projectLinks(folder)` of the start. Default: the check walks the folders. */
+  /**
+   * The result of `projectLinks(folder)` of the start. Default: the check walks the folders.
+   */
   links?: readonly PackageLink[]
 }
 
 export interface InProcessLauncherOptions {
-  /** Reads the bytes of a hash of the product. Default: the construct serves no bytes. */
+  /**
+   * Reads the bytes of a hash of the product. Default: the construct serves no bytes.
+   */
   readBytes?: ReadBytes
-  /** Default: no script. The fault line of a construct goes to `onLine` of the hooks of the launch. */
+  /**
+   * Default: no script. The fault line of a construct goes to `onLine` of the hooks of the launch.
+   */
   scripts?: readonly LoadedScript[]
-  /** For tests: loads and watches this folder in the test process. Not with `scripts`. */
+  /**
+   * For tests: loads and watches this folder in the test process. Not with `scripts`.
+   */
   productScripts?: string
-  /** For tests: the `onScan` of the watch. */
+  /**
+   * For tests: the `onScan` of the watch.
+   */
   onScriptsScan?: (scan: ScriptsScan) => void
   stepMs?: number
   timer?: ClockTimer
@@ -240,7 +292,9 @@ const serveBytes = (child: ChildProcess, readBytes: ReadBytes, answerMs: number)
 const objectOf = (message: unknown): Record<string, unknown> =>
   (typeof message === 'object' && message !== null ? message : {}) as Record<string, unknown>
 
-/** Waits for a control message of the child. Rejects with the message of `failed`, or when the child ends. */
+/**
+ * Waits for a control message of the child. Rejects with the message of `failed`, or when the child ends.
+ */
 const waitFor = (child: ChildProcess, ended: Promise<string>, type: string): Promise<Record<string, unknown>> =>
   new Promise((resolve, reject) => {
     const onMessage = (message: unknown) => {
@@ -263,7 +317,9 @@ const waitFor = (child: ChildProcess, ended: Promise<string>, type: string): Pro
     })
   })
 
-/** Starts each product construct in a product construct process. Rejects with the reason of a failed start, and then no process stays. */
+/**
+ * Starts each product construct in a product construct process. Rejects with the reason of a failed start, and then no process stays.
+ */
 export const childProcessLauncher =
   (options: ChildProcessLauncherOptions = {}): ProductConstructLauncher =>
   async (start, hooks = {}) => {
@@ -487,7 +543,9 @@ export const childProcessLauncher =
     }
   }
 
-/** Starts each product construct in this process with `startProductConstruct`. For tests. `ended` never resolves. */
+/**
+ * Starts each product construct in this process with `startProductConstruct`. For tests. `ended` never resolves.
+ */
 export const inProcessLauncher =
   (options: InProcessLauncherOptions = {}): ProductConstructLauncher =>
   async (start, hooks = {}) => {

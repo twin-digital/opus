@@ -17,31 +17,43 @@ const ENTRY_FILE = fileURLToPath(new URL('../dist/task-process-entry.js', import
 const DEFAULT_STOP_MS = 5000
 const MAX_BYTES = 32 * 1024 * 1024
 const MIN_SECRET_LENGTH = 8
-/** The control characters and the line separators. */
+/**
+ * The control characters and the line separators.
+ */
 // eslint-disable-next-line no-control-regex
 const UNUSABLE_CHARACTER = /[\u0000-\u001f\u007f-\u009f\u2028\u2029]/
 const STOPPED = 'The task was stopped.'
 const GUARD_FAILED_LINE = '[the guard failed]'
 const INVALID_OUTCOME = 'The task process sent an outcome that is not valid.'
 
-/** The text of the outcome of a task whose result holds the value of the secret `name`. */
+/**
+ * The text of the outcome of a task whose result holds the value of the secret `name`.
+ */
 export const SECRET_REFUSAL = (name: string): string =>
   `The task result holds the value of the secret "${name}". The result is refused.`
 
-/** The text of the outcome of a task whose result or values the guard cannot check. */
+/**
+ * The text of the outcome of a task whose result or values the guard cannot check.
+ */
 export const SECRET_GUARD_FAILED = 'The guard cannot check the task result. The result is refused.'
 
-/** Reads the values of the secrets by name. It has the shape of `SecretStore.get`. */
+/**
+ * Reads the values of the secrets by name. It has the shape of `SecretStore.get`.
+ */
 export type SecretReader = (names: readonly string[]) => Promise<Readonly<Record<string, string>>>
 
-/** The messages of the parent to the task process. */
+/**
+ * The messages of the parent to the task process.
+ */
 export type ToTaskProcess =
   | { t: 'init'; targets: readonly string[] }
   | { t: 'run'; task: number; request: TaskRequest; secrets: Readonly<Record<string, string>> }
   | { t: 'stop'; task: number }
   | { t: 'bytes-answer'; request: number; hash?: string; base64?: string; error?: string }
 
-/** The messages of the task process to the parent. */
+/**
+ * The messages of the task process to the parent.
+ */
 export type FromTaskProcess =
   | { t: 'progress'; task: number; message: string }
   | { t: 'bytes-put'; task: number; request: number; base64: string; mediaType: string }
@@ -49,35 +61,57 @@ export type FromTaskProcess =
   | { t: 'done'; task: number; outcome: TaskOutcome }
 
 export interface TaskProcessOptions {
-  /** The scripts folder. Absent for an entry with its own code. */
+  /**
+   * The scripts folder. Absent for an entry with its own code.
+   */
   folder?: string
   links?: readonly PackageLink[]
-  /** The IDs of the target stores of the construct. The process gives them to `runTask`. Default: none. */
+  /**
+   * The IDs of the target stores of the construct. The process gives them to `runTask`. Default: none.
+   */
   targets?: readonly string[]
-  /** The byte services of the place of the parent. */
+  /**
+   * The byte services of the place of the parent.
+   */
   bytes: () => Promise<TaskBytes>
-  /** The file that the process runs. Default: the task process entry of construct-manager. */
+  /**
+   * The file that the process runs. Default: the task process entry of construct-manager.
+   */
   entry?: string
-  /** The arguments of the entry. Default: the scripts folder, when there is one. */
+  /**
+   * The arguments of the entry. Default: the scripts folder, when there is one.
+   */
   args?: readonly string[]
-  /** Default: the flags of `scriptProcessOptions(folder, { link: false, net: true })`. */
+  /**
+   * Default: the flags of `scriptProcessOptions(folder, { link: false, net: true })`.
+   */
   execArgv?: readonly string[]
-  /** Gets each line that the process writes, except the warning of `--allow-net`. */
+  /**
+   * Gets each line that the process writes, except the warning of `--allow-net`.
+   */
   onLine?: (line: string) => void
   /**
    * Reads the values of the declared secrets of a task. The parent calls it at each run of a task that declares a
    * secret, before it sends the task to the process. Default: gives no value, so such a task fails as missing.
    */
   readSecrets?: SecretReader
-  /** The milliseconds that a stopped task has to give `done` before the process is killed. Default 5000. */
+  /**
+   * The milliseconds that a stopped task has to give `done` before the process is killed. Default 5000.
+   */
   stopMs?: number
 }
 
-/** A task process that starts at its first task. */
+/**
+ * A task process that starts at its first task.
+ */
 export interface TaskProcess {
-  /** Runs a task in the process. It starts the process at the first call and never rejects. */
+  /**
+   * Runs a task in the process. It starts the process at the first call and never rejects.
+   */
   execute: TaskExecutor
-  /** Kills the process and resolves when it has ended. Each open task fails. */
+  /**
+   * Kills the process and resolves when it has ended. Each open task fails.
+   */
   close(): Promise<void>
 }
 
@@ -90,7 +124,9 @@ interface OpenTask {
 const WARNING = 'ExperimentalWarning: The flag --allow-net is under experimental phase'
 const WARNING_HINT = '(Use `node --trace-warnings'
 
-/** A filter that drops the warning of `--allow-net` and its hint line, and passes each other line. */
+/**
+ * A filter that drops the warning of `--allow-net` and its hint line, and passes each other line.
+ */
 const warningFilter = (pass: (line: string) => void): ((line: string) => void) => {
   let hint = false
   return (line) => {
@@ -104,18 +140,24 @@ const warningFilter = (pass: (line: string) => void): ((line: string) => void) =
   }
 }
 
-/** The environment of a task process with its own flags: empty, or only `SystemRoot` on Windows. */
+/**
+ * The environment of a task process with its own flags: empty, or only `SystemRoot` on Windows.
+ */
 const systemEnv = (): Record<string, string> =>
   process.platform === 'win32' && process.env.SystemRoot !== undefined ? { SystemRoot: process.env.SystemRoot } : {}
 
-/** A value that the guard can mask in each line: long enough, well formed, and with no character that an escape changes. */
+/**
+ * A value that the guard can mask in each line: long enough, well formed, and with no character that an escape changes.
+ */
 const isUsableValue = (value: unknown): boolean =>
   typeof value === 'string' &&
   value.length >= MIN_SECRET_LENGTH &&
   value.isWellFormed() &&
   !UNUSABLE_CHARACTER.test(value)
 
-/** The declared secret names of a request. A request with no mark declares none (the child reports it). */
+/**
+ * The declared secret names of a request. A request with no mark declares none (the child reports it).
+ */
 const declaredSecrets = (request: TaskRequest): readonly string[] => {
   try {
     return request.mark.secrets ?? []
@@ -127,7 +169,9 @@ const declaredSecrets = (request: TaskRequest): readonly string[] => {
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value)
 
-/** The outcome of a `done` message after the guard: a refused result, a masked error, or an invalid outcome. */
+/**
+ * The outcome of a `done` message after the guard: a refused result, a masked error, or an invalid outcome.
+ */
 const guardedOutcome = (guard: SecretGuard, outcome: unknown): TaskOutcome => {
   try {
     if (!isRecord(outcome)) {
@@ -143,7 +187,9 @@ const guardedOutcome = (guard: SecretGuard, outcome: unknown): TaskOutcome => {
   }
 }
 
-/** The text of a progress message after the mask. */
+/**
+ * The text of a progress message after the mask.
+ */
 const guardedProgress = (guard: SecretGuard, message: unknown): string => {
   try {
     return guard.mask(typeof message === 'string' ? message : String(message))
@@ -181,7 +227,9 @@ export const startTaskProcess = (options: TaskProcessOptions): TaskProcess => {
     return guard
   }
 
-  /** The text of the refusal when `find` gives the name of a secret, or `undefined`. A throw of `find` refuses. */
+  /**
+   * The text of the refusal when `find` gives the name of a secret, or `undefined`. A throw of `find` refuses.
+   */
   const refusalOfBytes = (verb: 'put' | 'get', find: () => string | undefined): string | undefined => {
     try {
       const name = find()
@@ -240,7 +288,9 @@ export const startTaskProcess = (options: TaskProcessOptions): TaskProcess => {
     }
   }
 
-  /** Handles one message of the process. It never throws: a message that is not valid is dropped. */
+  /**
+   * Handles one message of the process. It never throws: a message that is not valid is dropped.
+   */
   const onMessage = (target: ChildProcess, message: unknown): void => {
     try {
       if (!isRecord(message) || typeof message.task !== 'number') {
@@ -348,7 +398,9 @@ export const startTaskProcess = (options: TaskProcessOptions): TaskProcess => {
     target.kill('SIGKILL')
   }
 
-  /** Reads the declared secrets. It gives their values, or the outcome that ends the task. */
+  /**
+   * Reads the declared secrets. It gives their values, or the outcome that ends the task.
+   */
   const readValues = async (
     names: readonly string[],
     signal: AbortSignal,

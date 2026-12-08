@@ -1,6 +1,8 @@
-// Replays a record of a workbench with a product in a new hub, and prints the joined state as JSON.
-// The hub has the model subsystems of the workbench and no executor, so the replay runs no task and reads no store.
-// Usage: node replay-record.ts <record.json>. The packages come from `dist/`.
+/**
+ * Replays a record of a workbench with a product in a new hub, and prints the joined state as JSON.
+ * The hub has the model subsystems of the workbench and no executor, so the replay runs no task and reads no store.
+ * Usage: node replay-record.ts <record.json>. The packages come from `dist/`.
+ */
 import { readFile } from 'node:fs/promises'
 import { createWishList } from '@thrashplay/wishem-agent'
 import { createConstructList } from '@thrashplay/wishem-construct-manager'

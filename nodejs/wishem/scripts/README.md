@@ -202,7 +202,7 @@ import { loadScripts, readScriptSources } from '@thrashplay/wishem-scripts/node'
 const scripts = await loadScripts('./scripts') // checked scripts, in the order of their names
 ```
 
-`readScriptSources(folder, { token })` reads each `<Name>.script.json` and imports each `<Name>.ts`, in the order of the names. `loadScripts(folder)` gives the scripts of `loadScriptSet(folder)`. Each failure is a `ScriptError`:
+`readScriptSources(folder, { token })` reads each `<Name>.script.json` and imports each `<Name>.ts`, in the order of the names. The option `onRead` gets the content of each file of the folder that the call reads as a sidecar or loads as a module. `loadScripts(folder)` gives the scripts of `loadScriptSet(folder)`. Each failure is a `ScriptError`:
 
 - The folder cannot be read: `<folder>: the folder of the scripts cannot be read: <reason>`.
 - A sidecar has no code file: `<Name>.script.json: the script has no code file <Name>.ts`.
@@ -227,7 +227,7 @@ The root entry gives `packageImports(code)`: the sorted package names that a scr
 
 ### Digests and loads
 
-`loadScriptSet(folder)` gives `{ scripts, digests, digest }`. The digest of a script is the SHA-256 of its code file, its sidecar, and each helper file, in the order of the names. A change of a helper file changes the digest of each script. `digest` is the digest of the set. `readScriptDigests(folder)` gives `{ digests, digest }`, hashes the files, and imports nothing. `digestScriptFiles(files)` (a map from file names to texts or bytes) and `codeDigests(part)` (the `scripts/` entries of a code part) give the same digests for the same code files.
+`loadScriptSet(folder)` gives `{ scripts, digests, digest }`. The digest of a script is the SHA-256 of its code file, its sidecar, and each helper file, in the order of the names. A change of a helper file changes the digest of each script. `digest` is the digest of the set. The digests of a load are those of the content that the load read, also when a file changes during the load. `readScriptDigests(folder)` gives `{ digests, digest }`, hashes the files, and imports nothing. `digestScriptFiles(files)` (a map from file names to texts or bytes) and `codeDigests(part)` (the `scripts/` entries of a code part) give the same digests for the same code files.
 
 `changedScripts(previous, next)` (root entry) gives the names of the scripts of `next` that are new or whose digest differs from `previous`, and the names of the scripts of `previous` that `next` lacks, in the order of the names. A set with no digests (`digests` is `{}`) has each script changed.
 

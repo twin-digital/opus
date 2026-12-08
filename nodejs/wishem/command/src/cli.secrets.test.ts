@@ -8,7 +8,7 @@ import { constructInputs } from '@thrashplay/wishem-construct-manager'
 import type { ConstructEntry, ConstructList } from '@thrashplay/wishem-construct-manager'
 import { openLink, webSocketChannel, type Port } from '@thrashplay/wishem-hub'
 import { reapWhenParentDies } from '../test-support/reap.ts'
-import { groupAlive } from './test/bytes-guide.js'
+import { groupAlive, untilGroupGone } from './test/bytes-guide.js'
 
 const packageRoot = path.resolve(import.meta.dirname, '..')
 const cli = path.join(packageRoot, 'dist', 'cli.js')
@@ -23,8 +23,10 @@ const LATER = 'fake-key-5f2c'
 const COMPONENT = 'c_11111111-1111-4111-8111-111111111111'
 const NOTE = 'fld_55555555-5555-4555-8555-555555555555'
 
-// Limits: start 30 s (expected 8 s), 2 task waits of 10 s (expected 2 s), stop 20 s (expected 3 s).
-// The sum is 70 s. The test timeout is 100 s.
+/**
+ * Limits: start 30 s (expected 8 s), 2 task waits of 10 s (expected 2 s), stop 20 s (expected 3 s).
+ * The sum is 70 s. The test timeout is 100 s.
+ */
 const START_MS = 30_000
 const TASK_MS = 10_000
 const STOP_MS = 20_000
@@ -36,7 +38,9 @@ interface Run {
   exit: Promise<number | null>
 }
 
-/** Rejects with `what` and the output when `promise` does not end before `signal` aborts. */
+/**
+ * Rejects with `what` and the output when `promise` does not end before `signal` aborts.
+ */
 const before = <T>(promise: Promise<T>, signal: AbortSignal, what: () => string): Promise<T> =>
   new Promise<T>((resolve, reject) => {
     const onAbort = () => {
@@ -52,15 +56,9 @@ const writeStore = (file: string, value: string): void => {
   writeFileSync(file, JSON.stringify({ version: 1, secrets: { 'fake-image': value } }))
 }
 
-/** Waits for the end of each process of the group. The test gets no exit event of a grandchild, so the wait polls. */
-const groupGone = async (group: number, signal: AbortSignal): Promise<void> => {
-  while (groupAlive(group)) {
-    signal.throwIfAborted()
-    await new Promise((resolve) => setTimeout(resolve, 50))
-  }
-}
-
-/** Resolves with the first match of `pattern` in the output. It rejects when the command ends first. */
+/**
+ * Resolves with the first match of `pattern` in the output. It rejects when the command ends first.
+ */
 const line = (run: Run, pattern: RegExp): Promise<RegExpExecArray> =>
   new Promise((resolve, reject) => {
     const check = () => {
@@ -77,7 +75,9 @@ const line = (run: Run, pattern: RegExp): Promise<RegExpExecArray> =>
     check()
   })
 
-/** Resolves at the first state of the port that passes `check`. */
+/**
+ * Resolves at the first state of the port that passes `check`.
+ */
 const state = (port: Port, check: () => boolean): Promise<void> =>
   new Promise((resolve) => {
     if (check()) {
@@ -104,10 +104,10 @@ describe('wishem start with a secret store', () => {
     const group = run?.child.pid ?? 0
     try {
       if (run !== undefined) {
-        const stopped = AbortSignal.timeout(STOP_MS)
+        const end = Date.now() + STOP_MS
         run.child.kill('SIGTERM')
-        await before(run.exit, stopped, run.output)
-        await groupGone(group, stopped)
+        await before(run.exit, AbortSignal.timeout(STOP_MS), run.output)
+        await untilGroupGone(group, end - Date.now())
       }
     } finally {
       if (group > 1 && groupAlive(group)) {
@@ -130,7 +130,9 @@ describe('wishem start with a secret store', () => {
     return { input: link.ports['secrets-input'], reader: link.ports['secrets-reader'] }
   }
 
-  /** Starts the command and a product construct. `variable` gets the store file and gives `WISHEM_SECRETS_FILE`. */
+  /**
+   * Starts the command and a product construct. `variable` gets the store file and gives `WISHEM_SECRETS_FILE`.
+   */
   const start = async (variable: (file: string) => string, value = KEY) => {
     folder = mkdtempSync(path.join(tmpdir(), 'wishem-command-secrets-'))
     const model = path.join(folder, 'model')
@@ -183,7 +185,9 @@ describe('wishem start with a secret store', () => {
     return { command, construct, secrets }
   }
 
-  /** Sends `shout`, waits for its result, and gives the state of the product construct. */
+  /**
+   * Sends `shout`, waits for its result, and gives the state of the product construct.
+   */
   const shout = async ({ command, construct }: Awaited<ReturnType<typeof start>>) => {
     const result = new Promise<void>((resolve) => {
       const off = construct.reader.subscribe((event) => {

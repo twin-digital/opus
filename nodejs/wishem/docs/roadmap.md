@@ -21,7 +21,7 @@ The list of milestones is **Agreed**. The order after milestone 0 is **Open**.
 
 Each milestone has a GitHub issue and a GitHub milestone. The issue holds what is known about the milestone, its open questions, and its notes. The name of an OpenSpec change starts with the number of its GitHub issue.
 
-Two topics have an issue and are not milestones: the in-game user interface ([#487](https://github.com/twin-digital/opus/issues/487)), and sound and music ([#488](https://github.com/twin-digital/opus/issues/488)).
+Two topics have an issue and are not milestones of the roadmap: the in-game user interface ([#487](https://github.com/twin-digital/opus/issues/487)), and sound and music ([#488](https://github.com/twin-digital/opus/issues/488)).
 
 The first work is the GitHub milestone "Bootstrap workbench UI". It is not a row of the roadmap. It builds thin parts of milestones 1, 2, and 6 for the first slices of the workbench: [#476](https://github.com/twin-digital/opus/issues/476), [#477](https://github.com/twin-digital/opus/issues/477), and [#478](https://github.com/twin-digital/opus/issues/478).
 
@@ -52,19 +52,45 @@ The owner did not confirm this order.
 
 ## The first game
 
+- The first game is Sneak Quest. (**Agreed**)
 - A top-down adventure in a 3/4 perspective and a 16-bit console style. (**Agreed**)
 - The owner builds it with a young collaborator. (**Agreed**)
 - The game is a consumer of Wishem and is separate from Wishem. Wishem is the thing that this blueprint describes. (**Agreed**)
-- The game has its own folder in this repository. It is not inside `nodejs/wishem/`. (**Agreed**)
-- The game is built from scratch on Wishem. (**Agreed**)
+- The game has its own repository. No file of the game is in this repository: no art, no music, no story text, and no screenshot. (**Agreed**)
+- A test fixture of Wishem is a new file that has the same form as a file of the game. It is not a copy of a file of the game. (**Agreed**)
+- The game is built from scratch on Wishem, by wishes. (**Agreed**)
 - The game's world, characters, and art are original. It uses the mechanics of its genre only. (From the notes that started the brainstorm.)
 
-### Relation to the earlier prototype
+The owner agreed to the items of this section that name Sneak Quest and its repository in the review [#1409](https://github.com/twin-digital/opus/issues/1409).
 
-An earlier prototype of a game of the same kind exists in a separate repository. It is a throwaway.
+These GitHub milestones hold the first platform work that the game needs. They are not rows of the roadmap. The number in a row is the marker issue of the milestone.
 
+| GitHub milestone                                                                    | Result                                                                             |
+| ----------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------- |
+| `[WSH] Play-test` ([#1438](https://github.com/twin-digital/opus/issues/1438))       | The agent runs the game with no window, steps the time, and reads the live values. |
+| `[WSH] Smooth motion` ([#1440](https://github.com/twin-digital/opus/issues/1440))   | A room with 8 creatures moves smoothly, and the cost of a tick is a known number.  |
+| `[WSH] Player input` ([#1445](https://github.com/twin-digital/opus/issues/1445))    | The keys and the controller of the player are values that a script reads.          |
+| `Wishem: Sound and music` ([#488](https://github.com/twin-digital/opus/issues/488)) | A game plays music and sound effects from files that the designer imports.         |
+
+The GitHub milestone `[WSH] Sneak Quest` ([#1451](https://github.com/twin-digital/opus/issues/1451)) holds the slices of the game. Each slice is built by wishes in the repository of the game, and each problem that a slice finds becomes an issue of a platform milestone.
+
+The order of the first platform issues is **Agreed**:
+
+1. The agent runs a play-test of the product ([#1439](https://github.com/twin-digital/opus/issues/1439)).
+2. The link sends only what changed in a part ([#1447](https://github.com/twin-digital/opus/issues/1447)).
+3. Measure the tick time and the frame time ([#1441](https://github.com/twin-digital/opus/issues/1441)).
+4. A custom event carries values ([#1446](https://github.com/twin-digital/opus/issues/1446)).
+5. Import an audio file as an asset ([#1448](https://github.com/twin-digital/opus/issues/1448)).
+6. The findings [#1428](https://github.com/twin-digital/opus/issues/1428), [#1429](https://github.com/twin-digital/opus/issues/1429), [#1430](https://github.com/twin-digital/opus/issues/1430), and [#1431](https://github.com/twin-digital/opus/issues/1431) of the hands-on test [#1382](https://github.com/twin-digital/opus/issues/1382).
+
+### Relation to the prototype
+
+Sneak Quest exists as a prototype that does not use Wishem. The prototype is the design of the game: the owner made it with the young collaborator. The work on the game continues in Wishem.
+
+- Its design is the design of the first game: the rules, the rooms, and the creatures. (**Agreed**)
 - Its art assets are likely to move to the first game. (**Agreed**)
 - Its code and workflows do not move. (**Agreed**)
+- Its tests give the acceptance tests of the game on Wishem.
 
 Things in the prototype that agree with this blueprint, as evidence and not as a base to build on:
 

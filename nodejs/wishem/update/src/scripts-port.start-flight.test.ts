@@ -30,7 +30,9 @@ const flush = async () => {
 const build = (handlers: LoadedScript['handlers'] = {}) => {
   const script: LoadedScript = { name: 'Thing', componentType: THING, props: { count: COUNT }, handlers }
   const library = createScriptLibrary({ scripts: [script], digests: { Thing: 'v1' }, digest: 'v1' } satisfies ScriptSet)
-  /** While `gate.rejecting` is true, the hub library throws and the hub rejects each input. */
+  /**
+   * While `gate.rejecting` is true, the hub library throws and the hub rejects each input.
+   */
   const gate = { rejecting: false }
   const guarded: ScriptLibrary = {
     get latest() {
@@ -53,7 +55,9 @@ const build = (handlers: LoadedScript['handlers'] = {}) => {
   return { hub, controls, library, gate }
 }
 
-/** The handler `start` throws while `state.broken` is true. */
+/**
+ * The handler `start` throws while `state.broken` is true.
+ */
 const breaking = () => {
   const state = { broken: true }
   const handlers: LoadedScript['handlers'] = {
@@ -70,7 +74,9 @@ const breaking = () => {
 const update = (hub: Hub) => hub.read()[UPDATE_ID] as UpdatePart
 const types = (hub: Hub) => hub.record().map((input) => `${input.source}:${input.type}`)
 
-/** Attaches a port on a held fault of `start`: the hub refuses the start of the port. */
+/**
+ * Attaches a port on a held fault of `start`: the hub refuses the start of the port.
+ */
 const attachOnHeldFault = async () => {
   const { state, handlers } = breaking()
   const { hub, controls } = build(handlers)

@@ -20,18 +20,28 @@ import { ScriptError } from './types.js'
 
 export interface ScriptTypesOptions {
   definitions: readonly ComponentTypeDefinition[]
-  /** The absolute path of the folder of the scripts. */
+  /**
+   * The absolute path of the folder of the scripts.
+   */
   scripts: string
-  /** The command that the header of each generated file names. */
+  /**
+   * The command that the header of each generated file names.
+   */
   command: string
-  /** Change no file. Default `false`. */
+  /**
+   * Change no file. Default `false`.
+   */
   check?: boolean
-  /** Runs after the generator reads a sidecar and before it writes the prop map. For tests. */
+  /**
+   * Runs after the generator reads a sidecar and before it writes the prop map. For tests.
+   */
   beforeSidecarWrite?: (file: string) => void | Promise<void>
 }
 
 export interface ScriptTypesFile {
-  /** For example `Count.script.gen.ts`. */
+  /**
+   * For example `Count.script.gen.ts`.
+   */
   file: string
   status: 'written' | 'changed' | 'removed' | 'current' | 'not-current'
   addedProps: string[]
@@ -47,11 +57,15 @@ export interface ScriptTypesResult {
 const isObject = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value)
 
-/** The text of the type of an item of an `image-list` value. It holds no import. */
+/**
+ * The text of the type of an item of an `image-list` value. It holds no import.
+ */
 const IMAGE_ITEM =
   '{ readonly image: string; readonly candidate?: string; readonly notes: Readonly<Record<string, string | number | boolean>> }'
 
-/** The TypeScript type of the value of a prop. */
+/**
+ * The TypeScript type of the value of a prop.
+ */
 const propType = (type: FieldType): string =>
   type === 'reference' || type === 'bytes' || type === 'asset' || type === 'component' ? 'string | undefined'
   : type === 'reference-list' || type === 'asset-list' ? 'readonly string[] | undefined'
@@ -65,7 +79,9 @@ const mappedProps = (props: PropMap, definition: ComponentTypeDefinition) =>
 
 const quote = (text: string) => JSON.stringify(text).replaceAll('*/', '*\\/')
 
-/** The text of a generated file. */
+/**
+ * The text of a generated file.
+ */
 const renderScriptTypes = (
   sidecarFile: string,
   componentType: Id,
@@ -111,7 +127,9 @@ const renderScriptTypes = (
   )
 }
 
-/** The names of the members of `Props` in the text of a generated file. */
+/**
+ * The names of the members of `Props` in the text of a generated file.
+ */
 const readPropNames = (text: string): string[] => {
   const start = text.indexOf('export interface Props {')
   if (start < 0) {
@@ -136,15 +154,23 @@ const describeProblem = (sidecar: string, componentType: Id, problem: NameProble
   }
 }
 
-/** The types of one sidecar, in memory. */
+/**
+ * The types of one sidecar, in memory.
+ */
 export interface SidecarTypes {
-  /** The text of the generated file. No value: the generator writes no file. */
+  /**
+   * The text of the generated file. No value: the generator writes no file.
+   */
   readonly text?: string
   readonly props?: PropMap
-  /** True: the sidecar had no `props`, and `props` comes from the labels. */
+  /**
+   * True: the sidecar had no `props`, and `props` comes from the labels.
+   */
   readonly isNewMap: boolean
   readonly componentType?: Id
-  /** False: an error in the sidecar, or no definition of the component type. */
+  /**
+   * False: an error in the sidecar, or no definition of the component type.
+   */
   readonly hasDefinition: boolean
   readonly errors: readonly string[]
   readonly warnings: readonly string[]
@@ -253,7 +279,9 @@ const readIfExists = async (path: string): Promise<string | undefined> => {
   }
 }
 
-/** A new prop map for a sidecar, and the generated file that follows it. */
+/**
+ * A new prop map for a sidecar, and the generated file that follows it.
+ */
 interface Output {
   file: string
   text: string
@@ -278,7 +306,9 @@ export const generateScriptTypes = async (options: ScriptTypesOptions): Promise<
   const expected = new Set<string>()
   const outputs: Output[] = []
 
-  /** Writes a new prop map when the sidecar is unchanged since the read. False: do not write the generated file. */
+  /**
+   * Writes a new prop map when the sidecar is unchanged since the read. False: do not write the generated file.
+   */
   const settleSidecar = async ({ file, original, text, addedProps }: NonNullable<Output['sidecar']>) => {
     if (check) {
       result.files.push({ file, status: 'not-current', addedProps, removedProps: [] })
@@ -391,7 +421,9 @@ const describeChange = (file: ScriptTypesFile) => {
   return props === '' ? '' : `: ${props}`
 }
 
-/** One line for each warning, each error, and each file that was written, changed, or removed, or is not current. */
+/**
+ * One line for each warning, each error, and each file that was written, changed, or removed, or is not current.
+ */
 export const scriptTypesLines = (result: ScriptTypesResult): string[] => [
   ...result.warnings.map((warning) => `wishem: warning: ${warning}`),
   ...result.errors.map((error) => `wishem: error: ${error}`),

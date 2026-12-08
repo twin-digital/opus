@@ -13,13 +13,17 @@ const canonical = (part: CodePart): string =>
 
 interface Played {
   record: HubRecord
-  /** The part `code` after each sequence number that the record holds, from the real hub. */
+  /**
+   * The part `code` after each sequence number that the record holds, from the real hub.
+   */
   positions: Map<number, CodePart>
   client: Port
   seq: () => number
 }
 
-/** A real hub with the parts `code` and `other`, and the part of each position that it saw. */
+/**
+ * A real hub with the parts `code` and `other`, and the part of each position that it saw.
+ */
 const play = (
   options: { checkpointInterval?: number; recordLimit?: number } = {},
   first: CodePart = { [A]: 'a0' },
@@ -45,7 +49,9 @@ const play = (
   return { ...finish(), finish }
 }
 
-/** The parts of the positions of the record in the order of the sequence numbers, each different part one time. */
+/**
+ * The parts of the positions of the record in the order of the sequence numbers, each different part one time.
+ */
 const expectedParts = ({ record, positions }: Played): CodePart[] => {
   const all = [record.start.state.code as CodePart]
   for (const input of record.inputs) {

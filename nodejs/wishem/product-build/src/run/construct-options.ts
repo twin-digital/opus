@@ -1,22 +1,36 @@
 export interface ConstructProcessOptions {
-  /** `--permission`, `--allow-fs-read` for the build folder, and `--allow-net` on Node.js 25 or later. */
+  /**
+   * `--permission`, `--allow-fs-read` for the build folder, and `--allow-net` on Node.js 25 or later.
+   */
   execArgv: string[]
-  /** Empty, or only `SystemRoot` on Windows. */
+  /**
+   * Empty, or only `SystemRoot` on Windows.
+   */
   env: Record<string, string>
 }
 
 export interface ConstructProcessContext {
-  /** Default: `process.versions.node`. */
+  /**
+   * Default: `process.versions.node`.
+   */
   nodeVersion?: string
-  /** Default: `process.platform`. */
+  /**
+   * Default: `process.platform`.
+   */
   platform?: NodeJS.Platform
-  /** The environment of `run.mjs`. Default: `process.env`. */
+  /**
+   * The environment of `run.mjs`. Default: `process.env`.
+   */
   env?: NodeJS.ProcessEnv
-  /** The absolute path of a test preload. It gets `--import` and one more read path. */
+  /**
+   * The absolute path of a test preload. It gets `--import` and one more read path.
+   */
   preload?: string
 }
 
-/** The flags and the environment of the construct process `construct.mjs` of a build in `buildFolder` (D18). */
+/**
+ * The flags and the environment of the construct process `construct.mjs` of a build in `buildFolder` (D18).
+ */
 export const constructProcessOptions = (
   buildFolder: string,
   context: ConstructProcessContext = {},

@@ -54,7 +54,9 @@ const settle = async () => {
   }
 }
 
-/** Tells at once if a promise has resolved. Does not wait for a promise that never resolves. */
+/**
+ * Tells at once if a promise has resolved. Does not wait for a promise that never resolves.
+ */
 const isResolved = async (promise: Promise<unknown>) =>
   Promise.race([promise.then(() => true), settle().then(() => false)])
 
@@ -75,7 +77,9 @@ const connectToHub = async (hub: Hub, subsystems: readonly IoSubsystem[] = [page
   return { link, client }
 }
 
-/** A client against a hub side that the test plays by hand. */
+/**
+ * A client against a hub side that the test plays by hand.
+ */
 const connectRaw = async (
   subsystems: readonly IoSubsystem[] = [page, controls],
   welcome: { seq?: number; state?: JoinedState } = {},
@@ -120,7 +124,9 @@ const throwValue = (value: unknown): never => {
   throw value
 }
 
-/** A channel that the test drives by calls. */
+/**
+ * A channel that the test drives by calls.
+ */
 const manualChannel = () => {
   let deliver: (text: string) => void = () => undefined
   let closeListener: () => void = () => undefined

@@ -4,7 +4,9 @@ import { describe, expect, it, vi } from 'vitest'
 import type { TaskEntry } from './part.js'
 import { SECRET_MISSING, runTask, type TaskRequest, type TaskServices } from './run-task.js'
 
-/** `LoadedScript.handlers` has no type for a task, so a test casts it. */
+/**
+ * `LoadedScript.handlers` has no type for a task, so a test casts it.
+ */
 const asTask = (...args: Parameters<typeof task>) => task(...args) as unknown as Handler<Record<string, PropValue>>
 
 const GEN = 'ct_11111111-1111-4111-8111-111111111111'

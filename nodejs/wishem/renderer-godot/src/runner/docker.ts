@@ -18,12 +18,16 @@ export interface ChildProcessLike {
 }
 
 export interface DockerCli {
-  /** Gives the output, or `undefined` when the command fails. */
+  /**
+   * Gives the output, or `undefined` when the command fails.
+   */
   run(args: readonly string[]): string | undefined
   spawn(args: readonly string[]): ChildProcessLike
 }
 
-/** Runs the `docker` command of this computer. */
+/**
+ * Runs the `docker` command of this computer.
+ */
 export const createDockerCli = (): DockerCli => ({
   run: (args) => {
     try {
@@ -46,7 +50,9 @@ const listFiles = (dir: string): string[] =>
     .map((entry) => join(entry.parentPath, entry.name).slice(dir.length + 1))
     .sort()
 
-/** Gives the image tag: the Godot version and 12 hex digits of the SHA-256 of the files of `dockerDir`. */
+/**
+ * Gives the image tag: the Godot version and 12 hex digits of the SHA-256 of the files of `dockerDir`.
+ */
 export const imageTag = (dockerDir: string): string => {
   const hash = createHash('sha256')
   for (const file of listFiles(dockerDir)) {
@@ -57,7 +63,9 @@ export const imageTag = (dockerDir: string): string => {
   return `wishem-godot:${GODOT_VERSION}-${hash.digest('hex').slice(0, 12)}`
 }
 
-/** Builds the image when the daemon does not have it. Gives the tag. Throws when Docker fails. */
+/**
+ * Builds the image when the daemon does not have it. Gives the tag. Throws when Docker fails.
+ */
 export const ensureImage = (docker: DockerCli, dockerDir: string, log: (line: string) => void): string => {
   if (docker.run(['info']) === undefined) {
     throw new Error(DOCKER_REQUIRED_MESSAGE)

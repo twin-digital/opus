@@ -32,10 +32,14 @@ interface Fault {
   message: string
 }
 
-/** The fault in the part `update` that a client of the link reads. */
+/**
+ * The fault in the part `update` that a client of the link reads.
+ */
 const faultOf = (link: RemoteLink): Fault | null => (link.ports.viewer.read().update as { fault: Fault | null }).fault
 
-/** Waits for the link line, opens the link, and waits for a fault of the part `update`. */
+/**
+ * Waits for the link line, opens the link, and waits for a fault of the part `update`.
+ */
 const faultOfRun = async (started: RunningProduct): Promise<Fault> => {
   await until(
     () => linkOf(started.output()) !== undefined,

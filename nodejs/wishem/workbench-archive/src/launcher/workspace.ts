@@ -18,12 +18,16 @@ export const WORKSPACE_FILES: Readonly<
   'product/package.json': packageFile('product'),
 }
 
-/** The order of the writes: the workspace file is last, so an interrupted upgrade runs again. */
+/**
+ * The order of the writes: the workspace file is last, so an interrupted upgrade runs again.
+ */
 const WRITE_ORDER = ['workbench/package.json', 'product/package.json', 'pnpm-workspace.yaml'] as const
 
 const errorCode = (error: unknown) => (error instanceof Error ? (error as NodeJS.ErrnoException).code : undefined)
 
-/** Writes `text` to `path` when the file does not exist. Gives true when it wrote. */
+/**
+ * Writes `text` to `path` when the file does not exist. Gives true when it wrote.
+ */
 const writeNew = async (path: string, text: string): Promise<boolean> => {
   await mkdir(dirname(path), { recursive: true })
   try {
@@ -49,7 +53,9 @@ export const writeWorkspace = async (folder: string): Promise<void> => {
 
 const IGNORE_LINES = new Set(['node_modules', 'node_modules/', '/node_modules', '/node_modules/'])
 
-/** Adds the line `node_modules/` to `.gitignore` when the file exists and has none of the equal lines. */
+/**
+ * Adds the line `node_modules/` to `.gitignore` when the file exists and has none of the equal lines.
+ */
 const ignoreNodeModules = async (root: string): Promise<boolean> => {
   const path = join(root, '.gitignore')
   if (!existsSync(path)) {
@@ -89,7 +95,9 @@ export const upgradeProject = async (root: string): Promise<string[]> => {
   )
 }
 
-/** The lockfiles of a different package manager: `package-lock.json` and `yarn.lock` in the root, `workbench/`, and `product/`. */
+/**
+ * The lockfiles of a different package manager: `package-lock.json` and `yarn.lock` in the root, `workbench/`, and `product/`.
+ */
 export const foreignLockfiles = (root: string): string[] =>
   ['', 'workbench/', 'product/'].flatMap((folder) =>
     ['package-lock.json', 'yarn.lock'].map((name) => `${folder}${name}`).filter((path) => existsSync(join(root, path))),

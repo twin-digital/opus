@@ -1,6 +1,8 @@
 import type { Channel } from '@thrashplay/wishem-hub'
 
-/** The part of `process` and of `ChildProcess` that `ipcChannel` uses. */
+/**
+ * The part of `process` and of `ChildProcess` that `ipcChannel` uses.
+ */
 export interface IpcEndpoint {
   send(message: object, callback?: (error: Error | null) => void): boolean
   on(event: 'message', listener: (message: unknown) => void): void
@@ -19,7 +21,9 @@ const textsOf = (message: unknown): string[] | undefined => {
   return texts
 }
 
-/** A `Channel` of `@thrashplay/wishem-hub` on an IPC endpoint. The texts of one turn go in one message. */
+/**
+ * A `Channel` of `@thrashplay/wishem-hub` on an IPC endpoint. The texts of one turn go in one message.
+ */
 export const ipcChannel = (endpoint: IpcEndpoint): Channel => {
   let listener: ((text: string) => void) | undefined
   let closeListener: (() => void) | undefined

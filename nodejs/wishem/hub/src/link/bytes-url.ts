@@ -1,6 +1,8 @@
 const NO_ADDRESS = 'This link has no address, so it gives no URL of bytes.'
 
-/** The URL of the bytes of a hash, from the WebSocket address of a link. Throws when `url` is no WebSocket address. */
+/**
+ * The URL of the bytes of a hash, from the WebSocket address of a link. Throws when `url` is no WebSocket address.
+ */
 export const bytesUrl = (url: string | undefined, hash: string): string => {
   const match = url === undefined ? null : /^ws(s?):\/\/([^/?#]+)([^?#]*)/i.exec(url)
   if (match === null) {

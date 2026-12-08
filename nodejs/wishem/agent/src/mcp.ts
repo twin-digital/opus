@@ -95,7 +95,7 @@ const TOOLS = [
   defineTool({
     name: 'checkScript',
     description:
-      'Checks the code of a script of the workbench or of the product, and writes nothing. Gives passes, the problems (at most 50, with the file, the line, and the code of TypeScript), the number of other problems, the warnings, the prop map, and the generated types. Give the argument sidecar for a script that has no sidecar file.',
+      'Checks the code of a script of the workbench or of the product, and writes nothing. Gives passes, the problems (at most 50, with the file, the line, and the code of TypeScript), the number of other problems, the warnings, the prop map, and the generated types. Give the argument sidecar for a script that has no sidecar file. Its optional secrets lists the secret names of the script; [] declares none, and no secrets keeps the names of the sidecar file.',
     schema: checkScriptSchema,
     run: checkScript,
     readOnly: true,
@@ -111,7 +111,7 @@ const TOOLS = [
   defineTool({
     name: 'writeScript',
     description:
-      'Writes the code of a script of the workbench or of the product, after the same check as checkScript. The code must pass the check, or nothing is written. Gives seq, the files that changed, props, and the warnings, or unchanged when the state already has the code. Give the argument sidecar for a script that has no sidecar file. A write changes the code and the sidecar in one input, and a person can rewind it.',
+      'Writes the code of a script of the workbench or of the product, after the same check as checkScript. The code must pass the check, or nothing is written. Gives seq, the files that changed, props, and the warnings, or unchanged when the state already has the code. Give the argument sidecar for a script that has no sidecar file. Its optional secrets lists the secret names of the script; [] removes them, and no secrets keeps them. A name is never a value. A write changes the code and the sidecar in one input, and a person can rewind it.',
     schema: writeScriptSchema,
     run: writeScript,
     idempotent: true,
@@ -281,7 +281,9 @@ const register = (server: McpServer, context: ToolContext, tool: ToolDefinition<
   )
 }
 
-/** Registers each tool function on a new `McpServer`, with the context of one wish session. */
+/**
+ * Registers each tool function on a new `McpServer`, with the context of one wish session.
+ */
 export const createMcpServer = (context: ToolContext): McpServer => {
   const server = new McpServer({ name: 'wishem-tools', version: '0.0.0' })
   for (const tool of TOOLS) {

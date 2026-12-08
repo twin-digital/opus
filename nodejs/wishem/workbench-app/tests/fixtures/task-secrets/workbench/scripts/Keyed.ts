@@ -12,6 +12,7 @@ export default {
     async (_props, context) => {
       const key = context.secrets['fake-image']
       context.progress('Using ' + key)
+      // eslint-disable-next-line wishem/no-fixed-wait -- the delay is the work of the fixture task
       await new Promise((resolve) => setTimeout(resolve, 1500))
       console.log('key', key)
       throw new Error('The service refused ' + key + '.')

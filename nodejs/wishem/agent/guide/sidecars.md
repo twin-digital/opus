@@ -22,7 +22,7 @@ The keys of a script sidecar:
 - `componentType`: the ID of the component type of the script.
 - `props`: the prop map.
 - `wish`: the stored wish of the component type. It has `text` and `by`. `by` is `"designer"` or `"agent"`. The key is optional.
-- `secrets`: the names of the secrets that the script needs, for example `["fake-image"]`. A person adds them. A `writeScript` call keeps them. A value is never in a sidecar.
+- `secrets`: the names of the secrets that the script needs, for example `["fake-image"]`. The agent declares the names with `sidecar.secrets` of `writeScript`. `[]` removes them. A write with no `secrets` keeps the names. A person can also add them. A value is never in a sidecar.
 - `wishCode`: the mark of the stored wish and the code that `writeScript` wrote. A write sets it. Never write it by hand.
 
 A stored wish with `by: "designer"` is never changed by the agent. The workbench writes it in a wish from the panel of the component type. A `writeScript` call keeps it. A write of new code with no new stored wish keeps the earlier `wishCode`, so the status of the script is `Hand-written`. A script with no stored wish shows `Hand-written`.

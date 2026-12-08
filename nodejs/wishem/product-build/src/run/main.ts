@@ -50,7 +50,9 @@ const secondsText = (ms: number): string => String(ms / 1000)
 
 const constructRuns = (): boolean => construct?.exitCode === null && construct.signalCode === null
 
-/** Ends the construct process and the Godot application. `run.mjs` ends with `code` when the construct process ends. */
+/**
+ * Ends the construct process and the Godot application. `run.mjs` ends with `code` when the construct process ends.
+ */
 const beginStop = (code: number) => {
   if (stopping) {
     return

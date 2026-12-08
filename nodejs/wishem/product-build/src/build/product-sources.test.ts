@@ -39,7 +39,9 @@ if (NODES.length === 0) {
 const COUNT_USING = (imports: string, body = 'void 0') =>
   `${imports}\nexport default { 'time/advance': () => { ${body}; return undefined } }\n`
 
-/** The folder of the package `name` of a hand-made layout, in the slot of version 1.0.0. */
+/**
+ * The folder of the package `name` of a hand-made layout, in the slot of version 1.0.0.
+ */
 const slot = (root: string, name: string) => join(root, 'node_modules', '.pnpm', `${name}@1.0.0`, 'node_modules', name)
 
 interface FakeResult {
@@ -47,7 +49,9 @@ interface FakeResult {
   external?: boolean
 }
 
-/** Calls the `resolveId` hook of a plugin with a fake context whose `resolve` gives `result`. */
+/**
+ * Calls the `resolveId` hook of a plugin with a fake context whose `resolve` gives `result`.
+ */
 const callResolve = async (
   plugin: Plugin,
   result: FakeResult | null,
@@ -94,7 +98,9 @@ describe('product sources', () => {
     }
   }
 
-  /** Makes the project `<root>/<name>` by hand with the scripts `Count.ts` and gives its sources. */
+  /**
+   * Makes the project `<root>/<name>` by hand with the scripts `Count.ts` and gives its sources.
+   */
   const makeProject = async (
     name: string,
     packages: readonly LayoutPackage[],
@@ -113,7 +119,9 @@ describe('product sources', () => {
     return { folder, scripts, sources: found }
   }
 
-  /** Builds `construct.mjs` of a project with the guard, into a new folder. */
+  /**
+   * Builds `construct.mjs` of a project with the guard, into a new folder.
+   */
   const bundle = async (
     made: { scripts: string; sources: ProductSources },
     refusals: ImportRefusal[],
@@ -179,7 +187,9 @@ describe('product sources', () => {
       ).toBe('wishem: the package noise 1.0.0 imports ../x?raw, which is not a file of a product package')
     })
 
-    /** Makes a package folder with a package.json that holds `manifest`. */
+    /**
+     * Makes a package folder with a package.json that holds `manifest`.
+     */
     const packageWith = async (manifest: unknown): Promise<string> => {
       const folder = await mkdtemp(join(root, 'manifest-'))
       await writeFile(join(folder, 'package.json'), JSON.stringify(manifest))
@@ -517,7 +527,9 @@ describe('product sources', () => {
     const outsideFile = () => join(outside, 'lib.js')
     let count = 0
 
-    /** Makes a link in a new folder outside the project that leads to `target`. */
+    /**
+     * Makes a link in a new folder outside the project that leads to `target`.
+     */
     const linkTo = async (target: string, folder = join(root, 'links')): Promise<string> => {
       count += 1
       await mkdir(folder, { recursive: true })

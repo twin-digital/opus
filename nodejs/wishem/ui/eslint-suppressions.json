@@ -1,0 +1,7 @@
+{
+  "eslint.config.d/50-react.js": {
+    "wishem/one-line-comment": {
+      "count": 1
+    }
+  }
+}

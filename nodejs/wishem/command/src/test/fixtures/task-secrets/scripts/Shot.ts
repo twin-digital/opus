@@ -1,9 +1,13 @@
-/** The part of the task context that the tasks read. */
+/**
+ * The part of the task context that the tasks read.
+ */
 interface Context {
   readonly secrets: Readonly<Record<'fake-image', string>>
 }
 
-/** Marks a handler as a task. */
+/**
+ * Marks a handler as a task.
+ */
 const task = (handler: (props: object, context: Context) => Promise<{ note: string }>) =>
   Object.assign(handler, { [Symbol.for('wishem.task')]: { timeLimit: 20 } })
 

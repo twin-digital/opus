@@ -1,8 +1,10 @@
 // @vitest-environment node
-// Runs steps 2 to 10 of the test guide of the change 1272-task-secrets with real processes and the in-process fake
-// service. The clicks are link inputs, and the changes of the keys are requests of the routes `/@wishem/secrets`.
-// Limits: the start 30 s (expected 8 s), play 20 s (5 s), 13 task waits of 10 s (2 s), the step back 10 s (1 s), the
-// replay 10 s (1 s), the stop 20 s (3 s). The sum of the limits is 220 s, and the test timeout is 300 s.
+/**
+ * Runs steps 2 to 10 of the test guide of the change 1272-task-secrets with real processes and the in-process fake
+ * service. The clicks are link inputs, and the changes of the keys are requests of the routes `/@wishem/secrets`.
+ * Limits: the start 30 s (expected 8 s), play 20 s (5 s), 13 task waits of 10 s (2 s), the step back 10 s (1 s), the
+ * replay 10 s (1 s), the stop 20 s (3 s). The sum of the limits is 220 s, and the test timeout is 300 s.
+ */
 import { execFile } from 'node:child_process'
 import { cpSync, existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -17,6 +19,7 @@ import type { Hub, HubEvent, HubRecord, Port, RecordedInput } from '@thrashplay/
 import type { TasksPart } from '@thrashplay/wishem-update'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { startWorkbench, type Workbench } from '../scripts/start.js'
+import { untilGone } from './test/process-gone.js'
 
 const hostModule = vi.hoisted(() => ({ hubs: [] as unknown[] }))
 
@@ -64,7 +67,9 @@ const REPLAY_MS = 10_000
 const STOP_MS = 20_000
 const TEST_MS = 300_000
 
-/** Rejects after `ms`. The limit of one wait. */
+/**
+ * Rejects after `ms`. The limit of one wait.
+ */
 const within = <T>(promise: Promise<T>, what: string, ms: number) =>
   new Promise<T>((resolve, reject) => {
     const timer = setTimeout(() => {
@@ -75,7 +80,9 @@ const within = <T>(promise: Promise<T>, what: string, ms: number) =>
     })
   })
 
-/** Resolves when `check` holds for the state of the port: now, and after each event. */
+/**
+ * Resolves when `check` holds for the state of the port: now, and after each event.
+ */
 const stateWhen = (port: Port, check: () => boolean) =>
   new Promise<void>((resolve) => {
     if (check()) {
@@ -97,7 +104,9 @@ const fieldOf = (port: Port, component: string, field: string): unknown => {
   return model.entities.flatMap((entity) => entity.components).find((item) => item.id === component)?.fields[field]
 }
 
-/** Sends the event and gives the sequence number of its input, which the entry of the task holds. */
+/**
+ * Sends the event and gives the sequence number of its input, which the entry of the task holds.
+ */
 const send = async (port: Port, component: string, name: string): Promise<number> => {
   const sent = await port.submit({ type: 'update/send', payload: { component, name } })
   expect(sent).toMatchObject({ ok: true })
@@ -114,7 +123,9 @@ const blobsOf = (model: string): string[] => {
   return existsSync(folder) ? readdirSync(folder).sort() : []
 }
 
-/** Fails when the text holds a value of the store. The failure shows the place and no value. */
+/**
+ * Fails when the text holds a value of the store. The failure shows the place and no value.
+ */
 const noValue = (where: string, text: string) => {
   expect(text.includes('fake-key'), `${where} holds a value of the store`).toBe(false)
 }
@@ -127,13 +138,17 @@ const readProc = (pid: number, file: string): string => {
   }
 }
 
-/** The pid of the parent. The name in the second item of `stat` can hold a space, so the read starts after it. */
+/**
+ * The pid of the parent. The name in the second item of `stat` can hold a space, so the read starts after it.
+ */
 const parentOf = (pid: number): number => {
   const stat = readProc(pid, 'stat')
   return Number(stat.slice(stat.lastIndexOf(')') + 2).split(' ')[1])
 }
 
-/** The pids of the processes that this process started, and the processes whose command line holds `folder`. */
+/**
+ * The pids of the processes that this process started, and the processes whose command line holds `folder`.
+ */
 const processesOf = (folder: string): number[] => {
   const pids = readdirSync('/proc')
     .filter((name) => /^\d+$/.test(name))
@@ -150,17 +165,6 @@ const processesOf = (folder: string): number[] => {
 }
 
 const isRunning = (pid: number) => !['', 'Z'].includes(readProc(pid, 'stat').split(') ')[1]?.[0] ?? '')
-
-/** Resolves with the pids of `pids` that still run, at most after `ms`. */
-const leftAfter = async (pids: readonly number[], ms: number) => {
-  const deadline = Date.now() + ms
-  let left = pids.filter(isRunning)
-  while (left.length > 0 && Date.now() < deadline) {
-    await new Promise((resolve) => setTimeout(resolve, 25))
-    left = left.filter(isRunning)
-  }
-  return left
-}
 
 /**
  * The joined state of a new hub that replays the record in a child process, because `recordedLibrary` runs the code of
@@ -194,7 +198,9 @@ describe('the test guide: the secrets of the tasks of the workbench and of a pro
   const countOf = (text: string) => lines.filter((line) => line === text).length
   const startedCount = () => lines.filter((line) => line.endsWith(' started')).length
 
-  /** Resolves when `count` lines are `text`: now, and after each new line. */
+  /**
+   * Resolves when `count` lines are `text`: now, and after each new line.
+   */
   const lineWhen = (text: string, count = 1) =>
     new Promise<void>((resolve) => {
       const check = () => {
@@ -207,7 +213,9 @@ describe('the test guide: the secrets of the tasks of the workbench and of a pro
       check()
     })
 
-  /** The terminal line of a task. The component of `Shot` is in the product construct `play`. */
+  /**
+   * The terminal line of a task. The component of `Shot` is in the product construct `play`.
+   */
   const taskLine = (name: string, component: string, end: string) =>
     `wishem: ${component === C_SHOT ? 'construct play: ' : ''}the task ${name} of ${component} ${end}`
   const failed = (name: string, component: string, error: string) => taskLine(name, component, `failed: ${error}`)
@@ -235,7 +243,9 @@ describe('the test guide: the secrets of the tasks of the workbench and of a pro
     return opened
   }
 
-  /** The request of `Save key` and of `Replace` of the page. */
+  /**
+   * The request of `Save key` and of `Replace` of the page.
+   */
   const setKey = async (name: string, value: string) => {
     const page = workbench?.pageUrl ?? ''
     const response = await fetch(new URL(`/@wishem/secrets/${name}`, page), {
@@ -265,7 +275,7 @@ describe('the test guide: the secrets of the tasks of the workbench and of a pro
     try {
       await within(workbench?.close() ?? Promise.resolve(), 'the stop of the workbench', STOP_MS)
       await within(service?.close() ?? Promise.resolve(), 'the stop of the service', STOP_MS)
-      expect(await leftAfter(processes, 9000)).toEqual([])
+      await Promise.all(processes.map((pid) => untilGone(pid, 9000)))
     } finally {
       workbench = undefined
       service = undefined

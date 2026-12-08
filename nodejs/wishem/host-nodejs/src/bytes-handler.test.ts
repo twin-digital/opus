@@ -22,7 +22,9 @@ interface FakeSource extends BytesSource {
   entryCalls: number
 }
 
-/** A source whose `entries` and `read` the test controls. `bytes` maps a hash to its bytes, or `'throw'`. */
+/**
+ * A source whose `entries` and `read` the test controls. `bytes` maps a hash to its bytes, or `'throw'`.
+ */
 const source = (entries: () => unknown, bytes: Record<string, Uint8Array | 'throw' | undefined> = {}): FakeSource => {
   const fake: FakeSource = {
     reads: [],
@@ -46,7 +48,9 @@ interface Reply {
   body: Buffer
 }
 
-/** Gives a promise that rejects at the limit. */
+/**
+ * Gives a promise that rejects at the limit.
+ */
 const within = <T>(promise: Promise<T>, what: string): Promise<T> =>
   new Promise<T>((resolve, reject) => {
     const signal = AbortSignal.timeout(LIMIT_MS)
@@ -71,7 +75,9 @@ describe('the bytes handler', () => {
   let outcomes: Promise<unknown>[]
   let mount: (handler: (request: IncomingMessage, response: ServerResponse) => unknown) => void
 
-  /** Sends the path as it is, so that the client does not normalize it. */
+  /**
+   * Sends the path as it is, so that the client does not normalize it.
+   */
   const send = (rawPath: string, options: { method?: string; headers?: Record<string, string> } = {}): Promise<Reply> =>
     new Promise<Reply>((resolve, reject) => {
       const outgoing = httpRequest(
@@ -99,7 +105,9 @@ describe('the bytes handler', () => {
 
   const json = (reply: Reply) => JSON.parse(reply.body.toString('utf8')) as unknown
 
-  /** Starts a server whose handler is `withBytes(sources, next)`. `next` records the path. */
+  /**
+   * Starts a server whose handler is `withBytes(sources, next)`. `next` records the path.
+   */
   const serve = (sources: readonly BytesSource[]) => {
     mount(
       withBytes(sources, (request, response) => {

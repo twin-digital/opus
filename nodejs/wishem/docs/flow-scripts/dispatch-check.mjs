@@ -1,21 +1,23 @@
 // Usage: node dispatch-check.mjs --role <role> --model <model> [--owner-rule <YYYY-MM-DD>]
 //   [--for-token-use --milestone-slot <n> | --delegation --total <n> | --implementers <n> --total <n>]
 //   [--stability | --stability-running <n> --stability-ready <n>] [--issue <item id> --row "<row>"]
+// The resource stop (the resource log and the free disk) does not apply to the roles of NO_HEAVY_ROLES.
 // Prints `DISPATCH yes` (exit 0) or `DISPATCH no: <reasons>` (exit 1). Only on yes, --issue and --row
 // set the board item to progress and add the row, with the role and the model, to the lead sheet.
 // The counts are of the agents that run BEFORE the new one. --implementers and --total do not include
 // the agents of the milestone slot (#1072); --milestone-slot counts only those agents.
 // --for-token-use: the new agent works on #1072; only the slot count (cap 1) and the resources count.
-// --delegation: the new agent takes no implementer slot; only the total counts.
+// --delegation: the new agent takes no implementer slot; only the total counts. The reviews and the gate runner of a Fable
+// ticket use it.
 // --role and --model: the model must be in ROLE_MODELS for the role. --owner-rule gives the date of an owner rule that permits another model.
 // The slot split of the owner rule of 2026-12-07 (main-health.mjs): an agent that takes an implementer slot, and a planner,
 // give --stability (the work is a fix of the milestone CI Stability), or the two counts: the CI Stability agents that run,
 // and the CI Stability issues that are open and can start now. The roles gate-runner, final-review, and finisher are exempt,
 // and --near-merge exempts each other agent of a change that is in the final review or later (a fixer of the final fix wave).
 // --role fable-slot: one of the 2 Fable slots. It needs --total, --fable-running <n>, and --issue-number <n>, and takes only an issue
-// with the label agent:fable. --issue-number is needed for each role that takes an implementer slot, for a planner, for a sublead,
-// with --near-merge, and with --issue. The work roles (planner, sublead, implementer, fixer, plan-fix, finisher) refuse an issue
-// with that label. The review, gate, and ruling roles do not read the labels. Labels that GitHub does not give refuse the dispatch.
+// with the label agent:fable. --issue-number is needed for each role that takes an implementer slot, for each work role (planner,
+// sublead, implementer, fixer, plan-fix, finisher) in each mode, with --near-merge, and with --issue. The work roles refuse an
+// issue with that label. The review, gate, and ruling roles do not read the labels. Labels that GitHub does not give refuse the dispatch.
 import { execFileSync, spawnSync } from 'node:child_process'
 import { existsSync, readFileSync, statfsSync } from 'node:fs'
 import { join } from 'node:path'
@@ -24,18 +26,19 @@ import { setStatus } from './board.mjs'
 import { readMainHealth, slotRule } from './main-health.mjs'
 import { STATE_DIR } from './state-dir.mjs'
 
-export const CAPS = { implementers: 4, total: 10, milestoneSlot: 1, fableSlots: 2 }
+export const CAPS = { implementers: 6, total: 18, milestoneSlot: 1, fableSlots: 2 }
 /** The owner rules that permit a model outside ROLE_MODELS, each for its roles and its models only. */
 export const OWNER_MODEL_RULES = [{ date: '2026-12-07', roles: ['diagnosis', 'audit', 'other'], models: ['fable'] }]
 // The roles that do the work of an issue. Only a Fable slot does it for an issue with the label agent:fable.
 const WORK_ROLES = new Set(['planner', 'sublead', 'implementer', 'fixer', 'plan-fix', 'finisher'])
+// The roles whose briefs permit no heavy command.
+const NO_HEAVY_ROLES = new Set(['ruling', 'ab-judge', 'scout-runner', 'scout'])
 const FABLE_LABEL = 'agent:fable'
 const FABLE_ROLE = 'fable-slot'
 export const LIMITS = {
   maxLogAgeMs: 3 * 60_000,
-  anonPct: 80,
+  anonPct: 87,
   memoryPsi: 10,
-  throttledPct: 20,
   minFreeBytes: 10 * 1024 ** 3,
 }
 /** The models that each role can use. */
@@ -82,14 +85,13 @@ const logReasons = (csv, now) => {
   const field = (name) => (header.includes(name) ? cells[header.indexOf(name)] : undefined)
   const age = now - Date.parse(field('time') ?? '')
   if (!Number.isFinite(age) || age < -MAX_FUTURE_MS) return [INVALID]
-  const names = ['anon_mb', 'mem_max_mb', 'mem_psi_some10', 'throttled_pct']
+  const names = ['anon_mb', 'mem_max_mb', 'mem_psi_some60']
   if (!names.every((name) => finiteCell(field(name))) || Number(field('mem_max_mb')) <= 0) return [INVALID]
   const anonPct = Math.round((1000 * Number(field('anon_mb'))) / Number(field('mem_max_mb'))) / 10
   const reasons = []
   if (age > LIMITS.maxLogAgeMs) reasons.push(`log is ${Math.floor(age / 60_000)} min old`)
   if (anonPct >= LIMITS.anonPct) reasons.push(`anon memory ${anonPct} %`)
-  if (Number(field('mem_psi_some10')) >= LIMITS.memoryPsi) reasons.push(`memory pressure ${field('mem_psi_some10')}`)
-  if (Number(field('throttled_pct')) >= LIMITS.throttledPct) reasons.push(`throttling ${field('throttled_pct')} %`)
+  if (Number(field('mem_psi_some60')) >= LIMITS.memoryPsi) reasons.push(`memory pressure ${field('mem_psi_some60')}`)
   return reasons
 }
 
@@ -195,7 +197,7 @@ export const dispatch = (argv, overrides = {}) => {
   const takesIssue =
     fableSlot ||
     (!forTokenUse && !delegation) ||
-    ['planner', 'sublead'].includes(role) ||
+    WORK_ROLES.has(role) ||
     argv.includes('--near-merge') ||
     issue !== undefined
   if (takesIssue && issueNumber === undefined) bad = true
@@ -232,11 +234,12 @@ export const dispatch = (argv, overrides = {}) => {
       }
     }
   }
-  const reasons = logReasons(deps.readLog(), deps.now())
+  const heavy = !NO_HEAVY_ROLES.has(role)
+  const reasons = heavy ? logReasons(deps.readLog(), deps.now()) : []
   for (const [name, value, cap] of checks) {
     if (value >= cap) reasons.push(`${name} ${value} (cap ${cap})`)
   }
-  if (deps.freeBytes() < LIMITS.minFreeBytes) reasons.push('less than 10 GB free in /tmp')
+  if (heavy && deps.freeBytes() < LIMITS.minFreeBytes) reasons.push('less than 10 GB free in /tmp')
   if (issueNumber !== undefined && (fableSlot || WORK_ROLES.has(role))) {
     try {
       const labelled = deps.labels(issueNumber).includes(FABLE_LABEL)

@@ -23,7 +23,9 @@ import { processesOf, untilNone } from './script-host/host-test-support.js'
 import { SECRET_REFUSAL } from './task-process.js'
 import { within } from './task-process-support.js'
 
-/** Each message that this process sent to a child of `fork`, with the file of the child. */
+/**
+ * Each message that this process sent to a child of `fork`, with the file of the child.
+ */
 const ipc = vi.hoisted(() => ({ sent: [] as { file: string; message: unknown }[] }))
 
 vi.mock('node:child_process', async (importOriginal) => {
@@ -75,8 +77,10 @@ const SHOT = 'ct_33333333-3333-4333-8333-333333333333'
 const SHOT_NOTE = 'fld_55555555-5555-4555-8555-555555555555'
 const STORED_KEY = 'fake-key-7a91'
 const CHANGED_KEY = 'fake-key-9b03'
-// Limits: start 30 s (expected 8 s), 3 task waits of 10 s (expected 2 s), stop 20 s (expected 3 s).
-// The sum is 80 s. The test timeout is 100 s.
+/**
+ * Limits: start 30 s (expected 8 s), 3 task waits of 10 s (expected 2 s), stop 20 s (expected 3 s).
+ * The sum is 80 s. The test timeout is 100 s.
+ */
 const SHOT_START_MS = 30_000
 const SHOT_WAIT_MS = 10_000
 const SHOT_TEST_MS = 100_000
@@ -173,7 +177,9 @@ describe('the tasks of a product construct process', () => {
       lines?: string[]
       code?: string
       write?: (data: Uint8Array) => Promise<string>
-      /** Runs the product of the fixture `task-secrets`, not the product of `Image`. */
+      /**
+       * Runs the product of the fixture `task-secrets`, not the product of `Image`.
+       */
       shot?: Pick<ChildProcessLauncherOptions, 'readSecrets' | 'startMs'>
     } = {},
   ) => {

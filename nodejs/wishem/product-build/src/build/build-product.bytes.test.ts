@@ -7,6 +7,8 @@ import { extract } from 'tar'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { hashOf, RING, RING2, RING2_HASH, RING_HASH, writeAssetProduct } from '../run/asset-product.js'
 import type { AssetProductOptions } from '../run/asset-product.js'
+import { cleanupRuns, groupAlive, linkOf, runProduct, until } from '../run/run-process.js'
+import type { RunningProduct } from '../run/run-process.js'
 import { BuildError } from './build-error.js'
 import { buildProduct } from './build-product.js'
 import type { ProductBuild } from './build-product.js'
@@ -19,6 +21,77 @@ const FLD_IMAGES = 'fld_2b3c4d5e-6f70-4a81-9d0e-1f2a3b4c5d6e'
 const STEP_ENTITY = 'e_7c2a1d3b-0e4f-4a69-b8c5-2d3e4f5a6b7c'
 const H4 = 'sha256-0000000000000000000000000000000000000000000000000000000000000004'
 
+// Limits of the test with run.mjs: each wait has its own, and the timeout is their sum plus 20 %.
+const START_MS = 15_000
+const REQUEST_MS = 5_000
+const KILL_MS = 10_000
+const CLONE_MS = 54_000
+
+/**
+ * A PNG of 1 by 1 pixel, which no other file of a test product holds.
+ */
+const DOT = new Uint8Array(
+  Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGNgZGIGAAAOAAfXb+R4AAAAAElFTkSuQmCC', 'base64'),
+)
+const DOT_HASH = hashOf(DOT)
+
+/**
+ * Writes `bytes/<name>` of a product folder for each entry.
+ */
+const writeBytesFolder = async (folder: string, files: Record<string, Uint8Array | string>) => {
+  await mkdir(join(folder, 'bytes'), { recursive: true })
+  for (const [name, data] of Object.entries(files)) {
+    await writeFile(join(folder, 'bytes', name), data)
+  }
+}
+
+/**
+ * Waits for a promise, with its own limit.
+ */
+const within = async <T>(promise: Promise<T>, ms: number, label: string): Promise<T> => {
+  let timer: NodeJS.Timeout | undefined
+  try {
+    return await Promise.race([
+      promise,
+      new Promise<never>((_resolve, reject) => {
+        timer = setTimeout(() => {
+          reject(new Error(`no ${label} within ${String(ms)} ms`))
+        }, ms)
+      }),
+    ])
+  } finally {
+    clearTimeout(timer)
+  }
+}
+
+/**
+ * The address of the product, from the line of the link in the output of `run.mjs`.
+ */
+const addressOf = (started: RunningProduct) =>
+  new Promise<string>((resolve, reject) => {
+    started.child.stdout?.on('data', () => {
+      const link = linkOf(started.output())
+      if (link !== undefined) {
+        resolve(new URL(link).origin.replace('ws:', 'http:'))
+      }
+    })
+    started.child.once('close', () => {
+      reject(new Error(`run.mjs ended with no address:\n${started.output()}`))
+    })
+  })
+
+/**
+ * Kills the process group of `run.mjs`, and waits until no process of it is left.
+ */
+const endRun = async (started: RunningProduct) => {
+  await cleanupRuns()
+  await until(
+    () => !groupAlive(started),
+    () => 'the process group stays',
+    KILL_MS,
+  )
+}
+
 const names = async (folder: string) =>
   (await readdir(folder, { recursive: true, withFileTypes: true }))
     .filter((entry) => entry.isFile())
@@ -29,16 +102,20 @@ describe('buildProduct with bytes', () => {
   let root: string
   let count = 0
 
-  /** A product with an asset of `H1`, and an entity with a `bytes` value when `entityHash` is set. */
+  /**
+   * A product with an asset of `H1`, and an entity with a `bytes` value when `entityHash` is set.
+   */
   const product = async (options: AssetProductOptions = {}) => {
     const folder = join(root, `product-${String(count++)}`)
     await writeAssetProduct(folder, options)
     return folder
   }
 
-  /** A product with an entity whose `image-list` value holds one item for each hash. */
-  const listProduct = async (hashes: string[]) => {
-    const folder = await product()
+  /**
+   * A product with an entity whose `image-list` value holds one item for each hash.
+   */
+  const listProduct = async (hashes: string[], options: AssetProductOptions = {}) => {
+    const folder = await product(options)
     const definition = { id: CT_STEP, label: 'Step', fields: [{ id: FLD_IMAGES, label: 'images', type: 'image-list' }] }
     await writeFile(join(folder, 'definitions', `${CT_STEP}.json`), JSON.stringify(definition))
     const state = JSON.parse(await readFile(join(folder, 'state.json'), 'utf8')) as { entities: unknown[] }
@@ -167,14 +244,67 @@ describe('buildProduct with bytes', () => {
     expect(text.split('\n').length).toBeGreaterThan(3)
   })
 
-  it('copies a .wishem folder that is not at the top of the product', { timeout: BUILD_MS }, async () => {
+  it('copies a .wishem and a bytes folder that are not at the top of the product', { timeout: BUILD_MS }, async () => {
     const folder = await product()
-    await mkdir(join(folder, 'sub', '.wishem'), { recursive: true })
-    await writeFile(join(folder, 'sub', '.wishem', 'keep.txt'), 'x')
+    for (const name of ['.wishem', 'bytes']) {
+      await mkdir(join(folder, 'sub', name), { recursive: true })
+      await writeFile(join(folder, 'sub', name, 'keep.txt'), 'x')
+    }
 
     const built = await run(folder, 'nested-hidden')
 
     expect(await names(built.folder)).toContain('model/sub/.wishem/keep.txt')
+    expect(await names(built.folder)).toContain('model/sub/bytes/keep.txt')
+  })
+
+  it('builds a clone from its byte files, and run.mjs serves them', { timeout: CLONE_MS }, async () => {
+    const folder = await listProduct([DOT_HASH], { entityHash: RING2_HASH })
+    await rm(join(folder, '.wishem'), { recursive: true })
+    await writeBytesFolder(folder, {
+      '.gitattributes': '* -text\n',
+      [`${RING2_HASH}.png`]: RING2,
+      [`${DOT_HASH}.png`]: DOT,
+    })
+
+    const built = await within(run(folder, 'clone'), BUILD_MS, 'build')
+
+    expect(await bytesFiles(built)).toEqual([`bytes/${RING2_HASH}`, `bytes/${DOT_HASH}`].sort())
+    expect(new Uint8Array(await readFile(join(built.folder, 'bytes', RING2_HASH)))).toEqual(RING2)
+    expect(new Uint8Array(await readFile(join(built.folder, 'bytes', DOT_HASH)))).toEqual(DOT)
+    expect((await names(built.folder)).filter((file) => file.startsWith('model/bytes/'))).toEqual([])
+    const entries = JSON.parse(await readFile(join(built.folder, 'bytes.json'), 'utf8')) as Record<string, unknown>
+    expect(Object.keys(entries).sort()).toEqual([RING_HASH, RING2_HASH, DOT_HASH].sort())
+
+    const started = runProduct(built.folder, ['--port', '0'])
+    try {
+      const address = await within(addressOf(started), START_MS, 'address line')
+      const response = await fetch(`${address}/bytes/${DOT_HASH}`, { signal: AbortSignal.timeout(REQUEST_MS) })
+      expect(response.status).toBe(200)
+      expect(new Uint8Array(await response.arrayBuffer())).toEqual(DOT)
+    } finally {
+      await within(endRun(started), KILL_MS, 'end of the process group')
+    }
+  })
+
+  it('does not use a byte file with wrong bytes, and writes no build', { timeout: BUILD_MS }, async () => {
+    const folder = await product({ entityHash: RING2_HASH, hidden: [] })
+    await writeBytesFolder(folder, { [`${RING2_HASH}.png`]: DOT })
+
+    const error = await run(folder, 'wrong-bytes').catch((caught: unknown) => caught)
+
+    expect(error).toBeInstanceOf(BuildError)
+    expect((error as BuildError).reason).toBe('model')
+    expect((error as BuildError).lines.join('\n')).toContain(RING2_HASH)
+    expect(await outputs('wrong-bytes')).toEqual([])
+  })
+
+  it('takes the bytes of the hidden store when the byte file has wrong bytes', { timeout: BUILD_MS }, async () => {
+    const folder = await product({ entityHash: RING2_HASH })
+    await writeBytesFolder(folder, { [`${RING2_HASH}.png`]: DOT })
+
+    const built = await run(folder, 'wrong-bytes-hidden')
+
+    expect(new Uint8Array(await readFile(join(built.folder, 'bytes', RING2_HASH)))).toEqual(RING2)
   })
 
   it('logs the warning of a map of asset files that is not valid', { timeout: BUILD_MS }, async () => {

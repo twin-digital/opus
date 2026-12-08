@@ -14,11 +14,17 @@ const INTERRUPT =
   'for p in /proc/[0-9]*; do tr "\\0" " " < $p/cmdline | grep -q "^node run.mjs" && kill -INT ${p#/proc/}; done'
 
 export interface RunInGodotImageOptions {
-  /** The `.tar.gz` archive of a product build. */
+  /**
+   * The `.tar.gz` archive of a product build.
+   */
   archive: string
-  /** Gives `--paused` to the product process. */
+  /**
+   * Gives `--paused` to the product process.
+   */
   paused?: boolean
-  /** A `key=value` label for the container. Default: a label that is unique to this run. */
+  /**
+   * A `key=value` label for the container. Default: a label that is unique to this run.
+   */
   label?: string
   log?: (line: string) => void
   docker?: DockerCli
@@ -27,15 +33,23 @@ export interface RunInGodotImageOptions {
 export interface GodotImageRun {
   readonly container: string
   readonly label: string
-  /** Resolves with the exit code of the container. */
+  /**
+   * Resolves with the exit code of the container.
+   */
   readonly exited: Promise<number>
-  /** Sends SIGINT to the product process. */
+  /**
+   * Sends SIGINT to the product process.
+   */
   interrupt(): void
-  /** Removes the container. Gives the same promise on each call. */
+  /**
+   * Removes the container. Gives the same promise on each call.
+   */
   close(): Promise<void>
 }
 
-/** Starts `node run.mjs` of the archive in a container, with the Godot program of the image. */
+/**
+ * Starts `node run.mjs` of the archive in a container, with the Godot program of the image.
+ */
 export const runInGodotImage = (options: RunInGodotImageOptions): GodotImageRun => {
   const log =
     options.log ??

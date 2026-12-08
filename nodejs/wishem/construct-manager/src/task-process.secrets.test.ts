@@ -13,7 +13,9 @@ import type { SecretReader, TaskProcess } from './task-process.js'
 
 const ENTRY = fileURLToPath(new URL('../dist/task-process-entry.js', import.meta.url))
 const HOOK_MS = 30_000
-/** Above the sum of the waits of each test: at most 8 waits of 10 s, or 10 s and 20 s. */
+/**
+ * Above the sum of the waits of each test: at most 8 waits of 10 s, or 10 s and 20 s.
+ */
 const TEST_MS = 90_000
 const WAIT_MS = 20_000
 
@@ -49,7 +51,9 @@ describe('the run message of a task process and the secrets', () => {
     }
   }, HOOK_MS)
 
-  /** Sends a raw `run` message of the script `Keyed` to the child module, and gives its outcome. */
+  /**
+   * Sends a raw `run` message of the script `Keyed` to the child module, and gives its outcome.
+   */
   const outcomeOf = async (extra: Record<string, unknown>): Promise<TaskOutcome> => {
     const folder = realpathSync(mkdtempSync(join(tmpdir(), 'wishem-task-secrets-')))
     folders.push(folder)
@@ -109,7 +113,9 @@ const SLASH_KEY = 'fake-key/5f2c+9b='
 const refusal = (name: string): string =>
   `The task result holds the value of the secret "${name}". The result is refused.`
 
-/** A store error: its text holds the path of the store file and no value. */
+/**
+ * A store error: its text holds the path of the store file and no value.
+ */
 class SecretStoreError extends Error {}
 
 describe('the secret guard of a task process', () => {
@@ -135,7 +141,9 @@ describe('the secret guard of a task process', () => {
     }
   }, HOOK_MS)
 
-  /** A task process with a reader stub that counts its calls. The stub gives `current.value` for each name. */
+  /**
+   * A task process with a reader stub that counts its calls. The stub gives `current.value` for each name.
+   */
   const setup = (read?: SecretReader) => {
     const folder = copyTaskScripts()
     folders.push(folder)
@@ -173,7 +181,9 @@ describe('the secret guard of a task process', () => {
       },
     })
     processes.push(task)
-    /** Resolves when a line that the process wrote has the text `text` (an event of `onLine`, no delay). */
+    /**
+     * Resolves when a line that the process wrote has the text `text` (an event of `onLine`, no delay).
+     */
     const lineOf = async (text: string): Promise<void> =>
       within(
         new Promise<void>((resolve) => {

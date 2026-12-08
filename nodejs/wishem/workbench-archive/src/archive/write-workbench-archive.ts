@@ -14,19 +14,29 @@ export { WorkbenchArchiveError }
 export type { WorkbenchArchiveErrorReason }
 
 export interface WorkbenchArchiveOptions {
-  /** A version such as `0.1.0`. */
+  /**
+   * A version such as `0.1.0`.
+   */
   version: string
-  /** The folder of the archive. The writer makes it when it does not exist. */
+  /**
+   * The folder of the archive. The writer makes it when it does not exist.
+   */
   out: string
   log?: (line: string) => void
 }
 
 export interface WorkbenchArchive {
-  /** `<out>/wishem-workbench-<version>.tgz` */
+  /**
+   * `<out>/wishem-workbench-<version>.tgz`
+   */
   archive: string
-  /** The names of the Wishem packages in the archive. */
+  /**
+   * The names of the Wishem packages in the archive.
+   */
   packages: readonly string[]
-  /** The third-party packages with their exact versions. */
+  /**
+   * The third-party packages with their exact versions.
+   */
   dependencies: Readonly<Record<string, string>>
 }
 
@@ -46,11 +56,15 @@ const APP = '@thrashplay/wishem-workbench-app'
 
 const defaultRoot = resolve(import.meta.dirname, '..', '..')
 
-/** Writes `wishem-workbench-<version>.tgz`: the npm package `@thrashplay/wishem` with the Wishem packages in it. */
+/**
+ * Writes `wishem-workbench-<version>.tgz`: the npm package `@thrashplay/wishem` with the Wishem packages in it.
+ */
 export const writeWorkbenchArchive = (options: WorkbenchArchiveOptions): Promise<WorkbenchArchive> =>
   writeWorkbenchArchiveFrom(defaultRoot, options)
 
-/** `writeWorkbenchArchive` for the folder `root` of a launcher package. The tests use it with a fixture. */
+/**
+ * `writeWorkbenchArchive` for the folder `root` of a launcher package. The tests use it with a fixture.
+ */
 export const writeWorkbenchArchiveFrom = async (
   root: string,
   options: WorkbenchArchiveOptions,

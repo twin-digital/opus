@@ -15,7 +15,9 @@ const VIEWS = path.join(sample, 'views', 'react')
 // Measured: a build with a page takes about 3 s. The limit is more than 3 times that.
 const RUN_MS = 60_000
 
-/** A `docker` that answers every command, and holds `start` until a signal ends it. */
+/**
+ * A `docker` that answers every command, and holds `start` until a signal ends it.
+ */
 const FAKE_DOCKER = `#!/usr/bin/env node
 import { writeFileSync } from 'node:fs'
 import { join } from 'node:path'
@@ -32,7 +34,9 @@ const hashOf = async (file: string) =>
     .update(await readFile(file))
     .digest('hex')
 
-/** The kind or the hash of each entry under `folder`, and of `folder`. */
+/**
+ * The kind or the hash of each entry under `folder`, and of `folder`.
+ */
 const snapshot = async (folder: string): Promise<Record<string, string>> => {
   const result: Record<string, string> = { '.': 'dir' }
   for (const entry of await readdir(folder, { recursive: true, withFileTypes: true })) {
@@ -57,7 +61,9 @@ describe('wishem build --replace when the process stops', () => {
     }
   }
 
-  /** Runs the command to its end. */
+  /**
+   * Runs the command to its end.
+   */
   const run = async (args: string[]) => {
     const child = spawn(process.execPath, [cli, ...args], { detached: true, stdio: ['ignore', 'pipe', 'pipe'] })
     groups.push(child.pid ?? 0)

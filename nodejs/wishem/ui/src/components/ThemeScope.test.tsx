@@ -34,7 +34,9 @@ describe('useThemeScopeElement', () => {
     container.remove()
   })
 
-  /** Records the element that the hook gives, keyed by the id of the probe. */
+  /**
+   * Records the element that the hook gives, keyed by the id of the probe.
+   */
   const found = new Map<string, HTMLElement | null>()
   const Probe = ({ id }: { id: string }) => {
     found.set(id, useThemeScopeElement())
