@@ -5,7 +5,7 @@ import type { Hub } from '@thrashplay/wishem-hub'
 import { afterEach, describe, expect, it } from 'vitest'
 import { codeSubsystems, MODEL, sampleProductModel, toolContext, wishemPath } from '../test-support.js'
 import { query } from './query.js'
-import type { ToolContext } from './types.js'
+import type { ByteWriter, ToolContext } from './types.js'
 
 const COLOR = 'ct_d85ac719-7dd0-45d8-bf98-0da9e6ab0512'
 const COLOR_FIELD = 'fld_694d6cb2-97e8-444e-961e-aa76744837fb'
@@ -473,6 +473,33 @@ describe('the assets', () => {
   it('gives the entry of a hash on a bytes field of an asset', async () => {
     const result = await value(indexed(model(), { 'product-bytes': { [HASH]: ENTRY } }), { target: 'product' })
     expect(firstField(result)).toEqual({ id: BYTES_FIELD, label: 'bytes', value: HASH, bytes: ENTRY })
+  })
+
+  /**
+   * A byte writer that has the asset file `assets/hero.png` for the first component of `RING`.
+   */
+  const named: ByteWriter = {
+    put: () => Promise.reject(new Error('no put')),
+    fileOf: (asset, component, field) =>
+      asset === RING && component === imageComponent('20', HASH).id && field === BYTES_FIELD ?
+        'assets/hero.png'
+      : undefined,
+  }
+
+  it('gives the asset file of a bytes field of an asset', async () => {
+    const context = { ...indexed(model(), {}), bytes: { product: named } }
+    const result = await value(context, { target: 'product' })
+    expect(firstField(result)).toMatchObject({ value: HASH, file: 'assets/hero.png' })
+  })
+
+  it('gives no key file for a value with no asset file, and for a value of an entity', async () => {
+    const product = model({
+      assets: [{ id: COIN, enabled: true, components: [imageComponent('28', OTHER_HASH)] }],
+      entities: [entity([imageComponent('20', HASH)])],
+    })
+    const result = await value({ ...indexed(product, {}), bytes: { product: named } }, { target: 'product' })
+    expect(firstField(result)).not.toHaveProperty('file')
+    expect(result.entities[0].components[0].fields[0]).not.toHaveProperty('file')
   })
 
   it('gives null for a hash with no entry', async () => {

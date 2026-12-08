@@ -203,6 +203,10 @@ export interface FileTable {
    * Keeps the name that `put` gave for a hash.
    */
   setName(hash: string, name: string): void
+  /**
+   * The path of the asset file of a value, or `undefined` when the value has none.
+   */
+  pathOf(asset: string, component: string, field: string): string | undefined
   plan(options: PlanOptions): AssetPlan
   /**
    * Keeps the path of each value and of each hash for the next plan.
@@ -301,6 +305,7 @@ export const createFileTable = (start: FileTableStart = {}): FileTable => {
     setName: (hash, name) => {
       names.set(hash, name)
     },
+    pathOf: (asset, component, field) => valuePaths.get(valueKey(asset, component, field)),
     plan,
     commit: (result) => {
       for (const [hash, path] of result.paths) {
