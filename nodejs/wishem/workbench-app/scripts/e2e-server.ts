@@ -695,10 +695,8 @@ const adapterScripts = (): string => {
     const file = resolve(root, 'tests', 'fixtures', 'task-wish', 'wishes.json')
     return readFileSync(file, 'utf8').replaceAll('<SERVICE>', values.service ?? '')
   }
-  const folder =
-    withInputMap ? 'input-map'
-    : withTypePanel ? 'type-panel'
-    : 'wish-box'
+  const wishFolder = withTypePanel ? 'type-panel' : 'wish-box'
+  const folder = withInputMap ? 'input-map' : wishFolder
   return readFileSync(resolve(root, 'tests', 'fixtures', folder, 'scripts.json'), 'utf8')
 }
 const wishBoxScripts = withWishAdapter ? (JSON.parse(adapterScripts()) as WishBoxScripts) : {}
