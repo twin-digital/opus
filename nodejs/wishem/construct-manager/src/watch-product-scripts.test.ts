@@ -218,6 +218,20 @@ describe('watchProductScripts', () => {
     },
   )
 
+  it('gives the version after firstVersion to the first new version', { timeout: TEST_TIMEOUT }, async () => {
+    const watch = await watchProductScripts(folder, port, current, {
+      firstVersion: 4,
+      onLine: (line: string) => lines.push(line),
+      onScan: (scan) => scans.push(scan),
+    })
+    closers.push(() => {
+      watch.close()
+    })
+    await eventually(() => scans.length >= 1, 'first scan')
+    const scan = await change(2)
+    expect(scan.version).toBe(5)
+  })
+
   it('logs the reason of a refused reload and loads the loaded content again', { timeout: TEST_TIMEOUT }, async () => {
     reload = () => Promise.resolve(REFUSED)
     await start()

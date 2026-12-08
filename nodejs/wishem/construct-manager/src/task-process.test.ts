@@ -180,6 +180,82 @@ describe('a task process', () => {
     TEST_MS,
   )
 
+  /**
+   * A task process whose byte service holds each request until `release`. `held` resolves at the first request.
+   */
+  const startHeld = (folder: string) => {
+    let arrive: () => void = () => undefined
+    const held = new Promise<void>((resolve) => {
+      arrive = resolve
+    })
+    let release: () => void = () => undefined
+    const released = new Promise<void>((resolve) => {
+      release = resolve
+    })
+    const bytes = fakeBytes()
+    const task = start(folder, {
+      bytes: async () => {
+        arrive()
+        await released
+        return bytes()
+      },
+    })
+    return { task, held, release }
+  }
+
+  const execute = async (task: TaskProcess, folder: string, type: string): Promise<TaskOutcome> =>
+    task.execute(await requestOf(folder, type), new AbortController().signal, () => undefined)
+
+  it(
+    'counts the tasks that run now',
+    async () => {
+      const folder = folderOf()
+      const { task, held, release } = startHeld(folder)
+      expect(task.running).toBe(0)
+      const outcome = execute(task, folder, 'put-get')
+      await within(held)
+      expect(task.running).toBe(1)
+      release()
+      expect(await within(outcome)).toMatchObject({ result: { hash: 'sha256-fake-1' } })
+      expect(task.running).toBe(0)
+    },
+    TEST_MS,
+  )
+
+  it(
+    'closes at once on closeWhenIdle with no task',
+    async () => {
+      const folder = folderOf()
+      const task = start(folder)
+      await run(task, folder, 'pid')
+      await within(task.closeWhenIdle())
+      expect(await untilNone(folder, 9000)).toEqual([])
+      expect(await execute(task, folder, 'pid')).toEqual({ error: 'The task process is closed.' })
+    },
+    TEST_MS,
+  )
+
+  it(
+    'closes on closeWhenIdle after the last task ends',
+    async () => {
+      const folder = folderOf()
+      const { task, held, release } = startHeld(folder)
+      const outcome = execute(task, folder, 'put-get')
+      await within(held)
+      let closed = false
+      const idle = task.closeWhenIdle().then(() => {
+        closed = true
+      })
+      await run(task, folder, 'pid')
+      expect(closed).toBe(false)
+      release()
+      expect(await within(outcome)).toMatchObject({ result: { hash: 'sha256-fake-1' } })
+      await within(idle)
+      expect(await untilNone(folder, 9000)).toEqual([])
+    },
+    TEST_MS,
+  )
+
   it(
     'keeps the process for the next task',
     async () => {

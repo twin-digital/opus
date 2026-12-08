@@ -40,6 +40,10 @@ export interface WatchProductScriptsOptions {
    * Default: 500. The number of imports after which the watch prints the line about the memory.
    */
   warnEvery?: number
+  /**
+   * The version of `current`. Default: 1.
+   */
+  firstVersion?: number
 }
 
 /**
@@ -76,7 +80,7 @@ export const watchProductScripts = (
    * The set of the last version that the library holds.
    */
   let versioned = current
-  let version = 1
+  let version = options.firstVersion ?? 1
   /**
    * The load of the start counts as one import.
    */

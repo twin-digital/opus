@@ -114,9 +114,17 @@ export interface TaskProcess {
    */
   execute: TaskExecutor
   /**
+   * The number of tasks that run now.
+   */
+  readonly running: number
+  /**
    * Kills the process and resolves when it has ended. Each open task fails.
    */
   close(): Promise<void>
+  /**
+   * Closes when no task runs.
+   */
+  closeWhenIdle(): Promise<void>
 }
 
 interface OpenTask {
@@ -444,7 +452,7 @@ export const startTaskProcess = (options: TaskProcessOptions): TaskProcess => {
 
   const isClosed = (): boolean => closed
 
-  const execute: TaskExecutor = async (request, signal, progress) => {
+  const runTask: TaskExecutor = async (request, signal, progress) => {
     if (closed) {
       return { error: 'The task process is closed.' }
     }
@@ -493,6 +501,24 @@ export const startTaskProcess = (options: TaskProcessOptions): TaskProcess => {
     })
   }
 
+  let running = 0
+  const idleListeners = new Set<() => void>()
+
+  const execute: TaskExecutor = async (request, signal, progress) => {
+    running += 1
+    try {
+      return await runTask(request, signal, progress)
+    } finally {
+      running -= 1
+      if (running === 0) {
+        for (const listener of [...idleListeners]) {
+          idleListeners.delete(listener)
+          listener()
+        }
+      }
+    }
+  }
+
   const close = async (): Promise<void> => {
     closed = true
     if (child !== undefined) {
@@ -501,5 +527,19 @@ export const startTaskProcess = (options: TaskProcessOptions): TaskProcess => {
     await ended
   }
 
-  return { execute, close }
+  const closeWhenIdle = async (): Promise<void> => {
+    if (running > 0) {
+      await new Promise<void>((resolve) => idleListeners.add(resolve))
+    }
+    await close()
+  }
+
+  return {
+    execute,
+    get running() {
+      return running
+    },
+    close,
+    closeWhenIdle,
+  }
 }
