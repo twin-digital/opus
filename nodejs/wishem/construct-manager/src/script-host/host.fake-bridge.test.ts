@@ -135,10 +135,20 @@ describe('startScriptHost with a fake bridge', () => {
     ])
   })
 
-  it('gives the warning of the read paths to onLine at the start', async () => {
+  it('gives the warning of the read paths to onWarning at the start, and not to onLine', async () => {
     hoisted.scriptProcessOptions.mockReturnValue({ execArgv: [], env: {}, readPaths: { warning: 'too many' } })
+    const warnings: string[] = []
+    const { lines } = await open({ onWarning: (line) => warnings.push(line) })
+    expect(warnings).toEqual(['too many'])
+    expect(lines).toEqual([])
+  })
+
+  it('writes the warning of the read paths with console.log when there is no onWarning', async () => {
+    hoisted.scriptProcessOptions.mockReturnValue({ execArgv: [], env: {}, readPaths: { warning: 'too many' } })
+    const log = vi.spyOn(console, 'log').mockImplementation(() => undefined)
     const { lines } = await open()
-    expect(lines).toEqual(['too many'])
+    expect(log.mock.calls).toEqual([['too many']])
+    expect(lines).toEqual([])
   })
 
   it('gives the options of the watch in the start message, and no option that is not set', async () => {

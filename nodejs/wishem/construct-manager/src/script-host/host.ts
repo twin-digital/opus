@@ -35,6 +35,10 @@ export interface ScriptHostOptions {
    */
   onLine?: (line: string) => void
   /**
+   * Gets each warning of the host, a complete line of the terminal. Default: `console.log`.
+   */
+  onWarning?: (line: string) => void
+  /**
    * For tests: the start waits for this promise after the fork and before `ready`.
    */
   holdStart?: Promise<void>
@@ -145,8 +149,13 @@ export const startScriptHost = async (options: ScriptHostOptions): Promise<Scrip
     ((line: string) => {
       console.log(line)
     })
+  const onWarning =
+    options.onWarning ??
+    ((line: string) => {
+      console.log(line)
+    })
   if (readPaths?.warning !== undefined) {
-    onLine(readPaths.warning)
+    onWarning(readPaths.warning)
   }
 
   const scanListeners = new Set<(scan: HostScanMessage) => void>()

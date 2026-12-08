@@ -23,6 +23,8 @@ const SECRET = 'wishem-packages-model-secret-4d1e'
  */
 const WAIT_MS = 15000
 const TEST_MS = 40000
+// Below WAIT_MS, so the host closes its process before the wait ends.
+const HOST_START_MS = 12000
 
 type State = Readonly<Record<string, unknown>>
 
@@ -139,10 +141,13 @@ export default { read: () => ({ title: readFileSync(${JSON.stringify(path)}, 'ut
 `,
     )
     const lines: string[] = []
+    const warnings: string[] = []
     const host = await within(
       startScriptHost({
         folder: scripts,
+        startTimeoutMs: HOST_START_MS,
         onLine: (line) => lines.push(line),
+        onWarning: (line) => warnings.push(line),
         ...(readPathsLimit === undefined ? {} : { readPathsLimit }),
       }),
       'the start of the host',
@@ -150,17 +155,17 @@ export default { read: () => ({ title: readFileSync(${JSON.stringify(path)}, 'ut
     hosts.push(host)
     pids.push(host.pid)
     const started = host.update.apply(host.update.initial, input('update/start'), context())
-    return { part: host.update.apply(started, send('read'), context()), lines }
+    return { part: host.update.apply(started, send('read'), context()), lines, warnings }
   }
 
   const storeFile = (...parts: string[]) => join(root, 'node_modules', '.pnpm', ...parts)
 
   it('reads a file of a package of the workbench by its path', { timeout: TEST_MS }, async () => {
     await makeProject()
-    const { part, lines } = await readInWorkbench(storeFile('png@1.0.0', 'node_modules', 'png', 'LICENSE'))
+    const { part, warnings } = await readInWorkbench(storeFile('png@1.0.0', 'node_modules', 'png', 'LICENSE'))
     expect(part.fault).toBeNull()
     expect(JSON.stringify(part)).toContain('LICENSE of png')
-    expect(lines.filter((line) => line.includes('read paths'))).toEqual([])
+    expect(warnings).toEqual([])
   })
 
   it('denies a workbench script the read of a file of a product package', { timeout: TEST_MS }, async () => {
@@ -179,11 +184,13 @@ export default { read: () => ({ title: readFileSync(${JSON.stringify(path)}, 'ut
 
   it('prints the warning of too many read paths at the start of the host', { timeout: TEST_MS }, async () => {
     await makeProject()
-    const { part, lines } = await readInWorkbench(storeFile('noise@1.0.0', 'node_modules', 'noise', 'LICENSE'), 1)
-    expect(lines).toContain(
+    const path = storeFile('noise@1.0.0', 'node_modules', 'noise', 'LICENSE')
+    const { part, lines, warnings } = await readInWorkbench(path, 1)
+    expect(warnings).toEqual([
       'wishem: warning: the scripts of workbench/ use 1 packages, which are too many read paths for the command line. ' +
         'They read each package of node_modules/.pnpm.',
-    )
+    ])
+    expect(lines.filter((line) => line.includes('read paths'))).toEqual([])
     expect(JSON.stringify(part)).toContain('LICENSE of noise')
   })
 

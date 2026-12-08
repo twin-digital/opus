@@ -38,7 +38,7 @@ Rejected: the closure from the lockfile (R2 of the first ruling: the links show 
 
 ### D2. The limit of the command line
 
-When the flags `--allow-fs-read=<slot>` of a side are longer than `READ_PATHS_LIMIT` (24000 characters, with one space between flags), `packageReadPaths` gives the real path of `node_modules/.pnpm` in place of the slots, `all: true`, and `warning` (the text of the spec). Windows limits a command line to 32767 characters; the rest is for `node`, the entry file, and the other flags. The option `limit` of `packageReadPaths` is for tests. The script host prints the warning through its line output at each start. `checkProductScripts` does not print it. With `all: true`, a new package is readable, so no restart is necessary (D5 gives no missing package).
+When the flags `--allow-fs-read=<slot>` of a side are longer than `READ_PATHS_LIMIT` (24000 characters, with one space between flags), `packageReadPaths` gives the real path of `node_modules/.pnpm` in place of the slots, `all: true`, and `warning` (the text of the spec). Windows limits a command line to 32767 characters; the rest is for `node`, the entry file, and the other flags. The option `limit` of `packageReadPaths` is for tests. The script host gives the warning to its option `onWarning` at each start, not to `onLine`, which gets the output of the scripts. The workbench prints the line with no prefix. `checkProductScripts` does not print it. With `all: true`, a new package is readable, so no restart is necessary (D5 gives no missing package).
 
 Rejected: a failure with a message (the designer cannot remove packages to start the scripts); a file of flags (Node.js has no such option for `--allow-fs-read`).
 
@@ -171,6 +171,11 @@ export interface TaskProcess {
   close(): Promise<void>
   /** Closes when no task runs. */
   closeWhenIdle(): Promise<void>
+}
+export interface ScriptHostOptions {
+  // ...as today
+  /** Gets each warning of the host, a complete line of the terminal. Default: `console.log`. */
+  onWarning?: (line: string) => void
 }
 export interface ScriptHost {
   readonly pid: number // the current process

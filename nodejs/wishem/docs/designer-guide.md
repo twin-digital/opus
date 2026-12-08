@@ -592,7 +592,17 @@ wishem: warning: the project has product/package-lock.json. Wishem installs the 
 
 ### A link out of the project
 
-A script of a side imports the packages of its side. A workbench script, and the check of the product scripts, can read only the packages of their side and the packages that those use. A product script in `play` can read each package in `node_modules/.pnpm/` by its path, also a package of the workbench (until [#1616](https://github.com/twin-digital/opus/issues/1616)). The package code is not data of your project. The model stays unreadable. A link in these folders whose target is outside the project (for example `"x": "link:../outside"`) gives the script no package. The start prints a warning for each such link:
+A script of a side imports the packages of its side. A workbench script, and the check of the product scripts, can read only the packages of their side and the packages that those use. A product script in `play` can read each package in `node_modules/.pnpm/` by its path, also a package of the workbench (until [#1616](https://github.com/twin-digital/opus/issues/1616)).
+
+A side can use so many packages that their read paths do not fit on the command line. Then the workbench scripts, or the check, of that side can read each package in `node_modules/.pnpm/`. For the workbench scripts, the start prints a warning, here for 180 packages:
+
+```
+wishem: warning: the scripts of workbench/ use 180 packages, which are too many read paths for the command line. They read each package of node_modules/.pnpm.
+```
+
+The check of the product scripts prints no warning.
+
+The package code is not data of your project. The model stays unreadable. A link in these folders whose target is outside the project (for example `"x": "link:../outside"`) gives the script no package. The start prints a warning for each such link:
 
 ```
 wishem: warning: the link product/node_modules/x leads to /home/ana/outside, which is outside the project. The scripts of product/ import no package.

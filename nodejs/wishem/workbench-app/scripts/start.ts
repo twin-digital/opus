@@ -1014,6 +1014,7 @@ export const startWorkbench = async (options: WorkbenchOptions = {}): Promise<Wo
         onLine: (text) => {
           log(`wishem: scripts: ${text}`)
         },
+        onWarning: log,
         holdStart: scriptHostHold(log),
       })
     } catch (error) {

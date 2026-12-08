@@ -22,6 +22,21 @@ vi.mock('@thrashplay/wishem-agent', async (importActual) => {
   return { ...actual, startToolServer: agentModule.startToolServer, attachAgent: agentModule.attachAgent }
 })
 
+// `limit` is the test option `readPathsLimit` of the script host.
+const readPaths = vi.hoisted((): { limit?: number } => ({}))
+
+vi.mock('@thrashplay/wishem-construct-manager/node', async (importActual) => {
+  const actual = await importActual<typeof import('@thrashplay/wishem-construct-manager/node')>()
+  return {
+    ...actual,
+    startScriptHost: (options: Parameters<typeof actual.startScriptHost>[0]) =>
+      actual.startScriptHost({
+        ...options,
+        ...(readPaths.limit === undefined ? {} : { readPathsLimit: readPaths.limit }),
+      }),
+  }
+})
+
 vi.mock('vite', async (importActual) => {
   const actual = await importActual<typeof import('vite')>()
   return { searchForWorkspaceRoot: actual.searchForWorkspaceRoot, createServer: vite.createServer }
@@ -38,6 +53,8 @@ const startScript = join(here, '..', 'scripts', 'start.ts')
 const WORKSPACE_TEXT = 'packages:\n  - workbench\n  - product\n'
 const WAIT_MS = 15_000
 const TEST_MS = 60_000
+// Below WAIT_MS, so the host closes its process before the wait ends.
+const HOST_START_MS = 12_000
 const STOP_LINE =
   'wishem: a package links out of the project after the install. The workbench stops. Remove the package, then start the workbench again.'
 
@@ -159,12 +176,33 @@ describe('the part packages of the workbench', { timeout: TEST_MS }, () => {
 
   afterEach(async () => {
     vi.unstubAllEnvs()
+    delete readPaths.limit
     try {
       await workbench?.close()
     } finally {
       workbench = undefined
       await rm(folder, { recursive: true, force: true })
     }
+  })
+
+  it('prints the warning of too many read paths with no other prefix', async () => {
+    readPaths.limit = 1
+    workbench = await within(
+      'start of the workbench',
+      startWorkbench({
+        model,
+        scripts: join(project, 'workbench', 'scripts'),
+        startTimeoutMs: HOST_START_MS,
+        viewTypes: false,
+        port: 0,
+        hubPort: 0,
+        log: (line) => lines.push(line),
+      }),
+    )
+    expect(lines.filter((line) => line.includes('read paths'))).toEqual([
+      'wishem: warning: the scripts of workbench/ use 1 packages, which are too many read paths for the command line. ' +
+        'They read each package of node_modules/.pnpm.',
+    ])
   })
 
   it('has no part packages for a workbench with no packages', async () => {
