@@ -499,6 +499,47 @@ describe('call-tools.ts as a process', () => {
   )
 
   it.each([
+    { what: 'a section that the topic does not have', sections: '' },
+    { what: 'a section with no block of the language', sections: '## The script\n\n```tsx\na\n```\n' },
+  ])(
+    'refuses a placeholder of $what with one line and exit code 1, and starts no workbench',
+    { timeout: 30000 },
+    async ({ sections }) => {
+      folder = mkdtempSync(join(tmpdir(), 'call-tools-'))
+      const calls = [{ tool: 'writeScript', arguments: { code: '<the ts block of the section: The script>' } }]
+      const topic = `## The calls\n\n\`\`\`json\n${JSON.stringify(calls)}\n\`\`\`\n\n${sections}`
+      // The child reads this text in place of the guide topic generators.
+      const preload = join(folder, 'topic.mjs')
+      writeFileSync(
+        preload,
+        `import fs from 'node:fs/promises'
+import { syncBuiltinESMExports } from 'node:module'
+const read = fs.readFile
+fs.readFile = (path, ...rest) =>
+  String(path).endsWith('generators.md') ? Promise.resolve(${JSON.stringify(topic)}) : read(path, ...rest)
+syncBuiltinESMExports()
+`,
+      )
+      const folders = ['model', 'scripts', 'views', 'product'].flatMap((name) => [`--${name}`, join(folder, name)])
+      const args = ['--topic', 'generators', '--service', 'http://127.0.0.1:9/', ...folders]
+      const child = spawn('node', ['--import', preload, script, ...args, '--port', '0', '--hub-port', '0'], {
+        stdio: ['ignore', 'pipe', 'pipe'],
+        detached: true,
+      })
+      children.push(child)
+      let out = ''
+      let errors = ''
+      child.stdout.on('data', (chunk: Buffer) => (out += chunk.toString()))
+      child.stderr.on('data', (chunk: Buffer) => (errors += chunk.toString()))
+      const exit = new Promise<number | null>((resolve) => child.once('close', resolve))
+      const code = await within(exit, 15000, () => `the exit:\n${out}${errors}`)
+
+      expect(code).toBe(1)
+      expect(out).toBe('wishem: the topic generators has no ts block in the section "The script"\n')
+    },
+  )
+
+  it.each([
     {
       what: 'a topic with no calls',
       args: ['--topic', 'assets', '--service', 'http://127.0.0.1:9/'],

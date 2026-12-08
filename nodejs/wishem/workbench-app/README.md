@@ -322,10 +322,10 @@ The test `src/call-tools.guide.test.ts` runs this script as a child process with
 `--topic <name>` with `--service <url>` replaces `--calls`. The script reads the guide topic of `@thrashplay/wishem-agent` and sends the calls of its section `The calls` (`topicCalls` in `scripts/topic-calls.ts`):
 
 - Each placeholder `<path of call n>` becomes the reference `$n.path`.
-- The `ts` and `tsx` blocks of the topic replace the code placeholders. Each ID in a block becomes a reference to the call that its comment names.
+- A placeholder `<the ts block of the section: <heading>>` becomes the first `ts` block between `## <heading>` and the next `## ` heading. A `tsx` placeholder takes a `tsx` block. Each ID in the block becomes a reference to the call that its comment names.
 - `--service` replaces the address `http://127.0.0.1:5383/v2/create-image-pixen` of the fake image service.
 
-The topic `generators` has such a section. Its calls build an image generator in a workbench. These commands make an empty workbench model, an empty product model, and empty scripts and views folders, then send the calls:
+The topic `generators` has such a section. Its calls build an image generator and its select step in a workbench. These commands make an empty workbench model, an empty product model, and empty scripts and views folders, then send the calls:
 
 ```sh
 W=$(mktemp -d)
@@ -342,7 +342,8 @@ The script prints one line that names the problem, starts no workbench, and ends
 - `--topic` is given together with `--calls`, or with no `--service`;
 - `--service` is given with no `--topic`;
 - no topic has the name;
-- the topic does not give its calls, for example `wishem: the topic assets has no section "The calls"`.
+- the topic does not give its calls, for example `wishem: the topic assets has no section "The calls"`;
+- a placeholder names a section that the topic does not have, or a section with no block of that language: `wishem: the topic <name> has no <lang> block in the section "<heading>"`.
 
 ### Change the picture by hand
 

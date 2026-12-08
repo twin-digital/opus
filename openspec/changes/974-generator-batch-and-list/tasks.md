@@ -24,9 +24,9 @@ Read: D5, D6, "Examples"; spec wishem/workbench/start (all).
 Files: `nodejs/wishem/workbench-app/scripts/topic-calls.ts`, `nodejs/wishem/workbench-app/src/topic-calls.test.ts`, `nodejs/wishem/workbench-app/src/call-tools.test.ts`, `nodejs/wishem/workbench-app/README.md`, `.changeset/974-02-topic-calls-sections.md`
 Interfaces: consumes `generators.md` of Task 1; keeps `topicCalls(text, service): ToolCall[]` and `TopicCallsError`.
 
-- [ ] 2.1 Write failing tests: `topicCalls` of the real topic `generators` gives 10 calls in the order of D5, with the block of each named section in place of its placeholder and `{{$n.path}}` in place of each ID; a topic text with a placeholder of a missing section, and one with a section that has no block of that language, each throw `TopicCallsError` with the text of D6; `call-tools.ts` with such a topic prints one line and stops with exit code 1. Verify they fail.
-- [ ] 2.2 Implement D6. Verify the tests pass, and that each other test of `topic-calls.test.ts` and `call-tools.test.ts` passes.
-- [ ] 2.3 Change the text of the placeholders in the section of `call-tools.ts` of `workbench-app/README.md`. Add changeset `974-02` (workbench-app patch). Verify `node nodejs/wishem/docs/flow-scripts/heavy.mjs pnpm exec turbo run build typecheck lint test --filter @thrashplay/wishem-workbench-app` passes.
+- [x] 2.1 Write failing tests: `topicCalls` of the real topic `generators` gives 10 calls in the order of D5, with the block of each named section in place of its placeholder and `{{$n.path}}` in place of each ID; a topic text with a placeholder of a missing section, and one with a section that has no block of that language, each throw `TopicCallsError` with the text of D6; `call-tools.ts` with such a topic prints one line and stops with exit code 1. Verify they fail.
+- [x] 2.2 Implement D6. Verify the tests pass, and that each other test of `topic-calls.test.ts` and `call-tools.test.ts` passes.
+- [x] 2.3 Change the text of the placeholders in the section of `call-tools.ts` of `workbench-app/README.md`. Add changeset `974-02` (workbench-app patch). Verify `node nodejs/wishem/docs/flow-scripts/heavy.mjs pnpm exec turbo run build typecheck lint test --filter @thrashplay/wishem-workbench-app` passes.
 
 ## Task 3: The example with a batch runs in the workbench
 
