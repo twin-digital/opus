@@ -4,4 +4,6 @@ Ruling: R1 apply I1 (stickSteps form), M1-M6 (M2 check-change.mjs form) in the c
 
 Ruling: R3 of `1572-t1b-rulings.txt`: `design.md` "Context" says that the builder starts with `collectInputMaps`
 
+Ruling: R1 of `1573-plan-rulings2.txt`: a key event uses the snapshot and the stick steps of the last frame, and does not change the memory (D6, `actionValues`, tests)
+
 Note of the plan review (not a finding, no issue unless the owner asks): the cover of a build needs a key or a click on `Start`. A player with only a gamepad cannot press `Start`.
