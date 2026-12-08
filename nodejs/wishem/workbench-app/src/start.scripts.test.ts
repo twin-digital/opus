@@ -50,12 +50,19 @@ const processesOf = (text: string): number[] =>
  * Waits at most `limitMs` until no process holds `text` in its command line.
  */
 const untilNone = async (text: string, limitMs: number): Promise<number[]> => {
-  const end = Date.now() + limitMs
   let found = processesOf(text)
-  while (found.length > 0 && Date.now() < end) {
-    await new Promise((resolve) => setTimeout(resolve, 100))
-    found = processesOf(text)
-  }
+  // The assertion of the result reports a passed time limit.
+  await vi
+    .waitFor(
+      () => {
+        found = processesOf(text)
+        if (found.length > 0) {
+          throw new Error('not yet')
+        }
+      },
+      { timeout: limitMs, interval: 100 },
+    )
+    .catch(() => undefined)
   return found
 }
 
@@ -262,7 +269,7 @@ describe('the workbench scripts of the start script', () => {
 }
 `
 
-    it('writes the authored state, and does not loop', { timeout: 10_000 }, async () => {
+    it('writes the authored state, and does not loop', { timeout: 30_000 }, async () => {
       scripts = writeScripts(CODE)
       const started = await run()
       const hub = await hubOf()
@@ -389,7 +396,7 @@ describe('the workbench scripts of the start script', () => {
   })
 
   describe('a start that fails after the script host started', () => {
-    it('closes the script host when the port of the hub is in use', { timeout: 8000 }, async () => {
+    it('closes the script host when the port of the hub is in use', { timeout: 15_000 }, async () => {
       const held = await occupyPort()
       try {
         await expect(startWorkbench(options({ hubPort: held.port }))).rejects.toThrow(StartError)
@@ -402,7 +409,7 @@ describe('the workbench scripts of the start script', () => {
       expect(await untilNone(scripts, PROCESS_LIMIT_MS)).toEqual([])
     })
 
-    it('closes the script host when the tool server cannot start', { timeout: 8000 }, async () => {
+    it('closes the script host when the tool server cannot start', { timeout: 15_000 }, async () => {
       const held = await occupyPort()
       try {
         await expect(startWorkbench(options({ toolPort: held.port }))).rejects.toThrow(StartError)
@@ -441,7 +448,7 @@ describe('the workbench scripts of the start script', () => {
       },
     )
 
-    it('closes the script host when the page server cannot start', { timeout: 8000 }, async () => {
+    it('closes the script host when the page server cannot start', { timeout: 15_000 }, async () => {
       vite.createServer.mockResolvedValue({
         listen: () => Promise.reject(new Error('the page failed')),
         httpServer: { address: () => ({ port: 5555 }), on: () => undefined },

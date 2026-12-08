@@ -2,20 +2,21 @@ import { spawn } from 'node:child_process'
 import type { ChildProcess } from 'node:child_process'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { Model } from '@thrashplay/wishem-core'
 import { openLink, webSocketChannel } from '@thrashplay/wishem-hub'
 
 const packageRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 
 const until = async (check: () => boolean, describe_: () => string, ms = 15000) => {
-  const deadline = Date.now() + ms
-  while (!check()) {
-    if (Date.now() > deadline) {
-      throw new Error(`timeout: ${describe_()}`)
-    }
-    await new Promise((resolve) => setTimeout(resolve, 50))
-  }
+  await vi.waitFor(
+    () => {
+      if (!check()) {
+        throw new Error(`timeout: ${describe_()}`)
+      }
+    },
+    { timeout: ms, interval: 50 },
+  )
 }
 
 describe('the start script of the base workbench', () => {

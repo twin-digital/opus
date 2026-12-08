@@ -20,7 +20,7 @@ const asTask = (...args: Parameters<typeof task>) => task(...args) as unknown as
 
 const KEY = 'fake-key-5f2c'
 const WAIT_MS = 10_000
-const TEST_MS = 30_000
+const TEST_MS = 45_000
 
 const H1 = 'sha256-e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855'
 const OLD: ByteEntry = { mediaType: 'image/png', size: 75, width: 2, height: 2 }

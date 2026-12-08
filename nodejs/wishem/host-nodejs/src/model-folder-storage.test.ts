@@ -114,16 +114,18 @@ const hooks = (target: string): Pick<ModelFolderStorageOptions, 'holdWrite' | 'o
   },
 })
 
+// eslint-disable-next-line wishem/no-fixed-wait -- for quiet windows only, which have no event
 const pause = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))
 
 const eventually = async (check: () => boolean | Promise<boolean>, ms = 10_000) => {
-  const deadline = Date.now() + ms
-  while (!(await check())) {
-    if (Date.now() > deadline) {
-      throw new Error('timeout')
-    }
-    await pause(20)
-  }
+  await vi.waitFor(
+    async () => {
+      if (!(await check())) {
+        throw new Error('timeout')
+      }
+    },
+    { timeout: ms, interval: 20 },
+  )
 }
 
 let canaries = 0

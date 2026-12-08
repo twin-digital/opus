@@ -1,43 +1,12 @@
 {
-  "src/adapters/claude.test.ts": {
-    "wishem/no-fixed-wait": {
-      "count": 1
-    },
-    "wishem/limits-fit-timeout": {
-      "count": 3
-    }
-  },
   "src/check/checker.child.ts": {
     "wishem/one-line-comment": {
-      "count": 1
-    }
-  },
-  "src/check/checker.process.test.ts": {
-    "wishem/no-fixed-wait": {
-      "count": 1
-    },
-    "wishem/limits-fit-timeout": {
       "count": 1
     }
   },
   "src/check/permissions.child.ts": {
     "wishem/one-line-comment": {
       "count": 1
-    }
-  },
-  "src/check/task-globals.process.test.ts": {
-    "wishem/no-fixed-wait": {
-      "count": 1
-    }
-  },
-  "src/runner/attach.requests.test.ts": {
-    "wishem/no-fixed-wait": {
-      "count": 1
-    }
-  },
-  "src/tools/packages.test.ts": {
-    "wishem/no-fixed-wait": {
-      "count": 2
     }
   }
 }

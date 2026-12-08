@@ -83,6 +83,10 @@ export interface ProductConstructOptions {
    */
   stepMs?: number
   /**
+   * Default `true`. With `false`, no clock starts.
+   */
+  clock?: boolean
+  /**
    * For tests. Default: `setInterval` and `Date.now`.
    */
   timer?: ClockTimer
@@ -234,7 +238,7 @@ const closeWatch = async (watch: Promise<{ close(): void }> | undefined): Promis
 /**
  * Starts a hub with the parts `time`, `update`, `store`, and `tasks`, and `bytes` after `time` with the option `bytes`. The update subsystem runs the scripts.
  * With `scripts`, `update/start` is the first input, and a fault gives one line to `onFaultLine` and pauses the time.
- * Serves the link on the port `port` (default: a port that the system selects), and starts a clock.
+ * Serves the link on the port `port` (default: a port that the system selects), and starts a clock unless `clock` is `false`.
  * Only the source `construct-manager` can rewind the hub.
  * Rejects with the error of a step, and then holds no port and no timer.
  */
@@ -280,7 +284,9 @@ export const startProductConstruct = async (options: ProductConstructOptions): P
         })
       }
     }
-    clock = startProductClock(hub, options)
+    if (options.clock !== false) {
+      clock = startProductClock(hub, options)
+    }
   }
   let held: Promise<void> | undefined
 

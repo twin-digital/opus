@@ -1,7 +1,7 @@
 import { rm } from 'node:fs/promises'
 import { InputRefusedError } from '@thrashplay/wishem-hub'
 import { ScriptError } from '@thrashplay/wishem-scripts'
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { startScriptHost } from './host.js'
 import type { ScriptHost } from './host.js'
 import { C1, COUNT, MODEL, TITLE, context, input, makeScripts, send, untilNone } from './host-test-support.js'
@@ -99,10 +99,17 @@ describe('startScriptHost', () => {
     const { host, lines } = await open()
     const started = host.update.apply(host.update.initial, input('update/start'), context())
     host.update.apply(started, send('reset'), context())
-    const end = Date.now() + 9000
-    while (lines.length < 3 && Date.now() < end) {
-      await new Promise((resolve) => setTimeout(resolve, 50))
-    }
+    // The assertion of the result reports a passed time limit.
+    await vi
+      .waitFor(
+        () => {
+          if (lines.length < 3) {
+            throw new Error('not yet')
+          }
+        },
+        { timeout: 9000, interval: 50 },
+      )
+      .catch(() => undefined)
     const pid = lines.find((line) => line.startsWith('pid '))
     expect(pid).toBe(`pid ${host.pid}`)
     expect(host.pid).not.toBe(process.pid)
@@ -145,6 +152,7 @@ describe('startScriptHost', () => {
       () => (settled = true),
       () => (settled = true),
     )
+    // eslint-disable-next-line wishem/no-fixed-wait -- a quiet window: the test proves that nothing happens
     await new Promise((resolve) => setTimeout(resolve, 1500))
     expect(settled).toBe(false)
     release()

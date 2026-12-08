@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url'
 import type { Model } from '@thrashplay/wishem-core'
 import { readModelFolder } from '@thrashplay/wishem-host-nodejs'
 import { COLOR_FIELD, COLOR_TYPE } from '@thrashplay/wishem-sample-product'
-import { afterEach, beforeAll, describe, expect, it } from 'vitest'
+import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
 import { childProcessLauncher } from './node.js'
 import type { ChildProcessLauncherOptions, LaunchedConstruct, ReadBytes } from './node.js'
 
@@ -42,13 +42,14 @@ const alive = (pid: number): boolean => {
  * Rejects after `ms`.
  */
 const untilGone = async (pid: number, ms = 4000): Promise<void> => {
-  const end = Date.now() + ms
-  while (alive(pid)) {
-    if (Date.now() > end) {
-      throw new Error(`The process ${String(pid)} was not gone in ${String(ms)} ms.`)
-    }
-    await new Promise<void>((resolve) => setTimeout(resolve, 20))
-  }
+  await vi.waitFor(
+    () => {
+      if (alive(pid)) {
+        throw new Error(`The process ${String(pid)} was not gone in ${String(ms)} ms.`)
+      }
+    },
+    { timeout: ms, interval: 20 },
+  )
 }
 
 /**

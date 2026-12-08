@@ -5,7 +5,7 @@ import { join } from 'node:path'
 import { startTaskProcess } from '@thrashplay/wishem-construct-manager/task-process'
 import { loadScriptSet } from '@thrashplay/wishem-scripts/node'
 import ts from 'typescript'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { AMBIENT_SCRIPT } from './host.js'
 
 /**
@@ -124,12 +124,19 @@ const processesOf = (text: string): number[] => {
 }
 
 const untilNone = async (text: string, limitMs: number): Promise<number[]> => {
-  const end = Date.now() + limitMs
   let found = processesOf(text)
-  while (found.length > 0 && Date.now() < end) {
-    await new Promise((resolve) => setTimeout(resolve, 100))
-    found = processesOf(text)
-  }
+  // The assertion of the result reports a passed time limit.
+  await vi
+    .waitFor(
+      () => {
+        found = processesOf(text)
+        if (found.length > 0) {
+          throw new Error('not yet')
+        }
+      },
+      { timeout: limitMs, interval: 100 },
+    )
+    .catch(() => undefined)
   return found
 }
 

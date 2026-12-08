@@ -9,6 +9,7 @@ import { mkdtemp, rm } from 'node:fs/promises'
 import { join } from 'node:path'
 import { FAKE_IMAGE_PATH, startFakeImageService } from '@thrashplay/wishem-fake-image-service'
 import type { FakeImageService } from '@thrashplay/wishem-fake-image-service'
+import { e2eUrl } from './e2e-urls.ts'
 
 export const START_MS = 45_000
 export const PAGE_MS = 15_000
@@ -84,7 +85,8 @@ const signalGroup = (child: ChildProcess, signal: NodeJS.Signals) => {
 }
 
 const startServer = async (folder: string, children: ChildProcess[]): Promise<TasksServer> => {
-  const child = spawn('node', ['scripts/e2e-server.ts', '--tasks', '--tasks-root', folder], {
+  const { port } = new URL(e2eUrl('tasks'))
+  const child = spawn('node', ['scripts/e2e-server.ts', '--tasks', '--tasks-root', folder, '--port', port], {
     cwd: root,
     stdio: ['ignore', 'pipe', 'pipe'],
     detached: true,

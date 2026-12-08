@@ -5,6 +5,7 @@ import { isEqual } from '@thrashplay/wishem-core'
 import { constructInputs, type ConstructEntry, type ConstructList } from '@thrashplay/wishem-construct-manager'
 import { openLink, webSocketChannel, type Port } from '@thrashplay/wishem-hub'
 import { copyOnce } from './write-script.js'
+import { e2eLink } from './e2e-urls.js'
 
 const root = join(import.meta.dirname, '..')
 const sample = join(root, '..', 'sample-product')
@@ -15,7 +16,7 @@ export const ORIGINAL_COUNT = join(sample, 'scripts', 'Count.ts')
 export const ORIGINAL_COLOR = join(sample, 'scripts', 'Color.ts')
 const statePath = join(root, '.e2e-run-product', 'state.json')
 const originalState = join(sample, 'model', 'state.json')
-const LINK = 'ws://127.0.0.1:4186/link'
+const LINK = e2eLink('run')
 
 /**
  * The limit of a wait for a reload: at least 3 times the expected time of less than 3 seconds.
@@ -26,21 +27,13 @@ export const RELOAD = { timeout: 10_000 }
  */
 export const WAIT = { timeout: 3_000 }
 
-const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))
-
 /**
  * The sum of the limits of a reset: the link, the stop of `play`, and the restored state, 3 seconds each (less 1).
  */
 export const RESET_LIMIT = 8_000
 
 const poll = async (name: string, check: () => boolean) => {
-  const deadline = Date.now() + WAIT.timeout
-  while (!check()) {
-    if (Date.now() > deadline) {
-      throw new Error(`Timeout of ${WAIT.timeout} ms while waiting for: ${name}`)
-    }
-    await wait(25)
-  }
+  await expect.poll(check, { message: name, timeout: WAIT.timeout, intervals: [25] }).toBe(true)
 }
 
 /**

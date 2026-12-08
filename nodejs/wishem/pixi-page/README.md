@@ -94,9 +94,11 @@ The browser runs in the pinned Playwright image in Docker, so the test needs Doc
 
 The test uses three parts:
 
-1. The command `node scripts/start.ts --port 4181 --hub-port 4183` runs on the computer of the test runner. It holds the page server.
-2. The test file starts the sample construct on port 4183 with the helper `tests/sample-construct.ts`. The construct starts paused at tick 0. The test file closes it at the end.
-3. Chromium runs in the Docker container. It opens `http://127.0.0.1:4181/`. `exposeNetwork: '<loopback>'` carries the loopback traffic of the browser to the computer of the test runner. The page connects through the proxy `/link` of the page server to the construct.
+Each run selects the ports `<page>` and `<hub>` (`runPorts` in `playwright.config.ts`).
+
+1. The command `node scripts/start.ts --port <page> --hub-port <hub>` runs on the computer of the test runner. It holds the page server.
+2. The test file starts the sample construct on the port `<hub>` with the helper `tests/sample-construct.ts`. The construct starts paused at tick 0. The test file closes it at the end.
+3. Chromium runs in the Docker container. It opens `http://127.0.0.1:<page>/`. `exposeNetwork: '<loopback>'` carries the loopback traffic of the browser to the computer of the test runner. The page connects through the proxy `/link` of the page server to the construct.
 
 The test does these steps:
 
@@ -106,7 +108,7 @@ The test does these steps:
 4. It waits 1500 milliseconds. The canvas must still match `tick-1.png`, because the time is paused.
 5. It presses the space key. The canvas must change.
 
-The reconnect test closes the construct and starts a new one on port 4183. The status line must show "Connected (link 2)" with no reload of the page.
+The reconnect test closes the construct and starts a new one on the same port. The status line must show "Connected (link 2)" with no reload of the page.
 
 A fault in the link, the proxy, the input subsystem, or the renderer makes step 2 or step 3 fail.
 

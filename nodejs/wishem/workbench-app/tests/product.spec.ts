@@ -13,6 +13,7 @@ import {
   COUNTER_TYPE,
   SAMPLE_ENTITY,
 } from '@thrashplay/wishem-sample-product'
+import { e2eLink } from './e2e-urls.js'
 
 const productFolder = join(import.meta.dirname, '..', '.e2e-product')
 const statePath = join(productFolder, 'state.json')
@@ -54,7 +55,7 @@ const countInFile = async (): Promise<unknown> => {
  * Opens a link whose input port records each input that the hub applies.
  */
 const watchLink = async () => {
-  const link = await openLink(await webSocketChannel(new WebSocket('ws://127.0.0.1:4184/link')), [
+  const link = await openLink(await webSocketChannel(new WebSocket(e2eLink('product'))), [
     { id: 'e2e-watch', kind: 'input' },
   ])
   const port = link.ports['e2e-watch']
@@ -172,6 +173,7 @@ test('a press of Clear count clears the value in the page, in state.json, and in
     await expect(clearCount(page)).toHaveAttribute('aria-disabled', 'true')
     await expect(clearCount(page)).toBeFocused()
     await clearCount(page).click({ force: true })
+    // eslint-disable-next-line wishem/no-fixed-wait -- a quiet window: the test proves that nothing happens
     await page.waitForTimeout(500)
     expect(applied.filter((recorded) => recorded.type === 'product/clear-field')).toHaveLength(1)
   } finally {
@@ -241,6 +243,7 @@ test('text that is not a number gives an alert and sends no input', async ({ pag
     await countField(page).press('Enter')
     await expect(page.getByRole('alert')).toContainText('Type a number.')
     // Waits so that a wrong input has time to arrive.
+    // eslint-disable-next-line wishem/no-fixed-wait -- a quiet window: the test proves that nothing happens
     await page.waitForTimeout(500)
     expect(applied.filter((recorded) => recorded.type === 'product/set-field')).toEqual([])
     expect(await countInFile()).toBe(0)

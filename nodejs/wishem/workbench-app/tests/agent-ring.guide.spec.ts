@@ -5,6 +5,7 @@ import { constructInputs, type ConstructEntry, type ConstructList } from '@thras
 import type { Model } from '@thrashplay/wishem-core'
 import { hubInputs, openLink, webSocketChannel, type Port } from '@thrashplay/wishem-hub'
 import { FETCH_MS, WAIT_MS, until, within } from './bytes-support.js'
+import { e2eLink, e2eUrl } from './e2e-urls.js'
 
 // Steps 3 and 4 of "The test guide" of the change 901: the stage draws the SVG ring and, after a rewind, the PNG ring.
 // The server `--agent-ring` sends the calls of `fixtures/asset-calls.json` after its start. The expected time of a wait is less than 1 second.
@@ -14,8 +15,8 @@ import { FETCH_MS, WAIT_MS, until, within } from './bytes-support.js'
 test.setTimeout(360_000)
 const READY_MS = 40_000
 
-const BASE = 'http://127.0.0.1:4196'
-const LINK = 'ws://127.0.0.1:4196/link'
+const BASE = e2eUrl('agent-ring')
+const LINK = e2eLink('agent-ring')
 const STAGE = 'section[aria-label="Stage"]'
 const BYTES_FIELD = 'fld_88820135-b958-4773-8066-73a2691fafa5'
 /**

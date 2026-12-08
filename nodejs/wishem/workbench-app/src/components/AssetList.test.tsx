@@ -102,6 +102,7 @@ describe('AssetList', () => {
     expect(container.querySelector('ul')).not.toBeNull()
     for (const item of entries()) {
       expect(item.querySelectorAll('button, a, input, select, textarea, [tabindex]')).toHaveLength(0)
+      expect(item.hasAttribute('tabindex')).toBe(false)
     }
   })
 
@@ -115,5 +116,170 @@ describe('AssetList', () => {
     draw({ items: [] })
     expect(container.textContent).toBe('AssetsNo assets yet.')
     expect(container.querySelector('ul')).toBeNull()
+  })
+
+  describe('a long list', () => {
+    const numbered = (count: number): AssetItem[] =>
+      Array.from({ length: count }, (_, index) => ({
+        id: `a_${index + 1}`,
+        label: 'Image',
+        shortId: `a_${index + 1}`,
+        enabled: true,
+        uses: 0,
+      }))
+    const range = (from: number, to: number) => Array.from({ length: to - from + 1 }, (_, i) => `a_${from + i}`)
+    const shownIds = () => Array.from(container.querySelectorAll('[data-asset-id]')).map((node) => node.textContent)
+    const header = () => container.querySelector('[data-assets-header]')?.textContent
+    const toggle = () => container.querySelector<HTMLButtonElement>('button[aria-expanded]')
+    const description = () => {
+      const id = container.querySelector('ul')?.getAttribute('aria-describedby')
+      return id ? document.getElementById(id)?.textContent : undefined
+    }
+    const activate = () => {
+      act(() => {
+        toggle()?.focus()
+        // jsdom does not turn Enter into a click, as a native button does.
+        toggle()?.click()
+      })
+    }
+    const importButton = (disabled = false) => (
+      <>
+        <button type='button' disabled>
+          Off
+        </button>
+        <button type='button' disabled={disabled} data-import>
+          Import PNG
+        </button>
+      </>
+    )
+
+    it.each([0, 8])('shows each item and no line with %i items', (count) => {
+      draw({ items: numbered(count) })
+      expect(shownIds()).toEqual(count === 0 ? [] : range(1, count))
+      expect(container.querySelector('button')).toBeNull()
+      expect(container.textContent).not.toContain(' shown')
+      expect(container.querySelector('[aria-describedby]')).toBeNull()
+      const above = container.querySelector('ul')?.previousElementSibling
+      expect(above?.hasAttribute('data-assets-header') ?? count === 0).toBe(true)
+    })
+
+    it.each([
+      [9, 2],
+      [20, 13],
+    ])('shows the last 8 of %i items, in order, with the number of all items in the header', (count, from) => {
+      draw({ items: numbered(count) })
+      expect(shownIds()).toEqual(range(from, count))
+      expect(header()).toBe(`Assets${count}`)
+      expect(container.textContent).toContain(`8 of ${count} shown`)
+      expect(toggle()?.textContent).toBe(`Show all ${count}`)
+    })
+
+    it('puts the line below the controls and above the list', () => {
+      draw({ items: numbered(20), controls: importButton() })
+      const control = container.querySelector('[data-import]') as Node
+      const list = container.querySelector('ul') as Node
+      expect(control.compareDocumentPosition(toggle() as Node)).toBe(Node.DOCUMENT_POSITION_FOLLOWING)
+      expect((toggle() as Node).compareDocumentPosition(list)).toBe(Node.DOCUMENT_POSITION_FOLLOWING)
+    })
+
+    it('names the button, and joins it and the count text to the list', () => {
+      draw({ items: numbered(20) })
+      const list = container.querySelector('ul')
+      expect(toggle()?.getAttribute('aria-label')).toBe('Show all 20 assets')
+      expect(toggle()?.getAttribute('aria-expanded')).toBe('false')
+      expect(list?.id).toBeTruthy()
+      expect(toggle()?.getAttribute('aria-controls')).toBe(list?.id)
+      expect(description()).toBe('8 of 20 shown')
+
+      activate()
+      expect(toggle()?.getAttribute('aria-label')).toBe('Show the last 8 assets')
+      expect(toggle()?.getAttribute('aria-expanded')).toBe('true')
+      expect(description()).toBe('20 of 20 shown')
+      expect(shownIds()).toEqual(range(1, 20))
+
+      activate()
+      expect(shownIds()).toEqual(range(13, 20))
+      expect(description()).toBe('8 of 20 shown')
+    })
+
+    it('starts with each item shown with initialShowAll', () => {
+      draw({ items: numbered(10), initialShowAll: true })
+      expect(shownIds()).toEqual(range(1, 10))
+      expect(toggle()?.getAttribute('aria-expanded')).toBe('true')
+      expect(description()).toBe('10 of 10 shown')
+    })
+
+    it('applies initialShowAll at the first draw only', () => {
+      draw({ items: numbered(10), initialShowAll: true })
+      activate()
+      draw({ items: numbered(10), initialShowAll: true })
+      expect(shownIds()).toEqual(range(3, 10))
+    })
+
+    it.each([21, 9])('keeps all items shown and the focus when a long list changes to %i items', (count) => {
+      draw({ items: numbered(20), controls: importButton() })
+      activate()
+      draw({ items: numbered(count), controls: importButton() })
+      expect(shownIds()).toEqual(range(1, count))
+      expect(description()).toBe(`${count} of ${count} shown`)
+      expect(document.activeElement).toBe(toggle())
+    })
+
+    it.each([8, 3, 0])('shows the last 8 again after the list falls to %i items', (count) => {
+      draw({ items: numbered(20) })
+      activate()
+      draw({ items: numbered(count) })
+      draw({ items: numbered(20) })
+      expect(shownIds()).toEqual(range(13, 20))
+      expect(toggle()?.getAttribute('aria-expanded')).toBe('false')
+    })
+
+    it('keeps the focus on the button after an activation', () => {
+      draw({ items: numbered(20) })
+      activate()
+      expect(toggle()?.textContent).toBe('Show the last 8')
+      expect(document.activeElement).toBe(toggle())
+    })
+
+    it.each([8, 3, 0])('moves the focus to the first enabled button of the controls at %i items', (count) => {
+      draw({ items: numbered(20), controls: importButton() })
+      activate()
+      draw({ items: numbered(count), controls: importButton() })
+      const buttons = Array.from(container.querySelectorAll('button')).map((node) => node.textContent)
+      expect(buttons).toEqual(['Off', 'Import PNG'])
+      expect(document.activeElement).toBe(container.querySelector('[data-import]'))
+    })
+
+    it('moves the focus one time only', () => {
+      draw({ items: numbered(20), controls: importButton() })
+      activate()
+      draw({ items: numbered(3), controls: importButton() })
+      const target = container.querySelector<HTMLElement>('[data-import]')
+      expect(document.activeElement).toBe(target)
+      act(() => {
+        target?.blur()
+      })
+      draw({ items: numbered(3), controls: importButton() })
+      expect(document.activeElement).toBe(document.body)
+    })
+
+    it.each([
+      ['no controls', undefined],
+      ['disabled buttons only', importButton(true)],
+    ])('moves the focus to the list with %s', (_, controls) => {
+      draw({ items: numbered(20), controls })
+      activate()
+      draw({ items: numbered(3), controls })
+      const target = container.firstElementChild
+      expect(document.activeElement).toBe(target)
+      expect(target?.getAttribute('tabindex')).toBe('-1')
+      expect(target?.classList.contains('outline-none')).toBe(true)
+    })
+
+    it('moves no focus when the button goes away without it', () => {
+      draw({ items: numbered(20), controls: importButton() })
+      draw({ items: numbered(3), controls: importButton() })
+      expect(document.activeElement).toBe(document.body)
+    })
   })
 })

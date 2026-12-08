@@ -1,8 +1,10 @@
 import type { FieldDefinition, ImageItem } from '@thrashplay/wishem-core'
 import type { AssetOption } from '../../../components/asset-list-field.js'
+import { AssetList } from '../../../components/AssetList.js'
+import type { AssetItem } from '../../../components/assets.js'
 import { FieldRow, type ChangeOutcome } from '../../../components/FieldRow.js'
 import { Specimen } from '../../Specimen.js'
-import { RING_HASH, specimenBytesUrl, WIDE_HASH } from './AssetSpecimens.js'
+import { longItems, RING_HASH, specimenBytesUrl, specimenItems, WIDE_HASH } from './AssetSpecimens.js'
 
 const keep = (): Promise<ChangeOutcome> => Promise.resolve({ saved: true })
 
@@ -32,12 +34,25 @@ const narrowImages: ImageItem[] = imagesOf(20).map((item, index) =>
   : item,
 )
 
+const listItems: AssetItem[] = [
+  ...specimenItems,
+  ...longItems,
+  ...Array.from({ length: 16 }, (_, index): AssetItem => ({
+    id: `${shortOf(index)}-0001`,
+    label: 'Image',
+    shortId: shortOf(index),
+    enabled: true,
+    uses: 0,
+    hash: index % 2 === 0 ? RING_HASH : WIDE_HASH,
+  })),
+]
+
 const imageProps = { field: imageField, assets: options, bytesUrl: specimenBytesUrl, onClear: keep }
 const assetProps = { field: assetField, assets: options, bytesUrl: specimenBytesUrl, onClear: keep, onListChange: keep }
 
 /**
- * The control of a long list in a field row of images and a field row of assets: at the limit, above the limit, with
- * all items shown, and in the states of the row. The images are `data:` URLs.
+ * The control of a long list in a field row of images, a field row of assets, and the asset list: at the limit, above
+ * the limit, with all items shown, and in the states of the row. The images are `data:` URLs.
  */
 export const LongListSpecimens = () => (
   <>
@@ -73,6 +88,21 @@ export const LongListSpecimens = () => (
     <Specimen label='Field row, asset list, long, narrow'>
       <div className='w-[320px]' data-testid='asset-list-long-narrow'>
         <FieldRow {...assetProps} value={idsOf(20)} />
+      </div>
+    </Specimen>
+    <Specimen label='Asset list, long'>
+      <div className='w-72'>
+        <AssetList items={listItems} bytesUrl={specimenBytesUrl} />
+      </div>
+    </Specimen>
+    <Specimen label='Asset list, long, all shown'>
+      <div className='w-72'>
+        <AssetList items={listItems.slice(0, 10)} bytesUrl={specimenBytesUrl} initialShowAll />
+      </div>
+    </Specimen>
+    <Specimen label='Asset list, long, narrow'>
+      <div className='w-[320px] max-w-full' data-testid='asset-section-long-narrow'>
+        <AssetList items={listItems} bytesUrl={specimenBytesUrl} />
       </div>
     </Specimen>
   </>

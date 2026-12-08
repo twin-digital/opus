@@ -3,7 +3,8 @@ import { resolve } from 'node:path'
 import type { Model } from '@thrashplay/wishem-core'
 import { openLink, webSocketChannel } from '@thrashplay/wishem-hub'
 import type { Page } from '@playwright/test'
-import { RING2, within } from './bytes-support.js'
+import { RING2, WAIT_MS, within } from './bytes-support.js'
+import { e2eLink, e2eUrl } from './e2e-urls.js'
 
 export { H1, H2, RING, RING2, WAIT_MS, until, within } from './bytes-support.js'
 
@@ -19,8 +20,8 @@ export const STAMP = String(Date.now())
 export const ownPng = (tag: string) => Buffer.concat([RING2, Buffer.from(`${tag}-${STAMP}`)])
 
 // The helpers of the specs that share the server `--import`.
-export const IMPORT_BASE = 'http://127.0.0.1:4195'
-export const IMPORT_LINK = 'ws://127.0.0.1:4195/link'
+export const IMPORT_BASE = e2eUrl('import')
+export const IMPORT_LINK = e2eLink('import')
 export const IMPORT_ASSETS = resolve(import.meta.dirname, '..', '.e2e-import-product', 'assets')
 
 /**
@@ -50,10 +51,22 @@ export const openImportWorkbench = async () => {
 }
 
 /**
- * The number of assets in the part `product`.
+ * The number of assets in the header of the assets section, or 0 with no header.
  */
-export const assetCount = (port: { read: () => Record<string, unknown> }) =>
-  (port.read().product as Model | undefined)?.assets.length ?? 0
+export const assetCount = async (page: Page): Promise<number> => {
+  const spans = await page.locator('[data-assets] [data-assets-header] span').allTextContents()
+  return Number(spans[1] ?? 0)
+}
+
+/**
+ * Shows each asset of the assets section. Does nothing when the section has no button `Show all <count> assets`.
+ */
+export const showAllAssets = async (page: Page): Promise<void> => {
+  const button = page.getByRole('button', { name: /^Show all \d+ assets$/ })
+  if ((await button.count()) > 0) {
+    await button.click({ timeout: WAIT_MS })
+  }
+}
 
 export interface DropFile {
   name: string

@@ -123,6 +123,7 @@ describe('run.mjs of a real build: the options and the start', () => {
     )
 
     const passedAt = spawnedAt + START_LIMIT_MS + AFTER_LIMIT_MS
+    // eslint-disable-next-line wishem/no-fixed-wait -- the test must pass the start limit of the product
     await new Promise((resolve) => setTimeout(resolve, Math.max(0, passedAt - Date.now())))
 
     expect(started.output()).not.toContain('did not start')

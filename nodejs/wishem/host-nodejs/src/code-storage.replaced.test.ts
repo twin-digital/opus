@@ -844,6 +844,7 @@ describe('a model folder storage with a real watch', () => {
       fs.writeFileSync(path.join(replaced, 'Color.ts'), A)
       fs.writeFileSync(path.join(replaced, 'Color.ts'), B)
       // The watch has 50 ms of settle time: 300 ms is six times that.
+      // eslint-disable-next-line wishem/no-fixed-wait -- a quiet window: the test proves that nothing happens
       await new Promise((resolve) => setTimeout(resolve, 300))
       expect(vi.mocked(readModelFolder).mock.calls.length).toBe(settled)
       expect(hub.record().length).toBe(inputs)

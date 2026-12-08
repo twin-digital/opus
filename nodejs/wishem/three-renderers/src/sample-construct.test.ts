@@ -46,7 +46,7 @@ const until = async (check: () => boolean, ms = 3000) => {
     if (Date.now() > deadline) {
       throw new Error('timeout')
     }
-    await new Promise((resolve) => setTimeout(resolve, 10))
+    await new Promise((resolve) => setImmediate(resolve))
   }
 }
 

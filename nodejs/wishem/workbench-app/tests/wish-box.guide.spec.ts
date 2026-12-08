@@ -3,6 +3,7 @@ import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { SAMPLE_ENTITY } from '@thrashplay/wishem-sample-product'
 import { surviveReload } from './survive-reload.js'
+import { e2eUrl } from './e2e-urls.js'
 
 // Steps 1 to 7 and 9 of "The test guide" of the change 877 (the wish box), and the dock height at 1280 by 720 pixels.
 // The server `--wish-box` runs a scripted adapter. The tests use the page for each action and for each result, and read
@@ -16,7 +17,7 @@ test.setTimeout(1_500_000)
 test.use({ actionTimeout: WAIT_MS, navigationTimeout: WAIT_MS })
 const expect = baseExpect.configure({ timeout: WAIT_MS })
 
-const BASE = 'http://127.0.0.1:4198'
+const BASE = e2eUrl('wish-box')
 const STAGE = 'section[aria-label="Stage"]'
 const COLOR_FIRST = '#1d4ed8'
 const COLOR_FLICKER = '#ff00aa'

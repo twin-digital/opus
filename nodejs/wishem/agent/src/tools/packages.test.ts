@@ -986,6 +986,7 @@ describe('addPackage: the limit of a call', () => {
     await vi.waitFor(() => {
       expect(h.view).toHaveBeenCalled()
     })
+    // eslint-disable-next-line wishem/no-fixed-wait -- holds the call past its limit, which has no event
     await new Promise((resolve) => setTimeout(resolve, 150))
     release()
     const result = success(await within(call, WAIT_MS))
@@ -1042,6 +1043,7 @@ describe('addPackage: the limit of a call', () => {
     })
     const fourth = addPackage(context, ARGS)
     // One timer turn, so that a join with no guard ends while the send is held.
+    // eslint-disable-next-line wishem/no-fixed-wait -- a quiet window: a join with no guard ends in it
     await new Promise((resolve) => setTimeout(resolve, 20))
     expect(h.inputs('packages/add')).toEqual([])
     release()

@@ -349,6 +349,7 @@ describe('the bytes handler', () => {
     it('waits for next before it gives its own result', async () => {
       const steps: string[] = []
       const handler = withBytes([source(() => ({}))], async (_request, response) => {
+        // eslint-disable-next-line wishem/no-fixed-wait -- a slow fake: the test needs a result that settles late
         await new Promise<void>((resolve) => setTimeout(resolve, 20))
         steps.push('next')
         response.writeHead(204)

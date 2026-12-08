@@ -78,12 +78,19 @@ const processesOf = (text: string): number[] =>
  * Waits at most `limitMs` until no process holds `text` in its command line.
  */
 const untilNone = async (text: string, limitMs: number): Promise<number[]> => {
-  const end = Date.now() + limitMs
   let found = processesOf(text)
-  while (found.length > 0 && Date.now() < end) {
-    await new Promise((resolve) => setTimeout(resolve, 100))
-    found = processesOf(text)
-  }
+  // The assertion of the result reports a passed time limit.
+  await vi
+    .waitFor(
+      () => {
+        found = processesOf(text)
+        if (found.length > 0) {
+          throw new Error('not yet')
+        }
+      },
+      { timeout: limitMs, interval: 100 },
+    )
+    .catch(() => undefined)
   return found
 }
 
@@ -182,14 +189,11 @@ describe('a write through a reference that is not valid refuses the input of the
 
       // A hand edit: the prompt changes, so the handler writes through the target that is gone.
       const stateFile = join(folder, 'model', 'state.json')
-      await within(
-        (async () => {
-          while (!readFileSync(stateFile, 'utf8').includes('"a"')) {
-            await new Promise((resolve) => setTimeout(resolve, 50))
-          }
-        })(),
-        WAIT_LIMIT_MS,
-        'the write of the file with prompt a',
+      await vi.waitFor(
+        () => {
+          expect(readFileSync(stateFile, 'utf8'), 'the write of the file with prompt a').toContain('"a"')
+        },
+        { timeout: WAIT_LIMIT_MS, interval: 50 },
       )
       const stateBefore = readFileSync(stateFile, 'utf8')
       const storeBefore = structuredClone(reader.read().store)
@@ -212,6 +216,7 @@ describe('a write through a reference that is not valid refuses the input of the
         writeOnce(stateFile, JSON.stringify(data))
         await within(refused, WAIT_LIMIT_MS, `the line of the refused write of ${what}`)
         // The port of the reader shows an applied input after a short time.
+        // eslint-disable-next-line wishem/no-fixed-wait -- a quiet window: the test proves that nothing happens
         await new Promise((resolve) => setTimeout(resolve, SETTLE_MS))
         expect(reader.read().store).toEqual(storeBefore)
         expect(promptInPart()).toBe('a')
@@ -241,6 +246,7 @@ describe('a write through a reference that is not valid refuses the input of the
         ),
       )
       await within(reloaded, WAIT_LIMIT_MS, 'the line of the reload')
+      // eslint-disable-next-line wishem/no-fixed-wait -- a quiet window: the test proves that nothing happens
       await new Promise((resolve) => setTimeout(resolve, SETTLE_MS))
       expect(lines).toContain(`wishem: ${REFUSED} The input update/reload is refused.`)
       expect(reader.read().update).toMatchObject({ version: updateBefore.version, digest: updateBefore.digest })

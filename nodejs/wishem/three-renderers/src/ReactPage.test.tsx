@@ -3,7 +3,7 @@ import { resolve } from 'node:path'
 import { collectViews } from '@thrashplay/wishem-renderer-react'
 import { act } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { ReactPage } from './ReactPage.js'
 import sidecar from './views/ClearColor.view.json'
 import * as clearColor from './views/ClearColor.js'
@@ -126,9 +126,12 @@ describe('ReactPage', () => {
 
   const waitForSocket = async (index: number) => {
     await act(async () => {
-      for (let i = 0; i < 100 && FakeWebSocket.instances.length <= index; i += 1) {
-        await new Promise((r) => setTimeout(r, 5))
-      }
+      await vi.waitFor(
+        () => {
+          expect(FakeWebSocket.instances.length).toBeGreaterThan(index)
+        },
+        { timeout: 2_000, interval: 5 },
+      )
     })
   }
 

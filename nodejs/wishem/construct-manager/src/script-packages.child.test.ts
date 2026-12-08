@@ -6,7 +6,7 @@ import type { Model } from '@thrashplay/wishem-core'
 import { readModelFolder } from '@thrashplay/wishem-host-nodejs'
 import { ensurePackageFolders } from '@thrashplay/wishem-scripts/node'
 import { COLOR_FIELD, COLOR_TYPE, SAMPLE_ENTITY } from '@thrashplay/wishem-sample-product'
-import { afterEach, beforeAll, describe, expect, it } from 'vitest'
+import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
 import { checkProductScripts, childProcessLauncher } from './node.js'
 import type { LaunchedConstruct } from './node.js'
 import { NOISE, PNG, addPackage, makeLayout } from './script-packages-support.js'
@@ -255,13 +255,14 @@ describe('the packages of the side in the script processes of a project', () => 
       "import { noise } from 'noise'\nexport default { start: () => undefined, reload: () => ({ color: `n${String(noise())}` }) }\n",
     )
     await rename(next, join(scripts, 'Probe.ts'))
-    const deadline = Date.now() + WAIT_MS
-    while (colorOf(construct.reader.read()) !== 'n42') {
-      if (Date.now() > deadline) {
-        throw new Error('timeout: the reload with the new package')
-      }
-      await new Promise((resolve) => setTimeout(resolve, 10))
-    }
+    await vi.waitFor(
+      () => {
+        if (colorOf(construct.reader.read()) !== 'n42') {
+          throw new Error('timeout: the reload with the new package')
+        }
+      },
+      { timeout: WAIT_MS, interval: 10 },
+    )
     expect(updateOf(construct.reader.read()).fault).toBeNull()
   })
 })

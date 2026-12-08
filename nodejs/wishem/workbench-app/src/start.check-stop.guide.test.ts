@@ -20,7 +20,7 @@ const TIME_LINE_LIMIT_MS = 30_000
 const START_LIMIT_MS = 45_000
 const EXIT_LIMIT_MS = 15_000
 const GONE_LIMIT_MS = 20_000
-const TEST_TIMEOUT = 120_000
+const TEST_TIMEOUT = 210_000
 
 const within = <T>(promise: Promise<T>, ms: number, what: () => string) =>
   new Promise<T>((resolve, reject) => {

@@ -7,13 +7,14 @@ import { isEqual, type Model } from '@thrashplay/wishem-core'
 import { constructInputs, type ConstructEntry, type ConstructList } from '@thrashplay/wishem-construct-manager'
 import { openLink, webSocketChannel, type Port, type RecordedInput } from '@thrashplay/wishem-hub'
 import type { UpdatePart } from '@thrashplay/wishem-update'
+import { e2eLink } from './e2e-urls.js'
 
-// The helpers of the three files `refs-*.guide.spec.ts` on the server `--refs-write` (port 4193).
+// The helpers of the three files `refs-*.guide.spec.ts` on the server `--refs-write`.
 const root = join(import.meta.dirname, '..')
 const fixture = join(import.meta.dirname, 'fixtures', 'refs-write')
 const writeFolder = join(root, '.e2e-refs-write-tmp')
 
-export const LINK = 'ws://127.0.0.1:4193/link'
+export const LINK = e2eLink('refs-write')
 export const MODEL_STATE = join(root, '.e2e-refs-write-model', 'state.json')
 export const PRODUCT_STATE = join(root, '.e2e-refs-write-product', 'state.json')
 

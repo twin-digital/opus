@@ -6,13 +6,14 @@ import { readLive } from './read-live.js'
 import { join } from 'node:path'
 import { isEqual, type Model } from '@thrashplay/wishem-core'
 import { hubInputs, openLink, webSocketChannel, type Port, type RecordedInput } from '@thrashplay/wishem-hub'
+import { e2eLink } from './e2e-urls.js'
 
 const root = join(import.meta.dirname, '..')
 const fixture = join(import.meta.dirname, 'fixtures', 'refs')
 const modelFolder = join(root, '.e2e-refs-model')
 const productFolder = join(root, '.e2e-refs-product')
 const writeFolder = join(root, '.e2e-refs-write')
-const LINK = 'ws://127.0.0.1:4192/link'
+const LINK = e2eLink('refs')
 
 const GENERATOR_ENTITY = 'e_5e6f7a8b-9c0d-4e1f-8a2b-4c5d6e7f8a9b'
 const TARGET_FIELD = 'fld_3c4d5e6f-7a8b-4c9d-8e0f-2a3b4c5d6e7f'

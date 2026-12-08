@@ -170,6 +170,7 @@ describe('a task process', () => {
     async () => {
       const folder = folderOf()
       const task = start(folder)
+      // eslint-disable-next-line wishem/no-fixed-wait -- a quiet window: the test proves that nothing happens
       await new Promise((resolve) => setTimeout(resolve, 500))
       expect(processesOf(folder)).toEqual([])
       const outcome = await run(task, folder, 'pid')

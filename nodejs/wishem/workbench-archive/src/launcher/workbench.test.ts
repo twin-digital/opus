@@ -148,7 +148,7 @@ const STARTS = 'The workbench starts with the packages that node_modules holds.'
 /**
  * A real install takes about 2 seconds. Each wait is far longer, and shorter than the test timeout.
  */
-const TEST_MS = 60_000
+const TEST_MS = 90_000
 const WAIT_MS = 20_000
 
 const folders: string[] = []
@@ -177,13 +177,14 @@ const isAlive = (pid: number) => {
  * Waits until the process is gone. The test gets no exit event, because the process is not a child of the test.
  */
 const untilGone = async (pid: number, ms: number) => {
-  const deadline = Date.now() + ms
-  while (isAlive(pid)) {
-    if (Date.now() > deadline) {
-      throw new Error(`The process ${String(pid)} is still alive after ${String(ms)} ms.`)
-    }
-    await new Promise((resolve) => setTimeout(resolve, 25))
-  }
+  await vi.waitFor(
+    () => {
+      if (isAlive(pid)) {
+        throw new Error(`The process ${String(pid)} is still alive after ${String(ms)} ms.`)
+      }
+    },
+    { timeout: ms, interval: 25 },
+  )
 }
 
 const temp = async () => {

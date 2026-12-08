@@ -402,6 +402,7 @@ describe('stubViewTools', () => {
     void tools.setField('a', 'x').then(() => {
       settled = true
     })
+    // eslint-disable-next-line wishem/no-fixed-wait -- a quiet window: the test proves that nothing happens
     await new Promise((resolve) => setTimeout(resolve, 20))
     expect(settled).toBe(false)
   })
