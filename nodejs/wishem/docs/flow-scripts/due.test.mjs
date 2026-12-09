@@ -1,9 +1,10 @@
 // Usage: node --test due.test.mjs
 import assert from 'node:assert/strict'
+import { spawnSync } from 'node:child_process'
 import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { test } from 'node:test'
-import { fresh, run } from './control-fixture.mjs'
+import { ENV, fresh, run } from './control-fixture.mjs'
 
 const due = (dir, ...args) => run(dir, 'due.mjs', args)
 const item = (dir, id, when, on, body) =>
@@ -79,4 +80,90 @@ test('a call with no command prints the usage', () => {
   const result = due(fresh())
   assert.equal(result.code, 1)
   assert.match(result.err, /^usage: node due\.mjs/)
+})
+
+const lib = (dir, code) =>
+  spawnSync(
+    process.execPath,
+    [
+      '--input-type=module',
+      '-e',
+      `import * as l from ${JSON.stringify(join(import.meta.dirname, 'control-lib.mjs'))}; ${code}`,
+    ],
+    {
+      encoding: 'utf8',
+      env: { ...process.env, ...ENV, WISHEM_STATE_DIR: dir },
+    },
+  )
+const events = (dir) =>
+  readFileSync(join(dir, 'control/due-log.jsonl'), 'utf8')
+    .trim()
+    .split('\n')
+    .map((line) => JSON.parse(line))
+const SINCE = /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ$/
+
+test('saveDue gives a new item since and keeps the since of a changed item', () => {
+  const dir = fresh()
+  const save = (every) => lib(dir, `l.saveDue({ id: 'sync', every: '${every}', on: 'true' }, 'Sync.')`)
+  assert.equal(save('4h').status, 0)
+  const file = join(dir, 'control/due/sync.md')
+  const since = /^since: (.+)$/m.exec(readFileSync(file, 'utf8'))?.[1]
+  assert.match(since, SINCE)
+  writeFileSync(file, readFileSync(file, 'utf8').replace(since, '2020-01-01T00:00:00Z'))
+  assert.equal(save('8h').status, 0)
+  const text = readFileSync(file, 'utf8')
+  assert.match(text, /^since: 2020-01-01T00:00:00Z$/m)
+  assert.match(text, /^every: 8h$/m)
+})
+
+test('done and lines --mark write since in each event', () => {
+  const dir = fresh()
+  item(dir, 'pace', 'every: 4h\nsince: 2026-01-01T00:00:00Z', true, 'Measure.')
+  due(dir, 'lines', '--mark')
+  due(dir, 'done', 'pace')
+  assert.deepEqual(
+    events(dir).map((e) => e.since),
+    ['2026-01-01T00:00:00Z', '2026-01-01T00:00:00Z'],
+  )
+})
+
+test('an event with since counts only for the item with the same since', () => {
+  const dir = fresh()
+  item(dir, 'pace', 'every: 4h\nsince: 2026-02-01T00:00:00Z', true, 'Measure.')
+  writeFileSync(
+    join(dir, 'control/due-log.jsonl'),
+    `${JSON.stringify({ id: 'pace', event: 'done', at: new Date().toISOString(), by: 'x', since: '2026-01-01T00:00:00Z' })}\n`,
+  )
+  assert.match(due(dir, 'lines').out, /^DUE pace \(never done\)/)
+  due(dir, 'done', 'pace')
+  assert.equal(due(dir, 'lines').out, '')
+})
+
+test('an event with no since counts only when it is not older than the item', () => {
+  const dir = fresh()
+  item(dir, 'pace', 'every: 4h\nsince: 2026-02-01T00:00:00Z', true, 'Measure.')
+  const log = (at) =>
+    writeFileSync(join(dir, 'control/due-log.jsonl'), `${JSON.stringify({ id: 'pace', event: 'done', at, by: 'x' })}\n`)
+  log(new Date().toISOString().replace(/\.\d+Z$/, 'Z'))
+  assert.equal(due(dir, 'lines').out, '')
+  log('2026-01-15T00:00:00Z')
+  assert.match(due(dir, 'lines').out, /^DUE pace \(never done\)/)
+})
+
+test('an item with no since takes the birth time of its file, so an older event with no since does not count', () => {
+  const dir = fresh()
+  item(dir, 'pace', 'every: 4h', true, 'Measure.')
+  writeFileSync(
+    join(dir, 'control/due-log.jsonl'),
+    `${JSON.stringify({ id: 'pace', event: 'done', at: '2020-01-01T00:00:00Z', by: 'x' })}\n`,
+  )
+  assert.match(due(dir, 'lines').out, /^DUE pace \(never done\)/)
+})
+
+test('a bad since is a check fault', () => {
+  const dir = fresh()
+  item(dir, 'pace', 'every: 4h\nsince: yesterday', true, 'Measure.')
+  const result = run(dir, 'control.mjs', ['check'])
+  assert.notEqual(result.code, 0)
+  assert.match(result.out + result.err, /since is not a time/)
 })

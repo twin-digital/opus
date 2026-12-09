@@ -8,6 +8,7 @@ import {
   readFileSync,
   renameSync,
   rmSync,
+  statSync,
   writeFileSync,
 } from 'node:fs'
 import { basename, join } from 'node:path'
@@ -87,6 +88,7 @@ export const dueFaults = ({ file, meta, body, error }) => {
   if ('every' in meta === 'at' in meta) faults.push('give one of "every" (30m, 8h, 2d) and "at" (a time)')
   if ('every' in meta && Number.isNaN(duration(meta.every))) faults.push('every is not such as 30m, 8h, or 2d')
   if ('at' in meta && Number.isNaN(time(meta.at))) faults.push('at is not a time such as 2026-12-13T00:00Z')
+  if ('since' in meta && Number.isNaN(time(meta.since))) faults.push('since is not a time such as 2026-12-13T00:00:00Z')
   if (!['true', 'false'].includes(meta.on)) faults.push('on is not true or false')
   if (!body) faults.push('no text in the body')
   return faults
@@ -262,9 +264,11 @@ export const expireRule = (id) => {
   return rule
 }
 
-/** Writes one due item. Throws when the item has a fault. */
-export const saveDue = (meta, body) => {
-  const file = join(DUE, `${meta.id}.md`)
+/** Writes one due item. A new item gets `since` (now); a changed item keeps its `since`. Throws when the item has a fault. */
+export const saveDue = (input, body) => {
+  const file = join(DUE, `${input.id}.md`)
+  const old = readDue().find((item) => item.file === file && !item.error)
+  const meta = { ...input, since: input.since ?? old?.meta.since ?? now() }
   const faults = dueFaults({ file, meta, body: body.trim() })
   if (faults.length > 0) throw new Error(faults.join('; '))
   mkdirSync(DUE, { recursive: true })
@@ -286,12 +290,15 @@ export const dueEvents = () =>
         }
       })
   : []
-export const dueEvent = (id, event, by) => appendFileSync(DUE_LOG, `${JSON.stringify({ id, event, at: now(), by })}\n`)
+
+/** Adds one event of a due item. `since` is the `since` of the item; it ties the event to this item and not to an older item of the same id. */
+export const dueEvent = (id, event, by, since) =>
+  appendFileSync(DUE_LOG, `${JSON.stringify({ id, event, at: now(), by, ...(since ? { since } : {}) })}\n`)
 
 /** Records that a due item is done. A one-time item (`at`) moves to `due/done/`. An older file of the same name there stays: the new file gets the suffix `-<ms>`. */
 export const finishDue = (id, by) => {
   const item = readDue().find((entry) => entry.meta?.id === id)
-  dueEvent(id, 'done', by)
+  dueEvent(id, 'done', by, item?.meta.since)
   if (item && 'at' in item.meta) {
     mkdirSync(join(DUE, 'done'), { recursive: true })
     const target = join(DUE, 'done', basename(item.file))
@@ -299,14 +306,30 @@ export const finishDue = (id, by) => {
   }
 }
 
-/** Returns each due item with `last` (the last `done` time), `next`, and `due`. An item with no `done` line is due. */
+/** The creation time of a due item in ms: its `since`, else the birth time of its file (the change time when the file system has no birth time), to the second. */
+export const dueCreated = (item) => {
+  const since = time(item.meta?.since ?? '')
+  if (!Number.isNaN(since)) return since
+  const { birthtimeMs, ctimeMs } = statSync(item.file)
+  return Math.floor((birthtimeMs || ctimeMs) / 1000) * 1000
+}
+
+/**
+ * Tells if an event of the log is for this due item. An event with `since` is for the item with the same `since`.
+ * An event with no `since` is for the item when the event is not older than the creation of the item.
+ */
+export const dueEventOf = (item, event) =>
+  event.id === item.meta.id &&
+  (event.since ? event.since === item.meta.since : Date.parse(event.at) >= dueCreated(item))
+
+/** Returns each due item with `last` (the last `done` time), `next`, and `due`. An item with no `done` line is due. Only the events of this item count (`dueEventOf`). */
 export const dueStatus = (at = Date.now()) => {
   const events = dueEvents()
   return readDue()
     .filter((item) => !item.error && dueFaults(item).length === 0)
     .map((item) => {
       const last = (event) =>
-        Math.max(0, ...events.filter((e) => e.id === item.meta.id && e.event === event).map((e) => Date.parse(e.at)))
+        Math.max(0, ...events.filter((e) => e.event === event && dueEventOf(item, e)).map((e) => Date.parse(e.at)))
       const done = last('done')
       const next =
         'at' in item.meta ? time(item.meta.at)
