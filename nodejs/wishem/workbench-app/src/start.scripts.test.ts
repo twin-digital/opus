@@ -209,6 +209,7 @@ describe('the workbench scripts of the start script', () => {
       JSON.stringify({ componentType: 'ct_3f2a9c1e-8b47-4d0a-9e51-6c2f7a1b0d34' }),
     )
 
+    const servers = watchServers()
     await expect(startWorkbench(options({ scripts: path }))).rejects.toThrow(StartError)
 
     expect(lines.at(-1)).toBe(
@@ -216,6 +217,7 @@ describe('the workbench scripts of the start script', () => {
     )
     expect(hostModule.startConstruct).not.toHaveBeenCalled()
     expect(vite.createServer).not.toHaveBeenCalled()
+    expect(servers.listened()).toBe(0)
     expect(await untilNone(path, WAIT_LIMIT_MS)).toEqual([])
   })
 
