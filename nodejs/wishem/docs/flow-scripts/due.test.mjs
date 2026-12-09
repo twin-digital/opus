@@ -1,6 +1,6 @@
 // Usage: node --test due.test.mjs
 import assert from 'node:assert/strict'
-import { readFileSync, writeFileSync } from 'node:fs'
+import { existsSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { test } from 'node:test'
 import { fresh, run } from './control-fixture.mjs'
@@ -29,6 +29,19 @@ test('an item with a time is due one time', () => {
   assert.match(due(dir, 'lines').out, /^DUE week/)
   due(dir, 'done', 'week')
   assert.equal(due(dir, 'lines').out, '')
+})
+
+test('a done item with a time moves to due/done/; an item with every stays', () => {
+  const dir = fresh()
+  item(dir, 'week', 'at: 2020-01-01T00:00Z', true, 'The week ends.')
+  item(dir, 'pace', 'every: 4h', true, 'Measure the pace.')
+  due(dir, 'done', 'week')
+  due(dir, 'done', 'pace')
+  assert.equal(existsSync(join(dir, 'control/due/week.md')), false)
+  assert.match(readFileSync(join(dir, 'control/due/done/week.md'), 'utf8'), /The week ends\./)
+  assert.equal(existsSync(join(dir, 'control/due/pace.md')), true)
+  assert.doesNotMatch(due(dir, 'list').out, /week/)
+  assert.match(readFileSync(join(dir, 'control/due-log.jsonl'), 'utf8'), /"id":"week","event":"done"/)
 })
 
 test('each stamp is one JSON line with the id, the event, the time, and the writer', () => {
