@@ -144,11 +144,6 @@ describe('the command loads the product scripts', () => {
   /**
    * Runs the command with the arguments until it ends.
    */
-  const failed = async (args: string[], ms?: number) => {
-    const run = start(args)
-    const exit = await ended(run, ms)
-    return { exit, output: run.output() }
-  }
 
   const connect = async (address: string, id: string): Promise<Client> => {
     const socket = new WebSocket(address)
