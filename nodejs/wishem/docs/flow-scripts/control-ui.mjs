@@ -8,7 +8,14 @@ import { createServer } from 'node:http'
 import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import * as lib from './control-lib.mjs'
+import { makeMetrics } from './metrics-lib.mjs'
 import * as mail from './mail-lib.mjs'
+import { makeWork } from './work-lib.mjs'
+
+let metrics = null
+const getMetrics = () => (metrics ??= makeMetrics(lib.STATE_DIR))
+let work = null
+const getWork = () => (work ??= makeWork())
 
 const WHO = 'owner (page)'
 const read = (path) => (existsSync(path) ? readFileSync(path, 'utf8') : '')
@@ -26,7 +33,7 @@ export const LIMIT_HINTS = {
   'caps.uiRuns':
     'The most UI test runs (test:ui or Playwright) at one time. The lead gives the run to one agent by name.',
   heavySlots:
-    'How many lint, type check, test, and build commands run at one time through heavy.mjs. Today the file heavy-slots holds the value that applies.',
+    'The most lint, type check, test, and build commands that run at one time through heavy.mjs, from 1 to 4. The file heavy-slots can give a lower number.',
   testWorkers: 'The most vitest workers of one test run.',
   'stops.anonPct': 'No dispatch when the anon memory of the container is at or above this percent of its limit.',
   'stops.memoryPsi':
@@ -40,6 +47,12 @@ export const LIMIT_HINTS = {
   'pace.weekEnd': 'The time (UTC) at which the weekly token limit must be used up.',
   'notify.mailToOwner': 'true: each mail to the concierge also sends a notice to your phone.',
   'ui.port': 'The port of this page. A change applies at the next start of the page.',
+  'gates.G1': 'true: a final-review dispatch needs a gate record "pass" of review-gate.mjs for the head commit.',
+  'gates.G2':
+    'true: a fixer dispatch that names a Critical or Important finding needs a rulings file of the change, or a line No-ruling in the brief.',
+  'gates.G3': 'true: land.mjs needs a rulings file for the close of an issue of the milestone [WSH] CI Stability.',
+  'gates.G4':
+    'true: the hook refuses an Edit, a Write, a MultiEdit, or a NotebookEdit of the lead session in the control folder.',
 }
 
 const alive = (name) =>
@@ -161,6 +174,8 @@ export const makeServer = (token, port) =>
       if (request.method === 'GET' && pathname === '/')
         return send(200, 'text/html; charset=utf-8', readFileSync(join(import.meta.dirname, 'control-ui.html'), 'utf8'))
       if (request.method === 'GET' && pathname === '/api/state') return json(200, state())
+      if (request.method === 'GET' && pathname === '/api/metrics') return json(200, getMetrics().get())
+      if (request.method === 'GET' && pathname === '/api/work') return json(200, getWork().get())
       const name = /^\/api\/([a-z-]+)$/.exec(pathname)?.[1]
       if (request.method !== 'POST' || !(name in actions)) return send(404, 'text/plain', 'not found')
       if (request.headers['x-token'] !== token)
@@ -183,6 +198,8 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
   const at = process.argv.indexOf('--port')
   const port = Number(at > 0 ? process.argv[at + 1] : (lib.readLimits().ui?.port ?? 4790))
   const token = randomBytes(12).toString('hex')
+  getMetrics().start()
+  getWork().start()
   makeServer(token, port)
     .on('error', (error) => {
       console.error(

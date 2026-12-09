@@ -143,6 +143,52 @@ describe('validateModel', () => {
       )
     })
 
+    describe('the key smooth', () => {
+      const withField = (field: Record<string, unknown>) =>
+        model([appBar({ fields: [{ id: FLD, label: 'x', ...field }] })], [])
+
+      it('keeps smooth: true on a number field', () => {
+        const result = validateModel(withField({ type: 'number', smooth: true }))
+        expect(result.ok && result.model.definitions[0]?.fields[0]).toEqual({
+          id: FLD,
+          label: 'x',
+          type: 'number',
+          smooth: true,
+        })
+      })
+
+      it('drops smooth: false and a missing smooth', () => {
+        for (const field of [{ type: 'number', smooth: false }, { type: 'number' }]) {
+          const result = validateModel(withField(field))
+          expect(result.ok && result.model.definitions[0]?.fields[0]).toEqual({ id: FLD, label: 'x', type: 'number' })
+        }
+      })
+
+      it('rejects smooth on a string field', () => {
+        const problems = errors(withField({ type: 'string', smooth: true }))
+        expect(problems).toHaveLength(1)
+        expect(problems[0]?.path).toEqual(['definitions', 0, 'fields', 0, 'smooth'])
+        expect(problems[0]?.message).toBe(
+          'Field "x" of Component type "AppBar" has `smooth`, but only a field of the type "number" has it',
+        )
+      })
+
+      it('rejects a smooth that is not true or false', () => {
+        const problems = errors(withField({ type: 'number', smooth: 'yes' }))
+        expect(problems).toHaveLength(1)
+        expect(problems[0]?.path).toEqual(['definitions', 0, 'fields', 0, 'smooth'])
+        expect(problems[0]?.message).toBe(
+          'Field "x" of Component type "AppBar" has `smooth` "yes", which is not true or false',
+        )
+      })
+
+      it('checks the values of a smooth field as for a number field', () => {
+        const defs = [appBar({ fields: [{ id: FLD, label: 'x', type: 'number', smooth: true }] })]
+        expect(validateModel(model(defs, [entity([component({ [FLD]: 12.5 })])])).ok).toBe(true)
+        expect(validateModel(model(defs, [entity([component({ [FLD]: '12' })])])).ok).toBe(false)
+      })
+    })
+
     it('rejects a component type with no `fields` list', () => {
       const problems = errors(model([{ id: CT, label: 'AppBar' }], []))
       expect(problems[0]?.path).toEqual(['definitions', 0, 'fields'])

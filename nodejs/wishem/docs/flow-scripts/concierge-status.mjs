@@ -5,6 +5,7 @@ import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { CONTROL, dueStatus, pendingNotes, STATE_DIR, switchOn, SWITCHES } from './control-lib.mjs'
 import { ageMinutes, READERS, waiting } from './mail-lib.mjs'
+import { readSnapshot, refreshInBackground, snapshotLines } from './work-lib.mjs'
 
 const read = (path) => (existsSync(path) ? readFileSync(path, 'utf8') : '')
 const tail = (path, count) => read(path).trimEnd().split('\n').filter(Boolean).slice(-count)
@@ -58,6 +59,10 @@ lines.push(
       ]
     }),
   ),
+  ...part(() => {
+    refreshInBackground()
+    return ['Work:', ...snapshotLines(readSnapshot(), { max: 5 }).map((line) => `  ${clip(line)}`)]
+  }),
   ...part(() => ['Last changes:', ...tail(join(CONTROL, 'changes.log'), 5).map((line) => `  ${clip(line)}`)]),
   ...part(() => [
     'Experiments:',

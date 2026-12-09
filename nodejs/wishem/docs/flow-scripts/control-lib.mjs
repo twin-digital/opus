@@ -12,6 +12,7 @@ import {
 } from 'node:fs'
 import { basename, join } from 'node:path'
 import { format, list, parse } from './frontmatter.mjs'
+import { DEFAULT_LIMITS, loadLimits } from './limits.mjs'
 import { STATE_DIR } from './state-dir.mjs'
 
 export { STATE_DIR }
@@ -136,7 +137,10 @@ export const checkControl = () => {
         else if (typeof item === 'number' && !(item >= 0)) faults.push(`${LIMITS}: ${path}${key} is below 0`)
       }
     }
-    numbers(limits, '')
+    // loadLimits checks the caps, the stops, the heavy slots, and the gate switches.
+    const { caps: _caps, stops: _stops, heavySlots: _slots, gates: _gates, ...others } = limits
+    for (const fault of loadLimits(LIMITS).faults) faults.push(`${LIMITS}: ${fault}`)
+    numbers(others, '')
     for (const key of ['caps', 'stops', 'pace'])
       if (typeof limits[key] !== 'object') faults.push(`${LIMITS}: no object "${key}"`)
   } catch (error) {
@@ -326,7 +330,14 @@ export const setLimit = (path, raw) => {
   let at = limits
   for (const key of keys.slice(0, -1)) at = at?.[key]
   const last = keys.at(-1)
-  if (at === undefined || at === null || !(last in at) || typeof at[last] === 'object')
+  // A value that the file does not hold starts from the default of the code.
+  const preset = keys.reduce((from, key) => from?.[key], DEFAULT_LIMITS)
+  if ((at === undefined || at === null || !(last in at)) && preset !== undefined && typeof preset !== 'object') {
+    at = limits
+    for (const key of keys.slice(0, -1)) at = at[key] ??= {}
+    at[last] = preset
+  }
+  if (at === undefined || at === null || typeof at !== 'object' || !(last in at) || typeof at[last] === 'object')
     throw new Error(`no value ${path} in limits.json`)
   const old = at[last]
   const next =

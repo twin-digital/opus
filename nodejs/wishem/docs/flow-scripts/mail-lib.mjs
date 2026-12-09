@@ -26,20 +26,45 @@ export const waiting = (reader) =>
 /** Returns the age of a message in minutes. */
 export const ageMinutes = (mail, at = Date.now()) => Math.round((at - Date.parse(mail.meta.sent)) / 60_000)
 
-const notify = (count) => {
-  if (process.env.WISHEM_NO_NOTIFY) return
+const NOTIFY_STATE = () => join(MAIL, 'notify-state.json')
+
+/** Returns the time of the last notice in ms, or 0. */
+const lastNotice = () => {
   try {
-    if (readLimits().notify?.mailToOwner === false) return
-  } catch {}
-  spawn(
-    process.execPath,
-    [
-      join(STATE_DIR, 'notify.mjs'),
-      `${count} ${count === 1 ? 'item waits' : 'items wait'} in the concierge`,
-      'Wishem: mail for the owner',
-    ],
-    { detached: true, stdio: 'ignore' },
-  )
+    return Date.parse(JSON.parse(readFileSync(NOTIFY_STATE(), 'utf8')).last) || 0
+  } catch {
+    return 0
+  }
+}
+
+/**
+ * Sends one notice to the phone of the owner, at most one for each `notify.minIntervalMinutes`. A mail with the priority
+ * `now` does not wait for the interval when `notify.urgentBypass` is true. Each notice that goes out starts a new
+ * interval. A notice that the interval stops is not sent later: the next notice gives the count of the mail that waits
+ * for the concierge.
+ */
+const notify = (count, priority) => {
+  if (process.env.WISHEM_NO_NOTIFY) return
+  let notifyLimits = {}
+  try {
+    notifyLimits = readLimits().notify ?? {}
+  } catch {
+    // no limits file: the notice goes out
+  }
+  if (notifyLimits.mailToOwner === false) return
+  const interval = Number(notifyLimits.minIntervalMinutes) || 0
+  const urgent = priority === 'now' && notifyLimits.urgentBypass === true
+  if (!urgent && interval > 0 && Date.now() - lastNotice() < interval * 60_000) return
+  writeAtomic(NOTIFY_STATE(), JSON.stringify({ last: new Date().toISOString() }))
+  const text = `${count} ${count === 1 ? 'item waits' : 'items wait'} in the concierge`
+  if (process.env.WISHEM_NOTIFY_LOG) {
+    appendFileSync(process.env.WISHEM_NOTIFY_LOG, `${text}\n`)
+    return
+  }
+  spawn(process.execPath, [join(STATE_DIR, 'notify.mjs'), text, 'Wishem: mail for the owner'], {
+    detached: true,
+    stdio: 'ignore',
+  })
     .on('error', () => {})
     .unref()
 }
@@ -74,8 +99,35 @@ export const send = ({ from, to, kind, priority = 'next', ref = '', ownerSaid = 
   }
   writeAtomic(join(box(to), `${id}.md`), format(meta, text))
   appendFileSync(join(MAIL, 'log.csv'), `${sent},sent,${id},${from},${to},${kind},${priority}\n`)
-  if (to === 'concierge') notify(waiting('concierge').length)
+  if (to === 'concierge') notify(waiting('concierge').length, priority)
   return id
+}
+
+const ID_TOKEN = /#\d+|\b[clo]\d+\b/g
+const PROMISE_WORDS = /\b(queued|applying|will|later|waits)\b/i
+
+/** Returns the reason to refuse an ack note, or an empty text. A note that says work waits must name a line of the "Open promises" list of lead.md. */
+export const ackRefusal = (note = '') => {
+  const word = PROMISE_WORDS.exec(note)?.[1]
+  if (!word) return ''
+  const file = join(STATE_DIR, 'lead.md')
+  const line =
+    existsSync(file) ?
+      readFileSync(file, 'utf8')
+        .split('\n')
+        .find((text) => text.includes('## Open promises'))
+    : undefined
+  const items =
+    line ?
+      line
+        .slice(line.indexOf(':') + 1)
+        .split('|')
+        .map((item) => item.trim())
+        .filter(Boolean)
+    : []
+  const names = note.match(ID_TOKEN) ?? []
+  if (names.some((name) => items.some((item) => (item.match(ID_TOKEN) ?? []).includes(name)))) return ''
+  return `ack refused: the note says "${word}" but names no line of the Open promises list of lead.md. Add the line first, then name its mail id or issue number (for example c089 or #1768) in the note.`
 }
 
 /** Moves one message to `mail/done/` and records the ack. `reader` must be the reader of the message. */
