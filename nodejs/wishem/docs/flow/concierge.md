@@ -60,7 +60,7 @@ The file `concierge-settings.json` of the state folder denies the read of the th
 
 ## The control folder
 
-The owner and the concierge write the control folder. The lead agent reads it. The lead agent changes no file of it by hand.
+The owner and the concierge write the control folder. The lead agent reads it. The lead agent changes no file of it by hand. `due.mjs done` and the `due-done` action of the owner page are the way to finish a due item, and they are no change of an item.
 
 | Place              | Content                                                                                                   |
 | ------------------ | --------------------------------------------------------------------------------------------------------- |

@@ -1,6 +1,6 @@
 // Usage: node --test control-ui.test.mjs
 import assert from 'node:assert/strict'
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { request } from 'node:http'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -37,6 +37,13 @@ test('the page reads with no token, and it writes only with the token and the ri
     assert.equal((await call('due', { id: 'check', every: '2h', on: true, body: 'Check.' }, 'secret')).status, 200)
     const mail = { kind: 'request', priority: 'next', body: 'From the page.' }
     assert.equal((await call('mail-send', mail, 'secret')).status, 200)
+    writeFileSync(
+      join(process.env.WISHEM_STATE_DIR, 'control/due/once.md'),
+      '---\nid: once\nat: 2020-01-01T00:00Z\non: true\n---\nOnce.\n',
+    )
+    assert.equal((await call('due-done', { id: 'once' }, 'secret')).status, 200)
+    assert.equal(existsSync(join(process.env.WISHEM_STATE_DIR, 'control/due/once.md')), false)
+    assert.equal(existsSync(join(process.env.WISHEM_STATE_DIR, 'control/due/done/once.md')), true)
     assert.equal((await call('nothing', {}, 'secret')).status, 404)
     const after = await state()
     assert.equal(after.limits.caps.total, 8)
