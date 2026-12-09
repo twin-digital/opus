@@ -31,7 +31,7 @@ import { DEFAULT_LIMITS, loadLimits } from './limits.mjs'
 import { readMainHealth, slotRule } from './main-health.mjs'
 import { dispatchRole, modelFault, OWNER_MODEL_RULES, roleFault, ROLE_MODELS, slotKind } from './role.mjs'
 import { STATE_DIR } from './state-dir.mjs'
-import { writeHandOff } from './work-events.mjs'
+import { clearHandOff, writeHandOff } from './work-events.mjs'
 
 export { OWNER_MODEL_RULES, ROLE_MODELS }
 
@@ -88,6 +88,7 @@ const defaults = () => ({
     if (result.status !== 0) throw new Error(result.stderr.trim())
   },
   handOff: (fields) => writeHandOff(STATE_DIR, fields),
+  clearHandOff: (fields) => clearHandOff(STATE_DIR, fields),
   mainHealth: readMainHealth,
   limits: loadLimits,
   labels: (issue) =>
@@ -255,6 +256,12 @@ export const dispatch = (argv, overrides = {}) => {
   }
   const found = milestone === undefined ? {} : { milestone }
   if (reasons.length > 0) return { output: `DISPATCH no: ${reasons.join('; ')}`, code: 1, ...found }
+  // A hand-off file of an earlier dispatch of the same issue and role does not reach this dispatch.
+  if (issueNumber !== undefined) {
+    try {
+      deps.clearHandOff({ issue: Number(issueNumber), role })
+    } catch {}
+  }
   if (issue !== undefined) {
     const note = ` [${role} ${model}${ownerRule === undefined ? '' : `, owner rule ${ownerRule}`}]`
     const end = /\s*\|\s*$/.exec(row)?.index ?? row.length
