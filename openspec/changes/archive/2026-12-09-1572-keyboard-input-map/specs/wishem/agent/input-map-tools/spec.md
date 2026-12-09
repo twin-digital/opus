@@ -22,12 +22,16 @@ The tool `readInputMap` SHALL take `target` and `name`, and give the text of `vi
 
 ### Requirement: checkInputMap checks an input map and writes nothing
 
-The tool `checkInputMap` SHALL take `target`, `name`, and `inputMap` (an object), check the map with the rules of an input map and with the state of the target, and give `passes`, the list of the problems (each with a message and a path, at most 50), and `more`, the count of the problems that are not in the list. It SHALL write nothing. A `name` that does not match `^[A-Za-z][A-Za-z0-9]*$` SHALL give the error result `The name "<name>" is not correct. A name matches ^[A-Za-z][A-Za-z0-9]*$.` from each of the three tools.
+The tool `checkInputMap` SHALL take `target`, `name`, and `inputMap` (an object), check the map with the rules of an input map and with the state of the target, and give `passes`, the list of the problems (each with a message and a path, at most 50), and `more`, the count of the problems that are not in the list. It SHALL write nothing.
 
 #### Scenario: A correct map
 
 - **WHEN** a client checks the input map of the fixture `input-map` for the product
 - **THEN** `passes` is `true`, the problem list is empty, and the record of the hub has no new input
+
+### Requirement: A wrong name of an input map gives an error result
+
+A `name` that does not match `^[A-Za-z][A-Za-z0-9]*$` SHALL give the error result `The name "<name>" is not correct. A name matches ^[A-Za-z][A-Za-z0-9]*$.` from each of the three tools.
 
 #### Scenario: A wrong name
 
@@ -69,7 +73,12 @@ The tool `writeInputMap` SHALL check the map first, and write nothing when the c
 
 ### Requirement: A hand edit during the check stops the write of an input map
 
-After the check, and before it sends the input, `writeInputMap` SHALL read the code part again. When the text of `views/<name>.input.json` already equals the new text, the tool SHALL send no input and SHALL give `ok` with `unchanged: true`, also when a hand edit during the check made that text. Else, when the text of `views/<name>.input.json` differs from the text that the tool read before the check, the tool SHALL send no input and SHALL give the error result `The input map <name> changed while the check ran, so it was not written. Read it again, and keep each hand edit.`
+After the check, and before it sends the input, `writeInputMap` SHALL read the code part again. When the text of `views/<name>.input.json` differs from the new text and from the text that the tool read before the check, the tool SHALL send no input and SHALL give the error result `The input map <name> changed while the check ran, so it was not written. Read it again, and keep each hand edit.`
+
+#### Scenario: A hand edit that makes the new text
+
+- **WHEN** a hand edit during the check makes the text of `views/<name>.input.json` equal to the new text
+- **THEN** the tool sends no input and gives `ok` with `unchanged: true`
 
 #### Scenario: A hand edit while the check runs
 
