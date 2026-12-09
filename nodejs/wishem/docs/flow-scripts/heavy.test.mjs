@@ -433,3 +433,103 @@ test('heavySlots of control/limits.json is the maximum of the number of slots', 
   assert.equal(await slotsOf(3, 1), '1')
   assert.equal(await slotsOf(4), '4')
 })
+
+/** Runs a fake command that ends with the given words. Gives the log cells and the output. */
+const logged = async (words, { env = {} } = {}) => {
+  const state = mkdtempSync(join(base, 'state-'))
+  const print = 'console.log("limit=" + process.env.VITEST_MAX_WORKERS)'
+  const result = await runHeavy(
+    [process.execPath, '-e', print, '--', ...words],
+    { WISHEM_STATE_DIR: state, WISHEM_HEAVY_TIMEOUT_MS: '20000', VITEST_MAX_WORKERS: undefined, ...env },
+    () => {},
+  )
+  assert.equal(result.code, 0, result.output)
+  const cells = readFileSync(join(state, 'heavy-log.csv'), 'utf8').trimEnd().split('\n').at(-1).split(',')
+  return { slot: cells[1], limit: /limit=(\S+)/.exec(result.output)[1], output: result.output }
+}
+
+test('a run of one test file with vitest takes the light lane, no slot', async () => {
+  const forms = [
+    ['vitest', 'run', 'src/a.test.ts'],
+    ['pnpm', 'exec', 'vitest', 'run', 'src/a.test.ts'],
+    ['pnpm', '--filter', '@x/y', 'exec', 'vitest', 'run', 'src/a.test.tsx', '--coverage'],
+    ['env', 'A=1', 'timeout', '20', 'pnpm', 'exec', 'vitest', 'run', '--maxWorkers=2', '--bail=1', 'src/a.spec.ts'],
+    ['pnpm', 'exec', 'vitest', 'run', '--reporter', 'dot', '-t', 'a name', 'src/a.test.ts'],
+    ['pnpm', 'exec', 'vitest', 'run', '--maxWorkers', '1', 'src/a.test.ts'],
+  ]
+  for (const words of forms) assert.equal((await logged(words)).slot, 'light', words.join(' '))
+})
+
+test('each other run takes a slot', async () => {
+  const forms = [
+    ['pnpm', 'exec', 'vitest', 'run'],
+    ['pnpm', 'exec', 'vitest', 'run', 'src/'],
+    ['pnpm', 'exec', 'vitest', 'run', 'src/a.test.ts', 'src/b.test.ts'],
+    ['pnpm', 'exec', 'vitest', 'src/a.test.ts'],
+    ['pnpm', 'exec', 'vitest', 'run', '--maxWorkers=4', 'src/a.test.ts'],
+    ['pnpm', 'exec', 'vitest', 'run', '--maxWorkers', '8', 'src/a.test.ts'],
+    ['pnpm', 'exec', 'turbo', 'run', 'test', '--filter', '@x/y'],
+    ['pnpm', 'exec', 'turbo', 'run', 'test', '--', 'vitest', 'run', 'src/a.test.ts'],
+    ['pnpm', 'run', 'test:ui', 'vitest', 'run', 'src/a.test.ts'],
+    ['pnpm', 'exec', 'playwright', 'test', 'a.test.ts', 'vitest', 'run'],
+    ['node', '--test', 'a.test.mjs'],
+    ['pnpm', 'exec', 'tsc', '--noEmit'],
+  ]
+  for (const words of forms) assert.equal((await logged(words)).slot, '1', words.join(' '))
+})
+
+test('a light run takes at most 2 vitest workers', async () => {
+  const one = ['pnpm', 'exec', 'vitest', 'run', 'src/a.test.ts']
+  assert.equal((await logged(one)).limit, '2')
+  assert.equal((await logged(one, { env: { VITEST_MAX_WORKERS: '1' } })).limit, '1')
+  assert.equal((await logged(one, { env: { VITEST_MAX_WORKERS: '6' } })).limit, '2')
+})
+
+test('a light run needs no free slot', async () => {
+  const lockDir = mkdtempSync(join(base, 'locks-'))
+  const holders = []
+  for (const name of ['wishem-heavy.lock', 'wishem-heavy-2.lock']) {
+    const holder = spawn('flock', [join(lockDir, name), 'sleep', '60'], { detached: true, stdio: 'ignore' })
+    holders.push(holder)
+    started.push(-holder.pid)
+  }
+  try {
+    const lock = (path) => join(lockDir, path)
+    assert.ok(await waitFor(() => existsSync(lock('wishem-heavy-2.lock')) && existsSync(lock('wishem-heavy.lock'))))
+    const state = mkdtempSync(join(base, 'state-'))
+    const env = { WISHEM_LOCK_DIR: lockDir, WISHEM_STATE_DIR: state, VITEST_MAX_WORKERS: undefined }
+    const light = await runHeavy([process.execPath, '-e', '0', '--', 'vitest', 'run', 'src/a.test.ts'], env)
+    assert.equal(light.code, 0, light.output)
+    const heavyRun = await runHeavy([process.execPath, '-e', '0', '--', 'vitest', 'run'], {
+      ...env,
+      WISHEM_HEAVY_WAIT_MS: '1000',
+    })
+    assert.equal(heavyRun.code, 75, heavyRun.output)
+  } finally {
+    for (const holder of holders) {
+      try {
+        process.kill(-holder.pid, 'SIGKILL')
+      } catch {
+        // The holder has ended.
+      }
+    }
+  }
+})
+
+test('a light run ends at the time limit with exit code 124 and leaves no process', async () => {
+  const infoFile = join(base, 'light-info.json')
+  const result = await runHeavy([
+    process.execPath,
+    leaderFile,
+    holderFile,
+    infoFile,
+    '',
+    '--',
+    'vitest',
+    'run',
+    'src/a.test.ts',
+  ])
+  assert.equal(result.code, 124, result.output)
+  const info = readInfo(infoFile)
+  assert.ok(await waitFor(() => !alive(info.pid)), 'the holder ended')
+})

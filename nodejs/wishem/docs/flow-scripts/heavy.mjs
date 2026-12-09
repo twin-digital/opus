@@ -11,9 +11,12 @@
 // Sets TURBO_CONCURRENCY from /workspace/.agent/wishem/turbo-concurrency (default 4, at most 8), if it is not set.
 // Sets VITEST_MAX_WORKERS to the CPU count divided by the number of slots, rounded down, at least 1 and at most 8, if it is not set.
 // A command with --maxWorkers or --no-file-parallelism gets no limit from this script.
+// A run of one test file with vitest (`vitest run <file>` with at most 2 workers) takes the light lane: it takes no slot,
+// it gets at most 2 vitest workers, and the log shows the slot `light`. Each other command takes a slot.
 // Waits at most 15 seconds for a free slot. Exits 75 with no run when each slot stays busy; then try again.
 // WISHEM_LOCK_DIR sets the folder of the lock files (default /tmp). Only a test sets it.
 // WISHEM_HEAVY_TIMEOUT_MS and WISHEM_HEAVY_KILL_MS set the two waits (default 140000 and 10000). Only a test sets them.
+// WISHEM_HEAVY_WAIT_MS sets the wait for a slot (default 15000). Only a test sets it.
 // Each call appends one line to /workspace/.agent/wishem/heavy-log.csv.
 import { spawn } from 'node:child_process'
 import { randomBytes } from 'node:crypto'
@@ -30,10 +33,34 @@ export const ALL_SLOTS = ['wishem-heavy.lock', 'wishem-heavy-2.lock', 'wishem-he
   (name) => join(LOCK_DIR, name),
 )
 const BUSY = 201
-const WAIT_MS = 15_000
+const WAIT_MS = Number.parseInt(process.env.WISHEM_HEAVY_WAIT_MS ?? '', 10) || 15_000
 const POLL_MS = 500
 
 const command = process.argv.slice(2)
+const LIGHT_WORKERS = 2
+// Options of vitest that take the next argument as their value.
+const VALUE_OPTIONS = new Set(
+  '-t -c -r --testNamePattern --reporter --project --config --root --outputFile --pool --shard --retry --bail --maxWorkers --max-workers --testTimeout --hookTimeout --dir --mode --environment --exclude --browser --coverage.reporter'.split(
+    ' ',
+  ),
+)
+const TEST_FILE = /\.(test|spec)\.[cm]?[jt]sx?$/
+
+/** True when the command is `vitest run` for exactly one test file with at most 2 workers. */
+const isLightRun = (words) => {
+  const at = words.findIndex((word, index) => /(^|\/)vitest$/.test(word) && words[index + 1] === 'run')
+  if (at < 0 || words.some((word) => /^(turbo|playwright)$|test:ui/.test(word))) return false
+  const rest = words.slice(at + 2)
+  const positional = []
+  for (const [index, word] of rest.entries()) {
+    if (/^--(max-?workers)=(\d+)$/i.test(word) && Number(word.split('=')[1]) > LIGHT_WORKERS) return false
+    if (/^--max-?workers$/i.test(word) && !(Number(rest[index + 1]) >= 1 && Number(rest[index + 1]) <= LIGHT_WORKERS))
+      return false
+    if (!word.startsWith('-') && !VALUE_OPTIONS.has(rest[index - 1] ?? '')) positional.push(word)
+  }
+  return positional.length === 1 && TEST_FILE.test(positional[0])
+}
+const light = isLightRun(command)
 if (command.length === 0) {
   console.error('usage: node heavy.mjs <command> [<argument>...]')
   process.exit(2)
@@ -133,7 +160,8 @@ const delay = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
 /** Runs the command in the slot, in its own process group. Gives the exit code, or BUSY. */
 const runInSlot = (slot, env) =>
   new Promise((resolve) => {
-    const child = spawn('flock', ['-n', '-E', String(BUSY), slot, ...command], {
+    const [file, args] = slot ? ['flock', ['-n', '-E', String(BUSY), slot, ...command]] : [command[0], command.slice(1)]
+    const child = spawn(file, args, {
       stdio: 'inherit',
       env: { ...env, [MARK_NAME]: MARK_VALUE },
       detached: true,
@@ -180,13 +208,15 @@ const runInSlot = (slot, env) =>
 
 const MAX_WORKERS = 8
 const slots = ALL_SLOTS.slice(0, slotCount())
+const workerDivisor = light ? 1 : slots.length
 const env = { ...process.env, TURBO_CONCURRENCY: process.env.TURBO_CONCURRENCY ?? turboConcurrency() }
 // VITEST_MAX_WORKERS overrides the options of vitest, so a command with its own limit gets no variable.
 const ownLimit = command.some((arg) => /^--(max-?workers|(no-)?file-?parallelism)(=|$)/i.test(arg))
 if (!ownLimit) {
   env.VITEST_MAX_WORKERS ??= String(
-    Math.min(MAX_WORKERS, Math.max(1, Math.floor(availableParallelism() / slots.length))),
+    Math.min(light ? LIGHT_WORKERS : MAX_WORKERS, Math.max(1, Math.floor(availableParallelism() / workerDivisor))),
   )
+  if (light && Number(env.VITEST_MAX_WORKERS) > LIGHT_WORKERS) env.VITEST_MAX_WORKERS = String(LIGHT_WORKERS)
   // turbo strips VITEST_MAX_WORKERS in its strict mode, but passes NODE_OPTIONS, which sets it again.
   if (/^\d+$/.test(env.VITEST_MAX_WORKERS)) {
     const restore = `--import=data:text/javascript,process.env.VITEST_MAX_WORKERS??=${env.VITEST_MAX_WORKERS}`
@@ -194,6 +224,11 @@ if (!ownLimit) {
   }
 }
 const start = Date.now()
+if (light) {
+  const status = await runInSlot(undefined, env)
+  log('light', 0, Date.now() - start, status, slots.length)
+  process.exit(status)
+}
 const deadline = start + WAIT_MS
 for (;;) {
   for (const [index, slot] of slots.entries()) {
