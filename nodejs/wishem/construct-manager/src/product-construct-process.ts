@@ -193,6 +193,7 @@ const checkScripts = async (folder: string): Promise<object> => {
 }
 
 const onCheckScripts = async (folder: string): Promise<void> => {
+  await send({ t: 'checking' })
   await send(await checkScripts(folder))
   process.exit(0)
 }

@@ -547,7 +547,9 @@ describe('checkProductScripts with a stub child', () => {
 
   it('gives load when the check does not end in answerMs, and kills the child', async () => {
     vi.useFakeTimers()
-    const child = makeChild(() => undefined)
+    const child = makeChild((_message, _callback, self) => {
+      queueMicrotask(() => self.emit('message', { t: 'checking' }))
+    })
     const result = checkProductScripts('/product/scripts', { answerMs: 3000 })
     await vi.advanceTimersByTimeAsync(3000)
     expect(await result).toEqual({ ok: false, reason: 'load', message: 'The check did not end in 3 seconds.' })

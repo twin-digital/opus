@@ -467,7 +467,7 @@ await tasks.close()
 
 ## The check of the product scripts
 
-`checkProductScripts(folder, { onLine, answerMs })` loads the scripts of `folder` with `loadScripts` in a short child process. It gives each line of the standard output and the standard error of the child to `onLine`. It never rejects. It gives `{ ok: true, count }`, or `{ ok: false, reason, message, packageFolder? }`. `reason` is `scripts` (the message of an error of the loader, with `packageFolder`, the folder of the product package whose code failed, when the `ScriptError` has one) or `load` (the child failed, or the check did not end in `answerMs`, default 5000). The launcher kills the child in each case, so no process stays.
+`checkProductScripts(folder, { onLine, startMs, answerMs })` loads the scripts of `folder` with `loadScripts` in a short child process. It gives each line of the standard output and the standard error of the child to `onLine`. It never rejects. It gives `{ ok: true, count }`, or `{ ok: false, reason, message, packageFolder? }`. `reason` is `scripts` (the message of an error of the loader, with `packageFolder`, the folder of the product package whose code failed, when the `ScriptError` has one) or `load` (the child failed, the child did not start the load in `startMs`, default 20000, or the load did not end in `answerMs`, default 5000). The launcher kills the child in each case, so no process stays.
 
 `inProcessLauncher({ scripts })` gives the scripts to the construct. The fault lines and the wait lines of a construct go to `onLine` of the hooks of the launch.
 

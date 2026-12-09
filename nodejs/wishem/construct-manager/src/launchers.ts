@@ -141,7 +141,11 @@ export interface CheckProductScriptsOptions {
    */
   onLine?: (line: string) => void
   /**
-   * The limit of the check in milliseconds. Default 5000.
+   * The limit of the start of the child process in milliseconds. Default 20000.
+   */
+  startMs?: number
+  /**
+   * The limit of the load of the scripts in milliseconds, from the time the child process starts it. Default 5000.
    */
   answerMs?: number
   /**
@@ -180,6 +184,7 @@ const DEFAULT_STOP_MS = 2000
 const DEFAULT_START_MS = 10000
 const DEFAULT_PING_MS = 1000
 const DEFAULT_ANSWER_MS = 5000
+const DEFAULT_CHECK_START_MS = 20_000
 const MAX_ACTIVE_READS = 4
 const MAX_QUEUED_READS = 256
 
@@ -631,6 +636,7 @@ export const checkProductScripts = async (
   folder: string,
   options: CheckProductScriptsOptions = {},
 ): Promise<ProductScriptsCheck> => {
+  const startMs = options.startMs ?? DEFAULT_CHECK_START_MS
   const answerMs = options.answerMs ?? DEFAULT_ANSWER_MS
   const { execArgv, env } = scriptProcessOptions(folder, {
     link: false,
@@ -679,9 +685,20 @@ export const checkProductScripts = async (
   })
   let timer: NodeJS.Timeout | undefined
   const timeout = new Promise<ProductScriptsCheck>((resolve) => {
-    timer = setTimeout(() => {
-      resolve({ ok: false, reason: 'load', message: `The check did not end in ${secondsText(answerMs)}.` })
-    }, answerMs)
+    const limit = (ms: number, verb: 'start' | 'end') =>
+      setTimeout(() => {
+        resolve({ ok: false, reason: 'load', message: `The check did not ${verb} in ${secondsText(ms)}.` })
+      }, ms)
+    timer = limit(startMs, 'start')
+    const onChecking = (message: unknown) => {
+      if (objectOf(message).t === 'checking') {
+        // A script can send messages, so the limit starts one time.
+        child.off('message', onChecking)
+        clearTimeout(timer)
+        timer = limit(answerMs, 'end')
+      }
+    }
+    child.on('message', onChecking)
   })
   try {
     child.send({ t: 'check-scripts', folder }, () => undefined)

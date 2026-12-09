@@ -17,7 +17,7 @@ const appBarSidecar = join(import.meta.dirname, 'views', 'AppBar.view.json')
 const PAGE_LIMIT_MS = 15000
 const PLAY_LIMIT_MS = 20000
 const PART_LIMIT_MS = 10000
-const START_LIMIT_MS = 8000
+const START_LIMIT_MS = 40000
 const STEP_LIMIT_MS = 5000
 
 /**

@@ -159,7 +159,7 @@ describe('the messages of the product construct process', () => {
     const { child, messages, exit, seen } = rawChild()
     child.send({ t: 'check-scripts', folder: SAMPLE_SCRIPTS })
     await seen('checked')
-    expect(messages[0]).toEqual({ t: 'checked', count: 2 })
+    expect(messages).toEqual([{ t: 'checking' }, { t: 'checked', count: 2 }])
     expect(await exit).toBe(0)
   })
 
@@ -167,7 +167,7 @@ describe('the messages of the product construct process', () => {
     const { child, messages, exit, seen } = rawChild()
     child.send({ t: 'check-scripts', folder: '/missing/scripts' })
     await seen('refused')
-    expect(messages[0]).toMatchObject({ t: 'refused', reason: 'scripts' })
+    expect(messages[1]).toMatchObject({ t: 'refused', reason: 'scripts' })
     expect(await exit).toBe(0)
   })
 
@@ -185,7 +185,7 @@ describe('the messages of the product construct process', () => {
     // The child handles the messages in order, so `refused` follows the answer to the ping.
     child.send({ t: 'check-scripts', folder: '/missing/scripts' })
     await seen('refused')
-    expect(messages.map((message) => message.t)).toEqual(['pong', 'refused'])
+    expect(messages.map((message) => message.t)).toEqual(['pong', 'checking', 'refused'])
   })
 
   it('serves no byte requests when the start message has readsBytes false', async () => {
