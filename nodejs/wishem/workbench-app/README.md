@@ -29,6 +29,8 @@ The page server listens on `127.0.0.1` only. The Vite proxy passes the WebSocket
 | `--scripts`         | `scripts/` of the base workbench (see below)       | The folder of the scripts of the workbench.                          |
 | `--no-scripts`      | off                                                | Run no script of the workbench.                                      |
 
+With `--product-tests`, the tool server also gets the folder as the tests folder of the product. A wish can then keep, list, read, run, and remove kept play-tests there, and one undo of the wish restores the files. `scripts/kept-play-test.e2e.test.ts` shows this with the scripted adapter and the built `wishem test` command (the package has `@thrashplay/wishem-command` as a development dependency).
+
 The page draws the views of `--views` when that folder is not `src/views/` of the package (a project folder). A project view replaces the built-in view of its component type. The script prints `wishem: workbench views <absolute path>` after the line of the scripts, or after the line of the model when no workbench scripts run. When the folder does not exist, the script prints `wishem: the workbench views folder <path> does not exist` and the list is empty. The page server serves the files of a project folder, and it turns off the error overlay of Vite so that the page shows the error state of a view.
 
 The list of the project views is `GET /@wishem/workbench-views.json`. It answers `{ "views": [...] }` with one entry for each usable sidecar of the folder, ordered by name: `sidecar` and `view` are `/@fs/<path>` addresses. An entry has `view: null` and a `problem` when the view file is missing or refused. A refused sidecar has no entry. The list is empty with no project folder.

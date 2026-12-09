@@ -1244,6 +1244,7 @@ export const startWorkbench = async (options: WorkbenchOptions = {}): Promise<Wo
             product: {
               ...(productViews === undefined ? {} : { views: productViews }),
               ...(productScripts === undefined ? {} : { scripts: productScripts }),
+              ...(productTests === undefined ? {} : { tests: productTests }),
             },
           }),
       },

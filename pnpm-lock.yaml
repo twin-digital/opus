@@ -5111,6 +5111,9 @@ importers:
       '@thrashplay/wishem-browser-server':
         specifier: workspace:*
         version: link:../browser-server
+      '@thrashplay/wishem-command':
+        specifier: workspace:*
+        version: link:../command
       '@thrashplay/wishem-fake-image-service':
         specifier: workspace:*
         version: link:../fake-image-service
