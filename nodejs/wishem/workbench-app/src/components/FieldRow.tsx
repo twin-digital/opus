@@ -199,6 +199,9 @@ export const FieldRow = ({
   const clearButton = useRef<HTMLButtonElement>(null)
   const [showAll, setShowAll] = useState(initialShowAll ?? false)
   const clearFocus = useRef(false)
+  // The check box or the select of a value.
+  const choiceControl = useRef<HTMLInputElement & HTMLSelectElement>(null)
+  const choiceFocus = useRef(false)
 
   useEffect(() => {
     mounted.current = true
@@ -316,6 +319,7 @@ export const FieldRow = ({
       end()
       return
     }
+    choiceFocus.current = document.activeElement === choiceControl.current
     setDraft(typeof next === 'boolean' ? next : textOf(next))
     send(next)
   }
@@ -374,6 +378,13 @@ export const FieldRow = ({
     if (clearFocus.current) {
       clearFocus.current = false
       clearButton.current?.focus()
+    }
+    // A disabled control loses the focus. It returns only if no other element took it.
+    if (choiceFocus.current && phaseRef.current !== 'saving') {
+      choiceFocus.current = false
+      if (document.activeElement === document.body) {
+        choiceControl.current?.focus()
+      }
     }
     const current = plan.current
     if (!current?.accepted || phaseRef.current === 'saving') {
@@ -444,6 +455,7 @@ export const FieldRow = ({
     control = (
       <input
         id={id}
+        ref={choiceControl}
         type='checkbox'
         checked={typeof draft === 'boolean' ? draft : value === true}
         disabled={disabled}
@@ -664,6 +676,7 @@ export const FieldRow = ({
     control = (
       <select
         id={id}
+        ref={choiceControl}
         value={selected}
         disabled={disabled}
         aria-busy={busy}
@@ -714,6 +727,7 @@ export const FieldRow = ({
     control = (
       <select
         id={id}
+        ref={choiceControl}
         value={selected}
         disabled={disabled}
         aria-busy={busy}
