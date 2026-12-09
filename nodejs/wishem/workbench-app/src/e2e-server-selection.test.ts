@@ -23,8 +23,29 @@ describe('projectFilters', () => {
 })
 
 describe('serverNames', () => {
-  it('gives each server for a command with no --project and no --shard', () => {
+  it('gives each server for a command with no selection of tests', () => {
+    expect(serverNames(['test'], {}, projects, () => ['run'])).toBeUndefined()
     expect(serverNames(['test', '--grep-invert=x'], {}, projects, () => ['run'])).toBeUndefined()
+  })
+
+  it.each([
+    ['tests/product.spec.ts'],
+    ['product'],
+    ['-g', 'x'],
+    ['--grep', 'x'],
+    ['--grep=x'],
+    ['--last-failed'],
+    ['--only-changed'],
+  ])('gives the servers of the listed projects for %s', (...args) => {
+    expect(serverNames(['node', 'cli.js', 'test', ...args], {}, projects, () => ['product'])).toEqual(['product'])
+  })
+
+  it('makes no list for UI mode', () => {
+    expect(serverNames(['test', '--ui', 'tests/product.spec.ts'], {}, projects, () => ['product'])).toBeUndefined()
+  })
+
+  it('makes no list for a process that is not a test command', () => {
+    expect(serverNames(['node', 'worker.js'], {}, projects, () => ['product'])).toBeUndefined()
   })
 
   it('gives the servers of the listed projects for a shard', () => {
