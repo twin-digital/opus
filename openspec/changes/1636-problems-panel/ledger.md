@@ -11,3 +11,8 @@ Plan of #1636.
 - Ruling: R4 of the plan review of #1638: the dependents of `@thrashplay/wishem-workbench-app` are `@thrashplay/wishem`, `@thrashplay/wishem-three-renderers`, and `@thrashplay/wishem-docs-check` (all private). `@thrashplay/wishem-command` is not a dependent. This ruling replaces the Do of the M7 ruling (R9) of the plan review of #1636. design.md "Package Impact" and task 4.5 name the three packages. No change of design, specification, or scope.
 - Ruling: R9 of the follow-up rulings of the plan review of #1638: proposal.md "Impact" names `@thrashplay/wishem-three-renderers` and `@thrashplay/wishem-docs-check`. Text only; no change of design or scope.
 - Ruling: R1 of the code review of PR #1674: the guide of the milestone exists after #1635. Task 5 adds the section `The problems panel` to it, and keeps one section `What you need` and one README row. Text only; no change of design or scope.
+
+## Task log
+
+- T1 done (commit 73680f19d). Review: Findings 0. Triage: T1 has none.
+- Triage line, T1: the part refuses unknown members, a `file` that is empty, `.`, `..`, with `\` or a drive letter; the message row of a refused key takes the `source` of the first problem, else `run`; a definition field with no ID gives a `component-type` thing with no `field`. The plan is silent on these points. The review found no conflict with a spec.
