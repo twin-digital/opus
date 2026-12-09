@@ -25,6 +25,10 @@ export interface RigOptions {
   scripts?: Record<string, string>
   views?: Record<string, string>
   /**
+   * Gives a tests folder with these files. Default: no tests folder.
+   */
+  tests?: Record<string, string>
+  /**
    * Gives no views folder.
    */
   noViews?: boolean
@@ -60,6 +64,7 @@ export interface Rig {
   model: string
   scripts: string
   views: string
+  tests: string
   folders: CodeFolders
   hub: Hub
   person: Port
@@ -132,15 +137,20 @@ export const makeRig = async (options: RigOptions = {}): Promise<Rig> => {
   const model = path.join(root, 'model')
   const scripts = path.join(root, 'scripts')
   const views = path.join(root, 'views')
+  const tests = path.join(root, 'tests')
   fs.mkdirSync(model)
   write(scripts, options.scripts ?? {})
   if (!options.noViews && !options.missingViews) {
     write(views, options.views ?? {})
   }
+  if (options.tests !== undefined) {
+    write(tests, options.tests)
+  }
   options.prepare?.({ scripts, views })
   const folders: CodeFolders = {
     scripts,
     ...(options.noViews ? {} : { views }),
+    ...(options.tests === undefined ? {} : { tests }),
     ...(options.readOnly === undefined ? {} : { readOnly: options.readOnly }),
   }
   const first = await readCodeFolders(folders)
@@ -182,6 +192,7 @@ export const makeRig = async (options: RigOptions = {}): Promise<Rig> => {
     model,
     scripts,
     views,
+    tests,
     folders,
     hub,
     person,

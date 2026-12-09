@@ -16,7 +16,7 @@ import type { Target, Tool, ToolContext, ToolResult } from './types.js'
 
 interface Kind {
   readonly kind: CodeKind
-  readonly role: CodeRole
+  readonly role: Exclude<CodeRole, 'tests'>
   readonly codeSuffix: string
   readonly sidecarSuffix: string
 }

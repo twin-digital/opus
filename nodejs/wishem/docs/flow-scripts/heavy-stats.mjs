@@ -59,7 +59,7 @@ const limited = (list) => {
   return `${failed} of ${list.length} (${share(failed, list.length)} %)`
 }
 
-const ran = rows.filter((row) => row.slot !== 'busy')
+const ran = rows.filter((row) => row.slot !== 'busy' && row.slot !== 'refused')
 const busy = rows.filter((row) => row.slot === 'busy')
 const first = Math.min(...rows.map((row) => row.at))
 const last = Math.max(...rows.map((row) => row.at + row.run))
@@ -71,7 +71,7 @@ const other = ran.filter((row) => !BROWSER.test(row.command))
 
 console.log(`period: ${new Date(first).toISOString()} to ${new Date(last).toISOString()}`)
 console.log(
-  `calls: ${rows.length}, ran: ${ran.length}, busy (exit 75): ${busy.length} (${share(busy.length, rows.length)} %)`,
+  `calls: ${rows.length}, ran: ${ran.length}, busy (exit 75): ${busy.length} (${share(busy.length, rows.length)} %)${rows.length - ran.length - busy.length > 0 ? `, refused (exit 2): ${rows.length - ran.length - busy.length}` : ''}`,
 )
 console.log(`slots now: ${rows.at(-1).slots}`)
 console.log(

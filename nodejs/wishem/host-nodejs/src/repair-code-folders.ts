@@ -8,7 +8,7 @@ import type { CodeFolders } from './code-folders.js'
 import { copyMoved, keepMoved, makeReplacedFolder, putBack } from './replace-file.js'
 import type { KeptFile } from './replace-file.js'
 
-const ROLES: readonly CodeRole[] = ['scripts', 'views']
+const ROLES: readonly CodeRole[] = ['scripts', 'views', 'tests']
 const MOVED = /^\.(.+)\.[0-9a-f]{8}\.wishem-old$/
 const TEMPORARY = /^\.(.+)\.[0-9a-f]{8}\.tmp$/
 

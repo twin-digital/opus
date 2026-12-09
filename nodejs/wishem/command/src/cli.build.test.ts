@@ -1,7 +1,8 @@
 import { spawn } from 'node:child_process'
-import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
+import { cp, mkdir, mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
+import { gunzipSync } from 'node:zlib'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { reapWhenParentDies } from '../test-support/reap.ts'
 
@@ -14,6 +15,7 @@ const SCRIPTS = path.join(sample, 'scripts')
 const START = 'usage: wishem start <folder> [--product <folder>] [--product-scripts <folder>] [--port <number>]'
 const BUILD =
   '       wishem build --product <folder> --out <folder> [--product-scripts <folder>] [--product-views <folder>] [--godot-views <folder>] [--name <name>] [--step-ms <number>] [--replace]'
+const TEST = '       wishem test --product <folder> [--product-scripts <folder>] [--tests <folder>]'
 const RUN_MS = 90_000
 // A refusal ends in less than 1 s.
 const QUICK_MS = 15_000
@@ -116,6 +118,51 @@ describe('wishem build (the real command)', () => {
   )
 
   it(
+    'holds no kept play-test of the project in the build and in the archive',
+    async () => {
+      const project = path.join(root, 'project')
+      await cp(MODEL, path.join(project, 'product', 'model'), { recursive: true })
+      await cp(SCRIPTS, path.join(project, 'product', 'scripts'), { recursive: true })
+      await cp(VIEWS, path.join(project, 'product', 'views', 'react'), { recursive: true })
+      const RULE = 'Zebra rule: three ticks give the count three.'
+      await mkdir(path.join(project, 'product', 'tests'), { recursive: true })
+      await writeFile(
+        path.join(project, 'product', 'tests', 'count-adds-three.playtest.json'),
+        JSON.stringify({ rule: RULE, steps: [{ advance: { ticks: 3 } }], expect: [] }),
+      )
+      const out = path.join(root, 'kept')
+
+      const result = await run(
+        [
+          'build',
+          '--product',
+          path.join(project, 'product', 'model'),
+          '--product-scripts',
+          path.join(project, 'product', 'scripts'),
+          '--product-views',
+          path.join(project, 'product', 'views', 'react'),
+          '--out',
+          out,
+        ],
+        RUN_MS,
+        project,
+      )
+
+      expect(result.code).toBe(0)
+      const files = (await readdir(out, { recursive: true, withFileTypes: true })).filter((entry) => entry.isFile())
+      expect(files.length).toBeGreaterThan(0)
+      for (const file of files) {
+        expect(file.name).not.toContain('playtest')
+        expect(await readFile(path.join(file.parentPath, file.name))).not.toContain(Buffer.from('Zebra rule'))
+      }
+      const archive = gunzipSync(await readFile(`${out}.tar.gz`))
+      expect(archive).not.toContain(Buffer.from('playtest'))
+      expect(archive).not.toContain(Buffer.from('Zebra rule'))
+    },
+    RUN_MS + 10_000,
+  )
+
+  it(
     'takes the name from --out and the step 50 when --name and --step-ms are absent',
     async () => {
       const out = path.join(root, 'game')
@@ -139,7 +186,7 @@ describe('wishem build (the real command)', () => {
       const result = await run(['build', '--product', MODEL, '--out', out], QUICK_MS)
 
       expect(result.code).toBe(2)
-      expect(result.stderr).toEqual(['wishem: a build needs --product-views or --godot-views', START, BUILD])
+      expect(result.stderr).toEqual(['wishem: a build needs --product-views or --godot-views', START, BUILD, TEST])
     },
     QUICK_MS + 5_000,
   )
@@ -155,7 +202,7 @@ describe('wishem build (the real command)', () => {
       )
 
       expect(result.code).toBe(2)
-      expect(result.stderr).toEqual(['wishem: --port is not an option of wishem build', START, BUILD])
+      expect(result.stderr).toEqual(['wishem: --port is not an option of wishem build', START, BUILD, TEST])
       expect(result.stdout).toEqual([])
     },
     QUICK_MS + 5_000,
@@ -167,7 +214,7 @@ describe('wishem build (the real command)', () => {
       const result = await run(['start', root, '--out', path.join(root, 'x')], QUICK_MS)
 
       expect(result.code).toBe(2)
-      expect(result.stderr).toEqual(['wishem: --out is not an option of wishem start', START, BUILD])
+      expect(result.stderr).toEqual(['wishem: --out is not an option of wishem start', START, BUILD, TEST])
       expect(result.stdout).toEqual([])
     },
     QUICK_MS + 5_000,
@@ -179,7 +226,7 @@ describe('wishem build (the real command)', () => {
       const result = await run(['make'], QUICK_MS)
 
       expect(result.code).toBe(2)
-      expect(result.stderr).toEqual([START, BUILD])
+      expect(result.stderr).toEqual([START, BUILD, TEST])
     },
     QUICK_MS + 5_000,
   )
@@ -355,7 +402,7 @@ describe('wishem build (the real command)', () => {
       )
 
       expect(result.code).toBe(2)
-      expect(result.stderr).toEqual([START, BUILD])
+      expect(result.stderr).toEqual([START, BUILD, TEST])
     },
     QUICK_MS + 5_000,
   )
@@ -369,7 +416,7 @@ describe('wishem build (the real command)', () => {
       const result = await run(['build', ...args], QUICK_MS)
 
       expect(result.code).toBe(2)
-      expect(result.stderr).toEqual(['wishem: a build needs --product and --out', START, BUILD])
+      expect(result.stderr).toEqual(['wishem: a build needs --product and --out', START, BUILD, TEST])
     },
     QUICK_MS + 5_000,
   )
@@ -387,7 +434,7 @@ describe('wishem build (the real command)', () => {
       const result = await run(['build', ...[...args].flat()], QUICK_MS)
 
       expect(result.code).toBe(2)
-      expect(result.stderr).toEqual([START, BUILD])
+      expect(result.stderr).toEqual([START, BUILD, TEST])
     },
     QUICK_MS + 5_000,
   )
@@ -401,7 +448,7 @@ describe('wishem build (the real command)', () => {
       )
 
       expect(result.code).toBe(2)
-      expect(result.stderr).toEqual([`wishem: --step-ms must be a number above 0, not "${value}"`, START, BUILD])
+      expect(result.stderr).toEqual([`wishem: --step-ms must be a number above 0, not "${value}"`, START, BUILD, TEST])
     },
     QUICK_MS + 5_000,
   )

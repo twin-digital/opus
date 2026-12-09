@@ -19,6 +19,10 @@ const readme = (root: string, name: string) =>
     `  cd ${quote(root)}`,
     '  wishem workbench',
     '',
+    'Run the kept play-tests of the product:',
+    `  cd ${quote(root)}`,
+    '  wishem test',
+    '',
     'Build the product:',
     `  cd ${quote(root)}`,
     `  wishem build --product product/model --product-scripts product/scripts --product-views product/views/react --name ${name} --out build/${name}`,
@@ -48,6 +52,7 @@ export const writeLayout = async (staging: string, root: string) => {
   await mkdir(join(staging, 'product', 'model', 'definitions'), { recursive: true })
   await mkdir(join(staging, 'product', 'views', 'react'), { recursive: true })
   await mkdir(join(staging, 'product', 'scripts'), { recursive: true })
+  await mkdir(join(staging, 'product', 'tests'), { recursive: true })
   await cp(modelFolder, join(staging, 'workbench', 'model'), { recursive: true, filter: withoutStorageFiles })
   await cp(scriptsFolder, join(staging, 'workbench', 'scripts'), { recursive: true, filter: withoutStorageFiles })
   await writeFile(join(staging, 'product', 'model', 'definitions', IMAGE_TYPE_FILE), IMAGE_TYPE)

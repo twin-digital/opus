@@ -1,7 +1,7 @@
 // Usage: node --test mail.test.mjs
 import assert from 'node:assert/strict'
-import { spawnSync } from 'node:child_process'
-import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { spawn, spawnSync } from 'node:child_process'
+import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, utimesSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { test } from 'node:test'
 import { fresh, run } from './control-fixture.mjs'
@@ -143,4 +143,160 @@ test('the notice to the owner goes once for each interval, and a now mail starts
   send('Seven.')
   send('Eight.')
   assert.equal(notices().length, 5)
+})
+
+test('two mails from one sender in the same second get two ids, and neither replaces the other', async (t) => {
+  process.env.WISHEM_STATE_DIR ??= fresh()
+  process.env.WISHEM_NO_NOTIFY = '1'
+  t.mock.timers.enable({ apis: ['Date'], now: Date.parse('2026-12-09T10:00:00Z') })
+  const lib = await import('./mail-lib.mjs')
+  const first = lib.send({ from: 'concierge', to: 'lead', kind: 'notice', body: 'One.' })
+  rmSync(join(lib.MAIL, 'log.csv'))
+  const second = lib.send({ from: 'concierge', to: 'lead', kind: 'notice', body: 'Two.' })
+  assert.notEqual(first, second)
+  assert.deepEqual(
+    lib
+      .waiting('lead')
+      .map((item) => item.body)
+      .sort(),
+    ['One.', 'Two.'],
+  )
+})
+
+test('a mail file that does not parse does not hide the other mail', async () => {
+  process.env.WISHEM_STATE_DIR ??= fresh()
+  process.env.WISHEM_NO_NOTIFY = '1'
+  const lib = await import('./mail-lib.mjs')
+  const id = lib.send({ from: 'concierge', to: 'lead', kind: 'notice', body: 'Good.' })
+  writeFileSync(join(lib.MAIL, 'to-lead/broken.md'), 'no frontmatter here')
+  assert.ok(lib.waiting('lead').some((item) => item.meta.id === id))
+})
+
+test('a notice that another send is sending now is not sent again, and an old lock does not stop the notice', () => {
+  const dir = fresh()
+  const env = { ...process.env, WISHEM_STATE_DIR: dir, WISHEM_NOTIFY_LOG: join(dir, 'notices.log') }
+  delete env.WISHEM_NO_NOTIFY
+  const send = (text) =>
+    spawnSync(
+      process.execPath,
+      [join(here, 'mail.mjs'), 'send', '--from', 'lead', '--to', 'concierge', '--kind', 'notice', text],
+      { encoding: 'utf8', env },
+    )
+  const lock = join(dir, 'mail/notify.lock')
+  mkdirSync(lock, { recursive: true })
+  assert.equal(send('Held.').status, 0)
+  assert.equal(existsSync(env.WISHEM_NOTIFY_LOG), false)
+  assert.equal(existsSync(join(dir, 'mail/notify-state.json')), false)
+  const old = new Date(Date.now() - 5 * 60_000)
+  utimesSync(lock, old, old)
+  assert.equal(send('Free.').status, 0)
+  assert.equal(readFileSync(env.WISHEM_NOTIFY_LOG, 'utf8').trim(), '2 items wait in the concierge')
+  assert.equal(existsSync(lock), false)
+})
+
+/** Starts a helper process, and stops it when the test ends. */
+const helper = (t, code) => {
+  const child = spawn(process.execPath, ['-e', code], { stdio: 'ignore' })
+  t.after(() => child.kill('SIGKILL'))
+  return child
+}
+
+const notifyEnv = (dir) => {
+  const env = { ...process.env, WISHEM_STATE_DIR: dir, WISHEM_NOTIFY_LOG: join(dir, 'notices.log') }
+  delete env.WISHEM_NO_NOTIFY
+  const args = (text, ...extra) => [
+    join(here, 'mail.mjs'),
+    'send',
+    '--from',
+    'lead',
+    '--to',
+    'concierge',
+    '--kind',
+    'notice',
+    ...extra,
+    text,
+  ]
+  const notices = () =>
+    existsSync(env.WISHEM_NOTIFY_LOG) ? readFileSync(env.WISHEM_NOTIFY_LOG, 'utf8').trim().split('\n') : []
+  return { env, args, notices }
+}
+
+test('a send does not fail when the lock goes away while the send looks at it', { timeout: 120_000 }, (t) => {
+  const dir = fresh()
+  const { env, args } = notifyEnv(dir)
+  mkdirSync(join(dir, 'mail'), { recursive: true })
+  const lock = join(dir, 'mail/notify.lock')
+  helper(
+    t,
+    `const { mkdirSync, rmSync } = require('node:fs'); for (;;) { try { mkdirSync(${JSON.stringify(lock)}) } catch {} ; rmSync(${JSON.stringify(lock)}, { recursive: true, force: true }) }`,
+  )
+  for (let round = 0; round < 40; round += 1) {
+    const result = spawnSync(process.execPath, args(`Round ${round}.`), { encoding: 'utf8', env, timeout: 30_000 })
+    assert.equal(result.status, 0, result.stderr)
+  }
+})
+
+test('a send waits for the lock, and a now mail keeps its notice', { timeout: 60_000 }, (t) => {
+  const dir = fresh()
+  const { env, args, notices } = notifyEnv(dir)
+  const limits = join(dir, 'control/limits.json')
+  writeFileSync(limits, JSON.stringify({ notify: { mailToOwner: true, minIntervalMinutes: 60, urgentBypass: true } }))
+  mkdirSync(join(dir, 'mail'), { recursive: true })
+  writeFileSync(join(dir, 'mail/notify-state.json'), JSON.stringify({ last: new Date().toISOString() }))
+  const lock = join(dir, 'mail/notify.lock')
+  mkdirSync(lock)
+  helper(t, `setTimeout(() => require('node:fs').rmdirSync(${JSON.stringify(lock)}), 400)`)
+  const result = spawnSync(process.execPath, args('Urgent.', '--priority', 'now'), {
+    encoding: 'utf8',
+    env,
+    timeout: 30_000,
+  })
+  assert.equal(result.status, 0, result.stderr)
+  assert.deepEqual(notices(), ['1 item waits in the concierge'])
+})
+
+test('sends at one time each start a notice when the interval is 0', { timeout: 60_000 }, async () => {
+  const dir = fresh()
+  const { env, args, notices } = notifyEnv(dir)
+  writeFileSync(
+    join(dir, 'control/limits.json'),
+    JSON.stringify({ notify: { mailToOwner: true, minIntervalMinutes: 0 } }),
+  )
+  const codes = await Promise.all(
+    [1, 2, 3, 4, 5, 6].map(
+      (n) =>
+        new Promise((resolve) => {
+          const child = spawn(process.execPath, args(`Mail ${n}.`), { stdio: 'ignore', env })
+          const timer = setTimeout(() => child.kill('SIGKILL'), 30_000)
+          child.on('close', (code) => {
+            clearTimeout(timer)
+            resolve(code)
+          })
+        }),
+    ),
+  )
+  assert.deepEqual(codes, [0, 0, 0, 0, 0, 0])
+  assert.equal(notices().length, 6)
+})
+
+test('a mail id that has a file in done/ is not used again', async (t) => {
+  process.env.WISHEM_STATE_DIR = fresh()
+  process.env.WISHEM_NO_NOTIFY = '1'
+  t.mock.timers.enable({ apis: ['Date'], now: Date.parse('2026-12-09T10:00:00Z') })
+  const lib = await import('./mail-lib.mjs')
+  const first = lib.send({ from: 'concierge', to: 'lead', kind: 'notice', body: 'One.' })
+  lib.ack(first, 'lead')
+  rmSync(join(lib.MAIL, 'log.csv'))
+  const second = lib.send({ from: 'concierge', to: 'lead', kind: 'notice', body: 'Two.' })
+  assert.notEqual(first, second)
+})
+
+test('the MAIL line counts the mail files that do not parse', () => {
+  const dir = fresh()
+  mail(dir, 'send', '--from', 'concierge', '--to', 'lead', '--kind', 'notice', 'Good.')
+  writeFileSync(join(dir, 'mail/to-lead/broken.md'), 'no frontmatter here')
+  assert.match(mail(dir, 'line', '--as', 'lead').out, /^MAIL 1 for the lead, 1 not parsed \(oldest 0 min\): /)
+  mkdirSync(join(dir, 'mail/to-concierge'), { recursive: true })
+  writeFileSync(join(dir, 'mail/to-concierge/broken.md'), 'no frontmatter here')
+  assert.match(mail(dir, 'line', '--as', 'concierge').out, /^MAIL 0 for the concierge, 1 not parsed: /)
 })

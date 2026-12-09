@@ -46,7 +46,8 @@ export const LIMIT_HINTS = {
   'pace.slotDownAbove': 'Above this pace, the lead uses one implementation slot less.',
   'pace.slotUpBelow': 'Below this pace, the lead uses one implementation slot more, inside the caps.',
   'pace.weekEnd': 'The time (UTC) at which the weekly token limit must be used up.',
-  'notify.mailToOwner': 'true: each mail to the concierge also sends a notice to your phone.',
+  'notify.mailToOwner':
+    'true: a mail to the concierge can send a notice to your phone, at most one for each notify.minIntervalMinutes.',
   'notify.minIntervalMinutes':
     'The shortest time between two mail notices, in minutes. The next notice gives the count of all mail that waits.',
   'notify.urgentBypass': 'true: a mail with the priority now sends its notice at once, also inside the interval.',
