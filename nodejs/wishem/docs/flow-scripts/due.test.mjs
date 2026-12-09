@@ -93,6 +93,7 @@ const lib = (dir, code) =>
     {
       encoding: 'utf8',
       env: { ...process.env, ...ENV, WISHEM_STATE_DIR: dir },
+      timeout: 10000,
     },
   )
 const events = (dir) =>
@@ -166,4 +167,33 @@ test('a bad since is a check fault', () => {
   const result = run(dir, 'control.mjs', ['check'])
   assert.notEqual(result.code, 0)
   assert.match(result.out + result.err, /since is not a time/)
+})
+
+test('saveDue keeps an input since', () => {
+  const dir = fresh()
+  assert.equal(
+    lib(dir, `l.saveDue({ id: 'sync', every: '4h', on: 'true', since: '2025-05-05T00:00:00Z' }, 'Sync.')`).status,
+    0,
+  )
+  assert.match(readFileSync(join(dir, 'control/due/sync.md'), 'utf8'), /^since: 2025-05-05T00:00:00Z$/m)
+})
+
+test('an event with no since is for an item by its since, not by the birth of its file', () => {
+  const dir = fresh()
+  item(dir, 'pace', 'every: 999d\nsince: 2026-02-01T00:00:00Z', true, 'Measure.')
+  writeFileSync(
+    join(dir, 'control/due-log.jsonl'),
+    `${JSON.stringify({ id: 'pace', event: 'done', at: '2026-03-01T00:00:00Z', by: 'x' })}\n`,
+  )
+  assert.equal(due(dir, 'lines').out, '')
+})
+
+test('a change of an item with no since keeps its done stamp', () => {
+  const dir = fresh()
+  item(dir, 'sync', 'every: 8h', true, 'Sync.')
+  due(dir, 'done', 'sync')
+  assert.equal(due(dir, 'lines').out, '')
+  Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 1100) // the next second
+  assert.equal(lib(dir, `l.saveDue({ id: 'sync', every: '6h', on: 'true' }, 'Sync.')`).status, 0)
+  assert.equal(due(dir, 'lines').out, '')
 })

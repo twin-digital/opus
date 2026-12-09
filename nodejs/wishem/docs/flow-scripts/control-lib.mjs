@@ -264,11 +264,15 @@ export const expireRule = (id) => {
   return rule
 }
 
-/** Writes one due item. A new item gets `since` (now); a changed item keeps its `since`. Throws when the item has a fault. */
+/** Writes one due item. A new item gets `since` (now); a changed item keeps its `since`, or gets its creation time when it has none. Throws when the item has a fault. */
 export const saveDue = (input, body) => {
   const file = join(DUE, `${input.id}.md`)
   const old = readDue().find((item) => item.file === file && !item.error)
-  const meta = { ...input, since: input.since ?? old?.meta.since ?? now() }
+  const meta = {
+    ...input,
+    since:
+      input.since ?? old?.meta.since ?? (old ? new Date(dueCreated(old)).toISOString().replace(/\.\d+Z$/, 'Z') : now()),
+  }
   const faults = dueFaults({ file, meta, body: body.trim() })
   if (faults.length > 0) throw new Error(faults.join('; '))
   mkdirSync(DUE, { recursive: true })
