@@ -24,3 +24,8 @@ Plan of #1637. The branch is based on `1636-problems-panel`. Apply only after #1
 ## Task loop
 
 - T1 done: commits 5c8eaa819 (code), fixes for T1-I1/M1 and T1-I2; re-review 0 findings. Review files: .superpowers/T1-*.txt. Commits use --no-verify: the full lint fails in `workbench-archive` (bin/wishem.js, scripts/release-assets.ts, scripts/write-archive.ts) in a fresh worktree. Before the dependencies are built, `checkProductScripts` tests fail (need `dist/`).
+- T2 stopped before code: the code of #1636 (`ProblemList`, `ProductProblem`, `ProblemThing`, `Construct.problems`) does not exist; #1636 has only its plan PR #1644 (open), with no apply. Apply of #1637 waits for #1636 to apply and merge. Resume at T2 from this ledger after #1636 merges and `main` is merged into the branch.
+
+## Triage lines
+
+- TRIAGE T2-STOP: stop, plan dependency. #1636 is not applied or merged (only the plan PR #1644 is open). Task 2 to 4 consume its types. Decision for the lead: apply #1636 first.
