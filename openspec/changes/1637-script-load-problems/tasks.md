@@ -9,9 +9,9 @@ Read: design.md D8, "Interfaces", "Rules of the tests"; spec `wishem/workbench/c
 Files: `construct-manager`: `src/launchers.ts` (`CheckProductScriptsOptions.signal`), `src/check-product-scripts.test.ts`, `README.md` (the option `signal`); `.changeset/1637-01-construct-manager-check-signal.md`
 Interfaces: produces `CheckProductScriptsOptions.signal` (Task 2 consumes it).
 
-- [ ] 1.1 Write the tests first in `check-product-scripts.test.ts`: a folder with a script that loops at load and a signal that aborts after 200 ms gives `{ ok: false, reason: 'load', message: 'The check was stopped.' }` in less than 2 s, and the child pid is gone (`process.kill(pid, 0)` throws); a signal that aborted before the call gives the same result and forks no child (the fixture script prints `loaded` at load: `onLine` gets no line; `fork` of `node:child_process`, mocked with `vi.mock`, has no call); a check with a signal that does not abort gives the result of today. Show the failing run, then write the code.
-- [ ] 1.2 Run the new tests five times (3 plain, 2 with `under-load.mjs`) and give the result lines.
-- [ ] 1.3 Update the README. Add the changeset (minor of `@thrashplay/wishem-construct-manager`). Run build, typecheck, lint, and test of `@thrashplay/wishem-construct-manager` with `heavy.mjs`.
+- [x] 1.1 Write the tests first in `check-product-scripts.test.ts`: a folder with a script that loops at load and a signal that aborts after 200 ms gives `{ ok: false, reason: 'load', message: 'The check was stopped.' }` in less than 2 s, and the child pid is gone (`process.kill(pid, 0)` throws); a signal that aborted before the call gives the same result and forks no child (the fixture script prints `loaded` at load: `onLine` gets no line; `fork` of `node:child_process`, mocked with `vi.mock`, has no call); a check with a signal that does not abort gives the result of today. Show the failing run, then write the code.
+- [x] 1.2 Run the new tests five times (3 plain, 2 with `under-load.mjs`) and give the result lines.
+- [x] 1.3 Update the README. Add the changeset (minor of `@thrashplay/wishem-construct-manager`). Run build, typecheck, lint, and test of `@thrashplay/wishem-construct-manager` with `heavy.mjs`.
 
 ## Task 2: The source of the script load problems
 

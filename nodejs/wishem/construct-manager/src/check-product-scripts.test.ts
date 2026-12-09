@@ -4,7 +4,13 @@ import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { COUNT_FIELD, COUNTER_TYPE } from '@thrashplay/wishem-sample-product'
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { fork } from 'node:child_process'
 import { checkProductScripts } from './node.js'
+
+vi.mock('node:child_process', async (importOriginal) => {
+  const original = await importOriginal<typeof import('node:child_process')>()
+  return { ...original, fork: vi.fn(original.fork) }
+})
 
 const SAMPLE_SCRIPTS = fileURLToPath(new URL('../../sample-product/scripts', import.meta.url))
 
@@ -151,4 +157,61 @@ describe('checkProductScripts', () => {
       expect(pid).not.toBe(process.pid)
     },
   )
+
+  describe('with a signal', () => {
+    const STOPPED = { ok: false, reason: 'load', message: 'The check was stopped.' }
+
+    it(
+      'stops a child that loops at load, in less than 2 seconds, and leaves no process',
+      { timeout: 30000 },
+      async () => {
+        const folder = await write({
+          'Thing.script.json': SIDECAR,
+          'Thing.ts': 'console.log(`pid ${process.pid}`)\nwhile (true) {}\n',
+        })
+        const lines: string[] = []
+        const controller = new AbortController()
+        const timer = setTimeout(() => {
+          controller.abort()
+        }, 200)
+        try {
+          const began = Date.now()
+          const result = await within(
+            checkProductScripts(folder, { signal: controller.signal, onLine: (line) => lines.push(line) }),
+          )
+          expect(Date.now() - began).toBeLessThan(2000)
+          expect(result).toEqual(STOPPED)
+        } finally {
+          clearTimeout(timer)
+        }
+        const pid = Number(lines.find((line) => line.startsWith('pid '))?.slice(4))
+        expect(pid).toBeGreaterThan(0)
+        pids.push(pid)
+        await untilGone(pid)
+      },
+    )
+
+    it('gives the same result and forks no child for a signal that aborted before the call', async () => {
+      const folder = await write({
+        'Thing.script.json': SIDECAR,
+        'Thing.ts': `console.log('loaded')\n${CODE}`,
+      })
+      const lines: string[] = []
+      vi.mocked(fork).mockClear()
+      const result = await within(
+        checkProductScripts(folder, { signal: AbortSignal.abort(), onLine: (line) => lines.push(line) }),
+      )
+      expect(result).toEqual(STOPPED)
+      expect(lines).toEqual([])
+      expect(fork).not.toHaveBeenCalled()
+    })
+
+    it('gives the result of a check with no signal for a signal that does not abort', { timeout: 30000 }, async () => {
+      const controller = new AbortController()
+      expect(await within(checkProductScripts(SAMPLE_SCRIPTS, { signal: controller.signal }))).toEqual({
+        ok: true,
+        count: 2,
+      })
+    })
+  })
 })
