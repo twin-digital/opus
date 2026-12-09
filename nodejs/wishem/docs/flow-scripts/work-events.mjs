@@ -7,8 +7,8 @@ import { join } from 'node:path'
 
 export const MAX_LINE_BYTES = 1000
 const REQUIRED = ['ev', 'by']
-const OPTIONAL = ['issue', 'pr', 'agent', 'role', 'model', 'next', 'on', 'why']
-const ORDER = ['t', 'ev', 'issue', 'pr', 'agent', 'role', 'model', 'next', 'on', 'why', 'by']
+const OPTIONAL = ['issue', 'pr', 'agent', 'tool_use_id', 'role', 'model', 'next', 'on', 'why']
+const ORDER = ['t', 'ev', 'issue', 'pr', 'agent', 'tool_use_id', 'role', 'model', 'next', 'on', 'why', 'by']
 const NUMBERS = ['issue', 'pr']
 
 /** Returns the path of the event file of the UTC day of `now` in the state folder `state`. */

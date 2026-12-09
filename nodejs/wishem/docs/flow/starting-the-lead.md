@@ -79,10 +79,35 @@ The dispatch hook (`flow-hook.mjs`) and the custom agents go together: the hook 
          }
        ]
      }
+   ],
+   "PostToolUse": [
+     {
+       "matcher": "Agent",
+       "hooks": [
+         {
+           "type": "command",
+           "command": "node /workspace/.agent/wishem/flow-main/nodejs/wishem/docs/flow-scripts/flow-hook.mjs",
+           "timeout": 10
+         }
+       ]
+     }
+   ],
+   "SubagentStop": [
+     {
+       "hooks": [
+         {
+           "type": "command",
+           "command": "node /workspace/.agent/wishem/flow-main/nodejs/wishem/docs/flow-scripts/subagent-stop-hook.mjs",
+           "timeout": 10
+         }
+       ]
+     }
    ]
    ```
 
-   The first entry is for the dispatches, with the gates G1 and G2. The second entry is for the gate G4, which refuses a write in the control folder (see [The ruling gates](rulings.md#the-ruling-gates)).
+   The first entry is for the dispatches, with the gates G1 and G2. The second entry is for the gate G4, which refuses a write in the control folder (see [The ruling gates](rulings.md#the-ruling-gates)). The `PostToolUse` entry writes the agent id in the work event `dispatched`. The `SubagentStop` entry writes the work event `returned`.
+
+   The probe of the field `agent_id` of the `SubagentStop` input is still to run. After the settings change, run one dispatch and read the file `work/events-<UTC date>.jsonl`. The `returned` line must have the agent id of the agent. If the field has another name, the hook writes no event and logs the fault in `control/hook-errors.log`.
 
 3. **Start the lead session** with the command of [The start](#the-start). A session that runs does not get the agents: `--agents` is an argument of the start command. A change of an agent file thus needs the copy of step 1 and a new start.
 4. **Make sure that the hook works.** After the first dispatch, the lead agent has a line `rules added for the role <role>: ...`, and the file `/workspace/.agent/wishem/control/hook-errors.log` does not exist or has no new line.

@@ -14,7 +14,12 @@ try {
     const input = JSON.parse(readFileSync(0, 'utf8'))
     if (typeof input?.agent_id !== 'string' || input.agent_id === '')
       throw new Error('the SubagentStop input has no agent id')
-    appendEvent(STATE, { ev: 'returned', agent: input.agent_id, by: 'subagent-stop-hook' })
+    appendEvent(STATE, {
+      ev: 'returned',
+      agent: input.agent_id,
+      tool_use_id: typeof input.tool_use_id === 'string' && input.tool_use_id !== '' ? input.tool_use_id : undefined,
+      by: 'subagent-stop-hook',
+    })
   }
 } catch (error) {
   try {

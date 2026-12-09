@@ -115,3 +115,9 @@ for (let i = 0; i < ${each}; i++) appendEvent(${JSON.stringify(state)}, { ev: 'd
   assert.equal(lines.length, writers * each)
   for (let n = 1; n <= writers; n++) assert.equal(lines.filter((l) => l.issue === n).length, each)
 })
+
+test('eventLine keeps tool_use_id after agent, and refuses a line that stays longer than 1 KB', () => {
+  const line = eventLine({ ev: 'dispatched', issue: 1, tool_use_id: 'toolu_1', agent: 'a1', by: 'flow-hook' }, NOW)
+  assert.deepEqual(Object.keys(line), ['t', 'ev', 'issue', 'agent', 'tool_use_id', 'by'])
+  assert.throws(() => eventLine({ ev: 'dispatched', issue: 1, by: 'flow-hook', role: 'r'.repeat(1200) }, NOW), /1 KB/)
+})

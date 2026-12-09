@@ -96,3 +96,14 @@ test('the stop hook and the dispatch hook at one time lose no line and mix no li
   assert.equal(lines.filter((l) => l.ev === 'returned').length, 12)
   assert.equal(lines.filter((l) => l.ev === 'dispatched').length, 12)
 })
+
+test('a SubagentStop input with a tool_use_id writes it in the returned event', () => {
+  const dir = fresh()
+  stop(dir, { hook_event_name: 'SubagentStop', agent_id: 'aa70fd89', tool_use_id: 'toolu_01AB' })
+  assert.deepEqual(bare(events(dir)[0]), {
+    ev: 'returned',
+    agent: 'aa70fd89',
+    tool_use_id: 'toolu_01AB',
+    by: 'subagent-stop-hook',
+  })
+})

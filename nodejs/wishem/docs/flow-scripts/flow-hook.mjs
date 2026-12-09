@@ -215,8 +215,23 @@ const logFault = (error) => {
   } catch {}
 }
 
-/** Returns the agent id in the response of an `Agent` call, or `undefined`. */
-const agentIdOf = (response) => /agentId\W{1,3}(\w+)/i.exec(JSON.stringify(response ?? null))?.[1]
+/**
+ * Returns the agent id in the response of an `Agent` call, or `undefined`.
+ * Reads the field `agentId`, or a line of the result text that starts with `agentId:`. Never reads the field `prompt`.
+ */
+const agentIdOf = (response) => {
+  if (typeof response?.agentId === 'string' && response.agentId !== '') return response.agentId
+  const content = typeof response === 'string' ? response : response?.content
+  const texts =
+    typeof content === 'string' ? [content]
+    : Array.isArray(content) ? content.map((c) => c?.text)
+    : []
+  for (const text of texts) {
+    const found = typeof text === 'string' ? /^[ \t]*agentId:[ \t]*(\w+)/m.exec(text) : null
+    if (found !== null) return found[1]
+  }
+  return undefined
+}
 
 /** Writes the work event of the hook input, and adds the warning to the answer. Never throws: a fault goes to the log. */
 const noteDispatch = async (input, result) => {
@@ -238,6 +253,7 @@ const noteDispatch = async (input, result) => {
         ev: decision === 'deny' ? 'dispatch-refused' : 'dispatched',
         issue,
         agent,
+        tool_use_id: typeof input.tool_use_id === 'string' && input.tool_use_id !== '' ? input.tool_use_id : undefined,
         role: dispatchRole({ agent: call.subagent_type, brief: call.prompt }),
         model: call.model === undefined ? undefined : String(call.model),
         why: decision === 'deny' ? result.hookSpecificOutput.permissionDecisionReason : undefined,

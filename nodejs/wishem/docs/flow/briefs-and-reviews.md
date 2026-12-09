@@ -115,7 +115,7 @@ Reason: each brief repeated the role text, and five notes on **Process notes** o
 
 ### The dispatch hook
 
-`flow-hook.mjs` is a `PreToolUse` hook of the lead session on the tool `Agent`, and on the tools `Edit`, `Write`, `MultiEdit`, and `NotebookEdit`. The owner turns it on with an entry of the local settings file (see [starting-the-lead](starting-the-lead.md#the-dispatch-hook-and-the-custom-agents)). It also runs for each agent that a sublead starts. Until the entry is in the settings file, the hook does nothing. The owner puts the entry in place together with the start of a session that has the custom agents.
+`flow-hook.mjs` is a `PreToolUse` hook of the lead session on the tool `Agent`, and on the tools `Edit`, `Write`, `MultiEdit`, and `NotebookEdit`. It is also a `PostToolUse` hook on the tool `Agent`, for the agent id of the work event. The owner turns it on with the entries of the local settings file (see [starting-the-lead](starting-the-lead.md#the-dispatch-hook-and-the-custom-agents)). It also runs for each agent that a sublead starts. Until the entry is in the settings file, the hook does nothing. The owner puts the entry in place together with the start of a session that has the custom agents.
 
 - **The role.** `role.mjs` gives the role of a dispatch: the name of the agent when that name is a role; if not, the first line of the brief, when that line is `Role: <name>`; if not, `other`. `control.mjs rules --role` and `dispatch-check.mjs` use the same function.
 - **It refuses a dispatch** in these cases, with the reason in one line:

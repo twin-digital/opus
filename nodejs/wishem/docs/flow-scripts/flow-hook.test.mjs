@@ -468,12 +468,18 @@ const events = (dir) => {
     .split('\n')
     .map((line) => JSON.parse(line))
 }
-const post = (dir, call, response) =>
+const post = (dir, call, response, extra = {}) =>
   run(
     dir,
     'flow-hook.mjs',
     [],
-    JSON.stringify({ hook_event_name: 'PostToolUse', tool_name: 'Agent', tool_input: call, tool_response: response }),
+    JSON.stringify({
+      hook_event_name: 'PostToolUse',
+      tool_name: 'Agent',
+      tool_input: call,
+      tool_response: response,
+      ...extra,
+    }),
   )
 const bare = ({ t: _t, ...rest }) => rest
 const BRIEF = 'Role: implementer\nIssue: #1805\nDo the work.\n'
@@ -597,4 +603,47 @@ test('a PostToolUse input with no agent id writes no event and logs the fault', 
   assert.equal(result.code, 0)
   assert.ok(!existsSync(join(dir, 'work')))
   assert.match(readFileSync(errors(dir), 'utf8'), /no agent id/)
+})
+
+test('a PostToolUse input with the real foreground shape takes the agent id of the field, not of the prompt text', () => {
+  const dir = state()
+  const call = { subagent_type: 'implementer', description: '#1805 task', prompt: BRIEF, model: 'sonnet' }
+  // Shape of a foreground result: the field `prompt` comes before `agentId`.
+  const response = {
+    status: 'completed',
+    prompt: 'Role: fixer\nRead the field agentId: of the tool_response and the line agentId: of the text.',
+    agentId: 'aecaea079ac2df99c',
+    agentType: 'general-purpose',
+    content: [{ type: 'text', text: 'Done.' }],
+  }
+  assert.equal(post(dir, call, response).code, 0)
+  assert.equal(events(dir)[0].agent, 'aecaea079ac2df99c')
+})
+
+test('a PostToolUse input takes the agent id only from a line that starts with agentId:', () => {
+  const dir = state()
+  const call = { subagent_type: 'implementer', description: '#1805 task', prompt: BRIEF, model: 'sonnet' }
+  const text = 'The brief says agentId: wrong1 in a line.\nagentId: cc33dd44 (use SendMessage)'
+  assert.equal(post(dir, call, { content: [{ type: 'text', text }] }).code, 0)
+  assert.equal(events(dir)[0].agent, 'cc33dd44')
+})
+
+test('a dispatched event has the tool_use_id of the PreToolUse and the PostToolUse inputs', () => {
+  const dir = state()
+  const call = { subagent_type: 'implementer', description: '#1805 task', prompt: BRIEF, model: 'sonnet' }
+  hook(dir, call, { tool_use_id: 'toolu_01AB' })
+  post(dir, call, { agentId: 'dd44ee55' }, { tool_use_id: 'toolu_01AB' })
+  const [pre, after] = events(dir).map(bare)
+  assert.equal(pre.tool_use_id, 'toolu_01AB')
+  assert.equal(pre.agent, undefined)
+  assert.equal(after.tool_use_id, 'toolu_01AB')
+  assert.equal(after.agent, 'dd44ee55')
+})
+
+test('a PostToolUse input with control/hook-off writes no event', () => {
+  const dir = state()
+  writeFileSync(join(dir, 'control/hook-off'), '')
+  const call = { subagent_type: 'implementer', description: '#1805 task', prompt: BRIEF, model: 'sonnet' }
+  assert.equal(post(dir, call, { agentId: 'dd44ee55' }).code, 0)
+  assert.ok(!existsSync(join(dir, 'work')))
 })
