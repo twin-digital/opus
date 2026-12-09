@@ -22,3 +22,5 @@ Plan of #1616, draft PR #1632.
 - Task 1: done (d3bbbbed3). Review: 1 Minor, fixed (text only).
 - Task 2: done (6078ce9c3). Review: 1 Minor, fixed (text only). Two changesets (`1616-play-slot-read-paths`, `1616-task-relay-running`); Task 7.3 must not repeat them or `1616-new-package-in-play`.
 - Note for Task 7: `docs/designer-guide.md` says that a product script in `play` reads each package of `node_modules/.pnpm/` by its path. Correct that sentence.
+- Task 3: done (ae0ff3540, 6c6399118, f8fa16e02, fix b07b217eb). Re-review clean. T3-M1 is follow-up #1719.
+- Ruling: R12: `holdFreeze` holds the process after its clock and watch stop and before it checks its tasks and fault. The words "before the handling of `freeze`" of Task 4.1 mean this point. A test of Task 4 starts a task with an input during the hold.
