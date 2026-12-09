@@ -372,7 +372,7 @@ To read the drawn values in the browser, paste this in the console of the page. 
 ```js
 ;(() => {
   const seen = new Set(),
-    tick = () => Number(/Tick (\d+)/.exec(document.body.innerText)?.[1] ?? NaN),
+    tick = () => Number(/Tick (\d+)/i.exec(document.body.innerText)?.[1] ?? NaN),
     t0 = tick(),
     end = performance.now() + 1000
   const read = () => {
@@ -386,7 +386,7 @@ To read the drawn values in the browser, paste this in the console of the page. 
 
 1. From `nodejs/wishem/workbench-app`, take a free port and a new folder: `PORT=$(node -e "const s=require('net').createServer().listen(0,()=>{console.log(s.address().port);s.close()})")` and `ROOT=$(mktemp -d)`. Run `node scripts/e2e-server.ts --tasks --tasks-fixture motion --tasks-root "$ROOT" --port "$PORT"`. Result: the page answers at `http://127.0.0.1:$PORT/`, and `"$ROOT"/product/model/definitions/` holds the definition of `Ball` with `"smooth": true`.
 2. Open `http://127.0.0.1:$PORT/`, open the product, and press `Run`. Paste the snippet. Result: `values` is greater than `ticks` (about 60 and 20), and some values are not a multiple of 3, for example `values 58 ticks 20 ['0','0.84','1.92', …]`.
-3. Press `Pause`, wait one second, and paste the snippet. Result: `values 1 ticks 0`, and the value is the `x` of the ball in the product panel, a multiple of 3.
+3. Press `Pause`, wait one second, and paste the snippet. Result: `values 1 ticks 0`, and the value is a multiple of 3. The `x` in the model panel is the authored value and does not follow the run.
 4. Press `Step back`. Paste the snippet at once. Result: `values 1`, and the value is the old value minus 3 (or plus 3 after a turn). The snippet shows no value between the two.
 5. Press `Resume`. Edit `"$ROOT"/product/model/definitions/<id of Ball>.json` and remove `"smooth": true`. Save. After 2 seconds, paste the snippet. Result: `values` is at most `ticks` plus 1, and each value is a multiple of 3. The tick of the controls goes on (no new start). Put `"smooth": true` back. After 2 seconds the snippet gives `values` greater than `ticks` again.
 6. Press `Pause`. Set `x` of the ball to `150` in `"$ROOT"/product/model/state.json`. Save. Within 2 seconds the stage draws `150`. Paste the snippet. Result: `values 1`, the value `150`.
@@ -394,7 +394,7 @@ To read the drawn values in the browser, paste this in the console of the page. 
 8. From the root, `OUT=$(mktemp -d)`, then `node nodejs/wishem/command/dist/cli.js build --product nodejs/wishem/product-build/tests/fixtures/motion/model --product-scripts nodejs/wishem/product-build/tests/fixtures/motion/scripts --product-views nodejs/wishem/product-build/tests/fixtures/motion/views --name motion --step-ms 50 --out "$OUT"`. Extract the archive in `"$OUT"` and run `node run.mjs --port 0` in the extracted folder. Open the address that it prints. Press `Start`. Paste the snippet (the page has no tick text, so `ticks` is `NaN`). Result: `values` is about 60, and some values are not a multiple of 3.
 9. Stop `run.mjs` with Ctrl+C, and start it again with `--port <the port of step 8>`. The page connects again with no reload. Paste the snippet at once. The page shows `Start`, because the new process is paused. Result: the first value is `0`, the `x` of the product model. Press `Start`, and paste the snippet. Result: `values` is about 60 again.
 10. Run the bench (each command in its own slot, from the root): `pnpm --filter @thrashplay/wishem-bench bench --kind frame --step 16 --mode production`. Result: a line with the tick commit, the frame commit, and the motion (median, p95, max), `not valid: 0`, and `bench: wrote ... frame-production-16.json`. The file has a non-empty `motion`.
-11. Run the other 8 cases and `pnpm --filter @thrashplay/wishem-bench bench:report --in .results --out ../docs/milestones/smooth-motion-measurement.md`. Result: three limit lines as in "Examples", with `pass` for the limits 2 and 3, and two lines of held work. `grep -c "$(hostname)" nodejs/wishem/docs/milestones/smooth-motion-measurement.md` gives 0.
+11. Run the other 8 cases and `pnpm --filter @thrashplay/wishem-bench bench:report --in .results --out ../docs/milestones/smooth-motion-measurement.md`. Result: three limit lines as in "Examples", with `pass` for the limit 2 and `fail` for the limit 3 (2.8 to 2.9 logical pixels; the owner decided to merge as measured, and #1787 follows), and two lines of held work. `grep -c "$(hostname)" nodejs/wishem/docs/milestones/smooth-motion-measurement.md` gives 0.
 
 The steps 2 to 7 are `workbench-app/tests/tasks.motion.guide.spec.ts`. The steps 8 and 9 are `product-build/tests/motion.page.ui.test.ts`. Step 10 with fewer ticks is `bench/tests/frame-case.ui.test.ts`. Step 11 is `bench/src/report.test.ts` with fixture results, and Task 9 does it with the real bench.
 

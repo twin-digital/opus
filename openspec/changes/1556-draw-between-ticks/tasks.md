@@ -84,9 +84,9 @@ Read: design.md D8, "Tests and fixtures", test guide; spec `wishem/workbench/sta
 Files: `workbench-app/tests/fixtures/motion/` (the workbench, a copy of `tasks-status/workbench`, and the product of D8), `workbench-app/scripts/e2e-server.ts` (accept `--tasks-fixture motion`, and its usage comment), `workbench-app/tests/tasks-support.ts`, `workbench-app/tests/tasks.motion.guide.spec.ts`, `.changeset/1556-06-stage-motion-test.md`
 Interfaces: consumes Task 1 and Task 4.
 
-- [x] 7.1 Write the fixture and the spec first. The spec starts its own server with `tasks-support.ts`, does the steps 2 to 7 of the test guide, and reads the drawn values with one `page.evaluate` that runs its own frame loop with a limit of 5 seconds. Start the `page.evaluate` reader before the click of `Step back` and of `Run`. The step back uses a history in which the restored `x` differs from the current `x`. Show the failing run with the renderer broken as in 4.3 (it draws the value of the model at once), and restore it.
+- [ ] 7.1 Write the fixture and the spec first. The spec starts its own server with `tasks-support.ts`, does the steps 2 to 7 of the test guide, and reads the drawn values with one `page.evaluate` that runs its own frame loop with a limit of 5 seconds. Start the `page.evaluate` reader before the click of `Step back` and of `Run`. The step back uses a history in which the restored `x` differs from the current `x`. Show the failing run with the renderer broken as in 4.3 (it draws the value of the model at once), and restore it.
 - [x] 7.2 Change `e2e-server.ts` to accept the fixture `motion`. Widen the type of `start` in `tasks-support.ts` to `'tasks-milestone' | 'motion'`.
-- [x] 7.3 Run the five runs of the spec (`node nodejs/wishem/docs/flow-scripts/heavy.mjs pnpm --filter @thrashplay/wishem-workbench-app test:ui -- tests/tasks.motion.guide.spec.ts`). Add the changeset (patch of `@thrashplay/wishem-workbench-app`, a new guide test). Run typecheck and lint of `@thrashplay/wishem-workbench-app`.
+- [ ] 7.3 Run the five runs of the spec (`node nodejs/wishem/docs/flow-scripts/heavy.mjs pnpm --filter @thrashplay/wishem-workbench-app test:ui -- tests/tasks.motion.guide.spec.ts`). Add the changeset (patch of `@thrashplay/wishem-workbench-app`, a new guide test). Run typecheck and lint of `@thrashplay/wishem-workbench-app`.
 
 ## Task 8: The moving ball in a build
 
@@ -95,8 +95,8 @@ Read: design.md D8, "Tests and fixtures", test guide; spec `wishem/distribution/
 Files: `product-build/tests/fixtures/motion/` (the product of D8), `product-build/tests/motion.page.ui.test.ts`, `product-build/playwright.config.ts` (`testMatch`), `product-build/tests/support.ts`, `.changeset/1556-07-build-motion-test.md`
 Interfaces: consumes Task 1 and Task 4.
 
-- [ ] 8.1 Write the fixture and the test first: `wishem build` of the fixture with `--step-ms 50`, the extract, `node run.mjs --port 0`, press `#start`, the steps 8 and 9 of the test guide, and the cleanup of each process (the helpers of `tests/support.ts`). Add the helper `buildFixture(out, folder, stepMs)` to `tests/support.ts` for the build. Start the `page.evaluate` reader before the restart of `run.mjs`. Show the failing run with the renderer broken as in 4.3, and restore it.
-- [ ] 8.2 Run the five runs of the test (`node nodejs/wishem/docs/flow-scripts/heavy.mjs pnpm --filter @thrashplay/wishem-product-build exec node scripts/browser-server.ts playwright test tests/motion.page.ui.test.ts`). Add the changeset (patch of `@thrashplay/wishem-product-build`, a new guide test). Run typecheck and lint of `@thrashplay/wishem-product-build`.
+- [x] 8.1 Write the fixture and the test first: `wishem build` of the fixture with `--step-ms 50`, the extract, `node run.mjs --port 0`, press `#start`, the steps 8 and 9 of the test guide, and the cleanup of each process (the helpers of `tests/support.ts`). Add the helper `buildFixture(out, folder, stepMs)` to `tests/support.ts` for the build. Start the `page.evaluate` reader before the restart of `run.mjs`. Show the failing run with the renderer broken as in 4.3, and restore it.
+- [x] 8.2 Run the five runs of the test (`node nodejs/wishem/docs/flow-scripts/heavy.mjs pnpm --filter @thrashplay/wishem-product-build exec node scripts/browser-server.ts playwright test tests/motion.page.ui.test.ts`). Add the changeset (patch of `@thrashplay/wishem-product-build`, a new guide test). Run typecheck and lint of `@thrashplay/wishem-product-build`.
 
 ## Task 9: The new measurement
 
