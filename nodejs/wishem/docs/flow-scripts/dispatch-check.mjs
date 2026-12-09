@@ -31,6 +31,7 @@ import { DEFAULT_LIMITS, loadLimits } from './limits.mjs'
 import { readMainHealth, slotRule } from './main-health.mjs'
 import { dispatchRole, modelFault, OWNER_MODEL_RULES, roleFault, ROLE_MODELS } from './role.mjs'
 import { STATE_DIR } from './state-dir.mjs'
+import { appendEvent } from './work-events.mjs'
 
 export { OWNER_MODEL_RULES, ROLE_MODELS }
 
@@ -83,6 +84,7 @@ const defaults = () => ({
     })
     if (result.status !== 0) throw new Error(result.stderr.trim())
   },
+  event: (fields) => appendEvent(STATE_DIR, fields),
   mainHealth: readMainHealth,
   limits: loadLimits,
   labels: (issue) =>
@@ -238,12 +240,17 @@ export const dispatch = (argv, overrides = {}) => {
   if (issue !== undefined) {
     const note = ` [${role} ${model}${ownerRule === undefined ? '' : `, owner rule ${ownerRule}`}]`
     const end = /\s*\|\s*$/.exec(row)?.index ?? row.length
+    const text = `${row.slice(0, end)}${note}${row.slice(end)}`
     try {
-      deps.addRow(`${row.slice(0, end)}${note}${row.slice(end)}`)
+      deps.addRow(text)
     } catch (error) {
       const why = (error instanceof Error ? error.message : String(error)).replaceAll(/\s+/g, ' ')
       return { output: `DISPATCH error: sheet row not added: ${why}`, code: 1 }
     }
+    // The event carries the row text as `next`. A fault of the write does not change the answer.
+    try {
+      deps.event({ ev: 'dispatched', issue: Number(issueNumber), role, model, next: text, by: 'dispatch-check' })
+    } catch {}
   }
   return { output: 'DISPATCH yes', code: 0 }
 }

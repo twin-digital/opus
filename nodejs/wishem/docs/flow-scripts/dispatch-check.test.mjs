@@ -24,6 +24,7 @@ const make = (over = {}) => {
     readLog: () => good,
     freeBytes: () => 50 * GB,
     addRow: (row) => calls.push(['row', row]),
+    event: (fields) => calls.push(['event', fields]),
     mainHealth: () => MAIN('stable'),
     labels: () => [],
     limits: () => ({ limits: structuredClone(DEFAULT_LIMITS), faults: [] }),
@@ -209,8 +210,49 @@ test('lists each reason on one line', () => {
 })
 test('writes the sheet row and makes no board write, only on yes', () => {
   const args = [...base, '--issue', '51', '--row', 'a1 | run']
-  assert.deepEqual(run(args).calls, [['row', 'a1 | run [implementer sonnet]']])
+  assert.deepEqual(
+    run(args).calls.filter(([kind]) => kind === 'row'),
+    [['row', 'a1 | run [implementer sonnet]']],
+  )
   assert.deepEqual(run(args, { freeBytes: () => 0 }).calls, [])
+})
+test('gives the row text as the next field of one dispatched event, only on yes', () => {
+  const args = [...base, '--issue', '51', '--row', 'a1 | run']
+  assert.deepEqual(run(args).calls, [
+    ['row', 'a1 | run [implementer sonnet]'],
+    [
+      'event',
+      {
+        ev: 'dispatched',
+        issue: 51,
+        role: 'implementer',
+        model: 'sonnet',
+        next: 'a1 | run [implementer sonnet]',
+        by: 'dispatch-check',
+      },
+    ],
+  ])
+  assert.deepEqual(run(args, { freeBytes: () => 0 }).calls, [])
+  assert.deepEqual(run(base).calls, [])
+})
+test('writes no event when the row is not added', () => {
+  const args = [...base, '--issue', '51', '--row', 'a1 | run']
+  const result = run(args, {
+    addRow: () => {
+      throw new Error('no sheet')
+    },
+  })
+  assert.equal(result.code, 1)
+  assert.deepEqual(result.calls, [])
+})
+test('a fault of the event write does not change the answer', () => {
+  const args = [...base, '--issue', '51', '--row', 'a1 | run']
+  const result = run(args, {
+    event: () => {
+      throw new Error('disk full')
+    },
+  })
+  assert.deepEqual([result.code, result.output], [0, 'DISPATCH yes'])
 })
 test('the script has no board code', () => {
   const source = readFileSync(new URL('./dispatch-check.mjs', import.meta.url), 'utf8')
