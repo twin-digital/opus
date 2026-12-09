@@ -87,6 +87,10 @@ if (command === 'add') {
   console.log(`recorded ${percent} % at ${at}`)
 } else if (command === 'status') {
   const now = process.env.WISHEM_NOW ? Date.parse(process.env.WISHEM_NOW) : Date.now()
+  if (Number.isNaN(now)) {
+    console.error(`invalid WISHEM_NOW: ${process.env.WISHEM_NOW}`)
+    process.exit(2)
+  }
   const start = weekStartCt(now)
   const end = nextSaturdayCt(now)
   const elapsed = ((now - start) / (end - start)) * 100
