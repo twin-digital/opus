@@ -35,7 +35,7 @@ The import types are `image/png`, `image/jpeg`, and `image/webp`, in this order.
 | `image/jpeg` | `FF D8 FF`                                                   |
 | `image/webp` | `52 49 46 46` (`RIFF`), 4 bytes, then `57 45 42 50` (`WEBP`) |
 
-Other bytes have no import type. The page ignores `file.type` and the name. A read that throws gives the result `The workbench did not import the file.`
+Other bytes have no import type. A head shorter than a signature does not match that signature: a head of fewer than 3 bytes gives `undefined`, a JPEG head of 3 to 11 bytes gives `image/jpeg`, and a head of fewer than 12 bytes gives no `image/webp`. The page ignores `file.type` and the name. A read that throws gives the result `The workbench did not import the file.`
 
 ### D2: The target of a file
 
@@ -147,6 +147,8 @@ sequenceDiagram
 
 ## Examples
 
+Each result is the result after the change.
+
 ```text
 # A new project: drop gold.jpg, gold.webp, and photo.png (JPEG bytes)
 gold.jpg     Imported
@@ -162,7 +164,7 @@ gold.jpg     The product imports only image/png files.
 
 ```text
 POST /import?name=gold.jpg  Content-Type: image/jpeg  Origin: <page>   (8 by 8 JPEG)
-200 {"hash":"sha256-…","entry":{"mediaType":"image/jpeg","size":631,"width":8,"height":8}}
+200 {"hash":"sha256-…","entry":{"mediaType":"image/jpeg","size":<size>,"width":8,"height":8}}
 
 POST /import?name=gold.jpg  Content-Type: image/png   (the same JPEG bytes)
 415 {"error":"The body is not an image of the type of the request"}
@@ -187,35 +189,41 @@ The style guide specimens of the import controls show the new button text and a 
 
 ## Package Impact
 
-| Package                            | Published | Bump  | Why                                                          |
-| ---------------------------------- | --------- | ----- | ------------------------------------------------------------ |
-| `@thrashplay/wishem-workbench-app` | private   | minor | The route and the page import JPEG and WebP; the button text |
-| `@thrashplay/wishem-product-build` | private   | none  | Tests only                                                   |
-| `@thrashplay/wishem-renderer-pixi` | private   | none  | Tests only                                                   |
+| Package                              | Published | Bump  | Why                                                           |
+| ------------------------------------ | --------- | ----- | ------------------------------------------------------------- |
+| `@thrashplay/wishem-workbench-app`   | private   | minor | The route and the page import JPEG and WebP; the button text  |
+| `@thrashplay/wishem-product-build`   | private   | patch | Tests of JPEG and WebP bytes, and the test helper of an asset |
+| `@thrashplay/wishem-renderer-pixi`   | private   | patch | Tests of JPEG and WebP bytes                                  |
+| Each dependent of the three packages | private   | patch | The same change across packages                               |
 
-A change of tests only gets no changeset for the package.
+The gate (`checkChangesets` of `docs/flow-scripts/review-gate.mjs`) requires a changeset for each package with a changed file that is not `.md`, and for each package that depends on one. Find the set with `withDependents` of `docs/flow-scripts/check-change.mjs`. At the base of the plan, the dependents of `workbench-app` are `@thrashplay/wishem`, `wishem-docs-check`, and `wishem-three-renderers`. The dependents of `product-build` and `renderer-pixi` are `@thrashplay/wishem`, `wishem-agent`, `wishem-bench`, `wishem-command`, `wishem-construct-manager`, `wishem-docs-check`, `wishem-pixi-page`, `wishem-renderer-godot`, `wishem-sample-product`, `wishem-three-renderers`, `wishem-workbench`, and `wishem-workbench-app`.
 
 ## Rules of the tests
 
-- Each test with real processes or a browser keeps each time limit at 3 times the expected time, and kills each process that it starts.
-- The byte fixtures of Task 4 are real images: `tests/fixtures/image-types/gold.jpg` and `gold.webp`, 8 by 8 pixels of one colour (`#c8a030`), made one time with a canvas of Chromium (`toBlob` with `image/jpeg` quality 1 and `image/webp` quality 1). A pixel check of a JPEG accepts a difference of 12 in each channel.
+- Each test with real processes or a browser keeps each time limit at 3 times the expected time.
+- Each wait has its own time limit, and that limit is less than the time limit of the test.
+- No process stays after a pass or a failure. An `afterEach` or a `finally` stops the workbench of each new project and of the copy of the sample product, and each build that the test runs.
+- The test runs 5 times, and the report has the result line of each run.
+- The byte fixtures of Task 4 are real images, made one time with a canvas of Chromium (`toBlob` with `image/jpeg` quality 1 and `image/webp` quality 1): `tests/fixtures/image-types/gold.jpg` and `gold.webp`, 8 by 8 pixels of one colour (`#c8a030`), and `gold-2.jpg`, 16 by 16 pixels of one colour (`#3080c8`). `gold-2.jpg` has bytes that no other fixture has. A pixel check of a JPEG accepts a difference of 12 in each channel.
 - A unit test of the media type uses header bytes; it needs no real image.
 - A server that a test starts uses port 0.
 
 ## The test guide
+
+Each result is the result after the change.
 
 ### Step 1: a JPEG and a WebP file in a new project
 
 1. Run `wishem new` in an empty folder, and start `wishem workbench` in it (see "What you need" of the milestone guide).
 2. Open the page. Drop `nodejs/wishem/workbench-app/tests/fixtures/image-types/gold.jpg` and `gold.webp` on the page.
 3. Result: two results `Imported`. The assets section shows two assets with a gold thumbnail. `product/model/assets/` holds `gold.jpg` and `gold.webp`.
-4. Copy `gold.jpg` to `/tmp/x.png` and drop `/tmp/x.png`. Result: `Imported`, and the folder holds `assets/x.jpg`.
+4. Copy `gold-2.jpg` (bytes that no earlier step imported) to `/tmp/x.png` and drop `/tmp/x.png`. Result: `Imported`, and the folder holds `assets/x.jpg`.
 5. Drop a GIF file (`printf 'GIF89a\001\000\001\000\000\000\000;' > /tmp/ring.gif`). Result: `The product imports only image/png, image/jpeg, and image/webp files.`
 
 ### Step 2: a product that accepts only PNG
 
-1. In the project of Step 1, change `"accept": ["image/*"]` of the type `Image` to `["image/png"]` and save. Wait for the reload of the page.
-2. Drop `gold.jpg`. Result: `The product imports only image/png files.`, and `assets/` has no new file.
+1. Run `wishem new` in a second empty folder. Before you import a file, change `"accept": ["image/*"]` of the type `Image` to `["image/png"]` and save. Start `wishem workbench` in the folder and open the page.
+2. Drop `gold.jpg`. Result: `The product imports only image/png files.`, and `product/model/assets/` and `.wishem/blobs/` have no new file.
 
 ### Step 3: the stage and a build
 
@@ -223,7 +231,7 @@ A change of tests only gets no changeset for the package.
 2. Drop `gold.jpg`. Select the new asset in the field `image` of the `Sprite` component of an entity in the inspector. Result: the stage draws a gold square.
 3. Build the copy with `wishem build`, run the build, and open its page. Result: the page draws the gold square, and `curl -sI <url of the bytes>` gives `Content-Type: image/jpeg`.
 
-Steps 1, 2, and 3.2 are the Playwright guide test of Task 4. Step 3.3 is the build test of Task 4 (with no browser).
+Steps 1, 2, and 3.2 are the Playwright guide test of Task 4. Step 3.3 is the build test of Task 4 (with no browser). The build test checks the `Content-Type` and the bytes. The check "the page draws the gold square" of Step 3.3 is a manual step of the gate runner. The reason: the page of a build draws the asset with the same `img` element and a bytes URL as the stage, and Step 3.2 automates that drawing.
 
 ## Risks / Trade-offs
 

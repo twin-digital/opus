@@ -104,7 +104,7 @@ A body of more than 32 MiB SHALL get 413. A body that is not complete in 30 seco
 
 ### Requirement: The page imports dropped files
 
-While the page shows the product panel, the designer SHALL be able to drop files on each point of the page. A drag of files SHALL show an overlay that names the action. A drop SHALL NOT make the browser open a file. For each file of an import type that the product accepts, the page SHALL post the bytes with that type, and then SHALL send one `product/add-asset` input with a new asset that has one new component with the hash. A drag with no file or from the page SHALL keep its usual behavior.
+While the page shows the product panel, the designer SHALL be able to drop files on each point of the page. A drag of files SHALL show an overlay that names the action. A drop of files SHALL NOT make the browser open a file. For each accepted file the page SHALL post the bytes to the import route, and then SHALL send one `product/add-asset` input through its input port, with a new asset that has one new component with the hash. A drag with no file or from the page SHALL keep its usual behavior.
 
 #### Scenario: One dropped file
 
@@ -118,7 +118,7 @@ While the page shows the product panel, the designer SHALL be able to drop files
 
 #### Scenario: A name that does not give the type
 
-- **WHEN** the designer drops `x.png` that holds the bytes of a JPEG
+- **WHEN** the designer drops `x.png` that holds the bytes of a JPEG that no earlier asset has
 - **THEN** the page posts it with `Content-Type: image/jpeg`, the result is `Imported`, the entry of the hash has `image/jpeg`, and the product folder holds `assets/x.jpg`
 
 #### Scenario: Two files

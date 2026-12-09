@@ -36,6 +36,7 @@ None.
 ## Impact
 
 - `@thrashplay/wishem-workbench-app` (private): `src/tools/import-type.ts`, `upload.ts`, `import-queue.ts`, `use-import.ts`, `components/ImportControls.tsx`, `scripts/import-bytes.ts`, the style guide, the tests, the README.
-- `@thrashplay/wishem-product-build` (private): tests only.
-- `@thrashplay/wishem-renderer-pixi`: tests only.
-- Docs: `nodejs/wishem/docs/designer-guide.md`, `concepts.md`, `glossary.md`, `docs/milestones/manual-game-creation-r1.md`.
+- `@thrashplay/wishem-product-build` (private): tests only, with a patch changeset.
+- `@thrashplay/wishem-renderer-pixi` (private): tests only, with a patch changeset.
+- Each dependent of these three packages: a patch changeset.
+- Docs: `nodejs/wishem/docs/designer-guide.md`, `concepts.md`, `glossary.md`, `docs/milestones/manual-game-creation-r1.md`, `docs/architecture/` (`README.md`, `render.mjs`, and the SVG files of the page components).
