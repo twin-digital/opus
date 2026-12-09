@@ -27,6 +27,7 @@ None.
 
 ## Impact
 
-- `@thrashplay/wishem-scripts` (private): new export `recordLinkedVersions` in `scripts/src/packages.ts` and `./node`.
-- `@thrashplay/wishem-construct-manager` (private): `script-host/host.ts` records at each scan.
+- `@thrashplay/wishem-scripts` (private): new export `recordLinkedVersions` in `scripts/src/packages.ts` and `./node`, listed in `scripts/README.md`.
+- `@thrashplay/wishem-construct-manager` (private): `script-host/host.ts` records at each scan, told in `construct-manager/README.md`. A new test of the callers in `launchers.ts`.
 - No new package, no new dependency, no change of the C4 levels.
+- Closes #1877 as a duplicate (same finding T1-I1).

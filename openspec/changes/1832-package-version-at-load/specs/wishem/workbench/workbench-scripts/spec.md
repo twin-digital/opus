@@ -2,7 +2,7 @@
 
 ### Requirement: The base version of a package added after the start of the workbench scripts
 
-For a package that `workbench/node_modules` did not link at the start of the workbench script process, the base version of the restart check SHALL be the version that `workbench/node_modules` links at the first load of the scripts that sees the package. A load while a task runs, or while the part `update` holds a fault, SHALL also set the base. A new process SHALL have its own base versions.
+For a package that `workbench/node_modules` did not link at the start of the workbench script process, the base version of the restart check SHALL be the version that `workbench/node_modules` links when the workbench handles the first scan of the process after the install. A scan while a task runs, or while the part `update` holds a fault, SHALL also set the base. A new process SHALL have its own base versions.
 
 #### Scenario: A package added after the start changes after a load in a task
 

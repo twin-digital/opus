@@ -18,8 +18,9 @@ The two callers:
 
 **Non-Goals:**
 
-- A record in the child process at the load. The parent records when it handles the `scan` message. An install that ends between the load and that handling is not covered.
-- No change in `launchers.ts` or `attach.ts`.
+- A record in the child process at the load. The parent records when it handles the `scan` message. An install that ends between the load and that handling is not covered. The window is the load plus one IPC message. Issue #1832 asks for a record at each load or scan, so a record at the scan meets the issue.
+- No change in `launchers.ts` or `attach.ts`. A new test of the callers in `launchers.ts` guards its record at each `scanned`.
+- No attach-level test with a running task (`attach.restart.test.ts`). Test 2.1 tests D2 in the host.
 
 ## Decisions
 
@@ -56,11 +57,14 @@ export declare const recordLinkedVersions: (
 
 - Task 1 tests go in `scripts/src/packages.test.ts`, in `describe('packagesForNewProcess')`, with its `install` and `start` helpers and read paths with `all`.
 - Task 2 test goes in `construct-manager/src/script-host/host.restart.test.ts` with `open(folder, { readPathsLimit: 1 })`, so that the slot check gives no name and only the version check can name `crc`.
-- Each new test fails before its fix. The implementer report shows the failing run.
+- Task 2 test of the callers in `launchers.ts` goes in `construct-manager/src/launchers.restart.test.ts`, with its `open`, `install`, `save`, and `gate` helpers.
+- Each new test fails before its fix. The implementer report shows the failing run. The test of the callers in `launchers.ts` (2.3) is the one exception: `launchers.ts` does not change, so this test passes before and after the fix.
+- Tests 2.1 and 2.2 use `START_MS`, `WAIT_MS`, `RESTART_MS`, and `TEST_MS` of `host.restart.test.ts`. Each limit is at least 3 times the expected time. Each wait has its own limit below `TEST_MS`. The tests wait for the scan with `run.take`, and install `crc` 2.0.0 only after that scan listener fired (the hold point: D2 records before the listeners). No process stays after a test (the existing `afterEach`).
+- Run the new tests of Task 2 5 times through `heavy.mjs`. Each run passes.
 
 ## Risks / Trade-offs
 
-- [A scan reads `node_modules` one more time] → Cost is one `installedVersions` read per scan, the same read as `missingPackages()`.
+- [A scan reads `node_modules` more times] → At each scan the record calls `scriptPackages`, `outsideLinks` (a walk of the folders when no links are given), and `installedVersions`. At a scan where `canRestart()` is true, `missingPackages()` then does all reads a second time. The cost is probably small.
 - [A base set at a scan that did not import the package] → When a later load imports a newer version, the workbench names a restart that is not necessary. A restart that is not necessary is safer than a restart that is missing.
 
 ## Package Impact
