@@ -1,14 +1,17 @@
 // @vitest-environment node
 import { spawn, type ChildProcess } from 'node:child_process'
 import { cpSync, existsSync, mkdtempSync, symlinkSync } from 'node:fs'
-import { mkdir, rm, writeFile } from 'node:fs/promises'
+import { mkdir, rename, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { packagesInputs, type PackagesPart } from '@thrashplay/wishem-core'
+import type { TimePart } from '@thrashplay/wishem-clock'
+import { constructInputs, type ConstructEntry, type ConstructList } from '@thrashplay/wishem-construct-manager'
+import { packagesInputs, storeInputs, type Model, type PackagesPart } from '@thrashplay/wishem-core'
 import type { Construct } from '@thrashplay/wishem-host-nodejs'
-import { openLink, webSocketChannel } from '@thrashplay/wishem-hub'
+import { openLink, webSocketChannel, type Input, type RemoteLink } from '@thrashplay/wishem-hub'
 import { addPackage, makeLayout, NOISE, PNG } from '@thrashplay/wishem-construct-manager/script-packages-support'
+import { COUNT_FIELD, COUNTER_COMPONENT, COUNTER_TYPE, SAMPLE_ENTITY } from '@thrashplay/wishem-sample-product'
 import { startWorkbench, type ProjectPackages, type Workbench } from '../scripts/start.js'
 
 const vite = vi.hoisted(() => ({ createServer: vi.fn() }))
@@ -49,6 +52,7 @@ vi.mock('@thrashplay/wishem-host-nodejs', async (importActual) => {
 
 const here = import.meta.dirname
 const baseModel = join(here, '..', '..', 'workbench', 'model')
+const sample = join(here, '..', '..', 'sample-product')
 const startScript = join(here, '..', 'scripts', 'start.ts')
 const WORKSPACE_TEXT = 'packages:\n  - workbench\n  - product\n'
 const WAIT_MS = 15_000
@@ -57,6 +61,21 @@ const TEST_MS = 60_000
 const HOST_START_MS = 12_000
 const STOP_LINE =
   'wishem: a package links out of the project after the install. The workbench stops. Remove the package, then start the workbench again.'
+
+const STEP_NOISE = { ...NOISE, code: 'export const step = () => 2\n' }
+const COUNT_PLAIN = `export default { 'time/advance': ({ count }) => ({ count: count + 1 }) }\n`
+const COUNT_NOISE = `import { step } from 'noise'
+export default { 'time/advance': ({ count }) => ({ count: count + step() }) }
+`
+
+const alive = (pid: number): boolean => {
+  try {
+    process.kill(pid, 0)
+    return true
+  } catch {
+    return false
+  }
+}
 
 /**
  * A promise that rejects when the wait is longer than `ms`.
@@ -70,6 +89,8 @@ const within = <T>(what: string, promise: Promise<T>, ms = WAIT_MS) =>
       clearTimeout(timer)
     })
   })
+
+const onDisk = <T>(promise: Promise<T>) => within('a file step', promise)
 
 describe('the part packages of the workbench', { timeout: TEST_MS }, () => {
   let folder = ''
@@ -126,19 +147,26 @@ describe('the part packages of the workbench', { timeout: TEST_MS }, () => {
       }),
   })
 
-  const run = async (packages?: ProjectPackages, options: { scripts?: string; startTimeoutMs?: number } = {}) => {
-    workbench = await startWorkbench({
-      model,
-      viewTypes: false,
-      port: 0,
-      hubPort: 0,
-      ...(options.scripts === undefined ? { noScripts: true } : options),
-      log: (line) => {
-        lines.push(line)
-        notify()
-      },
-      ...(packages === undefined ? {} : { packages }),
-    })
+  const run = async (
+    packages?: ProjectPackages,
+    options: { scripts?: string; startTimeoutMs?: number; product?: string; productScripts?: string } = {},
+  ) => {
+    workbench = await within(
+      'start of the workbench',
+      startWorkbench({
+        model,
+        viewTypes: false,
+        port: 0,
+        hubPort: 0,
+        ...(options.scripts === undefined ? { noScripts: true } : {}),
+        ...options,
+        log: (line) => {
+          lines.push(line)
+          notify()
+        },
+        ...(packages === undefined ? {} : { packages }),
+      }),
+    )
     const construct = await (hostModule.startConstruct.mock.results.at(-1)?.value as Promise<Construct>)
     construct.hub.attach({ id: 'watcher', kind: 'input' }).subscribe(notify)
     return construct
@@ -147,8 +175,8 @@ describe('the part packages of the workbench', { timeout: TEST_MS }, () => {
   const partOf = (construct: Construct) => construct.hub.read().packages as PackagesPart | undefined
 
   const client = async (started: Workbench) => {
-    const channel = await webSocketChannel(new WebSocket(started.linkUrl))
-    return openLink(channel, [{ id: 'page-input', kind: 'input' }])
+    const channel = await within('the channel', webSocketChannel(new WebSocket(started.linkUrl)))
+    return within('the link', openLink(channel, [{ id: 'page-input', kind: 'input' }]))
   }
 
   beforeEach(async () => {
@@ -168,22 +196,37 @@ describe('the part packages of the workbench', { timeout: TEST_MS }, () => {
     project = join(folder, 'project')
     model = join(folder, 'model')
     outside = join(folder, 'outside')
-    await mkdir(project, { recursive: true })
-    await mkdir(outside, { recursive: true })
+    await onDisk(mkdir(project, { recursive: true }))
+    await onDisk(mkdir(outside, { recursive: true }))
     cpSync(baseModel, model, { recursive: true })
-    await makeLayout(project, [NOISE, PNG])
+    await onDisk(makeLayout(project, [NOISE, PNG]))
   })
+
+  /**
+   * The process IDs of the product constructs in the lines of the terminal.
+   */
+  const playPids = () =>
+    lines.flatMap((line) => /^wishem: construct play (?:runs|started again) in the process (\d+)/.exec(line)?.[1] ?? [])
 
   afterEach(async () => {
     vi.unstubAllEnvs()
     delete readPaths.limit
     try {
-      await workbench?.close()
+      await within('close of the workbench', workbench?.close() ?? Promise.resolve())
+      await vi.waitFor(
+        () => {
+          expect(playPids().map(Number).filter(alive)).toEqual([])
+        },
+        { timeout: WAIT_MS, interval: 10 },
+      )
     } finally {
       workbench = undefined
-      await rm(folder, { recursive: true, force: true })
+      for (const pid of playPids().map(Number).filter(alive)) {
+        process.kill(pid, 'SIGKILL')
+      }
+      await onDisk(rm(folder, { recursive: true, force: true }))
     }
-  })
+  }, 60_000)
 
   it('prints the warning of too many read paths with no other prefix', async () => {
     readPaths.limit = 1
@@ -394,6 +437,164 @@ describe('the part packages of the workbench', { timeout: TEST_MS }, () => {
     }
   })
 
+  describe('with a product construct', () => {
+    let scripts = ''
+    let links: RemoteLink[] = []
+
+    afterEach(() => {
+      for (const link of links) {
+        link.close()
+      }
+    })
+
+    const saveCount = async (code: string) => {
+      const part = join(scripts, 'Count.part')
+      await onDisk(writeFile(part, code))
+      await onDisk(rename(part, join(scripts, 'Count.ts')))
+    }
+
+    /**
+     * Starts the workbench with the sample product in the project, and then `play` with a paused time.
+     */
+    const startPlay = async (packages: readonly (typeof NOISE)[], install: () => Promise<void>) => {
+      links = []
+      await onDisk(rm(project, { recursive: true, force: true }))
+      await onDisk(mkdir(project))
+      await onDisk(makeLayout(project, packages))
+      const product = join(project, 'product', 'model')
+      cpSync(join(sample, 'model'), product, { recursive: true })
+      scripts = join(project, 'product', 'scripts')
+      cpSync(join(sample, 'scripts', 'Count.script.json'), join(scripts, 'Count.script.json'))
+      await saveCount(COUNT_PLAIN)
+      const construct = await run(fakePackages({ ok: true }, install), { product, productScripts: scripts })
+      const page = await client(workbench as Workbench)
+      links.push(page)
+      const entry = (): ConstructEntry | undefined => (construct.hub.read().constructs as ConstructList).constructs.play
+      const submit = async (input: Input) => {
+        const result = await within('the result', page.ports['page-input'].submit(input))
+        expect(result).toMatchObject({ ok: true })
+        return result.ok ? result.seq : -1
+      }
+      const send = async (input: Input) => {
+        const seq = await submit(constructInputs.send('play', input))
+        await until(() => entry()?.lastSend?.seq === seq, 'the result of the send')
+        expect(entry()?.lastSend?.result).toMatchObject({ ok: true })
+      }
+      const view = async () => {
+        const channel = await within('the channel of play', webSocketChannel(new WebSocket(entry()?.link ?? '')))
+        const link = await within('the link of play', openLink(channel, [{ id: 'viewer', kind: 'output' }]))
+        links.push(link)
+        link.ports.viewer.subscribe(notify)
+        return link.ports.viewer
+      }
+      const finishInstall = async (index: number) => {
+        await until(() => calls.length === index + 1, 'the install call')
+        calls[index]?.finish()
+      }
+      await submit(constructInputs.start('play', { running: false }))
+      await until(() => entry()?.status === 'running', 'the start of play')
+      return { construct, entry, submit, send, view, finishInstall }
+    }
+
+    const countOf = (state: Readonly<Record<string, unknown>>) =>
+      (state.store as Model).entities
+        .find((entity) => entity.id === SAMPLE_ENTITY)
+        ?.components.find((component) => component.type === COUNTER_TYPE)?.fields[COUNT_FIELD]
+    const ticksOf = (state: Readonly<Record<string, unknown>>) => (state.time as TimePart).ticks
+
+    const replace = async (name: 'noise' | 'png', version: string) => {
+      const entry = name === 'noise' ? STEP_NOISE : PNG
+      await onDisk(rm(join(project, entry.side ?? '', 'node_modules', name), { recursive: true, force: true }))
+      await onDisk(addPackage(project, { ...entry, version }))
+    }
+
+    it('starts play again for a script that imports an added package', async () => {
+      const play = await startPlay([PNG], () => onDisk(addPackage(project, STEP_NOISE)))
+      const advance: Input = { type: 'time/advance', payload: { ms: 50 } }
+      await play.send(storeInputs().setField({ component: COUNTER_COMPONENT, field: COUNT_FIELD, value: 57 }))
+      for (let tick = 0; tick < 3; tick++) {
+        await play.send(advance)
+      }
+      const link = play.entry()?.link
+      const [pid] = playPids()
+      await play.submit(packagesInputs.add({ name: 'noise', range: '^1.0.0', side: 'product' }))
+      await play.finishInstall(0)
+      await until(() => partOf(play.construct)?.install.status === 'installed', 'the installed report')
+
+      await saveCount(COUNT_NOISE)
+      await until(() => playPids().length === 2, 'the line of the restart')
+
+      const next = playPids()[1]
+      expect(next).not.toBe(pid)
+      expect(lines).toContain(`wishem: construct play started again in the process ${next} to load noise.`)
+      expect(play.entry()?.link).toBe(link)
+      const viewer = await play.view()
+      expect(countOf(viewer.read())).toBe(60)
+      expect(ticksOf(viewer.read())).toBe(3)
+      for (const count of [62, 64]) {
+        await play.send(advance)
+        await until(() => countOf(viewer.read()) === count, `the count ${String(count)}`)
+      }
+      expect(ticksOf(viewer.read())).toBe(5)
+    })
+
+    it.each([
+      ['a product and a workbench entry', ['png', 'noise'] as const, [{ side: 'workbench', name: 'png' }]],
+      ['only a product entry', ['noise'] as const, undefined],
+    ])('removes the product entry of restart after a restart of play, with %s', async (_name, names, left) => {
+      const play = await startPlay([STEP_NOISE, PNG], async () => {
+        for (const name of names) {
+          await replace(name, '2.0.0')
+        }
+      })
+      await play.submit(packagesInputs.install())
+      await play.finishInstall(0)
+      await until(() => partOf(play.construct)?.install.status === 'installed', 'the installed report')
+      expect(partOf(play.construct)?.install).toEqual({
+        status: 'installed',
+        restart: names.map((name) => ({ side: name === 'noise' ? 'product' : 'workbench', name })),
+      })
+
+      await saveCount(`// again\n${COUNT_PLAIN}`)
+
+      await until(() => {
+        const install = partOf(play.construct)?.install
+        return install?.status === 'installed' && !install.restart?.some((ref) => ref.side === 'product')
+      }, 'the report with no product entry')
+      expect(partOf(play.construct)?.install).toEqual({
+        status: 'installed',
+        ...(left === undefined ? {} : { restart: left }),
+      })
+      expect(playPids()).toHaveLength(2)
+    })
+
+    it('removes the product entry of restart at a load after a returned version, with no restart', async () => {
+      const versions = ['2.0.0', '1.0.0']
+      let next = 0
+      const play = await startPlay([STEP_NOISE, PNG], () => replace('noise', versions[next++] ?? '1.0.0'))
+      for (const [index, version] of versions.entries()) {
+        await play.submit(packagesInputs.install())
+        await play.finishInstall(index)
+        await until(() => {
+          const part = partOf(play.construct)
+          return part?.install.status === 'installed' && part.installed.product.noise === version
+        }, 'the installed report')
+      }
+      expect(partOf(play.construct)?.install).toEqual({
+        status: 'installed',
+        restart: [{ side: 'product', name: 'noise' }],
+      })
+
+      await saveCount(`// again\n${COUNT_PLAIN}`)
+
+      await until(() => {
+        const install = partOf(play.construct)?.install
+        return install?.status === 'installed' && install.restart === undefined
+      }, 'the report with no restart')
+      expect(playPids()).toHaveLength(1)
+    })
+  })
+
   it('prints the two lines and resolves fatal for a link out of the project that an install made', async () => {
     const construct = await run(
       fakePackages({ ok: true }, () => {
@@ -452,10 +653,10 @@ describe('runWorkbench with the packages of a project', { timeout: TEST_MS }, ()
     project = join(folder, 'project')
     model = join(folder, 'model')
     outside = join(folder, 'outside')
-    await mkdir(project, { recursive: true })
-    await mkdir(outside, { recursive: true })
+    await onDisk(mkdir(project, { recursive: true }))
+    await onDisk(mkdir(outside, { recursive: true }))
     cpSync(baseModel, model, { recursive: true })
-    await makeLayout(project, [NOISE])
+    await onDisk(makeLayout(project, [NOISE]))
   })
 
   afterEach(async () => {
@@ -468,8 +669,8 @@ describe('runWorkbench with the packages of a project', { timeout: TEST_MS }, ()
         // The group has ended.
       }
     }
-    await rm(folder, { recursive: true, force: true })
-  })
+    await onDisk(rm(folder, { recursive: true, force: true }))
+  }, 60_000)
 
   const CODE = `
     import { symlinkSync } from 'node:fs'
@@ -533,8 +734,9 @@ describe('runWorkbench with the packages of a project', { timeout: TEST_MS }, ()
 
   const trigger = async (output: () => string) => {
     const url = /wishem: link at (ws:\/\/\S+)/.exec(output())?.[1] ?? ''
-    const link = await openLink(await webSocketChannel(new WebSocket(url)), [{ id: 'page-input', kind: 'input' }])
-    await link.ports['page-input'].submit(packagesInputs.install())
+    const channel = await within('the channel', webSocketChannel(new WebSocket(url)))
+    const link = await within('the link', openLink(channel, [{ id: 'page-input', kind: 'input' }]))
+    await within('the result', link.ports['page-input'].submit(packagesInputs.install()))
     return link
   }
 

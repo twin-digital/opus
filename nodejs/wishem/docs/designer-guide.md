@@ -516,6 +516,18 @@ Before this line, the terminal can show `wishem: the scripts cannot be loaded ag
 
 The workbench does not start the scripts again while a task runs or while a workbench script has a fault. When a task ran at the install, save a workbench script after the task ends. When a script has a fault, correct it and save it, press `Resume`, and then save a workbench script again. When the correction imports the new package, `Resume` runs the earlier code, and the script can fail again. In that case, press Ctrl+C and start the workbench again. When the new process cannot load the scripts, the terminal shows `wishem: the workbench scripts did not start again: <message>. The earlier process runs.` Correct the script and save it.
 
+After an install that adds a package to the product or changes a version, the next load of the product scripts starts `play` again in a new process. You do not press `Stop` and `Run`. The page stays open, the link address does not change, and the values stay: the count, the tick, and a paused or running time. The terminal shows these lines:
+
+```
+wishem: construct play: the scripts cannot be loaded again: Count.ts: the code file cannot be loaded: The package noise was installed after the start of play. Play starts again to load noise when no task runs and no fault is held.
+wishem: construct play: the scripts are loaded again (version 3): Count
+wishem: construct play started again in the process 5388 to load noise.
+```
+
+`play` does not start again while a task runs or while a script has a fault. When the last task ends, or when you press `Resume` after a correction, `play` starts again with no save. When the new process cannot load the scripts, the terminal shows `wishem: construct play did not start again: <message>. The earlier process runs.` Correct the script and save it. When the earlier process ended before or during the restart, the line ends with `The earlier process ended.`, and `play` stops. Press `Run` to start `play` again.
+
+`Step back` goes back at most to the restart. At the restart, the page shows `The construct has no tick to step back.`
+
 `Reinstall all` in the header installs each package again. It is disabled while an install runs.
 
 A `package.json` of a side looks like this:
@@ -602,9 +614,9 @@ wishem: warning: the project has product/package-lock.json. Wishem installs the 
 
 ### A link out of the project
 
-A script of a side imports the packages of its side. A workbench script, and the check of the product scripts, can read only the packages of their side and the packages that those use. A product script in `play` can read each package in `node_modules/.pnpm/` by its path, also a package of the workbench (until [#1616](https://github.com/twin-digital/opus/issues/1616)).
+A script of a side imports the packages of its side. A workbench script, and the check of the product scripts, can read only the packages of their side and the packages that those use. A product script in `play` can read only the packages of the product and the packages that those use. It cannot read a package of the workbench, or `node_modules/.pnpm/lock.yaml`, by its path.
 
-A side can use so many packages that their read paths do not fit on the command line. Then the workbench scripts, or the check, of that side can read each package in `node_modules/.pnpm/`. For the workbench scripts, the start prints a warning, here for 180 packages:
+A side can use so many packages that their read paths do not fit on the command line. Then the workbench scripts, the product scripts in `play`, or the check, of that side can read each package in `node_modules/.pnpm/`. For the workbench scripts, the start prints a warning, here for 180 packages. For `play`, the terminal shows the same warning with the prefix `wishem: construct play: ` and the side `product/`. After a later install that only adds a package, `play` reads the new package and does not start again. After a later install that changes the version of a package of the product, `play` starts again. The warning of the workbench scripts is:
 
 ```
 wishem: warning: the scripts of workbench/ use 180 packages, which are too many read paths for the command line. They read each package of node_modules/.pnpm.

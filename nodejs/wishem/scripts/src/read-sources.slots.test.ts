@@ -105,6 +105,32 @@ describe('a load under the slot read paths', () => {
     expect((await load('workbench')).message).toMatch(REFUSED)
   })
 
+  it('names a product package whose slot is not granted', { timeout: 30_000 }, async () => {
+    makeTestLayout(root, [{ name: 'noise', side: 'product' }])
+    const folder = slotFolder(root, { name: 'noise' })
+    writeFileSync(join(folder, 'package.json'), JSON.stringify({ name: 'noise', main: 'index.mjs' }))
+    writeFileSync(join(folder, 'index.mjs'), 'export default 1\n')
+    writeScript('product', 'Count', "import 'noise'\nexport default {}\n")
+
+    expect(await load('product', { ungranted: dirname(folder) })).toEqual({
+      message:
+        'Count.ts: the code file cannot be loaded: The package noise was installed after the start of play. ' +
+        'Play starts again to load noise when no task runs and no fault is held.',
+    })
+  })
+
+  it('gives the error for a read of a workbench package by a product script', { timeout: 30_000 }, async () => {
+    makeTestLayout(root, [{ name: 'png', side: 'workbench' }])
+    const file = join(slotFolder(root, { name: 'png' }), 'package.json')
+    writeScript(
+      'product',
+      'Count',
+      `import { readFileSync } from 'node:fs'\nreadFileSync(${JSON.stringify(file)})\nexport default {}\n`,
+    )
+
+    expect((await load('product')).message).toMatch(/^Count\.ts: the code file cannot be loaded: ERR_ACCESS_DENIED: /)
+  })
+
   it.each([
     ['its slot', false],
     ['the whole store', true],

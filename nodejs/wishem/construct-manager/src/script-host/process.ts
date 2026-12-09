@@ -11,9 +11,10 @@ import type { ScriptSet } from '@thrashplay/wishem-scripts'
 import { loadScriptSet } from '@thrashplay/wishem-scripts/node'
 import { handleScriptErrors, inLoadedScript, outOfScript } from '@thrashplay/wishem-scripts/script-errors'
 import { createRestartLibrary, createScriptLibrary, createUpdateSubsystem } from '@thrashplay/wishem-update'
-import type { ReloadResult, ScriptDigests, ScriptLibrary } from '@thrashplay/wishem-update'
+import type { ReloadResult, ScriptLibrary } from '@thrashplay/wishem-update'
 import type { ModelSubsystem } from '@thrashplay/wishem-hub'
 import type { UpdatePart } from '@thrashplay/wishem-update'
+import { versionsOf } from '../library-versions.js'
 import { watchProductScripts } from '../watch-product-scripts.js'
 import type { WatchPort } from '../watch-product-scripts.js'
 import { changedDigests } from './digests.js'
@@ -85,15 +86,6 @@ const makePort = (library: ScriptLibrary, first: { set: ScriptSet; version: numb
     unchanged: () => ask({ changed: [] }),
   }
 }
-
-/**
- * The digests of each version of the library.
- */
-const versionsOf = (library: ScriptLibrary): [number, ScriptDigests][] =>
-  Array.from({ length: library.latest }, (_, index) => index + 1).flatMap((version) => {
-    const held = library.digestsOf?.(version) ?? library.get(version)
-    return held === undefined ? [] : [[version, { digest: held.digest, digests: held.digests }]]
-  })
 
 /**
  * One `line` message for each script that runs a task at each tick of `time/advance`.

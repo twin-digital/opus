@@ -31,6 +31,14 @@ export interface ConstructManagerOptions {
    * Default: write to the terminal.
    */
   log?: (line: string) => void
+  /**
+   * Called after each restart of a product construct.
+   */
+  onRestart?: (id: string) => void
+  /**
+   * Called for each `onLoaded` of a launch. See `LaunchHooks.onLoaded`.
+   */
+  onLoaded?: (id: string) => void
 }
 
 export interface ConstructManager {
@@ -45,9 +53,12 @@ export interface ConstructManager {
 }
 
 interface Live {
-  readonly construct: LaunchedConstruct
-  readonly input: Port
-  readonly reader: Port
+  construct: LaunchedConstruct
+  input: Port
+  /**
+   * Removes the listener of the reader of `construct`.
+   */
+  unlisten: () => void
   /**
    * The `startSeq` of the entry when the construct started.
    */
@@ -61,9 +72,9 @@ interface Live {
    */
   applied: Model
   /**
-   * The product model of the construct at its start.
+   * The product model of the construct at the start of its process.
    */
-  readonly initial: Model
+  initial: Model
   /**
    * One item for each applied `time/advance`: its sequence number and the product model that the construct applied before it.
    */
@@ -151,6 +162,9 @@ export const attachConstructManager = (options: ConstructManagerOptions): Constr
   let chain: Promise<void> = Promise.resolve()
   let closed = false
   let closing: Promise<void> | undefined
+
+  // A function, so the type check does not narrow `closed` across an await.
+  const isClosed = (): boolean => closed
 
   const report = async (payload: ReportPayload): Promise<void> => {
     if (closed) {
@@ -275,8 +289,9 @@ export const attachConstructManager = (options: ConstructManagerOptions): Constr
     log(`wishem: construct ${id} stopped`)
   }
 
-  const ended = async (id: string, item: Live, message: string): Promise<void> => {
-    if (live.get(id) !== item || closed) {
+  const ended = async (id: string, item: Live, construct: LaunchedConstruct, message: string): Promise<void> => {
+    // The end of an earlier process of the item reports nothing.
+    if (live.get(id) !== item || item.construct !== construct || closed) {
       return
     }
     failing.add(id)
@@ -293,39 +308,10 @@ export const attachConstructManager = (options: ConstructManagerOptions): Constr
     }
   }
 
-  const startConstruct = async (id: string, entry: ConstructEntry, product: Model): Promise<void> => {
-    let construct: LaunchedConstruct
-    const bytes = bytesPartOf(reader.read())
-    try {
-      construct = await launch(
-        { id, model: product, running: entry.startTime === 'running', ...(bytes === undefined ? {} : { bytes }) },
-        {
-          onProcess: (pid) => {
-            log(`wishem: construct ${id} runs in the process ${pid}`)
-          },
-          onLine: (line) => {
-            log(`wishem: construct ${id}: ${line}`)
-          },
-        },
-      )
-    } catch (error) {
-      const message = messageOf(error)
-      log(`wishem: construct ${id} failed: ${message}`)
-      await report({ construct: id, status: 'failed', message, startSeq: entry.startSeq })
-      return
-    }
-    const item: Live = {
-      construct,
-      input: construct.input,
-      reader: construct.reader,
-      startSeq: entry.startSeq,
-      given: product,
-      applied: product,
-      initial: product,
-      ticks: [],
-      changes: [],
-    }
-    item.reader.subscribe((event) => {
+  const listen = (id: string, item: Live, subscribe?: Port['subscribe']): void => {
+    const { construct } = item
+    const add = subscribe ?? ((listener) => construct.reader.subscribe(listener))
+    item.unlisten = add((event) => {
       if (event.type !== 'applied') {
         return
       }
@@ -343,11 +329,90 @@ export const attachConstructManager = (options: ConstructManagerOptions): Constr
         enqueue(undefined)
       }
     })
+    void construct.ended.then((message) => {
+      enqueueStep(() => ended(id, item, construct, message))
+    })
+  }
+
+  const restartConstruct = async (id: string, item: Live | undefined, names: readonly string[]): Promise<void> => {
+    if (closed || item === undefined || live.get(id) !== item) {
+      return
+    }
+    const result = await item.construct.restart?.()
+    if (result === undefined) {
+      return
+    }
+    if (!result.ok) {
+      if ('message' in result) {
+        const message = result.message.replace(/\.$/, '')
+        const earlier = 'ended' in result ? 'ended' : 'runs'
+        log(`wishem: construct ${id} did not start again: ${message}. The earlier process ${earlier}.`)
+      }
+      return
+    }
+    const { construct } = result
+    item.unlisten()
+    item.construct = construct
+    item.input = construct.input
+    // A step back reaches back to the start of this process.
+    item.initial = item.applied
+    item.ticks.length = 0
+    item.changes.length = 0
+    running.set(id, construct)
+    listen(id, item, result.subscribe)
+    log(`wishem: construct ${id} started again in the process ${construct.pid} to load ${names.join(', ')}.`)
+    await report(liveReport(id, item))
+    if (!isClosed()) {
+      options.onRestart?.(id)
+    }
+  }
+
+  const startConstruct = async (id: string, entry: ConstructEntry, product: Model): Promise<void> => {
+    let construct: LaunchedConstruct
+    const started: { item?: Live } = {}
+    const bytes = bytesPartOf(reader.read())
+    try {
+      construct = await launch(
+        { id, model: product, running: entry.startTime === 'running', ...(bytes === undefined ? {} : { bytes }) },
+        {
+          onProcess: (pid) => {
+            log(`wishem: construct ${id} runs in the process ${pid}`)
+          },
+          onLine: (line) => {
+            log(`wishem: construct ${id}: ${line}`)
+          },
+          // The restart runs between two handled inputs.
+          onRestartWanted: (names) => {
+            enqueueStep(() => restartConstruct(id, started.item, names))
+          },
+          onLoaded: () => {
+            if (!closed) {
+              options.onLoaded?.(id)
+            }
+          },
+        },
+      )
+    } catch (error) {
+      const message = messageOf(error)
+      log(`wishem: construct ${id} failed: ${message}`)
+      await report({ construct: id, status: 'failed', message, startSeq: entry.startSeq })
+      return
+    }
+    const item: Live = {
+      construct,
+      input: construct.input,
+      unlisten: () => undefined,
+      startSeq: entry.startSeq,
+      given: product,
+      applied: product,
+      initial: product,
+      ticks: [],
+      changes: [],
+    }
+    started.item = item
+    listen(id, item)
     live.set(id, item)
     running.set(id, construct)
-    void construct.ended.then((message) => {
-      enqueueEnd(id, item, message)
-    })
     log(`wishem: construct ${id} runs, link at ${construct.linkUrl}`)
     await report(liveReport(id, item))
   }
@@ -419,12 +484,10 @@ export const attachConstructManager = (options: ConstructManagerOptions): Constr
       })
   }
 
-  function enqueueEnd(id: string, item: Live, message: string): void {
-    chain = chain
-      .then(() => ended(id, item, message))
-      .catch((error: unknown) => {
-        log(`wishem: construct manager: ${messageOf(error)}`)
-      })
+  function enqueueStep(step: () => Promise<void>): void {
+    chain = chain.then(step).catch((error: unknown) => {
+      log(`wishem: construct manager: ${messageOf(error)}`)
+    })
   }
 
   const unsubscribe = reader.subscribe((event) => {

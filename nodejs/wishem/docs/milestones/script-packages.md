@@ -89,6 +89,8 @@ Result: the last line is `wishem: workbench at http://127.0.0.1:5173/`. Open tha
 
    Result: the wish ends with `Allowed: simplex-noise 4.0.3 (product).` The panel `Packages` shows `simplex-noise` for the product. `game/product/scripts/` has a new script that imports `simplex-noise`. The color of the box changes.
 
+   When `play` runs, it starts again in a new process to load the package. Terminal 2 prints `wishem: construct play started again in the process <pid> to load simplex-noise.` The page stays open, the link address does not change, and the count and the tick go on from their values before the restart. You do not select **Stop** and **Run**. The restart waits while a task runs or a script has a fault. **Step back** goes back at most to the restart.
+
 ## 2. Undo removes the script and the package
 
 1. Select **Undo last wish**. If the workbench says that the undo also removes later changes, select **Undo all**.
@@ -221,6 +223,7 @@ Send the wish of section 1 again, and select **Allow**. Sections 4, 6, and 7 nee
 - The writer did section 10 on a new project, not on the project of the earlier sections.
 - The writer did section 9 on a new project with only `simplex-noise`.
 - The writer did not see the restart lines of section 3 with the real `claude` command. The writer used a program in its place. The program called the tools `addComponentType`, `addEntity`, `addPackage`, and `writeScript`.
+- The writer did not see the restart line of section 1 with the real `claude` command. The writer saved a script that imports the fixture package `noise`, and checked the restart with a client of the link.
 - The writer did not do the undo of a wish that adds a field. The test `product-construct.undo-field.test.ts` of `construct-manager` covers that undo.
 
 ## What the milestone did not build
@@ -230,4 +233,3 @@ Send the wish of section 1 again, and select **Allow**. Sections 4, 6, and 7 nee
 - A package manager other than pnpm.
 - A player build with no Node.js (#962).
 - A command line interface to the tools of the agent (#960).
-- A read limit that gives a product script in `play` only the package folders of the product (#1616).
