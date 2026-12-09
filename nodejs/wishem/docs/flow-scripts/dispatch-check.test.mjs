@@ -1,7 +1,7 @@
 // Usage: node --test dispatch-check.test.mjs
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { writeFileSync } from 'node:fs'
+import { readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { fresh, run as runScript } from './control-fixture.mjs'
 import { CAPS, dispatch } from './dispatch-check.mjs'
@@ -164,7 +164,7 @@ test('a flag value that starts with -- is a usage error', () => {
   assert.equal(run([...base, '--issue', '--row', '--row', 'x']).code, 2)
 })
 test('names the sheet when the row is not added', () => {
-  const args = [...base, '--issue', 'PVTI_1', '--row', 'a1 | run']
+  const args = [...base, '--issue', '51', '--row', 'a1 | run']
   const result = run(args, {
     addRow: () => {
       throw new Error('sheet broke\nmore')
@@ -208,16 +208,20 @@ test('lists each reason on one line', () => {
   assert.match(result.output, /implementers 7.*total 19.*\/tmp/)
 })
 test('writes the sheet row and makes no board write, only on yes', () => {
-  const args = [...base, '--issue', 'PVTI_1', '--row', 'a1 | run']
+  const args = [...base, '--issue', '51', '--row', 'a1 | run']
   assert.deepEqual(run(args).calls, [['row', 'a1 | run [implementer sonnet]']])
   assert.deepEqual(run(args, { freeBytes: () => 0 }).calls, [])
+})
+test('the script has no board code', () => {
+  const source = readFileSync(new URL('./dispatch-check.mjs', import.meta.url), 'utf8')
+  assert.doesNotMatch(source, /board\.mjs|graphql|project item-edit|projectItems/i)
 })
 test('needs --implementers and --total', () => {
   assert.equal(run(['--total', '3']).code, 2)
   assert.equal(run(['--implementers', 'x', '--total', '3']).code, 2)
 })
 test('needs --issue and --row together', () => {
-  assert.equal(run([...base, '--issue', 'PVTI_1']).code, 2)
+  assert.equal(run([...base, '--issue', '51']).code, 2)
   assert.equal(run([...base, '--row', 'x']).code, 2)
 })
 
@@ -254,7 +258,7 @@ test('accepts the model of the role, as a short name or a full name', () => {
 })
 test('--owner-rule with a date permits another model, and the row records it', () => {
   assert.equal(as('sublead', 'opus', '--owner-rule', '2026-12-06').code, 2)
-  const args = ['--owner-rule', '2026-12-07', '--issue', 'PVTI_1', '--row', '| a1 | run |']
+  const args = ['--owner-rule', '2026-12-07', '--issue', '51', '--row', '| a1 | run |']
   const result = as('diagnosis', 'fable', ...args)
   assert.equal(result.code, 0)
   assert.deepEqual(result.calls[0], ['row', '| a1 | run [diagnosis fable, owner rule 2026-12-07] |'])
@@ -496,7 +500,7 @@ test('a role that takes a slot, a planner, a sublead, --near-merge, and --issue 
   )
   assert.equal(dispatch([...delegated, '--role', 'sublead', '--model', 'sonnet'], deps).code, 2)
   assert.equal(dispatch([...delegated, '--role', 'fixer', '--model', 'sonnet', '--near-merge'], deps).code, 2)
-  const row = ['--issue', 'PVTI_1', '--row', 'a1 | run']
+  const row = ['--issue', '51', '--row', 'a1 | run']
   assert.equal(dispatch([...delegated, '--role', 'diagnosis', '--model', 'sonnet', ...row], deps).code, 2)
   assert.equal(
     dispatch([...delegated, '--role', 'diagnosis', '--model', 'sonnet', ...row, '--issue-number', '51'], deps).code,

@@ -92,7 +92,7 @@ test('runs with exactly 500 GraphQL points', async () => {
 
 test('keeps the last synced status of an item that failed, and reports the failure', async () => {
   const { deps, saved } = make({
-    synced: { 11: 'todo' },
+    synced: { 11: 'todo', 12: 'todo' },
     board: { 11: { id: 'A', status: 'todo' }, 12: { id: 'B', status: 'todo' }, 13: { id: 'C', status: 'progress' } },
   })
   deps.patch = (id) => {
@@ -101,7 +101,7 @@ test('keeps the last synced status of an item that failed, and reports the failu
   const result = await boardSync(deps)
   assert.equal(result.code, 1)
   assert.match(result.output, /#12.*boom/)
-  assert.deepEqual(saved(), { 11: 'progress', 13: 'done' })
+  assert.deepEqual(saved(), { 11: 'progress', 12: 'todo', 13: 'done' })
 })
 
 test('reports an issue that has no board item, and does not record it', async () => {
@@ -118,3 +118,30 @@ test('stops with no snapshot', async () => {
   assert.equal(result.code, 1)
   assert.match(result.output, /no snapshot/)
 })
+
+test('does not set Done for an issue that closed as not planned', () => {
+  const snapshot = {
+    current: [],
+    closed: [
+      { number: 13, reason: 'not_planned' },
+      { number: 14, reason: 'completed' },
+    ],
+  }
+  assert.deepEqual(wantedStatuses(snapshot), { 14: 'done' })
+})
+
+// A failed GitHub read prints one line, gives exit code 1, and leaves the synced file as it was.
+for (const step of ['readSnapshot', 'readPoints', 'readItems']) {
+  test(`a failed ${step} gives one line and exit code 1, and keeps the synced file`, async () => {
+    const { deps, calls, saved } = make({ synced: { 11: 'todo' }, board: { 11: { id: 'A', status: 'todo' } } })
+    deps[step] = () => {
+      throw new Error(`Command failed: gh api rate_limit\nHTTP 502\n${'    at frame\n'.repeat(20)}`)
+    }
+    const result = await boardSync(deps)
+    assert.equal(result.code, 1)
+    assert.equal(result.output.split('\n').length, 1)
+    assert.match(result.output, /^board-sync: skipped: Command failed: gh api rate_limit/)
+    assert.deepEqual(calls, [])
+    assert.deepEqual(saved(), { 11: 'todo' })
+  })
+}
