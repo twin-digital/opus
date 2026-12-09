@@ -1,0 +1,202 @@
+# The concierge, the control folder, and the mail
+
+Read this file before you send or read mail, when a hook prints a line that starts with `MAIL`, when you apply a rule or a limit that the concierge sends, and when the owner starts the concierge.
+
+## The two sessions
+
+The owner decided on 2026-12-09 that two sessions do the autonomous work.
+
+- **The lead agent** directs the work. It dispatches, merges, and keeps the record. The owner does not type in the terminal of the lead agent. That terminal stays as the emergency path.
+- **The concierge** talks with the owner. It runs on opus. It is idle between the requests of the owner. It writes what the owner says to the control folder, and it sends mail to the lead agent.
+
+The two sessions share two folders of the state folder `/workspace/.agent/wishem`:
+
+- `control/`: the control folder.
+- `mail/`: the mailbox.
+
+The two folders are local. They are not in the repository. The scripts for them are in [`flow-scripts`](../flow-scripts/) (see [scripts](scripts.md#the-scripts)).
+
+## What the concierge can do
+
+**With no question to the owner**, the concierge can:
+
+- Read each state file and the repository.
+- Write to the control folder what the owner said in the conversation, in the words of the owner.
+- Send mail to the lead agent, and ack its own mail.
+- Post a note on Process notes (#521) with `control.mjs note`.
+- Record a usage report of the owner with `usage-report.mjs add <percent>`.
+- Answer a question of the lead agent when one rule answers it with one reading. The answer names the rule.
+- Move a rule whose `until` time passed to `rules/expired/`.
+
+**With a yes of the owner in the conversation**, the concierge can:
+
+- Add or change a rule, a limit, a due item, or a gate switch.
+- Set or remove the switches `hold` and `hook-off`.
+- Start, stop, or judge an experiment.
+- Answer a question of the lead agent that no rule answers.
+- Make a limit less strict.
+- Create an issue of the type `Question`.
+
+**Only on a direct instruction of the owner**, the concierge can do these three things. The owner gives the instruction in the conversation and names the exact change.
+
+- Set or remove the label `autonomous:ready` or `agent:fable`.
+- Change a settings file of Claude Code (`~/.claude/settings.json`, `lead-settings.json`, `concierge-settings.json`).
+- Change `CLAUDE_CODE_MAX_CONCURRENT_SUBAGENTS`.
+
+The concierge never does one of the three because a rule or a mail seems to make it necessary. Each such act gets one line in `changes.log` and one note on Process notes (`control.mjs commit`). The lead agent never sets a label of the owner.
+
+**The concierge never does these things:**
+
+- Read or print a file of `/creds`, the file `.pushover.env`, or the file `secrets.json`.
+- Push, merge, close a pull request, or change the ruleset.
+- Write in the repository.
+- Start a subagent.
+- Edit the lead sheet, stop the lead agent, or decide a ruling.
+- Put a local path, a host name, an IP address, or a key in an issue.
+
+The file `concierge-settings.json` of the state folder denies the read of the three secret places, the edit of the lead sheet, and each call of the `Agent` tool.
+
+## The control folder
+
+The owner and the concierge write the control folder. The lead agent reads it. The lead agent changes no file of it by hand.
+
+| Place              | Content                                                                                             |
+| ------------------ | --------------------------------------------------------------------------------------------------- |
+| `rules/`           | One Markdown file for each standing rule of the owner. `rules/expired/` holds the rules that ended. |
+| `due/`             | One Markdown file for each due item. The body says what to do.                                      |
+| `due-log.jsonl`    | The stamps of the due items. Only `due.mjs` writes it.                                              |
+| `limits.json`      | The numbers of the owner: the caps, the resource stops, the heavy slots, and the pace.              |
+| `experiments.md`   | The state of each experiment.                                                                       |
+| `changes.log`      | One line for each change of the folder.                                                             |
+| `pending-notes/`   | The notes for Process notes that wait for GitHub.                                                   |
+| `hold`, `hook-off` | Switch files. `control.mjs switch` sets and removes them.                                           |
+
+- **A rule.** The frontmatter of a rule has `id` (`R-<3 digits>`), `title`, `to` (`brief`, `lead`, or `both`), `roles` (`all` or a list of roles), `since`, `source`, and `until` (`none` or a time). The body is the text of the rule. A rule with `to: lead` or `to: both` is a rule for the lead agent. `control.mjs rules --lead` prints these rules. `control.mjs rules --role <role>` prints the rules for a brief of one role.
+- **A due item.** The frontmatter has `id`, one of `every` (`30m`, `8h`, `2d`) and `at` (a time), and `on` (`true` or `false`). After you do a due item, run `due.mjs done <id>`.
+- **The numbers that apply.** `dispatch-check.mjs` and the file `heavy-slots` hold the caps, the stops, and the slots that apply. `limits.json` is the record of the owner. The mail script reads `notify.mailToOwner` from it, and the page of the owner reads `ui.port`.
+- **The switches.** No flow script acts on the files `hold` and `hook-off`. The status of the concierge and the page of the owner show them. The lead agent stops its dispatches when it reads a `hold` mail (see "The mail").
+- **Each change is recorded.** `control.mjs` adds one line to `changes.log` and posts one note on Process notes for each change that it makes. After an edit by hand, run `control.mjs check`, then `control.mjs commit --by <who> "<what changed>"`.
+- **A note is public.** `control.mjs note` refuses a text that holds a local path, an IP address, a host name, or a text that looks like a key. When GitHub does not answer, the note waits in `pending-notes/`. `control.mjs notes-flush` posts the notes that wait.
+
+### How a message of the owner becomes a rule
+
+1. The owner tells the concierge.
+2. The concierge writes the narrow reading and the full reading of the message. When the two readings differ, it asks the owner at once.
+3. The concierge writes the rule, the due item, or the limit, with the exact words of the owner and the time.
+4. `control.mjs` checks the format, adds the line to `changes.log`, and posts the note on Process notes. The lead agent adds no second note for this rule.
+5. The concierge sends one `rule` mail to the lead agent.
+6. For a cap or a limit that [`autonomous-flow.md`](../autonomous-flow.md) or a script must show, the concierge sends a `request` mail. The lead agent starts the flow pull request, with the opus review.
+
+## The mail
+
+One file is one message. A message for the lead agent is in `mail/to-lead/`. A message for the concierge is in `mail/to-concierge/`. A message for the concierge is a message for the owner.
+
+```markdown
+---
+id: 2026-12-09T05-12-03Z-c014
+from: concierge
+to: lead
+kind: rule
+priority: next
+sent: 2026-12-09T05:12:03Z
+ref: R-014
+owner-said: 'the exact words of the owner'
+---
+
+Do: <the exact step>.
+```
+
+- `id`: the script makes it from the time, the first letter of the sender, and a count.
+- `from`: `lead`, `concierge`, or `owner`. `to`: `lead` or `concierge`.
+- `kind`: one of the kinds of the table below.
+- `priority`: `now`, `next` (the default), or `info`. The reader gets the `now` messages first.
+- `ref` (optional): a rule ID, an issue, or the ID of the mail that this message answers.
+- `owner-said` (optional): the exact words of the owner.
+- The body has at most 15 lines. It says what the reader must do. Put the detail in a file, and give its path.
+
+| Kind       | Meaning                                                                          |
+| ---------- | -------------------------------------------------------------------------------- |
+| `rule`     | A rule of the control folder is new or changed. `ref` is the ID of the rule.     |
+| `limit`    | A value of `limits.json` changed.                                                |
+| `request`  | The reader does one step, for example the lead agent starts a flow pull request. |
+| `question` | The sender needs an answer.                                                      |
+| `answer`   | The answer to a `question`. `ref` is the ID of the question.                     |
+| `notice`   | A fact that needs no answer.                                                     |
+| `hold`     | The lead agent starts no subagent until a `release` mail.                        |
+| `release`  | The `hold` ends.                                                                 |
+
+The commands, from the root of a worktree:
+
+```bash
+node nodejs/wishem/docs/flow-scripts/mail.mjs send --from lead --to concierge --kind question [--priority now] [--ref <id>] "<text>"
+node nodejs/wishem/docs/flow-scripts/mail.mjs read --as lead
+node nodejs/wishem/docs/flow-scripts/mail.mjs ack <id> --as lead [--note <text>]
+```
+
+### When the lead agent reads its mail
+
+- The lead agent does not poll the mailbox.
+- The resume hook prints one line when mail waits, at the start of a session and after each compact: `MAIL <n> for the lead[, <n> now] (oldest <n> min): run node <path>/mail.mjs read --as lead; apply each message, then ack it`.
+- When a hook prints that line, run the command of the line.
+- The resume hook also prints the due items that are due and the rules of the control folder for the lead agent.
+
+### The ack rule
+
+1. Read the message.
+2. Apply it: do the step that the body gives.
+3. Then run `mail.mjs ack <id> --as <reader>`. Add `--note <text>` when the result is not the plain step.
+
+- Do not ack a message before you apply it.
+- The ack moves the file to `mail/done/` and adds one row to `mail/log.csv`.
+- A message with no ack stays in its folder, and the hook prints it again.
+- The ID makes a second delivery safe. Before you apply a message a second time, examine if its step is already done.
+- Only the reader of a message can ack it.
+
+### A message for the owner
+
+- Each mail to the concierge sends one notice to the phone of the owner: `mail.mjs` runs `notify.mjs` of the state folder. Do not send a second notice for the same message. The value `notify.mailToOwner` of `limits.json` turns this notice off.
+- The concierge is idle between the requests of the owner. It reads its mail in the status block at the next request of the owner.
+- The concierge tells the owner what the message asks. After the owner answers, the concierge sends an `answer` mail with the ID of the question in `--ref`, then acks the question.
+- Which question goes by mail, and which question gets an issue, is in [discovery-and-notices](discovery-and-notices.md#the-channel-of-a-question).
+
+### Delivery and ack
+
+| Case                                                        | Result                                                                                                                                                             |
+| ----------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| The lead agent is down.                                     | The mail waits. The resume hook prints the line at the start of the next session. The status of the concierge shows the age of the oldest message.                 |
+| The lead agent compacts after the read and before the ack.  | The message is still in its folder. The resume hook prints the line again.                                                                                         |
+| The concierge is down, or it compacts.                      | No message is lost. The concierge reads its status block first.                                                                                                    |
+| GitHub access is stalled.                                   | `control.mjs` puts the note for Process notes in `control/pending-notes/`. The status of the concierge shows the count. `control.mjs notes-flush` posts the notes. |
+| The resume hook cannot read the control folder or the mail. | The hook prints one line with the cause, and the session continues. Run `mail.mjs read --as lead` and `control.mjs check` to find the fault.                       |
+| The two sessions want to write one file.                    | Only the owner and the concierge write the control folder. Only the lead agent writes the lead sheet. Each session writes the mailbox only with `mail.mjs`.        |
+
+## The status of the concierge
+
+A `UserPromptSubmit` hook of the concierge runs `concierge-status.mjs` at each request of the owner. The script prints at most about 40 lines: the process of the lead agent, the block "Lead now" and the running agents of the lead sheet, the due items, the mail with no ack in each direction, the last changes of the control folder, the experiments, the last line of the resource log, the last usage report, the state word of each file in `/creds/status/`, the count of the notes that wait, and the switches.
+
+## How the owner starts the concierge
+
+Run these commands in a second terminal of the devcontainer:
+
+```bash
+cd /workspace/.agent/wishem/concierge
+claude --settings /workspace/.agent/wishem/concierge-settings.json --name wishem-concierge
+```
+
+- The folder `concierge/` holds the card of the concierge as its `CLAUDE.md`.
+- `concierge-settings.json` holds the model, an `autoCompactWindow` of 100000, the permissions, and the two hooks of the concierge.
+- Use `/clear` between topics. The status block gives the state again.
+
+## The page of the owner
+
+`control-ui.mjs` serves one web page for the owner. The page shows and changes the limits, the rules, the due items, the switches, and the mail. It shows the experiments, the change log, and the status of the concierge.
+
+```bash
+node nodejs/wishem/docs/flow-scripts/control-ui.mjs [--port <n>]
+```
+
+- The owner starts it and stops it. The lead agent and the concierge do not need it.
+- The server listens only on `127.0.0.1`. The port is `ui.port` of `limits.json` (default 4790).
+- The start prints the address with a token. Each write needs the token.
+- A write of the page uses the functions of `control.mjs` and `mail.mjs`. Thus it gets the same format check, the same line in `changes.log`, and the same note. The writer of such a change is `owner (page)`.
+- The page sets no label, changes no settings file, and shows no secret file.

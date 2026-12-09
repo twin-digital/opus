@@ -14,7 +14,8 @@ The folder [`flow`](flow/) holds the rules for events. Read the file for an even
 - [sublead](flow/sublead.md): you start a sublead, or you take the task loop of a change back after a sublead ends
 - [limits](flow/limits.md): you change the number of slots, or the resource log shows memory above 87 % for ten minutes
 - [tokens](flow/tokens.md): you run `token-log.mjs`, `usage-report.mjs`, `compact-stats.mjs`, or `compact-log.mjs`
-- [discovery-and-notices](flow/discovery-and-notices.md): you create a discovery issue, apply an answer of the owner, send a notice, or handle a stall of the credentials
+- [discovery-and-notices](flow/discovery-and-notices.md): you have a question for the owner, create a discovery issue, apply an answer of the owner, send a notice, or handle a stall of the credentials
+- [concierge](flow/concierge.md): a hook prints a line that starts with `MAIL`, you send or read mail, or you apply a rule or a limit that the concierge sends
 - [break-tests](flow/break-tests.md): you create or start a break-test, or you choose the next one
 - [milestone-complete](flow/milestone-complete.md): the last change of a milestone is merged, or you write a test guide
 - [ports](flow/ports.md): you add or move a port of a test server, or test Docker containers
@@ -59,7 +60,7 @@ The owner decided on 2026-11-28 that the lead agent creates and manages the mile
 The owner decided on 2026-11-28 when a milestone is ready for autonomous work.
 
 - **The marker.** The label `autonomous:ready` on the GitHub issue of a milestone. The issue of a milestone is the issue that the description of the milestone names in the form `Marker issue: #<number>`. Two groups of milestones have no such line. The issue of a product milestone is the issue in its row of `roadmap.md` (#479 to #485), and the issue of the architecture milestones (A1 to A6) is the architecture brief [#522](https://github.com/twin-digital/opus/issues/522). A milestone with the label is **released**. A milestone without the label is **held**.
-- **Who sets it.** Only the owner sets or removes the label. The lead agent never does. The owner set the label on #522 on 2026-11-28.
+- **Who sets it.** Only the owner sets or removes the label. The lead agent never does. The concierge does it only on a direct instruction of the owner (see [concierge](flow/concierge.md#what-the-concierge-can-do)). The owner set the label on #522 on 2026-11-28.
 - **A held milestone.** The lead agent does not plan, propose, or build its features. It can create an issue in the milestone for a thing that it finds.
 - **The owner removes the label.** The lead agent finishes the task in work, stops the work of that milestone, and tells the owner.
 - **What runs with no label.** CI faults, issues of the type `Bug`, and changes to the flow. This work adds no new product behavior. Work of R1 Tech Debt that is not a `Bug` issue runs only when no feature work can start. See "The token budget".
@@ -151,6 +152,8 @@ Ask the owner only when the three conditions are all true:
 
 Also ask in each case that "Where a change is permitted" names.
 
+These conditions are for a question about the product or the design. A question about operation (the caps, the pace, the usage, the resources, a restart, an experiment, a stall of the credentials) goes to the owner by mail. [`flow/discovery-and-notices.md`](flow/discovery-and-notices.md#the-channel-of-a-question) gives the channel of each question.
+
 In each other case, decide. The lead agent can change the blueprint, and this includes text that has the label **Agreed**. Record each such change in the OpenSpec change that makes it.
 
 ## How a change is made
@@ -241,7 +244,9 @@ The state of the work is not kept in a summary. Each kind of state has one place
 The places:
 
 - The tasks, their status, milestones, and blockers: the project and the relations of the issues. An order between two changes that the relations do not show: a "blocked by" relation, which the lead agent removes when the order is met.
-- A question or a review for the owner: an issue of the type `Question` or `Review`, with the owner as assignee.
+- A product question or a review for the owner: an issue of the type `Question` or `Review`, with the owner as assignee.
+- A message between the lead agent and the owner that waits, and each question about operation: the mailbox, `/workspace/.agent/wishem/mail`. A message with no ack is in `to-lead/` or `to-concierge/`. `log.csv` holds each send and each ack.
+- The short standing rules of the owner, the due items, the numbers of the owner, and the state of each experiment: the control folder, `/workspace/.agent/wishem/control`. The owner and the concierge write it. The lead agent reads it and changes no file of it by hand. `due.mjs done <id>` writes the stamp of a due item.
 - A decision of the owner about the process: this file. About the product: `rules.md`, or the specification that it changes.
 - A change in work (the task, the base commits, the rulings, the findings that wait): its ledger.
 - A fact for the next retrospective: [Process notes](https://github.com/twin-digital/opus/issues/521).
@@ -250,6 +255,7 @@ The places:
 Rules that keep these places complete:
 
 - A decision of the owner is recorded when it is in one of these places on `main`, or in a comment on the issue that it changes. A decision that is only in the conversation of a session, or only in the lead sheet, is not recorded. At each new rule of the owner, add a note with the rule and its time to **Process notes** at once. Then put a cap or a limit of the owner into this file, and into the script that holds it, in the next pull request of the flow. Reason: the caps of 2026-12-08 were only in the lead sheet for 8 hours, with the text "apply by hand", and `dispatch-check.mjs` held the older caps.
+- A rule that the concierge writes to the control folder is recorded: `control.mjs` adds one line to `changes.log` and posts the note on **Process notes**. The lead agent adds no second note for it. A cap or a limit of the owner still goes into this file, and into the script that holds it, in the next pull request of the flow.
 - Add one comment of one or two lines to [Process notes](https://github.com/twin-digital/opus/issues/521) at once after each of these events: a pull request needs more than two rounds of corrections; a review finds a fault that an earlier step could find; a subagent does a task again or fails because its brief lacks a fact; a rule of this file is not clear or two rules disagree; the owner corrects a decision or says that a question was not necessary; a task is blocked for a reason that is not a discovery question; the container stops or the memory is too low to start a subagent.
 - Push the branch of a change as a draft pull request when the plan is committed. The plan and each later commit are then not only on one computer.
 - Commit the ledger of a change in the folder of the change, as `ledger.md`, after each task and before each push. It is archived with the change, as the record of the rulings.
@@ -264,10 +270,18 @@ To start or to continue a session:
 
 After a summary of the context, do steps 1 to 4 again. A summary can lose the steps that this file gives for each event: the commit of `ledger.md` after each task, a note in **Process notes**, and the status on the board.
 
+**The mail of the lead agent.** The owner decided on 2026-12-09 that the owner talks with the concierge, a second session, and not in the terminal of the lead agent. The rules are in [`flow/concierge.md`](flow/concierge.md).
+
+- The lead agent does not poll the mailbox. The resume hook prints one line when mail waits, at the start of a session and after each compact: `MAIL <n> for the lead ...`.
+- When a hook prints that line, run the command of the line (`mail.mjs read --as lead`).
+- Apply each message. Then ack it: `node nodejs/wishem/docs/flow-scripts/mail.mjs ack <id> --as lead`. Do not ack a message before you apply it.
+- A message with no ack stays in the mailbox, and the hook prints the line again. Thus a compact between the read and the ack loses no message.
+- To tell or to ask the owner, send mail to the concierge. Each such mail sends a notice to the phone of the owner.
+
 A summary must not be the only record of the work of the lead agent. Then a summary with a general hint, such as "continue as lead agent", is sufficient:
 
 - Keep the lead sheet current at each dispatch, at each return of a subagent, at each merge, and at each new rule of the owner. `dispatch-check.mjs --row` adds the row of a new agent, and `land.mjs --row` drops it at the merge. Use `sheet.mjs` for each other change. Keep the sheet at about 5 KB: it holds only the block "Lead now", the running agents, the next steps, and the owner rules that are not yet in this file. The time of the last retrospective is not in the sheet (see [retrospective](flow/retrospective.md#when-to-do-a-retrospective)). `sheet.mjs` prints a warning above 6000 bytes. Then move the done rows and the old lines to a file in `/workspace/.agent/wishem/archive/`. They are also in the ledger, the issue, or the pull request. Run `state.mjs --sheet` to print it.
-- The owner starts the session of the lead agent with the command of [`flow/starting-the-lead.md`](flow/starting-the-lead.md), which uses `--settings /workspace/.agent/wishem/lead-settings.json`. For the trial of the sonnet lead, the file holds `model` `claude-sonnet-5-5` and `autoCompactWindow` 200000, so that a compact occurs near 165k tokens (for an opus lead: 239000, a compact near 200k tokens). It also holds a `SessionStart` hook with the matcher `startup|clear|compact|resume`, which runs `/workspace/.agent/wishem/resume-hook.mjs`, and a `PreCompact` hook with the matcher `auto`, which runs `/workspace/.agent/wishem/no-subagent-compact.mjs`. The global `~/.claude/settings.json` has no resume hook for this work. No subagent compacts: the `PreCompact` hook ends with exit code 2 when its input has `agent_id`, because the window of `lead-settings.json` also applies to subagents. The resume hook adds steps 1 to 4, the lead sheet, and the event checklist of the memory to the context after each summary. The main checkout is not current, so the hook copies this file and `state.mjs` from `origin/main` to `/workspace/.agent/wishem/main/`, and each file of `docs/flow/` to `/workspace/.agent/wishem/main/flow/`. Steps 1 and 2 use these copies.
+- The owner starts the session of the lead agent with the command of [`flow/starting-the-lead.md`](flow/starting-the-lead.md), which uses `--settings /workspace/.agent/wishem/lead-settings.json`. For the trial of the sonnet lead, the file holds `model` `claude-sonnet-5-5` and `autoCompactWindow` 200000, so that a compact occurs near 165k tokens (for an opus lead: 239000, a compact near 200k tokens). It also holds a `SessionStart` hook with the matcher `startup|clear|compact|resume`, which runs `/workspace/.agent/wishem/resume-hook.mjs`, and a `PreCompact` hook with the matcher `auto`, which runs `/workspace/.agent/wishem/no-subagent-compact.mjs`. The global `~/.claude/settings.json` has no resume hook for this work. No subagent compacts: the `PreCompact` hook ends with exit code 2 when its input has `agent_id`, because the window of `lead-settings.json` also applies to subagents. The resume hook adds steps 1 to 4, the lead sheet, and the event checklist of the memory to the context after each summary. It also adds the mail line, the due items that are due, and the rules of the control folder for the lead agent. The main checkout is not current, so the hook copies this file and `state.mjs` from `origin/main` to `/workspace/.agent/wishem/main/`, and each file of `docs/flow/` to `/workspace/.agent/wishem/main/flow/`. Steps 1 and 2 use these copies.
 - A resume reads this core file only. Read a file of `flow/` at the event that the list names.
 - The lead agent delegates each long read (a log, a ledger of more than 100 lines, a long file, a long list) to a subagent, and reads the short report.
 - After a summary, trust the lead sheet over the summary where they differ. Do not start a subagent that the lead sheet shows as running. Wait for its notification.
