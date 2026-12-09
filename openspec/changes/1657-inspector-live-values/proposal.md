@@ -35,4 +35,5 @@ None.
 
 - `@thrashplay/wishem-workbench-app` (private): `FieldRow`, `EntityInspector`, `ProductPanel`, `ProductTool`, the style guide, a guide test, and its unit tests.
 - `nodejs/wishem/docs/milestones/manual-game-creation-r1.md`: a new section of the test guide.
+- `nodejs/wishem/docs/architecture/README.md`, `render.mjs`, and the component diagram of the page: the product panel reads the part `constructs` and the part `store` of the stage link. `nodejs/wishem/workbench-app/README.md`: the section of the product panel.
 - No change to a store, an input type, or a part. No change to the C4 context or container level.

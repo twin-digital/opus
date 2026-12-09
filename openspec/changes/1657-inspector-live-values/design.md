@@ -10,6 +10,7 @@ See proposal.md, section Why. These facts of the code shape the design:
 - `runState` (`tools/run-state.ts`) gives the status `Stopped`, `Starting`, `Running`, `Paused`, or `Failed` from the entry `play` of the part `constructs`.
 - `productChanges` (`construct-manager/src/product-changes.ts`) sends `set-field` to the running construct for each changed saved value. So an edit of the saved model during a run already reaches the game.
 - Scripts write only `set-field`, `clear-field`, and `add-asset` (`update/src/script-writes.ts`). A script cannot make or remove an entity.
+- The open bugs #1738 (a check box and a select of a field lose the focus after a change) and #1731 (a check box and a select keep a refused choice) are on `FieldRow` and `EntityInspector`. This change does not fix them. A keep of a `boolean` row and of a select row follows the current focus behavior. The tests of Task 1.2 and of Task 3 do not depend on the focus of a check box or a select after a change.
 
 ## Goals / Non-Goals
 
@@ -22,7 +23,7 @@ See proposal.md, section Why. These facts of the code shape the design:
 **Non-Goals:**
 
 - A mark in the entity list for an entity that a script made or removed. A script cannot do this today (see Context).
-- A mark for an asset that a script added during a run. It is reported as a finding, not built.
+- A mark for an asset that a script added during a run. The lead agent opens a follow-up issue for it.
 - A live value in the model `Workbench (tools)`. The construct `play` runs the product only.
 - A change of a store, an input type, or a part.
 
@@ -30,7 +31,7 @@ See proposal.md, section Why. These facts of the code shape the design:
 
 ### D1: The source of the live values and of the run mode
 
-`ProductTool` reads the run status with `runState({ entry, canSend: false }).status`, where `entry` is `constructs.play` of the part `constructs` of the page port. The run mode is on when the status is `Running` or `Paused`, and the select `Model` is `Game`. In the run mode, `ProductTool` reads the part `store` of `stagePortOf(stage)` with `usePart`, and gives it to `ProductPanel` as `live`.
+`ProductTool` reads the run status with `runState({ entry, canSend: false }).status`, where `entry` is `constructs.play` of the part `constructs` of the page port. The run mode is on when the status is `Running` or `Paused`, the select `Model` is `Game`, and `stagePortOf(stage)` gives a port. While the stage link connects, it has no port, so the panel shows no mark and the saved values. In the run mode, `ProductTool` reads the part `store` of `stagePortOf(stage)` with `usePart`. It gives to `ProductPanel` as `live` only the live values of the components of the selected entity, by component ID, with `useMemo` on the part and the selected entity.
 
 The run status, not the stage port, gates the live values, because the port stays after Stop. `Starting` and `Failed` are not in the run mode: the live model of a start is not complete, and a failed construct does not run.
 
@@ -116,7 +117,8 @@ run?: 'running' | 'paused'
 onKeepLive?: (component: Id, field: Id, value: FieldValue | undefined) => Promise<ChangeOutcome>
 
 // components/ProductPanel.tsx: new props of ProductPanelProps
-live?: Model
+/** The live values of the components of the selected entity, by component ID. */
+live?: Readonly<Record<Id, Readonly<Record<Id, FieldValue>>>>
 run?: 'running' | 'paused'
 onKeepLive?: (change: { component: Id; field: Id; value: FieldValue | undefined }) => Promise<ChangeOutcome>
 ```
@@ -161,9 +163,17 @@ Keyboard and focus: the button `Keep live value` is in the tab order after the c
 
 ## Risks / Trade-offs
 
-- [The part `store` changes on each tick, so the inspector renders on each tick] → The inspector renders one entity. `usePart` gives one render for each part change. Task 3 measures that the row follows within one second. If the page is slow, report it; do not add a throttle in this change.
+- [The part `store` changes on each tick (`stepMs` 50 of `clock/src/clock.ts`), so the product panel renders 20 times each second: the list, the assets section, and the inspector] → `ProductTool` gives only the live values of the selected entity. `usePart` gives one render for each part change. Task 3 measures that the row follows within one second. If the page is slow, report it; do not add a throttle in this change.
 - [A text field of a live value that changes on each tick is hard to edit] → The row keeps the text of the designer while it has a draft (existing requirement). Pause stops the changes.
 - [`state.json` gets the value of the press of `Keep live value`, not of a later tick] → This is the defined behavior (D4).
+
+## Architecture and README
+
+Add these texts in Task 3:
+
+- `nodejs/wishem/docs/architecture/README.md`, row `Product panel`: after "It reads the part `product` and the part `store` from the output port." add "It reads the entry `play` of the part `constructs` of the output port for the run status. While `play` runs or is paused, and the select `Model` is `Game`, it reads the part `store` of the stage link, shows the live values in the inspector with the run mark, and sends `product/set-field` or `product/clear-field` for the button `Keep live value`."
+- `nodejs/wishem/docs/architecture/render.mjs`, `componentsPage.description`: after "...(product/<operation> or store/<operation>)." add "During a run of the product, it reads the part constructs for the run status and the part store of the stage, and shows the live values." Add one relation `quiet` from the product panel to the stage with the label `Reads part store during a run [stage link]`, and add `constructs` to the label of the relation of the product panel to the client: `Reads part product or store, as the select Model gives, and part constructs`. Run `node nodejs/wishem/docs/architecture/render.mjs`, then `node nodejs/wishem/docs/architecture/render.mjs --check`.
+- `nodejs/wishem/workbench-app/README.md`, section `## The product panel`: add a bullet: "While `play` runs or is paused (`runState` of the part `constructs`), the select `Model` is `Game`, and the stage link has a port, `ProductTool` reads the part `store` of the stage link and gives `ProductPanel` the live values of the selected entity (`live`) and the run status (`run`). Each row shows the live value. A row with a different saved value shows `Saved value: <text>` and the button `Keep live value`, which sends `product/set-field` or `product/clear-field` with the live value. The panel shows the run mark (a `Callout` of the variant `info`) and the inspector has the border `border-s-4 border-info`."
 
 ## Package Impact
 
@@ -173,12 +183,12 @@ Keyboard and focus: the button `Keep live value` is in the tab order after the c
 
 ## The test guide
 
-Add the section `## The live values of the inspector` to `nodejs/wishem/docs/milestones/manual-game-creation-r1.md`, before `## What the milestone did not build`. Steps:
+Add the section `## The live values of the inspector` to `nodejs/wishem/docs/milestones/manual-game-creation-r1.md`, before `## What the milestone did not build`. The results are the behavior after this change. Steps:
 
 1. Start the workbench with the sample product (as the section "What you need"). Select `Counter, Color`.
 2. Press `Run`. Result: the panel shows `Running: the inspector shows live values.`. In one second the row `count` shows a count that goes up, and the text `Saved value: 0`.
 3. Press `Pause`. Result: the mark says `Paused`. Press `Step`. Result: the count goes up by 1. Press `Step back`. Result: the count goes down by 1.
 4. Set `color` to `#ff0000` and press Enter. Result: the stage shows the new color, and `state.json` holds `#ff0000`.
-5. Press `Keep live value` on `count`. Result: `state.json` holds the live count, and the text `Saved value` goes away.
+5. While the product is paused, press `Keep live value` on `count`. Result: `state.json` holds the live count, and the text `Saved value` goes away.
 6. Press `Stop`. Result: the mark goes away. The row `count` shows the saved count, and `color` shows `#ff0000`.
 7. With a screen reader, focus the control of `count` during a run. Result: it reads `Live value` and `Saved value: <n>`.
