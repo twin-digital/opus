@@ -46,24 +46,25 @@ The decision of the issue: the tab `Problems` shows a refused write. The tab sho
 
 The words `the workbench script` tell this row from the rows of the product tasks of #1639 (`The task of the script <script> failed: ...`).
 
-Alternatives:
-
-- A source in the workbench process (`host-nodejs`) that sets a key `tasks` of the part `problems`. Rejected: the part `tasks` is already on the page, so a page source is less code, needs no new input, and follows a rewind with no extra step. `joinProblems` names the page lists as the place of a page source.
-- A warning row for each entry with a `cycle`. Rejected: one refused write would give two rows for one fault.
-
 ### D2: The file and the thing stay empty
 
-The file of a row is relative to its model folder, and `<script>.ts` would name a file of the product scripts in the rows of #1639. A thing of the workbench model would be the same kind as a thing of the product model. The plan #1640 (go to a problem) opens the file and selects the thing of a row. A row of the workbench with a file or a thing could open the wrong file or select a thing of the wrong model. So the row has neither. The message names the script.
+The row has no file and no thing, so #1640 (go to a problem) cannot open a file or select a thing of the wrong model. The message names the script. The reason is in `design-record.md`.
 
 ### D3: The workbench model files stay out
 
-The warning of a cycle of references in the workbench model (step 7 of #976) is a problem of a workbench model file. `docs/designer-guide.md` says that such problems show in the terminal only. To show them needs a second key of the part `problems` and a way to tell the two model folders apart in the column `File`. That is a separate decision. The planner reports it to the lead agent as a finding outside the scope.
+The problems of the workbench model files (for example the warning of a cycle of references, step 7 of #976) show in the terminal only (`docs/designer-guide.md`). The planner reports them to the lead agent as a finding outside the scope. The reason is in `design-record.md`.
 
 ### D4: The join and the open plans
 
 `useProblems(port)` reads the part `tasks` of the port with `usePart(port, TASKS_ID)`, and gives `joinProblems(part, [workbenchTaskRows(tasks)])`. It memoizes on the two parts, so the list keeps its identity while neither part changes.
 
-#1638 and #1639 add a parameter `pageLists` to `useProblems`. When one of them merged first, keep its parameter and put the rows of the workbench tasks first in the page lists: `[workbenchTaskRows(tasks), ...pageLists]`. #1639 also exports `TASK_STOPPED` from `update`. When it merged first, use its export and do not add a second one.
+The apply order: apply #1864 first. It is a small Bug fix, #1636 is merged, and it does not depend on #1638 to #1641. Before a task edits `src/tools/problem-sources.ts`, `src/Page.tsx`, or the documents of Task 2, rebase the branch on `main`.
+
+When #1638 or #1639 merged first, it adds a parameter `pageLists` to `useProblems`. Keep that parameter and put the rows of the workbench tasks first in the page lists: `[workbenchTaskRows(tasks), ...pageLists]`. The order has no effect on the panel: `orderProblems` sorts the rows. When #1639 merged first, use its export `TASK_STOPPED` and do not add a second one.
+
+When #1864 merges first, #1639 gets this rule in a comment: "`TASK_STOPPED` is exported by #1864; do not add it again; keep the read of the part `tasks` in `useProblems` and add `pageLists` after it."
+
+The documents: the card of the Problems panel in `render.mjs` and the text of `docs/architecture/README.md` say that the panel "reads the part problems and the part tasks from the output port". A later change adds its own parts (for #1639: the parts `update` and `tasks` of the stage link) to the same sentence.
 
 ### D5: The export TASK_STOPPED
 
@@ -137,10 +138,13 @@ No breaking change. No new package and no new dependency between packages: `work
 
 - Unit tests (vitest) cover each case of D1 with plain objects for the part `tasks`. A hook test covers the identity of the list (D4) and the row in the list of `useProblems`.
 - The browser test is a step of `tests/tasks.cycle.guide.spec.ts` (project of the mode `--tasks`). Only the agent that holds the one UI test run runs it. A task with a browser runs the test 5 times and reports the result line of each run.
+- The scenario "The next run of the task" has its test in `src/Page.test.tsx` (Task 1), not in the browser. After step 9, `next` of `Trim` is `G`. Its value before step 9 is no value. The select of a `component` field cannot set no value again, and `next` = `G` or `next` = `T` both enter a cycle. So the guide test has no step 10.
 - Each wait for a row uses `expect(...).toContainText` with its default limit. No fixed sleep.
+- The time of `tasks.cycle.guide.spec.ts`: step 9 adds one read of the tab `Problems` before step 9 (`QUICK_MS`, 3 s), one click on the tab (`QUICK_MS`, 3 s), one wait for the row (`STATUS_MS`, 10 s), and one wait for the count (`STATUS_MS`, 10 s). The waits become 255 s (12 status waits), the clicks, fills, and immediate checks at most 90 s, the total 345 s. `CYCLE_TEST_MS` becomes `420_000`. The "Limits" line of the header gives 12 status waits, 255 s, 90 s, and the timeout 420 s.
 
 ## Risks / Trade-offs
 
 - [The message is long: the cycle text holds full component IDs] → the message cell wraps (`break-words`), as for each long message.
 - [#1639 merges first and changes `useProblems`] → D4 gives the merge rule.
+- [An open Bug changes the same code] → None of the 28 open Bug issues of `app:wishem` edits `problem-sources.ts`, `Page.tsx`, or `update/src/tasks.ts`. #1731 and #1738 touch the select of `FieldRow` that step 9 uses: no change.
 - [A row with no file and no thing gives #1640 nothing to go to] → the message names the script; D2 gives the reason.
