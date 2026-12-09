@@ -69,3 +69,11 @@ test('the line of the held milestones reads released and paused from control/mil
   writeFileSync(join(dir, 'control/milestones.json'), '{')
   assert.match(line(), /FAULT milestones\.json: not JSON/)
 })
+
+test('the line hook-check gives the switch gates.hookCheck', () => {
+  const line = () => gates.gateLines().find((entry) => entry.startsWith('hook-check '))
+  assert.match(line(), /^hook-check \(flow-hook\.mjs\): .*dispatch-check\.mjs.*; switch gates\.hookCheck: on$/)
+  mkdirSync(join(dir, 'control'), { recursive: true })
+  writeFileSync(join(dir, 'control/limits.json'), JSON.stringify({ gates: { hookCheck: false } }))
+  assert.match(line(), /; switch gates\.hookCheck: OFF$/)
+})

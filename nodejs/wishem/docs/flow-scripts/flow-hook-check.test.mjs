@@ -1,0 +1,252 @@
+// Usage: node --test flow-hook-check.test.mjs
+// The dispatch check of the hook: the hook runs dispatch-check.mjs with the `Check:` line of the brief.
+import assert from 'node:assert/strict'
+import { chmodSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
+import { delimiter, join } from 'node:path'
+import { test } from 'node:test'
+import { fresh, run } from './control-fixture.mjs'
+
+const SHEET = 'Updated: 2026-12-09T00:00Z\n\n| Agent | Work |\n| --- | --- |\n'
+/** A state folder with a new line in the resource log, no disk stop, and a lead sheet. `gates` sets the switches. */
+const state = (gates = {}) => {
+  const dir = fresh()
+  writeFileSync(
+    join(dir, 'control/limits.json'),
+    JSON.stringify({ caps: { total: 9 }, stops: { minFreeGb: 0 }, gates }),
+  )
+  writeFileSync(
+    join(dir, 'resources.csv'),
+    `time,anon_mb,mem_max_mb,mem_psi_some60\n${new Date().toISOString()},100,1000,0\n`,
+  )
+  writeFileSync(join(dir, 'lead.md'), SHEET)
+  return dir
+}
+/** Runs the hook with one `Agent` call. Returns `{ decision, reason, context, out }`. */
+const hook = (dir, call, extra = {}, env = {}) => {
+  const input = JSON.stringify({ tool_name: 'Agent', tool_input: call, ...extra })
+  const result = run(dir, 'flow-hook.mjs', [], input, env)
+  const output = result.out === '' ? {} : JSON.parse(result.out).hookSpecificOutput
+  return {
+    ...result,
+    decision: output.permissionDecision,
+    reason: output.permissionDecisionReason,
+    context: output.additionalContext,
+  }
+}
+const events = (dir) => {
+  const file = join(dir, 'work', readdirSync(join(dir, 'work')).find((name) => name.startsWith('events-')) ?? 'none')
+  return readFileSync(file, 'utf8')
+    .trim()
+    .split('\n')
+    .map((line) => JSON.parse(line))
+}
+/** A call of a task review of #1805 with the given `Check:` line. `check` `null` gives a brief with no such line. */
+const review = (check, fields = {}) => ({
+  subagent_type: 'task-review',
+  model: 'sonnet',
+  description: '#1805 T1 review',
+  prompt: `Role: task-review\nIssue: #1805\n${check === null ? '' : `Check: ${check}\n`}\nReview task 1.\n`,
+  ...fields,
+})
+
+test('the hook runs the check with the Check line of the brief, and permits the dispatch on DISPATCH yes', () => {
+  const dir = state()
+  const result = hook(dir, review('--delegation --total 8'))
+  assert.equal(result.decision, 'allow')
+  assert.match(result.context, /^dispatch check: DISPATCH yes$/m)
+  assert.equal(
+    readFileSync(join(dir, 'lead.md'), 'utf8').split('\n').slice(2).join('\n'),
+    SHEET.split('\n').slice(2).join('\n'),
+  )
+  assert.ok(!existsSync(join(dir, 'control/hook-errors.log')))
+})
+
+test('it refuses the dispatch on DISPATCH no, with the reasons', () => {
+  const dir = state()
+  const result = hook(dir, review('--delegation --total 9'))
+  assert.equal(result.decision, 'deny')
+  assert.equal(result.reason, 'flow-hook: dispatch refused: dispatch check: DISPATCH no: total 9 (cap 9)')
+  assert.equal(events(dir)[0].ev, 'dispatch-refused')
+})
+
+test('the check uses the limits and the resource log of the state folder', () => {
+  const dir = state()
+  writeFileSync(join(dir, 'resources.csv'), 'time,anon_mb,mem_max_mb,mem_psi_some60\n2026-12-01T00:00:00Z,950,1000,0\n')
+  const result = hook(dir, review('--delegation --total 0'))
+  assert.equal(result.decision, 'deny')
+  assert.match(result.reason, /DISPATCH no: log is \d+ min old; anon memory 95 %$/)
+})
+
+test('the Check line gives the sheet row: the check adds it, and the dispatched event has it as next', () => {
+  const dir = state()
+  const result = hook(dir, review('--delegation --total 2 --row "| a7 | #1805 T1 review, \\"quick\\" |"'))
+  assert.equal(result.decision, 'allow')
+  assert.match(
+    readFileSync(join(dir, 'lead.md'), 'utf8'),
+    /^\| a7 \| #1805 T1 review, "quick" \[task-review sonnet\] \|$/m,
+  )
+  const [event] = events(dir)
+  assert.equal(event.ev, 'dispatched')
+  assert.equal(event.next, '| a7 | #1805 T1 review, "quick" [task-review sonnet] |')
+})
+
+test('a refused dispatch adds no sheet row', () => {
+  const dir = state()
+  hook(dir, review('--delegation --total 9 --row "| a7 | #1805 T1 review |"'))
+  assert.equal(readFileSync(join(dir, 'lead.md'), 'utf8'), SHEET)
+})
+
+test('it refuses a dispatch of the lead agent whose brief has no Check line', () => {
+  const dir = state()
+  const result = hook(dir, review(null))
+  assert.equal(result.decision, 'deny')
+  assert.match(result.reason, /dispatch check: the brief has no line `Check: <counts>`/)
+})
+
+test('the Check line can be in a brief file that the prompt names', () => {
+  const dir = state()
+  mkdirSync(join(dir, 'briefs'))
+  writeFileSync(join(dir, 'briefs/review-1805.md'), 'Check: --delegation --total 9\nReview task 1.\n')
+  const prompt = `Role: task-review\nIssue: #1805\nRead ${join(dir, 'briefs/review-1805.md')}.\n`
+  assert.match(hook(dir, review(null, { prompt })).reason, /DISPATCH no: total 9 \(cap 9\)$/)
+})
+
+test('it refuses a Check line with an option that the hook gives, and a line that is not valid', () => {
+  const dir = state()
+  for (const option of [
+    '--role fixer',
+    '--model opus',
+    '--agent fixer',
+    '--issue-number 3',
+    '--issue 3',
+    '--owner-rule 2026-12-07',
+  ]) {
+    const result = hook(dir, review(`--delegation --total 0 ${option}`))
+    assert.equal(result.decision, 'deny', option)
+    assert.match(
+      result.reason,
+      new RegExp(`dispatch check: the line Check has ${option.split(' ')[0]}\\. The hook gives`),
+    )
+  }
+  const open = hook(dir, review('--delegation --total 0 --row "| a7'))
+  assert.match(open.reason, /dispatch check: the line Check has a `"` with no end/)
+  const usage = hook(dir, review('--delegation'))
+  assert.equal(usage.decision, 'deny')
+  assert.match(usage.reason, /dispatch check: the line Check is not valid\. usage: node dispatch-check\.mjs/)
+  assert.doesNotMatch(usage.reason, /\n/)
+  assert.match(usage.reason, /"<row>"\] roles: /)
+})
+
+test('the hook gives the agent, the role, the model, the owner rule, and the issue to the check', () => {
+  const dir = state()
+  // The model of the brief is not permitted for the role: the check refuses it as the hook does, so use a general-purpose role.
+  const call = {
+    model: 'fable',
+    description: 'cause of the flake',
+    prompt:
+      'Role: diagnosis\nIssue: #1805\nOwner-rule: 2026-12-07\nCheck: --delegation --total 1 --row "| a8 | diagnosis |"\nFind it.\n',
+  }
+  assert.equal(hook(dir, call).decision, 'allow')
+  assert.match(
+    readFileSync(join(dir, 'lead.md'), 'utf8'),
+    /^\| a8 \| diagnosis \[diagnosis fable, owner rule 2026-12-07\] \|$/m,
+  )
+  // A custom agent with no model on the call: the check gets the model of the role.
+  const custom = review('--delegation --total 1 --row "| a9 | review |"', { model: undefined })
+  assert.equal(hook(dir, custom).decision, 'allow')
+  assert.match(readFileSync(join(dir, 'lead.md'), 'utf8'), /^\| a9 \| review \[task-review sonnet\] \|$/m)
+})
+
+test('the check reads the labels of the issue of the brief for a work role', () => {
+  const dir = state()
+  const bin = join(dir, 'bin')
+  mkdirSync(bin)
+  writeFileSync(join(bin, 'gh'), `#!/bin/sh\necho "$@" >> "${join(dir, 'gh-calls.txt')}"\necho '["agent:fable"]'\n`)
+  chmodSync(join(bin, 'gh'), 0o755)
+  const call = {
+    subagent_type: 'implementer',
+    model: 'sonnet',
+    description: 'task 1',
+    prompt: 'Role: implementer\nIssue: #1805\nCheck: --implementers 0 --total 0 --stability\n\nDo task 1.\n',
+  }
+  const result = hook(dir, call, {}, { PATH: `${bin}${delimiter}${process.env.PATH}` })
+  assert.equal(result.decision, 'deny')
+  assert.match(result.reason, /DISPATCH no: #1805 has the label agent:fable/)
+  assert.match(readFileSync(join(dir, 'gh-calls.txt'), 'utf8'), /^api repos\/twin-digital\/opus\/issues\/1805 /)
+})
+
+test('a label read that does not end refuses the dispatch before the time limit of the hook', () => {
+  const dir = state()
+  const bin = join(dir, 'bin')
+  mkdirSync(bin)
+  writeFileSync(join(bin, 'gh'), '#!/bin/sh\nexec sleep 30\n')
+  chmodSync(join(bin, 'gh'), 0o755)
+  const call = {
+    subagent_type: 'implementer',
+    model: 'sonnet',
+    description: 'task 1',
+    prompt: 'Role: implementer\nIssue: #1805\nCheck: --implementers 0 --total 0 --stability\n\nDo task 1.\n',
+  }
+  const start = Date.now()
+  const result = hook(dir, call, {}, { PATH: `${bin}${delimiter}${process.env.PATH}` })
+  assert.ok(Date.now() - start < 9000, `the hook ran ${Date.now() - start} ms`)
+  assert.equal(result.decision, 'deny')
+  assert.match(result.reason, /DISPATCH no: the labels of #1805 are not readable/)
+})
+
+test('with no Issue line, the issue of the check is the first #<number> of the description', () => {
+  const dir = state()
+  const prompt = 'Role: task-review\nCheck: --delegation --total 1 --row "| a7 | review |"\n\nReview task 1.\n'
+  assert.equal(hook(dir, review(null, { prompt })).decision, 'allow')
+  assert.equal(events(dir)[0].next, '| a7 | review [task-review sonnet] |')
+})
+
+test('the switch gates.hookCheck turns the check off', () => {
+  const dir = state({ hookCheck: false })
+  const none = hook(dir, review(null))
+  assert.equal(none.decision, 'allow')
+  assert.doesNotMatch(none.context, /dispatch check/)
+  const full = hook(dir, review('--delegation --total 9 --row "| a7 | review |"'))
+  assert.equal(full.decision, 'allow')
+  assert.equal(readFileSync(join(dir, 'lead.md'), 'utf8'), SHEET)
+})
+
+test('a subagent that starts an agent gets no check', () => {
+  const dir = state()
+  const result = hook(dir, review('--delegation --total 9'), { agent_id: 'a1' })
+  assert.equal(result.decision, 'allow')
+  assert.doesNotMatch(result.context, /dispatch check/)
+})
+
+test('the file hook-off and a PostToolUse input run no check', () => {
+  const dir = state()
+  const post = { hook_event_name: 'PostToolUse', tool_response: { agentId: 'a1' } }
+  assert.equal(hook(dir, review('--delegation --total 0 --row "| a7 | review |"'), post).out, '')
+  writeFileSync(join(dir, 'control/hook-off'), '')
+  assert.equal(hook(dir, review('--delegation --total 9 --row "| a7 | review |"')).out, '')
+  assert.equal(readFileSync(join(dir, 'lead.md'), 'utf8'), SHEET)
+})
+
+test('an earlier refusal of the hook runs no check', () => {
+  const dir = state()
+  const result = hook(dir, review('--delegation --total 0 --row "| a7 | review |"', { model: 'opus' }))
+  assert.equal(result.decision, 'deny')
+  assert.match(result.reason, /model opus is not permitted/)
+  assert.equal(readFileSync(join(dir, 'lead.md'), 'utf8'), SHEET)
+})
+
+test('a crash of the check refuses the dispatch and writes one line to hook-errors.log, but not with the switch off', () => {
+  // A resource log that is a folder makes the read throw.
+  const broken = (gates) => {
+    const dir = state(gates)
+    rmSync(join(dir, 'resources.csv'))
+    mkdirSync(join(dir, 'resources.csv'))
+    return dir
+  }
+  const dir = broken()
+  const result = hook(dir, review('--delegation --total 0'))
+  assert.equal(result.decision, 'deny')
+  assert.match(result.reason, /^flow-hook: dispatch refused: gate hookCheck cannot decide: EISDIR/)
+  assert.equal(readFileSync(join(dir, 'control/hook-errors.log'), 'utf8').trim().split('\n').length, 1)
+  assert.equal(hook(broken({ hookCheck: false }), review('--delegation --total 0')).decision, 'allow')
+})

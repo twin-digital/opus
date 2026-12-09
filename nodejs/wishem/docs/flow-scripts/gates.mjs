@@ -92,6 +92,7 @@ export const gateLines = () => {
     heldMilestoneLine(),
     `hold (flow-hook.mjs): refuses each dispatch; switch control/hold: ${file('hold')}`,
     `hook (flow-hook.mjs): the role, the model, and the rules of a dispatch, and G1, G2, and G4; switch control/hook-off: ${file('hook-off')}`,
+    `hook-check (flow-hook.mjs): the hook runs dispatch-check.mjs with the line Check of the brief at each dispatch of the lead agent; ${gate('hookCheck')}`,
     `G1 (review-gate.mjs, flow-hook.mjs): a final-review dispatch needs a gate record "pass" for the head commit; ${gate('G1')}`,
     `G2 (flow-hook.mjs): a fixer dispatch with a Critical or Important finding needs a rulings file or a line No-ruling; skips ${skips.total} (lead ${skips.lead}, subagent ${skips.subagent}); ${gate('G2')}`,
     `G3 (land.mjs): an --issue of the milestone ${STABILITY_MILESTONE} needs a rulings file for the close; ${gate('G3')}`,

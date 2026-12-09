@@ -162,3 +162,8 @@ test(
     }
   },
 )
+
+test('the switch gates.hookCheck has a hint that names the two states', async () => {
+  const { LIMIT_HINTS } = await import('./control-ui.mjs')
+  assert.match(LIMIT_HINTS['gates.hookCheck'], /^true: the hook runs dispatch-check\.mjs .* false: the lead runs /)
+})

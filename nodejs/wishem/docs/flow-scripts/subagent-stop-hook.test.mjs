@@ -73,6 +73,8 @@ const start = (dir, script, input, children) =>
 
 test('the stop hook and the dispatch hook at one time lose no line and mix no line', async () => {
   const dir = fresh()
+  // flow-hook-check.test.mjs tests the dispatch check of the hook.
+  writeFileSync(join(dir, 'control/limits.json'), JSON.stringify({ gates: { hookCheck: false } }))
   const children = []
   const call = {
     subagent_type: 'implementer',
