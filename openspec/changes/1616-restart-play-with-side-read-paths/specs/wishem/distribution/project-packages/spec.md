@@ -43,17 +43,12 @@ A script of `play`, of the task process of `play`, of the check, of the workbenc
 
 ### Requirement: A process that loads the scripts of a project reads the packages of its side
 
-A scripts folder `<root>/<side>/scripts` SHALL be in a project when `<side>` is `product` or `workbench`, `<root>` holds `pnpm-workspace.yaml`, and `<root>/<side>` holds `package.json`. For such a folder, `scriptProcessOptions` SHALL add the slot read paths of "The slot read paths of each process that loads the scripts of a project", except as "A link out of the project gives no package" and "The read paths of a side that do not fit on the command line" say. Else it SHALL add none.
+For a scripts folder in a project, `scriptProcessOptions` SHALL add the slot read paths of "The slot read paths of each process that loads the scripts of a project", except as "A link out of the project gives no package" and "The read paths of a side that do not fit on the command line" say. For each other scripts folder, it SHALL add none.
 
 #### Scenario: The read paths of a product construct process
 
 - **WHEN** the construct manager starts `play` for a project whose product has the package `noise`
 - **THEN** `process.execArgv` of `play` holds the read path of `product/node_modules` and of the slot folder of `noise`, and no read path is `node_modules/.pnpm`
-
-#### Scenario: A scripts folder of the checkout
-
-- **WHEN** `scriptProcessOptions` makes the options for `nodejs/wishem/workbench/scripts` of the checkout
-- **THEN** the options have no read path of a `node_modules` folder of `workbench`
 
 ### Requirement: The slot read paths of each process that loads the scripts of a project
 

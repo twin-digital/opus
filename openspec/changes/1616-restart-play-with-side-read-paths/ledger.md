@@ -14,3 +14,8 @@ Plan of #1616, draft PR #1632.
 - Ruling: R8 (F8): D7 stays. The review issue of the milestone records it.
 - Ruling: R9 (F9): the link server of the old process closes with no stop of the hub.
 - Ruling: R10: the first scan after `thaw` or `busy` sends no `scanned`. The watch of the old process scans at `busy`, the pending names stay, and Tasks 3 and 4 test this. Without this, R2 and R5 together repeat a failed restart with no end. Cost if wrong: a save in the restart window waits for the next save to start the restart.
+
+## Apply
+
+- Main differs from one delta: the requirement `A scripts folder in a project` is separate on `main`. The delta of `A process that loads the scripts of a project reads the packages of its side` now has the text structure of `main`.
+- Ruling: R11: D2 names `sidePackageFolders`, which does not give a folder that the process cannot read. The product text uses the condition of the workbench text on `main` (`deniedFolder` and `linkedPackageFolders`).
