@@ -6,7 +6,7 @@
 // A run with a rerun counts by the jobs of its attempt 1.
 // stable: 0 to 2 of the newest 10 failed. unstable: 3 to 5. broken: 6 or more, or the same test failed in the newest 3 runs.
 // Exit code: 0 stable, 1 unstable or broken, 2 when a read fails.
-import { pathToFileURL } from 'node:url'
+import { isMain } from './main-guard.mjs'
 import { stripAnsi } from './failure-lines.mjs'
 import { execGh } from './rate-limit.mjs'
 
@@ -105,7 +105,7 @@ export const readMainHealth = (gh = realGh) => {
   return mainHealth(runs, jobsOf, logsOf)
 }
 
-if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+if (isMain(import.meta.url)) {
   const args = process.argv.slice(2)
   const slots = args[0] === '--slots' ? Number(args[1]) : 4
   if ((args.length !== 0 && args.length !== 2) || !Number.isInteger(slots) || slots < 1) {

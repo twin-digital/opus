@@ -231,8 +231,13 @@ export const buildWork = ({
   const shown = milestones.map((milestone) => {
     const marker =
       Number(/Marker issue: #(\d+)/.exec(milestone.description ?? '')?.[1]) || MILESTONE_ISSUES[milestone.title] || null
+    // An issue with an open blocker is not in progress, even with a worktree or a plan pull request.
     const progress = openIssues.filter(
-      (issue) => issue.milestone?.number === milestone.number && issue.number !== marker && inWork.has(issue.number),
+      (issue) =>
+        issue.milestone?.number === milestone.number &&
+        issue.number !== marker &&
+        inWork.has(issue.number) &&
+        !issue.blockedBy,
     ).length
     // The marker issue is not work: it closes after the owner checks the milestone.
     const markerOpen = openIssues.some(
@@ -248,7 +253,7 @@ export const buildWork = ({
       todo: Math.max(0, open - progress),
       open,
     }
-    // Approximate build order: in work first, then not blocked, then the ones that block others, then the oldest.
+    // Approximate build order: in progress first, then not blocked, then started, then the ones that block others, then the oldest.
     const issues = openIssues
       .filter((issue) => issue.milestone?.number === milestone.number && issue.number !== marker)
       .map((issue) => ({
@@ -256,7 +261,11 @@ export const buildWork = ({
         title: issue.title,
         url: `${URL}/issues/${issue.number}`,
         type: issue.type ?? null,
-        state: inWork.has(issue.number) ? 'progress' : 'todo',
+        state:
+          issue.blockedBy ? 'blocked'
+          : inWork.has(issue.number) ? 'progress'
+          : 'todo',
+        started: inWork.has(issue.number),
         blockedBy: issue.blockedBy ?? 0,
         blocking: issue.blocking ?? 0,
       }))
@@ -264,6 +273,7 @@ export const buildWork = ({
         (a, b) =>
           (a.state === 'progress' ? 0 : 1) - (b.state === 'progress' ? 0 : 1) ||
           Math.sign(a.blockedBy) - Math.sign(b.blockedBy) ||
+          Number(b.started) - Number(a.started) ||
           b.blocking - a.blocking ||
           a.number - b.number,
       )

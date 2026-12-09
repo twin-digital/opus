@@ -12,7 +12,7 @@ import { spawnSync } from 'node:child_process'
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
-import { pathToFileURL } from 'node:url'
+import { isMain } from './main-guard.mjs'
 
 const TAIL_LINES = 5
 const USAGE = 'usage: node finish-change.mjs <change> [--specs-checked] [--no-push]'
@@ -526,7 +526,7 @@ const runFinish = (argv, overrides) => {
   return finish(0)
 }
 
-if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+if (isMain(import.meta.url)) {
   const top = spawnSync('git', ['rev-parse', '--show-toplevel'], { encoding: 'utf8' })
   const root = top.status === 0 ? top.stdout.trim() : process.cwd()
   const { output, code } = finishChange(process.argv.slice(2), { root })

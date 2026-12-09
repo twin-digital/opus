@@ -1,7 +1,7 @@
 // Usage: node board-sync.mjs
 // One run of the board sync. The lead agent runs it at each hourly heartbeat. No step of the flow depends on it.
 // The board is an output of the snapshot `work/state.json`. A dispatch and a merge make no board write,
-// except `break-test-issue.mjs` (the last step of `after-merge.mjs`), which reads and sets the board with GraphQL.
+// except `break-test-issue.mjs` (the last step of `after-merge.mjs`), which reads and sets the board with REST projectsV2 calls.
 // An issue in work gets `progress`, and an issue closed as completed gets `done`. The run changes only the items that differ
 // from the last synced status (the file `work/board-synced.json`), with REST calls (no GraphQL points).
 // The run is skipped when fewer than 500 GraphQL points are left.
@@ -14,7 +14,7 @@
 import { execFileSync } from 'node:child_process'
 import { mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { pathToFileURL } from 'node:url'
+import { isMain } from './main-guard.mjs'
 import { readSnapshot, WORK_DIR } from './work-lib.mjs'
 
 export const MIN_POINTS = 500
@@ -197,7 +197,7 @@ const syncBoard = async (deps) => {
   return { output: out.join('\n'), code: failed.length ? 1 : 0 }
 }
 
-if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+if (isMain(import.meta.url)) {
   const { output, code } = await boardSync()
   console.log(output)
   process.exit(code)

@@ -16,7 +16,7 @@
 // `gates.G3` of `control/limits.json` turns the gate off with the value `false`.
 import { mkdirSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { pathToFileURL } from 'node:url'
+import { isMain } from './main-guard.mjs'
 import { afterMerge } from './after-merge.mjs'
 import { reportFolder, rulingsFiles, STABILITY_MILESTONE } from './gates.mjs'
 import { gateOn } from './limits.mjs'
@@ -167,7 +167,7 @@ const landSteps = async (argv, deps) => {
   return finish(`merged${rerun}; after-merge FAILED: ${why}${tail}`, 1)
 }
 
-if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+if (isMain(import.meta.url)) {
   const { output, code } = await land(process.argv.slice(2))
   console[code === 2 ? 'error' : 'log'](output)
   process.exit(code)

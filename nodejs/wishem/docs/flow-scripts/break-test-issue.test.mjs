@@ -1,7 +1,9 @@
 // Usage: node --test break-test-issue.test.mjs
 import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'
-import { join } from 'node:path'
+import { chmodSync, copyFileSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { dirname, join } from 'node:path'
 import { describe, test } from 'node:test'
 import * as bt from './break-test-issue.mjs'
 
@@ -239,9 +241,9 @@ describe('changeMode', () => {
       },
       updateBody: (number, body) => calls.push(['update', number, body]),
       setType: (number) => calls.push(['type', number]),
-      addItem: (project, url) => {
-        calls.push(['item', project, url])
-        return `item-${project}`
+      addItem: (number) => {
+        calls.push(['item', number])
+        return `item-${number}`
       },
       setTodo: (id) => calls.push(['todo', id]),
     }
@@ -270,7 +272,7 @@ describe('changeMode', () => {
     assert.equal(bt.listsPr(calls[0][2], 7), true)
     assert.deepEqual(
       calls.filter((call) => call[0] === 'item').map((call) => call[1]),
-      ['6'],
+      [50],
     )
     assert.match(result.output, /core: created #50/)
   })
@@ -280,8 +282,8 @@ describe('changeMode', () => {
     assert.deepEqual(
       calls.filter((call) => ['item', 'todo'].includes(call[0])).map((call) => call.slice(0, 2)),
       [
-        ['item', '6'],
-        ['todo', 'item-6'],
+        ['item', 9],
+        ['todo', 'item-9'],
       ],
     )
   })
@@ -428,12 +430,10 @@ describe('changeMode', () => {
 })
 
 describe('defaults', () => {
-  const NODE = (id, project, status) => ({
-    id,
-    project: { number: project, owner: { login: 'twin-digital' } },
-    fieldValueByName: status === undefined ? null : { name: status },
-  })
-  const ITEMS = (...nodes) => ({ data: { repository: { issue: { projectItems: { nodes } } } } })
+  const OPTION = { Todo: 'd9fe5c0f', 'In Progress': 'f04b0216', Blocked: '6e1cb228', Done: 'f27ade21' }
+  const ITEM = (id, number, status) =>
+    JSON.stringify({ id, number, option: status === undefined ? undefined : (OPTION[status] ?? status) })
+  const ITEMS = (...items) => items.join('\n')
   const LINE = (number, title, state = 'open') =>
     JSON.stringify({ number, title, state, body: 'b', url: 'u', type: 'Review' })
   const makeExec = (answer = {}) => {
@@ -453,9 +453,8 @@ describe('defaults', () => {
   }
   const build = (answer) => {
     const { exec, calls } = makeExec(answer)
-    const statuses = []
-    const deps = bt.defaults({ exec, root: '/the/root', setStatus: (id, status) => statuses.push([id, status]) })
-    return { deps, calls, statuses }
+    const deps = bt.defaults({ exec, root: '/the/root' })
+    return { deps, calls }
   }
   const gh = (calls) => calls.filter((call) => call.command === 'gh')
   const LS = 'ls-tree origin/main nodejs/wishem/'
@@ -465,7 +464,7 @@ describe('defaults', () => {
     const { deps, calls } = build({
       'repos/twin-digital/opus/issues?':
         '{"number":9,"title":"Break-test: core","state":"open","body":"b","url":"u","type":"Review"}',
-      'number=9': ITEMS(NODE('i6', 6, 'Todo'), NODE('i5', 5)),
+      'projectsV2/6/items': ITEMS(ITEM('i6', 9, 'Todo'), ITEM('i5', 5)),
     })
     const issues = deps.readIssues(['Break-test: core'])
     const api = gh(calls).find((call) => call.args.some((arg) => arg.includes('/issues?')))
@@ -493,21 +492,50 @@ describe('defaults', () => {
         LINE(10, 'Break-test: hub'),
         LINE(11, 'Break-test: core', 'closed'),
       ].join('\n'),
-      'api graphql': ITEMS(),
+      'projectsV2/6/items': ITEMS(),
     })
     assert.equal(deps.readIssues(['Break-test: core']).length, 3)
-    const queries = gh(calls).filter((call) => call.args[1] === 'graphql')
-    assert.equal(queries.length, 1)
-    assert.ok(queries[0].args.includes('number=9'))
+    const reads = gh(calls).filter((call) => call.args.some((arg) => arg.includes('projectsV2/6/items')))
+    assert.equal(reads.length, 1)
+    assert.ok(reads[0].args.includes('--paginate'))
+    assert.ok(reads[0].args.includes('orgs/twin-digital/projectsV2/6/items?per_page=100&fields[]=451429469'))
+    const jq = reads[0].args[reads[0].args.indexOf('--jq') + 1]
+    for (const part of ['select(.id == 451429469)', 'endswith("/opus")', 'test("/issues/")', '.value.id']) {
+      assert.ok(jq.includes(part), part)
+    }
     assert.equal(
-      gh(calls).some((call) => call.args.includes('item-list')),
+      gh(calls).some((call) => call.args.includes('graphql') || call.args[0] === 'project'),
       false,
+    )
+  })
+  test('readIssues reads no item when no open issue has a given title', () => {
+    const { deps, calls } = build({ 'repos/twin-digital/opus/issues?': LINE(10, 'Break-test: hub') })
+    deps.readIssues(['Break-test: core'])
+    assert.equal(
+      gh(calls).some((call) => call.args.some((arg) => arg.includes('projectsV2'))),
+      false,
+    )
+  })
+  test('readIssues reads the status name of each option', () => {
+    const lines = [9, 10, 11, 12].map((n) => LINE(n, 't'))
+    const { deps } = build({
+      'repos/twin-digital/opus/issues?': lines.join('\n'),
+      'projectsV2/6/items': ITEMS(
+        ITEM('a', 9, 'Todo'),
+        ITEM('b', 10, 'In Progress'),
+        ITEM('c', 11, 'Done'),
+        ITEM('d', 12, 'zzz'),
+      ),
+    })
+    assert.deepEqual(
+      deps.readIssues(['t']).map((issue) => issue.status),
+      ['Todo', 'In Progress', 'Done', 'zzz'],
     )
   })
   test('readIssues gives no status and no item to an issue that is not on the board', () => {
     const { deps } = build({
       'repos/twin-digital/opus/issues?': '{"number":9,"title":"t","state":"open","body":null,"url":"u","type":null}',
-      'api graphql': ITEMS(),
+      'projectsV2/6/items': ITEMS(),
     })
     const [issue] = deps.readIssues(['t'])
     assert.equal(issue.status, undefined)
@@ -515,10 +543,10 @@ describe('defaults', () => {
   })
   test('a refused call names the limit and the time of the reset', () => {
     const { deps } = build({
-      'item-add': Object.assign(new Error('x'), { stderr: 'unknown owner type' }),
-      rateLimit: { data: { rateLimit: { limit: 5000, remaining: 0, resetAt: '2026-12-08T00:00:00Z' } } },
+      'projectsV2/6/items': Object.assign(new Error('x'), { stderr: 'API rate limit exceeded' }),
+      rate_limit: { limit: 5000, remaining: 0, reset: 1796688000 },
     })
-    assert.throws(() => deps.addItem('6', 'u'), /0 of 5000 left, reset at 2026-12-08T00:00:00.000Z/)
+    assert.throws(() => deps.addItem(51), /REST rate limit: 0 of 5000 left, reset at 2026-12-08T00:00:00.000Z/)
   })
   test('readFiles uses pagination', () => {
     const { deps, calls } = build({ 'pulls/7/files': 'a\nb\n' })
@@ -550,17 +578,19 @@ describe('defaults', () => {
     deps.updateBody(51, 'new')
     assert.deepEqual(JSON.parse(gh(calls)[0].options.input), { body: 'new' })
   })
-  test('addItem adds the url to the project and returns the item id', () => {
-    const { deps, calls } = build({ 'item-add': 'PVTI_new\n' })
-    assert.equal(deps.addItem('6', 'https://h/51'), 'PVTI_new')
-    const { args } = gh(calls)[0]
-    assert.deepEqual(args.slice(0, 3), ['project', 'item-add', '6'])
-    assert.ok(args.includes('https://h/51'))
+  test('addItem posts the issue to the project with REST and returns the item id', () => {
+    const { deps, calls } = build({ 'projectsV2/6/items': { id: 777 } })
+    assert.equal(deps.addItem(51), '777')
+    const { args, options } = gh(calls)[0]
+    assert.deepEqual(args.slice(0, 4), ['api', '--method', 'POST', 'orgs/twin-digital/projectsV2/6/items'])
+    assert.deepEqual(JSON.parse(options.input), { type: 'Issue', owner: 'twin-digital', repo: 'opus', number: 51 })
   })
-  test('setTodo sets the board status todo', () => {
-    const { deps, statuses } = build({})
-    deps.setTodo('PVTI_new')
-    assert.deepEqual(statuses, [['PVTI_new', 'todo']])
+  test('setTodo patches the status field of the item with REST', () => {
+    const { deps, calls } = build({ 'projectsV2/6/items/777': {} })
+    deps.setTodo('777')
+    const { args, options } = gh(calls)[0]
+    assert.deepEqual(args.slice(0, 4), ['api', '--method', 'PATCH', 'orgs/twin-digital/projectsV2/6/items/777'])
+    assert.deepEqual(JSON.parse(options.input), { fields: [{ id: 451429469, value: 'd9fe5c0f' }] })
   })
   test('readManifests fetches and reads at the repository root', () => {
     const { deps, calls } = build({
@@ -622,8 +652,7 @@ describe('defaults', () => {
     for (const call of calls) {
       const method = call.args.includes('--method') ? call.args[call.args.indexOf('--method') + 1] : 'GET'
       assert.equal(method, 'GET')
-      assert.equal(call.args.includes('item-add'), false)
-      assert.equal(call.args.includes('item-edit'), false)
+      assert.equal(call.args.includes('graphql') || call.args[0] === 'project', false)
     }
   })
   test('readFiles drops removed files and readIssues drops pull requests', () => {
@@ -635,10 +664,10 @@ describe('defaults', () => {
     assert.match(jq(files), /select\(\.status != "removed"\)/)
     assert.match(jq(issues), /select\(\.pull_request == null\)/)
   })
-  test('the root is read from the folder of the script', () => {
+  test('the root is read from the working directory', () => {
     const { exec, calls } = makeExec({ 'rev-parse --show-toplevel': '/the/root\n' })
     bt.defaults({ exec })
-    assert.equal(calls[0].options.cwd, import.meta.dirname)
+    assert.equal(calls[0].options.cwd, process.cwd())
   })
 })
 
@@ -650,6 +679,32 @@ describe('the command line', () => {
       })
       assert.equal(result.status, 2)
       assert.match(result.stderr, /usage:/)
+    }
+  })
+  test('a copy of the script in a folder with no git finds the repository from the working directory', () => {
+    const copy = mkdtempSync(join(tmpdir(), 'bt-copy-'))
+    const plain = mkdtempSync(join(tmpdir(), 'bt-plain-'))
+    try {
+      for (const file of ['break-test-issue.mjs', 'main-guard.mjs', 'board.mjs', 'rate-limit.mjs'])
+        copyFileSync(join(import.meta.dirname, file), join(copy, file))
+      const bin = join(copy, 'bin')
+      mkdirSync(bin)
+      writeFileSync(join(bin, 'gh'), "#!/bin/sh\necho 'gh stub' >&2\nexit 1\n")
+      chmodSync(join(bin, 'gh'), 0o755)
+      const run = (cwd) =>
+        spawnSync(process.execPath, [join(copy, 'break-test-issue.mjs'), '--change', '--pr', '1', '--dry'], {
+          cwd,
+          encoding: 'utf8',
+          timeout: 10_000,
+          env: { ...process.env, PATH: `${bin}:${dirname(process.execPath)}:/usr/bin:/bin` },
+        })
+      const inRepo = run(import.meta.dirname).stderr
+      assert.doesNotMatch(inRepo, /not a git repository/)
+      assert.match(inRepo, /gh stub/)
+      assert.match(run(plain).stderr, /not a git repository/)
+    } finally {
+      rmSync(copy, { recursive: true, force: true })
+      rmSync(plain, { recursive: true, force: true })
     }
   })
 })

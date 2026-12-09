@@ -5,16 +5,21 @@
 // (board status Todo): it appends a block for the pull request to that issue, or it creates the issue.
 // An issue that is In Progress, Blocked, or Done does not wait, so the script creates a new one.
 // The issue has the title "Break-test: <package>", the type Review, the label app:wishem, the milestone 33 (`[WSH] Break-tests`), and the project 6.
+// It reads and writes the board with REST projectsV2 calls (no GraphQL).
 // A rerun for the same pull request appends nothing. It repairs the type, the project 6, and a missing status of an open issue.
 // With --dry, the script prints what it would do and writes nothing. Exit code: 0 done, 1 an error or an unmerged pull request, 2 usage.
 import { execFileSync } from 'node:child_process'
-import { pathToFileURL } from 'node:url'
+import { isMain } from './main-guard.mjs'
 import { parseArgs } from 'node:util'
-import { readItems, setStatus as setBoardStatus } from './board.mjs'
 import { execGh } from './rate-limit.mjs'
 
 const REPO = 'twin-digital/opus'
 const MILESTONE = 33
+const ORG = 'twin-digital'
+const PROJECT = 6
+const STATUS_FIELD = 451429469
+const STATUS_OPTIONS = { Todo: 'd9fe5c0f', 'In Progress': 'f04b0216', Blocked: '6e1cb228', Done: 'f27ade21' }
+const STATUS_NAMES = Object.fromEntries(Object.entries(STATUS_OPTIONS).map(([name, id]) => [id, name]))
 const WISHEM = 'nodejs/wishem/'
 const USAGE = 'usage: node break-test-issue.mjs --change --pr <pull request number> [--dry]'
 const KNOWN_STATUS = new Set(['Todo', 'In Progress', 'Blocked', 'Done'])
@@ -135,7 +140,7 @@ const repair = (issue, deps, dry) => {
   }
   let item = issue.item6
   if (item === undefined) {
-    if (!dry) item = deps.addItem('6', issue.url)
+    if (!dry) item = deps.addItem(issue.number)
     done.push('project 6')
   }
   if (issue.status === undefined) {
@@ -202,11 +207,10 @@ export const changeMode = async ({ pr, dry }, deps) => {
   return { output: out.join('\n'), code }
 }
 
-/** Returns the deps of `changeMode`. `exec`, `root`, and `setStatus` are replaceable for tests. */
+/** Returns the deps of `changeMode`. `exec` and `root` are replaceable for tests. */
 export const defaults = ({
   exec = execFileSync,
-  root = exec('git', ['rev-parse', '--show-toplevel'], { cwd: import.meta.dirname, encoding: 'utf8' }).trim(),
-  setStatus = setBoardStatus,
+  root = exec('git', ['rev-parse', '--show-toplevel'], { cwd: process.cwd(), encoding: 'utf8' }).trim(),
 } = {}) => {
   const env = { ...process.env, GH_ORG: 'twin-digital' }
   const gh = (args, input) => execGh(args, { env, input, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 }, exec).trim()
@@ -255,15 +259,31 @@ export const defaults = ({
         '.[] | select(.pull_request == null) | {number, title, body, state, url: .html_url, type: .type.name} | @json',
       ])
       const issues = lines === '' ? [] : lines.split('\n').map((line) => JSON.parse(line))
+      // Only an open issue of a changed package needs its item.
+      const needed = issues.filter((issue) => issue.state === 'open' && titles.includes(issue.title))
+      const items = new Map()
+      if (needed.length > 0) {
+        const read = gh([
+          'api',
+          '--paginate',
+          '-X',
+          'GET',
+          `orgs/${ORG}/projectsV2/${PROJECT}/items?per_page=100&fields[]=${STATUS_FIELD}`,
+          '--jq',
+          `.[] | select(.content.html_url // "" | test("/issues/")) | select(.content.repository_url | endswith("/opus")) | {id, number: .content.number, option: ([.fields[] | select(.id == ${STATUS_FIELD}) | .value.id] | first)} | @json`,
+        ])
+        for (const line of read.split('\n').filter(Boolean)) {
+          const item = JSON.parse(line)
+          items.set(item.number, item)
+        }
+      }
       return issues.map((issue) => {
-        // Only an open issue of a changed package needs its items.
-        const items = issue.state === 'open' && titles.includes(issue.title) ? readItems(issue.number, gh) : []
-        const board = items.find((item) => item.project === 6)
+        const item = needed.includes(issue) ? items.get(issue.number) : undefined
         return {
           ...issue,
           type: issue.type ?? undefined,
-          status: board?.status,
-          item6: board?.id,
+          status: item?.option == null ? undefined : (STATUS_NAMES[item.option] ?? String(item.option)),
+          item6: item === undefined ? undefined : String(item.id),
         }
       })
     },
@@ -277,15 +297,25 @@ export const defaults = ({
     setType: (number) => {
       api('PATCH', `issues/${number}`, { type: 'Review' })
     },
-    addItem: (project, url) =>
-      gh(['project', 'item-add', project, '--owner', 'twin-digital', '--url', url, '--format', 'json', '--jq', '.id']),
+    addItem: (number) =>
+      String(
+        JSON.parse(
+          gh(
+            ['api', '--method', 'POST', `orgs/${ORG}/projectsV2/${PROJECT}/items`, '--input', '-'],
+            JSON.stringify({ type: 'Issue', owner: ORG, repo: 'opus', number }),
+          ),
+        ).id,
+      ),
     setTodo: (id) => {
-      setStatus(id, 'todo')
+      gh(
+        ['api', '--method', 'PATCH', `orgs/${ORG}/projectsV2/${PROJECT}/items/${id}`, '--input', '-'],
+        JSON.stringify({ fields: [{ id: STATUS_FIELD, value: STATUS_OPTIONS.Todo }] }),
+      )
     },
   }
 }
 
-if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+if (isMain(import.meta.url)) {
   let values
   try {
     ;({ values } = parseArgs({

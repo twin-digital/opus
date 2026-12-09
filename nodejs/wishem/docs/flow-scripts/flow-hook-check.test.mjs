@@ -161,7 +161,10 @@ test('the check reads the labels of the issue of the brief for a work role', () 
   const dir = state()
   const bin = join(dir, 'bin')
   mkdirSync(bin)
-  writeFileSync(join(bin, 'gh'), `#!/bin/sh\necho "$@" >> "${join(dir, 'gh-calls.txt')}"\necho '["agent:fable"]'\n`)
+  writeFileSync(
+    join(bin, 'gh'),
+    `#!/bin/sh\necho "$@" >> "${join(dir, 'gh-calls.txt')}"\necho '{"labels":["agent:fable"],"milestone":45}'\n`,
+  )
   chmodSync(join(bin, 'gh'), 0o755)
   const call = {
     subagent_type: 'implementer',
@@ -173,6 +176,30 @@ test('the check reads the labels of the issue of the brief for a work role', () 
   assert.equal(result.decision, 'deny')
   assert.match(result.reason, /DISPATCH no: #1805 has the label agent:fable/)
   assert.match(readFileSync(join(dir, 'gh-calls.txt'), 'utf8'), /^api repos\/twin-digital\/opus\/issues\/1805 /)
+  // One REST call only: the refused dispatch makes no milestone call, and the event has the milestone of the issue read.
+  assert.equal(readFileSync(join(dir, 'gh-calls.txt'), 'utf8').trim().split('\n').length, 1)
+  assert.equal(events(dir)[0].milestone, 45)
+})
+
+test('the milestone of an allowed dispatch comes from the issue read of the check, with one REST call', () => {
+  const dir = state()
+  const bin = join(dir, 'bin')
+  mkdirSync(bin)
+  writeFileSync(
+    join(bin, 'gh'),
+    `#!/bin/sh\necho "$@" >> "${join(dir, 'gh-calls.txt')}"\necho '{"labels":[],"milestone":45}'\n`,
+  )
+  chmodSync(join(bin, 'gh'), 0o755)
+  const call = {
+    subagent_type: 'implementer',
+    model: 'sonnet',
+    description: 'task 1',
+    prompt: 'Role: implementer\nIssue: #1805\nCheck: --implementers 0 --total 0 --stability\n\nDo task 1.\n',
+  }
+  const result = hook(dir, call, {}, { PATH: `${bin}${delimiter}${process.env.PATH}`, WISHEM_NO_GITHUB: '' })
+  assert.equal(result.decision, 'allow')
+  assert.equal(readFileSync(join(dir, 'gh-calls.txt'), 'utf8').trim().split('\n').length, 1)
+  assert.equal(events(dir)[0].milestone, 45)
 })
 
 test('a label read that does not end refuses the dispatch before the time limit of the hook', () => {
@@ -199,6 +226,18 @@ test('with no Issue line, the issue of the check is the first #<number> of the d
   const prompt = 'Role: task-review\nCheck: --delegation --total 1 --row "| a7 | review |"\n\nReview task 1.\n'
   assert.equal(hook(dir, review(null, { prompt })).decision, 'allow')
   assert.equal(events(dir)[0].next, '| a7 | review [task-review sonnet] |')
+})
+
+test('with no Issue line, a PR number of the description is not the issue of the check', () => {
+  const dir = state()
+  const description = 're-review of PR #1826'
+  const row = 'Role: task-review\nCheck: --delegation --total 1 --row "| a7 | review |"\n\nReview.\n'
+  const refused = hook(dir, review(null, { description, prompt: row }))
+  assert.equal(refused.decision, 'deny')
+  const plain = 'Role: task-review\nCheck: --delegation --total 1\n\nReview.\n'
+  assert.equal(hook(dir, review(null, { description, prompt: plain })).decision, 'allow')
+  assert.ok(!existsSync(join(dir, 'work', 'next')))
+  assert.ok(events(dir).every((event) => event.issue === undefined && event.pr === 1826))
 })
 
 test('the switch gates.hookCheck turns the check off', () => {

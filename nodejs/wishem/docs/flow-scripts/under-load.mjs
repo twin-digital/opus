@@ -3,7 +3,7 @@
 // The exit code is the exit code of the command. Use it inside heavy.mjs for the runs of a test under load.
 import { spawn } from 'node:child_process'
 import { availableParallelism, setPriority } from 'node:os'
-import { pathToFileURL } from 'node:url'
+import { isMain } from './main-guard.mjs'
 
 const BURN = 'for (;;) Math.sqrt(Math.random())'
 
@@ -32,7 +32,7 @@ export const underLoad = async (command, args, { workers = defaultWorkers() } = 
   }
 }
 
-if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+if (isMain(import.meta.url)) {
   const args = process.argv.slice(2)
   const workers = args[0] === '--workers' ? Number(args.splice(0, 2)[1]) : undefined
   if (args.length === 0 || (workers !== undefined && !(Number.isInteger(workers) && workers > 0))) {

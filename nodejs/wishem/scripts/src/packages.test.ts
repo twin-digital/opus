@@ -1082,6 +1082,23 @@ describe('the slot read paths of a side', () => {
 
       expect(packagesForNewProcess(packages, granted, atStart)).toEqual([])
     })
+
+    it('names a package that was added after the start and then changed, for read paths with all', () => {
+      const { packages, granted, atStart } = start(true)
+      install('crc', '1.0.0')
+      expect(packagesForNewProcess(packages, granted, atStart)).toEqual([])
+      install('crc', '2.0.0')
+
+      expect(packagesForNewProcess(packages, granted, atStart)).toEqual(['crc'])
+    })
+
+    it('gives none for a package that was added after the start and is not changed', () => {
+      const { packages, granted, atStart } = start(true)
+      install('crc', '1.0.0')
+      packagesForNewProcess(packages, granted, atStart)
+
+      expect(packagesForNewProcess(packages, granted, atStart)).toEqual([])
+    })
   })
 
   const makeFolder = (folder: string) => {

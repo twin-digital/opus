@@ -12,7 +12,7 @@ import { execFileSync } from 'node:child_process'
 import { createHash, randomBytes, randomInt } from 'node:crypto'
 import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, renameSync, writeFileSync } from 'node:fs'
 import { join, relative } from 'node:path'
-import { pathToFileURL } from 'node:url'
+import { isMain } from './main-guard.mjs'
 import { execGh } from './rate-limit.mjs'
 import { STATE_DIR } from './state-dir.mjs'
 
@@ -353,7 +353,7 @@ export const scoutAb = (argv, overrides = {}) => {
   return { output: done >= RUNS ? `${first}\nthe trial is complete: run summary --post` : first, code: 0 }
 }
 
-if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+if (isMain(import.meta.url)) {
   const { output, code } = scoutAb(process.argv.slice(2))
   console[code === 2 ? 'error' : 'log'](output)
   process.exit(code)
