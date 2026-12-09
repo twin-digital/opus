@@ -86,7 +86,7 @@ export interface LaunchedConstruct {
 
 /**
  * With `waiting`, a task ran or a fault was held. With `message`, the restart failed.
- * With `ended`, the earlier process also ended during the restart.
+ * With `ended`, the earlier process also ended before or during the restart.
  *
  * `subscribe` adds a listener to `construct.reader`. The listener first gets each event that the new process
  * gave before the call. Call it one time.

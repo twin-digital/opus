@@ -28,3 +28,9 @@ T7-M5 | M | Step 10 restore is skipped by a failed assertion | fixed | finally a
 T7-M6 | M | Step 8 resume is skipped by a failed assertion | fixed | finally added, re-reviewed
 T7-M7 | M | Step 8 pause is before the try | deferred | follow-up #1762
 T7-M8 | M | The budget of step 10 lacks one install limit | deferred | follow-up #1762
+T8-I1 | I | README table of RestartResult lacks ended | fixed | row added, re-reviewed
+T8-M1 | M | design D4 step 5 omits ended | fixed | text corrected, re-reviewed
+T8-M2 | M | spec requirement states one line for both cases | fixed | both cases stated, re-reviewed
+T8-M3 | M | restart called after O finished gives no ended | fixed | ended set at the call, re-reviewed
+T8-M4 | M | no test asserts ended or its absence | fixed | assertions added, re-reviewed
+T8-M5 | M | five places say ended only during the restart | fixed | text-only: before or during the restart
