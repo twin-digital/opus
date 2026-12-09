@@ -8,7 +8,7 @@ The planner wrote this outline before the design (rule "The size of a plan").
 
 Parts:
 
-- A. The scope of the workbench CSS. A Vite plugin puts each style rule of `theme.css` (the Tailwind output) in `@scope (:root) to ([data-stage-picture] > *)`. Top-level at-rules stay outside. The plugin recurses into `@layer` blocks.
+- A. The scope of the workbench CSS. A Vite plugin puts each style rule of `theme.css` (the Tailwind output) in `@scope (:root, [data-stage-workbench]) to ([data-stage-picture] > *)`. Top-level at-rules stay outside. The plugin recurses into `@layer` blocks.
 - B. The scope of the CSS of a view. A `MutationObserver` on the picture puts each style rule of a `style` element of a view in `@scope ([data-stage-picture] > *)`, through the CSSOM. A Vite plugin of `start.ts` does the same for a CSS file in the product views folder.
 - C. The proof. Playwright tests on the server `stage-fit`, a screenshot of the workbench with a masked stage, the test guide of the milestone, and the specification.
 

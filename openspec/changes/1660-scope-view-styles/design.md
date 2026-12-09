@@ -2,7 +2,7 @@
 
 ## Context
 
-See proposal.md "Why". The page of the workbench is one document. `StageFrame` (`workbench-app/src/components/StageFrame.tsx`) draws the picture element. The views of the product (`renderer-react`) draw into that element. The workbench CSS is `@thrashplay/wishem-ui/theme.css`: Tailwind v4 output with `@layer theme, base, components, utilities`, `@property` rules, `@keyframes`, and `@font-face`. The `@tailwindcss/vite` plugins run with `enforce: 'pre'`, so a later Vite plugin sees the generated CSS. `scripts/start.ts` loads `vite.config.ts` (with `vite.config.d/*`) and adds its own plugins. A view folder can hold a CSS file: `viewFileProblem` refuses only code files. The decision of the lead flow is in the issue comment: one document, `@scope` in both directions, one `MutationObserver`, the global at-rules stay outside.
+See proposal.md "Why". The page of the workbench is one document. `StageFrame` (`workbench-app/src/components/StageFrame.tsx`) draws the picture element. The views of the product (`renderer-react`) draw into that element. The workbench CSS is `@thrashplay/wishem-ui/theme.css`: Tailwind v4 output with `@layer theme, base, components, utilities`, `@property` rules, `@keyframes`, and `@font-face`. The `@tailwindcss/vite` plugins run with `enforce: 'pre'`, so a later Vite plugin sees the generated CSS. `scripts/start.ts` loads `vite.config.ts` (with `vite.config.d/*`) and adds its own plugins. A view folder can hold a CSS file: `viewFileProblem` refuses only code files. The decision of the lead flow is in the issue comment: one document, `@scope` in both directions, one `MutationObserver`, the global at-rules stay outside. The open Bug #1673 (the stage message with no next step) changes `StageFrame.tsx`, the specimens of the run controls, and the stage spec. This change does not change #1673. A merge conflict in `RunControls.tsx` is possible.
 
 ## Goals / Non-Goals
 
@@ -14,13 +14,14 @@ See proposal.md "Why". The page of the workbench is one document. `StageFrame` (
 
 ### D1: The two scopes
 
-- The workbench scope is `@scope (:root) to ([data-stage-picture] > *)`. The limit is each child of the picture, so the picture element keeps its classes and the content of the views is out of scope.
-- The view scope is `@scope ([data-stage-picture] > *)`. Each child of the picture is a scope root. A scope root is in its own scope, so `div { … }` of a view matches the top element of a view, but not the picture element. `body`, `html`, and `:root` of a view match nothing.
+- The workbench scope is `@scope (:root, [data-stage-workbench]) to ([data-stage-picture] > *)`. The limit is each child of the picture, so the picture element keeps its classes and the content of the views is out of scope.
+- A workbench island is an element in the picture with the attribute `data-stage-workbench`. The island is a scope root, and the limit is its ancestor, so its subtree is in the workbench scope. The outer `div` of `ViewError` is an island, so the error state of a view keeps the look of the workbench.
+- The view scope is `@scope ([data-stage-picture] > *)`. Each child of the picture is a scope root. The child of the picture is the wrapper `<div style="display: contents">` of `renderer-react` (`Renderer.tsx`), one for each view. A scope root is in its own scope, so `div { … }` of a view matches that wrapper and each `div` in the view, but not the picture element. `body`, `html`, and `:root` of a view match nothing.
 - The scope adds no specificity, and each rule of one side has the same scope root, so the order of the rules in each side does not change.
 
 ### D2: One module for both paths
 
-`src/components/stage-scope.ts` holds the selectors, the list of the global at-rules of the spec, `isGlobalAtRule`, `scopeCssText`, and `scopeSheet`. The Vite plugins (Node.js) and `StageFrame` (page) import it. It imports nothing from the DOM types at run time, so Node.js can load it.
+`src/components/stage-scope.ts` holds the selectors, the list of the global at-rules of the spec, `isGlobalAtRule`, `scopeCssText`, and `scopeSheet`. The Vite plugins (Node.js) and `StageFrame` (page) import it. It imports nothing from the DOM types at run time, so Node.js can load it. Node.js loads `vite.config.d/*.js` with a plain `import()` (`devtools/vite-config/src/index.ts`), so `stage-scope.ts` uses only erasable TypeScript syntax and has no relative import.
 
 ### D3: The text path (Vite)
 
@@ -28,16 +29,16 @@ See proposal.md "Why". The page of the workbench is one document. `StageFrame` (
 
 ### D4: The workbench plugin
 
-`vite.config.d/55-stage-scope.js` adds a plugin `wishem-stage-scope` (no `enforce`). Its `transform` changes a module whose path (with no query, real path) is the real path of `@thrashplay/wishem-ui/theme.css`. It applies to `vite build`, to the style guide build, and to the server of `start.ts`. The project styles plugin of `start.ts` (`load`) adds `@source` lines before Tailwind, so the theme with the project views also gets the scope.
+`vite.config.d/55-stage-scope.js` adds a plugin `wishem-stage-scope` (no `enforce`). It imports `'../src/components/stage-scope.ts'` with the `.ts` extension. Its `transform` changes a module whose path (with no query, real path) is the real path of `@thrashplay/wishem-ui/theme.css`. It applies to `vite build`, to the style guide build, and to the server of `start.ts`. The project styles plugin of `start.ts` (`load`) adds `@source` lines before Tailwind, so the theme with the project views also gets the scope.
 
 ### D5: The page path (CSSOM)
 
 `StageFrame` gives the attribute `data-stage-picture` to the picture element. In its layout effect it calls `scopeViewStyles(picture)` and calls the returned stop function in the cleanup. `scopeViewStyles`:
 
 - Scopes each `style` element in the picture at the start.
-- Makes one `MutationObserver` on the picture with `childList`, `characterData`, and `subtree`. For each record it scopes each `style` element in the added nodes, and the `style` element that holds a changed text node.
-- `scopeSheet(sheet, scope)` walks `sheet.cssRules` from the end. A global at-rule stays. A rule with `cssRules` that is an `@layer` block gets the same walk. Each other rule is replaced at its index: `deleteRule(i)`, then `insertRule(`${scope} { ${rule.cssText} }`, i)`. A failed `insertRule` keeps the rule out and logs one `console.warn` line.
-- A `WeakSet<CSSStyleSheet>` holds the sheets that are done. A change of the text of a `style` element gives a new sheet object, so the new sheet gets the scope again.
+- Makes one `MutationObserver` on the picture with `childList`, `characterData`, and `subtree`. For each record, it scopes the record target when the target is a `style` element or is in one (`closest('style')`), and each `style` element in the added nodes. Thus a changed text node (`characterData`) and a new text node in a `style` element (`childList`, for example `style.textContent = '…'`) both get the scope.
+- `scopeSheet(sheet, scope)` walks `sheet.cssRules` from the end. A global at-rule stays. A rule whose `cssText` starts with the scope text stays. A rule with `cssRules` that is an `@layer` block gets the same walk. Each other rule is replaced at its index: `deleteRule(i)`, then `insertRule(`${scope} { ${rule.cssText} }`, i)`. A failed `insertRule` keeps the rule out and logs one `console.warn` line.
+- The layout effect of `StageFrame` has no dependency list, so it calls `scopeViewStyles` at each render. The `WeakSet<CSSStyleSheet>` of the sheets that are done is one module-level constant of `stage-scope.ts`, so a second call walks no sheet again. A change of the text of a `style` element gives a new sheet object, so the new sheet gets the scope again.
 - The CSSOM change does not change the DOM, so React keeps its text nodes, and the observer of `fit` sees no record.
 
 A `MutationObserver` callback runs as a microtask, before the next paint, so the unscoped rules never paint.
@@ -48,7 +49,7 @@ A `MutationObserver` callback runs as a microtask, before the next paint, so the
 
 ### D7: The style guide specimens
 
-The specimens of the run controls put elements with workbench classes in the picture (`bg-accent`, `text-fg`). These elements stand for a product view, so they use inline styles with the same look (`var(--accent)`, `var(--fg)`). The baselines of these specimens stay the same.
+The specimens of the run controls put elements with workbench classes in the picture (`bg-accent`, `text-fg`). These elements stand for a product view, so they use inline styles with the same look (`var(--accent)`, `var(--fg)`). The content of the picture gets no preflight, so the inline style of the `p` element (`Count 7`) also holds `margin: 0`. The baselines of these specimens stay the same.
 
 ## The flow
 
@@ -70,7 +71,8 @@ sequenceDiagram
 
 ```ts
 export const PICTURE_ATTRIBUTE = 'data-stage-picture'
-export const WORKBENCH_SCOPE = '@scope (:root) to ([data-stage-picture] > *)'
+export const WORKBENCH_ATTRIBUTE = 'data-stage-workbench'
+export const WORKBENCH_SCOPE = '@scope (:root, [data-stage-workbench]) to ([data-stage-picture] > *)'
 export const VIEW_SCOPE = '@scope ([data-stage-picture] > *)'
 export const GLOBAL_AT_RULES: readonly string[] // the names of the spec, with no '@'
 /** True for a global at-rule of the spec. `hasBlock` is false for `@layer a, b;`. */
@@ -146,11 +148,11 @@ Output:
 }
 ```
 
-Tailwind input `@layer base { *, ::before { margin: 0 } }` with the workbench scope gives `@layer base { @scope (:root) to ([data-stage-picture] > *) { *, ::before { margin: 0 } } }`.
+Tailwind input `@layer base { *, ::before { margin: 0 } }` with the workbench scope gives `@layer base { @scope (:root, [data-stage-workbench]) to ([data-stage-picture] > *) { *, ::before { margin: 0 } } }`.
 
 ## UI
 
-No new look and no new component. The workbench and the picture look as before, except that the content of a view gets no preflight and no class of the workbench (D1). The specimens of the run controls change only their markup (D7). The keyboard and the focus do not change.
+No new look and no new component. The workbench and the picture look as before, except that the content of a view gets no preflight and no class of the workbench (D1). The error state of a view (`ViewError`) is a workbench island and keeps its look. The specimens of the run controls change only their markup (D7). The keyboard and the focus do not change.
 
 ## Package Impact
 
@@ -164,18 +166,27 @@ The changeset of each task names `@thrashplay/wishem-workbench-app` (patch).
 
 - Unit tests (vitest) test `scopeCssText`, `isGlobalAtRule`, and `scopeSheet` with a fake `RuleList`, and `scopeViewStyles` with a fake sheet through a spy. jsdom has no `@scope`, so no unit test reads a computed style.
 - The browser tests are in `tests/stage-styles.guide.spec.ts` in the Playwright project `stage-fit` (add the file to its `testMatch`). They write views over `Count` and restore them, as `stage-fit.guide.spec.ts` does.
-- The screenshot: `expect(page).toHaveScreenshot('stage-styles-workbench.png', { mask: [stage] })` once with the view with no rule, and once with each view of the issue. All three compare with one baseline.
+- `stage-styles.guide.spec.ts` sets `test.setTimeout` to at least 3 times the expected time, with the sum in a comment (the waits of `WAIT_MS` 20 s and `READY_MS` 40 s). Each `expect` and each action has its own limit below the test timeout. Each test writes `Count.tsx` in `try` and restores the original in `finally`. The server of the project ends with `browser-server.ts`.
+- The screenshot: `expect(page).toHaveScreenshot('stage-styles-workbench.png', { mask: [stage, tick, seconds] })` once with the view with no rule, and once with each view of the issue. All three compare with one baseline. Each of the three views has one root of fixed size (inline style `width: 400px; height: 150px`). Before each shot, pause play (the control Pause, then the status Paused). The readout of the run controls (`RunBar.tsx`) is `tick = page.getByText(/^Tick \d+$/)` and `seconds = page.getByText(/^[\d.]+ s$/)`.
 - Each browser task gives the result line of 5 runs of its project (3 plain, 2 with `under-load.mjs`).
 
 ## The test guide
 
 ### Step 1: the text path
 
-`pnpm --dir nodejs/wishem/workbench-app exec vitest run src/components/stage-scope.test.ts` passes. `vite build --mode style-guide` gives a CSS file in which each style rule is in `@scope (:root) to ([data-stage-picture] > *)`.
+`pnpm --dir nodejs/wishem/workbench-app exec vitest run src/components/stage-scope.test.ts` passes. `vite build --mode style-guide` gives a CSS file in which each style rule is in `@scope (:root, [data-stage-workbench]) to ([data-stage-picture] > *)`.
 
 ### Step 2: the views of the issue in the browser
 
-In the guide of the milestone, after "The limits of the closed area": a section "The styles of a view". It uses the folder and the start command of "The stage is a closed area" and writes these views over `Count`: the `button` rule with a button, the `body { overflow: hidden }` rule, a `.text-fg { color: red }` rule, an element with the class `bg-accent`, a `@font-face` with a font of the sample product, and a CSS file `look.css`. After each one: the result.
+In the guide of the milestone, after "The limits of the closed area": a section "The styles of a view". It uses the folder and the start command of "The stage is a closed area" and writes these views over `Count`. After each one, the step gives the result after the change:
+
+- The `button { background: red; font-size: 40px }` rule with a button. Result after the change: the button of the view is red with a 40 px font. The buttons of the run controls do not change.
+- The `body { overflow: hidden }` rule. Result after the change: the page keeps its scroll bar and scrolls.
+- A `.text-fg { color: red }` rule with an element of that class. Result after the change: the element of the view is red. The text of the workbench keeps its color.
+- An element with the class `bg-accent`. Result after the change: the element has no background color.
+- A `@font-face` with a font of the sample product, and a rule that uses it. Result after the change: the text of the view shows in that font.
+- A `background-image` rule and an `img` element with an image of the sample product. Result after the change: the picture shows both images.
+- A CSS file `look.css` with `button { background: red }`. Result after the change: only the buttons of the views are red.
 
 ### Step 3: the same steps as a program
 

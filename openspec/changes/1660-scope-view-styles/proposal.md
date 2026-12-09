@@ -12,7 +12,7 @@ The stage and the workbench are one document. A `style` element of a product vie
 ## What Changes
 
 - The picture element of the stage frame gets the attribute `data-stage-picture`.
-- Each style rule of the workbench CSS is in `@scope (:root) to ([data-stage-picture] > *)`. The workbench CSS does not apply to the content of a view. The picture element keeps its own classes.
+- Each style rule of the workbench CSS is in `@scope (:root, [data-stage-workbench]) to ([data-stage-picture] > *)`. The workbench CSS does not apply to the content of a view. The picture element keeps its own classes. An element in the picture with `data-stage-workbench` (the error state of a view) keeps the workbench CSS.
 - Each style rule of a `style` element in the picture is in `@scope ([data-stage-picture] > *)`. One `MutationObserver` on the picture does this through the CSSOM, before the next paint.
 - Each style rule of a CSS file in the product views folder gets the same scope when the workbench process serves the file.
 - `@font-face`, `@keyframes`, `@property`, `@import`, and the other top-level at-rules stay outside the scope, so that the fonts and the images of a view still load.
