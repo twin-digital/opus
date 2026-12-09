@@ -616,7 +616,7 @@ wishem: warning: the project has product/package-lock.json. Wishem installs the 
 
 A script of a side imports the packages of its side. A workbench script, and the check of the product scripts, can read only the packages of their side and the packages that those use. A product script in `play` can read only the packages of the product and the packages that those use. It cannot read a package of the workbench, or `node_modules/.pnpm/lock.yaml`, by its path.
 
-A side can use so many packages that their read paths do not fit on the command line. Then the workbench scripts, or the check, of that side can read each package in `node_modules/.pnpm/`. For the workbench scripts, the start prints a warning, here for 180 packages:
+A side can use so many packages that their read paths do not fit on the command line. Then the workbench scripts, the product scripts in `play`, or the check, of that side can read each package in `node_modules/.pnpm/`. For the workbench scripts, the start prints a warning, here for 180 packages. For `play`, the terminal shows the same warning with the prefix `wishem: construct play: ` and the side `product/`, and `play` does not start again after a later install:
 
 ```
 wishem: warning: the scripts of workbench/ use 180 packages, which are too many read paths for the command line. They read each package of node_modules/.pnpm.

@@ -390,7 +390,7 @@ await test('the package inputs of a project, with bin/wishem.js and a local regi
 
   await t.test(
     'step 3: play imports noise and starts again',
-    { timeout: budget(TICK_MS, START_MS, STOP_MS, TICK_MS * 3) },
+    { timeout: budget(START_MS, STOP_MS, START_MS, TICK_MS * 4) },
     async () => {
       const links = workbench.lines.filter((line) => line.startsWith(PLAY_LINK_LINE)).length
       const countBefore = numberOf(play, COUNT_FIELD)
@@ -426,23 +426,26 @@ await test('the package inputs of a project, with bin/wishem.js and a local regi
       const original = await readFile(countScript, 'utf8')
       const lines = workbench.lines.length
       const read = `readFileSync(${JSON.stringify(join(project, 'node_modules', '.pnpm', 'lock.yaml'))})`
-      await writeFile(countScript, `import { readFileSync } from 'node:fs'\n${read}\n${original}`)
       const printed = () => workbench.lines.slice(lines)
-      const line = await waitFor(
-        'the line of the refused read',
-        () => printed().find((entry) => entry.startsWith(PLAY_NOT_LOADED_LINE)),
-        TICK_MS,
-      ).catch((error: unknown) => {
-        throw new Error(`${String(error)}\n${printed().join('\n')}`, { cause: error })
-      })
-      assert.equal(
-        line,
-        `${PLAY_NOT_LOADED_LINE}Count.ts: the code file cannot be loaded: ERR_ACCESS_DENIED: Access to this API has been restricted. Use --allow-fs-read to manage permissions.`,
-      )
-      assert.ok(!printed().some((entry) => entry.includes('started again')), printed().join('\n'))
-      assert.equal(await playProcess(), playPid)
+      try {
+        await writeFile(countScript, `import { readFileSync } from 'node:fs'\n${read}\n${original}`)
+        const line = await waitFor(
+          'the line of the refused read',
+          () => printed().find((entry) => entry.startsWith(PLAY_NOT_LOADED_LINE)),
+          TICK_MS,
+        ).catch((error: unknown) => {
+          throw new Error(`${String(error)}\n${printed().join('\n')}`, { cause: error })
+        })
+        assert.equal(
+          line,
+          `${PLAY_NOT_LOADED_LINE}Count.ts: the code file cannot be loaded: ERR_ACCESS_DENIED: Access to this API has been restricted. Use --allow-fs-read to manage permissions.`,
+        )
+        assert.ok(!printed().some((entry) => entry.includes('started again')), printed().join('\n'))
+        assert.equal(await playProcess(), playPid)
+      } finally {
+        await writeFile(countScript, original)
+      }
 
-      await writeFile(countScript, original)
       await waitFor(
         'the load of the restored script',
         () => printed().find((entry) => entry.startsWith(PLAY_LOADED_LINE)),
@@ -494,23 +497,25 @@ await test('the package inputs of a project, with bin/wishem.js and a local regi
       const appBar = await readFile(script, 'utf8')
       const lines = workbench.lines.length
       const read = `readFileSync(${JSON.stringify(file)})`
-      await writeFile(script, `import { readFileSync } from 'node:fs'\n${read}\n${appBar}`)
       const printed = () => workbench.lines.slice(lines)
-      const line = await waitFor(
-        'the line of the refused read',
-        () => printed().find((entry) => entry.startsWith(NOT_LOADED_LINE)),
-        TICK_MS,
-      ).catch((error: unknown) => {
-        throw new Error(`${String(error)}\n${printed().join('\n')}`, { cause: error })
-      })
-      assert.equal(
-        line,
-        `${NOT_LOADED_LINE}AppBar.ts: the code file cannot be loaded: ERR_ACCESS_DENIED: Access to this API has been restricted. Use --allow-fs-read to manage permissions.`,
-      )
       const reloadError = () => (bar.read().update as { reloadError: unknown }).reloadError
-      await until(bar, () => reloadError() !== null, 'the error of the refused read', TICK_MS)
-
-      await writeFile(script, appBar)
+      try {
+        await writeFile(script, `import { readFileSync } from 'node:fs'\n${read}\n${appBar}`)
+        const line = await waitFor(
+          'the line of the refused read',
+          () => printed().find((entry) => entry.startsWith(NOT_LOADED_LINE)),
+          TICK_MS,
+        ).catch((error: unknown) => {
+          throw new Error(`${String(error)}\n${printed().join('\n')}`, { cause: error })
+        })
+        assert.equal(
+          line,
+          `${NOT_LOADED_LINE}AppBar.ts: the code file cannot be loaded: ERR_ACCESS_DENIED: Access to this API has been restricted. Use --allow-fs-read to manage permissions.`,
+        )
+        await until(bar, () => reloadError() !== null, 'the error of the refused read', TICK_MS)
+      } finally {
+        await writeFile(script, appBar)
+      }
       // A restart of either save prints its line before this one.
       await waitFor(
         'the load of the restored script',
@@ -685,22 +690,28 @@ await test('the package inputs of a project, with bin/wishem.js and a local regi
       const original = await readFile(workspaceFile, 'utf8')
       const lines = () => occurrences(workbench, PNPM_LINE)
       const count = lines()
-      await writeFile(workspaceFile, `${original}overrides:\n  noise: file:../outside\n`)
-      await install(() => bar.submit(packagesInputs.install()), true)
-      assert.ok(failedMessage().message.includes('pnpm-workspace.yaml'), failedMessage().message)
-      assert.equal(lines(), count)
-      await writeFile(workspaceFile, original)
+      try {
+        await writeFile(workspaceFile, `${original}overrides:\n  noise: file:../outside\n`)
+        await install(() => bar.submit(packagesInputs.install()), true)
+        assert.ok(failedMessage().message.includes('pnpm-workspace.yaml'), failedMessage().message)
+        assert.equal(lines(), count)
+      } finally {
+        await writeFile(workspaceFile, original)
+      }
       await pressInstall()
       assert.equal(status(), 'installed')
       assert.equal(lines(), count + 1)
 
       const rootPackage = join(project, 'package.json')
-      await writeFile(rootPackage, '{}\n')
-      await install(() => bar.submit(packagesInputs.install()), true)
-      assert.match(failedMessage().message, /package\.json/)
-      assert.ok(failedMessage().message.includes('root'), failedMessage().message)
-      assert.equal(lines(), count + 1)
-      await rm(rootPackage)
+      try {
+        await writeFile(rootPackage, '{}\n')
+        await install(() => bar.submit(packagesInputs.install()), true)
+        assert.match(failedMessage().message, /package\.json/)
+        assert.ok(failedMessage().message.includes('root'), failedMessage().message)
+        assert.equal(lines(), count + 1)
+      } finally {
+        await rm(rootPackage, { force: true })
+      }
       await pressInstall()
       assert.equal(status(), 'installed')
       assert.equal(await readFile(workspaceFile, 'utf8'), original)
