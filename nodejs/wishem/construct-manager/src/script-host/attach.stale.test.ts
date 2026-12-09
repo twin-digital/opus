@@ -148,6 +148,22 @@ describe('a restart during an install', () => {
     expect(run.onLoaded).not.toHaveBeenCalled()
   })
 
+  it('reports the load at the report of the install, after a rewind during the install', async () => {
+    const run = await build()
+    await run.report('installed')
+    const position = run.hub.seq
+    await run.report('running')
+    run.world.missing = ['png']
+    await run.scan({ version: 2, digest: 'two', changed: [] })
+
+    await run.client.submit(hubInputs.rewind(position))
+    await run.apply()
+    expect(run.onLoaded).not.toHaveBeenCalled()
+
+    await run.report('installed', [PNG_REF])
+    expect(run.onLoaded).toHaveBeenCalledOnce()
+  })
+
   it('reports no load for an install with no restart', async () => {
     const run = await build()
     await run.report('running')
