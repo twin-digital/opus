@@ -17,6 +17,7 @@ Earlier measures: about 15 % of the `scan` candidates were real faults. Be stric
 Write only this output, with no other text:
 
 ## Lead faults (<first time> to <last time>, <number of candidates> candidates, <number of real faults> real)
+
 - <time> (<kind>): <the fault in one short sentence>. Quote: "<quote, at most 100 characters>"
 
 One line for each real fault, the oldest first. When no candidate is real, write the heading and the line `- none`.
