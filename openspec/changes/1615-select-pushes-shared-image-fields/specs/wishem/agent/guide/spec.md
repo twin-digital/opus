@@ -35,7 +35,7 @@ With a workbench, the fake image service, and the key of `pixellab` in the secre
 - **WHEN** the first `generate` ends
 - **THEN** each candidate has an image component with the hash of its PNG and the `prompt` `a small red fox`, and a Generation component with the prompt, the settings, the service, and the time, and with no seed
 
-#### Scenario: A batch of 1 gives the result of Image generation
+#### Scenario: Two generations
 
 - **WHEN** the test sets the batch size to 1 and the prompt to `a small blue fox`, and sends `generate`
 - **THEN** the service logs 1 more request, `outputs` holds 5 candidates, `picked` is the fifth, `images` of `Latest` holds 5 items, the product has no new asset, and its image holds the hash of the fifth PNG and the `prompt` `a small blue fox`

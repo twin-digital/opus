@@ -18,3 +18,4 @@
 - Merged the remote plan rulings into the local branch before Task 1.
 - Task 1: complete (commits a582460..c626caa, review clean, 3 Minor). T1-M1 to T1-M3 go to the implementer of Task 2.
 - Note: `wishem-command` depends on `scripts` and is not in "Package Impact". Changeset `1615-01` has it as patch.
+- Ruling: R11: the delta scenario "A batch of 1 gives the result of Image generation" gets the name "Two generations" of `main` (#1611), because `openspec validate` refuses a MODIFIED block that drops a scenario. The text does not change. If wrong, one heading changes.
