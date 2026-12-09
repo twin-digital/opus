@@ -208,7 +208,7 @@ export const startConstruct = async (options: ConstructOptions): Promise<Constru
     /^wishem: (problem|warning) in /.test(line) ? line : line.replace(/^wishem: /, 'wishem: product: ')
 
   const hasFolders = (folders: CodeFolders | undefined): folders is CodeFolders =>
-    folders?.scripts !== undefined || folders?.views !== undefined
+    folders?.scripts !== undefined || folders?.views !== undefined || folders?.tests !== undefined
   const storeCode = hasFolders(options.code?.store) ? options.code.store : undefined
   const productCode = hasFolders(options.code?.product) ? options.code.product : undefined
   if (productCode !== undefined && options.product === undefined) {

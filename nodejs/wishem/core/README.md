@@ -236,7 +236,7 @@ readAssetFilesPart({ [asset]: ['../state.json'] }) // {}
 
 ## The code part
 
-The code part is a model subsystem. Its part is a frozen flat map from the path of a code file to its text. A path is `scripts/<file>` or `views/<file>`, with no sub-folder. The part uses no Node.js API.
+The code part is a model subsystem. Its part is a frozen flat map from the path of a code file to its text. A path is `scripts/<file>`, `views/<file>`, or `tests/<file>`, with no sub-folder. The part uses no Node.js API.
 
 `createCode({ id, files? })` makes the subsystem. It throws a `ModelError` when a first file is not correct. The one input is `<id>/set-files`, with `{ files }`: a map from paths to a text, or to `null` for a removal. `codeInputs(id).setFiles(files)` makes it, and `setFilesType(id)` gives the type.
 
@@ -246,7 +246,7 @@ The code part is a model subsystem. Its part is a frozen flat map from the path 
 - The input refuses a payload with no file, a path that is not a code path, a value that is not a text or `null`, a text that is not well-formed Unicode or holds U+0000, a file of more than `CODE_LIMITS.fileBytes` (262144) bytes in UTF-8, and a result of more than `CODE_LIMITS.totalBytes` (4194304) bytes or `CODE_LIMITS.files` (1000) files.
 - A rewind and a replay of the record give the part of the position.
 
-`isCodeFileName(role, name)` is the one rule of the name of a code file. A name has at most 128 characters, starts with no dot and no white space, and holds no path separator, no control character, and none of `: * ? " < > |`. The extension is `.ts`, `.mts`, `.cts`, `.js`, `.mjs`, `.cjs`, or `.json` in `scripts`, and `.ts`, `.tsx`, `.mts`, `.js`, `.jsx`, `.mjs`, `.json`, `.css`, or `.svg` in `views`. A name that ends with `.script.gen.ts`, `.view.gen.ts`, `.test.ts`, or `.test.tsx` is not a code file name. `isCodePath(path)` checks a whole path.
+`isCodeFileName(role, name)` is the one rule of the name of a code file. A name has at most 128 characters, starts with no dot and no white space, and holds no path separator, no control character, and none of `: * ? " < > |`. The extension is `.ts`, `.mts`, `.cts`, `.js`, `.mjs`, `.cjs`, or `.json` in `scripts`, and `.ts`, `.tsx`, `.mts`, `.js`, `.jsx`, `.mjs`, `.json`, `.css`, or `.svg` in `views`. In `tests`, the name is `<name>.playtest.json`, where `<name>` is 1 to 64 characters of lower-case letters, digits, and single hyphens, with no hyphen at the start or at the end. A name that ends with `.script.gen.ts`, `.view.gen.ts`, `.test.ts`, or `.test.tsx` is not a code file name. `isCodePath(path)` checks a whole path.
 
 ```ts
 const hub = createHub({ subsystems: [createCode({ id: 'code', files: { 'scripts/Color.ts': 'export {}' } })] })

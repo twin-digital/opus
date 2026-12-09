@@ -106,9 +106,9 @@ The storage subsystem of `attachModelFolderStorage` takes the option `onIdle` fo
 
 ## The code folders
 
-The option `code` of `startConstruct` is `{ store?, product? }`. Each target has `CodeFolders`: absolute paths `scripts` and `views`, and `readOnly`, a list of roles that the storage reads and never changes.
+The option `code` of `startConstruct` is `{ store?, product? }`. Each target has `CodeFolders`: absolute paths `scripts`, `views`, and `tests`, and `readOnly`, a list of roles that the storage reads and never changes.
 
-- `code.store` makes the part `code`, with the model folder as its model folder. `code.product` makes the part `product-code`, with the product folder as its model folder. A target with no `scripts` and no `views` makes no part. `code.product` with no option `product` rejects the start.
+- `code.store` makes the part `code`, with the model folder as its model folder. `code.product` makes the part `product-code`, with the product folder as its model folder. The folder `tests` holds the kept play-tests (`<name>.playtest.json`); the storage reads, watches, and writes it as it does the scripts folder, and a file with a different name is not state. A target with no `scripts`, no `views`, and no `tests` makes no part. `code.product` with no option `product` rejects the start.
 - `startConstruct` calls `repairCodeFolders` for each target before it reads the folders. It prints one line for each file that is not state. A line of the product starts with `wishem: product: `.
 - Each target has a code storage (`attachCodeStorage`) that attaches the IDs `code-files` and `code-files-writer`, or `product-code-files` and `product-code-files-writer`. The storages attach before the link serves. Their watch starts after `onStart`, and `close()` closes them.
 - The link refuses `code/set-files` and `product-code/set-files` for each client (`refusedInputs`). A `hub/rewind` through the link is permitted, and restores the files. Each file that a write replaces goes to `.wishem/replaced/` of the model folder of its target.
