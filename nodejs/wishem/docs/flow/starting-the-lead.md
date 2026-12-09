@@ -14,11 +14,12 @@ This file is for the owner. It gives the command that starts the lead session fo
    cp /workspace/.agent/wishem/lead-settings.json.trial-1207 /workspace/.agent/wishem/lead-settings.json
    cp /workspace/.agent/wishem/resume-hook.mjs.trial-1207 /workspace/.agent/wishem/resume-hook.mjs
    cd /workspace/opus
+   AGENTS="$(node /workspace/.agent/wishem/flow-main/nodejs/wishem/docs/flow-scripts/agents.mjs)" || exit 1
    PATH=/usr/local/share/nvm/versions/node/v26.13.1/bin:$PATH \
      claude --model claude-sonnet-5-5 \
        --settings /workspace/.agent/wishem/lead-settings.json \
        --name wishem-lead \
-       --agents "$(node /workspace/.agent/wishem/flow-main/nodejs/wishem/docs/flow-scripts/agents.mjs)" \
+       --agents "$AGENTS" \
        "Continue as the Wishem lead agent."
    ```
 
@@ -37,7 +38,7 @@ Start a new session. Do not use `--resume` for the session of 2026-12-07: its co
   - A `SessionStart` hook with the matcher `startup|clear|compact|resume`. It runs `/workspace/.agent/wishem/resume-hook.mjs`. The hook copies the flow files of `origin/main` to `/workspace/.agent/wishem/main/`, records the compacts, and adds the resume steps and the lead sheet to the context.
   - A `PreCompact` hook with the matcher `auto`. It runs `/workspace/.agent/wishem/no-subagent-compact.mjs`, which stops the compact of a subagent.
 - **`--name wishem-lead`.** The name of the session in the list of `--resume`.
-- **`--agents "$(node .../agents.mjs)"`.** The custom agents of the roles, as JSON (see [The custom agents of the roles](briefs-and-reviews.md#the-custom-agents-of-the-roles)). `agents.mjs` makes the JSON from the files of `flow/agents/`. The agents then exist only in the lead session and its subagents, and not in each session of the repository. When `agents.mjs` finds a fault, it prints the fault and no JSON, and the session starts with no custom agent: correct the fault and start again.
+- **`AGENTS="$(node .../agents.mjs)" || exit 1` and `--agents "$AGENTS"`.** The custom agents of the roles, as JSON (see [The custom agents of the roles](briefs-and-reviews.md#the-custom-agents-of-the-roles)). `agents.mjs` makes the JSON from the files of `flow/agents/`. The agents then exist only in the lead session and its subagents, and not in each session of the repository. When `agents.mjs` finds a fault, it prints the fault and no JSON, and `|| exit 1` stops the commands before the session starts (it also closes the terminal). Correct the fault and start again. Do not start the session with no custom agent while the dispatch hook is on: the hook then refuses each dispatch of a role of `AGENT_ROLES`.
 - **The prompt.** The hook gives the steps. The prompt only starts the first turn.
 
 The permission mode comes from `~/.claude/settings.json` (`bypassPermissions`). That file also holds `CLAUDE_CODE_MAX_CONCURRENT_SUBAGENTS`.
@@ -48,10 +49,11 @@ To continue the same session after a stop of the terminal, run the same command 
 
 The dispatch hook (`flow-hook.mjs`) and the custom agents go together: the hook refuses a general-purpose dispatch with the role of a custom agent. See [The dispatch hook](briefs-and-reviews.md#the-dispatch-hook).
 
-1. **Make the copy.** The main checkout is not always on `main`, so the hook and the start command use a copy of the files of `origin/main` in the state folder. Run these commands again after each flow change of these files that is merged.
+1. **Make the copy.** The main checkout is not always on `main`, so the hook and the start command use a copy of the files of `origin/main` in the state folder. Run these commands again after each flow change of these files that is merged, while the lead session does not run. The `rm` command removes the old copy, so that a file that `main` no longer has does not stay.
 
    ```bash
    mkdir -p /workspace/.agent/wishem/flow-main
+   rm -rf /workspace/.agent/wishem/flow-main/nodejs
    git -C /workspace/opus fetch -q origin main
    git -C /workspace/opus archive origin/main nodejs/wishem/docs/flow-scripts nodejs/wishem/docs/flow/agents \
      | tar -x -C /workspace/.agent/wishem/flow-main
@@ -98,11 +100,12 @@ The lead agent reports the measures 24 hours after the start, in a Question issu
   cp /workspace/.agent/wishem/lead-settings.json.bak-1207 /workspace/.agent/wishem/lead-settings.json
   cp /workspace/.agent/wishem/resume-hook.mjs.bak-1207 /workspace/.agent/wishem/resume-hook.mjs
   cd /workspace/opus
+  AGENTS="$(node /workspace/.agent/wishem/flow-main/nodejs/wishem/docs/flow-scripts/agents.mjs)" || exit 1
   PATH=/usr/local/share/nvm/versions/node/v26.13.1/bin:$PATH \
     claude --model claude-opus-5-5 \
       --settings /workspace/.agent/wishem/lead-settings.json \
       --name wishem-lead \
-      --agents "$(node /workspace/.agent/wishem/flow-main/nodejs/wishem/docs/flow-scripts/agents.mjs)" \
+      --agents "$AGENTS" \
       "Continue as the Wishem lead agent. The trial of the sonnet lead ended: go back as flow/rulings.md says."
   ```
 

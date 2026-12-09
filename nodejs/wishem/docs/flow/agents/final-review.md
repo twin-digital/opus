@@ -16,4 +16,9 @@ Do these steps:
 4. Do your own probes and break checks.
 5. Do only the steps of the test guide that the result file marks as `changed`, and each step that you do not trust. A step that does not give its result is a finding of the grade Important or higher.
 6. Compare the runtime units that the change adds or changes with the container diagram and its table, and run `node nodejs/wishem/docs/architecture/render.mjs --check`. A package, a process, or a relationship that the document does not show is a finding of the grade Important.
-7. Check that the checks of the receipt include each package that depends on a changed package, and `test:ui` of each changed package and each dependent that has it. A container with no browser or no Godot is not a reason to skip them.
+7. Check each of these items of the change:
+   - The architecture document (`nodejs/wishem/docs/architecture/README.md` and `render.mjs`) and each README show each package, process, relationship, and import that the change adds, changes, or removes.
+   - A delta spec that modifies a requirement copies the current text of `main` for that requirement, with each scenario that `main` has, also the scenarios that other changes added. Read the main spec on `main` at the time of the review.
+   - Each open issue of the type `Bug` that touches the same files or behavior is named, with what the change does about it.
+   - The change has one changeset for each distinct change, as `~/.claude/rules/changesets.md` says.
+8. Check that the checks of the receipt include each package that depends on a changed package, and `test:ui` of each changed package and each dependent that has it. A container with no browser or no Godot is not a reason to skip them.

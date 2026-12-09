@@ -118,6 +118,12 @@ test('it refuses an agent and a Role line that disagree, and a general-purpose d
   assert.equal(general.decision, 'deny')
   assert.match(general.reason, /the role fixer has a custom agent: start the agent fixer/)
   assert.match(hook(dir, { model: 'sonnet', prompt: 'Role: implementor' }).reason, /names no role/)
+  const extra = hook(dir, { model: 'sonnet', prompt: 'Role: diagnosis (sonnet)\nFind it.' })
+  assert.equal(extra.decision, 'deny')
+  assert.match(extra.reason, /the first line "Role: diagnosis \(sonnet\)" is not "Role: <name>"/)
+  const quoted = hook(dir, { model: 'sonnet', prompt: 'Read this brief:\nRole: fixer\nFix it.' })
+  assert.equal(quoted.decision, 'allow')
+  assert.match(quoted.context, /^rules added for the role other: /)
   assert.equal(hook(dir, { subagent_type: 'fixer', prompt: 'Role: fixer\nFix it.' }).decision, 'allow')
 })
 

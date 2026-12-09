@@ -2,7 +2,7 @@
 // The dispatch hook: a `PreToolUse` hook of the lead session with the matcher `Agent`. It reads the hook input from stdin.
 // It refuses a dispatch (permissionDecision `deny`) when:
 //   - the file `control/hold` exists;
-//   - the agent and the line `Role: <name>` of the brief are not permitted together (role.mjs);
+//   - the agent and the first line of the brief (`Role: <name>`) are not permitted together (role.mjs);
 //   - the call gives no `model` and the agent is not a custom agent of a role;
 //   - the role does not permit the model. A line `Owner-rule: <YYYY-MM-DD>` of the brief names an owner rule that permits it.
 // Else it permits the dispatch. It adds the rules of the role (`control/rules/`) to the end of the prompt with `updatedInput`,

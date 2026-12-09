@@ -10,7 +10,7 @@ test('the role is the name of the agent when that name is a role', () => {
 })
 test('with no such agent, the role is the Role line of the brief', () => {
   assert.equal(dispatchRole({ agent: 'general-purpose', brief: 'Role: diagnosis\nFind the cause.' }), 'diagnosis')
-  assert.equal(dispatchRole({ brief: 'Find the cause.\nRole:  planner  \nMore.' }), 'planner')
+  assert.equal(dispatchRole({ brief: '\n  Role:  planner  \nMore.' }), 'planner')
   assert.equal(dispatchRole({ agent: 'Explore', brief: 'Role: scout' }), 'scout')
 })
 test('with no agent of a role and no Role line, the role is other', () => {
@@ -20,10 +20,13 @@ test('with no agent of a role and no Role line, the role is other', () => {
   assert.equal(dispatchRole(), 'other')
   assert.equal(dispatchRole({ agent: 'toString' }), 'other')
 })
-test('the first Role line counts, and it is one word at the start of a line', () => {
+test('only the first line of the brief can be the Role line, and it has one name', () => {
   assert.equal(briefRole('Role: fixer\nRole: planner'), 'fixer')
+  assert.equal(briefRole('Role: fixer\r\nFix it.'), 'fixer')
+  assert.equal(briefRole('Review this brief:\nRole: fixer'), undefined)
+  assert.equal(dispatchRole({ brief: 'Review this brief:\nRole: fixer' }), 'other')
+  assert.equal(roleFault({ agent: 'flow-review', brief: 'Review this brief:\nRole: fixer' }), null)
   assert.equal(briefRole('Role: two words'), undefined)
-  assert.equal(briefRole(' Role: fixer'), undefined)
   assert.equal(briefRole(undefined), undefined)
   assert.equal(briefOwnerRule('Role: diagnosis\nOwner-rule: 2026-12-07'), '2026-12-07')
   assert.equal(briefOwnerRule('Role: diagnosis'), undefined)
@@ -45,6 +48,14 @@ test('a general-purpose dispatch with a role that has a custom agent is a fault'
   assert.equal(roleFault({ brief: 'Role: planner' }), null)
   assert.equal(roleFault({ brief: 'No role line.' }), null)
   assert.equal(roleFault(), null)
+})
+test('a first line that starts with Role: and has other text is a fault', () => {
+  assert.equal(
+    roleFault({ brief: 'Role: fixer (sonnet)\nFix it.' }),
+    'the first line "Role: fixer (sonnet)" is not "Role: <name>" with one name and no other text',
+  )
+  assert.match(roleFault({ agent: 'fixer', brief: 'Role:\nFix it.' }), /^the first line "Role:" is not/)
+  assert.equal(roleFault({ brief: 'Roles: none' }), null)
 })
 test('a Role line that names no role is a fault', () => {
   assert.match(

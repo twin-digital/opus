@@ -47,15 +47,17 @@ export const AGENT_ROLES = [
 ]
 const FAMILIES = ['opus', 'sonnet', 'haiku', 'fable']
 const line = (name, brief) => new RegExp(`^${name}:[ \\t]*(\\S+)[ \\t]*$`, 'm').exec(brief ?? '')?.[1]
+const firstLine = (brief) => (brief ?? '').trimStart().split(/\r?\n/)[0]
 
-/** Returns the name of the first line `Role: <name>` of a brief, or `undefined`. */
-export const briefRole = (brief) => line('Role', brief)
+/** Returns the name of the line `Role: <name>` when it is the first line of a brief, or `undefined`. */
+export const briefRole = (brief) => line('Role', firstLine(brief))
 /** Returns the date of the first line `Owner-rule: <YYYY-MM-DD>` of a brief, or `undefined`. */
 export const briefOwnerRule = (brief) => line('Owner-rule', brief)
 
 /**
  * Returns the role of a dispatch. `agent` is the name of the agent (`subagent_type`), and `brief` is the prompt.
- * The role is the name of the agent when that name is a role. If not, it is the line `Role: <name>` of the brief.
+ * The role is the name of the agent when that name is a role. If not, it is the first line of the brief, when
+ * that line is `Role: <name>`.
  * If not, it is `other`.
  */
 export const dispatchRole = ({ agent, brief } = {}) =>
@@ -64,7 +66,11 @@ export const dispatchRole = ({ agent, brief } = {}) =>
 /** Returns the reason that the agent and the `Role:` line of a dispatch are not permitted together, or `null`. */
 export const roleFault = ({ agent, brief } = {}) => {
   const named = briefRole(brief)
-  if (named === undefined) return null
+  if (named === undefined) {
+    return /^Role:/.test(firstLine(brief)) ?
+        `the first line "${firstLine(brief).trimEnd()}" is not "Role: <name>" with one name and no other text`
+      : null
+  }
   if (!Object.hasOwn(ROLE_MODELS, named))
     return `the line "Role: ${named}" names no role (roles: ${Object.keys(ROLE_MODELS).join(', ')})`
   if (Object.hasOwn(ROLE_MODELS, agent ?? '')) {

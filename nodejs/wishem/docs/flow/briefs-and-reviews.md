@@ -104,9 +104,9 @@ The owner decided on 2026-12-09 that a custom agent holds the fixed part of each
 | `gate-runner`, `implementer`, `fixer`                         | sonnet | yes                 | no                    |
 | `sublead`                                                     | sonnet | yes                 | yes                   |
 
-- **The start.** Start an agent of one of these roles with its name as `subagent_type`. The agent holds the model, so the call needs no `model`. The agents exist only in a lead session that the owner started with `--agents`. In a session that does not have them, start a general-purpose agent with the line `Role: <name>` and the model of the role, and tell it to read the agent file first.
+- **The start.** Start an agent of one of these roles with its name as `subagent_type`. The agent holds the model, so the call needs no `model`. The agents exist only in a lead session that the owner started with `--agents`. In a session that does not have them, the dispatch hook is off (see [The dispatch hook](#the-dispatch-hook)). Start a general-purpose agent with the model of the role, and tell it to read the agent file first: `/workspace/.agent/wishem/flow-main/nodejs/wishem/docs/flow/agents/<role>.md`, or the output of `git show origin/main:nodejs/wishem/docs/flow/agents/<role>.md` when that copy does not exist. A review role also reads `shared/review.md` of the same folder.
 - **The brief.** The brief of such an agent holds only the facts of the one task: the change, the issue, the task, the findings, the paths of the evidence and of the report file. It does not repeat the role text of the agent file, the facts of the machine, or the rules of the owner.
-- **A role with no agent.** Each other role of `ROLE_MODELS` (for example `planner`, `finisher`, `diagnosis`) is a general-purpose agent. Its brief has one line `Role: <name>` at the start of a line, and the call gives `model`. A dispatch with no such line has the role `other`.
+- **A role with no agent.** Each other role of `ROLE_MODELS` (for example `planner`, `finisher`, `diagnosis`) is a general-purpose agent. The first line of its brief is `Role: <name>`, with one name and no other text, and the call gives `model`. A dispatch with no such first line has the role `other`. A line `Role:` at a later place of the brief does not count.
 - **The review agents** have no `Edit` tool and no `Write` tool. They write the report file with a Bash command. The file [`agents/shared/review.md`](agents/shared/review.md) holds the rules of each review: the use of a receipt, the margin rule, the hold point, and the restored values. `agents.mjs` puts it at the end of each review agent.
 - **A change of an agent file** is a flow change. It applies after the owner starts the lead session again, because the start command gives the agents (see [starting-the-lead](starting-the-lead.md)).
 
@@ -116,10 +116,10 @@ Reason: each brief repeated the role text, and five notes on **Process notes** o
 
 `flow-hook.mjs` is a `PreToolUse` hook of the lead session on the tool `Agent`. The owner turns it on with an entry of the local settings file (see [starting-the-lead](starting-the-lead.md#the-dispatch-hook-and-the-custom-agents)). It also runs for each agent that a sublead starts. Until the entry is in the settings file, the hook does nothing. The owner puts the entry in place together with the start of a session that has the custom agents.
 
-- **The role.** `role.mjs` gives the role of a dispatch: the name of the agent when that name is a role; if not, the line `Role: <name>` of the brief; if not, `other`. `control.mjs rules --role` and `dispatch-check.mjs` use the same function.
+- **The role.** `role.mjs` gives the role of a dispatch: the name of the agent when that name is a role; if not, the first line of the brief, when that line is `Role: <name>`; if not, `other`. `control.mjs rules --role` and `dispatch-check.mjs` use the same function.
 - **It refuses a dispatch** in these cases, with the reason in one line:
   - The file `control/hold` exists.
-  - The agent and the `Role:` line disagree, the `Role:` line names no role, or a general-purpose dispatch has the role of a custom agent.
+  - The agent and the `Role:` line disagree, the `Role:` line names no role or has other text after the name, or a general-purpose dispatch has the role of a custom agent.
   - The role does not permit the model of the call. A line `Owner-rule: <YYYY-MM-DD>` in the brief names the owner rule of `OWNER_MODEL_RULES` that permits another model.
   - The call gives no `model`, and the agent is not a custom agent of a role.
 - **It adds the rules.** It puts the rules of the role (`control/rules/`, see [concierge](concierge.md)) at the end of the prompt. `node nodejs/wishem/docs/flow-scripts/control.mjs rules --role <role>` prints the same block.
