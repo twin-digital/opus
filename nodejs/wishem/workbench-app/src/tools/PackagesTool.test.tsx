@@ -230,6 +230,19 @@ describe('PackagesTool', () => {
     expect(text()).not.toContain('views/Card.tsx')
   })
 
+  it('does not list an entry of tests/ that holds the name of the package', async () => {
+    const s = setup({
+      productCode: {
+        'tests/count-adds-one.playtest.json': "import x from 'noise'",
+        'scripts/Count.ts': "import x from 'noise'",
+      },
+    })
+    draw(s)
+    await press('Remove noise')
+    expect(text()).toContain('scripts/Count.ts')
+    expect(text()).not.toContain('tests/count-adds-one.playtest.json')
+  })
+
   it('sends nothing on Cancel and closes the check', async () => {
     const s = setup()
     draw(s)

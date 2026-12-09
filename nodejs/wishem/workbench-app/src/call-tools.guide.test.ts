@@ -9,6 +9,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 
 const callTools = join(import.meta.dirname, '..', 'scripts', 'call-tools.ts')
 const start = join(import.meta.dirname, '..', 'scripts', 'start.ts')
+const wishemRoot = join(import.meta.dirname, '..', '..')
 const calls = join(import.meta.dirname, '..', 'tests', 'fixtures', 'guide-calls.json')
 const sample = join(import.meta.dirname, '..', '..', 'sample-product')
 
@@ -198,7 +199,8 @@ describe('the test guide of the tool server', () => {
     const again = run(start, productArgs)
     await again.line('wishem: workbench at', START_LIMIT_MS)
     expect(again.output()).toContain('wishem: product: 5 component types, 2 entities')
-    expect(again.output()).not.toMatch(/problem|error/i)
+    // The path of the worktree can hold the word problem.
+    expect(again.output().replaceAll(wishemRoot, '')).not.toMatch(/problem|error/i)
     again.child.kill('SIGTERM')
     expect(await within(again.exit, EXIT_LIMIT_MS, () => again.output())).toBe(0)
     expect(existsSync(join(folder, 'model', 'state.json'))).toBe(true)

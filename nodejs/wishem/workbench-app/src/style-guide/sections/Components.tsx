@@ -11,12 +11,14 @@ import { Narrow } from './components/Narrow.js'
 import { NewComponentTypeSpecimens } from './components/NewComponentTypeSpecimens.js'
 import { Panels } from './components/Panels.js'
 import { PackagesSpecimens } from './components/PackagesSpecimens.js'
+import { ProblemsSpecimens } from './components/ProblemsSpecimens.js'
 import { ProductPanelSpecimens } from './components/ProductPanelSpecimens.js'
 import { PromptBoxes } from './components/PromptBoxes.js'
 import { RunControls } from './components/RunControls.js'
 import { SecretsSpecimens } from './components/SecretsSpecimens.js'
 import { SelectSpecimens } from './components/SelectSpecimens.js'
 import { ComponentTypePanelSpecimens } from './components/ComponentTypePanelSpecimens.js'
+import { TableSpecimens } from './components/TableSpecimens.js'
 import { TabsSpecimens } from './components/TabsSpecimens.js'
 import { TaskSpecimens } from './components/TaskSpecimens.js'
 import { ViewSpecimens } from './components/ViewSpecimens.js'
@@ -57,6 +59,12 @@ export const Components = () => (
     </SpecimenGroup>
     <SpecimenGroup group='tabs'>
       <TabsSpecimens />
+    </SpecimenGroup>
+    <SpecimenGroup group='tables'>
+      <TableSpecimens />
+    </SpecimenGroup>
+    <SpecimenGroup group='problems'>
+      <ProblemsSpecimens />
     </SpecimenGroup>
     <SpecimenGroup group='type-panel'>
       <ComponentTypePanelSpecimens />

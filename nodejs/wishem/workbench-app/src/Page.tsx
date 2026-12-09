@@ -1,7 +1,11 @@
 import type { ConstructList } from '@thrashplay/wishem-construct-manager'
 import { Renderer, type InputPort, type ViewTable } from '@thrashplay/wishem-renderer-react'
 import { useLayoutEffect, useRef, useState } from 'react'
-import type { Id } from '@thrashplay/wishem-core'
+import { PROBLEMS_ID, type Id } from '@thrashplay/wishem-core'
+import { Dock, type DockTab } from './components/Dock.js'
+import { countProblems } from './components/problem-order.js'
+import { ProblemCounts } from './components/ProblemCounts.js'
+import { ProblemsPanel } from './components/ProblemsPanel.js'
 import type { PanelModel } from './components/ProductPanel.js'
 import { ZeroState } from '@thrashplay/wishem-ui'
 import type { PagePort } from './tools/page-port.js'
@@ -12,6 +16,7 @@ import type { ProductViews } from './tools/product-views.js'
 import { ScriptFault } from './tools/ScriptFault.js'
 import { RunTool } from './tools/RunTool.js'
 import { SettingsTool } from './tools/SettingsTool.js'
+import { useProblems } from './tools/problem-sources.js'
 import { WishTool } from './tools/WishTool.js'
 import { usePart } from './tools/use-part.js'
 import { useStageLink, type StageState } from './tools/use-stage-link.js'
@@ -144,20 +149,45 @@ const Content = ({ port, input, productViews, selection, onSelection, open, onOp
   )
 }
 
-interface DockProps {
+interface BottomDockProps {
   port: PagePort
   input: InputPort | undefined
   selection: readonly string[]
 }
 
 /**
- * The wish dock when the port reads a part `agent`.
+ * The dock: the tab `Wishes` when the port reads a part `agent`, and the tab `Problems` when it reads a part
+ * `problems`. With neither part, no dock. The selected tab is state of the page; the first tab is selected at the load.
  */
-const Dock = ({ port, input, selection }: DockProps) =>
-  usePart(port, 'agent') === undefined ? null : <WishTool port={port} input={input} selection={selection} />
+const BottomDock = ({ port, input, selection }: BottomDockProps) => {
+  const hasAgent = usePart(port, 'agent') !== undefined
+  const hasProblems = usePart(port, PROBLEMS_ID) !== undefined
+  const problems = useProblems(port)
+  const [tab, setTab] = useState('wishes')
+  const tabs: DockTab[] = [
+    ...(hasAgent ?
+      [{ id: 'wishes', label: 'Wishes', panel: <WishTool port={port} input={input} selection={selection} /> }]
+    : []),
+    ...(hasProblems ?
+      [
+        {
+          id: 'problems',
+          label: 'Problems',
+          after: <ProblemCounts {...countProblems(problems)} />,
+          panel: <ProblemsPanel problems={problems} />,
+        },
+      ]
+    : []),
+  ]
+  if (tabs.length === 0) {
+    return null
+  }
+  const selected = tabs.some((item) => item.id === tab) ? tab : tabs[0].id
+  return <Dock tabs={tabs} selected={selected} onSelect={setTab} />
+}
 
 /**
- * One column: the pictures of the views, the main area, then the wish dock.
+ * One column: the pictures of the views, the main area, then the dock.
  */
 export const Page = ({ port, input, views, productViews }: PageProps) => {
   const [selection, setSelection] = useState<readonly string[]>([])
@@ -205,7 +235,7 @@ export const Page = ({ port, input, views, productViews }: PageProps) => {
           <ZeroState label='Workbench' message='Nothing to show yet.' />
         </main>
       }
-      {port && <Dock port={port} input={input} selection={selection} />}
+      {port && <BottomDock port={port} input={input} selection={selection} />}
     </div>
   )
 }

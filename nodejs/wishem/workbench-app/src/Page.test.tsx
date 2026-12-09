@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { createWishList } from '@thrashplay/wishem-agent/wishes'
-import { createPackages, createStore, storeInputs } from '@thrashplay/wishem-core'
+import { attachProblemList, createPackages, createProblems, createStore, storeInputs } from '@thrashplay/wishem-core'
 import { constructInputs, createConstructList, CONSTRUCT_MANAGER_ID } from '@thrashplay/wishem-construct-manager'
 import { createHub, type Hub, type Port } from '@thrashplay/wishem-hub'
 import type { PortReader, ViewProps, ViewTable, ViewTools } from '@thrashplay/wishem-renderer-react'
@@ -321,6 +321,98 @@ describe('Page', () => {
       await wish('first wish')
       const first = hub.record().find((entry) => entry.type === 'agent/wish')
       expect((first?.payload as { selection: string[] }).selection).toEqual([`product:${SAMPLE_ENTITY}`])
+    })
+  })
+
+  describe('the dock', () => {
+    const dockHub = (parts: { agent: boolean; problems: boolean }): Hub => {
+      const hub = createHub({
+        subsystems: [
+          createStore({ model: { definitions: [definition], entities: state.entities } }),
+          ...(parts.agent ? [createWishList()] : []),
+          ...(parts.problems ? [createProblems()] : []),
+        ],
+      })
+      hub.start()
+      return hub
+    }
+    const drawDock = (hub: Hub) => {
+      draw({ port: hub.attach({ id: 'screen', kind: 'output' }), input: undefined, views })
+    }
+    const tabs = () =>
+      Array.from(container.querySelectorAll<HTMLElement>('[role="tablist"][aria-label="Dock"] [role="tab"]'))
+    const selected = () => tabs().filter((tab) => tab.getAttribute('aria-selected') === 'true')
+    const panel = (name: string) =>
+      container.querySelector<HTMLElement>(
+        `[role="tabpanel"][aria-labelledby="${tabs().find((tab) => tab.textContent.startsWith(name))?.id ?? ''}"]`,
+      )
+
+    it('shows only the tab Problems with only the part problems, and selects it', () => {
+      drawDock(dockHub({ agent: false, problems: true }))
+      expect(tabs().map((tab) => tab.textContent)).toEqual(['Problems0 errors0 warnings'])
+      expect(selected()).toHaveLength(1)
+      expect(panel('Problems')?.hidden).toBe(false)
+      expect(container.textContent).toContain('No problems.')
+    })
+
+    it('shows only the tab Wishes with only the part agent', () => {
+      drawDock(dockHub({ agent: true, problems: false }))
+      expect(tabs().map((tab) => tab.textContent)).toEqual(['Wishes'])
+      expect(container.querySelector('aside[aria-label="Wishes"]')).not.toBeNull()
+    })
+
+    it('shows no dock with neither part', () => {
+      drawDock(dockHub({ agent: false, problems: false }))
+      expect(container.querySelector('[role="tablist"][aria-label="Dock"]')).toBeNull()
+    })
+
+    it('shows both tabs with both parts, selects Wishes first, and keeps the draft', () => {
+      drawDock(dockHub({ agent: true, problems: true }))
+      expect(tabs().map((tab) => tab.textContent)).toEqual(['Wishes', 'Problems0 errors0 warnings'])
+      expect(selected()[0].textContent).toBe('Wishes')
+      const area = container.querySelector('aside[aria-label="Wishes"] textarea') as HTMLTextAreaElement
+      act(() => {
+        Object.getOwnPropertyDescriptor(window.HTMLTextAreaElement.prototype, 'value')?.set?.call(area, 'my draft')
+        area.dispatchEvent(new Event('input', { bubbles: true }))
+      })
+      act(() => {
+        tabs()[1].click()
+      })
+      expect(selected()[0].textContent).toContain('Problems')
+      expect(panel('Wishes')?.hidden).toBe(true)
+      act(() => {
+        tabs()[0].click()
+      })
+      expect(selected()[0].textContent).toBe('Wishes')
+      expect((container.querySelector('aside[aria-label="Wishes"] textarea') as HTMLTextAreaElement).value).toBe(
+        'my draft',
+      )
+    })
+
+    it('shows the counts in the name of the tab while the tab is not selected, and follows the part', async () => {
+      const hub = dockHub({ agent: true, problems: true })
+      const list = attachProblemList(hub)
+      drawDock(hub)
+      await act(async () => {
+        await list.set('model', [
+          { severity: 'error', source: 'model', message: 'one' },
+          { severity: 'warning', source: 'model', message: 'two' },
+          { severity: 'warning', source: 'model', message: 'three' },
+          { severity: 'message', source: 'model', message: 'four' },
+        ])
+      })
+      expect(selected()[0].textContent).toBe('Wishes')
+      expect(tabs()[1].textContent).toBe('Problems1 error2 warnings')
+      act(() => {
+        tabs()[1].click()
+      })
+      expect(container.querySelectorAll('tbody tr')).toHaveLength(4)
+      await act(async () => {
+        await list.set('model', [])
+      })
+      expect(tabs()[1].textContent).toBe('Problems0 errors0 warnings')
+      expect(container.textContent).toContain('No problems.')
+      list.close()
     })
   })
 

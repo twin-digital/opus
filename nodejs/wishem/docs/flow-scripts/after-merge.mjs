@@ -1,17 +1,18 @@
 // Usage: node after-merge.mjs <pr> --issue <number>... [--worktree <path> [--reports-copied]] [--row <match>]
-// Run after `merge-when-green.mjs`. Confirms the merge (REST API), sets the board item of each issue to done,
-// prints the run id of `main` for the merge commit, and drops the sheet row with --row.
+// Run after `merge-when-green.mjs`. Confirms the merge (REST API), prints the run id of `main` for the merge commit, and drops the sheet row with --row.
 // With --worktree it removes the worktree and its branch only when nothing is lost. It closes no issue.
 // The head of the worktree is the head of the pull request or an ancestor of it.
 // `git worktree remove` deletes ignored files: a file in .superpowers/ blocks the removal until --reports-copied.
 // The last step runs `break-test-issue.mjs --change --pr <pr>`. The step runs also when an earlier step fails. A failure of that step does not stop or undo the other steps. It gives exit code 1.
+// With --worktree it writes one `worktree-removed` work event for each issue when it removes the worktree (a fault of the write is ignored).
 // A rerun is safe: a dropped row and a removed worktree are reported and skipped.
 import { execFileSync, spawnSync } from 'node:child_process'
 import { existsSync, lstatSync, readdirSync, realpathSync } from 'node:fs'
 import { dirname, join, relative, resolve, sep } from 'node:path'
-import { pathToFileURL } from 'node:url'
-import { readItems, setStatus } from './board.mjs'
+import { isMain } from './main-guard.mjs'
 import { execGh } from './rate-limit.mjs'
+import { appendEvent } from './work-events.mjs'
+import { STATE_DIR } from './state-dir.mjs'
 
 const REPO = 'twin-digital/opus'
 const RUN_WAIT_MS = 60_000
@@ -44,7 +45,6 @@ export const defaults = () => ({
       maxBuffer: 64 * 1024 * 1024,
       stdio: ['ignore', 'pipe', 'pipe'],
     }),
-  setBoard: setStatus,
   dropRow: (match) => {
     const result = spawnSync(process.execPath, [join(import.meta.dirname, 'sheet.mjs'), 'drop', match], {
       encoding: 'utf8',
@@ -52,6 +52,7 @@ export const defaults = () => ({
     if (result.status !== 0) throw new Error(result.stderr.trim())
   },
   breakTest: (pr) => runBreakTest(pr),
+  event: (fields) => appendEvent(STATE_DIR, fields),
   cwd: () => process.cwd(),
   repoRoot: dirname(
     execFileSync('git', ['rev-parse', '--path-format=absolute', '--git-common-dir'], { encoding: 'utf8' }).trim(),
@@ -191,7 +192,7 @@ const removeWorktree = (path, repoRoot, beforeBranchDelete) => {
   return { line: `worktree removed with branch ${branch}`, code: 0 }
 }
 
-/** Returns `{ output, code }`. The overrides replace the clock, gh, the board, the sheet, and the repository root. */
+/** Returns `{ output, code }`. The overrides replace the clock, gh, the sheet, and the repository root. */
 export const afterMerge = async (argv, overrides = {}) => {
   const options = parse(argv)
   if (!options) return { output: USAGE, code: 2 }
@@ -203,17 +204,6 @@ export const afterMerge = async (argv, overrides = {}) => {
   out.push(`pull request ${options.pr} merged ${String(pull.merge_commit_sha).slice(0, 8)}`)
 
   try {
-    for (const issue of options.issues) {
-      const item = readItems(issue, deps.gh).find((entry) => entry.project === 6)
-      if (!item) {
-        out.push(`no board item for #${issue}`)
-        code = 1
-        continue
-      }
-      deps.setBoard(item.id, 'done')
-      out.push(`#${issue} done`)
-    }
-
     const deadline = deps.now() + RUN_WAIT_MS
     let runId
     for (;;) {
@@ -270,6 +260,11 @@ export const afterMerge = async (argv, overrides = {}) => {
         } else {
           const result = removeWorktree(options.worktree, deps.repoRoot, deps.beforeBranchDelete)
           out.push(result.line)
+          for (const issue of options.issues) {
+            try {
+              deps.event({ ev: 'worktree-removed', issue: Number(issue), pr: Number(options.pr), by: 'after-merge' })
+            } catch {}
+          }
           code = Math.max(code, result.code)
         }
       }
@@ -302,7 +297,7 @@ export const afterMerge = async (argv, overrides = {}) => {
   return { output: out.join('\n'), code }
 }
 
-if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+if (isMain(import.meta.url)) {
   try {
     const { output, code } = await afterMerge(process.argv.slice(2))
     console[code === 2 ? 'error' : 'log'](output)

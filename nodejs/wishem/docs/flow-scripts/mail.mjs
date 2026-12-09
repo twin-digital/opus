@@ -9,7 +9,7 @@
 // Kinds: rule, limit, request, question, answer, notice, hold, release. A message has at most 15 lines.
 import { readFileSync } from 'node:fs'
 import { parseArgs } from 'node:util'
-import { ack, ageMinutes, mailLine, READERS, send, waiting } from './mail-lib.mjs'
+import { ack, ackRefusal, ageMinutes, mailLine, READERS, send, waiting } from './mail-lib.mjs'
 
 const { values: flag, positionals } = parseArgs({
   allowPositionals: true,
@@ -40,6 +40,8 @@ try {
       : `${mail.map(show).join('\n')}\n--- After you apply a message: node mail.mjs ack <id> --as ${flag.as} [--note <text>]`,
     )
   } else if (command === 'ack') {
+    const refusal = ackRefusal(flag.note)
+    if (refusal) fail(refusal)
     ack(rest[0], reader(), flag.note)
     console.log(`acked ${rest[0]}`)
   } else if (command === 'line') {

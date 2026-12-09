@@ -53,6 +53,19 @@ A `reference-list` value of `[]` is a correct value. It is different from a fiel
 
 A `bytes` field must have `accept`. The value of `accept` is a list of one media type or more, for example `["image/*"]`. Each item is `<type>/<subtype>`, `<type>/*`, or `*/*`, in lowercase. The model holds the hash, never the bytes. Only a `bytes` field has `accept`. The store refuses a `bytes` value whose hash has no entry in the byte index, and a value whose media type `accept` does not accept.
 
+A `number` field can have `smooth: true`. A renderer then draws the value between two ticks, one tick late. Only a `number` field has `smooth`. Each other field jumps to its new value. Use `smooth` for a position or another value that moves at each tick. Do not use it for a value that a tick moves far, for example a jump to a different place. Put that value in a field that is not smooth.
+
+```ts
+import type { FieldDefinition } from '@thrashplay/wishem-core'
+
+export const x: FieldDefinition = {
+  id: 'fld_44444444-4444-4444-8444-444444444444',
+  label: 'x',
+  type: 'number',
+  smooth: true,
+}
+```
+
 An `asset` field and an `asset-list` field can have `requires`. The value of `requires` is the ID of a component type. The asset that the field names, or each asset in the list, must then have a component of that type. Only an `asset` field, an `asset-list` field, and a `component` field have `requires`.
 
 ## The image-list field

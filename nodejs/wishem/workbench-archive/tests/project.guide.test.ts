@@ -274,7 +274,7 @@ await test('the project of the installed workbench', async (t) => {
     async () => {
       const none = await run('wishem new', wishem, ['new'], COMMAND_MS, work)
       assert.equal(none.code, 2)
-      assert.equal(none.lines.length, 4)
+      assert.equal(none.lines.length, 5)
 
       const made = await run('wishem new my-game', wishem, ['new', 'my-game'], COMMAND_MS, work)
       assert.equal(made.code, 0, made.lines.join('\n'))
@@ -424,9 +424,10 @@ await test('the project of the installed workbench', async (t) => {
         `wishem: product ${join(project, 'product', 'model')}`,
         `wishem: product scripts ${join(project, 'product', 'scripts')}`,
         `wishem: product views ${join(project, 'product', 'views', 'react')}`,
+        `wishem: product tests ${join(project, 'product', 'tests')}`,
         'wishem: product: 1 component type, 0 entities',
       ]
-      const head = first.lines.slice(0, 9)
+      const head = first.lines.slice(0, 10)
       assert.equal(head.filter((line) => PROCESS_LINE.test(line)).length, 1)
       assert.deepEqual(
         head.filter((line) => !PROCESS_LINE.test(line)),
@@ -456,6 +457,7 @@ await test('the project of the installed workbench', async (t) => {
         'code',
         'constructs',
         'packages',
+        'problems',
         'product',
         'product-asset-files',
         'product-bytes',

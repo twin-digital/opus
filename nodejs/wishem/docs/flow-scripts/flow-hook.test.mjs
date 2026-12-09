@@ -1,6 +1,16 @@
 // Usage: node --test flow-hook.test.mjs
 import assert from 'node:assert/strict'
-import { chmodSync, existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { execFileSync } from 'node:child_process'
+import {
+  chmodSync,
+  existsSync,
+  mkdirSync,
+  readFileSync,
+  readdirSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync,
+} from 'node:fs'
 import { join } from 'node:path'
 import { test } from 'node:test'
 import { fresh, run } from './control-fixture.mjs'
@@ -28,8 +38,21 @@ const state = () => {
   }
   return dir
 }
-/** Runs the hook with one `Agent` call. Returns `{ code, out, decision, reason, input, context }`. */
+/** Turns the dispatch check of the hook off in a `limits.json` that parses. flow-hook-check.test.mjs tests the check. */
+const noCheck = (dir) => {
+  const file = join(dir, 'control/limits.json')
+  let limits
+  try {
+    limits = JSON.parse(readFileSync(file, 'utf8'))
+  } catch {
+    return
+  }
+  if (limits.gates?.hookCheck === false) return
+  writeFileSync(file, JSON.stringify({ ...limits, gates: { ...limits.gates, hookCheck: false } }))
+}
+/** Runs the hook with one `Agent` call and no dispatch check. Returns `{ code, out, decision, reason, input, context }`. */
 const hook = (dir, call, extra = {}) => {
+  noCheck(dir)
   const result = run(dir, 'flow-hook.mjs', [], JSON.stringify({ tool_name: 'Agent', tool_input: call, ...extra }))
   const output = result.out === '' ? {} : JSON.parse(result.out).hookSpecificOutput
   return {
@@ -38,7 +61,8 @@ const hook = (dir, call, extra = {}) => {
     decision: output.permissionDecision,
     reason: output.permissionDecisionReason,
     input: output.updatedInput,
-    context: output.additionalContext,
+    context: output.additionalContext?.replace(/\nwarning: the brief has no line .*$/s, ''),
+    warning: /warning: the brief has no line/.test(output.additionalContext ?? ''),
   }
 }
 const errors = (dir) => join(dir, 'control/hook-errors.log')
@@ -47,14 +71,14 @@ const BLOCK_ALL =
 
 test('it adds the rules of the role to the end of the prompt and keeps each other field', () => {
   const dir = state()
-  const call = { subagent_type: 'fixer', description: '#897 T3 fixer', prompt: 'Fix T3-I1.\n', run_in_background: true }
+  const call = { subagent_type: 'fixer', description: '#897 T3 fixer', prompt: 'Fix T3-M1.\n', run_in_background: true }
   const result = hook(dir, call)
   assert.equal(result.code, 0)
   assert.equal(result.event, 'PreToolUse')
   assert.equal(result.decision, 'allow')
   assert.deepEqual(result.input, {
     ...call,
-    prompt: `Fix T3-I1.\n\n${BLOCK_ALL}\n- R-002 the scope of a task: Do only the task.\n`,
+    prompt: `Fix T3-M1.\n\n${BLOCK_ALL}\n- R-002 the scope of a task: Do only the task.\n`,
   })
   assert.match(result.context, /^rules added for the role fixer: R-001 R-002 \(\d+ bytes\)$/)
   assert.ok(!existsSync(errors(dir)))
@@ -70,12 +94,12 @@ test('a role gets only its rules: the Role line gives the role of a general-purp
 })
 test('it does not add the rules two times, and it changes no prompt when the role has no rule', () => {
   const dir = state()
-  const first = hook(dir, { subagent_type: 'fixer', prompt: 'Fix T3-I1.' })
+  const first = hook(dir, { subagent_type: 'fixer', prompt: 'Fix T3-M1.' })
   assert.equal(hook(dir, first.input).input.prompt, first.input.prompt)
   const empty = fresh()
-  const result = hook(empty, { subagent_type: 'fixer', prompt: 'Fix T3-I1.' })
+  const result = hook(empty, { subagent_type: 'fixer', prompt: 'Fix T3-M1.' })
   assert.equal(result.decision, 'allow')
-  assert.equal(result.input.prompt, 'Fix T3-I1.')
+  assert.equal(result.input.prompt, 'Fix T3-M1.')
   assert.equal(result.context, 'rules added for the role fixer: none')
 })
 
@@ -187,7 +211,7 @@ test('on a crash it permits the call and writes one line to hook-errors.log', ()
   const cases = [
     'not JSON',
     JSON.stringify({ tool_name: 'Agent' }),
-    JSON.stringify({ tool_name: 'Agent', tool_input: { subagent_type: 'fixer', prompt: 7 } }),
+    JSON.stringify({ tool_name: 'Agent', tool_input: { subagent_type: 'implementer', prompt: 7 } }),
   ]
   for (const input of cases) {
     const result = run(dir, 'flow-hook.mjs', [], input)
@@ -207,4 +231,611 @@ test('a crash in the read of the rules permits the call', { skip: process.getuid
   } finally {
     chmodSync(join(dir, 'control/rules'), 0o755)
   }
+})
+
+// The gates G1, G2, and G4.
+const limit = (dir, path, value) =>
+  assert.equal(run(dir, 'control.mjs', ['limit', path, value, '--by', 'owner']).code, 0)
+const git = (cwd, ...args) => execFileSync('git', args, { cwd, encoding: 'utf8' }).trim()
+/** Makes a git repository with one commit in the state folder. Returns `{ worktree, head }`. */
+const repo = (dir) => {
+  const worktree = join(dir, 'worktree')
+  mkdirSync(worktree)
+  git(worktree, 'init', '-q')
+  git(worktree, '-c', 'user.name=t', '-c', 'user.email=t@t', 'commit', '-q', '--allow-empty', '-m', 'one')
+  return { worktree, head: git(worktree, 'rev-parse', 'HEAD') }
+}
+const record = (dir, change, content) => {
+  mkdirSync(join(dir, 'reports', change), { recursive: true })
+  const text = typeof content === 'string' ? content : JSON.stringify(content)
+  writeFileSync(join(dir, 'reports', change, 'gate.json'), text)
+}
+const FINAL = { subagent_type: 'final-review', description: '#9 final review', prompt: 'Review the change 9-x.' }
+
+test('G1: a final-review dispatch needs a gate record "pass" for the head commit of the worktree', () => {
+  const dir = state()
+  const { worktree, head } = repo(dir)
+  const none = hook(dir, FINAL)
+  assert.equal(none.decision, 'deny')
+  assert.match(
+    none.reason,
+    /^flow-hook: dispatch refused: gate G1: #9 has no gate record \(.*reports\/9\/gate\.json\)\. Run review-gate\.mjs/,
+  )
+  record(dir, '9', { change: '9-x', commit: head, result: 'fail', failed: 2, worktree })
+  assert.match(hook(dir, FINAL).reason, /gate G1: the newest gate record of #9 is "fail" \(2 failed checks\)/)
+  record(dir, '9', { change: '9-x', commit: head, result: 'pass', failed: 0, worktree })
+  const pass = hook(dir, FINAL)
+  assert.equal(pass.decision, 'allow')
+  assert.match(pass.context, /^rules added for the role final-review/)
+  git(worktree, '-c', 'user.name=t', '-c', 'user.email=t@t', 'commit', '-q', '--allow-empty', '-m', 'two')
+  const moved = hook(dir, FINAL)
+  assert.equal(moved.decision, 'deny')
+  assert.match(
+    moved.reason,
+    new RegExp(
+      `gate G1: the gate record of #9 is for the commit ${head.slice(0, 8)}, and the head commit of .*worktree is `,
+    ),
+  )
+  assert.ok(!existsSync(errors(dir)))
+})
+test('G1: a general-purpose dispatch with the line Role: final-review cannot go around it', () => {
+  // role.mjs refuses it before the gate: the role has a custom agent.
+  const result = hook(state(), { model: 'opus', description: '#9 final', prompt: 'Role: final-review\nReview.' })
+  assert.equal(result.decision, 'deny')
+})
+test('G1 refuses when it cannot decide', () => {
+  const dir = state()
+  const { worktree, head } = repo(dir)
+  const good = { change: '9-x', commit: head, result: 'pass', failed: 0, worktree }
+  const noChange = hook(dir, { ...FINAL, description: 'final review' })
+  assert.match(noChange.reason, /gate G1 cannot decide: the description of the call names no change\. Give `#<change>`/)
+  assert.match(hook(dir, { ...FINAL, description: undefined }).reason, /gate G1 cannot decide/)
+  record(dir, '9', '{ not JSON')
+  assert.match(hook(dir, FINAL).reason, /gate G1 cannot decide: /)
+  record(dir, '9', { ...good, worktree: join(dir, 'gone') })
+  assert.match(hook(dir, FINAL).reason, /gate G1 cannot decide: git gives no head commit for /)
+  record(dir, '9', { ...good, worktree: undefined })
+  assert.match(hook(dir, FINAL).reason, /gate G1 cannot decide: /)
+  record(dir, '9', good)
+  assert.equal(hook(dir, FINAL).decision, 'allow')
+})
+test('G1: the switch gates.G1 turns it off, and the file hook-off turns off each gate', () => {
+  const dir = state()
+  limit(dir, 'gates.G1', 'false')
+  assert.equal(hook(dir, FINAL).decision, 'allow')
+  const off = state()
+  writeFileSync(join(off, 'control/hook-off'), 'owner\n')
+  assert.equal(hook(off, FINAL).out, '')
+  assert.equal(hook(off, { subagent_type: 'fixer', description: '#9 fixer', prompt: 'Fix T3-I1.' }).out, '')
+  const write = { tool_name: 'Write', tool_input: { file_path: join(off, 'control/hold'), content: '' } }
+  assert.equal(run(off, 'flow-hook.mjs', [], JSON.stringify(write)).out, '')
+})
+
+const FIXER = { subagent_type: 'fixer', description: '#9 T3 fixer', prompt: 'Fix T3-I1 and T3-M2.' }
+const rulings = (dir, name, text) => {
+  mkdirSync(join(dir, 'reports/9'), { recursive: true })
+  writeFileSync(join(dir, 'reports/9', name), text)
+}
+const skips = (dir) => readFileSync(join(dir, 'control/ruling-skips.csv'), 'utf8')
+
+test('G2: a fixer dispatch that names a Critical or Important finding needs a rulings file of the change', () => {
+  const dir = state()
+  const refused = hook(dir, FIXER)
+  assert.equal(refused.decision, 'deny')
+  assert.match(
+    refused.reason,
+    /^flow-hook: dispatch refused: gate G2: the brief names T3-I1, and #9 has no rulings file \(.*reports\/9\/9-<step>-rulings\.txt\)\. Ask for a ruling .*`No-ruling: <reason>`/,
+  )
+  rulings(dir, '9-final-rulings.txt', '')
+  rulings(dir, 'rulings.txt', 'Ruling R1: fix it\n')
+  rulings(dir, '10-final-rulings.txt', 'Ruling R1: fix it\n')
+  assert.equal(hook(dir, FIXER).decision, 'deny')
+  rulings(dir, '9-t3-rulings.txt', 'Ruling R1: fix it\nReason: x\nDo: y\n')
+  assert.equal(hook(dir, FIXER).decision, 'allow')
+  assert.ok(!existsSync(join(dir, 'control/ruling-skips.csv')))
+})
+test('G2: each form of a Critical or Important finding counts, and a Minor finding does not', () => {
+  const dir = state()
+  const named = (prompt) => hook(dir, { ...FIXER, prompt })
+  for (const [prompt, ids] of [
+    ['Fix T3-C1.', 'T3-C1'],
+    ['Fix I1 (test fix) and the 8 Minor findings.', 'I1'],
+    ['Fix the findings C-1, I-1, I-2 of the review.', 'C-1, I-1, I-2'],
+    ['Fix F-I12 and P-C3, and I3-I1.', 'F-I12, P-C3, I3-I1'],
+    ['Fix the one Critical finding of the review.', 'a Critical finding'],
+    ['Fix the Important findings.', 'an Important finding'],
+    ['Fix C4 of the review.', 'C4'],
+    ['Fix C4, the diagram fault.', 'C4'],
+  ]) {
+    const result = named(prompt)
+    assert.equal(result.decision, 'deny', prompt)
+    assert.ok(result.reason.includes(`the brief names ${ids}, and`), result.reason)
+  }
+  for (const prompt of [
+    'Fix T3-M1 and M-2.',
+    'Fix the text. Important: run no UI test.',
+    'Use I2C, AI-1, R-001, and UTF-8.',
+    'Fix F-M1: the C4 diagram label.',
+    'Fix M2: the level of the C4 model, and the C4-level text.',
+  ]) {
+    assert.equal(named(prompt).decision, 'allow', prompt)
+  }
+  // A brief with no such finding needs no change in the description.
+  assert.equal(hook(dir, { subagent_type: 'fixer', prompt: 'Fix T3-M1.' }).decision, 'allow')
+})
+test('G2: the line No-ruling permits the dispatch and writes one row to ruling-skips.csv', () => {
+  const dir = state()
+  const prompt = 'Fix T3-I1 and T3-C2.\nNo-ruling: the review gives the correction, "exact" text\n'
+  assert.equal(hook(dir, { ...FIXER, prompt }).decision, 'allow')
+  assert.equal(hook(dir, { ...FIXER, prompt: 'Fix I1.\nNo-ruling: a text fix' }, { agent_id: 'a1' }).decision, 'allow')
+  const lines = skips(dir).trimEnd().split('\n')
+  assert.equal(lines[0], 'time,change,by,findings,reason')
+  assert.match(
+    lines[1],
+    /^\d{4}-\d\d-\d\dT[\d:]+Z,9,lead,T3-I1 T3-C2,"the review gives the correction, ""exact"" text"$/,
+  )
+  assert.match(lines[2], /Z,9,subagent,I1,a text fix$/)
+  assert.equal(lines.length, 3)
+  const empty = hook(dir, { ...FIXER, prompt: 'Fix T3-I1.\nNo-ruling:  \n' })
+  assert.equal(empty.decision, 'deny')
+  assert.equal(skips(dir).trimEnd().split('\n').length, 3)
+  // With a rulings file, the line writes no row.
+  rulings(dir, '9-t3-rulings.txt', 'Ruling R1: fix it\n')
+  assert.equal(hook(dir, { ...FIXER, prompt }).decision, 'allow')
+  assert.equal(skips(dir).trimEnd().split('\n').length, 3)
+})
+test('G2 reads each brief file of the state folder that the prompt names', () => {
+  const dir = state()
+  mkdirSync(join(dir, 'briefs'))
+  const file = join(dir, 'briefs/fixer-9.md')
+  const call = { ...FIXER, prompt: `Read and follow the brief ${file}.` }
+  writeFileSync(file, 'Fix the final review: I1 and the Minor findings.\n')
+  assert.match(hook(dir, call).reason, /gate G2: the brief names I1, and #9 has no rulings file/)
+  writeFileSync(file, 'Fix the final review: I1.\nNo-ruling: the review gives the exact text\n')
+  assert.equal(hook(dir, call).decision, 'allow')
+  assert.match(skips(dir), /,9,lead,I1,the review gives the exact text\n$/)
+  rmSync(file)
+  const gone = hook(dir, call)
+  assert.equal(gone.decision, 'deny')
+  assert.match(gone.reason, /gate G2 cannot decide: .*ENOENT/)
+})
+test('G2 refuses when it cannot decide, and the switch gates.G2 turns it off', () => {
+  const dir = state()
+  const noChange = hook(dir, { ...FIXER, description: 'T3 fixer' })
+  assert.match(noChange.reason, /gate G2 cannot decide: the description of the call names no change\. Give `#<change>`/)
+  const input = JSON.stringify({ tool_name: 'Agent', tool_input: { subagent_type: 'fixer', prompt: 7 } })
+  const crash = JSON.parse(run(dir, 'flow-hook.mjs', [], input).out).hookSpecificOutput
+  assert.equal(crash.permissionDecision, 'deny')
+  assert.equal(
+    crash.permissionDecisionReason,
+    'flow-hook: dispatch refused: gate G2 cannot decide: the tool input has no prompt',
+  )
+  assert.match(readFileSync(errors(dir), 'utf8'), /flow-hook: the tool input has no prompt\n$/)
+  limit(dir, 'gates.G2', 'false')
+  assert.equal(hook(dir, FIXER).decision, 'allow')
+  assert.equal(hook(dir, { ...FIXER, description: 'T3 fixer' }).decision, 'allow')
+  assert.equal(run(dir, 'flow-hook.mjs', [], input).out, '')
+})
+
+/** Runs the hook with one call of a write tool. Returns `{ out, decision, reason }`. */
+const write = (dir, tool, input, extra = {}) => {
+  const result = run(dir, 'flow-hook.mjs', [], JSON.stringify({ tool_name: tool, tool_input: input, ...extra }))
+  const output = result.out === '' ? {} : JSON.parse(result.out).hookSpecificOutput
+  return { ...result, decision: output.permissionDecision, reason: output.permissionDecisionReason }
+}
+test('G4 refuses an Edit and a Write in the control folder, of the lead agent and of a subagent', () => {
+  const dir = state()
+  const file = join(dir, 'control/limits.json')
+  const refused = write(dir, 'Write', { file_path: file, content: '{}' })
+  assert.equal(refused.decision, 'deny')
+  assert.match(
+    refused.reason,
+    /^flow-hook: write refused: gate G4: .*control\/limits\.json is in the control folder\. The owner and the concierge write it\./,
+  )
+  assert.equal(
+    write(dir, 'Edit', { file_path: join(dir, 'control/rules/new.md'), old_string: 'a', new_string: 'b' }).decision,
+    'deny',
+  )
+  assert.equal(write(dir, 'Edit', { file_path: file }, { agent_id: 'a1' }).decision, 'deny')
+  assert.equal(write(dir, 'MultiEdit', { file_path: file }).decision, 'deny')
+  assert.equal(write(dir, 'NotebookEdit', { notebook_path: join(dir, 'control/a.ipynb') }).decision, 'deny')
+  assert.equal(write(dir, 'Write', { file_path: join(dir, 'control') }).decision, 'deny')
+  assert.equal(write(dir, 'Write', { file_path: 'control/x/../hold' }, { cwd: dir }).decision, 'deny')
+  assert.equal(write(dir, 'Write', { file_path: join(dir, 'control/..hidden') }).decision, 'deny')
+  assert.equal(write(dir, 'Write', { file_path: join(dir, 'control/..x/a.md') }).decision, 'deny')
+  symlinkSync(join(dir, 'control'), join(dir, 'link'))
+  assert.equal(write(dir, 'Write', { file_path: join(dir, 'link/due/new.md') }).decision, 'deny')
+  assert.ok(!existsSync(errors(dir)))
+})
+test('G4 permits a write in each other place, and the switch gates.G4 turns it off', () => {
+  const dir = state()
+  for (const path of [
+    join(dir, 'lead.md'),
+    join(dir, 'mail/to-lead/a.md'),
+    join(dir, 'control-2/a.md'),
+    join(dir, '..control'),
+    join(dir, 'control/../lead.md'),
+    '/x/control/a',
+  ]) {
+    assert.equal(write(dir, 'Write', { file_path: path }).out, '', path)
+  }
+  assert.equal(write(dir, 'Read', { file_path: join(dir, 'control/limits.json') }).out, '')
+  limit(dir, 'gates.G4', 'false')
+  assert.equal(write(dir, 'Write', { file_path: join(dir, 'control/limits.json') }).out, '')
+})
+test('G4 refuses when it cannot decide', () => {
+  const dir = state()
+  const none = write(dir, 'Write', { content: 'x' })
+  assert.equal(none.decision, 'deny')
+  assert.equal(none.reason, 'flow-hook: write refused: gate G4 cannot decide: the tool input has no file path')
+  // A limits.json that does not parse leaves the gate on.
+  writeFileSync(join(dir, 'control/limits.json'), '{')
+  assert.equal(write(dir, 'Write', { file_path: join(dir, 'control/limits.json') }).decision, 'deny')
+})
+
+// --- work events (#1805) ---
+const events = (dir) => {
+  const file = join(dir, 'work', readdirSync(join(dir, 'work')).find((name) => name.startsWith('events-')) ?? 'none')
+  return readFileSync(file, 'utf8')
+    .trim()
+    .split('\n')
+    .map((line) => JSON.parse(line))
+}
+const post = (dir, call, response, extra = {}) =>
+  run(
+    dir,
+    'flow-hook.mjs',
+    [],
+    JSON.stringify({
+      hook_event_name: 'PostToolUse',
+      tool_name: 'Agent',
+      tool_input: call,
+      tool_response: response,
+      ...extra,
+    }),
+  )
+const bare = ({ t: _t, ...rest }) => rest
+const BRIEF = 'Role: implementer\nIssue: #1805\nDo the work.\n'
+
+test('an allowed dispatch writes a dispatched event with the issue, the role, and the model', () => {
+  const dir = state()
+  const result = hook(dir, { subagent_type: 'implementer', description: '#1805 task', prompt: BRIEF, model: 'sonnet' })
+  assert.equal(result.decision, 'allow')
+  const [event, ...rest] = events(dir)
+  assert.deepEqual(rest, [])
+  assert.match(event.t, /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ$/)
+  assert.deepEqual(bare(event), {
+    ev: 'dispatched',
+    issue: 1805,
+    slot: 'implementation',
+    parent: null,
+    role: 'implementer',
+    model: 'sonnet',
+    by: 'flow-hook',
+  })
+  assert.equal(result.warning, false)
+})
+
+const handOff = (dir, role, next, t = new Date()) => {
+  mkdirSync(join(dir, 'work/next'), { recursive: true })
+  writeFileSync(join(dir, 'work/next', `1805-${role}.json`), `${JSON.stringify({ t: t.toISOString(), next })}\n`)
+}
+const CALL = { subagent_type: 'implementer', description: '#1805 task', prompt: BRIEF, model: 'sonnet' }
+
+test('an allowed dispatch gives the hand-off text as next, one time, and deletes the file', () => {
+  const dir = state()
+  handOff(dir, 'implementer', 'a1 | run [implementer sonnet]')
+  handOff(dir, 'fixer', 'other row')
+  hook(dir, CALL)
+  hook(dir, CALL)
+  const [first, second] = events(dir)
+  assert.equal(first.next, 'a1 | run [implementer sonnet]')
+  assert.equal(second.next, undefined)
+  assert.ok(!existsSync(join(dir, 'work/next/1805-implementer.json')))
+  assert.ok(existsSync(join(dir, 'work/next/1805-fixer.json')))
+})
+
+test('a hand-off file older than 15 minutes gives no next', () => {
+  const dir = state()
+  handOff(dir, 'implementer', 'old row', new Date(Date.now() - 16 * 60_000))
+  const result = hook(dir, CALL)
+  assert.equal(result.decision, 'allow')
+  assert.equal(events(dir)[0].next, undefined)
+})
+
+test('a refused dispatch and a PostToolUse input leave the hand-off file and give no next', () => {
+  const dir = state()
+  handOff(dir, 'implementer', 'a1 | run')
+  hook(dir, { ...CALL, model: 'opus' })
+  post(dir, CALL, { agentId: 'cc33dd44' })
+  assert.deepEqual(
+    events(dir).map((event) => event.next),
+    [undefined, undefined],
+  )
+  assert.ok(existsSync(join(dir, 'work/next/1805-implementer.json')))
+})
+
+test('a hand-off file that is not valid does not change the answer or the event', () => {
+  const dir = state()
+  mkdirSync(join(dir, 'work/next'), { recursive: true })
+  writeFileSync(join(dir, 'work/next/1805-implementer.json'), '{')
+  const result = hook(dir, CALL)
+  assert.equal(result.decision, 'allow')
+  assert.equal(events(dir)[0].ev, 'dispatched')
+  assert.match(readFileSync(errors(dir), 'utf8'), /flow-hook: /)
+})
+
+test('the issue comes from a brief file that the prompt names', () => {
+  const dir = state()
+  mkdirSync(join(dir, 'briefs'))
+  writeFileSync(join(dir, 'briefs/impl.md'), 'Role: implementer\nIssue: #77\n')
+  hook(dir, {
+    subagent_type: 'implementer',
+    description: 'task',
+    prompt: `Role: implementer\nRead ${join(dir, 'briefs/impl.md')}.`,
+    model: 'sonnet',
+  })
+  assert.equal(events(dir)[0].issue, 77)
+})
+
+test('a refused dispatch writes a dispatch-refused event with the reason', () => {
+  const dir = state()
+  const result = hook(dir, { subagent_type: 'implementer', description: '#1805 task', prompt: BRIEF, model: 'opus' })
+  assert.equal(result.decision, 'deny')
+  const [event] = events(dir)
+  assert.equal(event.ev, 'dispatch-refused')
+  assert.equal(event.issue, 1805)
+  assert.equal(event.role, 'implementer')
+  assert.equal(event.by, 'flow-hook')
+  assert.match(event.why, /^flow-hook: dispatch refused: /)
+})
+
+test('a brief with no Issue line gives a warning, and the issue of the description names the event', () => {
+  const dir = state()
+  const result = hook(dir, {
+    subagent_type: 'implementer',
+    description: '#1805 task',
+    prompt: 'Role: implementer\nText',
+    model: 'sonnet',
+  })
+  assert.equal(result.decision, 'allow')
+  assert.equal(result.warning, true)
+  assert.equal(events(dir)[0].issue, 1805)
+})
+
+test('with no issue in the brief and in the description, it writes an event with no issue and warns', () => {
+  const dir = state()
+  const result = hook(dir, {
+    subagent_type: 'implementer',
+    description: 'task',
+    prompt: 'Role: implementer\nText',
+    model: 'sonnet',
+  })
+  assert.equal(result.decision, 'allow')
+  assert.equal(result.warning, true)
+  assert.equal(events(dir)[0].issue, undefined)
+})
+
+test('a failure of the event write does not change the answer', () => {
+  const dir = state()
+  writeFileSync(join(dir, 'work'), 'a file, not a folder')
+  const result = hook(dir, { subagent_type: 'implementer', description: '#1805 task', prompt: BRIEF, model: 'sonnet' })
+  assert.equal(result.decision, 'allow')
+  assert.match(readFileSync(errors(dir), 'utf8'), /flow-hook: .*work/)
+})
+
+test('the file control/hook-off stops the events', () => {
+  const dir = state()
+  writeFileSync(join(dir, 'control/hook-off'), '')
+  hook(dir, { subagent_type: 'implementer', description: '#1805 task', prompt: BRIEF, model: 'sonnet' })
+  assert.ok(!existsSync(join(dir, 'work')))
+})
+
+test('a PostToolUse input adds the agent id in a dispatched event, and prints nothing', () => {
+  const dir = state()
+  const call = { subagent_type: 'implementer', description: '#1805 task', prompt: BRIEF, model: 'sonnet' }
+  const result = post(dir, call, { content: [{ type: 'text', text: 'Async agent launched.\nagentId: aa70fd89 (x)' }] })
+  assert.equal(result.code, 0)
+  assert.equal(result.out, '')
+  assert.deepEqual(bare(events(dir)[0]), {
+    ev: 'dispatched',
+    issue: 1805,
+    slot: 'implementation',
+    agent: 'aa70fd89',
+    parent: null,
+    role: 'implementer',
+    model: 'sonnet',
+    by: 'flow-hook',
+  })
+})
+
+test('a PostToolUse input takes the agent id from the field agentId of the response', () => {
+  const dir = state()
+  post(
+    dir,
+    { subagent_type: 'implementer', description: '#1805 task', prompt: BRIEF, model: 'sonnet' },
+    { agentId: 'bb11cc22' },
+  )
+  assert.equal(events(dir)[0].agent, 'bb11cc22')
+})
+
+test('a PostToolUse input with no agent id writes no event and logs the fault', () => {
+  const dir = state()
+  const result = post(
+    dir,
+    { subagent_type: 'implementer', description: '#1805 task', prompt: BRIEF, model: 'sonnet' },
+    { content: 'done' },
+  )
+  assert.equal(result.code, 0)
+  assert.ok(!existsSync(join(dir, 'work')))
+  assert.match(readFileSync(errors(dir), 'utf8'), /no agent id/)
+})
+
+test('a PostToolUse input with the real foreground shape takes the agent id of the field, not of the prompt text', () => {
+  const dir = state()
+  const call = { subagent_type: 'implementer', description: '#1805 task', prompt: BRIEF, model: 'sonnet' }
+  // Shape of a foreground result: the field `prompt` comes before `agentId`.
+  const response = {
+    status: 'completed',
+    prompt: 'Role: fixer\nRead the field agentId: of the tool_response and the line agentId: of the text.',
+    agentId: 'aecaea079ac2df99c',
+    agentType: 'general-purpose',
+    content: [{ type: 'text', text: 'Done.' }],
+  }
+  assert.equal(post(dir, call, response).code, 0)
+  assert.equal(events(dir)[0].agent, 'aecaea079ac2df99c')
+})
+
+test('a PostToolUse input takes the agent id only from a line that starts with agentId:', () => {
+  const dir = state()
+  const call = { subagent_type: 'implementer', description: '#1805 task', prompt: BRIEF, model: 'sonnet' }
+  const text = 'The brief says agentId: wrong1 in a line.\nagentId: cc33dd44 (use SendMessage)'
+  assert.equal(post(dir, call, { content: [{ type: 'text', text }] }).code, 0)
+  assert.equal(events(dir)[0].agent, 'cc33dd44')
+})
+
+test('a dispatched event has the tool_use_id of the PreToolUse and the PostToolUse inputs', () => {
+  const dir = state()
+  const call = { subagent_type: 'implementer', description: '#1805 task', prompt: BRIEF, model: 'sonnet' }
+  hook(dir, call, { tool_use_id: 'toolu_01AB' })
+  post(dir, call, { agentId: 'dd44ee55' }, { tool_use_id: 'toolu_01AB' })
+  const [pre, after] = events(dir).map(bare)
+  assert.equal(pre.tool_use_id, 'toolu_01AB')
+  assert.equal(pre.agent, undefined)
+  assert.equal(after.tool_use_id, 'toolu_01AB')
+  assert.equal(after.agent, 'dd44ee55')
+})
+
+test('a PostToolUse input with control/hook-off writes no event', () => {
+  const dir = state()
+  writeFileSync(join(dir, 'control/hook-off'), '')
+  const call = { subagent_type: 'implementer', description: '#1805 task', prompt: BRIEF, model: 'sonnet' }
+  assert.equal(post(dir, call, { agentId: 'dd44ee55' }).code, 0)
+  assert.ok(!existsSync(join(dir, 'work')))
+})
+
+const snapshotOf = (dir, current) => {
+  mkdirSync(join(dir, 'work'), { recursive: true })
+  writeFileSync(join(dir, 'work/state.json'), JSON.stringify({ at: Date.now(), current }))
+}
+
+test('an allowed dispatch for a paused issue, a merged issue, or an issue with a running agent adds one context line', () => {
+  const dir = state()
+  snapshotOf(dir, [{ number: 1805, stage: 'paused', agents: [{ role: 'implementer' }], paused: { why: 'owner' } }])
+  const result = hook(dir, CALL)
+  assert.equal(result.decision, 'allow')
+  assert.match(result.context, /Work snapshot: #1805 has 1 running agent: implementer; is paused: owner\./)
+  snapshotOf(dir, [{ number: 1805, stage: 'build', agents: [], paused: null }])
+  assert.doesNotMatch(hook(dir, CALL).context, /Work snapshot/)
+})
+
+test('a missing or broken snapshot adds no line and does not change the answer', () => {
+  const dir = state()
+  assert.equal(hook(dir, CALL).decision, 'allow')
+  mkdirSync(join(dir, 'work'), { recursive: true })
+  writeFileSync(join(dir, 'work/state.json'), 'not json')
+  const result = hook(dir, CALL)
+  assert.equal(result.decision, 'allow')
+  assert.doesNotMatch(result.context, /Work snapshot/)
+})
+
+// --- slot record (#1835) ---
+const github = (dir, issues, milestones = []) => {
+  mkdirSync(join(dir, 'work'), { recursive: true })
+  writeFileSync(
+    join(dir, 'work/github.json'),
+    JSON.stringify({ at: Date.now(), data: { openIssues: issues, closedIssues: [], milestones } }),
+  )
+}
+const CALL2 = { subagent_type: 'implementer', description: '#1805 task', prompt: BRIEF, model: 'sonnet' }
+
+test('a dispatched event has slot, parent, session, and the milestone of the issue', () => {
+  const dir = state()
+  github(dir, [{ number: 1805, milestone: { number: 45, title: 'x' } }])
+  hook(dir, CALL2, { session_id: 's-lead' })
+  post(dir, CALL2, { agentId: 'aa11' }, { session_id: 's-lead' })
+  for (const event of events(dir).map(bare)) {
+    assert.equal(event.slot, 'implementation')
+    assert.equal(event.milestone, 45)
+    assert.equal(event.parent, null)
+    assert.equal(event.session, 's-lead')
+  }
+})
+test('an issue with no milestone in the cache gives an event with no milestone', () => {
+  const dir = state()
+  github(dir, [{ number: 1805, milestone: null }])
+  hook(dir, CALL2, { session_id: 's' })
+  assert.ok(!('milestone' in events(dir)[0]))
+})
+test('a call of a sublead gives parent and the slot none', () => {
+  const dir = state()
+  hook(dir, CALL2, { session_id: 's', agent_id: 'asub1' })
+  assert.deepEqual([events(dir)[0].parent, events(dir)[0].slot], ['asub1', 'none'])
+})
+test('the Check line decides the slot: Token use is milestone, delegation is none', () => {
+  const dir = state()
+  github(dir, [], [{ number: 33, title: '[WSH] Token use' }])
+  const brief = (check) => `Role: implementer\nIssue: #1805\n${check}\n`
+  hook(dir, { ...CALL2, prompt: brief('Check: --for-token-use --milestone-slot 0') })
+  hook(dir, { ...CALL2, prompt: brief('Check: --delegation --total 1') })
+  const [token, delegation] = events(dir)
+  assert.equal(token.slot, 'milestone')
+  assert.equal(token.milestone, 33)
+  assert.equal(delegation.slot, 'none')
+})
+test('a call with no issue writes a dispatched event with no issue, also from PostToolUse', () => {
+  const dir = state()
+  const call = { subagent_type: 'implementer', description: 'task', prompt: 'Role: implementer\nText', model: 'sonnet' }
+  hook(dir, call, { session_id: 's' })
+  post(dir, call, { agentId: 'aa22' }, { session_id: 's' })
+  const [pre, after] = events(dir)
+  assert.deepEqual([pre.ev, pre.issue, pre.slot, pre.agent], ['dispatched', undefined, 'implementation', undefined])
+  assert.deepEqual([after.ev, after.issue, after.agent], ['dispatched', undefined, 'aa22'])
+  assert.ok(!('milestone' in pre))
+})
+test('the number after PR in the description is pr, and it is not the issue', () => {
+  const dir = state()
+  const call = { ...CALL2, description: 're-review of PR 1826', prompt: 'Role: implementer\nText' }
+  hook(dir, call)
+  hook(dir, { ...call, description: '#1805 fix of PR #1826', prompt: 'Role: implementer\nText' })
+  const [first, second] = events(dir)
+  assert.deepEqual([first.issue, first.pr], [undefined, 1826])
+  assert.deepEqual([second.issue, second.pr], [1805, 1826])
+})
+
+test('an issue that the cache does not know gets its milestone from one REST call', () => {
+  const dir = state()
+  const bin = join(dir, 'bin')
+  mkdirSync(bin)
+  writeFileSync(join(bin, 'gh'), `#!/bin/sh\necho "$@" >> "${join(dir, 'gh-calls.txt')}"\necho 77\n`)
+  chmodSync(join(bin, 'gh'), 0o755)
+  noCheck(dir)
+  const env = { WISHEM_NO_GITHUB: '', PATH: `${bin}:${process.env.PATH}` }
+  const pre = run(dir, 'flow-hook.mjs', [], JSON.stringify({ tool_name: 'Agent', tool_input: CALL2 }), env)
+  assert.equal(pre.code, 0)
+  assert.ok(!('milestone' in events(dir)[0]))
+  assert.ok(!existsSync(join(dir, 'gh-calls.txt')))
+  const input = JSON.stringify({
+    hook_event_name: 'PostToolUse',
+    tool_name: 'Agent',
+    tool_input: CALL2,
+    tool_response: { agentId: 'aa33' },
+  })
+  assert.equal(run(dir, 'flow-hook.mjs', [], input, env).code, 0)
+  assert.equal(events(dir)[1].milestone, 77)
+  assert.match(readFileSync(join(dir, 'gh-calls.txt'), 'utf8'), /^api repos\/twin-digital\/opus\/issues\/1805 /)
+})
+test('a PR number after "PR #" in the description is never the issue', () => {
+  const dir = state()
+  hook(dir, { ...CALL2, description: 'fix of PR #1826', prompt: 'Role: implementer\nText' })
+  const [event] = events(dir)
+  assert.deepEqual([event.issue, event.pr], [undefined, 1826])
+})
+test('the Token use slot with no issue and no # takes the milestone of Token use', () => {
+  const dir = state()
+  github(dir, [], [{ number: 33, title: '[WSH] Token use' }])
+  const prompt = 'Role: implementer\nCheck: --for-token-use --milestone-slot 0\n'
+  hook(dir, { ...CALL2, description: 'token use', prompt })
+  const [event] = events(dir)
+  assert.deepEqual([event.slot, event.milestone, event.issue], ['milestone', 33, undefined])
 })

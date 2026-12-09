@@ -11,6 +11,7 @@ export interface CodeFolders {
    */
   readonly scripts?: string
   readonly views?: string
+  readonly tests?: string
   /**
    * The folders that the storage reads and never changes. Default: none.
    */
@@ -43,7 +44,7 @@ const TOO_LARGE = `it has more than ${String(CODE_LIMITS.fileBytes)} bytes`
 const TOO_MANY_BYTES = `the code has more than ${String(CODE_LIMITS.totalBytes)} bytes`
 const TOO_MANY_FILES = `the code has more than ${String(CODE_LIMITS.files)} files`
 const GONE = 'the file does not exist'
-const ROLES: readonly CodeRole[] = ['scripts', 'views']
+const ROLES: readonly CodeRole[] = ['scripts', 'views', 'tests']
 
 const reason = (text: string, code?: string): FileRead =>
   code === undefined ? { kind: 'reason', reason: text } : { kind: 'reason', reason: text, code }

@@ -2,9 +2,9 @@
 // The due items of the control folder. Usage: node due.mjs <command>
 //   list                     each item with its last time and its next time
 //   lines [--mark]           one line for each item that is due; with --mark, at most one time in 30 minutes for each item
-//   done <id> [--by <who>]   record that the item was done
-import { pathToFileURL } from 'node:url'
-import { dueEvent, dueStatus } from './control-lib.mjs'
+//   done <id> [--by <who>]   record that the item was done; a one-time item (at) moves to due/done/
+import { isMain } from './main-guard.mjs'
+import { dueEvent, dueStatus, finishDue } from './control-lib.mjs'
 
 const SHOW_EVERY_MS = 30 * 60_000
 const [command, ...rest] = process.argv.slice(2)
@@ -22,7 +22,7 @@ export const dueLines = (mark = false, at = Date.now()) =>
       return `DUE ${item.id} (${item.done === 0 ? 'never done' : `${hours(at - item.done)} since the last time`}): ${item.file}`
     })
 
-if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+if (isMain(import.meta.url)) {
   if (command === 'list') {
     for (const item of dueStatus())
       console.log(
@@ -35,7 +35,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
   } else if (command === 'lines') {
     for (const line of dueLines(rest.includes('--mark'))) console.log(line)
   } else if (command === 'done' && rest[0] && dueStatus().some((item) => item.id === rest[0])) {
-    dueEvent(rest[0], 'done', by)
+    finishDue(rest[0], by)
     console.log(`${rest[0]} done`)
   } else {
     console.error('usage: node due.mjs <list | lines [--mark] | done <id> [--by <who>]> (the id must be a due item)')

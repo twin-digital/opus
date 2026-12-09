@@ -38,6 +38,7 @@ const PARTS = [
   'bytes',
   'code',
   'constructs',
+  'problems',
   'product',
   'product-asset-files',
   'product-bytes',

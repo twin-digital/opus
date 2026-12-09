@@ -73,6 +73,7 @@ describe('newProject', () => {
         'product/model/state.json',
         'product/package.json',
         'product/scripts/',
+        'product/tests/',
         'product/views/',
         'product/views/react/',
         'workbench/',
@@ -95,6 +96,8 @@ describe('newProject', () => {
     expect(await readdir(join(target, 'product', 'model', 'definitions'))).toEqual([IMAGE_FILE])
     expect(await readdir(join(target, 'product', 'views', 'react'))).toEqual([])
     expect(await readdir(join(target, 'product', 'scripts'))).toEqual([])
+    expect(await readdir(join(target, 'product', 'tests'))).toEqual([])
+    expect(paths.productTests).toBe(join(target, 'product', 'tests'))
   })
 
   it('writes the type Image of the sample product, and it is valid', async () => {
@@ -116,6 +119,10 @@ describe('newProject', () => {
         'Start the workbench:',
         `  cd ${target}`,
         '  wishem workbench',
+        '',
+        'Run the kept play-tests of the product:',
+        `  cd ${target}`,
+        '  wishem test',
         '',
         'Build the product:',
         `  cd ${target}`,

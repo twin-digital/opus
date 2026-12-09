@@ -220,6 +220,55 @@ describe('createCode', () => {
   })
 })
 
+describe('the role tests', () => {
+  it('has the code file names of the kept play-tests', () => {
+    const names = [
+      'count-adds-one.playtest.json',
+      'a1.playtest.json',
+      'Count.playtest.json',
+      '-a.playtest.json',
+      'a--b.playtest.json',
+      'a.json',
+      'count.ts',
+    ]
+    expect(names.filter((name) => isCodeFileName('tests', name))).toEqual([
+      'count-adds-one.playtest.json',
+      'a1.playtest.json',
+    ])
+  })
+
+  it('refuses a name of 65 characters and a name with a trailing hyphen', () => {
+    expect(isCodeFileName('tests', `${'a'.repeat(64)}.playtest.json`)).toBe(true)
+    expect(isCodeFileName('tests', `${'a'.repeat(65)}.playtest.json`)).toBe(false)
+    expect(isCodeFileName('tests', 'a-.playtest.json')).toBe(false)
+  })
+
+  it('takes the paths of tests/ and no code file of another role', () => {
+    expect(isCodePath('tests/count-adds-one.playtest.json')).toBe(true)
+    expect(isCodePath('tests/notes.txt')).toBe(false)
+    expect(isCodePath('tests/count.ts')).toBe(false)
+    expect(isCodePath('tests/sub/a.playtest.json')).toBe(false)
+    expect(isCodePath('scripts/a.playtest.json')).toBe(true)
+    expect(isCodeFileName('scripts', 'Count.playtest.json')).toBe(true)
+    expect(isCodeFileName('views', 'count-adds-one.playtest.json')).toBe(true)
+  })
+
+  it('sets a kept play-test with an input set-files', async () => {
+    const { set, part } = start()
+    expect(await set({ 'tests/count-adds-one.playtest.json': '{}' })).toMatchObject({ ok: true })
+    expect(part()).toEqual({ 'tests/count-adds-one.playtest.json': '{}' })
+    expect(await set({ 'tests/Count.playtest.json': '{}' })).toMatchObject({ ok: false })
+    expect(await set({ 'tests/count-adds-one.playtest.json': null })).toMatchObject({ ok: true })
+    expect(part()).toEqual({})
+  })
+
+  it('applies the limits of the code part to the role tests', async () => {
+    const { set } = start()
+    expect(await set({ 'tests/a.playtest.json': 'x'.repeat(262144) })).toMatchObject({ ok: true })
+    expect(await set({ 'tests/b.playtest.json': 'x'.repeat(262145) })).toMatchObject({ ok: false })
+  })
+})
+
 describe('the input set-files', () => {
   it('adds and removes the code and the sidecar of a script', async () => {
     const { hub, set, part } = start()

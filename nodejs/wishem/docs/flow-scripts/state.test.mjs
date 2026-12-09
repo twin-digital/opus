@@ -1,7 +1,7 @@
 // Usage: node --test state.test.mjs
 import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'
-import { chmodSync, mkdirSync, mkdtempSync, writeFileSync } from 'node:fs'
+import { chmodSync, copyFileSync, mkdirSync, mkdtempSync, writeFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { test } from 'node:test'
 
@@ -58,12 +58,20 @@ const defaults = {
   'issues/521/comments': [[]],
 }
 
-const state = ({ pages = {}, board = { items: [] } } = {}) => {
+const state = ({ pages = {}, board = { items: [] }, git = '#!/bin/sh\n', snapshot, milestones } = {}) => {
   const bin = mkdtempSync(join(base, 'bin-'))
-  const files = { gh: fakeGh({ pages: { ...defaults, ...pages }, board }), git: '#!/bin/sh\n', pgrep: '#!/bin/sh\n' }
+  if (milestones) {
+    mkdirSync(join(bin, 'control'), { recursive: true })
+    writeFileSync(join(bin, 'control/milestones.json'), JSON.stringify(milestones))
+  }
+  const files = { gh: fakeGh({ pages: { ...defaults, ...pages }, board }), git, pgrep: '#!/bin/sh\n' }
   for (const [name, text] of Object.entries(files)) {
     writeFileSync(join(bin, name), text)
     chmodSync(join(bin, name), 0o755)
+  }
+  if (snapshot) {
+    mkdirSync(join(bin, 'work'))
+    writeFileSync(join(bin, 'work', 'state.json'), JSON.stringify(snapshot))
   }
   const env = { ...process.env, PATH: `${bin}:${process.env.PATH}`, WISHEM_STATE_DIR: bin }
   delete env.WISHEM_LEAD_SHEET
@@ -75,7 +83,7 @@ const state = ({ pages = {}, board = { items: [] } } = {}) => {
 test('reads each page of each REST list', () => {
   const out = state({
     pages: {
-      'milestones?': [[], [{ title: 'Page two milestone', description: 'Marker issue: #901' }]],
+      'milestones?': [[], [{ number: 5, title: 'Page two milestone', description: 'Marker issue: #901' }]],
       'assignee=': [[], [{ number: 902, title: 'Page two question' }]],
       'milestone=33': [[], [{ number: 903, title: 'Page two break-test' }]],
       'pulls?': [[], [pull(904, 'aaa')]],
@@ -83,7 +91,7 @@ test('reads each page of each REST list', () => {
       'commits/aaa/status': [{ statuses: [] }, { statuses: [{ context: 'three', state: 'error' }] }],
     },
   })
-  assert.match(out, /held: #901 Page two milestone/)
+  assert.match(out, /held: M5 Page two milestone/)
   assert.match(out, /- #902 \[no type\] Page two question/)
   assert.match(out, /- #903 Page two break-test/)
   assert.match(out, /- #904 .* checks failed: two, three$/m)
@@ -159,4 +167,85 @@ test('prints a line in place of the retrospective time when the read of Process 
   const out = state({ pages: { 'issues/521/comments': 'gh: Server Error (HTTP 502)' } })
   assert.match(out, /^unknown: the read of Process notes failed/m)
   assert.doesNotMatch(out, /RETROSPECTIVE DUE/)
+})
+
+test('gives each open milestone as released or held from control/milestones.json, with no read of a label', () => {
+  const open = [
+    { number: 45, title: '[WSH] Work' },
+    { number: 23, title: '[WSH] Sprites', description: 'Marker issue: #901' },
+    { number: 7, title: 'Wishem: Tools' },
+  ]
+  const out = state({
+    pages: { 'milestones?': [open] },
+    milestones: { released: [45], order: [45], paused: { 45: { since: 'x', by: 'owner' } } },
+  })
+  assert.match(out, /^- released: M45 \[WSH\] Work \(paused\)$/m)
+  assert.match(out, /^- held: M23 \[WSH\] Sprites$/m)
+  assert.match(out, /^- held: M7 Wishem: Tools$/m)
+  assert.doesNotMatch(out, /autonomous:ready/)
+  assert.doesNotMatch(out, /#901/)
+})
+
+test('holds each milestone and names the fault when control/milestones.json has a fault', () => {
+  const out = state({ pages: { 'milestones?': [[{ number: 45, title: '[WSH] Work' }]] }, milestones: { order: 'x' } })
+  assert.equal(out.match(/^ALERT /gm)?.length, 1)
+  assert.match(out, /^ALERT milestone order unknown: milestones\.json: /m)
+  assert.match(out, /^- held: M45 \[WSH\] Work$/m)
+})
+
+const tree = (name) => `worktree /r/.claude/worktrees/${name}\nHEAD abc\nbranch refs/heads/${name}\n`
+const fakeGit = `#!/bin/sh
+if [ "$1" = worktree ]; then
+cat <<'LIST'
+${['1556-draw-between-ticks', 'agent-abc', '1200-old', 'misc-unlisted'].map(tree).join('\n')}
+LIST
+else echo 0; fi
+`
+
+test('the worktree section reads the snapshot: it lists 4-digit and agent worktrees with the stage, and skips the others', () => {
+  const snapshot = {
+    at: Date.now(),
+    current: [
+      { number: 1556, stage: 'gate', worktreeNames: ['1556-draw-between-ticks'] },
+      { number: 975, stage: 'build', worktreeNames: ['agent-abc'] },
+    ],
+    leftovers: ['1200-old'],
+  }
+  const out = state({ git: fakeGit, snapshot })
+  assert.match(out, /1556-draw-between-ticks \[1556-draw-between-ticks\].*#1556 gate/)
+  assert.match(out, /agent-abc \[agent-abc\].*#975 build/)
+  assert.match(out, /1200-old \[1200-old\].*no open issue/)
+  assert.doesNotMatch(out, /misc-unlisted/)
+})
+
+test('the worktree section lists each worktree and says so when there is no snapshot', () => {
+  const out = state({ git: fakeGit })
+  assert.match(out, /no snapshot: each worktree is listed/)
+  assert.match(out, /misc-unlisted/)
+  assert.match(out, /1556-draw-between-ticks/)
+})
+
+test('the worktree section treats a snapshot with no worktreeNames as no snapshot and warns', () => {
+  const snapshot = { at: Date.now(), current: [{ number: 1556, stage: 'gate' }], leftovers: [] }
+  const out = state({ git: fakeGit, snapshot })
+  assert.match(out, /^WARNING: work\/state\.json has the old format; the worktree section lists all worktrees\.$/m)
+  assert.match(out, /misc-unlisted/)
+})
+
+test('state.mjs runs from a folder that has only its own imports (the copy of the resume hook)', () => {
+  const copy = mkdtempSync(join(base, 'copy-'))
+  for (const name of ['state.mjs', 'state-dir.mjs', 'rate-limit.mjs'])
+    copyFileSync(join(import.meta.dirname, name), join(copy, name))
+  const bin = mkdtempSync(join(base, 'bin-'))
+  mkdirSync(join(bin, 'work'))
+  writeFileSync(join(bin, 'work', 'state.json'), JSON.stringify({ at: Date.now(), current: [], leftovers: [] }))
+  for (const name of ['gh', 'git', 'pgrep']) {
+    writeFileSync(join(bin, name), name === 'gh' ? fakeGh({ pages: defaults, board: { items: [] } }) : '#!/bin/sh\n')
+    chmodSync(join(bin, name), 0o755)
+  }
+  const env = { ...process.env, PATH: `${bin}:${process.env.PATH}`, WISHEM_STATE_DIR: bin }
+  delete env.WISHEM_LEAD_SHEET
+  const result = spawnSync(process.execPath, [join(copy, 'state.mjs')], { encoding: 'utf8', env, timeout: 60_000 })
+  assert.doesNotMatch(result.stderr, /ERR_MODULE_NOT_FOUND/)
+  assert.equal(result.status, 0, result.stderr)
 })

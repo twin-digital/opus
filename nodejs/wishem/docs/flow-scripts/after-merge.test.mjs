@@ -38,14 +38,6 @@ const makeRepo = () => {
 }
 
 const PR = (over = {}) => ({ merged: true, merge_commit_sha: 'm'.repeat(40), head: { sha: 'h'.repeat(40) }, ...over })
-const ITEMS = { 11: 'PVTI_1', 12: 'PVTI_2' }
-const itemsOf = (args) => {
-  const number = args.find((arg) => arg.startsWith('number=')).slice(7)
-  const owner = { login: 'twin-digital' }
-  const nodes = [{ id: 'PVTI_5', project: { number: 5, owner }, fieldValueByName: null }]
-  if (ITEMS[number]) nodes.push({ id: ITEMS[number], project: { number: 6, owner }, fieldValueByName: null })
-  return JSON.stringify({ data: { repository: { issue: { projectItems: { nodes } } } } })
-}
 
 const make = ({
   pull = PR(),
@@ -56,6 +48,7 @@ const make = ({
   ...extra
 } = {}) => {
   const calls = []
+  const evs = []
   let polls = 0
   let clock = 0
   const deps = {
@@ -70,13 +63,13 @@ const make = ({
         if (compare instanceof Error) throw compare
         return JSON.stringify(compare ?? {})
       }
-      if (args[1] === 'graphql') return itemsOf(args)
+      if (args[1] === 'graphql') throw new Error('the merge makes no GraphQL call')
       if (args[0] === 'api') return JSON.stringify(pull)
       if (args[0] === 'run') return JSON.stringify(runs[Math.min(polls++, runs.length - 1)])
       throw new Error(`unexpected gh ${args.join(' ')}`)
     },
-    setBoard: (id, status) => calls.push(['board', id, status]),
     dropRow: (match) => calls.push(['drop', match]),
+    event: (fields) => evs.push(fields),
     breakTest: (pr) => {
       calls.push(['breakTest', pr])
       if (breakTest instanceof Error) throw breakTest
@@ -84,7 +77,7 @@ const make = ({
     },
     ...extra,
   }
-  return { deps, calls, clock: () => clock }
+  return { deps, calls, evs, clock: () => clock }
 }
 const run = async (args, options) => {
   const made = make(options)
@@ -101,27 +94,17 @@ test('refuses a pull request that is not merged and writes nothing', async () =>
     [],
   )
 })
-test('sets each issue to done and prints the run id', async () => {
+test('prints the run id and makes no board call', async () => {
   const result = await run(['5', '--issue', '11', '12'])
   assert.equal(result.code, 0)
-  assert.deepEqual(
-    result.calls.filter((call) => call[0] === 'board'),
-    [
-      ['board', 'PVTI_1', 'done'],
-      ['board', 'PVTI_2', 'done'],
-    ],
-  )
   assert.match(result.output, /run 777/)
+  assert.doesNotMatch(result.output, /board|done/)
   assert.ok(result.output.split('\n').length <= 10)
-})
-test('accepts the option --issue more than once', async () => {
-  const result = await run(['5', '--issue', '11', '--issue', '12'])
-  assert.equal(result.calls.filter((call) => call[0] === 'board').length, 2)
-})
-test('fails for an issue that has no item on the board', async () => {
-  const result = await run(['5', '--issue', '99'])
-  assert.equal(result.code, 1)
-  assert.match(result.output, /no board item for #99/)
+  const gh = result.calls.filter((call) => call[0] === 'gh').map((call) => call[1])
+  assert.equal(
+    gh.some((call) => /graphql|project/.test(call)),
+    false,
+  )
 })
 test('polls for the run at most 60 seconds', async () => {
   const result = await run(['5', '--issue', '11'], { runs: [[]] })
@@ -388,20 +371,6 @@ test('a missing path outside .claude/worktrees is not "already removed"', async 
   assert.equal(result.code, 1)
   assert.match(result.output, /does not exist/)
 })
-test('does not take the item of another project', async () => {
-  const result = await run(['5', '--issue', '13'])
-  assert.equal(result.code, 1)
-  assert.match(result.output, /no board item for #13/)
-})
-test('reads the items of the given issues only and lists no project', async () => {
-  const result = await run(['5', '--issue', '11', '12'])
-  const gh = result.calls.filter((call) => call[0] === 'gh').map((call) => call[1])
-  assert.equal(gh.filter((call) => call.startsWith('api graphql')).length, 2)
-  assert.equal(
-    gh.some((call) => call.includes('item-list')),
-    false,
-  )
-})
 test('lists the runs of the merge commit on main with the exact arguments', async () => {
   const result = await run(['5', '--issue', '11'])
   assert.ok(
@@ -494,7 +463,6 @@ test('a break-test step that throws gives exit code 1 and keeps the other steps'
   })
   assert.equal(result.code, 1)
   assert.match(result.output, /break-test step failed: gh failed/)
-  assert.match(result.output, /#11 done/)
   assert.match(result.output, /worktree removed with branch feat/)
   assert.equal(existsSync(tree), false)
 })
@@ -505,18 +473,24 @@ test('a break-test step with exit code 1 gives exit code 1 and shows its output'
   assert.match(result.output, /core: error: status/)
 })
 test('an earlier failure keeps its exit code when the break-test step passes', async () => {
-  const result = await run(['5', '--issue', '99'])
+  const result = await run(['5', '--issue', '11', '--row', 'a1'], {
+    dropRow: () => {
+      throw new Error('sheet broke')
+    },
+  })
   assert.equal(result.code, 1)
+  assert.match(result.output, /row not dropped: sheet broke/)
 })
 
 test('the break-test step runs and reports when an earlier step throws', async () => {
   const result = await run(['5', '--issue', '11'], {
-    setBoard: () => {
-      throw new Error('board failed')
+    runs: [[]],
+    sleep: () => {
+      throw new Error('poll failed')
     },
   })
   assert.equal(result.code, 1)
-  assert.match(result.output, /board failed/)
+  assert.match(result.output, /poll failed/)
   assert.equal(result.calls.filter((call) => call[0] === 'breakTest').length, 1)
   assert.match(result.output, /break-test: core: created #50/)
 })
@@ -570,4 +544,40 @@ test('the break-test child has a timeout of 90 seconds, and a timeout is reporte
   assert.equal(seen[0].timeout, 90_000)
   assert.equal(result.code, 1)
   assert.match(result.output, /break-test step failed: spawnSync node ETIMEDOUT/)
+})
+
+test('writes one worktree-removed event for each issue when it removes the worktree', async () => {
+  const repo = makeRepo()
+  const result = await run(['5', '--issue', '11', '12', '--worktree', repo.tree], {
+    pull: PR({ head: { sha: repo.head } }),
+    repoRoot: repo.root,
+  })
+  assert.equal(result.code, 0, result.output)
+  assert.deepEqual(result.evs, [
+    { ev: 'worktree-removed', issue: 11, pr: 5, by: 'after-merge' },
+    { ev: 'worktree-removed', issue: 12, pr: 5, by: 'after-merge' },
+  ])
+})
+test('writes no event when it keeps the worktree, or when none was named', async () => {
+  const repo = makeRepo()
+  writeFileSync(join(repo.tree, 'a.txt'), 'changed')
+  const kept = await run(['5', '--issue', '11', '--worktree', repo.tree], {
+    pull: PR({ head: { sha: repo.head } }),
+    repoRoot: repo.root,
+  })
+  assert.match(kept.output, /worktree kept/)
+  assert.deepEqual(kept.evs, [])
+  assert.deepEqual((await run(['5', '--issue', '11'])).evs, [])
+})
+test('a fault of the event write does not change the output or the code', async () => {
+  const repo = makeRepo()
+  const result = await run(['5', '--issue', '11', '--worktree', repo.tree], {
+    pull: PR({ head: { sha: repo.head } }),
+    repoRoot: repo.root,
+    event: () => {
+      throw new Error('disk full')
+    },
+  })
+  assert.equal(result.code, 0, result.output)
+  assert.match(result.output, /worktree removed with branch feat/)
 })

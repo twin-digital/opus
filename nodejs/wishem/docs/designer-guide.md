@@ -94,6 +94,7 @@ my-game/
   product/model/bytes/        files of entity values and image lists (not in a new project)
   product/views/react/        the React views of your product (empty)
   product/scripts/            the scripts of your product (empty)
+  product/tests/              the kept play-tests of your product (empty)
 ```
 
 The command runs no package manager, and a new project has no `node_modules/` and no `pnpm-lock.yaml`. The project is a pnpm workspace with the two packages `workbench` and `product` (see "Packages"). The workbench writes the title and the other settings of the workbench to `workbench/model/`. It writes `.wishem/`: the cache of the bytes in `.wishem/blobs/`, and the files that an undo replaces in `.wishem/replaced/` (see "Undo").
@@ -117,6 +118,7 @@ wishem: scripts /home/ana/games/my-game/workbench/scripts
 wishem: product /home/ana/games/my-game/product/model
 wishem: product scripts /home/ana/games/my-game/product/scripts
 wishem: product views /home/ana/games/my-game/product/views/react
+wishem: product tests /home/ana/games/my-game/product/tests
 wishem: workbench scripts run in the process 4242
 wishem: product: 1 component type, 0 entities
 wishem: link at ws://127.0.0.1:4747/link
@@ -154,7 +156,7 @@ The app bar shows the title `Wishem` and the button `Reset title`. Select the ti
 
 ## Make a wish
 
-The region `Wishes` is the dock at the bottom of the page. It has the header with `Undo last wish`, the conversation, and the prompt box.
+The tab `Wishes` is the first tab of the dock at the bottom of the page. Its panel has the header with `Undo last wish`, the conversation, and the prompt box.
 
 Type a wish in the prompt box. Press Enter to send it. Press Shift+Enter to make a new line. A wish can ask for a change to your game or to the workbench.
 
@@ -171,6 +173,14 @@ When the wish made a change and the agent did not tag it, the turn shows the lin
 Each wish carries the last 6 wishes of the conversation with their replies. It also carries the entity that you select in the product panel. The agent uses them to know what you mean. The conversation lasts for the run. When you stop the workbench, the conversation goes.
 
 Press `Undo last wish` to remove the changes of the last wish that has changes and is not undone. The turn then shows `Undone`. When a later change that the wish did not make would also go, for example a hand edit of a script, the dock shows the undo check. The undo check lists each later change. Press `Cancel` to keep all changes. Press `Undo all` to remove the later changes with the wish. Wishem keeps a copy of each code file that the undo replaces (see "Undo").
+
+## A problem in a model file
+
+A problem in a model file shows in two places while the workbench runs. The terminal shows one line for each problem, for example `wishem: problem in /home/ana/games/my-game/product/model/state.json: the text is not valid JSON (line 18)`. The tab `Problems` of the dock shows the same problems as a table. The page keeps the last correct picture.
+
+The tab `Problems` shows the number of errors and the number of warnings after its label, also while another tab is selected. Select the tab, or press Right when the tab `Wishes` has the focus. The table has the columns `Severity`, `Message`, `File`, `Line`, and `Thing`. The file is the path in the model folder, for example `state.json` or `definitions/coin.json`. The line is `<line>:<column>`. The thing names the entity, the component type, or the field of the problem, for example `Entity e_1a2b3c4d · Health · Max`. The rows are in this order: errors, warnings, then messages. The row `Message` `The last correct model stays.` shows while a file is not correct. The panel shows at most 100 rows. With more problems, it shows `100 of <count> problems shown.` above the table. With no problem, it shows `No problems.`
+
+When you save a correct file, the rows go away with no reload. After a reload, the table shows the same rows. The problems of the workbench model files show in the terminal only.
 
 ## The component type panel
 
@@ -697,6 +707,54 @@ wishem: the load check of construct.mjs ended with exit code 1
 ```
 
 To run a build, use `node run.mjs`. `node construct.mjs --check` is a diagnostic. A package can read `--check` in `process.argv` and act in a different way, so the check does not prove that a package is safe. The permission model of `run.mjs` is the boundary.
+
+## Keep a play-test
+
+A **kept play-test** is a check that stays in your project. It holds steps (advance the time, send an event, set a field) and the values that the product must have after a step. The agent runs a play-test with the tool `playTest`. The agent keeps one with the tool `keepPlayTest`, only after the run passes.
+
+A kept play-test is a file `product/tests/<name>.playtest.json`. The name has lowercase letters, digits, and single hyphens. The file looks like this:
+
+```json
+{
+  "rule": "3 ticks add 3 to count",
+  "steps": [{ "advance": { "ticks": 3 } }],
+  "expect": [{ "step": 1, "component": "c_3b9f…", "field": "fld_ef08…", "value": 3 }]
+}
+```
+
+An expected value names its component and its field by ID, so a rename of a field does not break the file. The file has 1 to 200 steps and 1 to 50 expected values. A kept play-test changes no file of the project when it runs.
+
+### A wish that keeps a play-test
+
+Send a wish like this: `Keep a play-test: 3 ticks add 3 to count.` The agent runs the steps, checks the values, and keeps the file. The change of the wish lists the file `tests/count-adds-three.playtest.json`. One undo of the wish removes the file. You can also write or edit a file in a text editor. The workbench reads it like a script.
+
+The agent can also list, read, remove, and run the kept play-tests of the product. A run that fails gives one line for each failure and keeps nothing.
+
+### Run the kept play-tests
+
+Run this command in the project, or give the folder:
+
+```bash
+wishem test
+wishem test my-game
+```
+
+```
+wishem: 2 kept play-tests in /home/ana/games/my-game/product/tests
+pass count-adds-three
+FAIL hero-defeats-slime: step 3: Body (c_5d1e…) field Defeated (fld_77a0…): expected true, got false
+wishem: 1 passed, 1 failed
+```
+
+The command runs each file in the order of the names, in a new product construct with no clock. It writes no file and starts no workbench. Each play-test has one line: `pass <name>` or `FAIL <name>: <problem>`. The problem names the step, the component, the field, the expected value, and the value of the run. A script that fails, or a step that the product refuses, gives its message. A file that is not correct (for example, not JSON) gives `FAIL <file>: <problem>`, and the other play-tests run.
+
+| Exit code | Meaning                                                                          |
+| --------- | -------------------------------------------------------------------------------- |
+| `0`       | Each play-test passes, or the project has no kept play-test.                     |
+| `1`       | A play-test fails, a file is not correct, or the folder is not a Wishem project. |
+| `2`       | The command has a wrong option.                                                  |
+
+With no kept play-test, or with no folder `product/tests`, the command prints `wishem: no kept play-test in <path>` and ends with exit code 0. In a folder that is not a project, it prints the line of "Start the workbench" and ends with exit code 1.
 
 ## Build your product
 

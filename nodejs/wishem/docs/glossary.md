@@ -32,6 +32,8 @@ Terms in each group are in alphabetical order.
 
 **Presentation side** (**Proposed**): The views of a product or of a workbench for one output subsystem. The presentation side is code of the product. It is not part of the model.
 
+**Problem list** (**Proposed**, #1636): The list of the problems of the product that the workbench shows. It is the part `problems` of the workbench hub: a map from a key (one for each source, for example `model`) to the present problems of that source. Only the problem list (`attachProblemList` of `core`, the port `problems-reporter`) writes the part, and it writes its lists again after a rewind and at a start, so the part never holds an old problem.
+
 **Product**: The part of a project that the designer ships. A product is a model. This is an internal term. With the designer, say the word for the kind of product, such as "the game".
 
 **Product scripts** (**Proposed**): The folder of the scripts of a product. A script is a file with a handler for each event of a component type, a sidecar with the prop map, and a generated file with the types of the props. Each product construct process loads the product scripts, and the update subsystem of the product construct runs the handlers. The designer names the folder with the option `--product-scripts` of the `wishem` command and of the `start` script. Before the start, the command checks the scripts in a child process.
@@ -84,7 +86,7 @@ Terms in each group are in alphabetical order.
 
 **Fake image service** (**Proposed**, #956): A local HTTP service that stands in for PixelLab in the automatic tests and in a test guide. It needs a key, gives one known PNG for each valid request, and logs each request. It is the package `@thrashplay/wishem-fake-image-service`. No test calls a real image service.
 
-**Field**: One declared value in a component. A field has one of ten types: `string`, `number`, `boolean`, `reference`, `reference-list`, `bytes`, `asset`, `asset-list`, `image-list`, or `component`. The value of a `bytes` field is a content hash. A `bytes` field has `accept`, a list of the media types that it accepts. The value of an `asset` field is the ID of an asset. An `asset` field can have `requires`, the ID of a component type that the asset must have. The value of an `asset-list` field is a list of IDs of assets, with no ID two times, and its `requires` applies to each item. The value of an `image-list` field is a list of image items, and the field has no `accept` and no `requires`. An image item is `{ image, candidate?, notes }`. The value of a `component` field is the ID of a component. A `component` field can have `requires`, a list of requirements.
+**Field**: One declared value in a component. A field has one of ten types: `string`, `number`, `boolean`, `reference`, `reference-list`, `bytes`, `asset`, `asset-list`, `image-list`, or `component`. The value of a `bytes` field is a content hash. A `bytes` field has `accept`, a list of the media types that it accepts. The value of an `asset` field is the ID of an asset. An `asset` field can have `requires`, the ID of a component type that the asset must have. The value of an `asset-list` field is a list of IDs of assets, with no ID two times, and its `requires` applies to each item. The value of an `image-list` field is a list of image items, and the field has no `accept` and no `requires`. An image item is `{ image, candidate?, notes }`. The value of a `component` field is the ID of a component. A `component` field can have `requires`, a list of requirements. A `number` field can have `smooth`: with `true`, a renderer can draw the value between two ticks.
 
 **ID** (**Agreed** for a component type, a field, an entity, and an asset): The name of a registered thing that code and links use. It does not change. It has a prefix for the kind of thing, an underscore, and a UUID in lowercase. Prefixes: `ct_` for a component type, `fld_` for a field, `e_` for an entity, `a_` for an asset, `c_` for a component.
 
@@ -328,7 +330,9 @@ Terms in each group are in alphabetical order.
 
 **Guide topic** (**Proposed**): One Markdown file in the folder `guide/` of the package `agent`. The tool `guide` lists the topics and gives the text of one topic. The name of a topic is the name of its file with no `.md`.
 
-**Play-test** (**Proposed**): A run of the product that the agent starts with the tool `playTest`. The tool gives the steps to a new product construct with no clock and no tasks, gives the values and the faults, and closes the construct. A play-test changes nothing in the project.
+**Kept play-test**: A play-test that the project keeps as the file `product/tests/<name>.playtest.json`. It holds a rule, steps, and the values that a component must have after a step. The tool `keepPlayTest` of the agent writes it, one undo of the wish removes it, and the command `wishem test` runs each one.
+
+**Play-test**: A run of the product that the agent starts with the tool `playTest`. The tool gives the steps to a new product construct with no clock and no tasks, gives the values and the faults, and closes the construct. A play-test changes nothing in the project.
 
 **Read of the game** (**Proposed**): A call of the tool `readGame` of the agent. It gives the time, the values of the listed components, the held fault, and the waiting scripts of the product construct `play`, from one state. It sends no input.
 

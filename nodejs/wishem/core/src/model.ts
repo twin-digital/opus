@@ -82,6 +82,10 @@ export interface FieldDefinition {
    * On an `asset` field and an `asset-list` field: the ID of a component type. On a `component` field: the fields that the target must have.
    */
   requires?: Id | FieldRequirement[]
+  /**
+   * Only on a `number` field: `true` lets a renderer draw the value between two ticks.
+   */
+  smooth?: boolean
 }
 
 export interface ComponentTypeDefinition {
@@ -147,6 +151,14 @@ export interface Problem {
    * The file that has the problem. The host sets it. The core does not.
    */
   source?: string
+  /**
+   * From 1. `formatProblem` does not use it.
+   */
+  line?: number
+  /**
+   * From 1. Only with `line`.
+   */
+  column?: number
 }
 
 export type ValidationResult = { ok: true; model: Model; warnings: Problem[] } | { ok: false; problems: Problem[] }

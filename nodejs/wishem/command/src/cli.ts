@@ -17,10 +17,12 @@ import type { Construct } from '@thrashplay/wishem-host-nodejs'
 import { createByteStore } from '@thrashplay/wishem-host-nodejs/byte-store'
 import { describeCounts, formatProblem } from '@thrashplay/wishem-host-nodejs/format'
 import { userSecretReader } from '@thrashplay/wishem-host-nodejs/secret-store'
+import { runTestCommand } from './test-command.js'
 
 const USAGE = [
   'usage: wishem start <folder> [--product <folder>] [--product-scripts <folder>] [--port <number>]',
   '       wishem build --product <folder> --out <folder> [--product-scripts <folder>] [--product-views <folder>] [--godot-views <folder>] [--name <name>] [--step-ms <number>] [--replace]',
+  '       wishem test --product <folder> [--product-scripts <folder>] [--tests <folder>]',
 ].join('\n')
 
 const errorText = (error: unknown) => (error instanceof Error ? error.message : String(error))
@@ -46,10 +48,12 @@ const OPTIONS = {
   name: { type: 'string' },
   'step-ms': { type: 'string' },
   out: { type: 'string' },
+  tests: { type: 'string' },
   replace: { type: 'boolean' },
 } as const
 
 const START_OPTIONS: readonly string[] = ['port', 'product', 'product-scripts']
+const TEST_OPTIONS: readonly string[] = ['product', 'product-scripts', 'tests']
 const BUILD_OPTIONS: readonly string[] = [
   'product',
   'product-scripts',
@@ -64,8 +68,11 @@ const BUILD_OPTIONS: readonly string[] = [
 /**
  * Exits with a usage error for the first option that the subcommand does not accept.
  */
-const checkOptions = (command: 'start' | 'build', values: object): void => {
-  const accepted = command === 'start' ? START_OPTIONS : BUILD_OPTIONS
+const checkOptions = (command: 'start' | 'build' | 'test', values: object): void => {
+  const accepted =
+    command === 'start' ? START_OPTIONS
+    : command === 'test' ? TEST_OPTIONS
+    : BUILD_OPTIONS
   const foreign = Object.keys(values).find((name) => !accepted.includes(name))
   if (foreign !== undefined) {
     usageError(`--${foreign} is not an option of wishem ${command}`)
@@ -140,6 +147,50 @@ const build = async (values: Values, positionals: string[]): Promise<void> => {
   }
 }
 
+const test = async (values: Values, positionals: string[]): Promise<void> => {
+  const { product, tests } = values
+  const productScripts = values['product-scripts']
+  if (positionals.length !== 1) {
+    return usageError()
+  }
+  if (product === undefined) {
+    return usageError('a test needs --product')
+  }
+  if ([product, productScripts, tests].includes('')) {
+    return usageError()
+  }
+  if (!existsSync(product) || !statSync(product).isDirectory()) {
+    return usageError(`the product folder ${path.resolve(product)} does not exist`)
+  }
+  const controller = new AbortController()
+  const abort = () => {
+    controller.abort()
+  }
+  process.on('SIGINT', abort)
+  process.on('SIGTERM', abort)
+  const code = await runTestCommand({
+    product,
+    ...(productScripts === undefined ? {} : { productScripts }),
+    ...(tests === undefined ? {} : { tests }),
+    signal: controller.signal,
+    out: say,
+    err: (line) => {
+      console.error(line)
+    },
+    ...(process.env.WISHEM_TEST_PROCESS_LINES === '1' ?
+      {
+        onProcess: (pid: number) => {
+          say(`wishem: test: construct process ${String(pid)}`)
+        },
+        onLine: (line: string) => {
+          say(`wishem: test: output: ${line}`)
+        },
+      }
+    : {}),
+  })
+  process.exit(code)
+}
+
 const main = async () => {
   let parsed
   try {
@@ -149,8 +200,11 @@ const main = async () => {
   }
 
   const [command, folder] = parsed.positionals
-  if (command === 'build' || command === 'start') {
+  if (command === 'build' || command === 'start' || command === 'test') {
     checkOptions(command, parsed.values)
+  }
+  if (command === 'test') {
+    return test(parsed.values, parsed.positionals)
   }
   if (command === 'build') {
     return build(parsed.values, parsed.positionals)

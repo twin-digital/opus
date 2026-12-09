@@ -7,7 +7,7 @@
 // The body is the role text.
 import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { pathToFileURL } from 'node:url'
+import { isMain } from './main-guard.mjs'
 import { list, parse } from './frontmatter.mjs'
 import { AGENT_ROLES, ROLE_MODELS } from './role.mjs'
 
@@ -54,7 +54,7 @@ export const readAgents = (folder = AGENTS_DIR) => {
   return { agents, faults }
 }
 
-if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+if (isMain(import.meta.url)) {
   const { agents, faults } = readAgents(process.argv[2])
   if (faults.length > 0) {
     console.error(faults.map((fault) => `agents.mjs: ${fault}`).join('\n'))
