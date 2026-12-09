@@ -554,6 +554,8 @@ describe('image-list in the guide', () => {
   it('script-api says that a written list replaces the list and that a list cannot go into a bytes field', () => {
     const body = text('script-api')
     expect(body).toMatch(/replaces the whole list of the target/)
+    expect(body).toContain('It does not read the list of the target with `ref`.')
+    expect(body).not.toContain("ref('target')?.images")
     expect(body).toMatch(/select step/)
     expect(body).toMatch(/`bytes` field/)
     const blocks = blocksOf(body).filter((block) => block.language === 'ts')

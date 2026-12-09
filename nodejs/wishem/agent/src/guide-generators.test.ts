@@ -1,5 +1,7 @@
 import { readFile } from 'node:fs/promises'
 import { join } from 'node:path'
+import { runInThisContext } from 'node:vm'
+import ts from 'typescript'
 import { beforeAll, describe, expect, it } from 'vitest'
 import { GUIDE_FOLDER } from './guide.js'
 import { addComponentTypeSchema, addEntitySchema, writeScriptSchema, writeViewSchema } from './tools/schemas.js'
@@ -138,7 +140,13 @@ describe('the select step of the topic generators', () => {
   it('says what the select step pushes', () => {
     const section = sectionOf('The select step')
     expect(section).toContain(
-      'The requirement of `target` names `bytes` and each other field that the image type of the candidate and the image type of the product both have, with the same name and type. `PUSHED` holds the same names.',
+      'The requirement of `target` names `bytes` and each other field that the image type of the candidate and the image type of the product both have, with the same name and type. `PUSHED` holds each of these names other than `bytes`.',
+    )
+    expect(section).toContain(
+      'The step always pushes `bytes`, with the image of the item. Add each name of `PUSHED` to `Refs`, with the type of its field.',
+    )
+    expect(section).toContain(
+      'Put a name in `PUSHED` only when the target accepts each value of the candidate field: the type is `string`, `number`, `boolean`, or `bytes`, and for `bytes` the `accept` of the field of the product covers each media type in the `accept` of the field of the candidate. Do not push a field of a different type. The store refuses the whole task result for one value that the target does not accept.',
     )
     expect(section).toContain(
       'Read the image of the candidate with `assetComponent`, and use it only when `image?.fields.bytes === item.image`.',
@@ -150,6 +158,50 @@ describe('the select step of the topic generators', () => {
 
   it('refers to the topic image-filters', () => {
     expect(sectionOf('The select step')).toContain('See the topic `image-filters`')
+  })
+})
+
+/**
+ * Runs the task of the select block, with `pushed` as its `PUSHED`, for one item whose candidate holds `fields`.
+ */
+const pushOf = async (pushed: readonly string[], fields: Readonly<Record<string, unknown>>) => {
+  const [block] = blocksOf(sectionOf('The select step')).filter((item) => item.language === 'ts')
+  const source = block.text.replace(/^const PUSHED = .*$/m, `const PUSHED = ${JSON.stringify(pushed)} as const`)
+  const { outputText } = ts.transpileModule(source, {
+    compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
+  })
+  const exports: {
+    default?: { changed: (props: object, context: object) => Promise<{ through: { target: object } }> }
+  } = {}
+  const load = runInThisContext(`(exports, require) => {${outputText}}`) as (
+    target: object,
+    require: () => object,
+  ) => void
+  load(exports, () => ({ task: (handler: unknown) => handler }))
+  const result = await exports.default?.changed(
+    { images: [{ image: 'sha256-a', candidate: 'as_1', notes: {} }], target: 'cmp_1' },
+    { event: { props: ['images'] }, newId: () => 'id', assetComponent: () => ({ fields }) },
+  )
+  return result?.through.target
+}
+
+describe('the push of the select block', () => {
+  it('copies each field of PUSHED, of each type', async () => {
+    const fields = { bytes: 'sha256-a', prompt: 'a fox', width: 0, tiled: false, extra: 'x' }
+    expect(await pushOf(['prompt', 'width', 'tiled'], fields)).toStrictEqual({
+      bytes: 'sha256-a',
+      prompt: 'a fox',
+      width: 0,
+      tiled: false,
+    })
+  })
+
+  it('leaves out a field with no value', async () => {
+    expect(await pushOf(['prompt', 'width'], { bytes: 'sha256-a' })).toStrictEqual({ bytes: 'sha256-a' })
+  })
+
+  it('pushes only bytes for a candidate with other bytes', async () => {
+    expect(await pushOf(['width'], { bytes: 'sha256-b', width: 3 })).toStrictEqual({ bytes: 'sha256-a' })
   })
 })
 

@@ -144,7 +144,10 @@ const guideFixtures: { title: string; sidecar: object; definition: ComponentType
   },
   {
     title: 'a push of an image into a list',
-    sidecar: { componentType: `ct_${ID('7')}`, props: { target: `fld_${ID('7')}`, image: `fld_${ID('8')}` } },
+    sidecar: {
+      componentType: `ct_${ID('7')}`,
+      props: { target: `fld_${ID('7')}`, image: `fld_${ID('8')}`, images: `fld_${ID('c')}` },
+    },
     definition: {
       id: `ct_${ID('7')}`,
       label: 'Push',
@@ -156,6 +159,7 @@ const guideFixtures: { title: string; sidecar: object; definition: ComponentType
           requires: [{ name: 'images', type: 'image-list' }],
         },
         { id: `fld_${ID('8')}`, label: 'image', type: 'string' },
+        { id: `fld_${ID('c')}`, label: 'images', type: 'image-list' },
       ],
     },
   },
