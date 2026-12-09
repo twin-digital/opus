@@ -6,7 +6,7 @@ import { withBytes } from '@thrashplay/wishem-host-nodejs/bytes-handler'
 import { serveHub } from '@thrashplay/wishem-host-nodejs/serve-hub'
 import type { HubServer } from '@thrashplay/wishem-host-nodejs/serve-hub'
 import { serveLink } from '@thrashplay/wishem-hub'
-import type { Hub } from '@thrashplay/wishem-hub'
+import type { Checkpoint, Hub } from '@thrashplay/wishem-hub'
 import { TASKS_RESTORE } from '@thrashplay/wishem-core'
 import type { ByteIndexPart, Model } from '@thrashplay/wishem-core'
 import { loadScripts, loadScriptSet } from '@thrashplay/wishem-scripts/node'
@@ -14,13 +14,23 @@ import { taskWarnings } from '@thrashplay/wishem-scripts'
 import type { ScriptSet } from '@thrashplay/wishem-scripts'
 import { handleScriptErrors } from '@thrashplay/wishem-scripts/script-errors'
 import type { ScriptsWatch } from '@thrashplay/wishem-scripts/node'
-import { attachTaskRunner, createScriptLibrary } from '@thrashplay/wishem-update'
-import type { BytesAddPayload, TaskRunner } from '@thrashplay/wishem-update'
+import { attachTaskRunner, createRestartLibrary, createScriptLibrary } from '@thrashplay/wishem-update'
+import type {
+  BytesAddPayload,
+  ScriptDigests,
+  ScriptLibrary,
+  ScriptsPort,
+  TaskRunner,
+  TasksPart,
+  UpdatePart,
+} from '@thrashplay/wishem-update'
 import { ipcChannel } from './ipc-channel.js'
 import type { IpcEndpoint } from './ipc-channel.js'
+import { versionsOf } from './library-versions.js'
 import { createBytesRequests, createTaskCalls } from './process-bytes.js'
 import type { BytesRequests, TaskCalls } from './process-bytes.js'
 import { attachScriptsWithLines, createProductHub, startProductClock } from './product-construct.js'
+import { changedDigests } from './script-host/digests.js'
 import { watchProductScripts } from './watch-product-scripts.js'
 
 interface StartMessage {
@@ -41,6 +51,20 @@ interface StartMessage {
    * No watch of the product scripts and no clock.
    */
   playTest?: boolean
+  /**
+   * The process only loads the scripts and answers `loaded`. `resume` makes the hub.
+   */
+  restart?: true
+  /**
+   * For tests: `freeze` answers `freeze-held` and waits for `freeze-release` before the check.
+   */
+  holdFreeze?: true
+}
+
+interface ResumeMessage {
+  t: 'resume'
+  from: Checkpoint
+  earlier: [number, ScriptDigests][]
 }
 
 const messageOf = (error: unknown): string => (error instanceof Error ? error.message : String(error))
@@ -71,8 +95,25 @@ handleScriptErrors((line) => {
 
 let hub: Hub | undefined
 let server: HubServer | undefined
+/**
+ * The port of the last server of the link.
+ */
+let servedPort = 0
 let clock: { stop(): void } | undefined
 let watch: ScriptsWatch | undefined
+let folder: string | undefined
+let library: ScriptLibrary | undefined
+let scriptsPort: ScriptsPort | undefined
+/**
+ * The start of a process that waits for `resume`.
+ */
+let restart: { message: StartMessage; set: ScriptSet | undefined } | undefined
+/**
+ * True after `resume`: the watch starts at `serve`.
+ */
+let resumed = false
+let holdFreeze = false
+let releaseFreeze: (() => void) | undefined
 let stepMs: number | undefined
 let playTest = false
 let bytesRequests: BytesRequests | undefined
@@ -104,61 +145,151 @@ const fail = async (error: unknown): Promise<void> => {
   await end(1)
 }
 
+const printError = (line: string): void => {
+  console.error(line)
+}
+
+/**
+ * Makes and starts the hub, and attaches the task runner.
+ */
+const openHub = (message: StartMessage, from?: Checkpoint): Hub => {
+  const opened = createProductHub({
+    model: message.model,
+    ...(library === undefined ? {} : { library }),
+    running: message.running,
+    ...(message.bytes === undefined ? {} : { bytes: message.bytes }),
+    ...(stepMs === undefined ? {} : { stepMs }),
+    ...(from === undefined ? {} : { from }),
+    onError: (error) => {
+      console.error(messageOf(error))
+    },
+  })
+  hub = opened
+  opened.start()
+  if (message.tasks === true) {
+    taskCalls = createTaskCalls({ send })
+    runner = attachTaskRunner(opened, { execute: taskCalls.execute, onLine: printError })
+  }
+  return opened
+}
+
+/**
+ * Watches the folder from the last set of the library. Each scan that loads sends `scanned`.
+ * With `silentFirstScan`, the first scan sends none. A closed watch changes nothing.
+ */
+const startWatch = async (silentFirstScan: boolean): Promise<void> => {
+  const port = scriptsPort
+  if (folder === undefined || port === undefined || library === undefined || playTest) {
+    return
+  }
+  let closed = false
+  let silent = silentFirstScan
+  // A scan that runs at the close gets no answer, so it ends here.
+  const never = () => new Promise<never>(() => undefined)
+  const started = await watchProductScripts(
+    folder,
+    {
+      ...port,
+      reload: (next) => {
+        if (closed) {
+          return never()
+        }
+        printTaskWarnings(next)
+        return port.reload(next)
+      },
+      reloadFailed: (message) => (closed ? never() : port.reloadFailed(message)),
+    },
+    library.get(library.latest) as ScriptSet,
+    {
+      firstVersion: library.latest,
+      onScan: ({ submitted }) => {
+        const skip = silent
+        silent = false
+        if (!skip && submitted !== undefined) {
+          void submitted.then(
+            () => send({ t: 'scanned' }),
+            () => undefined,
+          )
+        }
+      },
+    },
+  )
+  watch = {
+    close: () => {
+      closed = true
+      started.close()
+    },
+  }
+}
+
 const onStart = async (message: StartMessage): Promise<void> => {
   try {
-    const folder = message.productScripts
+    folder = message.productScripts
     const set = folder === undefined ? undefined : await loadScriptSet(folder)
-    const library = set === undefined ? undefined : createScriptLibrary(set)
     stepMs = message.stepMs
     playTest = message.playTest === true
+    holdFreeze = message.holdFreeze === true
     if (message.readsBytes === true) {
       bytesRequests = createBytesRequests({ send, answerMs: message.answerMs ?? 5000 })
     }
-    hub = createProductHub({
-      model: message.model,
-      ...(library === undefined ? {} : { library }),
-      running: message.running,
-      ...(message.bytes === undefined ? {} : { bytes: message.bytes }),
-      ...(stepMs === undefined ? {} : { stepMs }),
-      onError: (error) => {
-        console.error(messageOf(error))
-      },
-    })
-    hub.start()
-    if (message.tasks === true) {
-      taskCalls = createTaskCalls({ send })
-      runner = attachTaskRunner(hub, {
-        execute: taskCalls.execute,
-        onLine: (line) => {
-          console.error(line)
-        },
-      })
+    if (message.restart === true) {
+      restart = { message, set }
+      await send({ t: 'loaded', digest: set?.digest ?? '' })
+      return
     }
-    if (folder !== undefined && set !== undefined) {
+    library = set === undefined ? undefined : createScriptLibrary(set)
+    const opened = openHub(message)
+    if (set !== undefined) {
       printTaskWarnings(set)
-      const port = attachScriptsWithLines(
-        hub,
-        (line) => {
-          console.error(line)
-        },
-        library,
-      )
-      if (!playTest) {
-        const reload = port.reload.bind(port)
-        watch = await watchProductScripts(
-          folder,
-          {
-            ...port,
-            reload: (next) => {
-              printTaskWarnings(next)
-              return reload(next)
-            },
-          },
-          set,
-        )
-      }
+      scriptsPort = attachScriptsWithLines(opened, printError, library)
+      await startWatch(false)
     }
-    serveLink(hub, ipcChannel(process as unknown as IpcEndpoint))
+    serveLink(opened, ipcChannel(process as unknown as IpcEndpoint))
+    await send({ t: 'ready' })
+  } catch (error) {
+    await fail(error)
+  }
+}
+
+/**
+ * Reloads at the next version when the set differs from the version of the part, and prints the line of the load.
+ */
+const reloadSet = async (part: UpdatePart, earlier: ScriptDigests | undefined, set: ScriptSet): Promise<void> => {
+  let { version } = part
+  let changed: readonly string[] = []
+  if (set.digest !== part.digest && library !== undefined && scriptsPort !== undefined) {
+    // The restart library can hold the set at an earlier version.
+    version = library.get(part.version + 1)?.digest === set.digest ? part.version + 1 : library.add(set)
+    changed = changedDigests(earlier, set)
+    const result = await scriptsPort.reloaded(version, set.digest, changed)
+    if (!result.ok) {
+      throw new Error(result.problems.map((problem) => problem.message).join('; ') || result.reason)
+    }
+  }
+  console.log(
+    `the scripts are loaded again (version ${String(version)})${changed.length === 0 ? '' : `: ${changed.join(', ')}`}`,
+  )
+}
+
+const onResume = async ({ from, earlier }: ResumeMessage): Promise<void> => {
+  try {
+    if (restart === undefined) {
+      throw new Error('The construct does not wait for a state.')
+    }
+    const { message, set } = restart
+    restart = undefined
+    resumed = true
+    const part = from.state.update as UpdatePart
+    // A version after the version of the part is not in the new record.
+    const versions = new Map(earlier.filter(([version]) => version <= part.version))
+    library = set === undefined ? undefined : createRestartLibrary(versions, set)
+    const opened = openHub(message, from)
+    if (set !== undefined) {
+      printTaskWarnings(set)
+      scriptsPort = attachScriptsWithLines(opened, printError, library, { resumed: true })
+      await reloadSet(part, versions.get(part.version), set)
+    }
+    serveLink(opened, ipcChannel(process as unknown as IpcEndpoint))
     await send({ t: 'ready' })
   } catch (error) {
     await fail(error)
@@ -197,28 +328,101 @@ const onCheckScripts = async (folder: string): Promise<void> => {
   process.exit(0)
 }
 
-const onServe = async (): Promise<void> => {
+/**
+ * Serves the link of the hub on the port, and starts the clock.
+ */
+const serve = async (liveHub: Hub, port: number): Promise<string> => {
+  const requests = bytesRequests
+  server = await serveHub(liveHub, {
+    port,
+    refusedInputs: [TASKS_RESTORE],
+    ...(requests === undefined ?
+      {}
+    : {
+        handleRequest: withBytes([
+          { entries: () => liveHub.read().bytes as ByteIndexPart | undefined, read: (hash) => requests.read(hash) },
+        ]),
+      }),
+  })
+  servedPort = Number(new URL(server.url).port)
+  startTicks(liveHub)
+  return server.linkUrl
+}
+
+const startTicks = (liveHub: Hub): void => {
+  if (!playTest) {
+    clock = startProductClock(liveHub, stepMs === undefined ? {} : { stepMs })
+  }
+}
+
+const onServe = async (port = 0): Promise<void> => {
   try {
     if (hub === undefined) {
       throw new Error('The construct has not started.')
     }
-    const requests = bytesRequests
-    const liveHub = hub
-    server = await serveHub(hub, {
-      port: 0,
-      refusedInputs: [TASKS_RESTORE],
-      ...(requests === undefined ?
-        {}
-      : {
-          handleRequest: withBytes([
-            { entries: () => liveHub.read().bytes as ByteIndexPart | undefined, read: (hash) => requests.read(hash) },
-          ]),
-        }),
-    })
-    if (!playTest) {
-      clock = startProductClock(hub, stepMs === undefined ? {} : { stepMs })
+    const linkUrl = await serve(hub, port)
+    if (resumed) {
+      await startWatch(false)
     }
-    await send({ t: 'serving', linkUrl: server.linkUrl })
+    await send({ t: 'serving', linkUrl })
+  } catch (error) {
+    await fail(error)
+  }
+}
+
+/**
+ * True when a task runs or a fault is held.
+ */
+const isBusy = (state: Readonly<Record<string, unknown>>): boolean =>
+  Object.values(state.tasks as TasksPart).some((entry) => entry.status === 'working') ||
+  (state.update as UpdatePart).fault !== null
+
+/**
+ * Stops the clock and the watch, and checks the state. Then releases the port and gives the state, with the hub running.
+ */
+const onFreeze = async (): Promise<void> => {
+  try {
+    if (hub === undefined || server === undefined) {
+      throw new Error('The construct does not serve.')
+    }
+    clock?.stop()
+    clock = undefined
+    watch?.close()
+    watch = undefined
+    if (holdFreeze) {
+      const released = new Promise<void>((resolve) => {
+        releaseFreeze = resolve
+      })
+      await send({ t: 'freeze-held' })
+      await released
+    }
+    if (isBusy(hub.read())) {
+      startTicks(hub)
+      await startWatch(true)
+      await send({ t: 'busy' })
+      return
+    }
+    await server.close({ keepHub: true })
+    server = undefined
+    await send({
+      t: 'frozen',
+      seq: hub.seq,
+      state: hub.read(),
+      versions: library === undefined ? [] : versionsOf(library),
+    })
+  } catch (error) {
+    await fail(error)
+  }
+}
+
+const onThaw = async (): Promise<void> => {
+  try {
+    if (hub === undefined || server !== undefined) {
+      throw new Error('The construct is not frozen.')
+    }
+    const linkUrl = await serve(hub, servedPort)
+    await startWatch(true)
+    await send({ t: 'serving', linkUrl })
   } catch (error) {
     await fail(error)
   }
@@ -241,7 +445,15 @@ process.on('message', (message: unknown) => {
   if (t === 'start') {
     void onStart(message as StartMessage)
   } else if (t === 'serve') {
-    void onServe()
+    void onServe((message as { port?: number }).port)
+  } else if (t === 'resume') {
+    void onResume(message as ResumeMessage)
+  } else if (t === 'freeze') {
+    void onFreeze()
+  } else if (t === 'freeze-release') {
+    releaseFreeze?.()
+  } else if (t === 'thaw') {
+    void onThaw()
   } else if (t === 'bytes-answer') {
     bytesRequests?.answer(message)
   } else if (t === 'task-progress' || t === 'task-done') {

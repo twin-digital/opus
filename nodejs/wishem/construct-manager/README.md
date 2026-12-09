@@ -193,6 +193,25 @@ The launcher gives each line of the standard output and the standard error of th
 
 The child ends when its IPC channel disconnects. This happens when the parent ends for any cause, also `SIGKILL`. The launcher also starts a reaper for each product construct process and each check. The reaper is a small detached Node.js process with no permission model. It checks the parent and the child each 500 ms, kills the child with `SIGKILL` when the parent is gone, and ends when the child is gone. So a child with a blocked event loop also ends within about 1 s after a `SIGKILL` of the parent. The child ignores `SIGINT`: a Ctrl+C of the process group stops the construct through `stop` or the disconnect. `ended` resolves with a message when the child ends and no `close()` was called.
 
+### The messages of a state move
+
+The parent of a product construct process can move its state to a second process with these IPC messages. The first process is O, and the second process is N.
+
+| Message to the process                     | Answer                            | Behavior                                                                                                                 |
+| ------------------------------------------ | --------------------------------- | ------------------------------------------------------------------------------------------------------------------------ |
+| `start` with `restart: true`               | `loaded { digest }`               | N loads the scripts. It makes no hub.                                                                                    |
+| `freeze`                                   | `frozen { seq, state, versions }` | O stops its clock and its watch, ends each WebSocket link with `stopping`, and releases the port. The hub runs on.       |
+| `freeze`, with a task or a fault           | `busy`                            | A task is `working`, or a fault is held. O starts its clock and its watch again, and keeps its links.                    |
+| `thaw`                                     | `serving { linkUrl }`             | O serves the same port again, and starts its clock and its watch.                                                        |
+| `resume { from: { seq, state }, earlier }` | `ready`                           | N makes its hub with the state and the sequence number. It sends no `update/start`. `earlier` is `versions` of `frozen`. |
+| `serve { port }`                           | `serving { linkUrl }`             | N serves on the port, and starts its clock and its watch.                                                                |
+
+- `versions` holds each version of the scripts with its digests.
+- When the scripts of N differ from the version of the part `update`, N sends `update/reload` at the next version before `ready`, and prints `the scripts are loaded again (version <n>): <names>`. Else N sends no reload, and prints `the scripts are loaded again (version <n>)`.
+- The process sends `scanned` after each scan of its watch that loaded the folder, also when the load failed. The first scan after `thaw` or `busy` sends no `scanned`.
+- A failure of a step gives `failed { message }`, and the process ends.
+- `start` with `holdFreeze: true` is for tests. `freeze` answers `freeze-held` after the clock and the watch stop, and waits for `freeze-release` before the check.
+
 ### The bytes of a product construct
 
 The option `readBytes` (a `ReadBytes`: `(hash) => Promise<Uint8Array | undefined>`) makes a product construct serve `GET /bytes/<hash>` on its link port. The product construct uses the bytes handler of `host-nodejs` (`withBytes`) with the part `bytes` of its hub. `ProductConstructOptions`, `ChildProcessLauncherOptions`, and `InProcessLauncherOptions` have the option.
