@@ -28,26 +28,45 @@ The runner `change-runner` SHALL keep `last` of the part `changes` equal to `las
 
 ### Requirement: The limits of a change step
 
-A step of a page source SHALL be one input. A step of another source SHALL hold each input of that source back to the first input of another source. There SHALL be no step when the record does not hold the input before the step.
+A step of a page source SHALL be one input. A step of another source SHALL hold each input of that source back to the first change input or blocking input of another source. The walk SHALL skip each input of another source that is not a change input and not a blocking input, for example `changes/report`, `agent/report`, and `bytes/` inputs. There SHALL be no step when the record does not hold the input before the step.
 
 #### Scenario: Two changes of a page
 
 - **WHEN** a page sends two `product/set-field` inputs
 - **THEN** `last` holds only the second input
 
-#### Scenario: A report between two inputs of the storage
+#### Scenario: Reports between two inputs of the storage
 
-- **WHEN** an `agent/report` comes between two inputs of the source `files`
+- **WHEN** a `changes/report` and an `agent/report` come between two inputs of the source `files`
+- **THEN** `last` holds both inputs of `files`
+
+#### Scenario: A page input between two inputs of the storage
+
+- **WHEN** an input of a page source comes between two inputs of the source `files`
 - **THEN** `last` holds only the second input of `files`
+
+### Requirement: A wish after a change step
+
+There SHALL be no step when a live `agent/wish` input comes after the input before the step, because the rewind would remove the entry of that wish from the part `agent`.
+
+#### Scenario: A wish with no change after a hand edit
+
+- **WHEN** a person edits a field, and then a wish runs and ends with no change
+- **THEN** the part has no `last`
 
 ### Requirement: The undo of the last change
 
-The input `changes/undo` SHALL carry the `seq` of `last`. The subsystem SHALL refuse it when `seq` is not an integer, when the part has no `last`, when `seq` is not the `seq` of `last`, and when an undo is pending. Else the runner SHALL send `hub/rewind` to the input before the first input of the step, and report `done` with the `seq` of the rewind.
+The input `changes/undo` SHALL carry the `seq` of `last`. The subsystem SHALL refuse it when `seq` is not an integer, when the part has no `last`, when `seq` is not the `seq` of `last`, and when an undo is pending. Else the runner SHALL send `hub/rewind` to the input before the first input of the step, and report `done` with the `seq` of the step and the `seq` of the rewind. The report of the runner SHALL set `undo` of the part with no check against the current `undo`.
 
 #### Scenario: Undo of an asset file
 
 - **WHEN** a different program saved a green image over the red `assets/gem.png`, and a person sends `changes/undo` with the `seq` of `last`
-- **THEN** `gem.png` has the red content, the green file is in `.wishem/replaced/`, the stage draws the red image, and `undo.status` is `done`
+- **THEN** `gem.png` has the red content, the green file is in `.wishem/replaced/`, the stage draws the red image, and `undo` is `{ seq, step, status: 'done', rewind }`
+
+#### Scenario: Undo of an asset with two holders
+
+- **WHEN** two entities hold the hash of `assets/gem.png`, a different program saves a green image over it, and a person sends `changes/undo` with the `seq` of `last`
+- **THEN** both entities hold the hash of the red image
 
 #### Scenario: Undo of a code file
 
@@ -70,7 +89,7 @@ The runner SHALL refuse the undo when a wish runs or stops, when the step change
 
 #### Scenario: A wish runs
 
-- **WHEN** a wish starts after the input `changes/undo` and before the runner acts
+- **WHEN** a wish runs, and a client sends `changes/undo` with the `seq` of `last` (the subsystem accepts the input)
 - **THEN** `undo.status` is `refused` with the problem `Stop the wish before you undo a change.`
 
 #### Scenario: A report from another source

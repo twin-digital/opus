@@ -29,23 +29,26 @@ A **change input** is an input whose type starts with `store/`, `product/`, `cod
 1. Skip each input that is not a change input and not a blocking input. This skips `bytes/`, reports, and `hub/rewind`.
 2. The first other input is `C`. When `C` is a blocking input, or its source is a wish source, there is no step.
 3. When the source `S` of `C` is a page source, the step is `C` only.
-4. Else the step goes back from `C` over each live input of the source `S`. It stops at the first input of another source.
-5. `first` is the first input of the step. When `first.seq - 1 < startSeq`, there is no step (the record no longer holds the state before it).
+4. Else the step goes back from `C` over each live input. Each input of the source `S` is in the step. The walk skips each input of another source that rule 1 skips (for example `changes/report`, `agent/report`, and `bytes/` of other sources). It stops at the first change input or blocking input of another source.
+5. `first` is the first input of `S` in the step. When `first.seq - 1 < startSeq`, there is no step (the record no longer holds the state before it).
+6. When a live `agent/wish` input has a `seq` after `first - 1`, there is no step. The rewind would remove the entry of that wish from the part `agent`.
 
 The step is `{ seq: C.seq, first: first.seq, source: S, items }`. `items` are the names that `itemsOf` gives for each input of the step that `isLaterType` accepts, each name one time, in the order of the record.
 
-Reason for rule 4: one save of an asset file gives `bytes/add` and one `product/set-field` for each value that holds the old hash, all from the source `files`. The undo must remove all of them. A page sends one input for each action, so rule 3 keeps each action one step.
+Reason for rule 4: one save of an asset file gives `bytes/add` and one `product/set-field` for each value that holds the old hash, all from the source `files`, each with its own submit. The runner can send `changes/report` between two of them. The undo must remove all of them. A page sends one input for each action, so rule 3 keeps each action one step.
 
 ### D3: The input `changes/undo`
 
 The page sends `changes/undo` with `{ seq }`, the `seq` of the step that the part shows. The subsystem refuses the input when `seq` is not an integer, when the part has no step, when `seq` is not the `seq` of the step, or when an undo is pending. Else it sets `undo` to `{ seq: <input seq>, step: <seq>, status: 'pending' }`.
 
+`changes/report` with kind `'undo'` from `change-runner` sets `undo` to the report without `kind`. It does no check against the current `undo`: after the rewind, the part `changes` holds the state before the step, with no pending undo.
+
 ### D4: The runner
 
 `attachChangeUndo({ hub, log })` attaches an output reader and the input subsystem `change-runner`. It handles each applied input in one chain, in order:
 
-- After each applied input that is not `changes/report`, it computes `lastStep`. When the result differs from `last` of the part (compare `seq`, `first`, and `items`), it sends `changes/report` with `{ kind: 'last', last? }`. At the attach, it does the same one time. When the part holds a pending undo at the attach, the runner refuses it with `The workbench restarted.`
-- For an applied `changes/undo` that the part holds as pending, it computes `lastStep` again. It refuses with `Stop the wish before you undo a change.` when an entry of the part `agent` runs or stops. It refuses with `The last change is not the same now.` when the step differs from `undo.step`. Else it sends `hub/rewind` to `first - 1`, and reports `done` with `rewind` (the `seq` of the rewind), or `refused` with the problems of the hub.
+- After each applied change input, blocking input, `hub/rewind`, and `agent/` input, it computes `lastStep` (one record walk for each of these inputs, not for each input). When the result differs from `last` of the part (compare `seq`, `first`, and `items`), it sends `changes/report` with `{ kind: 'last', last? }`. At the attach, it does the same one time. When the part holds a pending undo at the attach, the runner refuses it with `The workbench restarted.`
+- For an applied `changes/undo` that the part holds as pending, it computes `lastStep` again. It refuses with `Stop the wish before you undo a change.` when an entry of the part `agent` runs or stops. It refuses with `The last change is not the same now.` when the step differs from `undo.step`. Else it sends `hub/rewind` to `first - 1`, and reports `done` with `step` and `rewind` (the `seq` of the rewind), or `refused` with `step` and the problems of the hub.
 
 Only the source `change-runner` can send `changes/report`.
 
@@ -79,7 +82,7 @@ export interface ChangesPart {
 
 export type ChangesReport =
   | { kind: 'last'; last?: ChangeStep }
-  | { kind: 'undo'; seq: number; status: 'done' | 'refused'; problem?: string; rewind?: number }
+  | { kind: 'undo'; seq: number; step: number; status: 'done' | 'refused'; problem?: string; rewind?: number }
 
 export const lastStep: (live: readonly RecordedInput[], startSeq: number) => ChangeStep | undefined
 export const createChangeList: () => ModelSubsystem<ChangesPart>
@@ -129,7 +132,7 @@ sequenceDiagram
   H-->>R: applied (undo pending)
   R->>H: hub/rewind {seq: first - 1}
   H-->>S: applied rewind: write the old files
-  R->>H: changes/report {kind: undo, status: done}
+  R->>H: changes/report {kind: undo, step, status: done}
   H-->>P: part changes.undo done, new last
   Note over R,H: refusal path: R sends status refused with the problem; the page shows "Not undone. <problem>"
 ```
@@ -144,6 +147,7 @@ sequenceDiagram
 | Two presses                                          | The button shows its loading state and sends one input. A second input is refused while the undo is pending. | None needed.                                                                                  |
 | The runner closes with an undo pending               | The undo stays pending until the next start.                                                                 | The new runner refuses a pending undo that it finds at the attach: `The workbench restarted.` |
 | The record no longer holds the state before the step | No step: the button is disabled.                                                                             | None.                                                                                         |
+| A wish with no change comes after a hand change      | No step (rule 6): the rewind would remove the entry of the wish. The button is disabled.                     | None. #1655 joins the wish list and the change list.                                          |
 
 The undo is not idempotent: each `changes/undo` names one step `seq`, and a step that is gone is refused, so a repeated input removes nothing more.
 
@@ -155,7 +159,7 @@ The person saves a green image over `assets/gem.png`. The part:
 { "last": { "seq": 41, "first": 40, "source": "files", "items": ["the asset bytes", "the model of the product"] } }
 ```
 
-`bytes/add` is in the step, so `itemsOf` names it. The page shows `Last change: the asset bytes, the model of the product.` The person presses `Undo last change`. The page sends `{"type":"changes/undo","payload":{"seq":41}}`. The runner sends `{"type":"hub/rewind","payload":{"seq":39}}` and reports `{ "kind": "undo", "seq": 42, "status": "done", "rewind": 43 }`. `gem.png` is red again; the terminal says `wishem: product: the rewind replaced hand edits of assets/gem.png. ...`.
+`bytes/add` is in the step, so `itemsOf` names it. The page shows `Last change: the asset bytes, the model of the product.` The person presses `Undo last change`. The page sends `{"type":"changes/undo","payload":{"seq":41}}`. After seq 41 the runner sent `changes/report` (seq 42), so the input `changes/undo` is seq 43. The runner sends `{"type":"hub/rewind","payload":{"seq":39}}` (seq 44) and reports `{ "kind": "undo", "seq": 43, "step": 41, "status": "done", "rewind": 44 }` (seq 45). `gem.png` is red again; the terminal says `wishem: product: the rewind replaced hand edits of assets/gem.png. ...`.
 
 A refusal: a wish starts after the press. The line says `Not undone. Stop the wish before you undo a change.`
 
@@ -219,7 +223,7 @@ Each step is an automated test, except step 4. The results are the results after
 
 ## Risks / Trade-offs
 
-- Rule 4 of D2 joins two saves of one program that come with no other input between them. #1655 decides a mark in the record for the limits of a step.
+- Rule 4 of D2 joins two saves of one program that come with no change input and no blocking input of another source between them. #1655 decides a mark in the record for the limits of a step.
 - The bar names a change with the coarse names of `itemsOf` (for example `the model of the product`). #1655 names the step (`Undo: set x`).
 
 ## Migration Plan

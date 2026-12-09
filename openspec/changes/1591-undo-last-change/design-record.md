@@ -6,15 +6,20 @@ This file holds text that no implementer needs. The review of the plan and the f
 
 On 2026-12-09 these planned changes, with no task done, edit the same files:
 
-| File                                      | Changes                                       |
-| ----------------------------------------- | --------------------------------------------- |
-| `workbench-app/src/Page.tsx`              | 1636, 1638, 1639, 1640, 1641, 1649, 1864      |
-| `workbench-app/scripts/start.ts`          | 1636, 1638, 1640                              |
-| `workbench-app/tests/style-guide.spec.ts` | 1636, 1639, 1640, 1641, 1649, 713             |
-| `nodejs/wishem/docs/designer-guide.md`    | 1636, 1638, 1639, 1640, 1641, 1649, 1864, 713 |
-| `agent/README.md`                         | 1573                                          |
+| File                                                                                                         | Changes                                       |
+| ------------------------------------------------------------------------------------------------------------ | --------------------------------------------- |
+| `workbench-app/src/Page.tsx`                                                                                 | 1636, 1638, 1639, 1640, 1641, 1649, 1864      |
+| `workbench-app/scripts/start.ts`                                                                             | 1636, 1638, 1640                              |
+| `workbench-app/tests/style-guide.spec.ts`                                                                    | 1636, 1639, 1640, 1641, 1649, 713             |
+| `nodejs/wishem/docs/designer-guide.md`                                                                       | 1636, 1638, 1639, 1640, 1641, 1649, 1864, 713 |
+| `agent/README.md`                                                                                            | 1573                                          |
+| `workbench-app/README.md`                                                                                    | 1636, 1638, 1639, 1640, 1641, 1649, 1864, 713 |
+| The entry of the components section of the style guide (`workbench-app/src/style-guide/sections/components`) | 1636, 1638, 1639, 1640, 1641, 1649, 713       |
+| `nodejs/wishem/docs/architecture/README.md`                                                                  | none                                          |
 
 This change keeps its edit of `Page.tsx` to one element and of `start.ts` to the subsystem list, the attach, and the close.
+
+#1864 is a Bug that edits `Page.tsx`. This change does nothing about it. Only the merge order applies: the change that merges second merges the code of the other and keeps its behavior.
 
 ## Alternatives
 

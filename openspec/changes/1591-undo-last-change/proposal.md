@@ -33,8 +33,8 @@ The review #1613 (finding F7, change 6) gives the same gap for each change by ha
 
 - `@thrashplay/wishem-agent` (private): the subsystem `changes`, the runner, and their exports.
 - `@thrashplay/wishem-workbench-app` (private): the start script, `UndoBar`, the tool of the page, the style guide.
-- Docs: `nodejs/wishem/docs/milestones/assets.md`, `nodejs/wishem/docs/designer-guide.md`, the READMEs of the two packages.
-- No new package, no new dependency between packages, and no change of the C4 container level.
+- Docs: `nodejs/wishem/docs/milestones/assets.md`, `nodejs/wishem/docs/designer-guide.md`, `nodejs/wishem/docs/architecture/README.md` (the change runner in the agent subsystem), the READMEs of the two packages.
+- No new package, no new dependency between packages, and no change of the C4 container level. The architecture document gets the change runner at the level of the agent subsystem.
 
 ## Out of scope
 
