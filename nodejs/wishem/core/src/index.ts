@@ -59,6 +59,8 @@ export type {
   AddEntityPayload,
   AddFieldPayload,
   ClearFieldPayload,
+  FieldWrite,
+  WriteFieldsPayload,
   ReferencePayload,
   NewAsset,
   NewComponent,
