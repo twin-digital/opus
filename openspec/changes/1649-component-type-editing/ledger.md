@@ -1,0 +1,12 @@
+# Ledger of 1649-component-type-editing
+
+Branch 1649-plan. Base commit b5a184e6d. Sublead scope: tasks 1 to 5. No UI run (held by a gate): each UI run step is "UI run needed".
+
+## Tasks
+
+- T1: pending
+- T2: pending (step 2.3 baselines: UI run needed)
+- T3: pending (step 3.3 baselines: UI run needed)
+- T4: pending (step 4.3 baselines: UI run needed)
+- T5: pending
+- T6: not in scope of this sublead (needs the one UI run)
