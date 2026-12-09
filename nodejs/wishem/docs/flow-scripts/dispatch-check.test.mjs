@@ -730,7 +730,7 @@ test('a limits.json with a fault refuses the dispatch', () => {
   assert.equal(result.code, 1)
   assert.equal(
     result.output,
-    'DISPATCH no: control/limits.json: caps.total is not a number of 0 or more; gates.G1 is not true or false',
+    'DISPATCH no: control/limits.json: caps.total is not a number of 0 or more; gates.G1 is not true or false. Send a request mail to the concierge.',
   )
 })
 test('the command reads control/limits.json of the state folder', () => {
@@ -742,6 +742,6 @@ test('the command reads control/limits.json of the state folder', () => {
   writeFileSync(join(dir, 'control/limits.json'), '{')
   assert.match(
     runScript(dir, 'dispatch-check.mjs', args).out,
-    /^DISPATCH no: control\/limits\.json: the file is not a JSON object/,
+    /^DISPATCH no: control\/limits\.json: the file is not a JSON object.*\. Send a request mail to the concierge\.$/,
   )
 })

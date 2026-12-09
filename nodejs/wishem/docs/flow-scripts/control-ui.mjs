@@ -44,7 +44,8 @@ export const LIMIT_HINTS = {
   'gates.G2':
     'true: a fixer dispatch that names a Critical or Important finding needs a rulings file of the change, or a line No-ruling in the brief.',
   'gates.G3': 'true: land.mjs needs a rulings file for the close of an issue of the milestone [WSH] CI Stability.',
-  'gates.G4': 'true: the hook refuses an Edit or a Write of the lead session in the control folder.',
+  'gates.G4':
+    'true: the hook refuses an Edit, a Write, a MultiEdit, or a NotebookEdit of the lead session in the control folder.',
 }
 
 const alive = (name) =>

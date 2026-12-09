@@ -1,7 +1,14 @@
 // Usage: node --test land.test.mjs
 import assert from 'node:assert/strict'
+import { mkdirSync, writeFileSync } from 'node:fs'
+import { join } from 'node:path'
 import { test } from 'node:test'
-import { land } from './land.mjs'
+import { fresh } from './control-fixture.mjs'
+
+// land.mjs reads the state folder at its import, so the test sets it first.
+const STATE = fresh()
+process.env.WISHEM_STATE_DIR = STATE
+const { land } = await import('./land.mjs')
 
 const make = (over = {}) => {
   const calls = []
@@ -241,6 +248,22 @@ test('G3 permits the merge with the rulings file for the close, and for an issue
   assert.equal((await land(ARGS, other.deps)).code, 0)
   assert.deepEqual(read, ['12'])
   assert.deepEqual(other.calls[0], ['merge', '7'])
+})
+test('G3: only the rulings file of the step close counts, in the report folder of the issue', async () => {
+  const { closeRuling: _c, rulingPath: _p, ...deps } = make({ milestone: () => STABILITY }).deps
+  const folder = join(STATE, 'reports/13')
+  mkdirSync(folder, { recursive: true })
+  writeFileSync(join(folder, '13-plan-rulings.txt'), 'Ruling R1: x\n')
+  const refused = await land(['7', '--issue', '13'], deps)
+  assert.equal(refused.code, 1)
+  assert.ok(
+    refused.output.startsWith(
+      `LAND 7 NOT merged: gate G3: #13 is in the milestone [WSH] CI Stability and has no rulings file for the close (${join(folder, '13-close-rulings.txt')}).`,
+    ),
+    refused.output,
+  )
+  writeFileSync(join(folder, '13-close-rulings.txt'), 'Ruling R1: close\n')
+  assert.equal((await land(['7', '--issue', '13'], deps)).code, 0)
 })
 test('G3 refuses when it cannot read the milestone', async () => {
   const { deps, calls } = make({

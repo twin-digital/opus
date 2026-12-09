@@ -114,7 +114,7 @@ Reason: each brief repeated the role text, and five notes on **Process notes** o
 
 ### The dispatch hook
 
-`flow-hook.mjs` is a `PreToolUse` hook of the lead session on the tool `Agent`, and on the tools `Edit` and `Write`. The owner turns it on with an entry of the local settings file (see [starting-the-lead](starting-the-lead.md#the-dispatch-hook-and-the-custom-agents)). It also runs for each agent that a sublead starts. Until the entry is in the settings file, the hook does nothing. The owner puts the entry in place together with the start of a session that has the custom agents.
+`flow-hook.mjs` is a `PreToolUse` hook of the lead session on the tool `Agent`, and on the tools `Edit`, `Write`, `MultiEdit`, and `NotebookEdit`. The owner turns it on with an entry of the local settings file (see [starting-the-lead](starting-the-lead.md#the-dispatch-hook-and-the-custom-agents)). It also runs for each agent that a sublead starts. Until the entry is in the settings file, the hook does nothing. The owner puts the entry in place together with the start of a session that has the custom agents.
 
 - **The role.** `role.mjs` gives the role of a dispatch: the name of the agent when that name is a role; if not, the first line of the brief, when that line is `Role: <name>`; if not, `other`. `control.mjs rules --role` and `dispatch-check.mjs` use the same function.
 - **It refuses a dispatch** in these cases, with the reason in one line:
@@ -123,7 +123,7 @@ Reason: each brief repeated the role text, and five notes on **Process notes** o
   - The role does not permit the model of the call. A line `Owner-rule: <YYYY-MM-DD>` in the brief names the owner rule of `OWNER_MODEL_RULES` that permits another model.
   - The call gives no `model`, and the agent is not a custom agent of a role.
   - A ruling gate refuses it: G1 for the agent `final-review`, and G2 for the agent `fixer` (see [The ruling gates](rulings.md#the-ruling-gates)).
-- **It refuses a write in the control folder.** A call of `Edit` or `Write` whose file is in `control/` of the state folder is refused (gate G4). This applies to the lead agent and to each subagent.
+- **It refuses a write in the control folder.** A call of `Edit`, `Write`, `MultiEdit`, or `NotebookEdit` whose file is in `control/` of the state folder is refused (gate G4). This applies to the lead agent and to each subagent.
 - **It adds the rules.** It puts the rules of the role (`control/rules/`, see [concierge](concierge.md)) at the end of the prompt. `node nodejs/wishem/docs/flow-scripts/control.mjs rules --role <role>` prints the same block.
 - **It tells the lead agent.** The lead agent gets one line with the IDs of the rules, for example `rules added for the role fixer: R-003 R-007 (410 bytes)`. After it come a line `DUE ...` for each due item (at most one time in 30 minutes for each item) and the line `MAIL ...` when mail waits. Do each `DUE` line, and read the mail, in the same turn. A subagent that starts an agent gets only the line of the rules.
 - **A refusal is not a fault of the tool.** Read the reason and correct the call. Do not start the same call again with no change. While `control/hold` exists, start no agent, and read the mail.

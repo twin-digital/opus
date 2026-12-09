@@ -35,13 +35,17 @@ export const rulingsFiles = (change, step) => {
   })
 }
 
-/** Returns the number of rows of `control/ruling-skips.csv`. */
-export const skipCount = () =>
-  existsSync(SKIPS_FILE) ?
-    readFileSync(SKIPS_FILE, 'utf8')
-      .split('\n')
-      .filter((line) => line !== '' && line !== SKIPS_HEADER).length
-  : 0
+/** Returns the number of rows of `control/ruling-skips.csv`: the total, and the rows with `lead` and `subagent` in the column `by`. */
+export const skipCounts = () => {
+  const rows =
+    existsSync(SKIPS_FILE) ?
+      readFileSync(SKIPS_FILE, 'utf8')
+        .split('\n')
+        .filter((line) => line !== '' && line !== SKIPS_HEADER)
+    : []
+  const by = (who) => rows.filter((row) => row.split(',')[2] === who).length
+  return { total: rows.length, lead: by('lead'), subagent: by('subagent') }
+}
 
 const pairs = (values, keys) => keys.map((key) => `${key} ${values[key]}`).join(', ')
 const raw = (read) => {
@@ -59,6 +63,7 @@ export const gateLines = () => {
   const ownerSlots = raw(() => JSON.parse(readFileSync(limitsFile(), 'utf8')).heavySlots)
   const fileSlots = raw(() => readFileSync(join(STATE_DIR, 'heavy-slots'), 'utf8').trim())
   const file = (name) => (existsSync(join(CONTROL, name)) ? 'ON' : 'off')
+  const skips = skipCounts()
   const gate = (id) => `switch gates.${id}: ${gates[id] ? 'on' : 'OFF'}`
   return [
     ...faults.map((fault) => `FAULT limits.json: ${fault} (the default of the code applies)`),
@@ -76,8 +81,8 @@ export const gateLines = () => {
     `hold (flow-hook.mjs): refuses each dispatch; switch control/hold: ${file('hold')}`,
     `hook (flow-hook.mjs): the role, the model, and the rules of a dispatch, and G1, G2, and G4; switch control/hook-off: ${file('hook-off')}`,
     `G1 (review-gate.mjs, flow-hook.mjs): a final-review dispatch needs a gate record "pass" for the head commit; ${gate('G1')}`,
-    `G2 (flow-hook.mjs): a fixer dispatch with a Critical or Important finding needs a rulings file or a line No-ruling; skips ${skipCount()}; ${gate('G2')}`,
+    `G2 (flow-hook.mjs): a fixer dispatch with a Critical or Important finding needs a rulings file or a line No-ruling; skips ${skips.total} (lead ${skips.lead}, subagent ${skips.subagent}); ${gate('G2')}`,
     `G3 (land.mjs): an --issue of the milestone ${STABILITY_MILESTONE} needs a rulings file for the close; ${gate('G3')}`,
-    `G4 (flow-hook.mjs): refuses an Edit or a Write in the control folder; ${gate('G4')}`,
+    `G4 (flow-hook.mjs): refuses an Edit, a Write, a MultiEdit, or a NotebookEdit in the control folder; ${gate('G4')}`,
   ]
 }

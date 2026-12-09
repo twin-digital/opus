@@ -321,6 +321,8 @@ test('G2: each form of a Critical or Important finding counts, and a Minor findi
     ['Fix F-I12 and P-C3, and I3-I1.', 'F-I12, P-C3, I3-I1'],
     ['Fix the one Critical finding of the review.', 'a Critical finding'],
     ['Fix the Important findings.', 'an Important finding'],
+    ['Fix C4 of the review.', 'C4'],
+    ['Fix C4, the diagram fault.', 'C4'],
   ]) {
     const result = named(prompt)
     assert.equal(result.decision, 'deny', prompt)
@@ -330,6 +332,8 @@ test('G2: each form of a Critical or Important finding counts, and a Minor findi
     'Fix T3-M1 and M-2.',
     'Fix the text. Important: run no UI test.',
     'Use I2C, AI-1, R-001, and UTF-8.',
+    'Fix F-M1: the C4 diagram label.',
+    'Fix M2: the level of the C4 model, and the C4-level text.',
   ]) {
     assert.equal(named(prompt).decision, 'allow', prompt)
   }
@@ -414,6 +418,8 @@ test('G4 refuses an Edit and a Write in the control folder, of the lead agent an
   assert.equal(write(dir, 'NotebookEdit', { notebook_path: join(dir, 'control/a.ipynb') }).decision, 'deny')
   assert.equal(write(dir, 'Write', { file_path: join(dir, 'control') }).decision, 'deny')
   assert.equal(write(dir, 'Write', { file_path: 'control/x/../hold' }, { cwd: dir }).decision, 'deny')
+  assert.equal(write(dir, 'Write', { file_path: join(dir, 'control/..hidden') }).decision, 'deny')
+  assert.equal(write(dir, 'Write', { file_path: join(dir, 'control/..x/a.md') }).decision, 'deny')
   symlinkSync(join(dir, 'control'), join(dir, 'link'))
   assert.equal(write(dir, 'Write', { file_path: join(dir, 'link/due/new.md') }).decision, 'deny')
   assert.ok(!existsSync(errors(dir)))
@@ -424,6 +430,8 @@ test('G4 permits a write in each other place, and the switch gates.G4 turns it o
     join(dir, 'lead.md'),
     join(dir, 'mail/to-lead/a.md'),
     join(dir, 'control-2/a.md'),
+    join(dir, '..control'),
+    join(dir, 'control/../lead.md'),
     '/x/control/a',
   ]) {
     assert.equal(write(dir, 'Write', { file_path: path }).out, '', path)

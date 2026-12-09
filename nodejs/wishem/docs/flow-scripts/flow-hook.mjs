@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// The hook of the lead session: a `PreToolUse` hook with the matchers `Agent` and `Edit|Write`. It reads the hook input from stdin.
+// The hook of the lead session: a `PreToolUse` hook with the matchers `Agent` and `Edit|Write|MultiEdit|NotebookEdit`. It reads the hook input from stdin.
 // It refuses a dispatch (permissionDecision `deny`) when:
 //   - the file `control/hold` exists;
 //   - the agent and the first line of the brief (`Role: <name>`) are not permitted together (role.mjs);
@@ -19,7 +19,7 @@
 // permits the call, with one exception: a gate that did not decide refuses the call.
 import { spawnSync } from 'node:child_process'
 import { appendFileSync, existsSync, mkdirSync, readFileSync, realpathSync } from 'node:fs'
-import { basename, dirname, isAbsolute, join, relative, resolve } from 'node:path'
+import { basename, dirname, isAbsolute, join, relative, resolve, sep } from 'node:path'
 
 const STATE = process.env.WISHEM_STATE_DIR ?? '/workspace/.agent/wishem'
 const CONTROL = join(STATE, 'control')
@@ -53,7 +53,7 @@ const guardWrite = async (input) => {
     [realPath(CONTROL), realPath(target)],
   ].some(([folder, file]) => {
     const rest = relative(folder, file)
-    return rest === '' || (!rest.startsWith('..') && !isAbsolute(rest))
+    return rest === '' || (rest !== '..' && !rest.startsWith(`..${sep}`) && !isAbsolute(rest))
   })
   if (!inside || !(await import('./limits.mjs')).gateOn('G4')) return null
   return deny(
@@ -85,7 +85,8 @@ const finalReviewFault = (call, gates) => {
     : `gate G1: the gate record of #${change} is for the commit ${record.commit.slice(0, 8)}, and the head commit of ${record.worktree} is ${head.slice(0, 8)}. Run review-gate.mjs again.`
 }
 
-const FINDING_ID = /\b(?:[A-Z]{1,3}\d*-)?[CI]-?\d+\b/g
+// `C4 model`, `C4 diagram`, and `C4 level` name the C4 model of docs/diagrams.md, not a finding.
+const FINDING_ID = /\b(?:[A-Z]{1,3}\d*-)?[CI]-?\d+\b(?![ -](?:model|diagram|level))/g
 const FINDING_WORDS = [
   [/\bCritical findings?\b/, 'a Critical finding'],
   [/\bImportant findings?\b/, 'an Important finding'],

@@ -21,7 +21,7 @@
 // sublead, implementer, fixer, plan-fix, finisher) in each mode, with --near-merge, and with --issue. The work roles refuse an
 // issue with that label. The review, gate, and ruling roles do not read the labels. Labels that GitHub does not give refuse the dispatch.
 // The caps and the resource stops are the values of `control/limits.json` of the state folder (limits.mjs). The values of
-// DEFAULT_LIMITS apply to each value that the file does not give. A file with a value that is not valid refuses the dispatch.
+// DEFAULT_LIMITS apply to each value that the file does not give. A file with a value that is not valid refuses the dispatch. The line then tells the lead agent to send a `request` mail to the concierge.
 import { spawnSync } from 'node:child_process'
 import { existsSync, readFileSync, statfsSync } from 'node:fs'
 import { join } from 'node:path'
@@ -200,7 +200,11 @@ export const dispatch = (argv, overrides = {}) => {
   if (bad) return { output: USAGE, code: 2 }
   const fault = (agent === undefined ? null : roleFault({ agent, brief })) ?? modelFault(role, model, ownerRule)
   if (fault !== null) return { output: `DISPATCH no: ${fault}`, code: 1 }
-  if (faults.length > 0) return { output: `DISPATCH no: control/limits.json: ${faults.join('; ')}`, code: 1 }
+  if (faults.length > 0)
+    return {
+      output: `DISPATCH no: control/limits.json: ${faults.join('; ')}. Send a request mail to the concierge.`,
+      code: 1,
+    }
   const heavy = !NO_HEAVY_ROLES.has(role)
   const reasons = heavy ? logReasons(deps.readLog(), deps.now(), stops) : []
   for (const [name, value, cap] of checks) {
