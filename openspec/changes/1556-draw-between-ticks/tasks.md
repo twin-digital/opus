@@ -13,10 +13,10 @@ Read: design.md "Context", D1, "Interfaces", "Data Model", "Tests and fixtures";
 Files: `core/src/model.ts`, `core/src/validate-model.ts`, `core/src/validate-model.test.ts`, `core/src/store.test.ts`, `core/README.md` (where it names `accept`), `docs/glossary.md` (the term **Field**), `docs/architecture/README.md` (the keys of `FieldDefinition`), `.changeset/1556-01-core-smooth.md`
 Interfaces: produces `FieldDefinition.smooth` (Task 2, Task 3, Task 5, and the fixtures use it).
 
-- [ ] 1.1 Write the tests of each scenario of the requirements of the Read line first. Show the failing run.
-- [ ] 1.2 Add `smooth` to `FieldDefinition` and read it in `validateModel` with the two problem texts of D1. The validated field holds `smooth: true` only for `true`.
-- [ ] 1.3 Prove with `store.test.ts` that `replace-definitions` keeps the values and that `add-field` refuses `smooth` on a `string` field. Change no code of `store.ts` unless a test fails; report it if one does.
-- [ ] 1.4 Update the README of `core`, the glossary, and the list of the keys of `FieldDefinition` in `docs/architecture/README.md` (add `smooth`). Add the changeset (minor of `@thrashplay/wishem-core`). Run build, typecheck, lint, and test of `@thrashplay/wishem-core`.
+- [x] 1.1 Write the tests of each scenario of the requirements of the Read line first. Show the failing run.
+- [x] 1.2 Add `smooth` to `FieldDefinition` and read it in `validateModel` with the two problem texts of D1. The validated field holds `smooth: true` only for `true`.
+- [x] 1.3 Prove with `store.test.ts` that `replace-definitions` keeps the values and that `add-field` refuses `smooth` on a `string` field. Change no code of `store.ts` unless a test fails; report it if one does.
+- [x] 1.4 Update the README of `core`, the glossary, and the list of the keys of `FieldDefinition` in `docs/architecture/README.md` (add `smooth`). Add the changeset (minor of `@thrashplay/wishem-core`). Run build, typecheck, lint, and test of `@thrashplay/wishem-core`.
 
 ## Task 2: The agent tools and the guide
 
