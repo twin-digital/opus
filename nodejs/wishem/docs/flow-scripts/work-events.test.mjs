@@ -1,0 +1,117 @@
+// Usage: node --test work-events.test.mjs
+import assert from 'node:assert/strict'
+import { spawn } from 'node:child_process'
+import { mkdirSync, mkdtempSync, readFileSync, readdirSync } from 'node:fs'
+import { join } from 'node:path'
+import { test } from 'node:test'
+import { appendEvent, briefIssue, eventFile, eventLine } from './work-events.mjs'
+
+const dir = () => {
+  mkdirSync('.superpowers', { recursive: true })
+  return mkdtempSync(join('.superpowers', 'events-test-'))
+}
+const NOW = new Date('2026-12-09T17:40:03.456Z')
+
+test('eventFile names the file by the UTC date', () => {
+  assert.equal(eventFile('/s', new Date('2026-12-09T23:59:59Z')), '/s/work/events-2026-12-09.jsonl')
+  assert.equal(eventFile('/s', new Date('2026-12-10T00:00:00Z')), '/s/work/events-2026-12-10.jsonl')
+})
+
+test('eventLine takes the time from the clock and keeps the fields in order', () => {
+  const line = eventLine({ ev: 'dispatched', issue: 1556, by: 'flow-hook', role: 'implementer', pr: undefined }, NOW)
+  assert.deepEqual(line, {
+    t: '2026-12-09T17:40:03Z',
+    ev: 'dispatched',
+    issue: 1556,
+    by: 'flow-hook',
+    role: 'implementer',
+  })
+  assert.deepEqual(Object.keys(line), ['t', 'ev', 'issue', 'role', 'by'])
+})
+
+test('eventLine refuses a bad event', () => {
+  assert.throws(() => eventLine({ by: 'x', issue: 1 }, NOW), /ev/)
+  assert.throws(() => eventLine({ ev: 'dispatched', issue: 1 }, NOW), /by/)
+  assert.throws(() => eventLine({ ev: 'dispatched', by: 'x' }, NOW), /issue/)
+  assert.throws(() => eventLine({ ev: 'dispatched', by: 'x', issue: 'abc' }, NOW), /issue/)
+  assert.throws(() => eventLine({ ev: 'dispatched', by: 'x', issue: 1, color: 'red' }, NOW), /color/)
+  assert.throws(() => eventLine({ ev: 'dispatched', by: 'x', issue: 1, t: 'now' }, NOW), /t/)
+})
+
+test('eventLine needs no issue for a returned event with an agent', () => {
+  assert.deepEqual(eventLine({ ev: 'returned', agent: 'aa70fd89', by: 'subagent-stop-hook' }, NOW), {
+    t: '2026-12-09T17:40:03Z',
+    ev: 'returned',
+    agent: 'aa70fd89',
+    by: 'subagent-stop-hook',
+  })
+  assert.throws(() => eventLine({ ev: 'returned', by: 'x' }, NOW), /agent/)
+})
+
+test('eventLine cuts a long text so that the line has at most 1 KB', () => {
+  const line = eventLine({ ev: 'dispatch-refused', issue: 1, by: 'flow-hook', why: 'é'.repeat(3000) }, NOW)
+  assert.ok(Buffer.byteLength(JSON.stringify(line)) <= 1000)
+  assert.match(line.why, /^é+…$/)
+})
+
+test('appendEvent adds one line to the file of the day, and makes the folder', () => {
+  const state = dir()
+  appendEvent(state, { ev: 'dispatched', issue: 7, by: 'flow-hook' }, NOW)
+  appendEvent(state, { ev: 'returned', agent: 'a1', by: 'subagent-stop-hook' }, NOW)
+  const text = readFileSync(join(state, 'work/events-2026-12-09.jsonl'), 'utf8')
+  assert.equal(text.endsWith('\n'), true)
+  assert.deepEqual(
+    text
+      .trim()
+      .split('\n')
+      .map((l) => JSON.parse(l).ev),
+    ['dispatched', 'returned'],
+  )
+})
+
+test('a new UTC day starts a new file', () => {
+  const state = dir()
+  appendEvent(state, { ev: 'dispatched', issue: 7, by: 'x' }, new Date('2026-12-09T23:59:59Z'))
+  appendEvent(state, { ev: 'dispatched', issue: 7, by: 'x' }, new Date('2026-12-10T00:00:01Z'))
+  assert.deepEqual(readdirSync(join(state, 'work')).sort(), ['events-2026-12-09.jsonl', 'events-2026-12-10.jsonl'])
+})
+
+test('briefIssue reads the line `Issue: #<n>`', () => {
+  assert.equal(briefIssue('Role: implementer\nIssue: #1805\nText'), 1805)
+  assert.equal(briefIssue('Role: fixer\n  Issue:  #12  \n'), 12)
+  assert.equal(briefIssue('Role: fixer\nSee Issue: #12\n'), undefined)
+  assert.equal(briefIssue('Role: fixer\nIssue: 12\n'), undefined)
+  assert.equal(briefIssue('Role: fixer\n'), undefined)
+})
+
+test('writers in several processes at one time lose no line and mix no line', async () => {
+  const state = dir()
+  const writers = 8
+  const each = 150
+  const code = `import { appendEvent } from ${JSON.stringify(new URL('./work-events.mjs', import.meta.url).href)}
+for (let i = 0; i < ${each}; i++) appendEvent(${JSON.stringify(state)}, { ev: 'dispatched', issue: Number(process.argv[1]), by: 'w' + process.argv[1], why: 'x'.repeat(600) + i })`
+  const children = []
+  try {
+    await Promise.all(
+      Array.from({ length: writers }, (_, n) => {
+        const child = spawn(process.execPath, ['--input-type=module', '-e', code, String(n + 1)], { stdio: 'inherit' })
+        children.push(child)
+        return new Promise((resolve, reject) => {
+          const timer = setTimeout(() => reject(new Error(`writer ${n} timed out`)), 60_000)
+          child.on('exit', (status) => {
+            clearTimeout(timer)
+            status === 0 ? resolve() : reject(new Error(`writer ${n} exit ${status}`))
+          })
+        })
+      }),
+    )
+  } finally {
+    for (const child of children) child.kill('SIGKILL')
+  }
+  const lines = readFileSync(eventFile(state), 'utf8')
+    .trim()
+    .split('\n')
+    .map((l) => JSON.parse(l))
+  assert.equal(lines.length, writers * each)
+  for (let n = 1; n <= writers; n++) assert.equal(lines.filter((l) => l.issue === n).length, each)
+})
