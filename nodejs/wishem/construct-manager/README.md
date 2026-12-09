@@ -199,7 +199,7 @@ The parent of a product construct process can move its state to a second process
 
 | Message to the process                     | Answer                            | Behavior                                                                                                                 |
 | ------------------------------------------ | --------------------------------- | ------------------------------------------------------------------------------------------------------------------------ |
-| `start` with `restart: true`               | `loaded { digest }`               | N loads the scripts. It makes no hub.                                                                                    |
+| `start` with `restart: true`               | `loaded { digest }`               | N sends `starting`, and loads the scripts. It makes no hub.                                                              |
 | `freeze`                                   | `frozen { seq, state, versions }` | O stops its clock and its watch, ends each WebSocket link with `stopping`, and releases the port. The hub runs on.       |
 | `freeze`, with a task or a fault           | `busy`                            | A task is `working`, or a fault is held. O starts its clock and its watch again, and keeps its links.                    |
 | `thaw`                                     | `serving { linkUrl }`             | O serves the same port again, and starts its clock and its watch.                                                        |

@@ -355,7 +355,7 @@ describe('a product construct process that starts again', () => {
     second.send({ t: 'serve' })
     expect((await second.next('failed')).message).toBe('The construct has not started.')
     // Each message that the process sent before `failed` is here.
-    expect(second.messages).toEqual([])
+    expect(second.messages).toEqual([{ t: 'starting' }])
   })
 
   it(
