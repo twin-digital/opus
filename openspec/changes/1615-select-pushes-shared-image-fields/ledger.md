@@ -19,3 +19,5 @@
 - Task 1: complete (commits a582460..c626caa, review clean, 3 Minor). T1-M1 to T1-M3 go to the implementer of Task 2.
 - Note: `wishem-command` depends on `scripts` and is not in "Package Impact". Changeset `1615-01` has it as patch.
 - Ruling: R11: the delta scenario "A batch of 1 gives the result of Image generation" gets the name "Two generations" of `main` (#1611), because `openspec validate` refuses a MODIFIED block that drops a scenario. The text does not change. If wrong, one heading changes.
+- Task 2: complete (commits 6320c76..6b12d5b, review clean, 3 Minor). Box 2.3 closes with Task 3: `start.generators.guide.test.ts` fails until 3.1.
+- T2-M1 and T2-M2 wait for a follow-up issue of the lead agent. T2-M3 goes to the implementer of Task 3.
