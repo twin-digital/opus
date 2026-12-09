@@ -366,16 +366,39 @@ describe('RunTool', () => {
     expect(stage()?.textContent).toContain('The views of the product are not correct.')
   })
 
-  it('shows the no-type line for a product with no component type', async () => {
-    hub = createHub({ subsystems: [createStore(), createStore({ id: 'product' }), createConstructList()] })
+  /**
+   * Replaces the hub with a hub that has the part `product`.
+   */
+  const useProduct = (productModel?: Model) => {
+    hub.stop()
+    hub = createHub({
+      subsystems: [createStore(), createStore({ id: 'product', model: productModel }), createConstructList()],
+    })
     hub.start()
     output = hub.attach({ id: 'screen', kind: 'output' })
     input = hub.attach({ id: 'screen-input', kind: 'input' })
     manager = hub.attach({ id: CONSTRUCT_MANAGER_ID, kind: 'input' })
+  }
+
+  it('shows the no-type line for a product with no component type', async () => {
+    useProduct()
     draw(input, noViews)
     await running()
     await welcome(time(0, false))
     expect(stage()?.textContent).toContain(NO_TYPE)
+  })
+
+  it('shows the no-views line for a product with a component type and no view', async () => {
+    useProduct({
+      assets: [],
+      definitions: [{ id: 'ct_00000000-0000-4000-8000-000000000001', label: 'Color', fields: [] }],
+      entities: [],
+    })
+    draw(input, noViews)
+    await running()
+    await welcome(time(0, false))
+    expect(stage()?.textContent).toContain(NO_VIEWS)
+    expect(stage()?.textContent).not.toContain(NO_TYPE)
   })
 
   it('shows connecting, not the no-views line, while the product views are not loaded', async () => {
