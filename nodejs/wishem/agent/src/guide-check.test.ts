@@ -165,9 +165,11 @@ const latestFixture = (): Fixture => {
     ['images', 'image-list'],
     ['target', 'component'],
   ])
-  const fields = base.definition.fields.map((field) =>
-    field.label === 'target' ? { ...field, requires: [{ name: 'bytes', type: 'bytes', accept: 'image/*' }] } : field,
-  )
+  const requires = [
+    { name: 'bytes', type: 'bytes', accept: 'image/*' },
+    { name: 'prompt', type: 'string' },
+  ]
+  const fields = base.definition.fields.map((field) => (field.label === 'target' ? { ...field, requires } : field))
   return { sidecar: base.sidecar, definition: { ...base.definition, fields } as ComponentTypeDefinition }
 }
 
@@ -224,6 +226,10 @@ const GUIDES: readonly GuideCase[] = [
       fixtureOf('3', [
         ['moveX', 'number'],
         ['moveY', 'number'],
+      ]),
+      fixtureOf('5', [
+        ['picked', 'asset'],
+        ['prompt', 'string'],
       ]),
       fixtureOf('2', [
         ['total', 'number'],
@@ -361,6 +367,24 @@ describe('a copy of the ts example of guide/generators.md', () => {
         folder: join(base, 'scripts'),
       })
       expect(JSON.stringify(result.problems)).toContain('string')
+    },
+    TIMEOUT,
+  )
+})
+
+describe('a copy of the select block of guide/generators.md', () => {
+  it(
+    'gives a problem when it pushes a number into prompt of the target',
+    async () => {
+      const text = sectionOf(await guideText('generators.md'), 'The select step')
+      const [example] = blocksOf(text).filter((block) => block.language === 'ts')
+      const code = example.text.replace('{ target: push }', '{ target: { ...push, prompt: 1 } }')
+      expect(code).not.toBe(example.text)
+      const { sidecar, definition } = latestFixture()
+      const result = await checker.checkCode('script', 'Latest', code, JSON.stringify(sidecar), [definition], {
+        folder: join(base, 'scripts'),
+      })
+      expect(JSON.stringify(result.problems)).toContain('number')
     },
     TIMEOUT,
   )

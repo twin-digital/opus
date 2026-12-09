@@ -317,6 +317,15 @@ export const ProductPanelSpecimens = () => (
         }}
       />
     </Specimen>
+    <Specimen label='Field row, not saved, focus left'>
+      <FieldRow
+        field={field('count', 'number')}
+        value={0}
+        onChange={keep}
+        onClear={keep}
+        initial={{ state: 'not-saved', refused: 'abc', reason: 'Type a number.' }}
+      />
+    </Specimen>
     <Specimen label='Field row, not cleared'>
       <FieldRow
         field={field('count', 'number')}
@@ -429,11 +438,7 @@ export const ProductPanelSpecimens = () => (
         reference={{ text: COLOR_COMPONENT_TEXT }}
         onChange={keep}
         onClear={keep}
-        initial={{
-          state: 'not-saved',
-          draft: SPRITE_ID,
-          reason: 'The workbench does not run. Start it, and try again.',
-        }}
+        initial={{ state: 'not-saved', reason: 'The workbench does not run. Start it, and try again.' }}
       />
     </Specimen>
     <Specimen label='Field row, component, no input port'>
@@ -470,7 +475,7 @@ export const ProductPanelSpecimens = () => (
         reference={{ text: RING_TEXT }}
         onChange={keep}
         onClear={keep}
-        initial={{ state: 'not-saved', draft: SECOND_ASSET, reason: reject }}
+        initial={{ state: 'not-saved', reason: reject }}
       />
     </Specimen>
     <Specimen label='Field row, asset list'>

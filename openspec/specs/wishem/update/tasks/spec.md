@@ -212,7 +212,7 @@ The task runner SHALL attach the input subsystem `task-runner` and the output su
 
 ### Requirement: The context of a task
 
-The context SHALL hold `event`, `self`, `entity`, `component`, `components`, `entitiesWith`, and `ref`, which read the joined state after the input of the mark, and `bytes`, `signal`, and `progress`. For a promoted pending mark, the joined state SHALL be the state after the input of the promotion, and `event` and the props SHALL be those of the mark. `bytes.put(data, mediaType)` SHALL give the hash after the bytes are stored and the byte index holds the entry. `bytes.get(hash)` SHALL give the bytes, or no value.
+The context SHALL hold `event`, `self`, `entity`, `component`, `components`, `entitiesWith`, `assetComponent`, and `ref`, which read the joined state after the input of the mark, and `bytes`, `signal`, and `progress`. For a promoted pending mark, the joined state SHALL be the state after the input of the promotion, and `event` and the props SHALL be those of the mark. `bytes.put(data, mediaType)` SHALL give the hash after the bytes are stored and the byte index holds the entry. `bytes.get(hash)` SHALL give the bytes, or no value.
 
 #### Scenario: A task stores a PNG
 
