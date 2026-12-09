@@ -4,7 +4,7 @@
 
 See proposal.md, "Why". The facts that the design uses:
 
-- The toolkit `@thrashplay/wishem-ui` exports `Badge`, `Button`, `Callout`, `Checkbox`, `Divider`, `Field`, `Panel`, `Quote`, `Select`, `Spinner`, `Table`, `Tabs`, `TaskStatus`, `TextArea`, `TextInput`, `ThemeScope`, `Thumbnail`, and `ZeroState` (`ui/src/index.ts`). The props of each component omit `className` and `style` (`Native<T>` in `ui/src/components/native.ts`).
+- The props of each component of the toolkit `@thrashplay/wishem-ui` omit `className` and `style` (`Native<T>` in `ui/src/components/native.ts`).
 - `Panel` draws a `surface` box with a heading 2 from `title`. Its body is a grid with a gap, so the children of a panel need no layout of their own.
 - `Field` draws a label above one control, and gives the control its `id`. The label names the control, so the control needs no `aria-label`.
 - The page builds the CSS of each utility class that a view file of the project uses (`wishem/renderer-html/page`, "A class that only a view of the project uses"). The theme sets `--color-*: initial`, so only the colours of the tokens have classes (`text-fg-muted`, `bg-surface`, `border-line`, `text-danger-text`, and so on).
@@ -63,6 +63,7 @@ After the table, the section gives the rules of a view of the target `workbench`
 
 - The example `TitleBadge` (section "What a view imports") draws `<Panel title='Title'><Badge variant='info'>{title}</Badge></Panel>`.
 - The example `EditableTitle` (section "The prop wishem") calls `setField`, so it is a workbench view. It draws a `Panel` with the title `Title` and a `Button` of the toolkit in place of `button`.
+- The text before the example `Status` (section "The task of a component") names its target. If it is a workbench view, it draws `<Panel title='Status'>` with `<TaskStatus task={wishem.task} onStop={wishem.stopTask} />`, imports the toolkit, and keeps `taskOf`. If it is a product view, the text says `A view of the target product`.
 - The other `tsx` blocks of `view-api` do not import the toolkit and call no `setField`. They do not change.
 
 ### D3. The view example of generators
@@ -153,21 +154,7 @@ The `ct_` and `fld_` values and their comments stay as they are in the topic. Th
 
 ## UI
 
-The change adds no component and no token. It uses `Panel`, `Field`, `TextInput`, `Button`, `TaskStatus`, and `Thumbnail` of the catalog, in the states that the style guide shows. The owner chose these components for the workbench in the design system; the view example uses them as the panels of the page do. The style guide does not change.
-
-The generator view after the change:
-
-```text
-+-- Generator ---------------------------------------+
-| Prompt                                             |
-| [a small red fox                                 ] |
-| Batch size                                         |
-| [4        ]                                        |
-| [Generate]  (IDLE)                                 |
-| [thumbnail]                                        |
-| 0 candidates                                       |
-+----------------------------------------------------+
-```
+The change adds no component and no token. It uses `Panel`, `Field`, `TextInput`, `Button`, `TaskStatus`, and `Thumbnail` of the catalog, in the states that the style guide shows. The style guide does not change.
 
 At a narrow width, the panel fills the width and the row of the button wraps. The keyboard order is Prompt, Batch size, Generate, and `Stop` while the task works. A click on a label moves the focus to its control.
 
@@ -177,8 +164,6 @@ At a narrow width, the panel fills the width and the row of the button wraps. Th
 | ---------------------------------- | --------- | ----- | ------------------------------------------------------ |
 | `@thrashplay/wishem-agent`         | private   | minor | The guide and the system prompt give the toolkit rules |
 | `@thrashplay/wishem-workbench-app` | private   | patch | A test of the view example of `generators` (no code)   |
-
-The changeset of `workbench-app` is not needed for a test file only. `review-gate.mjs` asks for a package that owns a changed file that is not `.md`, so Task 2 adds it.
 
 ## The test guide
 
@@ -197,8 +182,13 @@ The results are the results after the change. Use Node.js 26 and the root of the
 
 Automated tests: steps 4 and 5 are `generators-view.guide.test.tsx` (the drawn view, the label of each field, the blur, and the click) and `guide-check.test.ts` (the check of the block). Steps 6 to 9 are `start.generators.guide.test.ts`, which writes the same view and sends the same inputs through the link. Its result does not change: the view is not drawn in that test.
 
-Limits of `generators-view.guide.test.tsx` (expected time): the import of the block 20 s (2 s, the first transform of Vite), each `act` 5 s (under 1 s). It starts no process and no server, so it needs no hold point and no run under load.
+The check of the issue is a real agent wish, as in the #957 proof: the agent writes the generator view with the toolkit. The scripted calls do not show it, because an agent run is not deterministic. The final proof of the change runs one agent wish and records the view that the agent writes.
+
+Limits of `generators-view.guide.test.tsx` (expected time): the test imports the block in `beforeAll` with its own limit of 20 s (2 s, the first transform of Vite), under the hook timeout of 30 s. Each `act` has a limit of 5 s (under 1 s), under the test timeout of 20 s. It starts no process and no server, so it needs no hold point and no run under load.
 
 ## Other work and open bugs
 
-See `design-record.md`, "Other work and open bugs". In short: no new rule of the code check, no new toolkit component, the prompt saves on blur, and the place of the views on the page does not change.
+- #1843 (Bug): the example keeps the save on blur; #1843 changes it. This change does not fix #1843.
+- #1850 (Bug): in a project that `wishem workbench` starts, the agent cannot write a workbench view; this change does not fix #1850.
+
+See `design-record.md`, "Other work and open bugs", for the other items: no new rule of the code check, no new toolkit component, and the place of the views on the page does not change.

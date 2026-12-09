@@ -12,7 +12,7 @@ Files: `nodejs/wishem/agent/guide/view-api.md`, `nodejs/wishem/agent/prompt/syst
 Interfaces: produces the section `## The toolkit of a workbench view` of `view-api.md` and an exported or local function in `guide-toolkit.test.ts` that gives the rule failures of one `tsx` block (Task 2 removes the exception of the `generators` block).
 
 - [ ] 1.1 Write failing tests: `guide-toolkit.test.ts` (D4: the list against the exports of `@thrashplay/wishem-ui`, the AST rules for each `tsx` block that imports the toolkit, the `setField` rule of `view-api`, and the three broken copies that must fail), with the `tsx` block of `generators.md` as the one named exception; and the new case of `system-prompt.test.ts`. Verify that they fail for the missing section, for `TitleBadge`, for `EditableTitle`, and for the system prompt.
-- [ ] 1.2 Add the section of D1 to `view-api.md`, after "What a view imports". Change `TitleBadge` and `EditableTitle` as D2 says. Add one line to the rules of `prompt/system.md`: write each view of the target `workbench` with the components of `@thrashplay/wishem-ui`, and follow the section "The toolkit of a workbench view" of the topic `view-api`. Verify that the tests of 1.1, `guide-examples.test.ts`, `guide-check.test.ts`, `guide-topics.test.ts`, `guide.test.ts`, and `system-prompt.test.ts` pass.
+- [ ] 1.2 Add the section of D1 to `view-api.md`, after "What a view imports". Change `TitleBadge`, `EditableTitle`, and the text before `Status` (and `Status`, if it is a workbench view) as D2 says. Add one line to the rules of `prompt/system.md`: write each view of the target `workbench` with the components of `@thrashplay/wishem-ui`, and follow the section "The toolkit of a workbench view" of the topic `view-api`. Verify that the tests of 1.1, `guide-examples.test.ts`, `guide-check.test.ts`, `guide-topics.test.ts`, `guide.test.ts`, and `system-prompt.test.ts` pass.
 - [ ] 1.3 Add changeset `1842-01` (`@thrashplay/wishem-agent` minor). Run Prettier on the changed files. Verify `node nodejs/wishem/docs/flow-scripts/heavy.mjs pnpm exec turbo run build typecheck lint test --filter @thrashplay/wishem-agent` passes.
 
 ## Task 2: The view example of the topic generators uses the toolkit
@@ -29,4 +29,5 @@ Interfaces: consumes the rule function of `guide-toolkit.test.ts` of Task 1; con
 ## Workflow follow-up
 
 - Run the steps of "The test guide" before the final review.
+- The final proof runs one real agent wish and records the generator view that the agent writes ("The test guide", the check of the issue).
 - Archive the change and sync the delta spec into `openspec/specs/wishem/agent/guide/spec.md`.
