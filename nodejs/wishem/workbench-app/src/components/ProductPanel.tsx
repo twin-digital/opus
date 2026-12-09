@@ -10,7 +10,7 @@ import type {
 } from '@thrashplay/wishem-core'
 import { assetFieldView } from './asset-field.js'
 import { assetListView } from './asset-list-field.js'
-import { assetItems } from './assets.js'
+import { assetItems, type AssetFilesByStore } from './assets.js'
 import { AssetList } from './AssetList.js'
 import { componentFieldView } from './component-field.js'
 import { entityName, shortId } from './entity-name.js'
@@ -19,6 +19,7 @@ import { EntityList } from './EntityList.js'
 import type { ChangeOutcome, ReferenceOption } from './FieldRow.js'
 import { Field, Select, type SelectOption } from '@thrashplay/wishem-ui'
 import { ImportControls, type ImportControlsProps } from './ImportControls.js'
+import { WorkbenchModelCallout } from './WorkbenchModelCallout.js'
 
 /**
  * A change that the panel sends: the operation of the store input and its payload.
@@ -37,8 +38,8 @@ type TargetField = NonNullable<InspectedComponent['targetFields']>[Id]
 export type PanelModel = 'product' | 'workbench'
 
 const SOURCES: readonly SelectOption[] = [
-  { value: 'product', label: 'Product' },
-  { value: 'workbench', label: 'Workbench' },
+  { value: 'product', label: 'Game' },
+  { value: 'workbench', label: 'Workbench (tools)' },
 ]
 
 export interface ProductPanelProps {
@@ -50,6 +51,10 @@ export interface ProductPanelProps {
    * The models that the `component` fields of `model` can name, `model` first.
    */
   scope: ReferenceScope
+  /**
+   * The parts of the asset files, for the labels of the assets.
+   */
+  files?: AssetFilesByStore
   /**
    * The address of the bytes of a hash, for the thumbnails.
    */
@@ -87,6 +92,7 @@ export interface ProductPanelProps {
 export const ProductPanel = ({
   model,
   scope,
+  files,
   bytesUrl,
   imports,
   source,
@@ -99,6 +105,7 @@ export const ProductPanel = ({
   waiting = [],
   onOpenType,
 }: ProductPanelProps) => {
+  const modelFiles = files?.[scope[0]?.store ?? '']
   const waitTexts = new Map(waiting.map((wait) => [wait.componentType, wait.text]))
   const items = model.entities.map((entity) => ({
     id: entity.id,
@@ -129,10 +136,11 @@ export const ProductPanel = ({
                 targetFields: Object.fromEntries(
                   definition.fields.flatMap((field): [Id, TargetField][] =>
                     field.type === 'component' ?
-                      [[field.id, componentFieldView(scope, field, component.fields[field.id])]]
-                    : field.type === 'asset' ? [[field.id, assetFieldView(model, field, component.fields[field.id])]]
+                      [[field.id, componentFieldView(scope, field, component.fields[field.id], files)]]
+                    : field.type === 'asset' ?
+                      [[field.id, assetFieldView(model, field, component.fields[field.id], modelFiles)]]
                     : field.type === 'asset-list' || field.type === 'image-list' ?
-                      [[field.id, assetListView(model, field)]]
+                      [[field.id, assetListView(model, field, modelFiles)]]
                     : [],
                   ),
                 ),
@@ -144,6 +152,11 @@ export const ProductPanel = ({
 
   return (
     <div className='grid min-h-0 grid-cols-1 bg-surface md:grid-cols-[18rem_minmax(0,1fr)]'>
+      {source === 'workbench' && (
+        <div className='border-b border-line px-4 py-3 md:col-span-2'>
+          <WorkbenchModelCallout />
+        </div>
+      )}
       <div className='min-w-0 border-b border-line md:border-e md:border-b-0'>
         <div className='border-b border-line px-4 py-3'>
           <Field label='Model'>
@@ -160,7 +173,7 @@ export const ProductPanel = ({
         <section aria-label='Assets' data-assets className='border-t border-line'>
           <AssetList
             key={source}
-            items={assetItems(model)}
+            items={assetItems(model, modelFiles)}
             bytesUrl={bytesUrl}
             controls={<ImportControls {...imports} />}
           />

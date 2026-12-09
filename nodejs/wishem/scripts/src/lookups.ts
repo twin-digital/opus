@@ -1,5 +1,14 @@
-import type { ByteEntry, ByteIndexPart, Component, Entity, Id, Model, PropMap } from '@thrashplay/wishem-core'
-import type { ComponentInfo, EntityInfo, Lookups, PropValue } from './types.js'
+import {
+  assetComponent,
+  type ByteEntry,
+  type ByteIndexPart,
+  type Component,
+  type Entity,
+  type Id,
+  type Model,
+  type PropMap,
+} from '@thrashplay/wishem-core'
+import type { AssetComponentInfo, ComponentInfo, EntityInfo, Lookups, PropValue } from './types.js'
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value)
@@ -80,7 +89,26 @@ export const createLookups = (
     return entry && (Object.isFrozen(entry) ? entry : Object.freeze({ ...entry }))
   }
 
+  const infoOfAssetComponent = (asset: Id, componentType: Id): AssetComponentInfo | undefined => {
+    const component = assetComponent({ assets: (model as Partial<Model>).assets ?? [] }, asset, componentType)
+    if (!component) {
+      return undefined
+    }
+    const fields = model.definitions.find((definition) => definition.id === componentType)?.fields ?? []
+    const values = fields
+      .filter((field, index) => fields.findIndex((other) => other.label === field.label) === index)
+      .filter((field) => Object.hasOwn(component.fields, field.id))
+      .map((field) => [field.label, freezeValue(component.fields[field.id])] as const)
+    return Object.freeze({
+      id: component.id,
+      asset,
+      componentType,
+      fields: Object.freeze(Object.fromEntries(values)),
+    })
+  }
+
   return {
+    assetComponent: infoOfAssetComponent,
     bytes: entryOf,
     entity: (id) => {
       const entity = entityById.get(id)

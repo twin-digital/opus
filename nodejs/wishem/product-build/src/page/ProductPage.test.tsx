@@ -2,7 +2,7 @@
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { collectViews } from '@thrashplay/wishem-renderer-react'
-import type { ViewTools } from '@thrashplay/wishem-renderer-react'
+import type { InputMap, ViewTools } from '@thrashplay/wishem-renderer-react'
 import { act } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -166,13 +166,14 @@ describe('ProductPage', () => {
     container.remove()
   })
 
-  const draw = async (table = views) => {
+  const draw = async (table = views, inputMaps?: readonly InputMap[]) => {
     await act(async () => {
       root.render(
         <ProductPage
           url='ws://example.test/link'
           createSocket={(address) => new FakeWebSocket(address)}
           views={table}
+          inputMaps={inputMaps}
           firstDelayMs={1}
           maxDelayMs={1}
         />,
@@ -209,6 +210,67 @@ describe('ProductPage', () => {
 
   const status = () => container.querySelector('[role="status"]')?.textContent
   const button = () => container.querySelector('button')
+
+  it('shows an error box in the place of a view that throws, and keeps the other views', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => undefined)
+    const Broken = ({ count }: CountProps) => {
+      if (count === 13) {
+        throw new Error('The count is broken.')
+      }
+      return <button type='button'>Count {count}</button>
+    }
+    const table = collectViews(
+      { './Broken.view.json': { default: { kind: 'react', componentType: typeId, props: { count: fieldId } } } },
+      { './Broken.tsx': { default: Broken } },
+    )
+    const component = (id: string, count: number) => ({ id, type: typeId, enabled: true, fields: { [fieldId]: count } })
+    const components = [component(componentId, 13), component('c_00000000-0000-4000-8000-000000000002', 2)]
+    await draw(table)
+
+    await act(async () => {
+      socket(0).welcome({ definitions: [definition], entities: [{ id: entityId, enabled: true, components }] })
+      await Promise.resolve()
+    })
+
+    const box = container.querySelector('[role="group"]')
+    expect(box?.getAttribute('aria-label')).toBe('The view Broken.tsx cannot be drawn.')
+    expect(box?.textContent).toContain('The count is broken.')
+    expect(button()?.textContent).toBe('Count 2')
+    expect(container.querySelector('#status')).not.toBeNull()
+  })
+
+  it('draws the view again when a field changes after a view error', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => undefined)
+    const Broken = ({ count }: CountProps) => {
+      if (count === 13) {
+        throw new Error('The count is broken.')
+      }
+      return <button type='button'>Count {count}</button>
+    }
+    const table = collectViews(
+      { './Broken.view.json': { default: { kind: 'react', componentType: typeId, props: { count: fieldId } } } },
+      { './Broken.tsx': { default: Broken } },
+    )
+    await draw(table)
+    await welcome(0, 13)
+    expect(container.querySelector('[role="group"]')).not.toBeNull()
+
+    await act(async () => {
+      socket(0).emit(
+        'message',
+        JSON.stringify({
+          t: 'applied',
+          input: { seq: 1, source: 'product-process', type: 'store/set-field' },
+          parts: { store: storeWith(14) },
+          patches: {},
+        }),
+      )
+      await Promise.resolve()
+    })
+
+    expect(container.querySelector('[role="group"]')).toBeNull()
+    expect(button()?.textContent).toBe('Count 14')
+  })
 
   it('shows Connecting before the first welcome and draws nothing', async () => {
     await draw()
@@ -641,6 +703,89 @@ describe('ProductPage', () => {
 
       expect(cover()).toBeNull()
       expect(status()).toBe('No link. The page tries again.')
+    })
+
+    const inputMaps: readonly InputMap[] = [
+      {
+        componentType: typeId,
+        event: 'player-input',
+        actions: {
+          move: {
+            direction: { left: ['ArrowLeft'], right: ['ArrowRight'], up: ['ArrowUp'], down: ['ArrowDown'] },
+          },
+        },
+      },
+    ]
+
+    /**
+     * Sends a key event to the element that has the focus.
+     */
+    const key = async (type: 'keydown' | 'keyup', code: string) => {
+      await act(async () => {
+        document.activeElement?.dispatchEvent(new KeyboardEvent(type, { code, bubbles: true, cancelable: true }))
+        await Promise.resolve()
+      })
+    }
+
+    const sent = (moveX: number, moveY: number) => ({
+      type: 'update/send',
+      payload: { component: componentId, name: 'player-input', values: { moveX, moveY } },
+    })
+
+    const inputs = () => submits().map(({ input }) => input)
+
+    it('sends the keys of an input map after Start, with no click', async () => {
+      await draw(views, inputMaps)
+      await joined(paused(0))
+      await appliedRunning()
+
+      await key('keydown', 'ArrowRight')
+      await key('keyup', 'ArrowRight')
+
+      expect(inputs()).toEqual([sent(1, 0), sent(0, 0)])
+    })
+
+    it('sends no key while the cover shows', async () => {
+      await draw(views, inputMaps)
+      await joined(paused(0))
+
+      await key('keydown', 'ArrowRight')
+      await key('keyup', 'ArrowRight')
+
+      expect(inputs()).toEqual([])
+    })
+
+    it('sends the released values one time when the time pauses', async () => {
+      await draw(views, inputMaps)
+      await joined(paused(0))
+      await appliedRunning()
+      await key('keydown', 'ArrowRight')
+      await key('keydown', 'ArrowUp')
+
+      await reply({
+        t: 'applied',
+        input: { seq: 2, source: 'product-process', type: 'time/set-running', payload: { running: false } },
+        parts: paused(2),
+        patches: {},
+      })
+
+      expect(document.activeElement).toBe(start())
+      expect(inputs().slice(2)).toEqual([sent(0, 0)])
+    })
+
+    it('takes no key with no input map', async () => {
+      await draw()
+      await joined(paused(0))
+      await appliedRunning()
+
+      const event = new KeyboardEvent('keydown', { code: 'ArrowRight', bubbles: true, cancelable: true })
+      await act(async () => {
+        rootViews()?.dispatchEvent(event)
+        await Promise.resolve()
+      })
+
+      expect(event.defaultPrevented).toBe(false)
+      expect(inputs()).toEqual([])
     })
 
     it('does not give the key events of the button to a listener on window', async () => {

@@ -117,16 +117,19 @@ export const start = (
 
 /**
  * The environment of a designer: no `NODE_PATH`, no `NODE_OPTIONS`, and no variable of the repository.
- * The store of pnpm is a new temporary folder, and the registry is a port on which nothing listens, so no test calls the npm registry.
+ * The store and the cache of pnpm are new temporary folders, and the registry is a port on which nothing listens, so no
+ * test calls the npm registry or reads the metadata of an earlier registry on the same port.
  */
 export const launcherEnv = (): Record<string, string> => {
   const store = mkdtempSync(join(tmpdir(), 'wishem-archive-store-'))
+  const cache = mkdtempSync(join(tmpdir(), 'wishem-archive-cache-'))
   const secrets = mkdtempSync(join(tmpdir(), 'wishem-archive-secrets-'))
-  folders.push(store, secrets)
+  folders.push(store, cache, secrets)
   return {
     PATH: process.env.PATH ?? '',
     HOME: process.env.HOME ?? tmpdir(),
     pnpm_config_store_dir: store,
+    pnpm_config_cache_dir: cache,
     pnpm_config_registry: 'http://127.0.0.1:9/',
     WISHEM_SECRETS_FILE: join(secrets, 'secrets.json'),
   }

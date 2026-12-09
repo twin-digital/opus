@@ -11,11 +11,11 @@ import type {
   PlayTestOptions,
   PlayTestResult,
   PlayTestRunner,
-  PlayTestValue,
   Tool,
   ToolContext,
   ToolResult,
 } from './types.js'
+import { valuesOf } from './values.js'
 
 const CANNOT_RUN = 'This workbench cannot run a play-test.'
 const BUSY = 'A play-test runs. Call playTest again after it ends.'
@@ -79,27 +79,6 @@ const abortable = <T>(promise: Promise<T>, signal: AbortSignal): Promise<T> =>
       signal.removeEventListener('abort', abort)
     })
   })
-
-const valuesOf = (model: Model, read: readonly string[]): PlayTestValue[] =>
-  read.flatMap((id) =>
-    model.entities.flatMap((entity) =>
-      entity.components
-        .filter((component) => component.id === id)
-        .map((component) => {
-          const definition = model.definitions.find((candidate) => candidate.id === component.type)
-          return {
-            id,
-            entity: entity.id,
-            type: component.type,
-            typeLabel: definition?.label ?? component.type,
-            enabled: component.enabled,
-            fields: (definition?.fields ?? [])
-              .filter((field) => field.id in component.fields)
-              .map((field) => ({ id: field.id, label: field.label, value: component.fields[field.id] })),
-          }
-        }),
-    ),
-  )
 
 /**
  * Runs the steps in a construct that started, and gives the result. Throws `Stop` for a close of the session.

@@ -50,7 +50,13 @@ const pull = (number, sha) => ({
 const check = (name, conclusion) => ({ name, status: conclusion === null ? 'in_progress' : 'completed', conclusion })
 const checks = (...pagesOfRuns) => pagesOfRuns.map((runs) => ({ check_runs: runs }))
 const noStatus = [{ statuses: [] }]
-const defaults = { 'milestones?': [[]], 'assignee=': [[]], 'milestone=33': [[]], 'pulls?': [[]] }
+const defaults = {
+  'milestones?': [[]],
+  'assignee=': [[]],
+  'milestone=33': [[]],
+  'pulls?': [[]],
+  'issues/521/comments': [[]],
+}
 
 const state = ({ pages = {}, board = { items: [] } } = {}) => {
   const bin = mkdtempSync(join(base, 'bin-'))
@@ -121,4 +127,36 @@ test('prints a line in place of an empty section when a REST read fails', () => 
   for (const what of ['open pull requests', 'milestones', 'issues that wait for the owner', 'break-test issues']) {
     assert.ok(out.includes(`unknown: the read of the ${what} failed (error: GitHub REST ${LEFT}: ${refused})`), what)
   }
+})
+
+const ago = (hours) => `${new Date(Date.now() - hours * 3_600_000).toISOString().slice(0, 16)}Z`
+const note = (body) => ({ body })
+
+test('gives the time of the next retrospective from the newest period end on Process notes', () => {
+  const out = state({
+    pages: {
+      'issues/521/comments': [
+        [note(`## Retrospective\n\n**Period end:** ${ago(30)}`), note('A note with no period.')],
+        [note(`## Retrospective\n\n**Period end:** ${ago(3)}\n**Period:** text`)],
+      ],
+    },
+  })
+  assert.match(out, /^- Next retrospective at \S+Z \(the last period ended \S+Z\)\.$/m)
+  assert.doesNotMatch(out, /RETROSPECTIVE DUE/)
+})
+
+test('says that a retrospective is due 8 hours after the end of the last period', () => {
+  const out = state({ pages: { 'issues/521/comments': [[note(`**Period end:** ${ago(9)}`)]] } })
+  assert.match(out, /^- RETROSPECTIVE DUE: the last period ended \S+Z, 9\.0 h ago\./m)
+})
+
+test('says that a retrospective is due when no comment has a period end', () => {
+  const out = state({ pages: { 'issues/521/comments': [[note('**Period:** 2026-12-07 14:05 UTC to 20:40 UTC')]] } })
+  assert.match(out, /^- RETROSPECTIVE DUE: no comment on #521 in 14 days has a "\*\*Period end:\*\*" line\./m)
+})
+
+test('prints a line in place of the retrospective time when the read of Process notes fails', () => {
+  const out = state({ pages: { 'issues/521/comments': 'gh: Server Error (HTTP 502)' } })
+  assert.match(out, /^unknown: the read of Process notes failed/m)
+  assert.doesNotMatch(out, /RETROSPECTIVE DUE/)
 })

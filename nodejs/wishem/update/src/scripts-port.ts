@@ -34,8 +34,9 @@ export interface ScriptsPort {
    * Sends `update/reload` for a version that a host added to its own library. It comes after `update/start` in the record.
    * The port keeps the version and the digest as the last load. After a rewind, the port sends the accepted load and then
    * the last load, also for a port with no library.
+   * When `runs` gives `false` after the load, the process of the load does not run, and the earlier last load stays.
    */
-  reloaded(version: number, digest: string, changed: readonly string[]): Promise<ReloadResult>
+  reloaded(version: number, digest: string, changed: readonly string[], runs?: () => boolean): Promise<ReloadResult>
   close(): void
 }
 
@@ -351,12 +352,20 @@ export const attachScripts = (hub: Hub, options: AttachScriptsOptions = {}): Scr
     }
   })
   start()
-  const reloaded = async (version: number, digest: string, changed: readonly string[]): Promise<ReloadResult> => {
-    loaded = { load: { version, digest }, failure: null }
+  const reloaded: ScriptsPort['reloaded'] = async (version, digest, changed, runs) => {
+    const earlier = loaded
+    const next: Code = { load: { version, digest }, failure: null }
+    loaded = next
+    const settle = () => {
+      if (runs?.() === false && loaded === next) {
+        loaded = earlier
+      }
+    }
     if (undone.has(digest) && codeDigest?.() !== digest) {
+      settle()
       return { ok: true, version, changed }
     }
-    const result = await sendReload(version, digest)
+    const result = await sendReload(version, digest).finally(settle)
     return result.ok ? { ok: true, version, changed } : result
   }
   return {

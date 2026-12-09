@@ -1,10 +1,29 @@
 # Discovery issues and notices
 
-Read this file before you create a discovery issue, send a notice to the phone of the owner, or handle a stall of the credentials.
+Read this file before you ask the owner a question, create a discovery issue, send a notice to the phone of the owner, or handle a stall of the credentials.
+
+## The channel of a question
+
+The owner talks with the concierge (see [concierge](concierge.md)). The kind of a question gives its channel.
+
+| Question                                                                                                                                          | Channel                                                                     | Record                                                                       |
+| ------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------- | ---------------------------------------------------------------------------- |
+| Operation: the caps, the pace, the usage percent, the resources of the host, a restart, the decision of an experiment, a stall of the credentials | A `question` mail to the concierge. The mail sends the notice to the phone. | The change log of the control folder, and a note on Process notes. No issue. |
+| Product or design: the three conditions of [When to ask the owner](../autonomous-flow.md#when-to-ask-the-owner)                                   | A `Question` issue, and one `question` mail that names the issue.           | The issue.                                                                   |
+| A path outside [Where a change is permitted](../autonomous-flow.md#where-a-change-is-permitted), or a release to npm                              | A `Question` issue, and one `question` mail that names the issue.           | The issue.                                                                   |
+| The review of a milestone                                                                                                                         | A `Review` issue (see [milestone-complete](milestone-complete.md)).         | The issue.                                                                   |
+
+### An operation question
+
+1. Send one mail: `mail.mjs send --from lead --to concierge --kind question [--priority now] "<text>"`. The text has at most 15 lines. Give the context, the options, the option that the lead agent recommends, and the work that waits.
+2. Create no issue. Put no local path, no host name, and no IP address in an issue.
+3. Send no second notice. The mail sends the notice.
+4. Continue with the work that does not need the answer.
+5. The answer comes as an `answer` mail, or as a `rule` or a `limit` mail. Apply it, then ack it (see [The ack rule](concierge.md#the-ack-rule)). The concierge records the answer in the change log of the control folder and in a note on Process notes.
 
 ## Discovery issues
 
-A discovery issue holds the questions of one topic. Put related questions in one issue. Do not make one issue for each question.
+A discovery issue holds the product questions of one topic. An operation question gets no issue. Put related questions in one issue. Do not make one issue for each question.
 
 For each question, give:
 
@@ -16,11 +35,11 @@ For each question, give:
 Then:
 
 - Give the issue the type `Question`. Put it in the milestone `[WSH] Discovery`, add it to the project, and assign it to the owner.
-- Send a notice. See "A notice to the phone of the owner".
+- Send one `question` mail to the concierge that names the issue: `mail.mjs send --from lead --to concierge --kind question --ref "#<number>" "<one line>"`. The mail sends the notice to the phone of the owner. Send no second notice for the issue.
 - Set the status of each task that waits to `Blocked`.
 - Continue with a task that is not blocked. Keep one subagent at work when such a task exists.
 - When no task can start after the task in progress, see "A notice to the phone of the owner".
-- The owner answers in a comment on the issue and tells the lead agent. The owner does not close the issue.
+- The owner answers in a comment on the issue, or in the conversation with the concierge. For an answer in the conversation, the concierge posts the words of the owner on the issue. The concierge sends an `answer` mail that names the issue. The owner does not close the issue.
 - The lead agent records the answer in the OpenSpec change that uses it. If that change does not exist, the lead agent records the answer in a comment on the issue of each task that waited. Then the lead agent sets the tasks that waited to `Todo` and closes the discovery issue.
 - An answer that changes a limit of the owner also changes `autonomous-flow.md`, in a pull request.
 
@@ -34,14 +53,14 @@ A notice to the phone tells the owner that a question or a milestone waits for t
 
 ### When to send a notice
 
-- **A question for the owner.** The lead agent assigns an issue of the type `Question` to the owner. Send the notice when the issue is assigned, also when the question blocks no task.
+- **A question for the owner.** Each mail to the concierge sends its notice: `mail.mjs` runs `notify.mjs` of the state folder, with the title "Wishem: mail for the owner" and the count of the messages that wait. This applies to an operation question and to the mail that names a `Question` issue. Send the mail when the question exists, also when the question blocks no task. Do not run the command of "How to send a notice" for a mail.
 - **Work of R1 Tech Debt starts.** No feature work can start, so the lead agent starts work of R1 Tech Debt that is not a `Bug` issue. Send one notice each time this occurs.
 - **A milestone is complete.** The lead agent creates the review issue of the milestone and assigns it to the owner. Send the notice then. A break-test issue also has the type `Review`, but it is not for the owner and gets no notice.
 - **The work is about to stop.** No task with the status `Todo` can start, and at least one task is `Blocked` by a discovery issue. Send the notice when this condition becomes true, also when an agent still works on a task. Reason: the owner can answer before that agent completes its task, and then the work does not stop.
 - **The work stopped.** Each case of [When to stop](../autonomous-flow.md#when-to-stop): a milestone fails its final review two times, the checks on `main` stay red, or the credentials do not work.
 - **A usage limit stopped a subagent.** A subagent reports that it stopped because of a usage limit of its model. The owner can reset the limit. Send one notice for each such event. The lead agent cannot read the usage, so it cannot send a notice before the limit. When the limit stops the lead agent, no notice is possible.
 
-Send one notice for each `Question` issue and for each complete milestone. When the lead agent assigns more than one `Question` issue at the same time, one notice names all of them. When a new issue also makes the work about to stop, one notice covers both events. Send one notice for each set of open discovery issues that is about to stop the work. Send a new one only when the set changes.
+Send one mail for each `Question` issue, and one notice for each complete milestone. When the lead agent assigns more than one `Question` issue at the same time, one mail names all of them. When a new issue also makes the work about to stop, one notice covers both events. Send one notice for each set of open discovery issues that is about to stop the work. Send a new one only when the set changes.
 
 ### What a notice holds
 
@@ -65,4 +84,5 @@ If the request fails, add a note to **Process notes** and continue. A notice tha
 
 ## A stall of the credentials
 
+- A stall is a matter of operation. Send one `notice` mail to the concierge with the state word of `/creds/status/`. The mail sends the one notice of the stall. `mail.mjs` needs no access to GitHub.
 - On 2026-11-28 the credentials stalled from about 07:29 UTC. The lead agent sent one notice and finished the apply of #607 and three break-tests while it waited for the owner.

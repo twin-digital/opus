@@ -537,19 +537,28 @@ test.describe('components section', only(IN_TEST), () => {
       expect((await callout.boundingBox())?.height ?? 0).toBeGreaterThan(lineHeight * 3)
     })
 
+    test(`${id}: the specimen of a valid component reference shows its owner as the asset text`, async ({ page }) => {
+      await open(page, `components-product-${theme}`)
+      const target = specimen(page, id, 'Field row, component').getByRole('combobox', { name: 'target' })
+      await expect(target.locator('option:checked')).toHaveText('Sprite · c_9d8c7b6a in asset Sprite · a_5f0e1d2c')
+    })
+
     test(`${id}: the specimen of the workbench model shows the select Model and the groups of the field`, async ({
       page,
     }) => {
       await open(page, `components-product-${theme}`)
       const panel = specimen(page, id, 'Product panel, workbench')
       const model = panel.getByRole('combobox', { name: 'Model' })
-      await expect(model).toHaveText('Workbench')
+      await expect(model).toHaveText('Workbench (tools)')
+      const callout = panel.getByText('These are the entities of the workbench itself.')
+      await expect(callout).toBeVisible()
+      expect((await callout.boundingBox())?.y ?? 0).toBeLessThan((await model.boundingBox())?.y ?? 0)
       const list = panel.getByRole('navigation', { name: 'Entities' })
       expect((await model.boundingBox())?.y ?? 0).toBeLessThan((await list.boundingBox())?.y ?? 0)
       const target = panel.getByRole('combobox', { name: 'target' })
       await expect(target.locator('optgroup')).toHaveCount(1)
       await expect(target.locator('optgroup')).toHaveAttribute('label', 'Product')
-      await expect(target.locator('option:checked')).toHaveText('Sprite · c_9d8c7b6a in asset a_5f0e1d2c')
+      await expect(target.locator('option:checked')).toHaveText('Sprite · c_9d8c7b6a in asset Sprite · a_5f0e1d2c')
     })
 
     test(`${id}: the product panel has the assets section, 288 pixels wide, below the list`, async ({ page }) => {
@@ -652,6 +661,22 @@ test.describe('components section', only(IN_TEST), () => {
       await expect(select('Field row, asset').locator('option')).toHaveCount(2)
       await expect(select('Field row, asset').locator('option:checked')).toHaveText('Image · a_5f0e1d2c')
       await expect(select('Field row, asset').locator('optgroup')).toHaveCount(0)
+      const longText = 'Portrait of the old king of the northern ring · a_5f0e1d2c'
+      const long = select('Field row, asset, long name')
+      await expect(long).toHaveCSS('text-overflow', 'ellipsis')
+      await expect(long.locator('option:checked')).toHaveText(longText)
+      const wrapper = await specimen(page, id, 'Field row, asset, long name').locator('div.w-48').boundingBox()
+      const box = await long.boundingBox()
+      expect(box?.width).toBeLessThanOrEqual(wrapper?.width ?? 0)
+      const cut = await long.evaluate((element: HTMLSelectElement) => {
+        const context = document.createElement('canvas').getContext('2d')
+        if (!context) {
+          return false
+        }
+        context.font = getComputedStyle(element).font
+        return context.measureText(element.selectedOptions[0].text).width > element.clientWidth
+      })
+      expect(cut).toBe(true)
       await expect(specimen(page, id, 'Field row, asset, no value')).toContainText('no value')
       await expect(select('Field row, asset, no value').locator('option:checked')).toHaveText('No value')
       const stray = select('Field row, asset, not an option').locator('option:checked')

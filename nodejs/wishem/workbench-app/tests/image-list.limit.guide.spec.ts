@@ -2,9 +2,10 @@
 import { expect, test, type Page } from '@playwright/test'
 import { readdirSync, statSync } from 'node:fs'
 import { join } from 'node:path'
-import { hubInputs, openLink, webSocketChannel, type Port, type RecordedInput } from '@thrashplay/wishem-hub'
+import { hubInputs, webSocketChannel, type Port, type RecordedInput } from '@thrashplay/wishem-hub'
 import { readLive } from './read-live.js'
 import { e2eLink } from './e2e-urls.js'
+import { openTestLink } from './test-link.js'
 
 const LINK = e2eLink('image-list')
 const ROOT = join(import.meta.dirname, '..')
@@ -52,7 +53,7 @@ const connect = async (): Promise<Client> => {
   const socket = new WebSocket(LINK)
   const link = await within(
     'the link',
-    webSocketChannel(socket).then((channel) => openLink(channel, [{ id: 'e2e-image-list-limit', kind: 'input' }])),
+    webSocketChannel(socket).then((channel) => openTestLink(channel, [{ id: 'e2e-image-list-limit', kind: 'input' }])),
   )
   const port = link.ports['e2e-image-list-limit']
   const applied: RecordedInput[] = []
@@ -136,7 +137,7 @@ test('steps 1 to 4: a long list of images in the panel of the workbench model', 
     const firstSeq = await send(20)
     await page.goto('/', { timeout: WAIT })
     await page.getByRole('combobox', { name: 'Model' }).click({ timeout: WAIT })
-    await page.getByRole('option', { name: 'Workbench' }).click({ timeout: WAIT })
+    await page.getByRole('option', { name: 'Workbench (tools)', exact: true }).click({ timeout: WAIT })
     await snapOf(page).click({ timeout: WAIT })
     await expect(items(page)).toHaveCount(8, { timeout: WAIT })
     await expect(items(page).locator('dd')).toHaveText(numbers(13, 20), { timeout: WAIT })

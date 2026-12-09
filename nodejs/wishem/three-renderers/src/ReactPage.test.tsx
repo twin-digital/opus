@@ -94,13 +94,13 @@ describe('ReactPage', () => {
     container.remove()
   })
 
-  const draw = async () => {
+  const draw = async (table = views) => {
     await act(async () => {
       root.render(
         <ReactPage
           url='ws://example.test/link'
           createSocket={(address) => new FakeWebSocket(address)}
-          views={views}
+          views={table}
           firstDelayMs={1}
           maxDelayMs={1}
         />,
@@ -138,10 +138,64 @@ describe('ReactPage', () => {
   const status = () => container.querySelector('[role="status"]')?.textContent
   const fill = () => container.querySelector<HTMLElement>('[data-wishem-entity] > div')
 
-  it('has a box with the role img and a label, and a status line with the role status', async () => {
+  it('shows an error box in the place of a view that throws, and keeps the status line', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => undefined)
+    const Broken = (): never => {
+      throw new Error('The color is broken.')
+    }
+    const table = collectViews(
+      { './views/ClearColor.view.json': { default: sidecar } },
+      { './views/ClearColor.tsx': { default: Broken } },
+    )
+    await draw(table)
+
+    await welcome(0, '#1d4ed8')
+
+    const box = container.querySelector('#box [role="group"]')
+    expect(box?.getAttribute('aria-label')).toBe('The view ClearColor.tsx cannot be drawn.')
+    expect(box?.textContent).toContain('The color is broken.')
+    expect(box?.closest('[role="img"]')).toBeNull()
+    expect(status()).toBe('Connected (link 1).')
+  })
+
+  it('draws the view again when a field changes after a view error', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => undefined)
+    const Picky = ({ color }: { color?: unknown }) => {
+      if (color === '#1d4ed8') {
+        throw new Error('The color is broken.')
+      }
+      return <div>{String(color)}</div>
+    }
+    const table = collectViews(
+      { './views/ClearColor.view.json': { default: sidecar } },
+      { './views/ClearColor.tsx': { default: Picky } },
+    )
+    await draw(table)
+    await welcome(0, '#1d4ed8')
+    expect(container.querySelector('[role="group"] strong')).not.toBeNull()
+
+    await act(async () => {
+      socket(0).emit(
+        'message',
+        JSON.stringify({
+          t: 'applied',
+          input: { seq: 1, source: 'construct', type: 'store/set-field' },
+          parts: { store: storeWith('#15803d') },
+          patches: {},
+        }),
+      )
+      await Promise.resolve()
+    })
+
+    expect(container.querySelector('strong')).toBeNull()
+    expect(fill()?.textContent).toBe('#15803d')
+  })
+
+  it('has a box with the role group and a label, and a status line with the role status', async () => {
     await draw()
 
-    const box = container.querySelector('[role="img"]')
+    const box = container.querySelector('#box')
+    expect(box?.getAttribute('role')).toBe('group')
     expect(box?.getAttribute('aria-label')).toBe('The color of the construct')
     expect(container.querySelector('p[role="status"]')).not.toBeNull()
   })

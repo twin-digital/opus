@@ -33,6 +33,7 @@ export interface TaskRunnerOptions {
   /**
    * Gets the lines `the task <event> of <component> started`, `... ended`, and `... failed: <error>`.
    * Each run gets one of the last two lines. It shows the outcome that the hub applied for the result of the run.
+   * A run that called `eachImage` ends with `... ended (eachImage: <run> run, <cached> from the cache)`.
    */
   onLine?: (line: string) => void
   /**
@@ -122,9 +123,9 @@ export const attachTaskRunner = (hub: Pick<Hub, 'attach'>, options: TaskRunnerOp
   const runs = new Map<Id, Run>()
   const interrupting = new Set<string>()
   /**
-   * The label of each run that waits for the applied outcome of its result.
+   * The label and the line suffix of each run that waits for the applied outcome of its result.
    */
-  const reports = new Map<string, string>()
+  const reports = new Map<string, { label: string; counts: string }>()
   let closed = false
 
   const entries = (): TasksPart => (reader.read()[TASKS_ID] ?? {}) as TasksPart
@@ -152,7 +153,12 @@ export const attachTaskRunner = (hub: Pick<Hub, 'attach'>, options: TaskRunnerOp
     }
     finish(run)
     const key = reportKey(run.component, run.seq)
-    reports.set(key, `the task ${entry.event?.type ?? ''} of ${run.component}`)
+    const images = 'error' in outcome ? undefined : outcome.images
+    reports.set(key, {
+      label: `the task ${entry.event?.type ?? ''} of ${run.component}`,
+      counts:
+        images === undefined ? '' : ` (eachImage: ${String(images.run)} run, ${String(images.cached)} from the cache)`,
+    })
     void input
       .submit({
         type: TASKS_RESULT,
@@ -165,7 +171,7 @@ export const attachTaskRunner = (hub: Pick<Hub, 'attach'>, options: TaskRunnerOp
         },
       })
       .then((sent) => {
-        const label = reports.get(key)
+        const label = reports.get(key)?.label
         if (label !== undefined) {
           reports.delete(key)
           const reason = sent.ok ? '' : sent.problems.map((problem) => problem.message).join('; ') || sent.reason
@@ -183,13 +189,14 @@ export const attachTaskRunner = (hub: Pick<Hub, 'attach'>, options: TaskRunnerOp
       return
     }
     const key = reportKey(component, seq)
-    const label = reports.get(key)
+    const waiting = reports.get(key)
     const outcome = (state[UPDATE_ID] as UpdatePart | undefined)?.taskResult
-    if (label === undefined || outcome?.component !== component || outcome.seq !== seq) {
+    if (waiting === undefined || outcome?.component !== component || outcome.seq !== seq) {
       return
     }
     reports.delete(key)
-    print(outcome.error === null ? `${label} ended` : `${label} failed: ${outcome.error}`)
+    const { label, counts } = waiting
+    print(outcome.error === null ? `${label} ended${counts}` : `${label} failed: ${outcome.error}`)
   }
 
   const flush = (run: Run) => {

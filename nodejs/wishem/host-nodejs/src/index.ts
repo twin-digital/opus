@@ -1,3 +1,4 @@
+export { ASSET_FILES_ID, PRODUCT_ASSET_FILES_ID } from '@thrashplay/wishem-core'
 export { readModelFolder, withSource } from './read-model-folder.js'
 export type { ModelFolderResult } from './read-model-folder.js'
 export {

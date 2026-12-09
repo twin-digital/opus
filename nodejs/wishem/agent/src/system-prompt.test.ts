@@ -44,6 +44,25 @@ describe('the system prompt', () => {
     )
   })
 
+  it('puts the keys of the player into an input map, and not into a view', async () => {
+    const prompt = await readSystemPrompt()
+    expect(prompt).toContain(
+      'Put the keys of the player into an input map with `writeInputMap`, not into a view. Write the script with the handler first.',
+    )
+    expect(prompt).toContain('A click or a pointer input with a value')
+    expect(prompt).not.toContain('a click, a key')
+  })
+
+  it('gives the three reads, and the tools with no target', async () => {
+    const prompt = await readSystemPrompt()
+    const line = (name: string) => prompt.split('\n').find((text) => text.startsWith(`- \`${name}\`: `)) ?? ''
+    expect(line('query')).toContain('the authored state')
+    expect(line('playTest')).toContain('a separate copy of the game that ends with the call')
+    expect(line('readGame')).toContain('the game that the designer plays now')
+    expect(line('readGame')).toContain('`waiting`')
+    expect(prompt).toContain('Each tool except `guide`, `playTest`, and `readGame` needs the argument `target`.')
+  })
+
   it('names each tool of the tool server in backticks', async () => {
     const prompt = await readSystemPrompt()
     for (const name of TOOL_NAMES) {
@@ -112,6 +131,12 @@ describe('the system prompt', () => {
     expect(await readSystemPrompt()).toContain('Read the topic `assets` before you make an asset.')
   })
 
+  it('tells the agent to read the topic generators before it builds a generator', async () => {
+    const prompt = await readSystemPrompt()
+    expect(prompt).toContain('Read the topic `generators` before you build a generator.')
+    expect(prompt).toContain('A generator is a component of the workbench')
+  })
+
   it('says that only a PNG file can be imported, and that no other file gets an instruction to import it', async () => {
     const prompt = await readSystemPrompt()
     expect(prompt).toContain('The designer can import only PNG files')
@@ -144,6 +169,15 @@ describe('the system prompt', () => {
   it('tells the agent to ask for a known package in place of its own code', async () => {
     expect(await readSystemPrompt()).toContain(
       'When a wish needs work that a known npm package does, for example smooth noise, the PNG format, or path search, ask for that package with `addPackage`. Do not write that work yourself.',
+    )
+  })
+
+  it('tells the agent to read the topic image-filters after the line of the topic tasks', async () => {
+    const lines = (await readSystemPrompt()).split('\n')
+    const tasks = lines.findIndex((line) => line.startsWith('- Read the topic `tasks` before you write a task.'))
+    expect(tasks).toBeGreaterThan(-1)
+    expect(lines[tasks + 1]).toBe(
+      '- Read the topic `image-filters` before you write a step of a chain of images (a repair, a measure, or a select).',
     )
   })
 

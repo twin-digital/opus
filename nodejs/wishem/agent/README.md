@@ -10,7 +10,7 @@ The server accepts a client of the MCP revision 2026-07-28 and a client of a 202
 
 A tool is a function in `src/tools/`. It takes a plain object and gives a plain object. `src/mcp.ts` registers each tool on an `McpServer` with its Zod schema. The list of the tool names is `TOOL_NAMES`.
 
-Each result has one text content with the JSON of the result, and the same value as `structuredContent`. The exception is `guide` with a topic: its text content is the Markdown of the topic. An error result has `isError: true`.
+Each result has one text content with the JSON of the result, and the same value as `structuredContent`. The exceptions are `guide` with a topic, whose text content is the Markdown of the topic, and `writeInputMap` after a write, whose text content is one sentence. An error result has `isError: true`.
 
 ## Who can connect
 
@@ -205,7 +205,7 @@ No flag of `claude --help` removes the `CLAUDE.md` and rules files of the home f
 
 ## The code checker
 
-`createCodeChecker(options)` makes a `CodeChecker`. `checkCode(kind, name, code, sidecar, definitions, files)` checks the code of a script or of a React view, and gives a `CodeCheck`: the problems (at most 50), the number of other problems, the warnings of the generator, the prop map, and the text of the generated types. The checker needs no tool server and no hub. It writes no file and runs no code of the designer.
+`createCodeChecker(options)` makes a `CodeChecker`. `checkCode(kind, name, code, sidecar, definitions, files)` checks the code of a script or of a React view, and gives a `CodeCheck`: the problems (at most 50), the number of other problems, the warnings of the generator, the prop map, the text of the generated types, and, for a script, `handlers` (the keys of the default export, in the order of the code). The keys come from the object literal of the default export or of its variable, not from a declared or asserted type. A value with no object literal gives only the properties that its type requires. The checker needs no tool server and no hub. It writes no file and runs no code of the designer.
 
 `files` has these fields:
 
@@ -264,11 +264,13 @@ The tool `guide` reads the folder at each call. With no `topic`, it gives the na
 
 ## The first topics
 
-The guide has ten topics:
+The guide has twelve topics:
 
 | Topic                   | Content                                                                   |
 | ----------------------- | ------------------------------------------------------------------------- |
 | `assets`                | The assets, the three layers, the tool `putImage`, and an example.        |
+| `generators`            | The pattern of a generator, and a complete image generator.               |
+| `image-filters`         | A step of a chain of images, `eachImage`, PNG files, and three examples.  |
 | `model-contract`        | The model, the assets, the IDs, the field types, and the component field. |
 | `packages`              | The package tools, the approval, the install script, and the types.       |
 | `pixellab`              | The PixelLab image API, its decisions, and its facts.                     |
@@ -374,6 +376,57 @@ Example of a write:
   "files": ["scripts/Count.ts", "scripts/Count.script.json"],
   "props": { "count": "fld_ef085a2e-22ef-4409-bac4-9cd5648d0705" },
   "warnings": []
+}
+```
+
+## The input map tools
+
+An input map says which keys of the player give which values of a custom event. It is the file `views/<name>.input.json` of the code part `product-code`. For the rules of its content, see `@thrashplay/wishem-renderer-react`.
+
+| Tool            | Arguments                    | Result                           |
+| --------------- | ---------------------------- | -------------------------------- |
+| `readInputMap`  | `target`, `name`             | `text` and `inputMap`            |
+| `checkInputMap` | `target`, `name`, `inputMap` | `passes`, `problems`, and `more` |
+| `writeInputMap` | `target`, `name`, `inputMap` | `ok`, `seq` or `unchanged`       |
+
+Each tool first refuses a `name` that does not match `^[A-Za-z][A-Za-z0-9]*$`. The target `workbench` gives `The workbench takes no player input. An input map is only for the product.`
+
+`readInputMap` reads only the code part. It gives no `inputMap` for a text that is not JSON. A name with no file gives `The input map <name> does not exist.`
+
+The check gives each problem with a `message` and a `path`. It stops after the first group that has a problem:
+
+1. The rules of the content (`inputMapProblems`).
+2. The model of the product has the component type.
+3. No other input map of the code part has the component type. A file with a name that is not correct does not count.
+4. The component type has a script.
+5. The script has a handler for `event`. The code checker reads the handlers from the script text of the code part. A script with other problems also gives its handlers.
+
+`checkInputMap` and `writeInputMap` give at most 50 problems, and `more`: the count of the problems that are not in the list.
+
+`checkInputMap` writes nothing. It has `readOnlyHint: true`.
+
+Before the check, `writeInputMap` gives an error result and sends no input in these cases, in this order:
+
+- The views folder is only read.
+- The name differs only in case from an input map of the code part.
+- The disk has an entry at `views/<name>.input.json` that the code part does not have, for example a link.
+
+`writeInputMap` then makes the same check. It sends one `set-files` input with the wish ID as the source. The text is JSON with two spaces, a last line break, and the keys `componentType`, `event`, and `actions` in this order. The text content of the result is `The input map <name> was written.` When the code part already has the text, the result is `{ ok, unchanged: true }` and the tool sends no input. At the time of the input, the tool reads the code part again. When the text of the map file changed while the check ran, the result is the error `The input map <name> changed while the check ran, so it was not written. Read it again, and keep each hand edit.` The tool then checks for a second map. A map with problems gives an error result. The text of that result ends with `- <more> more problems` when `more` is more than 0. It has `destructiveHint: false` and `idempotentHint: true`.
+
+Example of a call:
+
+```json
+{
+  "tool": "writeInputMap",
+  "arguments": {
+    "target": "product",
+    "name": "Runner",
+    "inputMap": {
+      "componentType": "ct_9a1c5e20-4b7d-4f3a-8e61-2d0c7b5a9f14",
+      "event": "player-input",
+      "actions": { "sword": { "button": ["Space"] } }
+    }
+  }
 }
 ```
 
@@ -524,6 +577,49 @@ Error results, with no construct:
 A launch that fails gives an error with the message of the launcher. A close of the wish session ends the call with `The wish session is closed.` Each call closes its construct before it ends. `ToolServer.close()` waits until the construct of a running play-test is closed. `playTest` has `readOnlyHint: true`.
 
 The folder `fixtures/play-test/` holds the product of the tests: the model folder `model/` and the folder `scripts/`. A hero has a `Body` at `x` 0, a `Sword` that targets the `Body` of a creature, and a `Beacon`. The creature has a `Body` at `x` 5. `Body` sets `mood` from `random()` at each tick. `swing` of `Sword` defeats the target at the next tick when the two `x` values differ by 1 or less. `ping` of `Beacon` is a task that gets an image from a service. `Beacon.ts` holds the placeholder URL `http://fake-image.invalid`. A test writes the URL of its fake image service into its copy.
+
+## The tool readGame
+
+`readGame` reads the product construct `play`, which is the game that the designer plays. It sends no input, starts no construct, and has `readOnlyHint: true`. It needs the option `game` of `startToolServer` (`GameReader`): `read()` gives the joined state of `play`, or `undefined` when `play` is not live. One result comes from one call of `read()`, also while `play` runs.
+
+The argument is `read`: at most 20 component IDs of entities of `play`. It has no argument `target`.
+
+```json
+{ "read": ["c_3b9f1d2e-6a4c-4e7b-8d05-2f1a9c6e4b73"] }
+```
+
+The result of that call with the sample product, with `play` paused after 35 ticks from the authored `count` `5`:
+
+```json
+{
+  "construct": "play",
+  "time": { "ticks": 35, "now": 1750, "running": false },
+  "values": [
+    {
+      "id": "c_3b9f1d2e-6a4c-4e7b-8d05-2f1a9c6e4b73",
+      "entity": "e_99969ed3-f499-4dbb-bf6d-958db4542884",
+      "type": "ct_6af38bd9-a91d-49d9-9370-fa4e6c04769d",
+      "typeLabel": "Counter",
+      "enabled": true,
+      "fields": [{ "id": "fld_ef085a2e-22ef-4409-bac4-9cd5648d0705", "label": "count", "value": 40 }]
+    }
+  ],
+  "fault": null,
+  "waiting": []
+}
+```
+
+- `values` has one item for each ID of `read`, in the order of `read`, in the form of a value of `playTest`. The values are the live values of `play`.
+- `fault` is the held fault of `play` (`script`, `event`, `entity`, `component`, `message`), or `null`.
+- `waiting` has one item for each script that waits for a missing field (`script`, `componentType`, and `missing` with `prop` and `field`).
+
+Error results:
+
+- `This workbench cannot read the game.` with no option `game`.
+- `The game does not run. Ask the designer to press Run, and then call readGame again.` when `read()` gives `undefined`, and the entry `play` does not have the status `failed` with a message.
+- `The game stopped with the error: <message>. Ask the designer to press Run, and then call readGame again.` when the entry `play` of the part `constructs` has the status `failed` with a message. `<message>` has no end period.
+- `The game has no component of an entity with the ID <id>.`
+- The MCP error for arguments that the schema refuses.
 
 ## The tool reply
 

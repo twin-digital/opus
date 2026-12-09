@@ -113,3 +113,12 @@ The page SHALL have the React view `Sprite` of the sample product, from the fold
 
 - **WHEN** the image of the asset is an SVG image that holds a script
 - **THEN** the page draws the image, and the script does not run
+
+### Requirement: A view of the React page that throws shows an error state
+
+When a view of the React page throws while it draws, the page SHALL show an error box in the place of that component, with the title `The view <file> cannot be drawn.` and the first line of the message, at most 300 characters. The page SHALL draw each other component and the status line. The page SHALL draw the view again when a field of its component changes.
+
+#### Scenario: A view throws
+
+- **WHEN** `ClearColor.tsx` throws `The color is broken.`
+- **THEN** the box shows `The view ClearColor.tsx cannot be drawn.` and `The color is broken.`, and the status line says "Connected (link 1)."

@@ -6,7 +6,7 @@ A **sublead** is a sonnet subagent. It runs the tasks of one change in the workt
 
 ## The split of the work
 
-1. The lead agent plans the change and reviews the plan. It enters the worktree of the change with `EnterWorktree`. It starts one sonnet sublead.
+1. The lead agent plans the change and reviews the plan. It enters the worktree of the change with `EnterWorktree`. It starts one sublead: the custom agent `sublead` (sonnet), which is the only agent with the tool `Agent`.
    - Run `dispatch-check.mjs --role sublead --model sonnet --issue-number <issue> ...` before the start. It refuses another model, and it refuses a sublead that would take a slot that the state of `main` reserves for CI Stability work (see [The slots and the state of `main`](../autonomous-flow.md#the-slots-and-the-state-of-main)). A sublead on another model needs an owner rule (`--owner-rule <YYYY-MM-DD>`). Reason: five subleads ran on opus from 2026-12-05 to 2026-12-07 with no owner rule, for 44 weighted units.
    - Start the sublead only when each change that the plan depends on is merged, and no open pull request of other work changes a file that the plan changes (`gh api --paginate 'repos/twin-digital/opus/pulls/<number>/files?per_page=100' --jq '.[].filename'` for each open Wishem pull request). Else the planned change waits, and the lead sheet records the pull request that it waits for. Merge `main` into the branch of the change before the sublead starts. Reason: on 2026-12-07 the first sublead of #1272 stopped, because its plan needed #1347, an open pull request that changed the same files.
 2. The lead agent keeps these steps: the owner messages, the rulings (see [rulings](rulings.md)), the opus escalation, the break-tests, the gate runner and the final review, the merge, and the board of other work.
@@ -27,7 +27,7 @@ Rules for the children:
 
 - The sublead ends its turn while a child works. The notification of the child wakes the sublead. The sublead does not poll and does not use a wait loop. The lead agent tested this on 2026-11-30.
 - The sublead starts a new agent for each fix. It gives the new agent the report file of the earlier one. It never sends a message to an agent that stopped.
-- The sublead sets the model on each Agent call. It puts `#<change>` and the task number in each description, for example `#897 T3 implementer`. `token-log.mjs` reads the change from the description.
+- The sublead starts each child as the custom agent of its role (`implementer`, `task-review`, `fixer`, `re-review`), with the name as `subagent_type`. The agent holds the model. The dispatch hook adds the rules of the owner to the brief of each child (see [The dispatch hook](briefs-and-reviews.md#the-dispatch-hook)). The sublead puts `#<change>` and the task number in each description, for example `#897 T3 implementer`. `token-log.mjs` reads the change from the description.
 - The children start no agents. The sublead is the only exception to the rule that a subagent starts no subagent.
 - Each child follows the rules of `nodejs/wishem/CLAUDE.md`. The sublead writes the rules of the task in the brief of the child.
 
@@ -48,7 +48,7 @@ The report of the sublead has at most 15 lines, plus the triage lines of the tas
 - One implementer slot is one sublead. The sublead holds the slot until it ends. It holds the slot also while a review runs. It runs one implementer or fixer at a time.
 - An implementer or a fixer that the lead agent starts also counts against the cap (see [Limits on agents](../autonomous-flow.md#limits-on-agents)).
 - Each sublead takes two places of the total: itself and its current child.
-- [Limits on agents](../autonomous-flow.md#limits-on-agents) gives the present cap. With a cap of 6, at most 6 subleads run at one time. They take 12 places of the total of 18.
+- [Limits on agents](../autonomous-flow.md#limits-on-agents) gives the present caps. The owner set 3 implementation slots, 9 subagents in total, and 1 UI test run (`test:ui` or Playwright) at one time on 2026-12-08 at 20:10 UTC ([note](https://github.com/twin-digital/opus/issues/521#issuecomment-7540099985)). The lead agent set 2 heavy slots (the file `heavy-slots`) on 2026-12-08 at 19:58 UTC for the 24 GB host. With a cap of 3, at most 3 subleads run at one time. They take 6 places of the total of 9.
 - While a sublead runs, the lead agent stays in the worktree of that change. For other work, it starts only agents with their own isolated worktree. It enters a different worktree only after the sublead ends.
 - Subleads do not coordinate with each other. There is no lease script.
 - Before the lead agent starts a second sublead, it tests that each sublead stays in its own worktree while the lead agent enters a different one. A sublead that wakes gets the worktree in which the lead agent is at that time (see [subagents](subagents.md)).

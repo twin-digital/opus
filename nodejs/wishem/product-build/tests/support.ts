@@ -211,6 +211,14 @@ export interface Applied {
 
 export interface Client {
   picture(): Picture
+  /**
+   * The fields of one component of the part `store`.
+   */
+  fields(component: string): Record<string, unknown>
+  /**
+   * The `applied` events that the client saw, in order.
+   */
+  inputs(): readonly Applied[]
   advance(ms: number): Promise<boolean>
   setRunning(running: boolean): Promise<boolean>
   /**
@@ -258,6 +266,13 @@ export const openClient = async (url: string): Promise<Client> => {
       const count = components.flatMap(({ fields }) => Object.values(fields).filter((v) => typeof v === 'number'))
       return { color: color[0], count: count[0], ticks: state.time.ticks }
     },
+    fields: (component) => {
+      const { store } = output.read() as {
+        store: { entities: { components: { id: string; fields: Record<string, unknown> }[] }[] }
+      }
+      return store.entities.flatMap((entity) => entity.components).find(({ id }) => id === component)?.fields ?? {}
+    },
+    inputs: () => seen,
     advance: async (ms) => (await within('the advance', input.submit(timeInputs.advance(ms)), SUBMIT_MS)).ok,
     setRunning: async (running) =>
       (await within('the change of the time', input.submit(timeInputs.setRunning(running)), SUBMIT_MS)).ok,

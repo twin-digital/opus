@@ -66,7 +66,7 @@ describe('Page', () => {
   ) => {
     const port = props.port && Object.assign(props.port, { bytesUrl: (hash: string) => `/bytes/${hash}` })
     act(() => {
-      root.render(<Page productViews={{ views: new Map(), urls: new Map() }} {...props} port={port} />)
+      root.render(<Page productViews={{ views: new Map() }} {...props} port={port} />)
     })
   }
 
@@ -192,17 +192,18 @@ describe('Page', () => {
       expect(container.querySelector('header')?.textContent).toBe('Wishem.Reset title')
     })
 
-    it('shows the select Model at Product above the one entity of the product', () => {
+    it('shows the select Model at Game above the one entity of the product', () => {
       const hub = productHub()
       draw({ port: hub.attach({ id: 'screen', kind: 'output' }), input: undefined, views })
       const label = Array.from(container.querySelectorAll('main label')).find((item) => item.textContent === 'Model')
-      expect((label as HTMLLabelElement | undefined)?.control?.textContent).toBe('Product')
+      expect((label as HTMLLabelElement | undefined)?.control?.textContent).toBe('Game')
       expect(container.querySelectorAll('main nav button')).toHaveLength(1)
     })
 
     it('shows the zero state and no panel with no part product', () => {
       draw({ port: basePort(), input: undefined, views })
       expect(container.querySelector('nav')).toBeNull()
+      expect(container.querySelector('[role="combobox"]')).toBeNull()
       expect(container.textContent).toContain('Nothing to show yet.')
     })
 
@@ -405,7 +406,7 @@ describe('Page', () => {
       expect(document.activeElement).toBe(container.querySelector('nav'))
     })
 
-    it('opens a type of the workbench for the select Model at Workbench', () => {
+    it('opens a type of the workbench for the select Model at Workbench (tools)', () => {
       setup()
       const trigger = (
         Array.from(container.querySelectorAll('label')).find((item) => item.textContent === 'Model') as HTMLLabelElement
@@ -417,7 +418,7 @@ describe('Page', () => {
       })
       act(() => {
         const option = Array.from(document.querySelectorAll('[role="option"]')).find(
-          (item) => item.textContent === 'Workbench',
+          (item) => item.textContent === 'Workbench (tools)',
         ) as HTMLElement
         for (const type of ['pointerdown', 'mousedown', 'pointerup', 'mouseup', 'click']) {
           option.dispatchEvent(new MouseEvent(type, { bubbles: true, cancelable: true, button: 0 }))
@@ -611,7 +612,7 @@ describe('Page', () => {
       expect(aside).not.toBeNull()
       expect(aside?.querySelector('[role="toolbar"][aria-label="Product controls"]')).not.toBeNull()
       expect(aside?.querySelector('section[aria-label="Stage"]')?.textContent).toContain(
-        'Not running. Press Run to start the product.',
+        'Stopped. Press Run to start the product.',
       )
       expect(main?.querySelector('nav[aria-label="Entities"]')).not.toBeNull()
       expect(aside?.contains(main?.querySelector('nav') ?? null)).toBe(false)

@@ -40,7 +40,20 @@ export interface WatchProductScriptsOptions {
    * Default: 500. The number of imports after which the watch prints the line about the memory.
    */
   warnEvery?: number
+  /**
+   * The version of `current`. Default: 1.
+   */
+  firstVersion?: number
+  /**
+   * Sends a scan also when a save gives the digest of the last good load: it calls `unchanged` of the port.
+   */
+  reportUnchanged?: boolean
 }
+
+/**
+ * The port of a watch. With `reportUnchanged`, `unchanged` gets each save with no change of the digest.
+ */
+export type WatchPort = ScriptsPort & { unchanged?: () => Promise<unknown> }
 
 /**
  * Starts the first scan, and sends each reload through `port`. The caller starts it right after `attachScripts`.
@@ -48,7 +61,7 @@ export interface WatchProductScriptsOptions {
  */
 export const watchProductScripts = (
   folder: string,
-  port: ScriptsPort,
+  port: WatchPort,
   current: ScriptSet,
   options: WatchProductScriptsOptions = {},
 ): Promise<ScriptsWatch> => {
@@ -76,7 +89,7 @@ export const watchProductScripts = (
    * The set of the last version that the library holds.
    */
   let versioned = current
-  let version = 1
+  let version = options.firstVersion ?? 1
   /**
    * The load of the start counts as one import.
    */
@@ -102,12 +115,15 @@ export const watchProductScripts = (
     await done(submitted)
   }
 
-  const scan = async (): Promise<void> => {
+  const scan = async (saved: boolean): Promise<void> => {
     let set: ScriptSet
     try {
       const { digest } = await readScriptDigests(folder)
       if (digest === loaded.digest && !failed) {
         options.onScan?.({ changed: [] })
+        if (saved && options.reportUnchanged === true && port.unchanged !== undefined) {
+          await done(port.unchanged())
+        }
         return
       }
       imports += 1
@@ -146,7 +162,7 @@ export const watchProductScripts = (
   /**
    * One scan at a time. A change during a scan sets the dirty flag (a request count), and one more scan follows.
    */
-  const run = async (): Promise<void> => {
+  const run = async (saved = true): Promise<void> => {
     if (running) {
       requests += 1
       return
@@ -156,7 +172,8 @@ export const watchProductScripts = (
     try {
       do {
         seen = requests
-        await scan()
+        await scan(saved)
+        saved = true
       } while (requests !== seen && !flags.closed)
     } finally {
       running = false
@@ -181,7 +198,7 @@ export const watchProductScripts = (
       void done(submitted)
     },
   })
-  void run()
+  void run(false)
   return Promise.resolve({
     close: () => {
       flags.closed = true

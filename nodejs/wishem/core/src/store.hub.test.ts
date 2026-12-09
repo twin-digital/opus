@@ -1103,3 +1103,94 @@ describe('a list of images in a hub', () => {
     expect(imagesOf(second.read().store)).toEqual([item(C)])
   })
 })
+
+describe('write-fields in a hub', () => {
+  const CT_M = 'ct_20000000-0000-4000-8000-000000000001'
+  const X = 'fld_20000000-0000-4000-8000-000000000001'
+  const Y = 'fld_20000000-0000-4000-8000-000000000002'
+  const HERO = 'c_20000000-0000-4000-8000-000000000001'
+  const moverModel: Model = {
+    assets: [],
+    definitions: [
+      {
+        id: CT_M,
+        label: 'Mover',
+        fields: [
+          { id: X, label: 'x', type: 'number' },
+          { id: Y, label: 'y', type: 'number' },
+        ],
+      },
+    ],
+    entities: [
+      { id: ENT, enabled: true, components: [{ id: HERO, type: CT_M, enabled: true, fields: { [X]: 101, [Y]: 33 } }] },
+    ],
+  }
+  const set = (field: string, value: FieldValue) => ({
+    type: 'set-field' as const,
+    payload: { component: HERO, field, value },
+  })
+
+  /**
+   * The checkpoint interval is larger than the number of inputs, so no rewind target is a checkpoint.
+   */
+  const startMover = () => {
+    const hub = createHub({
+      subsystems: [createStore({ model: moverModel })],
+      checkpointInterval: 50,
+      recordLimit: 100,
+    })
+    const form = hub.attach({ id: 'form', kind: 'input' })
+    hub.start()
+    return { hub, form }
+  }
+  const fieldsOf = (hub: { read: () => Record<string, unknown> }) =>
+    (hub.read().store as Model).entities[0]?.components[0]?.fields
+
+  it('applies two writes and records the input with its source', async () => {
+    const { hub, form } = startMover()
+    const result = await form.submit(storeInputs().writeFields({ writes: [set(X, 12), set(Y, 34)] }))
+    expect(result).toEqual({ ok: true, seq: 1 })
+    expect(fieldsOf(hub)).toEqual({ [X]: 12, [Y]: 34 })
+    expect(hub.record().map((input) => [input.source, input.type])).toEqual([['form', 'store/write-fields']])
+  })
+
+  it('refuses a list with a refused write, keeps the part, and gives no record', async () => {
+    const { hub, form } = startMover()
+    const before = hub.read().store
+    const result = await form.submit(storeInputs().writeFields({ writes: [set(X, 56), set(Y, 'far')] }))
+    expect(result).toEqual({
+      ok: false,
+      reason: 'invalid',
+      problems: [
+        {
+          message: `Entity ${ENT} has the value "far" for the field "y" of "Mover", but the type of the field is "number"`,
+          path: ['entities', 0, 'components', 0, 'fields', Y],
+        },
+      ],
+    })
+    expect(hub.read().store).toBe(before)
+    expect(hub.record()).toHaveLength(0)
+  })
+
+  it('gives an equal part in a new hub that replays the record', async () => {
+    const { hub, form } = startMover()
+    await form.submit(storeInputs().writeFields({ writes: [set(X, 12), set(Y, 34)] }))
+    const replay = createHub({
+      subsystems: [createStore({ model: moverModel })],
+      record: { start: { seq: 0, state: { store: moverModel } }, inputs: hub.record() },
+    })
+    expect(replay.read().store).toEqual(hub.read().store)
+    expect(fieldsOf(replay)).toEqual({ [X]: 12, [Y]: 34 })
+  })
+
+  it('restores each value with a rewind to the position before the input', async () => {
+    const { hub, form } = startMover()
+    await form.submit(storeInputs().setField({ component: HERO, field: X, value: 101 }))
+    expect(await form.submit(storeInputs().writeFields({ writes: [set(X, 12), set(Y, 34)] }))).toEqual({
+      ok: true,
+      seq: 2,
+    })
+    expect(await form.submit(hubInputs.rewind(1))).toMatchObject({ ok: true })
+    expect(fieldsOf(hub)).toEqual({ [X]: 101, [Y]: 33 })
+  })
+})

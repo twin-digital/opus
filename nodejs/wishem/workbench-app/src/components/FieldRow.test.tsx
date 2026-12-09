@@ -507,14 +507,162 @@ describe('FieldRow', () => {
       expect(area()?.readOnly).toBe(false)
     })
 
-    it('keeps the choice of a check box after a rejection', async () => {
+    it('shows the value of the model in a check box after a rejection', async () => {
       draw({ field: on, value: false, onChange: () => Promise.resolve(rejected('No.')) })
       act(() => {
         box()?.click()
       })
       await flush()
-      expect(box()?.checked).toBe(true)
+      expect(box()?.checked).toBe(false)
       expect(alert()?.textContent).toBe('The value is not saved. No.')
+    })
+
+    it('shows the value of the model in a check box when onChange rejects', async () => {
+      draw({ field: on, value: true, onChange: () => Promise.reject(new Error('boom')) })
+      act(() => {
+        box()?.click()
+      })
+      await flush()
+      expect(box()?.checked).toBe(true)
+      expect(errors).toHaveBeenCalledOnce()
+      errors.mockClear()
+    })
+
+    it.each<[string, FieldDefinition]>([
+      ['reference', target],
+      ['component', { id: 'f_part', label: 'part', type: 'component' }],
+    ])('shows the value of the model in a %s select after a rejection', async (_name, field) => {
+      draw({
+        field,
+        value: 'e_a',
+        options,
+        groups: [{ options }],
+        onChange: () => Promise.resolve(rejected('No.')),
+      })
+      choose('e_b')
+      await flush()
+      expect(select()?.value).toBe('e_a')
+      expect(alert()?.textContent).toBe('The value is not saved. No.')
+    })
+
+    /**
+     * jsdom keeps the focus on a disabled control. A browser removes it.
+     */
+    const loseFocus = (control: HTMLInputElement | HTMLSelectElement) => {
+      act(() => {
+        control.disabled = false
+        control.blur()
+        control.disabled = true
+      })
+    }
+
+    describe.each<[string, FieldDefinition, FieldValue, () => HTMLInputElement | HTMLSelectElement | null]>([
+      ['a check box', on, false, box],
+      ['a reference select', target, 'e_a', select],
+      ['a component select', { id: 'f_part', label: 'part', type: 'component' }, 'e_a', select],
+      ['an asset select', { id: 'f_asset', label: 'asset', type: 'asset' }, 'e_a', select],
+    ])('the focus of %s', (_name, field, value, find) => {
+      const change = (outcome: Promise<ChangeOutcome>, focused: boolean) => {
+        draw({ field, value, options, groups: [{ options }], onChange: () => outcome })
+        const control = find()
+        if (!control) {
+          throw new Error('No control.')
+        }
+        act(() => {
+          if (focused) {
+            control.focus()
+          }
+          if (control instanceof HTMLSelectElement) {
+            choose('e_b')
+          } else {
+            control.click()
+          }
+        })
+        expect(control.disabled).toBe(true)
+        loseFocus(control)
+        return control
+      }
+
+      it.each([
+        ['an accepted', saved],
+        ['a refused', rejected('No.')],
+      ])('returns after %s change', async (_outcome, outcome) => {
+        const pending = defer()
+        const control = change(pending.promise, true)
+        expect(document.activeElement).toBe(document.body)
+        pending.resolve(outcome)
+        await flush()
+        expect(document.activeElement).toBe(control)
+      })
+
+      it('stays on an element that took it while the change saved', async () => {
+        const pending = defer()
+        change(pending.promise, true)
+        const outside = document.createElement('button')
+        container.append(outside)
+        outside.focus()
+        pending.resolve(rejected('No.'))
+        await flush()
+        expect(document.activeElement).toBe(outside)
+      })
+
+      it('does not return after a different element took it and lost it', async () => {
+        const pending = defer()
+        change(pending.promise, true)
+        const outside = document.createElement('button')
+        container.append(outside)
+        outside.focus()
+        outside.blur()
+        expect(document.activeElement).toBe(document.body)
+        pending.resolve(rejected('No.'))
+        await flush()
+        expect(document.activeElement).toBe(document.body)
+      })
+
+      it('does not return to a row that went away', async () => {
+        const pending = defer()
+        change(pending.promise, true)
+        act(() => {
+          root.render(<div />)
+        })
+        pending.resolve(rejected('No.'))
+        await flush()
+        expect(document.activeElement).toBe(document.body)
+        const outside = document.createElement('button')
+        container.append(outside)
+        expect(() => {
+          outside.focus()
+          outside.blur()
+        }).not.toThrow()
+      })
+
+      it('does not go to a control that did not have it', async () => {
+        const pending = defer()
+        change(pending.promise, false)
+        pending.resolve(rejected('No.'))
+        await flush()
+        expect(document.activeElement).toBe(document.body)
+      })
+    })
+
+    it('shows No value again in a select with no value after a rejection', async () => {
+      draw({ field: target, value: undefined, options, onChange: () => Promise.resolve(rejected('No.')) })
+      choose('e_b')
+      await flush()
+      expect(select()?.value).toBe('')
+    })
+
+    it('puts a backslash before each quote and backslash of a refused text in the alert', async () => {
+      draw({ field: color, value: 'a', onChange: () => Promise.resolve(rejected('No.')) })
+      act(() => {
+        entry()?.focus()
+      })
+      type('a "b" \\c')
+      act(() => {
+        entry()?.blur()
+      })
+      await flush()
+      expect(alert()?.textContent).toBe('"a \\"b\\" \\\\c" is not saved. No.')
     })
 
     it('commits again after a rejection and clears the alert on success', async () => {
@@ -633,6 +781,12 @@ describe('FieldRow', () => {
       expect(select()?.getAttribute('aria-invalid')).toBeNull()
     })
 
+    it('cuts the closed asset select with an ellipsis, and gives it no title', () => {
+      draw({ field: image, value: A2, groups, reference: { text: A2_TEXT }, onChange: accept })
+      expect(select()?.classList.contains('truncate')).toBe(true)
+      expect(select()?.hasAttribute('title')).toBe(false)
+    })
+
     it('sends one change with the ID of the selected asset', async () => {
       const onChange = vi.fn(accept)
       draw({ field: image, value: A1, groups, reference: { text: A1_TEXT }, onChange })
@@ -659,6 +813,7 @@ describe('FieldRow', () => {
       choose(A2)
       await flush()
       expect(alert()?.textContent).toBe('The value is not saved. No asset has that ID.')
+      expect(select()?.value).toBe(A1)
     })
 
     it('shows a string that names no asset as a disabled selected option with its short ID', () => {
@@ -1507,6 +1662,100 @@ describe('FieldRow', () => {
     })
   })
 
+  describe('a text that is not saved, after the focus leaves', () => {
+    const enter = () => {
+      act(() => {
+        entry()?.focus()
+      })
+    }
+    const leave = () => {
+      act(() => {
+        entry()?.blur()
+      })
+    }
+    const refuseNumber = () => {
+      const onChange = vi.fn(accept)
+      draw({ field: count, value: 3, onChange })
+      enter()
+      type('abc')
+      leave()
+      return onChange
+    }
+
+    it('shows the value of the model, and an alert that names the text', () => {
+      const onChange = refuseNumber()
+      expect(text()?.value).toBe('3')
+      expect(alert()?.textContent).toBe('"abc" is not saved. Type a number.')
+      expect(onChange).not.toHaveBeenCalled()
+    })
+
+    it('keeps the text while the focus is in the field', () => {
+      draw({ field: count, value: 3, onChange: accept })
+      enter()
+      type('abc')
+      press('Enter')
+      expect(text()?.value).toBe('abc')
+      expect(alert()?.textContent).toBe('The value is not saved. Type a number.')
+      leave()
+      expect(text()?.value).toBe('3')
+      expect(alert()?.textContent).toBe('"abc" is not saved. Type a number.')
+    })
+
+    it('keeps the alert after a second visit with no edit', () => {
+      refuseNumber()
+      enter()
+      leave()
+      expect(alert()?.textContent).toBe('"abc" is not saved. Type a number.')
+    })
+
+    it('removes the alert on Escape', () => {
+      refuseNumber()
+      enter()
+      press('Escape')
+      expect(text()?.value).toBe('3')
+      expect(alert()).toBeNull()
+    })
+
+    it('removes the alert at the next edit, and saves the next valid value', async () => {
+      const onChange = refuseNumber()
+      enter()
+      type('7')
+      expect(alert()).toBeNull()
+      leave()
+      await flush()
+      expect(onChange).toHaveBeenCalledExactlyOnceWith(7)
+      expect(alert()).toBeNull()
+    })
+
+    it.each([
+      ['string', color],
+      ['bytes', bytes],
+    ])('does the same for a %s field that the store refuses after the focus left', async (_type, field) => {
+      draw({ field, value: 'a', onChange: () => Promise.resolve(rejected('No.')) })
+      enter()
+      type('mine')
+      leave()
+      await flush()
+      expect(entry()?.value).toBe('a')
+      expect(alert()?.textContent).toBe('"mine" is not saved. No.')
+    })
+
+    it('keeps the text when the focus is back before the rejection', async () => {
+      const pending = defer()
+      draw({ field: color, value: 'a', onChange: () => pending.promise })
+      enter()
+      type('mine')
+      leave()
+      enter()
+      await act(async () => {
+        pending.resolve(rejected('No.'))
+        await pending.promise
+      })
+      expect(area()?.value).toBe('mine')
+      expect(alert()?.textContent).toBe('The value is not saved. No.')
+    })
+  })
+
   describe('the first state', () => {
     it('starts saving with the draft', () => {
       draw({ field: count, value: 0, onChange: () => defer().promise, initial: { state: 'saving', draft: '7' } })
@@ -1537,7 +1786,7 @@ describe('FieldRow', () => {
     const component: FieldDefinition = { id: 'f_component', label: 'target', type: 'component' }
     const SPRITE = 'c_9d8c7b6a-5f4e-4d3c-8b2a-1f0e9d8c7b6a'
     const OTHER = 'c_1a2b3c4d-5e6f-4a7b-8c9d-0e1f2a3b4c5d'
-    const SPRITE_TEXT = 'Sprite · c_9d8c7b6a in asset a_5f0e1d2c'
+    const SPRITE_TEXT = 'Sprite · c_9d8c7b6a in asset Sprite · a_5f0e1d2c'
     const OTHER_TEXT = 'Caption · c_1a2b3c4d in Counter · e_99969ed3'
     const groups = [
       { label: 'Workbench', options: [{ id: OTHER, text: OTHER_TEXT }] },
@@ -1642,7 +1891,7 @@ describe('FieldRow', () => {
       expect(container.textContent).not.toContain(REASON)
     })
 
-    it('keeps the option of the designer after a rejected repair', async () => {
+    it('shows the stored value and its error state after a rejected repair', async () => {
       draw({
         field: component,
         value: OTHER,
@@ -1653,14 +1902,12 @@ describe('FieldRow', () => {
       choose(SPRITE)
       await flush()
       expect(alert()?.textContent).toBe('The value is not saved. The workbench does not run.')
-      expect(selectedText()).toBe(SPRITE_TEXT)
-      expect(select()?.selectedOptions[0]?.disabled).toBe(false)
-      expect(select()?.getAttribute('aria-invalid')).toBeNull()
-      expect(select()?.getAttribute('aria-describedby')).toBeNull()
-      expect(container.textContent).not.toContain(REASON)
+      expect(select()?.value).toBe(OTHER)
+      expect(select()?.getAttribute('aria-invalid')).toBe('true')
+      expect(container.textContent).toContain(REASON)
     })
 
-    it('keeps the option of the designer after a rejected change of a valid value', async () => {
+    it('shows the stored value after a rejected change of a valid value', async () => {
       draw({
         field: component,
         value: SPRITE,
@@ -1671,19 +1918,18 @@ describe('FieldRow', () => {
       choose(OTHER)
       await flush()
       expect(alert()?.textContent).toBe('The value is not saved. The workbench does not run.')
-      expect(selectedText()).toBe(OTHER_TEXT)
+      expect(selectedText()).toBe(SPRITE_TEXT)
     })
 
-    it('shows a disabled option for a refused selection whose component is then removed', async () => {
+    it('shows a disabled option for a selection that waits, whose component is then removed', () => {
       const props = {
         field: component,
         value: OTHER,
         reference: { text: OTHER_TEXT },
-        onChange: () => Promise.resolve(rejected('The workbench does not run.')),
+        onChange: () => defer().promise,
       }
       draw({ ...props, groups })
       choose(SPRITE)
-      await flush()
       draw({ ...props, groups: [groups[0]] })
       expect(selectedText()).not.toBe(OTHER_TEXT)
       expect(selectedText()).toBe('c_9d8c7b6a')
