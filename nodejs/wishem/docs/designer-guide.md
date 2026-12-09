@@ -118,6 +118,7 @@ wishem: scripts /home/ana/games/my-game/workbench/scripts
 wishem: product /home/ana/games/my-game/product/model
 wishem: product scripts /home/ana/games/my-game/product/scripts
 wishem: product views /home/ana/games/my-game/product/views/react
+wishem: product tests /home/ana/games/my-game/product/tests
 wishem: workbench scripts run in the process 4242
 wishem: product: 1 component type, 0 entities
 wishem: link at ws://127.0.0.1:4747/link
