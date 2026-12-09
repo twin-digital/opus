@@ -17,7 +17,7 @@ A person who saves a `state.json` or a definition file of the product with a fau
 - The storage subsystem of the product model folder gives the problems of each read to the problem list, in addition to its terminal lines. A problem has the file (relative to the model folder), the line and the column in that file, and the thing (an entity, a component, a field, a component type, or an asset). When the model on the disk is not correct, one row of the severity `message` says that the last correct model stays, and that saves wait, when they do. The terminal lines do not change.
 - `ui` gets the component `Table`. The component `Tabs` gets content after the label of a tab, and panels that stay mounted.
 - The bottom dock of the workbench page gets a tab list: the tab `Wishes` (the wish box) and the tab `Problems`. The tab `Problems` always shows the count of the errors and of the warnings. Its panel shows the table of the problems in a fixed order, with a limit of rows.
-- The style guide, the specifications, the READMEs, the architecture document, and the new test guide of the milestone (`docs/milestones/manual-game-creation-r1.md`) give the panel and the model source.
+- The style guide, the specifications, the READMEs, the architecture document, and the test guide of the milestone (`docs/milestones/manual-game-creation-r1.md`, which exists after #1635) give the panel and the model source.
 
 ## Capabilities
 
