@@ -693,6 +693,12 @@ export const FieldRow = ({
     const listed = groups.some(({ options: items }) => items.some((option) => option.id === known))
     const invalid = reference?.problem !== undefined && known === value
     const selected = known !== '' && (listed || reference !== undefined || isAsset) ? known : ''
+    // The closed select can cut this text.
+    const assetTitle =
+      isAsset && selected !== '' ?
+        (groups.flatMap((group) => group.options).find((option) => option.id === selected)?.text ??
+        (reference && known === value ? reference.text : shortId(selected)))
+      : undefined
     control = (
       <select
         id={id}
@@ -702,10 +708,11 @@ export const FieldRow = ({
         aria-busy={busy}
         aria-invalid={invalid ? true : undefined}
         aria-describedby={invalid ? `${id}-problem` : undefined}
+        title={assetTitle}
         onChange={(event) => {
           commitChoice(event.target.value)
         }}
-        className={`${controlClass} w-full aria-invalid:border-danger-text`}
+        className={`${controlClass} w-full aria-invalid:border-danger-text${isAsset ? ' truncate' : ''}`}
       >
         {selected === '' && (
           <option value='' disabled>
@@ -714,7 +721,7 @@ export const FieldRow = ({
         )}
         {isAsset && selected !== '' && !listed && (
           <option value={selected} disabled>
-            {reference && known === value ? reference.text : shortId(selected)}
+            {assetTitle}
           </option>
         )}
         {!isAsset && selected !== '' && !listed && (

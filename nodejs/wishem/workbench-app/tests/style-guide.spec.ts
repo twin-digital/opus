@@ -661,6 +661,8 @@ test.describe('components section', only(IN_TEST), () => {
       await expect(select('Field row, asset').locator('option')).toHaveCount(2)
       await expect(select('Field row, asset').locator('option:checked')).toHaveText('Image · a_5f0e1d2c')
       await expect(select('Field row, asset').locator('optgroup')).toHaveCount(0)
+      await expect(select('Field row, asset')).toHaveCSS('text-overflow', 'ellipsis')
+      await expect(select('Field row, asset')).toHaveAttribute('title', 'Image · a_5f0e1d2c')
       await expect(specimen(page, id, 'Field row, asset, no value')).toContainText('no value')
       await expect(select('Field row, asset, no value').locator('option:checked')).toHaveText('No value')
       const stray = select('Field row, asset, not an option').locator('option:checked')

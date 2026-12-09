@@ -781,6 +781,12 @@ describe('FieldRow', () => {
       expect(select()?.getAttribute('aria-invalid')).toBeNull()
     })
 
+    it('cuts the closed select with an ellipsis, and gives the full text of the selected asset as its title', () => {
+      draw({ field: image, value: A2, groups, reference: { text: A2_TEXT }, onChange: accept })
+      expect(select()?.classList.contains('truncate')).toBe(true)
+      expect(select()?.title).toBe(A2_TEXT)
+    })
+
     it('sends one change with the ID of the selected asset', async () => {
       const onChange = vi.fn(accept)
       draw({ field: image, value: A1, groups, reference: { text: A1_TEXT }, onChange })
