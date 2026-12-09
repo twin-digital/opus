@@ -1,6 +1,6 @@
 # The sidecars
 
-A sidecar is a JSON file next to a code file. It attaches the code to a component type and maps prop names to fields. This topic gives the two kinds of sidecar and the rules for prop names.
+A sidecar is a JSON file next to a code file. It attaches the code to a component type and maps prop names to fields. This topic gives the two kinds of sidecar, the rules for prop names, and the input map of the keys of the player.
 
 ## The script sidecar
 
@@ -96,3 +96,92 @@ In a real script, `Props` and `Handlers` come from `./<Name>.script.gen.js` with
 ## What a change of the model does to a sidecar
 
 A change tool changes the model only. It never changes a sidecar. After `removeComponentType` or `removeField`, the tool gives one warning for each sidecar that names the removed component type or maps a prop to the removed field. Tell the designer about each warning.
+
+## The input map
+
+An input map gives the keys of the player. The file is `views/<Name>.input.json`, in the folder of the React views of the product. The name `<Name>` matches `^[A-Za-z][A-Za-z0-9]*$`. The workbench has no input map.
+
+When a key changes a value, the game sends the custom event of the map to each enabled component of the component type. The handler of that event in the script of the type changes the fields. No view reads the keys.
+
+```json
+{
+  "componentType": "ct_9a1c5e20-4b7d-4f3a-8e61-2d0c7b5a9f14",
+  "event": "player-input",
+  "actions": {
+    "move": {
+      "direction": { "left": ["ArrowLeft"], "right": ["ArrowRight"], "up": ["ArrowUp"], "down": ["ArrowDown"] }
+    },
+    "sword": { "button": ["Space"] }
+  }
+}
+```
+
+The object has these properties. A different property is a problem, also in an action.
+
+- `componentType`: the ID of the component type.
+- `event`: the custom name of the event.
+- `actions`: one action or more, by name. Each action has one of `button`, `axis`, or `direction`.
+
+### The actions
+
+Each list of keys holds one key name or more.
+
+| Kind        | Form                                        | Values                                                                                                 |
+| ----------- | ------------------------------------------- | ------------------------------------------------------------------------------------------------------ |
+| `button`    | a list of keys                              | `<action>`: `true` while a key of the list is held, else `false`                                       |
+| `axis`      | the lists `negative` and `positive`         | `<action>`: `-1` when only a `negative` key is held, `1` when only a `positive` key is held, else `0`  |
+| `direction` | the lists `left`, `right`, `up`, and `down` | `<action>X`: right minus left. `<action>Y`: down minus up. The `y` axis points down, as on the screen. |
+
+In a diagonal, each of `<action>X` and `<action>Y` is multiplied by `Math.SQRT1_2`.
+
+The keyboard sends each value of the map in each event. A handler reads the full state in `context.event.values` and needs no memory of earlier events.
+
+### The key names
+
+A key name is a `KeyboardEvent.code`. It names a position of the keyboard, not a character, so a map works on each keyboard layout. A name gives the label of the key on a US keyboard: `KeyW` is the key W on a US keyboard.
+
+- Letters: `KeyA` to `KeyZ`.
+- Digits of the top row: `Digit0` to `Digit9`.
+- Digits of the number pad: `Numpad0` to `Numpad9`.
+- Arrows: `ArrowUp`, `ArrowDown`, `ArrowLeft`, `ArrowRight`.
+- Space bar, Enter, and Backspace: `Space`, `Enter`, `NumpadEnter` (Enter of the number pad), `Backspace`.
+- Left and right Shift, Control, and Alt: `ShiftLeft`, `ShiftRight`, `ControlLeft`, `ControlRight`, `AltLeft`, `AltRight`.
+- Punctuation, with the US character: `Minus` (`-`), `Equal` (`=`), `BracketLeft` (`[`), `BracketRight` (`]`), `Backslash` (`\`), `Semicolon` (`;`), `Quote` (`'`), `Backquote` (the grave accent), `Comma` (`,`), `Period` (`.`), `Slash` (`/`).
+- Operators of the number pad: `NumpadAdd`, `NumpadSubtract`, `NumpadMultiply`, `NumpadDivide`, `NumpadDecimal`.
+
+`Tab`, `Escape`, the function keys, and `Meta` are not valid, because the browser and the system use them.
+
+### The limits
+
+- An input map gives at most 16 values. A `direction` gives two.
+- A value name has letters and digits, starts with a letter, and has at most 32 characters. This includes the `X` and `Y` of a direction.
+- A key is in one place of the map only. A value name is in one action only.
+- A component type has at most one input map.
+
+### What the player holds
+
+- The keys act while the game has the focus. When the focus leaves, the game sends the released values: `false` for a button, and `0` for an axis and a direction.
+- A key does not act while an `input`, a `textarea`, a `select`, or editable content has the focus. A release of a held key counts.
+- While Control or Meta is held, a press of a key other than `ControlLeft` and `ControlRight` does not act. Do not use `ControlLeft` or `ControlRight` for an action that the player holds together with other keys.
+
+### The tools
+
+`readInputMap` reads an input map. `checkInputMap` checks one and writes nothing. `writeInputMap` checks one, and it writes nothing when the check finds a problem. Each takes the `target` `product` and the `name`. The check and the write also take the object `inputMap`.
+
+1. Write the script with the handler of the event first. The check needs a script of the component type with that handler. Write the default export of the script as an object literal. The check reads the handler names from that literal, and it does not see a later change of the object.
+2. Read an existing map with `readInputMap`, and keep each hand edit that the wish does not change.
+3. Write the map with `writeInputMap`.
+
+When the check says `already has the input map`, write that map with its name. When the component type has two maps, ask the designer to remove the other file.
+
+A change tool gives no warning for an input map. After `removeComponentType`, an input map can name a component type that does not exist. Tell the designer.
+
+### A play-test of the keys
+
+A `playTest` presses no key. Use the step `send` with the same values as the keys give. This step has the values of `ArrowRight` with the map above:
+
+```text
+{ "send": { "component": "<component ID>", "name": "player-input", "values": { "moveX": 1, "moveY": 0, "sword": false } } }
+```
+
+To release the key, send the step again with `0`, `0`, and `false`.

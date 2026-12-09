@@ -40,6 +40,10 @@ export interface CodeCheck {
    * The text of the generated file.
    */
   readonly types?: string
+  /**
+   * The keys of the default export of a script, in the order of the code. No value for a view.
+   */
+  readonly handlers?: readonly string[]
 }
 
 /**

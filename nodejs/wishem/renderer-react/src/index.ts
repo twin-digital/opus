@@ -18,5 +18,18 @@ export type {
   ViewToolsCall,
   ViewToolsStub,
 } from './view-tools.js'
+export {
+  actionValues,
+  collectInputMaps,
+  INPUT_MAP_SUFFIX,
+  inputMapProblems,
+  KEY_NAMES,
+  releasedValues,
+  valueNames,
+} from './input-map.js'
+export type { InputAction, InputMap, InputMapProblem, InputMapTable, InputState, NamedInputMap } from './input-map.js'
+export { attachPlayerInput } from './player-input.js'
+export type { PlayerInputOptions } from './player-input.js'
+export { usePlayerInput } from './use-player-input.js'
 export { IDLE_TASK } from '@thrashplay/wishem-core'
 export type { TaskView } from '@thrashplay/wishem-core'

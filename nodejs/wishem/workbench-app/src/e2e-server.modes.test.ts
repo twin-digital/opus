@@ -59,6 +59,17 @@ describe('e2e-server workbench views folders', () => {
     }
   })
 
+  it('has a mode for the input map with its own folders, and a product with no input map', () => {
+    expect(modes.find((mode) => mode.flag === 'withInputMap')?.name).toBe('input-map')
+    for (const name of ['model', 'product', 'scripts', 'views']) {
+      expect(source).toContain(`mkdtemp(resolve(root, '.e2e-input-map-${name}-'))`)
+      expect(ignored).toContain(`.e2e-input-map-${name}-*/`)
+    }
+    expect(source).toContain("!source.endsWith('.input.json')")
+    expect(playwrightConfig).toContain("server('input-map'),")
+    expect(playwrightConfig).toContain("baseURL: e2eUrl('input-map'),")
+  })
+
   it('has a mode for the component type panel with its folders, and the routes of the wish box', () => {
     expect(modes.find((mode) => mode.flag === 'withTypePanel')?.name).toBe('type-panel')
     for (const name of ['model', 'product', 'scripts', 'views']) {

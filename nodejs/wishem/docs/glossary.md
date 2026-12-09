@@ -254,6 +254,8 @@ Terms in each group are in alphabetical order.
 
 **Input** (**Proposed**): Data that a subsystem sends to the hub to change state: a type and a payload. The type has the form `<subsystem>/<name>`, such as `store/set-field` or `time/advance`. The hub gives each input a sequence number and records its source.
 
+**Input map**: The file `<Name>.input.json` of a product views folder. It names one component type, one event, and the actions: which keys give which values of the event.
+
 **Input subsystem**: A subsystem that sends inputs to the hub. Only an input subsystem can send an input (**Proposed**). Examples: gamepad, keyboard, the clock.
 
 **Install state**: The field `install` of the part `packages`. Its status is `pending`, `running`, `installed`, `needed`, or `failed`. A change of a package or a request for an install sets `pending`. A hand edit of a package file sets `needed`. The package storage reports `running`, `installed`, and `failed`.
@@ -275,6 +277,8 @@ Terms in each group are in alphabetical order.
 **Path of a task** (**Proposed**, #1264): The list of the components of a chain of tasks, from the first task to the component of a task mark. The mark of a target that a **task result** wrote into has the path of that result and then the target. A mark of a different kind has its own component as its path. A path holds a component one time. A write into a component of the path is a cycle, and the entry of the task becomes `failed`.
 
 **PixiJS view** (**Proposed**): The kind of view that the PixiJS renderer runs: a file with a default export of `create` and `update`, and a sidecar of the kind `pixi`. A PixiJS view makes one display object for each component of its component type.
+
+**Player input subsystem**: The input subsystem of a page that reads the keys of the input maps and sends their values with `update/send`. `attachPlayerInput` of `renderer-react` provides it.
 
 **Port** (**Proposed**): The interface that an I/O subsystem uses to communicate with the hub. A port has three operations: `submit(input)` sends an input, `read()` gets the joined state, and `subscribe(listener)` gets the hub events. Only an input subsystem can use `submit`. A model subsystem gets no port. In the process of the hub, a port is direct calls.
 

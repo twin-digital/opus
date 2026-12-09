@@ -3,6 +3,7 @@ import { RunBar } from '../../../components/RunBar.js'
 import type { RunControl, RunState } from '../../../components/run-bar-types.js'
 import { StageFrame } from '../../../components/StageFrame.js'
 import { StageRefusal } from '../../../components/StageRefusal.js'
+import { Forced } from '../../Forced.js'
 import { Specimen } from '../../Specimen.js'
 
 const controls = (...names: RunControl[]): ReadonlySet<RunControl> => new Set(names)
@@ -143,7 +144,7 @@ export const RunControls = () => (
     </Specimen>
     <Specimen label='Stage, not reachable'>
       <div className='w-[672px] p-4'>
-        <StageFrame note='The product is not reachable. The page tries again.'>
+        <StageFrame notes={['The product is not reachable. The page tries again.']}>
           <div className='h-[180px] w-[320px] bg-accent' />
         </StageFrame>
       </div>
@@ -186,6 +187,24 @@ export const RunControls = () => (
       <div className='flex h-[300px] w-[672px] flex-col p-4'>
         <StageFrame>
           <div className='h-[600px] w-[1400px] bg-accent' />
+        </StageFrame>
+      </div>
+    </Specimen>
+    <Specimen label='Stage, taking keys'>
+      <div className='w-[672px] p-4'>
+        <Forced state='focus' testId='stage-keys-focus'>
+          <StageFrame takesKeys>
+            <div className='h-[180px] w-[320px] bg-accent' />
+            <p className='text-fg'>Count 7</p>
+          </StageFrame>
+        </Forced>
+      </div>
+    </Specimen>
+    <Specimen label='Stage, an input map that is not correct'>
+      <div className='w-[672px] p-4'>
+        <StageFrame notes={['The input map Runner is not correct: The key "Tab" is not a valid key name.']}>
+          <div className='h-[180px] w-[320px] bg-accent' />
+          <p className='text-fg'>Count 7</p>
         </StageFrame>
       </div>
     </Specimen>

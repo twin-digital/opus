@@ -41,8 +41,12 @@ import {
   setFieldSchema,
   writeScriptSchema,
   writeViewSchema,
+  readInputMapSchema,
+  checkInputMapSchema,
+  writeInputMapSchema,
 } from './tools/schemas.js'
 import { checkScript, checkView } from './tools/check-code.js'
+import { checkInputMap, readInputMap, writeInputMap } from './tools/input-map.js'
 import { addPackage, removePackage } from './tools/packages.js'
 import { putImage } from './tools/image-tool.js'
 import { playTest } from './tools/play-test.js'
@@ -126,6 +130,30 @@ const TOOLS = [
       'Writes the code of a React view of the workbench or of the product, after the same check as checkView. The code must pass the check, or nothing is written. Gives seq, the files that changed, props, the warnings, and for a view of the workbench the generated types, or unchanged when the state already has the code. Give the argument sidecar for a view that has no sidecar file. A write changes the code and the sidecar in one input, and a person can rewind it.',
     schema: writeViewSchema,
     run: writeView,
+    idempotent: true,
+  }),
+  defineTool({
+    name: 'readInputMap',
+    description:
+      'Reads an input map of the product: the text of views/<name>.input.json and its parsed value. An input map says which keys of the player give which values of a custom event.',
+    schema: readInputMapSchema,
+    run: readInputMap,
+    readOnly: true,
+  }),
+  defineTool({
+    name: 'checkInputMap',
+    description:
+      'Checks an input map of the product, and writes nothing. Gives passes and the problems, each with a message and a path. The component type must have a script with a handler for the event.',
+    schema: checkInputMapSchema,
+    run: checkInputMap,
+    readOnly: true,
+  }),
+  defineTool({
+    name: 'writeInputMap',
+    description:
+      'Writes an input map of the product, after the same check as checkInputMap. The map must pass the check, or nothing is written. Gives seq, or unchanged when the state already has the text. Write the script with the handler first. A component type has at most one input map.',
+    schema: writeInputMapSchema,
+    run: writeInputMap,
     idempotent: true,
   }),
   defineTool({

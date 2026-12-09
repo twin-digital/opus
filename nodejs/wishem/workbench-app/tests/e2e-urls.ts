@@ -19,6 +19,7 @@ export const E2E_SERVERS = [
   'asset-list',
   'image-list',
   'stage-fit',
+  'input-map',
   'packages',
   'agent-packages',
   'secrets',
