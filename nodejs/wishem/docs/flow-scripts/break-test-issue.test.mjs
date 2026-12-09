@@ -255,23 +255,22 @@ describe('changeMode', () => {
     type: 'Review',
     url: 'https://x/9',
     item6: 'i6',
-    in5: true,
     body: bt.renderBody('core', 3, RANGE, ['nodejs/wishem/core/src/z.ts']),
     ...over,
   })
   const listed = (over = {}) => whole({ body: bt.renderBody('core', 7, RANGE, [FILE]), ...over })
   const kinds = (calls) => calls.map((call) => call[0])
 
-  test('creates an issue, sets its type, adds both projects, and sets Todo', async () => {
+  test('creates an issue, sets its type, adds project 6, and sets Todo', async () => {
     const { deps, calls } = make({ files: [FILE, 'nodejs/wishem/hub/src/h.ts'] })
     const result = await bt.changeMode({ pr: 7, dry: false }, deps)
     assert.equal(result.code, 0)
-    assert.deepEqual(kinds(calls), ['create', 'type', 'item', 'todo', 'item'])
+    assert.deepEqual(kinds(calls), ['create', 'type', 'item', 'todo'])
     assert.equal(calls[0][1], 'Break-test: core')
     assert.equal(bt.listsPr(calls[0][2], 7), true)
     assert.deepEqual(
       calls.filter((call) => call[0] === 'item').map((call) => call[1]),
-      ['6', '5'],
+      ['6'],
     )
     assert.match(result.output, /core: created #50/)
   })
@@ -319,23 +318,23 @@ describe('changeMode', () => {
     assert.deepEqual(calls, [])
     assert.match(result.output, /already lists #7/)
   })
-  test('a rerun after a half-done create repairs the type, both projects, and the status', async () => {
+  test('a rerun after a half-done create repairs the type, project 6, and the status', async () => {
     const { deps, calls } = make({
       files: [FILE],
-      issues: [listed({ type: undefined, status: undefined, item6: undefined, in5: false })],
+      issues: [listed({ type: undefined, status: undefined, item6: undefined })],
     })
     const result = await bt.changeMode({ pr: 7, dry: false }, deps)
     assert.equal(result.code, 0)
-    assert.deepEqual(kinds(calls), ['type', 'item', 'todo', 'item'])
+    assert.deepEqual(kinds(calls), ['type', 'item', 'todo'])
     assert.match(result.output, /already lists #7/)
     assert.match(result.output, /repaired/)
   })
-  test('an add repairs a missing project of the waiting issue', async () => {
-    const { deps, calls } = make({ files: [FILE], issues: [whole({ in5: false })] })
+  test('an add to an issue that is already in project 6 adds no project item', async () => {
+    const { deps, calls } = make({ files: [FILE], issues: [whole()] })
     await bt.changeMode({ pr: 7, dry: false }, deps)
     assert.deepEqual(
-      calls.filter((call) => call[0] === 'item').map((call) => call[1]),
-      ['5'],
+      calls.filter((call) => call[0] === 'item'),
+      [],
     )
     assert.equal(kinds(calls).includes('update'), true)
   })
@@ -357,7 +356,7 @@ describe('changeMode', () => {
   test('a closed issue that lists the pull request is not repaired', async () => {
     const { deps, calls } = make({
       files: [FILE],
-      issues: [listed({ state: 'closed', status: 'Done', type: undefined, in5: false })],
+      issues: [listed({ state: 'closed', status: 'Done', type: undefined })],
     })
     await bt.changeMode({ pr: 7, dry: false }, deps)
     assert.deepEqual(calls, [])
@@ -484,7 +483,6 @@ describe('defaults', () => {
         type: 'Review',
         status: 'Todo',
         item6: 'i6',
-        in5: true,
       },
     ])
   })
@@ -514,7 +512,6 @@ describe('defaults', () => {
     const [issue] = deps.readIssues(['t'])
     assert.equal(issue.status, undefined)
     assert.equal(issue.item6, undefined)
-    assert.equal(issue.in5, false)
   })
   test('a refused call names the limit and the time of the reset', () => {
     const { deps } = build({
