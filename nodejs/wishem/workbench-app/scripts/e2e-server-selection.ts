@@ -1,4 +1,5 @@
 // Selects the e2e servers that a run of the browser tests starts. `playwright.config.ts` calls `serverNames`.
+import { execFileSync } from 'node:child_process'
 
 /**
  * A Playwright project and the names of the servers that its tests use.
@@ -51,6 +52,30 @@ const agrees = (filter: string, name: string) =>
 export const listedProjects = (output: string): string[] => [
   ...new Set([...output.matchAll(/^\s+\[([^\]]+)\] › /gm)].map((match) => match[1])),
 ]
+
+/**
+ * The output of a Node.js process that lists tests, or `undefined` when the process fails. Throws, and kills the process,
+ * when it does not end in `timeoutMs`.
+ *
+ * @example
+ * listOutput(['cli.js', 'test', '--list'], process.env, 30_000)
+ */
+export const listOutput = (args: readonly string[], env: NodeJS.ProcessEnv, timeoutMs: number): string | undefined => {
+  try {
+    return execFileSync(process.execPath, args, {
+      encoding: 'utf8',
+      env,
+      killSignal: 'SIGKILL',
+      maxBuffer: 16 * 1024 * 1024,
+      timeout: timeoutMs,
+    })
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === 'ETIMEDOUT') {
+      throw new Error(`the list of the tests did not end in ${String(timeoutMs)} ms`, { cause: error })
+    }
+    return undefined
+  }
+}
 
 /**
  * Tells if a command selects tests with a shard, a file, a title, or an earlier result. A command in UI mode does not,

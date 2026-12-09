@@ -1,8 +1,7 @@
-import { execFileSync } from 'node:child_process'
 import { defineConfig, devices } from '@playwright/test'
 import { runPorts } from '@thrashplay/wishem-browser-server/run-ports'
 import { E2E_SERVERS, e2eUrl, type E2eServer } from './tests/e2e-urls.ts'
-import { listedProjects, serverNames } from './scripts/e2e-server-selection.ts'
+import { listedProjects, listOutput, serverNames } from './scripts/e2e-server-selection.ts'
 
 const wsEndpoint = process.env.WISHEM_BROWSER_WS_ENDPOINT
 if (!wsEndpoint) {
@@ -412,22 +411,20 @@ const config = defineConfig({
   ],
 })
 
+const LIST_LIMIT_MS = 30_000
+
 // The projects of the tests of this command, or `undefined` when Playwright cannot list them.
 const listProjects = () => {
   // A list starts no server.
   if (process.argv.includes('--list')) {
     return []
   }
-  try {
-    const output = execFileSync(process.execPath, [...process.argv.slice(1), '--list', '--reporter=list'], {
-      encoding: 'utf8',
-      env: { ...process.env, WISHEM_E2E_SERVERS: 'none' },
-      maxBuffer: 16 * 1024 * 1024,
-    })
-    return listedProjects(output)
-  } catch {
-    return undefined
-  }
+  const output = listOutput(
+    [...process.argv.slice(1), '--list', '--reporter=list'],
+    { ...process.env, WISHEM_E2E_SERVERS: 'none' },
+    LIST_LIMIT_MS,
+  )
+  return output === undefined ? undefined : listedProjects(output)
 }
 
 // A run starts only the servers that it needs. See scripts/e2e-server-selection.ts.
