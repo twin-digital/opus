@@ -4,3 +4,5 @@ T2-M2 | M | countText gives "0 entities have" for a count of 0 | deferred | foll
 T3-M1 | M | Select listbox Escape may also cancel the field form | deferred | follow-up: probe in the UI run
 T3-M2 | M | no test for empty Media types or kept Required type on refusal | deferred | follow-up: test gap
 T3-M3 | M | RemoveFieldCheck test uses a loose class selector | deferred | follow-up: test style
+T4-M1 | M | RemoveTypeControl re-enables Remove after a saved remove | deferred | follow-up: Task 5 closes the panel on accept
+T4-M2 | M | initial prop of RemoveTypeControl not in the design Interfaces | deferred | follow-up: design text
