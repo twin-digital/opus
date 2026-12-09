@@ -36,9 +36,9 @@ export interface WishDockProps {
 const PLACEHOLDER = 'Describe a change to your game or to the workbench.'
 
 /**
- * The region `Wishes`: the header with `Undo last wish`, the conversation, an optional undo check, and the prompt
- * box. The header and the prompt box keep their size. The conversation takes the rest of the maximum height
- * `--dock-max-height` and scrolls. An open check replaces the conversation: the log stays mounted and hidden, and
+ * The region `Wishes`, the panel of the tab `Wishes` of the `Dock`: the header with `Undo last wish`, the conversation,
+ * an optional undo check, and the prompt box. The header and the prompt box keep their size. The conversation takes
+ * the rest of the height of the `Dock` and scrolls. An open check replaces the conversation: the log stays mounted and hidden, and
  * the items of the check scroll.
  *
  * Focus moves when `check` changes between unset and set, after a new `boxKey`, and when the prompt box becomes
@@ -114,12 +114,8 @@ export const WishDock = ({
   }, [boxKey])
 
   return (
-    <aside
-      aria-label='Wishes'
-      className='flex max-h-(--dock-max-height) flex-col gap-3 overflow-hidden border-t border-line bg-surface p-4'
-    >
-      <div className='flex shrink-0 flex-wrap items-center justify-between gap-x-3 gap-y-2'>
-        <span className='font-mono text-label font-medium text-fg-muted uppercase'>Wishes</span>
+    <aside aria-label='Wishes' className='flex min-h-0 flex-1 flex-col gap-3 overflow-hidden'>
+      <div className='flex shrink-0 flex-wrap items-center justify-end gap-x-3 gap-y-2'>
         <Button ref={undoRef} loading={undoBusy} disabled={!canUndo && !undoBusy} onClick={onUndo}>
           Undo last wish
         </Button>
