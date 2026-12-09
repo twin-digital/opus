@@ -1,7 +1,16 @@
 // Usage: node --test heavy.test.mjs
 import assert from 'node:assert/strict'
 import { spawn } from 'node:child_process'
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import {
+  chmodSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync,
+} from 'node:fs'
 import { connect } from 'node:net'
 import { availableParallelism, tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -434,78 +443,119 @@ test('heavySlots of control/limits.json is the maximum of the number of slots', 
   assert.equal(await slotsOf(4), '4')
 })
 
-/** Runs a fake command that ends with the given words. Gives the log cells and the output. */
-const logged = async (words, { env = {} } = {}) => {
+// A fake `vitest` on the PATH prints its limit, or runs the leader of the leak test.
+const fakeBin = mkdtempSync(join(base, 'bin-'))
+const fakeVitest = join(fakeBin, 'vitest')
+writeFileSync(
+  fakeVitest,
+  `#!/bin/sh
+echo "limit=$VITEST_MAX_WORKERS"
+if [ -n "$FAKE_LEADER" ]; then exec "${process.execPath}" "$FAKE_LEADER" "$FAKE_HOLDER" "$FAKE_INFO" ''; fi
+`,
+)
+chmodSync(fakeVitest, 0o755)
+// The other programs of the forms are the same fake, so that no form starts a real run.
+for (const name of ['pnpm', 'npx', 'sh', 'bash', 'xargs', 'node', 'tsc']) symlinkSync(fakeVitest, join(fakeBin, name))
+const testFile = join(fakeBin, 'a.test.ts')
+writeFileSync(testFile, '')
+writeFileSync(join(fakeBin, '.test.ts'), '')
+const PATH = `${fakeBin}:${process.env.PATH}`
+
+/** Runs the command with the fake vitest. Gives the slot of the log, the limit, and the output. */
+const logged = async (words, { env = {}, code = 0 } = {}) => {
   const state = mkdtempSync(join(base, 'state-'))
-  const print = 'console.log("limit=" + process.env.VITEST_MAX_WORKERS)'
   const result = await runHeavy(
-    [process.execPath, '-e', print, '--', ...words],
-    { WISHEM_STATE_DIR: state, WISHEM_HEAVY_TIMEOUT_MS: '20000', VITEST_MAX_WORKERS: undefined, ...env },
+    words,
+    { PATH, WISHEM_STATE_DIR: state, WISHEM_HEAVY_TIMEOUT_MS: '20000', VITEST_MAX_WORKERS: undefined, ...env },
     () => {},
   )
-  assert.equal(result.code, 0, result.output)
+  assert.equal(result.code, code, result.output)
   const cells = readFileSync(join(state, 'heavy-log.csv'), 'utf8').trimEnd().split('\n').at(-1).split(',')
-  return { slot: cells[1], limit: /limit=(\S+)/.exec(result.output)[1], output: result.output }
+  return { slot: cells[1], limit: /limit=(\S+)/.exec(result.output)?.[1], output: result.output }
 }
 
 test('a run of one test file with vitest takes the light lane, no slot', async () => {
+  const f = testFile
   const forms = [
-    ['vitest', 'run', 'src/a.test.ts'],
-    ['pnpm', 'exec', 'vitest', 'run', 'src/a.test.ts'],
-    ['pnpm', '--filter', '@x/y', 'exec', 'vitest', 'run', 'src/a.test.tsx', '--coverage'],
-    ['env', 'A=1', 'timeout', '20', 'pnpm', 'exec', 'vitest', 'run', '--maxWorkers=2', '--bail=1', 'src/a.spec.ts'],
-    ['pnpm', 'exec', 'vitest', 'run', '--reporter', 'dot', '-t', 'a name', 'src/a.test.ts'],
-    ['pnpm', 'exec', 'vitest', 'run', '--maxWorkers', '1', 'src/a.test.ts'],
+    ['vitest', 'run', f],
+    ['pnpm', 'exec', 'vitest', 'run', f],
+    ['npx', 'vitest', 'run', f],
+    ['pnpm', '--filter', '@x/y', 'exec', 'vitest', 'run', f, '--coverage', '--silent'],
+    ['env', 'A=1', 'timeout', '20', 'pnpm', 'exec', 'vitest', 'run', '--maxWorkers=2', '--bail=1', f],
+    ['pnpm', 'exec', 'vitest', 'run', '--reporter', 'dot', '-t', 'a name', f],
+    ['pnpm', 'exec', 'vitest', 'run', '--maxWorkers', '1', f],
   ]
   for (const words of forms) assert.equal((await logged(words)).slot, 'light', words.join(' '))
 })
 
 test('each other run takes a slot', async () => {
+  const f = testFile
   const forms = [
-    ['pnpm', 'exec', 'vitest', 'run'],
-    ['pnpm', 'exec', 'vitest', 'run', 'src/'],
-    ['pnpm', 'exec', 'vitest', 'run', 'src/a.test.ts', 'src/b.test.ts'],
-    ['pnpm', 'exec', 'vitest', 'src/a.test.ts'],
-    ['pnpm', 'exec', 'vitest', 'run', '--maxWorkers=4', 'src/a.test.ts'],
-    ['pnpm', 'exec', 'vitest', 'run', '--maxWorkers', '8', 'src/a.test.ts'],
-    ['pnpm', 'exec', 'turbo', 'run', 'test', '--filter', '@x/y'],
-    ['pnpm', 'exec', 'turbo', 'run', 'test', '--', 'vitest', 'run', 'src/a.test.ts'],
-    ['pnpm', 'run', 'test:ui', 'vitest', 'run', 'src/a.test.ts'],
-    ['pnpm', 'exec', 'playwright', 'test', 'a.test.ts', 'vitest', 'run'],
-    ['node', '--test', 'a.test.mjs'],
-    ['pnpm', 'exec', 'tsc', '--noEmit'],
+    ['vitest', 'run'],
+    ['vitest', 'run', fakeBin],
+    ['vitest', 'run', f, join(fakeBin, 'b.test.ts')],
+    ['vitest', f],
+    // Not a real path, or not a real name of a test file: vitest reads it as a filter.
+    ['vitest', 'run', join(fakeBin, 'missing.test.ts')],
+    ['vitest', 'run', '.test.ts'],
+    ['vitest', 'run', join(fakeBin, '.test.ts')],
+    ['vitest', 'run', 'src/**/*.test.ts'],
+    // Workers above 2, or not an integer.
+    ['vitest', 'run', '--maxWorkers=4', f],
+    ['vitest', 'run', '--maxWorkers', '8', f],
+    ['vitest', 'run', '--maxWorkers=50%', f],
+    ['vitest', 'run', '--max-workers=2.9', f],
+    ['vitest', 'run', '--fileParallelism', f],
+    // Options that are not in the list.
+    ['vitest', 'run', '--browser', 'chromium', f],
+    ['vitest', 'run', '--typecheck', f],
+    ['vitest', 'run', '-c', 'vitest.ui.config.ts', f],
+    ['vitest', 'run', '--config=playwright.config.ts', f],
+    ['vitest', 'run', '--related', 'x', f],
+    // Prefixes that are not in the list.
+    ['pnpm', '-r', 'exec', 'vitest', 'run', f],
+    ['pnpm', '--recursive', 'exec', 'vitest', 'run', f],
+    ['pnpm', '--filter', '@x/*', 'exec', 'vitest', 'run', f],
+    ['pnpm', '--filter', '...', 'exec', 'vitest', 'run', f],
+    ['pnpm', 'test', 'vitest', 'run', f],
+    ['env', 'VITEST_MAX_WORKERS=50%', 'vitest', 'run', f],
   ]
   for (const words of forms) assert.equal((await logged(words)).slot, '1', words.join(' '))
+  for (const words of [
+    ['sh', '-c', 'pnpm -r test', 'vitest', 'run', f],
+    ['bash', '-c', 'pnpm turbo run test', 'vitest', 'run', f],
+    ['xargs', '-a', 'list', '-P', '8', 'pnpm', 'exec', 'vitest', 'run', f],
+    ['pnpm', 'exec', 'turbo', 'run', 'test', '--', 'vitest', 'run', f],
+    ['pnpm', 'exec', 'Playwright', 'test', 'vitest', 'run', f],
+    ['node', 'under-load.mjs', 'vitest', 'run', f],
+  ])
+    assert.equal((await logged(words)).slot, '1', words.join(' '))
 })
 
 test('a light run takes at most 2 vitest workers', async () => {
-  const one = ['pnpm', 'exec', 'vitest', 'run', 'src/a.test.ts']
+  const one = ['vitest', 'run', testFile]
   assert.equal((await logged(one)).limit, '2')
   assert.equal((await logged(one, { env: { VITEST_MAX_WORKERS: '1' } })).limit, '1')
   assert.equal((await logged(one, { env: { VITEST_MAX_WORKERS: '6' } })).limit, '2')
+  assert.equal((await logged(one, { env: { VITEST_MAX_WORKERS: '50%' } })).limit, '2')
+  assert.equal((await logged(one, { env: { VITEST_MAX_WORKERS: 'abc' } })).limit, '2')
+  assert.equal((await logged(['vitest', 'run', '--maxWorkers=1', testFile])).limit, '2')
 })
 
-test('a light run needs no free slot', async () => {
-  const lockDir = mkdtempSync(join(base, 'locks-'))
+/** Starts holders that hold the lock files by name. Gives a stop function. */
+const holdLocks = async (lockDir, names) => {
   const holders = []
-  for (const name of ['wishem-heavy.lock', 'wishem-heavy-2.lock']) {
-    const holder = spawn('flock', [join(lockDir, name), 'sleep', '60'], { detached: true, stdio: 'ignore' })
+  for (const name of names) {
+    const ready = join(lockDir, `${name}.ready`)
+    const holder = spawn('flock', [join(lockDir, name), 'sh', '-c', `touch ${ready}; sleep 60`], {
+      detached: true,
+      stdio: 'ignore',
+    })
     holders.push(holder)
     started.push(-holder.pid)
+    assert.ok(await waitFor(() => existsSync(ready)), `${name} is held`)
   }
-  try {
-    const lock = (path) => join(lockDir, path)
-    assert.ok(await waitFor(() => existsSync(lock('wishem-heavy-2.lock')) && existsSync(lock('wishem-heavy.lock'))))
-    const state = mkdtempSync(join(base, 'state-'))
-    const env = { WISHEM_LOCK_DIR: lockDir, WISHEM_STATE_DIR: state, VITEST_MAX_WORKERS: undefined }
-    const light = await runHeavy([process.execPath, '-e', '0', '--', 'vitest', 'run', 'src/a.test.ts'], env)
-    assert.equal(light.code, 0, light.output)
-    const heavyRun = await runHeavy([process.execPath, '-e', '0', '--', 'vitest', 'run'], {
-      ...env,
-      WISHEM_HEAVY_WAIT_MS: '1000',
-    })
-    assert.equal(heavyRun.code, 75, heavyRun.output)
-  } finally {
+  return () => {
     for (const holder of holders) {
       try {
         process.kill(-holder.pid, 'SIGKILL')
@@ -514,21 +564,54 @@ test('a light run needs no free slot', async () => {
       }
     }
   }
+}
+
+test('a light run needs no free heavy slot, and there are 3 light lanes', async () => {
+  const lockDir = mkdtempSync(join(base, 'locks-'))
+  const stop = await holdLocks(lockDir, ['wishem-heavy.lock', 'wishem-heavy-2.lock'])
+  try {
+    const state = mkdtempSync(join(base, 'state-'))
+    const env = { PATH, WISHEM_LOCK_DIR: lockDir, WISHEM_STATE_DIR: state, VITEST_MAX_WORKERS: undefined }
+    const light = await runHeavy(['vitest', 'run', testFile], env)
+    assert.equal(light.code, 0, light.output)
+    const heavyRun = await runHeavy(['vitest', 'run'], { ...env, WISHEM_HEAVY_WAIT_MS: '1000' })
+    assert.equal(heavyRun.code, 75, heavyRun.output)
+    const stopLanes = await holdLocks(lockDir, ['wishem-light-1.lock', 'wishem-light-2.lock', 'wishem-light-3.lock'])
+    try {
+      const fourth = await runHeavy(['vitest', 'run', testFile], { ...env, WISHEM_HEAVY_WAIT_MS: '1000' })
+      assert.equal(fourth.code, 75, fourth.output)
+      assert.match(fourth.output, /light lane is busy/)
+      assert.match(readFileSync(join(state, 'heavy-log.csv'), 'utf8'), /,light-busy,/)
+    } finally {
+      stopLanes()
+    }
+    const after = await runHeavy(['vitest', 'run', testFile], env)
+    assert.equal(after.code, 0, after.output)
+  } finally {
+    stop()
+  }
+})
+
+test('a run above 80 percent of the memory of the cgroup takes a slot', async () => {
+  const cgroup = mkdtempSync(join(base, 'cgroup-'))
+  const share = async (current, max = '1000') => {
+    writeFileSync(join(cgroup, 'memory.max'), `${max}\n`)
+    writeFileSync(join(cgroup, 'memory.stat'), `anon ${current - 100}\nshmem 100\nfile 5000\n`)
+    return (await logged(['vitest', 'run', testFile], { env: { WISHEM_CGROUP_DIR: cgroup } })).slot
+  }
+  assert.equal(await share(800), 'light')
+  assert.equal(await share(801), '1')
+  assert.equal(await share(999, 'max'), 'light')
 })
 
 test('a light run ends at the time limit with exit code 124 and leaves no process', async () => {
   const infoFile = join(base, 'light-info.json')
-  const result = await runHeavy([
-    process.execPath,
-    leaderFile,
-    holderFile,
-    infoFile,
-    '',
-    '--',
-    'vitest',
-    'run',
-    'src/a.test.ts',
-  ])
+  const result = await runHeavy(['vitest', 'run', testFile], {
+    PATH,
+    FAKE_LEADER: leaderFile,
+    FAKE_HOLDER: holderFile,
+    FAKE_INFO: infoFile,
+  })
   assert.equal(result.code, 124, result.output)
   const info = readInfo(infoFile)
   assert.ok(await waitFor(() => !alive(info.pid)), 'the holder ended')

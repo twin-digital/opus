@@ -1,7 +1,7 @@
 // Usage: node --test heavy-stats.test.mjs
 import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'
-import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { test } from 'node:test'
 
@@ -58,4 +58,47 @@ test('a period with no run prints no division by zero', () => {
 test('a time that is not valid gives exit code 2', () => {
   assert.equal(run('--until', 'tomorrow').status, 2)
   assert.equal(run('yesterday').status, 2)
+})
+
+test('light rows have their own line and change no slot number', () => {
+  const lightState = mkdtempSync(join('.superpowers', 'heavy-stats-test-'))
+  const heavyRows = readFileSync(join(state, 'heavy-log.csv'), 'utf8').trimEnd().split('\n')
+  writeFileSync(
+    join(lightState, 'heavy-log.csv'),
+    [
+      ...heavyRows,
+      '2026-12-07T10:00:30.000Z,light,0,10000,0,3,"vitest run a.test.ts"',
+      '2026-12-07T10:00:31.000Z,light,0,20000,0,3,"vitest run b.test.ts"',
+      '2026-12-07T10:00:32.000Z,light,0,30000,124,3,"vitest run c.test.ts"',
+      '2026-12-07T10:00:40.000Z,light-busy,15000,0,75,3,"vitest run d.test.ts"',
+      '',
+    ].join('\n'),
+  )
+  const withLight = spawnSync(process.execPath, [script, '2026-12-07T10:00:00Z', '--until', '2026-12-07T11:00:00Z'], {
+    encoding: 'utf8',
+    env: { ...process.env, WISHEM_STATE_DIR: lightState },
+  })
+  const plain = run('2026-12-07T10:00:00Z', '--until', '2026-12-07T11:00:00Z')
+  for (const start of ['calls:', 'wait of all calls', 'run time', 'exit 124', 'slot ', 'wait before'])
+    assert.equal(line(withLight, start), line(plain, start), start)
+  assert.doesNotMatch(withLight.stdout, /slot light/)
+  assert.equal(
+    line(withLight, 'light:'),
+    'light: 3 runs, busy (exit 75): 1, run time, seconds: median 20.0, p90 30.0, exit 124: 1 of 3 (33.3 %), most at one time: 3',
+  )
+})
+
+test('a period with light rows only prints the light line', () => {
+  const lightState = mkdtempSync(join('.superpowers', 'heavy-stats-test-'))
+  writeFileSync(
+    join(lightState, 'heavy-log.csv'),
+    'time,slot,wait_ms,run_ms,exit,slots,command\n2026-12-07T10:00:30.000Z,light,0,10000,0,3,"vitest run a.test.ts"\n',
+  )
+  const result = spawnSync(process.execPath, [script], {
+    encoding: 'utf8',
+    env: { ...process.env, WISHEM_STATE_DIR: lightState },
+  })
+  assert.equal(result.status, 0)
+  assert.match(result.stdout, /no heavy calls in the period/)
+  assert.match(line(result, 'light:'), /^light: 1 runs/)
 })
