@@ -69,7 +69,7 @@ export const ReactPage = ({ url, createSocket, views, firstDelayMs, maxDelayMs }
 
   return (
     <>
-      <div id='box' role='img' aria-label='The color of the construct'>
+      <div id='box' role='group' aria-label='The color of the construct'>
         {state.port && <Renderer port={state.port} views={guarded} />}
       </div>
       <p id='status' role='status'>

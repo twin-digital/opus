@@ -239,6 +239,39 @@ describe('ProductPage', () => {
     expect(container.querySelector('#status')).not.toBeNull()
   })
 
+  it('draws the view again when a field changes after a view error', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => undefined)
+    const Broken = ({ count }: CountProps) => {
+      if (count === 13) {
+        throw new Error('The count is broken.')
+      }
+      return <button type='button'>Count {count}</button>
+    }
+    const table = collectViews(
+      { './Broken.view.json': { default: { kind: 'react', componentType: typeId, props: { count: fieldId } } } },
+      { './Broken.tsx': { default: Broken } },
+    )
+    await draw(table)
+    await welcome(0, 13)
+    expect(container.querySelector('[role="group"]')).not.toBeNull()
+
+    await act(async () => {
+      socket(0).emit(
+        'message',
+        JSON.stringify({
+          t: 'applied',
+          input: { seq: 1, source: 'product-process', type: 'store/set-field' },
+          parts: { store: storeWith(14) },
+          patches: {},
+        }),
+      )
+      await Promise.resolve()
+    })
+
+    expect(container.querySelector('[role="group"]')).toBeNull()
+    expect(button()?.textContent).toBe('Count 14')
+  })
+
   it('shows Connecting before the first welcome and draws nothing', async () => {
     await draw()
 
