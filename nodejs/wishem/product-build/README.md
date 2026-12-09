@@ -155,14 +155,14 @@ In a project, the bundles hold only the files of the product. `productSources(sc
 
 `pnpm test:ui` runs the tests that do the steps of the test guide with real processes. It needs Docker.
 
-| File                              | Runner        | Steps of the guide                                                                                                        |
-| --------------------------------- | ------------- | ------------------------------------------------------------------------------------------------------------------------- |
-| `tests/build.guide.test.ts`       | `node --test` | 1, 2, 3, 5, 6, 7, 8, 9, 12: the real `wishem build` command and `node run.mjs` (the start line and 0 ticks with no input) |
-| `tests/page.ui.test.ts`           | Playwright    | 4, 6, 7: the page of the extracted build in the browser container (`scripts/browser-server.ts`)                           |
-| `tests/images.page.ui.test.ts`    | Playwright    | The page of a build with an image asset: the image, a stop, and a new start                                               |
-| `tests/start.page.ui.test.ts`     | Playwright    | 2 to 8: the start control (focus, Enter, two pages, reload, close, `--paused`, fault, click on the cover, axe, 320 px)    |
-| `tests/input-map.page.ui.test.ts` | Playwright    | 14: the keys of the input map on the page of a build, no scroll, Tab, a pause, and axe                                    |
-| `tests/godot.ui.test.ts`          | `node --test` | 10, 11: the build with the Godot pack, run in a container of the Godot image                                              |
+| File                              | Runner        | Steps of the guide                                                                                                                                                  |
+| --------------------------------- | ------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `tests/build.guide.test.ts`       | `node --test` | 1, 2, 3, 5, 6, 7, 8, 9, 12: the real `wishem build` command and `node run.mjs` (the start line and 0 ticks with no input)                                           |
+| `tests/page.ui.test.ts`           | Playwright    | 4, 6, 7: the page of the extracted build in the browser container (`scripts/browser-server.ts`)                                                                     |
+| `tests/images.page.ui.test.ts`    | Playwright    | The page of a build with an image asset: the image, a stop, and a new start                                                                                         |
+| `tests/start.page.ui.test.ts`     | Playwright    | 2 to 8: the start control (focus, Enter, two pages, reload, close, `--paused`, fault, click on the cover, axe, 320 px)                                              |
+| `tests/input-map.page.ui.test.ts` | Playwright    | Steps 18 and 19 of [the player input guide](../docs/milestones/player-input.md): the keys of the input map on the page of a build, no scroll, Tab, a pause, and axe |
+| `tests/godot.ui.test.ts`          | `node --test` | 10, 11: the build with the Godot pack, run in a container of the Godot image                                                                                        |
 
 - Each test uses port 0, or the port of its own run. No fixed port is in use.
 - `tests/godot.ui.test.ts` builds a missing Godot image before its test (`ensureImage` of `renderer-godot`). The limits of the test do not include the image build.

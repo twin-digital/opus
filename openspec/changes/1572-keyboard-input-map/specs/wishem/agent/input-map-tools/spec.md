@@ -69,7 +69,7 @@ The tool `writeInputMap` SHALL check the map first, and write nothing when the c
 
 ### Requirement: A hand edit during the check stops the write of an input map
 
-After the check, and before it sends the input, `writeInputMap` SHALL read the code part again. When the text of `views/<name>.input.json` differs from the text that the tool read before the check, the tool SHALL send no input and SHALL give the error result `The input map <name> changed while the check ran, so it was not written. Read it again, and keep each hand edit.`
+After the check, and before it sends the input, `writeInputMap` SHALL read the code part again. When the text of `views/<name>.input.json` already equals the new text, the tool SHALL send no input and SHALL give `ok` with `unchanged: true`, also when a hand edit during the check made that text. Else, when the text of `views/<name>.input.json` differs from the text that the tool read before the check, the tool SHALL send no input and SHALL give the error result `The input map <name> changed while the check ran, so it was not written. Read it again, and keep each hand edit.`
 
 #### Scenario: A hand edit while the check runs
 
