@@ -145,7 +145,7 @@ A commit in the text field of a `number` field SHALL send the value as a JSON nu
 
 ### Requirement: A row shows the state of its change
 
-While a change waits for its outcome, the control of the row SHALL be read-only or disabled and SHALL have `aria-busy="true"`, and the row SHALL show the mono label `Saving`. After a rejection, the row SHALL show `The value is not saved.` and the reason, in an element with the role `alert`. A text field SHALL keep the text of the designer. A text field with no focus is the exception. A check box and a select of a value SHALL show the value of the model of the panel. After an accepted change, the row SHALL show the value of the model of the panel.
+While a change waits for its outcome, the control of the row SHALL be read-only or disabled and SHALL have `aria-busy="true"`, and the row SHALL show the mono label `Saving`. After a rejection, the row SHALL show `The value is not saved.` and the reason, in an element with the role `alert`. A text field SHALL keep the text of the designer. A text field with no focus is the exception. A check box and a select of a value SHALL show the value of the model of the panel. After an accepted change, the row SHALL show the value of the model of the panel. When a check box or a select of a value had the focus at the change, the focus SHALL return to it after the outcome. The focus SHALL stay on a different element that took it while the change waited.
 
 #### Scenario: The workbench does not run
 
@@ -156,6 +156,11 @@ While a change waits for its outcome, the control of the row SHALL be read-only 
 
 - **WHEN** the check box of a `boolean` field is not checked, the designer checks it, and the workbench refuses the change
 - **THEN** the check box is not checked, and the row shows `The value is not saved.` and the reason
+
+#### Scenario: The focus after a refused choice
+
+- **WHEN** a select of a value has the focus, the designer selects a different option, and the workbench refuses the change
+- **THEN** the focus is on the select
 
 ### Requirement: Escape restores the value
 

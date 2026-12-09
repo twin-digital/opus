@@ -545,6 +545,106 @@ describe('FieldRow', () => {
       expect(alert()?.textContent).toBe('The value is not saved. No.')
     })
 
+    /**
+     * jsdom keeps the focus on a disabled control. A browser removes it.
+     */
+    const loseFocus = (control: HTMLInputElement | HTMLSelectElement) => {
+      act(() => {
+        control.disabled = false
+        control.blur()
+        control.disabled = true
+      })
+    }
+
+    describe.each<[string, FieldDefinition, FieldValue, () => HTMLInputElement | HTMLSelectElement | null]>([
+      ['a check box', on, false, box],
+      ['a reference select', target, 'e_a', select],
+      ['a component select', { id: 'f_part', label: 'part', type: 'component' }, 'e_a', select],
+      ['an asset select', { id: 'f_asset', label: 'asset', type: 'asset' }, 'e_a', select],
+    ])('the focus of %s', (_name, field, value, find) => {
+      const change = (outcome: Promise<ChangeOutcome>, focused: boolean) => {
+        draw({ field, value, options, groups: [{ options }], onChange: () => outcome })
+        const control = find()
+        if (!control) {
+          throw new Error('No control.')
+        }
+        act(() => {
+          if (focused) {
+            control.focus()
+          }
+          if (control instanceof HTMLSelectElement) {
+            choose('e_b')
+          } else {
+            control.click()
+          }
+        })
+        expect(control.disabled).toBe(true)
+        loseFocus(control)
+        return control
+      }
+
+      it.each([
+        ['an accepted', saved],
+        ['a refused', rejected('No.')],
+      ])('returns after %s change', async (_outcome, outcome) => {
+        const pending = defer()
+        const control = change(pending.promise, true)
+        expect(document.activeElement).toBe(document.body)
+        pending.resolve(outcome)
+        await flush()
+        expect(document.activeElement).toBe(control)
+      })
+
+      it('stays on an element that took it while the change saved', async () => {
+        const pending = defer()
+        change(pending.promise, true)
+        const outside = document.createElement('button')
+        container.append(outside)
+        outside.focus()
+        pending.resolve(rejected('No.'))
+        await flush()
+        expect(document.activeElement).toBe(outside)
+      })
+
+      it('does not return after a different element took it and lost it', async () => {
+        const pending = defer()
+        change(pending.promise, true)
+        const outside = document.createElement('button')
+        container.append(outside)
+        outside.focus()
+        outside.blur()
+        expect(document.activeElement).toBe(document.body)
+        pending.resolve(rejected('No.'))
+        await flush()
+        expect(document.activeElement).toBe(document.body)
+      })
+
+      it('does not return to a row that went away', async () => {
+        const pending = defer()
+        change(pending.promise, true)
+        act(() => {
+          root.render(<div />)
+        })
+        pending.resolve(rejected('No.'))
+        await flush()
+        expect(document.activeElement).toBe(document.body)
+        const outside = document.createElement('button')
+        container.append(outside)
+        expect(() => {
+          outside.focus()
+          outside.blur()
+        }).not.toThrow()
+      })
+
+      it('does not go to a control that did not have it', async () => {
+        const pending = defer()
+        change(pending.promise, false)
+        pending.resolve(rejected('No.'))
+        await flush()
+        expect(document.activeElement).toBe(document.body)
+      })
+    })
+
     it('shows No value again in a select with no value after a rejection', async () => {
       draw({ field: target, value: undefined, options, onChange: () => Promise.resolve(rejected('No.')) })
       choose('e_b')
