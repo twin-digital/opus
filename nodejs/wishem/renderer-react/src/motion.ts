@@ -152,6 +152,18 @@ export const createMotionStore = (port: PortLike, frames: FrameSource): MotionSt
     }
   }
 
+  // One request is pending while a blend remains and the store has a listener.
+  const syncFrames = (): void => {
+    if (unsubscribe === undefined) {
+      return
+    }
+    if (state.blends.size > 0 && handle === undefined) {
+      handle = frames.request(onFrame)
+    } else if (state.blends.size === 0) {
+      stopFrames()
+    }
+  }
+
   const sync = (): void => {
     const joined = port.read()
     if (seenStore === joined.store && seenTime === joined.time) {
@@ -160,13 +172,7 @@ export const createMotionStore = (port: PortLike, frames: FrameSource): MotionSt
     seenStore = joined.store
     seenTime = joined.time
     state = nextMotion(state, joined.store as Model | undefined, timePointOf(joined.time), frames.now())
-    if (unsubscribe !== undefined) {
-      if (state.blends.size > 0 && handle === undefined) {
-        handle = frames.request(onFrame)
-      } else if (state.blends.size === 0) {
-        stopFrames()
-      }
-    }
+    syncFrames()
   }
 
   const onEvent = (): void => {
@@ -188,6 +194,7 @@ export const createMotionStore = (port: PortLike, frames: FrameSource): MotionSt
       if (unsubscribe === undefined) {
         unsubscribe = port.subscribe(onEvent)
         sync()
+        syncFrames()
       }
       return () => {
         listeners.delete(listener)
