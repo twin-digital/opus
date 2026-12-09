@@ -1,7 +1,7 @@
 // Usage: node --test mail.test.mjs
 import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'
-import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, utimesSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { test } from 'node:test'
 import { fresh, run } from './control-fixture.mjs'
@@ -143,4 +143,53 @@ test('the notice to the owner goes once for each interval, and a now mail starts
   send('Seven.')
   send('Eight.')
   assert.equal(notices().length, 5)
+})
+
+test('two mails from one sender in the same second get two ids, and neither replaces the other', async (t) => {
+  process.env.WISHEM_STATE_DIR ??= fresh()
+  process.env.WISHEM_NO_NOTIFY = '1'
+  t.mock.timers.enable({ apis: ['Date'], now: Date.parse('2026-12-09T10:00:00Z') })
+  const lib = await import('./mail-lib.mjs')
+  const first = lib.send({ from: 'concierge', to: 'lead', kind: 'notice', body: 'One.' })
+  rmSync(join(lib.MAIL, 'log.csv'))
+  const second = lib.send({ from: 'concierge', to: 'lead', kind: 'notice', body: 'Two.' })
+  assert.notEqual(first, second)
+  assert.deepEqual(
+    lib
+      .waiting('lead')
+      .map((item) => item.body)
+      .sort(),
+    ['One.', 'Two.'],
+  )
+})
+
+test('a mail file that does not parse does not hide the other mail', async () => {
+  process.env.WISHEM_STATE_DIR ??= fresh()
+  process.env.WISHEM_NO_NOTIFY = '1'
+  const lib = await import('./mail-lib.mjs')
+  const id = lib.send({ from: 'concierge', to: 'lead', kind: 'notice', body: 'Good.' })
+  writeFileSync(join(lib.MAIL, 'to-lead/broken.md'), 'no frontmatter here')
+  assert.ok(lib.waiting('lead').some((item) => item.meta.id === id))
+})
+
+test('a notice that another send is sending now is not sent again, and an old lock does not stop the notice', () => {
+  const dir = fresh()
+  const env = { ...process.env, WISHEM_STATE_DIR: dir, WISHEM_NOTIFY_LOG: join(dir, 'notices.log') }
+  delete env.WISHEM_NO_NOTIFY
+  const send = (text) =>
+    spawnSync(
+      process.execPath,
+      [join(here, 'mail.mjs'), 'send', '--from', 'lead', '--to', 'concierge', '--kind', 'notice', text],
+      { encoding: 'utf8', env },
+    )
+  const lock = join(dir, 'mail/notify.lock')
+  mkdirSync(lock, { recursive: true })
+  assert.equal(send('Held.').status, 0)
+  assert.equal(existsSync(env.WISHEM_NOTIFY_LOG), false)
+  assert.equal(existsSync(join(dir, 'mail/notify-state.json')), false)
+  const old = new Date(Date.now() - 5 * 60_000)
+  utimesSync(lock, old, old)
+  assert.equal(send('Free.').status, 0)
+  assert.equal(readFileSync(env.WISHEM_NOTIFY_LOG, 'utf8').trim(), '2 items wait in the concierge')
+  assert.equal(existsSync(lock), false)
 })
