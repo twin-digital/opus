@@ -110,3 +110,21 @@ export type {
 } from './packages.js'
 export { IDLE_TASK, TASKS_ID, TASKS_RESTORE, TASKS_STOP, taskView } from './tasks.js'
 export type { TaskView, TaskViewStatus } from './tasks.js'
+export {
+  PROBLEMS_ID,
+  PROBLEMS_REPORTER_ID,
+  PROBLEM_LIMITS,
+  attachProblemList,
+  createProblems,
+  problemsInputs,
+} from './problems.js'
+export type {
+  ProblemList,
+  ProblemSeverity,
+  ProblemSource,
+  ProblemsPart,
+  ProblemThing,
+  ProductProblem,
+  SetProblemsPayload,
+} from './problems.js'
+export { modelProblemThing } from './problem-thing.js'

@@ -27,6 +27,7 @@ export const E2E_SERVERS = [
   'tasks',
   'task-wish',
   'names',
+  'problems',
   'stage-restart',
 ] as const
 

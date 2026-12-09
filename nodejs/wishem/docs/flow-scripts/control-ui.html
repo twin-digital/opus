@@ -83,6 +83,17 @@
       #flash.bad {
         color: var(--warn);
       }
+      header label {
+        display: flex;
+        align-items: center;
+        gap: 0.4rem;
+        margin: 0;
+        white-space: nowrap;
+      }
+      header select {
+        width: auto;
+        padding: 0.15rem 0.3rem;
+      }
       main {
         max-width: 62rem;
         margin: 0 auto;
@@ -205,16 +216,207 @@
         color: var(--accent);
         margin-top: 0.4rem;
       }
+      :root {
+        --s1: #257de0;
+        --s2: #f47230;
+        --s3: #00b894;
+        --s4: #f2a600;
+        --s5: #ee7fac;
+        --s6: #008a17;
+        --s7: #6a4ce2;
+        --s8: #8a8a8a;
+      }
+      @media (prefers-color-scheme: dark) {
+        :root {
+          --s1: #338ced;
+          --s2: #e76624;
+          --s3: #00a888;
+          --s4: #d28e05;
+          --s5: #e24d8b;
+          --s6: #0aac23;
+          --s7: #9887ef;
+          --s8: #8a8a8a;
+        }
+      }
+      main:has(#metrics.on) {
+        max-width: 110rem;
+      }
+      .ranges {
+        display: flex;
+        gap: 0.4rem;
+        align-items: center;
+        flex-wrap: wrap;
+        margin-bottom: 0.8rem;
+      }
+      .tiles {
+        display: grid;
+        grid-template-columns: repeat(auto-fill, minmax(9.5rem, 1fr));
+        gap: 0.6rem;
+        margin-bottom: 0.8rem;
+      }
+      .tile {
+        background: var(--card);
+        border: 1px solid var(--line);
+        border-radius: 8px;
+        padding: 0.5rem 0.8rem;
+      }
+      .tile b {
+        display: block;
+        font-size: 1.5rem;
+        font-variant-numeric: tabular-nums;
+      }
+      .tile span {
+        color: var(--dim);
+        font-size: 0.8rem;
+      }
+      .mgrid {
+        display: grid;
+        grid-template-columns: repeat(auto-fill, minmax(30rem, 1fr));
+        gap: 0.8rem;
+      }
+      .mgrid .card {
+        position: relative;
+        margin: 0;
+      }
+      svg.chart {
+        width: 100%;
+        height: auto;
+        display: block;
+        margin-top: 0.3rem;
+      }
+      svg.chart text {
+        fill: var(--dim);
+        font-size: 10px;
+        font-variant-numeric: tabular-nums;
+      }
+      svg.chart .grid {
+        stroke: var(--line);
+        stroke-width: 1;
+      }
+      svg.chart .cross {
+        stroke: var(--dim);
+        stroke-width: 1;
+        stroke-dasharray: 3 3;
+      }
+      .legend {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.2rem 0.8rem;
+        font-size: 0.8rem;
+        color: var(--dim);
+      }
+      .legend i,
+      .tip i {
+        display: inline-block;
+        width: 0.7rem;
+        height: 0.7rem;
+        border-radius: 2px;
+        margin-right: 0.3rem;
+        vertical-align: -1px;
+      }
+      .bar {
+        display: flex;
+        height: 0.55rem;
+        border-radius: 3px;
+        overflow: hidden;
+        background: var(--line);
+        min-width: 6rem;
+      }
+      .bar i {
+        display: block;
+        height: 100%;
+      }
+      .bar .d {
+        background: var(--ok);
+      }
+      .bar .p {
+        background: var(--s4);
+      }
+      .bar .t {
+        background: var(--line);
+      }
+      .wrow {
+        display: grid;
+        grid-template-columns: 6.5rem minmax(0, 1fr) 9rem 11rem;
+        gap: 0.2rem 0.7rem;
+        align-items: center;
+        padding: 0.35rem 0;
+        border-top: 1px solid var(--line);
+      }
+      .wrow:first-of-type {
+        border-top: none;
+      }
+      .wrow .counts {
+        color: var(--dim);
+        font-size: 0.8rem;
+        font-variant-numeric: tabular-nums;
+      }
+      .wrow.dim {
+        opacity: 0.65;
+      }
+      .issue {
+        padding: 0.5rem 0;
+        border-top: 1px solid var(--line);
+      }
+      .issue:first-of-type {
+        border-top: none;
+      }
+      .issue .line2 {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.3rem 0.8rem;
+        align-items: center;
+        margin-top: 0.2rem;
+        font-size: 0.85rem;
+        color: var(--dim);
+      }
+      .issue .line2 .bar {
+        width: 8rem;
+      }
+      a {
+        color: var(--accent);
+      }
+      .tag.prog {
+        border-color: var(--s4);
+        color: var(--s4);
+      }
+      .tag.held {
+        color: var(--dim);
+      }
+      @media (max-width: 40rem) {
+        .wrow {
+          grid-template-columns: 1fr;
+        }
+      }
+      .tip {
+        display: none;
+        position: absolute;
+        pointer-events: none;
+        z-index: 2;
+        background: var(--card);
+        border: 1px solid var(--line);
+        border-radius: 6px;
+        padding: 0.4rem 0.6rem;
+        font-size: 0.8rem;
+        box-shadow: 0 2px 8px #0003;
+        white-space: nowrap;
+      }
     </style>
   </head>
   <body>
     <header>
       <h1>Wishem control</h1>
       <nav id="nav"></nav>
-      <span id="flash"></span>
+      <span id="flash"></span
+      ><label
+        >Auto-refresh
+        <select id="refresh"></select
+      ></label>
     </header>
     <main>
       <section id="status"></section>
+      <section id="work"></section>
+      <section id="metrics"></section>
       <section id="limits"></section>
       <section id="rules"></section>
       <section id="due"></section>
@@ -224,7 +426,7 @@
     </main>
     <script>
       const token = new URLSearchParams(location.search).get('token') ?? ''
-      const TABS = ['status', 'limits', 'rules', 'due', 'mail', 'log', 'start']
+      const TABS = ['status', 'work', 'metrics', 'limits', 'rules', 'due', 'mail', 'log', 'start']
       const $ = (id) => document.getElementById(id)
       // Builds one element: h('div', { class: 'card' }, child, ...). A key that starts with "on" is a listener.
       const h = (tag, props = {}, ...kids) => {
@@ -242,6 +444,12 @@
       }
       const when = (ms) => (ms ? new Date(ms).toISOString().slice(0, 16).replace('T', ' ') + 'Z' : 'never')
       let data = null
+      const getJson = async (url) => {
+        const response = await fetch(url)
+        const body = await response.json().catch(() => ({}))
+        if (!response.ok) throw new Error(body.error ?? `${url}: HTTP ${response.status}`)
+        return body
+      }
       let roleFilter = ''
 
       const post = async (name, body) => {
@@ -619,8 +827,723 @@
           ),
         ],
       }
+      // ---- metrics tab ----
+      const HOUR = 3_600_000
+      const RANGES = {
+        '6h': { days: 0.25, step: HOUR, fine: 600_000, tick: HOUR },
+        '12h': { days: 0.5, step: HOUR, fine: 600_000, tick: 2 * HOUR },
+        '24h': { days: 1, step: HOUR, fine: 600_000 },
+        '3d': { days: 3, step: 3 * HOUR, fine: 1_800_000 },
+        '14d': { days: 14, step: 12 * HOUR, fine: 2 * HOUR },
+      }
+      let metricsData = null
+      let metricsRange = localStorage.getItem('metricsRange') in RANGES ? localStorage.getItem('metricsRange') : '24h'
+      let metricsLoading = null
+      // Shares one request between callers.
+      const loadMetrics = () =>
+        (metricsLoading ??= getJson('/api/metrics')
+          .then((value) => {
+            metricsData = value
+          })
+          .finally(() => {
+            metricsLoading = null
+          }))
+      const S = (n) => `var(--s${n})`
+      const CATS = [
+        ['sublead', 'sub-leads', 1],
+        ['implementer', 'implementers', 2],
+        ['review', 'reviewers', 3],
+        ['fixer', 'fixers', 4],
+        ['judge', 'judges', 5],
+        ['plan', 'planners', 6],
+        ['scout', 'scouts', 7],
+      ]
+      const catSeries = (pick = (row, key) => row[key]) => [
+        ...CATS.map(([key, label, n]) => ({ label, color: S(n), get: (row) => pick(row, key) })),
+        {
+          label: 'other',
+          color: S(8),
+          get: (row) =>
+            ['break-test', 'gate', 'finisher', 'other'].reduce((sum, key) => sum + (pick(row, key) ?? 0), 0),
+        },
+      ]
+      const MODELS = [
+        ['opus', 1],
+        ['sonnet', 2],
+        ['haiku', 3],
+        ['fable', 7],
+        ['other', 8],
+      ]
+      const fmtN = (v) =>
+        v == null ? '–'
+        : Math.abs(v) >= 1e9 ? (v / 1e9).toFixed(1) + 'G'
+        : Math.abs(v) >= 1e6 ? (v / 1e6).toFixed(1) + 'M'
+        : Math.abs(v) >= 1e4 ? (v / 1e3).toFixed(0) + 'k'
+        : Math.abs(v) >= 1e3 ? (v / 1e3).toFixed(1) + 'k'
+        : Number.isInteger(v) ? String(v)
+        : v.toFixed(Math.abs(v) < 1 ? 2 : 1)
+      const fmtT = (ms, withDay) =>
+        new Date(ms).toLocaleString(
+          [],
+          withDay ?
+            { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' }
+          : { hour: '2-digit', minute: '2-digit' },
+        )
+
+      // Groups rows into buckets of `step` ms from `since`; mode is 'sum' or 'mean'.
+      const bucket = (rows, series, since, step, mode = 'sum') => {
+        const start = Math.floor(since / step) * step,
+          n = Math.ceil((Date.now() - start) / step)
+        const out = Array.from({ length: n }, (_, i) => ({
+          time: start + i * step,
+          v: series.map(() => (mode === 'sum' ? 0 : null)),
+          c: series.map(() => 0),
+        }))
+        for (const row of rows ?? []) {
+          const i = Math.floor((row.time - start) / step)
+          if (i < 0 || i >= n) continue
+          series.forEach((s, j) => {
+            const v = s.get(row)
+            if (v == null || Number.isNaN(v)) return
+            out[i].v[j] = (out[i].v[j] ?? 0) + v
+            out[i].c[j]++
+          })
+        }
+        if (mode === 'mean') for (const b of out) b.v = b.v.map((v, j) => (b.c[j] ? v / b.c[j] : null))
+        return out
+      }
+      const niceMax = (v) => {
+        if (!(v > 0)) return 1
+        const p = 10 ** Math.floor(Math.log10(v)),
+          f = v / p
+        return (
+          (f <= 1 ? 1
+          : f <= 2 ? 2
+          : f <= 2.5 ? 2.5
+          : f <= 5 ? 5
+          : 10) * p
+        )
+      }
+
+      // One chart card. kind: 'area' (stacked), 'bar' (stacked), 'line'.
+      const chart = ({ title, note, series, rows, kind = 'area', mode, fine, unit = '', dots }) => {
+        const range = RANGES[metricsRange],
+          since = Date.now() - range.days * 24 * HOUR,
+          step = fine ? range.fine : range.step
+        const data = bucket(rows, series, since, step, mode ?? (kind === 'line' ? 'mean' : 'sum'))
+        const W = 560,
+          H = 190,
+          L = 46,
+          R = 10,
+          T = 8,
+          B = 22,
+          pw = W - L - R,
+          ph = H - T - B
+        const t0 = data[0]?.time ?? since,
+          t1 = Date.now()
+        const x = (t) => L + ((t - t0) / (t1 - t0)) * pw
+        const stacked = kind !== 'line'
+        const tops = data.map((b) =>
+          stacked ? b.v.reduce((a, v) => a + (v ?? 0), 0) : Math.max(0, ...b.v.map((v) => v ?? 0)),
+        )
+        const max = niceMax(Math.max(...tops, 0)),
+          y = (v) => T + ph - (v / max) * ph
+        const ns = 'http://www.w3.org/2000/svg',
+          el = (tag, attrs = {}) => {
+            const node = document.createElementNS(ns, tag)
+            for (const [k, v] of Object.entries(attrs)) node.setAttribute(k, v)
+            return node
+          }
+        const svg = el('svg', { viewBox: `0 0 ${W} ${H}`, class: 'chart', role: 'img', 'aria-label': title })
+        for (let i = 0; i <= 4; i++) {
+          const v = (max / 4) * i
+          svg.append(el('line', { x1: L, x2: W - R, y1: y(v), y2: y(v), class: 'grid' }))
+          const t = el('text', { x: L - 6, y: y(v) + 4, 'text-anchor': 'end' })
+          t.textContent = fmtN(v) + (i === 4 ? unit : '')
+          svg.append(t)
+        }
+        const tickStep =
+          range.tick ??
+          (range.days === 1 ? 6 * HOUR
+          : range.days === 3 ? 12 * HOUR
+          : 48 * HOUR)
+        const offset = new Date().getTimezoneOffset() * 60_000
+        for (let t = Math.ceil((t0 - offset) / tickStep) * tickStep + offset; t < t1; t += tickStep) {
+          const lab = el('text', { x: x(t), y: H - 5, 'text-anchor': 'middle' })
+          lab.textContent =
+            range.days <= 1 ?
+              fmtT(t)
+            : new Date(t).toLocaleDateString([], { month: 'short', day: 'numeric' }) +
+              (range.days === 3 && new Date(t).getHours() ? ' 12h' : '')
+          svg.append(lab)
+        }
+        const base = data.map(() => 0)
+        series.forEach((s, j) => {
+          if (kind === 'bar') {
+            const bw = Math.max(1, (step / (t1 - t0)) * pw - 2)
+            data.forEach((b, i) => {
+              const v = b.v[j] ?? 0
+              if (v <= 0) return
+              svg.append(
+                el('rect', {
+                  x: x(b.time) + 1,
+                  y: y(base[i] + v),
+                  width: bw,
+                  height: Math.max(0.5, y(base[i]) - y(base[i] + v)),
+                  fill: s.color,
+                  stroke: 'var(--card)',
+                  'stroke-width': 1,
+                }),
+              )
+              base[i] += v
+            })
+          } else if (kind === 'area') {
+            const mid = (b) => x(b.time + step / 2)
+            const upper = data.map((b, i) => `${mid(b)},${y(base[i] + (b.v[j] ?? 0))}`),
+              lower = data.map((b, i) => `${mid(b)},${y(base[i])}`).reverse()
+            svg.append(
+              el('polygon', {
+                points: [...upper, ...lower].join(' '),
+                fill: s.color,
+                'fill-opacity': 0.85,
+                stroke: 'var(--card)',
+                'stroke-width': 1,
+              }),
+            )
+            data.forEach((b, i) => {
+              base[i] += b.v[j] ?? 0
+            })
+          } else {
+            let d = '',
+              pen = false
+            data.forEach((b) => {
+              const v = b.v[j]
+              if (v == null) {
+                pen = false
+                return
+              }
+              d += `${pen ? 'L' : 'M'}${x(b.time + step / 2)},${y(v)}`
+              pen = true
+            })
+            svg.append(el('path', { d, fill: 'none', stroke: s.color, 'stroke-width': 2, 'stroke-linejoin': 'round' }))
+            if (dots)
+              data.forEach((b) => {
+                if (b.v[j] != null)
+                  svg.append(
+                    el('circle', {
+                      cx: x(b.time + step / 2),
+                      cy: y(b.v[j]),
+                      r: 3.5,
+                      fill: s.color,
+                      stroke: 'var(--card)',
+                      'stroke-width': 2,
+                    }),
+                  )
+              })
+          }
+        })
+        const cross = el('line', { y1: T, y2: T + ph, class: 'cross', visibility: 'hidden' }),
+          hit = el('rect', { x: L, y: T, width: pw, height: ph, fill: 'transparent' })
+        svg.append(cross, hit)
+        const tip = h('div', { class: 'tip' })
+        const card = h(
+          'div',
+          { class: 'card' },
+          h('h3', {}, title),
+          note ? h('div', { class: 'meta' }, note) : null,
+          series.length > 1 ?
+            h(
+              'div',
+              { class: 'legend' },
+              series.map((s) => h('span', {}, h('i', { style: `background:${s.color}` }), s.label)),
+            )
+          : null,
+          svg,
+          tip,
+        )
+        hit.addEventListener('mousemove', (event) => {
+          const box = svg.getBoundingClientRect(),
+            px = ((event.clientX - box.left) / box.width) * W
+          const i = Math.min(
+            data.length - 1,
+            Math.max(0, Math.floor((((px - L) / pw) * (t1 - t0)) / step - (t0 - data[0].time) / step)),
+          )
+          const b = data[i]
+          if (!b) return
+          const cx = x(b.time + step / 2)
+          cross.setAttribute('x1', cx)
+          cross.setAttribute('x2', cx)
+          cross.setAttribute('visibility', 'visible')
+          tip.replaceChildren(
+            h('div', { class: 'meta' }, `${fmtT(b.time, true)} – ${fmtT(b.time + step)}`),
+            ...series
+              .map((s, j) => [s, b.v[j]])
+              .reverse()
+              .filter(([, v]) => v != null && (v !== 0 || series.length < 4))
+              .map(([s, v]) =>
+                h('div', {}, h('i', { style: `background:${s.color}` }), `${s.label}: ${fmtN(v)}${unit}`),
+              ),
+            stacked && series.length > 1 ? h('div', {}, h('b', {}, `total: ${fmtN(tops[i])}${unit}`)) : null,
+          )
+          tip.style.display = 'block'
+          const cardBox = card.getBoundingClientRect(),
+            left = event.clientX - cardBox.left
+          tip.style.left = `${left > cardBox.width / 2 ? left - tip.offsetWidth - 12 : left + 12}px`
+          tip.style.top = `${event.clientY - cardBox.top + 12}px`
+        })
+        hit.addEventListener('mouseleave', () => {
+          tip.style.display = 'none'
+          cross.setAttribute('visibility', 'hidden')
+        })
+        return card
+      }
+
+      const metricsView = () => {
+        const m = metricsData
+        if (!m) return [h('p', { class: 'meta' }, 'Loading the metrics. The first scan can take 20 seconds.')]
+        const day = Date.now() - 24 * HOUR,
+          sum = (rows, get, since = day) =>
+            (rows ?? []).filter((r) => r.time >= since).reduce((a, r) => a + (get(r) ?? 0), 0)
+        const lastAgents = m.agents?.at(-1) ?? {},
+          lastRes = m.resources?.at(-1) ?? {},
+          lastUsage = m.usage?.at(-1)
+        const units = (row) => MODELS.reduce((a, [k]) => a + (row[k]?.units ?? 0), 0)
+        const tiles = [
+          ['agents running', lastAgents.total ?? 0],
+          ['sub-leads running', lastAgents.sublead ?? 0],
+          ['sessions open', lastAgents.sessions ?? 0],
+          ['weighted tokens 24h', fmtN(sum(m.tokens, units))],
+          [
+            'tasks done 24h',
+            sum(m.done, (r) => Object.entries(r).reduce((a, [k, v]) => (k === 'time' ? a : a + v), 0)),
+          ],
+          ['issues closed 24h', (m.github?.closed ?? []).filter((r) => r.time >= day).length],
+          ['PRs merged 24h', (m.github?.merged ?? []).filter((r) => r.time >= day).length],
+          ['memory now', `${fmtN(lastRes.mem_pct)}%`],
+          ['usage report', lastUsage ? `${lastUsage.percent}%` : '–'],
+          ['compacts 24h', sum(m.compacts, () => 1)],
+        ]
+        const ev = (rows, key) => (rows ?? []).map((r) => ({ time: r.time, [key]: 1 }))
+        const role = (r, keys) => keys.reduce((a, k) => a + (r._by?.[k] ?? 0), 0)
+        const sub = ['break-test', 'gate', 'finisher', 'other', 'plan', 'scout']
+        const charts = [
+          chart({
+            title: 'Weighted tokens by model',
+            note: 'Units: opus ×5, sonnet ×1, haiku ×⅓; cache read ×0.1, cache write ×1.25, output ×5.',
+            rows: m.tokens,
+            series: MODELS.map(([k, n]) => ({ label: k, color: S(n), get: (r) => r[k]?.units })),
+          }),
+          chart({
+            title: 'Weighted tokens by role',
+            rows: m.tokens,
+            series: [
+              { label: 'lead', color: S(1), get: (r) => role(r, ['lead', 'session']) },
+              { label: 'sub-leads', color: S(2), get: (r) => role(r, ['sublead']) },
+              { label: 'implementers', color: S(3), get: (r) => role(r, ['implementer']) },
+              { label: 'reviewers + judges', color: S(4), get: (r) => role(r, ['review', 'judge']) },
+              { label: 'fixers', color: S(5), get: (r) => role(r, ['fixer']) },
+              { label: 'concierge', color: S(7), get: (r) => role(r, ['concierge']) },
+              { label: 'other subagents', color: S(8), get: (r) => role(r, sub) },
+            ],
+          }),
+          chart({
+            title: 'Output tokens by model',
+            rows: m.tokens,
+            series: MODELS.map(([k, n]) => ({ label: k, color: S(n), get: (r) => r[k]?.output })),
+          }),
+          chart({
+            title: 'Input tokens (all models)',
+            note: 'Uncached input + cache write. Cache read is in the tooltip scale of its own chart below.',
+            rows: m.tokens,
+            series: [
+              {
+                label: 'uncached input',
+                color: S(1),
+                get: (r) => MODELS.reduce((a, [k]) => a + (r[k]?.input ?? 0), 0),
+              },
+              {
+                label: 'cache write',
+                color: S(2),
+                get: (r) => MODELS.reduce((a, [k]) => a + (r[k]?.cacheWrite ?? 0), 0),
+              },
+            ],
+          }),
+          chart({
+            title: 'Cache read tokens',
+            rows: m.tokens,
+            series: [
+              {
+                label: 'cache read',
+                color: S(3),
+                get: (r) => MODELS.reduce((a, [k]) => a + (r[k]?.cacheRead ?? 0), 0),
+              },
+            ],
+          }),
+          chart({
+            title: 'Subagents running, by type',
+            note: 'Mean count in each period.',
+            rows: m.agents,
+            fine: true,
+            mode: 'mean',
+            series: catSeries(),
+          }),
+          chart({
+            title: 'Sessions and sub-leads running',
+            rows: m.agents,
+            fine: true,
+            kind: 'line',
+            series: [
+              { label: 'all subagents', color: S(1), get: (r) => r.total },
+              { label: 'sub-leads', color: S(2), get: (r) => r.sublead ?? 0 },
+              { label: 'sessions', color: S(3), get: (r) => r.sessions ?? 0 },
+            ],
+          }),
+          chart({
+            title: 'Tasks completed, by type',
+            note: 'Subagents that finished.',
+            rows: m.done,
+            kind: 'bar',
+            series: catSeries(),
+          }),
+          chart({
+            title: 'Turns',
+            note: 'Prompts to the lead, the worktree sessions, and the concierge.',
+            rows: m.turns,
+            kind: 'bar',
+            series: [
+              { label: 'lead', color: S(1), get: (r) => r.lead },
+              { label: 'sessions', color: S(2), get: (r) => r.session },
+              { label: 'concierge', color: S(7), get: (r) => r.concierge },
+            ],
+          }),
+          chart({
+            title: 'Model calls',
+            rows: m.calls,
+            kind: 'bar',
+            series: [
+              { label: 'lead', color: S(1), get: (r) => r.lead },
+              { label: 'sessions', color: S(2), get: (r) => r.session },
+              { label: 'subagents', color: S(3), get: (r) => r.sub },
+              { label: 'concierge', color: S(7), get: (r) => r.concierge },
+            ],
+          }),
+          chart({
+            title: 'GitHub activity',
+            note:
+              m.githubError ?
+                `GitHub error: ${m.githubError}`
+              : `Updated ${m.githubAt ? fmtT(m.githubAt, true) : 'not yet (first fetch takes about 30 s)'}.`,
+            kind: 'line',
+            mode: 'sum',
+            dots: true,
+            rows: [
+              ...ev(m.github?.closed, 'closed'),
+              ...ev(m.github?.opened, 'opened'),
+              ...ev(m.github?.merged, 'merged'),
+            ],
+            series: [
+              { label: 'issues closed', color: S(1), get: (r) => r.closed ?? 0 },
+              { label: 'issues opened', color: S(2), get: (r) => r.opened ?? 0 },
+              { label: 'PRs merged', color: S(3), get: (r) => r.merged ?? 0 },
+            ],
+          }),
+          chart({
+            title: 'Memory used',
+            rows: m.resources,
+            fine: true,
+            kind: 'line',
+            unit: '%',
+            series: [{ label: 'memory', color: S(1), get: (r) => r.mem_pct }],
+          }),
+          chart({
+            title: 'Memory (MB)',
+            rows: m.resources,
+            fine: true,
+            kind: 'line',
+            series: [
+              { label: 'anon', color: S(1), get: (r) => r.anon_mb },
+              { label: 'swap', color: S(2), get: (r) => r.swap_mb },
+            ],
+          }),
+          chart({
+            title: 'CPU cores used',
+            rows: m.resources,
+            fine: true,
+            kind: 'line',
+            series: [{ label: 'cores', color: S(1), get: (r) => r.cpu_cores_used }],
+          }),
+          chart({
+            title: 'Pressure (PSI some, 60 s)',
+            rows: m.resources,
+            fine: true,
+            kind: 'line',
+            series: [
+              { label: 'memory', color: S(1), get: (r) => r.mem_psi_some60 },
+              { label: 'CPU', color: S(2), get: (r) => r.cpu_psi_some60 },
+            ],
+          }),
+          chart({
+            title: 'Processes',
+            rows: m.resources,
+            fine: true,
+            kind: 'line',
+            series: [
+              { label: 'node', color: S(1), get: (r) => r.node_procs },
+              { label: 'heavy', color: S(2), get: (r) => r.heavy_procs },
+            ],
+          }),
+          chart({
+            title: 'Heavy jobs',
+            note: 'Jobs under the heavy lock.',
+            rows: m.heavy,
+            kind: 'bar',
+            series: [
+              { label: 'passed', color: S(1), get: (r) => r.count * (1 - r.failed) },
+              { label: 'failed', color: S(2), get: (r) => r.count * r.failed },
+            ],
+          }),
+          chart({
+            title: 'Heavy job time (s, mean)',
+            rows: m.heavy,
+            kind: 'line',
+            series: [
+              { label: 'run', color: S(1), get: (r) => r.run_s },
+              { label: 'lock wait', color: S(2), get: (r) => r.wait_s },
+            ],
+          }),
+          chart({
+            title: 'Compacts',
+            rows: m.compacts,
+            kind: 'bar',
+            series: [
+              { label: 'auto', color: S(1), get: (r) => (r.trigger === 'auto' ? 1 : 0) },
+              { label: 'manual', color: S(2), get: (r) => (r.trigger !== 'auto' ? 1 : 0) },
+            ],
+          }),
+          chart({
+            title: 'Compact size (tokens, mean)',
+            rows: m.compacts,
+            kind: 'line',
+            dots: true,
+            series: [
+              { label: 'before', color: S(1), get: (r) => r.preTokens },
+              { label: 'after', color: S(2), get: (r) => r.postTokens },
+            ],
+          }),
+          chart({
+            title: 'Usage reports',
+            note: 'The percent that you report.',
+            rows: m.usage,
+            kind: 'line',
+            dots: true,
+            unit: '%',
+            series: [{ label: 'usage', color: S(1), get: (r) => r.percent }],
+          }),
+          chart({
+            title: 'Flaky CI jobs',
+            rows: m.flakes,
+            kind: 'bar',
+            series: [{ label: 'flakes', color: S(2), get: () => 1 }],
+          }),
+        ]
+        return [
+          h(
+            'div',
+            { class: 'ranges' },
+            Object.keys(RANGES).map((name) =>
+              h(
+                'button',
+                {
+                  class: name === metricsRange ? 'act' : 'plain',
+                  style: 'margin:0',
+                  onclick: () => {
+                    metricsRange = name
+                    localStorage.setItem('metricsRange', name)
+                    render()
+                  },
+                },
+                name,
+              ),
+            ),
+            h(
+              'span',
+              { class: 'meta' },
+              ` Data from ${fmtT(m.at, true)}.${refreshEvery === 'Off' ? ' Auto-refresh is off.' : ''}${m.error ? ` Error: ${m.error}` : ''}`,
+            ),
+          ),
+          h(
+            'div',
+            { class: 'tiles' },
+            tiles.map(([label, value]) => h('div', { class: 'tile' }, h('b', {}, String(value)), h('span', {}, label))),
+          ),
+          h('div', { class: 'mgrid' }, charts),
+        ]
+      }
+      views.metrics = metricsView
+
+      // ---- work tab ----
+      let workData = null
+      let workLoading = null
+      const loadWork = () =>
+        (workLoading ??= getJson('/api/work')
+          .then((value) => {
+            workData = value
+          })
+          .finally(() => {
+            workLoading = null
+          }))
+      const STATES = {
+        progress: ['in progress', 'prog'],
+        paused: ['paused', ''],
+        todo: ['not started', ''],
+        complete: ['all closed', 'ok'],
+        held: ['not released', 'held'],
+      }
+      const ORDER = Object.keys(STATES)
+      const ago = (ms) => {
+        if (!ms) return 'no commit'
+        const m = Math.round((Date.now() - ms) / 60_000)
+        return (
+          m < 60 ? `${m} min ago`
+          : m < 2880 ? `${Math.round(m / 60)} h ago`
+          : `${Math.round(m / 1440)} d ago`
+        )
+      }
+      const bar = (done, progress, todo) => {
+        const all = done + progress + todo || 1
+        return h(
+          'span',
+          { class: 'bar', title: `${done} done, ${progress} in progress, ${todo} not started` },
+          h('i', { class: 'd', style: `width:${(100 * done) / all}%` }),
+          h('i', { class: 'p', style: `width:${(100 * progress) / all}%` }),
+          h('i', { class: 't', style: `width:${(100 * todo) / all}%` }),
+        )
+      }
+      const link = (url, text) => h('a', { href: url, target: '_blank', rel: 'noopener' }, text)
+      const workView = () => {
+        const w = workData
+        if (!w) return [h('p', { class: 'meta' }, 'Loading the work.')]
+        const milestones = w.milestones
+          .slice()
+          .sort((a, b) => ORDER.indexOf(a.state) - ORDER.indexOf(b.state) || b.number - a.number)
+        const mrow = (m) =>
+          h(
+            'div',
+            { class: `wrow${m.state === 'held' ? ' dim' : ''}` },
+            h('span', {}, h('span', { class: `tag ${STATES[m.state][1]}` }, STATES[m.state][0])),
+            h(
+              'span',
+              {},
+              link(m.url, `#${m.number} ${m.title}`),
+              ' ',
+              m.marker ?
+                h('span', { class: 'meta' }, '(issue ', link(m.markerUrl, `#${m.marker}`), ')')
+              : h('span', { class: 'meta' }, '(no marker issue)'),
+            ),
+            bar(m.done, m.progress, m.todo),
+            h('span', { class: 'counts' }, `${m.done} done · ${m.progress} in work · ${m.todo} not started`),
+          )
+        const issue = (i) => {
+          const s = i.summary
+          const cur = s?.current
+          return h(
+            'div',
+            { class: 'issue' },
+            h(
+              'div',
+              {},
+              link(i.url, `#${i.number} ${i.title}`),
+              ' ',
+              h('span', { class: `tag ${i.active ? 'prog' : 'held'}` }, i.active ? 'active' : 'idle'),
+              (i.flags ?? []).map((flag) => h('span', { class: 'tag due' }, flag)),
+              i.milestone ? h('span', { class: 'tag' }, i.milestone.title) : null,
+              i.pulls.map((p) =>
+                h('span', { class: 'tag' }, link(p.url, `PR #${p.number}${p.draft ? ' (draft)' : ''}`)),
+              ),
+            ),
+            h(
+              'div',
+              { class: 'line2' },
+              s ?
+                [
+                  bar(s.done, s.progress, s.todo),
+                  h('span', {}, `Tasks: ${s.done} done · ${s.progress} in progress · ${s.todo} not started`),
+                  h(
+                    'span',
+                    {},
+                    cur ? `Now: Task ${cur.n} ${cur.title} (${cur.done}/${cur.total} steps)` : 'All tasks done',
+                  ),
+                ]
+              : h('span', {}, i.worktrees ? 'No tasks.md' : 'No worktree; pull request only'),
+              h('span', {}, `Last commit ${ago(i.lastMs)}`),
+            ),
+          )
+        }
+        const errors = [
+          w.githubError && `GitHub: ${w.githubError}`,
+          w.localError && `Worktrees: ${w.localError}`,
+          w.buildError && `Build: ${w.buildError}`,
+        ].filter(Boolean)
+        return [
+          errors.length ? h('div', { class: 'card' }, h('h3', {}, 'Errors'), h('pre', {}, errors.join('\n'))) : null,
+          h(
+            'div',
+            { class: 'card' },
+            h('h3', {}, `In work (${w.current.length})`),
+            h(
+              'p',
+              { class: 'meta' },
+              'An open issue with a worktree or an open pull request. Active: a commit in the last 6 hours. The tasks come from tasks.md of the change in the worktree. DONE-NOT-LANDED: each task done, no commit for 6 hours. STALE: no commit for 24 hours.',
+            ),
+            w.current.length ?
+              w.current.map(issue)
+            : h('p', { class: 'meta' }, w.loading ? 'Loading the GitHub data.' : 'No issue is in work.'),
+          ),
+          h(
+            'div',
+            { class: 'card' },
+            h('h3', {}, 'Milestones'),
+            milestones.map(mrow),
+            h(
+              'p',
+              { class: 'meta' },
+              'Not released: the issue of the milestone has no label autonomous:ready. Paused: released, some issues done, none in work.',
+            ),
+          ),
+          h(
+            'div',
+            { class: 'card' },
+            h('h3', {}, 'Closed recently'),
+            w.closed.map((i) =>
+              h(
+                'div',
+                { class: 'issue' },
+                link(i.url, `#${i.number} ${i.title}`),
+                ' ',
+                h(
+                  'span',
+                  { class: `tag ${i.reason === 'completed' ? 'ok' : 'held'}` },
+                  i.reason === 'not_planned' ? 'not planned' : (i.reason ?? 'closed'),
+                ),
+                i.milestone ? h('span', { class: 'tag' }, i.milestone.title) : null,
+                h('span', { class: 'meta' }, fmtT(i.closedMs, true)),
+              ),
+            ),
+          ),
+          w.leftovers?.length ?
+            h('p', { class: 'meta' }, `Worktrees with no open issue (${w.leftovers.length}): ${w.leftovers.join(', ')}`)
+          : null,
+          h(
+            'p',
+            { class: 'meta' },
+            `GitHub data from ${w.githubAt ? fmtT(w.githubAt, true) : 'never'} (REST only, each 10 minutes). Snapshot from ${w.localAt ? fmtT(w.localAt, true) : 'never'} (node work-state.mjs).`,
+          ),
+        ]
+      }
+      views.work = workView
+
       let tab = TABS.includes(location.hash.slice(1)) ? location.hash.slice(1) : 'status'
-      const render = () => {
+      const renderNav = () =>
         $('nav').replaceChildren(
           ...TABS.map((name) =>
             h(
@@ -640,16 +1563,85 @@
             ),
           ),
         )
+      const render = () => {
+        renderNav()
         for (const name of TABS) {
           $(name).className = name === tab ? 'on' : ''
           if (name === tab) $(name).replaceChildren(...views[name]().filter(Boolean))
         }
+        if (tab === 'metrics' && !metricsData && !metricsLoading)
+          loadMetrics().then(
+            () => tab === 'metrics' && render(),
+            (error) => flash(error.message, true),
+          )
+        if (tab === 'work' && !workData && !workLoading)
+          loadWork().then(
+            () => tab === 'work' && render(),
+            (error) => flash(error.message, true),
+          )
       }
       const load = async () => {
-        data = await (await fetch('/api/state')).json()
+        data = await getJson('/api/state')
         render()
       }
-      load().catch((error) => flash(error.message, true))
+
+      // ---- auto-refresh ----
+      const REFRESH = { Off: 0, '15s': 15_000, '1m': 60_000, '5m': 300_000 }
+      let refreshEvery = localStorage.getItem('refreshEvery') in REFRESH ? localStorage.getItem('refreshEvery') : '1m'
+      let refreshTimer = null
+      let refreshing = false
+      let tickError = ''
+      // True when a re-render of the tab would lose an open editor, typed text, or focus.
+      const busy = () => {
+        const section = $(tab),
+          active = document.activeElement
+        if (section.contains(active) && active.matches('input, textarea, select')) return true
+        if (section.querySelector('details[open]')) return true
+        return [...section.querySelectorAll('input, textarea, select')].some((node) =>
+          node.type === 'checkbox' ? node.checked !== node.defaultChecked
+          : node.tagName === 'SELECT' ? [...node.options].some((option) => option.selected !== option.defaultSelected)
+          : node.value !== node.defaultValue,
+        )
+      }
+      const schedule = () => {
+        clearTimeout(refreshTimer)
+        refreshTimer =
+          REFRESH[refreshEvery] && document.visibilityState === 'visible' ?
+            setTimeout(tick, REFRESH[refreshEvery])
+          : null
+      }
+      const tick = async () => {
+        if (refreshing || document.visibilityState !== 'visible') return
+        refreshing = true
+        try {
+          const [state] = await Promise.all([getJson('/api/state'), loadMetrics(), tab === 'work' ? loadWork() : null])
+          data = state
+          // Keep the work of the owner; update only the tab badges.
+          busy() ? renderNav() : render()
+          if (tickError && $('flash').textContent === tickError) flash('')
+          tickError = ''
+        } catch (error) {
+          if (error.message !== tickError) flash((tickError = error.message), true)
+        } finally {
+          refreshing = false
+          schedule()
+        }
+      }
+      $('refresh').replaceChildren(
+        ...Object.keys(REFRESH).map((name) => h('option', { value: name, selected: name === refreshEvery }, name)),
+      )
+      $('refresh').addEventListener('change', (event) => {
+        refreshEvery = event.target.value
+        localStorage.setItem('refreshEvery', refreshEvery)
+        schedule()
+      })
+      document.addEventListener('visibilitychange', () =>
+        document.visibilityState === 'visible' && REFRESH[refreshEvery] ? tick() : schedule(),
+      )
+
+      load()
+        .catch((error) => flash(error.message, true))
+        .finally(schedule)
       if (!token) flash('No token in the address: the page can read, but it cannot save.', true)
     </script>
   </body>

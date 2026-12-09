@@ -152,6 +152,12 @@ const newFieldShape = {
     .array(z.string())
     .optional()
     .describe('Only for the type "bytes": the media types that the field accepts, for example ["image/*"].'),
+  smooth: z
+    .boolean()
+    .optional()
+    .describe(
+      'Only for the type "number": true makes a renderer draw the value between two ticks, one tick late. Use it for a position or another value that moves at each tick. Leave it out for a value that jumps.',
+    ),
   requires: z
     .union([z.string(), z.array(requirementSchema)])
     .optional()

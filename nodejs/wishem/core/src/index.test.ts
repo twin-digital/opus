@@ -8,6 +8,8 @@ import { ModelError } from './errors.js'
 import * as api from './index.js'
 import * as mediaTypes from './media-types.js'
 import { FIELD_TYPES } from './model.js'
+import * as problemThing from './problem-thing.js'
+import * as problems from './problems.js'
 import * as propNames from './prop-names.js'
 import * as references from './references.js'
 import * as secretName from './secret-name.js'
@@ -59,6 +61,16 @@ describe('the package exports', () => {
     expect(api.isCodeFileName).toBe(code.isCodeFileName)
     expect(api.isCodePath).toBe(code.isCodePath)
     expect(api.CODE_LIMITS).toBe(code.CODE_LIMITS)
+  })
+
+  it('gives the problem list and its helpers', () => {
+    expect(api.PROBLEMS_ID).toBe(problems.PROBLEMS_ID)
+    expect(api.PROBLEMS_REPORTER_ID).toBe(problems.PROBLEMS_REPORTER_ID)
+    expect(api.PROBLEM_LIMITS).toBe(problems.PROBLEM_LIMITS)
+    expect(api.createProblems).toBe(problems.createProblems)
+    expect(api.problemsInputs).toBe(problems.problemsInputs)
+    expect(api.attachProblemList).toBe(problems.attachProblemList)
+    expect(api.modelProblemThing).toBe(problemThing.modelProblemThing)
   })
 
   it('gives FIELD_TYPES with the ten field types', () => {

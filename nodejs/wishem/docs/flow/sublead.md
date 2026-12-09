@@ -20,14 +20,15 @@ For each task, the sublead does these steps:
 2. Start the implementer (sonnet).
 3. Start the reviewer (sonnet). Start a new fixer (sonnet) if the review has a finding to fix. Then start the re-review. A text-only fix (see [Reviews](briefs-and-reviews.md#reviews)) needs no re-review. Give its commit to the lead agent in the report.
 4. Write the triage lines (see [The triage](#the-triage)).
-5. Update the ledger and the board.
+5. Update the ledger. Make no board write: `board-sync.mjs` sets `In Progress` and `Done`.
 6. Push with `ship.mjs`.
 
 Rules for the children:
 
 - The sublead ends its turn while a child works. The notification of the child wakes the sublead. The sublead does not poll and does not use a wait loop. The lead agent tested this on 2026-11-30.
 - The sublead starts a new agent for each fix. It gives the new agent the report file of the earlier one. It never sends a message to an agent that stopped.
-- The sublead starts each child as the custom agent of its role (`implementer`, `task-review`, `fixer`, `re-review`), with the name as `subagent_type`. The agent holds the model. The dispatch hook adds the rules of the owner to the brief of each child (see [The dispatch hook](briefs-and-reviews.md#the-dispatch-hook)). The sublead puts `#<change>` and the task number in each description, for example `#897 T3 implementer`. `token-log.mjs` reads the change from the description.
+- The sublead starts each child as the custom agent of its role (`implementer`, `task-review`, `fixer`, `re-review`), with the name as `subagent_type`. The agent holds the model. The dispatch hook adds the rules of the owner to the brief of each child (see [The dispatch hook](briefs-and-reviews.md#the-dispatch-hook)). The sublead puts `#<change>` and the task number in each description, for example `#897 T3 implementer`. `token-log.mjs` and the gate G2 read the change from the description.
+- A fixer brief that names a Critical or Important finding needs a rulings file of the change or the line `No-ruling: <reason>` (gate G2, see [The ruling gates](rulings.md#the-ruling-gates)). When the review gives the correction and the fix changes no design, specification, or scope, the sublead writes `No-ruling: the review gives the correction`. In each other case the sublead stops and reports the finding to the lead agent.
 - The children start no agents. The sublead is the only exception to the rule that a subagent starts no subagent.
 - Each child follows the rules of `nodejs/wishem/CLAUDE.md`. The sublead writes the rules of the task in the brief of the child.
 

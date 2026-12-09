@@ -1,7 +1,7 @@
 // Usage: node --test heavy.test.mjs
 import assert from 'node:assert/strict'
 import { spawn } from 'node:child_process'
-import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { connect } from 'node:net'
 import { availableParallelism, tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -417,4 +417,19 @@ test('a worker limit of the caller stays', async () => {
   for (const args of [['--maxWorkers=1'], ['--maxWorkers', '1'], ['--no-file-parallelism']]) {
     assert.equal(await workerLimit(3, { args }), 'undefined', args.join(' '))
   }
+})
+
+test('heavySlots of control/limits.json is the maximum of the number of slots', async () => {
+  const slotsOf = async (owner, file) => {
+    const state = mkdtempSync(join(base, 'state-'))
+    mkdirSync(join(state, 'control'))
+    writeFileSync(join(state, 'control/limits.json'), JSON.stringify({ heavySlots: owner }))
+    if (file !== undefined) writeFileSync(join(state, 'heavy-slots'), `${file}\n`)
+    const result = await runHeavy([process.execPath, '-e', '0'], { WISHEM_STATE_DIR: state })
+    assert.equal(result.code, 0, result.output)
+    return readFileSync(join(state, 'heavy-log.csv'), 'utf8').trimEnd().split('\n').at(-1).split(',')[5]
+  }
+  assert.equal(await slotsOf(3, 4), '3')
+  assert.equal(await slotsOf(3, 1), '1')
+  assert.equal(await slotsOf(4), '4')
 })

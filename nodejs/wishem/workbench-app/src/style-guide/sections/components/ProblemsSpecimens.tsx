@@ -1,0 +1,119 @@
+import type { ProductProblem } from '@thrashplay/wishem-core'
+import { Dock } from '../../../components/Dock.js'
+import { countProblems } from '../../../components/problem-order.js'
+import { ProblemCounts } from '../../../components/ProblemCounts.js'
+import { ProblemsPanel } from '../../../components/ProblemsPanel.js'
+import { Specimen } from '../../Specimen.js'
+
+const noop = () => undefined
+
+const eachSeverity: ProductProblem[] = [
+  {
+    severity: 'error',
+    source: 'model',
+    message: 'The text is not valid JSON.',
+    file: 'state.json',
+    line: 14,
+    column: 5,
+  },
+  {
+    severity: 'error',
+    source: 'model',
+    message: 'The value of the field is not a number.',
+    file: 'state.json',
+    line: 22,
+    column: 18,
+    thing: { kind: 'entity', entity: 'e_1a2b3c4d', label: 'Entity e_1a2b3c4d · Health · Max' },
+  },
+  {
+    severity: 'warning',
+    source: 'script',
+    message: 'The script has no stored wish.',
+    file: 'scripts/Count.ts',
+    line: 3,
+  },
+  { severity: 'message', source: 'model', message: 'The last correct model stays.' },
+]
+
+const longMessage: ProductProblem[] = [
+  {
+    severity: 'error',
+    source: 'script',
+    message:
+      'The script does not compile, and the text of this message is long enough to wrap in its cell on more than one line, with a path that has no break: scripts/ExtremelyLongNameOfAScriptThatHasNoBreakInItsName.ts',
+    file: 'scripts/ExtremelyLongNameOfAScriptThatHasNoBreakInItsName.ts',
+    line: 1024,
+    column: 512,
+    thing: { kind: 'script', script: 'Count', label: 'Script Count' },
+  },
+]
+
+const bare: ProductProblem[] = [
+  { severity: 'error', source: 'run', message: 'The run stopped because of a fault.' },
+  { severity: 'warning', source: 'task', message: 'The task waits for a key.', file: 'tasks/Fetch.ts' },
+  { severity: 'message', source: 'model', message: 'The last correct model stays.' },
+]
+
+const many: ProductProblem[] = Array.from({ length: 130 }, (_, index) => ({
+  severity: index % 10 === 0 ? 'warning' : 'error',
+  source: 'model',
+  message: `Problem ${String(index + 1).padStart(3, '0')} of the model.`,
+  file: 'state.json',
+  line: index + 1,
+  column: 1,
+}))
+
+const dockOf = (problems: readonly ProductProblem[]) => (
+  <Dock
+    selected='problems'
+    onSelect={noop}
+    tabs={[
+      { id: 'wishes', label: 'Wishes', panel: <p className='text-ui text-fg-muted'>No wishes yet.</p> },
+      {
+        id: 'problems',
+        label: 'Problems',
+        after: <ProblemCounts {...countProblems(problems)} />,
+        panel: <ProblemsPanel problems={problems} />,
+      },
+    ]}
+  />
+)
+
+/**
+ * The problems panel in five states, and the dock with the tab `Problems` selected, wide and narrow.
+ */
+export const ProblemsSpecimens = () => (
+  <div className='grid items-start gap-4'>
+    <Specimen label='Problems, none'>
+      <div className='bg-surface p-4'>
+        <ProblemsPanel problems={[]} />
+      </div>
+    </Specimen>
+    <Specimen label='Problems, each severity'>
+      <div className='bg-surface p-4'>
+        <ProblemsPanel problems={eachSeverity} />
+      </div>
+    </Specimen>
+    <Specimen label='Problems, long message'>
+      <div className='bg-surface p-4'>
+        <ProblemsPanel problems={longMessage} />
+      </div>
+    </Specimen>
+    <Specimen label='Problems, no line and no thing'>
+      <div className='bg-surface p-4'>
+        <ProblemsPanel problems={bare} />
+      </div>
+    </Specimen>
+    <Specimen label='Problems, more than the limit'>
+      <div className='bg-surface p-4'>
+        <ProblemsPanel problems={many} />
+      </div>
+    </Specimen>
+    <Specimen label='Dock, problems tab'>{dockOf(eachSeverity)}</Specimen>
+    <Specimen label='Dock, narrow'>
+      <div className='w-[320px]' data-testid='dock-narrow'>
+        {dockOf(eachSeverity)}
+      </div>
+    </Specimen>
+  </div>
+)

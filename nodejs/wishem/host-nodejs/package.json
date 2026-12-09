@@ -39,6 +39,7 @@
     "@thrashplay/wishem-core": "workspace:*",
     "@thrashplay/wishem-hub": "workspace:*",
     "image-size": "catalog:",
+    "jsonc-parser": "catalog:",
     "ws": "catalog:"
   },
   "devDependencies": {

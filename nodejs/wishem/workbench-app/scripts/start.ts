@@ -1106,6 +1106,7 @@ export const startWorkbench = async (options: WorkbenchOptions = {}): Promise<Wo
       product,
       port: hubPort,
       log,
+      problems: true,
       code: { store: storeCode, ...(productCode === undefined ? {} : { product: productCode }) },
       ...(options.onCodeSync === undefined ? {} : { onCodeSync: options.onCodeSync }),
       ...(options.holdCodeWrite === undefined ? {} : { holdCodeWrite: options.holdCodeWrite }),

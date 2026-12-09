@@ -6,11 +6,10 @@ import { stats, type Stats } from './stats.ts'
 type CaseName = Pick<ResultFile, 'kind' | 'mode' | 'stepMs'>
 
 const STEPS = [50, 33, 16] as const
-const MOTION_STEP = 16
 const TICK_LIMIT_MS = 4
 const FRAME_LIMIT_MS = 8
 const MOTION_LIMIT_PIXELS = 2
-const PIXELS_EACH_SECOND = 70
+const NO_SAMPLE = 1e9
 const LIMIT_2_NOT_VALID = 'limit 2 not valid'
 
 const CASES: readonly CaseName[] = [
@@ -25,7 +24,8 @@ const CASES: readonly CaseName[] = [
  */
 interface CaseResult {
   /**
-   * The run with the median 95th percentile.
+   * The run with the median value of the limit 2. For a case with no frame commit, the run with the median 95th
+   * percentile of `samples.main`.
    */
   readonly kept: ResultFile
   readonly runs: number
@@ -34,12 +34,32 @@ interface CaseResult {
    */
   readonly notValid: number
   /**
-   * Of the kept run. Undefined with no sample.
+   * Of the kept run: `samples.main`. Undefined with no sample.
    */
   readonly numbers: Stats | undefined
+  /**
+   * Of the kept run: the frame commits of a frame case. Undefined with no sample.
+   */
+  readonly frameNumbers: Stats | undefined
+  /**
+   * Of the kept run: the motion of a frame case. Undefined with no sample.
+   */
+  readonly motionNumbers: Stats | undefined
 }
 
 const numbersOf = (samples: readonly number[]): Stats | undefined => (samples.length === 0 ? undefined : stats(samples))
+
+/**
+ * The value that picks the kept run: the 95th percentile of the tick commit plus the 95th percentile of the frame
+ * commit for a frame case, and the 95th percentile of the tick time for a tick case.
+ */
+const keptValue = (result: ResultFile): number => {
+  const main = numbersOf(result.samples.main)?.p95 ?? NO_SAMPLE
+  if (result.kind === 'tick') {
+    return main
+  }
+  return main + (numbersOf(result.samples.second)?.p95 ?? NO_SAMPLE)
+}
 
 const caseOf = (results: readonly ResultFile[], name: CaseName): CaseResult => {
   const file = resultFileName(name)
@@ -47,13 +67,14 @@ const caseOf = (results: readonly ResultFile[], name: CaseName): CaseResult => {
   if (runs.length === 0) {
     throw new Error(`There is no result for the case ${file}.`)
   }
-  const p95 = (result: ResultFile) => numbersOf(result.samples.main)?.p95 ?? Number.MAX_VALUE
-  const kept = [...runs].sort((a, b) => p95(a) - p95(b))[Math.floor(runs.length / 2)]
+  const kept = [...runs].sort((a, b) => keptValue(a) - keptValue(b))[Math.floor(runs.length / 2)]
   return {
     kept,
     runs: runs.length,
     notValid: runs.reduce((sum, run) => sum + run.notValid, 0),
     numbers: numbersOf(kept.samples.main),
+    frameNumbers: kept.kind === 'frame' ? numbersOf(kept.samples.second) : undefined,
+    motionNumbers: numbersOf(kept.motion),
   }
 }
 
@@ -67,17 +88,39 @@ export interface TimeLimit {
   readonly worst: { readonly p95: number; readonly stepMs: number } | undefined
 }
 
+/**
+ * The sum of the 95th percentile of the tick commit and of the 95th percentile of the frame commit.
+ */
+export interface FrameSum {
+  readonly sum: number
+  readonly tickCommit: number
+  readonly frameCommit: number
+  readonly stepMs: number
+}
+
+export interface FrameLimit {
+  readonly verdict: Verdict
+  /**
+   * The largest sum of the steps. Undefined with no sample.
+   */
+  readonly worst: FrameSum | undefined
+}
+
 export interface Limits {
   readonly tick: TimeLimit
-  readonly frame: TimeLimit
+  readonly frame: FrameLimit
+  /**
+   * The development page. It decides no limit.
+   */
+  readonly stage: FrameSum | undefined
   readonly motion: {
     readonly verdict: 'pass' | 'fail' | 'not decided'
     /**
-     * The smallest step that passes the limits 1 and 2.
+     * The largest 95th percentile of the motion of the two pages, and its step. Undefined with no sample.
      */
-    readonly stepMs: number | undefined
+    readonly worst: { readonly pixels: number; readonly stepMs: number } | undefined
     /**
-     * Why the limit is not decided. Undefined for a pass and a fail.
+     * The step with no motion sample. Undefined when each case has a sample.
      */
     readonly reason: string | undefined
   }
@@ -97,35 +140,69 @@ const timeLimit = (cases: readonly CaseResult[], limitMs: number): TimeLimit => 
   return { verdict: notValid ? 'not valid' : 'pass', worst }
 }
 
+const sumOf = ({ kept, numbers, frameNumbers }: CaseResult): FrameSum | undefined =>
+  numbers === undefined || frameNumbers === undefined ?
+    undefined
+  : {
+      sum: numbers.p95 + frameNumbers.p95,
+      tickCommit: numbers.p95,
+      frameCommit: frameNumbers.p95,
+      stepMs: kept.stepMs,
+    }
+
+const worstSum = (cases: readonly CaseResult[]): FrameSum | undefined =>
+  cases.map(sumOf).reduce<FrameSum | undefined>((worst, one) => {
+    if (one === undefined) {
+      return worst
+    }
+    return worst === undefined || one.sum >= worst.sum ? one : worst
+  }, undefined)
+
+const frameLimit = (cases: readonly CaseResult[]): FrameLimit => {
+  const worst = worstSum(cases)
+  if (worst !== undefined && worst.sum >= FRAME_LIMIT_MS) {
+    return { verdict: 'fail', worst }
+  }
+  const notValid = cases.some((one) => one.notValid > 0 || sumOf(one) === undefined)
+  return { verdict: notValid ? 'not valid' : 'pass', worst }
+}
+
+const motionLimit = (pages: readonly (readonly CaseResult[])[]): Limits['motion'] => {
+  let worst: Limits['motion']['worst']
+  let missing: number | undefined
+  STEPS.forEach((stepMs, index) => {
+    for (const cases of pages) {
+      const motion = cases[index].motionNumbers
+      if (motion === undefined) {
+        missing ??= stepMs
+      } else if (worst === undefined || motion.p95 >= worst.pixels) {
+        worst = { pixels: motion.p95, stepMs }
+      }
+    }
+  })
+  if (worst !== undefined && worst.pixels > MOTION_LIMIT_PIXELS) {
+    return { verdict: 'fail', worst, reason: missing === undefined ? undefined : `no motion at ${String(missing)} ms` }
+  }
+  if (missing !== undefined) {
+    return { verdict: 'not decided', worst, reason: `no motion at ${String(missing)} ms` }
+  }
+  return { verdict: 'pass', worst, reason: undefined }
+}
+
 /**
  * Compares the results with the three limits. A case can have more than one result, one for each run.
  */
 export const limits = (results: readonly ResultFile[]): Limits => {
-  const steps = STEPS.map((stepMs) => {
-    const tick = timeLimit([caseOf(results, { kind: 'tick', mode: 'node', stepMs })], TICK_LIMIT_MS)
-    const frame = timeLimit([caseOf(results, { kind: 'frame', mode: 'production', stepMs })], FRAME_LIMIT_MS)
-    const failed = tick.verdict === 'fail' || frame.verdict === 'fail'
-    return { stepMs, verdict: failed ? 'fail' : frame.verdict }
-  })
-  const tick = timeLimit(
-    STEPS.map((stepMs) => caseOf(results, { kind: 'tick', mode: 'node', stepMs })),
-    TICK_LIMIT_MS,
-  )
-  const frame = timeLimit(
-    STEPS.map((stepMs) => caseOf(results, { kind: 'frame', mode: 'production', stepMs })),
-    FRAME_LIMIT_MS,
-  )
-  const last = steps.find((step) => step.stepMs === MOTION_STEP)?.verdict
-  const smallest = steps.findLast((step) => step.verdict === 'pass')?.stepMs
-  const reason =
-    frame.verdict === 'not valid' ? LIMIT_2_NOT_VALID
-    : last === 'not valid' ? `the step of ${String(MOTION_STEP)} ms is not valid`
-    : undefined
-  const verdict =
-    reason !== undefined ? 'not decided'
-    : last === 'pass' ? 'pass'
-    : 'fail'
-  return { tick, frame, motion: { verdict, stepMs: smallest, reason } }
+  const cases = (kind: CaseName['kind'], mode: CaseName['mode']) =>
+    STEPS.map((stepMs) => caseOf(results, { kind, mode, stepMs }))
+  const production = cases('frame', 'production')
+  const development = cases('frame', 'development')
+  return {
+    tick: timeLimit(cases('tick', 'node'), TICK_LIMIT_MS),
+    frame: frameLimit(production),
+    stage: worstSum(development),
+    motion: motionLimit([production, development]),
+  }
 }
 
 const ms = (value: number): string => value.toFixed(2)
@@ -133,20 +210,21 @@ const ms = (value: number): string => value.toFixed(2)
 const measured = ({ worst }: TimeLimit): string =>
   worst === undefined ? 'no sample' : `${ms(worst.p95)} ms at ${String(worst.stepMs)} ms`
 
+const parts = ({ tickCommit, frameCommit }: FrameSum): string =>
+  `tick commit ${ms(tickCommit)} ms, frame commit ${ms(frameCommit)} ms`
+
+const measuredFrame = ({ worst }: FrameLimit): string =>
+  worst === undefined ? 'no sample' : `${ms(worst.sum)} ms at ${String(worst.stepMs)} ms: ${parts(worst)}`
+
 const notDecided = (reason: string): string => `not decided (${reason})`
 
-const motionText = ({ verdict, stepMs, reason = LIMIT_2_NOT_VALID }: Limits['motion']): string => {
+const motionText = ({ verdict, worst, reason }: Limits['motion']): string => {
   if (verdict === 'not decided') {
-    return notDecided(reason)
+    return notDecided(reason ?? 'no motion')
   }
-  if (stepMs === undefined) {
-    return 'fail (no step passes the limits 1 and 2)'
-  }
-  const pixels = ((PIXELS_EACH_SECOND * stepMs) / 1000).toFixed(2)
-  const motion = `a sprite at ${String(PIXELS_EACH_SECOND)} logical pixels each second moves ${pixels} logical pixels`
-  return verdict === 'pass' ?
-      `pass (${motion} in a tick of ${String(stepMs)} ms)`
-    : `fail (the smallest step that passes the limits 1 and 2 is ${String(stepMs)} ms: ${motion} in a tick)`
+  const measuredMotion =
+    worst === undefined ? 'no sample' : `${ms(worst.pixels)} logical pixels at ${String(worst.stepMs)} ms`
+  return `${verdict} (${measuredMotion})`
 }
 
 /**
@@ -154,16 +232,11 @@ const motionText = ({ verdict, stepMs, reason = LIMIT_2_NOT_VALID }: Limits['mot
  */
 export const limitLines = ({ tick, frame, motion }: Limits): string[] => [
   `limit 1 (tick below ${String(TICK_LIMIT_MS)} ms): ${tick.verdict} (${measured(tick)})`,
-  `limit 2 (frame below ${String(FRAME_LIMIT_MS)} ms): ${frame.verdict} (${measured(frame)})`,
+  `limit 2 (frame below ${String(FRAME_LIMIT_MS)} ms): ${frame.verdict} (${measuredFrame(frame)})`,
   `limit 3 (motion of ${String(MOTION_LIMIT_PIXELS)} logical pixels or less): ${motionText(motion)}`,
 ]
 
-const heldLine = (
-  item: string,
-  limit: number,
-  verdict: Limits['motion']['verdict'] | Verdict,
-  reason = LIMIT_2_NOT_VALID,
-): string => {
+const heldLine = (item: string, limit: number, verdict: Verdict, reason: string): string => {
   if (verdict === 'pass') {
     return `${item}: not needed (the limit ${String(limit)} passes).`
   }
@@ -173,10 +246,9 @@ const heldLine = (
 /**
  * One line for each item of the held work.
  */
-export const heldWorkLines = ({ tick, frame, motion }: Limits): string[] => [
-  heldLine('The batch write of a tick (#676)', 1, tick.verdict),
-  heldLine('The milestone for a PixiJS stage (#832, #945)', 2, frame.verdict),
-  heldLine('The React renderer draws between two ticks', 3, motion.verdict, motion.reason),
+export const heldWorkLines = ({ tick, frame }: Limits): string[] => [
+  heldLine('The batch write of a tick (#676)', 1, tick.verdict, 'limit 1 not valid'),
+  heldLine('The milestone for a PixiJS stage (#832, #945)', 2, frame.verdict, LIMIT_2_NOT_VALID),
 ]
 
 /**
@@ -227,13 +299,31 @@ const tickTable = (results: readonly ResultFile[]): string =>
 
 const frameTable = (results: readonly ResultFile[]): string =>
   table(
-    ['Step', 'Page', 'Median', 'p95', 'Max', 'Samples', 'Not valid', 'Load average', 'Runs'],
+    [
+      'Step',
+      'Page',
+      'Tick commit: median',
+      'p95',
+      'Max',
+      'Frame commit: median',
+      'p95',
+      'Max',
+      'Motion: median',
+      'p95',
+      'Max',
+      'Samples',
+      'Not valid',
+      'Load average',
+      'Runs',
+    ],
     CASES.filter((name) => name.kind === 'frame').map((name) => {
       const one = caseOf(results, name)
       return [
         `${String(name.stepMs)} ms`,
         name.mode,
         ...three(one.numbers),
+        ...three(one.frameNumbers),
+        ...three(one.motionNumbers),
         String(one.kept.samples.main.length),
         String(one.notValid),
         loadOf(one),
@@ -242,31 +332,13 @@ const frameTable = (results: readonly ResultFile[]): string =>
     }),
   )
 
-const listed = (items: readonly string[]): string =>
-  items.length < 3 ? items.join(' and ') : `${items.slice(0, -1).join(', ')}, and ${items[items.length - 1]}`
-
 /**
- * The line for the steps at which only the development page is not below the frame limit.
+ * The sub-line of the limit 2 with the values of the development page.
  */
-const stageLine = (results: readonly ResultFile[]): string[] => {
-  const steps = STEPS.flatMap((stepMs) => {
-    const development = caseOf(results, { kind: 'frame', mode: 'development', stepMs }).numbers
-    const production = caseOf(results, { kind: 'frame', mode: 'production', stepMs }).numbers
-    return (
-        development !== undefined &&
-          production !== undefined &&
-          development.p95 >= FRAME_LIMIT_MS &&
-          production.p95 < FRAME_LIMIT_MS
-      ) ?
-        [`${String(stepMs)} ms (${ms(development.p95)} ms)`]
-      : []
-  })
-  return steps.length === 0 ?
-      []
-    : [
-        `  - The development page (the stage) is not below ${String(FRAME_LIMIT_MS)} ms at ${listed(steps)}, and the production page is.`,
-      ]
-}
+const stageLine = ({ stage }: Limits): string =>
+  stage === undefined ?
+    '  - The development page (the stage): no sample. It decides no limit.'
+  : `  - The development page (the stage): ${ms(stage.sum)} ms at ${String(stage.stepMs)} ms (${parts(stage)}). It decides no limit.`
 
 const values = (results: readonly ResultFile[], read: (result: ResultFile) => string | undefined): string =>
   [...new Set(results.flatMap((result) => read(result) ?? []))].sort().join(', ')
@@ -292,7 +364,7 @@ This report holds the measurements of \`@thrashplay/wishem-bench\` for the model
 
 The browser runs in a Docker container. The Docker host can be a different computer. The processor, the number of cores, and the load average describe the computer of the bench process. The report does not name the processor or the load of the computer that drew the frames when that is a different computer. The browser has no window and no GPU. A frame time in the browser of a player can be lower. The numbers depend on the computers and their load.
 
-Each row holds the numbers of one run. For a case with more than one run, the row holds the run with the median 95th percentile, and \`Runs\` gives the number of runs. \`Load average\` holds the values for 1, 5, and 15 minutes at the start of that run. Each time is in milliseconds.
+Each row holds the numbers of one run. For a case with more than one run, the row holds the run with the median 95th percentile (for a frame case, the median sum of the 95th percentiles of the tick commit and of the frame commit), and \`Runs\` gives the number of runs. \`Load average\` holds the values for 1, 5, and 15 minutes at the start of that run. Each time is in milliseconds.
 
 ## Tick time
 
@@ -304,19 +376,19 @@ The link part of a tick is the 95th percentile with one link client minus the 95
 
 ## Frame time
 
-The frame time is the time from the arrival of a tick to the end of the React commit that draws it.
+The tick commit is the time from the arrival of a tick to the end of the React commit that draws it. The frame commit is the time from the start of a frame callback of the renderer to the end of the React commit that it causes. The motion is the distance in logical pixels that the first mover moves between two frames.
 
 - The arrival of a tick is the dispatch of the \`message\` event. The time that the main thread is busy before the dispatch is not in the sample.
-- The sample ends at the end of the commit. It does not hold the style, the layout, and the paint of the browser after the commit.
-- Only a valid tick has a sample. \`Not valid\` is the sum of all runs of the case.
+- A sample of a commit ends at the end of the commit. It does not hold the style, the layout, and the paint of the browser after the commit.
+- Only a valid tick has a tick commit sample. \`Not valid\` is the sum of all runs of the case.
 
 ${frameTable(results)}
 
 ## Limits
 
-The limit 1 uses the construct with one link client. The limit 2 uses the production page.
+The limit 1 uses the construct with one link client. The limit 2 is the sum of the 95th percentile of the tick commit and of the frame commit of the production page. The limit 3 is the larger 95th percentile of the motion of the production page and of the development page.
 
-${[limit1, limit2, ...stageLine(results), limit3].join('\n')}
+${[limit1, limit2, stageLine(verdicts), limit3].join('\n')}
 
 ## Held work
 
@@ -334,7 +406,7 @@ pnpm --filter @thrashplay/wishem-bench bench
 pnpm --filter @thrashplay/wishem-bench bench:report --in .results --out ../docs/milestones/smooth-motion-measurement.md
 \`\`\`
 
-When a 95th percentile is from 75 % to 125 % of its limit, run that case two more times, with \`--out .results/run-2\` and \`--out .results/run-3\`. Delete the folder \`.results\` before a new measurement.
+When a 95th percentile is from 75 % to 125 % of its limit, run that case two more times, with \`--out .results/run-2\` and \`--out .results/run-3\`. The rule of 75 % to 125 % also applies to the motion. Delete the folder \`.results\` before a new measurement.
 `
 }
 
@@ -382,5 +454,9 @@ export const writeReport = async ({ inDir, outFile }: { inDir: string; outFile: 
   const verdicts = limits(results)
   await mkdir(path.dirname(outFile), { recursive: true })
   await writeFile(outFile, reportText(results))
-  return { lines: limitLines(verdicts), exitCode: verdicts.motion.verdict === 'not decided' ? 1 : 0, written: true }
+  return {
+    lines: limitLines(verdicts),
+    exitCode: verdicts.motion.reason !== undefined || verdicts.frame.verdict === 'not valid' ? 1 : 0,
+    written: true,
+  }
 }
