@@ -12,3 +12,9 @@
 - Ruling: R8: the shared field `prompt` has the type `string`.
 - Ruling: R9: the case of a candidate with other bytes is a step of the automated workbench test, not a guide-check fixture.
 - Ruling: R10: the time sum counts each field write of the test guide; the sum is 318 s, under 360 s.
+
+## Apply
+
+- Merged the remote plan rulings into the local branch before Task 1.
+- Task 1: complete (commits a582460..c626caa, review clean, 3 Minor). T1-M1 to T1-M3 go to the implementer of Task 2.
+- Note: `wishem-command` depends on `scripts` and is not in "Package Impact". Changeset `1615-01` has it as patch.
