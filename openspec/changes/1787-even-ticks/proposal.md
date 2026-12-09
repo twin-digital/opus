@@ -18,6 +18,7 @@ The work starts after PR #1595 (change 1556) merges, because the bench and the r
 - The count of ticks for an elapsed real time does not change. The model time stays exact.
 - The clock schedules each call of its timer from the time of the next due tick, so that the timer does not drift.
 - **BREAKING** (private package): the option `maxTicksPerCall` of `startClock` becomes `maxCatchUpTicks`. It is the most ticks that the clock is behind the real time. The clock drops the real time above that limit. The default stays 5.
+- The ticks reach the page at an even pace. A diagnosis finds where the ticks bunch between the clock and the page (the hub, the link, or the page). The change fixes that place.
 - A measurement on the bench of change 1556 shows the motion p95 at 2 px or less at the steps 16, 33, and 50 ms, for the production page and the development page. The bench, its method, and the limit do not change.
 
 ## Capabilities
@@ -37,4 +38,5 @@ None.
 - `nodejs/wishem/docs/concepts.md`: the rows of the catch-up.
 - `nodejs/wishem/docs/milestones/smooth-motion-measurement.md`: a new report of the bench.
 - Package `@thrashplay/wishem-update`: `src/scripts-port.test.ts`, `README.md`. The text of the pause at a fault changes. The code does not change.
+- The package that the diagnosis finds (the hub of construct-manager, the link, or renderer-react). design.md D6 names it after Task 3.
 - `@thrashplay/wishem-construct-manager` runs the clock in each product construct. Its ticks become even. Its code does not change.

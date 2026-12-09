@@ -26,6 +26,28 @@ Interfaces: consumes the clock of Task 1 through `@thrashplay/wishem-construct-m
 
 This task needs the one UI test run (rule R-005). Start it only when the lead agent gives it.
 
-- [ ] 2.1 Delete `nodejs/wishem/bench/.results` when it exists. Build the bench. Run each of the 9 cases, one case for each command (test guide steps 3 to 5). Run a frame case two more times into `.results/run-2` and `.results/run-3` when its motion p95 is from 1.5 to 2.5 px. Verify: each frame case line ends with `(lost: 0, drawn before the probe: <n>)`.
-- [ ] 2.2 Run the one-off gap copy of D5 for one frame case at 16 ms, production. Verify: the report file of the task gives the count of gaps at the page under 8 ms and over 24 ms, next to 380 and 201 of the diagnosis.
+- [x] 2.1 Delete `nodejs/wishem/bench/.results` when it exists. Build the bench. Run each of the 9 cases, one case for each command (test guide steps 3 to 5). Run a frame case two more times into `.results/run-2` and `.results/run-3` when its motion p95 is from 1.5 to 2.5 px. Verify: each frame case line ends with `(lost: 0, drawn before the probe: <n>)`.
+- [x] 2.2 Run the one-off gap copy of D5 for one frame case at 16 ms, production. Verify: the report file of the task gives the count of gaps at the page under 8 ms and over 24 ms, next to 380 and 201 of the diagnosis.
 - [ ] 2.3 Write the report with `bench:report` (test guide step 6). Verify: the line of limit 3 says `pass`, and each motion p95 at 16, 33, and 50 ms, production and development, is 2.00 or less. When a value is above 2.00, stop and report the numbers (D5). Do not change the bench, the renderer, or the limit.
+      2.3 runs in Task 5.
+
+## Task 3: Find where the ticks bunch
+
+Read: design.md D5, D6.
+
+Files: none committed (the report goes in `.superpowers/T3-diagnosis.txt`).
+
+This task needs the one UI test run (rule R-005).
+
+- [ ] 3.1 Run the one-off copy of D6 for one frame case at 16 ms, production, two times. Verify: the report gives the count of gaps under 8 ms and over 24 ms at each of the 4 points, for each run, and names the first point with bunches.
+- [ ] 3.2 Stop and report to the lead agent. Change no code. The lead agent then writes D6 (the fix) and Task 4 with a plan fix and a plan review.
+
+## Task 4: Fix the place of the bunches
+
+(Written after Task 3 by the plan fix. Files, interfaces, and failing test first, as each task.)
+
+## Task 5: Measure the motion again
+
+Read: design.md D5.
+
+- [ ] 5.1 Do steps 2.1 to 2.3 again with the fix. Verify: the line of limit 3 says pass, and each motion p95 is 2.00 or less.

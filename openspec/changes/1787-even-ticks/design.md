@@ -22,7 +22,7 @@ The work starts after PR #1595 (change 1556) merges. The bench of the motion and
 
 **Non-Goals:**
 
-- No change to the bench, the bench method, or the limit. A change of the renderer or the link needs a decision of the lead agent after Task 2 reports (D5).
+- No change to the bench method or the limit.
 - No change to the interface `ClockTimer`.
 
 ## Decisions
@@ -60,7 +60,16 @@ After the tasks of the clock, the branch has the merged change 1556. The bench r
 
 The page keeps the arrival time of each tick in `window.__wishemBench.arrivals[].at` (`bench/src/frame-case.ts:190`), but the result files do not hold it. A one-off copy of `runFrameCase` in `.superpowers/` (not committed) runs one frame case at 16 ms, production, reads `arrivals` with `page.evaluate` before the page closes, and counts the gaps under `stepMs / 2` and over `1.5 × stepMs` of the 1000 measured ticks. The report file of the task gives these counts next to the counts of the diagnosis of change 1556 (380 gaps under 8 ms and 201 gaps over 24 ms, in #1786). The counts show if the ticks arrive even at the page. When they do not, the counts show if the link or the page makes the bunches.
 
-When limit 3 fails at a step, the implementer stops, does not change the renderer or the bench, and reports the motion p95 of each case and the counts of the gaps at the page to the lead agent.
+When limit 3 fails at a step, the implementer stops and reports the numbers. The ruling of 2026-12-09 (/workspace/.agent/wishem/reports/1787/ruling.txt) adds D6 and Task 3.
+
+### D6: Where the ticks bunch
+
+Task 2 found 383 gaps under 8 ms and 200 gaps over 24 ms at the page at 16 ms, production, with the even clock. A one-off diagnosis (in `.superpowers/`, not committed) records the time of each tick at 4 points of one frame case at 16 ms, production: (1) the clock submits the tick, (2) the hub writes the message to the link, (3) the page receives the message (the existing `arrivals[].at`), (4) the page applies the tick. It counts the gaps under 8 ms and over 24 ms at each point. The first point with bunches is the cause.
+
+- The bunches start at (1): the clock is not even in the real process. Task 1 gets a fix.
+- The bunches start at (2) or (3): the cause is the hub or the link.
+- The bunches start only at (4): the cause is the page.
+- The bunches start between (2) and (3), and the cause is the network path to the remote browser server of the bench (not product code): the lead agent asks the owner.
 
 ## Interfaces
 
@@ -121,7 +130,7 @@ Steps 1 and 2 are automated tests. Steps 3 to 6 need the browser server and Dock
 
 ## Risks / Trade-offs
 
-- [The bunches also come from the link or from the main thread of the page] → D5 measures the gaps at the page. When limit 3 fails, the task stops and reports, and the lead agent decides.
+- [The bunches come from the link or the page] → Task 2 showed them at the page with the even clock. D6 finds the place, and Task 4 fixes it.
 - [The calls are late on average by half a step length or more] → A backlog does not go down, and the clock drops time at the limit.
 - [A timer starts again in each call] → One `clearInterval` and one `setInterval` in each call, at most 2 in each step length. The cost is small next to a tick.
 - [The option rename breaks a caller] → No caller gives the option (Context). The package is private.
