@@ -7,6 +7,7 @@
 // prints the failed checks, turns the auto-merge off, and stops. Each rerun adds one line to
 // /workspace/.agent/wishem/flakes.csv (time, pull request, run, checks, result) for the CI Stability triage.
 // A branch that is behind `main` gets an update in the lock `/tmp/wishem-merge.lock`, at most 3 times.
+// A draft pull request gets no auto-merge and no poll: the script logs the reason and ends with merged=false.
 // Last line: `<number> merged=<true|false>`. Exit code: 0 when merged, 1 when not merged.
 import { execFileSync } from 'node:child_process'
 import { appendFileSync, existsSync } from 'node:fs'
@@ -98,6 +99,10 @@ export const mergeWhenGreen = async (pr, overrides = {}) => {
     return false
   }
   if (pull.merged === true) return true
+  if (pull.draft === true) {
+    log(`pull request ${pr} is a draft: no merge; run gh pr ready ${pr}`)
+    return false
+  }
   if (pull.auto_merge === null || pull.auto_merge === undefined) {
     // No wait: the merge through REST needs no auto-merge.
     const args = mutation(ENABLE, pull.node_id)
