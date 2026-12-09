@@ -2,34 +2,28 @@
 // Usage:
 //   node usage-report.mjs add <percent> [--at <ISO time>] [--note <text>] [--issue <number>]
 //   node usage-report.mjs status [--json]
-// The week starts on Sunday at 01:00 UTC (the reset of the limit). The target is 100 % at the end of the week.
+// The week starts on Saturday at 19:00 America/Chicago (the reset of the limit). The target is 100 % at the end of the week.
 // `status` gives the weighted units of `token-log.mjs` for each report and the units per point between two reports.
 // `status` ends with exit code 3 when no report exists, or the last report is more than 8 hours old.
 // The environment variable WISHEM_UTILIZATION_FILE sets the path of the log (default /workspace/.agent/wishem/utilization.csv).
+// The environment variable WISHEM_NOW (an ISO time) sets the time of `status`. Only tests set it.
 import { execFileSync } from 'node:child_process'
 import { appendFileSync, existsSync, mkdirSync, readFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { STATE_DIR, requireStateDir } from './state-dir.mjs'
+import { nextSaturdayCt, weekStartCt } from './week.mjs'
 
 if (!process.env.WISHEM_UTILIZATION_FILE) requireStateDir('usage-report')
 const file = process.env.WISHEM_UTILIZATION_FILE ?? join(STATE_DIR, 'utilization.csv')
 const dir = dirname(file)
 const HOUR = 3600 * 1000
-const WEEK = 7 * 24 * HOUR
 const DUE_HOURS = 8
 
 const args = process.argv.slice(2)
 const option = (name) => {
   const i = args.indexOf(`--${name}`)
   return i === -1 ? undefined : args[i + 1]
-}
-
-/** The start of the week of the limit that holds `t`: the last Sunday 01:00 UTC at or before `t`. */
-const weekStart = (t) => {
-  const d = new Date(t)
-  const start = Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate() - d.getUTCDay(), 1)
-  return start > t ? start - WEEK : start
 }
 
 const reports = () =>
@@ -92,9 +86,10 @@ if (command === 'add') {
   )
   console.log(`recorded ${percent} % at ${at}`)
 } else if (command === 'status') {
-  const now = Date.now()
-  const start = weekStart(now)
-  const elapsed = ((now - start) / WEEK) * 100
+  const now = process.env.WISHEM_NOW ? Date.parse(process.env.WISHEM_NOW) : Date.now()
+  const start = weekStartCt(now)
+  const end = nextSaturdayCt(now)
+  const elapsed = ((now - start) / (end - start)) * 100
   const all = reports()
   const week = all.filter((r) => r.at >= start)
   const last = all.at(-1)
@@ -129,14 +124,14 @@ if (command === 'add') {
   const result = {
     now: new Date(now).toISOString(),
     weekStart: new Date(start).toISOString(),
-    weekEnd: new Date(start + WEEK).toISOString(),
+    weekEnd: new Date(end).toISOString(),
     elapsedPercent: Number(elapsed.toFixed(1)),
     lastReport:
       last ?
         { at: new Date(last.at).toISOString(), percent: last.percent, hoursSince: Number(hoursSince.toFixed(1)) }
       : null,
     reportDue: due,
-    pace: latest ? Number((latest.percent - ((latest.at - start) / WEEK) * 100).toFixed(1)) : null,
+    pace: latest ? Number((latest.percent - ((latest.at - start) / (end - start)) * 100).toFixed(1)) : null,
     weekTokens: {
       byModel: weekTokens.rows.map((r) => ({
         model: r.key,
