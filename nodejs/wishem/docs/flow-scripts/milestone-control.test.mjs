@@ -111,3 +111,20 @@ test('the order line strips the tag of the title, cuts it at 30 characters, and 
   assert.equal(line, `Milestone order: M7 Smooth motion, M8 ${'x'.repeat(30)}`)
   assert.equal(orderLine([]), 'Milestone order: none')
 })
+
+test('the order overrides the number order, and a milestone not in the order comes after the listed ones', () => {
+  const shown = [
+    { number: 38, released: true, state: 'todo' },
+    { number: 41, released: true, state: 'todo' },
+    { number: 50, released: true, state: 'todo' },
+  ]
+  const out = applyControl(shown, { order: [41, 38], paused: {} })
+  assert.deepEqual(
+    out.map((m) => [m.number, m.priority]),
+    [
+      [41, 1],
+      [38, 2],
+      [50, 3],
+    ],
+  )
+})
