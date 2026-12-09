@@ -60,3 +60,4 @@ Rulings on the stop at Task 4 (2026-12-08). The design, the specs, and the tasks
 - Next: run these, check box 7.4, and push. Then the gate runner and the final review.
 - To confirm in the final review: the builder gives `The component type <id> does not exist.` for an unknown component type.
 - Gate (2026-12-08): merged `main` (`bfb9f3992`). The conflicts needed no design decision. The tool list has thirty tools, and `playwright.config.ts` has thirty-five projects. Steps 1 to 16 of the test guide pass.
+- Gate fix: `tests/input-map.guide.spec.ts` opens its links with `openTestLink`, which `src/e2e-link-ids.test.ts` of `main` requires (`af2daadae`). The project `input-map` passed 5 runs, 2 of them under load.
