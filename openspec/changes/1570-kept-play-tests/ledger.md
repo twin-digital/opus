@@ -10,3 +10,4 @@ UI run steps: none planned in tasks 1 to 9 (no `test:ui`). Each UI run step that
 - [x] T3 done (review 2I 4M; both I fixed by evidence only, no code change, so no re-review; M1 M2 M4 M5 deferred). UI run needed: look at docs/architecture containers-light.svg and containers-dark.svg (new arrow). T3 note: TargetFolders.tests and folders.product.tests in start.ts belong to Task 6.
 - [x] T4 done (review 1I 5M; I1 fixed by evidence only, no re-review; minors deferred; UI run needed: look at containers-light.svg arrow of wishem test, lane x 530). Open for the lead: M1 exit 130, M2 WISHEM_TEST_PROCESS_LINES, M3 FAIL lines per failure (spec text versus code). Task 5 note: workbench-archive usage.ts lacks the wishem test line.
       Sublead run 1 ends after 4 tasks. Next: T5.
+- [x] T5 done (review 1I 2M; I1 fixed by evidence only, no re-review; minors deferred; UI run: none). Note: D8 in design.md read as "implement D8", not edited. Sublead run 2 (tasks 5 to 9).
