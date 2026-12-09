@@ -21,3 +21,4 @@ T5-M1 | M | mkdirSync of product/tests outside try block in workbench.ts | defer
 T5-M2 | M | build test has no failing run before code | deferred | follow-up: D9 needs no code; break proof is in prose
 T6-M1 | M | replaced flag of keepPlayTest uses a snapshot from before the run | deferred | follow-up: only a change during the run matters
 T6-M2 | M | keepPlayTest sends an input when the file text is unchanged, no test | deferred | follow-up: spec is silent
+T7-M1 | M | no test for busy refusal, launch error item, or duplicate names | deferred | follow-up: paths are small
