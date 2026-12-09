@@ -10,3 +10,9 @@ T3-M2 | M | no test with tests entry for read-files and loadPart | deferred | fo
 T3-M3 | M | report list of readers incomplete | fixed | the fixer report lists each reader
 T3-M4 | M | no option test for call-tools.ts | deferred | follow-up: OPTION_SPEC test in start.test.ts covers the path
 T3-M5 | M | new container in the SVGs was not looked at | deferred | follow-up: UI run needed, a human looks at containers-light.svg
+T4-I1 | I | no failing run before the code for the process tests | fixed | wiring disabled, 3 of 3 failed, restored (T4-fix-red.txt)
+T4-M1 | M | exit code 130 on Ctrl+C is not in D7 or the cli spec | deferred | follow-up: lead decides the spec text; design choice
+T4-M2 | M | test-only variable WISHEM_TEST_PROCESS_LINES not in D7 | deferred | follow-up: lead decides the spec text; design choice
+T4-M3 | M | several failures print one FAIL line each, spec says one per play-test | deferred | follow-up: lead decides spec or code
+T4-M4 | M | withProblemText patches problems of a refused step that runPlayTest drops | deferred | follow-up: out of scope, fix in runPlayTest
+T4-M5 | M | no test for serves no port; runs no task has no break test | deferred | follow-up

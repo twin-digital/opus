@@ -14,6 +14,7 @@ const SCRIPTS = path.join(sample, 'scripts')
 const START = 'usage: wishem start <folder> [--product <folder>] [--product-scripts <folder>] [--port <number>]'
 const BUILD =
   '       wishem build --product <folder> --out <folder> [--product-scripts <folder>] [--product-views <folder>] [--godot-views <folder>] [--name <name>] [--step-ms <number>] [--replace]'
+const TEST = '       wishem test --product <folder> [--product-scripts <folder>] [--tests <folder>]'
 const RUN_MS = 90_000
 // A refusal ends in less than 1 s.
 const QUICK_MS = 15_000
@@ -139,7 +140,7 @@ describe('wishem build (the real command)', () => {
       const result = await run(['build', '--product', MODEL, '--out', out], QUICK_MS)
 
       expect(result.code).toBe(2)
-      expect(result.stderr).toEqual(['wishem: a build needs --product-views or --godot-views', START, BUILD])
+      expect(result.stderr).toEqual(['wishem: a build needs --product-views or --godot-views', START, BUILD, TEST])
     },
     QUICK_MS + 5_000,
   )
@@ -155,7 +156,7 @@ describe('wishem build (the real command)', () => {
       )
 
       expect(result.code).toBe(2)
-      expect(result.stderr).toEqual(['wishem: --port is not an option of wishem build', START, BUILD])
+      expect(result.stderr).toEqual(['wishem: --port is not an option of wishem build', START, BUILD, TEST])
       expect(result.stdout).toEqual([])
     },
     QUICK_MS + 5_000,
@@ -167,7 +168,7 @@ describe('wishem build (the real command)', () => {
       const result = await run(['start', root, '--out', path.join(root, 'x')], QUICK_MS)
 
       expect(result.code).toBe(2)
-      expect(result.stderr).toEqual(['wishem: --out is not an option of wishem start', START, BUILD])
+      expect(result.stderr).toEqual(['wishem: --out is not an option of wishem start', START, BUILD, TEST])
       expect(result.stdout).toEqual([])
     },
     QUICK_MS + 5_000,
@@ -179,7 +180,7 @@ describe('wishem build (the real command)', () => {
       const result = await run(['make'], QUICK_MS)
 
       expect(result.code).toBe(2)
-      expect(result.stderr).toEqual([START, BUILD])
+      expect(result.stderr).toEqual([START, BUILD, TEST])
     },
     QUICK_MS + 5_000,
   )
@@ -355,7 +356,7 @@ describe('wishem build (the real command)', () => {
       )
 
       expect(result.code).toBe(2)
-      expect(result.stderr).toEqual([START, BUILD])
+      expect(result.stderr).toEqual([START, BUILD, TEST])
     },
     QUICK_MS + 5_000,
   )
@@ -369,7 +370,7 @@ describe('wishem build (the real command)', () => {
       const result = await run(['build', ...args], QUICK_MS)
 
       expect(result.code).toBe(2)
-      expect(result.stderr).toEqual(['wishem: a build needs --product and --out', START, BUILD])
+      expect(result.stderr).toEqual(['wishem: a build needs --product and --out', START, BUILD, TEST])
     },
     QUICK_MS + 5_000,
   )
@@ -387,7 +388,7 @@ describe('wishem build (the real command)', () => {
       const result = await run(['build', ...[...args].flat()], QUICK_MS)
 
       expect(result.code).toBe(2)
-      expect(result.stderr).toEqual([START, BUILD])
+      expect(result.stderr).toEqual([START, BUILD, TEST])
     },
     QUICK_MS + 5_000,
   )
@@ -401,7 +402,7 @@ describe('wishem build (the real command)', () => {
       )
 
       expect(result.code).toBe(2)
-      expect(result.stderr).toEqual([`wishem: --step-ms must be a number above 0, not "${value}"`, START, BUILD])
+      expect(result.stderr).toEqual([`wishem: --step-ms must be a number above 0, not "${value}"`, START, BUILD, TEST])
     },
     QUICK_MS + 5_000,
   )
