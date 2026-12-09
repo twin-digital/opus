@@ -23,7 +23,6 @@ const make = (over = {}) => {
     now: () => NOW,
     readLog: () => good,
     freeBytes: () => 50 * GB,
-    setBoard: (id, status) => calls.push(['board', id, status]),
     addRow: (row) => calls.push(['row', row]),
     mainHealth: () => MAIN('stable'),
     labels: () => [],
@@ -164,7 +163,7 @@ test('a flag value that starts with -- is a usage error', () => {
   assert.equal(run(['--implementers', '--total', '--total', '3']).code, 2)
   assert.equal(run([...base, '--issue', '--row', '--row', 'x']).code, 2)
 })
-test('names the board write when the sheet fails', () => {
+test('names the sheet when the row is not added', () => {
   const args = [...base, '--issue', 'PVTI_1', '--row', 'a1 | run']
   const result = run(args, {
     addRow: () => {
@@ -173,8 +172,8 @@ test('names the board write when the sheet fails', () => {
   })
   assert.equal(result.code, 1)
   assert.equal(result.output.split('\n').length, 1)
-  assert.match(result.output, /PVTI_1.*progress.*sheet broke/)
-  assert.deepEqual(result.calls, [['board', 'PVTI_1', 'progress']])
+  assert.match(result.output, /^DISPATCH error: sheet row not added: sheet broke more$/)
+  assert.deepEqual(result.calls, [])
 })
 const bad = (name, log, now) => {
   test(`fails closed: ${name}`, () => {
@@ -208,12 +207,9 @@ test('lists each reason on one line', () => {
   assert.equal(result.output.split('\n').length, 1)
   assert.match(result.output, /implementers 7.*total 19.*\/tmp/)
 })
-test('writes the board and the sheet only on yes', () => {
+test('writes the sheet row and makes no board write, only on yes', () => {
   const args = [...base, '--issue', 'PVTI_1', '--row', 'a1 | run']
-  assert.deepEqual(run(args).calls, [
-    ['board', 'PVTI_1', 'progress'],
-    ['row', 'a1 | run [implementer sonnet]'],
-  ])
+  assert.deepEqual(run(args).calls, [['row', 'a1 | run [implementer sonnet]']])
   assert.deepEqual(run(args, { freeBytes: () => 0 }).calls, [])
 })
 test('needs --implementers and --total', () => {
@@ -261,7 +257,7 @@ test('--owner-rule with a date permits another model, and the row records it', (
   const args = ['--owner-rule', '2026-12-07', '--issue', 'PVTI_1', '--row', '| a1 | run |']
   const result = as('diagnosis', 'fable', ...args)
   assert.equal(result.code, 0)
-  assert.deepEqual(result.calls[1], ['row', '| a1 | run [diagnosis fable, owner rule 2026-12-07] |'])
+  assert.deepEqual(result.calls[0], ['row', '| a1 | run [diagnosis fable, owner rule 2026-12-07] |'])
   assert.equal(as('sublead', 'opus', '--owner-rule', 'yes').code, 2)
 })
 // The slot split of the owner rule of 2026-12-07. `ready` is the number of CI Stability issues that can start now.

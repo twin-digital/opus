@@ -1,13 +1,13 @@
 // Usage: node land.mjs <pr> (--issue <number>... | --no-issue) [--worktree <path> [--reports-copied]] [--row <match>]
 // Run it in the background, one time for each pull request that is ready. It does `merge-when-green.mjs <pr>`,
-// then `after-merge.mjs` with the same arguments (board, run of `main`, sheet row, worktree, break-test issues).
+// then `after-merge.mjs` with the same arguments (run of `main`, sheet row, worktree, break-test issues).
 // Then it waits until the run of `main` ends.
 // It prints one line: `LAND <pr> merged[; rerun <n>: <checks>]; after-merge ok; run <id> <green|cancelled>; log <path>` (exit 0), or a line
 // with `NOT merged`, `after-merge FAILED`, `run <id> FAILED: <jobs>; ci log <folder>`, `run <id> not finished`, or
 // `run <id> watch failed: <error>`, or `FAILED: <error>` for an unexpected error (exit 1).
 // Each give-up path ends with exit code 1 and this one line. The full output is in /workspace/.agent/wishem/land/<pr>.log.
 // The folder /workspace/.agent/wishem/land/ci/<run>/ holds the log of each failed job of the run of `main`.
-// --no-issue: the pull request has no issue with a board item. Only the merge runs.
+// --no-issue: the pull request has no issue. Only the merge runs.
 // Gate G3: before the merge, it reads the milestone of each issue of --issue. For an issue of the milestone `[WSH] CI Stability`,
 // it needs the rulings file for the close: `reports/<issue>/<issue>-close-rulings.txt` of the state folder, with a line `Ruling `.
 // With no such file, or when GitHub does not give the milestone, it prints `LAND <pr> NOT merged: gate G3 ...` (exit 1).
@@ -26,7 +26,7 @@ import { watchRun } from './watch-run.mjs'
 const USAGE =
   'usage: node land.mjs <pr> (--issue <number>... | --no-issue) [--worktree <path> [--reports-copied]] [--row <match>]'
 const FAILED_STEP =
-  /^(no board item|row not dropped|worktree kept|worktree removed; branch|after-merge failed|after-merge:|break-test step failed|no run of main)/
+  /^(row not dropped|worktree kept|worktree removed; branch|after-merge failed|after-merge:|break-test step failed|no run of main)/
 const oneLine = (text) => text.replaceAll(/\s+/g, ' ').trim()
 
 const defaults = () => ({

@@ -1,9 +1,9 @@
 // Usage: node dispatch-check.mjs [--agent <agent>] --role <role> --model <model> [--owner-rule <YYYY-MM-DD>]
 //   [--for-token-use --milestone-slot <n> | --delegation --total <n> | --implementers <n> --total <n>]
-//   [--stability | --stability-running <n> --stability-ready <n>] [--issue <item id> --row "<row>"]
+//   [--stability | --stability-running <n> --stability-ready <n>] [--issue <issue> --row "<row>"]
 // The resource stop (the resource log and the free disk) does not apply to the roles of NO_HEAVY_ROLES.
 // Prints `DISPATCH yes` (exit 0) or `DISPATCH no: <reasons>` (exit 1). Only on yes, --issue and --row
-// set the board item to progress and add the row, with the role and the model, to the lead sheet.
+// add the row, with the role and the model, to the lead sheet. A dispatch makes no board write (`board-sync.mjs` does).
 // The counts are of the agents that run BEFORE the new one. --implementers and --total do not include
 // the agents of the milestone slot (#1072); --milestone-slot counts only those agents.
 // --for-token-use: the new agent works on #1072; only the slot count (cap 1) and the resources count.
@@ -26,7 +26,6 @@ import { spawnSync } from 'node:child_process'
 import { existsSync, readFileSync, statfsSync } from 'node:fs'
 import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
-import { setStatus } from './board.mjs'
 import { execGh } from './rate-limit.mjs'
 import { DEFAULT_LIMITS, loadLimits } from './limits.mjs'
 import { readMainHealth, slotRule } from './main-health.mjs'
@@ -78,7 +77,6 @@ const defaults = () => ({
     const stat = statfsSync('/tmp')
     return stat.bavail * stat.bsize
   },
-  setBoard: setStatus,
   addRow: (row) => {
     const result = spawnSync(process.execPath, [join(import.meta.dirname, 'sheet.mjs'), 'add', row], {
       encoding: 'utf8',
@@ -97,7 +95,7 @@ const defaults = () => ({
     ),
 })
 
-const USAGE = `usage: node dispatch-check.mjs [--agent <agent>] --role <role> --model <model> [--owner-rule <YYYY-MM-DD>] [--for-token-use --milestone-slot <n> | --delegation --total <n> | --implementers <n> --total <n>] [--stability | --near-merge | --stability-running <n> --stability-ready <n>] [--fable-running <n>] [--issue-number <n>] [--issue <item id> --row "<row>"]
+const USAGE = `usage: node dispatch-check.mjs [--agent <agent>] --role <role> --model <model> [--owner-rule <YYYY-MM-DD>] [--for-token-use --milestone-slot <n> | --delegation --total <n> | --implementers <n> --total <n>] [--stability | --near-merge | --stability-running <n> --stability-ready <n>] [--fable-running <n>] [--issue-number <n>] [--issue <issue> --row "<row>"]
 roles: ${Object.keys(ROLE_MODELS).join(', ')}`
 
 /** Returns the reasons of the slot split. `split` is `{ planner, implementers, running, ready, cap }`. */
@@ -124,7 +122,7 @@ const splitReasons = (deps, { planner, implementers, running, ready, cap }) => {
   return []
 }
 
-/** Returns `{ output, code }`. The overrides replace the clock, the log, the disk, the board, the sheet, the state of main, and the limits. */
+/** Returns `{ output, code }`. The overrides replace the clock, the log, the disk, the sheet, the state of main, and the limits. */
 export const dispatch = (argv, overrides = {}) => {
   const deps = { ...defaults(), ...overrides }
   const { limits, faults } = deps.limits()
@@ -238,14 +236,13 @@ export const dispatch = (argv, overrides = {}) => {
   }
   if (reasons.length > 0) return { output: `DISPATCH no: ${reasons.join('; ')}`, code: 1 }
   if (issue !== undefined) {
-    deps.setBoard(issue, 'progress')
     const note = ` [${role} ${model}${ownerRule === undefined ? '' : `, owner rule ${ownerRule}`}]`
     const end = /\s*\|\s*$/.exec(row)?.index ?? row.length
     try {
       deps.addRow(`${row.slice(0, end)}${note}${row.slice(end)}`)
     } catch (error) {
       const why = (error instanceof Error ? error.message : String(error)).replaceAll(/\s+/g, ' ')
-      return { output: `DISPATCH error: board item ${issue} is set to progress, sheet row not added: ${why}`, code: 1 }
+      return { output: `DISPATCH error: sheet row not added: ${why}`, code: 1 }
     }
   }
   return { output: 'DISPATCH yes', code: 0 }

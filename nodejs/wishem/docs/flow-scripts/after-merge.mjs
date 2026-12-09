@@ -1,6 +1,5 @@
 // Usage: node after-merge.mjs <pr> --issue <number>... [--worktree <path> [--reports-copied]] [--row <match>]
-// Run after `merge-when-green.mjs`. Confirms the merge (REST API), sets the board item of each issue to done,
-// prints the run id of `main` for the merge commit, and drops the sheet row with --row.
+// Run after `merge-when-green.mjs`. Confirms the merge (REST API), prints the run id of `main` for the merge commit, and drops the sheet row with --row.
 // With --worktree it removes the worktree and its branch only when nothing is lost. It closes no issue.
 // The head of the worktree is the head of the pull request or an ancestor of it.
 // `git worktree remove` deletes ignored files: a file in .superpowers/ blocks the removal until --reports-copied.
@@ -10,7 +9,6 @@ import { execFileSync, spawnSync } from 'node:child_process'
 import { existsSync, lstatSync, readdirSync, realpathSync } from 'node:fs'
 import { dirname, join, relative, resolve, sep } from 'node:path'
 import { pathToFileURL } from 'node:url'
-import { readItems, setStatus } from './board.mjs'
 import { execGh } from './rate-limit.mjs'
 
 const REPO = 'twin-digital/opus'
@@ -44,7 +42,6 @@ export const defaults = () => ({
       maxBuffer: 64 * 1024 * 1024,
       stdio: ['ignore', 'pipe', 'pipe'],
     }),
-  setBoard: setStatus,
   dropRow: (match) => {
     const result = spawnSync(process.execPath, [join(import.meta.dirname, 'sheet.mjs'), 'drop', match], {
       encoding: 'utf8',
@@ -191,7 +188,7 @@ const removeWorktree = (path, repoRoot, beforeBranchDelete) => {
   return { line: `worktree removed with branch ${branch}`, code: 0 }
 }
 
-/** Returns `{ output, code }`. The overrides replace the clock, gh, the board, the sheet, and the repository root. */
+/** Returns `{ output, code }`. The overrides replace the clock, gh, the sheet, and the repository root. */
 export const afterMerge = async (argv, overrides = {}) => {
   const options = parse(argv)
   if (!options) return { output: USAGE, code: 2 }
@@ -203,17 +200,6 @@ export const afterMerge = async (argv, overrides = {}) => {
   out.push(`pull request ${options.pr} merged ${String(pull.merge_commit_sha).slice(0, 8)}`)
 
   try {
-    for (const issue of options.issues) {
-      const item = readItems(issue, deps.gh).find((entry) => entry.project === 6)
-      if (!item) {
-        out.push(`no board item for #${issue}`)
-        code = 1
-        continue
-      }
-      deps.setBoard(item.id, 'done')
-      out.push(`#${issue} done`)
-    }
-
     const deadline = deps.now() + RUN_WAIT_MS
     let runId
     for (;;) {

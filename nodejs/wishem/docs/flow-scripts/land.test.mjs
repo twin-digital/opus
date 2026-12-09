@@ -71,7 +71,7 @@ test('does not run the steps after the merge when the pull request is not merged
 test('names the first line of a step after the merge that failed', async () => {
   const { deps } = make({
     after: async () => ({
-      output: 'pull request 7 merged abc\nno board item for #12\nrun 555\nworktree kept: it is locked',
+      output: 'pull request 7 merged abc\nrow not dropped: no match\nrun 555\nworktree kept: it is locked',
       code: 1,
     }),
   })
@@ -79,7 +79,7 @@ test('names the first line of a step after the merge that failed', async () => {
   assert.equal(result.code, 1)
   assert.equal(
     result.output,
-    'LAND 7 merged; after-merge FAILED: no board item for #12 | worktree kept: it is locked; run 555 green; log /state/land/7.log',
+    'LAND 7 merged; after-merge FAILED: row not dropped: no match | worktree kept: it is locked; run 555 green; log /state/land/7.log',
   )
 })
 
