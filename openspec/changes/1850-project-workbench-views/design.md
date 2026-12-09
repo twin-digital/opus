@@ -62,7 +62,7 @@ The workbench code storage then holds only the project folder. The views folder 
 
 ## Interfaces
 
-Package `@thrashplay/wishem-workbench-archive` (private), `src/launcher/project-paths.ts`:
+Package `@thrashplay/wishem` (private), `src/launcher/project-paths.ts`:
 
 ```ts
 export interface ProjectPaths {
@@ -127,10 +127,10 @@ The error case is not new: a folder that is not a project gives `wishem: /home/a
 
 ## Package Impact
 
-| Package                                | Published | Bump  | Why                                                                      |
-| -------------------------------------- | --------- | ----- | ------------------------------------------------------------------------ |
-| `@thrashplay/wishem-workbench-archive` | private   | minor | `wishem new` and `wishem workbench` give a writable project views folder |
-| `@thrashplay/wishem-docs-check`        | private   | patch | dependent of `@thrashplay/wishem`                                        |
+| Package                         | Published | Bump  | Why                                                                      |
+| ------------------------------- | --------- | ----- | ------------------------------------------------------------------------ |
+| `@thrashplay/wishem`            | private   | minor | `wishem new` and `wishem workbench` give a writable project views folder |
+| `@thrashplay/wishem-docs-check` | private   | patch | dependent of `@thrashplay/wishem`                                        |
 
 No published package changes. The docs in `nodejs/wishem/docs` belong to no package.
 
@@ -139,7 +139,7 @@ No published package changes. The docs in `nodejs/wishem/docs` belong to no pack
 - [A project view for the component type of `AppBar` replaces the built-in app bar] → This is the merge rule of the page (`mergeViews`). The designer guide says it.
 - [`readView` of `AppBar` for the target `workbench` finds no view, because the built-in views are in no code storage of `wishem workbench`] → Accepted. The agent can still write a project view for the component type of `AppBar`. A read of the built-in views is a separate issue.
 - [A rewind cannot undo a hand edit of the installed workbench] → Accepted, as before: the installed workbench is not the place for edits.
-- [Bug #1761: in a fresh worktree, the lint of `workbench-archive` gives 8 `no-unsafe-*` errors before its build] → Run the build of `@thrashplay/wishem-workbench-archive` before its lint. The change does not fix #1761.
+- [Bug #1761: in a fresh worktree, the lint of `workbench-archive` gives 8 `no-unsafe-*` errors before its build] → Run the build of `@thrashplay/wishem` before its lint. The change does not fix #1761.
 - [Bug #1842 (the generator view that the agent writes has no style) and bug #1843 (Enter does not save the prompt) are in the panels that the agent writes] → Not changed by this change.
 
 ## Migration Plan
