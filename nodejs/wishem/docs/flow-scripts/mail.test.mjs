@@ -300,3 +300,26 @@ test('the MAIL line counts the mail files that do not parse', () => {
   writeFileSync(join(dir, 'mail/to-concierge/broken.md'), 'no frontmatter here')
   assert.match(mail(dir, 'line', '--as', 'concierge').out, /^MAIL 0 for the concierge, 1 not parsed: /)
 })
+
+test(
+  'a send that starts notify.mjs of the state folder writes mail/notify-state.json',
+  { timeout: 60_000 },
+  async () => {
+    const dir = fresh()
+    const marker = join(dir, 'spawned.txt')
+    writeFileSync(
+      join(dir, 'notify.mjs'),
+      `import { writeFileSync } from 'node:fs'\nwriteFileSync(${JSON.stringify(marker)}, process.argv.slice(2).join('|'))\n`,
+    )
+    const { env, args } = notifyEnv(dir)
+    delete env.WISHEM_NOTIFY_LOG
+    const state = join(dir, 'mail/notify-state.json')
+    const before = Date.now()
+    const result = spawnSync(process.execPath, args('One.'), { encoding: 'utf8', env, timeout: 30_000 })
+    assert.equal(result.status, 0, result.stderr)
+    const deadline = Date.now() + 15_000
+    while (!existsSync(marker) && Date.now() < deadline) await new Promise((resolve) => setTimeout(resolve, 50))
+    assert.equal(readFileSync(marker, 'utf8'), '1 item waits in the concierge|Wishem: mail for the owner')
+    assert.ok(Date.parse(JSON.parse(readFileSync(state, 'utf8')).last) >= before - 1000)
+  },
+)

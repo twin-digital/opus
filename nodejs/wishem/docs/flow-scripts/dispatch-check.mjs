@@ -31,7 +31,7 @@ import { DEFAULT_LIMITS, loadLimits } from './limits.mjs'
 import { readMainHealth, slotRule } from './main-health.mjs'
 import { dispatchRole, modelFault, OWNER_MODEL_RULES, roleFault, ROLE_MODELS } from './role.mjs'
 import { STATE_DIR } from './state-dir.mjs'
-import { writeHandOff } from './work-events.mjs'
+import { clearHandOff, writeHandOff } from './work-events.mjs'
 
 export { OWNER_MODEL_RULES, ROLE_MODELS }
 
@@ -88,6 +88,7 @@ const defaults = () => ({
     if (result.status !== 0) throw new Error(result.stderr.trim())
   },
   handOff: (fields) => writeHandOff(STATE_DIR, fields),
+  clearHandOff: (fields) => clearHandOff(STATE_DIR, fields),
   mainHealth: readMainHealth,
   limits: loadLimits,
   labels: (issue) =>
@@ -203,6 +204,12 @@ export const dispatch = (argv, overrides = {}) => {
   const ready = count('--stability-ready')
   if (split && (running === undefined || ready === undefined)) bad = true
   if (bad) return { output: USAGE, code: 2 }
+  // A hand-off file of an earlier dispatch of the same issue and role does not reach this dispatch.
+  if (issueNumber !== undefined) {
+    try {
+      deps.clearHandOff({ issue: Number(issueNumber), role })
+    } catch {}
+  }
   const fault = (agent === undefined ? null : roleFault({ agent, brief })) ?? modelFault(role, model, ownerRule)
   if (fault !== null) return { output: `DISPATCH no: ${fault}`, code: 1 }
   if (faults.length > 0)

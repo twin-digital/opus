@@ -1,6 +1,7 @@
 // Usage: node --test dispatch-check.test.mjs
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
+import { spawnSync } from 'node:child_process'
 import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -792,4 +793,63 @@ test('the command reads control/limits.json of the state folder', () => {
     runScript(dir, 'dispatch-check.mjs', args).out,
     /^DISPATCH no: control\/limits\.json: the file is not a JSON object.*\. Send a request mail to the concierge\.$/,
   )
+})
+
+const stateWithLog = () => {
+  const state = mkdtempSync(join(tmpdir(), 'dispatch-check-spawn-'))
+  const stamp = new Date(Date.now() - 60_000).toISOString()
+  writeFileSync(join(state, 'resources.csv'), csv(line(stamp, 10, 1)))
+  writeFileSync(join(state, 'lead.md'), '# Lead\nUpdated: 2026-01-01 00:00 UTC.\n\n| Agent id | Status |\n|---|---|\n')
+  return state
+}
+const spawnArgs = (...more) => [
+  join(import.meta.dirname, 'dispatch-check.mjs'),
+  '--role',
+  'final-review',
+  '--model',
+  'opus',
+  '--implementers',
+  '0',
+  '--total',
+  '1',
+  '--issue-number',
+  '51',
+  ...more,
+]
+const spawnCheck = (state, ...more) =>
+  spawnSync(process.execPath, spawnArgs(...more), {
+    encoding: 'utf8',
+    timeout: 30_000,
+    env: { ...process.env, WISHEM_STATE_DIR: state, WISHEM_LEAD_SHEET: join(state, 'lead.md') },
+  })
+
+test('the default wiring adds the sheet row and writes the hand-off file in the state folder', () => {
+  const state = stateWithLog()
+  try {
+    const result = spawnCheck(state, '--issue', '51', '--row', 'a1 | run')
+    assert.deepEqual([result.status, result.stdout.trim()], [0, 'DISPATCH yes'])
+    assert.match(readFileSync(join(state, 'lead.md'), 'utf8'), /\| a1 \| run \[final-review opus\] \|/)
+    const written = JSON.parse(readFileSync(join(state, 'work/next/51-final-review.json'), 'utf8'))
+    assert.equal(written.next, 'a1 | run [final-review opus]')
+  } finally {
+    rmSync(state, { recursive: true, force: true })
+  }
+})
+
+test('a dispatch of the same issue and role removes the hand-off file of an earlier dispatch', () => {
+  const state = stateWithLog()
+  try {
+    writeHandOff(state, { issue: 51, role: 'final-review', next: 'old row' })
+    writeHandOff(state, { issue: 52, role: 'final-review', next: 'other issue' })
+    const result = spawnCheck(state)
+    assert.equal(result.status, 0, result.stderr)
+    assert.deepEqual(readdirSync(join(state, 'work/next')), ['52-final-review.json'])
+    writeHandOff(state, { issue: 51, role: 'final-review', next: 'old row' })
+    writeFileSync(join(state, 'resources.csv'), csv(line(new Date().toISOString(), 99, 1)))
+    const refused = spawnCheck(state)
+    assert.equal(refused.status, 1)
+    assert.deepEqual(readdirSync(join(state, 'work/next')), ['52-final-review.json'])
+  } finally {
+    rmSync(state, { recursive: true, force: true })
+  }
 })
