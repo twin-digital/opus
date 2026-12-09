@@ -14,7 +14,7 @@
 import { execFileSync } from 'node:child_process'
 import { mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { pathToFileURL } from 'node:url'
+import { isMain } from './main-guard.mjs'
 import { readSnapshot, WORK_DIR } from './work-lib.mjs'
 
 export const MIN_POINTS = 500
@@ -197,7 +197,7 @@ const syncBoard = async (deps) => {
   return { output: out.join('\n'), code: failed.length ? 1 : 0 }
 }
 
-if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+if (isMain(import.meta.url)) {
   const { output, code } = await boardSync()
   console.log(output)
   process.exit(code)

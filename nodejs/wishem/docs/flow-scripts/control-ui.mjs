@@ -6,7 +6,7 @@ import { randomBytes } from 'node:crypto'
 import { existsSync, readFileSync } from 'node:fs'
 import { createServer } from 'node:http'
 import { join } from 'node:path'
-import { pathToFileURL } from 'node:url'
+import { isMain } from './main-guard.mjs'
 import * as lib from './control-lib.mjs'
 import { makeMetrics } from './metrics-lib.mjs'
 import * as mail from './mail-lib.mjs'
@@ -244,7 +244,7 @@ export const makeServer = (token, port) =>
     }
   })
 
-if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+if (isMain(import.meta.url)) {
   const at = process.argv.indexOf('--port')
   const port = Number(at > 0 ? process.argv[at + 1] : (lib.readLimits().ui?.port ?? 4790))
   const token = randomBytes(12).toString('hex')

@@ -14,7 +14,7 @@
 import { execFileSync, spawnSync } from 'node:child_process'
 import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
-import { pathToFileURL } from 'node:url'
+import { isMain } from './main-guard.mjs'
 import { changedPackages, discoverPackages, withDependents } from './check-change.mjs'
 import { gateRecordFile } from './gates.mjs'
 
@@ -184,7 +184,7 @@ export const gate = (argv, overrides = {}) => {
   return { output: out.join('\n'), code: failed === 0 ? 0 : 1 }
 }
 
-if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+if (isMain(import.meta.url)) {
   const { output, code } = gate(process.argv.slice(2))
   console[code === 2 ? 'error' : 'log'](output)
   process.exit(code)

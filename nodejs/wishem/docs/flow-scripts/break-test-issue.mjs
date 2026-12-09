@@ -8,7 +8,7 @@
 // A rerun for the same pull request appends nothing. It repairs the type, the project 6, and a missing status of an open issue.
 // With --dry, the script prints what it would do and writes nothing. Exit code: 0 done, 1 an error or an unmerged pull request, 2 usage.
 import { execFileSync } from 'node:child_process'
-import { pathToFileURL } from 'node:url'
+import { isMain } from './main-guard.mjs'
 import { parseArgs } from 'node:util'
 import { readItems, setStatus as setBoardStatus } from './board.mjs'
 import { execGh } from './rate-limit.mjs'
@@ -205,7 +205,7 @@ export const changeMode = async ({ pr, dry }, deps) => {
 /** Returns the deps of `changeMode`. `exec`, `root`, and `setStatus` are replaceable for tests. */
 export const defaults = ({
   exec = execFileSync,
-  root = exec('git', ['rev-parse', '--show-toplevel'], { cwd: import.meta.dirname, encoding: 'utf8' }).trim(),
+  root = exec('git', ['rev-parse', '--show-toplevel'], { cwd: process.cwd(), encoding: 'utf8' }).trim(),
   setStatus = setBoardStatus,
 } = {}) => {
   const env = { ...process.env, GH_ORG: 'twin-digital' }
@@ -285,7 +285,7 @@ export const defaults = ({
   }
 }
 
-if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+if (isMain(import.meta.url)) {
   let values
   try {
     ;({ values } = parseArgs({
