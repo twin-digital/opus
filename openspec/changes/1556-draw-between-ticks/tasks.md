@@ -25,10 +25,10 @@ Read: design.md D1, D2, "Tests and fixtures"; spec `wishem/agent/tool-server` "T
 Files: `agent/src/tools/schemas.ts`, `agent/src/tools/definitions.ts`, the test file of the definition tools in `agent/src/tools/`, `agent/guide/model-contract.md`, `agent/guide/view-api.md`, `.changeset/1556-02-agent-tools-smooth.md`, `.changeset/1556-02-agent-guide-smooth.md`
 Interfaces: consumes `FieldDefinition.smooth` of Task 1.
 
-- [ ] 2.1 Write the tests of the three scenarios of "The agent can make a smooth field" first, next to the tests of `accept`. Show the failing run.
-- [ ] 2.2 Add `smooth` to `newFieldShape` with the description of D2, and copy it in `toField`.
-- [ ] 2.3 Write the paragraph of `model-contract.md` and of `view-api.md` (D2). Each code example passes the check of the guide.
-- [ ] 2.4 Add the two changesets of `@thrashplay/wishem-agent`: the agent tools take `smooth` (minor), and the guide gives the key `smooth` (patch). Run build, typecheck, lint, and test of `@thrashplay/wishem-agent`.
+- [x] 2.1 Write the tests of the three scenarios of "The agent can make a smooth field" first, next to the tests of `accept`. Show the failing run.
+- [x] 2.2 Add `smooth` to `newFieldShape` with the description of D2, and copy it in `toField`.
+- [x] 2.3 Write the paragraph of `model-contract.md` and of `view-api.md` (D2). Each code example passes the check of the guide.
+- [x] 2.4 Add the two changesets of `@thrashplay/wishem-agent`: the agent tools take `smooth` (minor), and the guide gives the key `smooth` (patch). Run build, typecheck, lint, and test of `@thrashplay/wishem-agent`.
 
 ## Task 3: The blends and the frame source
 
