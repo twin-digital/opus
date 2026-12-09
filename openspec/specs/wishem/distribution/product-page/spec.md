@@ -231,3 +231,12 @@ For the same steps of keys and ticks, the page of a build and the stage SHALL gi
 
 - **WHEN** the steps "press the sword key, release it, press it, release it, hold the up key and the right key, release the up key" run on the stage and on the page of a build of the fixture `input-map`
 - **THEN** `swings` is `2`, `sword` is `false`, `moveX` is `1`, and `moveY` is `0` on each of the two
+
+### Requirement: A view of a product build that throws shows an error state
+
+When a view of the product throws while it draws, the page of a product build SHALL show an error box in the place of that component, with the title `The view <file> cannot be drawn.` and the first line of the message, at most 300 characters. The page SHALL draw each other component, and each other part of the page SHALL stay usable. The page SHALL write one `wishem:` error line to the browser console for each view file and message. The page SHALL draw the view again when a field of its component changes.
+
+#### Scenario: A view throws
+
+- **WHEN** `Count.tsx` throws `The count is broken.` for one of two components
+- **THEN** the place of that component shows `The view Count.tsx cannot be drawn.` and `The count is broken.`, and the page draws the other component

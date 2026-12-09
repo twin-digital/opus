@@ -1,8 +1,8 @@
 import { connectLink } from '@thrashplay/wishem-hub'
 import type { Port, WebSocketLike } from '@thrashplay/wishem-hub'
-import { Renderer, usePlayerInput } from '@thrashplay/wishem-renderer-react'
+import { guardViews, Renderer, usePlayerInput } from '@thrashplay/wishem-renderer-react'
 import type { InputMap, ViewTable } from '@thrashplay/wishem-renderer-react'
-import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import type { KeyboardEvent } from 'react'
 import { PAGE_INPUT_SUFFIX, PAGE_PREFIX, PAGE_VIEW_SUFFIX } from '../link-ids.js'
 
@@ -123,6 +123,7 @@ export const ProductPage = ({
     }
   }, [url, createSocket, firstDelayMs, maxDelayMs])
 
+  const guarded = useMemo(() => guardViews(views), [views])
   const running = useJoined(state.ports?.output, runningOf)
   const ticks = useJoined(state.ports?.output, ticksOf)
   const fault = useJoined(state.ports?.output, hasFault)
@@ -202,7 +203,7 @@ export const ProductPage = ({
           </div>
         )}
         <div id='root-views' ref={setRootViews} tabIndex={-1} inert={showCover}>
-          {state.ports && <Renderer port={state.ports.output} views={views} input={state.ports.input} />}
+          {state.ports && <Renderer port={state.ports.output} views={guarded} input={state.ports.input} />}
         </div>
       </div>
       <p id='status' role='status'>
