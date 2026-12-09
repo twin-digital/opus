@@ -1,0 +1,14 @@
+# Ledger
+
+## Plan review (draft PR #1630)
+
+- Ruling: R1 (F1): accepted. An item with no usable candidate image or field pushes only `bytes`, and the target keeps its other fields. #1633 adds the clear of a field by a task result.
+- Ruling: R2 (F2): accepted. The task context of `run-task.ts` gets `assetComponent`. Task 1 holds the code, the docs, and the failing test. `wishem-update` is minor.
+- Ruling: R3 (F3): accepted. D1 records the rejected byte index.
+- Ruling: R4 (F4): accepted. The shared field of the example is `prompt`, not the picture size. The ruling names the type `text`. The model has no such type, so the plan uses `string`.
+- Ruling: R5 (F5): accepted. The select step uses the candidate image only when its `bytes` is the image of the item.
+- Ruling: R6 (F6): accepted. The context of a handler and of a task has the lookup, with one test for each path.
+- Ruling: R7 (F7): accepted. R2 does it.
+- Ruling: R8: the shared field `prompt` has the type `string`.
+- Ruling: R9: the case of a candidate with other bytes is a step of the automated workbench test, not a guide-check fixture.
+- Ruling: R10: the time sum counts each field write of the test guide; the sum is 318 s, under 360 s.
