@@ -147,6 +147,7 @@ node nodejs/wishem/docs/flow-scripts/mail.mjs ack <id> --as lead [--note <text>]
 - The resume hook prints one line when mail waits, at the start of a session and after each compact: `MAIL <n> for the lead[, <n> now] (oldest <n> min): run node <path>/mail.mjs read --as lead; apply each message, then ack it`.
 - When a hook prints that line, run the command of the line.
 - The resume hook also prints the due items that are due and the rules of the control folder for the lead agent.
+- The resume hook also prints the work snapshot: the line `Work state (...)`, the summary line, and at most 8 lines of flagged issues (see `work-state.mjs` in [scripts](scripts.md)).
 
 ### The ack rule
 
@@ -207,4 +208,5 @@ node nodejs/wishem/docs/flow-scripts/control-ui.mjs [--port <n>]
 - The server listens only on `127.0.0.1`. The port is `ui.port` of `limits.json` (default 4790).
 - The start prints the address with a token. Each write needs the token.
 - A write of the page uses the functions of `control.mjs` and `mail.mjs`. Thus it gets the same format check, the same line in `changes.log`, and the same note. The writer of such a change is `owner (page)`.
+- The page has the tabs Work and Metrics. The tab Work reads `/api/work`: the snapshot of the issues in work, from the worktrees and from GitHub (`gh api`, REST only, at most one read in 10 minutes). The tab Metrics reads `/api/metrics`: the series from the transcripts of the agents, the files of the state folder, and GitHub (REST only, one read in 10 minutes).
 - The page sets no label, changes no settings file, and shows no secret file.

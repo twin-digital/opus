@@ -8,7 +8,14 @@ import { createServer } from 'node:http'
 import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import * as lib from './control-lib.mjs'
+import { makeMetrics } from './metrics-lib.mjs'
 import * as mail from './mail-lib.mjs'
+import { makeWork } from './work-lib.mjs'
+
+let metrics = null
+const getMetrics = () => (metrics ??= makeMetrics(lib.STATE_DIR))
+let work = null
+const getWork = () => (work ??= makeWork())
 
 const WHO = 'owner (page)'
 const read = (path) => (existsSync(path) ? readFileSync(path, 'utf8') : '')
@@ -167,6 +174,8 @@ export const makeServer = (token, port) =>
       if (request.method === 'GET' && pathname === '/')
         return send(200, 'text/html; charset=utf-8', readFileSync(join(import.meta.dirname, 'control-ui.html'), 'utf8'))
       if (request.method === 'GET' && pathname === '/api/state') return json(200, state())
+      if (request.method === 'GET' && pathname === '/api/metrics') return json(200, getMetrics().get())
+      if (request.method === 'GET' && pathname === '/api/work') return json(200, getWork().get())
       const name = /^\/api\/([a-z-]+)$/.exec(pathname)?.[1]
       if (request.method !== 'POST' || !(name in actions)) return send(404, 'text/plain', 'not found')
       if (request.headers['x-token'] !== token)
@@ -189,6 +198,8 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
   const at = process.argv.indexOf('--port')
   const port = Number(at > 0 ? process.argv[at + 1] : (lib.readLimits().ui?.port ?? 4790))
   const token = randomBytes(12).toString('hex')
+  getMetrics().start()
+  getWork().start()
   makeServer(token, port)
     .on('error', (error) => {
       console.error(
