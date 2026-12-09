@@ -19,3 +19,4 @@ Plan of #1616, draft PR #1632.
 
 - Main differs from one delta: the requirement `A scripts folder in a project` is separate on `main`. The delta of `A process that loads the scripts of a project reads the packages of its side` now has the text structure of `main`.
 - Ruling: R11: D2 names `sidePackageFolders`, which does not give a folder that the process cannot read. The product text uses the condition of the workbench text on `main` (`deniedFolder` and `linkedPackageFolders`).
+- Task 1: done (d3bbbbed3). Review: 1 Minor, fixed (text only).
