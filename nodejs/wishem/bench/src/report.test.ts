@@ -242,6 +242,12 @@ describe('the held work', () => {
     )
   })
 
+  it('names the limit 1 when a tick case is not valid', () => {
+    const results = replaced(nine(), result('tick', 'node', 50, []))
+
+    expect(held(results)[0]).toBe('The batch write of a tick (#676): not decided (limit 1 not valid).')
+  })
+
   it('does not decide the PixiJS stage when the limit 2 is not valid', () => {
     const results = replaced(nine(), page('production', PRODUCTION, 50, { notValid: 1 }))
 

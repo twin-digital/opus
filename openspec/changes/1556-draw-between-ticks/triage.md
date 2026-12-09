@@ -21,3 +21,9 @@ T8-M1 | M | strict rise fails if the ball turns at 300 | fixed | FAR 15, asserti
 T8-M2 | M | redundant count condition in expectSmooth | fixed | condition removed
 T8-M3 | M | test title claims a no-blend check that is gone | fixed | title and comment renamed, text-only
 T8-M4 | M | stale comment on step 8 | fixed | comment changed, text-only
+T6-I1 | I | limit 3 fail hides a case with no motion sample, exit code 0 | fixed | reason kept on fail, exit code 1; 2 tests
+T6-I2 | I | held line of #676 names limit 2 when limit 1 not valid | fixed | reason passed by item; test
+T6-I3 | I | report text says median 95th percentile for the kept frame run | fixed | text-only change
+T6-M1 | M | keptValue adds two MAX_VALUE, gives Infinity and NaN | fixed | finite NO_SAMPLE constant
+T6-M2 | M | limit 3 compares unrounded p95 with 2 | fixed | test for 2.004 added
+T6-M3 | M | no test of fail with no motion case | fixed | test added with I1

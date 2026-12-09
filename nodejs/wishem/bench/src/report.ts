@@ -9,6 +9,7 @@ const STEPS = [50, 33, 16] as const
 const TICK_LIMIT_MS = 4
 const FRAME_LIMIT_MS = 8
 const MOTION_LIMIT_PIXELS = 2
+const NO_SAMPLE = 1e9
 const LIMIT_2_NOT_VALID = 'limit 2 not valid'
 
 const CASES: readonly CaseName[] = [
@@ -53,11 +54,11 @@ const numbersOf = (samples: readonly number[]): Stats | undefined => (samples.le
  * commit for a frame case, and the 95th percentile of the tick time for a tick case.
  */
 const keptValue = (result: ResultFile): number => {
-  const main = numbersOf(result.samples.main)?.p95 ?? Number.MAX_VALUE
+  const main = numbersOf(result.samples.main)?.p95 ?? NO_SAMPLE
   if (result.kind === 'tick') {
     return main
   }
-  return main + (numbersOf(result.samples.second)?.p95 ?? Number.MAX_VALUE)
+  return main + (numbersOf(result.samples.second)?.p95 ?? NO_SAMPLE)
 }
 
 const caseOf = (results: readonly ResultFile[], name: CaseName): CaseResult => {
@@ -119,7 +120,7 @@ export interface Limits {
      */
     readonly worst: { readonly pixels: number; readonly stepMs: number } | undefined
     /**
-     * Why the limit is not decided. Undefined for a pass and a fail.
+     * The step with no motion sample. Undefined when each case has a sample.
      */
     readonly reason: string | undefined
   }
@@ -180,7 +181,7 @@ const motionLimit = (pages: readonly (readonly CaseResult[])[]): Limits['motion'
     }
   })
   if (worst !== undefined && worst.pixels > MOTION_LIMIT_PIXELS) {
-    return { verdict: 'fail', worst, reason: undefined }
+    return { verdict: 'fail', worst, reason: missing === undefined ? undefined : `no motion at ${String(missing)} ms` }
   }
   if (missing !== undefined) {
     return { verdict: 'not decided', worst, reason: `no motion at ${String(missing)} ms` }
@@ -235,21 +236,19 @@ export const limitLines = ({ tick, frame, motion }: Limits): string[] => [
   `limit 3 (motion of ${String(MOTION_LIMIT_PIXELS)} logical pixels or less): ${motionText(motion)}`,
 ]
 
-const heldLine = (item: string, limit: number, verdict: Verdict): string => {
+const heldLine = (item: string, limit: number, verdict: Verdict, reason: string): string => {
   if (verdict === 'pass') {
     return `${item}: not needed (the limit ${String(limit)} passes).`
   }
-  return verdict === 'fail' ?
-      `${item}: needed (the limit ${String(limit)} fails).`
-    : `${item}: ${notDecided(LIMIT_2_NOT_VALID)}.`
+  return verdict === 'fail' ? `${item}: needed (the limit ${String(limit)} fails).` : `${item}: ${notDecided(reason)}.`
 }
 
 /**
  * One line for each item of the held work.
  */
 export const heldWorkLines = ({ tick, frame }: Limits): string[] => [
-  heldLine('The batch write of a tick (#676)', 1, tick.verdict),
-  heldLine('The milestone for a PixiJS stage (#832, #945)', 2, frame.verdict),
+  heldLine('The batch write of a tick (#676)', 1, tick.verdict, 'limit 1 not valid'),
+  heldLine('The milestone for a PixiJS stage (#832, #945)', 2, frame.verdict, LIMIT_2_NOT_VALID),
 ]
 
 /**
@@ -365,7 +364,7 @@ This report holds the measurements of \`@thrashplay/wishem-bench\` for the model
 
 The browser runs in a Docker container. The Docker host can be a different computer. The processor, the number of cores, and the load average describe the computer of the bench process. The report does not name the processor or the load of the computer that drew the frames when that is a different computer. The browser has no window and no GPU. A frame time in the browser of a player can be lower. The numbers depend on the computers and their load.
 
-Each row holds the numbers of one run. For a case with more than one run, the row holds the run with the median 95th percentile, and \`Runs\` gives the number of runs. \`Load average\` holds the values for 1, 5, and 15 minutes at the start of that run. Each time is in milliseconds.
+Each row holds the numbers of one run. For a case with more than one run, the row holds the run with the median 95th percentile (for a frame case, the median sum of the 95th percentiles of the tick commit and of the frame commit), and \`Runs\` gives the number of runs. \`Load average\` holds the values for 1, 5, and 15 minutes at the start of that run. Each time is in milliseconds.
 
 ## Tick time
 
@@ -457,7 +456,7 @@ export const writeReport = async ({ inDir, outFile }: { inDir: string; outFile: 
   await writeFile(outFile, reportText(results))
   return {
     lines: limitLines(verdicts),
-    exitCode: verdicts.motion.verdict === 'not decided' || verdicts.frame.verdict === 'not valid' ? 1 : 0,
+    exitCode: verdicts.motion.reason !== undefined || verdicts.frame.verdict === 'not valid' ? 1 : 0,
     written: true,
   }
 }
