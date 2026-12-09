@@ -23,7 +23,7 @@ The workbench process SHALL serve the tool server with the MCP transport Streama
 #### Scenario: The list of the tools
 
 - **WHEN** a client with the token of an open wish session sends `tools/list`
-- **THEN** the result names `guide`, `query`, `readScript`, `readView`, `checkScript`, `checkView`, `writeScript`, `writeView`, `addComponentType`, `removeComponentType`, `addField`, `removeField`, `addEntity`, `removeEntity`, `addComponent`, `removeComponent`, `setField`, `clearField`, `setEnabled`, `putImage`, `addAsset`, `removeAsset`, `addPackage`, `removePackage`, `playTest`, `readGame`, and `reply` in that order, and no other tool, and `playTest` and `readGame` have the annotation `readOnlyHint` `true`
+- **THEN** the result names `guide`, `query`, `readScript`, `readView`, `checkScript`, `checkView`, `writeScript`, `writeView`, `readInputMap`, `checkInputMap`, `writeInputMap`, `addComponentType`, `removeComponentType`, `addField`, `removeField`, `addEntity`, `removeEntity`, `addComponent`, `removeComponent`, `setField`, `clearField`, `setEnabled`, `putImage`, `addAsset`, `removeAsset`, `addPackage`, `removePackage`, `playTest`, `readGame`, and `reply` in that order, and no other tool, and `playTest` and `readGame` have the annotation `readOnlyHint` `true`
 
 #### Scenario: A client of a 2025 revision
 

@@ -461,7 +461,7 @@ describe('the text of the guide', () => {
   it('view-api and the system prompt tell the agent that a player input of a product view uses wishem.send and a handler', async () => {
     const text = await guideText('view-api.md')
     expect(text).toContain('## A player input')
-    expect(text).toContain('A view sends each player input with `wishem.send(name)`.')
+    expect(text).toContain('A view sends each click or pointer input with `wishem.send(name)`.')
     expect(text).toContain('Never use `wishem.setField` or `wishem.submit` for a player input.')
     expect(text).toContain('It refuses each other input with `not-permitted`')
     expect(text).not.toContain('gives the views of the product no input port')

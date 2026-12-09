@@ -50,6 +50,7 @@ const servers = [
   server('asset-list'),
   server('image-list'),
   server('stage-fit'),
+  server('input-map'),
   server('packages'),
   server('agent-packages'),
   server('secrets'),
@@ -231,6 +232,15 @@ const config = defineConfig({
       use: {
         ...devices['Desktop Chrome'],
         baseURL: e2eUrl('stage-fit'),
+        connectOptions: { wsEndpoint, exposeNetwork: '<loopback>' },
+      },
+    },
+    {
+      name: 'input-map',
+      testMatch: 'input-map.guide.spec.ts',
+      use: {
+        ...devices['Desktop Chrome'],
+        baseURL: e2eUrl('input-map'),
         connectOptions: { wsEndpoint, exposeNetwork: '<loopback>' },
       },
     },

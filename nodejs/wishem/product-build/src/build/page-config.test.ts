@@ -6,7 +6,7 @@ import { makeLayout } from '@thrashplay/wishem-construct-manager/script-packages
 import { build } from 'vite'
 import type { Plugin } from 'vite'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { pageConfig, VIEWS_MODULE_ID } from './page-config.js'
+import { INPUT_MAPS_MODULE_ID, pageConfig, VIEWS_MODULE_ID } from './page-config.js'
 import { productSources, viewRefusalLine } from './product-sources.js'
 import type { ImportRefusal } from './product-sources.js'
 
@@ -146,6 +146,62 @@ describe('pageConfig', () => {
     const config = pageConfig(folder, join(folder, 'out'))
 
     expect(existsSync(join(config.root ?? '/missing', 'index.html'))).toBe(true)
+  })
+})
+
+describe('the virtual module of the input maps', () => {
+  const MAPS = `\0${INPUT_MAPS_MODULE_ID}`
+  let folder: string
+
+  beforeEach(async () => {
+    folder = await mkdtemp(join(tmpdir(), 'wishem-maps-'))
+  })
+
+  afterEach(async () => {
+    await rm(folder, { recursive: true, force: true })
+  })
+
+  const mapsPlugin = (): Plugin => {
+    const found = (pageConfig(folder, join(folder, 'out')).plugins ?? [])
+      .flat()
+      .find((plugin) => (plugin as Plugin | null)?.name === 'wishem-product-input-maps')
+    if (!found) {
+      throw new Error('no input maps plugin')
+    }
+    return found as Plugin
+  }
+
+  it('resolves the virtual module', async () => {
+    expect(await call(mapsPlugin().resolveId, INPUT_MAPS_MODULE_ID)).toBe(MAPS)
+    expect(await call(mapsPlugin().resolveId, 'other')).toBeUndefined()
+    expect(await call(mapsPlugin().load, 'other')).toBeUndefined()
+  })
+
+  it('holds each input map of the folder, in the order of the names, and no other file', async () => {
+    await writeFile(join(folder, 'B.input.json'), '{}')
+    await writeFile(join(folder, 'A.input.json'), '{}')
+    await writeFile(join(folder, 'A.view.json'), '{}')
+    await writeFile(join(folder, 'notes.json'), '{}')
+
+    const code = String(await call(mapsPlugin().load, MAPS))
+
+    expect(code.split('\n')).toEqual([
+      "import { collectInputMaps } from '@thrashplay/wishem-renderer-react'",
+      `import map0 from ${JSON.stringify(join(folder, 'A.input.json'))}`,
+      `import map1 from ${JSON.stringify(join(folder, 'B.input.json'))}`,
+      'export default collectInputMaps({ "A.input.json": map0, "B.input.json": map1 })',
+    ])
+  })
+
+  it('gives an empty table for a folder with no input map', async () => {
+    await writeFile(join(folder, 'A.view.json'), '{}')
+
+    const code = String(await call(mapsPlugin().load, MAPS))
+
+    expect(code.split('\n')).toEqual([
+      "import { collectInputMaps } from '@thrashplay/wishem-renderer-react'",
+      'export default collectInputMaps({  })',
+    ])
   })
 })
 

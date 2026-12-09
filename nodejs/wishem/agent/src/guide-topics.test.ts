@@ -1,6 +1,7 @@
 import { readdir, readFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { FIELD_TYPES, validateModel } from '@thrashplay/wishem-core'
+import { inputMapProblems, KEY_NAMES } from '@thrashplay/wishem-renderer-react/input-map'
 import { EVENT_VALUE_LIMITS, SCRIPT_EVENTS } from '@thrashplay/wishem-scripts'
 import { beforeAll, describe, expect, it } from 'vitest'
 import { GLOBAL_FETCH_PROBLEM } from './check/check-program.js'
@@ -984,6 +985,105 @@ describe('script-api: the reserved key newAssets', () => {
     expect(item).toContain('`newAssets`')
     expect(item).toContain('The key "newAssets" is only for the result of a task.')
     expect(item).toContain('the topic `tasks`')
+  })
+})
+
+describe('sidecars: the input map', () => {
+  const section = () => sectionOf(text('sidecars'), 'The input map')
+  const example = () =>
+    JSON.parse(blocksOf(section()).find((block) => block.text.includes('"actions"'))?.text ?? 'null') as {
+      actions: Record<string, object>
+    } | null
+
+  it('has an example with a direction and a button that passes the rules of an input map', () => {
+    const actions = Object.values(example()?.actions ?? {})
+    expect(actions.some((action) => 'direction' in action)).toBe(true)
+    expect(actions.some((action) => 'button' in action)).toBe(true)
+    expect(inputMapProblems(example())).toEqual([])
+  })
+
+  it('gives the file name, the keys of the object, the kinds with their values, and the tools', () => {
+    for (const word of [
+      '`views/<Name>.input.json`',
+      '`componentType`',
+      '`event`',
+      '`actions`',
+      '`button`',
+      '`axis`',
+      '`negative`',
+      '`positive`',
+      '`direction`',
+      '`<action>X`',
+      '`<action>Y`',
+      '`Math.SQRT1_2`',
+      '`readInputMap`',
+      '`checkInputMap`',
+      '`writeInputMap`',
+    ]) {
+      expect(section(), word).toContain(word)
+    }
+  })
+
+  it('names each valid key name, with ranges for the letters and the digits', () => {
+    for (const [first, last] of [
+      ['KeyA', 'KeyZ'],
+      ['Digit0', 'Digit9'],
+      ['Numpad0', 'Numpad9'],
+    ]) {
+      expect(section(), first).toContain([first, last].map((key) => '`' + key + '`').join(' to '))
+    }
+    for (const key of [...KEY_NAMES].filter((name) => !/^(Key[A-Z]|Digit\d|Numpad\d)$/.test(name))) {
+      expect(section(), key).toContain('`' + key + '`')
+    }
+    expect(section()).toContain('`KeyW` is the key W on a US keyboard')
+  })
+
+  it('gives the keys that are not valid and the limits', () => {
+    const { keys, keyLength } = EVENT_VALUE_LIMITS
+    expect(section()).toContain('`Tab`')
+    expect(section()).toContain('`Escape`')
+    expect(section()).toContain('at most ' + String(keys) + ' values')
+    expect(section()).toContain('at most ' + String(keyLength) + ' characters')
+  })
+
+  it('gives one map for each component type, each enabled component, and what to do for a second map', () => {
+    expect(section()).toContain('A component type has at most one input map.')
+    expect(section()).toContain('each enabled component of the component type')
+    expect(section()).toContain('`already has the input map`')
+    expect(section()).toContain('ask the designer to remove the other file')
+  })
+
+  it('says that the default export of the script is an object literal', () => {
+    expect(section()).toContain('Write the default export of the script as an object literal.')
+  })
+
+  it('says that each event has each value, and gives the send step of playTest', () => {
+    expect(section()).toContain('The keyboard sends each value of the map in each event.')
+    expect(section()).toContain(
+      '{ "send": { "component": "<component ID>", "name": "player-input", "values": { "moveX": 1, "moveY": 0, "sword": false } } }',
+    )
+  })
+})
+
+describe('view-api: the keys of the player', () => {
+  it('puts the keys into an input map of the topic sidecars', () => {
+    const section = sectionOf(text('view-api'), 'A player input')
+    expect(section).toContain('input map')
+    expect(section).toContain('`sidecars`')
+    expect(section).toContain('A view does not read keys for a player input.')
+  })
+
+  it('has no example that reads a key', () => {
+    for (const block of blocksOf(text('view-api'))) {
+      expect(block.text, String(block.line)).not.toMatch(/onKey|KeyboardEvent|'key(down|up)'/)
+    }
+  })
+
+  it('has an example with buttons that sends at each pointer event', () => {
+    const example = blocksOf(text('view-api')).find((block) => block.text.includes("wishem.send('move', { x, y })"))
+    for (const word of ['<button', 'onPointerDown', 'onPointerUp', 'onPointerLeave']) {
+      expect(example?.text, word).toContain(word)
+    }
   })
 })
 
