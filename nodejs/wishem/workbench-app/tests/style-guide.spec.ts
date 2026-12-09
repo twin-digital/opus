@@ -2140,6 +2140,63 @@ test.describe('new component type specimens', only('components-product'), () => 
   }
 })
 
+test.describe('field edit specimens', only('components-type-panel'), () => {
+  const names = [
+    'Field form',
+    'Field form, bytes',
+    'Field form, asset',
+    'Field form, label exists',
+    'Field form, refused',
+    'Field form, saving',
+    'Label form',
+    'Label form, label exists',
+    'Label form, refused',
+    'Label form, saving',
+    'Remove check of a field',
+    'Remove check of a field, removing',
+    'Remove check of a field, refused',
+  ] as const
+
+  for (const theme of themes) {
+    const scope = (page: Page) => page.getByTestId(`components-type-panel-${theme}`)
+    const specimen = (page: Page, name: string) => scope(page).getByRole('region', { name, exact: true })
+
+    test(`${theme}: the thirteen specimens show`, async ({ page }) => {
+      for (const name of names) {
+        await expect(specimen(page, name)).toHaveCount(1)
+      }
+    })
+
+    test(`${theme}: the field form shows the extra control of its type only`, async ({ page }) => {
+      await expect(specimen(page, 'Field form').getByText('Media types', { exact: true })).toHaveCount(0)
+      await expect(specimen(page, 'Field form').getByText('Required type', { exact: true })).toHaveCount(0)
+      await expect(specimen(page, 'Field form, bytes').getByLabel('Media types')).toHaveValue('audio/wav, audio/ogg')
+      await expect(specimen(page, 'Field form, asset').getByText('Required type', { exact: true })).toHaveCount(1)
+    })
+
+    test(`${theme}: the error states show an alert and the saving states show a loading button`, async ({ page }) => {
+      await expect(specimen(page, 'Field form, label exists').getByRole('alert')).toHaveText(
+        'The type has a field with the label "x".',
+      )
+      await expect(specimen(page, 'Label form, label exists').getByRole('alert')).toHaveText(
+        'A component type has the label "Player".',
+      )
+      for (const name of ['Field form, refused', 'Label form, refused', 'Remove check of a field, refused']) {
+        await expect(specimen(page, name).getByRole('alert')).toHaveText('The workbench failed to apply the change.')
+      }
+      for (const name of ['Field form, saving', 'Label form, saving', 'Remove check of a field, removing']) {
+        await expect(specimen(page, name).locator('button[data-loading], button[aria-busy="true"]')).toHaveCount(1)
+      }
+    })
+
+    test(`${theme}: the remove check shows its text and a danger button`, async ({ page }) => {
+      const check = specimen(page, 'Remove check of a field')
+      await expect(check).toContainText('Remove the field x? 2 entities have a value. The values are lost.')
+      await expect(check.getByRole('button', { name: 'Remove the field x' })).toHaveClass(/bg-danger/)
+    })
+  }
+})
+
 test.describe('secrets specimens', only('components-secrets'), () => {
   const names = [
     'Secret key form',
