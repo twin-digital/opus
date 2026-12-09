@@ -140,7 +140,7 @@ const repair = (issue, deps, dry) => {
   }
   let item = issue.item6
   if (item === undefined) {
-    if (!dry) item = deps.addItem('6', issue.number)
+    if (!dry) item = deps.addItem(issue.number)
     done.push('project 6')
   }
   if (issue.status === undefined) {
@@ -297,7 +297,7 @@ export const defaults = ({
     setType: (number) => {
       api('PATCH', `issues/${number}`, { type: 'Review' })
     },
-    addItem: (_project, number) =>
+    addItem: (number) =>
       String(
         JSON.parse(
           gh(

@@ -241,9 +241,9 @@ describe('changeMode', () => {
       },
       updateBody: (number, body) => calls.push(['update', number, body]),
       setType: (number) => calls.push(['type', number]),
-      addItem: (project, url) => {
-        calls.push(['item', project, url])
-        return `item-${project}`
+      addItem: (number) => {
+        calls.push(['item', number])
+        return `item-${number}`
       },
       setTodo: (id) => calls.push(['todo', id]),
     }
@@ -272,7 +272,7 @@ describe('changeMode', () => {
     assert.equal(bt.listsPr(calls[0][2], 7), true)
     assert.deepEqual(
       calls.filter((call) => call[0] === 'item').map((call) => call[1]),
-      ['6'],
+      [50],
     )
     assert.match(result.output, /core: created #50/)
   })
@@ -282,8 +282,8 @@ describe('changeMode', () => {
     assert.deepEqual(
       calls.filter((call) => ['item', 'todo'].includes(call[0])).map((call) => call.slice(0, 2)),
       [
-        ['item', '6'],
-        ['todo', 'item-6'],
+        ['item', 9],
+        ['todo', 'item-9'],
       ],
     )
   })
@@ -498,6 +498,11 @@ describe('defaults', () => {
     const reads = gh(calls).filter((call) => call.args.some((arg) => arg.includes('projectsV2/6/items')))
     assert.equal(reads.length, 1)
     assert.ok(reads[0].args.includes('--paginate'))
+    assert.ok(reads[0].args.includes('orgs/twin-digital/projectsV2/6/items?per_page=100&fields[]=451429469'))
+    const jq = reads[0].args[reads[0].args.indexOf('--jq') + 1]
+    for (const part of ['select(.id == 451429469)', 'endswith("/opus")', 'test("/issues/")', '.value.id']) {
+      assert.ok(jq.includes(part), part)
+    }
     assert.equal(
       gh(calls).some((call) => call.args.includes('graphql') || call.args[0] === 'project'),
       false,
@@ -541,7 +546,7 @@ describe('defaults', () => {
       'projectsV2/6/items': Object.assign(new Error('x'), { stderr: 'API rate limit exceeded' }),
       rate_limit: { limit: 5000, remaining: 0, reset: 1796688000 },
     })
-    assert.throws(() => deps.addItem('6', 51), /REST rate limit: 0 of 5000 left, reset at 2026-12-08T00:00:00.000Z/)
+    assert.throws(() => deps.addItem(51), /REST rate limit: 0 of 5000 left, reset at 2026-12-08T00:00:00.000Z/)
   })
   test('readFiles uses pagination', () => {
     const { deps, calls } = build({ 'pulls/7/files': 'a\nb\n' })
@@ -575,7 +580,7 @@ describe('defaults', () => {
   })
   test('addItem posts the issue to the project with REST and returns the item id', () => {
     const { deps, calls } = build({ 'projectsV2/6/items': { id: 777 } })
-    assert.equal(deps.addItem('6', 51), '777')
+    assert.equal(deps.addItem(51), '777')
     const { args, options } = gh(calls)[0]
     assert.deepEqual(args.slice(0, 4), ['api', '--method', 'POST', 'orgs/twin-digital/projectsV2/6/items'])
     assert.deepEqual(JSON.parse(options.input), { type: 'Issue', owner: 'twin-digital', repo: 'opus', number: 51 })
