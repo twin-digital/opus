@@ -319,6 +319,31 @@ describe('a port with a library after a rejected load', () => {
   })
 })
 
+describe('a load of a process that does not run', () => {
+  const run = async (runs: boolean) => {
+    const world = build()
+    const { port } = world
+    await nextTurn()
+    const before = world.hub.seq
+    await port.reloaded(2, 'v2', [])
+    world.gate.rejecting = true
+    await port.reloaded(3, 'v3', [], () => runs).catch(() => undefined)
+    world.gate.rejecting = false
+    await world.controls.submit(hubInputs.rewind(before))
+    await nextTurn()
+    port.close()
+    return (world.hub.read()[UPDATE_ID] as UpdatePart).version
+  }
+
+  it('is not the last load', async () => {
+    expect(await run(false)).toBe(2)
+  })
+
+  it('is the last load when its process runs', async () => {
+    expect(await run(true)).toBe(3)
+  })
+})
+
 const H1 = 'sha256-e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855'
 const GENERATOR = 'ct_2b3c4d5e-6f7a-4b8c-9d0e-1f2a3b4c5d6e'
 const SPRITE = 'ct_7c1e2d3f-4a5b-4c6d-8e7f-9a0b1c2d3e4f'

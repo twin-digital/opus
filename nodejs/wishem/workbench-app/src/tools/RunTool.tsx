@@ -1,6 +1,6 @@
 import type { TimePart } from '@thrashplay/wishem-clock'
 import { constructInputs, type ConstructList } from '@thrashplay/wishem-construct-manager'
-import type { CodePart } from '@thrashplay/wishem-core'
+import type { CodePart, Model } from '@thrashplay/wishem-core'
 import type { Input } from '@thrashplay/wishem-hub'
 import {
   collectInputMaps,
@@ -13,7 +13,7 @@ import {
 import { useCallback, useMemo, useState, type ReactNode } from 'react'
 import { RunBar } from '../components/RunBar.js'
 import type { RunControl } from '../components/run-bar-types.js'
-import { StageFrame } from '../components/StageFrame.js'
+import { NO_TYPE_MESSAGE, NO_VIEWS_MESSAGE, StageFrame } from '../components/StageFrame.js'
 import { StageRefusal } from '../components/StageRefusal.js'
 import { outcomeText } from '../outcome-text.js'
 import type { ProductViews } from './product-views.js'
@@ -71,6 +71,7 @@ const useInputMaps = (code: CodePart | undefined) =>
  */
 export const RunTool = ({ port, input, productViews, stage }: RunToolProps): ReactNode => {
   const constructs = usePart(port, 'constructs') as ConstructList | undefined
+  const product = usePart(port, 'product') as Model | undefined
   const entry = constructs?.constructs[CONSTRUCT]
   const stagePort = stagePortOf(stage)
   const update = useUpdatePart(stage)
@@ -166,7 +167,7 @@ export const RunTool = ({ port, input, productViews, stage }: RunToolProps): Rea
       return <StageFrame message={productViews.error} />
     }
     if (productViews.views.size === 0) {
-      return <StageFrame message='The product has no React views.' />
+      return <StageFrame message={product?.definitions.length === 0 ? NO_TYPE_MESSAGE : NO_VIEWS_MESSAGE} />
     }
     if (!stagePort) {
       return <StageFrame message='The product is not reachable. The page tries again.' />

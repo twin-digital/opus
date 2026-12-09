@@ -403,7 +403,7 @@ The script of `Latest` is a task on `changed`. It runs when `images` or `target`
 - With a `target`, it only writes through it.
 - It writes the image of the item. It also writes each shared field of the image component of the candidate of the item.
 
-The requirement of `target` names `bytes` and each other field that the image type of the candidate and the image type of the product both have, with the same name and type. `PUSHED` holds the same names. Read the image of the candidate with `assetComponent`, and use it only when `image?.fields.bytes === item.image`. An item with no candidate, or a candidate with no enabled image component or with other bytes, pushes only `bytes`. The target keeps its other fields, because a task cannot clear a field.
+The requirement of `target` names `bytes` and each other field that the image type of the candidate and the image type of the product both have, with the same name and type. `PUSHED` holds each of these names other than `bytes`. Put a name in `PUSHED` only when the target accepts each value of the candidate field: the type is `string`, `number`, `boolean`, or `bytes`, and for `bytes` the `accept` of the field of the product covers each media type in the `accept` of the field of the candidate. Do not push a field of a different type. The store refuses the whole task result for one value that the target does not accept. The step always pushes `bytes`, with the image of the item. Add each name of `PUSHED` to `Refs`, with the type of its field. Read the image of the candidate with `assetComponent`, and use it only when `image?.fields.bytes === item.image`. An item with no candidate, or a candidate with no enabled image component or with other bytes, pushes only `bytes`. The target keeps its other fields, because a task cannot clear a field.
 
 With no item that has no note `dropped`, also for an empty list or no value, the task fails with `No image to select: the list has no image that is not dropped.` The product asset keeps its image.
 
@@ -442,15 +442,12 @@ export default {
       throw new Error('No image to select: the list has no image that is not dropped.')
     }
     const image = item.candidate === undefined ? undefined : assetComponent(item.candidate, IMAGE)
-    const push: { bytes: string } & Partial<Record<(typeof PUSHED)[number], string>> = { bytes: item.image }
-    if (image?.fields.bytes === item.image) {
-      for (const name of PUSHED) {
-        const value = image.fields[name]
-        if (typeof value === 'string') {
-          push[name] = value
-        }
-      }
-    }
+    const fields = image?.fields.bytes === item.image ? image.fields : {}
+    // Each name of `PUSHED` has the same type in the two image types.
+    const shared = Object.fromEntries(
+      PUSHED.filter((name) => fields[name] !== undefined).map((name) => [name, fields[name]]),
+    ) as Partial<Refs['target']>
+    const push = { ...shared, bytes: item.image }
     const through = { target: push }
     if (target !== undefined) {
       return { through }

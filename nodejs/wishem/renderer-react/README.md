@@ -16,6 +16,7 @@ The package is private. React is a peer dependency. The package uses `@thrashpla
 - `Renderer` gives each view the prop `wishem` (see "The prop wishem").
 - `Renderer` draws a held entity in the picture of its holder (see "Nested views").
 - `collectViews` builds the table of views from the sidecars and the view modules that the page loads.
+- `guardViews` wraps each view of a table in an error boundary. A view that throws shows an error box in its place, and the guard writes one console line for each view file and message. The guard draws the view again when a field of its component changes. A page can give its own error box. `reportUnguarded` is the `onCaughtError` of the page's root: it writes only the errors that no guard caught.
 
 ## What the page does
 

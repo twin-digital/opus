@@ -27,7 +27,7 @@ import { execGh } from './rate-limit.mjs'
 import { readMainHealth, slotRule } from './main-health.mjs'
 import { STATE_DIR } from './state-dir.mjs'
 
-export const CAPS = { implementers: 6, total: 18, milestoneSlot: 1, fableSlots: 2 }
+export const CAPS = { implementers: 3, total: 9, milestoneSlot: 1, fableSlots: 2 }
 /** The owner rules that permit a model outside ROLE_MODELS, each for its roles and its models only. */
 export const OWNER_MODEL_RULES = [{ date: '2026-12-07', roles: ['diagnosis', 'audit', 'other'], models: ['fable'] }]
 // The roles that do the work of an issue. Only a Fable slot does it for an issue with the label agent:fable.

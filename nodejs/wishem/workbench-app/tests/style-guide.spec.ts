@@ -661,6 +661,22 @@ test.describe('components section', only(IN_TEST), () => {
       await expect(select('Field row, asset').locator('option')).toHaveCount(2)
       await expect(select('Field row, asset').locator('option:checked')).toHaveText('Image · a_5f0e1d2c')
       await expect(select('Field row, asset').locator('optgroup')).toHaveCount(0)
+      const longText = 'Portrait of the old king of the northern ring · a_5f0e1d2c'
+      const long = select('Field row, asset, long name')
+      await expect(long).toHaveCSS('text-overflow', 'ellipsis')
+      await expect(long.locator('option:checked')).toHaveText(longText)
+      const wrapper = await specimen(page, id, 'Field row, asset, long name').locator('div.w-48').boundingBox()
+      const box = await long.boundingBox()
+      expect(box?.width).toBeLessThanOrEqual(wrapper?.width ?? 0)
+      const cut = await long.evaluate((element: HTMLSelectElement) => {
+        const context = document.createElement('canvas').getContext('2d')
+        if (!context) {
+          return false
+        }
+        context.font = getComputedStyle(element).font
+        return context.measureText(element.selectedOptions[0].text).width > element.clientWidth
+      })
+      expect(cut).toBe(true)
       await expect(specimen(page, id, 'Field row, asset, no value')).toContainText('no value')
       await expect(select('Field row, asset, no value').locator('option:checked')).toHaveText('No value')
       const stray = select('Field row, asset, not an option').locator('option:checked')

@@ -1,4 +1,5 @@
-import type { Model } from '@thrashplay/wishem-core'
+import { PACKAGES_ID } from '@thrashplay/wishem-core'
+import type { Model, PackagesPart } from '@thrashplay/wishem-core'
 import type { Hub, SubmitResult } from '@thrashplay/wishem-hub'
 import { attachScripts, attachTaskRunner } from '@thrashplay/wishem-update'
 import type { ReloadResult, ScriptsPort, StoreWrite, TaskRunner, UpdatePart } from '@thrashplay/wishem-update'
@@ -9,6 +10,7 @@ const UPDATE_ID = 'update'
 const UPDATE_START = 'update/start'
 const SCRIPTS_ID = 'scripts'
 const REWIND = 'hub/rewind'
+const PACKAGES_REPORT = 'packages/report'
 
 export interface AttachScriptHostOptions {
   /**
@@ -32,7 +34,8 @@ export interface AttachScriptHostOptions {
    */
   onRestart?: () => void
   /**
-   * Called after a load with no restart, in a process that has the installed version of each package of the side.
+   * Called when the process has the installed version of each package of the side: after a load with no restart, and
+   * after the report of an install that ran at a restart.
    */
   onLoaded?: () => void
 }
@@ -124,9 +127,16 @@ export const attachScriptHost = async (
     void port.reloaded(next.version, next.digest, next.changed).then(done, done)
   }
 
+  /**
+   * True from a restart during an install until the report of that install.
+   */
+  let restartedInInstall = false
+
   // The observer attaches first, so it sees the applied `update/start`.
   const observer = hub.attach({ id: 'script-host', kind: 'output' })
   let printed: readonly StoreWrite[] | undefined
+  const installStatus = () => (observer.read()[PACKAGES_ID] as PackagesPart | undefined)?.install.status
+  const installRuns = (): boolean => installStatus() === 'running' || installStatus() === 'pending'
   const unsubscribeObserver = observer.subscribe((event) => {
     if (event.type !== 'applied') {
       return
@@ -141,6 +151,13 @@ export const attachScriptHost = async (
       return
     }
     reloadFrom(part.version)
+    // Other inputs, such as a rewind, can show the status of an earlier install.
+    if (input.type === PACKAGES_REPORT && restartedInInstall && !installRuns()) {
+      restartedInInstall = false
+      if (installStatus() === 'installed' && host.missingPackages().length === 0) {
+        options.onLoaded?.()
+      }
+    }
     if (input.type === REWIND || part.writes === printed) {
       printed = part.writes
       return
@@ -209,7 +226,7 @@ export const attachScriptHost = async (
         return refused('The script host is closed.')
       }
       try {
-        result = await port.reloaded(version, next.digest, changed)
+        result = await port.reloaded(version, next.digest, changed, () => host.pid !== earlier)
       } finally {
         next.commit()
       }
@@ -225,6 +242,7 @@ export const attachScriptHost = async (
       print(`the workbench scripts started again in the process ${String(host.pid)} to load ${names.join(', ')}.`)
       const list = changed.length === 0 ? '' : `: ${changed.join(', ')}`
       print(`the scripts are loaded again (version ${String(version)})${list}`)
+      restartedInInstall = installRuns()
       options.onRestart?.()
       return result
     }
@@ -232,8 +250,10 @@ export const attachScriptHost = async (
       printFailedRestart(result.problems.map((problem) => problem.message).join('; ') || result.reason)
       return submitScan(port, scan)
     }
-    // The port sends no reload of undone code.
-    return result
+    // The port sends no reload of undone code. The scan of the earlier process takes its place.
+    return scan.version === undefined ?
+        { ok: true, version: updatePart().version, changed: [] }
+      : submitScan(port, scan)
   }
 
   const handleScan = async (port: ScriptsPort, scan: HostScanMessage): Promise<ReloadResult | SubmitResult> => {

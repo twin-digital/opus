@@ -401,12 +401,12 @@ The topic `model-contract` SHALL give the type `image-list` in its table of the 
 
 ### Requirement: The topic script-api gives the write of a list of images
 
-The topic `script-api` SHALL say that a write through a reference to an `image-list` field replaces the whole list of the target, and that a requirement item of the type `image-list` matches only an `image-list` field, so that a list cannot go into a `bytes` field and one image cannot go into a list. Its example SHALL pass the type check.
+The topic `script-api` SHALL say that a write through a reference to an `image-list` field replaces the whole list of the target, that a script that adds items keeps its list in its own field and does not read the list of the target with `ref`, and that a requirement item of the type `image-list` matches only an `image-list` field, so that a list cannot go into a `bytes` field and one image cannot go into a list. Its example SHALL pass the type check.
 
 #### Scenario: The rule of a list
 
 - **WHEN** an agent reads the topic `script-api`
-- **THEN** the section of a write through a reference says that the written list replaces the list of the target, and that a select step is necessary before a field of one image
+- **THEN** the section of a write through a reference says that the written list replaces the list of the target, that a script keeps its list in its own field, and that a select step is necessary before a field of one image
 
 #### Scenario: The example of a list
 
@@ -899,7 +899,7 @@ A test of `@thrashplay/wishem-workbench-app` with real processes SHALL run the t
 #### Scenario: The checks of the chain
 
 - **WHEN** the test does the steps
-- **THEN** it checks the counts of each line of `eachImage`, the image of `Sprite`, the notes of `Best`, the failed select of an empty list, the number of requests of the service after a rewind, a replay, and a restart, and the empty cache after a restart
+- **THEN** it checks the counts of each line of `eachImage`, `bytes` of `Sprite`, the notes of `Best`, the failed select of an empty list, the number of requests of the service after a rewind, a replay, and a restart, and the empty cache after a restart
 
 #### Scenario: More images with the cache
 
@@ -909,12 +909,12 @@ A test of `@thrashplay/wishem-workbench-app` with real processes SHALL run the t
 #### Scenario: A change of the palette
 
 - **WHEN** `palette` of `Snap` becomes `#ef4444 #22c55e`
-- **THEN** `Snap` prints `(eachImage: 4 run, 0 from the cache)`, `Fill` prints `(eachImage: 2 run, 2 from the cache)`, the service has 4 requests, and `image` of `Sprite` is the hash of the red square
+- **THEN** `Snap` prints `(eachImage: 4 run, 0 from the cache)`, `Fill` prints `(eachImage: 2 run, 2 from the cache)`, the service has 4 requests, and `bytes` of `Sprite` is the hash of the red square
 
 #### Scenario: Each image dropped
 
 - **WHEN** `minFill` of `Fill` becomes `0.6`
-- **THEN** the task of `Best` is `failed` with `No image to select: the list has no image that is not dropped.`, and `image` of `Sprite` does not change
+- **THEN** the task of `Best` is `failed` with `No image to select: the list has no image that is not dropped.`, and `bytes` of `Sprite` does not change
 
 ### Requirement: The topic tasks and the system prompt point to the topic image-filters
 
@@ -927,7 +927,7 @@ The list of the context in the topic `tasks` SHALL name `eachImage` and the topi
 
 ### Requirement: The topic generators gives the select step latest
 
-The topic `generators` SHALL give the select step `Latest`: a task on `changed` that takes the last item of its `images` with no note `dropped`, adds one product asset when it has no `target`, and writes through `target` the image of that item and each other field of the image component of its candidate that the target also has, when that component holds the same image. It SHALL give the rule that when a wish asks for a generator and says nothing about a selection, the agent adds a select step `Latest` and sets the `target` of the generator to it.
+The topic `generators` SHALL give the select step `Latest`: a task on `changed` that takes the last item of its `images` with no note `dropped`, adds one product asset when it has no `target`, and writes through `target` the image of that item and each other field of the image component of its candidate that the target also has, with the same name and a type of `string`, `number`, `boolean`, or `bytes` whose `accept` covers the field of the candidate, when that component holds the same image. It SHALL give the rule that when a wish asks for a generator and says nothing about a selection, the agent adds a select step `Latest` and sets the `target` of the generator to it.
 
 #### Scenario: The rule of a wish with no selection
 
@@ -942,7 +942,12 @@ The topic `generators` SHALL give the select step `Latest`: a task on `changed` 
 #### Scenario: The push of the select step
 
 - **WHEN** a test reads the section of the select step
-- **THEN** it says that the requirement of `target` names `bytes` and each other field that the image type of the candidate and the image type of the product both have, with the same name and type, that the select step reads the image component of the candidate with `assetComponent`, that it uses that component only when its `bytes` is the image of the item, and that an item with no candidate, or a candidate with no enabled image component or with other bytes, pushes only `bytes` and the target keeps its other fields
+- **THEN** it says that the requirement of `target` names `bytes` and each other field that the image type of the candidate and the image type of the product both have, with the same name and type, that `PUSHED` holds each of these names other than `bytes`, that `PUSHED` holds a name only when its type is `string`, `number`, `boolean`, or `bytes`, and, for `bytes`, the `accept` of the field of the product covers each media type of the `accept` of the field of the candidate, that one value that the target does not accept fails the whole task result, that the step always pushes `bytes`, that `Refs` has each name of `PUSHED` with its type, that the select step reads the image component of the candidate with `assetComponent`, that it uses that component only when its `bytes` is the image of the item, and that an item with no candidate, or a candidate with no enabled image component or with other bytes, pushes only `bytes` and the target keeps its other fields
+
+#### Scenario: A shared number field and boolean field
+
+- **WHEN** `PUSHED` and `Refs` of the example also name a number field and a boolean field that the target requires
+- **THEN** the example passes the type check, and it writes through `target` the value of each name of `PUSHED` that the image component of the candidate has
 
 #### Scenario: The prompt in the types of the example
 

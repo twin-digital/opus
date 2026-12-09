@@ -56,6 +56,7 @@ const listFixture = (): Fixture => {
   const base = fixtureOf('7', [
     ['target', 'component'],
     ['image', 'string'],
+    ['images', 'image-list'],
   ])
   const fields = base.definition.fields.map((field) =>
     field.label === 'target' ? { ...field, requires: [{ name: 'images', type: 'image-list' }] } : field,
@@ -84,9 +85,11 @@ const assetsFixture = (): Fixture => {
   return { sidecar: base.sidecar, definition: { ...base.definition, fields } as ComponentTypeDefinition }
 }
 
-const withRequirement = (base: Fixture, name: string, type: FieldType): Fixture => {
+const withRequirement = (base: Fixture, name: string, type: FieldType, accept?: string): Fixture => {
   const fields = base.definition.fields.map((field) =>
-    field.label === 'target' ? { ...field, requires: [{ name, type }] } : field,
+    field.label === 'target' ?
+      { ...field, requires: [{ name, type, ...(accept === undefined ? {} : { accept }) }] }
+    : field,
   )
   return { sidecar: base.sidecar, definition: { ...base.definition, fields } }
 }
@@ -114,6 +117,7 @@ const FILTERS: readonly (readonly [name: string, fixture: Fixture])[] = [
       ]),
       'bytes',
       'bytes',
+      'image/*',
     ),
   ],
 ]
@@ -160,7 +164,7 @@ const generatorFixture = (): Fixture => {
   return { sidecar: base.sidecar, definition: { ...base.definition, fields } as ComponentTypeDefinition }
 }
 
-const latestFixture = (): Fixture => {
+const latestFixture = (shared: readonly (readonly [name: string, type: FieldType])[] = []): Fixture => {
   const base = fixtureOf('f', [
     ['images', 'image-list'],
     ['target', 'component'],
@@ -168,6 +172,7 @@ const latestFixture = (): Fixture => {
   const requires = [
     { name: 'bytes', type: 'bytes', accept: 'image/*' },
     { name: 'prompt', type: 'string' },
+    ...shared.map(([name, type]) => ({ name, type })),
   ]
   const fields = base.definition.fields.map((field) => (field.label === 'target' ? { ...field, requires } : field))
   return { sidecar: base.sidecar, definition: { ...base.definition, fields } as ComponentTypeDefinition }
@@ -385,6 +390,32 @@ describe('a copy of the select block of guide/generators.md', () => {
         folder: join(base, 'scripts'),
       })
       expect(JSON.stringify(result.problems)).toContain('number')
+    },
+    TIMEOUT,
+  )
+})
+
+describe('a copy of the select block of guide/generators.md with a number field and a boolean field', () => {
+  it(
+    'gives no problem',
+    async () => {
+      const text = sectionOf(await guideText('generators.md'), 'The select step')
+      const [example] = blocksOf(text).filter((block) => block.language === 'ts')
+      const code = example.text
+        .replace("['prompt'] as const", "['prompt', 'width', 'tiled'] as const")
+        .replace(
+          'readonly prompt: string | undefined',
+          'readonly prompt: string | undefined; readonly width: number | undefined; readonly tiled: boolean | undefined',
+        )
+      expect(code).toContain('readonly tiled')
+      const { sidecar, definition } = latestFixture([
+        ['width', 'number'],
+        ['tiled', 'boolean'],
+      ])
+      const result = await checker.checkCode('script', 'Latest', code, JSON.stringify(sidecar), [definition], {
+        folder: join(base, 'scripts'),
+      })
+      expect(result.problems).toEqual([])
     },
     TIMEOUT,
   )

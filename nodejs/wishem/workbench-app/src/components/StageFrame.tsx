@@ -22,6 +22,12 @@ export interface StageFrameProps {
   children?: ReactNode
 }
 
+export const NO_VIEWS_MESSAGE =
+  'The product has no React views. A view draws a component on the stage. Make one with a wish in Wishes, or add its files to product/views/react.'
+
+export const NO_TYPE_MESSAGE =
+  'The product has no component type. A view draws a component on the stage. Make a type and a view with a wish in Wishes, or add their files to product/model/definitions and product/views/react.'
+
 const KEYS_CLASS =
   'st-focus:border-maker-text st-focus:shadow-[inset_0_0_0_1px_var(--maker-text)] st-focus:outline-0 st-focus:outline-transparent'
 

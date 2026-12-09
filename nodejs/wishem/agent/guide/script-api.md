@@ -210,7 +210,7 @@ const script: Script<Props, never, Refs> = {
 export default script
 ```
 
-A write through a reference to an `image-list` field replaces the whole list of the target. To add an item, read the list with `ref` and write the old items and the new item. A requirement item of the type `image-list` matches only an `image-list` field. A list cannot go into a `bytes` field, and one image cannot go into a list. To fill a field of one image from a list, a select step must choose one item first.
+A write through a reference to an `image-list` field replaces the whole list of the target. To add an item, a script keeps its list in its own field, adds the new item to that list, and writes the list. It does not read the list of the target with `ref`. A requirement item of the type `image-list` matches only an `image-list` field. A list cannot go into a `bytes` field, and one image cannot go into a list. To fill a field of one image from a list, a select step must choose one item first.
 
 ```ts
 import type { Script } from '@thrashplay/wishem-scripts'
@@ -218,6 +218,7 @@ import type { Script } from '@thrashplay/wishem-scripts'
 interface Props {
   readonly target: string | undefined
   readonly image: string | undefined
+  readonly images: readonly Item[] | undefined
 }
 
 interface Item {
@@ -231,12 +232,13 @@ interface Refs {
 }
 
 const script: Script<Props, never, Refs> = {
-  changed: ({ image }, { event, ref }) => {
+  changed: ({ image, images }, { event }) => {
     if (!event.props.includes('image') || image === undefined) {
       return undefined
     }
     const push: Item = { image, notes: {} }
-    return { through: { target: { images: [...(ref('target')?.images ?? []), push] } } }
+    const all = [...(images ?? []), push]
+    return { images: all, through: { target: { images: all } } }
   },
 }
 
