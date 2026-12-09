@@ -36,7 +36,7 @@ The outline had two parts that can each merge alone: creation (Tasks 2, 4, 5 add
 | Remove component | `<store>/remove-component` | `{ component }`                                               |
 | Remove entity    | `<store>/remove-entity`    | `{ entity, clearReferences: true }`                           |
 
-One input is one step in the record, so one rewind (and the undo of F7) undoes one action. `ProductChange` gets the four operations. `toChange` of `ProductTool` gets the subject of each alert (D8).
+One input is one step in the record, so one rewind (and the undo of #1591) undoes one action. `ProductChange` gets the four operations. `toChange` of `ProductTool` gets the subject of each alert (D8).
 
 ### D3. `remove-entity` with `clearReferences`
 
@@ -66,7 +66,7 @@ The check of the entity shows below the heading and the ID of the inspector, in 
 
 ### D7. Selection and focus
 
-- `Create entity`: after the accepted input, `ProductTool` selects the new ID. The inspector of the new entity moves the focus to the select `Component type` (a prop `focusAdd` of `EntityInspector`, true once for an entity that the panel just made).
+- `Create entity`: after the accepted input, `ProductTool` selects the new ID. The inspector of the new entity moves the focus to the select `Component type` (a prop `focusAdd` of `EntityInspector`, true once for an entity that the panel just made). With no component type, the focus goes to the `Remove` of the new entity.
 - `Add`: the focus stays on `Add`.
 - Remove of a component: after the accepted input, the focus goes to the `Remove` of the component that is now at the same index, else the previous one, else the select `Component type`.
 - Remove of the selected entity: the selection clears and the focus goes to the list (`nav`), with the existing effect of `ProductTool`. The tracking of the focus counts a focus in the check as a focus in the inspector.
@@ -315,7 +315,7 @@ The results are the results after the change. Use a free port in place of 4797.
    Result: the list shows the sample entity and `Pointer`, with no reload.
 
 10. Select the sample entity, press `Remove`, and read the check. Result: `Values that go` has `Counter · count` and `Color · color`; `References that are cleared` has `Pointer · <short ID> · target`. Press `Remove`. Result: the list shows only `Pointer`, and `state.json` has no value of `target`.
-11. Only a program does this step: a link client sends `hub/rewind` with the sequence number before that input. The page has no control for the rewind of a change of the panel (finding F7 of #1613). Result: the sample entity is back at the first position, and `target` names it again.
+11. Only a program does this step: a link client sends `hub/rewind` with the sequence number before that input. The page has no control for the rewind of a change of the panel (#1591, #1655). Result: the sample entity is back at the first position, and `target` names it again.
 12. Select `Workbench (tools)` in the select `Model` and press `Create entity`. Result: the list shows a new item, `$D/wb-model/state.json` has it, and `$D/model/state.json` does not change.
 
 Stop the workbench with Ctrl+C.
@@ -326,11 +326,12 @@ The same steps as a program: `pnpm --dir nodejs/wishem/workbench-app run test:ui
 
 - #1738 (a check box and a select of a field lose the focus after a change) and #1731 (a check box and a select keep a refused choice) are in `FieldRow`. The select `Component type` is not a `FieldRow`, and it changes no value, so the change does not touch them.
 - #1434 (two entities and nine assets show with the same name): the check shows the short ID with each owner name for this reason. The change does not fix #1434.
+- #1591 (no undo control for a change that no wish made) and #1655 (undo and redo, Ctrl+Z): each add and removal of the panel is one input of the record, so the control of #1591 can undo it with one rewind. This change adds no control and does not fix #1591. Step 11 of the test guide uses a link client for this reason.
 - #1654 (duplicate, menu, keys) and #840 (order) build on this change. #1649 adds component types; until then, `Add component` lists the types of the definition files.
 
 ## Risks / Trade-offs
 
-- [A person removes much with one press of `Remove` in the check] → The check names each loss, and one rewind restores all of it.
+- [A person removes much with one press of `Remove` in the check] → The check names each loss before the press. The page has no undo control (#1591); a link client can restore all of it with one rewind.
 - [`clearReferences` hides a reference that the person did not see] → The check lists each cleared reference before the press.
 - [A reference from the other model breaks with no warning] → The row shows `(not valid)` (existing rule); recorded in "Out of scope" of the proposal.
-- [The Playwright project changes the run product state] → The test restores `state.json` from the sample product at its end, as `order-enabled.guide.spec.ts` does.
+- [The Playwright project changes files of the shared server `run`] → The test restores, also on a failure, `.e2e-run-product/state.json` (from `sample-product/model/state.json`), removes the copied Pointer definition from `.e2e-run-product/definitions/`, and restores `.e2e-run-model/state.json` (from `workbench/model/state.json`). It then verifies that the select `Component type` lists only `Image`, `Counter`, `Sprite`, and `Color`.

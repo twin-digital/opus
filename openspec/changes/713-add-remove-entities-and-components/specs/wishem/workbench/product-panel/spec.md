@@ -18,12 +18,17 @@ The entity list SHALL show the button `Create entity` in its header, after the c
 
 ### Requirement: Create entity sends one add-entity input
 
-A press of `Create entity` SHALL send one `<store>/add-entity` input with a new entity at the end of the list. The page SHALL make the ID: `e_` and a UUID in lowercase. The entity SHALL have no component. After the store accepts it, the panel SHALL select the new entity and move the focus to the select of the row `Add component`.
+A press of `Create entity` SHALL send one `<store>/add-entity` input with a new entity at the end of the list. The page SHALL make the ID: `e_` and a UUID in lowercase. The entity SHALL have no component. After the store accepts it, the panel SHALL select the new entity and move the focus to the select of the row `Add component`. With no component type, the focus SHALL go to the `Remove` of the new entity.
 
 #### Scenario: A new entity in the sample product
 
 - **WHEN** the panel shows the sample product, and the designer presses `Create entity`
 - **THEN** the list shows a second item `No components` with a new short ID, the item is selected, the focus is on the select `Component type`, and the `state.json` of the product folder holds the new entity with no component
+
+#### Scenario: A new entity with no component type
+
+- **WHEN** the model of the panel has no component type, and the designer presses `Create entity`
+- **THEN** the new entity is selected, and the focus is on the `Remove` of the new entity
 
 #### Scenario: Two new entities
 
