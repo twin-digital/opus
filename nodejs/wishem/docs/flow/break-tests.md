@@ -33,7 +33,7 @@ No break-test starts at this time (owner decision of 2026-12-07). These rules ap
 - A break-test runs on sonnet.
 - Give each brief the line `Check: --delegation --total <n>`, with the role `break-test` and the model sonnet. The dispatch hook runs `dispatch-check.mjs` with it. See [Limits on agents](../autonomous-flow.md#limits-on-agents).
 - Before each dispatch, run the token guard from a worktree: `node <state>/bt-guard.mjs`. See [The token limits of break-tests](../break-test-rules.md#the-dispatch-and-the-token-limits).
-- The pace check of the throttle uses `token-log.mjs` with the rules R-011 and R-032. It applies to break-tests.
+- The pace check of the throttle measures the tokens with `token-log.mjs` (rules R-011 and R-032). The soft caps of the pace check apply to break-tests. See [Limits on agents](../autonomous-flow.md#limits-on-agents).
 
 ## The run
 
