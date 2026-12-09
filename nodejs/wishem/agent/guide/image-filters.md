@@ -122,6 +122,12 @@ wishem: the task <event> of <component> ended (eachImage: <run> run, <cached> fr
 
 `<run>` is the number of calls of `fn`. `<cached>` is the number of items from the cache. The model does not hold these counts.
 
+## The background
+
+A sprite from PixelLab has a transparent background when the request sets `no_background` to `true`. See the topic `pixellab`. In the test of #976, 4 of 4 results had only pixels that are fully opaque or fully transparent. A step that removes a background is not necessary.
+
+Do not add a step for the background unless the designer asks for it. A step that cleans the alpha (each pixel fully opaque or fully transparent) changes no pixel of such an image. It is a safe first step for an image from a different source.
+
 ## PNG files
 
 The platform has no image API. A step reads and writes PNG files with the package `fast-png`. Add it with `addPackage`: `name` `fast-png`, `range` `^8.0.0`, and `side` `workbench`. See the topic `packages`.
