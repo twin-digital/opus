@@ -3,7 +3,10 @@ import { join } from 'node:path'
 import { describe, expect, it, vi } from 'vitest'
 import { useRender } from '../test/render.js'
 import { pressElement } from '../test/press.js'
-import { flush, inputOf, pageDump, press, typeInto } from '../test/secrets-dom.js'
+import { buttonOf, flush, inputOf, pageDump, press, pressKey, typeInto } from '../test/secrets-dom.js'
+import type { Id } from '@thrashplay/wishem-core'
+import type { NewField } from './FieldForm.js'
+import type { ChangeOutcome } from './FieldRow.js'
 import { ComponentTypePanel, type ComponentTypePanelProps } from './ComponentTypePanel.js'
 import { ScriptStatusBadge } from './ScriptStatusBadge.js'
 import type { ScriptInfo } from './script-status.js'
@@ -19,10 +22,23 @@ const color: ScriptInfo = {
   stored: { text: 'Flicker between warm colors.', by: 'designer' },
 }
 
+const ok = () => Promise.resolve({ saved: true as const })
+
+const edit: NonNullable<ComponentTypePanelProps['edit']> = {
+  onAddField: ok,
+  onRename: ok,
+  onRemoveField: ok,
+  onRemoveType: ok,
+}
+
 const base: ComponentTypePanelProps = {
   label: 'Color',
   target: 'product',
-  fields: [{ label: 'color', type: 'string' }],
+  fields: [{ id: 'fld_color', label: 'color', type: 'string', count: { entities: 1, assets: 0 } }],
+  typeLabels: ['Player'],
+  types: [{ id: 'ct_color', label: 'Color' }],
+  typeCount: { entities: 1, assets: 0 },
+  edit,
   info: color,
   entityCount: 1,
   tab: 'wish',
@@ -60,12 +76,16 @@ describe('ComponentTypePanel', () => {
   const draw = (props: Partial<ComponentTypePanelProps> = {}) => {
     view.draw(<ComponentTypePanel {...base} {...props} />)
   }
+  const plain = (element: Element | null | undefined) => {
+    const copy = element?.cloneNode(true) as Element | undefined
+    copy?.querySelectorAll('button').forEach((button) => {
+      button.remove()
+    })
+    return copy?.textContent
+  }
   const rows = () =>
     Object.fromEntries(
-      Array.from(view.container.querySelectorAll('dt')).map((dt) => [
-        dt.textContent,
-        dt.nextElementSibling?.textContent,
-      ]),
+      Array.from(view.container.querySelectorAll('dt')).map((dt) => [dt.textContent, plain(dt.nextElementSibling)]),
     )
   const text = () => view.container.textContent
 
@@ -108,8 +128,8 @@ describe('ComponentTypePanel', () => {
   it('shows each field and each view on its own line', () => {
     draw({
       fields: [
-        { label: 'a', type: 'string' },
-        { label: 'b', type: 'number' },
+        { id: 'fld_a', label: 'a', type: 'string', count: { entities: 0, assets: 0 } },
+        { id: 'fld_b', label: 'b', type: 'number', count: { entities: 0, assets: 0 } },
       ],
       info: {
         ...color,
@@ -119,7 +139,7 @@ describe('ComponentTypePanel', () => {
         ],
       },
     })
-    expect(Array.from(view.container.querySelectorAll('li')).map((li) => li.textContent)).toEqual([
+    expect(Array.from(view.container.querySelectorAll('li')).map((li) => plain(li))).toEqual([
       'a · string',
       'b · number',
       'One · react',
@@ -272,7 +292,7 @@ describe('ComponentTypePanel', () => {
       '<img src=x onerror="window.injected=1"><script>window.injected=2</script> **bold** <a href="https://example.com">link</a>'
     const hostile: Partial<ComponentTypePanelProps> = {
       label: html,
-      fields: [{ label: html, type: 'string' }],
+      fields: [{ id: 'fld_html', label: html, type: 'string', count: { entities: 0, assets: 0 } }],
       info: {
         status: 'error',
         codePath: html,
@@ -340,14 +360,16 @@ describe('ComponentTypePanel secrets', () => {
     draw()
     expect(row().textContent).toContain('fake-image')
     expect(row().textContent).toContain('Needs a key')
-    const header = view.container.querySelector('h2')?.parentElement
-    expect(header?.textContent).toBe('ColorComponent typeNeeds a key')
+    const header = view.container.querySelector('h2')?.parentElement?.parentElement
+    expect(header?.textContent).toBe('ColorRenameComponent typeNeeds a key')
   })
 
   it('shows Stored and no badge in the header when the store holds the key', () => {
     draw({ storedSecrets: { status: 'ready', names: ['fake-image'] } })
     expect(row().textContent).toContain('Stored')
-    expect(view.container.querySelector('h2')?.parentElement?.textContent).toBe('ColorComponent type')
+    expect(view.container.querySelector('h2')?.parentElement?.parentElement?.textContent).toBe(
+      'ColorRenameComponent type',
+    )
     expect(labels()).toEqual([])
   })
 
@@ -371,8 +393,15 @@ describe('ComponentTypePanel secrets', () => {
       (element) => element.getAttribute('aria-label') ?? element.textContent,
     )
     expect(order[0]).toContain('Back to the product panel')
-    expect(order.slice(1, 3)).toEqual(['', 'Save key of fake-image'])
-    expect(order.indexOf('Wish')).toBeGreaterThan(2)
+    expect(order.slice(1, 7)).toEqual([
+      'Rename the component type Color',
+      'Rename the field color',
+      'Remove the field color',
+      'Add field',
+      '',
+      'Save key of fake-image',
+    ])
+    expect(order.indexOf('Wish')).toBeGreaterThan(6)
   })
 
   it('shows Reading the secret store, no form, no badge, and no header badge while it loads', () => {
@@ -453,6 +482,342 @@ describe('ComponentTypePanel secrets', () => {
     expect(onSaveKey).toHaveBeenCalledTimes(1)
     finish({ ok: true })
     await flush()
+  })
+})
+
+describe('the controls of a definition', () => {
+  const view = useRender()
+  const none = { entities: 0, assets: 0 }
+  const two = { entities: 2, assets: 0 }
+  const fields = [
+    { id: 'fld_x', label: 'x', type: 'number', count: two },
+    { id: 'fld_title', label: 'title', type: 'string', count: none },
+  ]
+  const draw = (props: Partial<ComponentTypePanelProps> = {}) => {
+    view.draw(<ComponentTypePanel {...base} fields={fields} {...props} />)
+  }
+  const button = (name: string) => buttonOf(view.container, name)
+  const text = () => view.container.textContent
+  const focused = () => document.activeElement
+  const stub = (overrides: Partial<NonNullable<ComponentTypePanelProps['edit']>> = {}) => {
+    const mocks = {
+      onAddField: vi.fn<(field: NewField) => Promise<ChangeOutcome>>(ok),
+      onRename: vi.fn<(label: string, field?: Id) => Promise<ChangeOutcome>>(ok),
+      onRemoveField: vi.fn<(field: Id) => Promise<ChangeOutcome>>(ok),
+      onRemoveType: vi.fn<() => Promise<ChangeOutcome>>(ok),
+    }
+    return Object.assign(mocks, overrides)
+  }
+
+  it('names Rename and Remove of each field and puts Add field below the fields', () => {
+    draw()
+    expect(button('Rename the field x')?.textContent).toBe('Rename')
+    expect(button('Remove the field x')?.textContent).toBe('Remove')
+    expect(button('Rename the field title')).toBeDefined()
+    expect(button('Remove the field title')).toBeDefined()
+    const list = view.container.querySelector('ul')
+    const add = button('Add field') as HTMLElement
+    expect(list?.compareDocumentPosition(add)).toBe(Node.DOCUMENT_POSITION_FOLLOWING)
+    expect(list?.contains(add)).toBe(false)
+  })
+
+  it('shows Add field with No fields', () => {
+    draw({ fields: [] })
+    expect(text()).toContain('No fields')
+    expect(button('Add field')).toBeDefined()
+  })
+
+  it('shows the button Rename the component type in the heading line', () => {
+    draw()
+    expect(button('Rename the component type Color')?.textContent).toBe('Rename')
+    expect(view.container.querySelector('h2')?.textContent).toBe('Color')
+  })
+
+  it('opens the label form in place of the heading with the focus on the text', () => {
+    draw()
+    press(view.container, 'Rename the component type Color')
+    expect(view.container.querySelector('h2')).toBeNull()
+    expect(button('Rename the component type Color')).toBeUndefined()
+    const input = inputOf(view.container, 'Label')
+    expect(input?.value).toBe('Color')
+    expect(focused()).toBe(input)
+  })
+
+  it('sends the new label of the type and gives the focus back to Rename', async () => {
+    const edit = stub()
+    draw({ edit })
+    press(view.container, 'Rename the component type Color')
+    typeInto(inputOf(view.container, 'Label') as HTMLInputElement, 'Hue')
+    press(view.container, 'Save')
+    await flush()
+    expect(edit.onRename).toHaveBeenCalledExactlyOnceWith('Hue')
+    expect(inputOf(view.container, 'Label')).toBeUndefined()
+    expect(view.container.querySelector('h2')?.textContent).toBe('Color')
+    expect(focused()).toBe(button('Rename the component type Color'))
+  })
+
+  it('refuses the label of another type', async () => {
+    const edit = stub()
+    draw({ edit })
+    press(view.container, 'Rename the component type Color')
+    typeInto(inputOf(view.container, 'Label') as HTMLInputElement, 'Player')
+    press(view.container, 'Save')
+    await flush()
+    expect(text()).toContain('A component type has the label "Player".')
+    expect(edit.onRename).not.toHaveBeenCalled()
+  })
+
+  it('cancels the rename of the type with the button and with Escape', () => {
+    draw()
+    press(view.container, 'Rename the component type Color')
+    press(view.container, 'Cancel')
+    expect(view.container.querySelector('h2')?.textContent).toBe('Color')
+    expect(focused()).toBe(button('Rename the component type Color'))
+    press(view.container, 'Rename the component type Color')
+    pressKey(inputOf(view.container, 'Label') as HTMLInputElement, 'Escape')
+    expect(view.container.querySelector('h2')).not.toBeNull()
+    expect(focused()).toBe(button('Rename the component type Color'))
+  })
+
+  it('renames a field with its ID and gives the focus back to its Rename', async () => {
+    const edit = stub()
+    draw({ edit })
+    press(view.container, 'Rename the field title')
+    const input = inputOf(view.container, 'Label') as HTMLInputElement
+    expect(input.value).toBe('title')
+    expect(focused()).toBe(input)
+    typeInto(input, 'name')
+    press(view.container, 'Save')
+    await flush()
+    expect(edit.onRename).toHaveBeenCalledExactlyOnceWith('name', 'fld_title')
+    expect(inputOf(view.container, 'Label')).toBeUndefined()
+    expect(focused()).toBe(button('Rename the field title'))
+  })
+
+  it('refuses the label of another field and keeps the other fields', async () => {
+    const edit = stub()
+    draw({ edit })
+    press(view.container, 'Rename the field title')
+    typeInto(inputOf(view.container, 'Label') as HTMLInputElement, 'x')
+    press(view.container, 'Save')
+    await flush()
+    expect(text()).toContain('The type has a field with the label "x".')
+    expect(edit.onRename).not.toHaveBeenCalled()
+  })
+
+  it('cancels the rename of a field and gives the focus back to its Rename', () => {
+    draw()
+    press(view.container, 'Rename the field x')
+    press(view.container, 'Cancel')
+    expect(inputOf(view.container, 'Label')).toBeUndefined()
+    expect(focused()).toBe(button('Rename the field x'))
+  })
+
+  it('opens the form of a field, sends it, and gives the focus back to Add field', async () => {
+    const edit = stub()
+    draw({ edit })
+    press(view.container, 'Add field')
+    const input = inputOf(view.container, 'Label') as HTMLInputElement
+    expect(focused()).toBe(input)
+    typeInto(input, 'score')
+    press(view.container, 'Add')
+    await flush()
+    expect(edit.onAddField).toHaveBeenCalledTimes(1)
+    expect(edit.onAddField.mock.calls[0][0]).toMatchObject({ label: 'score' })
+    expect(inputOf(view.container, 'Label')).toBeUndefined()
+    expect(focused()).toBe(button('Add field'))
+  })
+
+  it('keeps the form of a field and its text on a refusal', async () => {
+    const edit = stub({ onAddField: vi.fn(() => Promise.resolve({ saved: false as const, reason: 'No.' })) })
+    draw({ edit })
+    press(view.container, 'Add field')
+    typeInto(inputOf(view.container, 'Label') as HTMLInputElement, 'score')
+    press(view.container, 'Add')
+    await flush()
+    expect(inputOf(view.container, 'Label')?.value).toBe('score')
+    expect(text()).toContain('No.')
+  })
+
+  it('refuses a field with the label of another field', async () => {
+    const edit = stub()
+    draw({ edit })
+    press(view.container, 'Add field')
+    typeInto(inputOf(view.container, 'Label') as HTMLInputElement, 'x')
+    press(view.container, 'Add')
+    await flush()
+    expect(text()).toContain('The type has a field with the label "x".')
+    expect(edit.onAddField).not.toHaveBeenCalled()
+  })
+
+  it('cancels the form of a field with Escape and gives the focus back to Add field', () => {
+    draw()
+    press(view.container, 'Add field')
+    pressKey(inputOf(view.container, 'Label') as HTMLInputElement, 'Escape')
+    expect(inputOf(view.container, 'Label')).toBeUndefined()
+    expect(focused()).toBe(button('Add field'))
+  })
+
+  it('removes a field with no value at once and moves the focus to Add field', async () => {
+    const edit = stub()
+    draw({ edit })
+    press(view.container, 'Remove the field title')
+    await flush()
+    expect(edit.onRemoveField).toHaveBeenCalledExactlyOnceWith('fld_title')
+    expect(text()).not.toContain('The values are lost.')
+    expect(focused()).toBe(button('Add field'))
+  })
+
+  it('shows the refusal of a remove with no value next to the field', async () => {
+    const edit = stub({ onRemoveField: vi.fn(() => Promise.resolve({ saved: false as const, reason: 'Refused.' })) })
+    draw({ edit })
+    press(view.container, 'Remove the field title')
+    await flush()
+    expect(view.container.querySelector('[role="alert"]')?.textContent).toBe('Refused.')
+    expect(button('Remove the field title')).toBeDefined()
+  })
+
+  it('asks first for a field with values and sends no input', () => {
+    const edit = stub()
+    draw({ edit })
+    press(view.container, 'Remove the field x')
+    expect(text()).toContain('Remove the field x? 2 entities have a value. The values are lost.')
+    expect(edit.onRemoveField).not.toHaveBeenCalled()
+  })
+
+  it('shows the check under the row of its field', () => {
+    draw()
+    press(view.container, 'Remove the field x')
+    const row = Array.from(view.container.querySelectorAll('li')).find((li) =>
+      li.textContent.includes('Remove the field x?'),
+    )
+    expect(row?.textContent).toContain('x · number')
+    expect(row?.textContent).not.toContain('title')
+  })
+
+  it('cancels the check with the button and with Escape and gives the focus back to Remove', () => {
+    draw()
+    press(view.container, 'Remove the field x')
+    press(view.container, 'Cancel')
+    expect(text()).not.toContain('The values are lost.')
+    expect(focused()).toBe(button('Remove the field x'))
+    press(view.container, 'Remove the field x')
+    pressKey(buttonOf(view.container, 'Cancel') as HTMLElement, 'Escape')
+    expect(text()).not.toContain('The values are lost.')
+    expect(focused()).toBe(button('Remove the field x'))
+  })
+
+  it('removes the field after the check and moves the focus to Add field', async () => {
+    const edit = stub()
+    draw({ edit })
+    press(view.container, 'Remove the field x')
+    // The check has the danger button with the same name; it is the last of its name.
+    const named = Array.from(view.container.querySelectorAll('button')).filter(
+      (candidate) => candidate.getAttribute('aria-label') === 'Remove the field x',
+    )
+    expect(named).toHaveLength(2)
+    pressElement(named[1])
+    await flush()
+    expect(edit.onRemoveField).toHaveBeenCalledExactlyOnceWith('fld_x')
+    expect(text()).not.toContain('The values are lost.')
+    expect(focused()).toBe(button('Add field'))
+  })
+
+  it('keeps the check and shows the refusal text of a remove', async () => {
+    const edit = stub({ onRemoveField: vi.fn(() => Promise.resolve({ saved: false as const, reason: 'Refused.' })) })
+    draw({ edit })
+    press(view.container, 'Remove the field x')
+    const named = Array.from(view.container.querySelectorAll('button')).filter(
+      (candidate) => candidate.getAttribute('aria-label') === 'Remove the field x',
+    )
+    pressElement(named[1])
+    await flush()
+    expect(text()).toContain('The values are lost.')
+    expect(view.container.querySelector('[role="alert"]')?.textContent).toBe('Refused.')
+  })
+
+  it('keeps the other controls enabled while an input is in flight', async () => {
+    const edit = stub({ onRemoveField: vi.fn(() => new Promise<ChangeOutcome>(() => undefined)) })
+    draw({ edit })
+    press(view.container, 'Remove the field title')
+    await flush()
+    expect(button('Remove the field title')?.getAttribute('aria-busy')).toBe('true')
+    for (const name of ['Add field', 'Rename the field x', 'Remove the field x', 'Remove component type']) {
+      expect(button(name)?.disabled, name).toBe(false)
+    }
+  })
+
+  it('refuses Remove component type while a component has the type', () => {
+    const edit = stub()
+    draw({ edit, typeCount: { entities: 1, assets: 0 } })
+    press(view.container, 'Remove component type')
+    expect(text()).toContain(
+      'Color cannot be removed. 1 entity has a component of this type. Remove the components first.',
+    )
+    expect(edit.onRemoveType).not.toHaveBeenCalled()
+  })
+
+  it('removes a type with no component after the check', async () => {
+    const edit = stub()
+    draw({ edit, typeCount: none })
+    press(view.container, 'Remove component type')
+    expect(text()).toContain('Remove the component type Color? Its definition file is removed.')
+    press(view.container, 'Remove the component type Color')
+    await flush()
+    expect(edit.onRemoveType).toHaveBeenCalledTimes(1)
+  })
+
+  it('shows Remove component type below the tabs', () => {
+    draw()
+    const tabs = view.container.querySelector('[role="tabpanel"]') as HTMLElement
+    expect(tabs.compareDocumentPosition(button('Remove component type') as HTMLElement)).toBe(
+      Node.DOCUMENT_POSITION_FOLLOWING,
+    )
+  })
+
+  it('disables each control with no input port', () => {
+    const { edit: _edit, ...rest } = base
+    view.draw(<ComponentTypePanel {...rest} fields={fields} />)
+    for (const name of [
+      'Rename the component type Color',
+      'Rename the field x',
+      'Remove the field x',
+      'Rename the field title',
+      'Remove the field title',
+      'Add field',
+      'Remove component type',
+    ]) {
+      expect(button(name)?.disabled, name).toBe(true)
+    }
+  })
+
+  it('moves the focus in the order of the spec', () => {
+    draw({
+      secrets: ['fake-image'],
+      storedSecrets: { status: 'ready', names: [] },
+      info: { ...color, secrets: ['fake-image'] },
+    })
+    const names = [
+      'Back to the product panel',
+      'Rename the component type Color',
+      'Rename the field x',
+      'Remove the field x',
+      'Rename the field title',
+      'Remove the field title',
+      'Add field',
+      'Save key of fake-image',
+      'Remove component type',
+    ]
+    const found = names.map(
+      (name) =>
+        buttonOf(view.container, name) ??
+        Array.from(view.container.querySelectorAll('button')).find((candidate) => candidate.textContent.endsWith(name)),
+    )
+    const order = (a: Element, b: Element) => a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING
+    for (let index = 1; index < found.length; index++) {
+      expect(found[index], names[index]).toBeDefined()
+      expect(order(found[index - 1] as Element, found[index] as Element), names[index]).toBeTruthy()
+    }
   })
 })
 

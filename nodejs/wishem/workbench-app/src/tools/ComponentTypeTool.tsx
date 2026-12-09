@@ -4,6 +4,7 @@ import { sendInput, type InputPort } from '@thrashplay/wishem-renderer-react'
 import type { UpdatePart } from '@thrashplay/wishem-update'
 import { useLayoutEffect, useRef, useState } from 'react'
 import { ComponentTypePanel } from '../components/ComponentTypePanel.js'
+import { fieldUse, typeUse } from '../components/remove-count.js'
 import { scriptStatus } from '../components/script-status.js'
 import { outcomeText } from '../outcome-text.js'
 import type { PagePort } from './page-port.js'
@@ -33,6 +34,7 @@ export interface ComponentTypeToolProps {
 
 const NO_PART: AgentPart = { wishes: [], used: [] }
 const NO_CODE: CodePart = {}
+const NO_COUNT = { entities: 0, assets: 0 }
 
 const isRunning = (entry: WishEntry): boolean => entry.status === 'running' || entry.status === 'stopping'
 
@@ -139,7 +141,15 @@ export const ComponentTypeTool = ({ port, input, stage, target, type, selection,
       <ComponentTypePanel
         label={definition?.label ?? type}
         target={target}
-        fields={(definition?.fields ?? []).map((field) => ({ label: field.label, type: field.type }))}
+        fields={(definition?.fields ?? []).map((field) => ({
+          id: field.id,
+          label: field.label,
+          type: field.type,
+          count: model === undefined ? NO_COUNT : fieldUse(model, type, field.id),
+        }))}
+        typeLabels={(model?.definitions ?? []).filter((other) => other.id !== type).map((other) => other.label)}
+        types={(model?.definitions ?? []).map((other) => ({ id: other.id, label: other.label }))}
+        typeCount={model === undefined ? NO_COUNT : typeUse(model, type)}
         info={info}
         {...(info.status === 'error' && fault !== undefined && { faultText: faultText(fault) })}
         entityCount={

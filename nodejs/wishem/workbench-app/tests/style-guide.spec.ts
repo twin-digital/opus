@@ -2197,6 +2197,122 @@ test.describe('field edit specimens', only('components-type-panel'), () => {
   }
 })
 
+test.describe('remove and fields specimens of the component type panel', only('components-type-panel'), () => {
+  const names = [
+    'Remove component type, used',
+    'Remove component type, check',
+    'Remove component type, removing',
+    'Remove component type, refused',
+    'Component type panel, fields',
+    'Component type panel, no fields',
+    'Component type panel, disabled controls',
+    'Component type panel, fields, narrow',
+  ] as const
+
+  for (const theme of themes) {
+    const scope = (page: Page) => page.getByTestId(`components-type-panel-${theme}`)
+    const specimen = (page: Page, name: string) => scope(page).getByRole('region', { name, exact: true })
+    const panel = (page: Page, name: string) => specimen(page, name).getByRole('region', { name: /^Component type / })
+
+    test(`${theme}: the eight specimens show`, async ({ page }) => {
+      for (const name of names) {
+        await expect(specimen(page, name)).toHaveCount(1)
+      }
+    })
+
+    test(`${theme}: the remove specimens show the callout, the check, the loading button, and the refusal`, async ({
+      page,
+    }) => {
+      await expect(specimen(page, 'Remove component type, used')).toContainText(
+        'Player cannot be removed. 2 entities and 1 asset have a component of this type. Remove the components first.',
+      )
+      await expect(specimen(page, 'Remove component type, used').getByRole('button', { name: 'Close' })).toBeVisible()
+      const check = specimen(page, 'Remove component type, check')
+      await expect(check).toContainText('Remove the component type Player? Its definition file is removed.')
+      await expect(check.getByRole('button', { name: 'Remove the component type Player' })).toHaveClass(/bg-danger/)
+      await expect(
+        specimen(page, 'Remove component type, removing').locator('button[data-loading], button[aria-busy="true"]'),
+      ).toHaveCount(1)
+      await expect(specimen(page, 'Remove component type, refused').getByRole('alert')).toHaveText(
+        'The workbench failed to apply the change.',
+      )
+      for (const name of names.slice(0, 4)) {
+        await expect(specimen(page, name).getByRole('button', { name: 'Remove component type' })).toHaveClass(
+          /bg-danger/,
+        )
+      }
+    })
+
+    test(`${theme}: the panel shows the controls of its fields`, async ({ page }) => {
+      const box = panel(page, 'Component type panel, fields')
+      for (const name of [
+        'Rename the component type Player',
+        'Rename the field x',
+        'Remove the field x',
+        'Rename the field title',
+        'Remove the field title',
+        'Add field',
+        'Remove component type',
+      ]) {
+        await expect(box.getByRole('button', { name, exact: true })).toBeEnabled()
+      }
+      const none = panel(page, 'Component type panel, no fields')
+      await expect(none.getByText('No fields')).toBeVisible()
+      await expect(none.getByRole('button', { name: 'Add field' })).toBeVisible()
+    })
+
+    test(`${theme}: each control is disabled with no input port`, async ({ page }) => {
+      const box = panel(page, 'Component type panel, disabled controls')
+      for (const name of [
+        'Rename the component type Player',
+        'Rename the field x',
+        'Remove the field x',
+        'Rename the field title',
+        'Remove the field title',
+        'Add field',
+        'Remove component type',
+      ]) {
+        await expect(box.getByRole('button', { name, exact: true })).toBeDisabled()
+      }
+    })
+
+    test(`${theme}: the focus goes through the controls of a definition in order`, async ({ page }) => {
+      const box = panel(page, 'Component type panel, fields')
+      await box.getByRole('button', { name: 'Back to the product panel' }).focus()
+      for (const name of [
+        'Rename the component type Player',
+        'Rename the field x',
+        'Remove the field x',
+        'Rename the field title',
+        'Remove the field title',
+        'Add field',
+      ]) {
+        await page.keyboard.press('Tab')
+        await expect(box.getByRole('button', { name, exact: true })).toBeFocused()
+      }
+    })
+
+    test(`${theme}: the narrow panel wraps each field line and needs no horizontal scroll`, async ({ page }) => {
+      const narrow = scope(page).getByTestId('ctp-fields-narrow')
+      const outer = (await narrow.boundingBox())!
+      expect(outer.width).toBe(320)
+      const box = panel(page, 'Component type panel, fields, narrow')
+      for (const name of ['Rename the field x', 'Remove the field x', 'Add field', 'Remove component type']) {
+        const rect = (await box.getByRole('button', { name, exact: true }).boundingBox())!
+        expect(rect.x + rect.width, name).toBeLessThanOrEqual(outer.x + 320)
+      }
+      const line = box.getByRole('listitem').first()
+      const label = (await line.getByText('x · number').boundingBox())!
+      const buttons = (await line.getByRole('button', { name: 'Rename the field x' }).boundingBox())!
+      expect(buttons.y).toBeGreaterThanOrEqual(label.y + label.height - 1)
+      expect(await narrow.evaluate((e) => e.scrollWidth > e.clientWidth)).toBe(false)
+      expect(
+        await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth),
+      ).toBeLessThanOrEqual(0)
+    })
+  }
+})
+
 test.describe('secrets specimens', only('components-secrets'), () => {
   const names = [
     'Secret key form',

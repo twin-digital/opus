@@ -1,6 +1,13 @@
-import { useLayoutEffect, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
+import type { Id } from '@thrashplay/wishem-core'
 import { Button, Badge, Callout, Spinner, Tabs, type TabItem, ZeroState } from '@thrashplay/wishem-ui'
+import type { ChangeOutcome } from './FieldRow.js'
+import { FieldForm, type NewField } from './FieldForm.js'
+import { LabelForm } from './LabelForm.js'
 import { PromptBox } from './PromptBox.js'
+import { RemoveFieldCheck } from './RemoveFieldCheck.js'
+import { RemoveTypeControl } from './RemoveTypeControl.js'
+import type { OwnerCount } from './remove-count.js'
 import { SecretKeyForm } from './SecretKeyForm.js'
 import { ScriptStatusBadge } from './ScriptStatusBadge.js'
 import type { ScriptInfo } from './script-status.js'
@@ -22,7 +29,31 @@ export type SaveKeyOutcome = { ok: true } | { ok: false; error: string }
 export interface ComponentTypePanelProps {
   label: string
   target: 'product' | 'workbench'
-  fields: readonly { label: string; type: string }[]
+  /**
+   * Each field with its ID and the owners that have a value for it.
+   */
+  fields: readonly { id: Id; label: string; type: string; count: OwnerCount }[]
+  /**
+   * The labels of the other types of the model.
+   */
+  typeLabels: readonly string[]
+  /**
+   * Each type of the model, for `Required type`.
+   */
+  types: readonly { id: Id; label: string }[]
+  /**
+   * The owners with a component of the type.
+   */
+  typeCount: OwnerCount
+  /**
+   * With no value, each control of the definition is disabled.
+   */
+  edit?: {
+    onAddField: (field: NewField) => Promise<ChangeOutcome>
+    onRename: (label: string, field?: Id) => Promise<ChangeOutcome>
+    onRemoveField: (field: Id) => Promise<ChangeOutcome>
+    onRemoveType: () => Promise<ChangeOutcome>
+  }
   info: ScriptInfo
   /**
    * The text of the fault. The panel shows it when the status is `error`.
@@ -192,6 +223,261 @@ const SecretsRow = ({ secrets, problem, stored, onSaveKey }: SecretsRowProps) =>
   )
 }
 
+const FAILED = 'The workbench failed to apply the change.'
+
+type Edit = NonNullable<ComponentTypePanelProps['edit']>
+
+/**
+ * Gives the focus to the element with `data-focus` of this key after the next render.
+ */
+const useRestoreFocus = () => {
+  const root = useRef<HTMLDivElement>(null)
+  const pending = useRef<string>(undefined)
+  useLayoutEffect(() => {
+    const key = pending.current
+    if (key === undefined) {
+      return
+    }
+    pending.current = undefined
+    Array.from(root.current?.querySelectorAll<HTMLElement>('[data-focus]') ?? [])
+      .find((element) => element.dataset.focus === key)
+      ?.focus()
+  })
+  return [
+    root,
+    (key: string) => {
+      pending.current = key
+    },
+  ] as const
+}
+
+interface HeadingLineProps {
+  label: string
+  typeLabels: readonly string[]
+  needsKey: boolean
+  edit: Edit | undefined
+}
+
+const HeadingLine = ({ label, typeLabels, needsKey, edit }: HeadingLineProps) => {
+  const [root, restore] = useRestoreFocus()
+  const [renaming, setRenaming] = useState(false)
+  return (
+    <div ref={root} className='flex flex-wrap items-center justify-between gap-x-3 gap-y-1'>
+      {renaming && edit !== undefined ?
+        <div className='min-w-0 flex-1'>
+          <LabelForm
+            label={label}
+            takenLabels={typeLabels}
+            takenText={(taken) => `A component type has the label "${taken}".`}
+            onSave={async (next) => {
+              const outcome = await edit.onRename(next)
+              if (outcome.saved) {
+                setRenaming(false)
+                restore('rename-type')
+              }
+              return outcome
+            }}
+            onCancel={() => {
+              setRenaming(false)
+              restore('rename-type')
+            }}
+          />
+        </div>
+      : <span className='flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1'>
+          <h2 tabIndex={-1} className='min-w-0 text-ui font-semibold break-words text-fg'>
+            {label}
+          </h2>
+          <Button
+            variant='quiet'
+            data-focus='rename-type'
+            disabled={edit === undefined}
+            accessibleName={`Rename the component type ${label}`}
+            onClick={() => {
+              setRenaming(true)
+            }}
+          >
+            Rename
+          </Button>
+        </span>
+      }
+      <span className='flex flex-wrap items-center gap-1.5'>
+        <Badge>Component type</Badge>
+        {needsKey && <Badge variant='warning'>Needs a key</Badge>}
+      </span>
+    </div>
+  )
+}
+
+interface FieldsRowProps {
+  fields: ComponentTypePanelProps['fields']
+  types: ComponentTypePanelProps['types']
+  edit: Edit | undefined
+}
+
+const FieldsRow = ({ fields, types, edit }: FieldsRowProps) => {
+  const [root, restore] = useRestoreFocus()
+  const [renaming, setRenaming] = useState<Id>()
+  const [adding, setAdding] = useState(false)
+  const [checking, setChecking] = useState<Id>()
+  const [removing, setRemoving] = useState<Id>()
+  const [problem, setProblem] = useState<{ id: Id; text: string }>()
+  const busy = useRef(false)
+  const mounted = useRef(true)
+
+  useEffect(() => {
+    mounted.current = true
+    return () => {
+      mounted.current = false
+    }
+  }, [])
+
+  const taken = (text: string) => `The type has a field with the label "${text}".`
+
+  const remove = async (id: Id) => {
+    if (busy.current || edit === undefined) {
+      return
+    }
+    busy.current = true
+    setRemoving(id)
+    setProblem(undefined)
+    let outcome: ChangeOutcome
+    try {
+      outcome = await edit.onRemoveField(id)
+    } catch (failure) {
+      console.error(failure)
+      outcome = { saved: false, reason: FAILED }
+    }
+    busy.current = false
+    if (!mounted.current) {
+      return
+    }
+    setRemoving(undefined)
+    if (outcome.saved) {
+      setChecking(undefined)
+      restore('add')
+    } else {
+      setProblem({ id, text: outcome.reason })
+    }
+  }
+
+  return (
+    <div ref={root} className='grid gap-2'>
+      {fields.length === 0 ?
+        'No fields'
+      : <ul className='grid gap-2'>
+          {fields.map((field) => (
+            <li key={field.id} className='grid gap-1.5'>
+              {renaming === field.id && edit !== undefined ?
+                <LabelForm
+                  label={field.label}
+                  takenLabels={fields.filter((other) => other.id !== field.id).map((other) => other.label)}
+                  takenText={taken}
+                  onSave={async (next) => {
+                    const outcome = await edit.onRename(next, field.id)
+                    if (outcome.saved) {
+                      setRenaming(undefined)
+                      restore(`rename:${field.id}`)
+                    }
+                    return outcome
+                  }}
+                  onCancel={() => {
+                    setRenaming(undefined)
+                    restore(`rename:${field.id}`)
+                  }}
+                />
+              : <>
+                  <span className='font-mono break-words'>{`${field.label} · ${field.type}`}</span>
+                  <span className='flex flex-wrap gap-1.5'>
+                    <Button
+                      variant='quiet'
+                      data-focus={`rename:${field.id}`}
+                      disabled={edit === undefined}
+                      accessibleName={`Rename the field ${field.label}`}
+                      onClick={() => {
+                        setRenaming(field.id)
+                      }}
+                    >
+                      Rename
+                    </Button>
+                    <Button
+                      variant='quiet'
+                      data-focus={`remove:${field.id}`}
+                      disabled={edit === undefined}
+                      loading={removing === field.id && checking !== field.id}
+                      accessibleName={`Remove the field ${field.label}`}
+                      onClick={() => {
+                        if (field.count.entities + field.count.assets === 0) {
+                          void remove(field.id)
+                        } else {
+                          setProblem(undefined)
+                          setChecking(field.id)
+                        }
+                      }}
+                    >
+                      Remove
+                    </Button>
+                  </span>
+                </>
+              }
+              {checking === field.id && (
+                <RemoveFieldCheck
+                  label={field.label}
+                  count={field.count}
+                  removing={removing === field.id}
+                  {...(problem?.id === field.id && { error: problem.text })}
+                  onCancel={() => {
+                    setChecking(undefined)
+                    setProblem(undefined)
+                    restore(`remove:${field.id}`)
+                  }}
+                  onRemove={() => {
+                    void remove(field.id)
+                  }}
+                />
+              )}
+              {checking !== field.id && problem?.id === field.id && (
+                <p role='alert' className='text-small break-words text-danger-text'>
+                  {problem.text}
+                </p>
+              )}
+            </li>
+          ))}
+        </ul>
+      }
+      <div>
+        <Button
+          variant='quiet'
+          data-focus='add'
+          disabled={edit === undefined}
+          onClick={() => {
+            setAdding(true)
+          }}
+        >
+          Add field
+        </Button>
+      </div>
+      {adding && edit !== undefined && (
+        <FieldForm
+          takenLabels={fields.map((field) => field.label)}
+          types={types}
+          onAdd={async (field) => {
+            const outcome = await edit.onAddField(field)
+            if (outcome.saved) {
+              setAdding(false)
+              restore('add')
+            }
+            return outcome
+          }}
+          onCancel={() => {
+            setAdding(false)
+            restore('add')
+          }}
+        />
+      )}
+    </div>
+  )
+}
+
 const BackButton = ({ onBack }: { onBack: () => void }) => (
   <div>
     <Button variant='quiet' onClick={onBack}>
@@ -211,6 +497,10 @@ export const ComponentTypePanel = ({
   label,
   target,
   fields,
+  typeLabels,
+  types,
+  typeCount,
+  edit,
   info,
   faultText,
   entityCount,
@@ -256,18 +546,10 @@ export const ComponentTypePanel = ({
   return (
     <section aria-label={`Component type ${label}`} className={sectionClass}>
       <BackButton onBack={onBack} />
-      <div className='flex flex-wrap items-center justify-between gap-x-3 gap-y-1'>
-        <h2 tabIndex={-1} className='min-w-0 text-ui font-semibold break-words text-fg'>
-          {label}
-        </h2>
-        <span className='flex flex-wrap items-center gap-1.5'>
-          <Badge>Component type</Badge>
-          {needsKey && <Badge variant='warning'>Needs a key</Badge>}
-        </span>
-      </div>
+      <HeadingLine label={label} typeLabels={typeLabels} needsKey={needsKey} edit={edit} />
       <dl className='@container grid gap-2'>
         <Row name='Fields'>
-          {fields.length === 0 ? 'No fields' : <List items={fields.map((field) => `${field.label} · ${field.type}`)} />}
+          <FieldsRow fields={fields} types={types} edit={edit} />
         </Row>
         <Row name='Script'>
           <span className='flex flex-wrap items-center gap-x-2 gap-y-1'>
@@ -345,6 +627,12 @@ export const ComponentTypePanel = ({
           </div>
         }
       </Tabs>
+      <RemoveTypeControl
+        label={label}
+        count={typeCount}
+        disabled={edit === undefined}
+        onRemove={() => edit?.onRemoveType() ?? Promise.resolve({ saved: false, reason: FAILED })}
+      />
     </section>
   )
 }
