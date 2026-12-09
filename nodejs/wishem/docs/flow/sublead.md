@@ -20,7 +20,7 @@ For each task, the sublead does these steps:
 2. Start the implementer (sonnet).
 3. Start the reviewer (sonnet). Start a new fixer (sonnet) if the review has a finding to fix. Then start the re-review. A text-only fix (see [Reviews](briefs-and-reviews.md#reviews)) needs no re-review. Give its commit to the lead agent in the report.
 4. Write the triage lines (see [The triage](#the-triage)).
-5. Update the ledger and the board.
+5. Update the ledger. Make no board write: `board-sync.mjs` sets `In Progress` and `Done`.
 6. Push with `ship.mjs`.
 
 Rules for the children:
