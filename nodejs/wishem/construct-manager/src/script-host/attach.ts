@@ -10,6 +10,7 @@ const UPDATE_ID = 'update'
 const UPDATE_START = 'update/start'
 const SCRIPTS_ID = 'scripts'
 const REWIND = 'hub/rewind'
+const PACKAGES_REPORT = 'packages/report'
 
 export interface AttachScriptHostOptions {
   /**
@@ -150,7 +151,8 @@ export const attachScriptHost = async (
       return
     }
     reloadFrom(part.version)
-    if (restartedInInstall && !installRuns()) {
+    // Other inputs, such as a rewind, can show the status of an earlier install.
+    if (input.type === PACKAGES_REPORT && restartedInInstall && !installRuns()) {
       restartedInInstall = false
       if (installStatus() === 'installed' && host.missingPackages().length === 0) {
         options.onLoaded?.()
